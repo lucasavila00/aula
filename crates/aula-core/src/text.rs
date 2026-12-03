@@ -3,6 +3,10 @@
 //! (kerning on, ligatures off, as Manim's `Text` asks Pango). `m.Code` uses the same path
 //! with the vendored monospace font, JetBrains Mono (SIL OFL).
 //!
+//! A character that the font has no glyph for (the IPA letters, Greek letters and arrows)
+//! is drawn with a fallback face, a subset of Noto Sans (SIL OFL) in the same weight, scaled
+//! to the x-height of the font. [`missing_glyphs`] lists the characters that no face has.
+//!
 //! [`text`] makes a [`Kind::Text`] node whose children are one filled shape per glyph,
 //! centred on the origin. Sizes match Manim's `Text(font_size=...)`: [`EM_PER_SIZE`] is
 //! calibrated so that a capital H at size 21 is as tall as in Manim.
@@ -20,6 +24,8 @@ use crate::path::{Path, Subpath, straight};
 static REGULAR: &[u8] = include_bytes!("../fonts/NunitoSans-Regular.ttf");
 static SEMIBOLD: &[u8] = include_bytes!("../fonts/NunitoSans-SemiBold.ttf");
 static MONO: &[u8] = include_bytes!("../fonts/JetBrainsMono-Regular.ttf");
+static FALLBACK_REGULAR: &[u8] = include_bytes!("../fonts/NotoSans-Fallback-Regular.ttf");
+static FALLBACK_SEMIBOLD: &[u8] = include_bytes!("../fonts/NotoSans-Fallback-SemiBold.ttf");
 
 /// Frame units per em, per point of font size. Manim's `T("H", 21)` is 0.2057 units
 /// tall; Nunito Sans caps are 705/1000 em.
@@ -34,6 +40,33 @@ fn face(bold: bool) -> &'static Face<'static> {
         )
     });
     if bold { &faces.1 } else { &faces.0 }
+}
+
+/// The face for the characters that the house font lacks, in the weight of `bold`.
+fn fallback(bold: bool) -> &'static Face<'static> {
+    static FACES: OnceLock<(Face<'static>, Face<'static>)> = OnceLock::new();
+    let faces = FACES.get_or_init(|| {
+        (
+            Face::from_slice(FALLBACK_REGULAR, 0).expect("Noto Sans fallback Regular"),
+            Face::from_slice(FALLBACK_SEMIBOLD, 0).expect("Noto Sans fallback SemiBold"),
+        )
+    });
+    if bold { &faces.1 } else { &faces.0 }
+}
+
+/// The characters of `content` that no face of the text draws (the house font, the
+/// monospace font of `m.Code` and the fallback face): they would show as a missing-glyph
+/// box. Whitespace and control characters are not drawn, so they are not listed. Each
+/// character is listed once, in order.
+pub fn missing_glyphs(content: &str) -> Vec<char> {
+    let mut missing: Vec<char> = Vec::new();
+    for c in content.chars().filter(|c| !c.is_whitespace() && !c.is_control()) {
+        let has = |f: &Face<'_>| f.glyph_index(c).is_some();
+        if !(has(face(false)) || has(mono()) || has(fallback(false))) && !missing.contains(&c) {
+            missing.push(c);
+        }
+    }
+    missing
 }
 
 /// The monospace face of `m.Code`.
@@ -58,51 +91,97 @@ pub(crate) fn glyph_style(color: Color) -> Style {
 /// `origin` on the baseline: for each glyph that is not whitespace, the byte index of its
 /// character in `line` and its outline.
 pub(crate) fn shape_line(face: &Face<'_>, line: &str, scale: f64, origin: P) -> Vec<(usize, Path)> {
-    shape_run(face, line, scale, origin, 0.0).0
+    shape_run(face, fallback(false), line, scale, origin, 0.0).0
+}
+
+/// A combining mark: it is drawn with the character before it.
+fn combining(c: char) -> bool {
+    ('\u{300}'..='\u{36f}').contains(&c)
+}
+
+/// `line` in pieces `(start, end, face)` of byte indexes: each is drawn with `face`, or with
+/// `fallback` where `face` has no glyph for a cluster (a character and its combining marks)
+/// and `fallback` has.
+fn pieces<'f>(
+    face: &'f Face<'f>,
+    fallback: &'f Face<'f>,
+    line: &str,
+) -> Vec<(usize, usize, &'f Face<'f>)> {
+    let mut pieces: Vec<(usize, usize, &Face<'_>)> = Vec::new();
+    let mut chars = line.char_indices().peekable();
+    while let Some((start, _)) = chars.next() {
+        let mut end = line.len();
+        while let Some(&(at, c)) = chars.peek() {
+            if !combining(c) {
+                end = at;
+                break;
+            }
+            chars.next();
+        }
+        let has = |f: &Face<'_>| line[start..end].chars().all(|c| f.glyph_index(c).is_some());
+        let chosen = if !has(face) && has(fallback) { fallback } else { face };
+        match pieces.last_mut() {
+            Some((_, last_end, f)) if std::ptr::eq(*f, chosen) => *last_end = end,
+            _ => pieces.push((start, end, chosen)),
+        }
+    }
+    pieces
 }
 
 /// [`shape_line`] with a slant (the tangent of the shear of a faux italic about the
-/// baseline), and the advance of the pen.
+/// baseline), and the advance of the pen. A piece in `fallback` is scaled to the x-height
+/// of `face`.
 fn shape_run(
     face: &Face<'_>,
+    fallback: &Face<'_>,
     line: &str,
     scale: f64,
     origin: P,
     slant: f64,
 ) -> (Vec<(usize, Path)>, f64) {
-    let mut buffer = UnicodeBuffer::new();
-    buffer.push_str(line);
     // No ligatures; no contextual alternates either, which join `===` in a monospace font.
     let off = |tag: &[u8; 4]| Feature::new(rustybuzz::ttf_parser::Tag::from_bytes(tag), 0, ..);
     let features = [off(b"liga"), off(b"calt")];
-    let shaped = rustybuzz::shape(face, &features, buffer);
     let mut pen = 0.0f64;
     let mut glyphs = Vec::new();
-    for (info, pos) in shaped.glyph_infos().iter().zip(shaped.glyph_positions()) {
-        let at = info.cluster as usize;
-        let character = line[at..].chars().next().unwrap_or(' ');
-        if !character.is_whitespace() {
-            let mut outline = Outline {
-                scale,
-                slant,
-                origin: [
-                    origin[0] + (pen + pos.x_offset as f64) * scale,
-                    origin[1] + pos.y_offset as f64 * scale,
-                ],
-                subpaths: vec![],
-                current: None,
-            };
-            let id = rustybuzz::ttf_parser::GlyphId(info.glyph_id as u16);
-            if face.outline_glyph(id, &mut outline).is_some() {
-                if let Some(s) = outline.current.take() {
-                    outline.subpaths.push(s);
+    for (start, end, piece_face) in pieces(face, fallback, line) {
+        let piece = &line[start..end];
+        let scale = match (std::ptr::eq(piece_face, fallback), face.x_height(), fallback.x_height())
+        {
+            (true, Some(x), Some(fx)) => scale * x as f64 / fx as f64,
+            _ => scale,
+        };
+        let mut buffer = UnicodeBuffer::new();
+        buffer.push_str(piece);
+        let shaped = rustybuzz::shape(piece_face, &features, buffer);
+        let mut advance = 0.0f64;
+        for (info, pos) in shaped.glyph_infos().iter().zip(shaped.glyph_positions()) {
+            let at = info.cluster as usize;
+            let character = piece[at..].chars().next().unwrap_or(' ');
+            if !character.is_whitespace() {
+                let mut outline = Outline {
+                    scale,
+                    slant,
+                    origin: [
+                        origin[0] + pen + (advance + pos.x_offset as f64) * scale,
+                        origin[1] + pos.y_offset as f64 * scale,
+                    ],
+                    subpaths: vec![],
+                    current: None,
+                };
+                let id = rustybuzz::ttf_parser::GlyphId(info.glyph_id as u16);
+                if piece_face.outline_glyph(id, &mut outline).is_some() {
+                    if let Some(s) = outline.current.take() {
+                        outline.subpaths.push(s);
+                    }
+                    glyphs.push((start + at, Path { subpaths: outline.subpaths }));
                 }
-                glyphs.push((at, Path { subpaths: outline.subpaths }));
             }
+            advance += pos.x_advance as f64;
         }
-        pen += pos.x_advance as f64;
+        pen += advance * scale;
     }
-    (glyphs, pen * scale)
+    (glyphs, pen)
 }
 
 struct Outline {
@@ -273,7 +352,8 @@ pub fn text_styled(content: &str, size: f64, color: Color, o: &TextStyle) -> Mob
             let (bold, italic) = look(run_start);
             let run = &line[run_start..end];
             let slant = if italic { SLANT } else { 0.0 };
-            let (shaped, advance) = shape_run(face(bold), run, scale, [pen, baseline], slant);
+            let (shaped, advance) =
+                shape_run(face(bold), fallback(bold), run, scale, [pen, baseline], slant);
             for (at, path) in shaped {
                 let at = start + run_start + at;
                 let mob = Mob::new(Kind::Shape, path, glyph_style(keyed(&colours, at, color)));
@@ -352,5 +432,74 @@ mod tests {
             &TextStyle { line_spacing: Some(2.0), ..TextStyle::default() },
         );
         assert!(spaced.height() > text("a\na", 21.0, WHITE, false).height() * 1.5);
+    }
+
+    /// Every non-ASCII symbol of Kokoro's token table (misaki's phonemes), and the sounds of
+    /// "She keeps the fresh bread on the top shelf." from the issue of the missing boxes.
+    const SYMBOLS: &str =
+        "—…“”\u{303}ʣʥʦʨᵝꭧᵊɑɐɒæβɔɕçɖðʤəɚɛɜɟɡɥɨɪʝɯɰŋɳɲɴøɸθœɹɾɻʁɽʂʃʈʧʊʋʌɣɤχʎʒʔˈˌːʰʲ↓→↗↘ᵻ";
+    const SENTENCE: &str = "ʃˌiː kˈiːps ðə fɹˈɛʃ bɹˈɛd ˌɒn ðə tˈɒp ʃˈɛlf.";
+
+    /// The root of #551: a character that the font has no glyph for was drawn with the
+    /// font's `.notdef` glyph, a box. No character that a video about speech needs may be
+    /// drawn as the box, which is what U+FFFF (a character in no font) is drawn as.
+    #[test]
+    fn no_symbol_draws_the_missing_glyph_box() {
+        let size = |s: &str, bold| {
+            let t = text(s, 60.0, WHITE, bold);
+            (t.width(), t.height())
+        };
+        let ipa = |a: u32, b: u32| (a..=b).filter_map(char::from_u32).collect::<String>();
+        let greek = "αβγδεζηθικλμνξοπρστυφχψωΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩ";
+        let groups = [
+            SYMBOLS.to_string(),
+            SENTENCE.to_string(),
+            ipa(0x250, 0x2af),
+            ipa(0x2b0, 0x2ff),
+            ipa(0x1d00, 0x1dbf),
+            greek.to_string(),
+        ];
+        for bold in [false, true] {
+            let notdef = size("\u{ffff}", bold);
+            for c in groups.iter().flat_map(|g| g.chars()).filter(|c| !c.is_whitespace()) {
+                assert_ne!(size(&c.to_string(), bold), notdef, "U+{:04X} {c} is a box", c as u32);
+            }
+        }
+    }
+
+    #[test]
+    fn phoneme_symbols_have_glyphs() {
+        for content in [SYMBOLS, SENTENCE] {
+            assert_eq!(missing_glyphs(content), Vec::<char>::new());
+            for bold in [false, true] {
+                let ps = pieces(face(bold), fallback(bold), content);
+                let drawn: usize = ps.iter().map(|&(a, b, _)| content[a..b].chars().count()).sum();
+                assert_eq!(drawn, content.chars().count());
+                for (a, b, f) in ps {
+                    assert!(content[a..b].chars().all(|c| f.glyph_index(c).is_some()));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn fallback_glyphs_take_the_pen_and_the_weight() {
+        let glyphs = |s: &str, bold| text(s, 60.0, WHITE, bold).children().len();
+        assert_eq!(glyphs("ʃ ɹ ɛ ɒ ə ð l f", false), 8);
+        assert_eq!(glyphs(SENTENCE, true), SENTENCE.chars().filter(|c| *c != ' ').count());
+        let (ash, fallback_ash) = (text("a", 60.0, WHITE, false), text("ɑ", 60.0, WHITE, false));
+        assert!((fallback_ash.height() - ash.height()).abs() < 0.1 * ash.height());
+        let word = text("fɹˈɛʃ", 60.0, WHITE, false);
+        let parts =
+            text("f", 60.0, WHITE, false).width() + text("ɹˈɛʃ", 60.0, WHITE, false).width();
+        assert!(word.width() > parts * 0.9, "{} {}", word.width(), parts);
+        assert!(text("ɛ", 60.0, WHITE, true).width() > text("ɛ", 60.0, WHITE, false).width());
+        assert_eq!(glyphs("ɑ\u{303}", false), 2);
+    }
+
+    #[test]
+    fn characters_with_no_face_are_missing() {
+        assert_eq!(missing_glyphs("a b\né日日😀"), vec!['日', '😀']);
+        assert!(missing_glyphs("Hello, world: ə").is_empty());
     }
 }
