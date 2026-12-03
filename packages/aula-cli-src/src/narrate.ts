@@ -16,7 +16,7 @@ export function narrate(
   chapters: readonly (readonly ScriptCue[])[],
 ): Promise<NarratedChapter[]> {
   return narrateScript(
-    (text, speed) => capabilities.narrator.speak(text, speed),
+    (words, speed) => capabilities.narrator.speak(words, speed),
     chapters,
     (spoken, count, cue) => {
       capabilities.log.out(`[${String(spoken)}/${String(count)}] Narrating: ${cue.text.slice(0, 70)}`);

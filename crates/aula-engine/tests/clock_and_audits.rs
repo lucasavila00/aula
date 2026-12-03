@@ -200,7 +200,7 @@ fn a_say_with_misakis_inline_form_is_an_error() {
                 .to_string(),
         ),
     );
-    assert_eq!(problems(&["The [x](/y/) is here."]), [error.clone()]);
+    assert_eq!(problems(&["The [x](/y/) is here."]), std::slice::from_ref(&error));
     // Also when it starts in the say before: one error, at the say that ends it.
     assert_eq!(problems(&["A [x](/y", "z/) b."]), [error]);
     // Square brackets and links that are not the inline form are text.
@@ -398,16 +398,7 @@ fn a_pronounce_word_is_written_on_the_screen_and_spoken_in_the_inline_form() {
     let p = &s.text().paragraphs[0];
     assert_eq!(
         p.spoken_words(),
-        [
-            "The",
-            "file",
-            "is",
-            "4",
-            "[GB](/ɡˈɪɡə bˌIts/).",
-            "([sin](/sˈIn/)'s)",
-            "Plain",
-            "text."
-        ]
+        ["The", "file", "is", "4", "[GB](/ɡˈɪɡə bˌIts/).", "([sin](/sˈIn/)'s)", "Plain", "text."]
     );
     assert_eq!(p.text(), "The file is 4 GB. (sin's) Plain text.");
     assert!(s.problems().is_empty(), "{:?}", s.problems());

@@ -7,11 +7,9 @@
 // fewest edits. Each spoken phone then belongs to one source word. Every narrator uses this one
 // alignment.
 
-/** One spoken word: its text, its character offset in the text, and its start and end in
- * seconds from the start of the audio. */
+/** One spoken word: its text, and its start and end in seconds from the start of the audio. */
 export interface WordTime {
   text: string;
-  char: number;
   start: number;
   end: number;
 }
@@ -21,17 +19,6 @@ export interface PhonemeTime {
   phoneme: string;
   start: number;
   end: number;
-}
-
-/** A run with no space, where misaki's inline form `[word](/phonemes/)` (a word with no space
- * or square bracket, and phonemes with no `/`, which can have spaces) is a part of the run. */
-const WORD = /(?:\[[^\][\s]*\]\(\/[^/]*\/\)|\S)+/g;
-
-/** The source words, separated by whitespace, with their character offsets. misaki's inline
- * form (a `pronounce` word of a `say`) is a part of one word, also when its phonemes have
- * spaces. `words` of crates/aula-engine/src/text.rs has the same rule. */
-export function tokens(text: string): { text: string; char: number }[] {
-  return [...text.matchAll(WORD)].map((match) => ({ text: match[0], char: match.index }));
 }
 
 /** Rounds halves to the even neighbour. */
@@ -46,7 +33,8 @@ function roundHalfEven(value: number): number {
 /** Rounds to milliseconds. */
 const ms = (seconds: number): number => roundHalfEven(seconds * 1000) / 1000;
 
-/** Each source word of `text` with its start and end. `spoken` is each phone of the speech, in
+/** Each source word of `words` (the words of a cue, as the engine splits them) with its start
+ * and end. `spoken` is each phone of the speech, in
  * order, with its time. `read[i]` is the phones of source word `i` read alone, with the same
  * phonemizer. Give only the sounds in both: no spaces, marks or stress marks.
  *
@@ -55,11 +43,10 @@ const ms = (seconds: number): number => roundHalfEven(seconds * 1000) / 1000;
  * spoken phone with no read phone belongs to the word before it. A word with no spoken phone (a
  * dash) starts and ends where the word before it ends. */
 export function alignWords(
-  text: string,
+  source: readonly string[],
   spoken: readonly PhonemeTime[],
   read: readonly (readonly string[])[],
 ): WordTime[] {
-  const source = tokens(text);
   if (read.length !== source.length) {
     throw new Error(`${String(source.length)} words but ${String(read.length)} readings`);
   }
@@ -111,11 +98,11 @@ export function alignWords(
     ends[w] = phone.end;
   });
   let last = 0;
-  return source.map((token, w) => {
+  return source.map((text, w) => {
     const start = starts[w] ?? Number.NaN;
     const end = ends[w] ?? Number.NaN;
     const found = !Number.isNaN(start) && start >= last;
-    const time = { text: token.text, char: token.char, start: ms(found ? start : last), end: ms(found ? end : last) };
+    const time = { text, start: ms(found ? start : last), end: ms(found ? end : last) };
     if (found) last = end;
     return time;
   });

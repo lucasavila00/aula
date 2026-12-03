@@ -17,7 +17,6 @@ export type {
   ParagraphFrames,
   ScriptCue,
   SpokenCue,
-  SpokenWord,
 } from "./generated/interfaces/aula-engine-engine.js";
 export type { Theme } from "./theme.ts";
 export type { Lexicon } from "./lexicon.ts";
@@ -35,8 +34,9 @@ export function narrationScript(title: string, texts: readonly ChapterText[]): S
 }
 
 /** The narration of a chapter from its script `cues` and the speech of each cue (`spoken[i]`
- * speaks `cues[i]`), at `sampleRate`. The caller puts the
- * samples of each speech at the `speechStartFrame` of its cue. */
+ * speaks the `words` of `cues[i]`, and has the start of each of them), at `sampleRate`. The
+ * caller puts the samples of each speech at the `speechStartFrame` of its cue. A speech with
+ * another number of starts than the words of its cue is an error. */
 export function chapterNarration(
   cues: readonly ScriptCue[],
   spoken: readonly SpokenCue[],
@@ -66,6 +66,13 @@ export function moveFrames(narration: Narration, text: ChapterText): ParagraphFr
 /** The narration of a chapter estimated from its script cues. */
 export function estimateNarration(cues: readonly ScriptCue[]): Narration {
   return engine.estimateNarration([...cues]);
+}
+
+/** The words of a narration text, as the engine splits them: its runs with no space, with
+ * misaki's inline form as a part of one word. The engine's one word splitter: a cue of the
+ * script has its words already (`ScriptCue.words`). */
+export function words(text: string): string[] {
+  return engine.words(text);
 }
 
 /** The index of the paragraph that holds chapter line `line`. */

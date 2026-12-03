@@ -42,36 +42,29 @@ const cue = (rows: () => Row[], lexicon: Lexicon = LEXICON) => {
   return found;
 };
 
-/** The spoken text of one say. */
-const spoken = (rows: () => Row[], lexicon?: Lexicon) => cue(rows, lexicon).spoken;
+/** The spoken text of one say: its words, as the narrator joins them. */
+const spoken = (rows: () => Row[], lexicon?: Lexicon) => cue(rows, lexicon).words.join(" ");
 
 const one = (text: TemplateStringsArray) => () => [paragraph(), say(text), show`a hold``25%`];
 
 test("a word of the lexicon is spoken in misaki's inline form, and the screen shows the written word", () => {
   const c = cue(one`In aula, a Mobject is a thing.`);
   expect(c.text).toBe("In aula, a Mobject is a thing.");
-  expect(c.spoken).toBe(`In [aula](/ˈWlə/), a [Mobject](/${phonemize("M object")}/) is a thing.`);
+  expect(c.words.join(" ")).toBe(`In [aula](/ˈWlə/), a [Mobject](/${phonemize("M object")}/) is a thing.`);
 });
 
 test("a word of the lexicon keeps its word time, and its time covers all of the reading", () => {
   const c = cue(one`So (aula's) Mobject is here.`);
-  expect(c.spoken).toBe(`So ([aula's](/ˈWləz/)) [Mobject](/${phonemize("M object")}/) is here.`);
-  // The narrator's words, on the spoken text: one for each word, also with spaces in the phonemes.
-  const words = [
+  // The narrator's words: one for each written word, also with spaces in the phonemes.
+  expect(c.words).toEqual(["So", "([aula's](/ˈWləz/))", `[Mobject](/${phonemize("M object")}/)`, "is", "here."]);
+  const starts = Float64Array.from(c.words, (_, i) => i * 0.5);
+  const narration = chapterNarration([c], [{ samples: 3000, starts }], 1000);
+  expect(narration.cues[0]?.words.map((w) => [w.text, w.startFrame])).toEqual([
     ["So", 0],
-    ["([aula's](/ˈWləz/))", 3],
-    [`[Mobject](/${phonemize("M object")}/)`, 23],
-    ["is", c.spoken.indexOf(" is ") + 1],
-    ["here.", c.spoken.indexOf("here.")],
-  ] as const;
-  const said = words.map(([text, char], i) => ({ text, char, start: i * 0.5 }));
-  const narration = chapterNarration([c], [{ samples: 3000, words: said }], 1000);
-  expect(narration.cues[0]?.words.map((w) => [w.text, w.char, w.startFrame])).toEqual([
-    ["So", 0, 0],
-    ["(aula's)", 3, 500],
-    ["Mobject", 12, 1000],
-    ["is", 20, 1500],
-    ["here.", 23, 2000],
+    ["(aula's)", 500],
+    ["Mobject", 1000],
+    ["is", 1500],
+    ["here.", 2000],
   ]);
 });
 
@@ -123,7 +116,7 @@ test("aula check: a key that is not one word, an empty say and a phoneme not in 
       aula: { phonemes: "ˈWlə" },
     },
   });
-  const line = 115;
+  const line = 108;
   // A reading from JavaScript with no types.
   Reflect.set(project.lexicon, "bad", { words: "x" });
   expect(checkLexicon(project, { host }).map((d) => [d.severity, d.message, ...at(d)])).toEqual(

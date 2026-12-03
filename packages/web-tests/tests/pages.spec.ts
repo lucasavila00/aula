@@ -20,9 +20,9 @@ import { idleNarrators } from "../idle-narrator.ts";
 // stops the app.
 declare global {
   interface Window {
-    /** The fake narrator of the tests: the word times and the number of silent samples, or the
-     * error of a failed speech. */
-    fakeNarrator(text: string): Promise<{ words: unknown[]; samples: number } | { error: string }>;
+    /** The fake narrator of the tests: the time of each of the words of a cue and the number of
+     * silent samples, or the error of a failed speech. */
+    fakeNarrator(words: string[]): Promise<{ words: unknown[]; samples: number } | { error: string }>;
     /** Called after each step of the fake narrator's download: it waits while the test holds it. */
     fakeStep(): Promise<void>;
     /** The page's audio, as a browser stops it in the background. */
@@ -61,7 +61,8 @@ const [first] = EXAMPLES;
 if (!first) throw new Error("no example project");
 let page: Page;
 
-/** The texts the page asked the fake narrator to speak. */
+/** The texts the page asked the fake narrator to speak: the words of each cue, joined with one
+ * space. */
 const spoken: string[] = [];
 
 /** A text that the fake narrator holds until the test releases it: a slow narrator. */
@@ -125,17 +126,13 @@ test.beforeAll(async ({ browser }) => {
     cwd: ROOT,
   });
   page = await browser.newPage();
-  await page.exposeFunction("fakeNarrator", async (text: string) => {
+  await page.exposeFunction("fakeNarrator", async (given: string[]) => {
+    const text = given.join(" ");
     if (held?.text === text) await held.released;
     if (gate) await gate.released;
     if (failure !== null) return { error: failure };
     spoken.push(text);
-    const words = [...text.matchAll(/\S+/g)].map((m, i) => ({
-      text: m[0],
-      char: m.index,
-      start: i * 0.3,
-      end: i * 0.3 + 0.25,
-    }));
+    const words = given.map((word, i) => ({ text: word, start: i * 0.3, end: i * 0.3 + 0.25 }));
     return { words, samples: Math.round(24_000 * 0.3 * Math.max(1, words.length)) };
   });
   await page.exposeFunction("fakeStep", async () => {
@@ -166,15 +163,15 @@ test.beforeAll(async ({ browser }) => {
       }
       postMessage({ port }: { port: MessagePort }): void {
         this.port = port;
-        port.addEventListener("message", (event: MessageEvent<{ id: number; text: string }>) => {
+        port.addEventListener("message", (event: MessageEvent<{ id: number; words: string[] }>) => {
           this.speak(event.data);
         });
         port.start();
         for (const data of this.early.splice(0)) port.postMessage(data);
       }
-      speak({ id, text }: { id: number; text: string }): void {
+      speak({ id, words }: { id: number; words: string[] }): void {
         void this.started.then(async () => {
-          const answer = await window.fakeNarrator(text);
+          const answer = await window.fakeNarrator(words);
           if ("error" in answer) {
             this.post({ kind: "error", message: answer.error, stack: "" });
             return;

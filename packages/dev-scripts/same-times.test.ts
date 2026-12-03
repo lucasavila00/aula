@@ -23,6 +23,7 @@ import {
   speakAulaVoice,
   timeAulaVoice,
 } from "../aula-narration/src/index.ts";
+import { words as wordsOf } from "../aula/src/text.ts";
 import { aulaVoiceModel } from "../aula-narration/src/aula-voice-tts.ts";
 import { aulaVoice, aulaVoiceFolder, type FsCapability } from "../aula-narration/src/node.ts";
 
@@ -60,21 +61,22 @@ test.skipIf(!existsSync(weights) && !ci)(
   async () => {
     const cli = aulaVoice(capabilities, options);
     // The CLI's narrator downloads the file; the browser's parts read it.
-    await cli.time("Warm up.", 1);
+    await cli.time(["Warm", "up."], 1);
     const parts = {
       model: await aulaVoiceModel(new Uint8Array(readFileSync(weights))),
       phonemize: britishPhonemizer(new Set(KOKORO_VOCAB.keys())),
     };
     const clocks = [];
     for (const [text, speed] of TEXTS) {
-      const [a, b] = [await cli.time(text, speed), await timeAulaVoice(parts, text, speed)];
+      const words = wordsOf(text);
+      const [a, b] = [await cli.time(words, speed), await timeAulaVoice(parts, words, speed)];
       expect({ text, clock: b }).toEqual({ text, clock: a });
       // `time` is `speak` without the samples.
-      const spoken = await speakAulaVoice(parts, text, speed);
+      const spoken = await speakAulaVoice(parts, words, speed);
       expect({ samples: spoken.samples.length, sampleRate: spoken.sampleRate, words: spoken.words }).toEqual(a);
       // Each word is inside the speech, and the words are in order.
       let last = 0;
-      for (const word of a.words) {
+      for (const word of a.words ?? []) {
         expect(word.start).toBeGreaterThanOrEqual(last);
         expect(word.end).toBeGreaterThanOrEqual(word.start);
         last = word.start;

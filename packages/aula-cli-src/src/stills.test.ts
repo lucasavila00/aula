@@ -83,8 +83,8 @@ test("the still of a move is on the frame grid, before a next move that rounds d
         speechStartFrame: 1000,
         endFrame: 5000,
         words: [
-          { text: "First.", char: 0, startFrame: 1000 },
-          { text: "Then.", char: 7, startFrame: 2026 },
+          { text: "First.", startFrame: 1000 },
+          { text: "Then.", startFrame: 2026 },
         ],
       },
     ],

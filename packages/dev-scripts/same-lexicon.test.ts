@@ -32,7 +32,7 @@ async function cli(): Promise<string[][]> {
   const project = await loadProject(capabilities, ROOT, path.join(ROOT, EXAMPLE));
   const checked = checkProject(project, host(capabilities, ROOT), null);
   expect(checked.findings).toEqual([]);
-  return narrationScript(project.title, checked.texts).map((cues) => cues.map((c) => c.spoken));
+  return narrationScript(project.title, checked.texts).map((cues) => cues.map((c) => c.words.join(" ")));
 }
 
 /** The spoken text of each cue of the browser's script: the page's load of a folder with this one
@@ -75,7 +75,7 @@ async function browser(): Promise<string[][]> {
     if (project === undefined) throw new Error(`${EXAMPLE} has no index.ts`);
     const script = project.script();
     if (script._tag === "Left") throw new Error(script.left.map((d) => d.message).join("\n"));
-    return script.right.script.map((cues) => cues.map((c) => c.spoken));
+    return script.right.script.map((cues) => cues.map((c) => c.words.join(" ")));
   } finally {
     await fs.rm(modules, { recursive: true, force: true });
   }

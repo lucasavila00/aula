@@ -189,7 +189,14 @@ test("a say keeps the written text and the spoken text", () => {
   ]);
   const cue = narrationScript("Rows", text === undefined ? [] : [text])[1]?.[1];
   expect(cue?.text).toBe("The file is 4 GB. The base class is Mobject. No change.");
-  expect(cue?.spoken).toBe("The file is 4 [GB](/ɡˈɪɡəbˌIts/). The base class is [Mobject](/ˈɛm ˈɒbʤɪkt/). No change.");
+  expect(cue?.words).toEqual([
+    ..."The file is 4".split(" "),
+    "[GB](/ɡˈɪɡəbˌIts/).",
+    ..."The base class is".split(" "),
+    "[Mobject](/ˈɛm ˈɒbʤɪkt/).",
+    "No",
+    "change.",
+  ]);
 });
 
 test("a reading in words becomes phonemes with the front end of the narrator", () => {

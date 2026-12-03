@@ -30,22 +30,15 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
 /** A narrator that speaks each word in 0.3 seconds (7200 samples at 24 kHz), as a quiet tone. */
 const RATE = 24_000;
-const speak = (text: string): Promise<Speech> => {
-  const words = text.split(/\s+/).filter(Boolean);
+const speak = (words: readonly string[]): Promise<Speech> => {
   const samples = Float32Array.from({ length: words.length * 7200 }, (_, i) => 0.1 * Math.sin(i / 10));
-  let char = 0;
-  const times = words.map((word, i) => {
-    char = text.indexOf(word, char);
-    const at = { text: word, char, start: i * 0.3, end: (i + 1) * 0.3 };
-    char += word.length;
-    return at;
-  });
+  const times = words.map((text, i) => ({ text, start: i * 0.3, end: (i + 1) * 0.3 }));
   return Promise.resolve({ samples, sampleRate: RATE, words: times });
 };
 const narrator: AulaVoice = {
   speak,
-  time: async (text) => {
-    const { samples, sampleRate, words } = await speak(text);
+  time: async (given) => {
+    const { samples, sampleRate, words } = await speak(given);
     return { samples: samples.length, sampleRate, words };
   },
 };

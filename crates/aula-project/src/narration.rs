@@ -226,7 +226,10 @@ mod tests {
             let error = narration(&lines, &spoken, 1000.0).unwrap_err();
             assert_eq!(
                 error,
-                format!("the narrator gave {} word starts for the 2 words of \"A line.\"", starts.len())
+                format!(
+                    "the narrator gave {} word starts for the 2 words of \"A line.\"",
+                    starts.len()
+                )
             );
         }
     }

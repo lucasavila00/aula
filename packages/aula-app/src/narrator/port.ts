@@ -42,21 +42,22 @@ export function portNarrator(port: Promise<MessagePort>): VoiceLike {
     given.start();
   });
   return {
-    speak: async (text, speed) => {
+    speak: async (words, speed) => {
       const given = await port;
       return new Promise((resolve) => {
         const request = next++;
         waiting.set(request, resolve);
         // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a port's postMessage has no target origin
-        given.postMessage({ id: request, text, speed } satisfies SpeakRequest);
+        given.postMessage({ id: request, words, speed } satisfies SpeakRequest);
       });
     },
     // Until a cue is narrated, its clock is the engine's estimate from the text, with no word
     // times.
-    time: async (text, speed) => {
+    time: async (words, speed) => {
       await loadEngine();
-      const estimate = estimateNarration([{ text, spoken: text, kind: "paragraph", leadIn: 0, pause: 0, speed }]);
-      return { samples: estimate.endFrame, sampleRate: estimate.sampleRate, words: [] };
+      const text = words.join(" ");
+      const estimate = estimateNarration([{ text, words: [...words], kind: "paragraph", leadIn: 0, pause: 0, speed }]);
+      return { samples: estimate.endFrame, sampleRate: estimate.sampleRate, words: null };
     },
     onDownload: (listener) => {
       changed = listener;
