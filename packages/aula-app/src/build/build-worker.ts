@@ -63,7 +63,11 @@ const host = buildHost({
   post,
   esbuild: async () => {
     // This worker's own thread: esbuild needs no worker of its own.
-    ready ??= esbuild.initialize({ wasmURL: esbuildWasm, worker: false });
+    ready ??= (async () => {
+      const start = performance.now();
+      await esbuild.initialize({ wasmURL: esbuildWasm, worker: false });
+      console.log(`aula: esbuild loaded in ${((performance.now() - start) / 1000).toFixed(1)} s`);
+    })();
     await ready;
     return esbuild;
   },

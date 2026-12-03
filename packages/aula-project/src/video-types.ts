@@ -29,8 +29,6 @@ export interface TimelineChapter {
   title: string;
   /** Its start, in video seconds. */
   start: number;
-  /** True once it is built. */
-  complete: boolean;
 }
 
 /** One built chapter: its narration (mono samples at `rate`) and its Lottie
@@ -51,10 +49,6 @@ export interface BuildState {
   /** The chapters, with their start seconds: estimated until they are narrated. */
   timeline: TimelineChapter[];
   duration: number;
-  /** The built spans, in video seconds: `[start, end]`. */
-  ready: [number, number][];
-  /** The page's status line: what the build does now, empty when it is idle. */
-  status: string;
   /** The diagnostics of the workspace's code that stopped the build; empty when none did. */
   errors: Diagnostic[];
   /** The warnings of the built chapters: a warning at each move that the narration waits for
@@ -92,8 +86,5 @@ export interface VoiceLike extends Clock {
   /** The audio and the word times of `words` (the words of a cue, `ScriptCue.words`) at
    * `speed` (1 is normal). */
   speak(words: readonly string[], speed: number): Promise<Speech>;
-  /** Calls `changed` with each step of the model's download on first use ("downloading the
-   * narrator, 12 of 34 MB"), and with "" when the model is ready. */
-  onDownload(changed: (step: string) => void): void;
 }
 export type VoiceCapability = Capability<"voice", VoiceLike>;

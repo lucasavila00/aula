@@ -14,17 +14,13 @@ import { idleNarrators } from "../idle-narrator.ts";
 // Then the viewer opens a folder of projects and the page builds and plays its videos by itself.
 // The folder is this repository's examples, with the kit, copied into the origin private file
 // system (the folder picker returns it). The page narrates with aula-voice. The test puts a fake
-// in place of the narrator worker: CI downloads no model. Like the real
-// aula-voice worker, it posts the steps of its download, then "" (ready), from when the page
-// starts it, then answers with silence and even word times, or with an error that
-// stops the app.
+// in place of the narrator worker: CI downloads no model. It answers with silence and even word
+// times, or with an error that stops the app.
 declare global {
   interface Window {
     /** The fake narrator of the tests: the time of each of the words of a cue and the number of
      * silent samples, or the error of a failed speech. */
     fakeNarrator(words: string[]): Promise<{ words: unknown[]; samples: number } | { error: string }>;
-    /** Called after each step of the fake narrator's download: it waits while the test holds it. */
-    fakeStep(): Promise<void>;
     /** The page's audio, as a browser stops it in the background. */
     fakeAudio: FakeAudio;
   }
@@ -49,13 +45,6 @@ interface FakeAudio {
   suspend(): Promise<void>;
 }
 
-/** The steps of the fake narrator's download, as the aula-voice worker posts them. */
-const STEPS = [
-  "downloading the narrator, 0 of 34 MB",
-  "downloading the narrator, 12 of 34 MB",
-  "downloading the narrator, 34 of 34 MB",
-];
-
 test.describe.configure({ mode: "serial" });
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
@@ -76,15 +65,10 @@ const hold = (text: string): void => {
 
 /** While set, the fake narrator holds every text until the test releases it. */
 let gate: { released: Promise<void>; release: () => void } | null = null;
-
-/** A hold that the test releases. */
 const holding = (): { released: Promise<void>; release: () => void } => {
   const { promise, resolve } = Promise.withResolvers<void>();
   return { released: promise, release: resolve };
 };
-
-/** While set, the fake narrator waits after the step of its download that it posted last. */
-let step: { released: Promise<void>; release: () => void } | null = null;
 
 /** While set, the fake narrator fails each speech with this error. */
 let failure: string | null = null;
@@ -137,28 +121,15 @@ test.beforeAll(async ({ browser }) => {
     const words = given.map((word, i) => ({ text: word, start: i * 0.3, end: i * 0.3 + 0.25 }));
     return { words, samples: Math.round(24_000 * 0.3 * Math.max(1, words.length)) };
   });
-  await page.exposeFunction("fakeStep", async () => {
-    await step?.released;
-  });
-  await page.addInitScript((steps: string[]) => {
+  await page.addInitScript(() => {
     // The narrators' workers (Vite's assets/worker-<hash>.js and
     // assets/aula-voice-worker-<hash>.js) are a fake that calls `fakeNarrator`; the build worker
     // is real. As the real narrator worker, the fake gets a port to the build worker from the
-    // page: the requests come on it, and the fake posts its steps and answers there.
+    // page: the requests come on it, and the fake posts its answers there.
     class FakeNarrator extends EventTarget {
       port: MessagePort | null = null;
       /** The messages before the port. */
       early: unknown[] = [];
-      // The steps of the real worker's download, from when the page starts it, each one until the
-      // test releases it.
-      started = (async () => {
-        await Promise.resolve();
-        for (const shown of steps) {
-          this.post({ kind: "download", step: shown });
-          await window.fakeStep();
-        }
-        this.post({ kind: "download", step: "" });
-      })();
       post(data: unknown, transfer: Transferable[] = []): void {
         if (this.port) this.port.postMessage(data, transfer);
         else this.early.push(data);
@@ -172,8 +143,7 @@ test.beforeAll(async ({ browser }) => {
         for (const data of this.early.splice(0)) port.postMessage(data);
       }
       speak({ id, words }: { id: number; words: string[] }): void {
-        void this.started.then(async () => {
-          const answer = await window.fakeNarrator(words);
+        void window.fakeNarrator(words).then((answer) => {
           if ("error" in answer) {
             this.post({ kind: "error", message: answer.error, stack: "" });
             return;
@@ -197,7 +167,7 @@ test.beforeAll(async ({ browser }) => {
     Object.defineProperty(window, "showDirectoryPicker", {
       value: async () => (await navigator.storage.getDirectory()).getDirectoryHandle("examples"),
     });
-  }, STEPS);
+  });
   await page.addInitScript(() => {
     // Each audio context of the page, as a browser stops it in the background (FakeAudio).
     const contexts: Interruptible[] = [];
@@ -271,9 +241,6 @@ test.beforeAll(async ({ browser }) => {
       },
     };
   });
-  // The narrator starts to load when the page opens: it waits at its first step until the first
-  // test releases it.
-  step = holding();
   await page.goto("/");
   await page.evaluate(async (folderFiles) => {
     const root = await (await navigator.storage.getDirectory()).getDirectoryHandle("examples", { create: true });
@@ -309,24 +276,7 @@ test("the page lists the real videos; one click opens a video's zip, narrates it
   const own = page.getByRole("region", { name: "Your own video" });
   await expect(own.getByRole("button", { name: "Open a folder" })).toBeVisible();
   await expect(own.getByRole("button", { name: "Open a .zip file" })).toBeVisible();
-  // A slow narrator: it waits after each step of its download, and before its first speech. The
-  // status line names each step inside the build's step, then the cue.
-  gate = holding();
   await videos().filter({ hasText: VIDEO.title }).click();
-  const status = page.locator(".statusbar");
-  for (const text of STEPS) {
-    const literal = text.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    await expect(status).toHaveText(new RegExp(`^Narrating chapter 1 of \\d+: ${literal}$`), { timeout: 60_000 });
-    // The next step: a new hold, then the release of this one.
-    const before = step;
-    step = holding();
-    before?.release();
-  }
-  step?.release();
-  step = null;
-  await expect(status).toHaveText(/^Narrating chapter 1 of \d+: cue 1 of 1$/);
-  gate.release();
-  gate = null;
   // The opened zip's video is the same entry of the list, highlighted: it shows one time.
   await expect(videos().filter({ hasText: VIDEO.title })).toHaveCount(1);
   await expect(page.locator("nav ol button.on")).toHaveText(`${String(VIDEO.number)}. ${VIDEO.title}`);
@@ -432,11 +382,9 @@ test("one click plays a video in the page while it narrates, stops where the nar
   await page.locator("nav ol button", { hasText: first.title }).first().click();
   const main = page.locator("main");
   const position = () => page.getByRole("slider", { name: "Seek" }).inputValue().then(Number);
-  const chapter = page.getByRole("list", { name: "Chapters" }).getByRole("button").nth(1);
   // Playback starts before chapter 1 is narrated.
   await expect(page.locator(".stage > div[data-index]")).not.toHaveCount(0);
   await expect.poll(position, { timeout: 60_000 }).toBeGreaterThan(1);
-  await expect(chapter).toHaveClass(/pending/);
   // It stops at the start of chapter 1, which is not built, with no special state.
   await expect
     .poll(
@@ -454,7 +402,6 @@ test("one click plays a video in the page while it narrates, stops where the nar
   held?.release();
   // It continues once chapter 1 is built.
   await expect.poll(position, { timeout: 30_000 }).toBeGreaterThan(stopped + 1);
-  await expect(chapter).not.toHaveClass(/pending/);
   held = null;
   await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
   await expect(main).toHaveAttribute("data-playback", "ended", { timeout: 60_000 });
@@ -466,7 +413,6 @@ test("a chapter with m.MathTex builds and plays in the page", async () => {
   await page.locator("nav ol button", { hasText: "Equity Formula" }).click();
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });
   await expect(page.getByRole("alert")).toBeHidden();
-  await expect(page.locator(".chapters button.pending")).toHaveCount(0);
   await expect(page.locator(".stage svg path").first()).toBeAttached();
 });
 
