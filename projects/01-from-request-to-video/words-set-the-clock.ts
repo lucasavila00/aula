@@ -137,7 +137,7 @@ export default defineChapter({
       [check.frame.left(), check.frame.getCenter()[1]],
     );
     const toBrowser = arrow(
-      [stretched(SEG_X1) + 0.1, LINE_Y + SEG_H / 2],
+      [stretched(SEG_X1) - 0.1, LINE_Y + SEG_H / 2],
       [browser.frame.left(), browser.frame.getCenter()[1]],
     );
     /** The moves on the preview row: each a quarter of the way from the grey tick of its say to the next grey tick, or the end of the audio. */
