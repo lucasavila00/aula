@@ -31,6 +31,12 @@ export interface TimelineChapter {
   start: number;
 }
 
+/** A place in the video: a chapter and the seconds from its start. */
+export interface Place {
+  chapter: number;
+  seconds: number;
+}
+
 /** One cue of a drawn chapter: its place, and its sound when it is spoken. */
 export interface Cue {
   /** The sample of the chapter where its sound starts. */
@@ -86,8 +92,9 @@ export interface BuildLike {
    * keeps one video: the build of another video stops after its request in progress, and its
    * drawings and sounds are dropped. */
   watch(name: string, watcher: BuildWatcher): void;
-  /** The viewer sought to video second `seconds`: the build makes the cue there next. */
-  seek(name: string, seconds: number): void;
+  /** The viewer sought to `place`, on the timeline of the player: the build makes the cue there
+   * next. */
+  seek(name: string, place: Place): void;
 }
 export type BuildCapability = Capability<"build", BuildLike>;
 

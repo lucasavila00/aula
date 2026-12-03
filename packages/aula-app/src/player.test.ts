@@ -2,7 +2,14 @@ import { Capabilities } from "@beff/diy";
 import type { Diagnostic } from "@beff/aula/text";
 import { describe, expect, test } from "vitest";
 
-import type { BuildCapability, BuildState, BuildWatcher, BuiltChapter, LottieAnimation } from "@beff/aula-project";
+import type {
+  BuildCapability,
+  BuildState,
+  BuildWatcher,
+  BuiltChapter,
+  LottieAnimation,
+  Place,
+} from "@beff/aula-project";
 import type { AudioCapability } from "./capabilities.ts";
 import { createPlayer, type View } from "./player.ts";
 
@@ -106,7 +113,7 @@ function setup() {
       chapters: lengths.map((_, index) => chapterOf(index, parts[index] ?? null)),
     };
   };
-  const seeks: number[] = [];
+  const seeks: Place[] = [];
   /** Each start: its audio time and offset. */
   const started: [number, number][] = [];
   /** The seconds of the rise of each start. */
@@ -141,8 +148,8 @@ function setup() {
         watcher = watching;
         watcher.changed({ ...timeline([], []), building: true });
       },
-      seek: (_name, seconds) => {
-        seeks.push(seconds);
+      seek: (_name, place) => {
+        seeks.push(place);
       },
     },
     audio: {
@@ -338,7 +345,7 @@ describe("the player", () => {
     player.choose("a", true);
     publish(timeline([4, 10, 4], [null, null, null]));
     player.seek(13.5);
-    expect(seeks).toEqual([13.5]);
+    expect(seeks).toEqual([{ chapter: 1, seconds: 9.5 }]);
     // Only 0.5 s is ready after the seek point.
     publish(timeline([4, 10, 4], [null, done(10), null]));
     expect(player.tick()).toMatchObject({ now: 13.5, playback: "starting" });
@@ -364,12 +371,33 @@ describe("the player", () => {
     expect(shown.at(-1)).toBe(2);
   });
 
+  test("a seek and the place of an edit are on the player's timeline, which the build's newer timeline does not change", () => {
+    const { player, publish, timeline, seeks } = setup();
+    player.choose("a", true);
+    publish(timeline([4, 10, 4], [null, null, null]));
+    expect(player.place()).toEqual({ chapter: 0, seconds: 0 });
+    // The build drew chapter 1 and it is 5 s: second 10 is in chapter 2 of its timeline, and in
+    // chapter 1 of the page's until the page takes the new timeline.
+    player.seek(10);
+    expect(seeks).toEqual([{ chapter: 1, seconds: 6 }]);
+    expect(player.place()).toEqual({ chapter: 1, seconds: 6 });
+    // The new timeline keeps the position in seconds: now it is in the next chapter.
+    publish(timeline([4, 5, 4], [null, done(5), null]));
+    expect(player.position()).toBe(10);
+    expect(player.place()).toEqual({ chapter: 2, seconds: 1 });
+  });
+
+  test("the place is the start before a video is chosen", () => {
+    const { player } = setup();
+    expect(player.place()).toEqual({ chapter: 0, seconds: 0 });
+  });
+
   test("a seek moves the clock, tells the build, and shows that chapter once built", () => {
     const { player, publish, timeline, seeks, started, shown } = setup();
     player.choose("a", true);
     publish(timeline([2, 2, 2], [null, null, null]));
     player.seek(4.5);
-    expect(seeks).toEqual([4.5]);
+    expect(seeks).toEqual([{ chapter: 2, seconds: 0.5 }]);
     expect(player.tick()).toMatchObject({ now: 4.5, playback: "starting" });
     expect(shown.at(-1)).toBeNull();
     publish(timeline([2, 2, 2], [null, null, done(2)]));

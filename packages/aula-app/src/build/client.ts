@@ -7,7 +7,7 @@
 // and a cue sound that did not change is the same samples (the player loads only what changed). An error in the worker stops the app: the listener throws it to the
 // page's error handler (crash.ts), with its stack.
 
-import type { BuildLike, BuildWatcher, BuiltChapter, LottieAnimation, Video } from "@beff/aula-project";
+import type { BuildLike, BuildWatcher, BuiltChapter, LottieAnimation, Place, Video } from "@beff/aula-project";
 import type { Either } from "@beff/aula/errors";
 import type { Diagnostic } from "@beff/aula/text";
 
@@ -27,9 +27,9 @@ export interface BuildWorker {
 /** The build in the worker. */
 export interface BuildClient {
   build: BuildLike;
-  /** Files changed, with the player at video second `seconds`: the build makes its chapters
+  /** Files changed, with the player at `place` of its timeline: the build makes its chapters
    * again, from that chapter on. */
-  refresh(seconds: number): void;
+  refresh(place: Place): void;
   /** Stops the build after its request in progress, and drops the states of the current watch: the
    * viewer chose a video that the files do not have yet. */
   halt(): void;
@@ -159,12 +159,12 @@ export function buildClient(
         chapters = [];
         post({ kind: "watch", watch, name });
       },
-      seek: (name, seconds) => {
-        post({ kind: "seek", name, seconds });
+      seek: (name, place) => {
+        post({ kind: "seek", name, place });
       },
     },
-    refresh: (seconds) => {
-      post({ kind: "refresh", seconds });
+    refresh: (place) => {
+      post({ kind: "refresh", place });
     },
     halt: () => {
       watch++;

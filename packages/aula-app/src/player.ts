@@ -45,9 +45,16 @@
 import type { Capabilities } from "@beff/diy";
 import type { Diagnostic } from "@beff/aula/text";
 
-import type { BuildCapability, BuildState, BuiltChapter, LottieAnimation, TimelineChapter } from "@beff/aula-project";
+import type {
+  BuildCapability,
+  BuildState,
+  BuiltChapter,
+  LottieAnimation,
+  Place,
+  TimelineChapter,
+} from "@beff/aula-project";
 import type { AudioCapability, Sound, Voice } from "./capabilities.ts";
-import { chapterAt } from "./timeline.ts";
+import { chapterAt, placeAt } from "./timeline.ts";
 
 /** Seconds between scheduling and the first sample, so no cue starts late: the audio thread
  * takes the new sources before their time, also when the page's thread is a little late. */
@@ -148,6 +155,8 @@ export interface Player {
   chapter(start: number): void;
   /** The position now, in video seconds: 0 before a video is chosen. */
   position(): number;
+  /** The position now, as a place on the player's timeline: the build uses it as it is. */
+  place(): Place;
   /** Starts the sound clock: call it inside a click. A video that plays later, out of a click
    * (a zip that opens), then has its sound. */
   unlock(): void;
@@ -301,7 +310,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     const current = video;
     anchor = Math.min(Math.max(seconds, 0), current.duration);
     ended = false;
-    capabilities.build.seek(current.name, anchor);
+    capabilities.build.seek(current.name, placeAt(current.chapters, anchor));
     if (playing) wake();
     // A seek starts again: it waits for the buffer after the new position.
     silence();
@@ -414,6 +423,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     pause,
     seek,
     position,
+    place: () => placeAt(video?.chapters ?? [], position()),
     unlock: wake,
     chapter: (start) => {
       seek(start);

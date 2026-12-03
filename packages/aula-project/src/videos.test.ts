@@ -3,7 +3,7 @@ import type { ScriptCue } from "@beff/aula-narration";
 import { type Diagnostic, estimateNarration } from "@beff/aula/text";
 import { describe, expect, test } from "vitest";
 
-import type { BuildState, VoiceCapability } from "./video-types.ts";
+import type { BuildState, Place, VoiceCapability } from "./video-types.ts";
 import { localVideos, type WorkspaceCapability } from "./videos.ts";
 import type { LocalProject } from "./workspace.ts";
 
@@ -131,8 +131,8 @@ function setup(
       built.build.watch(name, { changed: (state) => states.set(name, state) });
     },
     /** The viewer seeks `name` to video second `at`. */
-    seek: (name: string, at: number): void => {
-      built.build.seek(name, at);
+    seek: (name: string, place: Place): void => {
+      built.build.seek(name, place);
     },
     /** The last state of `name`. */
     state: (name: string): BuildState => {
@@ -210,9 +210,8 @@ describe("the app's build", () => {
     hold("Title.");
     watch("demo");
     await settle();
-    // Chapter 3 has no drawing yet: its start is the estimate. Second 2.5 of it is in "B one.".
-    const start = state("demo").timeline[3]?.start ?? 0;
-    seek("demo", start + 2.5);
+    // Chapter 3 has no drawing yet. Second 2.5 of it is in "B one.".
+    seek("demo", { chapter: 3, seconds: 2.5 });
     release("Title.");
     await settle();
     // The request in progress ends and its result is kept. Then chapter 3 is timed and drawn, and
@@ -223,14 +222,36 @@ describe("the app's build", () => {
     expect(state("demo").building).toBe(false);
   });
 
+  test("a seek is a place on the page's timeline: the build uses it as it is, after its own timeline moved", async () => {
+    const { watch, seek, state, spoken, hold, release } = setup();
+    hold("Title.");
+    watch("demo");
+    await settle();
+    // The page has this timeline of estimates; the drawings of the chapters then change it.
+    const page = state("demo").timeline.map((c) => c.start);
+    hold("A one.");
+    release("Title.");
+    await settle();
+    const worker = state("demo").timeline.map((c) => c.start);
+    expect(worker[2]).not.toBe(page[2]);
+    expect(spoken).toEqual(["Title.", "One."]);
+    // Second 1 of chapter 2 on the page's timeline: its video second is in another chapter on
+    // the worker's.
+    seek("demo", { chapter: 2, seconds: 1 });
+    release("A one.");
+    await settle();
+    expect(spoken).toEqual(["Title.", "One.", "A one.", "Two.", "Three.", "B one.", "B two.", "A two."]);
+    expect(state("demo").building).toBe(false);
+  });
+
   test("a seek during a request: the next request is the cue at the new position", async () => {
     const { watch, seek, state, spoken, hold, release } = setup();
     hold("A one.");
     watch("demo");
     await settle();
     expect(spoken).toEqual(["Title.", "One."]);
-    // Chapter 1 is drawn: second 2 + 3.5 is in "A two.".
-    seek("demo", 5.5);
+    // Chapter 1 is drawn: its second 3.5 is in "A two.".
+    seek("demo", { chapter: 1, seconds: 3.5 });
     release("A one.");
     await settle();
     expect(spoken).toEqual(["Title.", "One.", "A one.", "A two.", "Two.", "Three.", "B one.", "B two."]);
@@ -261,7 +282,7 @@ describe("the app's build", () => {
     spoken.length = 0;
     timed.length = 0;
     pictures[2] = "edited";
-    built.refresh(0);
+    built.refresh({ chapter: 0, seconds: 0 });
     await settle();
     const after = state("demo");
     expect(after.building).toBe(false);
@@ -281,7 +302,7 @@ describe("the app's build", () => {
     spoken.length = 0;
     timed.length = 0;
     (script[1] ?? [])[2] = cue("A three.", "paragraph");
-    built.refresh(0);
+    built.refresh({ chapter: 0, seconds: 0 });
     await settle();
     const after = state("demo");
     expect(timed).toEqual(["A three."]);
@@ -301,7 +322,7 @@ describe("the app's build", () => {
     const before = state("demo").chapters;
     spoken.length = 0;
     timed.length = 0;
-    built.refresh(0);
+    built.refresh({ chapter: 0, seconds: 0 });
     await settle();
     const after = state("demo");
     expect(after.building).toBe(false);
@@ -314,14 +335,14 @@ describe("the app's build", () => {
     watch("demo");
     await settle();
     (script[1] ?? [])[2] = cue("A three.", "paragraph");
-    built.refresh(0);
+    built.refresh({ chapter: 0, seconds: 0 });
     await settle();
     // "A two." is gone: an edit back speaks it again.
     (script[1] ?? [])[2] = cue("A two.", "paragraph");
     spoken.length = 0;
     hold("A two.");
     // The video played to second 45, in chapter 2: the loop draws chapter 2 first.
-    built.refresh(45);
+    built.refresh({ chapter: 2, seconds: 37 });
     await settle();
     expect(spoken).toEqual([]);
     release("A two.");
@@ -338,7 +359,7 @@ describe("the app's build", () => {
     expect(rendered.map(([index]) => index)).toEqual([0, 1, 2]);
     rendered.length = 0;
     // The player is in chapter 3: its start is 48 s.
-    built.refresh(49);
+    built.refresh({ chapter: 3, seconds: 1 });
     release("Two.");
     await settle();
     expect(rendered.map(([index]) => index)).toEqual([3, 0, 1, 2]);
@@ -355,10 +376,10 @@ describe("the app's build", () => {
     // A watch of another video and a watch again: the kept projects.
     watch("other");
     watch("demo");
-    seek("demo", 3);
+    seek("demo", { chapter: 1, seconds: 1 });
     await settle();
     expect(loads.count).toBe(1);
-    built.refresh(0);
+    built.refresh({ chapter: 0, seconds: 0 });
     await settle();
     expect(loads.count).toBe(2);
     // After the edit, the next watch uses the load of the edit.

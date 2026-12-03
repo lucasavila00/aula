@@ -67,8 +67,8 @@ export function runApp(services: Services, files: FilesModule): void {
    * first, unless the viewer chose another video or opened other files during the download. */
   const build: BuildLike = {
     list: () => built.build.list(),
-    seek: (name, seconds) => {
-      built.build.seek(name, seconds);
+    seek: (name, place) => {
+      built.build.seek(name, place);
     },
     watch: (name, watcher) => {
       wanted = name;
@@ -153,7 +153,7 @@ export function runApp(services: Services, files: FilesModule): void {
     if (!now || watched.has(now)) return;
     watched.add(now);
     now.watch(() => {
-      if (current() === now) built.refresh(player.position());
+      if (current() === now) built.refresh(player.place());
     });
   };
   const open = async (bytes: Uint8Array, name: string): Promise<void> => {
