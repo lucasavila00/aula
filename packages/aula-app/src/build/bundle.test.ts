@@ -129,12 +129,96 @@ describe("resolvePackage", () => {
 });
 
 describe("projectModules", () => {
-  test("the index.ts of the folder, then the index.ts of each subfolder", async () => {
-    const folder = tree(
-      { "index.ts": "", "b/index.ts": "", "a/index.ts": "", "notes/notes.md": "", "a/c/index.ts": "" },
-      { "": ["notes", "b", "a"], a: ["c"] },
+  /** A workspace of project folders: `index.ts` in each folder of `projects`, and the subfolders
+   * of each folder, from the paths. */
+  const workspace = (projects: string[], others: string[] = []): Tree => {
+    const files = Object.fromEntries(projects.map((folder) => [`${folder}/index.ts`, ""]));
+    const folders: Record<string, string[]> = {};
+    for (const path of [...projects, ...others]) {
+      const parts = path.split("/");
+      parts.forEach((part, i) => {
+        const parent = parts.slice(0, i).join("/");
+        const list = (folders[parent] ??= []);
+        if (!list.includes(part)) list.push(part);
+      });
+    }
+    return tree(files, folders);
+  };
+  /** The modules of a workspace; a Left fails the test. */
+  const modules = async (t: Tree, root = "root"): Promise<string[]> => {
+    const out = await projectModules(t, root);
+    expect(out._tag).toBe("Right");
+    return out._tag === "Right" ? out.right.map((p) => p.module.slice(0, -"/index.ts".length)) : [];
+  };
+
+  test("the order prefix sorts by its number, then the name; no prefix comes last", async () => {
+    const t = workspace(["b", "20-c", "10-d", "9-e", "a", "010-a", "2-z", "02-y"]);
+    // Gaps are fine, 10- comes after 9-, and a tie of numbers goes by the name.
+    expect(await modules(t)).toEqual(["02-y", "2-z", "9-e", "010-a", "10-d", "20-c", "a", "b"]);
+  });
+
+  test("a workspace with no prefix keeps the order of the folder names", async () => {
+    expect(await modules(workspace(["c", "a", "B"]))).toEqual(["B", "a", "c"]);
+  });
+
+  test("the name has no prefix, and the section is the heading of its folder", async () => {
+    const t = workspace(
+      ["01-start-here", "02-basics/01-rows", "02-basics/02-moves", "03-rust-engine/01-scene-tree", "extras"],
+      ["04-empty/notes", "node_modules/kit", ".git/hooks"],
     );
-    expect(await projectModules(folder)).toEqual(["index.ts", "a/index.ts", "b/index.ts"]);
-    expect(await projectModules(tree({}))).toEqual([]);
+    expect(await projectModules(t, "course")).toEqual({
+      _tag: "Right",
+      right: [
+        { module: "01-start-here/index.ts", name: "start-here" },
+        { module: "02-basics/01-rows/index.ts", name: "rows", section: "Basics" },
+        { module: "02-basics/02-moves/index.ts", name: "moves", section: "Basics" },
+        { module: "03-rust-engine/01-scene-tree/index.ts", name: "scene-tree", section: "Rust engine" },
+        { module: "extras/index.ts", name: "extras" },
+      ],
+    });
+  });
+
+  test("a section is one level deep, and node_modules and dot folders are skipped", async () => {
+    const t = workspace(["a/b/c", "node_modules/kit", ".hidden", "s/.draft", "s/node_modules", "s/one"]);
+    expect(await modules(t)).toEqual(["s/one"]);
+  });
+
+  test("a root index.ts is the one project, named by the root without its prefix", async () => {
+    const t = tree({ "index.ts": "", "a/index.ts": "" }, { "": ["a"] });
+    expect(await projectModules(t, "01-from-request-to-video")).toEqual({
+      _tag: "Right",
+      right: [{ module: "index.ts", name: "from-request-to-video" }],
+    });
+    expect(await projectModules(tree({}), "empty")).toEqual({ _tag: "Right", right: [] });
+  });
+
+  test("two projects with one name are an error that names both folders", async () => {
+    const t = workspace(["01-rows", "basics/02-rows", "moves"]);
+    expect(await projectModules(t, "root")).toEqual({
+      _tag: "Left",
+      left: [
+        {
+          severity: "error",
+          message: "two projects have the name rows: 01-rows and basics/02-rows",
+          hint: "the name of a project is its folder name without the order prefix: rename one of the folders",
+          stack: [],
+          related: [],
+        },
+      ],
+    });
+  });
+
+  test("a project in a section finds its packages: node_modules of the root, and the workspace packages", async () => {
+    const t = tree(
+      {
+        "pnpm-workspace.yaml": "packages:\n  - packages/*\n",
+        "packages/kit/package.json": JSON.stringify({ name: "example-kit", exports: { ".": "./index.ts" } }),
+        "node_modules/lib/package.json": JSON.stringify({ name: "lib", module: "lib.js" }),
+      },
+      { packages: ["kit"] },
+    );
+    const importer = "02-basics/01-rows/index.ts";
+    expect(await resolvePackage(t, "example-kit", importer)).toBe("packages/kit/index.ts");
+    expect(await resolvePackage(t, "lib", importer)).toBe("node_modules/lib/lib.js");
   });
 });

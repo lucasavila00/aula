@@ -154,7 +154,7 @@ export default defineChapter({
           "packages/aula-narration/src/align.ts",
           "docs/agents/chapters.md",
           "docs/agents/web.md",
-          "projects/from-chapter-module-to-video/index.ts",
+          "projects/02-from-chapter-module-to-video/index.ts",
         ],
       }),
       say`The words become sound when the video plays. The narrator speaks the script on the person's computer, one paragraph at a time.`,

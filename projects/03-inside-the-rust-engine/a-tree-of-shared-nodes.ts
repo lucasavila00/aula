@@ -8,7 +8,7 @@ const CORE = "crates/aula-core/src/lib.rs";
 const MOBJECT = "crates/aula-core/src/mobject.rs";
 const TEXT = "crates/aula-core/src/text.rs";
 const ANIM = "crates/aula-core/src/anim.rs";
-const SIBLING = "projects/from-chapter-module-to-video/index.ts";
+const SIBLING = "projects/02-from-chapter-module-to-video/index.ts";
 
 /** The struct line of crates/aula-core/src/mobject.rs. */
 const MOB = "pub struct Mob(Rc<RefCell<Node>>);";
