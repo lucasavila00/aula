@@ -46,7 +46,11 @@ interface types {
   /// What a chapter writes: its part of the script and of the storyboard.
   record chapter-text {
     place: option<location>,
+    /// The heading as written: the cards and the script show it.
     heading: string,
+    /// The heading that the narrator speaks: `heading` with each `pronounce` word and each word
+    /// of the project lexicon in misaki's inline form `[word](/phonemes/)`.
+    heading-spoken: string,
     metaphor: string,
     paragraphs: list<paragraph-text>,
   }
@@ -540,8 +544,12 @@ interface engine {
     /// black. `play` and `wait` run from t = 0 at 15 frames a second. `trace` is the
     /// leaves of each frame.
     scene: static func() -> result<chapter, diagnostic>;
-    /// The chapter header: its heading and metaphor, before the body.
-    header: func(place: location, heading: string, metaphor: string) -> result<_, diagnostic>;
+    /// The chapter header: its heading and metaphor, before the body. The heading is the parts
+    /// of a `say` (a plain string is one part), with the rules of `say`: its problems are
+    /// problems of the chapter at `place`, and each word of the project lexicon is a
+    /// `pronounce` word. `place` is the line of the heading's `say`, or of `defineChapter` for a
+    /// plain string.
+    header: func(place: location, heading: list<say-part>, metaphor: string) -> result<_, diagnostic>;
     paragraph: func(place: location, notes: list<note>) -> result<_, diagnostic>;
     /// A say: its parts in order. A written word that is not one word, or a phoneme that is not
     /// in Kokoro's token table, is a problem of the chapter.
@@ -627,10 +635,13 @@ interface engine {
   /// narrator.
   record script-cue { text: string, words: list<string>, kind: cue-kind, place: option<string>, lead-in: f64, pause: f64, speed: f64 }
   /// The narration script, one list of cues for each chapter: the title card (the title), then
-  /// each chapter (its heading and paragraphs). The words of the title and of each heading have
-  /// each word of the project lexicon `lexicon` in misaki's inline form, as each `say` has (an
-  /// entry that `check-lexicon` refuses is left out).
-  narration-script: func(title: string, lexicon: list<lexicon-entry>, texts: list<chapter-text>) -> list<list<script-cue>>;
+  /// each chapter (its heading and paragraphs). The title is the parts of a `say` (a plain
+  /// string is one part). Its words have each `pronounce` word and each word of the project
+  /// lexicon `lexicon` in misaki's inline form, as each `say` has (an entry that
+  /// `check-lexicon` refuses is left out). A `pronounce` whose reading has no phonemes is spoken
+  /// as it is written (`check-title` gives the error). The words of each heading are the words
+  /// of the `heading-spoken` of its chapter text.
+  narration-script: func(title: list<say-part>, lexicon: list<lexicon-entry>, texts: list<chapter-text>) -> list<list<script-cue>>;
   /// What the narrator spoke for one cue: the samples of the speech, and the start of each word
   /// of the cue's `words` in seconds from the start of the speech, as many as the words (none
   /// for a clock with no word times: an estimate).
@@ -670,6 +681,9 @@ interface engine {
   /// not one word, a reading in words that is empty, and a reading in phonemes with a symbol
   /// that is not in Kokoro's token table or with no phonemes.
   check-lexicon: func(place: location, entries: list<lexicon-entry>) -> list<diagnostic>;
+  /// The problems of the `pronounce` words of the title, at `place` (the line of its `say`): the
+  /// problems that a `say` row with the same parts gives.
+  check-title: func(place: location, parts: list<say-part>) -> list<diagnostic>;
   /// The words of one narration text whose reading is not clear, in the order of the text:
   /// each use. `words` is the words of a script cue (`script-cue.words`). A word that
   /// `pronounce` or the project lexicon decides is never in the list. `aula check` gives a note

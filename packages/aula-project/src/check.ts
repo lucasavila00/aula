@@ -3,7 +3,7 @@
 // The clock of the narrator (`time`) is for `timeline` and
 // `preview`, which draw with no audio.
 
-import { checkChapter, checkLexicon, readChapter, type ProjectDefinition } from "@beff/aula";
+import { checkChapter, checkLexicon, checkTitle, readChapter, type ProjectDefinition } from "@beff/aula";
 import { chapterNames, type Host } from "@beff/aula/run";
 import { check as rules } from "@beff/aula/text";
 import type { ChapterText, Narration, ScriptCue } from "@beff/aula/text";
@@ -50,7 +50,7 @@ export interface Checked {
 
 /** The narration script takes a text for each chapter: a chapter that did not load counts as
  * empty, so each chapter keeps its index. */
-const EMPTY: ChapterText = { heading: "", metaphor: "", paragraphs: [] };
+const EMPTY: ChapterText = { heading: "", headingSpoken: "", metaphor: "", paragraphs: [] };
 
 /** `check` on one project: reads every chapter (its text and text problems) and runs the text
  * rules on each chapter that loaded. With no error in chapters `only` (all when null), it runs
@@ -82,9 +82,10 @@ export function checkProject(project: ProjectDefinition, host: Host, only: reado
     }
   }
   const byChapter = [...unloaded, ...[...own].toSorted(([a], [b]) => a - b)];
-  // The lexicon is the project's: its problems are in each check, once.
+  // The lexicon and the title are the project's: their problems are in each check, once.
   const reported = [
     ...checkLexicon(project, { host }),
+    ...checkTitle(project, { host }),
     ...byChapter.flatMap(([index, d]) => (inScope(index) ? d : [])),
   ];
   const elsewhere = byChapter.flatMap(([index, d]) => (inScope(index) ? [] : d));

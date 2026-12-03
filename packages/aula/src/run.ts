@@ -9,7 +9,7 @@
 // (the engine, the runner) are glue, never a chapter place. It also says if a file exists
 // (`exists`), for the paragraph checks.
 import type { ChapterDefinition, ChapterRun, ChapterSlot, ProjectDefinition, StackFrame } from "./engine.ts";
-import { checkRows, checkTitle, drawRows, drawTitle, readRows } from "./engine.ts";
+import { checkRows, checkTitleCard, drawRows, drawTitle, readRows } from "./engine.ts";
 import { card as defaultCard } from "./card.ts";
 import { theme as defaultTheme } from "./theme.ts";
 import { AulaError } from "./errors.ts";
@@ -286,7 +286,7 @@ export function checkChapter(
   const card = project.card ?? defaultCard;
   const theme = project.theme ?? defaultTheme;
   if (index === 0) {
-    return attempt("", host, () => checkTitle(project.title, theme, card, project.chapters.length));
+    return attempt("", host, () => checkTitleCard(project.title, theme, card, project.chapters.length));
   }
   const chapter = chapterOf(project, index);
   if (!("call" in chapter)) return { ok: false, diagnostics: [chapter] };
@@ -313,6 +313,21 @@ export function checkLexicon(
     }),
   );
   return [...shapes, ...engine.checkLexicon(location, lexiconEntries(project.lexicon))];
+}
+
+/** The problems of the `pronounce` words of the project title (``defineProject({ title: say`…` })``),
+ * at the line of its `say`: the problems that a `say` row with the same text gives (the written
+ * part is not one word, a phoneme is not in Kokoro's token table, the reading has no
+ * phonemes). `aula check` gives them once for the project. A plain string has none. */
+export function checkTitle(
+  project: Pick<ProjectDefinition, "titleParts" | "titleCall" | "call">,
+  options: ReadOptions = {},
+): Diagnostic[] {
+  const host = options.host ?? NODE;
+  const at = definedAt(project, host);
+  const frame = host.frames(project.titleCall).find((f) => f.file === at.file) ?? at;
+  const location = { file: host.name(frame.file) ?? frame.file, line: frame.line, col: frame.col };
+  return engine.checkTitle(location, [...project.titleParts]);
 }
 
 /** How aula draws a chapter against a narration. */

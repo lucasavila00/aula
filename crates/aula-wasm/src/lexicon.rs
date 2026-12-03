@@ -818,7 +818,7 @@ pub(crate) fn ambiguous(t: &str, before: Option<&str>) -> Option<String> {
 }
 
 use crate::bindings::aula::engine::types::Diagnostic;
-use crate::bindings::exports::aula::engine::engine::{LexiconEntry, Pronunciation};
+use crate::bindings::exports::aula::engine::engine::{LexiconEntry, Pronunciation, SayPart};
 
 /// The project lexicon (`defineProject({ lexicon })`, issue #483): each written word of the
 /// project and its phonemes. The narrator speaks a word of it as a `pronounce` word: the
@@ -940,6 +940,32 @@ pub(crate) fn reading_phonemes(reading: Pronunciation) -> Result<String, Diagnos
             .trim()
             .to_string(),
     })
+}
+
+/// The engine parts of the parts of a `say` (a row, the title or a heading). A reading in words
+/// becomes phonemes here, with the front end of the narrator ([`reading_phonemes`]). So the
+/// spoken text has one inline form for the written word, and the word times keep the written
+/// word as one word. Plain text is split at the words of the project lexicon: each is a
+/// `pronounce` word. A reading that the front end cannot read is the error.
+pub(crate) fn say_parts(
+    parts: Vec<SayPart>,
+    lexicon: &Project,
+) -> Result<Vec<aula_engine::SayPart>, Diagnostic> {
+    let mut out = Vec::new();
+    for part in parts {
+        let Some(reading) = part.reading else {
+            out.extend(lexicon.split(&part.text).into_iter().map(
+                |(text, phonemes)| match phonemes {
+                    Some(phonemes) => aula_engine::SayPart::Pronounce { written: text, phonemes },
+                    None => aula_engine::SayPart::Text(text),
+                },
+            ));
+            continue;
+        };
+        let phonemes = reading_phonemes(reading)?;
+        out.push(aula_engine::SayPart::Pronounce { written: part.text, phonemes });
+    }
+    Ok(out)
 }
 
 /// The project lexicon of `entries` and the problems of its entries, each a message and a

@@ -56,32 +56,35 @@ impl Line {
     }
 }
 
-/// Ends a heading that has no final mark with a period, as it is spoken.
-fn with_stop(text: &str) -> String {
-    let text = text.trim();
-    if text.ends_with(['.', '!', '?']) { text.to_string() } else { format!("{text}.") }
+/// A title or a heading as it is spoken: its written text and its spoken text, each ended with a
+/// period when the written text has no final mark.
+fn with_stop(text: &str, spoken: &str) -> (String, String) {
+    let (text, spoken) = (text.trim(), spoken.trim());
+    if text.ends_with(['.', '!', '?']) {
+        (text.to_string(), spoken.to_string())
+    } else {
+        (format!("{text}."), format!("{spoken}."))
+    }
 }
 
 /// The narration script of a project, one list of cues for each chapter: the title card (the
 /// title), then each chapter (its heading and the text of each paragraph).
 ///
-/// The title and the headings are plain strings: `reading` gives the spoken text of one (the
-/// written text with each word of the project lexicon in misaki's inline form, as the chapter
-/// does for each `say`). So the narrator reads a word in one way in all of the video.
-pub fn script(
-    title: &str,
-    texts: &[ChapterText],
-    reading: impl Fn(&str) -> String,
-) -> Vec<Vec<Line>> {
-    let card = |text: &str, kind, place| {
-        let text = with_stop(text);
-        let words = aula_engine::words(&reading(&text)).into_iter().map(str::to_string).collect();
+/// The title is its written text `title` and its spoken text `title_spoken`. A heading is the
+/// `heading` and the `heading_spoken` of its chapter text. The spoken text has each `pronounce`
+/// word and each word of the project lexicon in misaki's inline form, as each `say` has. So the
+/// narrator reads a word in one way in all of the video. The words of the cue are the words of
+/// the spoken text ([`aula_engine::words`]): spoken word i is written word i.
+pub fn script(title: &str, title_spoken: &str, texts: &[ChapterText]) -> Vec<Vec<Line>> {
+    let card = |text: &str, spoken: &str, kind, place| {
+        let (text, spoken) = with_stop(text, spoken);
+        let words = aula_engine::words(&spoken).into_iter().map(str::to_string).collect();
         Line::new(text, words, kind, place)
     };
-    let mut chapters = vec![vec![card(title, Kind::Title, None)]];
+    let mut chapters = vec![vec![card(title, title_spoken, Kind::Title, None)]];
     for t in texts {
         let place = |p: &Option<aula_engine::Place>| p.as_ref().map(ToString::to_string);
-        let mut lines = vec![card(&t.heading, Kind::Heading, place(&t.place))];
+        let mut lines = vec![card(&t.heading, &t.heading_spoken, Kind::Heading, place(&t.place))];
         for p in &t.paragraphs {
             lines.push(Line::new(p.text(), p.spoken_words(), Kind::Paragraph, place(&p.place)));
         }
@@ -185,10 +188,11 @@ mod tests {
         let text = ChapterText {
             place: Some(at.clone()),
             heading: "A line".into(),
+            heading_spoken: "A line".into(),
             metaphor: String::new(),
             paragraphs: vec![ParagraphText { place: Some(at), notes: vec![], says, moves: vec![] }],
         };
-        let chapters = script("Lines!", &[text], str::to_string);
+        let chapters = script("Lines!", "Lines!", &[text]);
         let texts: Vec<Vec<&str>> =
             chapters.iter().map(|c| c.iter().map(|l| l.text.as_str()).collect()).collect();
         assert_eq!(
@@ -256,11 +260,12 @@ mod tests {
         let text = ChapterText {
             place: Some(at.clone()),
             heading: "Files".into(),
+            heading_spoken: "[Files](/fˈIlz/)".into(),
             metaphor: String::new(),
             paragraphs: vec![ParagraphText { place: Some(at), notes: vec![], says, moves: vec![] }],
         };
-        // The title and the heading have the reading of the project lexicon.
-        let chapters = script("Sizes", &[text], |t| t.replace("Files", "[Files](/fˈIlz/)"));
+        // The heading has a reading (`pronounce` or the project lexicon).
+        let chapters = script("Sizes", "Sizes", &[text]);
         assert_eq!(chapters[0][0].words, ["Sizes."]);
         assert_eq!(chapters[1][0].text, "Files.");
         assert_eq!(chapters[1][0].words, ["[Files](/fˈIlz/)."]);
@@ -348,5 +353,23 @@ mod tests {
                 ("stop.", 8000)
             ]
         );
+    }
+
+    #[test]
+    fn a_title_with_a_pronounce_word_shows_the_written_word_and_ends_with_a_stop() {
+        let chapters = script("The GB story", "The [GB](/ɡɹˈAt bɹˈɪtᵊn/) story", &[]);
+        let title = &chapters[0][0];
+        assert_eq!(title.text, "The GB story.");
+        assert_eq!(title.words, ["The", "[GB](/ɡɹˈAt bɹˈɪtᵊn/)", "story."]);
+        // The word time of the pronounce word is on its written word: word i at second i.
+        let n = narration(
+            std::slice::from_ref(title),
+            &[Spoken { samples: 3000, starts: Some(vec![0.0, 1.0, 2.0]) }],
+            1000.0,
+        )
+        .unwrap();
+        let words: Vec<(&str, i64)> =
+            n.cues[0].words.iter().map(|w| (w.text.as_str(), w.start_frame)).collect();
+        assert_eq!(words, [("The", 800), ("GB", 1800), ("story.", 2800)]);
     }
 }

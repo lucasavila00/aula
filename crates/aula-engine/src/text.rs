@@ -41,6 +41,89 @@ pub enum SayPart {
     },
 }
 
+/// The texts of the parts of a `say` (a row, the title or a heading).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SayTexts {
+    /// The text as written: each part, with the written word of each `pronounce`.
+    pub text: String,
+    /// The text that the narrator speaks: `text` with each `pronounce` word in misaki's inline
+    /// form `[word](/phonemes/)`.
+    pub spoken: String,
+    /// The problems of the `pronounce` words: a message and a hint each.
+    pub problems: Vec<(String, &'static str)>,
+}
+
+/// The written text, the spoken text and the problems of `parts`. A row, the title and a
+/// heading use it, so a `say` has the same rules in each place. A `pronounce` word must be one
+/// word, with no letter or digit joined to it, and each symbol of its phonemes must be in
+/// Kokoro's token table.
+pub fn say_texts(parts: &[SayPart]) -> SayTexts {
+    let mut out = SayTexts::default();
+    for (i, part) in parts.iter().enumerate() {
+        match part {
+            SayPart::Text(t) => {
+                out.text.push_str(t);
+                out.spoken.push_str(t);
+            }
+            SayPart::Pronounce { written, phonemes } => {
+                let before = out.text.chars().last();
+                let after = match parts.get(i + 1) {
+                    Some(SayPart::Text(t)) => t.chars().next(),
+                    Some(SayPart::Pronounce { written, .. }) => written.chars().next(),
+                    None => None,
+                };
+                out.problems.extend(pronounce_problems(written, phonemes, before, after));
+                out.text.push_str(written);
+                out.spoken.push_str(&format!("[{written}](/{phonemes}/)"));
+            }
+        }
+    }
+    out
+}
+
+/// The problems of one `pronounce` word: `written` must be one word, with no letter or digit
+/// joined to it (`before` and `after` are the characters around it), and each symbol of
+/// `phonemes` must be in Kokoro's token table.
+fn pronounce_problems(
+    written: &str,
+    phonemes: &str,
+    before: Option<char>,
+    after: Option<char>,
+) -> Vec<(String, &'static str)> {
+    let mut out = Vec::new();
+    let joined = |c: Option<char>| c.is_some_and(|c| c.is_alphanumeric() || c == ']');
+    if written.is_empty()
+        || written.contains(|c: char| c.is_whitespace() || c == '[' || c == ']')
+        || joined(before)
+        || joined(after)
+    {
+        out.push((
+            format!("pronounce: the written part must be one word: {written:?}"),
+            "give one word with no space and no square bracket, and put a space or a mark between it and the words around it",
+        ));
+    }
+    let mut unknown = String::new();
+    for c in phonemes.chars().filter(|c| !PHONEMES.contains(*c)) {
+        if !unknown.contains(c) {
+            unknown.push(c);
+        }
+    }
+    if !unknown.is_empty() {
+        out.push((
+            format!(
+                "pronounce: the reading of {written:?} has symbols that are not in Kokoro's token table: {unknown:?}"
+            ),
+            "write the phonemes with misaki's symbols (`A` = eɪ, `I` = aɪ, `Q` = əʊ, `W` = aʊ, `Y` = ɔɪ), as `aula tokens` shows them, or give the reading as { say: \"…\" }",
+        ));
+    } else if phonemes.trim().is_empty() {
+        out.push((
+            format!("pronounce: the reading of {written:?} has no phonemes"),
+            "give the phonemes, or the words, that the narrator must say",
+        ));
+    }
+    out
+}
+
 /// The phonemes of Kokoro v1.0's token table (its `tokenizer.json`), without the pad `$`:
 /// the symbols that a reading can use. packages/aula-narration/src/vocab.ts has the same table.
 pub const PHONEMES: &str = ";:,.!?—…\"()“” \u{303}ʣʥʦʨᵝꭧAIOQSTWYᵊabcdefhijklmnopqrstuvwxyzɑɐɒæβɔɕçɖðʤəɚɛɜɟɡɥɨɪʝɯɰŋɳɲɴøɸθœɹɾɻʁɽʂʃʈʧʊʋʌɣɤχʎʒʔˈˌːʰʲ↓→↗↘ᵻ";
@@ -150,8 +233,11 @@ impl ParagraphText {
 pub struct ChapterText {
     /// Where its `chapter` call is.
     pub place: Option<Place>,
-    /// The `##` heading.
+    /// The `##` heading, as written: the cards and the script show it.
     pub heading: String,
+    /// The heading that the narrator speaks: `heading` with each `pronounce` word in misaki's
+    /// inline form `[word](/phonemes/)`.
+    pub heading_spoken: String,
     /// The one recurring picture of the chapter.
     pub metaphor: String,
     /// The paragraphs, in order.
@@ -211,6 +297,29 @@ mod tests {
     }
 
     #[test]
+    fn say_texts_keep_the_written_word_and_speak_the_reading() {
+        let parts = [
+            SayPart::Text("Why ".into()),
+            SayPart::Pronounce { written: "lead".into(), phonemes: "lˈɛd".into() },
+            SayPart::Text(" pipes failed".into()),
+        ];
+        let t = say_texts(&parts);
+        assert_eq!(t.text, "Why lead pipes failed");
+        assert_eq!(t.spoken, "Why [lead](/lˈɛd/) pipes failed");
+        assert!(t.problems.is_empty());
+        // Two words, and a symbol that is not in the token table.
+        let bad = [SayPart::Pronounce { written: "lead pipes".into(), phonemes: "l/d".into() }];
+        let problems: Vec<String> = say_texts(&bad).problems.into_iter().map(|p| p.0).collect();
+        assert_eq!(
+            problems,
+            [
+                "pronounce: the written part must be one word: \"lead pipes\"",
+                "pronounce: the reading of \"lead pipes\" has symbols that are not in Kokoro's token table: \"/\"",
+            ]
+        );
+    }
+
+    #[test]
     fn the_spoken_words_are_the_words_of_the_spoken_says() {
         let p = ParagraphText {
             says: vec![
@@ -243,6 +352,7 @@ mod tests {
         let text = ChapterText {
             place: Some(at()),
             heading: "A line".into(),
+            heading_spoken: "A line".into(),
             metaphor: String::new(),
             paragraphs: vec![
                 ParagraphText { says: vec![say("A line ends there.")], ..ParagraphText::default() },

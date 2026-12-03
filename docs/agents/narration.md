@@ -79,14 +79,33 @@ say`Here ${pronounce("sin", { say: "sine" })} is a function.`,
 say`The base class is ${pronounce("Mobject", { phonemes: "ˈɛm ˈɒbʤɪkt" })}.`,
 ```
 
-- The first argument is the written word. The screen, the word times, `aula script` and `aula timeline` show it.
+- The first argument is the written word. The word times, `aula script` and `aula timeline` show it. aula does not show the text of a `say` row on the screen: there are no subtitles, and only the narrator speaks it. The text of a `say` that is the title or a heading is on the screen: the title card, the chapter card and the docked heading show the written word.
 - The second argument is the reading, and the narrator speaks it. `{ say: "…" }` is plain text: the lexicon and misaki read it. `{ phonemes: "…" }` is phonemes with misaki's symbols (`A` = eɪ, `I` = aɪ, `Q` = əʊ, `W` = aʊ, `Y` = ɔɪ), as the lexicon and `aula tokens` write them.
 - The written part is one word: no space, no square bracket, and no letter or digit joined to it. A mark before or after it is correct (`(GB)`, `GB,`). Its word time covers all of the reading.
 - `aula check` gives an error when the written part is not one word, when a symbol of `phonemes` is not in Kokoro's token table, or when the reading has no phonemes. `pronounce` takes only `{ say }` or `{ phonemes }`, and a `say` takes no other `${…}`: the source still shows the words that the narrator speaks.
 
-Use `pronounce` only for a word whose reading changes with the context. It is only for a `say`: the title and the headings get their readings from the [project lexicon](#the-project-lexicon). A word that has one reading in the whole video goes in the [project lexicon](#the-project-lexicon). A word that is read badly in every video goes in the lexicon.
+Use `pronounce` only for a word whose reading changes with the context. `pronounce` goes in a `say`, and a `say` can be a row, the `title` of `defineProject` or the `heading` of `defineChapter` ([#499](https://github.com/lucasavila00/aula/issues/499)). A plain string is the usual form of a title and of a heading. Use a `say` there only when a word needs `pronounce`:
 
-How it works: a `say` keeps two texts. The written text is the text of the cue (`text` of a script cue): the screen, the word times and the script use it. The spoken text (`spoken` of a say) is the written text with each `pronounce` word in misaki's inline form, `[word](/phonemes/)`. A reading in words becomes phonemes when the chapter is read (the lexicon, then misaki, and only the symbols of the token table), so the spoken text has one inline form for the one written word. The lexicon does not change a word that has an inline form. The engine splits the spoken text of each `say` into words (`words` of `crates/aula-engine/src/text.rs`), and an inline form is a part of one word, also when its phonemes have spaces. These are the words of the script cue (`words`), and the narrator speaks them. So written word i and spoken word i are one pair, and `chapter-narration` puts start i on written word i.
+```ts
+import { defineChapter, defineProject, paragraph, pronounce, say } from "@beff/aula";
+
+const pipes = defineChapter({
+  heading: say`Why ${pronounce("lead", { say: "led" })} pipes failed`,
+  metaphor: "a pipe under a street",
+  rows: () => [paragraph(), say`The ${pronounce("lead", { say: "led" })} pipes are old.`],
+});
+
+export default defineProject({
+  title: say`The ${pronounce("GB", { say: "Great Britain" })} story`,
+  chapters: [pipes],
+});
+```
+
+The title card shows "The GB story", and the narrator says "The Great Britain story". The chapter card and the docked heading show "Why lead pipes failed", and the narrator says "Why led pipes failed". A `say` has the same rules in each place: one line, and no other `${…}` than `pronounce`. `aula check` gives the errors of a `pronounce` of the title or of a heading at the line of its `say`. A `show` or a `paragraph` is not a title or a heading: it does not compile, and it is an error when aula reads the project.
+
+A word that has one reading in the whole video goes in the [project lexicon](#the-project-lexicon). A word that is read badly in every video goes in the lexicon.
+
+How it works: a `say` keeps two texts. The written text is the text of the cue (`text` of a script cue): the word times and the script use it, and the cards show it for the title and a heading. The spoken text (`spoken` of a say) is the written text with each `pronounce` word in misaki's inline form, `[word](/phonemes/)`. A reading in words becomes phonemes when the chapter is read (the lexicon, then misaki, and only the symbols of the token table), so the spoken text has one inline form for the one written word. The lexicon does not change a word that has an inline form. The engine splits the spoken text of each `say` into words (`words` of `crates/aula-engine/src/text.rs`), and an inline form is a part of one word, also when its phonemes have spaces. These are the words of the script cue (`words`), and the narrator speaks them. So written word i and spoken word i are one pair, and `chapter-narration` puts start i on written word i. A heading has its two texts in the chapter text (`heading` and `headingSpoken`), made with the code of a `say` row (`header` of the engine). The title has its parts in the project (`titleParts`), and `narrationScript` makes its two texts. The words of the title cue and of a heading cue are the words of their spoken text. `checkTitle` of `@beff/aula` gives the problems of the title, and `aula check` calls it once for the project.
 
 Only `pronounce` and the project lexicon make the inline form. A `say` whose written text has the inline form (`[x](/y/)`) is an error of `aula check`: misaki would read `y` as phonemes and not say the text ([#492](https://github.com/lucasavila00/aula/issues/492)). Use `pronounce` to give a word a reading.
 
@@ -110,10 +129,10 @@ export default defineProject({
 });
 ```
 
-- **Where it applies.** Each word of every text that the narrator speaks: each `say` of every chapter, the title of the project and the heading of each chapter. The narrator speaks the reading. The screen, the word list and `aula script` show the written word. The written word keeps its word time, and its time covers all of the reading. The engine splits each `say` at the words of the lexicon (`Project::split` in `crates/aula-wasm/src/lexicon.rs`), and each one is spoken in misaki's inline form, `[word](/phonemes/)`, as a `pronounce` word is. The narration script (`narrationScript`) does the same for the title and for each heading, so the title card and the chapter cards show the written words.
+- **Where it applies.** Each word of every text that the narrator speaks: each `say` of every chapter, the title of the project and the heading of each chapter. The narrator speaks the reading. The word list and `aula script` show the written word, and so do the title card, the chapter cards and the docked heading. The written word keeps its word time, and its time covers all of the reading. The engine splits each `say` at the words of the lexicon (`Project::split` in `crates/aula-wasm/src/lexicon.rs`), and each one is spoken in misaki's inline form, `[word](/phonemes/)`, as a `pronounce` word is. A heading is split when the chapter is read, as a `say` row is, and the title when the narration script (`narrationScript`) is made.
 - **The match.** It is the match of aula's lexicon: the whole word, with marks around it (`(aula)`, `“aula”`) and a possessive (`aula's`). The case must be the same. One exception: a key that starts with a lowercase letter also matches the word with a capital first letter, for the start of a sentence (`aula` matches `Aula`). `Mobject` does not match `mobject` or `Mobjects`, and `GB` does not match `gb`.
-- **The order.** For each word, the first that has it gives the reading: `pronounce` in the `say`, then the project lexicon, then aula's lexicon (its words and its rules), then misaki's dictionaries, and then eSpeak NG. The title and the headings have the same order, without `pronounce`.
-- **Titles and headings.** The title and a heading are plain strings, and they take no `pronounce` ([#491](https://github.com/lucasavila00/aula/issues/491)). A word of a title or a heading that the narrator reads badly goes in the project lexicon. When the word must have another reading only there, write the title or the heading with other words.
+- **The order.** For each word, the first that has it gives the reading: `pronounce` in the `say`, then the project lexicon, then aula's lexicon (its words and its rules), then misaki's dictionaries, and then eSpeak NG. The title and the headings have the same order.
+- **Titles and headings.** A word of the title or of a heading that has one reading in all of the video goes in the project lexicon, as for a `say` row ([#491](https://github.com/lucasavila00/aula/issues/491)). When the word must have another reading only there, write the title or the heading as a `say` with `pronounce` (refer to [A reading that depends on the context](#a-reading-that-depends-on-the-context)).
 - **Kits.** A kit exports a `lexicon` object next to its `theme` (refer to [Kits](./kits.md#lexicon)). A project spreads it into its own. A key that comes later in the object replaces the earlier one, as in any JavaScript object.
 - **The same in each place.** The CLI and the browser (`aula web`, the Pages build) read the lexicon from the project module, so they give the same phonemes (`packages/dev-scripts/same-lexicon.test.ts`).
 - **Plain data only.** The lexicon has words, not patterns or functions. A word whose reading changes with the context (a version string such as `v1.2.3`) uses `pronounce`. A class of words that all projects read badly (a unit, a form of number) gets a rule in aula's lexicon.

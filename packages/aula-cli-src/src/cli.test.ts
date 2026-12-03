@@ -46,6 +46,7 @@ describe("aula CLI", () => {
     const chapter = (done: boolean[]): ChapterText => ({
       place: at,
       heading: "h",
+      headingSpoken: "h",
       metaphor: "m",
       paragraphs: [
         {
@@ -71,6 +72,7 @@ describe("aula CLI", () => {
     const text: ChapterText = {
       place: placeAt(10),
       heading: "h",
+      headingSpoken: "h",
       metaphor: "m",
       paragraphs: [95, 140, 210].map((line) => ({
         place: placeAt(line),

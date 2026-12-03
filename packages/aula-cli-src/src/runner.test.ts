@@ -41,6 +41,14 @@ test("a show before the first say of its paragraph names its line", async () => 
   await expect(rendered[7]).toMatchFileSnapshot("fixtures/errors/show-first.diagnostic.txt");
 });
 
+test("a bad pronounce in a heading names the line of the heading's say", async () => {
+  await expect(rendered[8]).toMatchFileSnapshot("fixtures/errors/bad-heading.diagnostic.txt");
+});
+
 test("a project module whose default export defineProject did not make names the module", async () => {
-  await expect(rendered[8]).toMatchFileSnapshot("fixtures/broken/diagnostic.txt");
+  await expect(rendered[9]).toMatchFileSnapshot("fixtures/broken/diagnostic.txt");
+});
+
+test("a bad pronounce in the title names the line of the title's say", async () => {
+  await expect(rendered[10]).toMatchFileSnapshot("fixtures/errors/bad-title.diagnostic.txt");
 });

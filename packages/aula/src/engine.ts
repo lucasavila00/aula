@@ -3522,8 +3522,9 @@ export interface Untimed {
 
 /** The fields of `defineChapter`: one chapter of a project. */
 export interface ChapterFields {
-  /** The `##` heading, spoken first. */
-  heading: string;
+  /** The `##` heading, spoken first: a plain string (the usual form), or a ``say`…` `` when a word
+   * needs `pronounce`. The cards show the written text, and the narrator speaks the reading. */
+  heading: string | SayRow;
   /** The one recurring picture that the chapter is built on. */
   metaphor: string;
   /** Makes the objects of the chapter and returns its rows in time order. aula calls it for
@@ -3532,7 +3533,13 @@ export interface ChapterFields {
 }
 
 /** What `defineChapter` returns. */
-export interface ChapterDefinition extends Readonly<ChapterFields> {
+export interface ChapterDefinition extends Readonly<Omit<ChapterFields, "heading">> {
+  /** The heading as written: the cards, the chapter names and `aula script` show it. */
+  readonly heading: string;
+  /** The parts of the heading's `say`: a plain string is one part with no reading. */
+  readonly headingParts: readonly SayPart[];
+  /** The call of the heading's `say` (its line), or the defineChapter call for a plain string. */
+  readonly headingCall: Error;
   /** The defineChapter call: its second frame is the chapter file (`definedAt` in
    * `@beff/aula/run`). */
   readonly call: Error;
@@ -3541,15 +3548,40 @@ export interface ChapterDefinition extends Readonly<ChapterFields> {
 /** `export default defineChapter({ heading, metaphor, rows: () => [ … ] })`: one chapter.
  * Makes no engine call. */
 export function defineChapter(fields: ChapterFields): ChapterDefinition {
-  return { ...fields, call: new Error("defineChapter") };
+  const call = new Error("defineChapter");
+  const heading = spokenField("defineChapter", "heading", fields.heading, call);
+  return { ...fields, heading: heading.text, headingParts: heading.parts, headingCall: heading.call, call };
+}
+
+/** The written text, the parts and the call of a `title` or a `heading` (`field`): a plain
+ * string (one part with no reading, at `call`), or a `say` (its parts, at its own call). Any
+ * other value is a fault. */
+function spokenField(
+  name: string,
+  field: string,
+  value: unknown,
+  call: Error,
+): { text: string; parts: readonly SayPart[]; call: Error } {
+  if (typeof value === "string") return { text: value, parts: [{ text: value }], call };
+  if (!isSay(value)) {
+    fault(
+      `${name}: the ${field} must be a string or a say`,
+      `${field}: "text" or ${field}: say\`text \${pronounce("word", { say: "words" })}\``,
+    );
+  }
+  const data = value[ROW];
+  const parts = data.kind === "say" ? data.parts : [];
+  return { text: parts.map((p) => p.text).join(""), parts, call: data.call };
 }
 
 const PROJECT = Symbol("aula.project");
 
 /** The fields of `defineProject`: one project. */
 export interface ProjectFields {
-  /** The project title: the title card (chapter 0). The name of the project is its folder name. */
-  title: string;
+  /** The project title: the title card (chapter 0). The name of the project is its folder name.
+   * A plain string (the usual form), or a ``say`…` `` when a word needs `pronounce`. The title card
+   * shows the written text, and the narrator speaks the reading. */
+  title: string | SayRow;
   /** The storyboard header: recurring objects, symbols and colour rules. */
   storyboard?: string;
   /** The colours and text sizes of the chrome (title card, chapter cards, docked heading) and
@@ -3570,7 +3602,13 @@ export interface ProjectFields {
 }
 
 /** What `defineProject` returns. */
-export interface ProjectDefinition extends Required<Omit<ProjectFields, "card" | "theme">> {
+export interface ProjectDefinition extends Required<Omit<ProjectFields, "card" | "theme" | "title">> {
+  /** The title as written: the title card, the list of videos and `aula script` show it. */
+  readonly title: string;
+  /** The parts of the title's `say`: a plain string is one part with no reading. */
+  readonly titleParts: readonly SayPart[];
+  /** The call of the title's `say` (its line), or the defineProject call for a plain string. */
+  readonly titleCall: Error;
   /** The theme that the project gives, if any. */
   readonly theme?: Theme;
   /** The card that the project gives, if any. */
@@ -3584,7 +3622,18 @@ export interface ProjectDefinition extends Required<Omit<ProjectFields, "card" |
 /** `export default defineProject({ title, storyboard, theme, lexicon, chapters })`: one project,
  * in the `index.ts` of its folder. Makes no engine call. */
 export function defineProject(fields: ProjectFields): ProjectDefinition {
-  return { [PROJECT]: true, storyboard: "", lexicon: {}, ...fields, call: new Error("defineProject") };
+  const call = new Error("defineProject");
+  const title = spokenField("defineProject", "title", fields.title, call);
+  return {
+    [PROJECT]: true,
+    storyboard: "",
+    lexicon: {},
+    ...fields,
+    title: title.text,
+    titleParts: title.parts,
+    titleCall: title.call,
+    call,
+  };
 }
 
 /** True for a value that defineProject made. */
@@ -3619,7 +3668,8 @@ const PRONOUNCE = Symbol("aula.pronounce");
  * phonemes of Kokoro's token table (misaki's symbols, as `aula tokens` shows them). */
 export type Reading = { readonly say: string } | { readonly phonemes: string };
 
-/** What `pronounce` returns: one written word and its reading. Only a `say` takes it. */
+/** What `pronounce` returns: one written word and its reading. Only a `say` takes it: a `say` row,
+ * or a `say` that is the `title` of `defineProject` or the `heading` of `defineChapter`. */
 export interface Pronounce {
   readonly [PRONOUNCE]: true;
   readonly written: string;
@@ -3629,7 +3679,8 @@ export interface Pronounce {
 /** ``say`The file is 4 ${pronounce("GB", { say: "gigabytes" })}.` ``: one word that the
  * screen, the word times and `aula script` show as `written`, and that the narrator reads as
  * `reading`. The written part is one word, and its word time covers all of the reading. Use it
- * only for a word whose reading changes with the context. `aula check` gives an error when the
+ * only for a word whose reading changes with the context. It goes in a `say`: a row, the
+ * `title` of `defineProject` or the `heading` of `defineChapter`. `aula check` gives an error when the
  * written part is not one word, or when a phoneme is not in Kokoro's token table. */
 export function pronounce(written: string, reading: Reading): Pronounce {
   const usage = 'pronounce("word", { say: "words" }) or pronounce("word", { phonemes: "fˈQnimz" })';
@@ -3691,11 +3742,27 @@ export function tagText(name: string, strings: TemplateStringsArray, ...values: 
     .join("");
 }
 
+const SAY = Symbol("aula.say");
+
+/** What ``say`…` `` returns: a row of the narration, or the `title` of `defineProject` or the
+ * `heading` of `defineChapter`. */
+export interface SayRow extends Row {
+  readonly [SAY]: true;
+}
+
+/** True for a value that `say` made. */
+function isSay(v: unknown): v is SayRow {
+  return typeof v === "object" && v !== null && SAY in v;
+}
+
 /** ``say`text` ``: the next words of the narration. A `${…}` can only be
- * `pronounce(written, reading)`: ``say`The file is 4 ${pronounce("GB", { say: "gigabytes" })}.` ``. */
-export function say(strings: TemplateStringsArray, ...words: readonly Pronounce[]): Row {
+ * `pronounce(written, reading)`: ``say`The file is 4 ${pronounce("GB", { say: "gigabytes" })}.` ``.
+ * The written text is on the screen where aula shows the text (the cards, for a title or a
+ * heading), in the word times and in `aula script`, and the narrator speaks the reading. A
+ * `say` is a row, the `title` of `defineProject` or the `heading` of `defineChapter`. */
+export function say(strings: TemplateStringsArray, ...words: readonly Pronounce[]): SayRow {
   const parts = tagParts("say", strings, words);
-  return row("say", (call) => ({ kind: "say", call, parts }));
+  return { ...row("say", (call) => ({ kind: "say", call, parts })), [SAY]: true };
 }
 
 /** ``show`note``timing` ``: a move. The note says what changes on screen. The timing, a
@@ -3973,7 +4040,7 @@ function write(
   card?: () => void,
 ): void {
   handle.lexicon([...slot.lexicon]);
-  handle.header(placeIn(chapter.call, slot), chapter.heading, chapter.metaphor);
+  handle.header(placeIn(chapter.headingCall, slot), [...chapter.headingParts], chapter.metaphor);
   card?.();
   for (const r of rows) {
     const at = placeIn(r.call, slot);
@@ -4115,7 +4182,7 @@ export function checkRows(
 }
 
 /** Checks chapter 0: the card of the project `title`, with no clock. */
-export function checkTitle(title: string, theme: Theme, card: Card, count: number): { diagnostics: Diagnostic[] } {
+export function checkTitleCard(title: string, theme: Theme, card: Card, count: number): { diagnostics: Diagnostic[] } {
   freshSeed();
   const handle = engine.Chapter.orderPass(0, count + 1);
   const slot: ChapterSlot = { number: 0, count, source: "", file: "", frames: () => [], lexicon: [] };
