@@ -1,6 +1,8 @@
-// The project lexicon (#483) gives the same phonemes in the CLI and in the browser. Both read
-// the lexicon from the project module (`defineProject({ lexicon })`), and the engine puts each
-// word of it in the spoken text of the script: in each `say`, in the title and in each heading (#491). This test loads one example as each one does:
+// The project lexicon (#483) and `pronounce` give the same phonemes in the CLI and in the browser.
+// Both read the lexicon from the project module (`defineProject({ lexicon })`), and the engine puts
+// each word of it in the spoken text of the script: in each `say`, in the title and in each
+// heading (#491). The title and the heading of the example are a `say` with `pronounce` (#499).
+// This test loads one example as each one does:
 // - the CLI: `loadProject` (Node's `import()`) and `checkProject`;
 // - the browser (`aula web`, the Pages build): `loadProjects` with the esbuild bundles of the app,
 //   then the project's `script`.
@@ -81,7 +83,7 @@ async function browser(): Promise<string[][]> {
   }
 }
 
-test("the CLI and the browser give the same phonemes for the words of the project lexicon", async () => {
+test("the CLI and the browser give the same phonemes for the project lexicon and pronounce", async () => {
   const [inNode, inBrowser] = [await cli(), await browser()];
   expect(inBrowser).toEqual(inNode);
   const paragraphs = inNode[1]?.slice(1) ?? [];
@@ -89,8 +91,10 @@ test("the CLI and the browser give the same phonemes for the words of the projec
   expect(paragraphs.join(" ")).toContain("[aula](/ˈWlə/)");
   expect(paragraphs.join(" ")).toContain(`[Mobject](/${phonemize("M object")}/)`);
   expect(paragraphs.join(" ")).toContain(`[GB](/${phonemize("gigabytes")}/)`);
-  // The title and the heading are spoken with the lexicon too (#491).
-  expect(inNode[0]).toEqual(["The lexicon of [aula](/ˈWlə/)."]);
-  expect(inNode[1]?.[0]).toBe(`One reading of a [Mobject](/${phonemize("M object")}/).`);
+  // The title and the heading are spoken with the lexicon too (#491), and with their pronounce
+  // words (#499).
+  const red = `[read](/${phonemize("red")}/)`;
+  expect(inNode[0]).toEqual([`The lexicon of [aula](/ˈWlə/), ${red} aloud.`]);
+  expect(inNode[1]?.[0]).toBe(`How a [Mobject](/${phonemize("M object")}/) is ${red}.`);
   expect(inBrowser.flat().map((t) => phonemize(t))).toEqual(inNode.flat().map((t) => phonemize(t)));
 });

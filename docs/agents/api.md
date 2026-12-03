@@ -429,7 +429,7 @@ The `index.ts` of a project folder has `export default defineProject({ … })` (
 
 | Field | What it gives |
 | --- | --- |
-| `title` | The title card (chapter 0). |
+| `title` | The title card (chapter 0): a plain string (the usual form), or a ``say`…` `` when a word needs `pronounce`. The title card shows the written text, and the narrator speaks the reading. Refer to [Narration](./narration.md#a-reading-that-depends-on-the-context). |
 | `storyboard` | The storyboard header: recurring objects, symbols and colour rules. Optional. |
 | `theme` | The colours and text sizes of the chrome. The default is `m.theme`. Refer to [Kits](./kits.md#themes). |
 | `card` | The chapter card and the docked heading. The default is `m.card`. Refer to [Kits](./kits.md#replace-the-card). |
@@ -445,7 +445,16 @@ export default defineProject({
 });
 ```
 
-`phonemize(text, lexicon)` of `@beff/aula/text` gives the phonemes of a text with a lexicon, to test a reading before the narration. `checkLexicon(project)` of `@beff/aula` gives the problems of the lexicon, as `aula check` does.
+A word of the title whose reading changes with the context takes `pronounce` in a `say`. The title card shows "The GB story", and the narrator says "The Great Britain story":
+
+```ts
+export default defineProject({
+  title: say`The ${pronounce("GB", { say: "Great Britain" })} story`,
+  chapters,
+});
+```
+
+`phonemize(text, lexicon)` of `@beff/aula/text` gives the phonemes of a text with a lexicon, to test a reading before the narration. `checkLexicon(project)` of `@beff/aula` gives the problems of the lexicon, and `checkTitle(project)` the problems of the `pronounce` words of the title, as `aula check` does.
 
 ## What `m` has
 

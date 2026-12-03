@@ -298,7 +298,7 @@ export const lexicon: Lexicon = {
 };
 ```
 
-The match is the whole word in the same case, so a plural (`Mobjects`) is a key of its own. Put only words that have one reading in each project of the kit. A word whose reading changes with the context uses `pronounce` in the `say`.
+The match is the whole word in the same case, so a plural (`Mobjects`) is a key of its own. Put only words that have one reading in each project of the kit. A word whose reading changes with the context uses `pronounce` in a `say`: a `say` row, or a title or a heading that is a `say`.
 
 ## Replace the card
 
@@ -323,7 +323,7 @@ export default defineProject({ title, theme, card, chapters: [chapter] });
 
 The `Heading` has:
 
-- `title`: the heading of the chapter, or the project title on the title card (chapter 0).
+- `title`: the heading of the chapter, or the project title on the title card (chapter 0), as written: a `pronounce` word of a title or a heading is its written word, and only the narrator speaks the reading.
 - `chapter`: the number of the chapter, from 1, or 0 for the title card. `count`: the number of chapters.
 - `theme`: the `theme` of the project.
 - `start` and `end`: the seconds where the speech of the heading starts and ends.
