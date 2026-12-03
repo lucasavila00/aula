@@ -178,7 +178,6 @@ pub(crate) fn narration(x: Narration) -> n::Narration {
                     .into_iter()
                     .map(|w| n::Word {
                         text: w.text,
-                        char: w.char as usize,
                         start_frame: w.start_frame.into(),
                     })
                     .collect(),
@@ -206,7 +205,6 @@ pub(crate) fn narration_record(x: n::Narration) -> Narration {
                     .into_iter()
                     .map(|w| NarrationWord {
                         text: w.text,
-                        char: w.char as u32,
                         start_frame: frame(w.start_frame),
                     })
                     .collect(),

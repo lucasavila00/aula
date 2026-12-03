@@ -14,8 +14,8 @@ use aula_engine::{ChapterText, Diagnostic, Narration, Place};
 pub struct ParagraphFrames {
     /// The frame of the paragraph's cue start (its lead-in included).
     pub start: i64,
-    /// The frame where each move starts, in order: the frame nearest to the word that holds
-    /// the move's first character or follows it.
+    /// The frame where each move starts, in order: the frame nearest to the first word of
+    /// the say that it follows.
     pub moves: Vec<i64>,
 }
 
@@ -28,7 +28,7 @@ pub fn move_frames(narration: &Narration, text: &ChapterText) -> Vec<ParagraphFr
         .enumerate()
         .map_while(|(n, p)| {
             let cue = narration.cues.get(n + 1)?;
-            let moves = p.moves.iter().map(|m| at(sample_at(cue, p.move_start(m))));
+            let moves = p.moves.iter().map(|m| at(sample_at(cue, p.first_word(m.say))));
             Some(ParagraphFrames { start: at(cue.start_frame), moves: moves.collect() })
         })
         .collect()
@@ -43,7 +43,7 @@ pub fn timeline(narration: &Narration, text: &ChapterText) -> Vec<String> {
     let mut out = vec![format!("{} ({:.1} s)  {file}", text.heading, narration.seconds())];
     for (n, p) in text.paragraphs.iter().enumerate() {
         let Some(cue) = narration.cues.get(n + 1) else { break };
-        let at = |char: usize| seconds(sample_at(cue, char));
+        let at = |word: usize| seconds(sample_at(cue, word));
         let line = p.place.as_ref().map_or(0, |p| p.line);
         out.push(format!("{line:>5} {:6.1}s paragraph", seconds(cue.speech_start_frame)));
         for (key, values) in &p.notes {
@@ -53,7 +53,7 @@ pub fn timeline(narration: &Narration, text: &ChapterText) -> Vec<String> {
             out.push(format!(
                 "{:>5} {:6.1}s   say  {}",
                 say.place.line,
-                at(p.say_start(k)),
+                at(p.first_word(k)),
                 say.text
             ));
             for m in p.moves.iter().filter(|m| m.say == k) {
@@ -61,7 +61,7 @@ pub fn timeline(narration: &Narration, text: &ChapterText) -> Vec<String> {
                 out.push(format!(
                     "{:>5} {:6.1}s   {state} {} ({})",
                     m.place.line,
-                    at(p.say_start(k)),
+                    at(p.first_word(k)),
                     m.note,
                     m.timing
                 ));
@@ -164,6 +164,29 @@ mod tests {
         let problems = check(&text);
         let messages: Vec<&str> = problems.iter().map(|p| p.message.as_str()).collect();
         assert_eq!(messages, ["the paragraph has no move"]);
+    }
+
+    #[test]
+    fn a_move_after_an_emoji_starts_on_the_first_word_of_its_say() {
+        use crate::narration::{Spoken, narration, script};
+        let text = chapter(vec![paragraph(&["🙂 𝑥 is here.", "Then it grows."], &[(1, "x")])]);
+        let lines = &script("T", std::slice::from_ref(&text))[1];
+        // Word i starts at second i.
+        let spoken: Vec<Spoken> = lines
+            .iter()
+            .map(|l| Spoken {
+                samples: 10_000,
+                starts: Some((0..l.words.len()).map(|i| i as f64).collect()),
+            })
+            .collect();
+        let n = narration(lines, &spoken, 1000.0).unwrap();
+        let start = n.cues[1].speech_start_frame;
+        // "Then" is word 4: 4 s after the start of the speech.
+        let frames = move_frames(&n, &text);
+        assert_eq!(frames[0].moves, [frame_at(start + 4000, 1000.0, FPS)]);
+        let lines = timeline(&n, &text);
+        let seconds = frame_at(start + 4000, 1000.0, FPS) as f64 / FPS;
+        assert!(lines[3].contains(&format!("{seconds:6.1}s   say  Then it grows.")), "{lines:?}");
     }
 
     #[test]

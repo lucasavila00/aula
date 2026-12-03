@@ -966,6 +966,9 @@ impl Guest for Component {
     ) -> bindings::exports::aula::engine::engine::Narration {
         text::estimate_narration(cues)
     }
+    fn words(text: String) -> Vec<String> {
+        text::words(&text)
+    }
     fn paragraph_at(t: bindings::aula::engine::types::ChapterText, line: u32) -> Option<u32> {
         convert::chapter_text(t).paragraph_at(line).map(|i| i as u32)
     }

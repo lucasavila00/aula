@@ -25,7 +25,7 @@ pub(crate) fn script_markdown(title: String, t: Vec<ChapterText>) -> String {
 fn line(c: ScriptCue) -> narration::Line {
     narration::Line {
         text: c.text,
-        spoken: c.spoken,
+        words: c.words,
         kind: match c.kind {
             CueKind::Title => narration::Kind::Title,
             CueKind::Heading => narration::Kind::Heading,
@@ -47,7 +47,7 @@ pub(crate) fn narration_script(title: String, t: Vec<ChapterText>) -> Vec<Vec<Sc
                 .into_iter()
                 .map(|line| ScriptCue {
                     text: line.text,
-                    spoken: line.spoken,
+                    words: line.words,
                     kind: match line.kind {
                         narration::Kind::Title => CueKind::Title,
                         narration::Kind::Heading => CueKind::Heading,
@@ -75,20 +75,11 @@ pub(crate) fn chapter_narration(
     let lines: Vec<narration::Line> = cues.into_iter().map(line).collect();
     let spoken: Vec<narration::Spoken> = spoken
         .into_iter()
-        .map(|s| narration::Spoken {
-            samples: s.samples.into(),
-            words: s
-                .words
-                .into_iter()
-                .map(|w| narration::SpokenWord {
-                    text: w.text,
-                    char: w.char as usize,
-                    start: w.start,
-                })
-                .collect(),
-        })
+        .map(|s| narration::Spoken { samples: s.samples.into(), starts: s.starts })
         .collect();
-    Ok(narration_record(narration::narration(&lines, &spoken, sample_rate)))
+    narration::narration(&lines, &spoken, sample_rate)
+        .map(narration_record)
+        .map_err(|message| err(message, None))
 }
 
 pub(crate) fn check(t: ChapterText) -> Vec<Diagnostic> {
@@ -114,6 +105,11 @@ pub(crate) fn move_frames(n: Narration, t: ChapterText) -> Vec<ParagraphFrames> 
 pub(crate) fn estimate_narration(cues: Vec<ScriptCue>) -> Narration {
     let lines: Vec<narration::Line> = cues.into_iter().map(line).collect();
     narration_record(narration::estimate(&lines))
+}
+
+/// The words of a narration text (`aula_engine::words`).
+pub(crate) fn words(text: &str) -> Vec<String> {
+    aula_engine::words(text).into_iter().map(str::to_string).collect()
 }
 
 /// eSpeak NG: the component that engine-build.ts plugs into the engine.

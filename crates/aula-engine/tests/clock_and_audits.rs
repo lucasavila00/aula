@@ -27,6 +27,11 @@ macro_rules! here {
 /// The narration of chapter 1 at 24 kHz: a heading cue (2 s) and one paragraph cue with word
 /// timings, 10 s in all.
 fn meta() -> Narration {
+    meta_of("A line ends there. It then restarts.")
+}
+
+/// [`meta`] with the paragraph cue `text`: its 7 words start at the same samples.
+fn meta_of(text: &str) -> Narration {
     let cue = |text: &str, start_frame, speech_start_frame, end_frame, words| Cue {
         text: text.into(),
         start_frame,
@@ -34,23 +39,18 @@ fn meta() -> Narration {
         end_frame,
         words,
     };
-    let words = [
-        ("A", 0, 52000),
-        ("line", 2, 62000),
-        ("ends", 7, 82000),
-        ("there", 12, 102000),
-        ("It", 19, 142000),
-        ("then", 22, 152000),
-        ("restarts", 27, 172000),
-    ]
-    .map(|(text, char, start_frame)| Word { text: text.into(), char, start_frame })
-    .to_vec();
+    let starts = [52000, 62000, 82000, 102000, 142000, 152000, 172000];
+    let words = aula_engine::words(text)
+        .into_iter()
+        .zip(starts)
+        .map(|(text, start_frame)| Word { text: text.into(), start_frame })
+        .collect();
     Narration {
         sample_rate: 24000.0,
         end_frame: 240000,
         cues: vec![
             cue("A heading.", 0, 2000, 42000, vec![]),
-            cue("A line ends there. It then restarts.", 48000, 52000, 232000, words),
+            cue(text, 48000, 52000, 232000, words),
         ],
     }
 }
@@ -161,6 +161,50 @@ fn code_below_a_say_starts_on_its_first_word() {
     });
     // "It" at sample 142000 is frame round(88.75) = 89.
     assert!((start.get() - 89.0 / 15.0).abs() < 1e-9, "{}", start.get());
+}
+
+#[test]
+fn a_move_after_an_emoji_and_a_maths_letter_starts_on_its_word() {
+    // 🙂 and 𝑥 are one character each, and two UTF-16 units each (#488).
+    let start = std::cell::Cell::new(0.0);
+    let options = Options { lint: true };
+    let narration = meta_of("🙂 𝑥 ends there. It then restarts.");
+    let mut s = Chapter::new(&narration, 1, 2, BLACK, options, None);
+    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet" });
+    s.paragraph(&here!(), vec![]).unwrap();
+    s.say(&here!(), "🙂 𝑥 ends there.").unwrap();
+    s.say(&here!(), "It then restarts.").unwrap();
+    start.set(s.time());
+    s.show(&here!(), "the second line appears", Some("25%")).unwrap();
+    s.finish().unwrap();
+    // On "It" (word 4), at sample 142000: frame 89.
+    assert!((start.get() - 89.0 / 15.0).abs() < 1e-9, "{}", start.get());
+}
+
+#[test]
+fn a_say_with_misakis_inline_form_is_an_error() {
+    let problems = |says: &[&str]| -> Vec<(String, Option<String>)> {
+        let s = &mut Chapter::text_pass(1, 2);
+        s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet" });
+        s.paragraph(&here!(), vec![]).unwrap();
+        for say in says {
+            s.say(&here!(), say).unwrap();
+        }
+        s.problems().iter().map(|d| (d.message.clone(), d.hint.clone())).collect()
+    };
+    let error = (
+        "say: the text has misaki's inline form `[…](/…/)`, and the narrator would read it as phonemes"
+            .to_string(),
+        Some(
+            r#"to give a word a reading, use pronounce: ${pronounce("word", { phonemes: "…" })} or ${pronounce("word", { say: "…" })}"#
+                .to_string(),
+        ),
+    );
+    assert_eq!(problems(&["The [x](/y/) is here."]), [error.clone()]);
+    // Also when it starts in the say before: one error, at the say that ends it.
+    assert_eq!(problems(&["A [x](/y", "z/) b."]), [error]);
+    // Square brackets and links that are not the inline form are text.
+    assert!(problems(&["A [x] (y) is [z](https://a.b)."]).is_empty());
 }
 
 #[test]
@@ -352,7 +396,19 @@ fn a_pronounce_word_is_written_on_the_screen_and_spoken_in_the_inline_form() {
     s.say_parts(&here!(), &[text("("), word("sin", "sˈIn"), text("'s)")]).unwrap();
     s.say(&here!(), "Plain text.").unwrap();
     let p = &s.text().paragraphs[0];
-    assert_eq!(p.spoken(), "The file is 4 [GB](/ɡˈɪɡə bˌIts/). ([sin](/sˈIn/)'s) Plain text.");
+    assert_eq!(
+        p.spoken_words(),
+        [
+            "The",
+            "file",
+            "is",
+            "4",
+            "[GB](/ɡˈɪɡə bˌIts/).",
+            "([sin](/sˈIn/)'s)",
+            "Plain",
+            "text."
+        ]
+    );
     assert_eq!(p.text(), "The file is 4 GB. (sin's) Plain text.");
     assert!(s.problems().is_empty(), "{:?}", s.problems());
 }

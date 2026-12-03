@@ -60,36 +60,38 @@ pub fn has_inline_form(word: &str) -> bool {
     word.char_indices().any(|(i, _)| inline_len(&word[i..]).is_some())
 }
 
-/// The words of a narration text, each with its character index: its runs with no space.
-/// misaki's inline form (`[word](/phonemes/)`) is a part of one word, also when its phonemes
-/// have spaces. So a `pronounce` word is one word of the written text and one word of the
-/// spoken text. `tokens` of packages/aula-narration/src/align.ts has the same rule.
-pub fn words(text: &str) -> Vec<(usize, &str)> {
+/// The words of a narration text: its runs with no space. misaki's inline form
+/// (`[word](/phonemes/)`) is a part of one word, also when its phonemes have spaces. So a
+/// `pronounce` word is one word of the written text and one word of the spoken text. It is the
+/// only word splitter: the engine gives the narrator these words, and the narrator gives the
+/// start of each one.
+pub fn words(text: &str) -> Vec<&str> {
+    word_spans(text).into_iter().map(|(_, w)| w).collect()
+}
+
+/// The words of `text` (as [`words`]), each with the byte where it starts.
+pub(crate) fn word_spans(text: &str) -> Vec<(usize, &str)> {
     let mut out = Vec::new();
-    // The start of the word (byte, char), if one is open.
-    let mut open: Option<(usize, usize)> = None;
-    let mut chars = 0;
+    // The byte where the open word starts, if one is open.
+    let mut open: Option<usize> = None;
     let mut i = 0;
     while i < text.len() {
         let rest = &text[i..];
         let c = rest.chars().next().unwrap_or(' ');
         if c.is_whitespace() {
-            if let Some((b, n)) = open.take() {
-                out.push((n, &text[b..i]));
+            if let Some(b) = open.take() {
+                out.push((b, &text[b..i]));
             }
             i += c.len_utf8();
-            chars += 1;
             continue;
         }
         if open.is_none() {
-            open = Some((i, chars));
+            open = Some(i);
         }
-        let len = inline_len(rest).unwrap_or(c.len_utf8());
-        chars += text[i..i + len].chars().count();
-        i += len;
+        i += inline_len(rest).unwrap_or(c.len_utf8());
     }
-    if let Some((b, n)) = open {
-        out.push((n, &text[b..]));
+    if let Some(b) = open {
+        out.push((b, &text[b..]));
     }
     out
 }
@@ -106,7 +108,7 @@ pub struct Move {
     /// True for a move with a function, false for an open move.
     pub done: bool,
     /// The index of the `say` it follows in its paragraph: it starts on that say's
-    /// first word.
+    /// first word ([`ParagraphText::first_word`]).
     pub say: usize,
 }
 
@@ -129,19 +131,17 @@ impl ParagraphText {
         self.says.iter().map(|s| s.text.as_str()).collect::<Vec<_>>().join(" ")
     }
 
-    /// The text that the narrator speaks: the spoken text of each `say`, joined with one space.
-    pub fn spoken(&self) -> String {
-        self.says.iter().map(|s| s.spoken.as_str()).collect::<Vec<_>>().join(" ")
+    /// The words that the narrator speaks: the [`words`] of the spoken text of each `say`, in
+    /// order. Spoken word i is written word i of [`ParagraphText::text`]: a `pronounce` word is
+    /// one word in both texts.
+    pub fn spoken_words(&self) -> Vec<String> {
+        self.says.iter().flat_map(|s| words(&s.spoken)).map(str::to_string).collect()
     }
 
-    /// The character index where `say` number `index` starts in [`ParagraphText::text`].
-    pub fn say_start(&self, index: usize) -> usize {
-        self.says[..index].iter().map(|s| s.text.chars().count() + 1).sum()
-    }
-
-    /// The character index where a move starts.
-    pub fn move_start(&self, m: &Move) -> usize {
-        self.say_start(m.say)
+    /// The number of the first word of `say` number `index` in the words of the cue: the number
+    /// of words of the says before it. Past the last say it is the number of words of the cue.
+    pub fn first_word(&self, index: usize) -> usize {
+        self.says[..index].iter().map(|s| words(&s.text).len()).sum()
     }
 }
 
@@ -201,24 +201,17 @@ mod tests {
     fn an_inline_form_is_one_word() {
         assert_eq!(
             words("The file is 4 [GB](/ɡˈɪɡə bˌIts/). Then  x"),
-            vec![
-                (0, "The"),
-                (4, "file"),
-                (9, "is"),
-                (12, "4"),
-                (14, "[GB](/ɡˈɪɡə bˌIts/)."),
-                (35, "Then"),
-                (41, "x")
-            ]
+            vec!["The", "file", "is", "4", "[GB](/ɡˈɪɡə bˌIts/).", "Then", "x"]
         );
         // Not an inline form: the words split at each space.
-        assert_eq!(words("[a b](/c d/)"), vec![(0, "[a"), (3, "b](/c"), (9, "d/)")]);
-        assert_eq!(words("[a](/b c"), vec![(0, "[a](/b"), (7, "c")]);
-        assert_eq!(words(""), vec![]);
+        assert_eq!(words("[a b](/c d/)"), vec!["[a", "b](/c", "d/)"]);
+        assert_eq!(words("[a](/b c"), vec!["[a](/b", "c"]);
+        assert_eq!(words("🙂 𝑥 a"), vec!["🙂", "𝑥", "a"]);
+        assert_eq!(words(""), Vec::<&str>::new());
     }
 
     #[test]
-    fn the_spoken_text_joins_the_spoken_says() {
+    fn the_spoken_words_are_the_words_of_the_spoken_says() {
         let p = ParagraphText {
             says: vec![
                 say("Hello."),
@@ -231,7 +224,7 @@ mod tests {
             ..ParagraphText::default()
         };
         assert_eq!(p.text(), "Hello. It is 4 GB.");
-        assert_eq!(p.spoken(), "Hello. It is 4 [GB](/ɡˈɪɡəbˌIts/).");
+        assert_eq!(p.spoken_words(), ["Hello.", "It", "is", "4", "[GB](/ɡˈɪɡəbˌIts/)."]);
     }
 
     #[test]
@@ -241,7 +234,8 @@ mod tests {
             ..ParagraphText::default()
         };
         assert_eq!(p.text(), "A line ends there. It then restarts.");
-        assert_eq!(p.say_start(1), 19);
+        assert_eq!(p.first_word(1), 4);
+        assert_eq!(p.first_word(2), 7);
     }
 
     #[test]
