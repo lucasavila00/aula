@@ -1103,7 +1103,7 @@ mod project_tests {
 
 #[cfg(test)]
 mod tests {
-    use super::{CASED, SYMBOLS, UNITS, WORDS, apply};
+    use super::{CASED, SYMBOLS, UNITS, WORDS, ambiguous, apply, middle};
 
     /// The phonemes of Kokoro v1.0's token table (its tokenizer.json), as in
     /// packages/aula-narration/src/phonemize.test.ts.
@@ -1120,6 +1120,44 @@ mod tests {
             apply("4 [GB](/ɡˈɪɡə bˌIts/), in  JSON [1]."),
             "4 [GB](/ɡˈɪɡə bˌIts/), in [JSON](/ʤˈAsᵊn/) (1)."
         );
+    }
+
+    #[test]
+    fn an_ambiguous_word_has_the_words_of_its_reading() {
+        let reading = |t, before| ambiguous(t, before).unwrap_or_default();
+        assert_eq!(reading("sin", None), "sine");
+        assert_eq!(reading("(Sin),", None), "sine");
+        assert_eq!(reading("cos", Some("the")), "koz");
+        assert_eq!(reading("GB", None), "gigabytes");
+        assert_eq!(reading("GB's", Some("the")), "gigabytes");
+        assert_eq!(reading("*", Some("a")), "times");
+        assert_eq!(reading("3:00", None), "3 o'clock");
+        assert_eq!(reading("14:30.", Some("at")), "14 30");
+        // A unit after a number, a time with "am" or "pm", and words with one reading.
+        for (t, before) in [
+            ("GB", Some("4")),
+            ("GB.", Some("(1.5")),
+            ("9:30am", None),
+            ("3:00pm", None),
+            ("MB", None),
+            ("gb", None),
+            ("sine", None),
+            ("sinh", None),
+            ("a*b", None),
+            ("24:99", None),
+        ] {
+            assert_eq!(ambiguous(t, before), None, "{t}");
+        }
+    }
+
+    #[test]
+    fn the_middle_of_a_token_has_no_marks_and_no_possessive() {
+        for (t, m) in [("(Manim),", "Manim"), ("“Manim's”", "Manim"), ("Manim’s.", "Manim")] {
+            assert_eq!(middle(t), m);
+        }
+        for t in ["Node.js", "f(x)", "s", "*"] {
+            assert_eq!(middle(t), t);
+        }
     }
 
     #[test]

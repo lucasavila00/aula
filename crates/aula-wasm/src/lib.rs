@@ -997,10 +997,9 @@ impl Guest for Component {
             .collect()
     }
     fn unclear_words(
-        text: String,
         spoken: String,
     ) -> Result<Vec<bindings::exports::aula::engine::engine::UnclearWord>, Diagnostic> {
-        text::unclear_words(&text, &spoken)
+        text::unclear_words(&spoken)
     }
     fn misaki(text: String) -> Result<String, Diagnostic> {
         text::phonemize(&text)

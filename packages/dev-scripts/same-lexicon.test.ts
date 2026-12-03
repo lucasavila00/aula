@@ -16,9 +16,10 @@ import { Capabilities } from "@beff/diy";
 import * as esbuild from "esbuild-wasm";
 import { expect, test } from "vitest";
 
-import { narrationScript, phonemize } from "../aula/src/text.ts";
+import { narrationScript, phonemize, type ScriptCue } from "../aula/src/text.ts";
 import { frames as bundleFrames } from "../aula-app/src/build/frames.ts";
 import { checkProject } from "../aula-project/src/check.ts";
+import { wordNotes } from "../aula-project/src/notes.ts";
 import { loadProjects, workspaceHost } from "../aula-project/src/workspace.ts";
 import type { FsCapability } from "../aula-cli-src/src/capabilities.ts";
 import { host, loadProject } from "../aula-cli-src/src/project.ts";
@@ -26,18 +27,18 @@ import { host, loadProject } from "../aula-cli-src/src/project.ts";
 const ROOT = fileURLToPath(new URL("../..", import.meta.url)).replace(/\/$/, "");
 const EXAMPLE = "examples/project-lexicon";
 
-/** The spoken text of each cue of the CLI's script. */
-async function cli(): Promise<string[][]> {
+/** The cues of the CLI's script. */
+async function cli(): Promise<ScriptCue[][]> {
   const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync } });
   const project = await loadProject(capabilities, ROOT, path.join(ROOT, EXAMPLE));
   const checked = checkProject(project, host(capabilities, ROOT), null);
   expect(checked.findings).toEqual([]);
-  return narrationScript(project.title, checked.texts).map((cues) => cues.map((c) => c.spoken));
+  return narrationScript(project.title, checked.texts);
 }
 
-/** The spoken text of each cue of the browser's script: the page's load of a folder with this one
+/** The cues of the browser's script: the page's load of a folder with this one
  * project, with the esbuild bundles that it imports. */
-async function browser(): Promise<string[][]> {
+async function browser(): Promise<ScriptCue[][]> {
   const modules = await fs.mkdtemp(path.join(os.tmpdir(), "aula-lexicon-"));
   let count = 0;
   const parent = path.join(ROOT, path.dirname(EXAMPLE));
@@ -75,14 +76,16 @@ async function browser(): Promise<string[][]> {
     if (project === undefined) throw new Error(`${EXAMPLE} has no index.ts`);
     const script = project.script();
     if (script._tag === "Left") throw new Error(script.left.map((d) => d.message).join("\n"));
-    return script.right.script.map((cues) => cues.map((c) => c.spoken));
+    return script.right.script;
   } finally {
     await fs.rm(modules, { recursive: true, force: true });
   }
 }
 
 test("the CLI and the browser give the same phonemes for the words of the project lexicon", async () => {
-  const [inNode, inBrowser] = [await cli(), await browser()];
+  const [nodeCues, browserCues] = [await cli(), await browser()];
+  const spoken = (script: ScriptCue[][]): string[][] => script.map((cues) => cues.map((c) => c.spoken));
+  const [inNode, inBrowser] = [spoken(nodeCues), spoken(browserCues)];
   expect(inBrowser).toEqual(inNode);
   const paragraphs = inNode[1]?.slice(1) ?? [];
   // The project's words, the kit's words, and a pronounce that comes before the lexicon.
@@ -90,4 +93,19 @@ test("the CLI and the browser give the same phonemes for the words of the projec
   expect(paragraphs.join(" ")).toContain(`[Mobject](/${phonemize("M object")}/)`);
   expect(paragraphs.join(" ")).toContain(`[GB](/${phonemize("gigabytes")}/)`);
   expect(inBrowser.flat().map((t) => phonemize(t))).toEqual(inNode.flat().map((t) => phonemize(t)));
+  // The notes of `aula check` (#495) come from the script, so they are the same too. Only the
+  // place has the name that each one gives the file. The lexicon decides each unclear word of
+  // this example: without it, the words have notes.
+  const notes = (script: ScriptCue[][]): string[] =>
+    wordNotes(script, null).map((n) => `${n.kind} ${n.word} ${String(n.uses)}: ${n.reading}`);
+  expect(notes(browserCues)).toEqual(notes(nodeCues));
+  expect(notes(nodeCues)).toEqual([]);
+  const written = (script: ScriptCue[][]): ScriptCue[][] =>
+    script.map((cues) => cues.map((c) => ({ ...c, spoken: c.text })));
+  expect(notes(written(browserCues))).toEqual(notes(written(nodeCues)));
+  expect(notes(written(nodeCues)).map((n) => n.split(":")[0])).toEqual([
+    "unknown aula 2",
+    "unknown Mobject 2",
+    "ambiguous GB 1",
+  ]);
 });

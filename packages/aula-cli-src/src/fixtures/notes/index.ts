@@ -1,0 +1,12 @@
+// A project with words whose reading is not clear (notes.test.ts).
+import { defineProject } from "@beff/aula";
+import words from "./words.ts";
+import decided from "./decided.ts";
+import { theme } from "../errors/theme.ts";
+
+export default defineProject({
+  title: "Notes",
+  theme,
+  lexicon: { Lottie: { phonemes: "lˈɒti" } },
+  chapters: [words, decided],
+});

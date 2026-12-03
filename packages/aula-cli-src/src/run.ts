@@ -26,8 +26,10 @@ defineProject({ title, theme, chapters }). <chapter> is a chapter name such as
 title card). Each chapter module holds its script, storyboard notes and
 animations; messages name its lines (file:line:col).
 
-aula check <folder> [<chapter> ...]
-                                          every check, with no narration and no frames
+aula check <folder> [<chapter> ...] [--json]
+                                          every check, with no narration and no frames, and
+                                          a note for each word whose reading is not clear;
+                                          --json prints the result as one JSON object
 aula preview <folder> <out> [<chapter>[:<line>] ...]
                                           PNG pictures for review: per chapter, stills,
                                           motion stills, contact sheets and moves.md
@@ -54,6 +56,8 @@ Errors make the exit code 1. Warnings do not change it.`;
 export interface Args {
   positional: string[];
   values: Map<string, number>;
+  /** The options with no value that the command line has. */
+  flags: Set<string>;
 }
 
 // The options that take a value, with what the value is.
@@ -63,7 +67,7 @@ const VALUED: Readonly<Record<string, string>> = {
 
 /** Parses the arguments after the command; `allowed` are its options. */
 export function parse(argv: readonly string[], allowed: readonly string[]): Args {
-  const args: Args = { positional: [], values: new Map() };
+  const args: Args = { positional: [], values: new Map(), flags: new Set() };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i] ?? "";
     const what = VALUED[arg];
@@ -73,6 +77,8 @@ export function parse(argv: readonly string[], allowed: readonly string[]): Args
       if (value === undefined) throw wrongArgument(`${arg} needs ${what}`);
       if (!/^[0-9]+$/.test(value)) throw wrongArgument(`${arg} ${value} is not a number`);
       args.values.set(arg, Number(value));
+    } else if (allowed.includes(arg)) {
+      args.flags.add(arg);
     } else if (arg.startsWith("--")) {
       throw wrongArgument(`unknown option ${arg}`, "run `aula help` for the options of each command");
     } else {
@@ -83,6 +89,7 @@ export function parse(argv: readonly string[], allowed: readonly string[]): Args
 }
 
 const OPTIONS: Readonly<Record<string, readonly string[]>> = {
+  check: ["--json"],
   web: ["--port"],
 };
 
@@ -129,11 +136,12 @@ export async function run(
   command: string,
   project: ProjectDefinition,
   rest: readonly string[],
+  flags: ReadonlySet<string> = new Set(),
 ): Promise<boolean> {
   const [first = "", ...more] = rest;
   switch (command) {
     case "check":
-      return commands.check(capabilities, cwd, project, rest);
+      return commands.check(capabilities, cwd, project, rest, flags.has("--json"));
     case "preview":
       return commands.preview(capabilities, cwd, project, path.resolve(cwd, first), more);
     case "export":

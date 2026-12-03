@@ -29,6 +29,8 @@ import {
   isError,
   movesMarkdown,
   narrationAt,
+  noteLine,
+  notesLine,
   pictureGroups,
   pictureStills,
   previewJobs,
@@ -36,6 +38,7 @@ import {
   scriptView,
   targetChapters,
   timelineView,
+  wordNotes,
   wrongArgument,
 } from "@beff/aula-project";
 import { folderOf, nameOf } from "@beff/aula-project/node";
@@ -137,6 +140,12 @@ async function printChecked(
   checked: Checked,
 ): Promise<void> {
   await printDiagnostics(capabilities, root, checked.findings);
+  printCounts(capabilities, project, checked);
+}
+
+/** Prints the line of a checked project, with one line for the findings of the other chapters
+ * when there are some. */
+function printCounts(capabilities: Capabilities<LogCapability>, project: ProjectDefinition, checked: Checked): void {
   const { errors, warnings } = checked.others;
   if (errors + warnings > 0)
     capabilities.log.out(`other chapters: ${String(errors)} errors, ${String(warnings)} warnings`);
@@ -144,15 +153,29 @@ async function printChecked(
 }
 
 /** `aula check`: every check, with no narration and no frames, on `project` (on its chapters
- * `only`, when given). */
+ * `only`, when given). After the findings, it prints a note for each word of the narration of
+ * those chapters whose reading is not clear: a note does not change the result. With `json`, it
+ * prints one JSON object in place of the text: the counts, the findings and the notes. */
 export async function check(
   capabilities: Capabilities<FsCapability | LogCapability>,
   root: string,
   project: ProjectDefinition,
   only: readonly string[],
+  json = false,
 ): Promise<boolean> {
-  const checked = checkProject(project, host(capabilities, root), chapterIndexes(project, only));
-  await printChecked(capabilities, root, project, checked);
+  const chapters = chapterIndexes(project, only);
+  const checked = checkProject(project, host(capabilities, root), chapters);
+  const notes = wordNotes(narrationScript(project.title, checked.texts), chapters);
+  if (json) {
+    const { findings, others, errors, warnings, open } = checked;
+    const result = { name: nameOf(project), errors, warnings, openMoves: open, others, findings, notes };
+    capabilities.log.out(JSON.stringify(result, null, 2));
+    return errors === 0;
+  }
+  await printDiagnostics(capabilities, root, checked.findings);
+  for (const note of notes) capabilities.log.out(noteLine(note));
+  if (notes.length > 0) capabilities.log.out(notesLine(notes));
+  printCounts(capabilities, project, checked);
   return checked.errors === 0;
 }
 
