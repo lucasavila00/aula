@@ -180,7 +180,7 @@ Two tests examine the determinism on one machine, and CI runs both:
 - `packages/aula-cli-src/src/reproducibility.test.ts` narrates one sentence two times with aula-voice on WebAssembly, with two new narrators, and compares the samples and the word timings. The model has no noise input, so the samples are the same. `pnpm test` runs it with the narration tests, under the heavy lock.
 - `crates/aula-render` draws one frame of the `two-columns` example two times, and compares the pixels.
 
-The fonts are in `crates/aula-core/fonts/`: Nunito Sans for `Text` and JetBrains Mono for `Code`. Both have the SIL Open Font License (`OFL.txt`, `OFL-JetBrainsMono.txt`).
+The fonts are in `crates/aula-core/fonts/`: Nunito Sans for `Text` and JetBrains Mono for `Code`, and a fallback face, Noto Sans (`NotoSans-Fallback-*.ttf`), for the characters that those fonts do not have: the IPA letters (the symbols of Kokoro and misaki), the Greek letters and four arrows. All three have the SIL Open Font License (`OFL.txt`, `OFL-JetBrainsMono.txt`, `OFL-NotoSans.txt`). The fallback is the variable Noto Sans from `google/fonts` (`ofl/notosans`), set to weight 400 and 600 (`fontTools.varLib.instancer`), cut to U+0250–03FF, U+1D00–1DBF, U+2C71 and U+AB67 (`fontTools.subset`), with the arrows U+2192, U+2193, U+2197 and U+2198 of Noto Sans Symbols merged in (`fontTools.merge`). The text engine draws a character with the fallback when the font has no glyph for it, in the same weight, scaled to the x-height of the font. `aula check` warns for a character that no face has (`no glyph for …`).
 
 ## The web app
 

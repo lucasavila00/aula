@@ -51,6 +51,7 @@ const LICENSES: Record<string, string> = {
   "espeak-ng-COPYING.txt": "crates/aula-g2p/espeak/COPYING",
   "fonts-OFL-NunitoSans.txt": "crates/aula-core/fonts/OFL.txt",
   "fonts-OFL-JetBrainsMono.txt": "crates/aula-core/fonts/OFL-JetBrainsMono.txt",
+  "fonts-OFL-NotoSans.txt": "crates/aula-core/fonts/OFL-NotoSans.txt",
 };
 for (const [name, from] of Object.entries(LICENSES)) {
   cpSync(join(ROOT, from), join(DIST, "licenses", name));
