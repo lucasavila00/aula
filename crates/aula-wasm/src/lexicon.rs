@@ -15,7 +15,8 @@
 //! - A unit after a number ([`UNITS`]: `50 ms`, `8GB`, `25°C`) is said as words, and most units
 //!   alone too (`in ms`).
 //! - Some forms of numbers and maths are said as words: a power (`x²`, `10⁻³`), a function
-//!   (`f(x)`, `f'(x)`), a factorial (`n!`), a fraction (`3/4`), a time (`9:30am`), a date
+//!   (`f(x)`, `f'(x)`), a factorial (`n!`), a fraction (`3/4`; not `03/04`, which is said with
+//!   "slash"), a time (`9:30am`), a date
 //!   (`2026-12-02`), a size (`1920x1080`), an amount (`$1.5M`) and a number that ends in `.0`.
 //!
 //! A text that the lexicon changes has one space between its words (misaki puts an inline form
@@ -585,9 +586,14 @@ fn function(t: &str) -> Option<String> {
 }
 
 /// A proper fraction with a small denominator (`1/2`, `3/4`): "one half", "three quarters".
-/// Others (`24/7`, `12/02/2026`) do not change.
+/// Others (`24/7`, `12/02/2026`) do not change. A part with a leading zero (`03/04`, `01/12`) is
+/// a date or a code, not a fraction (issue #523): the digits stay as they are written, and the
+/// slash is said as "slash".
 fn fraction(t: &str) -> Option<String> {
     let (a, b) = t.split_once('/')?;
+    if a.starts_with('0') || b.starts_with('0') {
+        return None;
+    }
     let (a, b): (u32, u32) = (a.parse().ok()?, b.parse().ok()?);
     let names =
         ["half", "third", "quarter", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"];
@@ -597,6 +603,28 @@ fn fraction(t: &str) -> Option<String> {
     }
     let plural = if a > 1 { "s" } else { "" };
     Some(format!("{a} {name}{plural}"))
+}
+
+/// The digits of `s` as words: "03" is "zero three". misaki drops a leading zero of a number, so
+/// the lexicon says the digits itself and the zeros stay.
+fn digits_said(s: &str) -> String {
+    const NAMES: [&str; 10] =
+        ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
+    s.chars()
+        .filter_map(|c| c.to_digit(10).map(|d| NAMES[d as usize]))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// A pair of numbers with a slash whose one part has a leading zero (`03/04`, `01/12`): the
+/// digits as they are written, with "slash" between them ("zero three slash zero four"). A
+/// leading zero marks a date or a code, so the pair is not a fraction (issue #523). A pair with
+/// no leading zero (`24/7`) does not change.
+fn slash_pair(t: &str) -> Option<String> {
+    let (a, b) = t.split_once('/')?;
+    let digits = |s: &str| !s.is_empty() && s.chars().all(|c| c.is_ascii_digit());
+    (digits(a) && digits(b) && (a.starts_with('0') || b.starts_with('0')))
+        .then(|| format!("{} slash {}", digits_said(a), digits_said(b)))
 }
 
 /// A time (`9:30`, `9:00am`, `14:00`): "9 30", "9 a.m.", "14 hundred". `9:00` is "9 o'clock",
@@ -726,13 +754,14 @@ fn say(t: &str, before: Option<&str>) -> String {
     if let Some(words) = symbol(t) {
         return words.to_string();
     }
-    let rules: [&dyn Fn(&str) -> Option<String>; 10] = [
+    let rules: [&dyn Fn(&str) -> Option<String>; 11] = [
         &|c| symbol(c).map(str::to_string),
         &unit_alone,
         &number_and_unit,
         &function,
         &factorial,
         &fraction,
+        &slash_pair,
         &time,
         &date,
         &|c| size(c).or_else(|| amount(c)).or_else(|| point_oh(c)),
@@ -1279,6 +1308,11 @@ mod tests {
             ("1/2", "1 half"),
             ("3/4", "3 quarters"),
             ("2/3", "2 thirds"),
+            // A leading zero marks a date or a code, not a fraction (issue #523).
+            ("03/04", "zero three slash zero four"),
+            ("01/12", "zero one slash one two"),
+            ("3/04", "three slash zero four"),
+            ("00/00", "zero zero slash zero zero"),
         ] {
             assert_eq!(apply(text), expected, "{text}");
         }
