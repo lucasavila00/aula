@@ -39,7 +39,7 @@ export type {
   ProjectFields,
   Instant,
   Row,
-  Say,
+  SayRow,
   Screen,
   Shown,
 } from "./engine.ts";

@@ -3524,7 +3524,7 @@ export interface Untimed {
 export interface ChapterFields {
   /** The `##` heading, spoken first: a plain string (the usual form), or a ``say`…` `` when a word
    * needs `pronounce`. The cards show the written text, and the narrator speaks the reading. */
-  heading: string | Say;
+  heading: string | SayRow;
   /** The one recurring picture that the chapter is built on. */
   metaphor: string;
   /** Makes the objects of the chapter and returns its rows in time order. aula calls it for
@@ -3581,7 +3581,7 @@ export interface ProjectFields {
   /** The project title: the title card (chapter 0). The name of the project is its folder name.
    * A plain string (the usual form), or a ``say`…` `` when a word needs `pronounce`. The title card
    * shows the written text, and the narrator speaks the reading. */
-  title: string | Say;
+  title: string | SayRow;
   /** The storyboard header: recurring objects, symbols and colour rules. */
   storyboard?: string;
   /** The colours and text sizes of the chrome (title card, chapter cards, docked heading) and
@@ -3746,12 +3746,12 @@ const SAY = Symbol("aula.say");
 
 /** What ``say`…` `` returns: a row of the narration, or the `title` of `defineProject` or the
  * `heading` of `defineChapter`. */
-export interface Say extends Row {
+export interface SayRow extends Row {
   readonly [SAY]: true;
 }
 
 /** True for a value that `say` made. */
-function isSay(v: unknown): v is Say {
+function isSay(v: unknown): v is SayRow {
   return typeof v === "object" && v !== null && SAY in v;
 }
 
@@ -3760,7 +3760,7 @@ function isSay(v: unknown): v is Say {
  * The written text is on the screen where aula shows the text (the cards, for a title or a
  * heading), in the word times and in `aula script`, and the narrator speaks the reading. A
  * `say` is a row, the `title` of `defineProject` or the `heading` of `defineChapter`. */
-export function say(strings: TemplateStringsArray, ...words: readonly Pronounce[]): Say {
+export function say(strings: TemplateStringsArray, ...words: readonly Pronounce[]): SayRow {
   const parts = tagParts("say", strings, words);
   return { ...row("say", (call) => ({ kind: "say", call, parts })), [SAY]: true };
 }
