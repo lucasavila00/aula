@@ -1,8 +1,12 @@
 // The video build of the web app: one object over the workspace's projects and the narrator. A
 // video is built while it plays, and the player watches the state of its build.
 //
-// A watch loads the workspace fresh (the project modules, bundled from the files, so
-// edits show), then narrates one cue at a time, in the order of a queue of chapters: from the
+// The build loads the workspace's projects (the project modules, bundled from the files) one time
+// for each change of the files, and keeps them: `list` loads them, and an edit (`refresh`) drops
+// them. A pass of a build uses the kept projects, and loads them only when there are none. So the
+// page lists the videos each time the set of files changes, and a click builds with no new load.
+//
+// A watch narrates one cue at a time, in the order of a queue of chapters: from the
 // start, or, after a seek into a chapter not built yet, from that chapter on, then the gaps
 // before it. A seek can change the chapter between two cues: the chapter that it leaves is
 // narrated again from its first cue later. Until a chapter is built, its length is the
@@ -40,8 +44,8 @@ import type {
 } from "./video-types.ts";
 import type { LocalProject } from "./workspace.ts";
 
-/** The workspace's projects, loaded fresh on each call; a Left has the diagnostics of the
- * workspace's code. */
+/** The workspace's projects, loaded from the files now on each call; a Left has the diagnostics of
+ * the workspace's code. */
 interface WorkspaceLike {
   projects(): Promise<Either<Diagnostic[], LocalProject[]>>;
 }
@@ -180,8 +184,9 @@ class Build {
 /** The build over the projects of `capabilities.workspace`. */
 export function localVideos(capabilities: BuildCapabilities): {
   build: BuildLike;
-  /** Files changed, with the player at video second `seconds`: each build that is not halted
-   * makes its chapters again, from the chapter at `seconds` on, and replaces those that differ. */
+  /** Files changed, with the player at video second `seconds`: the kept projects are dropped, and
+   * each build that is not halted makes its chapters again, from the chapter at `seconds` on, and
+   * replaces those that differ. */
   refresh(seconds: number): void;
   /** Stops every build after its current step, for good: an error stopped the app. */
   stop(): void;
@@ -190,6 +195,12 @@ export function localVideos(capabilities: BuildCapabilities): {
   /** True after `stop`: no build runs again. */
   let stopped = false;
   let download = "";
+  /** The projects of the last load: `list` loads them again, `refresh` drops them. */
+  let loaded: Promise<Either<Diagnostic[], LocalProject[]>> | null = null;
+  const load = (): Promise<Either<Diagnostic[], LocalProject[]>> => {
+    loaded = capabilities.workspace.projects();
+    return loaded;
+  };
   capabilities.voice.onDownload((step) => {
     download = step;
     for (const build of builds.values()) if (build.running) build.changed();
@@ -199,7 +210,7 @@ export function localVideos(capabilities: BuildCapabilities): {
    * that stopped it: the player shows them until an edit. Other errors go up to the app's
    * listener. */
   const pass = async (name: string, build: Build): Promise<Either<Diagnostic[], void>> => {
-    const projects = await capabilities.workspace.projects();
+    const projects = await (loaded ?? load());
     if (projects._tag === "Left") return projects;
     const project = projects.right.find((p) => p.name === name);
     if (!project) throw new Error(`the workspace has no project ${name}`);
@@ -267,6 +278,7 @@ export function localVideos(capabilities: BuildCapabilities): {
 
   return {
     refresh: (seconds) => {
+      loaded = null;
       if (stopped) return;
       for (const [name, build] of builds) {
         if (build.halted) continue;
@@ -284,7 +296,7 @@ export function localVideos(capabilities: BuildCapabilities): {
     },
     build: {
       list: async () => {
-        const projects = await capabilities.workspace.projects();
+        const projects = await load();
         if (projects._tag === "Left") return projects;
         return {
           _tag: "Right",

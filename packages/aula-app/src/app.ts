@@ -3,13 +3,19 @@
 // (src/services.ts) and the entry's files module. A project zip that the viewer drops or opens
 // (src/zip.ts) takes the place of the module's files, until the module's files change.
 //
+// The page opens with the first video of the list chosen and paused at 0:00: its build runs, so
+// the first-use work (esbuild, the engine, the narrator) is done before the first click. A click on
+// a video goes to the player at once. A video of the shelf that the files do not have opens first:
+// its zip downloads and takes the place of the files, then the build watches it. The page lists the
+// projects each time the set of files changes, and the build keeps that load until an edit.
+//
 // The page's thread keeps only the DOM, lottie-web's drawing and the scheduling of the sound: the
 // build worker bundles, draws the chapters with the engine, asks the narrator worker for each
 // cue, joins the audio, and gives the finished chapters to the page (src/build/).
 
 import { Capabilities } from "@beff/diy";
 
-import type { BuildCapability } from "@beff/aula-project";
+import type { BuildCapability, BuildLike } from "@beff/aula-project";
 import { type BuildWorker, buildClient } from "./build/client.ts";
 import type { AudioCapability, FilesLike, FilesModule } from "./capabilities.ts";
 import { type Crash, showCrash } from "./crash.ts";
@@ -46,8 +52,37 @@ export function runApp(services: Services, files: FilesModule): void {
   const current = (): FilesLike | null => opened ?? files.files();
   const built = buildClient(services.build(), current, () => services.pause());
   built.narrate(services.narrator());
-  const all = Capabilities.create<AudioCapability | BuildCapability>({ audio: services.audio, build: built.build });
   const page = new Page(document);
+  // The shelf of the module, read once: its videos stay in the list whatever files are open.
+  const shelf = files.shelf;
+  const shelved = shelf ? shelf.videos() : Promise.resolve([]);
+  /** The names of the projects of the files, at the last list. */
+  let listed: string[] = [];
+  /** The video that the viewer chose last; null before a choice. */
+  let wanted: string | null = null;
+  /** The build of the worker. A watch of a shelf video that the files do not have opens its zip
+   * first, unless the viewer chose another video during the download. */
+  const build: BuildLike = {
+    list: () => built.build.list(),
+    seek: (name, seconds) => {
+      built.build.seek(name, seconds);
+    },
+    watch: (name, watcher) => {
+      wanted = name;
+      if (!shelf || listed.includes(name)) {
+        built.build.watch(name, watcher);
+        return;
+      }
+      void shelf.zip(name).then(async (bytes) => {
+        if (wanted !== name) return;
+        opened = zipFiles(bytes, name);
+        page.recover();
+        await list();
+        if (wanted === name) built.build.watch(name, watcher);
+      });
+    },
+  };
+  const all = Capabilities.create<AudioCapability | BuildCapability>({ audio: services.audio, build });
   const player = createPlayer(all, page);
   // The one handler of the page: an error that went up stops the app. Playback, the builds and
   // the frame loop stop, and the error screen takes the place of the page. The first error wins.
@@ -71,25 +106,25 @@ export function runApp(services: Services, files: FilesModule): void {
     if (moment) page.render(moment);
   };
   services.frame(tick);
-  // The module's shelf, read once: its videos stay in the list whatever files are open.
-  const shelf = files.shelf;
-  const shelved = shelf ? shelf.videos() : Promise.resolve([]);
-  /** Lists the videos of the shelf, then the other projects of the files, each one time. With
-   * `play`, plays the project of the files when there is only one. */
-  const list = async (play = false): Promise<void> => {
-    const projects = await all.build.list();
+  /** Lists the videos of the shelf, then the other projects of the files, each one time. Call it
+   * each time the set of files changes: the build keeps this load. With `play`, plays the project
+   * of the files when there is only one. Else, when no video is chosen, chooses the first video,
+   * paused. */
+  async function list(play = false): Promise<void> {
+    const projects = await build.list();
     if (projects._tag === "Left") page.fail("The videos could not load.", projects.left);
-    const listed = projects._tag === "Right" ? projects.right : [];
+    const own = projects._tag === "Right" ? projects.right : [];
+    listed = own.map((project) => project.name);
     const shown = await shelved;
-    const own = listed.filter((project) => !shown.some((video) => video.name === project.name));
-    page.videos([...shown, ...own], (name) => {
-      if (listed.some((project) => project.name === name)) player.choose(name);
-      // A shelf video that the files do not have: its zip opens, then plays.
-      else if (shelf) void shelf.zip(name).then((bytes) => open(bytes, name));
+    const videos = [...shown, ...own.filter((project) => !shown.some((video) => video.name === project.name))];
+    page.videos(videos, (name, playing) => {
+      player.choose(name, playing);
     });
-    const [only, ...more] = listed;
-    if (play && only !== undefined && more.length === 0) page.pick(only.name);
-  };
+    const [only, ...more] = own;
+    const first = videos[0];
+    if (play && only !== undefined && more.length === 0) page.pick(only.name, true);
+    else if (wanted === null && first !== undefined) page.pick(first.name, false);
+  }
   // After an edit, the builds make their chapters again, from the chapter that plays.
   const watched = new WeakSet<FilesLike>();
   const watch = (): void => {

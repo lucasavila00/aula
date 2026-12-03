@@ -182,11 +182,17 @@
     fill: currentColor;
   }
   .play .icon-pause,
-  main[data-playback="playing"] .play .icon-play {
+  main[data-playback="playing"] .play .icon-play,
+  main[data-playback="starting"] .play .icon-play {
     display: none;
   }
-  main[data-playback="playing"] .play .icon-pause {
+  main[data-playback="playing"] .play .icon-pause,
+  main[data-playback="starting"] .play .icon-pause {
     display: block;
+  }
+  /* A start that takes more than 1 second: the play button fades in and out. */
+  main[data-playback="starting"] .play {
+    animation: starting 1s ease-in-out 1s infinite;
   }
   .mute[aria-pressed="true"] .waves {
     display: none;
@@ -357,5 +363,11 @@
   }
   .chapters .pending {
     opacity: 0.45;
+  }
+}
+
+@keyframes starting {
+  50% {
+    opacity: 0.35;
   }
 }

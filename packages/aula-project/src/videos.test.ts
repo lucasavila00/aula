@@ -82,8 +82,15 @@ function setup(options: { fail?: number; wait?: number } = {}) {
   const releases = new Map<string, () => void>();
   /** The listener of the steps of the model's download. */
   let step: (status: string) => void = quiet;
+  /** The count of the loads of the workspace's projects. */
+  const loads = { count: 0 };
   const capabilities = Capabilities.create<VoiceCapability | WorkspaceCapability>({
-    workspace: { projects: () => Promise.resolve({ _tag: "Right", right: projects }) },
+    workspace: {
+      projects: () => {
+        loads.count++;
+        return Promise.resolve({ _tag: "Right", right: projects });
+      },
+    },
     voice: {
       time: (words) => Promise.resolve({ samples: CLOCK[words.join(" ")] ?? 10, sampleRate: 10, words: null }),
       speak: async (words) => {
@@ -106,6 +113,7 @@ function setup(options: { fail?: number; wait?: number } = {}) {
   /** The last state of each watched video. */
   const states = new Map<string, BuildState>();
   return {
+    loads,
     rendered,
     spoken,
     pictures,
@@ -173,6 +181,36 @@ describe("the app's build", () => {
     const done = state("demo");
     expect(done.building).toBe(false);
     expect(done.ready).toEqual([[0, done.duration]]);
+  });
+
+  test("the projects load one time for each change of the files: a list, then an edit", async () => {
+    const { loads, built, watch, seek } = setup();
+    await built.build.list();
+    watch("demo");
+    await settle();
+    expect(loads.count).toBe(1);
+    // A watch of another video and a watch again: the kept projects.
+    watch("other");
+    watch("demo");
+    seek("demo", 3);
+    await settle();
+    expect(loads.count).toBe(1);
+    built.refresh(0);
+    await settle();
+    expect(loads.count).toBe(2);
+    // After the edit, the next watch uses the load of the edit.
+    watch("other");
+    await settle();
+    expect(loads.count).toBe(2);
+  });
+
+  test("with no list, the first watch loads the projects, and the next watch uses them", async () => {
+    const { loads, watch } = setup();
+    watch("demo");
+    await settle();
+    watch("other");
+    await settle();
+    expect(loads.count).toBe(1);
   });
 
   test("the status line: the build's step, with the model's download or the cue inside it", async () => {
