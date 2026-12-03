@@ -38,10 +38,13 @@ const BLOCK_H = 0.36;
 const SPAN_Y = LINE_Y + 1.0;
 /** The stretch of the segment when the words change. */
 const STRETCH = 1.35;
+/** The word of the first say that changes: the third. Its sound grows, so each tick after it
+ * shifts right by the growth, and the first say gets longer. */
+const CHANGED = SAYS[0]?.[2] ?? 0;
+const GROWTH = (SECOND - SEG_X0) * (STRETCH - 1);
 /** The words of the first say change: its ticks spread out, and each later tick only shifts right
  * by as much as the first say grew. */
-const stretched = (x: number): number =>
-  x <= SECOND ? SEG_X0 + (x - SEG_X0) * STRETCH : x + (SECOND - SEG_X0) * (STRETCH - 1);
+const stretched = (x: number): number => (x <= CHANGED ? x : x + GROWTH);
 const EST_Y = LINE_Y + SEG_H + 0.1;
 /** The amber blocks of the preview row stand above the grey ticks. */
 const CHECK_BLOCK_Y = EST_Y + 0.75;
@@ -111,7 +114,7 @@ export default defineChapter({
   rows: () => {
     const line = timeLine(LINE_X0, LINE_X1, LINE_Y);
     const tile = paragraphTile([-4.4, 1.7]);
-    const voice = box("narrator", GREY, { width: 2.0, height: 1.3, fill: 0.16 });
+    const voice = box("narrator", HOST, { width: 2.0, height: 1.3, fill: 0.16 });
     voice.group.moveTo([-0.6, 1.65]);
     const seg = segment(SEG_X0, SEG_X1, LINE_Y, SEG_H);
     const ticks = WORDS.map((x) => tick(x, LINE_Y, SEG_H + 0.08));
@@ -162,7 +165,7 @@ export default defineChapter({
         ],
       }),
       say`The words become sound when the video plays. The narrator speaks the script on the person's computer, one paragraph at a time.`,
-      show`a teal paragraph tile goes into a grey narrator box and comes out as a green audio segment on a time line``45%`(
+      show`a teal paragraph tile goes into a blue narrator box and comes out as a green audio segment on a time line``45%`(
         (s) => {
           s.play(m.FadeIn(tile, { shift: m.DOWN }));
           s.play(m.FadeIn(voice.group), m.Create(line));
@@ -225,7 +228,7 @@ export default defineChapter({
         },
       ),
       say`Change the words, and the ticks move. The moves move and stretch with them.`,
-      show`the words of the first say change: its span and its ticks spread out, the ticks of the second say shift right with their spacing kept, and the amber move blocks slide and stretch with their ticks``35%`(
+      show`one word of the first say changes and its gap grows: the ticks after it and the second say shift right with their spacing kept, the first say's span and its amber move block stretch, and the second move block slides with its tick``35%`(
         (s) => {
           s.play(m.FadeOut(head));
           const newSpans = SAYS.map((words, i) => saySpan(stretched(words[0] ?? 0), stretched(SAY_ENDS[i] ?? 0)));

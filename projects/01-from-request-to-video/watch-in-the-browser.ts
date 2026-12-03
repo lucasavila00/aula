@@ -18,7 +18,9 @@ const BLOCK_GAP = 0.12;
 const FOLDER_C: m.Point = [-4.6, -2.75];
 const ZIP_C: m.Point = [-0.6, -2.75];
 /** The second browser window, the page on GitHub Pages. */
-const PAGES_C: m.Point = [4.3, 0.5];
+const PAGES_C: m.Point = [3.8, 0.5];
+/** How far the window of aula web moves left when the second window opens, so the pair is centred. */
+const PAIR_SHIFT = 0.5;
 const PAGES_W = 4.8;
 /** The recap: the window at the left, the layer stack beside it, the row column at the right with
  * the reviewer under it, the time line under the window. */
@@ -377,11 +379,14 @@ export default defineChapter({
         },
       ),
       say`Drop the zip on the aula page on GitHub Pages, and that page narrates and plays it.`,
-      show`the zip box closes and moves into a second browser window, and its play bar fills green from left to right``85%`(
+      show`the zip box closes; the first window moves a little left as a second browser window opens beside it; the zip moves into the second window, and its play bar fills green from left to right``85%`(
         (s) => {
           s.play(...[...pages, kitBox].map((x) => m.FadeOut(x)), m.Transform(zip, zipBox(ZIP_C, true)));
           s.play(
             m.FadeOut(projectFolder, folderName, zipName),
+            m
+              .VGroup(win.frame, win.chrome, webName, ...win.blocks, ...steps.flat(), head)
+              .animate.shift([-PAIR_SHIFT, 0]),
             m.FadeIn(second.frame),
             m.FadeIn(second.chrome),
             m.FadeIn(pagesName),
@@ -413,12 +418,16 @@ export default defineChapter({
         },
       ),
       say`The text comes first, and a new reviewer checks it before any code.`,
-      show`a small row column comes in on the right, and a red finding mark travels to it from a reviewer figure and leaves``100%`(
+      show`a small row column comes in on the right, and a red finding mark travels from a reviewer figure along the left side of the column to a teal tile, and leaves``100%`(
         (s) => {
           s.play(m.LaggedStart(...columnParts(column).map((x) => m.FadeIn(x)), { lagRatio: 0.1 }), m.FadeIn(reviewer));
           s.play(m.FadeIn(mark));
           const to = target === undefined ? [3.4, 0.37] : target.getCenter();
-          s.play(mark.animate.moveTo([to[0] + 0.5, to[1]]));
+          // Along the left side of the column, so the mark crosses no amber tile: it lands on a teal one.
+          const side = 3.95;
+          s.play(mark.animate.moveTo([side, -1.2]));
+          s.play(mark.animate.moveTo([side, to[1]]));
+          s.play(mark.animate.moveTo([to[0] - 0.3, to[1]]));
           s.play(m.FadeOut(mark));
         },
       ),

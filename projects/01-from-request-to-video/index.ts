@@ -21,7 +21,7 @@ Recurring objects:
 - A finding: a small red mark that travels from a reviewer to the tile or still that it is about.
 - Code panels: m.Code excerpts of the real files, a few lines each.
 
-Colours: teal is text (say words and notes), amber is code that runs (move functions, checks), violet is the engine, green is narration audio and narrated, built parts of the play bar, blue is a process or a host (the command line tool, the browser), red is an error or a finding, white is a person or an agent. Grey is structure, and a time or a chapter with no audio yet (the clock ticks, the blocks that are not built).
+Colours: teal is text (say words and notes), amber is code that runs (move functions, checks), violet is the engine, green is narration audio and narrated, built parts of the play bar, blue is a process or a host (the command line tool, the narrator, the browser), red is an error or a finding, white is a person or an agent, and also a word start (a tick) and the playhead, which are thin lines. Grey is structure, and a time or a chapter with no audio yet (the clock ticks, the blocks that are not built).
 
 Sizes are schematic, except the spoken numbers (ten steps, three layers, three rounds, a quarter of a say).`,
   chapters: [oneRequestThreeLayers, textFirst, wordsSetTheClock, movesBecomePictures, watchInTheBrowser],
