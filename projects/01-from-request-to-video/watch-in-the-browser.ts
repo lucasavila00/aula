@@ -14,13 +14,13 @@ const WIN_H = 4.0;
 const CHAPTERS = 5;
 const BLOCK_H = 0.34;
 const BLOCK_GAP = 0.12;
-/** The store box under the window. */
-const STORE_Y = -2.65;
 /** The project folder and the zip box of the bundle. */
 const FOLDER_C: m.Point = [-4.6, -2.75];
 const ZIP_C: m.Point = [-0.6, -2.75];
 /** The second browser window, the page on GitHub Pages. */
-const PAGES_C: m.Point = [4.3, 0.5];
+const PAGES_C: m.Point = [3.8, 0.5];
+/** How far the window of aula web moves left when the second window opens, so the pair is centred. */
+const PAIR_SHIFT = 0.5;
 const PAGES_W = 4.8;
 /** The recap: the window at the left, the layer stack beside it, the row column at the right with
  * the reviewer under it, the time line under the window. */
@@ -94,11 +94,13 @@ const chapterBlock = (center: m.Point, width: number, built: boolean): m.Mobject
 /** The paragraphs of each chapter: green fills a block in this many steps (schematic). */
 const STEPS = 3;
 const STEP_GAP = 0.04;
-/** The height of a copy in the store, the gap between two copies of one step, and how far the
- * later copies move right to make room for a new copy. */
-const COPY_H = 0.24;
-const COPY_GAP = 0.05;
-const COPY_ROOM = 0.26;
+/** The row of the steps of a new narration after an edit: just above the play bar. */
+const AGAIN_DY = BLOCK_H + 0.14;
+/** The order in which the narration after an edit fills the blocks: from the playhead's block
+ * (the fourth) to the end, then the blocks before it. */
+const AGAIN_ORDER = [3, 4, 0, 1, 2];
+/** The block of the edited chapter: the third. */
+const EDITED = 2;
 
 /** One step of a block: the part of the play bar of one paragraph, green when it is narrated and
  * built, grey before. */
@@ -195,7 +197,7 @@ const columnParts = (column: ReturnType<typeof rowColumn>): m.Mobject[] =>
 export default defineChapter({
   heading: "Watch in the browser",
   metaphor:
-    "the browser window: a blue window with a play bar of chapter blocks, grey until it is built; green fills it in steps, one paragraph at a time, as it is narrated and built.",
+    "the browser window: a blue window with a play bar of chapter blocks, grey until it is built; green fills a block in steps, one for each narrated cue (a heading or a paragraph), and a full block is a chapter that the page drew.",
   rows: () => {
     // Paragraph 1: the window of aula web and its play bar.
     const win = browserWindow(WIN_C, WIN_W, WIN_H);
@@ -207,8 +209,8 @@ export default defineChapter({
     /** The left edge of step `j` of block `i`, and its centre. */
     const stepLeft = (i: number, j: number): number => blockX(i) - win.blockW / 2 + 0.04 + j * (stepW + STEP_GAP);
     const stepX = (i: number, j: number): number => stepLeft(i, j) + stepW / 2;
-    /** The green steps of the first four blocks, built and shown one at a time. */
-    const steps = [0, 1, 2, 3].map((i) =>
+    /** The green steps of the five blocks, built and shown one at a time. */
+    const steps = [0, 1, 2, 3, 4].map((i) =>
       Array.from({ length: STEPS }, (_, j) => stepRect([stepX(i, j), win.barY], stepW, true)),
     );
     const step = (i: number, j: number): m.Mobject => steps[i]?.[j] ?? head;
@@ -221,18 +223,8 @@ export default defineChapter({
         .animate({ rateFunc: m.linear, runTime: Math.max(0.3, (x - head.getCenter()[0]) / speed) })
         .shift([x - head.getCenter()[0], 0]);
 
-    // Paragraph 2: the store box and one copy for each green block.
-    const store = m
-      .RoundedRectangle({ width: 6.6, height: 0.8, cornerRadius: 0.1 })
-      .setStroke(GREY, { width: 3 })
-      .setFill(FAINT, { opacity: 1 })
-      .moveTo([WIN_C[0], STORE_Y]);
-    const storeName = label("store", INK, 20).nextTo(store, m.LEFT, { buff: 0.2 });
-    /** One copy in the store for each green step, under its step. */
-    const copies = steps.map((row, i) =>
-      row.map((_, j) => stepRect([stepX(i, j), STORE_Y], stepW * 0.8, true, COPY_H)),
-    );
-    const allCopies: m.Mobject[] = copies.flat();
+    // Paragraph 2: the steps of the narration after an edit, in a row above the play bar.
+    const again = steps.map((row, i) => row.map((_, j) => stepRect([stepX(i, j), win.barY + AGAIN_DY], stepW, true)));
 
     // Paragraph 3: the project folder, its pages and kit, the zip box, the page on GitHub Pages.
     const projectFolder = folder(FOLDER_C);
@@ -288,9 +280,10 @@ export default defineChapter({
     const moves = MOVES.map(([t, w]) => moveBlock(TICKS[t] ?? 0, w));
 
     return [
-      paragraph`the page of aula web narrates one paragraph at a time and draws the chapter up to the narrated end, so playback starts after a few seconds.`(
+      paragraph`the page of aula web narrates a chapter one cue at a time and adds the chapter when all its cues are narrated; the narrator is much faster than playback, so playback does not wait.`(
         {
           sources: [
+            "packages/aula-method/SKILL.md",
             "docs/agents/web.md",
             "packages/aula-project/src/videos.ts",
             "packages/aula-app/src/player.ts",
@@ -306,77 +299,60 @@ export default defineChapter({
           m.LaggedStart(...win.blocks.map((b) => m.FadeIn(b, { shift: m.mul(m.UP, 0.2) })), { lagRatio: 0.25 }),
         );
       }),
-      say`The page builds the video itself. It narrates one heading or paragraph at a time, and draws the chapter up to the narrated end, on the same engine.`,
-      show`a playhead starts on the bar; green fills the first block in short steps, one paragraph at a time, just ahead of the playhead``80%`(
+      say`The page builds the video itself, on the same engine. It narrates one heading or paragraph at a time, and draws a chapter when all of it is narrated.`,
+      show`green fills the first block in three short steps, one for each narrated cue``35%`((s) => {
+        s.play(m.Succession(fill(0, 0), m.Wait(0.4), fill(0, 1), m.Wait(0.4), fill(0, 2)));
+      }),
+      say`Playback starts when the first chapter is ready. The narrator is much faster than playback, so the next chapters are ready before the playhead gets there.`,
+      show`a playhead appears at the start of the full first block and runs along it, while the second block fills green in three quick steps, far ahead of the playhead``100%`(
         (s) => {
-          // The playhead appears while the first step fills, then it runs behind the next steps.
-          s.play(fill(0, 0), m.FadeIn(head), { runTime: 0.5 });
-          s.play(m.Succession(fill(0, 1), m.Wait(1.2), fill(0, 2), m.Wait(1.2), fill(1, 0)), runTo(stepX(0, 2), 0.16));
-        },
-      ),
-      say`Playback starts after a few seconds. Where the narration stops, it waits, like a video that buffers.`,
-      show`the playhead catches up with the green edge in the second block and waits there until the next green step fills``70%`(
-        (s) => {
-          s.play(runTo(stepLeft(1, 1) - STEP_GAP / 2));
-          s.wait(1.4);
-          s.play(fill(1, 1, 0.6));
-          s.play(m.Succession(m.Wait(0.3), fill(1, 2)), runTo(stepX(1, 1)));
+          // The playhead runs the whole first block at the playback speed; the second block fills in
+          // its first part.
+          s.play(m.FadeIn(head), { runTime: 0.4 });
+          s.play(
+            runTo(blockX(0) + win.blockW / 2 - 0.06, 0.3),
+            m.Succession(fill(1, 0, 0.3), fill(1, 1, 0.3), fill(1, 2, 0.3), m.Wait(2)),
+          );
         },
       ),
       say`Jump ahead, and that chapter is the next one to narrate.`,
-      show`the playhead jumps to the fourth block, which fills green before the third``85%`((s) => {
-        s.play(head.animate.moveTo([blockLeft(3), win.barY]));
-        s.play(m.Succession(fill(3, 0, 0.35), fill(3, 1, 0.35), fill(3, 2, 0.35)));
-        s.play(m.Succession(fill(2, 0, 0.35), fill(2, 1, 0.35), fill(2, 2, 0.35)));
-      }),
+      show`the playhead jumps to the fourth block; the fourth and the fifth blocks fill green, then the third``85%`(
+        (s) => {
+          s.play(head.animate.moveTo([blockLeft(3), win.barY]), { runTime: 0.2 });
+          s.play(m.Succession(...[3, 4, 2].flatMap((i) => [0, 1, 2].map((j) => fill(i, j, 0.3)))));
+        },
+      ),
 
-      paragraph`the browser keeps the speech of each narrated paragraph under its spoken text, so going back narrates nothing and an edit narrates only the changed paragraph.`(
+      paragraph`the page keeps no speech: an edit narrates the video again from the viewer's place, and only a chapter whose sound or picture changed is replaced, so playback keeps its place.`(
         {
-          sources: [
-            "packages/aula-app/src/build/store.ts",
-            "packages/aula-narration/src/cues.ts",
-            "docs/agents/narration.md",
-            "docs/agents/web.md",
-          ],
+          sources: ["packages/aula-project/src/videos.ts", "docs/agents/web.md", "docs/agents/narration.md"],
         },
       ),
-      say`The page keeps the speech of each paragraph in the browser, under its spoken text. aula keeps no narration on disk.`,
-      show`each green step of the blocks drops a copy into a grey store box under the window``50%`((s) => {
-        s.play(m.FadeIn(store), m.FadeIn(storeName));
-        s.play(
-          m.LaggedStart(...copies.flatMap((row, i) => row.map((c, j) => m.TransformFromCopy(step(i, j), c))), {
-            lagRatio: 0.2,
-          }),
-        );
-      }),
-      say`So scroll back, and the narration is already there.`,
-      show`the playhead jumps back to the first block, and its copies come up from the store box with no new narration``25%`(
+      say`The page keeps no speech. Save an edit, and it narrates the video again, from your place.`,
+      show`a second row of green steps fills just above the play bar, from the fourth block to the end and then over the first three blocks, while the play bar under it stays green``60%`(
         (s) => {
-          const kept = copies[0] ?? [];
-          s.play(head.animate.moveTo([blockLeft(0), win.barY]));
-          const risers = kept.map((c) => c.copy());
-          s.add(...risers);
           s.play(
-            m.LaggedStart(...risers.map((r, j) => m.Transform(r, stepRect([stepX(0, j), win.barY], stepW, true))), {
-              lagRatio: 0.25,
-            }),
+            m.Succession(
+              ...AGAIN_ORDER.flatMap((i) =>
+                [0, 1, 2].map((j) => {
+                  const x = again[i]?.[j] ?? head;
+                  return m.GrowFromEdge(x, m.LEFT, { runTime: 0.3, rateFunc: m.linear });
+                }),
+              ),
+            ),
           );
-          s.remove(...risers);
-          s.play(runTo(stepX(0, 0)));
         },
       ),
-      say`Save an edit, and the page builds again and keeps your place. Only a paragraph whose words changed is narrated again.`,
-      show`one step of the third block turns grey and then green again, and a new copy drops into the store beside the old copy, which stays; the playhead and the other steps stay where they are``65%`(
+      say`Only a chapter whose sound or picture changed is replaced, and the playhead keeps its place.`,
+      show`the new steps over the third block drop into the bar and take the place of its old green steps; the other new steps fade out, and the playhead stays on the fourth block``40%`(
         (s) => {
-          const edited = step(2, 1);
-          const fresh = stepRect([stepX(2, 1) + stepW * 0.8 + COPY_GAP, STORE_Y], stepW * 0.8, true, COPY_H);
-          /** The copies right of the old copy, which move right to make room for the new one. */
-          const later = [copies[2]?.[2], ...(copies[3] ?? [])].filter((c): c is m.Mobject => c !== undefined);
-          s.play(m.Transform(edited, stepRect(edited.getCenter(), stepW, false)));
-          s.play(...later.map((c) => c.animate.shift([COPY_ROOM, 0])));
-          s.play(m.Transform(edited, stepRect(edited.getCenter(), stepW, true)));
-          s.play(m.TransformFromCopy(edited, fresh));
-          allCopies.push(fresh);
+          const fresh = again[EDITED] ?? [];
+          const old = steps[EDITED] ?? [];
+          const others = again.filter((_, i) => i !== EDITED).flat();
+          s.play(...fresh.map((x, j) => x.animate.moveTo(old[j]?.getCenter() ?? x.getCenter())), m.FadeOut(...old));
+          s.play(m.FadeOut(...others));
+          // The new steps are the third block's steps from now on: the recap moves them with the window.
+          steps[EDITED] = fresh;
         },
       ),
 
@@ -389,9 +365,8 @@ export default defineChapter({
         ],
       }),
       say`To share the video, aula bundle packs the project folder, with its kit, into one zip file.`,
-      show`the store box leaves; a stack of source pages and a small kit box come from a grey project folder into a small zip box``65%`(
+      show`a grey project folder with a stack of source pages and a small kit box appears under the window, and the pages and the kit go into a small zip box``65%`(
         (s) => {
-          s.play(m.FadeOut(store, storeName, ...allCopies));
           s.play(m.FadeIn(projectFolder), m.FadeIn(folderName), m.FadeIn(zip), m.FadeIn(zipName));
           s.play(...[...pages, kitBox].map((x) => m.FadeIn(x, { shift: m.mul(m.UP, 0.3) })));
           s.play(
@@ -404,11 +379,14 @@ export default defineChapter({
         },
       ),
       say`Drop the zip on the aula page on GitHub Pages, and that page narrates and plays it.`,
-      show`the zip box closes and moves into a second browser window, and its play bar fills green from left to right``85%`(
+      show`the zip box closes; the first window moves a little left as a second browser window opens beside it; the zip moves into the second window, and its play bar fills green from left to right``85%`(
         (s) => {
           s.play(...[...pages, kitBox].map((x) => m.FadeOut(x)), m.Transform(zip, zipBox(ZIP_C, true)));
           s.play(
             m.FadeOut(projectFolder, folderName, zipName),
+            m
+              .VGroup(win.frame, win.chrome, webName, ...win.blocks, ...steps.flat(), head)
+              .animate.shift([-PAIR_SHIFT, 0]),
             m.FadeIn(second.frame),
             m.FadeIn(second.chrome),
             m.FadeIn(pagesName),
@@ -440,12 +418,16 @@ export default defineChapter({
         },
       ),
       say`The text comes first, and a new reviewer checks it before any code.`,
-      show`a small row column comes in on the right, and a red finding mark travels to it from a reviewer figure and leaves``100%`(
+      show`a small row column comes in on the right, and a red finding mark travels from a reviewer figure along the left side of the column to a teal tile, and leaves``100%`(
         (s) => {
           s.play(m.LaggedStart(...columnParts(column).map((x) => m.FadeIn(x)), { lagRatio: 0.1 }), m.FadeIn(reviewer));
           s.play(m.FadeIn(mark));
           const to = target === undefined ? [3.4, 0.37] : target.getCenter();
-          s.play(mark.animate.moveTo([to[0] + 0.5, to[1]]));
+          // Along the left side of the column, so the mark crosses no amber tile: it lands on a teal one.
+          const side = 3.95;
+          s.play(mark.animate.moveTo([side, -1.2]));
+          s.play(mark.animate.moveTo([side, to[1]]));
+          s.play(mark.animate.moveTo([to[0] - 0.3, to[1]]));
           s.play(m.FadeOut(mark));
         },
       ),

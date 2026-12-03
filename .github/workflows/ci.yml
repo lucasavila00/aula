@@ -80,7 +80,7 @@ jobs:
           done
       # The three npm packages, and the CLI from its tarball in an empty folder: an example with
       # its kit runs `aula check` there, without the workspace, and `aula timeline`, which times
-      # it with the bundled narrator (aula-voice on aula-tts).
+      # it with aula-voice on aula-tts (the CLI downloads the model on first use).
       - name: Pack the npm packages and check an example from the install
         run: |
           pnpm --filter @beff/aula build

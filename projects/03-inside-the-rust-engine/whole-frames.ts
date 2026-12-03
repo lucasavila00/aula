@@ -30,8 +30,10 @@ export default defineChapter({
         .setStroke(AUDIO, { width: 2 })
         .setFill(AUDIO, { opacity: 0.3 })
         .moveTo([(x0 + x1) / 2, STRIP_Y + 0.25]);
-    const stripLeft = stripPart(-6, x(SPLIT));
-    const stripRight = stripPart(x(SPLIT), 6);
+    /** How far the audio of each chapter ends from its nearest frame tick, before the rounding. */
+    const OFF = [-0.2, 0.2];
+    const stripLeft = stripPart(-6, x(SPLIT) + (OFF[0] ?? 0));
+    const stripRight = stripPart(x(SPLIT), 6 + (OFF[1] ?? 0));
     /** The strip as one piece, until the chapters split it. */
     const strip = stripPart(-6, 6);
     const stripName = label("narration", AUDIO, 20).nextTo(strip, m.UP, { buff: 0.15 }).alignTo(strip, m.LEFT);
@@ -63,10 +65,10 @@ export default defineChapter({
     const zeros = [x(0), x(SPLIT)].map((at, k) =>
       label("0", GREY, 20).moveTo([at + 0.15, Y + 0.5 - (k === 1 ? DROP : 0)]),
     );
-    /** The end of each chapter's narration, on a frame tick (the second one after it drops). */
+    /** The end of each chapter's narration, a little off its frame tick (the second one after it drops). */
     const ends = [x(SPLIT), x(20)].map((at, k) =>
       m
-        .Line([at, Y], [at, STRIP_Y + 0.5])
+        .Line([at + (OFF[k] ?? 0), Y], [at + (OFF[k] ?? 0), STRIP_Y + 0.5])
         .setStroke(AUDIO, { width: 5 })
         .shift([0, k === 1 ? -DROP : 0]),
     );
@@ -76,7 +78,7 @@ export default defineChapter({
     // Paragraph 3: the frames of one say, its two shares, two amber bars, and the clock marker.
     /** The first word of the say, the end of the first share, the end of the move (then a hold), and the next say. */
     const START = 3;
-    const MID = 8;
+    const MID = 10;
     const END = 13;
     const NEXT_WORD = 18;
     /** A bar sits inside the outline of its play, `INSET` from each side, so that two plays never read as one bar. */
@@ -90,7 +92,7 @@ export default defineChapter({
         .setFill(VALUE, { opacity: 0.85 })
         .moveTo([x(from) + INSET + width / 2, y]);
     };
-    /** The short animation keeps its length in proportion: two frames of the five of its share. */
+    /** The short animation keeps its length in proportion: two fifths of its share. */
     const shortBar = bar(0.2, START, MID, 2 / 5);
     const longBar = bar(0.75, START, MID);
     /** The bar of the second play, in the middle row of its own outline: not a continuation of the long bar. */
@@ -114,12 +116,12 @@ export default defineChapter({
       .setStroke(AUDIO, { width: 2 })
       .setFill(AUDIO, { opacity: 0.35 })
       .moveTo([(x(START) + x(NEXT_WORD)) / 2, 1.3]);
-    /** A short piece of narration above the next word: its tick marks a word start. */
+    /** A short piece of narration that starts at the next word: its tick marks that word start. */
     const nextSpeech = m
       .Rectangle({ width: 3 * STEP, height: 0.5 })
       .setStroke(AUDIO, { width: 2 })
       .setFill(AUDIO, { opacity: 0.3 })
-      .moveTo([x(NEXT_WORD) + STEP / 2, STRIP_Y + 0.25]);
+      .moveTo([x(NEXT_WORD) + 1.5 * STEP, STRIP_Y + 0.25]);
     const nextSpeechTick = wordTick(x(NEXT_WORD), STRIP_Y + 0.05, 0.4);
     const marker = m
       .Triangle()
@@ -184,17 +186,24 @@ export default defineChapter({
         },
       ),
       say`A chapter lasts as long as its narration, rounded to the nearest frame, and its words still sit on frame ticks.`,
-      show`the end of each chapter's green strip sits on a grey frame tick, and each end lights up green``25%`((s) => {
-        s.play(...ends.map((e) => m.Create(e)));
-      }),
+      show`a green line marks the end of each chapter's strip, a little off a grey frame tick; each strip end and its line slide onto the nearest frame tick``25%`(
+        (s) => {
+          s.play(...ends.map((e) => m.Create(e)));
+          s.play(
+            ...ends.map((e, k) => e.animate.shift([-(OFF[k] ?? 0), 0])),
+            stripLeft.animate.become(stripPart(-6, x(SPLIT))),
+            stripRight.animate.become(stripPart(x(SPLIT), 6).shift([0, -DROP])),
+          );
+        },
+      ),
 
-      paragraph`a move gets the whole frames of its share of the say, an equal part for each play; in a play the longest animation fills the part, and a hold draws still frames until the next say.`(
+      paragraph`a move gets the whole frames of its share of the say, split among its plays in proportion to their Manim run times; in a play the longest animation fills the part, and a hold draws still frames until the next say.`(
         {
           sources: [CHAPTER],
         },
       ),
-      say`A move gets the frames of its share of the say, from the first word of the say. Each play in it gets an equal part, in whole frames.`,
-      show`the narration strips and the second chapter leave, and the first chapter's grid grows back to full width; a thin green bar marks a say from its first word to the word tick of the next say; an amber tick marks the first word of the say, a second amber tick the end of the move's share, and the frames between them split into two equal amber outlines, one for each play``25%`(
+      say`A move gets the frames of its share of the say, from the first word of the say. Each play in it gets whole frames, in proportion to its run time in Manim.`,
+      show`the narration strips and the second chapter leave, and the first chapter's grid grows back to full width; a thin green bar marks a say from its first word to the word tick of the next say; an amber tick marks the first word of the say, a second amber tick the end of the move's share, and the frames between them split into two amber outlines, one for each play: the first play is longer in Manim, so its outline is wider``25%`(
         (s) => {
           s.play(
             ...[
@@ -231,7 +240,7 @@ export default defineChapter({
         },
       ),
       say`After the move, the engine draws still frames until the next say. A move with no animation is such a hold.`,
-      show`an amber clock marker on the grid steps from the end tick of the move to the word tick of the next say, under a short green narration piece, one still frame at a time``25%`(
+      show`an amber clock marker on the grid steps from the end tick of the move to the word tick of the next say, under a short green narration piece, one still frame at a time, and a teal film-strip frame drops under each tick that the marker passes``25%`(
         (s) => {
           s.play(
             ...[shortBar, longBar, secondBar, ...shares, startTick, finish].map((o) => m.FadeOut(o)),

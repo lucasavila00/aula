@@ -323,6 +323,9 @@ interface engine {
   /// for each cubic). The result is the points, 4 for each cubic.
   path-boolean: func(op: boolean-op, shapes: list<list<list<point>>>) -> result<list<point>, diagnostic>;
   enum boolean-op { union, intersection, difference, exclusion }
+  /// A point cloud (Manim `PMobject`): a square of side `side` on each point. The frame draws
+  /// each square as Manim's camera draws a point: a block of whole pixels.
+  point-squares: func(points: list<point>, side: f64) -> result<mobject, diagnostic>;
   rectangle: func(width: f64, height: f64) -> result<mobject, diagnostic>;
   rounded-rectangle: func(width: f64, height: f64, radius: f64) -> result<mobject, diagnostic>;
   square: func(side: f64) -> result<mobject, diagnostic>;

@@ -11,8 +11,8 @@ aula-voice has a clock (`time`: the word times, with no audio) and a speech (`sp
 | Place | How it runs |
 | --- | --- |
 | CLI | aula's engine (aula-tts, in the engine's WebAssembly component), in the CLI process (`aulaVoice` of `@beff/aula-narration/node`). Its `time` asks the engine for the token lengths only. |
-| `aula web` | WebAssembly, in a worker of the page, as in the Pages build. The server gives the page the weight file of the CLI's model cache. |
-| Pages build | The same engine, in a worker of the page. |
+| `aula web` | WebAssembly, in a worker of the page, as in the Pages build. The server gives the page the weight file of the CLI's model cache. The page uses only `speak`: its clock is an estimate (refer to [Word timings](#word-timings)). |
+| Pages build | The same engine, in a worker of the page. The page uses only `speak`, as in `aula web`. |
 
 The CLI has no native inference code. aula-voice runs on aula's engine (`tts` of `@beff/aula`). The release [v0.1.1](https://github.com/lucasavila00/aula-voice/releases/tag/v0.1.1) of aula-voice has the raw model: `model.safetensors` (the float32 weights by their PyTorch names) and `config.json` (the settings and the vowel ids). aula pins both by URL, size and SHA-256 (`AULA_VOICE_FILES`). aula makes the engine's weight file (`.avw`) from them (`studentWeightFile` of `avw.ts`, a port of aula-voice's `engine_weights.py`), and checks its SHA-256 too (`AULA_VOICE_WEIGHTS`): the conversion gives the same bytes on every machine. The CLI makes it on first use. The npm package of the CLI has no model file: `aula web` serves the weight file of the model cache to its page. The Pages build makes the file and puts it in the site.
 
@@ -43,7 +43,7 @@ aula gives each word of a `say` a start time. The engine starts the move of each
 
 `aula check` uses no clock. `aula preview` and `aula timeline` use the clock of the narrator (`time`), with no audio. aula-voice's clock is its speech without the samples: the engine gives the duration of each token without the sound head, so its clock is the clock of its audio. The word times come from these durations (`alignWords`).
 
-In the web app (`aula web` and the Pages build), the narrator runs in the browser and has no clock of its own: until a chapter is narrated, the page uses an estimate of approximately 17 characters a second, only for the length of the timeline.
+In the web app (`aula web` and the Pages build), the build gives the timeline the length of each chapter on the clock of its narrator (`time`, in `localVideos` of `packages/aula-project/src/videos.ts`). In the browser, that clock is not aula-voice's clock: it is the engine's estimate from the text (`estimateNarration`, in `portNarrator` of `packages/aula-app/src/narrator/port.ts`): 16.7 characters a second at the speed of each cue (the rate of aula-voice on the paragraphs of `projects/`), with no word times. When a chapter is narrated, the length of its narration replaces the estimate. The page draws a chapter only on its narration.
 
 ## Math
 
@@ -51,14 +51,19 @@ The text of `say` is the spoken text, and the narration reads it as it is. Write
 
 ## Pronunciation
 
-misaki reads some technical words badly. aula's pronunciation lexicon (`crates/aula-wasm/src/lexicon.rs`) changes them before misaki reads the text, so the CLI and the browser say them the same:
+misaki reads some technical words and symbols badly. aula's pronunciation lexicon (`crates/aula-wasm/src/lexicon.rs`) changes them before misaki reads the text, so the CLI and the browser say them the same. Issue #460 has the method: a list of the words of aula's videos and of a programming, maths and science course, the phonemes of each, and a check of the audio with Whisper.
 
-- A word of the table becomes misaki's inline form, `[word](/phonemes/)`. The match is the whole word, with any case (`ONNX`, `onnx`). The table has `CUDA`, `esbuild`, `JSON`, `kHz`, `Kokoro`, `ONNX`, `rustc` and `WASM`. A possessive (`JSON's`) and marks around the word (`(WASM)`, `“ONNX”`, `ONNX-based`) are correct. A word joined to another word with a mark before it (`x(ONNX`, `a/ONNX`) stays as misaki reads it, because misaki puts the inline form on the wrong word there.
-- A file name (`join.onnx`, `package.json`, `Node.js`) is said with "dot" between its parts. Each part has two or more characters and a letter, so `e.g.` and `3.5` do not change. A dot at the end of a word is a full stop.
+- A word of the table becomes misaki's inline form, `[word](/phonemes/)`. The match is the whole word. Most words match with any case (`ONNX`, `onnx`). Some match only in their case, because in another case they are other words (`MR` and `Mr`, `NaN` and `nan`, `OS` and `os`). The table has about 90 words: tool and file names (`YAML`, `Vite`, `README`, `stdout`), initialisms that misaki reads as a word or spells wrong (`IDE`, `AWS`, `GUID`, `IEEE`), maths functions (`sin`, `cos`, `sinh`, `sqrt`) and names (`Poisson`, `Leibniz`). A plural of a word that ends in a capital letter (`IDEs`) and a possessive (`JSON's`) are correct, and so are marks around the word (`(WASM)`, `“ONNX”`, `ONNX-based`). A word of the table after a hyphen (`wasm-bindgen`) is said as a separate word. A word joined to another word with a mark before it (`x(ONNX`, `a/ONNX`) stays as misaki reads it, because misaki puts the inline form on the wrong word there.
+- A file name (`join.onnx`, `package.json`, `Node.js`) is said with "dot" between its parts, and an extension (`.ts`, `.tar.gz`) with "dot" before it. Each part has two or more characters and a letter, so `e.g.` and `3.5` do not change. A dot at the end of a word is a full stop.
+- A symbol alone, between spaces, is said as words: `=>` and `->` "arrow", `!=` "not equal to", `<` "less than", `#` "hash", `C#` "C sharp", and the maths symbols (`∑` "sum", `∂` "partial", `∈` "in", `∀` "for all"). misaki already says `=`, `+`, `−`, `×`, `≤`, `≥`, `≠`, `≈`, `→`, `%` and `°`.
+- A unit after a number is said as words: `50 ms` "50 milliseconds", `8GB` "8 gigabytes", `25°C` "25 degrees Celsius", `1 s` "1 second". Most units are words alone too (`in ms`, `the MB`). A unit that can be another word alone (`s`, `min`, `%`) is a unit only after a number. `s` joined to a number is a unit only after a decimal point (`0.8s`), so `1990s` does not change.
+- Maths and numbers: a power (`x²` "x squared", `10⁻³` "10 to the power of minus 3"), a function of one letter (`f(x)` "f of x", `f'(x)` "f prime of x"), a factorial (`n!`), a proper fraction with a denominator up to 10 (`3/4` "3 quarters"; `24/7` does not change), a time (`9:30am`, `14:00` "14 hundred"), a date in ISO form (`2026-12-02` "2 December 2026"), a size (`1920x1080` "1920 by 1080"), an amount (`$1.5M` "1.5 million dollars") and a number that ends in `.0` (`2.0` "2 point oh"; misaki says "2").
 
 A text that the lexicon changes has one space between its words and round brackets in place of square ones, for the same reason. A text with no word of the lexicon does not change. `phonemize` of `@beff/aula/text` gives the phonemes with the lexicon. The parity test with Python misaki (`packages/aula/src/phonemize.test.ts`) uses the engine's `misaki`, which has no lexicon.
 
-Write the word as it is in the code: the narration says it with the lexicon. When a new word is read badly, add it to the table. Its phonemes use misaki's symbols, and each symbol must be in Kokoro's token table (`packages/aula-narration/src/phonemize.test.ts` checks it). The narrator reads phonemes, so a new word needs no new training.
+A word keeps its place in the word timings: the narrator reads each word alone with the same lexicon. Only a unit after a number depends on the word before it. A unit that is a unit only after a number (`2 s`) has misaki's reading alone, and the alignment gives it the sounds of its words.
+
+Write the word as it is in the code: the narration says it with the lexicon. When a new word is read badly, add it to the table, with a comment that says how to say it and what misaki said. Its phonemes use misaki's symbols, and each symbol must be in Kokoro's token table (the Rust tests of `lexicon.rs` and `packages/aula-narration/src/phonemize.test.ts` check it). When a class of words is read badly (a symbol, a unit, a form of number), add a rule, not many words. The narrator reads phonemes, so a new word needs no new training.
 
 ## Reproducibility
 

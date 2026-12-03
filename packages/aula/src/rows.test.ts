@@ -109,15 +109,15 @@ test("timeline prints the chapter file and the notes under each paragraph", () =
   if (text === undefined) throw new Error("the chapter did not read");
   expect(timeline(estimateNarration(narrationScript("Rows", [text])[1] ?? []), text)).toMatchInlineSnapshot(`
     [
-      "Rows (6.2 s)  rows.test.ts",
+      "Rows (6.3 s)  rows.test.ts",
       "  102    2.8s paragraph",
       "        mechanism: a square tiles the plane.",
       "        sources: notes/a.md, notes/b.md",
       "  103    2.8s   say  A square with sides of one unit has an area of one.",
       "  104    2.8s   show a unit square fades in (25%)",
-      "  105    6.0s paragraph",
-      "  106    6.0s   say  So.",
-      "  107    6.0s   open it holds (25%)",
+      "  105    6.1s paragraph",
+      "  106    6.1s   say  So.",
+      "  107    6.1s   open it holds (25%)",
     ]
   `);
 });

@@ -418,6 +418,11 @@ impl Guest for Component {
         })?;
         Ok(points.into_iter().map(|p| (p[0], p[1])).collect())
     }
+    fn point_squares(points: Vec<(f64, f64)>, side: f64) -> Result<mobject::Handle, Diagnostic> {
+        let l = "PMobject";
+        let side = num(l, "strokeWidth", side)?;
+        Ok(mobject::wrap(aula_core::shapes::point_squares(&pts(l, "points", &points)?, side)))
+    }
     fn rectangle(w: f64, h: f64) -> Result<mobject::Handle, Diagnostic> {
         let l = "Rectangle";
         Ok(mobject::wrap(aula_core::shapes::rectangle(num(l, "width", w)?, num(l, "height", h)?)))

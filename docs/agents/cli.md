@@ -120,7 +120,7 @@ To edit a zip that you get, unzip it and open the folder: `aula web <folder>`, o
 
 ## tokens
 
-`tokens` gives Kokoro v1.0's token ids of texts: numbers, eSpeak NG `en-gb` phonemes, batches of at most 510 phonemes, and Kokoro's token table (`packages/aula-narration/src/tokens.ts`). It runs no model. It is for training data that must match the narration of the aula-voice narrator ([aula-voice](https://github.com/lucasavila00/aula-voice), [#434](https://github.com/lucasavila00/aula/issues/434)). Kokoro is not a narrator of aula, but its token table stays: the aula-voice narrator uses it. The first run downloads the token table (`tokenizer.json`) into `~/.cache/aula/models/`.
+`tokens` gives Kokoro v1.0's token ids of texts: the British English phonemes of misaki's G2P (in the engine, with eSpeak NG for the words that its dictionaries do not have, and with aula's [pronunciation lexicon](./narration.md#pronunciation)), batches of at most 510 phonemes, and Kokoro's token table (`packages/aula-narration/src/tokens.ts`). It runs no model. It is for training data that must match the narration of the aula-voice narrator ([aula-voice](https://github.com/lucasavila00/aula-voice), [#434](https://github.com/lucasavila00/aula/issues/434)). Kokoro is not a narrator of aula, but its token table stays: the aula-voice narrator uses it. The token table is in the code (`packages/aula-narration/src/vocab.ts`), so the command downloads nothing.
 
 It reads JSON lines on stdin and writes one JSON line on stdout for each:
 
@@ -132,7 +132,6 @@ echo '{"id": "a", "text": "It costs $5."}' | pnpm aula tokens
 - An input line is `{"id"?: string, "text": string}`. The output line repeats the `id`, if there is one. Blank lines are skipped.
 - `batches` has one item for each model run of the text: its phonemes, and their token ids without the pad token 0 at the two ends. Most texts are one batch.
 - A line that is not valid stops the command with exit code 1.
-- The first run downloads `tokenizer.json` of the model (about 3 kB) to `~/.cache/aula/models/`.
 
 ## Files
 

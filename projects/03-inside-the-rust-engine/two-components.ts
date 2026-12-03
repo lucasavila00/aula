@@ -8,9 +8,18 @@ const ENGINE_WIT = "crates/aula-wasm/wit/engine.wit";
 const RENDER_WIT = "crates/aula-render/wit/render.wit";
 const WASM = "crates/aula-wasm/src/lib.rs";
 const DEVELOPMENT = "docs/agents/development.md";
+const COMPOSE = "crates/aula-compose/src/main.rs";
+const ENGINE_BUILD = "packages/aula/scripts/engine-build.ts";
 
 /** The world of crates/aula-wasm/wit/engine.wit. */
-const ENGINE_WORLD = ["world aula {", "  import host;", "  export engine;", "}"].join("\n");
+const ENGINE_WORLD = [
+  "world aula {",
+  "  import host;",
+  "  import aula:espeak/espeak;",
+  "  export engine;",
+  "  export tts;",
+  "}",
+].join("\n");
 /** The world of crates/aula-render/wit/render.wit. */
 const RENDER_WORLD = ["world aula-render {", "  export render;", "}"].join("\n");
 
@@ -62,8 +71,8 @@ export default defineChapter({
     const toRenderer = m.VGroup(
       m
         .Polyline([
-          [host.getCenter()[0] - 0.2, host.bottom()],
-          [host.getCenter()[0] - 0.2, under],
+          [host.getCenter()[0] + 0.2, host.bottom()],
+          [host.getCenter()[0] + 0.2, under],
           [rx - 0.25, under],
         ])
         .setStroke(INK, { width: 4 }),
@@ -74,13 +83,15 @@ export default defineChapter({
         .Polyline([
           [rx + 0.25, rendererDoor.bottom()],
           [rx + 0.25, under - 0.35],
-          [host.getCenter()[0] + 0.2, under - 0.35],
+          [host.getCenter()[0] - 0.2, under - 0.35],
         ])
         .setStroke(GREY, { width: 4 }),
-      arrow([host.getCenter()[0] + 0.2, under - 0.35], [host.getCenter()[0] + 0.2, host.bottom()], GREY),
+      arrow([host.getCenter()[0] - 0.2, under - 0.35], [host.getCenter()[0] - 0.2, host.bottom()], GREY),
     );
-    const enginePanel = code(ENGINE_WORLD, { size: 20 });
-    enginePanel.moveTo([1.4, 2.35]);
+    const enginePanel = code(ENGINE_WORLD, { size: 16 });
+    enginePanel.moveTo([1.4, 2.55]);
+    // eSpeak NG: a small violet box that the build plugs into the engine box, where it stays.
+    const espeak = m.VGroup(frameBox(1.3, 0.46, ENGINE, 0.35), label("eSpeak NG", INK, 16)).moveTo([-0.15, -1.4]);
     const renderPanel = code(RENDER_WORLD, { size: 20 });
     renderPanel.moveTo([4.0, 2.4]);
 
@@ -112,11 +123,11 @@ export default defineChapter({
     );
     const reportName = label("panic", RED, 18).moveTo([-3.6, 1.65]);
 
-    /** A result travels back just under the return arrow, from the engine's door to the host, and stays beside the host box. */
+    /** A result travels back just under the return arrow, from the engine's door to the host, and stops clear of the host box. */
     const back = (s: m.Scene, x: m.Mobject): void => {
       x.moveTo([engineDoor.left() - 0.1 - x.width / 2, y(-0.55)]);
       s.play(m.FadeIn(x));
-      s.play(x.animate.moveTo([host.right() + 0.1 + x.width / 2, y(-0.55)]));
+      s.play(x.animate.moveTo([host.right() + 0.4 + x.width / 2, y(-0.55)]));
     };
     /** A call: a white dot goes from the host into the engine's door. */
     const call = (s: m.Scene): void => {
@@ -146,11 +157,13 @@ export default defineChapter({
         );
       }),
 
-      paragraph`the engine world imports the host and exports the engine; the renderer imports nothing.`({
-        sources: [ENGINE_WIT, RENDER_WIT],
-      }),
-      say`The engine's world imports one interface, the host, and exports one, the engine.`,
-      show`a code panel with the four lines of the engine world appears above the boxes; a grey host box at the left sends a call arrow into the engine's door, and a return arrow comes back to the host``25%`(
+      paragraph`the engine world imports the host and eSpeak NG and exports the engine and tts; the build plugs eSpeak NG into the engine, so the host has the only calls out; the renderer imports nothing.`(
+        {
+          sources: [ENGINE_WIT, RENDER_WIT, COMPOSE, ENGINE_BUILD],
+        },
+      ),
+      say`The engine's world imports two interfaces, the host and eSpeak N G. It exports two: the engine, and T T S, the narrator's inference.`,
+      show`a code panel with the six lines of the engine world appears above the boxes; a grey host box at the left sends a call arrow into the engine's door, and a return arrow comes back to the host``25%`(
         (s) => {
           s.play(m.FadeIn(enginePanel));
           s.play(m.FadeIn(host), m.FadeIn(hostName));
@@ -158,7 +171,13 @@ export default defineChapter({
           s.play(m.GrowArrow(returnOut));
         },
       ),
-      say`The host interface lists the only calls out: the JavaScript callbacks, and the panic report.`,
+      say`The build plugs the eSpeak N G component into the engine.`,
+      show`a small violet box, eSpeak NG, rises from below the frame into the engine box, and stays in its lower right corner``25%`(
+        (s) => {
+          s.play(m.FadeIn(espeak, { shift: m.mul(m.UP, 1.6) }));
+        },
+      ),
+      say`So the host interface lists the only calls out: the JavaScript callbacks, and the panic report.`,
       show`a third arrow, a call that starts at the engine, runs from the engine to the host box``25%`((s) => {
         s.play(m.Create(callback), m.FadeIn(callbackName));
       }),
@@ -190,12 +209,15 @@ export default defineChapter({
         back(s, diag);
       }),
       say`A Rust panic is an engine bug. A hook reports it to the host first, and then the instance stops.`,
-      show`the engine box turns red and a red call arrow carries a report out through the door, up and over to the host box, on the path of the callback, then the engine box goes dark``25%`(
+      show`the engine box turns red and a red call arrow carries a report out through the door, up and over to the host box, on the path of the callback, then the engine box and the eSpeak NG box in it go dark``25%`(
         (s) => {
           s.play(m.FadeOut(diag), engine.animate.setStroke(RED, { width: 3 }).setFill(RED, { opacity: 0.3 }));
           s.play(m.Create(report), m.FadeIn(reportName));
           s.wait();
-          s.play(engine.animate.setStroke(GREY, { width: 3, opacity: 0.4 }).setFill("#000000", { opacity: 0.6 }));
+          s.play(
+            engine.animate.setStroke(GREY, { width: 3, opacity: 0.4 }).setFill("#000000", { opacity: 0.6 }),
+            espeak.animate.setOpacity(0.3),
+          );
         },
       ),
     ];

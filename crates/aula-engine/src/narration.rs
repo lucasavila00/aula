@@ -23,7 +23,7 @@ pub struct Cue {
     pub speech_start_frame: i64,
     /// Where speech ends.
     pub end_frame: i64,
-    /// Word timings, from Kokoro's phoneme durations. None in an estimate.
+    /// Word timings, from the token durations of the narrator (aula-voice). None in an estimate.
     pub words: Vec<Word>,
 }
 
