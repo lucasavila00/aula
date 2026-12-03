@@ -316,14 +316,14 @@ describe("the player", () => {
     expect(shown.at(-1)).toBe(2);
   });
 
-  test("a new revision of a chapter plays again from the position", () => {
+  test("a new sound of a chapter plays again from the position", () => {
     const { player, publish, timeline, last, audio, loads } = setup();
     player.choose("a");
     publish(timeline([2, 2], [done(2), done(2)]));
     expect(loads).toEqual([0, 1]);
     audio.advance(2.6);
     expect(player.tick()?.now).toBeCloseTo(2.5);
-    // Chapter 1's module changed: the build replaces it with its new revision.
+    // Chapter 1's module changed: the build replaces it with a new drawing and a new sound.
     publish(timeline([2, 2], [done(2), done(2, 1)]));
     expect(loads).toEqual([0, 1, 1]);
     // Chapter 1 plays again from the same second.
@@ -512,7 +512,7 @@ describe("the sound has no clicks", () => {
     ]);
   });
 
-  test("a new revision of the chapter that plays cross-fades with it, at the position", () => {
+  test("a new sound of the cue that plays cross-fades with it, at the position", () => {
     const { player, publish, timeline, started, rises, stopped, falls, audio } = setup();
     player.choose("a");
     publish(timeline([4], [done(4)], false));
