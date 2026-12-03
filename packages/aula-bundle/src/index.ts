@@ -320,7 +320,8 @@ const exists = async (tree: Tree, path: string): Promise<boolean> => (await tree
  * subfolders have `index.ts`, is a section: its projects come together, at its place. The
  * search goes no deeper. A Left names two projects with the same name. */
 export async function projectModules(tree: Tree, root: string): Promise<Either<Diagnostic[], ProjectModule[]>> {
-  if (await exists(tree, "index.ts")) return { _tag: "Right", right: [{ module: "index.ts", name: projectName(root) }] };
+  if (await exists(tree, "index.ts"))
+    return { _tag: "Right", right: [{ module: "index.ts", name: projectName(root) }] };
   const found: ProjectModule[] = [];
   for (const folder of await subfolders(tree, "")) {
     if (await exists(tree, `${folder}/index.ts`)) {
