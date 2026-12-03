@@ -1,5 +1,12 @@
 # @beff/aula-method
 
+## 0.4.2
+
+### Patch Changes
+
+- 99abb06: `aula check` no longer warns when a dashed shape has no attribution text near it (issue #524). A word list cannot tell whose view a shape is. Pictures 6, the rule that required the tag, is removed, and the later picture rules are renumbered.
+  - @beff/aula@0.4.2
+
 ## 0.4.1
 
 ### Patch Changes

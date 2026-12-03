@@ -13,7 +13,7 @@ Each rule has a tag when a program finds it:
 
 A rule with no tag is for the writer, the animator and the reviewer.
 
-A project can add rules in its own guide. When a project rule replaces a rule of this file, the project guide names the rule that it replaces, for example "replaces Pictures 6". The project rule wins.
+A project can add rules in its own guide. When a project rule replaces a rule of this file, the project guide names the rule that it replaces, for example "replaces Pictures 5". The project rule wins.
 
 ## Scripts
 
@@ -49,20 +49,19 @@ The storyboard is the `metaphor` of each chapter, the `storyboard` header of the
 3. **An element appears on the `say` that names it,** and stays long enough to be read: until a later move. [core: a text that leaves in the move that shows it]
 4. **Labels name things.** A label has a maximum of three words: nouns, numbers, axis names, dates and attributions ("Smith's view"). A label is not a conclusion and does not repeat the narration. [check: a text on screen of more than three words; a text on screen that repeats three words of the narration]
 5. **The picture obeys its own arithmetic.** Sizes agree with the spoken numbers. Proportions stay the same from move to move. Countable groups match the stated counts. A part that the narration says does not change does not change in the geometry. [project: the invariants of its subject, in its kit]
-6. **A view has one style and a tag.** Draw what is claimed, forecast, proposed, planned or not known in one style, and tag it with whose view it is. The default style is a dashed outline. Draw what is measured, and real limits, solid. Use dashes only for this. [check: a dashed shape with no attribution text near it]
-7. **Mark numbers that are only illustrative.** Mark a picture with sizes that are not data, for example with a "schematic units" note. Do not show invented numbers as data. Each size, step or ruler agrees with one of these: the narration speaks it, it is marked schematic, or it is a tagged view (Pictures 6).
-8. **Actors act.** An actor (a person, an institution, a force) pushes, cuts, routes, moves or pays an object of the picture. It is not a stamp on the picture.
-9. **Show a contrast as two pictures** that behave differently, side by side. Do not write "A ≠ B".
-10. **No leftovers.** An object that has done its job leaves fully. Half-faded ghosts, stray bars and old labels confuse the next picture.
-11. **Readable.** A maximum of approximately eight labels on screen at 480p. No miniatures: a recap or an overview keeps each object at a size that you can read. [check: more than eight texts on screen at the end of an animation of a move]
-12. **Banned:**
+6. **Mark numbers that are only illustrative.** Mark a picture with sizes that are not data, for example with a "schematic units" note. Do not show invented numbers as data. Each size, step or ruler agrees with one of these: the narration speaks it, or it is marked schematic.
+7. **Actors act.** An actor (a person, an institution, a force) pushes, cuts, routes, moves or pays an object of the picture. It is not a stamp on the picture.
+8. **Show a contrast as two pictures** that behave differently, side by side. Do not write "A ≠ B".
+9. **No leftovers.** An object that has done its job leaves fully. Half-faded ghosts, stray bars and old labels confuse the next picture.
+10. **Readable.** A maximum of approximately eight labels on screen at 480p. No miniatures: a recap or an overview keeps each object at a size that you can read. [check: more than eight texts on screen at the end of an animation of a move]
+11. **Banned:**
     - narration words, or a paraphrase of them, on screen;
     - a box, card or pill that contains only a claim, a key point or a question;
     - a list of reasons as stacked labels with arrows into a title. Show each cause as it acts on the object;
     - motion that shows no change of state: flashes, circles around an object, decorative indications;
     - quote boxes, crossed-out claims, question marks as content;
     - a prop that has meaning only with the narration: knobs, gauges, levers, stamps, glowing highlights.
-13. **Nothing hides from the checks.** Draw each text that a viewer can read as a text object (`m.Text`, `m.Tex`, `m.MathTex`, `m.Code`). Draw each dashed outline with the dashed objects of `m` (`m.DashedVMobject`, `m.DashedLine`). Do not draw them as copies of letter shapes, as rows of short lines, or in a different way that the checks cannot see. When `aula check` gives a finding, correct the picture. Do not change how you draw the object to remove the finding. To explain a rule, do not break it on screen: show a correct case, show the limit of the rule as a diagram, or use a plain shape in the place of the text.
+12. **Nothing hides from the checks.** Draw each text that a viewer can read as a text object (`m.Text`, `m.Tex`, `m.MathTex`, `m.Code`). Do not draw it as copies of letter shapes, or in a different way that the checks cannot see. When `aula check` gives a finding, correct the picture. Do not change how you draw the object to remove the finding. To explain a rule, do not break it on screen: show a correct case, show the limit of the rule as a diagram, or use a plain shape in the place of the text.
 
 ## Priorities
 

@@ -112,68 +112,6 @@ test("a text on screen has at most three words and does not repeat the narration
   `);
 });
 
-/** A chapter with a dashed square and the text `label` at `at`. */
-const dashed = (label: string, at: m.Point) =>
-  onScreen((s) => {
-    const square = m.DashedVMobject(m.Square({ sideLength: 2 }));
-    s.play(m.Create(square), m.FadeIn(m.Text(label, { fontSize: 24 }).moveTo(at)));
-  });
-
-test("a dashed shape needs an attribution text near it", () => {
-  expect({
-    near: diagnostics(dashed("Smith's view", [0, 1.4])),
-    far: diagnostics(dashed("Smith's view", [5, 3])),
-    other: diagnostics(dashed("side 2", [0, 1.4])),
-  }).toMatchInlineSnapshot(`
-    {
-      "far": [
-        "warning line 119: dashed shape with no attribution text near it: put a text that says whose view it is, such as "Smith's view", next to it",
-      ],
-      "near": [],
-      "other": [
-        "warning line 119: dashed shape with no attribution text near it: put a text that says whose view it is, such as "Smith's view", next to it",
-      ],
-    }
-  `);
-});
-
-/** A dashed square at the right. */
-const square = () => m.DashedVMobject(m.Square({ sideLength: 2 }).moveTo([3, 0]));
-/** The attribution text "Smith's view" at `at`. */
-const label = (at: m.Point) => m.Text("Smith's view", { fontSize: 24 }).moveTo(at);
-
-test("a dashed shape is compared with each attribution text where it is at that instant", () => {
-  expect({
-    sameTextTwice: diagnostics(
-      onScreen((s) => {
-        s.play(m.FadeIn(label([-4, 2])));
-        s.play(m.Create(square()), m.FadeIn(label([3, 1.4])));
-      }),
-    ),
-    textMovedNear: diagnostics(
-      onScreen((s) => {
-        const text = label([-4, 2]);
-        s.play(m.FadeIn(text), m.Create(square()));
-        s.play(text.animate.moveTo([3, 1.4]));
-      }),
-    ),
-    bothTextsFar: diagnostics(
-      onScreen((s) => {
-        s.play(m.FadeIn(label([-4, 2])));
-        s.play(m.Create(square()), m.FadeIn(label([-4, -2])));
-      }),
-    ),
-  }).toMatchInlineSnapshot(`
-    {
-      "bothTextsFar": [
-        "warning line 163: dashed shape with no attribution text near it: put a text that says whose view it is, such as "Smith's view", next to it",
-      ],
-      "sameTextTwice": [],
-      "textMovedNear": [],
-    }
-  `);
-});
-
 test("a path in sources that is not a file is a warning at the paragraph's line; recap and a URL are not paths", () => {
   const files = new Set(["notes/square.md"]);
   const sourced = chapter(
@@ -185,8 +123,8 @@ test("a path in sources that is not a file is a warning at the paragraph's line;
   );
   expect(diagnostics(sourced, (path) => files.has(path))).toMatchInlineSnapshot(`
     [
-      "warning line 180: "notes/squares.md": this path is not a file: correct the path or add the file",
-      "warning line 180: the video must end with a recap paragraph (sources: ["recap"])",
+      "warning line 118: "notes/squares.md": this path is not a file: correct the path or add the file",
+      "warning line 118: the video must end with a recap paragraph (sources: ["recap"])",
     ]
   `);
 });
@@ -228,9 +166,9 @@ test("more than about eight labels on screen at one instant is a warning at the 
         "warning line 93: 9 labels on screen (about 8 at most): show fewer labels at one time, or split the picture",
       ],
       "nineThenFewer": [
-        "warning line 218: brief: "n0" leaves in the move that shows it",
-        "warning line 218: brief: "n1" leaves in the move that shows it",
-        "warning line 218: brief: "n2" leaves in the move that shows it",
+        "warning line 156: brief: "n0" leaves in the move that shows it",
+        "warning line 156: brief: "n1" leaves in the move that shows it",
+        "warning line 156: brief: "n2" leaves in the move that shows it",
         "warning line 93: 9 labels on screen (about 8 at most): show fewer labels at one time, or split the picture",
       ],
       "twoOverHalf": [
