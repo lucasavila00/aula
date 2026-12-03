@@ -56,9 +56,9 @@ test("a paragraph with no mechanism is a warning", () => {
   `);
 });
 
-test("a paragraph with a mechanism and sources passes", () => {
+test("a paragraph with a mechanism passes", () => {
   const clean = chapter(
-    paragraph`the area grows four times.`({ sources: ["recap"] }),
+    paragraph`the area grows four times.`({ sources: ["a book on squares"] }),
     say`So the square with sides of two holds four unit squares.`,
     show`the four unit squares hold``25%`,
   );
@@ -66,7 +66,7 @@ test("a paragraph with a mechanism and sources passes", () => {
 });
 
 test("a kit adds its own findings", () => {
-  const notes: ParagraphNotes = { sources: ["recap"], mechanism: "the area grows." };
+  const notes: ParagraphNotes = { sources: [], mechanism: "the area grows." };
   const wrapped = paragraph`the area grows.`(notes, (p, c) => [
     ...findings(p, c, notes),
     ...p.moves
@@ -80,13 +80,13 @@ test("a kit adds its own findings", () => {
   `);
 });
 
-/** A one-paragraph recap chapter whose one move runs `move`. */
+/** A one-paragraph chapter whose one move runs `move`. */
 const onScreen = (move: (s: m.Scene) => void) =>
   defineChapter({
     heading: "Two squares",
     metaphor: "a square tiled with unit squares",
     rows: () => [
-      paragraph`the area grows four times.`({ sources: ["recap"] }),
+      paragraph`the area grows four times.`({ sources: [] }),
       say`So the square with sides of two holds four unit squares.`,
       show`the square appears with its names``25%`(move),
     ],
