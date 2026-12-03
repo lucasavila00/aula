@@ -52,14 +52,13 @@ The storyboard is the `metaphor` of each chapter, the `storyboard` header of the
 6. **Actors act.** An actor (a person, an institution, a force) pushes, cuts, routes, moves or pays an object of the picture. It is not a stamp on the picture.
 7. **Show a contrast as two pictures** that behave differently, side by side. Do not write "A ≠ B".
 8. **No leftovers.** An object that has done its job leaves fully. Half-faded ghosts, stray bars and old labels confuse the next picture.
-9. **Readable.** A maximum of approximately eight labels on screen at 480p. No miniatures: a recap or an overview keeps each object at a size that you can read. [check: more than eight texts on screen at the end of an animation of a move]
-10. **Banned:**
+9. **Banned:**
     - a box, card or pill that contains only a claim, a key point or a question;
     - a list of reasons as stacked labels with arrows into a title. Show each cause as it acts on the object;
     - motion that shows no change of state: flashes, circles around an object, decorative indications;
     - quote boxes, crossed-out claims, question marks as content;
     - a prop that has meaning only with the narration: knobs, gauges, levers, stamps, glowing highlights.
-11. **Nothing hides from the checks.** Draw each text that a viewer can read as a text object (`m.Text`, `m.Tex`, `m.MathTex`, `m.Code`). Do not draw it as copies of letter shapes, or in a different way that the checks cannot see. When `aula check` gives a finding, correct the picture. Do not change how you draw the object to remove the finding. To explain a rule, do not break it on screen: show a correct case, show the limit of the rule as a diagram, or use a plain shape in the place of the text.
+10. **Nothing hides from the checks.** Draw each text that a viewer can read as a text object (`m.Text`, `m.Tex`, `m.MathTex`, `m.Code`). Do not draw it as copies of letter shapes, or in a different way that the checks cannot see. When `aula check` gives a finding, correct the picture. Do not change how you draw the object to remove the finding. To explain a rule, do not break it on screen: show a correct case, show the limit of the rule as a diagram, or use a plain shape in the place of the text.
 
 ## Priorities
 
