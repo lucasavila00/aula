@@ -8,15 +8,12 @@ import { loadEngine, tts } from "@beff/aula/run";
 
 import type { AulaVoiceModel } from "./aula-voice.ts";
 
-/** The options of a call: the voice and the speed. */
-const options = (voice: number, speed: number) => ({ voice, speed });
-
 /** The model of the weight file `weights` (the student's `.avw`). It loads the engine first. */
 export async function aulaVoiceModel(weights: Uint8Array): Promise<AulaVoiceModel> {
   await loadEngine();
   const model = tts.TtsModel.load(weights);
   return {
-    speak: (ids, voice, speed) => model.speak(Uint32Array.from(ids), options(voice, speed)),
-    durations: (ids, voice, speed) => model.durations(Uint32Array.from(ids), options(voice, speed)),
+    speak: (ids, voice) => model.speak(Uint32Array.from(ids), { voice }),
+    durations: (ids, voice) => model.durations(Uint32Array.from(ids), { voice }),
   };
 }

@@ -11,9 +11,9 @@ import { type Timing, timeChapter } from "@beff/aula-narration";
 import { chapterIndex, openCount } from "./chapters.ts";
 import { isError, type Diagnostic } from "./diagnostics.ts";
 
-/** The clock of the narrator: the times of the words of a cue at a speed, with no audio. */
+/** The clock of the narrator: the times of the words of a cue, with no audio. */
 export interface Clock {
-  time(words: readonly string[], speed: number): Promise<Timing>;
+  time(words: readonly string[]): Promise<Timing>;
 }
 
 /** The narration of each chapter of `chapters` (the narration script) on the clock of the
@@ -22,7 +22,7 @@ export async function clock(narrator: Clock, chapters: readonly ScriptCue[][]): 
   const narrations: Narration[] = [];
   for (const cues of chapters) {
     const timings: Timing[] = [];
-    for (const cue of cues) timings.push(await narrator.time(cue.words, cue.speed));
+    for (const cue of cues) timings.push(await narrator.time(cue.words));
     narrations.push(timeChapter(cues, timings));
   }
   return narrations;

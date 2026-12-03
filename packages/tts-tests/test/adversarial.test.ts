@@ -60,8 +60,6 @@ test("bad inputs give a clear error", () => {
   expect(() => speak(s, [])).toThrow(refusal(/no tokens/));
   expect(() => speak(s, [1, 178])).toThrow(refusal(/out of range/));
   expect(() => speak(s, [1, 2], { voice: 2 })).toThrow(refusal(/voice/));
-  for (const speed of [Number.NaN, 0, -1, 0.2, 4.5, Infinity])
-    expect(() => speak(s, [1, 2], { speed })).toThrow(refusal(/speed/));
   expect(() => speak(s, [1, 2], { durations: [1] })).toThrow(refusal(/duration/));
   expect(() => speak(s, [1, 2], { durations: [0, 0] })).toThrow(refusal(/no frames/));
   // 2^23 frames overflow a 32-bit sample count.
@@ -79,13 +77,6 @@ test("the engine gives the same bytes after a failed call", () => {
   const before = sha256(speak(n, IDS).audio);
   expect(() => speak(n, [1, 2], { durations: [2 ** 23, 1] })).toThrow(refusal(/frames/));
   expect(sha256(speak(n, IDS).audio)).toBe(before);
-});
-
-test("the output is finite at the speed limits", () => {
-  const n = narrator();
-  for (const speed of [0.25, 4, 0.9, 1.0000001]) {
-    expect(speak(n, IDS, { speed }).audio.every(Number.isFinite)).toBe(true);
-  }
 });
 
 // --- Bad weight files: a clear error ------------------------------------------------------------------

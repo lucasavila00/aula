@@ -13,7 +13,6 @@ const cue = (text: string, kind: ScriptCue["kind"]): ScriptCue => ({
   kind,
   leadIn: 0,
   pause: 0,
-  speed: 1,
 });
 
 /** Four chapters: the title; a heading and two paragraphs; a heading; a heading and two

@@ -39,8 +39,8 @@ async function load(): Promise<AulaVoiceParts> {
   const parts = { model, phonemize: britishPhonemizer(new Set(KOKORO_VOCAB.keys())) };
   // The first call of each path is slow (the phonemizer and the model's code start): a clock and
   // a speech of one word run now, before the first request of the build.
-  await timeAulaVoice(parts, ["Ready."], 1);
-  await speakAulaVoice(parts, ["Ready."], 1);
+  await timeAulaVoice(parts, ["Ready."]);
+  await speakAulaVoice(parts, ["Ready."]);
   console.log(`aula: narrator model loaded in ${((performance.now() - start) / 1000).toFixed(1)} s`);
   return parts;
 }
@@ -49,13 +49,13 @@ const ready = load();
 // One request at a time.
 let queue: Promise<void> = Promise.resolve();
 
-endpoint.requests(({ id, kind, words, speed }) => {
+endpoint.requests(({ id, kind, words }) => {
   queue = queue.then(async () => {
     if (kind === "time") {
-      post({ kind: "timing", id, ...(await timeAulaVoice(await ready, words, speed)) });
+      post({ kind: "timing", id, ...(await timeAulaVoice(await ready, words)) });
       return;
     }
-    const speech = await speakAulaVoice(await ready, words, speed);
+    const speech = await speakAulaVoice(await ready, words);
     post({ kind: "speech", id, ...speech }, [speech.samples.buffer]);
   });
 });

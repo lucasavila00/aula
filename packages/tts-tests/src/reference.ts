@@ -438,7 +438,7 @@ export function encoderAndLogits(
 }
 
 /** The durations from the logits, as the graph: Round((Exp(Clip(x, 0, log 401)) - 1) / speed), at
- * least 1. */
+ * least 1. `speed` is the graph's input: the engine always gives it 1. */
 export function durations(logits: Float32Array, speed: number): number[] {
   const top = f(5.9939613);
   return Array.from(logits, (logit) => {

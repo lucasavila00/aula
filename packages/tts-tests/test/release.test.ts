@@ -51,16 +51,13 @@ const ONNX = {
   sha256: "6ad073e16269cbd73d6133486d1d77c3b1cf9f2fbb54d100f3c3d77dfbb0e5cf",
 };
 
-/** Real cues: a heading (speed 0.9), and paragraphs with numbers and a question; the last one is
+/** Real cues: a heading, and paragraphs with numbers and a question; the last one is
  * longer than one model call. */
-const CUES: [string, number][] = [
-  ["One request, three layers.", 0.9],
-  ["In 2023, it covered $250,000 per depositor!", 1],
-  ["Why does the move wait? It starts on the first word of its say, and not before.", 1],
-  [
-    "A move gets the frames of its share of the say, from the first word of the say. Each play in it gets an equal part, in whole frames. In a play, the longest animation fills the part. A shorter one keeps its length in proportion and holds its end state, and finish runs for all of them on the last frame.",
-    1,
-  ],
+const CUES: string[] = [
+  "One request, three layers.",
+  "In 2023, it covered $250,000 per depositor!",
+  "Why does the move wait? It starts on the first word of its say, and not before.",
+  "A move gets the frames of its share of the say, from the first word of the say. Each play in it gets an equal part, in whole frames. In a play, the longest animation fills the part. A shorter one keeps its length in proportion and holds its end state, and finish runs for all of them on the last frame.",
 ];
 
 const MODELS = path.join(os.homedir(), ".cache/aula/models");
@@ -133,10 +130,10 @@ test.skipIf(!present && process.env["CI"] === undefined)(
     expect(hex(avw)).toBe(AULA_VOICE_WEIGHTS.sha256);
 
     const phonemize = britishPhonemizer(new Set(KOKORO_VOCAB.keys()));
-    const calls: { ids: number[]; speed: number }[] = [];
-    for (const [text, speed] of CUES) {
+    const calls: number[][] = [];
+    for (const text of CUES) {
       for (const batch of await batchesOf(phonemize, text, MAX_TOKENS)) {
-        calls.push({ ids: [0, ...tokenize(KOKORO_VOCAB, batch).ids, 0], speed });
+        calls.push([0, ...tokenize(KOKORO_VOCAB, batch).ids, 0]);
       }
     }
     expect(calls.length).toBeGreaterThan(CUES.length);
@@ -151,12 +148,13 @@ test.skipIf(!present && process.env["CI"] === undefined)(
         executionProviders: ["wasm"],
         graphOptimizationLevel: parity ? "disabled" : "all",
       });
-      for (const { ids, speed } of calls) {
-        const ours = model.speak(Uint32Array.from(ids), options({ speed }));
+      for (const ids of calls) {
+        const ours = model.speak(Uint32Array.from(ids), options());
         const out = await session.run({
           input_ids: new ort.Tensor("int64", BigInt64Array.from(ids, BigInt), [1, ids.length]),
           voice: new ort.Tensor("int64", BigInt64Array.of(0n), [1]),
-          speed: new ort.Tensor("float32", Float32Array.of(speed), [1]),
+          // The engine always speaks at speed 1 (issue #527).
+          speed: new ort.Tensor("float32", Float32Array.of(1), [1]),
         });
         const audio = out["audio"]?.data;
         const durations = out["durations"]?.data;
