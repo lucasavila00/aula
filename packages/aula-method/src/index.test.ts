@@ -43,7 +43,7 @@ const chapter = (first: Row, line: Row, note: OpenMove) =>
     ],
   });
 
-test("each broken rule is a warning", () => {
+test("a paragraph with no mechanism is a warning", () => {
   const broken = chapter(
     paragraph``({ sources: [] }),
     say`A square with sides of one unit has an area of one.`,
@@ -52,13 +52,11 @@ test("each broken rule is a warning", () => {
   expect(diagnostics(broken)).toMatchInlineSnapshot(`
     [
       "warning line 48: the paragraph has no mechanism: name the one mechanism that the viewer must understand",
-      "warning line 48: the paragraph has no sources (give its sources, or ["recap"])",
-      "warning line 48: the video must end with a recap paragraph (sources: ["recap"])",
     ]
   `);
 });
 
-test("a recap with sources and a mechanism passes", () => {
+test("a paragraph with a mechanism and sources passes", () => {
   const clean = chapter(
     paragraph`the area grows four times.`({ sources: ["recap"] }),
     say`So the square with sides of two holds four unit squares.`,
@@ -77,7 +75,7 @@ test("a kit adds its own findings", () => {
   ]);
   expect(diagnostics(chapter(wrapped, say`The square grows.`, show`the square grows``25%`))).toMatchInlineSnapshot(`
     [
-      "warning line 78: name the unit",
+      "warning line 76: name the unit",
     ]
   `);
 });
@@ -105,24 +103,23 @@ test("a text on screen has at most three words", () => {
   });
   expect(diagnostics(texts)).toMatchInlineSnapshot(`
     [
-      "warning line 99: text on screen over 3 words: "one big square of four"; make it shorter",
+      "warning line 97: text on screen over 3 words: "one big square of four"; make it shorter",
     ]
   `);
 });
 
-test("a path in sources that is not a file is a warning at the paragraph's line; recap and a URL are not paths", () => {
+test("a path in sources that is not a file is a warning at the paragraph's line; free text and a URL are not paths", () => {
   const files = new Set(["notes/square.md"]);
   const sourced = chapter(
     paragraph`the area grows four times.`({
-      sources: ["notes/squares.md", "notes/square.md", "recap", "https://example.com/squares"],
+      sources: ["notes/squares.md", "notes/square.md", "an interview", "https://example.com/squares"],
     }),
     say`So the square with sides of two holds four unit squares.`,
     show`the four unit squares hold``25%`,
   );
   expect(diagnostics(sourced, (path) => files.has(path))).toMatchInlineSnapshot(`
     [
-      "warning line 116: "notes/squares.md": this path is not a file: correct the path or add the file",
-      "warning line 116: the video must end with a recap paragraph (sources: ["recap"])",
+      "warning line 114: "notes/squares.md": this path is not a file: correct the path or add the file",
     ]
   `);
 });
@@ -161,16 +158,16 @@ test("more than about eight labels on screen at one instant is a warning at the 
       "eight": [],
       "fourFaint": [],
       "nine": [
-        "warning line 93: 9 labels on screen (about 8 at most): show fewer labels at one time, or split the picture",
+        "warning line 91: 9 labels on screen (about 8 at most): show fewer labels at one time, or split the picture",
       ],
       "nineThenFewer": [
-        "warning line 154: brief: "n0" leaves in the move that shows it",
-        "warning line 154: brief: "n1" leaves in the move that shows it",
-        "warning line 154: brief: "n2" leaves in the move that shows it",
-        "warning line 93: 9 labels on screen (about 8 at most): show fewer labels at one time, or split the picture",
+        "warning line 151: brief: "n0" leaves in the move that shows it",
+        "warning line 151: brief: "n1" leaves in the move that shows it",
+        "warning line 151: brief: "n2" leaves in the move that shows it",
+        "warning line 91: 9 labels on screen (about 8 at most): show fewer labels at one time, or split the picture",
       ],
       "twoOverHalf": [
-        "warning line 93: 10 labels on screen (about 8 at most): show fewer labels at one time, or split the picture",
+        "warning line 91: 10 labels on screen (about 8 at most): show fewer labels at one time, or split the picture",
       ],
     }
   `);

@@ -16,7 +16,6 @@ A **blocking** finding stops the video until it is fixed:
 - a claim that is wrong, that has no source, or that lost its attribution;
 - a mechanism that is absent or misleading;
 - key content that a viewer cannot read;
-- a text that is drawn so that the checks cannot see it (Pictures 12);
 - an item that the project skill adds as blocking.
 
 A **polish** finding does not block: a long narration wait, a bad transition, a small overlap, a leftover, a label that almost does not fit. The picture reviewer lists each polish defect that is cheap to fix, as a finding that does not block. No other agent looks for polish. The animator fixes it in the polish step.

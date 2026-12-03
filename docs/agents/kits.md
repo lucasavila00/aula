@@ -202,9 +202,8 @@ The framework package `@beff/aula-method` has one set of editorial rules, with t
 ```ts
 /** The notes of one paragraph. */
 export interface ParagraphNotes {
-  /** The sources that support it, or `["recap"]` for a paragraph that only repeats earlier
-   * ones. A source with no space and no `://`, and with a `/` or a `.`, is a path from the
-   * working directory, and it must be a file. */
+  /** The sources that support it. A source with no space and no `://`, and with a `/` or a
+   * `.`, is a path from the working directory, and it must be a file. */
   sources: readonly string[];
   /** What the viewer must understand, in one sentence. */
   mechanism: string;
@@ -221,11 +220,9 @@ export function paragraph(
 A chapter writes ``paragraph`mechanism`({ sources })`` in place of the core `paragraph()`. The default check, `findings`, gives these warnings:
 
 - The paragraph has no mechanism.
-- The paragraph has no sources. Give its sources, or `["recap"]`.
 - A path in `sources` is not a file (refer to [Check the sources](#check-the-sources)).
 - A text on screen has more than three words.
 - More than eight texts are on screen at the end of an animation of a move, for example `12 labels on screen (about 8 at most)`. A text counts while its opacity is more than half. The warning is at the move.
-- The project does not end with a recap paragraph (`sources: ["recap"]`).
 
 ### Add domain checks to the paragraph
 
@@ -245,7 +242,7 @@ A chapter of the bank project writes ``paragraph`mechanism`({ sources })`` with 
 
 ### Check the sources
 
-A paragraph check gets `chapter.exists(path)`: true when `path`, from the working directory, is a file. The CLI reads the file system (`Host.exists`). The web app has no files, so it gives true. The `findings` of the method use it: each path in a paragraph's `sources` must be a file. A source is a path when it has no space and no `://`, and it has a `/` or a `.`. So `recap`, URLs and free text are not checked. `aula check` reports a missing path at the line of the paragraph:
+A paragraph check gets `chapter.exists(path)`: true when `path`, from the working directory, is a file. The CLI reads the file system (`Host.exists`). The web app has no files, so it gives true. The `findings` of the method use it: each path in a paragraph's `sources` must be a file. A source is a path when it has no space and no `://`, and it has a `/` or a `.`. So URLs and free text are not checked. `aula check` reports a missing path at the line of the paragraph:
 
 ```text
 warning: "notes/court.md": this path is not a file: correct the path or add the file
