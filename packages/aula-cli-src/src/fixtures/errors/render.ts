@@ -40,7 +40,7 @@ for (const chapter of errors.chapters) {
       ? read
       : renderChapter(alone, 1, {
           host: h,
-          narration: estimateNarration(narrationScript("Errors", [read.value])[1] ?? []),
+          narration: estimateNarration(narrationScript({ title: "Errors" }, [read.value])[1] ?? []),
           lint: true,
         });
   out.push(await text(result.diagnostics));
