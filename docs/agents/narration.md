@@ -2,7 +2,7 @@
 
 aula speaks the script with one narrator: [aula-voice](https://github.com/lucasavila00/aula-voice), on WebAssembly, on every machine. The narration is the clock of the chapters.
 
-aula-voice is Kokoro v1.0's British English female voice `bf_emma`, distilled into a small model (approximately 8.4 million parameters, 24 kHz). It has a transformer body (a text encoder, a duration predictor and frame transformers) and a Vocos-style sound head (ConvNeXt blocks and an inverse STFT). It gives a duration for each token, and it has no noise input, so the same text gives the same audio. It reads the tokens of `aula tokens`: misaki's British G2P (in the engine) and Kokoro's token table. The model, its sources, its training data and their licenses are in the release [v0.1.1](https://github.com/lucasavila00/aula-voice/releases/tag/v0.1.1) and its [model card](https://github.com/lucasavila00/aula-voice/releases/download/v0.1.1/MODEL_CARD.md).
+aula-voice is Kokoro v1.0's British English female voice `bf_emma`, distilled into a small model (approximately 8.4 million parameters, 24 kHz). It has a transformer body (a text encoder, a duration predictor and frame transformers) and a Vocos-style sound head (ConvNeXt blocks and an inverse STFT). It gives a duration for each token, and it has no noise input, so the same text gives the same audio. It reads the tokens of `aula tokens`: misaki's British G2P (in the engine) and Kokoro's token table. The model, its sources, its training data and their licenses are in the release [v0.1.2](https://github.com/lucasavila00/aula-voice/releases/tag/v0.1.2) and its [model card](https://github.com/lucasavila00/aula-voice/releases/download/v0.1.2/MODEL_CARD.md).
 
 ## Where it runs
 
@@ -14,7 +14,7 @@ aula-voice has a clock (`time`: the word times, with no audio) and a speech (`sp
 | `aula web` | WebAssembly, in a worker of the page, as in the Pages build. The server gives the page the weight file of the CLI's model cache. The page uses only `speak`: its clock is an estimate (refer to [Word timings](#word-timings)). |
 | Pages build | The same engine, in a worker of the page. The page uses only `speak`, as in `aula web`. |
 
-The CLI has no native inference code. aula-voice runs on aula's engine (`tts` of `@beff/aula`). The release [v0.1.1](https://github.com/lucasavila00/aula-voice/releases/tag/v0.1.1) of aula-voice has the raw model: `model.safetensors` (the float32 weights by their PyTorch names) and `config.json` (the settings and the vowel ids). aula pins both by URL, size and SHA-256 (`AULA_VOICE_FILES`). aula makes the engine's weight file (`.avw`) from them (`studentWeightFile` of `avw.ts`, a port of aula-voice's `engine_weights.py`), and checks its SHA-256 too (`AULA_VOICE_WEIGHTS`): the conversion gives the same bytes on every machine. The CLI makes it on first use. The npm package of the CLI has no model file: `aula web` serves the weight file of the model cache to its page. The Pages build makes the file and puts it in the site.
+The CLI has no native inference code. aula-voice runs on aula's engine (`tts` of `@beff/aula`). The release [v0.1.2](https://github.com/lucasavila00/aula-voice/releases/tag/v0.1.2) of aula-voice has the raw model: `model.safetensors` (the float32 weights by their PyTorch names) and `config.json` (the settings and the vowel ids). aula pins both by URL, size and SHA-256 (`AULA_VOICE_FILES`). aula makes the engine's weight file (`.avw`) from them (`studentWeightFile` of `avw.ts`, a port of aula-voice's `engine_weights.py`), and checks its SHA-256 too (`AULA_VOICE_WEIGHTS`): the conversion gives the same bytes on every machine. The CLI makes it on first use. The npm package of the CLI has no model file: `aula web` serves the weight file of the model cache to its page. The Pages build makes the file and puts it in the site.
 
 No training clip is longer than 15 seconds. So the narrator cuts the phonemes of a cue into calls of at most 250 tokens (about 15 seconds), at a sentence, a clause or a word (`splitPhonemes`). It cuts the frames of the pad tokens at the two ends of each call (it keeps the last 200 ms of the first pad: the model starts the first sound a little before that pad ends), and puts the pause of the last mark (0.25 second after a sentence, 0.1 second after a clause) between two calls.
 
@@ -132,6 +132,28 @@ export default defineProject({
 - **Plain data only.** The lexicon has words, not patterns or functions. A word whose reading changes with the context (a version string such as `v1.2.3`) uses `pronounce`. A class of words that all projects read badly (a unit, a form of number) gets a rule in aula's lexicon.
 
 To test a reading before the narration, give the lexicon to `phonemize` of `@beff/aula/text`: `phonemize("I like aula.", { aula: { phonemes: "ˈWlə" } })`. `aula check` gives an error at the `defineProject` call when a key is not one word (a space, a square bracket, or a mark at its start or end), when a `say` reading is empty, when a reading is not `{ say }` or `{ phonemes }`, or when a phoneme is not in Kokoro's token table. A chapter leaves out an entry with an error.
+
+### Words whose reading is not clear
+
+The narrator reads each word, also when its reading can be wrong. `aula check` gives a note for each word of the narration (the title, the headings and each `say`) whose reading is not clear ([#495](https://github.com/lucasavila00/aula/issues/495)). A note is not an error and not a warning: the check passes, and the counts do not change. There are two kinds:
+
+- **Unknown:** no dictionary has the word, so eSpeak NG guesses its phonemes: a name (`Kolmogorov`), a product (`Lottie`, `Manim`), or a code name with a part that is not a word (`rateFunc`). The note shows the phonemes of the guess. A word that eSpeak NG spells or that it reads from its parts (`Node.js`, `PyTorch`) is unknown too. A code name whose parts are all words (`addUpdater`) has no note: misaki reads its words.
+- **Ambiguous:** the context decides the reading, and aula's lexicon gives the word one reading: `sin` ("sine") and `cos` ("koz"), `GB` alone ("gigabytes"; after a number it is the unit, with no note), `*` alone ("times") and a time with no "am" or "pm" (`3:00`, "3 o'clock"). The note shows the words of that reading. The list is `ambiguous` in `crates/aula-wasm/src/lexicon.rs`.
+
+```
+note: "Lottie": no dictionary has it, and eSpeak NG says /lˈɒti/ (2 uses, the first at chapters/drawing.ts:172)
+note: "GB": the context decides its reading, and the lexicon says "gigabytes" (1 use, at chapters/files.ts:40)
+2 notes: a note is not an error. Give each word its reading with pronounce or in the project lexicon
+```
+
+Each word has one note for the project, at its first use, with the number of its uses. The place is the line of the paragraph or of the heading. A word at the start of a sentence (`Lottie`, `Vello`) and the same word in lower case are one word.
+
+A word that `pronounce` or the project lexicon decides has no note. So to remove a note, give the word its reading:
+
+- In the project lexicon, when the word has one reading in the whole video. When the reading of the note is correct, copy it: `Lottie: { phonemes: "lˈɒti" }`. This entry tells the next reader that a person, or an agent, decided the reading.
+- With `pronounce` at that use, when the reading changes with the context (`sin`, `3:00`, `*`).
+
+The notes come from the narration script (`wordNotes` of `@beff/aula-project`, on `unclearWords` of `@beff/aula/text`). The engine reads the spoken text of each cue as the narrator does, and lists the words that go to eSpeak NG (`unknown_words` of `crates/aula-g2p`). The phonemes do not change. The CLI and the browser read the same script, so they give the same notes (`packages/dev-scripts/same-lexicon.test.ts`).
 
 ## Reproducibility
 

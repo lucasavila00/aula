@@ -5,7 +5,8 @@ use aula_project::storyboard;
 
 use crate::bindings::aula::engine::types::{ChapterText, Diagnostic};
 use crate::bindings::exports::aula::engine::engine::{
-    CueKind, LexiconEntry, Narration, ParagraphFrames, SayPart, ScriptCue, SpokenCue,
+    CueKind, LexiconEntry, Narration, ParagraphFrames, SayPart, ScriptCue, SpokenCue, UnclearKind,
+    UnclearWord,
 };
 use crate::convert::{chapter_text, diagnostic, narration_record};
 use crate::err;
@@ -176,4 +177,51 @@ thread_local! {
 pub(crate) fn phonemize(text: &str) -> Result<String, Diagnostic> {
     G2P.with(|g2p| g2p.phonemize(text, &mut Espeak))
         .map_err(|e| err(format!("misaki cannot read {text:?}: {}", e.0), None))
+}
+
+/// The words of one narration text whose reading is not clear (issue #495), in the order of
+/// the text: each use. `spoken` is the spoken text of a script cue. A word that `pronounce` or
+/// the project lexicon decides has misaki's inline form in it, so it is never in the list. Each
+/// other word is as it is written.
+///
+/// - Ambiguous: the context decides its reading, and aula's lexicon gives it one reading
+///   (`lexicon::ambiguous`). Its reading is in words.
+/// - Unknown: a part of it with a letter goes to eSpeak NG, because no dictionary has it. Its
+///   reading is the phonemes of the word alone. misaki reads `spoken` here as the narrator
+///   does, so these are the words that eSpeak NG reads in the narration. A symbol that eSpeak
+///   NG reads (`=`, `≤`) is not a word.
+pub(crate) fn unclear_words(spoken: &str) -> Result<Vec<UnclearWord>, Diagnostic> {
+    let words: Vec<&str> = aula_engine::words(spoken).into_iter().map(|(_, w)| w).collect();
+    // The lexicon reads a square bracket as a round one.
+    let said: Vec<String> = words.iter().map(|w| w.replace('[', "(").replace(']', ")")).collect();
+    let open = |i: usize| !aula_engine::has_inline_form(words[i]);
+    let parts = G2P
+        .with(|g2p| g2p.unknown_words(&crate::lexicon::apply(spoken), &mut Espeak))
+        .map_err(|e| err(format!("misaki cannot read {spoken:?}: {}", e.0), None))?;
+    // Each part is a piece of one word, and the parts are in the order of the text: `at` is the
+    // word and the byte in it after the last part.
+    let mut unknown = vec![false; words.len()];
+    let mut at = (0, 0);
+    for part in parts.iter().filter(|p| p.chars().any(char::is_alphabetic)) {
+        let found = (at.0..words.len()).filter(|i| open(*i)).find_map(|i| {
+            let from = if i == at.0 { at.1 } else { 0 };
+            said[i][from..].find(part.as_str()).map(|p| (i, from + p + part.len()))
+        });
+        if let Some(found) = found {
+            unknown[found.0] = true;
+            at = found;
+        }
+    }
+    let mut out = Vec::new();
+    for i in (0..words.len()).filter(|i| open(*i)) {
+        let word = crate::lexicon::middle(words[i]).to_string();
+        let before = i.checked_sub(1).map(|j| words[j]);
+        if let Some(reading) = crate::lexicon::ambiguous(words[i], before) {
+            out.push(UnclearWord { word, kind: UnclearKind::Ambiguous, reading });
+        } else if unknown[i] {
+            let reading = phonemize(&crate::lexicon::apply(&word))?.trim().to_string();
+            out.push(UnclearWord { word, kind: UnclearKind::Unknown, reading });
+        }
+    }
+    Ok(out)
 }

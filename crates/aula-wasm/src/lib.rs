@@ -1003,6 +1003,11 @@ impl Guest for Component {
     ) -> Vec<Diagnostic> {
         text::check_title(crate::convert::place(&at), parts)
     }
+    fn unclear_words(
+        spoken: String,
+    ) -> Result<Vec<bindings::exports::aula::engine::engine::UnclearWord>, Diagnostic> {
+        text::unclear_words(&spoken)
+    }
     fn misaki(text: String) -> Result<String, Diagnostic> {
         text::phonemize(&text)
     }
