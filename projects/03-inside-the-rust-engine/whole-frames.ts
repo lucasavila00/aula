@@ -116,12 +116,12 @@ export default defineChapter({
       .setStroke(AUDIO, { width: 2 })
       .setFill(AUDIO, { opacity: 0.35 })
       .moveTo([(x(START) + x(NEXT_WORD)) / 2, 1.3]);
-    /** A short piece of narration above the next word: its tick marks a word start. */
+    /** A short piece of narration that starts at the next word: its tick marks that word start. */
     const nextSpeech = m
       .Rectangle({ width: 3 * STEP, height: 0.5 })
       .setStroke(AUDIO, { width: 2 })
       .setFill(AUDIO, { opacity: 0.3 })
-      .moveTo([x(NEXT_WORD) + STEP / 2, STRIP_Y + 0.25]);
+      .moveTo([x(NEXT_WORD) + 1.5 * STEP, STRIP_Y + 0.25]);
     const nextSpeechTick = wordTick(x(NEXT_WORD), STRIP_Y + 0.05, 0.4);
     const marker = m
       .Triangle()

@@ -91,12 +91,7 @@ export default defineChapter({
     const enginePanel = code(ENGINE_WORLD, { size: 16 });
     enginePanel.moveTo([1.4, 2.55]);
     // eSpeak NG: a small violet box that the build plugs into the engine box, where it stays.
-    const espeak = m
-      .VGroup(
-        frameBox(1.3, 0.46, ENGINE, 0.35),
-        label("eSpeak NG", INK, 16),
-      )
-      .moveTo([-0.15, -1.4]);
+    const espeak = m.VGroup(frameBox(1.3, 0.46, ENGINE, 0.35), label("eSpeak NG", INK, 16)).moveTo([-0.15, -1.4]);
     const renderPanel = code(RENDER_WORLD, { size: 20 });
     renderPanel.moveTo([4.0, 2.4]);
 
@@ -162,9 +157,11 @@ export default defineChapter({
         );
       }),
 
-      paragraph`the engine world imports the host and eSpeak NG and exports the engine and tts; the build plugs eSpeak NG into the engine, so the host has the only calls out; the renderer imports nothing.`({
-        sources: [ENGINE_WIT, RENDER_WIT, COMPOSE, ENGINE_BUILD],
-      }),
+      paragraph`the engine world imports the host and eSpeak NG and exports the engine and tts; the build plugs eSpeak NG into the engine, so the host has the only calls out; the renderer imports nothing.`(
+        {
+          sources: [ENGINE_WIT, RENDER_WIT, COMPOSE, ENGINE_BUILD],
+        },
+      ),
       say`The engine's world imports two interfaces, the host and eSpeak N G. It exports two: the engine, and T T S, the narrator's inference.`,
       show`a code panel with the six lines of the engine world appears above the boxes; a grey host box at the left sends a call arrow into the engine's door, and a return arrow comes back to the host``25%`(
         (s) => {
@@ -175,9 +172,11 @@ export default defineChapter({
         },
       ),
       say`The build plugs the eSpeak N G component into the engine.`,
-      show`a small violet box, eSpeak NG, rises from below the frame into the engine box, and stays in its lower right corner``25%`((s) => {
-        s.play(m.FadeIn(espeak, { shift: m.mul(m.UP, 1.6) }));
-      }),
+      show`a small violet box, eSpeak NG, rises from below the frame into the engine box, and stays in its lower right corner``25%`(
+        (s) => {
+          s.play(m.FadeIn(espeak, { shift: m.mul(m.UP, 1.6) }));
+        },
+      ),
       say`So the host interface lists the only calls out: the JavaScript callbacks, and the panic report.`,
       show`a third arrow, a call that starts at the engine, runs from the engine to the host box``25%`((s) => {
         s.play(m.Create(callback), m.FadeIn(callbackName));

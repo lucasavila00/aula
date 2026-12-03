@@ -194,9 +194,11 @@ export default defineChapter({
         },
       ),
 
-      paragraph`text is already glyph outlines, so the Lottie file has no fonts and no text layers: a letter is a path and a fill colour.`({
-        sources: [LOTTIE, TEXT],
-      }),
+      paragraph`text is already glyph outlines, so the Lottie file has no fonts and no text layers: a letter is a path and a fill colour.`(
+        {
+          sources: [LOTTIE, TEXT],
+        },
+      ),
       say`Text is already letter outlines, so the file has no fonts and no text layers. A letter is only a path and a fill colour.`,
       show`one letter lane opens: inside it are only a path of the letter's outline and a fill colour``25%`((s) => {
         const lane = bars[1] ?? panel;
