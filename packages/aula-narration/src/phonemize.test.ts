@@ -105,7 +105,7 @@ test("each word gets the time of its own sounds, also where the reading depends 
     `);
 });
 
-// aula's pronunciation lexicon (crates/aula-wasm/src/lexicon.rs, issue #438). The CLI and the
+// aula's pronunciation lexicon (crates/aula-wasm/src/lexicon.rs, issues #438 and #460). The CLI and the
 // browser's narrator worker both use `britishPhonemizer` over this same engine, so these
 // readings are the readings of both.
 const LEXICON: Record<string, string> = {
@@ -119,6 +119,12 @@ const LEXICON: Record<string, string> = {
   CUDA: "kˈuːdə",
   esbuild: "ˌiːˌɛs bˈɪld",
   Kokoro: "kˈQkəɹQ",
+  YAML: "jˈamᵊl",
+  IDEs: "ˌIdˌiːˈiːz",
+  stdout: "stˈandəd ˈWt",
+  NaN: "nˈan",
+  Vite: "vˈiːt",
+  sinh: "ʃˈIn",
 };
 
 test("each word of the lexicon gives its phonemes, and each phoneme is in Kokoro's token table", async () => {
@@ -209,4 +215,61 @@ test("a word of the lexicon keeps its place in the word timings", async () => {
         "kHz. kˈɪlQhəːts",
       ]
     `);
+});
+
+// The rules of the lexicon (issue #460): symbols, units after a number, maths, times and dates.
+test("symbols, units, maths, times and dates are said as words", async () => {
+  const cases = [
+    "a => b",
+    "x ≠ y",
+    "∑",
+    "50 ms",
+    "8GB",
+    "25°C",
+    "x²",
+    "f'(x)",
+    "n!",
+    "3/4",
+    "9:30am",
+    "2026-12-02",
+    ".ts",
+  ];
+  const readings: Record<string, string> = {};
+  for (const text of cases) readings[text] = await phonemize(text);
+  expect(readings).toMatchInlineSnapshot(`
+    {
+      ".ts": "dˈɒt tˌiːˈɛs",
+      "2026-12-02": "tˈuː dɪsˈɛmbə twˈɛnti twˈɛnti sˈɪks",
+      "25°C": "twˈɛnti fˈIv dɪɡɹˈiːz sˈɛlsɪəs",
+      "3/4": "θɹˈiː kwˈɔːtəz",
+      "50 ms": "fˈɪfti mˈɪlɪsˌɛkᵊndz",
+      "8GB": "ˈAt ɡˈɪɡəbIts",
+      "9:30am": "nˈIn θˈɜːti ˌAˈɛm",
+      "a => b": "ɐ ˈaɹQ bˈiː",
+      "f'(x)": "ˈɛf pɹˈIm ɒv ˈɛks",
+      "n!": "ˈɛn faktˈɔːɹɪəl",
+      "x ≠ y": "ˈɛks nˈɒt ˈiːkwᵊl tʊ wˈI",
+      "x²": "ˈɛks skwˈɛːd",
+      "∑": "sˈʌm",
+    }
+  `);
+});
+
+test("a unit after a number keeps its place in the word timings", async () => {
+  const text = "It waits 50 ms, then 2 s.";
+  const phonemes = await phonemize(text);
+  const timings = Array.from(phonemes).map((phoneme, i) => ({ phoneme, start: i / 10, end: (i + 1) / 10 }));
+  const words = await timesOfWords(phonemize, text, timings);
+  expect(words.map((word) => `${word.text} ${phonemes.slice(Math.round(word.start * 10), Math.round(word.end * 10))}`))
+    .toMatchInlineSnapshot(`
+    [
+      "It ɪt",
+      "waits wˈAts",
+      "50 fˈɪfti",
+      "ms, mˈɪlɪsˌɛkᵊndz",
+      "then ðˈɛn",
+      "2 tˈuː s",
+      "s. ɛkᵊndz",
+    ]
+  `);
 });
