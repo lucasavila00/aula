@@ -71,8 +71,8 @@ export default defineChapter({
     const toRenderer = m.VGroup(
       m
         .Polyline([
-          [host.getCenter()[0] - 0.2, host.bottom()],
-          [host.getCenter()[0] - 0.2, under],
+          [host.getCenter()[0] + 0.2, host.bottom()],
+          [host.getCenter()[0] + 0.2, under],
           [rx - 0.25, under],
         ])
         .setStroke(INK, { width: 4 }),
@@ -83,10 +83,10 @@ export default defineChapter({
         .Polyline([
           [rx + 0.25, rendererDoor.bottom()],
           [rx + 0.25, under - 0.35],
-          [host.getCenter()[0] + 0.2, under - 0.35],
+          [host.getCenter()[0] - 0.2, under - 0.35],
         ])
         .setStroke(GREY, { width: 4 }),
-      arrow([host.getCenter()[0] + 0.2, under - 0.35], [host.getCenter()[0] + 0.2, host.bottom()], GREY),
+      arrow([host.getCenter()[0] - 0.2, under - 0.35], [host.getCenter()[0] - 0.2, host.bottom()], GREY),
     );
     const enginePanel = code(ENGINE_WORLD, { size: 16 });
     enginePanel.moveTo([1.4, 2.55]);
@@ -128,11 +128,11 @@ export default defineChapter({
     );
     const reportName = label("panic", RED, 18).moveTo([-3.6, 1.65]);
 
-    /** A result travels back just under the return arrow, from the engine's door to the host, and stays beside the host box. */
+    /** A result travels back just under the return arrow, from the engine's door to the host, and stops clear of the host box. */
     const back = (s: m.Scene, x: m.Mobject): void => {
       x.moveTo([engineDoor.left() - 0.1 - x.width / 2, y(-0.55)]);
       s.play(m.FadeIn(x));
-      s.play(x.animate.moveTo([host.right() + 0.1 + x.width / 2, y(-0.55)]));
+      s.play(x.animate.moveTo([host.right() + 0.4 + x.width / 2, y(-0.55)]));
     };
     /** A call: a white dot goes from the host into the engine's door. */
     const call = (s: m.Scene): void => {

@@ -30,8 +30,10 @@ export default defineChapter({
         .setStroke(AUDIO, { width: 2 })
         .setFill(AUDIO, { opacity: 0.3 })
         .moveTo([(x0 + x1) / 2, STRIP_Y + 0.25]);
-    const stripLeft = stripPart(-6, x(SPLIT));
-    const stripRight = stripPart(x(SPLIT), 6);
+    /** How far the audio of each chapter ends from its nearest frame tick, before the rounding. */
+    const OFF = [-0.2, 0.2];
+    const stripLeft = stripPart(-6, x(SPLIT) + (OFF[0] ?? 0));
+    const stripRight = stripPart(x(SPLIT), 6 + (OFF[1] ?? 0));
     /** The strip as one piece, until the chapters split it. */
     const strip = stripPart(-6, 6);
     const stripName = label("narration", AUDIO, 20).nextTo(strip, m.UP, { buff: 0.15 }).alignTo(strip, m.LEFT);
@@ -63,10 +65,10 @@ export default defineChapter({
     const zeros = [x(0), x(SPLIT)].map((at, k) =>
       label("0", GREY, 20).moveTo([at + 0.15, Y + 0.5 - (k === 1 ? DROP : 0)]),
     );
-    /** The end of each chapter's narration, on a frame tick (the second one after it drops). */
+    /** The end of each chapter's narration, a little off its frame tick (the second one after it drops). */
     const ends = [x(SPLIT), x(20)].map((at, k) =>
       m
-        .Line([at, Y], [at, STRIP_Y + 0.5])
+        .Line([at + (OFF[k] ?? 0), Y], [at + (OFF[k] ?? 0), STRIP_Y + 0.5])
         .setStroke(AUDIO, { width: 5 })
         .shift([0, k === 1 ? -DROP : 0]),
     );
@@ -184,9 +186,16 @@ export default defineChapter({
         },
       ),
       say`A chapter lasts as long as its narration, rounded to the nearest frame, and its words still sit on frame ticks.`,
-      show`the end of each chapter's green strip sits on a grey frame tick, and each end lights up green``25%`((s) => {
-        s.play(...ends.map((e) => m.Create(e)));
-      }),
+      show`a green line marks the end of each chapter's strip, a little off a grey frame tick; each strip end and its line slide onto the nearest frame tick``25%`(
+        (s) => {
+          s.play(...ends.map((e) => m.Create(e)));
+          s.play(
+            ...ends.map((e, k) => e.animate.shift([-(OFF[k] ?? 0), 0])),
+            stripLeft.animate.become(stripPart(-6, x(SPLIT))),
+            stripRight.animate.become(stripPart(x(SPLIT), 6).shift([0, -DROP])),
+          );
+        },
+      ),
 
       paragraph`a move gets the whole frames of its share of the say, split among its plays in proportion to their Manim run times; in a play the longest animation fills the part, and a hold draws still frames until the next say.`(
         {
@@ -231,7 +240,7 @@ export default defineChapter({
         },
       ),
       say`After the move, the engine draws still frames until the next say. A move with no animation is such a hold.`,
-      show`an amber clock marker on the grid steps from the end tick of the move to the word tick of the next say, under a short green narration piece, one still frame at a time``25%`(
+      show`an amber clock marker on the grid steps from the end tick of the move to the word tick of the next say, under a short green narration piece, one still frame at a time, and a teal film-strip frame drops under each tick that the marker passes``25%`(
         (s) => {
           s.play(
             ...[shortBar, longBar, secondBar, ...shares, startTick, finish].map((o) => m.FadeOut(o)),
