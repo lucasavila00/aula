@@ -754,7 +754,7 @@ pub(crate) fn apply(text: &str) -> String {
     // of the text into the inline form. So a changed text has round brackets.
     let words: Vec<String> = aula_engine::words(text)
         .into_iter()
-        .map(|(_, w)| {
+        .map(|w| {
             if aula_engine::has_inline_form(w) {
                 w.to_string()
             } else {
@@ -852,7 +852,7 @@ impl Project {
         let mut out: Vec<(String, Option<String>)> = Vec::new();
         let mut plain = String::new();
         let mut at = 0;
-        for (_, t) in aula_engine::words(text) {
+        for t in aula_engine::words(text) {
             // `words` gives slices of `text`: the start of each is its byte offset.
             let start = t.as_ptr() as usize - text.as_ptr() as usize;
             plain.push_str(&text[at..start]);
