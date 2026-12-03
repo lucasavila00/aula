@@ -129,15 +129,11 @@ test("the page narrates with the aula-voice worker, and gets its weight file fro
   await narrator;
   await other.locator("nav ol button", { hasText: title }).first().click();
   // The build waits for the narrator, which waits for its download (33.5 MB).
-  await expect(other.locator(".statusbar")).toHaveText(/downloading the narrator, 0 of 33 MB/, {
-    timeout: 60_000,
-  });
-  expect(asked).toEqual([SERVER_WEIGHTS_PATH]);
+  await expect.poll(() => asked, { timeout: 60_000 }).toEqual([SERVER_WEIGHTS_PATH]);
   held.resolve();
-  // Then the narrator starts and the page narrates the cues.
-  await expect(other.locator(".statusbar")).toHaveText(/cue \d+ of \d+/, {
-    timeout: 3 * 60_000,
-  });
+  // Then the narrator loads, the page narrates the cues and plays.
+  const seek = other.getByRole("slider", { name: "Seek" });
+  await expect.poll(async () => Number(await seek.inputValue()), { timeout: 3 * 60_000 }).toBeGreaterThan(0.5);
   await other.unrouteAll({ behavior: "ignoreErrors" });
   await other.close();
 });
@@ -194,7 +190,6 @@ test("a clean finish: the video plays to the end, with no build internals shown"
   await expect(page.locator("main")).toHaveAttribute("data-playback", "ended", { timeout: 3 * 60_000 });
   await expect(page.getByRole("alert")).toBeHidden();
   await expect(page.locator("main")).not.toContainText(/Built|Narrating|\d+ chapters?\b|\d+ of \d+/i);
-  await expect(page.locator(".statusbar")).toBeHidden();
   // The next video of the list: a button names it, and it does not start alone.
   await expect(page.locator("main button.next")).toHaveText(/^Next: \d+\. Two Columns \(draft\)$/);
   await expect(page.locator("main")).toHaveAttribute("data-playback", "ended");

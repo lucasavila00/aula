@@ -84,12 +84,7 @@ The page has one narrator: [aula-voice](https://github.com/lucasavila00/aula-voi
 In both builds, aula's engine runs the weight file, and misaki in the engine gives the phonemes.
 
 - The narrator starts to load when the page opens: its worker starts, and its download runs while the page loads and builds the project, not after the click on a video.
-- The status line under the player shows the step of the build. While the page narrates, it shows the cue that it speaks. On first use, while the weight file downloads, it shows the download in place of the cue:
-
-  | While | Status line |
-  | --- | --- |
-  | The weight file downloads (the megabytes received and the total) | Narrating chapter 1 of 9: downloading the narrator, 12 of 34 MB |
-  | The narrator speaks a cue | Narrating chapter 1 of 9: cue 3 of 14 |
+- The page shows no progress of the build or of the loads: they are fast, so a status line only flashes. The workers write the load times to the browser console: `aula: narrator model loaded in 1.2 s`, `aula: esbuild loaded in 0.3 s`. A real failure still shows the error.
 
 - The page keeps no speech. After an edit, the build narrates every chapter again, and replaces only the chapters that changed. It starts at the chapter that the player is in, then goes to the end, then makes the chapters before it. So the chapter that you watch is ready first. A seek is not necessary: the page gives the position of the player to the build with each edit.
 

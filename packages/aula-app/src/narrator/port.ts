@@ -1,6 +1,6 @@
 // The narrator in the build worker (src/build/): aula-voice in its worker, over the port that the
 // page gives (start.ts). The build worker posts each request on the port, and the narrator worker
-// posts its answers and the steps of its download there. An error of the narrator worker stops
+// posts its answers there. An error of the narrator worker stops
 // the app: the port's listener throws it to the build worker's error handler, which gives it to
 // the page.
 
@@ -12,23 +12,15 @@ import type { Speech } from "../capabilities.ts";
 import { ForeignError } from "../crash.ts";
 import type { SpeakRequest, WorkerMessage } from "./protocol.ts";
 
-/** A listener that ignores the step. */
-const quiet = (): void => undefined;
-
 /** The narrator worker at the other end of `port`, which the page gives later. Requests wait for
  * it. */
 export function portNarrator(port: Promise<MessagePort>): VoiceLike {
-  let changed: (step: string) => void = quiet;
   let next = 0;
   /** The requests that wait for their speech: each one resolves its promise. */
   const waiting = new Map<number, (speech: Speech) => void>();
   void port.then((given) => {
     given.addEventListener("message", (event: MessageEvent<WorkerMessage>) => {
       const message = event.data;
-      if (message.kind === "download") {
-        changed(message.step);
-        return;
-      }
       // An error that no code of the worker handled: it goes up to the error handler, which stops
       // the app.
       if (message.kind === "error") {
@@ -58,9 +50,6 @@ export function portNarrator(port: Promise<MessagePort>): VoiceLike {
       const text = words.join(" ");
       const estimate = estimateNarration([{ text, words: [...words], kind: "paragraph", leadIn: 0, pause: 0, speed }]);
       return { samples: estimate.endFrame, sampleRate: estimate.sampleRate, words: null };
-    },
-    onDownload: (listener) => {
-      changed = listener;
     },
   };
 }

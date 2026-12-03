@@ -1,7 +1,7 @@
 // The player: one video, played while it is built.
 //
 // The build computes the timeline (the chapters with their start seconds, the video's
-// `duration`), the status line and the errors, and decides what to build
+// `duration`) and the errors, and decides what to build
 // next; the player only plays, and reports seeks and its position. It watches the state of the
 // build: the build gives the new state after each change. Each built chapter's narration is
 // scheduled at its chapter's start on one audio clock, so consecutive chapters play with no
@@ -51,7 +51,7 @@ const same = (a: TimelineChapter, b: TimelineChapter | undefined): boolean =>
 
 export type PlayerCapabilities = Capabilities<AudioCapability | BuildCapability>;
 
-/** What the player shows: the pictures, the chapters, the status line and errors. */
+/** What the player shows: the pictures, the chapters and errors. */
 export interface View {
   /** Adds chapter `index`'s animation, hidden; its frame count. */
   add(index: number, animation: LottieAnimation): number;
@@ -60,7 +60,6 @@ export interface View {
   /** Removes every picture, chapter and error. */
   clear(): void;
   chapters(chapters: readonly TimelineChapter[], duration: number): void;
-  status(text: string): void;
   fail(message: string, diagnostics?: readonly Diagnostic[]): void;
   /** Hides the error. */
   recover(): void;
@@ -273,7 +272,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     if (running) schedule();
   };
 
-  /** Takes the build's new state: the timeline, the chapters, the status line and errors. */
+  /** Takes the build's new state: the timeline, the chapters and errors. */
   const update = (current: Video, state: BuildState): void => {
     current.duration = state.duration;
     const timeline = state.timeline;
@@ -289,7 +288,6 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
       if (chapter !== current.loaded[index]?.source) take(current, index, chapter);
     }
     if (playing && !running) schedule();
-    view.status(state.status);
     if (state.errors.length > 0) view.fail("The video could not be built.", state.errors);
     else if (current.failed) view.recover();
     view.warn(state.warnings);

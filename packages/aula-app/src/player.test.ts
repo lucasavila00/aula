@@ -47,7 +47,6 @@ function setup() {
       building,
       timeline: chapters,
       duration: at,
-      status: "",
       errors: [],
       warnings: [],
       chapters: lengths.map((_, index) => chapterOf(index, parts[index] ?? null)),
@@ -128,7 +127,6 @@ function setup() {
     },
     clear: () => undefined,
     chapters: () => undefined,
-    status: () => undefined,
     fail: (message, diagnostics) => {
       if (diagnostics === undefined) throw new Error(message);
       errors.push(...diagnostics.map((d) => d.message));
@@ -285,7 +283,7 @@ describe("the player", () => {
     player.choose("a");
     publish(timeline([2, 2], [done(2), done(1)]));
     expect(started).toHaveLength(2);
-    publish({ ...timeline([2, 2], [done(2), done(1)]), status: "Narrating chapter 2 of 2…" });
+    publish(timeline([2, 2], [done(2), done(1)], false));
     expect(loads).toEqual([0, 1]);
     expect(started).toHaveLength(2);
   });

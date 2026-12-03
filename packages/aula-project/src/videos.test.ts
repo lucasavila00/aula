@@ -47,9 +47,6 @@ const broke = (index: number): Diagnostic => ({
   related: [],
 });
 
-/** A listener that ignores what it gets. */
-const quiet = (): void => undefined;
-
 /** A build over two fake projects ("demo", and "other" in the section "Extras") and a fake narrator. `rendered` records
  * each draw: the chapter and its cue count. The narrator speaks each cue in 1 s, and "Two." in
  * 40 s; it waits on a held text until the test releases it. */
@@ -80,8 +77,6 @@ function setup(options: { fail?: number; wait?: number } = {}) {
   const projects = [project("demo", () => script), project("other", () => [[cue("Other.", "title")]], "Extras")];
   const held = new Map<string, Promise<void>>();
   const releases = new Map<string, () => void>();
-  /** The listener of the steps of the model's download. */
-  let step: (status: string) => void = quiet;
   const capabilities = Capabilities.create<VoiceCapability | WorkspaceCapability>({
     workspace: { projects: () => Promise.resolve({ _tag: "Right", right: projects }) },
     voice: {
@@ -97,9 +92,6 @@ function setup(options: { fail?: number; wait?: number } = {}) {
           words: words.map((word) => ({ text: word, start: 0, end: 1 })),
         };
       },
-      onDownload: (changed) => {
-        step = changed;
-      },
     },
   });
   const built = localVideos(capabilities);
@@ -111,10 +103,6 @@ function setup(options: { fail?: number; wait?: number } = {}) {
     pictures,
     script,
     built,
-    /** The narrator posts the step `status` of its download. */
-    step: (status: string): void => {
-      step(status);
-    },
     /** Watches `name`; its states go to `state(name)`. */
     watch: (name: string): void => {
       built.build.watch(name, { changed: (state) => states.set(name, state) });
@@ -172,25 +160,6 @@ describe("the app's build", () => {
     ]);
     const done = state("demo");
     expect(done.building).toBe(false);
-  });
-
-  test("the status line: the build's step, with the model's download or the cue inside it", async () => {
-    const { watch, state, hold, release, step } = setup();
-    hold("Title.");
-    hold("A one.");
-    watch("demo");
-    await settle();
-    expect(state("demo").status).toBe("Narrating chapter 1 of 4: cue 1 of 1");
-    step("downloading the narrator, 12 of 34 MB");
-    expect(state("demo").status).toBe("Narrating chapter 1 of 4: downloading the narrator, 12 of 34 MB");
-    step("");
-    expect(state("demo").status).toBe("Narrating chapter 1 of 4: cue 1 of 1");
-    release("Title.");
-    await settle();
-    expect(state("demo").status).toBe("Narrating chapter 2 of 4: cue 2 of 3");
-    release("A one.");
-    await settle();
-    expect(state("demo").status).toBe("");
   });
 
   test("a failing chapter ends the build with its diagnostics", async () => {
