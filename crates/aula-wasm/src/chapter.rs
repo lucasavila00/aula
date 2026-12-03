@@ -4,7 +4,7 @@ use std::cell::{RefCell, RefMut};
 use std::rc::Rc;
 
 use aula_core::Mob;
-use aula_engine::{Chapter, Header, Options, Play, Trace};
+use aula_engine::{Chapter, Options, Play, Trace};
 use aula_lottie::{Recorder, Recording};
 use serde_json::{Value as Json, json};
 
@@ -14,30 +14,9 @@ use crate::bindings::exports::aula::engine::engine::{
     Screen,
 };
 use crate::convert::{diagnostic, narration_record, place, wit_screen, wit_text};
+use crate::lexicon::say_parts;
 use crate::mobject::{Handle, of, wrap};
 use crate::{Callback, color, err, num, run, take_all};
-
-/// The engine parts of one part of a `say`. A reading in words becomes phonemes here, with the
-/// front end of the narrator ([`crate::lexicon::reading_phonemes`]). So the spoken text has one
-/// inline form for the written word, and the word times keep the written word as one word.
-/// Plain text is split at the words of the project lexicon: each is a `pronounce` word.
-fn say_parts(
-    part: SayPart,
-    lexicon: &crate::lexicon::Project,
-) -> Result<Vec<aula_engine::SayPart>, Diagnostic> {
-    let Some(reading) = part.reading else {
-        return Ok(lexicon
-            .split(&part.text)
-            .into_iter()
-            .map(|(text, phonemes)| match phonemes {
-                Some(phonemes) => aula_engine::SayPart::Pronounce { written: text, phonemes },
-                None => aula_engine::SayPart::Text(text),
-            })
-            .collect());
-    };
-    let phonemes = crate::lexicon::reading_phonemes(reading)?;
-    Ok(vec![aula_engine::SayPart::Pronounce { written: part.text, phonemes }])
-}
 
 /// One chapter being built.
 pub(crate) struct ChapterRes {
@@ -202,9 +181,15 @@ impl GuestChapter for ChapterRes {
         }))
     }
 
-    fn header(&self, at: Location, heading: String, metaphor: String) -> Result<(), Diagnostic> {
+    fn header(
+        &self,
+        at: Location,
+        heading: Vec<SayPart>,
+        metaphor: String,
+    ) -> Result<(), Diagnostic> {
+        let all = say_parts(heading, &self.lexicon.borrow())?;
         self.row("header", |s| {
-            s.header(&place(&at), Header { heading: &heading, metaphor: &metaphor });
+            s.header_parts(&place(&at), &all, &metaphor);
             Ok(())
         })
     }
@@ -215,11 +200,7 @@ impl GuestChapter for ChapterRes {
     }
 
     fn say(&self, at: Location, parts: Vec<SayPart>) -> Result<(), Diagnostic> {
-        let lexicon = self.lexicon.borrow();
-        let mut all = Vec::new();
-        for part in parts {
-            all.extend(say_parts(part, &lexicon)?);
-        }
+        let all = say_parts(parts, &self.lexicon.borrow())?;
         self.row("say", |c| c.say_parts(&place(&at), &all))
     }
 

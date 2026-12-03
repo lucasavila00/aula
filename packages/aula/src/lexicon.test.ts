@@ -175,8 +175,9 @@ test("the title and a heading are spoken with the lexicon, and the screen shows 
     ["Mobject", 12],
     ["draws.", 20],
   ]);
-  // With no lexicon, the title and the heading are spoken as they are written.
+  // With no lexicon, the title is spoken as it is written. The heading has its readings in the
+  // chapter text, as each say has (#499).
   const plain = narrationScript({ title: project.title }, [text]);
   expect(plain[0]?.[0]?.spoken).toBe("Aula and GB.");
-  expect(plain[1]?.[0]?.spoken).toBe("What aula's Mobject draws.");
+  expect(plain[1]?.[0]?.spoken).toBe(heading.spoken);
 });

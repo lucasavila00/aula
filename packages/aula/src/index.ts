@@ -17,7 +17,7 @@ export {
   show,
   tagText,
 } from "./engine.ts";
-export { checkChapter, checkLexicon, readChapter, renderChapter, renderScene } from "./run.ts";
+export { checkChapter, checkLexicon, checkTitle, readChapter, renderChapter, renderScene } from "./run.ts";
 export type {
   Card,
   ChapterDefinition,
@@ -39,6 +39,7 @@ export type {
   ProjectFields,
   Instant,
   Row,
+  Say,
   Screen,
   Shown,
 } from "./engine.ts";

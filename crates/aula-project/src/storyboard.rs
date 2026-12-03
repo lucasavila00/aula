@@ -129,6 +129,7 @@ mod tests {
         ChapterText {
             place: Some(at()),
             heading: "Funding".into(),
+            heading_spoken: "Funding".into(),
             metaphor: "the sheet".into(),
             paragraphs,
         }
@@ -136,7 +137,7 @@ mod tests {
 
     /// The estimated narration of the one chapter of `text`.
     fn estimate(text: &ChapterText) -> Narration {
-        let script = crate::narration::script("T", std::slice::from_ref(text), str::to_string);
+        let script = crate::narration::script("T", "T", std::slice::from_ref(text));
         crate::narration::estimate(&script[1])
     }
 

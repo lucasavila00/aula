@@ -8,12 +8,13 @@ import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
 
-import { defineProject, readChapter, renderChapter } from "@beff/aula";
+import { checkTitle, defineProject, readChapter, renderChapter } from "@beff/aula";
 import { estimateNarration, narrationScript, renderDiagnostic, type Diagnostic } from "@beff/aula/text";
 import type { FsCapability, LogCapability } from "../../capabilities.ts";
 import { host, loadProject } from "../../project.ts";
 import { diagnosticsOf, printDiagnostics } from "../../problems.ts";
 import { importUserModule, loadEngine } from "@beff/aula/run";
+import badTitle from "./bad-title.ts";
 import errors from "./index.ts";
 import { theme } from "./theme.ts";
 
@@ -50,4 +51,6 @@ const broken = fileURLToPath(new URL("../broken", import.meta.url));
 // The CLI entry reports it as this does.
 const loaded = await importUserModule(() => loadProject(capabilities, ROOT, broken));
 out.push(loaded._tag === "Right" ? "loaded" : diagnosticsOf(loaded.left, h).map(renderDiagnostic).join("\n"));
+// The title's pronounce problems, as `aula check` gives them for the project.
+out.push(await text(checkTitle(badTitle, { host: h })));
 console.log(JSON.stringify(out));

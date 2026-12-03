@@ -934,7 +934,7 @@ impl Guest for Component {
         text::script_markdown(title, texts)
     }
     fn narration_script(
-        title: String,
+        title: Vec<bindings::exports::aula::engine::engine::SayPart>,
         lexicon: Vec<bindings::exports::aula::engine::engine::LexiconEntry>,
         texts: Vec<bindings::aula::engine::types::ChapterText>,
     ) -> Vec<Vec<bindings::exports::aula::engine::engine::ScriptCue>> {
@@ -996,6 +996,12 @@ impl Guest for Component {
                 crate::convert::diagnostic(&if hint.is_empty() { d } else { d.hint(hint) })
             })
             .collect()
+    }
+    fn check_title(
+        at: bindings::aula::engine::types::Location,
+        parts: Vec<bindings::exports::aula::engine::engine::SayPart>,
+    ) -> Vec<Diagnostic> {
+        text::check_title(crate::convert::place(&at), parts)
     }
     fn misaki(text: String) -> Result<String, Diagnostic> {
         text::phonemize(&text)

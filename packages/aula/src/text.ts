@@ -3,7 +3,13 @@
 import { engine } from "./load.ts";
 import { type Lexicon, lexiconEntries } from "./lexicon.ts";
 import type { Diagnostic, Location, ChapterText } from "./generated/interfaces/aula-engine-types.js";
-import type { Narration, ParagraphFrames, ScriptCue, SpokenCue } from "./generated/interfaces/aula-engine-engine.js";
+import type {
+  Narration,
+  ParagraphFrames,
+  SayPart,
+  ScriptCue,
+  SpokenCue,
+} from "./generated/interfaces/aula-engine-engine.js";
 
 export type { Diagnostic, Location, ChapterText };
 export type { Frame, Move, ParagraphText, Related, Say, Severity } from "./generated/interfaces/aula-engine-types.js";
@@ -15,6 +21,7 @@ export type {
   NarrationWait,
   NarrationWord,
   ParagraphFrames,
+  SayPart,
   ScriptCue,
   SpokenCue,
   SpokenWord,
@@ -30,13 +37,16 @@ export function scriptMarkdown(title: string, texts: readonly ChapterText[]): st
 
 /** The narration script, one list of cues for each chapter: the title card (the title), then
  * each chapter (its heading and paragraphs). `project` is the project (`defineProject`), or its
- * title and its lexicon: the spoken text of the title and of each heading has the readings of
- * the project lexicon, as each `say` of `texts` has. */
+ * title, the parts of its title and its lexicon. The spoken text of the title has the readings of
+ * its `pronounce` words and of the project lexicon, as each `say` of `texts` has; without
+ * `titleParts`, the title is one plain part. The spoken text of each heading is the
+ * `headingSpoken` of its chapter text. The CLI and the browser make the script with this call. */
 export function narrationScript(
-  project: { readonly title: string; readonly lexicon?: Lexicon },
+  project: { readonly title: string; readonly titleParts?: readonly SayPart[]; readonly lexicon?: Lexicon },
   texts: readonly ChapterText[],
 ): ScriptCue[][] {
-  return engine.narrationScript(project.title, lexiconEntries(project.lexicon ?? {}), [...texts]);
+  const title = project.titleParts ?? [{ text: project.title }];
+  return engine.narrationScript([...title], lexiconEntries(project.lexicon ?? {}), [...texts]);
 }
 
 /** The narration of a chapter from its script `cues` and the speech of each cue (`spoken[i]`

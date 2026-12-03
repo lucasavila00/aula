@@ -5,7 +5,7 @@ use aula_project::storyboard;
 
 use crate::bindings::aula::engine::types::{ChapterText, Diagnostic};
 use crate::bindings::exports::aula::engine::engine::{
-    CueKind, LexiconEntry, Narration, ParagraphFrames, ScriptCue, SpokenCue,
+    CueKind, LexiconEntry, Narration, ParagraphFrames, SayPart, ScriptCue, SpokenCue,
 };
 use crate::convert::{chapter_text, diagnostic, narration_record};
 use crate::err;
@@ -38,15 +38,47 @@ fn line(c: ScriptCue) -> narration::Line {
     }
 }
 
-/// The narration script: for each chapter, its cues. The title and the headings get the
-/// readings of the project lexicon, as each `say` does in the chapter.
+/// The texts of the title: its parts with the readings of `pronounce` and of the project
+/// lexicon, as a `say` row has them. A part whose reading has no phonemes is spoken as it is
+/// written (`check-title` gives its error).
+fn title_texts(parts: Vec<SayPart>, project: &crate::lexicon::Project) -> aula_engine::SayTexts {
+    let mut all = Vec::new();
+    for part in parts {
+        let plain = SayPart { text: part.text.clone(), reading: None };
+        let one = crate::lexicon::say_parts(vec![part], project)
+            .or_else(|_| crate::lexicon::say_parts(vec![plain], project));
+        all.extend(one.unwrap_or_default());
+    }
+    aula_engine::say_texts(&all)
+}
+
+/// The problems of the title's `pronounce` words, at `place`: those of a `say` row.
+pub(crate) fn check_title(place: aula_engine::Place, parts: Vec<SayPart>) -> Vec<Diagnostic> {
+    let mut out = Vec::new();
+    let mut all = Vec::new();
+    for part in parts {
+        match crate::lexicon::say_parts(vec![part], &crate::lexicon::Project::default()) {
+            Ok(p) => all.extend(p),
+            Err(d) => out.push(aula_diagnostic::Diagnostic::error(d.message).at(place.clone())),
+        }
+    }
+    for (message, hint) in aula_engine::say_texts(&all).problems {
+        out.push(aula_diagnostic::Diagnostic::error(message).at(place.clone()).hint(hint));
+    }
+    out.iter().map(diagnostic).collect()
+}
+
+/// The narration script: for each chapter, its cues. The title gets the readings of its
+/// `pronounce` words and of the project lexicon, as each `say` does in the chapter; each heading
+/// has its own spoken text from its chapter.
 pub(crate) fn narration_script(
-    title: String,
+    title: Vec<SayPart>,
     lexicon: Vec<LexiconEntry>,
     t: Vec<ChapterText>,
 ) -> Vec<Vec<ScriptCue>> {
     let project = crate::lexicon::project(lexicon).0;
-    narration::script(&title, &texts(t), |text| project.apply(text))
+    let title = title_texts(title, &project);
+    narration::script(&title.text, &title.spoken, &texts(t))
         .into_iter()
         .map(|chapter| {
             chapter

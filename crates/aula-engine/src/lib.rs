@@ -27,6 +27,7 @@ pub use chapter::{
 pub use narration::Narration;
 pub use screen::{Instant, Screen, Shown};
 pub use text::{
-    ChapterText, Move, PHONEMES, ParagraphText, Place, Say, SayPart, has_inline_form, words,
+    ChapterText, Move, PHONEMES, ParagraphText, Place, Say, SayPart, SayTexts, has_inline_form,
+    say_texts, words,
 };
 pub use trace::{Leaf, Trace};
