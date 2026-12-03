@@ -69,7 +69,7 @@ The page accepts some TypeScript that Node does not run. `aula check` and CI are
 
 ## Edits
 
-When you save a file, the page builds the projects again, without a reload, and keeps the playback position. A cue whose spoken text did not change keeps its narration. A chapter is replaced only when its narration or its picture differs: the new chapter plays from the same position, and the old sound fades out while the new sound fades in. When the projects do not load, the page shows the error until the next change.
+When you save a file, the page builds the projects again, without a reload, and keeps the playback position. The page keeps no speech, so it narrates the cues again (refer to [The narrator](#the-narrator)). A chapter is replaced only when its narration or its picture differs: the new chapter plays from the same position, and the old sound fades out while the new sound fades in. When the projects do not load, the page shows the error until the next change.
 
 ## The narrator
 
@@ -103,13 +103,13 @@ A project zip is the file that [`aula bundle`](./cli.md#bundle) makes: the proje
 
 The page keeps the zip in memory and writes no file. A path in the zip that goes out of its root (`..`) is an error.
 
-The code of a zip runs in the page, as the code of a folder does. It can read what the page keeps in the browser: the narrated cues. Open only a zip that you trust. That is why a link waits for a click.
+The code of a zip runs in the page, as the code of a folder does. It has the same rights as the code of the page. Open only a zip that you trust. That is why a link waits for a click.
 
 ## The Pages build
 
 The Pages build is published on each push to `main`.
 
-The page lists every real video of this repository: each project of `projects/`, in the [order of the folder names](#the-order-of-the-videos). The build finds them with the same code as the app, makes a project zip of each with `aula bundle` (`packages/aula-web-pages/bundle-videos.ts`), and ships the zips and their list, `videos/index.json`, in `videos/`. The list has the videos in order, each with its section. The zip of a video is `videos/<name>.zip`, with the name without the prefix. A new real video in `projects/` is on the page after the next build, with no other change. The examples of `examples/` are not on the page. A click on a video opens its zip, as any zip. The video stays in its place in the list, highlighted. The page narrates it in the browser, as it narrates any project, and keeps each narrated cue.
+The page lists every real video of this repository: each project of `projects/`, in the [order of the folder names](#the-order-of-the-videos). The build finds them with the same code as the app, makes a project zip of each with `aula bundle` (`packages/aula-web-pages/bundle-videos.ts`), and ships the zips and their list, `videos/index.json`, in `videos/`. The list has the videos in order, each with its section. The zip of a video is `videos/<name>.zip`, with the name without the prefix. A new real video in `projects/` is on the page after the next build, with no other change. The examples of `examples/` are not on the page. A click on a video opens its zip, as any zip. The video stays in its place in the list, highlighted. The page narrates it in the browser, as it narrates any project.
 
 **Open a folder** opens a folder of projects or a project folder (an unzipped project zip). Then the page lists the projects of that folder after the real videos, and the numbers continue. A project that is also a real video shows one time. After a reload, open the folder again.
 

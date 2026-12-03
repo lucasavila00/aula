@@ -1,5 +1,5 @@
-// The phonemes and batches of real text, with misaki (in the engine) and the vocabulary of the
-// pinned Kokoro model.
+// The phonemes and batches of real text, with misaki (in the engine) and Kokoro v1.0's token
+// table (vocab.ts).
 import { phonemize as engine } from "@beff/aula/text";
 import { expect, test } from "vitest";
 
