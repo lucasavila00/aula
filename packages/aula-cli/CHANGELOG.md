@@ -1,5 +1,17 @@
 # @beff/aula-cli
 
+## 0.3.1
+
+### Patch Changes
+
+- 4fbb475: The narrator uses aula-voice 0.1.3: run 1 at step 300,000 (stage 3, the end of run 1), in place of 0.1.2 (step 200,000). On the validation set, the mel L1 is 4.8% lower, the STFT loss is 3.6% lower, and the pitch error is 5.2% lower. The first narration downloads the new model (approximately 34 MB) into `~/.cache/aula/models/aula-voice/v0.1.3/`. The word times change a little.
+- 1b82791: The web app draws each chapter from the narrator's clock and makes the sound one cue at a time, from the position. A seek into a chapter that is not built plays in about 2 seconds, not after the narration of the whole chapter. After an edit, the web app narrates only the cues that changed: an edit of a picture asks the narrator for nothing.
+- 72bbda9: `aula web` and the Pages site open with the first video ready and paused. A click on a video acts at once. Each click loads the projects one time.
+- 877bb7b: `aula web`: the page shows no buffering. The seek bar shows only the played part, not the parts that are ready. The chapter list shows all chapters the same: no grey chapters. The player keeps one rule: playback starts, and starts again after a seek, when 1 s after the position is ready (or the rest of the video, when less is left). The build state has no `ready` spans and no `complete` flag on the chapters.
+- 877bb7b: `aula web`: the page has no status line. The loads and the build are fast, so the line only flashed. The workers write the load times to the browser console (`aula: narrator model loaded in 1.2 s`, `aula: esbuild loaded in 0.3 s`). A real failure still shows the error.
+- Updated dependencies [4fbb475]
+  - @beff/aula@0.3.1
+
 ## 0.3.0
 
 ### Minor Changes
