@@ -16,13 +16,13 @@ Recurring objects:
 - The layer stack: three grey slabs, core at the bottom, framework in the middle, project on top.
 - The row column: a chapter's rows as a stack of tiles, in time order. A paragraph row is a thin grey bar, a say row is a teal tile with short teal lines for its words, a show row is an amber tile with a socket at its right. A move function is an amber plug in the socket. An empty socket is an open move.
 - The engine: one violet box.
-- The time line: a horizontal line. A green segment is narration audio, a short white tick is the start of a word. A grey tick is a word start on the narrator's clock, with no audio: it sits on its white tick. An amber move block hangs from the first tick of its say and is a quarter of the time until the next say starts; a gap in the green audio is the narration that waits for a longer move.
-- The browser window: a blue window with a play bar of chapter blocks. A grey block is not built yet; green fills a block in steps, one for each narrated paragraph, and a full green block is a chapter that the page drew and can play.
+- The time line: a horizontal line. A green segment is narration audio, a short white tick is the start of a word. A grey tick is a word start on the narrator's clock, with no audio: it sits just above its white tick. An amber move block hangs from the first tick of its say and is a quarter of the time until the next say starts; a gap in the green audio is the narration that waits for a longer move.
+- The browser window: a blue window with a play bar of chapter blocks. A grey block is not built yet; green fills a block in steps, one for each narrated cue (a heading or a paragraph), and a full green block is a chapter that the page drew and can play.
 - A finding: a small red mark that travels from a reviewer to the tile or still that it is about.
 - Code panels: m.Code excerpts of the real files, a few lines each.
 
-Colours: teal is text (say words and notes), amber is code that runs (move functions, checks), violet is the engine, green is narration audio and narrated, built parts of the play bar, blue is a process or a host (the command line tool, the browser), red is an error or a finding, white is a person or an agent. Grey is structure.
+Colours: teal is text (say words and notes), amber is code that runs (move functions, checks), violet is the engine, green is narration audio and narrated, built parts of the play bar, blue is a process or a host (the command line tool, the browser), red is an error or a finding, white is a person or an agent. Grey is structure, and a time or a chapter with no audio yet (the clock ticks, the blocks that are not built).
 
-Sizes are schematic, except the spoken numbers (ten steps, three rounds).`,
+Sizes are schematic, except the spoken numbers (ten steps, three layers, three rounds, a quarter of a say).`,
   chapters: [oneRequestThreeLayers, textFirst, wordsSetTheClock, movesBecomePictures, watchInTheBrowser],
 });

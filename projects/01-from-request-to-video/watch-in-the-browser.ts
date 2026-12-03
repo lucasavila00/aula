@@ -195,7 +195,7 @@ const columnParts = (column: ReturnType<typeof rowColumn>): m.Mobject[] =>
 export default defineChapter({
   heading: "Watch in the browser",
   metaphor:
-    "the browser window: a blue window with a play bar of chapter blocks, grey until it is built; green fills a block in steps, one for each narrated paragraph, and a full block is a chapter that the page drew.",
+    "the browser window: a blue window with a play bar of chapter blocks, grey until it is built; green fills a block in steps, one for each narrated cue (a heading or a paragraph), and a full block is a chapter that the page drew.",
   rows: () => {
     // Paragraph 1: the window of aula web and its play bar.
     const win = browserWindow(WIN_C, WIN_W, WIN_H);
@@ -291,6 +291,7 @@ export default defineChapter({
       paragraph`the page of aula web narrates a chapter one cue at a time and adds the chapter when all its cues are narrated; the narrator is much faster than playback, so playback does not wait.`(
         {
           sources: [
+            "packages/aula-method/SKILL.md",
             "docs/agents/web.md",
             "packages/aula-project/src/videos.ts",
             "packages/aula-app/src/player.ts",
@@ -307,7 +308,7 @@ export default defineChapter({
         );
       }),
       say`The page builds the video itself, on the same engine. It narrates one heading or paragraph at a time, and draws a chapter when all of it is narrated.`,
-      show`green fills the first block in three short steps, one for each narrated paragraph``80%`,
+      show`green fills the first block in three short steps, one for each narrated cue``80%`,
       say`Playback starts when the first chapter is ready. The narrator is much faster than playback, so the next chapters are ready before the playhead gets there.`,
       show`a playhead appears at the start of the full first block and runs along it, while the second block fills green in three quick steps, far ahead of the playhead``100%`,
       say`Jump ahead, and that chapter is the next one to narrate.`,
