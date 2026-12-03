@@ -22,8 +22,9 @@ const KINDS = new Map([
 /** A plain file name: no folders, no `..`. */
 const plain = (name: string): boolean => name !== "" && !/[/\\]/.test(name) && !name.startsWith(".");
 
-/** The page's own files: `/` (index.html) and `/assets/<file>`, with their content types; null
- * for any other path. */
+/** The page's own files: `/` (index.html), `/assets/<file>` and `/assets/<folder>/<file>` (the
+ * build's entry chunks, packages/aula-app/vite.ts), with their content types; null for any other
+ * path. */
 export async function asset(
   capabilities: Capabilities<FsCapability>,
   path: string,
@@ -39,8 +40,9 @@ export async function asset(
   }
   if (!path.startsWith("/assets/")) return null;
   const name = path.slice("/assets/".length);
+  const parts = name.split("/");
   const kind = KINDS.get(name.slice(name.lastIndexOf(".")));
-  if (!plain(name) || kind === undefined) return null;
+  if (parts.length > 2 || !parts.every(plain) || kind === undefined) return null;
   const body = await read(`assets/${name}`);
   return body ? { body, kind } : null;
 }

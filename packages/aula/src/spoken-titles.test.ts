@@ -60,9 +60,9 @@ test("a title and a heading with pronounce show the written text and speak the r
   expect(cues[1]?.[0]?.text).toBe("Why lead pipes failed.");
   expect(scriptMarkdown(project.title, [text])).toContain("# The GB story\n");
   expect(scriptMarkdown(project.title, [text])).toContain("## Why lead pipes failed\n");
-  // The spoken text: each pronounce word in misaki's inline form.
-  expect(cues[0]?.[0]?.spoken).toBe("The [GB](/ɡɹˈAt bɹˈɪtᵊn/) story.");
-  expect(cues[1]?.[0]?.spoken).toBe(`Why [lead](/${phonemize("led")}/) pipes failed.`);
+  // The spoken words: each pronounce word in misaki's inline form, one word for each written word.
+  expect(cues[0]?.[0]?.words).toEqual(["The", "[GB](/ɡɹˈAt bɹˈɪtᵊn/)", "story."]);
+  expect(cues[1]?.[0]?.words).toEqual(["Why", `[lead](/${phonemize("led")}/)`, "pipes", "failed."]);
   expect(text.headingSpoken).toBe(`Why [lead](/${phonemize("led")}/) pipes failed`);
 });
 
@@ -95,9 +95,9 @@ test("pronounce comes before the project lexicon in the title and in a heading",
     rows,
   });
   const { cues } = script(chapter, say`${pronounce("GB", { say: "Great Britain" })} and GB`, lexicon);
-  const expected = `[GB](/${phonemize("Great Britain")}/) and [GB](/${phonemize("gigabytes")}/).`;
-  expect(cues[0]?.[0]?.spoken).toBe(expected);
-  expect(cues[1]?.[0]?.spoken).toBe(expected);
+  const expected = [`[GB](/${phonemize("Great Britain")}/)`, "and", `[GB](/${phonemize("gigabytes")}/).`];
+  expect(cues[0]?.[0]?.words).toEqual(expected);
+  expect(cues[1]?.[0]?.words).toEqual(expected);
 });
 
 test("a heading has the same spoken text and phonemes as the same words in a say row", () => {
@@ -110,8 +110,8 @@ test("a heading has the same spoken text and phonemes as the same words in a say
   const [heading, row] = [cues[1]?.[0], cues[1]?.[1]];
   if (heading === undefined || row === undefined) throw new Error("no cue");
   expect(heading.text).toBe(row.text);
-  expect(heading.spoken).toBe(row.spoken);
-  expect(phonemize(heading.spoken)).toBe(phonemize(row.spoken));
+  expect(heading.words).toEqual(row.words);
+  expect(phonemize(heading.words.join(" "))).toBe(phonemize(row.words.join(" ")));
 });
 
 test("a plain string is one part with no reading, and its script does not change", () => {
@@ -120,9 +120,9 @@ test("a plain string is one part with no reading, and its script does not change
   expect(project.titleParts).toEqual([{ text: "Pipes" }]);
   expect(chapter.headingParts).toEqual([{ text: "Summary" }]);
   expect(text.headingSpoken).toBe("Summary");
-  expect(cues.map((c) => c.slice(0, 1).map((cue) => [cue.text, cue.spoken]))).toEqual([
-    [["Pipes.", "Pipes."]],
-    [["Summary.", "Summary."]],
+  expect(cues.map((c) => c.slice(0, 1).map((cue) => [cue.text, cue.words]))).toEqual([
+    [["Pipes.", ["Pipes."]]],
+    [["Summary.", ["Summary."]]],
   ]);
   // Without titleParts, the title is one plain part.
   expect(narrationScript({ title: "Pipes" }, [text])).toEqual(cues);
@@ -137,16 +137,9 @@ test("the word time of a pronounce word of a title and of a heading is on its wr
   const { cues } = script(chapter, say`The ${pronounce("GB", { say: "Great Britain" })} story`);
   for (const cue of [cues[0]?.[0], cues[1]?.[0]]) {
     if (cue === undefined) throw new Error("no cue");
-    // The narrator's words, on the spoken text: an inline form is one word.
-    const spoken = cue.spoken.split(" ").reduce<string[]>((words, w) => {
-      const last = words.at(-1);
-      // A space in the phonemes of an inline form stays in its word.
-      if (last !== undefined && last.includes("](/") && !last.includes("/)")) words[words.length - 1] = `${last} ${w}`;
-      else words.push(w);
-      return words;
-    }, []);
-    const said = spoken.map((text, i) => ({ text, char: cue.spoken.indexOf(text), start: i * 0.5 }));
-    const narration = chapterNarration([cue], [{ samples: 3000, words: said }], 1000);
+    // The narrator gives the start of each word of the cue: word i at second i / 2.
+    const starts = Float64Array.from(cue.words, (_, i) => i * 0.5);
+    const narration = chapterNarration([cue], [{ samples: 3000, starts }], 1000);
     const first = narration.cues[0]?.speechStartFrame ?? 0;
     expect(narration.cues[0]?.words.map((w) => [w.text, w.startFrame])).toEqual(
       cue.text.split(" ").map((w, i) => [w, first + i * 500]),
@@ -178,7 +171,7 @@ test("aula check: a bad pronounce of the title is an error at the line of its sa
     title: say`The ${pronounce("lead pipes", { say: "led pipes" })} ${pronounce("GB", { phonemes: "ɡ/b" })} ${pronounce("x", { say: "" })}`,
     chapters: [],
   });
-  const line = 178;
+  const line = 171;
   expect(checkTitle(project, { host }).map((d) => [d.message, d.location?.file, d.location?.line])).toEqual(
     [
       'pronounce: the written part must be one word: "lead pipes"',
@@ -197,7 +190,7 @@ test("aula check: a bad pronounce of a heading is an error at the line of its sa
     metaphor: "a pipe",
     rows,
   });
-  const line = 196;
+  const line = 189;
   const project = defineProject({ title: "Pipes", theme, chapters: [chapter] });
   const read = readChapter(project, 1, { host });
   expect(read.diagnostics.map((d) => [d.message, d.location?.file, d.location?.line])).toEqual(

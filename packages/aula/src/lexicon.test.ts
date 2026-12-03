@@ -42,36 +42,29 @@ const cue = (rows: () => Row[], lexicon: Lexicon = LEXICON) => {
   return found;
 };
 
-/** The spoken text of one say. */
-const spoken = (rows: () => Row[], lexicon?: Lexicon) => cue(rows, lexicon).spoken;
+/** The spoken text of one say: its words, as the narrator joins them. */
+const spoken = (rows: () => Row[], lexicon?: Lexicon) => cue(rows, lexicon).words.join(" ");
 
 const one = (text: TemplateStringsArray) => () => [paragraph(), say(text), show`a hold``25%`];
 
 test("a word of the lexicon is spoken in misaki's inline form, and the screen shows the written word", () => {
   const c = cue(one`In aula, a Mobject is a thing.`);
   expect(c.text).toBe("In aula, a Mobject is a thing.");
-  expect(c.spoken).toBe(`In [aula](/ˈWlə/), a [Mobject](/${phonemize("M object")}/) is a thing.`);
+  expect(c.words.join(" ")).toBe(`In [aula](/ˈWlə/), a [Mobject](/${phonemize("M object")}/) is a thing.`);
 });
 
 test("a word of the lexicon keeps its word time, and its time covers all of the reading", () => {
   const c = cue(one`So (aula's) Mobject is here.`);
-  expect(c.spoken).toBe(`So ([aula's](/ˈWləz/)) [Mobject](/${phonemize("M object")}/) is here.`);
-  // The narrator's words, on the spoken text: one for each word, also with spaces in the phonemes.
-  const words = [
+  // The narrator's words: one for each written word, also with spaces in the phonemes.
+  expect(c.words).toEqual(["So", "([aula's](/ˈWləz/))", `[Mobject](/${phonemize("M object")}/)`, "is", "here."]);
+  const starts = Float64Array.from(c.words, (_, i) => i * 0.5);
+  const narration = chapterNarration([c], [{ samples: 3000, starts }], 1000);
+  expect(narration.cues[0]?.words.map((w) => [w.text, w.startFrame])).toEqual([
     ["So", 0],
-    ["([aula's](/ˈWləz/))", 3],
-    [`[Mobject](/${phonemize("M object")}/)`, 23],
-    ["is", c.spoken.indexOf(" is ") + 1],
-    ["here.", c.spoken.indexOf("here.")],
-  ] as const;
-  const said = words.map(([text, char], i) => ({ text, char, start: i * 0.5 }));
-  const narration = chapterNarration([c], [{ samples: 3000, words: said }], 1000);
-  expect(narration.cues[0]?.words.map((w) => [w.text, w.char, w.startFrame])).toEqual([
-    ["So", 0, 0],
-    ["(aula's)", 3, 500],
-    ["Mobject", 12, 1000],
-    ["is", 20, 1500],
-    ["here.", 23, 2000],
+    ["(aula's)", 500],
+    ["Mobject", 1000],
+    ["is", 1500],
+    ["here.", 2000],
   ]);
 });
 
@@ -123,7 +116,7 @@ test("aula check: a key that is not one word, an empty say and a phoneme not in 
       aula: { phonemes: "ˈWlə" },
     },
   });
-  const line = 115;
+  const line = 108;
   // A reading from JavaScript with no types.
   Reflect.set(project.lexicon, "bad", { words: "x" });
   expect(checkLexicon(project, { host }).map((d) => [d.severity, d.message, ...at(d)])).toEqual(
@@ -155,29 +148,25 @@ test("the title and a heading are spoken with the lexicon, and the screen shows 
   const [title, heading, first] = [script[0]?.[0], script[1]?.[0], script[1]?.[1]];
   if (title === undefined || heading === undefined || first === undefined) throw new Error("no cue");
   expect(title.text).toBe("Aula and GB.");
-  expect(title.spoken).toBe(`[Aula](/ˈWlə/) and [GB](/${phonemize("Great Britain")}/).`);
+  expect(title.words.join(" ")).toBe(`[Aula](/ˈWlə/) and [GB](/${phonemize("Great Britain")}/).`);
   expect(heading.text).toBe("What aula's Mobject draws.");
-  expect(heading.spoken).toBe(`What [aula's](/ˈWləz/) [Mobject](/${phonemize("M object")}/) draws.`);
+  expect(heading.words).toEqual(["What", "[aula's](/ˈWləz/)", `[Mobject](/${phonemize("M object")}/)`, "draws."]);
   // The heading has the phonemes of the same words in a say.
-  expect(phonemize(heading.spoken)).toBe(phonemize("What aula's Mobject draws.", LEXICON));
-  expect(first.spoken).toContain("[aula](/ˈWlə/)");
-  // The word times of the heading are on its written words.
-  const said = ["What", "[aula's](/ˈWləz/)", `[Mobject](/${phonemize("M object")}/)`, "draws."].map((w, i) => ({
-    text: w,
-    char: heading.spoken.indexOf(w),
-    start: i * 0.5,
-  }));
-  const narration = chapterNarration([heading], [{ samples: 2000, words: said }], 1000);
+  expect(phonemize(heading.words.join(" "))).toBe(phonemize("What aula's Mobject draws.", LEXICON));
+  expect(first.words).toContain("[aula](/ˈWlə/),");
+  // The word times of the heading are on its written words, after its lead-in of 1.4 s.
+  const starts = Float64Array.from(heading.words, (_, i) => i * 0.5);
+  const narration = chapterNarration([heading], [{ samples: 2000, starts }], 1000);
   expect(narration.cues[0]?.text).toBe("What aula's Mobject draws.");
-  expect(narration.cues[0]?.words.map((w) => [w.text, w.char])).toEqual([
-    ["What", 0],
-    ["aula's", 5],
-    ["Mobject", 12],
-    ["draws.", 20],
+  expect(narration.cues[0]?.words.map((w) => [w.text, w.startFrame])).toEqual([
+    ["What", 1400],
+    ["aula's", 1900],
+    ["Mobject", 2400],
+    ["draws.", 2900],
   ]);
   // With no lexicon, the title is spoken as it is written. The heading has its readings in the
   // chapter text, as each say has (#499).
   const plain = narrationScript({ title: project.title }, [text]);
-  expect(plain[0]?.[0]?.spoken).toBe("Aula and GB.");
-  expect(plain[1]?.[0]?.spoken).toBe(heading.spoken);
+  expect(plain[0]?.[0]?.words).toEqual(["Aula", "and", "GB."]);
+  expect(plain[1]?.[0]?.words).toEqual(heading.words);
 });

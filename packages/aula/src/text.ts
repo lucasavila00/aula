@@ -25,7 +25,6 @@ export type {
   SayPart,
   ScriptCue,
   SpokenCue,
-  SpokenWord,
   UnclearKind,
   UnclearWord,
 } from "./generated/interfaces/aula-engine-engine.js";
@@ -53,8 +52,9 @@ export function narrationScript(
 }
 
 /** The narration of a chapter from its script `cues` and the speech of each cue (`spoken[i]`
- * speaks `cues[i]`), at `sampleRate`. The caller puts the
- * samples of each speech at the `speechStartFrame` of its cue. */
+ * speaks the `words` of `cues[i]`, and has the start of each of them), at `sampleRate`. The
+ * caller puts the samples of each speech at the `speechStartFrame` of its cue. A speech with
+ * another number of starts than the words of its cue is an error. */
 export function chapterNarration(
   cues: readonly ScriptCue[],
   spoken: readonly SpokenCue[],
@@ -86,6 +86,13 @@ export function estimateNarration(cues: readonly ScriptCue[]): Narration {
   return engine.estimateNarration([...cues]);
 }
 
+/** The words of a narration text, as the engine splits them: its runs with no space, with
+ * misaki's inline form as a part of one word. The engine's one word splitter: a cue of the
+ * script has its words already (`ScriptCue.words`). */
+export function words(text: string): string[] {
+  return engine.words(text);
+}
+
 /** The index of the paragraph that holds chapter line `line`. */
 export function paragraphAt(text: ChapterText, line: number): number | undefined {
   return engine.paragraphAt(text, line);
@@ -102,14 +109,14 @@ export function phonemize(text: string, lexicon: Lexicon = {}): string {
 }
 
 /** The words of one narration text whose reading is not clear, in the order of the text: each
- * use. `spoken` is the spoken text of a script cue (`ScriptCue.spoken`), or a plain text. A word
- * is `ambiguous` when the context decides its reading and aula's lexicon gives it one reading
- * (`sin`, `GB`, `3:00`): `reading` is that reading in words. A word is `unknown` when no
+ * use. `given` is the words of a script cue (`ScriptCue.words`), or the `words` of a plain text.
+ * A word is `ambiguous` when the context decides its reading and aula's lexicon gives it one
+ * reading (`sin`, `GB`, `3:00`): `reading` is that reading in words. A word is `unknown` when no
  * dictionary has it, so eSpeak NG guesses it: `reading` is the phonemes of the word alone. A
  * word that `pronounce` or the project lexicon decides is never in the list. `aula check` gives
  * a note for each word. */
-export function unclearWords(spoken: string): UnclearWord[] {
-  return engine.unclearWords(spoken);
+export function unclearWords(given: readonly string[]): UnclearWord[] {
+  return engine.unclearWords([...given]);
 }
 
 /** The one plain-text form of a diagnostic. */

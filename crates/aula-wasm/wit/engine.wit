@@ -485,9 +485,9 @@ interface engine {
   }
   constants: func() -> engine-constants;
 
-  /// One spoken word of a cue: its character index in the cue text and the audio sample where
-  /// it starts.
-  record narration-word { text: string, %char: u32, start-frame: u32 }
+  /// One spoken word of a cue and the audio sample where it starts. Word i of a cue is word i
+  /// of its text (`words`).
+  record narration-word { text: string, start-frame: u32 }
   /// One cue of a narration (the title, a chapter heading or a paragraph), in audio samples:
   /// where its lead-in starts, where its speech starts and ends, and its words (none in an
   /// estimate).
@@ -627,29 +627,30 @@ interface engine {
   script-markdown: func(title: string, texts: list<chapter-text>) -> string;
   /// What a cue of the narration script is: it sets the speed and the pauses.
   enum cue-kind { title, heading, paragraph }
-  /// One cue of the narration script: its text as written, the text that the narrator speaks
-  /// (`spoken`: the written text with each `pronounce` word and each word of the project lexicon in misaki's inline form), its kind, the chapter line (`file:line`) of
-  /// its heading or paragraph (none for the title), the seconds of silence before it
+  /// One cue of the narration script: its text as written, the words that the narrator speaks
+  /// (`words`: one for each word of the written text, with each `pronounce` word and each word
+  /// of the project lexicon in misaki's inline form), its kind, the chapter line (`file:line`)
+  /// of its heading or paragraph (none for the title), the seconds of silence before it
   /// (`lead-in`) and after it (`pause`, none after the video's last cue), and the speed of the
   /// narrator.
-  record script-cue { text: string, spoken: string, kind: cue-kind, place: option<string>, lead-in: f64, pause: f64, speed: f64 }
+  record script-cue { text: string, words: list<string>, kind: cue-kind, place: option<string>, lead-in: f64, pause: f64, speed: f64 }
   /// The narration script, one list of cues for each chapter: the title card (the title), then
   /// each chapter (its heading and paragraphs). The title is the parts of a `say` (a plain
-  /// string is one part). Its spoken text has each `pronounce` word and each word of the project
+  /// string is one part). Its words have each `pronounce` word and each word of the project
   /// lexicon `lexicon` in misaki's inline form, as each `say` has (an entry that
   /// `check-lexicon` refuses is left out). A `pronounce` whose reading has no phonemes is spoken
-  /// as it is written (`check-title` gives the error). The spoken text of each heading is the
-  /// `heading-spoken` of its chapter text.
+  /// as it is written (`check-title` gives the error). The words of each heading are the words
+  /// of the `heading-spoken` of its chapter text.
   narration-script: func(title: list<say-part>, lexicon: list<lexicon-entry>, texts: list<chapter-text>) -> list<list<script-cue>>;
-  /// One word that the narrator spoke: its character index in the spoken text of the cue and its start in
-  /// seconds from the start of the speech.
-  record spoken-word { text: string, %char: u32, start: f64 }
-  /// What the narrator spoke for one cue: the samples of the speech and its words.
-  record spoken-cue { samples: u32, words: list<spoken-word> }
+  /// What the narrator spoke for one cue: the samples of the speech, and the start of each word
+  /// of the cue's `words` in seconds from the start of the speech, as many as the words (none
+  /// for a clock with no word times: an estimate).
+  record spoken-cue { samples: u32, starts: option<list<f64>> }
   /// The narration of a chapter from its script cues and the speech of its first cues
   /// (`spoken[i]` speaks `cues[i]`; fewer make a prefix), at `sample-rate`: each cue is its
   /// lead-in, its speech and its pause. The caller puts the samples of each speech at its
-  /// `speech-start-frame`.
+  /// `speech-start-frame`. A speech with another number of starts than the words of its cue is
+  /// an error.
   chapter-narration: func(cues: list<script-cue>, spoken: list<spoken-cue>, sample-rate: f64) -> result<narration, diagnostic>;
   /// The engine's rules on the text of a chapter.
   check: func(text: chapter-text) -> list<diagnostic>;
@@ -662,6 +663,10 @@ interface engine {
   move-frames: func(narration: narration, text: chapter-text) -> list<paragraph-frames>;
   /// The narration of a chapter estimated from its script cues.
   estimate-narration: func(cues: list<script-cue>) -> narration;
+  /// The words of a narration text: its runs with no space, with misaki's inline form as a part
+  /// of one word. The engine's one word splitter (`narration-script` gives the words of each
+  /// cue); for a text that is not a cue of a script.
+  words: func(text: string) -> list<string>;
   paragraph-at: func(text: chapter-text, line: u32) -> option<u32>;
   render-diagnostic: func(d: diagnostic) -> string;
   /// Frames per second of a chapter run and of its Lottie file.
@@ -680,10 +685,10 @@ interface engine {
   /// problems that a `say` row with the same parts gives.
   check-title: func(place: location, parts: list<say-part>) -> list<diagnostic>;
   /// The words of one narration text whose reading is not clear, in the order of the text:
-  /// each use. `spoken` is the spoken text of a script cue. A word that `pronounce` or the
-  /// project lexicon decides is never in the list. `aula check` gives a note for each word
-  /// (issue #495).
-  unclear-words: func(spoken: string) -> result<list<unclear-word>, diagnostic>;
+  /// each use. `words` is the words of a script cue (`script-cue.words`). A word that
+  /// `pronounce` or the project lexicon decides is never in the list. `aula check` gives a note
+  /// for each word (issue #495).
+  unclear-words: func(words: list<string>) -> result<list<unclear-word>, diagnostic>;
   /// `phonemize` without aula's lexicon: misaki alone. Only the parity tests with Python
   /// misaki use it.
   misaki: func(text: string) -> result<string, diagnostic>;

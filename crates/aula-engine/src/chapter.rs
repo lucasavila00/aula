@@ -80,7 +80,7 @@ use aula_core::{Anim, Clock, Color, Mob, Stage};
 use crate::audit::Layout;
 use crate::narration::{Cue, Narration, frame_at, sample_at};
 use crate::screen::Screen;
-use crate::text::{ChapterText, Move, ParagraphText, Place, Say, SayPart};
+use crate::text::{ChapterText, Move, ParagraphText, Place, Say, SayPart, has_inline_form};
 
 /// The least seconds of one part of a move: below it, the narration waits.
 pub const MIN_PART: f64 = 0.5;
@@ -708,15 +708,26 @@ impl Chapter {
             );
         }
         let p = self.current("say", &place)?;
+        // misaki reads its inline form `[word](/phonemes/)` as phonemes. Only `pronounce` makes
+        // it: in the written text it is a mistake, also when it starts in the say before.
+        let before = p.text();
+        let inline = !has_inline_form(&before) && has_inline_form(&format!("{before} {text}"));
         p.says.push(Say { place: place.clone(), text: text.to_string(), spoken });
+        if inline {
+            self.problem(
+                "say: the text has misaki's inline form `[…](/…/)`, and the narrator would read it as phonemes".into(),
+                &place,
+                "to give a word a reading, use pronounce: ${pronounce(\"word\", { phonemes: \"…\" })} or ${pronounce(\"word\", { say: \"…\" })}",
+            );
+        }
         if self.pass != Pass::Render {
             return Ok(());
         }
         let p = self.written.paragraphs.last().unwrap();
-        let start = p.say_start(p.says.len() - 1);
-        // The next say starts one space after this one; past the last word is the end of the
+        let start = p.first_word(p.says.len() - 1);
+        // The next say starts on the word after this say; past the last word is the end of the
         // speech.
-        let end = start + text.chars().count() + 1;
+        let end = p.first_word(p.says.len());
         let cue = &self.cues[self.written.paragraphs.len()];
         let (first, next) = (sample_at(cue, start), sample_at(cue, end));
         self.say_frames = self.frame_of(next) - self.frame_of(first);

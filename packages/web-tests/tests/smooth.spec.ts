@@ -31,15 +31,10 @@ test("no long task on the main thread while a video plays, its cues arrive and i
 }) => {
   test.setTimeout(4 * 60_000);
   await page.addInitScript((speakMs: number) => {
-    /** The speech of `text`: silence with even word times. */
+    /** The speech of the words `given`: silence with even word times. */
     // oxlint-disable-next-line unicorn/consistent-function-scoping -- an init script runs in the page, with only its own scope
-    const speech = (text: string) => {
-      const words = [...text.matchAll(/\S+/g)].map((m, i) => ({
-        text: m[0],
-        char: m.index,
-        start: i * 0.3,
-        end: i * 0.3 + 0.25,
-      }));
+    const speech = (given: string[]) => {
+      const words = given.map((text, i) => ({ text, start: i * 0.3, end: i * 0.3 + 0.25 }));
       return { words, samples: new Float32Array(Math.round(24_000 * 0.3 * Math.max(1, words.length))) };
     };
     // The narrator workers (Vite's assets/worker-<hash>.js and assets/aula-voice-worker-<hash>.js)
@@ -47,12 +42,15 @@ test("no long task on the main thread while a video plays, its cues arrive and i
     // fake answers on it.
     class FakeNarrator extends EventTarget {
       postMessage({ port }: { port: MessagePort }): void {
-        port.addEventListener("message", ({ data: { id, text } }: MessageEvent<{ id: number; text: string }>) => {
-          setTimeout(() => {
-            const { words, samples } = speech(text);
-            port.postMessage({ kind: "speech", id, samples, sampleRate: 24_000, words }, [samples.buffer]);
-          }, speakMs);
-        });
+        port.addEventListener(
+          "message",
+          ({ data: { id, words: given } }: MessageEvent<{ id: number; words: string[] }>) => {
+            setTimeout(() => {
+              const { words, samples } = speech(given);
+              port.postMessage({ kind: "speech", id, samples, sampleRate: 24_000, words }, [samples.buffer]);
+            }, speakMs);
+          },
+        );
         port.start();
         port.postMessage({ kind: "download", step: "" });
       }

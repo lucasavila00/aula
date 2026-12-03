@@ -967,6 +967,9 @@ impl Guest for Component {
     ) -> bindings::exports::aula::engine::engine::Narration {
         text::estimate_narration(cues)
     }
+    fn words(text: String) -> Vec<String> {
+        text::words(&text)
+    }
     fn paragraph_at(t: bindings::aula::engine::types::ChapterText, line: u32) -> Option<u32> {
         convert::chapter_text(t).paragraph_at(line).map(|i| i as u32)
     }
@@ -1004,9 +1007,9 @@ impl Guest for Component {
         text::check_title(crate::convert::place(&at), parts)
     }
     fn unclear_words(
-        spoken: String,
+        words: Vec<String>,
     ) -> Result<Vec<bindings::exports::aula::engine::engine::UnclearWord>, Diagnostic> {
-        text::unclear_words(&spoken)
+        text::unclear_words(&words)
     }
     fn misaki(text: String) -> Result<String, Diagnostic> {
         text::phonemize(&text)

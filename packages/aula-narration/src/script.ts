@@ -5,6 +5,7 @@
 
 import { chapterNarration, type Narration, type NarrationWait, type ScriptCue } from "@beff/aula/text";
 
+import type { WordTime } from "./align.ts";
 import type { Timing } from "./aula-voice.ts";
 import type { Speech } from "./tokens.ts";
 
@@ -16,7 +17,11 @@ export interface NarratedChapter {
   narration: Narration;
 }
 
-/** The narration of a chapter's `cues` (`speeches[i]` speaks `cues[i]`), from sample 0. */
+/** The start of each word, in seconds: the engine puts start i on word i of the cue. */
+const starts = (words: readonly WordTime[]): Float64Array => Float64Array.from(words, (w) => w.start);
+
+/** The narration of a chapter's `cues` (`speeches[i]` speaks the words of `cues[i]`), from
+ * sample 0. */
 export function joinChapter(cues: readonly ScriptCue[], speeches: readonly Speech[]): NarratedChapter {
   let rate = 0;
   for (const [i, speech] of speeches.entries()) {
@@ -27,10 +32,7 @@ export function joinChapter(cues: readonly ScriptCue[], speeches: readonly Speec
     if (rate !== 0 && speech.sampleRate !== rate) throw new Error("the narrator changed its sample rate");
     rate = speech.sampleRate;
   }
-  const spoken = speeches.map((s) => ({
-    samples: s.samples.length,
-    words: s.words.map((w) => ({ text: w.text, char: w.char, start: w.start })),
-  }));
+  const spoken = speeches.map((s) => ({ samples: s.samples.length, starts: starts(s.words) }));
   const narration = chapterNarration(cues, spoken, rate);
   const samples = new Float32Array(narration.endFrame);
   for (const [i, speech] of speeches.entries()) samples.set(speech.samples, narration.cues[i]?.speechStartFrame ?? 0);
@@ -59,14 +61,13 @@ export function withWaits(
 }
 
 /** The narration of a chapter's `cues` on the clock of `timings` (`timings[i]` times
- * `cues[i]`), with no audio. */
+ * `cues[i]`), with no audio. A timing with no words (an estimate) gives no word times. */
 export function timeChapter(cues: readonly ScriptCue[], timings: readonly Timing[]): Narration {
   const rate = timings[0]?.sampleRate ?? 0;
   if (timings.some((t) => t.sampleRate !== rate)) throw new Error("the narrator changed its sample rate");
-  const spoken = timings.map((t) => ({
-    samples: t.samples,
-    words: t.words.map((w) => ({ text: w.text, char: w.char, start: w.start })),
-  }));
+  const spoken = timings.map((t) =>
+    t.words ? { samples: t.samples, starts: starts(t.words) } : { samples: t.samples },
+  );
   return chapterNarration(cues, spoken, rate);
 }
 
@@ -75,7 +76,7 @@ export function timeChapter(cues: readonly ScriptCue[], timings: readonly Timing
  * (from 1), the number of cues and the cue, before its speech. It gives the audio and the
  * narration of each chapter: `scriptAudio` joins them after the drawing gives their waits. */
 export async function narrateScript(
-  speak: (text: string, speed: number) => Promise<Speech>,
+  speak: (words: readonly string[], speed: number) => Promise<Speech>,
   chapters: readonly (readonly ScriptCue[])[],
   speaking: (number: number, count: number, cue: ScriptCue) => void,
 ): Promise<NarratedChapter[]> {
@@ -87,7 +88,7 @@ export async function narrateScript(
     for (const cue of cues) {
       spoken += 1;
       speaking(spoken, count, cue);
-      speeches.push(await speak(cue.spoken, cue.speed));
+      speeches.push(await speak(cue.words, cue.speed));
     }
     narrated.push(joinChapter(cues, speeches));
   }

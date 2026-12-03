@@ -53,9 +53,9 @@ const ready = load();
 // One request at a time.
 let queue: Promise<void> = Promise.resolve();
 
-endpoint.requests(({ id, text, speed }) => {
+endpoint.requests(({ id, words, speed }) => {
   queue = queue.then(async () => {
-    const speech = await speakAulaVoice(await ready, text, speed);
+    const speech = await speakAulaVoice(await ready, words, speed);
     post({ kind: "speech", id, ...speech }, [speech.samples.buffer]);
   });
 });

@@ -2,26 +2,23 @@ import { expect, test } from "vitest";
 
 import type { Speech } from "./tokens.ts";
 import { joinChapter, narrateScript, type ScriptCue, timeChapter, withWaits } from "./script.ts";
-import { tokens } from "./align.ts";
 
 const CUES: ScriptCue[] = [
-  { text: "One heading.", spoken: "One heading.", kind: "heading", leadIn: 1.4, pause: 1.1, speed: 0.9 },
-  { text: "First words.", spoken: "First words.", kind: "paragraph", leadIn: 0, pause: 0.25, speed: 1 },
-  { text: "Second words.", spoken: "Second words.", kind: "paragraph", leadIn: 0, pause: 0, speed: 1 },
+  { text: "One heading.", words: ["One", "heading."], kind: "heading", leadIn: 1.4, pause: 1.1, speed: 0.9 },
+  { text: "First words.", words: ["First", "words."], kind: "paragraph", leadIn: 0, pause: 0.25, speed: 1 },
+  { text: "Second words.", words: ["Second", "words."], kind: "paragraph", leadIn: 0, pause: 0, speed: 1 },
 ];
 
 /** Speech of 0.1 s per word, at 10 samples a second, each word one sample long. */
-const speak = (text: string, speed: number): Promise<Speech> => {
-  const words = text.split(" ");
-  return Promise.resolve({
+const speak = (words: readonly string[], speed: number): Promise<Speech> =>
+  Promise.resolve({
     samples: new Float32Array(words.length).fill(speed),
     sampleRate: 10,
-    words: words.map((word, i) => ({ text: word, char: text.indexOf(word), start: i / 10, end: (i + 1) / 10 })),
+    words: words.map((text, i) => ({ text, start: i / 10, end: (i + 1) / 10 })),
   });
-};
 
 /** The speech of each cue, at its speed. */
-const speeches = (): Promise<Speech[]> => Promise.all(CUES.map((c) => speak(c.text, c.speed)));
+const speeches = (): Promise<Speech[]> => Promise.all(CUES.map((c) => speak(c.words, c.speed)));
 
 test("each cue has its lead-in, speech, word times and pause, from sample 0", async () => {
   const narrated = joinChapter(CUES, await speeches());
@@ -67,45 +64,55 @@ test("the waits of a drawing are silence before their samples", () => {
   expect([...withWaits(samples, waits)]).toEqual([1, 2, 0, 0, 3, 4, 5, 0]);
 });
 
-test("the narrator speaks the spoken text, and the word times are on the written words", async () => {
+test("the narrator speaks the words of the cue, and the word times are on the written words", async () => {
   const cue: ScriptCue = {
-    text: "The file is 4 GB, not 3.",
-    spoken: "The file is 4 [GB](/ɡˈɪɡə bˌIts/), not 3.",
+    text: "🙂 The file is 4 GB, not 3.",
+    words: ["🙂", "The", "file", "is", "4", "[GB](/ɡˈɪɡə bˌIts/),", "not", "3."],
     kind: "paragraph",
     leadIn: 0,
     pause: 0,
     speed: 1,
   };
-  const heard: string[] = [];
-  /** Speech of 0.1 s per word of the spoken text, at 10 samples a second. */
-  const narrator = (text: string): Promise<Speech> => {
-    heard.push(text);
-    const words = tokens(text);
-    return Promise.resolve({
-      samples: new Float32Array(words.length).fill(1),
-      sampleRate: 10,
-      words: words.map((w, i) => ({ ...w, start: i / 10, end: (i + 1) / 10 })),
-    });
+  const heard: (readonly string[])[] = [];
+  /** Speech of 0.1 s per word, at 10 samples a second. */
+  const narrator = (words: readonly string[]): Promise<Speech> => {
+    heard.push(words);
+    return speak(words, 1);
   };
   const [chapter] = await narrateScript(narrator, [[cue]], () => {});
-  expect(heard).toEqual(["The file is 4 [GB](/ɡˈɪɡə bˌIts/), not 3."]);
-  const words = chapter?.narration.cues[0]?.words.map((w) => [w.text, w.char, w.startFrame]);
+  expect(heard).toEqual([cue.words]);
+  const words = chapter?.narration.cues[0]?.words.map((w) => [w.text, w.startFrame]);
   expect(words).toEqual([
-    ["The", 0, 0],
-    ["file", 4, 1],
-    ["is", 9, 2],
-    ["4", 12, 3],
-    ["GB,", 14, 4],
-    ["not", 18, 5],
-    ["3.", 22, 6],
+    ["🙂", 0],
+    ["The", 1],
+    ["file", 2],
+    ["is", 3],
+    ["4", 4],
+    ["GB,", 5],
+    ["not", 6],
+    ["3.", 7],
   ]);
   // The clock with no audio puts the words at the same places.
-  const { samples, sampleRate, words: times } = await narrator(cue.spoken);
+  const { samples, sampleRate, words: times } = await narrator(cue.words);
   expect(
     timeChapter([cue], [{ samples: samples.length, sampleRate, words: times }]).cues[0]?.words.map((w) => [
       w.text,
-      w.char,
       w.startFrame,
     ]),
   ).toEqual(words);
+  // A clock with no word times (an estimate) gives none.
+  expect(timeChapter([cue], [{ samples: 8, sampleRate, words: null }]).cues[0]?.words).toEqual([]);
+});
+
+test("a narrator that gives another number of word starts is an error", async () => {
+  // The narrator leaves out the first word of each cue.
+  await expect(
+    narrateScript(
+      (words, speed) => speak(words.slice(1), speed),
+      [CUES],
+      () => {},
+    ),
+  ).rejects.toMatchObject({
+    payload: { message: 'the narrator gave 1 word starts for the 2 words of "One heading."' },
+  });
 });

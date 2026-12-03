@@ -1,5 +1,6 @@
 // The Vite configuration of the app's builds (packages/aula-web-node, packages/aula-web-pages):
 // each build package's vite.config.ts calls `appBuild` with its folder and output.
+import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import { homedir } from "node:os";
@@ -14,9 +15,9 @@ import type { Plugin, UserConfig } from "vite";
 
 const here = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
 
-/** The entry chunks with a fixed name: the engine and the framework package, which the
- * workspace's bundles import by URL, and the build worker, which the page starts by URL. */
-const FIXED = new Set(["aula", "aula-method", "build-worker"]);
+/** The name of the build's folder in `assets/` while Rollup writes the chunks. The
+ * `aula-build-folder` plugin replaces it with the build's id. */
+const FOLDER = "aula-build-folder-id";
 
 /** The module id of aula-voice's weight file: the worker imports it with `?url`. */
 const WEIGHTS_ID = "virtual:aula-voice.avw";
@@ -54,18 +55,61 @@ function aulaVoiceWeights(weights: Weights): Plugin {
   };
 }
 
+/** Gives the build's folder its id: 8 hex digits of the SHA-256 of all the build's files, which
+ * Rollup wrote with the name `FOLDER` for the folder. The id is the same for the same files, and
+ * it changes when one file changes. Only `index.html` names the folder: the entry chunks name
+ * each other with `./`. A chunk with a hashed name that named the folder would keep its name
+ * when the id changes, so the build stops on it. Rolldown writes no new name of a chunk from
+ * `generateBundle`, so the plugin renames the folder after the write. */
+function buildFolder(): Plugin {
+  let id = "";
+  return {
+    name: "aula-build-folder",
+    apply: "build",
+    enforce: "post",
+    generateBundle: {
+      order: "post",
+      handler(_, bundle) {
+        const files = Object.values(bundle).toSorted((a, b) => (a.fileName < b.fileName ? -1 : 1));
+        const hash = createHash("sha256");
+        for (const file of files) hash.update(file.fileName).update(file.type === "chunk" ? file.code : file.source);
+        id = hash.digest("hex").slice(0, 8);
+        for (const file of files) {
+          if (file.type === "chunk") {
+            if (file.code.includes(FOLDER) && !file.fileName.startsWith(`assets/${FOLDER}/`))
+              this.error(`${file.fileName} has a hashed name and names the build's folder`);
+          } else if (typeof file.source === "string" && file.source.includes(FOLDER)) {
+            if (file.fileName !== "index.html") this.error(`${file.fileName} names the build's folder`);
+            file.source = file.source.replaceAll(FOLDER, id);
+          }
+        }
+      },
+    },
+    async writeBundle(output) {
+      if (output.dir === undefined) this.error("the build has no output folder");
+      await fs.rename(join(output.dir, "assets", FOLDER), join(output.dir, "assets", id));
+    },
+  };
+}
+
 /** A build of the app from the package in `root` (its index.html and entry file) into
  * `outDir`. The engine and the framework package are entry chunks of their own,
- * `assets/aula.js` and `assets/aula-method.js`, so the workspace's bundles import the very
- * modules that the build worker runs (@beff/aula-bundle). The build worker is an entry chunk too,
- * `assets/build-worker.js`, not a Vite worker bundle: so it shares those modules with the
- * bundles, and the projects' code calls the engine that the worker loaded. One Tailwind CSS
- * build, from src/app.css. `weights` says where the page gets aula-voice's weight file. */
+ * `assets/<id>/aula.js` and `assets/<id>/aula-method.js`, so the workspace's bundles import the
+ * very modules that the build worker runs (@beff/aula-bundle). The build worker is an entry chunk
+ * too, `assets/<id>/build-worker.js`, not a Vite worker bundle: so it shares those modules with
+ * the bundles, and the projects' code calls the engine that the worker loaded. The page's entry
+ * is `assets/<id>/index.js`, beside the build worker.
+ *
+ * `<id>` is the build's id (`buildFolder`). The other chunks and assets have a hash of their
+ * content in their names, in `assets/`. Thus `index.html` is the only file with a fixed name, and
+ * a browser that has an old copy of a file in its cache never mixes it with the files of a new
+ * build (#504). One Tailwind CSS build, from src/app.css. `weights` says where the page gets
+ * aula-voice's weight file. */
 export function appBuild(options: { root: string; outDir: string; base: string; weights: Weights }): UserConfig {
   return {
     root: options.root,
     base: options.base,
-    plugins: [tailwindcss(), aulaVoiceWeights(options.weights)],
+    plugins: [tailwindcss(), aulaVoiceWeights(options.weights), buildFolder()],
     worker: { format: "es", plugins: () => [aulaVoiceWeights(options.weights)] },
     build: {
       outDir: options.outDir,
@@ -81,7 +125,7 @@ export function appBuild(options: { root: string; outDir: string; base: string; 
         },
         preserveEntrySignatures: "exports-only",
         output: {
-          entryFileNames: (chunk) => (FIXED.has(chunk.name) ? `assets/${chunk.name}.js` : "assets/[name]-[hash].js"),
+          entryFileNames: `assets/${FOLDER}/[name].js`,
         },
       },
     },

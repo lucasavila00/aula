@@ -6,7 +6,7 @@ import { expect, test } from "vitest";
 import { defineChapter, defineProject, paragraph, pronounce, readChapter, say, show } from "./index.ts";
 import type { Lexicon, Row } from "./index.ts";
 import { v8Frames } from "./run.ts";
-import { narrationScript, phonemize, unclearWords, type Theme } from "./text.ts";
+import { narrationScript, phonemize, unclearWords, words, type Theme } from "./text.ts";
 
 const theme: Theme = {
   background: "#000000",
@@ -29,14 +29,14 @@ const ofProject = (rows: () => Row[], lexicon: Lexicon, title = "Words", heading
   const read = readChapter(project, 1, { host });
   expect(read.diagnostics).toEqual([]);
   const script = narrationScript(project, read.value === undefined ? [] : [read.value]);
-  return script.flat().map((cue) => unclearWords(cue.spoken));
+  return script.flat().map((cue) => unclearWords(cue.words));
 };
 
 /** The unclear words of the first paragraph of a one-chapter project with these rows. */
 const ofRows = (rows: () => Row[], lexicon: Lexicon = {}) => ofProject(rows, lexicon)[2];
 
 /** Each unclear word of a text as `kind word: reading`. */
-const lines = (text: string) => unclearWords(text).map((u) => `${u.kind} ${u.word}: ${u.reading}`);
+const lines = (text: string) => unclearWords(words(text)).map((u) => `${u.kind} ${u.word}: ${u.reading}`);
 
 test("an unknown word: no dictionary has it, so eSpeak NG reads it", () => {
   expect(lines("The playhead moves, and Lottie keeps the Kolmogorov file.")).toEqual([
@@ -124,6 +124,6 @@ test("the title and the headings: the project lexicon decides their words too", 
 test("the phonemes do not change", () => {
   const text = "Manim draws the sin of x in GB at 3:00, and Lottie keeps it.";
   const before = phonemize(text);
-  unclearWords(text);
+  unclearWords(words(text));
   expect(phonemize(text)).toBe(before);
 });

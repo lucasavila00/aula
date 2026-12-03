@@ -2,8 +2,8 @@
 // of the videos off the page's thread (host.ts). It makes the capabilities from the worker's
 // globals: esbuild-wasm (on this thread) and Blob-URL modules for the workspace's bundles.
 //
-// It is an entry chunk of the app's build (`assets/build-worker.js`, vite.ts), not a Vite
-// worker bundle: so it shares the modules of `@beff/aula` with `assets/aula.js`, which the
+// It is an entry chunk of the app's build (`assets/<id>/build-worker.js`, vite.ts), not a Vite
+// worker bundle: so it shares the modules of `@beff/aula` with `assets/<id>/aula.js`, which the
 // workspace's bundles import. The engine that runs the projects is the one that their code calls.
 //
 // Its one handler: an error that went up (an error event, or a rejection that no code handles)
@@ -40,8 +40,8 @@ self.addEventListener("unhandledrejection", (event) => {
   fail(event.reason);
 });
 
-/** The packages that the page provides: the entry chunks `assets/aula.js` and
- * `assets/aula-method.js` beside this file. The workspace's bundles import them by these URLs, so
+/** The packages that the page provides: the entry chunks `assets/<id>/aula.js` and
+ * `assets/<id>/aula-method.js` beside this file. The workspace's bundles import them by these URLs, so
  * they share this worker's engine. */
 const PLAYER = {
   "@beff/aula": new URL(/* @vite-ignore */ "./aula.js", import.meta.url).href,

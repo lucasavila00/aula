@@ -34,4 +34,6 @@ startApp(
       return src === null ? null : new URL(src, location.href);
     })(),
   }),
+  // The build worker: the entry chunk `assets/<id>/build-worker.js`, beside this file's chunk.
+  new URL(/* @vite-ignore */ "./build-worker.js", import.meta.url),
 );

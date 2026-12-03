@@ -9,7 +9,7 @@
 //
 // This module is pure: the caller passes in the phonemizer (phonemize.ts) and the token table.
 
-import { alignWords, type PhonemeTime, tokens, type WordTime } from "./align.ts";
+import { alignWords, type PhonemeTime, type WordTime } from "./align.ts";
 
 /** The context of a model run, without its two pad tokens. */
 export const MAX_PHONEME_LENGTH = 510;
@@ -19,7 +19,7 @@ const CLAUSE_MARKS = ",;:";
 const SENTENCE_PAUSE = 0.25;
 const CLAUSE_PAUSE = 0.1;
 
-/** Speech of one text: mono samples at `sampleRate`, and each word's time. */
+/** Speech of one cue: mono samples at `sampleRate`, and the time of each of its words. */
 export interface Speech {
   samples: Float32Array;
   sampleRate: number;
@@ -188,16 +188,16 @@ const STRESS = "ˈˌ";
  * NG drops the stress of short words, so stress marks are left out of the alignment. */
 const isSound = (phoneme: string): boolean => /\p{L}/u.test(phoneme) && !STRESS.includes(phoneme);
 
-/** The time of each word of `text`, from the times of its phonemes: each word is phonemized
- * alone, and its sounds are aligned to the spoken sounds (`alignWords`). */
+/** The time of each of `words`, from the times of its phonemes: each word is phonemized alone,
+ * and its sounds are aligned to the spoken sounds (`alignWords`). */
 export async function timesOfWords(
   phonemize: Phonemize,
-  text: string,
+  words: readonly string[],
   timings: readonly PhonemeTime[],
 ): Promise<WordTime[]> {
   const spoken = timings.filter((timing) => isSound(timing.phoneme));
   if (!spoken.length) throw new Error("the model gave no phoneme timings");
   const read: string[][] = [];
-  for (const word of tokens(text)) read.push(Array.from(await phonemize(word.text)).filter(isSound));
-  return alignWords(text, spoken, read);
+  for (const word of words) read.push(Array.from(await phonemize(word)).filter(isSound));
+  return alignWords(words, spoken, read);
 }

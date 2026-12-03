@@ -13,7 +13,8 @@ import { idleNarrators } from "../idle-narrator.ts";
 // CI keeps). The server does no narration.
 declare global {
   interface Window {
-    /** The text of each request of the build worker to the narrator worker, in order. */
+    /** The text of each request of the build worker to the narrator worker (its words, joined
+     * with one space), in order. */
     spokenTexts: string[];
   }
 }
@@ -32,7 +33,7 @@ let weightRequests = 0;
 const weightsHeld = Promise.withResolvers<void>();
 
 /** An init script: the real narrator worker (Vite's assets/aula-voice-worker-<hash>.js) gets a
- * relay in place of the port to the build worker. The relay keeps the text of each request in
+ * relay in place of the port to the build worker. The relay keeps the words of each request in
  * `window.spokenTexts` and passes every message on. Playwright serializes the function into the
  * page: it uses nothing from this module. */
 function recordSpeech(): void {
@@ -46,8 +47,8 @@ function recordSpeech(): void {
         Object.defineProperty(worker, "postMessage", {
           value: ({ port: build }: { port: MessagePort }) => {
             const relay = new MessageChannel();
-            build.addEventListener("message", (event: MessageEvent<{ text: string }>) => {
-              window.spokenTexts.push(event.data.text);
+            build.addEventListener("message", (event: MessageEvent<{ words: string[] }>) => {
+              window.spokenTexts.push(event.data.words.join(" "));
               relay.port1.postMessage(event.data);
             });
             relay.port1.addEventListener("message", (event: MessageEvent<{ samples?: Float32Array }>) => {
@@ -283,7 +284,9 @@ test("an error thrown in a build step stops the app with the error screen and it
   // request on a port. Its narrator worker is a fake that does nothing.
   const other = await browser.newPage();
   await other.addInitScript(idleNarrators);
-  const started = other.waitForEvent("worker", (worker) => worker.url().endsWith("/assets/build-worker.js"));
+  const started = other.waitForEvent("worker", (worker) =>
+    /\/assets\/[\da-f]{8}\/build-worker\.js$/.test(worker.url()),
+  );
   await other.goto("/");
   // With no `postMessage` on the ports, the build worker's code throws.
   await (

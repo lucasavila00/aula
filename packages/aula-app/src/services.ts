@@ -23,22 +23,20 @@ export interface Platform {
   setTimeout(run: () => void, ms: number): number;
 }
 
-/** The build worker: the entry chunk `assets/build-worker.js` beside this file's chunk
- * (vite.ts). */
-const BUILD_WORKER = new URL(/* @vite-ignore */ "./build-worker.js", import.meta.url);
-
 /** The frames of an error of the page. The page runs no bundle of the workspace: the build
  * worker maps the frames of its own errors. */
 const frames = bundleFrames((file, line, column) => ({ file, line, column }));
 
-/** Starts the app on `platform`, with the entry's files module. */
-export function startApp(platform: Platform, files: FilesModule): void {
+/** Starts the app on `platform`, with the entry's files module. `worker` is the URL of the build
+ * worker: the entry chunk `assets/<id>/build-worker.js` (vite.ts), beside the entry file's chunk.
+ * This file's code is in a shared chunk in `assets/`, so the entry file gives the URL. */
+export function startApp(platform: Platform, files: FilesModule, worker: URL): void {
   const { AudioContext, Worker } = platform;
   const services: Services = {
     document: platform.document,
     frame: (callback) => platform.requestAnimationFrame(callback),
     audio: webAudio(() => new AudioContext()),
-    build: (): BuildWorker => new platform.Worker(BUILD_WORKER, { type: "module", name: "build" }),
+    build: (): BuildWorker => new platform.Worker(worker, { type: "module", name: "build" }),
     pause: () =>
       new Promise((resolve) => {
         platform.setTimeout(resolve, 0);

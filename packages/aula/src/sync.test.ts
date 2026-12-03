@@ -29,10 +29,10 @@ const theme: m.Theme = {
 
 /** A fake narration of `cues` at 1000 samples a second: each word takes 0.3 s. */
 function narrate(cues: readonly ScriptCue[]) {
-  const spoken = cues.map((cue) => {
-    const words = [...cue.text.matchAll(/\S+/g)].map((w, i) => ({ text: w[0], char: w.index, start: i * 0.3 }));
-    return { samples: words.length * 300, words };
-  });
+  const spoken = cues.map((cue) => ({
+    samples: cue.words.length * 300,
+    starts: Float64Array.from(cue.words, (_, i) => i * 0.3),
+  }));
   return chapterNarration(cues, spoken, 1000);
 }
 

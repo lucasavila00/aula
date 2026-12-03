@@ -9,7 +9,7 @@ import type { LocalProject } from "./workspace.ts";
 
 const cue = (text: string, kind: ScriptCue["kind"]): ScriptCue => ({
   text,
-  spoken: text,
+  words: text.split(" "),
   kind,
   leadIn: 0,
   pause: 0,
@@ -85,15 +85,16 @@ function setup(options: { fail?: number; wait?: number } = {}) {
   const capabilities = Capabilities.create<VoiceCapability | WorkspaceCapability>({
     workspace: { projects: () => Promise.resolve({ _tag: "Right", right: projects }) },
     voice: {
-      time: (text) => Promise.resolve({ samples: CLOCK[text] ?? 10, sampleRate: 10, words: [] }),
-      speak: async (text) => {
+      time: (words) => Promise.resolve({ samples: CLOCK[words.join(" ")] ?? 10, sampleRate: 10, words: null }),
+      speak: async (words) => {
+        const text = words.join(" ");
         await held.get(text);
         spoken.push(text);
         const seconds = text === "Two." ? 40 : 1;
         return {
           samples: new Float32Array(10 * seconds).fill(0.1),
           sampleRate: 10,
-          words: [{ text, char: 0, start: 0, end: 1 }],
+          words: words.map((word) => ({ text: word, start: 0, end: 1 })),
         };
       },
       onDownload: (changed) => {
