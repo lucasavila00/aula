@@ -3,7 +3,7 @@
 // The clock of the narrator (`time`) is for `timeline` and
 // `preview`, which draw with no audio.
 
-import { checkChapter, readChapter, type ProjectDefinition } from "@beff/aula";
+import { checkChapter, checkLexicon, readChapter, type ProjectDefinition } from "@beff/aula";
 import { chapterNames, type Host } from "@beff/aula/run";
 import { check as rules } from "@beff/aula/text";
 import type { ChapterText, Narration, ScriptCue } from "@beff/aula/text";
@@ -82,7 +82,11 @@ export function checkProject(project: ProjectDefinition, host: Host, only: reado
     }
   }
   const byChapter = [...unloaded, ...[...own].toSorted(([a], [b]) => a - b)];
-  const reported = byChapter.flatMap(([index, d]) => (inScope(index) ? d : []));
+  // The lexicon is the project's: its problems are in each check, once.
+  const reported = [
+    ...checkLexicon(project, { host }),
+    ...byChapter.flatMap(([index, d]) => (inScope(index) ? d : [])),
+  ];
   const elsewhere = byChapter.flatMap(([index, d]) => (inScope(index) ? [] : d));
   const errors = reported.filter(isError).length;
   const otherErrors = elsewhere.filter(isError).length;

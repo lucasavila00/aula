@@ -20,6 +20,7 @@ import type {
   NumberSettings,
   CapStyle as RawCapStyle,
   JointType as RawJointType,
+  LexiconEntry,
   SayPart,
 } from "./generated/interfaces/aula-engine-engine.js";
 import type {
@@ -31,6 +32,7 @@ import type {
   ParagraphText as RawParagraphText,
 } from "./generated/interfaces/aula-engine-types.js";
 import { fault } from "./errors.ts";
+import type { Lexicon } from "./lexicon.ts";
 import type { Theme } from "./theme.ts";
 import {
   getSmoothCubicBezierHandlePoints,
@@ -3558,6 +3560,13 @@ export interface ProjectFields {
   card?: Card;
   /** The chapters, in order: the default exports of their chapter modules. */
   chapters: readonly ChapterDefinition[];
+  /** The words that have one reading in all of the video: each key is a written word, and each
+   * value is the reading that the narrator speaks at each use of the word in a `say` (the
+   * reading of `pronounce`). The match is the whole word, with marks around it and a
+   * possessive `'s`, in the same case; a key that starts with a lowercase letter also matches
+   * the word with a capital first letter. `pronounce` comes first, and aula's own lexicon and
+   * misaki come after it. The default is no word. */
+  lexicon?: Lexicon;
 }
 
 /** What `defineProject` returns. */
@@ -3572,10 +3581,10 @@ export interface ProjectDefinition extends Required<Omit<ProjectFields, "card" |
   readonly call: Error;
 }
 
-/** `export default defineProject({ title, storyboard, theme, chapters })`: one project, in the
- * `index.ts` of its folder. Makes no engine call. */
+/** `export default defineProject({ title, storyboard, theme, lexicon, chapters })`: one project,
+ * in the `index.ts` of its folder. Makes no engine call. */
 export function defineProject(fields: ProjectFields): ProjectDefinition {
-  return { [PROJECT]: true, storyboard: "", ...fields, call: new Error("defineProject") };
+  return { [PROJECT]: true, storyboard: "", lexicon: {}, ...fields, call: new Error("defineProject") };
 }
 
 /** True for a value that defineProject made. */
@@ -3939,6 +3948,8 @@ export interface ChapterSlot {
   file: string;
   /** The frames of an error (`Host.frames`). */
   frames(error: Error): readonly StackFrame[];
+  /** The project lexicon in the engine's form. */
+  lexicon: readonly LexiconEntry[];
 }
 
 /** The rows of a chapter: a new call of its `rows`, with the seed of `shuffle` at its start. */
@@ -3961,6 +3972,7 @@ function write(
   scene?: Scene,
   card?: () => void,
 ): void {
+  handle.lexicon([...slot.lexicon]);
   handle.header(placeIn(chapter.call, slot), chapter.heading, chapter.metaphor);
   card?.();
   for (const r of rows) {
@@ -4106,7 +4118,7 @@ export function checkRows(
 export function checkTitle(title: string, theme: Theme, card: Card, count: number): { diagnostics: Diagnostic[] } {
   freshSeed();
   const handle = engine.Chapter.orderPass(0, count + 1);
-  const slot: ChapterSlot = { number: 0, count, source: "", file: "", frames: () => [] };
+  const slot: ChapterSlot = { number: 0, count, source: "", file: "", frames: () => [], lexicon: [] };
   const scene = playCard(handle, slot, { file: "", line: 0, col: 0 }, card, { title, chapter: 0, count, theme });
   handle.finish();
   return { diagnostics: [...handle.report(), ...scene.warnings] };
@@ -4194,7 +4206,7 @@ export function drawTitle(title: string, theme: Theme, card: Card, drawing: Draw
     drawing.lint,
   );
   const count = drawing.count - 1;
-  const slot: ChapterSlot = { number: 0, count, source: "", file: "", frames: () => [] };
+  const slot: ChapterSlot = { number: 0, count, source: "", file: "", frames: () => [], lexicon: [] };
   playCard(handle, slot, { file: "", line: 0, col: 0 }, card, { title, chapter: 0, count, theme });
   return finished(handle);
 }
@@ -4228,7 +4240,7 @@ export interface SceneRun {
  * second, on a black background. There is no project, no narration and no heading. */
 export function renderScene(draw: (s: Scene) => void): SceneRun {
   const handle = engine.Chapter.scene();
-  const slot: ChapterSlot = { number: 0, count: 1, source: "scene", file: "scene", frames: () => [] };
+  const slot: ChapterSlot = { number: 0, count: 1, source: "scene", file: "scene", frames: () => [], lexicon: [] };
   draw(new Scene(handle, slot));
   handle.finish();
   const trace: unknown = JSON.parse(handle.trace());

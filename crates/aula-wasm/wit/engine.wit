@@ -513,6 +513,9 @@ interface engine {
   /// One part of a `say` text: plain text (no reading), or one written word and its reading
   /// (`pronounce`).
   record say-part { text: string, reading: option<pronunciation> }
+  /// One entry of the project lexicon (`defineProject({ lexicon })`): a written word and its
+  /// reading.
+  record lexicon-entry { word: string, reading: pronunciation }
 
   /// One narration chapter being built: the rows of the chapter format.
   resource chapter {
@@ -535,6 +538,10 @@ interface engine {
     /// A say: its parts in order. A written word that is not one word, or a phoneme that is not
     /// in Kokoro's token table, is a problem of the chapter.
     say: func(place: location, parts: list<say-part>) -> result<_, diagnostic>;
+    /// The project lexicon, before the first row. Each `say` after it speaks each word of the
+    /// lexicon as a `pronounce` word, unless the word is a `pronounce` word already. An entry
+    /// that `check-lexicon` refuses is left out.
+    lexicon: func(entries: list<lexicon-entry>);
     /// A move: its note and its timing text, a share of its say (`25%`) or seconds (`3s`). No
     /// timing is an error.
     show: func(place: location, note: string, timing: option<string>) -> result<_, diagnostic>;
@@ -642,11 +649,16 @@ interface engine {
   render-diagnostic: func(d: diagnostic) -> string;
   /// Frames per second of a chapter run and of its Lottie file.
   fps: func() -> f64;
-  /// The phonemes of English text as Kokoro's British voices read it: aula's pronunciation
+  /// The phonemes of English text as Kokoro's British voices read it: the project lexicon
+  /// `lexicon` (an entry that `check-lexicon` refuses is left out), then aula's pronunciation
   /// lexicon (crates/aula-wasm/src/lexicon.rs), then misaki 0.9.4's British G2P
   /// (crates/aula-g2p), with eSpeak NG for the words its dictionaries do not have. An error
   /// where misaki raises one (for example a number of more than 4,300 digits).
-  phonemize: func(text: string) -> result<string, diagnostic>;
+  phonemize: func(text: string, lexicon: list<lexicon-entry>) -> result<string, diagnostic>;
+  /// The problems of a project lexicon, at `place` (the `defineProject` call): a key that is
+  /// not one word, a reading in words that is empty, and a reading in phonemes with a symbol
+  /// that is not in Kokoro's token table or with no phonemes.
+  check-lexicon: func(place: location, entries: list<lexicon-entry>) -> list<diagnostic>;
   /// `phonemize` without aula's lexicon: misaki alone. Only the parity tests with Python
   /// misaki use it.
   misaki: func(text: string) -> result<string, diagnostic>;

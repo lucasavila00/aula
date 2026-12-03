@@ -13,10 +13,11 @@ import { checkRows, checkTitle, drawRows, drawTitle, readRows } from "./engine.t
 import { card as defaultCard } from "./card.ts";
 import { theme as defaultTheme } from "./theme.ts";
 import { AulaError } from "./errors.ts";
-import { isComponentError } from "./load.ts";
+import { engine, isComponentError } from "./load.ts";
 import { hasPending, takePending } from "./host.ts";
 import type { Diagnostic, Frame, Location, ChapterText, Narration } from "./text.ts";
 import { runUserCode } from "./user-code.ts";
+import { badReadings, lexiconEntries } from "./lexicon.ts";
 
 export { importUserModule } from "./user-code.ts";
 export { renderScene } from "./engine.ts";
@@ -241,7 +242,7 @@ export interface ReadOptions {
 
 /** The slot of chapter `index` (from 1) of `project`. */
 function slotOf(
-  project: Pick<ProjectDefinition, "chapters">,
+  project: Pick<ProjectDefinition, "chapters" | "lexicon">,
   chapter: ChapterDefinition,
   index: number,
   host: Host,
@@ -253,13 +254,14 @@ function slotOf(
     source,
     file: host.name(source) ?? source,
     frames: (e) => host.frames(e),
+    lexicon: lexiconEntries(project.lexicon),
   };
 }
 
 /** Reads chapter `index` (from 1) of `project`: its text and its text problems, with no move
  * run. The paragraph checks run only when the chapter is checked (`checkChapter`). */
 export function readChapter(
-  project: Pick<ProjectDefinition, "title" | "chapters">,
+  project: Pick<ProjectDefinition, "title" | "chapters" | "lexicon">,
   index: number,
   options: ReadOptions = {},
 ): ChapterResult<ChapterText> {
@@ -276,7 +278,7 @@ export function readChapter(
  * engine's checks of the picture after each animation, the kit findings and the paragraph
  * checks. With sync by construction, no check depends on the length of a `say`. */
 export function checkChapter(
-  project: Pick<ProjectDefinition, "title" | "chapters" | "theme" | "card">,
+  project: Pick<ProjectDefinition, "title" | "chapters" | "lexicon" | "theme" | "card">,
   index: number,
   options: ReadOptions = {},
 ): ChapterResult<{ diagnostics: Diagnostic[] }> {
@@ -292,6 +294,27 @@ export function checkChapter(
   return attempt(slot.source, host, () => checkRows(chapter, theme, card, slot, (p) => host.exists(p)));
 }
 
+/** The problems of the project lexicon (`defineProject({ lexicon })`), at the `defineProject`
+ * call: a key that is not one word, a reading that is not `{ say: string }` or
+ * `{ phonemes: string }`, an empty `say` reading, and a phoneme that is not in Kokoro's token
+ * table. `aula check` gives them once for the project. A chapter leaves out an entry with a
+ * problem. */
+export function checkLexicon(
+  project: Pick<ProjectDefinition, "lexicon" | "call">,
+  options: ReadOptions = {},
+): Diagnostic[] {
+  const host = options.host ?? NODE;
+  const frame = definedAt(project, host);
+  const location = { file: host.name(frame.file) ?? frame.file, line: frame.line, col: frame.col };
+  const shapes = badReadings(project.lexicon).map((word) =>
+    error(`lexicon: the reading of ${JSON.stringify(word)} is not { say: string } or { phonemes: string }`, {
+      location,
+      hint: 'give the reading as { say: "words" } or { phonemes: "fˈQnimz" }, as for pronounce',
+    }),
+  );
+  return [...shapes, ...engine.checkLexicon(location, lexiconEntries(project.lexicon))];
+}
+
 /** How aula draws a chapter against a narration. */
 export interface RenderOptions extends ReadOptions {
   /** The narration of this chapter: a cue for its heading and for each paragraph. */
@@ -305,7 +328,7 @@ export interface RenderOptions extends ReadOptions {
  * length in frames, the waits of the narration and the warnings at the moves that the
  * narration waits for. */
 export function renderChapter(
-  project: Pick<ProjectDefinition, "title" | "chapters" | "theme" | "card">,
+  project: Pick<ProjectDefinition, "title" | "chapters" | "lexicon" | "theme" | "card">,
   index: number,
   options: RenderOptions,
 ): ChapterResult<ChapterRun> {
