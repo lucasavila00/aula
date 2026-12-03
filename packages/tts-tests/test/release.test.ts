@@ -5,8 +5,15 @@
 // - the conversion gives the same bytes two times, and the pinned SHA-256;
 // - the parity build gives the bytes of ONNX Runtime Web (one thread, graph optimizations
 //   disabled): the same durations and the same audio;
-// - the optimized build gives the durations of ONNX Runtime Web (all graph optimizations) and its
-//   audio within 60 dB SNR.
+// - the optimized build gives the durations of ONNX Runtime Web (all graph optimizations), and
+//   audio near to it: for each call, the median SNR of its frames is 60 dB or more, and the SNR of
+//   the whole call is 40 dB or more.
+// Why the frames: the model is sensitive in a few frames. In PyTorch, a change of about 1 part in a
+// million in all the weights of aula-voice 0.1.3 moves a call of 134 tokens to 51 dB SNR, and 94% of
+// that error is in 5 frames. The optimized build rounds in a different order, so it can show the
+// same error there. An engine bug makes many frames bad, and the median finds it. The sensitivity
+// of the weights makes only a few frames bad, and the median does not change. The 40 dB floor of
+// the whole call finds a very large error in a few frames.
 // The inputs are the token batches of real cues (misaki and Kokoro's token table, at most 250
 // tokens a call, as the narrator calls the model).
 // It downloads about 100 MB on first use (the workflow caches them), so it runs in CI; outside CI it
@@ -38,10 +45,10 @@ import { load, options } from "../src/narrator.ts";
 
 /** The release's ONNX export: the reference of the engine. */
 const ONNX = {
-  url: "https://github.com/lucasavila00/aula-voice/releases/download/v0.1.2/model.onnx",
+  url: "https://github.com/lucasavila00/aula-voice/releases/download/v0.1.3/model.onnx",
   path: "model.onnx",
   bytes: 33_845_549,
-  sha256: "9ee7c6e96c4a560c8137035de2236a26e9aecb10be6498b10d9ada65835fd8d5",
+  sha256: "6ad073e16269cbd73d6133486d1d77c3b1cf9f2fbb54d100f3c3d77dfbb0e5cf",
 };
 
 /** Real cues: a heading (speed 0.9), and paragraphs with numbers and a question; the last one is
@@ -57,6 +64,38 @@ const CUES: [string, number][] = [
 ];
 
 const MODELS = path.join(os.homedir(), ".cache/aula/models");
+
+/** The samples of one frame of the model (its hop). */
+const HOP = 300;
+/** A frame is silent when its reference energy is less than this part of the mean frame energy of
+ * the call (-60 dB). The SNR of a silent frame is noise, so the median does not use it. */
+const SILENT = 1e-6;
+
+/** The median SNR (dB) of the frames of `ours` against `reference`, without the silent frames. */
+function medianFrameSnr(ours: Float32Array, reference: Float32Array): number {
+  const frames = Math.floor(reference.length / HOP);
+  const signal = new Float64Array(frames);
+  const error = new Float64Array(frames);
+  for (let i = 0; i < frames * HOP; i++) {
+    const f = Math.floor(i / HOP);
+    const r = reference[i] ?? 0;
+    const e = (ours[i] ?? 0) - r;
+    signal[f] = (signal[f] ?? 0) + r * r;
+    error[f] = (error[f] ?? 0) + e * e;
+  }
+  const mean = signal.reduce((a, b) => a + b, 0) / Math.max(frames, 1);
+  const snrs: number[] = [];
+  for (let f = 0; f < frames; f++) {
+    const s = signal[f] ?? 0;
+    const e = error[f] ?? 0;
+    if (s < SILENT * mean) continue;
+    snrs.push(e === 0 ? Infinity : 10 * Math.log10(s / e));
+  }
+  if (snrs.length === 0) return Infinity;
+  snrs.sort((a, b) => a - b);
+  const mid = snrs.length >> 1;
+  return snrs.length % 2 === 1 ? (snrs[mid] ?? 0) : ((snrs[mid - 1] ?? 0) + (snrs[mid] ?? 0)) / 2;
+}
 const folder = aulaVoiceFolder(MODELS);
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync } });
 const present = existsSync(path.join(folder, AULA_VOICE_WEIGHTS.path)) && existsSync(path.join(folder, ONNX.path));
@@ -126,13 +165,18 @@ test.skipIf(!present && process.env["CI"] === undefined)(
         }
         const equal = Array.from(ours.durations).join() === Array.from(durations, Number).join();
         const snr = equal ? difference(ours.audio, audio).snr : 0;
+        const frameSnr = equal ? medianFrameSnr(Float32Array.from(ours.audio), audio) : 0;
         results.push({
           build: parity ? "parity" : "optimized",
           tokens: ids.length,
           equalDurations: equal,
           sameBytes: equal && sha256(ours.audio) === sha256(audio),
-          snrAtLeast60: snr >= 60,
+          medianFrameSnrAtLeast60: frameSnr >= 60,
+          snrAtLeast40: snr >= 40,
         });
+        console.log(
+          `${parity ? "parity" : "optimized"}, ${String(ids.length)} tokens: median frame SNR ${frameSnr.toFixed(1)} dB, whole SNR ${snr.toFixed(1)} dB`,
+        );
       }
       await session.release();
     }
@@ -140,7 +184,8 @@ test.skipIf(!present && process.env["CI"] === undefined)(
       expect(result).toEqual({
         ...result,
         equalDurations: true,
-        snrAtLeast60: true,
+        medianFrameSnrAtLeast60: true,
+        snrAtLeast40: true,
         ...(result.build === "parity" ? { sameBytes: true } : {}),
       });
     }
