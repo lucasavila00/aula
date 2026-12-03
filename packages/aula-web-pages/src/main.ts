@@ -1,7 +1,7 @@
-// The entry file of the GitHub Pages build: the app with the videos of this repository (project
-// zips that ship with the build, in videos/), a zip at a link (`?src=<url>`), the files of a
-// folder the viewer opens (File System Access); aula-voice in the browser is its narrator. The page
-// narrates every project in the browser.
+// The entry file of the site build (`aula site`): the app with the tree of files beside the page
+// (tree.json and tree/), a zip at a link (`?src=<url>`), and the files of a folder the viewer opens
+// (File System Access); aula-voice in the browser is its narrator. The page narrates every project
+// in the browser.
 
 import { startApp } from "aula-app";
 

@@ -6,11 +6,13 @@ import { fileURLToPath } from "node:url";
 import { expect, test, type Browser, type Page, type Request } from "@playwright/test";
 
 import { EXAMPLES } from "../examples.ts";
+import { PROJECTS_SITE } from "../sites.ts";
 import { idleNarrators } from "../idle-narrator.ts";
 
-// The GitHub Pages build, served as static files. The page lists the real videos of projects/,
-// project zips that the build makes with `aula bundle`, and opens one as any zip: it narrates and
-// plays it. A zip opens also with the file button and from a link (`?src=`, after one click).
+// The public website, made as the Pages workflow makes it (`aula site projects/`, see sites.ts) and
+// served as static files. The page lists the real videos of projects/ from the tree of files that
+// the command wrote, and opens one: it narrates and plays it. A zip opens with the file button and
+// from a link (`?src=`, after one click).
 // Then the viewer opens a folder of projects and the page builds and plays its videos by itself.
 // The folder is this repository's examples, with the kit, copied into the origin private file
 // system (the folder picker returns it). The page narrates with aula-voice. The test puts a fake
@@ -89,7 +91,7 @@ let failure: string | null = null;
 /** Milliseconds that the fake narrator takes for each speech. */
 let speakMs = 0;
 
-/** A real video of projects/: the Pages build ships its zip. */
+/** A real video of projects/. */
 const VIDEO = { name: "from-chapter-module-to-video", title: "From Chapter Module to Video", number: 2 };
 
 /** A real video of projects/ with a long last chapter (about 1 minute). */
@@ -323,13 +325,13 @@ test("the page lists the real videos in the order of their folders, with numbers
   ]);
 });
 
-test("the page lists the real videos; one click opens a video's zip, narrates it and plays it", async () => {
+test("the page lists the real videos; one click narrates a video and plays it", async () => {
   await expect(videos().filter({ hasText: VIDEO.title })).toHaveCount(1);
   const own = page.getByRole("region", { name: "Your own video" });
   await expect(own.getByRole("button", { name: "Open a folder" })).toBeVisible();
   await expect(own.getByRole("button", { name: "Open a .zip file" })).toBeVisible();
   await videos().filter({ hasText: VIDEO.title }).click();
-  // The opened zip's video is the same entry of the list, highlighted: it shows one time.
+  // The video is the same entry of the list, highlighted: it shows one time.
   await expect(videos().filter({ hasText: VIDEO.title })).toHaveCount(1);
   await expect(page.locator("nav ol button.on")).toHaveText(`${String(VIDEO.number)}. ${VIDEO.title}`);
   await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
@@ -480,9 +482,9 @@ test("a zip made by aula bundle opens with the file button, and plays to its end
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Open a .zip file" }).click();
   await (await chooser).setFiles(ZIP);
-  // The zip's video comes after the three real videos.
-  await expect(page.locator("nav ol button.on")).toHaveText("4. Equity Formula");
-  await expect(videos().filter({ hasText: VIDEO.title })).toHaveCount(1);
+  // The zip takes the place of the site's videos: its video is the only one.
+  await expect(page.locator("nav ol button.on")).toHaveText("Equity Formula");
+  await expect(videos()).toHaveCount(1);
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });
   await expect(page.locator("main")).toHaveAttribute("data-playback", "ended", { timeout: 60_000 });
   await expect(page.getByRole("alert")).toBeHidden();
@@ -496,10 +498,10 @@ test("opening a folder lists its projects in place of the zip, each video one ti
   }
   await expect(page.locator("nav ol button", { hasText: "Bank Funding and Solvency" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Open another folder \(now examples\)/ })).toBeVisible();
-  // The real videos stay in the list: each shows one time. The numbers of the folder's videos
-  // continue after them, and its section has its heading.
-  await expect(videos().filter({ hasText: VIDEO.title })).toHaveCount(1);
-  await expect(videos().nth(3)).toHaveText(/^4\. /);
+  // The real videos are not in the list: the folder's videos take their place, from number 1, and
+  // its section has its heading.
+  await expect(videos().filter({ hasText: VIDEO.title })).toHaveCount(0);
+  await expect(videos().first()).toHaveText(/^1\. /);
   const section = page.getByRole("list", { name: "Playlist" }).getByRole("button");
   await expect(section).toHaveText([/^\d+\. Start Here$/, /^\d+\. Next Steps$/]);
 });
@@ -682,14 +684,16 @@ test("a sound that does not start stops the app with the error screen", async ()
 });
 
 test("a link with ?src= names the host, and opens its zip after one click", async () => {
-  await page.goto(`/?src=videos/${VIDEO.name}.zip`);
+  // The link is a zip that this page's own host serves (the test answers the request with it).
+  await page.route("**/linked/equity-formula.zip", (route) => route.fulfill({ body: readFileSync(ZIP) }));
+  await page.goto("/?src=linked/equity-formula.zip");
   const open = page.getByRole("button", { name: "Open the video from 127.0.0.1:8766" });
   await expect(open).toBeVisible();
   // The first video is chosen when the page opens.
   await expect(page.locator("nav ol button.on")).toHaveText("1. From Request to Video");
   await open.click();
-  await expect(page.locator("nav ol button.on")).toHaveText(`${String(VIDEO.number)}. ${VIDEO.title}`);
-  await expect(videos().filter({ hasText: VIDEO.title })).toHaveCount(1);
+  await expect(page.locator("nav ol button.on")).toHaveText("Equity Formula");
+  await expect(videos()).toHaveCount(1);
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
   await expect(page.getByRole("alert")).toBeHidden();
 });
@@ -700,7 +704,7 @@ test("a link with ?src= names the host, and opens its zip after one click", asyn
 // another entry script. The tests answer the document requests with a changed index.html: the
 // script's own fetch is not a document request, so it gets the real file.
 
-const DIST = fileURLToPath(new URL("../../aula-web-pages/dist/", import.meta.url));
+const DIST = PROJECTS_SITE;
 
 /** The built index.html. */
 const builtPage = (): string => readFileSync(join(DIST, "index.html"), "utf8");

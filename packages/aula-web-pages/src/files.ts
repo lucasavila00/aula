@@ -1,15 +1,14 @@
-// The Pages build's files module. The page opens three kinds of input, and the app builds each
+// The site build's files module. The page opens three kinds of input, and the app builds each
 // in the same way, from a tree of files:
-// - A video of this repository: a project zip that ships with the build (videos.ts). The module's
-//   shelf gives them to the app, which lists them with the folder's projects, each one time.
+// - The tree that `aula site` wrote beside the page (`siteTree` of aula-app): the playlist folder as plain files.
+//   The page opens it at start.
 // - A zip at a link, `?src=<url>`: the page shows the host and opens the zip after one click,
 //   because the zip's code runs in this page.
 // - A workspace folder on the viewer's computer, opened with the File System Access API. Its
 //   control is "Open a folder", in "Your own video".
 // A zip that the viewer drops or opens is the app's own control (aula-app).
 
-import { type FilesLike, type FilesModule, zipName } from "aula-app";
-import { type VideoList, VIDEO_LIST, videoZip } from "./videos.ts";
+import { type FilesLike, type FilesModule, siteTree, zipName } from "aula-app";
 import { folderTree } from "./folder-tree.ts";
 
 /** The browser's folder access and downloads, from the entry file. */
@@ -20,26 +19,19 @@ export interface PageAccess {
   /** Calls `callback` every `ms` milliseconds (`setInterval`). */
   every(callback: () => void, ms: number): void;
   /** The bytes at `url` (relative to the page); an HTTP error throws. */
-  download(url: string): Promise<Uint8Array>;
+  download: (url: string) => Promise<Uint8Array>;
   /** The `src` parameter of the page's URL, resolved against the page, or null. */
   src: URL | null;
 }
 
 const BIG_BUTTON = "w-full rounded-xl bg-[#0b57d0] px-4 py-3 text-base font-semibold text-white hover:bg-[#0842a0]";
 
-/** The files of the folder the viewer opens, and the videos of this repository; the videos and
- * the zip of `?src=` open through the app's `open`. */
+/** The files of the site's tree at first, then of the folder the viewer opens; a zip from
+ * `?src=` opens through the app's `open`. */
 export function pageFiles(access: PageAccess): FilesModule {
-  let files: FilesLike | null = null;
+  let files: FilesLike | null = siteTree(access.download);
   return {
     files: () => files,
-    shelf: {
-      videos: async () => {
-        const list: VideoList = JSON.parse(new TextDecoder().decode(await access.download(VIDEO_LIST)));
-        return list.videos;
-      },
-      zip: (name) => access.download(videoZip(name)),
-    },
     mount: ({ notice, own, note }, controls) => {
       const document = own.ownerDocument;
       const element = <K extends keyof HTMLElementTagNameMap>(
