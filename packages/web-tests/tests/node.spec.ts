@@ -195,7 +195,6 @@ test("a clean finish: the video plays to the end, with no build internals shown"
   await expect(page.getByRole("alert")).toBeHidden();
   await expect(page.locator("main")).not.toContainText(/Built|Narrating|\d+ chapters?\b|\d+ of \d+/i);
   await expect(page.locator(".statusbar")).toBeHidden();
-  await expect(page.locator(".chapters button.pending")).toHaveCount(0);
   // The next video of the list: a button names it, and it does not start alone.
   await expect(page.locator("main button.next")).toHaveText(/^Next: \d+\. Two Columns \(draft\)$/);
   await expect(page.locator("main")).toHaveAttribute("data-playback", "ended");

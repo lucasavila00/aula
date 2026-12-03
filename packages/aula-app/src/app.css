@@ -355,7 +355,4 @@
     font-variant-numeric: tabular-nums;
     min-width: 3rem;
   }
-  .chapters .pending {
-    opacity: 0.45;
-  }
 }

@@ -121,25 +121,15 @@ class Build {
 
   state(): BuildState {
     const starts = this.starts();
-    const timeline: TimelineChapter[] = this.files.map((file, i) => ({
+    const timeline: TimelineChapter[] = this.files.map((_, i) => ({
       title: this.titles[i] ?? "",
       start: starts[i] ?? 0,
-      complete: file !== undefined,
     }));
-    const ready: [number, number][] = [];
-    timeline.forEach((chapter, i) => {
-      if (!chapter.complete) return;
-      const end = chapter.start + this.duration(i);
-      const last = ready.at(-1);
-      if (last && timeline[i - 1]?.complete === true) last[1] = end;
-      else ready.push([chapter.start, end]);
-    });
     const status = this.running ? this.status() : "";
     return {
       building: this.running,
       timeline,
       duration: this.files.reduce((sum, _, i) => sum + this.duration(i), 0),
-      ready,
       status,
       errors: this.errors,
       warnings: this.warnings.flat(),

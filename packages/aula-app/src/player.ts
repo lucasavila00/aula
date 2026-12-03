@@ -1,7 +1,7 @@
 // The player: one video, played while it is built.
 //
 // The build computes the timeline (the chapters with their start seconds, the video's
-// `duration`, the `ready` spans), the status line and the errors, and decides what to build
+// `duration`), the status line and the errors, and decides what to build
 // next; the player only plays, and reports seeks and its position. It watches the state of the
 // build: the build gives the new state after each change. Each built chapter's narration is
 // scheduled at its chapter's start on one audio clock, so consecutive chapters play with no
@@ -9,8 +9,8 @@
 // clock's time.
 //
 // The build publishes each chapter once, when it is complete. Playback starts, and starts again
-// after a seek, when `BUFFER` seconds are ready after the position, when the rest of the video is
-// ready, or when the build stopped. After that it does not wait: the narrator is much faster than
+// after a seek, when `BUFFER` seconds after the position are built (or the rest of the video, when
+// less is left). After that it does not wait: the narrator is much faster than
 // playback. If the narration is late (it should not be), playback stops at the end of the built
 // chapters, with no special state, and starts again when the next chapter is ready.
 //
@@ -47,7 +47,7 @@ const BUFFER = 1;
 
 /** True when two timeline chapters show the same. */
 const same = (a: TimelineChapter, b: TimelineChapter | undefined): boolean =>
-  a.title === b?.title && a.start === b.start && a.complete === b.complete;
+  a.title === b?.title && a.start === b.start;
 
 export type PlayerCapabilities = Capabilities<AudioCapability | BuildCapability>;
 
@@ -73,7 +73,6 @@ export interface View {
 export interface Moment {
   now: number;
   duration: number;
-  ready: readonly (readonly [number, number])[];
   playback: "playing" | "paused" | "ended";
 }
 
@@ -91,12 +90,9 @@ interface Video {
   name: string;
   chapters: TimelineChapter[];
   duration: number;
-  ready: [number, number][];
   loaded: (Loaded | undefined)[];
   /** True while the page shows the build's error. */
   failed: boolean;
-  /** True while the build runs. */
-  building: boolean;
 }
 
 /** The controls of the player. */
@@ -131,16 +127,14 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
 
   const position = (): number => (running ? anchor + Math.max(0, capabilities.audio.now() - anchorAt) : anchor);
 
-  /** Where the loaded chapters from chapter `index` on end; `whole` when it is the end of the
-   * video. */
-  const playable = (current: Video, index: number): { end: number; whole: boolean } => {
+  /** Where the loaded chapters from chapter `index` on end. */
+  const playableFrom = (current: Video, index: number): number => {
     for (; ; index++) {
       const start = current.chapters[index]?.start;
-      if (start === undefined) return { end: current.duration, whole: true };
-      if (!current.loaded[index]) return { end: start, whole: false };
+      if (start === undefined) return current.duration;
+      if (!current.loaded[index]) return start;
     }
   };
-  const playableFrom = (current: Video, index: number): number => playable(current, index).end;
 
   /** Fades out every voice from audio time `at` in `fade` seconds. */
   const silence = (at = capabilities.audio.now(), fade = FADE): void => {
@@ -166,7 +160,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
   };
 
   /** Plays from `anchor`: its chapter and the loaded ones after it. From a stop, it starts only
-   * when `BUFFER` seconds are ready, the rest of the video is ready or the build stopped. The voices
+   * when `BUFFER` seconds after it are loaded, or the rest of the video. The voices
    * that play fade out while the new ones fade in, in `fade` seconds. */
   const schedule = (fade = FADE): void => {
     const resumed = running;
@@ -176,9 +170,9 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     const current = video;
     const index = chapterAt(current.chapters, anchor);
     if (!playing || !current.loaded[index]) return;
-    const { end, whole } = playable(current, index);
+    const end = playableFrom(current, index);
     if (anchor >= end) return;
-    if (!resumed && end - anchor < BUFFER && !whole && current.building) return;
+    if (!resumed && end < Math.min(anchor + BUFFER, current.duration)) return;
     anchorAt = at;
     running = true;
     queueFrom(current, index, fade);
@@ -281,9 +275,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
 
   /** Takes the build's new state: the timeline, the chapters, the status line and errors. */
   const update = (current: Video, state: BuildState): void => {
-    current.building = state.building;
     current.duration = state.duration;
-    current.ready = state.ready;
     const timeline = state.timeline;
     if (timeline.length !== current.chapters.length || !timeline.every((c, i) => same(c, current.chapters[i]))) {
       const moved = timeline.some((chapter, i) => chapter.start !== current.chapters[i]?.start);
@@ -317,10 +309,8 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
         name,
         chapters: [],
         duration: 0,
-        ready: [],
         loaded: [],
         failed: false,
-        building: true,
       };
       video = current;
       view.build("running");
@@ -361,7 +351,6 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
       return {
         now,
         duration: current.duration,
-        ready: current.ready,
         playback: ended ? "ended" : playing ? "playing" : "paused",
       };
     },

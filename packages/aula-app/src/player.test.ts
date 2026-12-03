@@ -1,5 +1,4 @@
 import { Capabilities } from "@beff/diy";
-import type { Diagnostic } from "@beff/aula/text";
 import { describe, expect, test } from "vitest";
 
 import type { BuildCapability, BuildState, BuildWatcher, BuiltChapter } from "@beff/aula-project";
@@ -12,9 +11,6 @@ interface Part {
   revision: number;
 }
 const done = (narrated: number, revision = 0): Part => ({ narrated, revision });
-
-/** An error diagnostic of the workspace's code. */
-const failure = (message: string): Diagnostic => ({ severity: "error", message, stack: [], related: [] });
 
 /** A fake build, a fake audio clock and a view that records what it shows. */
 function setup() {
@@ -41,14 +37,12 @@ function setup() {
     const chapters = lengths.map((length, index) => {
       const start = at;
       at += length;
-      return { title: `S${String(index)}`, start, complete: (parts[index] ?? null) !== null };
+      return { title: `S${String(index)}`, start };
     });
-    const ready: [number, number][] = [];
     return {
       building,
       timeline: chapters,
       duration: at,
-      ready,
       status: "",
       errors: [],
       warnings: [],
@@ -219,15 +213,6 @@ describe("the player", () => {
     player.seek(4);
     expect(last()[1]).toBe(0);
     expect(player.tick()).toMatchObject({ now: 4, playback: "playing" });
-  });
-
-  test("a build that stops with 0.5 s ahead plays it", () => {
-    const { player, publish, timeline, started } = setup();
-    player.choose("a");
-    publish(timeline([0.5, 10], [done(0.5), null]));
-    expect(started).toEqual([]);
-    publish({ ...timeline([0.5, 10], [done(0.5), null], false), errors: [failure("the narrator failed")] });
-    expect(started).toEqual([[0.1, 0]]);
   });
 
   test("a seek starts again when 1 s is ready after the seek point", () => {

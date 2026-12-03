@@ -172,7 +172,6 @@ describe("the app's build", () => {
     ]);
     const done = state("demo");
     expect(done.building).toBe(false);
-    expect(done.ready).toEqual([[0, done.duration]]);
   });
 
   test("the status line: the build's step, with the model's download or the cue inside it", async () => {
@@ -210,11 +209,10 @@ describe("the app's build", () => {
     watch("demo");
     await settle();
     const half = state("demo");
-    expect(half.timeline[1]).toEqual({ title: "One", start: 1, complete: false });
+    expect(half.timeline[1]).toEqual({ title: "One", start: 1 });
     expect(half.chapters[1]).toBeUndefined();
     // Until it is built, a chapter's length is the narrator's clock.
     expect(half.timeline.map((c) => c.start)).toEqual([0, 1, 7, 47]);
-    expect(half.ready).toEqual([[0, 1]]);
     release("A two.");
     await settle();
     expect(rendered).toEqual([
@@ -227,7 +225,6 @@ describe("the app's build", () => {
     expect(done.building).toBe(false);
     expect(done.chapters.map((c) => c?.revision)).toEqual([0, 0, 0, 0]);
     expect(done.timeline.map((c) => c.start)).toEqual([0, 1, 4, 44]);
-    expect(done.timeline[1]?.complete).toBe(true);
   });
 
   test("an edit while a chapter is narrated: the chapter is published once, with the edit", async () => {
@@ -354,7 +351,7 @@ describe("the app's build", () => {
     release("A one.");
     await settle();
     expect(spoken).toEqual(["Title.", "One.", "Other.", "A one."]);
-    expect(state("other").timeline[0]?.complete).toBe(true);
+    expect(state("other").chapters[0]).toBeDefined();
     expect(state("other").building).toBe(false);
   });
 });

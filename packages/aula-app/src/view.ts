@@ -118,7 +118,6 @@ export class Page implements View {
   chapters(chapters: readonly TimelineChapter[], duration: number): void {
     const items = chapters.map((chapter) => {
       const button = this.document.createElement("button");
-      button.classList.toggle("pending", !chapter.complete);
       const at = this.document.createElement("span");
       at.className = "at";
       at.textContent = clock(chapter.start);
@@ -180,7 +179,7 @@ export class Page implements View {
   render(moment: Moment): void {
     this.seekBar.max = String(moment.duration);
     if (!this.dragging) this.seekBar.value = String(moment.now);
-    this.seekBar.style.background = bar(moment.now, moment.duration, moment.ready);
+    this.seekBar.style.background = bar(moment.now, moment.duration);
     this.time.textContent = `${clock(moment.now)} / ${clock(moment.duration)}`;
     this.main.dataset["playback"] = moment.playback;
     this.nextButton.hidden = moment.playback !== "ended" || this.nextButton.dataset["name"] === undefined;

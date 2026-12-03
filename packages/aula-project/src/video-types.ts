@@ -29,8 +29,6 @@ export interface TimelineChapter {
   title: string;
   /** Its start, in video seconds. */
   start: number;
-  /** True once it is built. */
-  complete: boolean;
 }
 
 /** One built chapter: its narration (mono samples at `rate`) and its Lottie
@@ -51,8 +49,6 @@ export interface BuildState {
   /** The chapters, with their start seconds: estimated until they are narrated. */
   timeline: TimelineChapter[];
   duration: number;
-  /** The built spans, in video seconds: `[start, end]`. */
-  ready: [number, number][];
   /** The page's status line: what the build does now, empty when it is idle. */
   status: string;
   /** The diagnostics of the workspace's code that stopped the build; empty when none did. */

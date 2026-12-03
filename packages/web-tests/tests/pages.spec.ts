@@ -361,11 +361,9 @@ test("one click plays a video in the page while it narrates, stops where the nar
   await page.locator("nav ol button", { hasText: first.title }).first().click();
   const main = page.locator("main");
   const position = () => page.getByRole("slider", { name: "Seek" }).inputValue().then(Number);
-  const chapter = page.getByRole("list", { name: "Chapters" }).getByRole("button").nth(1);
   // Playback starts before chapter 1 is narrated.
   await expect(page.locator(".stage > div[data-index]")).not.toHaveCount(0);
   await expect.poll(position, { timeout: 60_000 }).toBeGreaterThan(1);
-  await expect(chapter).toHaveClass(/pending/);
   // It stops at the start of chapter 1, which is not built, with no special state.
   await expect
     .poll(
@@ -383,7 +381,6 @@ test("one click plays a video in the page while it narrates, stops where the nar
   held?.release();
   // It continues once chapter 1 is built.
   await expect.poll(position, { timeout: 30_000 }).toBeGreaterThan(stopped + 1);
-  await expect(chapter).not.toHaveClass(/pending/);
   held = null;
   await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
   await expect(main).toHaveAttribute("data-playback", "ended", { timeout: 60_000 });
@@ -395,7 +392,6 @@ test("a chapter with m.MathTex builds and plays in the page", async () => {
   await page.locator("nav ol button", { hasText: "Equity Formula" }).click();
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });
   await expect(page.getByRole("alert")).toBeHidden();
-  await expect(page.locator(".chapters button.pending")).toHaveCount(0);
   await expect(page.locator(".stage svg path").first()).toBeAttached();
 });
 
