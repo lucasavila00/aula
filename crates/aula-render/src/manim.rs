@@ -42,12 +42,17 @@ const LIMIT: u8 = 12;
 /// pixel, so its coverage of a slanted edge can be up to 14 levels from the exact area.
 const CURVE_LIMIT: u8 = 14;
 
+/// A player for one frame of `mobs` alone on black.
+pub(crate) fn player(mobs: &[Mob]) -> Player {
+    let recording = Rc::new(RefCell::new(Recording::default()));
+    recording.borrow_mut().frame(mobs);
+    let json = serde_json::to_vec(&recording.borrow().lottie("still", [0.0, 0.0, 0.0])).unwrap();
+    Player::parse(&json).unwrap()
+}
+
 /// Frame 0 of `mob` alone on black, as RGBA.
 fn still(mob: &Mob) -> Vec<u8> {
-    let recording = Rc::new(RefCell::new(Recording::default()));
-    recording.borrow_mut().frame(std::slice::from_ref(mob));
-    let json = serde_json::to_vec(&recording.borrow().lottie("still", [0.0, 0.0, 0.0])).unwrap();
-    Player::parse(&json).unwrap().frame(0.0).to_vec()
+    player(std::slice::from_ref(mob)).frame(0.0).to_vec()
 }
 
 #[test]

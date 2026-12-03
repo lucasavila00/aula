@@ -18,6 +18,7 @@ const LICENSES: Record<string, string> = {
   "skia-pathops-NOTICE.txt": "crates/aula-core/NOTICE-skia",
   "fonts-OFL-NunitoSans.txt": "crates/aula-core/fonts/OFL.txt",
   "fonts-OFL-JetBrainsMono.txt": "crates/aula-core/fonts/OFL-JetBrainsMono.txt",
+  "fonts-OFL-NotoSans.txt": "crates/aula-core/fonts/OFL-NotoSans.txt",
 };
 for (const [name, from] of Object.entries(LICENSES)) {
   cpSync(join(ROOT, from), join(PACKAGE, "dist/licenses", name));
