@@ -35,15 +35,16 @@ While you want playback and the chosen video has played no sound yet, the playba
 
 One click builds and plays the video in the page:
 
-- The page narrates the video one cue (a heading or a paragraph) at a time, with the engine's narration script. It keeps no speech: after an edit or a reload, it narrates the cues again.
+- The page draws each chapter from the narrator's clock, and makes the sound one cue (a heading or a paragraph) at a time, with the engine's narration script. The clock of a cue (`time`: its length and its word times, with no audio) is the clock of its speech, exactly. So the page gets the clock of each cue of a chapter, draws the chapter on it, and shows its picture before any sound. Then it speaks each cue, and plays it at the place that the drawing gives. The page plays the samples that `aula export` writes. Refer to [Narration](./narration.md#reproducibility).
+- The build has one order: the cues from the cue at the position to the end, then from the start to the position. For each cue, it draws its chapter if the chapter has no drawing, then speaks the cue if it has no sound. A chapter is drawn one time, and a cue is spoken one time.
 - The build (the bundle, the engine and the narration) runs in a worker, not on the page's thread. So the picture and the sound do not stop at a new cue or at a change of chapter. No sound starts or stops at full level, so the sound has no clicks. Refer to [The web app](./development.md#the-web-app).
-- When all the cues of a chapter are narrated, the page draws the chapter and adds it to the video. It adds each chapter one time, when it is complete.
 - When a move is longer than its `say`, the page puts the narration wait into the audio as silence, as `aula export` does. Under the player, the page shows the timing warnings of the drawn chapters: each move that the narration waits for 1 second or more, and each play that runs 3 times the run time of its animations or more. Refer to [Chapters](./chapters.md#how-long-a-move-takes).
-- It plays the whole video as one timeline. Playback starts, and starts again after a seek, when 1 second after the position is ready (or the rest of the video, when less than 1 second is left). After that, it does not wait: the narrator is much faster than playback (a 21-second paragraph takes about 1.5 seconds after the narrator loads).
+- It plays the whole video as one timeline. Until a chapter is drawn, its length is the engine's estimate from its text. The picture of a chapter shows as soon as the chapter is drawn, also when the video is paused.
+- Playback starts, and starts again after a seek, when 1 second after the position is ready (or the rest of the video, when less than 1 second is left). The ready part goes to the first cue with no sound, or to the first chapter with no drawing. The silence between two cues of a drawn chapter is ready. After that, playback does not wait: the narrator is much faster than playback (17 times real time).
 - The page shows no buffering: the seek bar shows only the played part, and all chapters look the same.
-- If the narration is late (this is not expected), playback stops at the end of the chapters that are ready, with no special display, and starts again when the next chapter is ready.
-- A seek into a chapter that is not built makes the page build that chapter next, from its first cue. The page can change the chapter between two cues.
-- When you choose another video, the build of the video before it stops after its current cue.
+- If a cue is late (this is not expected), the clock stops at the start of the cue and the picture holds, with no special display. Playback starts again when 1 second is ready.
+- A seek only sets the position of the build. The narrator ends the request that it has, and the build keeps its result. Then the build continues from the cue at the new position: the clock and the drawing of its chapter (if the chapter has no drawing), then its sound. A seek into a chapter of 1 minute that has no drawing plays in about 2 seconds.
+- When you choose another video, the build of the video before it stops after its request in progress, and the page drops its drawings and its sounds.
 - When a video ends and the list has a next video, the player shows a button: "Next: 2. From Chapter Module to Video". A click chooses that video. The next video does not start alone: a build costs narration time.
 - The browser or the system can stop the sound: a page in the background, a call, another app. Then the audio clock stops, and the position stays. A click on play, on the picture, on a chapter or on the seek bar starts the clock again, and playback continues when the clock runs. During an interruption, the page waits for its end. A sound that the browser does not start is an error: the page shows it.
 - When the build fails, the page shows the diagnostic with the `file:line:col` of the file, as the CLI does.
@@ -76,7 +77,7 @@ The page accepts some TypeScript that Node does not run. `aula check` and CI are
 
 ## Edits
 
-When you save a file, the page builds the projects again, without a reload, and keeps the playback position. The page keeps no speech, so it narrates the cues again, from the chapter that plays (refer to [The narrator](#the-narrator)). A chapter is replaced only when its narration or its picture differs: the new chapter plays from the same position, and the old sound fades out while the new sound fades in. When the projects do not load, the page shows the error until the next change.
+When you save a file, the page builds the projects again, without a reload, and keeps the playback position. It draws each chapter again, from the chapter that plays, and narrates only the cues that changed (refer to [The narrator](#the-narrator)). So an edit of a picture asks the narrator for nothing: the new picture shows after its drawing, and the sound does not stop. An edit of one paragraph gets one clock and one speech. A drawing that is equal to the old one does not change the video. When an edit moves or replaces a sound that plays, the sound plays from the same position: the old sound fades out while the new sound fades in. When the projects do not load, the page shows the error until the next change.
 
 ## The narrator
 
@@ -92,9 +93,10 @@ In both builds, aula's engine runs the weight file, and misaki in the engine giv
 - The narrator starts to load when the page opens: its worker starts, and its download runs while the page loads and builds the project, not after the click on a video. The page narrates the first video when it opens: refer to [The page](#the-page).
 - The page shows no progress of the build or of the loads: they are fast, so a status line only flashes. The workers write the load times to the browser console: `aula: narrator model loaded in 1.2 s`, `aula: esbuild loaded in 0.3 s`. A real failure still shows the error.
 
-- The page keeps no speech. After an edit, the build narrates every chapter again, and replaces only the chapters that changed. It starts at the chapter that the player is in, then goes to the end, then makes the chapters before it. So the chapter that you watch is ready first. A seek is not necessary: the page gives the position of the player to the build with each edit.
+- The build keeps the clock and the speech of each cue of the chosen video while the page is open, by the words and the speed of the cue. After an edit, it narrates only the cues that changed. It starts at the cue that the player is at, then goes to the end, then makes the cues before it. So the part that you watch is ready first. A seek is not necessary: the page gives the position of the player to the build with each edit. When you choose another video, the build drops the clocks and the speech of the old one.
+- The build compares each speech with the clock of its cue. A difference is an error that stops the app, with the text of the cue.
 
-The page starts the narrator worker in `packages/aula-app/src/services.ts` (`narratorWorker` of `src/narrator/start.ts`), and gives the build worker a port to it. The build worker asks for each cue on that port (`portNarrator` of `src/narrator/port.ts`).
+The page starts the narrator worker in `packages/aula-app/src/services.ts` (`narratorWorker` of `src/narrator/start.ts`), and gives the build worker a port to it. The build worker asks for the clock (`time`) and the speech (`speak`) of each cue on that port (`portNarrator` of `src/narrator/port.ts`).
 
 ## Project zips
 

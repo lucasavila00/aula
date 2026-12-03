@@ -2,19 +2,19 @@
 // sees it (`BuildLike`), the port to the narrator worker, and the answers to the worker's
 // questions about the workspace's files.
 //
-// The worker posts the state of the build after each change, with only the chapters that changed:
-// the page keeps the others, so a chapter that did not change is the same object (the player
-// loads only what changed). An error in the worker stops the app: the listener throws it to the
+// The worker posts the state of the build after each change, with only the new drawings and the
+// new cue sounds: the page keeps the rest, so a chapter that did not change is the same object,
+// and a cue sound that did not change is the same samples (the player loads only what changed). An error in the worker stops the app: the listener throws it to the
 // page's error handler (crash.ts), with its stack.
 
-import type { BuildLike, BuildWatcher, BuiltChapter, Video } from "@beff/aula-project";
+import type { BuildLike, BuildWatcher, BuiltChapter, LottieAnimation, Video } from "@beff/aula-project";
 import type { Either } from "@beff/aula/errors";
 import type { Diagnostic } from "@beff/aula/text";
 
 import type { FilesLike } from "../capabilities.ts";
 import { ForeignError, placeStack } from "../crash.ts";
 import { lottieOf } from "./lottie-parts.ts";
-import type { FilesAnswer, FilesQuestion, FromBuild, ToBuild } from "./protocol.ts";
+import type { DrawingMessage, FilesAnswer, FilesQuestion, FromBuild, ToBuild } from "./protocol.ts";
 
 /** The part of the build worker that the page uses. */
 export interface BuildWorker {
@@ -30,7 +30,7 @@ export interface BuildClient {
   /** Files changed, with the player at video second `seconds`: the build makes its chapters
    * again, from that chapter on. */
   refresh(seconds: number): void;
-  /** Stops every build after its current cue, and drops the states of the current watch: the
+  /** Stops the build after its request in progress, and drops the states of the current watch: the
    * viewer chose a video that the files do not have yet. */
   halt(): void;
   /** Stops the build for good: an error stopped the app. */
@@ -64,26 +64,47 @@ export function buildClient(
     return { kind: "list", names: now ? await now.list(question.folder) : [] };
   };
 
-  /** Takes a state of the build: it parses the Lottie of each changed chapter, a part in each
-   * task (lottie-parts.ts), then gives the state to the watcher. */
+  /** Takes a state of the build: it parses the Lottie of each new drawing, a part in each task
+   * (lottie-parts.ts), then gives the state to the watcher. */
   const take = async (message: Extract<FromBuild, { kind: "state" }>): Promise<void> => {
-    const made: [number, BuiltChapter | undefined][] = [];
-    for (const [index, chapter] of message.chapters) {
+    const drawn: [number, DrawingMessage | undefined, LottieAnimation | undefined][] = [];
+    for (const [index, drawing] of message.drawings) {
       // A state of a watch before the current one: the page does not parse it. So a click on
-      // another video does not wait for the chapters of the video before it.
+      // another video does not wait for the drawings of the video before it.
       if (message.watch !== watch) return;
-      if (!chapter) {
-        made.push([index, undefined]);
+      if (!drawing) {
+        drawn.push([index, undefined, undefined]);
         continue;
       }
-      const { lottie, ...rest } = chapter;
-      made.push([index, { ...rest, animation: await lottieOf(lottie, pause) }]);
+      drawn.push([index, drawing, await lottieOf(drawing.lottie, pause)]);
       // The player loads the chapter in a task of its own.
       await pause();
     }
     if (message.watch !== watch || !watcher) return;
     chapters.length = message.count;
-    for (const [index, chapter] of made) chapters[index] = chapter;
+    for (const [index, drawing, animation] of drawn) {
+      if (!drawing || !animation) {
+        chapters[index] = undefined;
+        continue;
+      }
+      const old = chapters[index];
+      const { lottie: _, cues, ...rest } = drawing;
+      chapters[index] = {
+        ...rest,
+        animation,
+        cues: cues.map(({ at, length, keep }) => ({
+          at,
+          length,
+          samples: keep === null ? undefined : old?.cues[keep]?.samples,
+        })),
+      };
+    }
+    for (const sound of message.sounds) {
+      const chapter = chapters[sound.chapter];
+      if (!chapter) continue;
+      const cues = chapter.cues.map((cue, i) => (i === sound.cue ? { ...cue, samples: sound.samples } : cue));
+      chapters[sound.chapter] = { ...chapter, cues };
+    }
     watcher.changed({ ...message.state, chapters: [...chapters] });
   };
   /** The states that the page took, in order. */

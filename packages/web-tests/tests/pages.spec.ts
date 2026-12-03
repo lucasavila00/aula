@@ -14,8 +14,10 @@ import { idleNarrators } from "../idle-narrator.ts";
 // Then the viewer opens a folder of projects and the page builds and plays its videos by itself.
 // The folder is this repository's examples, with the kit, copied into the origin private file
 // system (the folder picker returns it). The page narrates with aula-voice. The test puts a fake
-// in place of the narrator worker: CI downloads no model. It answers with silence and even word
-// times, or with an error that stops the app.
+// in place of the narrator worker: CI downloads no model. It answers each speech with silence and
+// even word times, or with an error that stops the app. It answers each clock (`time`) at once,
+// with the length and the word times of the speech: the clock of a fake is the clock of its
+// speech.
 declare global {
   interface Window {
     /** The fake narrator of the tests: the time of each of the words of a cue and the number of
@@ -23,6 +25,12 @@ declare global {
     fakeNarrator(words: string[]): Promise<{ words: unknown[]; samples: number } | { error: string }>;
     /** The page's audio, as a browser stops it in the background. */
     fakeAudio: FakeAudio;
+    /** The time (`window.performance.now()`) of each speech request to the fake narrator, and of each
+     * answer. */
+    speakTimes: { asked: number[]; answered: number[] };
+    /** Each sound of the page: the time (`performance.now()`) when the page schedules it, and
+     * when it starts to play. */
+    soundStarts: { scheduled: number; plays: number }[];
   }
 }
 
@@ -73,8 +81,14 @@ const holding = (): { released: Promise<void>; release: () => void } => {
 /** While set, the fake narrator fails each speech with this error. */
 let failure: string | null = null;
 
+/** Milliseconds that the fake narrator takes for each speech. */
+let speakMs = 0;
+
 /** A real video of projects/: the Pages build ships its zip. */
 const VIDEO = { name: "from-chapter-module-to-video", title: "From Chapter Module to Video", number: 2 };
+
+/** A real video of projects/ with a long last chapter (about 1 minute). */
+const SEEK_VIDEO = "From Request to Video";
 
 /** A zip of a short example, made with `aula bundle` before the tests. */
 const ZIP = join(mkdtempSync(join(tmpdir(), "aula-pages-")), "equity-formula.zip");
@@ -117,6 +131,7 @@ test.beforeAll(async ({ browser }) => {
     if (held?.text === text) await held.released;
     if (gate) await gate.released;
     if (failure !== null) return { error: failure };
+    if (speakMs > 0) await new Promise((resolve) => setTimeout(resolve, speakMs));
     spoken.push(text);
     const words = given.map((word, i) => ({ text: word, start: i * 0.3, end: i * 0.3 + 0.25 }));
     return { words, samples: Math.round(24_000 * 0.3 * Math.max(1, words.length)) };
@@ -136,14 +151,23 @@ test.beforeAll(async ({ browser }) => {
       }
       postMessage({ port }: { port: MessagePort }): void {
         this.port = port;
-        port.addEventListener("message", (event: MessageEvent<{ id: number; words: string[] }>) => {
-          this.speak(event.data);
+        port.addEventListener("message", (event: MessageEvent<{ id: number; kind: string; words: string[] }>) => {
+          if (event.data.kind === "time") this.time(event.data);
+          else this.speak(event.data);
         });
         port.start();
         for (const data of this.early.splice(0)) port.postMessage(data);
       }
+      /** The clock of `words`: the length and the word times of their speech. */
+      time({ id, words }: { id: number; words: string[] }): void {
+        const times = words.map((word, i) => ({ text: word, start: i * 0.3, end: i * 0.3 + 0.25 }));
+        const samples = Math.round(24_000 * 0.3 * Math.max(1, words.length));
+        this.post({ kind: "timing", id, samples, sampleRate: 24_000, words: times });
+      }
       speak({ id, words }: { id: number; words: string[] }): void {
+        window.speakTimes.asked.push(window.performance.now());
         void window.fakeNarrator(words).then((answer) => {
+          window.speakTimes.answered.push(window.performance.now());
           if ("error" in answer) {
             this.post({ kind: "error", message: answer.error, stack: "" });
             return;
@@ -164,6 +188,22 @@ test.beforeAll(async ({ browser }) => {
             : Reflect.construct(real, args),
       }),
     });
+    window.speakTimes = { asked: [], answered: [] };
+    window.soundStarts = [];
+    // Each sound that the page plays: the time when it starts.
+    // oxlint-disable-next-line typescript/unbound-method -- the patch calls it with the node as `this`
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (when?: number, offset?: number, duration?: number): void {
+      // The one silent sample that unlocks the sound is not a sound of the video.
+      if ((this.buffer?.length ?? 0) > 1) {
+        const scheduled = window.performance.now();
+        window.soundStarts.push({
+          scheduled,
+          plays: scheduled + Math.max(0, (when ?? 0) - this.context.currentTime) * 1000,
+        });
+      }
+      start.call(this, when, offset, duration);
+    };
     Object.defineProperty(window, "showDirectoryPicker", {
       value: async () => (await navigator.storage.getDirectory()).getDirectoryHandle("examples"),
     });
@@ -288,6 +328,57 @@ test("the page lists the real videos; one click opens a video's zip, narrates it
   expect(spoken).not.toEqual([]);
 });
 
+test("a seek into a chapter that is not drawn: its sound starts in less than 3 s, after at most 2 speeches", async () => {
+  // A narrator that takes 300 ms for each speech: the build is not done when the seek comes.
+  speakMs = 300;
+  try {
+    await page.evaluate(() => {
+      window.soundStarts.length = 0;
+    });
+    await videos().filter({ hasText: SEEK_VIDEO }).click();
+    const main = page.locator("main");
+    await expect(page.locator("nav ol button.on")).toContainText(SEEK_VIDEO, { timeout: 60_000 });
+    await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
+    // The title plays: its sound started.
+    await page.waitForFunction(() => window.soundStarts.length > 0, null, { timeout: 60_000 });
+    await expect(main).toHaveAttribute("data-build", "running");
+    // The start of the last chapter, in whole seconds, from its button.
+    const last = main.locator(".chapters button").last();
+    const [minutes = 0, seconds = 0] = ((await last.locator(".at").textContent()) ?? "").split(":").map(Number);
+    const { at, to, max } = await page.evaluate(
+      (start) => {
+        const seek = document.querySelector<HTMLInputElement>(".seek");
+        if (!seek) throw new Error("no seek bar");
+        const end = Number(seek.max);
+        const middle = (start + end) / 2;
+        window.soundStarts.length = 0;
+        const now = window.performance.now();
+        seek.value = String(middle);
+        seek.dispatchEvent(new Event("change", { bubbles: true }));
+        return { at: now, to: middle, max: end };
+      },
+      minutes * 60 + seconds,
+    );
+    await page.waitForFunction(() => window.soundStarts.length > 0, null, { timeout: 30_000 });
+    const { sound, speeches } = await page.evaluate((seekAt) => {
+      const { scheduled, plays } = window.soundStarts[0] ?? { scheduled: Infinity, plays: Infinity };
+      const { asked, answered } = window.speakTimes;
+      // The speech in progress at the seek, and each speech asked after it, until the page
+      // schedules the sound.
+      const before = asked.filter((t) => t < seekAt).length - answered.filter((t) => t < seekAt).length;
+      return { sound: plays - seekAt, speeches: before + asked.filter((t) => t >= seekAt && t <= scheduled).length };
+    }, at);
+    const line = `A seek to second ${to.toFixed(1)} of ${max.toFixed(1)}: the sound starts ${String(Math.round(sound))} ms after the seek, after ${String(speeches)} speeches.`;
+    console.log(line);
+    test.info().annotations.push({ type: "seek to sound", description: line });
+    expect(speeches).toBeLessThanOrEqual(2);
+    expect(sound).toBeLessThan(3000);
+    await expect(page.getByRole("alert")).toBeHidden();
+  } finally {
+    speakMs = 0;
+  }
+});
+
 /** The picture on the stage, if any. */
 const picture = () => page.locator(".stage > div[data-index]:not([hidden])");
 
@@ -385,7 +476,7 @@ test("one click plays a video in the page while it narrates, stops where the nar
   // Playback starts before chapter 1 is narrated.
   await expect(page.locator(".stage > div[data-index]")).not.toHaveCount(0);
   await expect.poll(position, { timeout: 60_000 }).toBeGreaterThan(1);
-  // It stops at the start of chapter 1, which is not built, with no special state.
+  // It stops at the start of the late cue, with no special state.
   await expect
     .poll(
       async () => {
@@ -400,7 +491,7 @@ test("one click plays a video in the page while it narrates, stops where the nar
   const stopped = await position();
   expect(spoken).not.toContain(last);
   held?.release();
-  // It continues once chapter 1 is built.
+  // It continues once the cue has its sound.
   await expect.poll(position, { timeout: 30_000 }).toBeGreaterThan(stopped + 1);
   held = null;
   await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });

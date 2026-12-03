@@ -3,9 +3,10 @@
 // posted to the page. The page asks for each file that the bundle reads
 // (protocol.ts).
 //
-// The page gets a state after each change of the build. A chapter object goes to the page only
-// when it changes: the page keeps the others. The samples of a chapter are copied and transferred,
-// so the page does not copy them on its thread, and its Lottie goes in parts (lottie-parts.ts).
+// The page gets a state after each change of the build, with only what changed: the drawing of a
+// chapter goes to the page one time, and the sound of a cue one time. A new drawing of a chapter
+// tells the page which cue sounds it keeps. The samples of a sound are copied and transferred, so
+// the page does not copy them on its thread, and a Lottie goes in parts (lottie-parts.ts).
 
 import { Capabilities } from "@beff/diy";
 import type { Either } from "@beff/aula/errors";
@@ -27,11 +28,12 @@ import { portNarrator } from "../narrator/port.ts";
 import { frames } from "./frames.ts";
 import { lottieParts } from "./lottie-parts.ts";
 import {
-  type ChapterMessage,
+  type DrawingMessage,
   type FilesAnswer,
   type FilesQuestion,
   type FromBuild,
   shown,
+  type SoundMessage,
   type ToBuild,
 } from "./protocol.ts";
 
@@ -93,22 +95,40 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
   /** The chapters that the page has of the current watch. */
   let sent: (BuiltChapter | undefined)[] = [];
   const post = (watch: number, { chapters, ...state }: BuildState): void => {
-    const changed: [number, ChapterMessage | undefined][] = [];
+    const drawings: [number, DrawingMessage | undefined][] = [];
+    const sounds: SoundMessage[] = [];
     const transfer: Transferable[] = [];
     chapters.forEach((chapter, index) => {
-      if (chapter === sent[index]) return;
+      const old = sent[index];
+      if (chapter === old) return;
       if (!chapter) {
-        changed.push([index, undefined]);
+        drawings.push([index, undefined]);
         return;
       }
-      const { animation, ...rest } = chapter;
-      const samples = chapter.samples.slice();
-      transfer.push(samples.buffer);
-      changed.push([index, { ...rest, samples, lottie: lottieParts(animation) }]);
+      /** The sound that the page has of each cue. */
+      let had = old?.cues.map((cue) => cue.samples) ?? [];
+      // A new drawing: the build parses each Lottie that it draws, so a chapter with only a new
+      // sound has the same animation.
+      if (chapter.animation !== old?.animation) {
+        const { animation, cues, ...rest } = chapter;
+        const keeps = cues.map((cue) => {
+          const kept = cue.samples ? had.indexOf(cue.samples) : -1;
+          return kept === -1 ? null : kept;
+        });
+        const places = cues.map(({ at, length }, i) => ({ at, length, keep: keeps[i] ?? null }));
+        drawings.push([index, { ...rest, lottie: lottieParts(animation), cues: places }]);
+        had = keeps.map((kept) => (kept === null ? undefined : had[kept]));
+      }
+      chapter.cues.forEach((cue, i) => {
+        if (!cue.samples || cue.samples === had[i]) return;
+        const samples = cue.samples.slice();
+        transfer.push(samples.buffer);
+        sounds.push({ chapter: index, cue: i, samples });
+      });
     });
     sent = chapters;
     const texts = { ...state, errors: shown(state.errors), warnings: shown(state.warnings) };
-    env.post({ kind: "state", watch, state: texts, count: chapters.length, chapters: changed }, transfer);
+    env.post({ kind: "state", watch, state: texts, count: chapters.length, drawings, sounds }, transfer);
   };
 
   return (message) => {

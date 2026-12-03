@@ -9,7 +9,13 @@
 
 import weights from "virtual:aula-voice.avw?url";
 
-import { type AulaVoiceParts, britishPhonemizer, KOKORO_VOCAB, speakAulaVoice } from "@beff/aula-narration";
+import {
+  type AulaVoiceParts,
+  britishPhonemizer,
+  KOKORO_VOCAB,
+  speakAulaVoice,
+  timeAulaVoice,
+} from "@beff/aula-narration";
 import { aulaVoiceModel } from "@beff/aula-narration/tts";
 
 import { narratorEndpoint } from "./protocol.ts";
@@ -30,16 +36,25 @@ async function download(): Promise<ArrayBuffer> {
 async function load(): Promise<AulaVoiceParts> {
   const start = performance.now();
   const model = await aulaVoiceModel(new Uint8Array(await download()));
+  const parts = { model, phonemize: britishPhonemizer(new Set(KOKORO_VOCAB.keys())) };
+  // The first call of each path is slow (the phonemizer and the model's code start): a clock and
+  // a speech of one word run now, before the first request of the build.
+  await timeAulaVoice(parts, ["Ready."], 1);
+  await speakAulaVoice(parts, ["Ready."], 1);
   console.log(`aula: narrator model loaded in ${((performance.now() - start) / 1000).toFixed(1)} s`);
-  return { model, phonemize: britishPhonemizer(new Set(KOKORO_VOCAB.keys())) };
+  return parts;
 }
 
 const ready = load();
 // One request at a time.
 let queue: Promise<void> = Promise.resolve();
 
-endpoint.requests(({ id, words, speed }) => {
+endpoint.requests(({ id, kind, words, speed }) => {
   queue = queue.then(async () => {
+    if (kind === "time") {
+      post({ kind: "timing", id, ...(await timeAulaVoice(await ready, words, speed)) });
+      return;
+    }
     const speech = await speakAulaVoice(await ready, words, speed);
     post({ kind: "speech", id, ...speech }, [speech.samples.buffer]);
   });

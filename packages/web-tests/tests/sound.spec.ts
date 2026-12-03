@@ -4,8 +4,8 @@ import { expect, test } from "@playwright/test";
 // starts or stops at full level in the middle of its wave. The fake narrator speaks each cue as a
 // smooth tone (a sine wave that rises and falls at its ends), so the samples of the narration
 // have no step. The test records what the page plays (an audio worklet before the output of the page's
-// audio context) while the page plays a video, its chapters arrive, it pauses, plays again and jumps
-// to other chapters. Then it looks for the largest step between two samples: it must be no larger
+// audio context) while the page plays a video, its cues arrive one at a time and join, it pauses,
+// plays again and jumps to other chapters. Then it looks for the largest step between two samples: it must be no larger
 // than the steps of the tone itself.
 declare global {
   interface Window {
@@ -50,7 +50,13 @@ test("the sound has no step when it starts, stops and jumps to another chapter",
       postMessage({ port }: { port: MessagePort }): void {
         port.addEventListener(
           "message",
-          ({ data: { id, words: given } }: MessageEvent<{ id: number; words: string[] }>) => {
+          ({ data: { id, kind, words: given } }: MessageEvent<{ id: number; kind: string; words: string[] }>) => {
+            // The clock of a cue: the length and the word times of its speech, at once.
+            if (kind === "time") {
+              const { words, samples, rate } = speech(given);
+              port.postMessage({ kind: "timing", id, samples: samples.length, sampleRate: rate, words });
+              return;
+            }
             setTimeout(() => {
               const { words, samples, rate } = speech(given);
               port.postMessage({ kind: "speech", id, samples, sampleRate: rate, words }, [samples.buffer]);

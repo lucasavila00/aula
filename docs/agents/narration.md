@@ -11,8 +11,8 @@ aula-voice has a clock (`time`: the word times, with no audio) and a speech (`sp
 | Place | How it runs |
 | --- | --- |
 | CLI | aula's engine (aula-tts, in the engine's WebAssembly component), in the CLI process (`aulaVoice` of `@beff/aula-narration/node`). Its `time` asks the engine for the token lengths only. |
-| `aula web` | WebAssembly, in a worker of the page, as in the Pages build. The server gives the page the weight file of the CLI's model cache. The page uses only `speak`: its clock is an estimate (refer to [Word timings](#word-timings)). |
-| Pages build | The same engine, in a worker of the page. The page uses only `speak`, as in `aula web`. |
+| `aula web` | WebAssembly, in a worker of the page, as in the Pages build. The server gives the page the weight file of the CLI's model cache. The page uses `time` and `speak`: it draws each chapter on the clocks of its cues, then speaks the cues (refer to [Word timings](#word-timings)). |
+| Pages build | The same engine, in a worker of the page. The page uses `time` and `speak`, as in `aula web`. |
 
 The CLI has no native inference code. aula-voice runs on aula's engine (`tts` of `@beff/aula`). The release [v0.1.3](https://github.com/lucasavila00/aula-voice/releases/tag/v0.1.3) of aula-voice has the raw model: `model.safetensors` (the float32 weights by their PyTorch names) and `config.json` (the settings and the vowel ids). aula pins both by URL, size and SHA-256 (`AULA_VOICE_FILES`). aula makes the engine's weight file (`.avw`) from them (`studentWeightFile` of `avw.ts`, a port of aula-voice's `engine_weights.py`), and checks its SHA-256 too (`AULA_VOICE_WEIGHTS`): the conversion gives the same bytes on every machine. The CLI makes it on first use. The npm package of the CLI has no model file: `aula web` serves the weight file of the model cache to its page. The Pages build makes the file and puts it in the site.
 
@@ -28,7 +28,7 @@ The narration speaks the title, then for each chapter its heading and its paragr
 
 aula keeps no narration on disk:
 
-- `aula web` narrates a cue when it is needed. The browser keeps no narration either. Refer to [Web](./web.md).
+- `aula web` narrates a cue when it is needed. The browser keeps the clock and the speech of the cues of the chosen video while the page is open, and writes nothing. Refer to [Web](./web.md).
 
 ## Requirements
 
@@ -47,7 +47,7 @@ The engine gives the narrator the words of each cue (`words` of a script cue), a
 
 The engine knows the words of each `say`: a `say` has no space at its start or end, and the `say`s of a cue are joined with one space. So the first word of `say` k is the number of words of the `say`s before it. The `say` starts at the start of that word. After the last word of the cue, it is the end of the speech. No word has a character place, so a character outside the Basic Multilingual Plane (an emoji, `𝑥`) does not move a word ([#488](https://github.com/lucasavila00/aula/issues/488)).
 
-In the web app (`aula web` and the Pages build), the build gives the timeline the length of each chapter on the clock of its narrator (`time`, in `localVideos` of `packages/aula-project/src/videos.ts`). In the browser, that clock is not aula-voice's clock: it is the engine's estimate from the text (`estimateNarration`, in `portNarrator` of `packages/aula-app/src/narrator/port.ts`): 16.7 characters a second at the speed of each cue (the rate of aula-voice on the paragraphs of `projects/`), with no word times. When a chapter is narrated, the length of its narration replaces the estimate. The page draws a chapter only on its narration.
+In the web app (`aula web` and the Pages build), the browser's clock is the narrator's clock: the narrator worker answers a `time` request with `timeAulaVoice` (`portNarrator` of `packages/aula-app/src/narrator/port.ts`). The build gets the clock of each cue of a chapter, makes the narration of the chapter from the clocks (`timeChapter`), and draws the chapter on it before any speech (`localVideos` of `packages/aula-project/src/videos.ts`). Then it speaks each cue, and the page plays each cue sound at the place that the drawing gives it (`placeCues` and `cueSamples` of `@beff/aula-narration`). The estimate from the text (`estimateNarration`: 16.7 characters a second at the speed of each cue, the rate of aula-voice on the paragraphs of `projects/`, with no word times) is only the length of a chapter that is not drawn yet. When the chapter is drawn, its length replaces the estimate.
 
 ## Math
 
@@ -163,7 +163,12 @@ The notes come from the narration script (`wordNotes` of `@beff/aula-project`, o
 
 ## Reproducibility
 
-aula-voice gives the same samples and the same word times on each run (`packages/aula-cli-src/src/reproducibility.test.ts`): it has no noise input. Refer to [Development](./development.md#the-narration). Text uses a font that aula includes (Nunito Sans), so the frames do not depend on the fonts of the machine.
+aula-voice gives the same samples and the same word times on each run (`packages/aula-cli-src/src/reproducibility.test.ts`): it has no noise input. Refer to [Development](./development.md#the-narration).
+
+The clock of a cue is the clock of its speech: for the same words and speed, `time` and `speak` give the same number of samples and the same start for each word, exactly. They run the same code (`layout` of `packages/aula-narration/src/aula-voice.ts`), and `time` only leaves out the sound. The web app depends on it: it draws each chapter on the clocks, and plays the speeches at the places of the drawing. So it shows the pictures and plays the samples of `aula export`. Two checks keep it true:
+
+- `packages/dev-scripts/clock-is-speech.test.ts` runs `time` and `speak` on each cue of each project of `examples/`, and compares the samples and the word starts. For each chapter, the narration on the clocks (`timeChapter`) must be the narration of the joined speeches (`joinChapter`). `pnpm test` runs it with the narration tests, and CI runs it.
+- The build of the web app compares each speech with the clock of its cue. A difference is an error that stops the app, with the text of the cue. Text uses a font that aula includes (Nunito Sans), so the frames do not depend on the fonts of the machine.
 
 ## Locks
 
