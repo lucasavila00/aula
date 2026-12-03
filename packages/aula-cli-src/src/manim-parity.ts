@@ -4,8 +4,6 @@
 // farther than 12 is a miss, or farther than 20 on an antialiased edge (EDGE_PIXEL). Text,
 // MathTex, Tex and Code are boxes, not pixels.
 // ConvexHull is a set of corners: Manim's start and winding are not stable.
-// The boolean operations are a set of curves: Manim's skia-pathops picks the start corner and
-// adds a closing curve of length zero.
 // Point is one centre in Manim. aula draws the square that Manim's camera draws for it, so
 // the trace compares the centre and the colour, and the pixels compare the square.
 // House-font and MathJax boxes are the documented difference: only their centres are compared.
@@ -31,9 +29,6 @@ const FONT_CENTRE = 0.05;
 
 /** Boxes the engine draws with its own fonts. A difference in size is documented. */
 const DOCUMENTED_BOXES = new Set(["Text", "MathTex", "Tex", "Code", "DecimalNumber", "Integer"]);
-
-/** The outputs of Manim's skia-pathops: compared as sets of curves. */
-const BOOLEAN_OPS = new Set(["Union", "Intersection", "Difference", "Exclusion"]);
 
 const PIXEL_NAMES = [
   "Square",
@@ -265,6 +260,9 @@ function anims(): Record<string, () => AnimFrame[]> {
         s.play(m.ScaleInPlace(mob, 0.5), { runTime: 1 });
       }),
     Transform: () => playOf((s) => s.play(m.Transform(side2(), target()), { runTime: 1 })),
+    // A Transform moves point by point: the boolean shape must have Manim's points in order (#471).
+    TransformFromDifference: () =>
+      playOf((s) => s.play(m.Transform(m.Difference(sq(-0.3), sq(0.3), white), target()), { runTime: 1 })),
     ReplacementTransform: () => playOf((s) => s.play(m.ReplacementTransform(side2(), target()), { runTime: 1 })),
     SpinInFromNothing: () => playOf((s) => s.play(m.SpinInFromNothing(side2()), { runTime: 1 })),
     ClockwiseTransform: () => playOf((s) => s.play(m.ClockwiseTransform(side2(), target()), { runTime: 1 })),
@@ -759,35 +757,6 @@ function samePoints(aula: Leaf[], manim: ManimLeaf[]): boolean {
   return true;
 }
 
-/** The cubics of the leaves, four points each, without the curves of length zero. */
-function curves(leaves: readonly { points: readonly (readonly number[])[] }[]): (readonly number[])[][] {
-  const out: (readonly number[])[][] = [];
-  for (const leaf of leaves) {
-    for (let i = 0; i + 3 < leaf.points.length; i += 4) {
-      const curve = leaf.points.slice(i, i + 4);
-      const first = curve[0] ?? [];
-      if (curve.some((point) => pointDelta(point, first) > TRACE)) out.push(curve);
-    }
-  }
-  return out;
-}
-
-/** True when every curve on one side has a match on the other, in any order. */
-function sameCurves(aula: Leaf[], manim: ManimLeaf[]): boolean {
-  const left = curves(aula);
-  const right = curves(manim);
-  if (left.length !== right.length) return false;
-  const used = right.map(() => false);
-  for (const curve of left) {
-    const at = right.findIndex(
-      (other, i) => !used[i] && curve.every((point, k) => pointDelta(point, other[k] ?? []) <= TRACE),
-    );
-    if (at < 0) return false;
-    used[at] = true;
-  }
-  return true;
-}
-
 /** A colour channel: a difference within one byte is 0. */
 function channelDelta(a: number, b: number): number {
   const d = delta(a, b);
@@ -860,15 +829,10 @@ function stillMisses(aula: ParityReport, manim: ParityReport): string[] {
       out.push(`${name}: ${String(ours.length)} leaves, Manim ${String(theirs.length)}`);
       continue;
     }
-    const orderFree = BOOLEAN_OPS.has(name);
-    if (orderFree && !sameCurves(ours, theirs)) {
-      out.push(`${name}: curves differ`);
-      continue;
-    }
     let worst = 0;
     ours.forEach((leaf, i) => {
       const other = theirs[i];
-      if (other !== undefined) worst = Math.max(worst, leafDelta(leaf, other, orderFree));
+      if (other !== undefined) worst = Math.max(worst, leafDelta(leaf, other, false));
     });
     if (worst > TRACE) out.push(`${name}: ${worst.toExponential(2)}`);
   }

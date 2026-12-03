@@ -214,7 +214,7 @@ The shapes of Manim's `geometry` modules and `FunctionGraph` take Manim's argume
 - Polygrams: `m.Polygram(group1, group2, …)`, `m.RegularPolygram(n, { density })`, `m.Star(n, { innerRadius, density, startAngle })`, `m.ConvexHull(...points)` and `m.Cutout(shape, ...holes)`. They have `getVertices`, `getVertexGroups` and `roundCorners({ radius })`. `m.Rectangle({ gridXstep, gridYstep })` draws grid lines. `square.sideLength` can be read and set.
 - Other shapes: `m.Sector`, `m.Annulus`, `m.ArcPolygon`, `m.ArcPolygonFromArcs`, `m.TangentialArc`, `m.TangentLine`, `m.Elbow`, `m.AnnotationDot`, `m.LabeledDot`, `m.Cross`, `m.Underline` and `m.TipableVMobject`. `m.SurroundingRectangle` and `m.BackgroundRectangle` take one or more mobjects, `buff` (a number or `[x, y]`) and `cornerRadius`.
 - Labels: `m.Label(label)`, `m.LabeledLine(label, { start, end, labelPosition })`, `m.LabeledArrow` and `m.LabeledPolygram(...groups, { label })`. A string label becomes a `MathTex`. `labelConfig`, `boxConfig` and `frameConfig` set its text, its box and its frame.
-- Boolean operations: `m.Union(...mobs)`, `m.Intersection(...mobs)`, `m.Difference(a, b)` and `m.Exclusion(a, b)` make a new shape.
+- Boolean operations: `m.Union(...mobs)`, `m.Intersection(...mobs)`, `m.Difference(a, b)` and `m.Exclusion(a, b)` make a new shape. They use Skia's path operations, as Manim does, so the points and their order are Manim's: the same start corner and the same closing curve of length zero. A `Transform` from or to one moves as in Manim.
 - Curves of functions: `m.ParametricFunction((t) => [x, y], { tRange, discontinuities, useSmoothing })`, `m.FunctionGraph((x) => y, { xRange })` and `m.ImplicitFunction((x, y) => value, { xRange, yRange })`.
 
 ```ts

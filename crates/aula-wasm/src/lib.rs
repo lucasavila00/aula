@@ -37,8 +37,8 @@ mod bindings {
 
 use bindings::aula::engine::types::Diagnostic;
 use bindings::exports::aula::engine::engine::{
-    AnimationBorrow, CircumscribeFrame, CircumscribeSettings, CodeSettings, FlashSettings, Glyph,
-    Guest, GuestAnimation, Mismatches, Rate, RateName, TextSettings,
+    AnimationBorrow, BooleanOp, CircumscribeFrame, CircumscribeSettings, CodeSettings,
+    FlashSettings, Glyph, Guest, GuestAnimation, Mismatches, Rate, RateName, TextSettings,
 };
 
 pub(crate) use convert::err;
@@ -394,6 +394,29 @@ impl Guest for Component {
     }
     fn polyline(points: Vec<(f64, f64)>) -> Result<mobject::Handle, Diagnostic> {
         Ok(mobject::wrap(aula_core::shapes::polyline(&pts("Polyline", "points", &points)?)))
+    }
+    fn path_boolean(
+        op: BooleanOp,
+        shapes: Vec<Vec<Vec<(f64, f64)>>>,
+    ) -> Result<Vec<(f64, f64)>, Diagnostic> {
+        use aula_core::boolean::{BoolOp, boolean};
+        let (label, op) = match op {
+            BooleanOp::Union => ("Union", BoolOp::Union),
+            BooleanOp::Intersection => ("Intersection", BoolOp::Intersection),
+            BooleanOp::Difference => ("Difference", BoolOp::Difference),
+            BooleanOp::Exclusion => ("Exclusion", BoolOp::Exclusion),
+        };
+        let shapes = shapes
+            .iter()
+            .map(|members| members.iter().map(|ps| pts(label, "points", ps)).collect())
+            .collect::<Result<Vec<Vec<Vec<P>>>, Diagnostic>>()?;
+        let points = boolean(op, &shapes).ok_or_else(|| {
+            err(
+                format!("{label}: Skia's path operations found no result for these shapes"),
+                Some("Manim CE raises PathOpsError here too."),
+            )
+        })?;
+        Ok(points.into_iter().map(|p| (p[0], p[1])).collect())
     }
     fn point_squares(points: Vec<(f64, f64)>, side: f64) -> Result<mobject::Handle, Diagnostic> {
         let l = "PMobject";

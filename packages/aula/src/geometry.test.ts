@@ -516,17 +516,17 @@ test("boolean operations", () => {
       ],
     ]
   `);
+  // Manim CE 0.22.1: 7 and 13 cubics, with the closing cubic of length zero.
   const difference = m.Difference(a, b);
-  expect(r(difference.getPoints().length / 4)).toBe(6);
+  expect(r(difference.getPoints().length / 4)).toBe(7);
   const exclusion = m.Exclusion(a, b, { fillOpacity: 1 });
-  expect(r(exclusion.getPoints().length / 4)).toBe(12);
+  expect(r(exclusion.getPoints().length / 4)).toBe(13);
   const hole = m.Difference(m.Square({ sideLength: 4 }), m.Square({ sideLength: 2 }));
   expect(hole.getPoints().length / 4).toBe(8);
   expect(() => m.Union(a)).toThrowErrorMatchingInlineSnapshot(`[AulaError: Union: Union needs at least 2 Mobjects]`);
 });
 
-/** The curves of a path, one line each (`x,y` of the 4 points, to 3 decimals), sorted: Skia
- * starts each loop at a point of its own choice. */
+/** The curves of a path, one line each (`x,y` of the 4 points, to 3 decimals), in order. */
 function curveLines(mob: m.Mobject): string {
   const ps = r(mob.getPoints());
   const lines: string[] = [];
@@ -537,20 +537,15 @@ function curveLines(mob: m.Mobject): string {
         .map((p) => p.join(","))
         .join(" "),
     );
-  return lines.toSorted().join("\n");
+  return lines.join("\n");
 }
-/** The same lines of Manim's curves, sorted. */
+/** Manim's curves, one line each, in Manim's order. */
 function manim(curves: string): string {
   return curves
     .trim()
     .split("\n")
     .map((l) => l.trim())
-    .toSorted()
     .join("\n");
-}
-/** `m.Arc({ angle: m.TAU })` has the 8 curves of Manim's `Circle()`. `m.Circle()` has 4. */
-function manimCircle(): m.Mobject {
-  return m.Arc({ angle: m.TAU });
 }
 
 /** The squares of #281 to #284: they share part of their top and bottom sides. */
@@ -561,10 +556,10 @@ function rightSquare(): m.Mobject {
   return m.Square().shift([0.3, 0]);
 }
 
-// The curves of Manim CE 0.22.1 (skia-pathops), rounded to 3 decimals. Manim's zero-length
-// curve, from the closing line of a path, is not here.
-test("boolean operations keep the curves, as Manim CE 0.22.1 does", () => {
-  expect(curveLines(m.Union(manimCircle(), manimCircle().shift([1, 0])))).toBe(
+// The points of Manim CE 0.22.1 (skia-pathops 0.9.2), rounded to 3 decimals, in Manim's order:
+// the same start, and the closing cubic of length zero where Manim has one (#471).
+test("boolean operations have Manim CE 0.22.1's points in its order", () => {
+  expect(curveLines(m.Union(m.Circle(), m.Circle().shift([1, 0])))).toBe(
     manim(`
 2,0 2,0.265 1.895,0.52 1.707,0.707
 1.707,0.707 1.52,0.895 1.265,1 1,1
@@ -578,6 +573,7 @@ test("boolean operations keep the curves, as Manim CE 0.22.1 does", () => {
 0.5,-0.866 0.651,-0.953 0.823,-1 1,-1
 1,-1 1.265,-1 1.52,-0.895 1.707,-0.707
 1.707,-0.707 1.895,-0.52 2,-0.265 2,0
+2,0 2,0 2,0 2,0
 `),
   );
   expect(curveLines(m.Union(m.Square(), m.Square().shift([1, 1])))).toBe(
@@ -592,7 +588,7 @@ test("boolean operations keep the curves, as Manim CE 0.22.1 does", () => {
 2,0 2,0.667 2,1.333 2,2
 `),
   );
-  expect(curveLines(m.Intersection(manimCircle(), m.Square().shift([1, 1])))).toBe(
+  expect(curveLines(m.Intersection(m.Circle(), m.Square().shift([1, 1])))).toBe(
     manim(`
 1,0 1,0.265 0.895,0.52 0.707,0.707
 0.707,0.707 0.52,0.895 0.265,1 0,1
@@ -609,6 +605,7 @@ test("boolean operations of squares that share part of two sides, as Manim CE 0.
 -0.7,1 -0.9,1 -1.1,1 -1.3,1
 -1.3,1 -1.3,0.333 -1.3,-0.333 -1.3,-1
 -1.3,-1 -1.1,-1 -0.9,-1 -0.7,-1
+-0.7,-1 -0.7,-1 -0.7,-1 -0.7,-1
 `),
   );
   expect(curveLines(m.Intersection(leftSquare(), rightSquare()))).toBe(
@@ -629,6 +626,7 @@ test("boolean operations of squares that share part of two sides, as Manim CE 0.
 -1.3,-1 -1.1,-1 -0.9,-1 -0.7,-1
 -0.7,-1 -0.7,-0.333 -0.7,0.333 -0.7,1
 -0.7,1 -0.9,1 -1.1,1 -1.3,1
+-1.3,1 -1.3,1 -1.3,1 -1.3,1
 `),
   );
   expect(curveLines(m.Union(leftSquare(), rightSquare()))).toBe(
@@ -637,6 +635,23 @@ test("boolean operations of squares that share part of two sides, as Manim CE 0.
 -1.3,1 -1.3,0.333 -1.3,-0.333 -1.3,-1
 -1.3,-1 -0.433,-1 0.433,-1 1.3,-1
 1.3,-1 1.3,-0.333 1.3,0.333 1.3,1
+`),
+  );
+});
+
+test("a Transform from a boolean shape moves as in Manim CE 0.22.1 (#471)", () => {
+  // Manim: Transform(Difference(left, right), Square().shift(RIGHT)), interpolate(0.5). Manim
+  // drops the closing cubic of length zero when it aligns the points, so 16 points stay.
+  const source = m.Difference(leftSquare(), rightSquare(), { color: m.WHITE });
+  const anim = m.Transform(source, m.Square().shift(m.RIGHT));
+  anim.begin();
+  anim.interpolate(0.5);
+  expect(curveLines(source)).toBe(
+    manim(`
+0.65,0 0.317,0.333 -0.017,0.667 -0.35,1
+-0.35,1 -0.45,0.667 -0.55,0.333 -0.65,0
+-0.65,0 -0.317,-0.333 0.017,-0.667 0.35,-1
+0.35,-1 0.45,-0.667 0.55,-0.333 0.65,0
 `),
   );
 });
