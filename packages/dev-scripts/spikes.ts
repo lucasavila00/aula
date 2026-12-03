@@ -53,7 +53,7 @@ const texts = project.chapters.map((_, i) => {
   if (read.value === undefined) throw new Error(`chapter ${String(i + 1)} did not read`);
   return read.value;
 });
-const narrations = narrationScript(project.title, texts);
+const narrations = narrationScript(project, texts);
 
 /** The share of pixels that changed a lot between two grey pictures. */
 function diff(a: Uint8Array, b: Uint8Array): number {

@@ -3561,8 +3561,8 @@ export interface ProjectFields {
   /** The chapters, in order: the default exports of their chapter modules. */
   chapters: readonly ChapterDefinition[];
   /** The words that have one reading in all of the video: each key is a written word, and each
-   * value is the reading that the narrator speaks at each use of the word in a `say` (the
-   * reading of `pronounce`). The match is the whole word, with marks around it and a
+   * value is the reading that the narrator speaks at each use of the word in a `say`, in the
+   * title and in a heading (the reading of `pronounce`). The match is the whole word, with marks around it and a
    * possessive `'s`, in the same case; a key that starts with a lowercase letter also matches
    * the word with a capital first letter. `pronounce` comes first, and aula's own lexicon and
    * misaki come after it. The default is no word. */

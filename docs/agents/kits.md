@@ -282,7 +282,7 @@ Keep one meaning for each colour in all projects. Write the meanings in the pale
 
 ## Lexicon
 
-A kit can export a `lexicon`: the words of its domain that misaki reads badly, each with its reading (refer to [Narration](./narration.md#the-project-lexicon)). A project spreads it into the `lexicon` of `defineProject`, and adds its own words after it. A key of the project replaces the same key of the kit. `example-kit` exports the Manim names that the example projects use:
+A kit can export a `lexicon`: the words of its domain that misaki reads badly, each with its reading (refer to [Narration](./narration.md#the-project-lexicon)). A project spreads it into the `lexicon` of `defineProject`, and adds its own words after it. The lexicon applies to each `say`, to the title and to each heading. A key of the project replaces the same key of the kit. `example-kit` exports the Manim names that the example projects use:
 
 ```ts
 import type { Lexicon } from "@beff/aula";

@@ -141,7 +141,7 @@ function localProject(
         if (run.value === undefined) return { _tag: "Left", left: run.diagnostics };
         chapters.push(run.value);
       }
-      const script = narrationScript(definition.title, chapters);
+      const script = narrationScript(definition, chapters);
       return { _tag: "Right", right: { script } };
     },
     render: (index, narration) => {

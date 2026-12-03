@@ -197,7 +197,7 @@ export async function preview(
   // Only an error of the chapters that it draws stops the preview.
   if (checked.errors > 0) return false;
   const all = checked.texts;
-  const n = await clock(capabilities.narrator, narrationScript(project.title, all));
+  const n = await clock(capabilities.narrator, narrationScript(project, all));
 
   const jobs = previewJobs(targets, all).map((job) => ({
     ...job,
@@ -259,7 +259,7 @@ export async function exportVideo(
 
   return withWork(capabilities, async (work) => {
     const audio = path.join(work, "narration.wav");
-    const cues = narrationScript(project.title, checked.texts);
+    const cues = narrationScript(project, checked.texts);
     const narrated = await withHeavy(capabilities, () => narrate(capabilities, cues));
     const lotties = names.map((name) => path.join(work, `${name}.json`));
     const drawn: Drawn[] = [];
