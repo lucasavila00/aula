@@ -27,7 +27,7 @@ The sidebar has two parts, in the same layout in both builds:
 1. **Videos**, at the top: an ordered list, each video one time. Each video shows its number and its title ("1. From Request to Video"). A list of one video shows no number. A section shows as a heading above its videos, and its videos are a little indented. The selected video is highlighted. Its chapters show under the player.
 2. **Your own video**, at the bottom: **Open a folder** (the Pages build only) and **Open a .zip file**, with one short line about them.
 
-When the list first shows, the page chooses the first video, paused at 0:00. If a folder is open at that time, it is the first video of the folder, so the choice does not close the folder. It is the same as a click on the video and then a click on pause. The page builds it, so the first-use work (esbuild, the engine, the narrator) is done before the first click. The title card shows when its chapter is ready. No sound plays before a click: a browser does not allow it.
+When the list first shows, the page chooses the first video, paused at 0:00. If a folder is open at that time, it is the first video of the folder, so the choice does not close the folder. It is the same as a click on the video and then a click on pause. The page builds it, so the first-use work (esbuild, the engine, the narrator) is done before the first click. The title card shows when its chapter is ready. No sound plays before a click: a browser does not allow it. Each click on the page starts the sound, so a video that starts later, out of a click (a zip that opens), plays with its sound.
 
 A click on a video acts at once: the highlight moves, the sound of the video before it stops, and the stage and the chapters are empty until the new video has chapters. A click on the chosen video plays it. On the Pages build, a click on a real video downloads its zip, and the build starts after the download. The page loads the projects of the files one time for each change of the files (the page opens, a zip opens, a folder opens) and one time for each edit. A click does not load them again.
 
@@ -102,7 +102,7 @@ The page starts the narrator worker in `packages/aula-app/src/services.ts` (`nar
 
 A project zip is the file that [`aula bundle`](./cli.md#bundle) makes: the project folder, with `node_modules/<name>/` for each package that it imports, such as its kit. The page bundles the `index.ts` of a zip in the same way as that of a folder. A zip does not change, so the page does not build it again.
 
-- **Drop** a zip on the page of either build, or click **Open a .zip file**. When the zip has one video, the page plays it.
+- **Drop** a zip on the page of either build, or click **Open a .zip file**. When the zip has one video, the page plays it. A browser starts the sound only after a click on the page, and a drop is not a click: after a drop on a page with no click before it, the video waits for a click on play.
 - **A link** opens a zip in the Pages build: `https://lucasavila00.github.io/aula/?src=<URL of the zip>`. The page downloads the zip, so its host must allow CORS. GitHub Pages and raw GitHub URLs allow it. The page shows the host of the URL, and opens the zip only after you click **Open the video from \<host\>**.
 
 The page keeps the zip in memory and writes no file. A path in the zip that goes out of its root (`..`) is an error.

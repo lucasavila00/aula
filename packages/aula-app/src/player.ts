@@ -148,6 +148,9 @@ export interface Player {
   chapter(start: number): void;
   /** The position now, in video seconds: 0 before a video is chosen. */
   position(): number;
+  /** Starts the sound clock: call it inside a click. A video that plays later, out of a click
+   * (a zip that opens), then has its sound. */
+  unlock(): void;
   /** Advances to this animation frame: shows its picture; null before a video is chosen. */
   tick(): Moment | null;
 }
@@ -263,15 +266,13 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     fill(current, fade);
   };
 
-  /** The start of the clock in progress, if any. */
-  let waking: Promise<void> | null = null;
-  /** Starts the clock when it does not run. Call it inside a click. A failure is not caught: it
-   * goes up to the page's error handler. */
+  /** Starts the clock when it does not run. Call it inside a click. Each call asks again, also
+   * while an earlier start waits: a browser starts the clock only in a click, and keeps a start
+   * out of a click pending (a zip that opens after a drop). A failure is not caught: it goes up to
+   * the page's error handler. */
   const wake = (): void => {
-    if (waking || capabilities.audio.running()) return;
-    waking = capabilities.audio.resume().finally(() => {
-      waking = null;
-    });
+    if (capabilities.audio.running()) return;
+    void capabilities.audio.resume();
   };
   // The clock runs again: play from the position.
   capabilities.audio.changed(() => {
@@ -413,6 +414,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     pause,
     seek,
     position,
+    unlock: wake,
     chapter: (start) => {
       seek(start);
       if (!playing) play();

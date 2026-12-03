@@ -106,6 +106,15 @@ export function runApp(services: Services, files: FilesModule): void {
   page.wire(player, (level) => {
     all.audio.volume(level);
   });
+  // A browser starts the sound only in a click (Safari, and Chrome before the first click on the
+  // page). A zip opens out of a click: after the file picker closes, after a drop, after the
+  // download of a link. So each click on the page starts the sound clock, and the zip's video has
+  // its sound when it plays. After a drop with no click before it, the video waits for a click.
+  // The listener is on the document, after the controls: a control sees the clock as it was
+  // before the click.
+  document.addEventListener("click", () => {
+    player.unlock();
+  });
   const tick = (): void => {
     if (crashed) return;
     services.frame(tick);
