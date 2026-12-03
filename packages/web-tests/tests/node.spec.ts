@@ -51,9 +51,10 @@ function recordSpeech(): void {
               if (event.data.kind === "speak") window.spokenTexts.push(event.data.words.join(" "));
               relay.port1.postMessage(event.data);
             });
-            relay.port1.addEventListener("message", (event: MessageEvent<{ samples?: Float32Array }>) => {
+            relay.port1.addEventListener("message", (event: MessageEvent<{ samples?: Float32Array | number }>) => {
+              // A speech has its samples (transferred); a clock has their number.
               const { samples } = event.data;
-              build.postMessage(event.data, samples ? [samples.buffer] : []);
+              build.postMessage(event.data, samples instanceof Float32Array ? [samples.buffer] : []);
             });
             build.start();
             relay.port1.start();
