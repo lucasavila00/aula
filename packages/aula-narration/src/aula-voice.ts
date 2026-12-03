@@ -45,7 +45,7 @@ export interface ModelFile {
 }
 
 /** The release of aula-voice with the raw model (its model card is MODEL_CARD.md there). */
-export const AULA_VOICE_RELEASE = "v0.1.2";
+export const AULA_VOICE_RELEASE = "v0.1.3";
 const RELEASE_URL = `https://github.com/lucasavila00/aula-voice/releases/download/${AULA_VOICE_RELEASE}`;
 
 /** The raw model of the release: the float32 weights by their PyTorch names, and the settings. */
@@ -53,12 +53,12 @@ export const AULA_VOICE_FILES = {
   model: {
     path: "model.safetensors",
     bytes: 33_489_768,
-    sha256: "862806a3dfb10196f1bdfedf08ae43ed9b640b969398ac9d37f8670586c57c6a",
+    sha256: "122b3602c825f3ae23e23d44239da3641d14fb83bedec230f8e23952836b9e20",
   },
   config: {
     path: "config.json",
     bytes: 2346,
-    sha256: "f297213a0673974916d9c309260f01a8259d36b0d595d66ed57668cc6eea4da3",
+    sha256: "e71a54f3a27ca153fd2cea9470395889cbc86cd6d66476ffbcf3918087443c6d",
   },
 } as const satisfies Record<string, ModelFile>;
 
@@ -68,7 +68,7 @@ export const AULA_VOICE_FILES = {
 export const AULA_VOICE_WEIGHTS: ModelFile = {
   path: "aula-voice.avw",
   bytes: 33_478_208,
-  sha256: "519b3e3cff634d6dd8edec9fe322da64cdf184f866bb0c101dc364d9874c8440",
+  sha256: "7a6039017a2783f7f3954a3531148e761b683807ebd3bb1436505f72379e81a1",
 };
 
 /** The path where `aula web` serves the weight file from the CLI's model cache. The page of

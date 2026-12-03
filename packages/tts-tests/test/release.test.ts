@@ -38,10 +38,10 @@ import { load, options } from "../src/narrator.ts";
 
 /** The release's ONNX export: the reference of the engine. */
 const ONNX = {
-  url: "https://github.com/lucasavila00/aula-voice/releases/download/v0.1.2/model.onnx",
+  url: "https://github.com/lucasavila00/aula-voice/releases/download/v0.1.3/model.onnx",
   path: "model.onnx",
   bytes: 33_845_549,
-  sha256: "9ee7c6e96c4a560c8137035de2236a26e9aecb10be6498b10d9ada65835fd8d5",
+  sha256: "6ad073e16269cbd73d6133486d1d77c3b1cf9f2fbb54d100f3c3d77dfbb0e5cf",
 };
 
 /** Real cues: a heading (speed 0.9), and paragraphs with numbers and a question; the last one is

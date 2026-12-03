@@ -1,7 +1,7 @@
 The aula-voice narrator
 
-aula downloads the raw model of the aula-voice release v0.1.2
-(https://github.com/lucasavila00/aula-voice/releases/tag/v0.1.2) and makes the
+aula downloads the raw model of the aula-voice release v0.1.3
+(https://github.com/lucasavila00/aula-voice/releases/tag/v0.1.3) and makes the
 engine's weight file from it (src/avw.ts). The web app's site serves that file.
 The model card of the release (MODEL_CARD.md) is the reference for the data and
 the licenses.
