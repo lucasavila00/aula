@@ -230,6 +230,7 @@ test("symbols, units, maths, times and dates are said as words", async () => {
     "f'(x)",
     "n!",
     "3/4",
+    "03/04",
     "9:30am",
     "2026-12-02",
     ".ts",
@@ -239,6 +240,7 @@ test("symbols, units, maths, times and dates are said as words", async () => {
   expect(readings).toMatchInlineSnapshot(`
     {
       ".ts": "dˈɒt tˌiːˈɛs",
+      "03/04": "zˈɪəɹQ θɹˈiː slˈaʃ zˈɪəɹQ fˈɔː",
       "2026-12-02": "tˈuː dɪsˈɛmbə twˈɛnti twˈɛnti sˈɪks",
       "25°C": "twˈɛnti fˈIv dɪɡɹˈiːz sˈɛlsɪəs",
       "3/4": "θɹˈiː kwˈɔːtəz",
