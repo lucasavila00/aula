@@ -81,7 +81,7 @@ const smallEngine = (center: m.Point): m.Mobject =>
 export default defineChapter({
   heading: "The same engine in a browser",
   metaphor:
-    "a browser window that holds the same row column, engine box and time line as before; a blue server box at its left hands it files and voice.",
+    "a browser window that holds the same row column, engine box and time line as before; a blue server box at its left hands it the files and the model file.",
   rows: () => {
     // Paragraph 1: the server at the left, the browser window at the right, three arrows between them.
     const server = box("server", HOST, { width: 1.4, height: 3.0 });
@@ -126,7 +126,6 @@ export default defineChapter({
         .moveTo([x + segW / 2, lineY + 0.15]),
     );
     const segs = segX.map((x) => segment(x, x + segW, lineY));
-    const wasm = label("WebAssembly", INK, 17).moveTo([-1.92, lineY + 0.15]);
     const head = m.Line([-1.0, lineY - 0.15], [-1.0, lineY + 0.5]).setStroke(INK, { width: 4 });
     const lottie = label("lottie-web", INK, 20).moveTo([-0.2, lineY + 0.8]);
 
@@ -144,6 +143,17 @@ export default defineChapter({
     const folderName = label("folder", INK, 20).nextTo(folderBlock, m.DOWN, { buff: 0.16 });
     const folderFeed = arrow([-5.0, -0.4], [-2.9, -0.4], GREY);
     const pages = label("GitHub Pages", INK, 18).moveTo([1.8, browser.barY]);
+    // The videos of the repository: three numbered blocks above the folder.
+    const videoBlocks = [1, 2, 3].map((n, i) => {
+      const y = 1.85 - i * 0.55;
+      const frame = m
+        .RoundedRectangle({ width: 1.3, height: 0.42, cornerRadius: 0.06 })
+        .setStroke(GREY, { width: 2.5 })
+        .setFill(FAINT, { opacity: 1 })
+        .moveTo([-5.7, y]);
+      return m.VGroup(frame, label(String(n), INK, 18).moveTo([-5.7, y]));
+    });
+    const videoFeed = arrow([-5.0, 1.3], [-2.9, 1.3], GREY);
 
     // Paragraph 6: the recap. Row column at the left, engine box beside it, time line at the center, two hosts at the right.
     const recap = rowColumn(["paragraph", "say", "show", "say", "show"], { width: 1.4, top: [-5.5, 1.5] });
@@ -172,7 +182,14 @@ export default defineChapter({
         s.play(m.FadeIn(server.group), m.FadeIn(browser.group));
       }),
       say`The server gives the page the files of the folder, tells it when a file changes, and sends it the narrator's model file.`,
-      show`three arrows run from the server to the browser, one after the other: files, changes and model``25%`,
+      show`three arrows run from the server to the browser, one after the other: files, changes and model``25%`((s) => {
+        feeds.forEach((a, i) => {
+          const name = feedNames[i];
+          if (name === undefined) return;
+          s.play(m.GrowArrow(a), m.FadeIn(name));
+          if (i < 2) s.wait();
+        });
+      }),
 
       paragraph`esbuild bundles the projects in the page, and the page runs the same read and render functions on the same engine.`(
         { sources: [BUNDLE, WORKSPACE] },
@@ -240,13 +257,23 @@ export default defineChapter({
       ),
       say`A chapter whose sound and picture did not change is not replaced.`,
 
-      paragraph`the GitHub Pages build is the same app with no server: it plays the videos of this repository in order, and it opens a folder.`(
+      paragraph`the GitHub Pages build is the same app with no server: it lists the videos of this repository in order, plays the one that you choose, and opens a folder.`(
         {
           sources: [PAGES, PAGES_VIDEOS, WEB, "packages/aula-web-pages/src/files.ts"],
         },
       ),
-      say`The GitHub Pages build is the same app with no server. It plays the videos of this repository in order, and it can open a folder of your own.`,
-      show`the server box and its arrows leave; a grey folder block connects to the browser with one arrow, and the title bar of the browser reads GitHub Pages``25%`,
+      say`The GitHub Pages build is the same app with no server. It lists the videos of this repository in order and plays the one that you choose. It can also open a folder of your own.`,
+      show`the server box and its arrows leave; at the left, a column of three small numbered video blocks, 1, 2 and 3, and under it a grey folder block, each connect to the browser with one arrow, and the title bar of the browser reads GitHub Pages``25%`(
+        (s) => {
+          s.play(m.FadeOut(server.frame), ...feeds.map((a) => m.FadeOut(a)), m.FadeOut(saveName));
+          s.play(
+            m.LaggedStart(...videoBlocks.map((v) => m.FadeIn(v)), { lagRatio: 0.3 }),
+            m.FadeIn(folderBlock),
+            m.FadeIn(folderName),
+          );
+          s.play(m.GrowArrow(videoFeed), m.GrowArrow(folderFeed), m.FadeIn(pages));
+        },
+      ),
 
       paragraph`a chapter is text and functions: aula reads the text to narrate, then runs the functions on the word times, with one engine in Node and in the browser.`(
         { sources: ["recap"] },
