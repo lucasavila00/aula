@@ -13,6 +13,7 @@
 
 mod chapter;
 mod convert;
+mod lexicon;
 mod mobject;
 mod text;
 mod tts;
@@ -947,6 +948,9 @@ impl Guest for Component {
         aula_engine::chapter::FPS
     }
     fn phonemize(text: String) -> Result<String, Diagnostic> {
+        text::phonemize(&crate::lexicon::apply(&text))
+    }
+    fn misaki(text: String) -> Result<String, Diagnostic> {
         text::phonemize(&text)
     }
 }
