@@ -315,4 +315,26 @@ mod tests {
             ]
         );
     }
+
+    #[test]
+    fn a_title_with_a_pronounce_word_shows_the_written_word_and_ends_with_a_stop() {
+        let chapters = script("The GB story", "The [GB](/ɡɹˈAt bɹˈɪtᵊn/) story", &[]);
+        let title = &chapters[0][0];
+        assert_eq!(title.text, "The GB story.");
+        assert_eq!(title.spoken, "The [GB](/ɡɹˈAt bɹˈɪtᵊn/) story.");
+        // The word time of the pronounce word is on its written word.
+        let said: Vec<SpokenWord> = aula_engine::words(&title.spoken)
+            .into_iter()
+            .enumerate()
+            .map(|(i, (char, w))| SpokenWord { text: w.into(), char, start: i as f64 })
+            .collect();
+        let n = narration(
+            std::slice::from_ref(title),
+            &[Spoken { samples: 3000, words: said }],
+            1000.0,
+        );
+        let words: Vec<(&str, i64)> =
+            n.cues[0].words.iter().map(|w| (w.text.as_str(), w.start_frame)).collect();
+        assert_eq!(words, [("The", 800), ("GB", 1800), ("story.", 2800)]);
+    }
 }

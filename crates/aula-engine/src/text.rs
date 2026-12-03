@@ -304,6 +304,29 @@ mod tests {
     }
 
     #[test]
+    fn say_texts_keep_the_written_word_and_speak_the_reading() {
+        let parts = [
+            SayPart::Text("Why ".into()),
+            SayPart::Pronounce { written: "lead".into(), phonemes: "lˈɛd".into() },
+            SayPart::Text(" pipes failed".into()),
+        ];
+        let t = say_texts(&parts);
+        assert_eq!(t.text, "Why lead pipes failed");
+        assert_eq!(t.spoken, "Why [lead](/lˈɛd/) pipes failed");
+        assert!(t.problems.is_empty());
+        // Two words, and a symbol that is not in the token table.
+        let bad = [SayPart::Pronounce { written: "lead pipes".into(), phonemes: "l/d".into() }];
+        let problems: Vec<String> = say_texts(&bad).problems.into_iter().map(|p| p.0).collect();
+        assert_eq!(
+            problems,
+            [
+                "pronounce: the written part must be one word: \"lead pipes\"",
+                "pronounce: the reading of \"lead pipes\" has symbols that are not in Kokoro's token table: \"/\"",
+            ]
+        );
+    }
+
+    #[test]
     fn the_spoken_text_joins_the_spoken_says() {
         let p = ParagraphText {
             says: vec![
