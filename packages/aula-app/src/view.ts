@@ -1,6 +1,6 @@
 // The page: the list of videos (each one time, numbered, under the heading of its section, the
 // chosen one highlighted), the player's controls and pictures (lottie-web's light SVG build), the
-// "Next" button at the end of a video, the chapters, the status line and errors. markup.ts holds
+// "Next" button at the end of a video, the chapters and errors. markup.ts holds
 // the markup.
 
 import lottie, { type AnimationItem } from "lottie-web/build/player/lottie_light";
@@ -31,7 +31,6 @@ export class Page implements View {
   readonly alert: HTMLElement;
   readonly notes: HTMLElement;
   readonly chapterList: HTMLElement;
-  readonly statusbar: HTMLElement;
   readonly nextButton: HTMLButtonElement;
   /** Each loaded chapter's picture, by index. */
   private pictures = new Map<number, { element: HTMLElement; animation: AnimationItem }>();
@@ -62,7 +61,6 @@ export class Page implements View {
     this.alert = find(this.main, ".error", HTMLElement);
     this.notes = find(this.main, ".warnings", HTMLElement);
     this.chapterList = find(this.main, ".chapters", HTMLElement);
-    this.statusbar = find(document, ".statusbar", HTMLElement);
     this.nextButton = find(this.box, ".next", HTMLButtonElement);
     this.nextButton.addEventListener("click", () => {
       const name = this.nextButton.dataset["name"];
@@ -118,7 +116,6 @@ export class Page implements View {
   chapters(chapters: readonly TimelineChapter[], duration: number): void {
     const items = chapters.map((chapter) => {
       const button = this.document.createElement("button");
-      button.classList.toggle("pending", !chapter.complete);
       const at = this.document.createElement("span");
       at.className = "at";
       at.textContent = clock(chapter.start);
@@ -137,11 +134,6 @@ export class Page implements View {
       return mark;
     });
     this.ticks.replaceChildren(...marks);
-  }
-
-  status(text: string): void {
-    this.statusbar.textContent = text;
-    this.statusbar.hidden = text === "";
   }
 
   /** Shows `message`, and the text of each diagnostic under it. */
@@ -180,7 +172,7 @@ export class Page implements View {
   render(moment: Moment): void {
     this.seekBar.max = String(moment.duration);
     if (!this.dragging) this.seekBar.value = String(moment.now);
-    this.seekBar.style.background = bar(moment.now, moment.duration, moment.ready);
+    this.seekBar.style.background = bar(moment.now, moment.duration);
     this.time.textContent = `${clock(moment.now)} / ${clock(moment.duration)}`;
     this.main.dataset["playback"] = moment.playback;
     this.nextButton.hidden = moment.playback !== "ended" || this.nextButton.dataset["name"] === undefined;

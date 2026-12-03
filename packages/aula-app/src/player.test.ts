@@ -41,15 +41,12 @@ function setup() {
     const chapters = lengths.map((length, index) => {
       const start = at;
       at += length;
-      return { title: `S${String(index)}`, start, complete: (parts[index] ?? null) !== null };
+      return { title: `S${String(index)}`, start };
     });
-    const ready: [number, number][] = [];
     return {
       building,
       timeline: chapters,
       duration: at,
-      ready,
-      status: "",
       errors: [],
       warnings: [],
       chapters: lengths.map((_, index) => chapterOf(index, parts[index] ?? null)),
@@ -130,7 +127,6 @@ function setup() {
     },
     clear: () => undefined,
     chapters: () => undefined,
-    status: () => undefined,
     fail: (message, diagnostics) => {
       if (diagnostics === undefined) throw new Error(message);
       errors.push(...diagnostics.map((d) => d.message));
@@ -221,15 +217,6 @@ describe("the player", () => {
     expect(player.tick()).toMatchObject({ now: 4, playback: "playing" });
   });
 
-  test("a build that stops with 0.5 s ahead plays it", () => {
-    const { player, publish, timeline, started } = setup();
-    player.choose("a");
-    publish(timeline([0.5, 10], [done(0.5), null]));
-    expect(started).toEqual([]);
-    publish({ ...timeline([0.5, 10], [done(0.5), null], false), errors: [failure("the narrator failed")] });
-    expect(started).toEqual([[0.1, 0]]);
-  });
-
   test("a seek starts again when 1 s is ready after the seek point", () => {
     const { player, publish, timeline, seeks, started, last } = setup();
     player.choose("a");
@@ -296,7 +283,7 @@ describe("the player", () => {
     player.choose("a");
     publish(timeline([2, 2], [done(2), done(1)]));
     expect(started).toHaveLength(2);
-    publish({ ...timeline([2, 2], [done(2), done(1)]), status: "Narrating chapter 2 of 2…" });
+    publish(timeline([2, 2], [done(2), done(1)], false));
     expect(loads).toEqual([0, 1]);
     expect(started).toHaveLength(2);
   });

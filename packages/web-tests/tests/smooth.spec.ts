@@ -52,7 +52,6 @@ test("no long task on the main thread while a video plays, its cues arrive and i
           },
         );
         port.start();
-        port.postMessage({ kind: "download", step: "" });
       }
       terminate(): void {
         // Nothing to stop.

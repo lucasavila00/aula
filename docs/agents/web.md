@@ -33,7 +33,8 @@ One click builds and plays the video in the page:
 - The build (the bundle, the engine and the narration) runs in a worker, not on the page's thread. So the picture and the sound do not stop at a new cue or at a change of chapter. No sound starts or stops at full level, so the sound has no clicks. Refer to [The web app](./development.md#the-web-app).
 - When all the cues of a chapter are narrated, the page draws the chapter and adds it to the video. It adds each chapter one time, when it is complete.
 - When a move is longer than its `say`, the page puts the narration wait into the audio as silence, as `aula export` does. Under the player, the page shows the timing warnings of the drawn chapters: each move that the narration waits for 1 second or more, and each play that runs 3 times the run time of its animations or more. Refer to [Chapters](./chapters.md#how-long-a-move-takes).
-- It plays the whole video as one timeline. Playback starts, and starts again after a seek, when 1 second is ready after the position, when the rest of the video is ready, or when the build stops. After that, it does not wait: the narrator is much faster than playback (a 21-second paragraph takes about 1.5 seconds after the narrator loads).
+- It plays the whole video as one timeline. Playback starts, and starts again after a seek, when 1 second after the position is ready (or the rest of the video, when less than 1 second is left). After that, it does not wait: the narrator is much faster than playback (a 21-second paragraph takes about 1.5 seconds after the narrator loads).
+- The page shows no buffering: the seek bar shows only the played part, and all chapters look the same.
 - If the narration is late (this is not expected), playback stops at the end of the chapters that are ready, with no special display, and starts again when the next chapter is ready.
 - A seek into a chapter that is not built makes the page build that chapter next, from its first cue. The page can change the chapter between two cues.
 - When you choose another video, the build of the video before it stops after its current cue.
@@ -83,12 +84,7 @@ The page has one narrator: [aula-voice](https://github.com/lucasavila00/aula-voi
 In both builds, aula's engine runs the weight file, and misaki in the engine gives the phonemes.
 
 - The narrator starts to load when the page opens: its worker starts, and its download runs while the page loads and builds the project, not after the click on a video.
-- The status line under the player shows the step of the build. While the page narrates, it shows the cue that it speaks. On first use, while the weight file downloads, it shows the download in place of the cue:
-
-  | While | Status line |
-  | --- | --- |
-  | The weight file downloads (the megabytes received and the total) | Narrating chapter 1 of 9: downloading the narrator, 12 of 34 MB |
-  | The narrator speaks a cue | Narrating chapter 1 of 9: cue 3 of 14 |
+- The page shows no progress of the build or of the loads: they are fast, so a status line only flashes. The workers write the load times to the browser console: `aula: narrator model loaded in 1.2 s`, `aula: esbuild loaded in 0.3 s`. A real failure still shows the error.
 
 - The page keeps no speech. After an edit, the build narrates every chapter again, and replaces only the chapters that changed. It starts at the chapter that the player is in, then goes to the end, then makes the chapters before it. So the chapter that you watch is ready first. A seek is not necessary: the page gives the position of the player to the build with each edit.
 

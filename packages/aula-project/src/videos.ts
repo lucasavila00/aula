@@ -74,20 +74,10 @@ class Build {
   /** The chapter that a pass starts at: the chapter of the last seek, or of the player's position
    * at the last edit. */
   from = 0;
-  /** The step of the build: what it does to which chapter, and the cue (from 0, of `of`) that the
-   * narrator speaks. */
-  doing: { what: "Narrating" | "Drawing"; index: number; cue?: { at: number; of: number } } | null = null;
   running = true;
   errors: Diagnostic[] = [];
   /** The player that watches this build, if any. */
   watcher: BuildWatcher | null = null;
-  /** The step of the model's download now, or "". */
-  private readonly download: () => string;
-
-  constructor(download: () => string) {
-    this.download = download;
-  }
-
   next(): number | null {
     const order = [...this.files.keys()].map((i) => (i + this.from) % this.files.length);
     return order.find((i) => this.pending[i] === true) ?? null;
@@ -121,43 +111,18 @@ class Build {
 
   state(): BuildState {
     const starts = this.starts();
-    const timeline: TimelineChapter[] = this.files.map((file, i) => ({
+    const timeline: TimelineChapter[] = this.files.map((_, i) => ({
       title: this.titles[i] ?? "",
       start: starts[i] ?? 0,
-      complete: file !== undefined,
     }));
-    const ready: [number, number][] = [];
-    timeline.forEach((chapter, i) => {
-      if (!chapter.complete) return;
-      const end = chapter.start + this.duration(i);
-      const last = ready.at(-1);
-      if (last && timeline[i - 1]?.complete === true) last[1] = end;
-      else ready.push([chapter.start, end]);
-    });
-    const status = this.running ? this.status() : "";
     return {
       building: this.running,
       timeline,
       duration: this.files.reduce((sum, _, i) => sum + this.duration(i), 0),
-      ready,
-      status,
       errors: this.errors,
       warnings: this.warnings.flat(),
       chapters: [...this.files],
     };
-  }
-
-  /** The status line: the build's step, with the model's download or the cue inside it
-   * ("Narrating chapter 1 of 9: downloading the narrator, 12 of 34 MB", "Narrating chapter 1 of 9:
-   * cue 3 of 14"). */
-  status(): string {
-    const doing = this.doing;
-    if (!doing) return "Loading the video…";
-    const step = `${doing.what} chapter ${String(doing.index + 1)} of ${String(this.files.length)}`;
-    if (doing.what !== "Narrating") return `${step}…`;
-    const download = this.download();
-    if (download !== "") return `${step}: ${download}`;
-    return doing.cue ? `${step}: cue ${String(doing.cue.at + 1)} of ${String(doing.cue.of)}` : `${step}…`;
   }
 
   /** Publishes the files of chapter `index` drawn against `narrated`, by the rules at the top of
@@ -189,11 +154,6 @@ export function localVideos(capabilities: BuildCapabilities): {
   const builds = new Map<string, Build>();
   /** True after `stop`: no build runs again. */
   let stopped = false;
-  let download = "";
-  capabilities.voice.onDownload((step) => {
-    download = step;
-    for (const build of builds.values()) if (build.running) build.changed();
-  });
 
   /** One pass over the chapters still to make. A Left has the diagnostics of the workspace's code
    * that stopped it: the player shows them until an edit. Other errors go up to the app's
@@ -221,21 +181,15 @@ export function localVideos(capabilities: BuildCapabilities): {
     for (let index = build.next(); index !== null && !build.stale && !build.halted; index = build.next()) {
       const cues = script[index];
       if (cues === undefined) throw new Error(`the script has no chapter ${String(index)}`);
-      build.doing = { what: "Narrating", index };
-      build.changed();
       const speeches: Speech[] = [];
       while (speeches.length < cues.length) {
         // Between two cues: an edit, another video or a seek into another chapter comes first.
         if (build.stale || build.halted || build.next() !== index) break;
         const cue = cues[speeches.length];
         if (cue === undefined) break;
-        build.doing = { what: "Narrating", index, cue: { at: speeches.length, of: cues.length } };
-        build.changed();
         speeches.push(await capabilities.voice.speak(cue.words, cue.speed));
       }
       if (speeches.length < cues.length) continue;
-      build.doing = { what: "Drawing", index };
-      build.changed();
       const narrated = joinChapter(cues, speeches);
       const drawing = project.render(index, narrated.narration);
       if (drawing._tag === "Left") return drawing;
@@ -254,12 +208,10 @@ export function localVideos(capabilities: BuildCapabilities): {
         build.stale = false;
         const passed = await pass(name, build);
         build.errors = passed._tag === "Left" ? passed.left : [];
-        build.doing = null;
         if (!build.stale || build.halted) break;
       }
     } finally {
       // Also after an error that goes up: an edit starts the build again.
-      build.doing = null;
       build.running = false;
       build.changed();
     }
@@ -303,7 +255,7 @@ export function localVideos(capabilities: BuildCapabilities): {
         }
         let build = builds.get(name);
         if (build?.running !== true) {
-          build = new Build(() => download);
+          build = new Build();
           builds.set(name, build);
           void run(name, build);
         }

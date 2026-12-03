@@ -58,7 +58,6 @@ test("the sound has no step when it starts, stops and jumps to another chapter",
           },
         );
         port.start();
-        port.postMessage({ kind: "download", step: "" });
       }
       terminate(): void {
         // Nothing to stop.

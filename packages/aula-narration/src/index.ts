@@ -4,7 +4,6 @@
 export * from "./align.ts";
 export * from "./aula-voice.ts";
 export * from "./avw.ts";
-export * from "./download.ts";
 export * from "./phonemize.ts";
 export * from "./script.ts";
 export * from "./tokens.ts";
