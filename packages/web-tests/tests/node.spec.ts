@@ -33,8 +33,8 @@ let weightRequests = 0;
 const weightsHeld = Promise.withResolvers<void>();
 
 /** An init script: the real narrator worker (Vite's assets/aula-voice-worker-<hash>.js) gets a
- * relay in place of the port to the build worker. The relay keeps the words of each request in
- * `window.spokenTexts` and passes every message on. Playwright serializes the function into the
+ * relay in place of the port to the build worker. The relay keeps the words of each speech request
+ * (not of a clock) in `window.spokenTexts` and passes every message on. Playwright serializes the function into the
  * page: it uses nothing from this module. */
 function recordSpeech(): void {
   window.spokenTexts = [];
@@ -47,13 +47,14 @@ function recordSpeech(): void {
         Object.defineProperty(worker, "postMessage", {
           value: ({ port: build }: { port: MessagePort }) => {
             const relay = new MessageChannel();
-            build.addEventListener("message", (event: MessageEvent<{ words: string[] }>) => {
-              window.spokenTexts.push(event.data.words.join(" "));
+            build.addEventListener("message", (event: MessageEvent<{ kind: string; words: string[] }>) => {
+              if (event.data.kind === "speak") window.spokenTexts.push(event.data.words.join(" "));
               relay.port1.postMessage(event.data);
             });
-            relay.port1.addEventListener("message", (event: MessageEvent<{ samples?: Float32Array }>) => {
+            relay.port1.addEventListener("message", (event: MessageEvent<{ samples?: Float32Array | number }>) => {
+              // A speech has its samples (transferred); a clock has their number.
               const { samples } = event.data;
-              build.postMessage(event.data, samples ? [samples.buffer] : []);
+              build.postMessage(event.data, samples instanceof Float32Array ? [samples.buffer] : []);
             });
             build.start();
             relay.port1.start();
@@ -216,10 +217,10 @@ test("an edit: the page builds the changed chapter again and shows it without a 
   try {
     await expect(chapters().nth(1)).toContainText("edited", { timeout: 60_000 });
     await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
-    // The build keeps no speech: every chapter is narrated again, the title card too.
+    // The build keeps the speech of the cues: only the changed heading is spoken again.
     const again = await spoken();
     expect(again.some((text) => text.includes("A bank in two columns, edited"))).toBe(true);
-    expect(again.some((text) => text.startsWith(title))).toBe(true);
+    expect(again.some((text) => text.startsWith(title))).toBe(false);
     // One picture per chapter: the old picture of chapter 1 is gone.
     await expect(page.locator(".stage > div")).toHaveCount(pictures);
     await expect(page.locator("body")).toHaveAttribute("data-mark", "same page");
@@ -231,7 +232,7 @@ test("an edit: the page builds the changed chapter again and shows it without a 
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
 });
 
-test("an edit of the kit: the chapter is narrated again and gets the new picture", async () => {
+test("an edit of the kit: the chapter gets the new picture, and the narrator speaks nothing", async () => {
   await page.evaluate("document.querySelector('.stage > div[data-index=\"1\"]').dataset.old = 'yes'");
   const pictures = await page.locator(".stage > div").count();
   await spoken();
@@ -240,7 +241,7 @@ test("an edit of the kit: the chapter is narrated again and gets the new picture
     await expect(page.locator(".stage > div[data-old]")).toHaveCount(0, { timeout: 60_000 });
     await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
     await expect(page.locator(".stage > div")).toHaveCount(pictures);
-    expect(await spoken()).not.toEqual([]);
+    expect(await spoken()).toEqual([]);
     await expect(page.locator("body")).toHaveAttribute("data-mark", "same page");
   } finally {
     await writeFile(PALETTE, source);

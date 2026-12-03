@@ -2,6 +2,8 @@
 // narrator worker and posts it one message: a port to the build worker (src/build/). Then the
 // build worker and the narrator worker talk on that port, not through the page.
 
+import type { Timing } from "@beff/aula-narration";
+
 import type { Speech } from "../capabilities.ts";
 
 /** Page to narrator worker, its one message: the port to the build worker. */
@@ -9,17 +11,20 @@ export interface NarratorStart {
   port: MessagePort;
 }
 
-/** Build worker to narrator worker, on the port: speak `words` (the words of a cue) at `speed`. */
+/** Build worker to narrator worker, on the port: speak `words` (the words of a cue) at `speed`,
+ * or give their clock with no audio (`time`). */
 export interface SpeakRequest {
   id: number;
+  kind: "speak" | "time";
   words: readonly string[];
   speed: number;
 }
 
-/** Narrator worker to build worker, on the port: the answer to request `id`, or an error that no
- * code of the worker handled (the app stops with it). */
+/** Narrator worker to build worker, on the port: the answer to request `id` (a speech or a
+ * clock), or an error that no code of the worker handled (the app stops with it). */
 export type WorkerMessage =
   | ({ kind: "speech"; id: number } & Speech)
+  | ({ kind: "timing"; id: number } & Timing)
   | { kind: "error"; message: string; stack: string };
 
 /** The message of `reason`: a rejection that no code of the worker handled. */

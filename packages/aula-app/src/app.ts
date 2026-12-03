@@ -10,8 +10,9 @@
 // projects each time the set of files changes, and the build keeps that load until an edit.
 //
 // The page's thread keeps only the DOM, lottie-web's drawing and the scheduling of the sound: the
-// build worker bundles, draws the chapters with the engine, asks the narrator worker for each
-// cue, joins the audio, and gives the finished chapters to the page (src/build/).
+// build worker bundles, asks the narrator worker for the clock of each cue, draws the chapters on
+// it with the engine, asks for the speech of each cue, and gives each drawing and each cue sound
+// to the page (src/build/).
 
 import { Capabilities } from "@beff/diy";
 

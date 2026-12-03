@@ -2,6 +2,11 @@
 // title card, or a chapter's heading and paragraphs). Each cue is spoken alone. The engine's
 // `chapterNarration` places each speech after the lead-in of its cue and before its pause; this
 // module only copies the samples to the places that it gives.
+//
+// `aula export` joins the speeches of a chapter (`joinChapter`) and puts the waits of its drawing
+// into the samples (`withWaits`). The web app draws a chapter on the clock of its cues
+// (`timeChapter`) and plays each cue alone: `placeCues` gives the place of each cue sound on the
+// clock of the picture, and `cueSamples` its samples. Both give the same samples.
 
 import { chapterNarration, type Narration, type NarrationWait, type ScriptCue } from "@beff/aula/text";
 
@@ -58,6 +63,45 @@ export function withWaits(
   }
   out.set(samples.subarray(from), to);
   return out;
+}
+
+/** The place of one cue's sound in its chapter, on the clock of the picture (after the waits of
+ * the drawing). */
+export interface CuePlace {
+  /** The sample of the chapter where its sound starts. */
+  at: number;
+  /** The samples of its sound: its speech, with the waits inside it. */
+  length: number;
+  /** The waits inside its speech, with `sample` from the start of the speech. */
+  waits: NarrationWait[];
+}
+
+/** The place of each cue of `narration` in the chapter with the waits `waits` of its drawing
+ * (`ChapterRun.waits`). A wait at the first sample of a speech is before the cue, and a wait at
+ * its end is after it. Each cue sound (`cueSamples`) at its `at`, in silence of the length of the
+ * chapter, gives the samples of `withWaits(joinChapter(…).samples, waits)`. */
+export function placeCues(narration: Narration, waits: readonly NarrationWait[]): CuePlace[] {
+  const sorted = waits.toSorted((a, b) => a.sample - b.sample);
+  return narration.cues.map((cue) => {
+    const start = cue.speechStartFrame;
+    const end = cue.endFrame;
+    const before = sorted.filter((w) => w.sample <= start).reduce((sum, w) => sum + w.samples, 0);
+    const inside = sorted
+      .filter((w) => w.sample > start && w.sample < end)
+      .map((w) => ({ sample: w.sample - start, samples: w.samples }));
+    const length = end - start + inside.reduce((sum, w) => sum + w.samples, 0);
+    return { at: start + before, length, waits: inside };
+  });
+}
+
+/** The sound of a cue at `place` (`placeCues`): a copy of the samples of its speech, with silence
+ * for each wait inside it. */
+export function cueSamples(speech: Speech, place: CuePlace): Float32Array<ArrayBuffer> {
+  const length = speech.samples.length + place.waits.reduce((sum, w) => sum + w.samples, 0);
+  if (length !== place.length) {
+    throw new Error(`a speech of ${String(length)} samples with its waits, at a place of ${String(place.length)}`);
+  }
+  return withWaits(new Float32Array(speech.samples), place.waits);
 }
 
 /** The narration of a chapter's `cues` on the clock of `timings` (`timings[i]` times
