@@ -1,47 +1,333 @@
-//! aula's pronunciation lexicon: the words that misaki reads badly, and the dot in a file name.
+//! aula's pronunciation lexicon: the words and the symbols that misaki reads badly.
 //!
 //! It changes the text before misaki's G2P reads it (`text::phonemize`), so the CLI, `aula web`
 //! and the browser use the same lexicon. misaki's data does not change, so the parity tests of
-//! aula-g2p stay as they are.
+//! aula-g2p stay as they are. Issue #438 started it, and issue #460 measured the words of the
+//! videos and of a course to find more.
 //!
-//! - A word of [`WORDS`] becomes misaki's inline form `[word](/phonemes/)`. The match is the whole
-//!   word, with any case: `ONNX`, `onnx` and `Onnx` are the same entry.
-//! - A file name (`join.onnx`, `package.json`, `Node.js`) is said with "dot" between its parts.
-//!   Each part can be a word of the table. A dot at the end of a word ends a sentence, and it
-//!   stays.
+//! - A word of [`WORDS`] (any case) or of [`CASED`] (this case only) becomes misaki's inline
+//!   form `[word](/phonemes/)`. The match is the whole word. A plural of a word that ends in a
+//!   capital letter (`IDEs`) gets the phonemes of the word and `s`.
+//! - A file name (`join.onnx`, `package.json`, `Node.js`) is said with "dot" between its parts,
+//!   and an extension (`.ts`) with "dot" before it. Each part can be a word of the table. A dot
+//!   at the end of a word ends a sentence, and it stays.
+//! - A symbol alone ([`SYMBOLS`]: `≤`, `=>`, `#`, `∑`) is said as words.
+//! - A unit after a number ([`UNITS`]: `50 ms`, `8GB`, `25°C`) is said as words, and most units
+//!   alone too (`in ms`).
+//! - Some forms of numbers and maths are said as words: a power (`x²`, `10⁻³`), a function
+//!   (`f(x)`, `f'(x)`), a factorial (`n!`), a fraction (`3/4`), a time (`9:30am`), a date
+//!   (`2026-12-02`), a size (`1920x1080`), an amount (`$1.5M`) and a number that ends in `.0`.
 //!
 //! A text that the lexicon changes has one space between its words (misaki puts an inline form
 //! on the wrong word after a new line, a tab or two spaces), and round brackets in place of
 //! square ones (misaki's inline form would take them).
 //!
 //! A word keeps its place in the word timings: the narrator reads each word of a cue alone with
-//! the same phonemizer (`timesOfWords`), so the lexicon gives it the same phonemes there.
+//! the same phonemizer (`timesOfWords`), so the lexicon gives it the same phonemes there. Only a
+//! unit after a number depends on the word before it: `1 ms` is "millisecond", and `ms` alone
+//! is "milliseconds". A unit that is said as words only after a number (`2 s`, `5 min`) has
+//! misaki's reading alone, and the alignment of the word timings gives it the sounds of its
+//! words.
 
-/// Each word, in lower case, and its phonemes. The phonemes use misaki's symbols (`A` = eɪ,
-/// `I` = aɪ, `Q` = əʊ), and each symbol is in Kokoro's token table. The standard is British
-/// English, as a teacher says the word in a lesson. Issue #438 has the source of each entry.
+/// Each word, in lower case, and its phonemes. The match has any case. The phonemes use misaki's
+/// symbols (`A` = eɪ, `I` = aɪ, `Q` = əʊ, `W` = aʊ, `Y` = ɔɪ), and each symbol is in Kokoro's
+/// token table. The standard is British English, as a teacher says the word in a lesson. Issues
+/// #438 and #460 have the source of each entry.
 const WORDS: &[(&str, &str)] = &[
+    // "arc cos", "arc sine", "arc tan", not "arcoz", "arksin", "arktan".
+    ("arccos", "ˈɑːk kˈɒz"),
+    ("arcsin", "ˈɑːk sˈIn"),
+    ("arctan", "ˈɑːk tˈan"),
+    // "arg max", "arg min", not "ogmax".
+    ("argmax", "ˈɑːɡ mˈaks"),
+    ("argmin", "ˈɑːɡ mˈɪn"),
+    // "ber-NOO-lee", not "ber-NOO-ee".
+    ("bernoulli", "bəːnˈuːli"),
+    // "bind gen" (wasm-bindgen), not "bin-jen".
+    ("bindgen", "bˈInd ʤˈɛn"),
+    // "KOH-shee", not "KAW-chee".
+    ("cauchy", "kˈQʃi"),
+    // "change log", not "C H A N G E L O G".
+    ("changelog", "ʧˈAnʤ lˈɒɡ"),
+    // "koz", the maths function, not "koss".
+    ("cos", "kˈɒz"),
+    // "cosec", not "C S C".
+    ("csc", "kˈQsɛk"),
     // "cooda", not "C U D A".
     ("cuda", "kˈuːdə"),
+    // "DEE-no", not "di-NO".
+    ("deno", "dˈiːnQ"),
+    // "docker file", not "docafile".
+    ("dockerfile", "dˈɒkə fˈIl"),
+    // "EE-num", not "i-NUM".
+    ("enum", "ˈiːnəm"),
     // "E S build", not "esbild".
     ("esbuild", "ˌiːˌɛs bˈɪld"),
+    // "E S lint", not "eez lint".
+    ("eslint", "ˌiːˈɛs lˈɪnt"),
+    // "gigaflops", not "G F L O P S".
+    ("gflops", "ɡˈɪɡəflɒps"),
+    // "GOO-id", not "gid".
+    ("guid", "ɡˈuːɪd"),
+    // "hertz", not "H Z".
+    ("hz", "hˈɜːts"),
+    // "I D E", not "eyed".
+    ("ide", "ˌIdˌiːˈiː"),
+    // "I triple E", not "I E E E".
+    ("ieee", "ˌI tɹˈɪpᵊl ˈiː"),
+    // "I O", not "Iowa".
+    ("io", "ˌIˈQ"),
+    // "I P V four", not "ipv four".
+    ("ipv4", "ˌIpˌiːvˈiː fˈɔː"),
+    ("ipv6", "ˌIpˌiːvˈiː sˈɪks"),
+    // "I size", not "is-ize".
+    ("isize", "ˈI sˈIz"),
     // "jason", not "J S O N".
     ("json", "ʤˈAsᵊn"),
+    // "jason L", not "J S O N L".
+    ("jsonl", "ʤˈAsᵊn ˈɛl"),
+    // "jupiter", not "jup-eye-ter".
+    ("jupyter", "ʤˈuːpɪtə"),
+    // "kah-tek", not "kah tee ex".
+    ("katex", "kˈatɛk"),
     // "kilohertz", not "K H Z".
     ("khz", "kˈɪlQhəːts"),
     // "KO-ko-ro", not "ko-KO-ro".
     ("kokoro", "kˈQkəɹQ"),
+    // "cube control", not "cubectal".
+    ("kubectl", "kjˈuːb kəntɹˈQl"),
+    // "la-GRAHNZH", not "LAG-range".
+    ("lagrange", "ləɡɹˈɑːnʒ"),
+    // "la-PLAHSS", not "LAP-lace".
+    ("laplace", "ləplˈɑːs"),
+    // "LIBE-nits", not "LAYB-niz".
+    ("leibniz", "lˈIbnɪts"),
+    // "make file", not "makeful".
+    ("makefile", "mˈAk fˈIl"),
+    // "mat lab", not "M A T L A B".
+    ("matlab", "mˈat lˌab"),
+    // "mat plot lib", not "mapletlib".
+    ("matplotlib", "mˈat plˈɒt lˈɪb"),
+    // "mute" (Rust), not "moot".
+    ("mut", "mjˈuːt"),
+    // "my pie", not "my pee".
+    ("mypy", "mˈI pˈI"),
+    // "NER-ta", not "no there".
+    ("noether", "nˈɜːtə"),
     // "onyx", not "O N N X" or "ongks".
     ("onnx", "ˈɒnɪks"),
+    // "ox format", as rustfmt.
+    ("oxfmt", "ˈɒks fˈɔːmat"),
+    // "pip X", not "pips".
+    ("pipx", "pˈɪp ˈɛks"),
+    // "PWAH-son", not "poison".
+    ("poisson", "pwˈɑːsɒn"),
+    // "print line", not "println".
+    ("println", "pɹˈɪnt lˈIn"),
+    // "pie test", not "pitest".
+    ("pytest", "pˈI tˈɛst"),
+    // "cute", not "Q T".
+    ("qt", "kjˈuːt"),
+    // "ra-MAH-nu-jan".
+    ("ramanujan", "ɹəmˈɑːnʊʤən"),
+    // "read me", not "R E A D M E".
+    ("readme", "ɹˈiːd mˌiː"),
+    // "REDD-iss", not "ridd-ies".
+    ("redis", "ɹˈɛdɪs"),
+    // "RAY-loo", not "R E L U".
+    ("relu", "ɹˈAluː"),
     // "rust C", not "rustk".
     ("rustc", "ɹˈʌst sˈiː"),
+    // "rust format", not "rustfmt".
+    ("rustfmt", "ɹˈʌst fˈɔːmat"),
+    // "SKAH-la", not "scalar".
+    ("scala", "skˈɑːlə"),
+    // "SER-dee", not "serd".
+    ("serde", "sˈɜːdi"),
+    // "SPAY-see", not "spa sigh".
+    ("spacy", "spˈA sˌiː"),
+    // "signum", not "S G N".
+    ("sgn", "sˈɪɡnəm"),
+    // "SIM-dee", not "S I M D".
+    ("simd", "sˈɪmdiː"),
+    // "sine", the maths function, not "sin".
+    ("sin", "sˈIn"),
+    // "shine", not "sin".
+    ("sinh", "ʃˈIn"),
+    // "spear" (SPIR-V), not "S P I R".
+    ("spir", "spˈɪə"),
+    // "square root", not "S Q R T".
+    ("sqrt", "skwˈɛː ɹˈuːt"),
+    // "standard error", "standard in", "standard out", not "S T D err".
+    ("stderr", "stˈandəd ˈɛɹə"),
+    ("stdin", "stˈandəd ˈɪn"),
+    ("stdout", "stˈandəd ˈWt"),
+    // "than", not "tan".
+    ("tanh", "θˈan"),
+    // "teraflops", not "T F L O P S".
+    ("tflops", "tˈɛɹəflɒps"),
+    // "to do", not "T O D O".
+    ("todo", "tˈuː dˈuː"),
+    // "TOM-el", not "T O M L".
+    ("toml", "tˈɒmᵊl"),
+    // "T S config", not "tee-skonfig".
+    ("tsconfig", "tˌiːˈɛs kˈɒnfɪɡ"),
+    // "unit test", not "unitist".
+    ("unittest", "jˈuːnɪt tˈɛst"),
+    // "U size", not "use-ize".
+    ("usize", "jˈuː sˈIz"),
+    // "V env", not "venv".
+    ("venv", "vˈiː ˈɛnv"),
+    // "ver-SELL", not "versatile".
+    ("vercel", "vəːsˈɛl"),
+    // "virtual env".
+    ("virtualenv", "vˈɜːʧʊəl ˈɛnv"),
+    // "veet", not "vite".
+    ("vite", "vˈiːt"),
+    // "VEE-test", not "VYE-test".
+    ("vitest", "vˈiːtɛst"),
+    // "wazzy", not "W A S I".
+    ("wasi", "wˈɒzi"),
     // "wazzum", not "W A S M".
     ("wasm", "wˈɒzəm"),
+    // "wave", not "W A V".
+    ("wav", "wˈAv"),
+    // "YAM-el", not "W Y A M L" or "IM-el".
+    ("yaml", "jˈamᵊl"),
+    ("yml", "jˈamᵊl"),
 ];
 
-/// The phonemes of a word of the table, with any case.
+/// The words that match only in this case: in another case they are other words (`Mr`, `cap`,
+/// `nan`, `os`).
+const CASED: &[(&str, &str)] = &[
+    // "A S P" (ASP.NET), not "asp".
+    ("ASP", "ˌAˌɛspˈiː"),
+    // "A W S", not "awes".
+    ("AWS", "ˌAdˌʌbᵊljuːˈɛs"),
+    // "burt", not "B E R T".
+    ("BERT", "bˈɜːt"),
+    // "cap" (the CAP theorem), not "C A P".
+    ("CAP", "kˈap"),
+    // "fin-ma", not "F I N M A".
+    ("FINMA", "fˈɪnmə"),
+    // "jacks", not "J A X".
+    ("JAX", "ʤˈaks"),
+    // "M R" (a merge request), not "mister".
+    ("MR", "ˌɛmˈɑː"),
+    // "nan", not "N A N".
+    ("NaN", "nˈan"),
+    // "O S", not "oss".
+    ("OS", "ˌQˈɛs"),
+    // "quick", not "Q U I C".
+    ("QUIC", "kwˈɪk"),
+    // "tek", not "T E X".
+    ("TeX", "tˈɛk"),
+];
+
+/// A symbol alone, between spaces, and its words. A symbol in a word (`a<b`) does not change.
+const SYMBOLS: &[(&str, &str)] = &[
+    ("!=", "not equal to"),
+    ("!==", "not equal to"),
+    ("#", "hash"),
+    ("$", "dollar"),
+    ("&&", "and"),
+    ("*", "times"),
+    ("++", "plus plus"),
+    ("->", "arrow"),
+    ("<", "less than"),
+    ("=>", "arrow"),
+    (">", "greater than"),
+    ("@", "at"),
+    ("C#", "C sharp"),
+    ("F#", "F sharp"),
+    ("||", "or"),
+    ("~", "tilde"),
+    ("£", "pound"),
+    ("¥", "yen"),
+    ("¬", "not"),
+    ("°C", "degrees Celsius"),
+    ("°F", "degrees Fahrenheit"),
+    ("·", "dot"),
+    ("÷", "divided by"),
+    ("χ", "chi"),
+    ("′", "prime"),
+    ("″", "double prime"),
+    ("⇒", "implies"),
+    ("⇔", "if and only if"),
+    ("∀", "for all"),
+    ("∂", "partial"),
+    ("∃", "there exists"),
+    ("∅", "empty set"),
+    ("∇", "nabla"),
+    ("∈", "in"),
+    ("∉", "not in"),
+    ("∏", "product"),
+    ("∑", "sum"),
+    ("∓", "minus or plus"),
+    ("∧", "and"),
+    ("∨", "or"),
+    ("∩", "intersection"),
+    ("∪", "union"),
+    ("⊂", "subset of"),
+    ("⊆", "subset of or equal to"),
+];
+
+/// A unit, its words for one and for more, and true when it is said as words alone too. A unit
+/// that can be another word alone (`s`, `min`, `%`) is said as words only after a number. The
+/// others are words alone too (`in ms`, `the MB`), so the narrator reads the same phonemes in the
+/// cue and in the word alone (the word timings). misaki reads `MHz` and `GHz` well, and the table
+/// of words has `Hz` and `kHz`, so they are not here.
+const UNITS: &[(&str, &str, &str, bool)] = &[
+    ("%", "percent", "percent", false),
+    ("°C", "degree Celsius", "degrees Celsius", false),
+    ("°F", "degree Fahrenheit", "degrees Fahrenheit", false),
+    ("GB", "gigabyte", "gigabytes", true),
+    ("GiB", "gibibyte", "gibibytes", true),
+    ("KB", "kilobyte", "kilobytes", true),
+    ("KiB", "kibibyte", "kibibytes", true),
+    ("MB", "megabyte", "megabytes", true),
+    ("MiB", "mebibyte", "mebibytes", true),
+    ("TB", "terabyte", "terabytes", true),
+    ("cm", "centimetre", "centimetres", true),
+    ("dB", "decibel", "decibels", true),
+    ("kB", "kilobyte", "kilobytes", true),
+    ("kg", "kilogram", "kilograms", true),
+    ("km", "kilometre", "kilometres", true),
+    ("mA", "milliamp", "milliamps", true),
+    ("mAh", "milliamp hour", "milliamp hours", true),
+    ("mg", "milligram", "milligrams", true),
+    ("min", "minute", "minutes", false),
+    ("ml", "millilitre", "millilitres", true),
+    ("mL", "millilitre", "millilitres", true),
+    ("mm", "millimetre", "millimetres", true),
+    ("ms", "millisecond", "milliseconds", true),
+    ("ns", "nanosecond", "nanoseconds", true),
+    ("px", "pixel", "pixels", true),
+    ("s", "second", "seconds", false),
+    ("µs", "microsecond", "microseconds", true),
+];
+
+/// The phonemes of a word of the tables.
 fn phonemes_of(word: &str) -> Option<&'static str> {
-    WORDS.iter().find(|(w, _)| w.eq_ignore_ascii_case(word)).map(|(_, p)| *p)
+    CASED
+        .iter()
+        .find(|(w, _)| *w == word)
+        .or_else(|| WORDS.iter().find(|(w, _)| w.eq_ignore_ascii_case(word)))
+        .map(|(_, p)| *p)
+}
+
+/// The phonemes of a word of the tables, or of the plural of one that ends in a capital letter
+/// (`IDEs`, `GUIDs`).
+fn entry(word: &str) -> Option<String> {
+    if let Some(p) = phonemes_of(word) {
+        return Some(p.to_string());
+    }
+    let stem = word.strip_suffix('s')?;
+    if !stem.ends_with(|c: char| c.is_ascii_uppercase()) {
+        return None;
+    }
+    let p = phonemes_of(stem)?;
+    Some(format!("{p}{}", possessive(p)))
 }
 
 /// The phonemes of the possessive `'s` after `phonemes`, as misaki gives them.
@@ -57,9 +343,9 @@ fn possessive(phonemes: &str) -> &'static str {
 /// The `'s` goes inside the inline form, so misaki does not read the word a second time. With
 /// `inline` false, the word stays as it is.
 fn word(word: &str, s: &str, inline: bool) -> String {
-    match phonemes_of(word) {
+    match entry(word) {
         Some(p) if inline && s.is_empty() => format!("[{word}](/{p}/)"),
-        Some(p) if inline => format!("[{word}{s}](/{p}{}/)", possessive(p)),
+        Some(p) if inline => format!("[{word}{s}](/{p}{}/)", possessive(&p)),
         _ => format!("{word}{s}"),
     }
 }
@@ -92,6 +378,9 @@ const APOSTROPHES: [char; 2] = ['\'', '’'];
 /// The marks that can come before a word in the inline form. After other marks, misaki puts
 /// the inline form on the wrong word.
 const OPENING: &str = "(\"“‘'«";
+
+/// The marks that can end a token after a word: a full stop, a comma, a closing mark.
+const CLOSING: &str = ".,;:?)\"”’'»";
 
 /// The possessive `'s` at the start of `after`, or nothing.
 fn possessive_at(after: &str) -> &str {
@@ -137,24 +426,493 @@ fn token(token: &str) -> String {
     out
 }
 
-/// The text with the lexicon's words in misaki's inline form, and "dot" in file names.
+/// A token with hyphens (`wasm-bindgen`) whose second or later part is a word of the table:
+/// its parts as words, since the inline form can only be on the first word of a token. Other
+/// tokens go to [`token`] whole (`ONNX-based`, `SHA-256`).
+fn hyphens(t: &str) -> String {
+    let parts: Vec<&str> = t.split('-').collect();
+    let later = |p: &&str| entry(p.trim_end_matches(|c| CLOSING.contains(c))).is_some();
+    if parts.len() > 1 && parts.iter().skip(1).any(later) && parts.iter().all(|p| !p.is_empty()) {
+        parts.into_iter().map(token).collect::<Vec<_>>().join(" ")
+    } else {
+        token(t)
+    }
+}
+
+/// The opening marks, the middle and the closing marks of a token. A closing bracket stays in
+/// the middle when the middle opens it (`f(x)`).
+fn marks(t: &str) -> (&str, &str, &str) {
+    let core = t.trim_start_matches(|c| OPENING.contains(c));
+    let lead = &t[..t.len() - core.len()];
+    let mut end = core.len();
+    while let Some(c) = core[..end].chars().last() {
+        let open = core[..end].matches('(').count() >= core[..end].matches(')').count();
+        if !CLOSING.contains(c) || (c == ')' && open) {
+            break;
+        }
+        end -= c.len_utf8();
+    }
+    (lead, &core[..end], &core[end..])
+}
+
+/// The length of the number at the start of `t` (`-1,500.25`), or 0.
+fn number_len(t: &str) -> usize {
+    let sign = t.strip_prefix(['-', '−']).map_or(0, |rest| t.len() - rest.len());
+    let body = &t[sign..];
+    if !body.starts_with(|c: char| c.is_ascii_digit()) {
+        return 0;
+    }
+    let mut end = body.find(|c: char| !(c.is_ascii_digit() || c == ',')).unwrap_or(body.len());
+    let int = body[..end].trim_end_matches(',');
+    end = int.len();
+    if let Some(frac) = body[end..].strip_prefix('.') {
+        let digits = frac.find(|c: char| !c.is_ascii_digit()).unwrap_or(frac.len());
+        if digits > 0 {
+            end += 1 + digits;
+        }
+    }
+    sign + end
+}
+
+/// True when the whole of `t` is one number.
+fn is_number(t: &str) -> bool {
+    !t.is_empty() && number_len(t) == t.len()
+}
+
+/// The words of a unit that is said as words alone (`in ms`).
+fn unit_alone(u: &str) -> Option<String> {
+    UNITS
+        .iter()
+        .find(|(symbol, .., alone)| *alone && *symbol == u)
+        .map(|(_, _, more, _)| more.to_string())
+}
+
+/// The words of a unit after the number `n`: one or more.
+fn unit(n: &str, u: &str) -> Option<&'static str> {
+    let (_, one, more, _) = UNITS.iter().find(|(symbol, ..)| *symbol == u)?;
+    Some(if matches!(n, "1" | "-1" | "−1") { one } else { more })
+}
+
+/// A number and a unit with no space (`50ms`, `8GB`, `24kHz`): the number and the words of the
+/// unit. `s` joined to a number is a unit only after a decimal point (`0.8s`), so `1990s` and
+/// `3s` do not change.
+fn number_and_unit(t: &str) -> Option<String> {
+    let n = number_len(t);
+    let (num, u) = t.split_at(n);
+    if n == 0 || u.is_empty() {
+        return None;
+    }
+    if u == "s" && !num.contains('.') {
+        return None;
+    }
+    if let Some(words) = unit(num, u) {
+        return Some(format!("{num} {words}"));
+    }
+    match u {
+        "Hz" | "kHz" => Some(format!("{num} {}", word(u, "", true))),
+        "MHz" | "GHz" => Some(format!("{num} {u}")),
+        _ => None,
+    }
+}
+
+/// The words of a run of superscript characters: `²` is "squared", `³` "cubed", and others
+/// "to the power of" the number (`⁻³`, `ⁿ`).
+fn power(run: &str) -> Option<String> {
+    let said: String = run
+        .chars()
+        .map(|c| match c {
+            '⁰' => Some("0"),
+            '¹' => Some("1"),
+            '²' => Some("2"),
+            '³' => Some("3"),
+            '⁴' => Some("4"),
+            '⁵' => Some("5"),
+            '⁶' => Some("6"),
+            '⁷' => Some("7"),
+            '⁸' => Some("8"),
+            '⁹' => Some("9"),
+            '⁻' => Some("minus "),
+            'ⁿ' => Some("n"),
+            _ => None,
+        })
+        .collect::<Option<String>>()?;
+    Some(match said.as_str() {
+        "2" => "squared".to_string(),
+        "3" => "cubed".to_string(),
+        _ => format!("to the power of {said}"),
+    })
+}
+
+const SUPERSCRIPTS: &str = "⁰¹²³⁴⁵⁶⁷⁸⁹⁻ⁿ";
+
+/// The token with each power after a character said as words: `x²` is "x squared".
+fn superscripts(t: &str) -> String {
+    let mut out = String::with_capacity(t.len());
+    let mut rest = t;
+    while let Some(start) = rest.find(|c| SUPERSCRIPTS.contains(c)) {
+        let end =
+            rest[start..].find(|c| !SUPERSCRIPTS.contains(c)).map_or(rest.len(), |e| start + e);
+        out.push_str(&rest[..start]);
+        match power(&rest[start..end]) {
+            Some(words) if start > 0 => {
+                out.push(' ');
+                out.push_str(&words);
+                if end < rest.len() {
+                    out.push(' ');
+                }
+            }
+            _ => out.push_str(&rest[start..end]),
+        }
+        rest = &rest[end..];
+    }
+    out.push_str(rest);
+    out
+}
+
+/// A function of one letter (`f(x)`, `f'(x)`, `P(A)`, `O(n²)`): "f of x", "f prime of x".
+fn function(t: &str) -> Option<String> {
+    let mut chars = t.chars();
+    let f = chars.next().filter(char::is_ascii_alphabetic)?;
+    let rest = chars.as_str();
+    let primes = rest.chars().take_while(|c| matches!(c, '\'' | '′')).count();
+    let arg = rest.trim_start_matches(['\'', '′']).strip_prefix('(')?.strip_suffix(')')?;
+    if arg.is_empty() || arg.contains(['(', ')']) || primes > 2 {
+        return None;
+    }
+    let prime = ["", " prime", " double prime"][primes.min(2)];
+    let arg = superscripts(arg).split_whitespace().map(say_part).collect::<Vec<_>>().join(" ");
+    Some(format!("{f}{prime} of {arg}"))
+}
+
+/// A proper fraction with a small denominator (`1/2`, `3/4`): "one half", "three quarters".
+/// Others (`24/7`, `12/02/2026`) do not change.
+fn fraction(t: &str) -> Option<String> {
+    let (a, b) = t.split_once('/')?;
+    let (a, b): (u32, u32) = (a.parse().ok()?, b.parse().ok()?);
+    let names =
+        ["half", "third", "quarter", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"];
+    let name = names.get(usize::try_from(b).ok()?.checked_sub(2)?)?;
+    if a == 0 || a >= b {
+        return None;
+    }
+    let plural = if a > 1 { "s" } else { "" };
+    Some(format!("{a} {name}{plural}"))
+}
+
+/// A time (`9:30`, `9:00am`, `14:00`): "9 30", "9 a.m.", "14 hundred". `9:00` is "9 o'clock",
+/// and `9:05` is "9 oh 5".
+fn time(t: &str) -> Option<String> {
+    let lower = t.to_ascii_lowercase();
+    let (clock, half) = match lower.strip_suffix("am").or_else(|| lower.strip_suffix("a.m.")) {
+        Some(c) => (c, " AM"),
+        None => match lower.strip_suffix("pm").or_else(|| lower.strip_suffix("p.m.")) {
+            Some(c) => (c, " PM"),
+            None => (lower.as_str(), ""),
+        },
+    };
+    let (h, m) = clock.split_once(':')?;
+    if h.is_empty() || h.len() > 2 || m.len() != 2 {
+        return None;
+    }
+    let (hour, minute): (u32, u32) = (h.parse().ok()?, m.parse().ok()?);
+    if hour > 23 || minute > 59 {
+        return None;
+    }
+    let minutes = match minute {
+        0 if !half.is_empty() => String::new(),
+        0 if hour <= 12 && !h.starts_with('0') => " o'clock".to_string(),
+        0 => " hundred".to_string(),
+        1..=9 => format!(" oh {minute}"),
+        _ => format!(" {minute}"),
+    };
+    Some(format!("{hour}{minutes}{half}"))
+}
+
+/// A date in ISO form (`2026-12-02`): "2 December 2026".
+fn date(t: &str) -> Option<String> {
+    let mut parts = t.split('-');
+    let (y, m, d) = (parts.next()?, parts.next()?, parts.next()?);
+    if parts.next().is_some() || y.len() != 4 || m.len() != 2 || d.len() != 2 {
+        return None;
+    }
+    let (y, m, d): (u32, usize, u32) = (y.parse().ok()?, m.parse().ok()?, d.parse().ok()?);
+    let months = [
+        "January",
+        "February",
+        "March",
+        "April",
+        "May",
+        "June",
+        "July",
+        "August",
+        "September",
+        "October",
+        "November",
+        "December",
+    ];
+    let month = months.get(m.checked_sub(1)?)?;
+    if !(1..=31).contains(&d) {
+        return None;
+    }
+    Some(format!("{d} {month} {y}"))
+}
+
+/// A size (`1920x1080`, `1280×720`): "1920 by 1080".
+fn size(t: &str) -> Option<String> {
+    let (a, b) = t.split_once(['x', '×'])?;
+    let digits = |s: &str| !s.is_empty() && s.chars().all(|c| c.is_ascii_digit());
+    (digits(a) && digits(b)).then(|| format!("{a} by {b}"))
+}
+
+/// An amount of dollars with a letter for its size (`$1.5M`, `$20k`): "1.5 million dollars".
+fn amount(t: &str) -> Option<String> {
+    let rest = t.strip_prefix('$')?;
+    let n = number_len(rest);
+    let size = match &rest[n..] {
+        "k" | "K" => "thousand",
+        "M" | "m" => "million",
+        "B" | "bn" => "billion",
+        _ => return None,
+    };
+    (n > 0).then(|| format!("{} {size} dollars", &rest[..n]))
+}
+
+/// A number that ends in `.0` (`2.0`): "2 point oh". misaki says only "2".
+fn point_oh(t: &str) -> Option<String> {
+    let int = t.strip_suffix(".0")?;
+    (!int.is_empty() && int.chars().all(|c| c.is_ascii_digit())).then(|| format!("{int} point oh"))
+}
+
+/// A factorial of one letter (`n!`): "n factorial".
+fn factorial(t: &str) -> Option<String> {
+    let l = t.strip_suffix('!')?;
+    (l.len() == 1 && l.chars().all(|c| c.is_ascii_lowercase())).then(|| format!("{l} factorial"))
+}
+
+/// An extension or a hidden file (`.ts`, `.tar.gz`, `.gitignore`): "dot" before each part.
+fn extension(t: &str) -> Option<String> {
+    let rest = t.strip_prefix('.')?;
+    let ok = rest.starts_with(|c: char| c.is_ascii_alphabetic())
+        && rest.chars().all(|c| c.is_alphanumeric() || c == '.')
+        && !rest.ends_with('.')
+        && !rest.contains("..");
+    ok.then(|| {
+        let parts: Vec<String> = rest.split('.').map(|p| word(p, "", true)).collect();
+        format!("dot {}", parts.join(" dot "))
+    })
+}
+
+/// A symbol of the table, as words.
+fn symbol(t: &str) -> Option<&'static str> {
+    SYMBOLS.iter().find(|(s, _)| *s == t).map(|(_, w)| *w)
+}
+
+/// A part of a token after its powers: a symbol, or a token.
+fn say_part(t: &str) -> String {
+    match symbol(t) {
+        Some(words) => words.to_string(),
+        None => hyphens(t),
+    }
+}
+
+/// One token of the text, as misaki must read it. `before` is the token before it, if any.
+fn say(t: &str, before: Option<&str>) -> String {
+    let (lead, core, trail) = marks(t);
+    // The number before a unit, with no mark after it.
+    let number = before.map(marks).filter(|(_, n, end)| end.is_empty() && is_number(n));
+    if let Some(words) = number.and_then(|(_, n, _)| unit(n, core)) {
+        return format!("{lead}{words}{trail}");
+    }
+    if let Some(words) = symbol(t) {
+        return words.to_string();
+    }
+    let rules: [&dyn Fn(&str) -> Option<String>; 10] = [
+        &|c| symbol(c).map(str::to_string),
+        &unit_alone,
+        &number_and_unit,
+        &function,
+        &factorial,
+        &fraction,
+        &time,
+        &date,
+        &|c| size(c).or_else(|| amount(c)).or_else(|| point_oh(c)),
+        &extension,
+    ];
+    if let Some(said) = rules.iter().find_map(|rule| rule(core)).filter(|_| !core.is_empty()) {
+        return format!("{lead}{said}{trail}");
+    }
+    superscripts(t).split_whitespace().map(say_part).collect::<Vec<_>>().join(" ")
+}
+
+/// The text with the lexicon's words in misaki's inline form, and its symbols, units and
+/// numbers said as words.
 pub(crate) fn apply(text: &str) -> String {
     // misaki's inline form has square brackets: a square bracket of the text would take a part
     // of the text into the inline form. So a changed text has round brackets.
     let round = text.replace('[', "(").replace(']', ")");
-    let tokens: Vec<String> = round.split_whitespace().map(token).collect();
-    if tokens.iter().map(String::as_str).eq(round.split_whitespace()) {
+    let words: Vec<&str> = round.split_whitespace().collect();
+    let said: Vec<String> =
+        words.iter().enumerate().map(|(i, t)| say(t, i.checked_sub(1).map(|j| words[j]))).collect();
+    if said.iter().map(String::as_str).eq(words.iter().copied()) {
         return text.to_string();
     }
     // misaki puts an inline form on the wrong word when a space that is not one plain space (a
     // new line, a tab, two spaces) comes before it. So a changed text has one space between
     // its words. The narrator reads a new line as a space too.
-    tokens.join(" ")
+    said.join(" ")
 }
 
 #[cfg(test)]
 mod tests {
-    use super::apply;
+    use super::{CASED, SYMBOLS, UNITS, WORDS, apply};
+
+    /// The phonemes of Kokoro v1.0's token table (its tokenizer.json), as in
+    /// packages/aula-narration/src/phonemize.test.ts.
+    const VOCAB: &str = "$;:,.!?—…\"()“” ̃ʣʥʦʨᵝꭧAIOQSTWYᵊabcdefhijklmnopqrstuvwxyzɑɐɒæβɔɕçɖðʤəɚɛɜɟɡɥɨɪʝɯɰŋɳɲɴøɸθœɹɾɻʁɽʂʃʈʧʊʋʌɣɤχʎʒʔˈˌːʰʲ↓→↗↘ᵻ";
+
+    #[test]
+    fn each_entry_becomes_the_inline_form_and_its_phonemes_are_in_the_token_table() {
+        for (w, p) in WORDS.iter().chain(CASED) {
+            assert_eq!(apply(w), format!("[{w}](/{p}/)"), "{w}");
+            if w.is_ascii() && !CASED.iter().any(|(c, _)| c == w) {
+                let upper = w.to_ascii_uppercase();
+                assert_eq!(apply(&upper), format!("[{upper}](/{p}/)"), "{upper}");
+            }
+            let missing: Vec<char> =
+                p.chars().filter(|c| *c != ' ' && !VOCAB.contains(*c)).collect();
+            assert!(missing.is_empty(), "{w}: {missing:?} is not in the token table");
+        }
+    }
+
+    #[test]
+    fn a_cased_entry_matches_only_its_case() {
+        for text in ["Mr Smith", "a cap", "my nan", "the os module", "Ok, so", "BeRT"] {
+            assert_eq!(apply(text), text);
+        }
+        assert_eq!(apply("OS"), "[OS](/ˌQˈɛs/)");
+    }
+
+    #[test]
+    fn a_plural_of_capitals_has_the_phonemes_and_s() {
+        assert_eq!(apply("IDEs"), "[IDEs](/ˌIdˌiːˈiːz/)");
+        assert_eq!(apply("GUIDs"), "[GUIDs](/ɡˈuːɪdz/)");
+        assert_eq!(apply("the ides"), "the ides");
+    }
+
+    #[test]
+    fn a_symbol_alone_is_said_as_words() {
+        for (s, words) in SYMBOLS {
+            assert_eq!(apply(&format!("a {s} b")), format!("a {words} b"), "{s}");
+        }
+        assert_eq!(apply("(∑)."), "(sum).");
+        assert_eq!(apply("χ²"), "chi squared");
+        for text in ["a<b", "a->b", "#hashtag", "x*y", "C++ and F", "a – b", "a - b"] {
+            assert_eq!(apply(text), text);
+        }
+    }
+
+    #[test]
+    fn a_unit_after_a_number_is_said_as_words() {
+        for (text, expected) in [
+            ("50 ms", "50 milliseconds"),
+            ("1 s, then 2 s.", "1 second, then 2 seconds."),
+            ("(34 MB)", "(34 megabytes)"),
+            ("8GB", "8 gigabytes"),
+            ("0.8s", "0.8 seconds"),
+            ("1,500 px", "1,500 pixels"),
+            ("25°C", "25 degrees Celsius"),
+            ("1 °C", "1 degree Celsius"),
+            ("10 %", "10 percent"),
+            ("24kHz", "24 [kHz](/kˈɪlQhəːts/)"),
+            ("60 Hz", "60 [Hz](/hˈɜːts/)"),
+            ("3GHz", "3 GHz"),
+            ("5 mm", "5 millimetres"),
+            ("in ms", "in milliseconds"),
+            ("the MB.", "the megabytes."),
+        ] {
+            assert_eq!(apply(text), expected, "{text}");
+        }
+        for (symbol, one, more, _) in UNITS {
+            assert_eq!(apply(&format!("1 {symbol}")), format!("1 {one}"), "{symbol}");
+            assert_eq!(apply(&format!("2 {symbol}")), format!("2 {more}"), "{symbol}");
+        }
+        for text in ["the 1990s", "3s", "a s", "min(a, b)", "the %", "50ms2", "en-GB"] {
+            assert_eq!(apply(text), text);
+        }
+    }
+
+    #[test]
+    fn maths_is_said_as_words() {
+        for (text, expected) in [
+            ("x²", "x squared"),
+            ("x³", "x cubed"),
+            ("10⁻³", "10 to the power of minus 3"),
+            ("2ⁿ", "2 to the power of n"),
+            ("x²+1", "x squared +1"),
+            ("f(x)", "f of x"),
+            ("f'(x)", "f prime of x"),
+            ("f′′(x)", "f double prime of x"),
+            ("(f(x))", "(f of x)"),
+            ("O(n²).", "O of n squared."),
+            ("n!", "n factorial"),
+            ("1/2", "1 half"),
+            ("3/4", "3 quarters"),
+            ("2/3", "2 thirds"),
+        ] {
+            assert_eq!(apply(text), expected, "{text}");
+        }
+        for text in ["24/7", "12/02/2026", "3/3", "1/20", "²", "Hello!", "fn(a, b)", "ab(x)"] {
+            assert_eq!(apply(text), text);
+        }
+    }
+
+    #[test]
+    fn times_dates_sizes_and_amounts_are_said_as_words() {
+        for (text, expected) in [
+            ("9:30", "9 30"),
+            ("9:05", "9 oh 5"),
+            ("10:00", "10 o'clock"),
+            ("14:00", "14 hundred"),
+            ("09:00", "9 hundred"),
+            ("9:00am", "9 AM"),
+            ("3:15pm.", "3 15 PM."),
+            ("2026-12-02", "2 December 2026"),
+            ("1920x1080", "1920 by 1080"),
+            ("1280×720", "1280 by 720"),
+            ("$1.5M", "1.5 million dollars"),
+            ("$20k", "20 thousand dollars"),
+            ("2.0", "2 point oh"),
+        ] {
+            assert_eq!(apply(text), expected, "{text}");
+        }
+        for text in ["localhost:3000", "16:9", "25:00", "2026-13-02", "0x1F", "3x", "$5", "1.0.0"] {
+            assert_eq!(apply(text), text);
+        }
+    }
+
+    #[test]
+    fn an_extension_has_dot_before_it() {
+        for (text, expected) in [
+            (".ts", "dot ts"),
+            (".json", "dot [json](/ʤˈAsᵊn/)"),
+            (".tar.gz", "dot tar dot gz"),
+            ("Open .gitignore.", "Open dot gitignore."),
+            ("(.yml)", "(dot [yml](/jˈamᵊl/))"),
+        ] {
+            assert_eq!(apply(text), expected, "{text}");
+        }
+        for text in ["...", "It ends...", ".5", "a .", "./src"] {
+            assert_eq!(apply(text), text);
+        }
+    }
+
+    #[test]
+    fn a_word_of_the_table_after_a_hyphen_is_a_word() {
+        assert_eq!(apply("wasm-bindgen"), "[wasm](/wˈɒzəm/) [bindgen](/bˈInd ʤˈɛn/)");
+        assert_eq!(apply("SPIR-V"), "[SPIR](/spˈɪə/)-V");
+        assert_eq!(apply("a-yaml."), "a [yaml](/jˈamᵊl/).");
+        assert_eq!(apply("well-known"), "well-known");
+    }
 
     #[test]
     fn each_word_of_the_table_becomes_the_inline_form() {
@@ -176,7 +934,7 @@ mod tests {
 
     #[test]
     fn only_whole_words_match() {
-        assert_eq!(apply("jsonl wasmtime rustcode"), "jsonl wasmtime rustcode");
+        assert_eq!(apply("jsonish wasmtime rustcode"), "jsonish wasmtime rustcode");
         assert_eq!(
             apply("The ONNX file, at 24 kHz."),
             "The [ONNX](/ˈɒnɪks/) file, at 24 [kHz](/kˈɪlQhəːts/)."
