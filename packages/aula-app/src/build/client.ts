@@ -1,5 +1,5 @@
 // The page's side of the build worker (build-worker.ts): the build of the videos as the player
-// sees it (`BuildLike`), the narrator that the page makes, and the answers to the worker's
+// sees it (`BuildLike`), the port to the narrator worker, and the answers to the worker's
 // questions about the workspace's files.
 //
 // The worker posts the state of the build after each change, with only the chapters that changed:
@@ -13,7 +13,6 @@ import type { Diagnostic } from "@beff/aula/text";
 
 import type { FilesLike } from "../capabilities.ts";
 import { ForeignError, placeStack } from "../crash.ts";
-import type { MadeNarrator } from "../narrator/made.ts";
 import { lottieOf } from "./lottie-parts.ts";
 import type { FilesAnswer, FilesQuestion, FromBuild, ToBuild } from "./protocol.ts";
 
@@ -32,8 +31,8 @@ export interface BuildClient {
   refresh(): void;
   /** Stops the build for good: an error stopped the app. */
   stop(): void;
-  /** Gives the build the narrator that the page made. */
-  narrate(made: MadeNarrator): void;
+  /** Gives the build the port to the narrator worker. */
+  narrate(port: MessagePort): void;
 }
 
 /** The build in `worker`, over the workspace's files that `files` gives now (null: none).
@@ -143,8 +142,8 @@ export function buildClient(
       watcher = null;
       worker.terminate();
     },
-    narrate: (made) => {
-      post({ kind: "narrator", made }, [made.port]);
+    narrate: (port) => {
+      post({ kind: "narrator", port }, [port]);
     },
   };
 }

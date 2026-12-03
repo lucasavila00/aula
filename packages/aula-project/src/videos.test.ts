@@ -3,7 +3,7 @@ import type { ScriptCue } from "@beff/aula-narration";
 import type { Diagnostic } from "@beff/aula/text";
 import { describe, expect, test } from "vitest";
 
-import type { BuildState, NarratorCapability } from "./video-types.ts";
+import type { BuildState, VoiceCapability } from "./video-types.ts";
 import { localVideos, type WorkspaceCapability } from "./videos.ts";
 import type { LocalProject } from "./workspace.ts";
 
@@ -73,30 +73,23 @@ function setup(options: { fail?: number; wait?: number } = {}) {
   const projects = [project("demo", () => script), project("other", () => [[cue("Other.", "title")]], "Extras")];
   const held = new Map<string, Promise<void>>();
   const releases = new Map<string, () => void>();
-  /** The id of the chosen narrator: a test chooses another. */
-  let voice = "fake";
-  /** The listener of the chosen narrator's steps. */
+  /** The listener of the steps of the model's download. */
   let step: (status: string) => void = quiet;
-  const capabilities = Capabilities.create<NarratorCapability | WorkspaceCapability>({
+  const capabilities = Capabilities.create<VoiceCapability | WorkspaceCapability>({
     workspace: { projects: () => Promise.resolve({ _tag: "Right", right: projects }) },
-    narrator: {
-      current: () =>
-        Promise.resolve({
-          id: voice,
-          onStatus: () => undefined,
-          time: (text: string) => Promise.resolve({ samples: CLOCK[text] ?? 10, sampleRate: 10, words: [] }),
-          speak: async (text: string) => {
-            await held.get(text);
-            spoken.push(text);
-            const seconds = text === "Two." ? 40 : 1;
-            return {
-              samples: new Float32Array(10 * seconds).fill(0.1),
-              sampleRate: 10,
-              words: [{ text, char: 0, start: 0, end: 1 }],
-            };
-          },
-        }),
-      onStatus: (changed) => {
+    voice: {
+      time: (text) => Promise.resolve({ samples: CLOCK[text] ?? 10, sampleRate: 10, words: [] }),
+      speak: async (text) => {
+        await held.get(text);
+        spoken.push(text);
+        const seconds = text === "Two." ? 40 : 1;
+        return {
+          samples: new Float32Array(10 * seconds).fill(0.1),
+          sampleRate: 10,
+          words: [{ text, char: 0, start: 0, end: 1 }],
+        };
+      },
+      onDownload: (changed) => {
         step = changed;
       },
     },
@@ -110,13 +103,9 @@ function setup(options: { fail?: number; wait?: number } = {}) {
     pictures,
     script,
     built,
-    /** The chosen narrator posts its step `status`. */
+    /** The narrator posts the step `status` of its download. */
     step: (status: string): void => {
       step(status);
-    },
-    /** The person chooses the narrator `id`. */
-    choose: (id: string): void => {
-      voice = id;
     },
     /** Watches `name`; its states go to `state(name)`. */
     watch: (name: string): void => {
@@ -178,17 +167,15 @@ describe("the app's build", () => {
     expect(done.ready).toEqual([[0, done.duration]]);
   });
 
-  test("the status line: the build's step, with the narrator's step or the cue inside it", async () => {
+  test("the status line: the build's step, with the model's download or the cue inside it", async () => {
     const { watch, state, hold, release, step } = setup();
     hold("Title.");
     hold("A one.");
     watch("demo");
     await settle();
     expect(state("demo").status).toBe("Narrating chapter 1 of 4: cue 1 of 1");
-    step("downloading the narrator, 12 of 29 MB");
-    expect(state("demo").status).toBe("Narrating chapter 1 of 4: downloading the narrator, 12 of 29 MB");
-    step("starting the narrator, 1 of 2: the model");
-    expect(state("demo").status).toBe("Narrating chapter 1 of 4: starting the narrator, 1 of 2: the model");
+    step("downloading the narrator, 12 of 34 MB");
+    expect(state("demo").status).toBe("Narrating chapter 1 of 4: downloading the narrator, 12 of 34 MB");
     step("");
     expect(state("demo").status).toBe("Narrating chapter 1 of 4: cue 1 of 1");
     release("Title.");
@@ -289,29 +276,22 @@ describe("the app's build", () => {
     expect(after.chapters.map((c, i) => c === before[i])).toEqual([true, true, true, true]);
   });
 
-  test("another narrator narrates the watched video again, and so does the narrator before it", async () => {
-    const { built, watch, state, spoken, choose } = setup();
+  test("an edit narrates every chapter of the watched video again, and only that video", async () => {
+    const { built, watch, state, spoken, script } = setup();
     watch("other");
     await settle();
     watch("demo");
     await settle();
-    const all = ["Title.", "One.", "A one.", "A two.", "Two.", "Three.", "B one.", "B two."];
-    expect(spoken).toEqual(["Other.", ...all]);
+    expect(spoken).toEqual(["Other.", "Title.", "One.", "A one.", "A two.", "Two.", "Three.", "B one.", "B two."]);
     spoken.length = 0;
-    choose("another voice");
+    (script[1] ?? [])[2] = cue("A three.", "paragraph");
     built.refresh();
     await settle();
-    // Only the watched video: the other one is narrated again when it is watched.
-    expect(spoken).toEqual(all);
-    // Each chapter is replaced, also where the word times are the same: the audio differs.
-    const replaced = state("demo").chapters.map((c) => c?.revision ?? 0);
-    expect(replaced.every((revision) => revision > 0)).toBe(true);
-    spoken.length = 0;
-    choose("fake");
-    built.refresh();
-    await settle();
-    expect(spoken).toEqual(all);
-    expect(state("demo").chapters.every((c, i) => (c?.revision ?? 0) > (replaced[i] ?? 0))).toBe(true);
+    // The build keeps no speech: every cue is spoken again, the title card too. The other video
+    // is narrated again when it is watched.
+    expect(spoken).toEqual(["Title.", "One.", "A one.", "A three.", "Two.", "Three.", "B one.", "B two."]);
+    // Only the edited chapter is replaced: the speech of the others is the same.
+    expect(state("demo").chapters.map((c) => c?.revision)).toEqual([0, 1, 0, 0]);
     expect(state("demo").building).toBe(false);
   });
 

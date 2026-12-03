@@ -90,10 +90,9 @@ pub struct Spoken {
     pub words: Vec<SpokenWord>,
 }
 
-/// The narration of a chapter from its script `lines` and the speech of its first cues
-/// (`spoken[i]` speaks `lines[i]`; fewer speeches make a prefix). Each cue is its lead-in, its
-/// speech and its pause, one after the other from sample 0; the audio ends after the pause of
-/// the last spoken cue. The caller puts the samples of each speech at its `speech_start_frame`.
+/// The narration of a chapter from its script `lines` and the speech of each line (`spoken[i]`
+/// speaks `lines[i]`; the caller gives as many). Each cue is its lead-in, its speech and its
+/// pause, one after the other from sample 0; the audio ends after the pause of the last cue. The caller puts the samples of each speech at its `speech_start_frame`.
 pub fn narration(lines: &[Line], spoken: &[Spoken], sample_rate: f64) -> Narration {
     let mut at = 0i64;
     let mut cues = Vec::new();

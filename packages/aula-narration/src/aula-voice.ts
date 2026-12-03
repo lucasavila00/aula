@@ -18,12 +18,20 @@
 // The model has no noise input, so every run gives the same audio. `time` asks the engine for the
 // token lengths only: it runs no vocoder, and its clock is the clock of `speak`.
 //
-// This module is pure: the narrator passes in the model and the phonemizer.
+// This module is pure: the caller passes in the model and the phonemizer (node.ts in Node, the
+// narrator worker of the web app in the browser).
 
-import type { Timing } from "./narrator.ts";
-import type { PhonemeTime } from "./align.ts";
+import type { PhonemeTime, WordTime } from "./align.ts";
 import { batchesOf, pauseAfter, type Phonemize, type Speech, timesOfWords, tokenize } from "./tokens.ts";
 import { KOKORO_VOCAB } from "./vocab.ts";
+
+/** The clock of one text with no audio: the length of its speech, in samples at `sampleRate`,
+ * and each word's time. */
+export interface Timing {
+  samples: number;
+  sampleRate: number;
+  words: WordTime[];
+}
 
 /** A file of the pinned model: its name, its size and its SHA-256. */
 export interface ModelFile {
@@ -66,9 +74,9 @@ export const SERVER_WEIGHTS_PATH = `/models/${AULA_VOICE_WEIGHTS.path}`;
 /** The URL of a raw file of the release. */
 export const aulaVoiceUrl = (file: ModelFile): string => `${RELEASE_URL}/${file.path}`;
 
-/** The voice of the narrator: bf_emma, Kokoro's British female voice. `index` is its value in the
- * model's `voice` input. */
-const VOICE = { name: "bf_emma", index: 0 } as const;
+/** The voice of the narrator in the model's `voice` input: bf_emma, Kokoro's British female
+ * voice. */
+const VOICE = 0;
 
 /** Audio samples per second, and samples per frame of a token length (fixed by the model). */
 const SAMPLE_RATE = 24_000;
@@ -125,8 +133,8 @@ async function layout(parts: AulaVoiceParts, text: string, speed: number, audio:
     if (!ids.length) throw new Error(`No phonemes of ${JSON.stringify(batch)} are in the model's token table`);
     const padded = [0, ...ids, 0];
     const spoken = audio
-      ? parts.model.speak(padded, VOICE.index, speed)
-      : { audio: null, durations: parts.model.durations(padded, VOICE.index, speed) };
+      ? parts.model.speak(padded, VOICE, speed)
+      : { audio: null, durations: parts.model.durations(padded, VOICE, speed) };
     // edges[i] is the first sample of token i of `padded`; the speech is from `LEAD` frames before
     // the end of the first pad to the start of the last pad.
     const edges = [0];
@@ -163,7 +171,3 @@ export async function timeAulaVoice(parts: AulaVoiceParts, text: string, speed: 
   const { total, words } = await layout(parts, text, speed, false);
   return { samples: total, sampleRate: SAMPLE_RATE, words };
 }
-
-/** The id of the narrator (the release, the weight file's SHA-256, the voice) on `backend`. */
-export const aulaVoiceId = (backend: string): string =>
-  `aula-voice@${AULA_VOICE_RELEASE}+${AULA_VOICE_WEIGHTS.sha256.slice(0, 12)}/${VOICE.name}/${backend}`;

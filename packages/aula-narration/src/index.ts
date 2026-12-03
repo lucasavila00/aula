@@ -1,13 +1,12 @@
 // The narration pipeline of aula: text to phonemes, batching, pauses, word times and the
-// narration of a script, around one model call that each narrator passes in.
+// narration of a script, around one model call: aula-voice's.
 
 export * from "./align.ts";
 export * from "./aula-voice.ts";
 export * from "./avw.ts";
-export * from "./narrator.ts";
+export * from "./download.ts";
 export * from "./phonemize.ts";
 export * from "./script.ts";
-export * from "./steps.ts";
 export * from "./tokens.ts";
 export * from "./vocab.ts";
 export * from "./wav.ts";

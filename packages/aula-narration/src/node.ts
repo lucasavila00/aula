@@ -1,12 +1,12 @@
-// The narrators of the aula command, with the parts that need Node: the pipelines of this package
-// around one model call.
-// - The model files: the first use downloads the pinned files into the models folder.
+// aula-voice in Node, for the aula command, with the parts that need Node:
+// - The model files: the first use downloads the pinned files into the models folder and checks
+//   their SHA-256.
 // - The token path of `aula tokens` (tokens.ts), with Kokoro v1.0's token table (vocab.ts) and
 //   misaki (in the engine).
 // - aula-voice on aula's engine, aula-tts (`aula-voice-tts.ts`, the model of the browser too), with
-//   misaki: its own `time` and `speak`. It runs on every machine. Its weight file is made from the
-//   raw model of the release (avw.ts), here and in the web app's build. `aula web` serves it to
-//   its page.
+//   misaki: `speak` for `aula export`, and `time` for the commands that draw with no audio. Its
+//   weight file is made from the raw model of the release (avw.ts). `aula web` serves it to its
+//   page, which narrates in the browser.
 // The model loads on the first text; its import loads only then. The caller passes in the files
 // and the download.
 
@@ -22,13 +22,16 @@ import {
   AULA_VOICE_FILES,
   AULA_VOICE_RELEASE,
   AULA_VOICE_WEIGHTS,
+  type AulaVoiceParts,
   aulaVoiceUrl,
   type ModelFile,
+  speakAulaVoice,
+  timeAulaVoice,
+  type Timing,
 } from "./aula-voice.ts";
 import { studentWeightFile } from "./avw.ts";
-import { aulaVoiceNarrator, type Narrator } from "./narrator.ts";
 import { britishPhonemizer } from "./phonemize.ts";
-import { type TokenBatch, tokenBatches } from "./tokens.ts";
+import { type Speech, type TokenBatch, tokenBatches } from "./tokens.ts";
 import { KOKORO_VOCAB } from "./vocab.ts";
 
 /** The file operations of the tools: a subset of `node:fs/promises`, and `existsSync`, which
@@ -77,8 +80,8 @@ async function download(
   return bytes;
 }
 
-/** What the narrator in Node needs besides the files. */
-export interface NarratorOptions {
+/** What aula-voice in Node needs besides the files. */
+export interface AulaVoiceOptions {
   /** The download of the model files. */
   fetch: Fetch;
   /** The models folder. */
@@ -106,7 +109,7 @@ export const aulaVoiceFolder = (models: string): string => path.join(models, "au
  * app's build (aula-app's vite.ts) get it here. */
 export async function aulaVoiceWeightFile(
   capabilities: Capabilities<FsCapability>,
-  options: NarratorOptions,
+  options: AulaVoiceOptions,
 ): Promise<Uint8Array> {
   const { fetch, models, downloading } = options;
   const folder = aulaVoiceFolder(models);
@@ -127,11 +130,26 @@ export async function aulaVoiceWeightFile(
   return avw;
 }
 
+/** aula-voice in Node: the speech of a text, and its clock with no audio. */
+export interface AulaVoice {
+  /** The audio and the word times of `text` at `speed` (1 is normal). */
+  speak(text: string, speed: number): Promise<Speech>;
+  /** The word times and the length of `text` at `speed`, with no audio: the clock of `speak`. */
+  time(text: string, speed: number): Promise<Timing>;
+}
+
 /** aula-voice on aula-tts, with its files in `models/aula-voice/<release>/` (`aulaVoiceWeightFile`).
- * The browser runs the same engine on the same weight file, so both give the same word times. */
-export function createAulaVoice(capabilities: Capabilities<FsCapability>, options: NarratorOptions): Narrator {
-  return aulaVoiceNarrator("wasm", async () => {
-    const { aulaVoiceModel } = await import("./aula-voice-tts.ts");
-    return { model: await aulaVoiceModel(await aulaVoiceWeightFile(capabilities, options)), phonemize };
-  });
+ * The model loads on the first text. The browser runs the same engine on the same weight file, so
+ * both give the same word times. */
+export function aulaVoice(capabilities: Capabilities<FsCapability>, options: AulaVoiceOptions): AulaVoice {
+  let loading: Promise<AulaVoiceParts> | null = null;
+  const parts = (): Promise<AulaVoiceParts> =>
+    (loading ??= (async () => {
+      const { aulaVoiceModel } = await import("./aula-voice-tts.ts");
+      return { model: await aulaVoiceModel(await aulaVoiceWeightFile(capabilities, options)), phonemize };
+    })());
+  return {
+    speak: async (text, speed) => speakAulaVoice(await parts(), text, speed),
+    time: async (text, speed) => timeAulaVoice(await parts(), text, speed),
+  };
 }
