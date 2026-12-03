@@ -152,7 +152,7 @@ export default defineChapter({
         sources: [ENGINE_TS, RUN, WIT],
       }),
       say`Each row crosses the wall the same way, with its file and its line.`,
-      show`the code panel leaves; a teal say tile and an amber show tile cross the wall, each with a small grey file and line tag``50%`(
+      show`the code panel leaves; a teal say tile and an amber show tile cross the wall, each with a small grey file and line tag; the amber plug of the show tile stays in the TypeScript box``50%`(
         (s) => {
           s.play(...[panel, call, circle, handle, thread].map((x) => m.FadeOut(x)));
           const column = rowColumn(["say", "show"], { width: 1.6, top: [-4.4, 0.4] });
@@ -162,12 +162,12 @@ export default defineChapter({
           showBody = showTile.body;
           // The move function stays on the TypeScript side, in its socket: only the tiles and their tags cross.
           kept = m.VGroup(...(showTile.socket ? [showTile.socket] : []), ...(showTile.plug ? [showTile.plug] : []));
-          const sayTag = tag("chapter.ts:12").nextTo(sayTile.body, m.RIGHT, { buff: 0.62 });
-          showTag = tag("chapter.ts:13").nextTo(showTile.body, m.RIGHT, { buff: 0.62 });
+          const sayTag = tag("chapter.ts:12").nextTo(sayTile.body, m.RIGHT, { buff: 0.9 });
+          showTag = tag("chapter.ts:13").nextTo(showTile.body, m.RIGHT, { buff: 0.9 });
           const crossing = m.VGroup(sayGroup, sayTag, showBody, showTag);
           tiles = crossing;
           s.play(m.FadeIn(crossing), m.FadeIn(kept));
-          s.play(crossing.animate.shift([7.2, 0]), kept.animate.shift([-0.5, 0]));
+          s.play(crossing.animate.shift([7.0, 0]), kept.animate.shift([-0.5, 0]));
         },
       ),
       say`So when the engine refuses a row, its error points at that line of the chapter.`,
@@ -245,8 +245,8 @@ export default defineChapter({
             run.animate.setFill(ERROR, { opacity: 1 }),
           );
           const x = block.getCenter()[0];
-          const line = tag("chapter.ts:31").moveTo([x, -2.5]);
-          const blame = arrow([x, block.bottom()], [x, line.top()], ERROR);
+          const line = tag("chapter.ts:31").moveTo([x, 1.7]);
+          const blame = arrow([x, block.top() + 0.05], [x, line.bottom()], ERROR);
           s.play(m.FadeIn(line), m.GrowArrow(blame));
           const stub = arrow([slotRight - 0.05, slotY - 0.14], [jco.left() - 0.3, slotY - 0.14], CODE);
           s.play(m.GrowArrow(stub));

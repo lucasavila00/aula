@@ -61,7 +61,7 @@ function folder(center: m.Point): m.Mobject {
 /** A tile of a chapter module: a small grey file block. */
 const moduleTile = (center: m.Point): m.Mobject =>
   m
-    .RoundedRectangle({ width: 0.5, height: 0.36, cornerRadius: 0.05 })
+    .RoundedRectangle({ width: 0.8, height: 0.5, cornerRadius: 0.06 })
     .setStroke(GREY, { width: 2.5 })
     .setFill(FAINT, { opacity: 1 })
     .moveTo(center);
@@ -96,7 +96,7 @@ export default defineChapter({
 
     // Paragraph 2: chapter modules ride the files arrow, pass through the esbuild box and become one
     // bundle; the bundle opens into the row column.
-    const modules = [0, 1, 2].map((i) => moduleTile([-5.7 + (i - 1) * 0.18, 0.6 + (i - 1) * 0.12]));
+    const modules = [0, 1, 2].map((i) => moduleTile([-5.7 + (i - 1) * 0.2, 0.6 + (i - 1) * 0.16]));
     const esbuildFrame = m
       .RoundedRectangle({ width: 1.3, height: 0.62, cornerRadius: 0.08 })
       .setStroke(GREY, { width: 2.5 })
@@ -126,7 +126,7 @@ export default defineChapter({
         .moveTo([x + segW / 2, lineY + 0.15]),
     );
     const segs = segX.map((x) => segment(x, x + segW, lineY));
-    const head = m.Line([-1.0, lineY - 0.15], [-1.0, lineY + 0.5]).setStroke(INK, { width: 4 });
+    const head = m.Line([-1.0, lineY - 0.15], [-1.0, lineY + 0.5]).setStroke(HOST, { width: 4 });
     const lottie = label("lottie-web", INK, 20).moveTo([-0.2, lineY + 0.8]);
 
     // Paragraph 4: the save label and the new word lines of the changed say tile.
@@ -170,8 +170,8 @@ export default defineChapter({
     const recapPlugs = recap.tiles.flatMap((t) => (t.plug === undefined ? [] : [t.plug]));
     // The Node box of chapter 1, with no name: the recap adds no labels.
     const nodeBox = box("", HOST, { width: 1.8, height: 1.3, fill: 0.35 });
-    nodeBox.frame.moveTo([4.9, 1.0]);
-    const browserBox = browserWindow(2.4, 2.0, [4.9, -1.6]);
+    nodeBox.frame.moveTo([4.4, 1.0]);
+    const browserBox = browserWindow(2.4, 2.0, [4.4, -1.6]);
 
     return [
       paragraph`aula web serves the files of a folder, change events and the narrator's model file; the page does the build and the narration.`(
@@ -200,7 +200,8 @@ export default defineChapter({
           // The names of the first paragraph leave; the arrows stay.
           s.play(m.FadeOut(server.name), ...feedNames.map((n) => m.FadeOut(n)));
           // The esbuild box comes after the tiles, so the tiles pass under it.
-          s.play(...modules.map((t) => m.FadeIn(t)), m.FadeIn(esbuild));
+          s.play(m.FadeIn(esbuild));
+          s.play(...modules.map((t) => m.FadeIn(t)));
           s.play(m.LaggedStart(...modules.map((t) => t.animate.moveTo(esbuildFrame.getCenter())), { lagRatio: 0.25 }));
           s.play(m.LaggedStart(...modules.map((t) => t.animate.moveTo(bundle.getCenter())), { lagRatio: 0.25 }));
           s.play(m.ReplacementTransform(m.VGroup(...modules), bundle), m.FadeIn(bundleName));
@@ -214,7 +215,10 @@ export default defineChapter({
             m.FadeOut(esbuild),
             m.FadeOut(bundleName),
           );
-          s.play(m.FadeIn(engine.group, { shift: m.mul(m.LEFT, 2) }));
+          const home = engine.group.getCenter();
+          engine.group.shift([7.5 - engine.frame.left(), 0]);
+          s.add(engine.group);
+          s.play(engine.group.animate.moveTo(home));
         },
       ),
 
@@ -283,7 +287,7 @@ export default defineChapter({
         (s) => {
           s.fadeAll();
           s.play(...columnParts(recap).map((x) => m.FadeIn(x)), m.FadeIn(recapEngine));
-          s.play(...recapPlugs.map((pl, i) => pl.animate.moveTo([-5.8 + i * 0.6, -2.4])));
+          s.play(...recapPlugs.map((pl, i) => pl.animate.moveTo([-0.6 + i * 1.2, recapLineY - 1.0])));
           const rest = columnParts(recap).filter((x) => !recapPlugs.includes(x));
           s.play(
             m
@@ -305,9 +309,9 @@ export default defineChapter({
         (s) => {
           s.play(...recapPlugs.map((pl, i) => pl.animate.moveTo([tickX[i * 3] ?? 0, recapLineY + 1.3])));
           s.play(...recapPlugs.map((pl) => pl.animate.shift([0, -0.85])));
-          const inBrowser = smallEngine([4.9, -1.8]);
+          const inBrowser = smallEngine([4.4, -1.8]);
           s.play(m.FadeIn(nodeBox.group), m.FadeIn(browserBox.group));
-          s.play(m.ReplacementTransform(recapEngine, smallEngine([4.9, 1.0])), m.FadeIn(inBrowser));
+          s.play(m.TransformFromCopy(recapEngine, smallEngine([4.4, 1.0])), m.TransformFromCopy(recapEngine, inBrowser));
         },
       ),
     ];

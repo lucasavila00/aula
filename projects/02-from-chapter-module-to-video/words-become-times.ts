@@ -184,7 +184,7 @@ export default defineChapter({
     const line = timeLine(LINE_X0, LINE_X1, LINE_Y);
     const cues = CUES.map((w, i) => cueBlock(PACKED[i] ?? 0, (PACKED[i] ?? 0) + w));
     const names = ["title", "heading", "paragraph"].map((n, i) =>
-      label(n, INK, 20).moveTo([(PACKED[i] ?? 0) + (CUES[i] ?? 0) / 2, LINE_Y - 0.32]),
+      label(n, INK, 17).moveTo([(PACKED[i] ?? 0) + (CUES[i] ?? 0) / 2, LINE_Y - 0.32]),
     );
     const panel = code(SPEAK_CALL, 16);
     const inferLines = m.VGroup(...panel.codeLines.submobjects.slice(0, 3));
