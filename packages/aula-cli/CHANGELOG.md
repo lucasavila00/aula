@@ -1,5 +1,21 @@
 # @beff/aula-cli
 
+## 0.3.0
+
+### Minor Changes
+
+- 48f5ad3: The `title` of `defineProject` and the `heading` of `defineChapter` take a plain string or a `say`, so a word there can have `pronounce` (#499). A plain string is the usual form. The cards show the written text, and the narrator speaks the reading. `aula check` gives the errors of a `pronounce` of the title or of a heading at the line of its `say`. `say` returns the new type `SayRow`, and `checkTitle` gives the problems of the title. The method skill says when to use a `say` in a title or a heading.
+- ecfa62a: `aula check` prints a note for each word of the narration whose reading is not clear. A word is unknown when no dictionary has it, so eSpeak NG guesses its phonemes (`Lottie`, `Kolmogorov`, `rateFunc`). A word is ambiguous when the context decides its reading and aula's lexicon gives it one reading (`sin`, `cos`, `GB` alone, `*` alone, a time such as `3:00`). A note is one line with the reading that the narrator uses now, the number of uses and the place of the first use. It is not an error or a warning: the counts and the exit code do not change. A word that `pronounce` or the project lexicon decides has no note. `aula check --json` prints the counts, the findings and the notes as one JSON object. `unclearWords` of `@beff/aula/text` gives the words of one text.
+
+### Patch Changes
+
+- d8d0407: `aula web`: the entry chunks of the web app are in a folder of the build, `assets/<id>/` (`index.js`, `build-worker.js`, `aula.js`, `aula-method.js`). `<id>` is a hash of the build's files. The server also serves `/assets/<folder>/<file>`. Now `index.html` is the only file of the app with a fixed name, so a browser never mixes an old file from its cache with the files of a new build. The Pages site gets the same layout, and a page from the browser's cache reloads itself one time after a deploy.
+- af5d7d4: The word times use word numbers, not character places. The engine gives the narrator the words of each cue, and the narrator gives the start of each word. A move now starts on the first word of its `say` also after an emoji or a maths letter such as `𝑥` (#488). A `pronounce` word keeps its time on the written word in all cases. `aula check` gives an error at a `say` whose text has misaki's inline form `[word](/phonemes/)`, because the narrator would read it as phonemes (#492): use `pronounce` to give a word a reading. In `@beff/aula/text`, a script cue has `words` in place of `spoken`, a speech gives `starts` in place of words with places, a narration word has no `char`, and `words(text)` gives the words of a text.
+- Updated dependencies [48f5ad3]
+- Updated dependencies [ecfa62a]
+- Updated dependencies [af5d7d4]
+  - @beff/aula@0.3.0
+
 ## 0.2.0
 
 ### Minor Changes
