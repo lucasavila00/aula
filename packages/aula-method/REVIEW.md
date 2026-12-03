@@ -7,7 +7,7 @@ The aula method has two reviews: the text review (step 2 of [SKILL.md](SKILL.md)
 - The reviewer is a new agent, with a new context, in each round. It did not write the text or the pictures.
 - The reviewer edits nothing. It reads, and it gives a verdict.
 - The coordinator gives the reviewer only these: this file, RULES.md, the project guide and the extra rubric items of the project, the sources, the last line of `aula check`, and the command output or the preview folder. The coordinator does not tell the reviewer what to find. In a later round of the text review, it gives the changed paragraphs and the earlier findings. The briefs are in [SKILL.md](SKILL.md#briefs).
-- The rules that RULES.md tags [check] and [core] passed when `aula check` has no findings, and the rules that it tags [preview] when `aula preview` has no warnings. The reviewer does not check them again. These include the length of each text on screen and a text that repeats the narration.
+- The rules that RULES.md tags [check] and [core] passed when `aula check` has no findings, and the rules that it tags [preview] when `aula preview` has no warnings. The reviewer does not check them again. These include the length of each text on screen.
 
 ## Blocking and polish
 

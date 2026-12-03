@@ -221,7 +221,7 @@ A chapter writes ``paragraph`mechanism`({ sources })`` in place of the core `par
 
 - The paragraph has no mechanism.
 - A path in `sources` is not a file (refer to [Check the sources](#check-the-sources)).
-- A text on screen has more than three words, or repeats three words of the narration.
+- A text on screen has more than three words.
 
 ### Add domain checks to the paragraph
 
