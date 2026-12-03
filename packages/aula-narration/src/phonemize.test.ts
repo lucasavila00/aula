@@ -148,6 +148,42 @@ test("a file name is said with dot between its parts, and a full stop does not c
   `);
 });
 
+// misaki puts its inline form on the wrong word in some places, and then it says the word twice.
+// The lexicon keeps a word joined to another word (`x(Kokoro`, `a/Kokoro`) as misaki reads it.
+test("a word of the lexicon is read once in context: marks, a possessive, a new line", async () => {
+  const cases = [
+    "Kokoro's voice",
+    "The JSON's keys.",
+    "(WASM)",
+    "“ONNX”",
+    "'CUDA'",
+    "the ONNX-based file",
+    "Open package.json's keys.",
+    "One line\nKokoro on the next",
+    "A [Kokoro] note",
+    "x(Kokoro",
+    "a/Kokoro",
+  ];
+  const readings: Record<string, string> = {};
+  for (const text of cases) readings[text] = await phonemize(text);
+  expect(readings).toMatchInlineSnapshot(`
+    {
+      "'CUDA'": "“kˈuːdə”",
+      "(WASM)": "(wˈɒzəm)",
+      "A [Kokoro] note": "ɐ (kˈQkəɹQ) nˈQt",
+      "Kokoro's voice": "kˈQkəɹQz vˈYs",
+      "One line
+    Kokoro on the next": "wˈʌn lˈIn kˈQkəɹQ ˌɒn ðə nˈɛkst",
+      "Open package.json's keys.": "ˈQpᵊn pˈakɪʤ dˈɒt ʤˈAsᵊnz kˈiːz.",
+      "The JSON's keys.": "ðə ʤˈAsᵊnz kˈiːz.",
+      "a/Kokoro": "ə slˈaʃ kəkˈɔːɹQ",
+      "the ONNX-based file": "ði ˈɒnɪksbˈAst fˈIl",
+      "x(Kokoro": "ˈɛks(kəkˈɔːɹQ",
+      "“ONNX”": "“ˈɒnɪks”",
+    }
+  `);
+});
+
 test("a word of the lexicon keeps its place in the word timings", async () => {
   const text = "Run rustc on the ONNX file, then open package.json at 24 kHz.";
   const phonemes = await phonemize(text);

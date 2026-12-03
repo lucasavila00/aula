@@ -53,8 +53,10 @@ The text of `say` is the spoken text, and the narration reads it as it is. Write
 
 misaki reads some technical words badly. aula's pronunciation lexicon (`crates/aula-wasm/src/lexicon.rs`) changes them before misaki reads the text, so the CLI and the browser say them the same:
 
-- A word of the table becomes misaki's inline form, `[word](/phonemes/)`. The match is the whole word, with any case (`ONNX`, `onnx`). The table has `CUDA`, `esbuild`, `JSON`, `kHz`, `Kokoro`, `ONNX`, `rustc` and `WASM`.
+- A word of the table becomes misaki's inline form, `[word](/phonemes/)`. The match is the whole word, with any case (`ONNX`, `onnx`). The table has `CUDA`, `esbuild`, `JSON`, `kHz`, `Kokoro`, `ONNX`, `rustc` and `WASM`. A possessive (`JSON's`) and marks around the word (`(WASM)`, `“ONNX”`, `ONNX-based`) are correct. A word joined to another word with a mark before it (`x(ONNX`, `a/ONNX`) stays as misaki reads it, because misaki puts the inline form on the wrong word there.
 - A file name (`join.onnx`, `package.json`, `Node.js`) is said with "dot" between its parts. Each part has two or more characters and a letter, so `e.g.` and `3.5` do not change. A dot at the end of a word is a full stop.
+
+A text that the lexicon changes has one space between its words and round brackets in place of square ones, for the same reason. A text with no word of the lexicon does not change. `phonemize` of `@beff/aula/text` gives the phonemes with the lexicon. The parity test with Python misaki (`packages/aula/src/phonemize.test.ts`) uses the engine's `misaki`, which has no lexicon.
 
 Write the word as it is in the code: the narration says it with the lexicon. When a new word is read badly, add it to the table. Its phonemes use misaki's symbols, and each symbol must be in Kokoro's token table (`packages/aula-narration/src/phonemize.test.ts` checks it). The narrator reads phonemes, so a new word needs no new training.
 

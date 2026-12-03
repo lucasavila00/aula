@@ -10,6 +10,10 @@
 //!   Each part can be a word of the table. A dot at the end of a word ends a sentence, and it
 //!   stays.
 //!
+//! A text that the lexicon changes has one space between its words (misaki puts an inline form
+//! on the wrong word after a new line, a tab or two spaces), and round brackets in place of
+//! square ones (misaki's inline form would take them).
+//!
 //! A word keeps its place in the word timings: the narrator reads each word of a cue alone with
 //! the same phonemizer (`timesOfWords`), so the lexicon gives it the same phonemes there.
 
@@ -40,11 +44,23 @@ fn phonemes_of(word: &str) -> Option<&'static str> {
     WORDS.iter().find(|(w, _)| w.eq_ignore_ascii_case(word)).map(|(_, p)| *p)
 }
 
-/// One word of the text: the word as misaki must read it.
-fn word(word: &str) -> String {
+/// The phonemes of the possessive `'s` after `phonemes`, as misaki gives them.
+fn possessive(phonemes: &str) -> &'static str {
+    match phonemes.chars().last() {
+        Some(c) if "ptkfθ".contains(c) => "s",
+        Some(c) if "szʃʒʧʤ".contains(c) => "ɪz",
+        _ => "z",
+    }
+}
+
+/// One word of the text and its possessive `'s` (or nothing): the word as misaki must read it.
+/// The `'s` goes inside the inline form, so misaki does not read the word a second time. With
+/// `inline` false, the word stays as it is.
+fn word(word: &str, s: &str, inline: bool) -> String {
     match phonemes_of(word) {
-        Some(p) => format!("[{word}](/{p}/)"),
-        None => word.to_string(),
+        Some(p) if inline && s.is_empty() => format!("[{word}](/{p}/)"),
+        Some(p) if inline => format!("[{word}{s}](/{p}{}/)", possessive(p)),
+        _ => format!("{word}{s}"),
     }
 }
 
@@ -55,33 +71,85 @@ fn is_file_name(parts: &[&str]) -> bool {
         && parts.iter().all(|p| p.chars().count() > 1 && p.chars().any(char::is_alphabetic))
 }
 
-/// A run of letters, digits and dots, with no dot at its two ends.
-fn name(run: &str) -> String {
+/// A run of letters, digits and dots, with no dot at its two ends, and its possessive `'s`.
+fn name(run: &str, s: &str, inline: bool) -> String {
     let parts: Vec<&str> = run.split('.').collect();
     if is_file_name(&parts) {
-        parts.iter().map(|p| word(p)).collect::<Vec<_>>().join(" dot ")
+        let last = parts.len() - 1;
+        let said: Vec<String> = parts
+            .iter()
+            .enumerate()
+            .map(|(i, p)| word(p, if i == last { s } else { "" }, inline))
+            .collect();
+        said.join(" dot ")
     } else {
-        word(run)
+        word(run, s, inline)
     }
+}
+
+const APOSTROPHES: [char; 2] = ['\'', '’'];
+
+/// The marks that can come before a word in the inline form. After other marks, misaki puts
+/// the inline form on the wrong word.
+const OPENING: &str = "(\"“‘'«";
+
+/// The possessive `'s` at the start of `after`, or nothing.
+fn possessive_at(after: &str) -> &str {
+    let mut next = after.chars();
+    match (next.next(), next.next(), next.next()) {
+        (Some(a), Some('s'), c)
+            if APOSTROPHES.contains(&a)
+                && !c.is_some_and(|c| c.is_alphanumeric() || APOSTROPHES.contains(&c)) =>
+        {
+            &after[..a.len_utf8() + 1]
+        }
+        _ => "",
+    }
+}
+
+/// One token of the text (no spaces in it). A word of the table gets the inline form only when
+/// it is the first word of the token, after opening marks only, and no other word is joined to
+/// it (a hyphen can join one: `ONNX-based`). Elsewhere (`x(ONNX`, `a/ONNX`, `ONNX'll`) misaki
+/// puts the inline form on the wrong word, so the word stays as misaki reads it.
+fn token(token: &str) -> String {
+    let mut out = String::with_capacity(token.len());
+    let mut rest = token;
+    let mut first = true;
+    while let Some(start) = rest.find(char::is_alphanumeric) {
+        let before = &rest[..start];
+        out.push_str(before);
+        rest = &rest[start..];
+        let end = rest.find(|c: char| !(c.is_alphanumeric() || c == '.')).unwrap_or(rest.len());
+        // A dot at the end is a full stop, not a part of the name.
+        let core = rest[..end].trim_end_matches('.');
+        let after = &rest[core.len()..];
+        let s = possessive_at(after);
+        let tail = &after[s.len()..];
+        let inline = first
+            && before.chars().all(|c| OPENING.contains(c))
+            && (tail.starts_with('-') || !tail.chars().any(char::is_alphanumeric));
+        let s = if inline { s } else { "" };
+        out.push_str(&name(core, s, inline));
+        rest = &after[s.len()..];
+        first = false;
+    }
+    out.push_str(rest);
+    out
 }
 
 /// The text with the lexicon's words in misaki's inline form, and "dot" in file names.
 pub(crate) fn apply(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    let mut rest = text;
-    while let Some(start) = rest.find(char::is_alphanumeric) {
-        out.push_str(&rest[..start]);
-        rest = &rest[start..];
-        let end = rest.find(|c: char| !(c.is_alphanumeric() || c == '.')).unwrap_or(rest.len());
-        let run = &rest[..end];
-        // A dot at the end is a full stop, not a part of the name.
-        let core = run.trim_end_matches('.');
-        out.push_str(&name(core));
-        out.push_str(&run[core.len()..]);
-        rest = &rest[end..];
+    // misaki's inline form has square brackets: a square bracket of the text would take a part
+    // of the text into the inline form. So a changed text has round brackets.
+    let round = text.replace('[', "(").replace(']', ")");
+    let tokens: Vec<String> = round.split_whitespace().map(token).collect();
+    if tokens.iter().map(String::as_str).eq(round.split_whitespace()) {
+        return text.to_string();
     }
-    out.push_str(rest);
-    out
+    // misaki puts an inline form on the wrong word when a space that is not one plain space (a
+    // new line, a tab, two spaces) comes before it. So a changed text has one space between
+    // its words. The narrator reads a new line as a space too.
+    tokens.join(" ")
 }
 
 #[cfg(test)]
@@ -128,6 +196,49 @@ mod tests {
         ] {
             assert_eq!(apply(text), expected, "{text}");
         }
+    }
+
+    #[test]
+    fn a_possessive_is_inside_the_inline_form() {
+        for (text, expected) in [
+            ("Kokoro's voice", "[Kokoro's](/kˈQkəɹQz/) voice"),
+            ("ONNX’s file", "[ONNX’s](/ˈɒnɪksɪz/) file"),
+            ("the kHz's", "the [kHz's](/kˈɪlQhəːtsɪz/)"),
+            ("package.json's keys", "package dot [json's](/ʤˈAsᵊnz/) keys"),
+            ("Kokoro'sBBC", "Kokoro'sBBC"),
+            ("Kokoro'll", "Kokoro'll"),
+        ] {
+            assert_eq!(apply(text), expected, "{text}");
+        }
+    }
+
+    #[test]
+    fn a_word_joined_to_another_word_stays() {
+        for (text, expected) in [
+            ("(ONNX)", "([ONNX](/ˈɒnɪks/))"),
+            ("“ONNX”", "“[ONNX](/ˈɒnɪks/)”"),
+            ("'ONNX'", "'[ONNX](/ˈɒnɪks/)'"),
+            ("ONNX-based", "[ONNX](/ˈɒnɪks/)-based"),
+            ("x(ONNX", "x(ONNX"),
+            ("-ONNX", "-ONNX"),
+            ("a/ONNX", "a/ONNX"),
+            ("ONNX/WASM", "ONNX/WASM"),
+            ("a/package.json", "a/package dot json"),
+        ] {
+            assert_eq!(apply(text), expected, "{text}");
+        }
+    }
+
+    #[test]
+    fn a_changed_text_has_one_space_between_words() {
+        assert_eq!(apply("a\n\tKokoro  b\n"), "a [Kokoro](/kˈQkəɹQ/) b");
+        assert_eq!(apply("a\n\tb  c\n"), "a\n\tb  c\n");
+    }
+
+    #[test]
+    fn a_changed_text_has_round_brackets() {
+        assert_eq!(apply("[a] ONNX"), "(a) [ONNX](/ˈɒnɪks/)");
+        assert_eq!(apply("[a] b"), "[a] b");
     }
 
     #[test]

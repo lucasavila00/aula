@@ -1,11 +1,13 @@
-// The engine's phonemize (misaki in Rust, with the eSpeak NG component plugged in) against Python
+// The engine's misaki (misaki in Rust, with the eSpeak NG component plugged in) against Python
 // misaki 0.9.4: the fixtures of crates/aula-g2p/tests/data, the 96 cues of aula-voice and 400 fuzz
 // texts. The Rust test checks misaki with eSpeak's recorded output; here eSpeak NG runs too.
+// `phonemize` is aula's pronunciation lexicon, then this same misaki: the lexicon changes the words
+// that it lists, so the parity test reads misaki alone (`engine.misaki`).
 import { readFileSync } from "node:fs";
 
 import { expect, test } from "vitest";
 
-import { loadEngine } from "./load.ts";
+import { engine, loadEngine } from "./load.ts";
 import { phonemize } from "./text.ts";
 
 const FIXTURES = new URL("../../../crates/aula-g2p/tests/data/misaki.jsonl", import.meta.url);
@@ -15,7 +17,7 @@ interface Row {
   phonemes: string;
 }
 
-test("phonemize gives Python misaki's phonemes, byte for byte", { timeout: 120_000 }, async () => {
+test("the engine's misaki gives Python misaki's phonemes, byte for byte", { timeout: 120_000 }, async () => {
   await loadEngine();
   const rows = readFileSync(FIXTURES, "utf8")
     .split("\n")
@@ -27,7 +29,7 @@ test("phonemize gives Python misaki's phonemes, byte for byte", { timeout: 120_0
   expect(rows.length).toBe(496);
   // No fixture text makes misaki raise an error.
   const different = rows.flatMap((row) => {
-    const got = phonemize(row.text);
+    const got = engine.misaki(row.text);
     return got === row.phonemes ? [] : [{ text: row.text, want: row.phonemes, got }];
   });
   expect(different).toEqual([]);
