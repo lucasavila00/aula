@@ -18,7 +18,6 @@ vello_cpu = { version = "0.4", default-features = false, features = ["std", "png
 wit-bindgen = "0.46"
 
 [dev-dependencies]
-aula-engine.workspace = true
 aula-lottie.workspace = true
 serde_json.workspace = true
 
