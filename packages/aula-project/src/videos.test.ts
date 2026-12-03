@@ -325,6 +325,7 @@ describe("the app's build", () => {
     built.refresh(10);
     await settle();
     expect(rendered.map(([index]) => index)).toEqual([2, 3, 0, 1]);
+    expect(state("demo").building).toBe(false);
   });
 
   test("an edit during a pass starts the next pass at the player's position", async () => {
