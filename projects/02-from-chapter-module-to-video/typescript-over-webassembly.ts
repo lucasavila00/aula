@@ -28,7 +28,8 @@ const CIRCLE = [
   "): CircleMobject {",
   "  const { radius = 1, ...style } = opts;",
   "  return styled(new CircleMobject(",
-  "    engine.circle(radius)), style);",
+  "    engine.circle(radius)),",
+  "    { color: RED, ...style });",
   "}",
 ].join("\n");
 
@@ -121,7 +122,7 @@ export default defineChapter({
           s.play(m.FadeOut(link), m.FadeIn(panel));
         },
       ),
-      say`So m dot Circle fills in the radius, and calls the engine to make the circle.`,
+      say`So m dot Circle fills in the radius and the colour, and calls the engine to make the circle.`,
       show`an arrow crosses the wall from the engine.circle line into the engine box, and a circle appears inside the engine box``25%`(
         (s) => {
           const line = panel.codeLines.submobjects[5] ?? panel;

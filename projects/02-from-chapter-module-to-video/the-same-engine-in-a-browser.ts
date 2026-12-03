@@ -12,9 +12,10 @@ const WEB = "docs/agents/web.md";
 const BUNDLE = "packages/aula-bundle/src/index.ts";
 const WORKSPACE = "packages/aula-project/src/workspace.ts";
 const VIDEOS = "packages/aula-project/src/videos.ts";
-const NARRATION = "packages/aula-narration/src/cues.ts";
+const WORKER = "packages/aula-app/src/narrator/aula-voice-worker.ts";
 const PLAYER = "packages/aula-app/src/player.ts";
 const PAGES = "packages/aula-web-pages/src/main.ts";
+const PAGES_VIDEOS = "packages/aula-web-pages/src/videos.ts";
 
 /** A blue host box with no name, centred at `center`. */
 const hostBox = (width: number, height: number, center: m.Point): m.Mobject =>
@@ -89,7 +90,7 @@ export default defineChapter({
     const browser = browserWindow(9.4, 5.8, [1.8, -0.6]);
     const lanes = [0.6, -0.4, -1.4];
     const feeds = lanes.map((y) => arrow([-5.0, y], [-2.9, y], HOST));
-    const feedNames = ["files", "changes", "speak"].map((t, i) =>
+    const feedNames = ["files", "changes", "model"].map((t, i) =>
       label(t, INK, 20).moveTo([-3.95, (lanes[i] ?? 0) + 0.3]),
     );
 
@@ -163,22 +164,15 @@ export default defineChapter({
     const browserBox = browserWindow(2.4, 2.0, [4.9, -1.6]);
 
     return [
-      paragraph`aula web serves the files of a folder, change events and speech; the page does the build.`({
-        sources: [SERVER, WEB, "packages/aula-web-node/src/files.ts"],
-      }),
+      paragraph`aula web serves the files of a folder, change events and the narrator's model file; the page does the build and the narration.`(
+        { sources: [SERVER, WEB, "packages/aula-web-node/src/files.ts"] },
+      ),
       say`aula web starts a small server on your computer. The page does the build.`,
       show`a blue server box appears at the left, and a large blue browser window at the right``40%`((s) => {
         s.play(m.FadeIn(server.group), m.FadeIn(browser.group));
       }),
-      say`The server gives the page the files of the folder, tells it when a file changes, and speaks text when the page asks.`,
-      show`three arrows run from the server to the browser, one after the other: files, changes and speak``25%`((s) => {
-        feeds.forEach((a, i) => {
-          const name = feedNames[i];
-          if (name === undefined) return;
-          s.play(m.GrowArrow(a), m.FadeIn(name));
-          if (i < 2) s.wait();
-        });
-      }),
+      say`The server gives the page the files of the folder, tells it when a file changes, and sends it the narrator's model file.`,
+      show`three arrows run from the server to the browser, one after the other: files, changes and model``25%`,
 
       paragraph`esbuild bundles the projects in the page, and the page runs the same read and render functions on the same engine.`(
         { sources: [BUNDLE, WORKSPACE] },
@@ -207,13 +201,13 @@ export default defineChapter({
         },
       ),
 
-      paragraph`the page narrates one paragraph at a time, draws its chapter up to the narrated end, and plays the built part with its audio.`(
+      paragraph`the page narrates one cue at a time in the browser, draws a chapter when all of its cues are narrated, and plays the built chapters with their audio.`(
         {
-          sources: [VIDEOS, NARRATION, PLAYER, WEB, "packages/aula-app/src/view.ts"],
+          sources: [VIDEOS, WORKER, PLAYER, WEB, "packages/aula-app/src/view.ts"],
         },
       ),
-      say`It narrates one paragraph at a time, with the server's voice or in the browser, and draws the chapter up to the narrated end.`,
-      show`a time line of six chapter segments appears in the browser; the segments fill green from the left, a little at a time``100%`(
+      say`It narrates one cue at a time in the browser, and draws a chapter when all of its cues are narrated.`,
+      show`a time line of six chapter segments appears in the browser; the segments fill green from the left, one whole chapter at a time``100%`(
         (s) => {
           s.play(m.Create(line), ...outlines.map((o) => m.FadeIn(o)), m.FadeOut(engine.name));
           segs.slice(0, 4).forEach((g, i) => {
@@ -230,7 +224,7 @@ export default defineChapter({
         },
       ),
 
-      paragraph`after a save the page builds again and keeps the position; a paragraph whose words did not change keeps its narration.`(
+      paragraph`after a save the page builds again and keeps the position; a chapter that did not change is not replaced.`(
         { sources: [VIDEOS, WEB] },
       ),
       say`When you save a file, the page builds again and keeps your place.`,
@@ -244,21 +238,15 @@ export default defineChapter({
           s.play(m.FadeIn(seg));
         },
       ),
-      say`A paragraph whose words did not change keeps its narration.`,
+      say`A chapter whose sound and picture did not change is not replaced.`,
 
-      paragraph`the GitHub Pages build is the same app with no server: it opens a folder and narrates in the browser with WebAssembly.`(
+      paragraph`the GitHub Pages build is the same app with no server: it plays the videos of this repository in order, and it opens a folder.`(
         {
-          sources: [PAGES, WEB, "packages/aula-web-pages/src/files.ts"],
+          sources: [PAGES, PAGES_VIDEOS, WEB, "packages/aula-web-pages/src/files.ts"],
         },
       ),
-      say`The GitHub Pages build is the same app with no server. You open a folder, and the browser speaks with WebAssembly.`,
-      show`the server box and its arrows leave; a grey folder block connects to the browser with one arrow``25%`(
-        (s) => {
-          s.play(m.FadeOut(server.frame), ...feeds.map((a) => m.FadeOut(a)), m.FadeOut(saveName));
-          s.play(m.FadeIn(folderBlock), m.FadeIn(folderName), m.GrowArrow(folderFeed), m.FadeIn(pages));
-          s.play(m.FadeIn(wasm));
-        },
-      ),
+      say`The GitHub Pages build is the same app with no server. It plays the videos of this repository in order, and it can open a folder of your own.`,
+      show`the server box and its arrows leave; a grey folder block connects to the browser with one arrow, and the title bar of the browser reads GitHub Pages``25%`,
 
       paragraph`a chapter is text and functions: aula reads the text to narrate, then runs the functions on the word times, with one engine in Node and in the browser.`(
         { sources: ["recap"] },

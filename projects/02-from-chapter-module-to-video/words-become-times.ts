@@ -10,6 +10,11 @@ const SCRIPT = "packages/aula-narration/src/script.ts";
 const AULA_VOICE = "packages/aula-narration/src/aula-voice.ts";
 const FRONT_END = "packages/aula-narration/src/phonemize.ts";
 const ALIGN = "packages/aula-narration/src/align.ts";
+const TOKENS = "packages/aula-narration/src/tokens.ts";
+const TTS = "packages/aula-narration/src/aula-voice-tts.ts";
+const G2P = "crates/aula-g2p/src/lib.rs";
+const NARRATION = "docs/agents/narration.md";
+const REPRODUCIBLE = "packages/aula-cli-src/src/reproducibility.test.ts";
 const CLI_AULA_VOICE = "packages/aula-cli-src/src/aula-voice.ts";
 const WORKER = "packages/aula-app/src/narrator/aula-voice-worker.ts";
 const TEXT_TS = "packages/aula/src/text.ts";
@@ -159,8 +164,8 @@ function folder(name: string, center: m.Point): { group: m.Mobject; frame: m.Mob
   return { group: m.VGroup(tab, b.group), frame: b.frame };
 }
 
-/** The model call and the speak call of the CLI's narrator (packages/aula-narration/src/node.ts
- * and narrator.ts), shortened. */
+/** The model call and the speak call of the narrator, as the CLI (packages/aula-narration/src/node.ts)
+ * and the page's worker (packages/aula-app/src/narrator/aula-voice-worker.ts) make them, shortened. */
 const SPEAK_CALL = [
   "const model = await aulaVoiceModel(",
   "  weights,",
@@ -244,35 +249,21 @@ export default defineChapter({
         );
       }),
 
-      paragraph`the CLI passes only the model call into a narration pipeline that the web app shares.`({
-        sources: [CLI_AULA_VOICE, AULA_VOICE, WORKER, DEVELOPMENT],
+      paragraph`the CLI and the web app run one narration pipeline, with the same model call.`({
+        sources: [CLI_AULA_VOICE, AULA_VOICE, TTS, WORKER, NARRATION],
       }),
       say`The package aula narration speaks each cue.`,
       show`a code panel slides in above the time line: the speak call of the CLI, with its model call``25%`((s) => {
         panel.moveTo([-6.3 + panel.width / 2, 0.6]);
         s.play(m.FadeIn(panel, { shift: m.DOWN }));
       }),
-      say`The command line tool passes in only the call to the model. The web app uses the same pipeline with its own model call.`,
-      show`the model call lines of the code panel are boxed in amber, and a blue box labelled web app slides in beside the panel, with its own amber model call, infer, inside``35%`(
-        (s) => {
-          highlight = m.SurroundingRectangle(inferLines, { buff: 0.1 }).setStroke(CODE, { width: 3 });
-          const b = box("web app", HOST, { width: 2.2, height: highlight.height });
-          b.group.moveTo([panel.right() + 0.2 + 1.1, 0]);
-          b.group.shift([0, highlight.getCenter()[1] - b.frame.getCenter()[1]]);
-          const own = m
-            .RoundedRectangle({ width: 1.6, height: highlight.height - 0.3, cornerRadius: 0.06 })
-            .setStroke(CODE, { width: 3 })
-            .moveTo(b.frame.getCenter());
-          webApp = m.VGroup(b.group, own, label("infer", CODE, 18).moveTo(own.getCenter()));
-          s.play(m.Create(highlight));
-          s.play(m.FadeIn(webApp, { shift: m.LEFT }));
-        },
-      ),
+      say`The command line tool and the web app both run this pipeline, with the same call to the model.`,
+      show`the model call lines of the code panel are boxed in amber, and a blue box labelled web app slides in beside the panel, with a copy of the same amber model call inside``35%`,
 
       paragraph`each cue becomes phonemes, cut into batches that fit the model.`({
-        sources: [SCRIPT, FRONT_END, AULA_VOICE],
+        sources: [SCRIPT, FRONT_END, G2P, AULA_VOICE],
       }),
-      say`Each cue is spoken alone. The narrator's text front end turns its words into phonemes.`,
+      say`Each cue is spoken alone. The narrator's text front end, misaki, turns its words into phonemes.`,
       show`the code panel leaves; one paragraph cue lifts off the time line into a small grey front end box, and comes out as a strip of small phoneme squares``50%`(
         (s) => {
           const spoken = cues[SPOKEN] ?? line;
@@ -284,6 +275,7 @@ export default defineChapter({
           s.play(m.ReplacementTransform(spoken, phonemes), m.FadeIn(phonemesName));
         },
       ),
+      say`For a word that misaki does not know, it asks eSpeak N G.`,
       say`A long strip is cut into batches that fit the model, at a sentence, a clause or a word.`,
       show`a cut line splits the strip at a gap between words into two batches of about equal length, both below a cap line marked max``35%`(
         (s) => {
@@ -302,9 +294,9 @@ export default defineChapter({
         },
       ),
 
-      paragraph`one model call per batch gives the audio and the length of each phoneme, the same in the CLI and in the browser.`(
+      paragraph`one model call per batch gives the audio and the length of each phoneme, on the same engine in the CLI and in the browser.`(
         {
-          sources: [AULA_VOICE, CLI_AULA_VOICE],
+          sources: [AULA_VOICE, TTS, CLI_AULA_VOICE, WORKER, NARRATION],
         },
       ),
       say`Each batch is one call to the model. It gives back the audio, and how long it speaks each phoneme.`,
@@ -323,7 +315,7 @@ export default defineChapter({
           });
         },
       ),
-      say`The command line tool and the browser run the same model call, with ONNX Runtime on WebAssembly.`,
+      say`The command line tool and the browser run this model on aula's own engine, in WebAssembly.`,
       show`the model box splits into two lanes, the CLI on top and the browser below, that both end in the same waveform``35%`(
         (s) => {
           lower = voice.frame.copy();
@@ -342,10 +334,10 @@ export default defineChapter({
         },
       ),
 
-      paragraph`the spaces in the phoneme stream mark the words, so the phoneme lengths give each word its start and end.`(
-        { sources: [ALIGN, DEVELOPMENT] },
+      paragraph`each word, read alone, is matched to the spoken phonemes, so the phoneme lengths give each word its start and end.`(
+        { sources: [ALIGN, TOKENS, NARRATION] },
       ),
-      say`Spaces in the phonemes mark the spoken words. So each word gets a start and an end, with no second speech model.`,
+      say`Each word of the text is read alone, and its phonemes are matched to the spoken ones. So each word gets a start and an end, with no second speech model.`,
       show`white ticks drop from the gaps between phoneme groups onto the time line, one tick at the start of each word``40%`(
         (s) => {
           const lift = 1.15;
@@ -363,49 +355,13 @@ export default defineChapter({
         },
       ),
 
-      paragraph`the browser keeps the speech of each cue under a hash of its text, so a changed word narrates only that cue again.`(
-        {
-          sources: ["packages/aula-narration/src/cues.ts", "packages/aula-app/src/build/store.ts"],
-        },
+      paragraph`the model has no noise input, so the same text gives the same audio and the same word times on every run.`(
+        { sources: [AULA_VOICE, REPRODUCIBLE, NARRATION] },
       ),
-      say`The web app keeps the audio and the word times of each paragraph in the browser, under a hash of its text.`,
-      show`the audio and the ticks of the spoken paragraph fold into a grey browser folder block with a short hash on it; the other cues stay on the time line``35%`(
-        (s) => {
-          stored = m.VGroup(...wave.words, ...ticks);
-          s.play(m.FadeIn(old.group));
-          s.play(stored.animate.scale(4.9 / stored.width).moveTo(m.add(old.frame.getCenter(), [0, 0.2])));
-          oldHash.moveTo(m.add(old.frame.getCenter(), [0.35, -0.7]));
-          hashName.nextTo(oldHash, m.LEFT, { buff: 0.2 });
-          s.play(m.FadeIn(hashName), m.FadeIn(oldHash));
-        },
-      ),
-      say`Change one word, and the hash of that paragraph changes. Only that paragraph is narrated again.`,
-      show`the text block of the spoken paragraph comes back to its slot on the time line, and its words line gets longer; a new hash grows from it into a new browser folder beside the old one, then new audio with its word ticks grows from it into the new folder; the old folder and the other cues do not change``60%`(
-        (s) => {
-          const x0 = SPREAD[SPOKEN] ?? 0;
-          const edited = cueBlock(x0, x0 + (CUES[SPOKEN] ?? 0));
-          s.play(m.FadeIn(edited, { shift: m.mul(m.DOWN, 0.3) }));
-          // One word of its text changes: its words line gets longer.
-          const words = edited.submobjects[1] ?? edited;
-          const y = words.getCenter()[1];
-          s.play(m.Transform(words, m.Line([words.left(), y], [words.right() + 1.2, y]).setStroke(TEXT, { width: 3 })));
-          newHash.moveTo(m.add(fresh.frame.getCenter(), [0.35, -0.7]));
-          const newName = hashName.copy().nextTo(newHash, m.LEFT, { buff: 0.2 });
-          s.play(m.FadeIn(fresh.group));
-          s.play(m.ReplacementTransform(edited.copy(), newHash), m.FadeIn(newName));
-          // The new narration of the changed paragraph: new audio, longer, like its text.
-          const again = waveform(NEW_LOUDNESS);
-          // Its audio and its word ticks, laid out as the stored paragraph is.
-          const againWords = m.VGroup(...again.words).shift([0, LINE_Y + 0.45 - WAVE_Y]);
-          const againTicks = again.starts.map((x) => tick(x - WAVE_GAP / 2, LINE_Y, 0.4));
-          const audio = m.VGroup(againWords, ...againTicks);
-          audio
-            .scale(4.9 / audio.width)
-            .stretch(1.06, 0)
-            .moveTo(m.add(fresh.frame.getCenter(), [0, 0.2]));
-          s.play(m.ReplacementTransform(m.VGroup(...edited.copy().submobjects.slice(0, 1)), audio));
-        },
-      ),
+      say`The model has no noise input, so nothing in its speech is random.`,
+      show`the audio and the ticks of the spoken paragraph fold into a grey block labelled run 1; the other cues stay on the time line``35%`,
+      say`Speak the same text again, and the audio and the word times are the same, on every run.`,
+      show`the text block of the spoken paragraph comes back to its slot on the time line; new audio with its word ticks grows from it into a second grey block labelled run 2, beside the first, equal to the first``60%`,
     ];
   },
 });
