@@ -106,7 +106,7 @@ export class PMobjectMobject extends Mobject {
     for (let i = 1; i <= points.length; i++) {
       const a = rgbas[start] ?? [1, 1, 1, 1];
       if (i < points.length && sameRgba(a, rgbas[i] ?? a)) continue;
-      const run = wrap(engine.pointSquares([...points.slice(start, i)], side));
+      const run = wrap(engine.pointSquares(points.slice(start, i), side));
       run.setFill(rgbaToColor(a), { opacity: a[3] }).setStroke({ width: 0 });
       this.add(run);
       start = i;
