@@ -78,11 +78,11 @@ export function runApp(services: Services, files: FilesModule): void {
       const before = changes;
       void shelf.zip(name).then(async (bytes) => {
         if (wanted !== name || changes !== before) return;
-        changes++;
+        const mine = ++changes;
         opened = zipFiles(bytes, name);
         page.recover();
         await list();
-        if (wanted === name) built.build.watch(name, watcher);
+        if (wanted === name && changes === mine) built.build.watch(name, watcher);
       });
     },
   };
@@ -113,9 +113,12 @@ export function runApp(services: Services, files: FilesModule): void {
   /** Lists the videos of the shelf, then the other projects of the files, each one time. Call it
    * each time the set of files changes: the build keeps this load. With `play`, plays the project
    * of the files when there is only one. Else, when no video is chosen, chooses the first video,
-   * paused. */
+   * paused. A list of files that changed during the load shows nothing. */
   async function list(play = false): Promise<void> {
+    const at = changes;
     const projects = await build.list();
+    // The files changed during the load: the list of the new files comes after it.
+    if (at !== changes) return;
     if (projects._tag === "Left") page.fail("The videos could not load.", projects.left);
     const own = projects._tag === "Right" ? projects.right : [];
     listed = own.map((project) => project.name);
