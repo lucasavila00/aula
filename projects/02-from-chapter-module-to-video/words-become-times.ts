@@ -248,18 +248,18 @@ export default defineChapter({
         s.play(m.FadeIn(panel, { shift: m.DOWN }));
       }),
       say`The command line tool and the web app both run this pipeline, with the same call to the model.`,
-      show`the model call lines of the code panel are boxed in amber, and a blue box labelled web app slides in beside the panel, with a copy of the same amber model call inside``35%`(
+      show`the model call lines of the code panel are boxed in amber, and a blue box labelled web app slides in under the panel, with a copy of the same amber model call inside``35%`(
         (s) => {
           highlight = m.SurroundingRectangle(inferLines, { buff: 0.1 }).setStroke(CODE, { width: 3 });
           const call = inferLines.copy();
-          const b = box("web app", HOST, { width: 2.6, height: highlight.height + 0.2 });
-          b.group.moveTo([panel.right() + 0.25 + 1.3, 0]);
-          b.group.shift([0, highlight.getCenter()[1] - b.frame.getCenter()[1]]);
-          call.scaleToFitWidth(2.0).moveTo(b.frame.getCenter());
+          const b = box("web app", HOST, { width: highlight.width + 0.5, height: highlight.height + 0.3 });
+          b.name.nextTo(b.frame, m.RIGHT, { buff: 0.2 });
+          b.group.shift([highlight.getCenter()[0] - b.frame.getCenter()[0], panel.bottom() - 0.35 - b.frame.top()]);
+          call.moveTo(b.frame.getCenter());
           const own = m.SurroundingRectangle(call, { buff: 0.08 }).setStroke(CODE, { width: 3 });
           webApp = m.VGroup(b.group, own, call);
           s.play(m.Create(highlight));
-          s.play(m.FadeIn(b.group, { shift: m.LEFT }), m.TransformFromCopy(m.VGroup(inferLines, highlight), m.VGroup(call, own)));
+          s.play(m.FadeIn(b.group, { shift: m.UP }), m.TransformFromCopy(m.VGroup(inferLines, highlight), m.VGroup(call, own)));
         },
       ),
 
