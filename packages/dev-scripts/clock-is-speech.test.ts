@@ -63,10 +63,10 @@ test.skipIf(!existsSync(weights) && !ci)(
   { timeout: 1_200_000 },
   async () => {
     const narrator = aulaVoice(capabilities, options);
-    const folders = projects();
-    expect(folders.length).toBeGreaterThan(5);
+    const found = projects();
+    expect(found.length).toBeGreaterThan(5);
     let cues = 0;
-    for (const folder of folders) {
+    for (const folder of found) {
       const project = await loadProject(capabilities, (url) => import(url), ROOT, folder);
       const script = narrationScript(project, texts(project, host(capabilities, ROOT)));
       for (const [index, chapter] of script.entries()) {
@@ -88,6 +88,6 @@ test.skipIf(!existsSync(weights) && !ci)(
         });
       }
     }
-    console.log(`clock-is-speech: ${String(cues)} cues of ${String(folders.length)} projects`);
+    console.log(`clock-is-speech: ${String(cues)} cues of ${String(found.length)} projects`);
   },
 );
