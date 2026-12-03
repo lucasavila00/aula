@@ -27,6 +27,12 @@ The sidebar has two parts, in the same layout in both builds:
 1. **Videos**, at the top: an ordered list, each video one time. Each video shows its number and its title ("1. From Request to Video"). A list of one video shows no number. A section shows as a heading above its videos, and its videos are a little indented. The selected video is highlighted. Its chapters show under the player.
 2. **Your own video**, at the bottom: **Open a folder** (the Pages build only) and **Open a .zip file**, with one short line about them.
 
+When the list first shows, the page chooses the first video, paused at 0:00. If a folder is open at that time, it is the first video of the folder, so the choice does not close the folder. It is the same as a click on the video and then a click on pause. The page builds it, so the first-use work (esbuild, the engine, the narrator) is done before the first click. The title card shows when its chapter is ready. No sound plays before a click: a browser does not allow it.
+
+A click on a video acts at once: the highlight moves, the sound of the video before it stops, and the stage and the chapters are empty until the new video has chapters. A click on the chosen video plays it. On the Pages build, a click on a real video downloads its zip, and the build starts after the download. The page loads the projects of the files one time for each change of the files (the page opens, a zip opens, a folder opens) and one time for each edit. A click does not load them again.
+
+While you want playback and the chosen video has played no sound yet, the playback state is `starting` (`data-playback="starting"` on `main`). The play button shows the pause icon, as during playback. If the start takes more than 1 second, the play button fades in and out. The state becomes `playing` at the first sound of the video. A wait after a seek and a late narration have no state of their own.
+
 One click builds and plays the video in the page:
 
 - The page draws each chapter from the narrator's clock, and makes the sound one cue (a heading or a paragraph) at a time, with the engine's narration script. The clock of a cue (`time`: its length and its word times, with no audio) is the clock of its speech, exactly. So the page gets the clock of each cue of a chapter, draws the chapter on it, and shows its picture before any sound. Then it speaks each cue, and plays it at the place that the drawing gives. The page plays the samples that `aula export` writes. Refer to [Narration](./narration.md#reproducibility).
@@ -84,7 +90,7 @@ The page has one narrator: [aula-voice](https://github.com/lucasavila00/aula-voi
 
 In both builds, aula's engine runs the weight file, and misaki in the engine gives the phonemes.
 
-- The narrator starts to load when the page opens: its worker starts, and its download runs while the page loads and builds the project, not after the click on a video.
+- The narrator starts to load when the page opens: its worker starts, and its download runs while the page loads and builds the project, not after the click on a video. The page narrates the first video when it opens: refer to [The page](#the-page).
 - The page shows no progress of the build or of the loads: they are fast, so a status line only flashes. The workers write the load times to the browser console: `aula: narrator model loaded in 1.2 s`, `aula: esbuild loaded in 0.3 s`. A real failure still shows the error.
 
 - The build keeps the clock and the speech of each cue of the chosen video while the page is open, by the words and the speed of the cue. After an edit, it narrates only the cues that changed. It starts at the cue that the player is at, then goes to the end, then makes the cues before it. So the part that you watch is ready first. A seek is not necessary: the page gives the position of the player to the build with each edit. When you choose another video, the build drops the clocks and the speech of the old one.

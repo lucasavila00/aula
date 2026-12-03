@@ -1,6 +1,11 @@
 // The video build of the web app: one object over the workspace's projects and the narrator. The
 // build keeps one video, the chosen one, and the player watches the state of its build.
 //
+// The build loads the workspace's projects (the project modules, bundled from the files) one time
+// for each change of the files, and keeps them: `list` loads them, and an edit (`refresh`) drops
+// them. A pass uses the kept projects, and loads them only when there are none. So the page lists
+// the videos each time the set of files changes, and a click builds with no new load.
+//
 // The clock of a cue is the clock of its speech: for the same words and speed, the narrator's
 // `time` and `speak` give the same number of samples and the same start for each word
 // (packages/dev-scripts/clock-is-speech.test.ts). So the build makes two things for each chapter:
@@ -38,8 +43,8 @@ import { type CuePlace, cueSamples, placeCues, type Speech, timeChapter, type Ti
 import type { BuildLike, BuildState, BuildWatcher, BuiltChapter, VoiceCapability } from "./video-types.ts";
 import type { LocalProject } from "./workspace.ts";
 
-/** The workspace's projects, loaded fresh on each call; a Left has the diagnostics of the
- * workspace's code. */
+/** The workspace's projects, loaded from the files now on each call; a Left has the diagnostics of
+ * the workspace's code. */
 interface WorkspaceLike {
   projects(): Promise<Either<Diagnostic[], LocalProject[]>>;
 }
@@ -287,9 +292,12 @@ class Build {
 /** The build over the projects of `capabilities.workspace`. */
 export function localVideos(capabilities: BuildCapabilities): {
   build: BuildLike;
-  /** Files changed, with the player at video second `seconds`: the build loads the projects
-   * again and runs its loop again from that position. */
+  /** Files changed, with the player at video second `seconds`: the kept projects are dropped, and
+   * the build loads them again and runs its loop again from that position. */
   refresh(seconds: number): void;
+  /** Stops the build after its request in progress, and drops it: the viewer chose a video that
+   * the files do not have yet. */
+  halt(): void;
   /** Stops the build after its request in progress, for good: an error stopped the app. */
   stop(): void;
   /** The loop in progress (resolved when none runs). It rejects with an error that stopped it:
@@ -300,11 +308,17 @@ export function localVideos(capabilities: BuildCapabilities): {
   let current: Build | null = null;
   /** True after `stop`: no build runs again. */
   let stopped = false;
+  /** The projects of the last load: `list` loads them again, `refresh` drops them. */
+  let loaded: Promise<Either<Diagnostic[], LocalProject[]>> | null = null;
+  const load = (): Promise<Either<Diagnostic[], LocalProject[]>> => {
+    loaded = capabilities.workspace.projects();
+    return loaded;
+  };
 
   /** One pass of the loop. A Left has the diagnostics of the workspace's code that stopped it:
    * the player shows them until an edit. Other errors go up to the app's listener. */
   const pass = async (build: Build): Promise<Either<Diagnostic[], void>> => {
-    const projects = await capabilities.workspace.projects();
+    const projects = await (loaded ?? load());
     if (projects._tag === "Left") return projects;
     const project = projects.right.find((p) => p.name === build.name);
     if (!project) throw new Error(`the workspace has no project ${build.name}`);
@@ -362,11 +376,18 @@ export function localVideos(capabilities: BuildCapabilities): {
 
   return {
     refresh: (seconds) => {
+      loaded = null;
       const build = current;
       if (stopped || !build) return;
       build.place = build.at(seconds);
       if (build.running) build.stale = true;
       else run(build);
+    },
+    halt: () => {
+      if (!current) return;
+      current.halted = true;
+      current.watcher = null;
+      current = null;
     },
     stop: () => {
       stopped = true;
@@ -377,7 +398,7 @@ export function localVideos(capabilities: BuildCapabilities): {
     idle: () => current?.done ?? Promise.resolve(),
     build: {
       list: async () => {
-        const projects = await capabilities.workspace.projects();
+        const projects = await load();
         if (projects._tag === "Left") return projects;
         return {
           _tag: "Right",

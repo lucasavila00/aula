@@ -77,7 +77,9 @@ export interface BuildWatcher {
 
 /** The build of the workspace's videos, which runs while a video plays. */
 export interface BuildLike {
-  /** The videos to list; a Left has the diagnostics of the workspace's code. */
+  /** The videos to list; a Left has the diagnostics of the workspace's code. It loads the
+   * projects from the files: call it each time the set of files changes. The builds use this load
+   * until an edit. */
   list(): Promise<Either<Diagnostic[], Video[]>>;
   /** Builds `name`, and gives its state to `watcher` until the next watch, also after the build
    * ends: after an edit, the build draws the chapters again and speaks the changed cues. The build

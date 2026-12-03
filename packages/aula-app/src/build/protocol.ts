@@ -42,6 +42,9 @@ export type ToBuild =
    * watch. */
   | { kind: "watch"; watch: number; name: string }
   | { kind: "seek"; name: string; seconds: number }
+  /** The viewer chose a video that the files do not have yet: the build stops after its request
+   * in progress, so the worker is free for the next list and watch. */
+  | { kind: "halt" }
   /** The files changed, with the player at video second `seconds`: the build starts its loop
    * there. */
   | { kind: "refresh"; seconds: number }

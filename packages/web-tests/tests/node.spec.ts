@@ -283,13 +283,13 @@ test("an error thrown in a build step stops the app with the error screen and it
     /\/assets\/[\da-f]{8}\/build-worker\.js$/.test(worker.url()),
   );
   await other.goto("/");
-  // With no `postMessage` on the ports, the build worker's code throws.
+  // With no `postMessage` on the ports, the build worker's code throws. The page builds the first
+  // video when it opens: its first cue throws, with no click.
   await (
     await started
   ).evaluate(() => {
     Object.defineProperty(MessagePort.prototype, "postMessage", { value: undefined });
   });
-  await other.locator("nav ol button", { hasText: title }).first().click();
   const screen = await crashScreen(other, "postMessage is not a function");
   await expect(screen.locator(".place")).toHaveText(/^at \S+:\d+:\d+$/);
   await expect(screen.locator(".stack")).toContainText(/assets\/\S+\.js:\d+:\d+/);
