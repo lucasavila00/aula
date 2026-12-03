@@ -39,8 +39,6 @@ const SPAN_Y = LINE_Y + 1.0;
 /** The stretch of the segment when the words change. */
 const STRETCH = 1.35;
 const stretched = (x: number): number => SEG_X0 + (x - SEG_X0) * STRETCH;
-/** How far each predicted tick is from its real tick (schematic). */
-const ESTIMATE = [0.12, -0.1, 0.16, -0.14, 0.08, -0.3, -0.12, 0.1, -0.16];
 const EST_Y = LINE_Y + SEG_H + 0.1;
 /** The amber blocks of the preview row stand above the grey ticks. */
 const CHECK_BLOCK_Y = EST_Y + 0.75;
@@ -117,15 +115,15 @@ export default defineChapter({
     const spans = SAYS.map((words, i) => saySpan(words[0] ?? 0, SAY_ENDS[i] ?? 0));
     const moves = SAYS.map((words, i) => moveBlock(words[0] ?? 0, MOVES[i] ?? 1));
     const head = playhead(SAYS[0]?.[0] ?? 0);
-    const estimated = WORDS.map((x, i) =>
-      m
-        .Line([stretched(x) + (ESTIMATE[i] ?? 0), EST_Y], [stretched(x) + (ESTIMATE[i] ?? 0), EST_Y + 0.26])
-        .setStroke(GREY, { width: 4.5 }),
+    /** The ticks of the narrator's clock: each one over its white tick, because the clock is the
+     * speech without the sound. */
+    const clockTicks = WORDS.map((x) =>
+      m.Line([stretched(x), EST_Y], [stretched(x), EST_Y + 0.26]).setStroke(GREY, { width: 4.5 }),
     );
     const check = box("preview", HOST, { width: 1.7, height: 0.6 });
     check.group.shift(m.sub([5.4, EST_Y + 0.55], check.frame.getCenter()));
     const browser = browserWindow([5.4, LINE_Y - 0.55]);
-    const est = (i: number): number => stretched(WORDS[i] ?? 0) + (ESTIMATE[i] ?? 0);
+    const est = (i: number): number => stretched(WORDS[i] ?? 0);
     /** The index of the first word of the second say. */
     const SECOND_I = SAYS[0]?.length ?? 0;
     const toCheck = arrow(
@@ -134,7 +132,7 @@ export default defineChapter({
     );
     const toBrowser = arrow([LINE_X1 - 0.05, LINE_Y + SEG_H / 2], [browser.frame.left(), browser.frame.getCenter()[1]]);
     /** The moves on the preview row: each a quarter of the way from the grey tick of its say to the next grey tick, or the end of the audio. */
-    const checkEnds = [est(SECOND_I), stretched(SEG_X1) + (ESTIMATE.at(-1) ?? 0)];
+    const checkEnds = [est(SECOND_I), stretched(SEG_X1)];
     const checkMoves = [est(0), est(SECOND_I)].map((x, i) => {
       const w = quarter(x, checkEnds[i] ?? 0);
       const hanger = m.Line([x, EST_Y + 0.26], [x, CHECK_BLOCK_Y - BLOCK_H / 2]).setStroke(CODE, { width: 2.5 });
@@ -249,9 +247,25 @@ export default defineChapter({
         },
       ),
       say`Timeline and preview get the word times from the narrator's clock, with no audio. The browser uses the times of the audio.`,
-      show`a row of grey clock ticks drops in just above the white ticks, each one exactly over its white tick; a blue preview box is joined to the grey row and a blue browser window to the white row``25%`,
+      show`a row of grey clock ticks drops in just above the white ticks, each one exactly over its white tick; a blue preview box is joined to the grey row and a blue browser window to the white row``25%`(
+        (s) => {
+          s.play(
+            m.LaggedStart(...clockTicks.map((t) => m.FadeIn(t, { shift: m.mul(m.DOWN, 0.4) })), { lagRatio: 0.12 }),
+          );
+          s.play(m.FadeIn(check.group, { shift: m.LEFT }));
+          s.play(m.GrowArrow(toCheck));
+          s.play(m.FadeIn(browser.group, { shift: m.LEFT }));
+          s.play(m.GrowArrow(toBrowser));
+        },
+      ),
       say`The narrator's clock is its speech without the sound, so the two clocks give the same times. Each move starts at the same time on both.`,
-      show`the say spans leave; two amber move blocks hang above from the grey ticks, each a quarter of the way from the first grey tick of its say to the first grey tick of the next, exactly as long as the blocks below``25%`,
+      show`the say spans leave; two amber move blocks hang above from the grey ticks, each a quarter of the way from the first grey tick of its say to the first grey tick of the next, exactly as long as the blocks below``25%`(
+        (s) => {
+          s.play(...spans.map((sp) => m.FadeOut(sp)));
+          s.play(...checkMoves.map((c) => m.Create(c.hanger)));
+          s.play(...checkMoves.map((c) => m.GrowFromEdge(c.block, m.LEFT)));
+        },
+      ),
 
       paragraph`a move can set its own length; the longer one wins, so when the move is longer than its say, the narration waits for it.`(
         {
@@ -262,7 +276,7 @@ export default defineChapter({
       show`the grey row, its blocks, the preview box, the browser and their arrows leave; the second amber move block drops down out of the way, and the first amber move block grows to the right, past the first tick of the second say``40%`(
         (s) => {
           s.play(
-            ...[...estimated, ...checkMoves.flatMap((c) => [c.hanger, c.block]), check.group, browser.group].map((x) =>
+            ...[...clockTicks, ...checkMoves.flatMap((c) => [c.hanger, c.block]), check.group, browser.group].map((x) =>
               m.FadeOut(x),
             ),
             m.FadeOut(toCheck),

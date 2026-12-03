@@ -14,8 +14,6 @@ const WIN_H = 4.0;
 const CHAPTERS = 5;
 const BLOCK_H = 0.34;
 const BLOCK_GAP = 0.12;
-/** The store box under the window. */
-const STORE_Y = -2.65;
 /** The project folder and the zip box of the bundle. */
 const FOLDER_C: m.Point = [-4.6, -2.75];
 const ZIP_C: m.Point = [-0.6, -2.75];
@@ -94,11 +92,13 @@ const chapterBlock = (center: m.Point, width: number, built: boolean): m.Mobject
 /** The paragraphs of each chapter: green fills a block in this many steps (schematic). */
 const STEPS = 3;
 const STEP_GAP = 0.04;
-/** The height of a copy in the store, the gap between two copies of one step, and how far the
- * later copies move right to make room for a new copy. */
-const COPY_H = 0.24;
-const COPY_GAP = 0.05;
-const COPY_ROOM = 0.26;
+/** The row of the steps of a new narration after an edit: just above the play bar. */
+const AGAIN_DY = BLOCK_H + 0.14;
+/** The order in which the narration after an edit fills the blocks: from the playhead's block
+ * (the fourth) to the end, then the blocks before it. */
+const AGAIN_ORDER = [3, 4, 0, 1, 2];
+/** The block of the edited chapter: the third. */
+const EDITED = 2;
 
 /** One step of a block: the part of the play bar of one paragraph, green when it is narrated and
  * built, grey before. */
@@ -207,8 +207,8 @@ export default defineChapter({
     /** The left edge of step `j` of block `i`, and its centre. */
     const stepLeft = (i: number, j: number): number => blockX(i) - win.blockW / 2 + 0.04 + j * (stepW + STEP_GAP);
     const stepX = (i: number, j: number): number => stepLeft(i, j) + stepW / 2;
-    /** The green steps of the first four blocks, built and shown one at a time. */
-    const steps = [0, 1, 2, 3].map((i) =>
+    /** The green steps of the five blocks, built and shown one at a time. */
+    const steps = [0, 1, 2, 3, 4].map((i) =>
       Array.from({ length: STEPS }, (_, j) => stepRect([stepX(i, j), win.barY], stepW, true)),
     );
     const step = (i: number, j: number): m.Mobject => steps[i]?.[j] ?? head;
@@ -221,18 +221,8 @@ export default defineChapter({
         .animate({ rateFunc: m.linear, runTime: Math.max(0.3, (x - head.getCenter()[0]) / speed) })
         .shift([x - head.getCenter()[0], 0]);
 
-    // Paragraph 2: the store box and one copy for each green block.
-    const store = m
-      .RoundedRectangle({ width: 6.6, height: 0.8, cornerRadius: 0.1 })
-      .setStroke(GREY, { width: 3 })
-      .setFill(FAINT, { opacity: 1 })
-      .moveTo([WIN_C[0], STORE_Y]);
-    const storeName = label("store", INK, 20).nextTo(store, m.LEFT, { buff: 0.2 });
-    /** One copy in the store for each green step, under its step. */
-    const copies = steps.map((row, i) =>
-      row.map((_, j) => stepRect([stepX(i, j), STORE_Y], stepW * 0.8, true, COPY_H)),
-    );
-    const allCopies: m.Mobject[] = copies.flat();
+    // Paragraph 2: the steps of the narration after an edit, in a row above the play bar.
+    const again = steps.map((row, i) => row.map((_, j) => stepRect([stepX(i, j), win.barY + AGAIN_DY], stepW, true)));
 
     // Paragraph 3: the project folder, its pages and kit, the zip box, the page on GitHub Pages.
     const projectFolder = folder(FOLDER_C);
@@ -308,11 +298,28 @@ export default defineChapter({
         );
       }),
       say`The page builds the video itself, on the same engine. It narrates one heading or paragraph at a time, and draws a chapter when all of it is narrated.`,
-      show`green fills the first block in three short steps, one for each narrated cue``80%`,
+      show`green fills the first block in three short steps, one for each narrated paragraph``80%`((s) => {
+        s.play(m.Succession(fill(0, 0), m.Wait(0.4), fill(0, 1), m.Wait(0.4), fill(0, 2)));
+      }),
       say`Playback starts when the first chapter is ready. The narrator is much faster than playback, so the next chapters are ready before the playhead gets there.`,
-      show`a playhead appears at the start of the full first block and runs along it, while the second block fills green in three quick steps, far ahead of the playhead``100%`,
+      show`a playhead appears at the start of the full first block and runs along it, while the second block fills green in three quick steps, far ahead of the playhead``100%`(
+        (s) => {
+          // The playhead runs the whole first block at the playback speed; the second block fills in
+          // its first part.
+          s.play(m.FadeIn(head), { runTime: 0.4 });
+          s.play(
+            runTo(blockX(0) + win.blockW / 2 - 0.06, 0.3),
+            m.Succession(fill(1, 0, 0.3), fill(1, 1, 0.3), fill(1, 2, 0.3), m.Wait(2)),
+          );
+        },
+      ),
       say`Jump ahead, and that chapter is the next one to narrate.`,
-      show`the playhead jumps to the fourth block; the fourth and the fifth blocks fill green, then the third``85%`,
+      show`the playhead jumps to the fourth block; the fourth and the fifth blocks fill green, then the third``85%`(
+        (s) => {
+          s.play(head.animate.moveTo([blockLeft(3), win.barY]));
+          s.play(m.Succession(...[3, 4, 2].flatMap((i) => [0, 1, 2].map((j) => fill(i, j, 0.3)))));
+        },
+      ),
 
       paragraph`the page keeps no speech: an edit narrates the video again from the viewer's place, and only a chapter whose sound or picture changed is replaced, so playback keeps its place.`(
         {
@@ -320,9 +327,32 @@ export default defineChapter({
         },
       ),
       say`The page keeps no speech. Save an edit, and it narrates the video again, from your place.`,
-      show`a second row of green steps fills just above the play bar, from the fourth block to the end and then over the first three blocks, while the play bar under it stays green``60%`,
+      show`a second row of green steps fills just above the play bar, from the fourth block to the end and then over the first three blocks, while the play bar under it stays green``60%`(
+        (s) => {
+          s.play(
+            m.Succession(
+              ...AGAIN_ORDER.flatMap((i) =>
+                [0, 1, 2].map((j) => {
+                  const x = again[i]?.[j] ?? head;
+                  return m.GrowFromEdge(x, m.LEFT, { runTime: 0.3, rateFunc: m.linear });
+                }),
+              ),
+            ),
+          );
+        },
+      ),
       say`Only a chapter whose sound or picture changed is replaced, and the playhead keeps its place.`,
-      show`the new steps over the third block drop into the bar and take the place of its old green steps; the other new steps fade out, and the playhead stays on the fourth block``40%`,
+      show`the new steps over the third block drop into the bar and take the place of its old green steps; the other new steps fade out, and the playhead stays on the fourth block``40%`(
+        (s) => {
+          const fresh = again[EDITED] ?? [];
+          const old = steps[EDITED] ?? [];
+          const others = again.filter((_, i) => i !== EDITED).flat();
+          s.play(...fresh.map((x, j) => x.animate.moveTo(old[j]?.getCenter() ?? x.getCenter())), m.FadeOut(...old));
+          s.play(m.FadeOut(...others));
+          // The new steps are the third block's steps from now on: the recap moves them with the window.
+          steps[EDITED] = fresh;
+        },
+      ),
 
       paragraph`aula bundle packs the files of the project into a zip that the page on GitHub Pages can play.`({
         sources: [
@@ -333,7 +363,19 @@ export default defineChapter({
         ],
       }),
       say`To share the video, aula bundle packs the project folder, with its kit, into one zip file.`,
-      show`a grey project folder with a stack of source pages and a small kit box appears under the window, and the pages and the kit go into a small zip box``65%`,
+      show`a grey project folder with a stack of source pages and a small kit box appears under the window, and the pages and the kit go into a small zip box``65%`(
+        (s) => {
+          s.play(m.FadeIn(projectFolder), m.FadeIn(folderName), m.FadeIn(zip), m.FadeIn(zipName));
+          s.play(...[...pages, kitBox].map((x) => m.FadeIn(x, { shift: m.mul(m.UP, 0.3) })));
+          s.play(
+            m.LaggedStart(
+              ...pages.map((x) => x.animate.scale(0.6).moveTo(ZIP_C)),
+              kitBox.animate.scale(0.9).moveTo(ZIP_C),
+              { lagRatio: 0.2 },
+            ),
+          );
+        },
+      ),
       say`Drop the zip on the aula page on GitHub Pages, and that page narrates and plays it.`,
       show`the zip box closes and moves into a second browser window, and its play bar fills green from left to right``85%`(
         (s) => {
