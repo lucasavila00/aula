@@ -95,8 +95,6 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     }),
   );
 
-  /** The player's position, as the page posted it last. */
-  let position = 0;
   /** The chapters that the page has of the current watch. */
   let sent: (BuiltChapter | undefined)[] = [];
   const post = (watch: number, { chapters, ...state }: BuildState): void => {
@@ -132,14 +130,10 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
           changed: (state) => {
             post(message.watch, state);
           },
-          position: () => position,
         });
         return;
       case "seek":
         built.build.seek(message.name, message.seconds);
-        return;
-      case "position":
-        position = message.seconds;
         return;
       case "refresh":
         built.refresh();

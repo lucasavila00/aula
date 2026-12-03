@@ -70,7 +70,6 @@ export function runApp(services: Services, files: FilesModule): void {
     services.frame(tick);
     const moment = player.tick();
     if (moment) page.render(moment);
-    built.track();
   };
   services.frame(tick);
   // The module's shelf, read once: its videos stay in the list whatever files are open.

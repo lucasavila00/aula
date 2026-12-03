@@ -22,7 +22,6 @@ export const MARKUP = `
     <main data-build="idle" data-playback="idle">
       <div class="player">
         <div class="stage"><p class="hint">Choose a video.</p></div>
-        <div class="spinner" aria-hidden="true"></div>
         <div class="controls">
           <button class="play" aria-label="Play" disabled>
             <svg class="icon-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>

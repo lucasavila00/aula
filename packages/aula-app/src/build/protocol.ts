@@ -43,9 +43,6 @@ export type ToBuild =
    * watch. */
   | { kind: "watch"; watch: number; name: string }
   | { kind: "seek"; name: string; seconds: number }
-  /** The player's position, in video seconds: the build draws a chapter after each cue only near
-   * it. */
-  | { kind: "position"; seconds: number }
   /** The files changed. */
   | { kind: "refresh" }
   | { kind: "files"; id: number; answer: FilesAnswer }

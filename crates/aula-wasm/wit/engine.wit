@@ -395,6 +395,8 @@ interface engine {
   fade-out-to: func(m: borrow<mobject>, p: point) -> result<animation, diagnostic>;
   /// `stretch` false fits `dim-to-match` (0 x, 1 y) and keeps the shape.
   fade-transform: func(a: borrow<mobject>, b: borrow<mobject>, stretch: bool, dim-to-match: u32) -> result<animation, diagnostic>;
+  /// `fade-transform` member by member, as one animation.
+  fade-transform-pieces: func(a: borrow<mobject>, b: borrow<mobject>, stretch: bool, dim-to-match: u32) -> result<animation, diagnostic>;
   create: func(m: borrow<mobject>) -> animation;
   uncreate: func(m: borrow<mobject>) -> animation;
   /// `reverse`: the last part first, and `m` is removed at the end.

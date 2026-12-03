@@ -25,21 +25,18 @@ export interface TimelineChapter {
   title: string;
   /** Its start, in video seconds. */
   start: number;
-  /** True once all its cues are built. */
+  /** True once it is built. */
   complete: boolean;
 }
 
-/** One built chapter, or its first cues: its narration (mono samples at `rate`) and its Lottie
+/** One built chapter: its narration (mono samples at `rate`) and its Lottie
  * animation. The Lottie can be longer than the narration: a move that starts before the narrated
  * end runs to its end. The build replaces a chapter, and never changes one. */
 export interface BuiltChapter {
   samples: Float32Array<ArrayBuffer>;
   rate: number;
   animation: LottieAnimation;
-  /** True when it has all the chapter's cues. */
-  complete: boolean;
-  /** It grows when an edit changes the chapter. A chapter that only grows (more of its cues are
-   * narrated) keeps its revision: its first frames and samples are the same. */
+  /** It grows when an edit changes the chapter. */
   revision: number;
 }
 
@@ -50,8 +47,7 @@ export interface BuildState {
   /** The chapters, with their start seconds: estimated until they are narrated. */
   timeline: TimelineChapter[];
   duration: number;
-  /** The built spans, in video seconds: `[start, end]`. A partial chapter's span ends at its
-   * narrated end. */
+  /** The built spans, in video seconds: `[start, end]`. */
   ready: [number, number][];
   /** The page's status line: what the build does now, empty when it is idle. */
   status: string;
@@ -60,7 +56,7 @@ export interface BuildState {
   /** The warnings of the built chapters: a warning at each move that the narration waits for
    * 1 second or more. */
   warnings: Diagnostic[];
-  /** Each chapter (by index) as far as it is built; undefined before its first cues are. */
+  /** Each built chapter, by index; undefined before it is built. */
   chapters: (BuiltChapter | undefined)[];
 }
 
@@ -68,8 +64,6 @@ export interface BuildState {
 export interface BuildWatcher {
   /** Called with the build's state at once, then after each change. */
   changed(state: BuildState): void;
-  /** The player's video second: the build draws a chapter after each cue only near it. */
-  position(): number;
 }
 
 /** The build of the workspace's videos, which runs while a video plays. */

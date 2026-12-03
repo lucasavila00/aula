@@ -692,6 +692,27 @@ impl Guest for Component {
             dim as usize,
         )))
     }
+    fn fade_transform_pieces(
+        a: mobject::Borrow<'_>,
+        b: mobject::Borrow<'_>,
+        stretch: bool,
+        dim: u32,
+    ) -> Result<mobject::AnimHandle, Diagnostic> {
+        if dim > 1 {
+            return Err(wrong(
+                "FadeTransformPieces",
+                "dimToMatch",
+                "0 (x) or 1 (y)",
+                format!("the number {dim}"),
+            ));
+        }
+        Ok(AnimationRes::handle(aula_core::motion::fade_transform_pieces(
+            &mobject::of(&a),
+            &mobject::of(&b),
+            stretch,
+            dim as usize,
+        )))
+    }
     fn create(m: mobject::Borrow<'_>) -> mobject::AnimHandle {
         AnimationRes::handle(aula_core::anim::create(&mobject::of(&m)))
     }
