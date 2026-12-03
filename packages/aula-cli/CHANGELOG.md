@@ -1,5 +1,39 @@
 # @beff/aula-cli
 
+## 0.1.1
+
+### Patch Changes
+
+- 04d359c: The estimate of the narration length is now 16.7 characters a second, the rate of the aula-voice narrator. Before, it was 17.4, the rate of Kokoro. The web app uses the estimate for the length of a chapter until the chapter is narrated.
+
+  The docs say what the code does: the web app keeps no narration after an edit, `aula tokens` downloads nothing and uses misaki's G2P, and the skill says that `aula web` builds the video again when a file changes.
+
+- 3093640: A playlist: the folder names set the order of the videos, and the web app numbers them.
+
+  - A folder name can start with an order prefix: digits and a hyphen (`01-`, `20-`). The videos are sorted by the number of the prefix, then by the name. A folder with no prefix comes last, in name order.
+  - The prefix is not part of the name of the project: `01-from-request-to-video/` is `from-request-to-video`, in `aula check`, in the web app and in the zip name. Two projects with the same name are an error that names the two folders.
+  - A folder with no `index.ts` whose subfolders have `index.ts` is a section. The web app shows its name as a heading above its videos. The search goes one level deep, and it skips `node_modules` and the folders whose name starts with `.`.
+  - The list of videos is numbered: "1. From Request to Video". At the end of a video, a "Next" button chooses the next video. It does not start alone.
+  - A folder that has `index.ts` is one project. The web app no longer lists the projects of its subfolders.
+  - SKILL.md tells agents to give a video of a set the next free order prefix, and not to write a number in the title.
+
+- 08f5f7d: aula has one narrator, aula-voice, so the code for many narrators is removed. The status line of the web app is simpler: on first use it shows the download of the narrator ("downloading the narrator, 12 of 34 MB"), then the cue that it speaks. The numbered start steps and "(longer than usual)" are removed.
+
+  The engine draws a chapter only on its full narration: a cue for the heading and for each paragraph. `renderChapter` with fewer cues than the text, and `chapterNarration` with fewer speeches than cues, are errors now. Before, they drew the chapter up to the narrated end (a prefix). The web app does not use this since it adds each chapter only when all its cues are narrated.
+
+- 25d4e87: `aula web` narrates in the browser, as the GitHub Pages site does: aula-voice in a worker of the page. The page gets the weight file from the server (`GET /models/aula-voice.avw`), which serves the file of the CLI's model cache (`~/.cache/aula/models/aula-voice/`). On first use the server downloads aula-voice's release v0.1.1, checks the SHA-256 of each file and makes the weight file. The server does only file work now: the routes `POST /speak` and `POST /time` are removed. The other commands (`preview`, `timeline`, `export`) still narrate or time in Node.
+- 3d2b262: The web app has no buffering now. The narrator is much faster than playback, so the page adds each chapter to the video one time, when all its cues are narrated. Playback starts, and starts again after a seek, when 1 second is ready after the position. After that it does not wait. The spinner and the `waiting` playback state are removed. If the narration is late (this is not expected), playback stops at the end of the chapters that are ready, and starts again when the next chapter is ready.
+- Updated dependencies [b9aea98]
+- Updated dependencies [04d359c]
+- Updated dependencies [7b585b9]
+- Updated dependencies [ed68588]
+- Updated dependencies [a193868]
+- Updated dependencies [ee2d6a5]
+- Updated dependencies [e5cb8dc]
+- Updated dependencies [db72c7a]
+- Updated dependencies [08f5f7d]
+  - @beff/aula@0.1.1
+
 ## 0.1.0
 
 ### Minor Changes

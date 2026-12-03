@@ -1,5 +1,33 @@
 # @beff/aula-method
 
+## 0.1.1
+
+### Patch Changes
+
+- 04d359c: The estimate of the narration length is now 16.7 characters a second, the rate of the aula-voice narrator. Before, it was 17.4, the rate of Kokoro. The web app uses the estimate for the length of a chapter until the chapter is narrated.
+
+  The docs say what the code does: the web app keeps no narration after an edit, `aula tokens` downloads nothing and uses misaki's G2P, and the skill says that `aula web` builds the video again when a file changes.
+
+- 3093640: A playlist: the folder names set the order of the videos, and the web app numbers them.
+
+  - A folder name can start with an order prefix: digits and a hyphen (`01-`, `20-`). The videos are sorted by the number of the prefix, then by the name. A folder with no prefix comes last, in name order.
+  - The prefix is not part of the name of the project: `01-from-request-to-video/` is `from-request-to-video`, in `aula check`, in the web app and in the zip name. Two projects with the same name are an error that names the two folders.
+  - A folder with no `index.ts` whose subfolders have `index.ts` is a section. The web app shows its name as a heading above its videos. The search goes one level deep, and it skips `node_modules` and the folders whose name starts with `.`.
+  - The list of videos is numbered: "1. From Request to Video". At the end of a video, a "Next" button chooses the next video. It does not start alone.
+  - A folder that has `index.ts` is one project. The web app no longer lists the projects of its subfolders.
+  - SKILL.md tells agents to give a video of a set the next free order prefix, and not to write a number in the title.
+
+- Updated dependencies [b9aea98]
+- Updated dependencies [04d359c]
+- Updated dependencies [7b585b9]
+- Updated dependencies [ed68588]
+- Updated dependencies [a193868]
+- Updated dependencies [ee2d6a5]
+- Updated dependencies [e5cb8dc]
+- Updated dependencies [db72c7a]
+- Updated dependencies [08f5f7d]
+  - @beff/aula@0.1.1
+
 ## 0.1.0
 
 ### Minor Changes

@@ -1,5 +1,24 @@
 # @beff/aula
 
+## 0.1.1
+
+### Patch Changes
+
+- b9aea98: `m.Union`, `m.Intersection`, `m.Difference` and `m.Exclusion` give Manim CE's points in Manim's order. The engine now uses Skia's path operations (valo-pathops, a Rust port of Skia), then skia-pathops' contour directions and start points, as Manim does. Each outline starts at Manim's corner and has Manim's closing curve of length zero. A `Transform` from a boolean shape now moves as in Manim: when it aligns the points, it drops the closing curves of length zero, as Manim's `align_points` does.
+- 04d359c: The estimate of the narration length is now 16.7 characters a second, the rate of the aula-voice narrator. Before, it was 17.4, the rate of Kokoro. The web app uses the estimate for the length of a chapter until the chapter is narrated.
+
+  The docs say what the code does: the web app keeps no narration after an edit, `aula tokens` downloads nothing and uses misaki's G2P, and the skill says that `aula web` builds the video again when a file changes.
+
+- 7b585b9: `m.FadeTransformPieces` follows its rate function and its lag ratio, as Manim CE 0.22.1 does. It is now one transform: the rate applies once to all the parts. Before, each part kept the default rate `smooth`, so a rate such as `t => t * t` gave a different motion.
+- ed68588: The narration says many more technical words, symbols and numbers correctly (issue #460). The pronunciation lexicon has about 90 words (for example `YAML`, `Vite`, `README`, `stdout`, `IDE`, `GUID`, `sin`, `Poisson`), and new rules: a symbol alone is said as words (`=>` "arrow", `∑` "sum"), a unit after a number is said as words (`50 ms` "50 milliseconds", `8GB` "8 gigabytes"), and powers, functions, factorials, fractions, times, dates, sizes and amounts are said as words (`x²` "x squared", `f(x)` "f of x", `3/4` "3 quarters", `2026-12-02` "2 December 2026"). An extension (`.ts`) is said with "dot" before it.
+- a193868: The Lottie file writes the points of a path to 0.001 px, not 0.01 px. The player draws a curve as the same chords as Cairo, the renderer of Manim CE. With points rounded to 0.01 px, some curves near Cairo's limit (0.1 px) got more chords than in Cairo: Manim's `Arc` had 18 chords, not 16, and its edge was up to 21 levels from Manim's.
+- ee2d6a5: A point of a point cloud (`m.Point`, `m.PMobject`, `m.PointCloudDot` and the others) is drawn as Manim CE's camera draws it: a block of whole pixels, with no antialiasing. The camera truncates the point to its pixel and fills from 1 pixel before it to 2 pixels after it, for a width of 4. Before, aula centred the square on the point, so it was one pixel up and left of Manim's.
+- e5cb8dc: A closed polygon always ends with a side back to its first vertex, as Manim CE's `Polygram` does. When the last vertex is on the first, this side has length zero. So `m.Polygon(a, b, c, a)` has 4 cubics, and the tip of a zero vector (in `ArrowVectorField`) has 3 cubics, as in Manim.
+- db72c7a: The narration says some technical words correctly. A pronunciation lexicon in the engine's text code changes them before misaki reads the text: `CUDA` ("cooda"), `esbuild` ("E S build"), `JSON` ("jason"), `kHz` ("kilohertz"), `Kokoro`, `ONNX` ("onyx"), `rustc` ("rust C") and `WASM` ("wazzum"). A file name such as `package.json` or `Node.js` is said with "dot" between its parts. The CLI and the browser use the same lexicon. The `phonemize` function of `@beff/aula/text` gives the phonemes with the lexicon.
+- 08f5f7d: aula has one narrator, aula-voice, so the code for many narrators is removed. The status line of the web app is simpler: on first use it shows the download of the narrator ("downloading the narrator, 12 of 34 MB"), then the cue that it speaks. The numbered start steps and "(longer than usual)" are removed.
+
+  The engine draws a chapter only on its full narration: a cue for the heading and for each paragraph. `renderChapter` with fewer cues than the text, and `chapterNarration` with fewer speeches than cues, are errors now. Before, they drew the chapter up to the narrated end (a prefix). The web app does not use this since it adds each chapter only when all its cues are narrated.
+
 ## 0.1.0
 
 ### Minor Changes
