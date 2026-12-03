@@ -29,7 +29,7 @@ jobs:
           key: aula-voice-v0.1.1-b382770c5563
       - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
-          tool: cargo-shear
+          tool: cargo-shear@1.14.1
 
       - name: Formatting and lint
         run: |

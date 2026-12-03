@@ -13,6 +13,16 @@ pnpm install
 
 `pnpm install` builds the engine and renderer components and the Beff validators (`generated/`, ignored by Git). Only `pnpm install` and `pnpm build:engine` build the components. After a change to a crate or a WIT file, run `pnpm build:engine`. Chapter and kit edits need no compile step.
 
+## Lock files
+
+The lock files set the version of each dependency. Git keeps them all:
+
+- `Cargo.lock`: the Rust workspace.
+- `pnpm-lock.yaml`: the JS workspace.
+- `uv.lock`: each Python project, `crates/aula-g2p/tools/` (the export scripts of the G2P data) and `packages/aula-cli-src/manim/` (the Manim parity test).
+
+Each install and build in CI and in the scripts uses the lock file as it is: `cargo … --locked`, `pnpm install --frozen-lockfile`, `uv sync --frozen` and `uv run --frozen`. A lock file that does not agree with its manifest makes the command fail. Only the CI step that installs the packed npm packages has no lock file: it installs them as a user does. To change a dependency, change the manifest, run `cargo update -p <crate>`, `pnpm install` or `uv lock`, and commit the lock file. The GitHub Actions are pinned to a commit SHA, with the version in a comment.
+
 ## Layout
 
 | Folder | Contents |
@@ -259,7 +269,7 @@ It is slow: about 12 samples a second on a CI machine, so about 30 minutes for o
 
 ## Manim
 
-`packages/aula-cli-src/src/manim-parity.test.ts` compares the first batch of `m` to Manim CE 0.22.1. It renders each case in Manim and through `renderScene`. A point, a colour channel or an opacity farther than `1e-3` is a miss. A pixel channel farther than 12 is a miss. The test is off unless `AULA_MANIM_PARITY=1`. It is slow: Manim renders every still, and the install of Cairo and TeX is large. CI does not run it on each push. The workflow `.github/workflows/manim.yml` runs it only by hand: `gh workflow run manim.yml`.
+`packages/aula-cli-src/src/manim-parity.test.ts` compares the first batch of `m` to Manim CE 0.22.1. It renders each case in Manim and through `renderScene`. A point, a colour channel or an opacity farther than `1e-3` is a miss. A pixel channel farther than 12 is a miss. The test is off unless `AULA_MANIM_PARITY=1`. It is slow: Manim renders every still, and the install of Cairo and TeX is large. CI does not run it on each push. The workflow `.github/workflows/manim.yml` runs it only by hand: `gh workflow run manim.yml`. It makes the Python environment from `packages/aula-cli-src/manim/uv.lock` with `uv sync --frozen`. To run the test locally, make the environment the same way and set `AULA_MANIM_PYTHON` to its Python.
 
 ## The documentation
 

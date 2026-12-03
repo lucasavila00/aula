@@ -1,9 +1,9 @@
 """Writes data/spacy_en.json: the tokenizer data of spaCy's `en_core_web_sm` 3.8.0, for
 src/tokenizer.rs.
 
-    python -I export_spacy.py ../data/spacy_en.json
+    uv run --frozen --project tools python -I tools/export_spacy.py data/spacy_en.json
 
-Needs spaCy 3.8 and `en_core_web_sm` 3.8.0 in the Python environment. The file has:
+Run it from crates/aula-g2p. tools/uv.lock has spaCy 3.8 and `en_core_web_sm` 3.8.0. The file has:
 
 - `prefix`, `suffix`, `infix`, `url`: the patterns of the tokenizer, in Python's syntax (the Rust
   side converts what differs);

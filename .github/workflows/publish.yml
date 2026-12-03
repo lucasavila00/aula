@@ -34,7 +34,7 @@ jobs:
           npm --version
           old='const [a, b, c] = process.argv[1].split(".").map(Number); process.exit(a * 1e6 + b * 1e3 + c < 11005001 ? 0 : 1)'
           if node -e "$old" "$(npm --version)"; then
-            npm install --global npm@11
+            npm install --global npm@11.21.3
             npm --version
           fi
       - run: pnpm install --frozen-lockfile
