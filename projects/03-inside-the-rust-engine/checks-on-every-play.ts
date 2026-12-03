@@ -259,7 +259,7 @@ export default defineChapter({
         s.play(m.Create(blame));
       }),
 
-      paragraph`the checks need no clock, because the moves run in order; on the word times each move takes a quarter of its say, and a longer move makes the narration wait.`(
+      paragraph`the checks need no clock, because the moves run in order; on the word times each move takes the share of its say that its timing gives, and a longer move makes the narration wait.`(
         {
           sources: [CHAPTER, ENGINE_TS],
         },
@@ -274,7 +274,7 @@ export default defineChapter({
         s.play(m.Create(timeLine), m.FadeIn(order));
         s.play(m.LaggedStart(...ticks.map((t) => m.FadeIn(t, { shift: m.mul(m.DOWN, 0.2) })), { lagRatio: 0.4 }));
       }),
-      say`On the word times, each move starts on the first word of its say, and takes a quarter of its say.`,
+      say`On the word times, each move starts on the first word of its say, and takes the share of its say that it states. Here, each takes a quarter.`,
       show`three green say bars of different lengths appear above the line; the ticks slide to the starts of their says, the line is now in seconds, and a short amber bar grows from each tick, a quarter of its say``25%`(
         (s) => {
           s.play(...says.map((b) => m.FadeIn(b)), m.FadeOut(order), m.FadeIn(seconds));

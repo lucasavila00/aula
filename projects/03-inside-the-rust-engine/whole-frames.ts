@@ -76,7 +76,7 @@ export default defineChapter({
     // Paragraph 3: the frames of one say, its two shares, two amber bars, and the clock marker.
     /** The first word of the say, the end of the first share, the end of the move (then a hold), and the next say. */
     const START = 3;
-    const MID = 8;
+    const MID = 10;
     const END = 13;
     const NEXT_WORD = 18;
     /** A bar sits inside the outline of its play, `INSET` from each side, so that two plays never read as one bar. */
@@ -90,7 +90,7 @@ export default defineChapter({
         .setFill(VALUE, { opacity: 0.85 })
         .moveTo([x(from) + INSET + width / 2, y]);
     };
-    /** The short animation keeps its length in proportion: two frames of the five of its share. */
+    /** The short animation keeps its length in proportion: two fifths of its share. */
     const shortBar = bar(0.2, START, MID, 2 / 5);
     const longBar = bar(0.75, START, MID);
     /** The bar of the second play, in the middle row of its own outline: not a continuation of the long bar. */
@@ -188,13 +188,13 @@ export default defineChapter({
         s.play(...ends.map((e) => m.Create(e)));
       }),
 
-      paragraph`a move gets the whole frames of its share of the say, an equal part for each play; in a play the longest animation fills the part, and a hold draws still frames until the next say.`(
+      paragraph`a move gets the whole frames of its share of the say, split among its plays in proportion to their Manim run times; in a play the longest animation fills the part, and a hold draws still frames until the next say.`(
         {
           sources: [CHAPTER],
         },
       ),
-      say`A move gets the frames of its share of the say, from the first word of the say. Each play in it gets an equal part, in whole frames.`,
-      show`the narration strips and the second chapter leave, and the first chapter's grid grows back to full width; a thin green bar marks a say from its first word to the word tick of the next say; an amber tick marks the first word of the say, a second amber tick the end of the move's share, and the frames between them split into two equal amber outlines, one for each play``25%`(
+      say`A move gets the frames of its share of the say, from the first word of the say. Each play in it gets whole frames, in proportion to its run time in Manim.`,
+      show`the narration strips and the second chapter leave, and the first chapter's grid grows back to full width; a thin green bar marks a say from its first word to the word tick of the next say; an amber tick marks the first word of the say, a second amber tick the end of the move's share, and the frames between them split into two amber outlines, one for each play: the first play is longer in Manim, so its outline is wider``25%`(
         (s) => {
           s.play(
             ...[

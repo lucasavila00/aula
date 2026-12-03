@@ -103,7 +103,7 @@ export default defineChapter({
       }),
 
       paragraph`a node holds its own points, a style, its children and a kind.`({ sources: [MOBJECT, TEXT] }),
-      say`A node holds its own points, a style for its fill and stroke, its children, and a kind: group, shape, text or arrow.`,
+      say`A node holds its own points, a style for its fill and stroke, its children, and a kind: group, shape, text, arrow or axis.`,
       show`the film strip leaves; the box node opens into four small slots: points, style, children and kind``25%`(
         (s) => {
           s.play(...strip.map((f) => m.FadeOut(f)));
