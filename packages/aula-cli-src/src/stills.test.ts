@@ -50,7 +50,7 @@ test("the still of a move is just before the next move", () => {
   });
   const { value: text } = readChapter(defineProject({ title: "Floors", theme, chapters: [chapter] }), 1);
   if (text === undefined) throw new Error("the chapter did not read");
-  const narration = estimateNarration(narrationScript("Floors", [text])[1] ?? []);
+  const narration = estimateNarration(narrationScript({ title: "Floors" }, [text])[1] ?? []);
   const stills = stillsOf(narration, text, 160);
   expect(stills.map((s) => `${s.name} frame ${String(s.frame)}: ${s.note}`)).toMatchInlineSnapshot(`
     [
@@ -122,7 +122,7 @@ test("a still has the pixels of the Lottie frame of its move", { timeout: 60_000
   });
   const { value: text } = readChapter(project, 1);
   if (text === undefined) throw new Error("the chapter did not read");
-  const narration = estimateNarration(narrationScript(project.title, [text])[1] ?? []);
+  const narration = estimateNarration(narrationScript(project, [text])[1] ?? []);
   const drawn = renderChapter(project, 1, { narration });
   if (drawn.value === undefined) throw new Error("the chapter did not draw");
   const out = await fs.mkdtemp(path.join(os.tmpdir(), "aula-stills-"));

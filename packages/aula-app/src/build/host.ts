@@ -131,7 +131,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
         built.build.seek(message.name, message.seconds);
         return;
       case "refresh":
-        built.refresh();
+        built.refresh(message.seconds);
         return;
       case "files": {
         const answer = answers.get(message.id);

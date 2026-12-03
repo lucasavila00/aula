@@ -69,7 +69,7 @@ The page accepts some TypeScript that Node does not run. `aula check` and CI are
 
 ## Edits
 
-When you save a file, the page builds the projects again, without a reload, and keeps the playback position. The page keeps no speech, so it narrates the cues again (refer to [The narrator](#the-narrator)). A chapter is replaced only when its narration or its picture differs: the new chapter plays from the same position, and the old sound fades out while the new sound fades in. When the projects do not load, the page shows the error until the next change.
+When you save a file, the page builds the projects again, without a reload, and keeps the playback position. The page keeps no speech, so it narrates the cues again, from the chapter that plays (refer to [The narrator](#the-narrator)). A chapter is replaced only when its narration or its picture differs: the new chapter plays from the same position, and the old sound fades out while the new sound fades in. When the projects do not load, the page shows the error until the next change.
 
 ## The narrator
 
@@ -90,7 +90,7 @@ In both builds, aula's engine runs the weight file, and misaki in the engine giv
   | The weight file downloads (the megabytes received and the total) | Narrating chapter 1 of 9: downloading the narrator, 12 of 34 MB |
   | The narrator speaks a cue | Narrating chapter 1 of 9: cue 3 of 14 |
 
-- The page keeps no speech. After an edit, the build narrates every chapter again, from the position of the player, and replaces only the chapters that changed.
+- The page keeps no speech. After an edit, the build narrates every chapter again, and replaces only the chapters that changed. It starts at the chapter that the player is in, then goes to the end, then makes the chapters before it. So the chapter that you watch is ready first. A seek is not necessary: the page gives the position of the player to the build with each edit.
 
 The page starts the narrator worker in `packages/aula-app/src/services.ts` (`narratorWorker` of `src/narrator/start.ts`), and gives the build worker a port to it. The build worker asks for each cue on that port (`portNarrator` of `src/narrator/port.ts`).
 

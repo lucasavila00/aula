@@ -1,7 +1,7 @@
 import { m, defineChapter, paragraph, pronounce, say, show } from "@beff/aula";
 
 export default defineChapter({
-  heading: "One reading",
+  heading: "One reading of a Mobject",
   metaphor: "a label that keeps its name.",
   rows: () => {
     const label = m.Text("Mobject", { fontSize: 48 });

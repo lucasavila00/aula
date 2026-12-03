@@ -21,7 +21,7 @@ export async function timelineView(
   const indexes =
     only.length === 0 ? project.chapters.map((_, i) => i + 1) : only.map((name) => chapterIndex(names, name));
   if (indexes.includes(0)) throw wrongArgument("the title card has no timeline: give a chapter name");
-  const n = await clock(narrator, narrationScript(project.title, texts(project, host)));
+  const n = await clock(narrator, narrationScript(project, texts(project, host)));
   let out = header(project);
   for (const index of indexes) {
     const text = chapterText(project, host, index);

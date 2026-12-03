@@ -935,9 +935,10 @@ impl Guest for Component {
     }
     fn narration_script(
         title: String,
+        lexicon: Vec<bindings::exports::aula::engine::engine::LexiconEntry>,
         texts: Vec<bindings::aula::engine::types::ChapterText>,
     ) -> Vec<Vec<bindings::exports::aula::engine::engine::ScriptCue>> {
-        text::narration_script(title, texts)
+        text::narration_script(title, lexicon, texts)
     }
     fn chapter_narration(
         cues: Vec<bindings::exports::aula::engine::engine::ScriptCue>,

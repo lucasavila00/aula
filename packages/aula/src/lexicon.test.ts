@@ -37,7 +37,7 @@ const cue = (rows: () => Row[], lexicon: Lexicon = LEXICON) => {
   expect(read.diagnostics).toEqual([]);
   const text = read.value;
   if (text === undefined) throw new Error("the chapter did not read");
-  const found = narrationScript(project.title, [text])[1]?.[1];
+  const found = narrationScript(project, [text])[1]?.[1];
   if (found === undefined) throw new Error("no cue");
   return found;
 };
@@ -132,4 +132,40 @@ test("aula check: a key that is not one word, an empty say and a phoneme not in 
   const lexicon = project.lexicon;
   expect(phonemize("aula Mobject GB", lexicon)).toBe(phonemize("owla Mobject GB"));
   expect(checkLexicon(defineProject({ title: "Words", chapters: [], lexicon: LEXICON }))).toEqual([]);
+});
+
+test("the title and a heading are spoken with the lexicon, and the screen shows them as written (#491)", () => {
+  const rows = one`In aula, a Mobject is a thing.`;
+  const chapter = defineChapter({ heading: "What aula's Mobject draws", metaphor: "a sheet", rows });
+  const project = defineProject({ title: "Aula and GB", theme, lexicon: LEXICON, chapters: [chapter] });
+  const read = readChapter(project, 1, { host });
+  expect(read.diagnostics).toEqual([]);
+  const text = read.value;
+  if (text === undefined) throw new Error("the chapter did not read");
+  // The chapter card draws the heading of the chapter's text: it has no reading in it.
+  expect(text.heading).toBe("What aula's Mobject draws");
+  const script = narrationScript(project, [text]);
+  const [title, heading, first] = [script[0]?.[0], script[1]?.[0], script[1]?.[1]];
+  if (title === undefined || heading === undefined || first === undefined) throw new Error("no cue");
+  expect(title.text).toBe("Aula and GB.");
+  expect(title.words.join(" ")).toBe(`[Aula](/ˈWlə/) and [GB](/${phonemize("Great Britain")}/).`);
+  expect(heading.text).toBe("What aula's Mobject draws.");
+  expect(heading.words).toEqual(["What", "[aula's](/ˈWləz/)", `[Mobject](/${phonemize("M object")}/)`, "draws."]);
+  // The heading has the phonemes of the same words in a say.
+  expect(phonemize(heading.words.join(" "))).toBe(phonemize("What aula's Mobject draws.", LEXICON));
+  expect(first.words).toContain("[aula](/ˈWlə/),");
+  // The word times of the heading are on its written words, after its lead-in of 1.4 s.
+  const starts = Float64Array.from(heading.words, (_, i) => i * 0.5);
+  const narration = chapterNarration([heading], [{ samples: 2000, starts }], 1000);
+  expect(narration.cues[0]?.text).toBe("What aula's Mobject draws.");
+  expect(narration.cues[0]?.words.map((w) => [w.text, w.startFrame])).toEqual([
+    ["What", 1400],
+    ["aula's", 1900],
+    ["Mobject", 2400],
+    ["draws.", 2900],
+  ]);
+  // With no lexicon, the title and the heading are spoken as they are written.
+  const plain = narrationScript({ title: project.title }, [text]);
+  expect(plain[0]?.[0]?.words).toEqual(["Aula", "and", "GB."]);
+  expect(plain[1]?.[0]?.words).toEqual(["What", "aula's", "Mobject", "draws."]);
 });

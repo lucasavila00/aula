@@ -28,9 +28,14 @@ export function scriptMarkdown(title: string, texts: readonly ChapterText[]): st
 }
 
 /** The narration script, one list of cues for each chapter: the title card (the title), then
- * each chapter (its heading and paragraphs). */
-export function narrationScript(title: string, texts: readonly ChapterText[]): ScriptCue[][] {
-  return engine.narrationScript(title, [...texts]);
+ * each chapter (its heading and paragraphs). `project` is the project (`defineProject`), or its
+ * title and its lexicon: the spoken text of the title and of each heading has the readings of
+ * the project lexicon, as each `say` of `texts` has. */
+export function narrationScript(
+  project: { readonly title: string; readonly lexicon?: Lexicon },
+  texts: readonly ChapterText[],
+): ScriptCue[][] {
+  return engine.narrationScript(project.title, lexiconEntries(project.lexicon ?? {}), [...texts]);
 }
 
 /** The narration of a chapter from its script `cues` and the speech of each cue (`spoken[i]`

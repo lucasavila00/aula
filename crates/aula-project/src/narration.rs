@@ -22,7 +22,7 @@ pub struct Line {
     /// The text as written: the word times are on its words ([`aula_engine::words`]).
     pub text: String,
     /// The words that the narrator speaks, one for each word of `text`: each `pronounce` word
-    /// is in misaki's inline form (`[word](/phonemes/)`). The narrator gives the start of each.
+    /// and each word of the project lexicon is in misaki's inline form (`[word](/phonemes/)`). The narrator gives the start of each.
     pub words: Vec<String>,
     /// What it is.
     pub kind: Kind,
@@ -48,7 +48,8 @@ impl Line {
         Line { text, words, kind, place, lead_in, pause, speed }
     }
 
-    /// A cue that is spoken as it is written: the title or a heading.
+    /// A cue that is spoken as it is written.
+    #[cfg(test)]
     fn plain(text: String, kind: Kind, place: Option<String>) -> Line {
         let words = aula_engine::words(&text).into_iter().map(str::to_string).collect();
         Line::new(text, words, kind, place)
@@ -63,11 +64,24 @@ fn with_stop(text: &str) -> String {
 
 /// The narration script of a project, one list of cues for each chapter: the title card (the
 /// title), then each chapter (its heading and the text of each paragraph).
-pub fn script(title: &str, texts: &[ChapterText]) -> Vec<Vec<Line>> {
-    let mut chapters = vec![vec![Line::plain(with_stop(title), Kind::Title, None)]];
+///
+/// The title and the headings are plain strings: `reading` gives the spoken text of one (the
+/// written text with each word of the project lexicon in misaki's inline form, as the chapter
+/// does for each `say`). So the narrator reads a word in one way in all of the video.
+pub fn script(
+    title: &str,
+    texts: &[ChapterText],
+    reading: impl Fn(&str) -> String,
+) -> Vec<Vec<Line>> {
+    let card = |text: &str, kind, place| {
+        let text = with_stop(text);
+        let words = aula_engine::words(&reading(&text)).into_iter().map(str::to_string).collect();
+        Line::new(text, words, kind, place)
+    };
+    let mut chapters = vec![vec![card(title, Kind::Title, None)]];
     for t in texts {
         let place = |p: &Option<aula_engine::Place>| p.as_ref().map(ToString::to_string);
-        let mut lines = vec![Line::plain(with_stop(&t.heading), Kind::Heading, place(&t.place))];
+        let mut lines = vec![card(&t.heading, Kind::Heading, place(&t.place))];
         for p in &t.paragraphs {
             lines.push(Line::new(p.text(), p.spoken_words(), Kind::Paragraph, place(&p.place)));
         }
@@ -174,7 +188,7 @@ mod tests {
             metaphor: String::new(),
             paragraphs: vec![ParagraphText { place: Some(at), notes: vec![], says, moves: vec![] }],
         };
-        let chapters = script("Lines!", &[text]);
+        let chapters = script("Lines!", &[text], str::to_string);
         let texts: Vec<Vec<&str>> =
             chapters.iter().map(|c| c.iter().map(|l| l.text.as_str()).collect()).collect();
         assert_eq!(
@@ -245,7 +259,21 @@ mod tests {
             metaphor: String::new(),
             paragraphs: vec![ParagraphText { place: Some(at), notes: vec![], says, moves: vec![] }],
         };
-        let cue = script("Sizes", &[text])[1][1].clone();
+        // The title and the heading have the reading of the project lexicon.
+        let chapters = script("Sizes", &[text], |t| t.replace("Files", "[Files](/fˈIlz/)"));
+        assert_eq!(chapters[0][0].words, ["Sizes."]);
+        assert_eq!(chapters[1][0].text, "Files.");
+        assert_eq!(chapters[1][0].words, ["[Files](/fˈIlz/)."]);
+        // The word time of the heading is on its written word.
+        let heading = narration(
+            std::slice::from_ref(&chapters[1][0]),
+            &[Spoken { samples: 900, starts: Some(vec![0.25]) }],
+            1000.0,
+        )
+        .unwrap();
+        assert_eq!(heading.cues[0].text, "Files.");
+        assert_eq!(heading.cues[0].words[0].text, "Files.");
+        let cue = chapters[1][1].clone();
         let starts = (0..cue.words.len()).map(|i| i as f64).collect();
         let n = narration(
             std::slice::from_ref(&cue),

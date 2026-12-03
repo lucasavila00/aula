@@ -237,7 +237,7 @@ describe("the app's build", () => {
     await settle();
     expect(state("demo").chapters[1]).toBeUndefined();
     (script[1] ?? [])[2] = cue("A three.", "paragraph");
-    built.refresh();
+    built.refresh(0);
     release("A one.");
     await settle();
     const done = state("demo");
@@ -255,7 +255,7 @@ describe("the app's build", () => {
     const before = state("demo").chapters;
     rendered.length = 0;
     pictures[2] = "edited";
-    built.refresh();
+    built.refresh(0);
     await settle();
     const after = state("demo");
     expect(after.building).toBe(false);
@@ -276,7 +276,7 @@ describe("the app's build", () => {
     await settle();
     const before = state("demo").chapters;
     spoken.length = 0;
-    built.refresh();
+    built.refresh(0);
     await settle();
     const after = state("demo");
     expect(after.building).toBe(false);
@@ -293,13 +293,54 @@ describe("the app's build", () => {
     expect(spoken).toEqual(["Other.", "Title.", "One.", "A one.", "A two.", "Two.", "Three.", "B one.", "B two."]);
     spoken.length = 0;
     (script[1] ?? [])[2] = cue("A three.", "paragraph");
-    built.refresh();
+    built.refresh(0);
     await settle();
     // The build keeps no speech: every cue is spoken again, the title card too. The other video
     // is narrated again when it is watched.
     expect(spoken).toEqual(["Title.", "One.", "A one.", "A three.", "Two.", "Three.", "B one.", "B two."]);
     // Only the edited chapter is replaced: the speech of the others is the same.
     expect(state("demo").chapters.map((c) => c?.revision)).toEqual([0, 1, 0, 0]);
+    expect(state("demo").building).toBe(false);
+  });
+
+  test("an edit after playback with no seek narrates from the chapter at the player's position", async () => {
+    const { rendered, built, watch, state } = setup();
+    watch("demo");
+    await settle();
+    expect(state("demo").timeline.map((c) => c.start)).toEqual([0, 1, 4, 44]);
+    rendered.length = 0;
+    // The video played from the start to second 45, in chapter 3. No seek came.
+    built.refresh(45);
+    await settle();
+    expect(rendered.map(([index]) => index)).toEqual([3, 0, 1, 2]);
+    expect(state("demo").building).toBe(false);
+  });
+
+  test("an edit after a seek and more playback narrates from the player's position, not from the seek", async () => {
+    const { rendered, built, watch, seek, state } = setup();
+    watch("demo");
+    await settle();
+    // A seek into chapter 1. Then the video played on, into chapter 2.
+    seek("demo", 1.5);
+    rendered.length = 0;
+    built.refresh(10);
+    await settle();
+    expect(rendered.map(([index]) => index)).toEqual([2, 3, 0, 1]);
+    expect(state("demo").building).toBe(false);
+  });
+
+  test("an edit during a pass starts the next pass at the player's position", async () => {
+    const { rendered, built, watch, state, hold, release } = setup();
+    hold("Title.");
+    watch("demo");
+    await settle();
+    // The clock gives the starts 0, 2, 8 and 48: second 9 is in chapter 2.
+    built.refresh(9);
+    release("Title.");
+    await settle();
+    // The first pass ends chapter 0: its last cue was with the narrator. The next pass starts at
+    // chapter 2.
+    expect(rendered.map(([index]) => index)).toEqual([0, 2, 3, 0, 1]);
     expect(state("demo").building).toBe(false);
   });
 

@@ -45,7 +45,7 @@ function draw(rows: () => Row[]) {
   });
   const read = readChapter(project, 1);
   if (read.value === undefined) throw new Error("the chapter did not read");
-  const narration = narrate(narrationScript(project.title, [read.value])[1] ?? []);
+  const narration = narrate(narrationScript(project, [read.value])[1] ?? []);
   return { project, narration, run: renderChapter(project, 1, { narration }) };
 }
 

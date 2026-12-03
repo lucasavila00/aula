@@ -5,7 +5,7 @@ use aula_project::storyboard;
 
 use crate::bindings::aula::engine::types::{ChapterText, Diagnostic};
 use crate::bindings::exports::aula::engine::engine::{
-    CueKind, Narration, ParagraphFrames, ScriptCue, SpokenCue,
+    CueKind, LexiconEntry, Narration, ParagraphFrames, ScriptCue, SpokenCue,
 };
 use crate::convert::{chapter_text, diagnostic, narration_record};
 use crate::err;
@@ -38,9 +38,15 @@ fn line(c: ScriptCue) -> narration::Line {
     }
 }
 
-/// The narration script: for each chapter, its cues.
-pub(crate) fn narration_script(title: String, t: Vec<ChapterText>) -> Vec<Vec<ScriptCue>> {
-    narration::script(&title, &texts(t))
+/// The narration script: for each chapter, its cues. The title and the headings get the
+/// readings of the project lexicon, as each `say` does in the chapter.
+pub(crate) fn narration_script(
+    title: String,
+    lexicon: Vec<LexiconEntry>,
+    t: Vec<ChapterText>,
+) -> Vec<Vec<ScriptCue>> {
+    let project = crate::lexicon::project(lexicon).0;
+    narration::script(&title, &texts(t), |text| project.apply(text))
         .into_iter()
         .map(|chapter| {
             chapter

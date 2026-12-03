@@ -1,6 +1,6 @@
 // The project lexicon (#483) gives the same phonemes in the CLI and in the browser. Both read
 // the lexicon from the project module (`defineProject({ lexicon })`), and the engine puts each
-// word of it in the spoken text of the script. This test loads one example as each one does:
+// word of it in the spoken text of the script: in each `say`, in the title and in each heading (#491). This test loads one example as each one does:
 // - the CLI: `loadProject` (Node's `import()`) and `checkProject`;
 // - the browser (`aula web`, the Pages build): `loadProjects` with the esbuild bundles of the app,
 //   then the project's `script`.
@@ -32,7 +32,7 @@ async function cli(): Promise<string[][]> {
   const project = await loadProject(capabilities, ROOT, path.join(ROOT, EXAMPLE));
   const checked = checkProject(project, host(capabilities, ROOT), null);
   expect(checked.findings).toEqual([]);
-  return narrationScript(project.title, checked.texts).map((cues) => cues.map((c) => c.words.join(" ")));
+  return narrationScript(project, checked.texts).map((cues) => cues.map((c) => c.words.join(" ")));
 }
 
 /** The spoken text of each cue of the browser's script: the page's load of a folder with this one
@@ -89,5 +89,8 @@ test("the CLI and the browser give the same phonemes for the words of the projec
   expect(paragraphs.join(" ")).toContain("[aula](/ˈWlə/)");
   expect(paragraphs.join(" ")).toContain(`[Mobject](/${phonemize("M object")}/)`);
   expect(paragraphs.join(" ")).toContain(`[GB](/${phonemize("gigabytes")}/)`);
+  // The title and the heading are spoken with the lexicon too (#491).
+  expect(inNode[0]).toEqual(["The lexicon of [aula](/ˈWlə/)."]);
+  expect(inNode[1]?.[0]).toBe(`One reading of a [Mobject](/${phonemize("M object")}/).`);
   expect(inBrowser.flat().map((t) => phonemize(t))).toEqual(inNode.flat().map((t) => phonemize(t)));
 });

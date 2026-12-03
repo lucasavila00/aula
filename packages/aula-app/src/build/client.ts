@@ -27,8 +27,9 @@ export interface BuildWorker {
 /** The build in the worker. */
 export interface BuildClient {
   build: BuildLike;
-  /** Files changed: the build makes its chapters again. */
-  refresh(): void;
+  /** Files changed, with the player at video second `seconds`: the build makes its chapters
+   * again, from that chapter on. */
+  refresh(seconds: number): void;
   /** Stops the build for good: an error stopped the app. */
   stop(): void;
   /** Gives the build the port to the narrator worker. */
@@ -135,8 +136,8 @@ export function buildClient(
         post({ kind: "seek", name, seconds });
       },
     },
-    refresh: () => {
-      post({ kind: "refresh" });
+    refresh: (seconds) => {
+      post({ kind: "refresh", seconds });
     },
     stop: () => {
       watcher = null;

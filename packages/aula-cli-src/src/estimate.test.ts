@@ -35,7 +35,7 @@ test("the estimated narration pauses after each cue as the narration does", () =
   // The estimate is from the text only.
   const { value: text } = readChapter(project, 1);
   if (text === undefined) throw new Error("the chapter did not read");
-  const chapters = narrationScript("Banks", [text]).map((cues) => estimateNarration(cues).cues);
+  const chapters = narrationScript({ title: "Banks" }, [text]).map((cues) => estimateNarration(cues).cues);
   expect(chapters.map((cues) => cues.map((c) => `${String(c.startFrame)}-${String(c.endFrame)} ${c.text}`)))
     .toMatchInlineSnapshot(`
     [
