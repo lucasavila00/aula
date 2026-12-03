@@ -2,7 +2,7 @@
 use (isalpha, isdigit, isspace, isupper, islower, istitle, lower, upper, title, the digit values,
 and NFKC where it gives ASCII), so the port reads every character as Python does.
 
-    python3.12 -I tools/export_unicode.py src/pyunicode_tables.rs
+    uv run --frozen --project tools python -I tools/export_unicode.py src/pyunicode_tables.rs
 """
 
 import sys

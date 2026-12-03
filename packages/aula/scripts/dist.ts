@@ -2,7 +2,8 @@
 // engine component (jco output: its `instantiate` function and its core wasm files), which tsc
 // does not emit. src/load.ts finds the wasm files next to it, in dist/generated. Also the
 // licenses of the third-party code and data in the component (dist/licenses/): eSpeak NG
-// (GPL-3.0-or-later), misaki and spaCy (crates/aula-g2p/NOTICE), and the fonts (OFL).
+// (GPL-3.0-or-later), misaki and spaCy (crates/aula-g2p/NOTICE), Skia's PathOps
+// (crates/aula-core/NOTICE-skia, BSD-3-Clause), and the fonts (OFL).
 import { cpSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -14,6 +15,7 @@ const ROOT = join(PACKAGE, "../..");
 const LICENSES: Record<string, string> = {
   "aula-g2p-NOTICE.txt": "crates/aula-g2p/NOTICE",
   "espeak-ng-COPYING.txt": "crates/aula-g2p/espeak/COPYING",
+  "skia-pathops-NOTICE.txt": "crates/aula-core/NOTICE-skia",
   "fonts-OFL-NunitoSans.txt": "crates/aula-core/fonts/OFL.txt",
   "fonts-OFL-JetBrainsMono.txt": "crates/aula-core/fonts/OFL-JetBrainsMono.txt",
 };

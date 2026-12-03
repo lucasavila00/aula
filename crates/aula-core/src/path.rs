@@ -84,6 +84,22 @@ impl Subpath {
         Subpath { start: points[0], curves, closed }
     }
 
+    /// Drops the last curves while they stay on the anchor before them (curves of length zero,
+    /// as the closing curve of a boolean shape), keeping at least one: Manim's `align_points`
+    /// (`get_nth_subpath`, with `np.allclose` at `atol = 1e-6`).
+    fn drop_closing_points(&mut self) {
+        let close = |p: P, q: P| (0..2).all(|i| (p[i] - q[i]).abs() <= 1e-6 + 1e-5 * q[i].abs());
+        while self.curves.len() > 1 {
+            let n = self.curves.len();
+            let before = self.curves[n - 2][2];
+            if self.curves[n - 1].iter().all(|&p| close(p, before)) {
+                self.curves.pop();
+            } else {
+                break;
+            }
+        }
+    }
+
     /// The last anchor.
     pub(crate) fn end(&self) -> P {
         self.curves.last().map_or(self.start, |c| c[2])
@@ -208,6 +224,8 @@ impl Path {
             }
         }
         for (x, y) in a.subpaths.iter_mut().zip(b.subpaths.iter_mut()) {
+            x.drop_closing_points();
+            y.drop_closing_points();
             let n = x.curves.len().max(y.curves.len()).max(1);
             x.grow_to(n);
             y.grow_to(n);
@@ -399,6 +417,17 @@ mod tests {
         let mid = Path::lerp(&a, &b, 0.5);
         assert_eq!(mid.first_point(), Some([0.0, 0.5]));
         assert_eq!(mid.last_point(), Some([2.0, 0.5]));
+    }
+
+    #[test]
+    fn align_drops_closing_curves_of_length_zero() {
+        // Manim's align_points drops the last curves that stay on the anchor before them.
+        let mut a =
+            Path::polyline(&[[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 0.0], [0.0, 0.0]], false);
+        let mut b = Path::polyline(&[[0.0, 1.0], [1.0, 1.0], [2.0, 1.0], [3.0, 1.0]], false);
+        Path::align(&mut a, &mut b, [0.0, 0.0], [0.0, 0.0]);
+        assert_eq!(a.subpaths[0].curves.len(), 3);
+        assert_eq!(b.subpaths[0].curves.len(), 3);
     }
 
     #[test]

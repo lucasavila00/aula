@@ -361,8 +361,8 @@ stills = {
 }
 
 
-def sample(make):
-    mob = sq()
+def sample(make, source=sq):
+    mob = source()
     anim = make(mob)
     anim.begin()
     frames = []
@@ -398,6 +398,10 @@ anims = {
     "ShrinkToCenter": lambda: sample(lambda m: ShrinkToCenter(m)),
     "ScaleInPlace": lambda: sample(lambda m: ScaleInPlace(m, scale_factor=0.5)),
     "Transform": lambda: sample(lambda m: Transform(m, shifted())),
+    # A Transform moves point by point: the boolean shape must have Manim's points in order (#471).
+    "TransformFromDifference": lambda: sample(
+        lambda m: Transform(m, shifted()), lambda: Difference(sq(-0.3), sq(0.3), color=WHITE)
+    ),
     "ReplacementTransform": lambda: sample(lambda m: ReplacementTransform(m, shifted())),
     "SpinInFromNothing": lambda: sample(lambda m: SpinInFromNothing(m)),
     "ClockwiseTransform": lambda: sample(lambda m: ClockwiseTransform(m, shifted())),

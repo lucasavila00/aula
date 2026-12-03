@@ -783,7 +783,7 @@ pub(crate) fn apply(text: &str) -> String {
 }
 
 use crate::bindings::aula::engine::types::Diagnostic;
-use crate::bindings::exports::aula::engine::engine::{LexiconEntry, Reading};
+use crate::bindings::exports::aula::engine::engine::{LexiconEntry, Pronunciation};
 
 /// The project lexicon (`defineProject({ lexicon })`, issue #483): each written word of the
 /// project and its phonemes. The narrator speaks a word of it as a `pronounce` word: the
@@ -895,10 +895,10 @@ impl Project {
 /// The phonemes of a reading: phonemes as they are, or words with the front end of the
 /// narrator (this lexicon, then misaki). Only the symbols of Kokoro's token table stay, as the
 /// narrator keeps only those.
-pub(crate) fn reading_phonemes(reading: Reading) -> Result<String, Diagnostic> {
+pub(crate) fn reading_phonemes(reading: Pronunciation) -> Result<String, Diagnostic> {
     Ok(match reading {
-        Reading::Phonemes(p) => p,
-        Reading::Words(words) => crate::text::phonemize(&apply(&words))?
+        Pronunciation::Phonemes(p) => p,
+        Pronunciation::Words(words) => crate::text::phonemize(&apply(&words))?
             .chars()
             .filter(|c| aula_engine::PHONEMES.contains(*c))
             .collect::<String>()
@@ -914,17 +914,17 @@ pub(crate) fn project(entries: Vec<LexiconEntry>) -> (Project, Vec<(String, Stri
     let mut problems = Vec::new();
     for LexiconEntry { word, reading } in entries {
         let unknown: String = match &reading {
-            Reading::Phonemes(p) => {
+            Pronunciation::Phonemes(p) => {
                 p.chars().filter(|c| !aula_engine::PHONEMES.contains(*c)).collect()
             }
-            Reading::Words(_) => String::new(),
+            Pronunciation::Words(_) => String::new(),
         };
         let problem = if !is_project_key(&word) {
             Some((
                 format!("lexicon: the key {word:?} is not one word"),
                 "write one word with no space, no square bracket and no mark at its start or end: the match finds the marks around the word and a possessive `'s`",
             ))
-        } else if matches!(&reading, Reading::Words(w) if w.trim().is_empty()) {
+        } else if matches!(&reading, Pronunciation::Words(w) if w.trim().is_empty()) {
             Some((
                 format!("lexicon: the reading of {word:?} is empty"),
                 "give the words that the narrator says, as { say: \"…\" }",
@@ -1033,14 +1033,14 @@ mod project_tests {
     #[test]
     fn an_entry_with_a_problem_is_left_out() {
         use super::project;
-        use crate::bindings::exports::aula::engine::engine::{LexiconEntry, Reading};
-        let entry = |w: &str, r: Reading| LexiconEntry { word: w.into(), reading: r };
+        use crate::bindings::exports::aula::engine::engine::{LexiconEntry, Pronunciation};
+        let entry = |w: &str, r: Pronunciation| LexiconEntry { word: w.into(), reading: r };
         let (lexicon, problems) = project(vec![
-            entry("aula", Reading::Phonemes("ˈWlə".into())),
-            entry("two words", Reading::Phonemes("tˈuː".into())),
-            entry("GB", Reading::Words(" ".into())),
-            entry("Mobject", Reading::Phonemes("ɛm/x".into())),
-            entry("x", Reading::Phonemes(" ".into())),
+            entry("aula", Pronunciation::Phonemes("ˈWlə".into())),
+            entry("two words", Pronunciation::Phonemes("tˈuː".into())),
+            entry("GB", Pronunciation::Words(" ".into())),
+            entry("Mobject", Pronunciation::Phonemes("ɛm/x".into())),
+            entry("x", Pronunciation::Phonemes(" ".into())),
         ]);
         assert_eq!(lexicon.apply("aula GB Mobject x"), "[aula](/ˈWlə/) GB Mobject x");
         let messages: Vec<&str> = problems.iter().map(|(m, _)| m.as_str()).collect();

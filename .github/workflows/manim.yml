@@ -14,9 +14,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/setup
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
         with:
           version: "0.13.6"
           enable-cache: true
@@ -27,8 +27,8 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             build-essential python3-dev libcairo2-dev libpango1.0-dev pkg-config ffmpeg \
             texlive-latex-base texlive-latex-extra texlive-fonts-recommended texlive-science dvisvgm
-          uv venv /tmp/aula-manim --python 3.12
-          uv pip install --python /tmp/aula-manim/bin/python "manim==0.22.1"
+          # Manim CE and its packages at the versions of packages/aula-cli-src/manim/uv.lock.
+          UV_PROJECT_ENVIRONMENT=/tmp/aula-manim uv sync --frozen --project packages/aula-cli-src/manim
       - name: Compare m to Manim CE
         run: pnpm exec vitest run packages/aula-cli-src/src/manim-parity.test.ts
         env:

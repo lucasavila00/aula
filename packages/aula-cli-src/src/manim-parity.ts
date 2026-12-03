@@ -1,10 +1,9 @@
 // The aula side of the Manim CE parity cases, and the comparison.
 // A point or opacity farther than 1e-3 is a miss. A colour channel farther than one byte
 // (1/255) is a miss: aula colours are "#RRGGBB" strings (docs/agents/api.md). A pixel channel
-// farther than 12 is a miss. Text, MathTex, Tex and Code are boxes, not pixels.
+// farther than 12 is a miss, or farther than 20 on an antialiased edge (EDGE_PIXEL). Text,
+// MathTex, Tex and Code are boxes, not pixels.
 // ConvexHull is a set of corners: Manim's start and winding are not stable.
-// The boolean operations are a set of curves: Manim's skia-pathops picks the start corner and
-// adds a closing curve of length zero.
 // Point is one centre in Manim. aula draws the square that Manim's camera draws for it, so
 // the trace compares the centre and the colour, and the pixels compare the square.
 // House-font and MathJax boxes are the documented difference: only their centres are compared.
@@ -18,14 +17,18 @@ import { framePng } from "./frame-png.ts";
 const TRACE = 1e-3;
 const BYTE = 1 / 255;
 const PIXEL = 12;
+/** The limit on an antialiased edge: a pixel that differs from one of its 8 neighbours in
+ * Manim's frame. Cairo's scan converter (`cairo-tor-scan-converter.c`, `GRID_Y 15`) samples a
+ * pixel row at 15 heights, so its coverage of a slanted edge is up to 16 from the exact area,
+ * and up to 20 where strokes overlap (`ArcPolygon` draws its 3 arcs on its own stroke). aula
+ * is within 11 of the exact coverage of Cairo's geometry. The measures are in #470:
+ * https://github.com/lucasavila00/aula/issues/470#issuecomment-7363942320 */
+const EDGE_PIXEL = 20;
 /** How far the centre of a house-font box can be: the glyphs of another font move it a little. */
 const FONT_CENTRE = 0.05;
 
 /** Boxes the engine draws with its own fonts. A difference in size is documented. */
 const DOCUMENTED_BOXES = new Set(["Text", "MathTex", "Tex", "Code", "DecimalNumber", "Integer"]);
-
-/** The outputs of Manim's skia-pathops: compared as sets of curves. */
-const BOOLEAN_OPS = new Set(["Union", "Intersection", "Difference", "Exclusion"]);
 
 const PIXEL_NAMES = [
   "Square",
@@ -257,6 +260,9 @@ function anims(): Record<string, () => AnimFrame[]> {
         s.play(m.ScaleInPlace(mob, 0.5), { runTime: 1 });
       }),
     Transform: () => playOf((s) => s.play(m.Transform(side2(), target()), { runTime: 1 })),
+    // A Transform moves point by point: the boolean shape must have Manim's points in order (#471).
+    TransformFromDifference: () =>
+      playOf((s) => s.play(m.Transform(m.Difference(sq(-0.3), sq(0.3), white), target()), { runTime: 1 })),
     ReplacementTransform: () => playOf((s) => s.play(m.ReplacementTransform(side2(), target()), { runTime: 1 })),
     SpinInFromNothing: () => playOf((s) => s.play(m.SpinInFromNothing(side2()), { runTime: 1 })),
     ClockwiseTransform: () => playOf((s) => s.play(m.ClockwiseTransform(side2(), target()), { runTime: 1 })),
@@ -751,35 +757,6 @@ function samePoints(aula: Leaf[], manim: ManimLeaf[]): boolean {
   return true;
 }
 
-/** The cubics of the leaves, four points each, without the curves of length zero. */
-function curves(leaves: readonly { points: readonly (readonly number[])[] }[]): (readonly number[])[][] {
-  const out: (readonly number[])[][] = [];
-  for (const leaf of leaves) {
-    for (let i = 0; i + 3 < leaf.points.length; i += 4) {
-      const curve = leaf.points.slice(i, i + 4);
-      const first = curve[0] ?? [];
-      if (curve.some((point) => pointDelta(point, first) > TRACE)) out.push(curve);
-    }
-  }
-  return out;
-}
-
-/** True when every curve on one side has a match on the other, in any order. */
-function sameCurves(aula: Leaf[], manim: ManimLeaf[]): boolean {
-  const left = curves(aula);
-  const right = curves(manim);
-  if (left.length !== right.length) return false;
-  const used = right.map(() => false);
-  for (const curve of left) {
-    const at = right.findIndex(
-      (other, i) => !used[i] && curve.every((point, k) => pointDelta(point, other[k] ?? []) <= TRACE),
-    );
-    if (at < 0) return false;
-    used[at] = true;
-  }
-  return true;
-}
-
 /** A colour channel: a difference within one byte is 0. */
 function channelDelta(a: number, b: number): number {
   const d = delta(a, b);
@@ -852,15 +829,10 @@ function stillMisses(aula: ParityReport, manim: ParityReport): string[] {
       out.push(`${name}: ${String(ours.length)} leaves, Manim ${String(theirs.length)}`);
       continue;
     }
-    const orderFree = BOOLEAN_OPS.has(name);
-    if (orderFree && !sameCurves(ours, theirs)) {
-      out.push(`${name}: curves differ`);
-      continue;
-    }
     let worst = 0;
     ours.forEach((leaf, i) => {
       const other = theirs[i];
-      if (other !== undefined) worst = Math.max(worst, leafDelta(leaf, other, orderFree));
+      if (other !== undefined) worst = Math.max(worst, leafDelta(leaf, other, false));
     });
     if (worst > TRACE) out.push(`${name}: ${worst.toExponential(2)}`);
   }
@@ -967,7 +939,7 @@ export function misses(aula: ParityReport, manim: ParityReport): string[] {
   ];
 }
 
-interface Bitmap {
+export interface Bitmap {
   width: number;
   height: number;
   rgba: Uint8Array;
@@ -1040,17 +1012,36 @@ function decodePng(png: Uint8Array): Bitmap {
   return { width, height, rgba };
 }
 
-/** The worst channel delta, and how many pixels pass 12. A delta of 12 or less is antialiasing. */
-export function pixelMiss(aula: Uint8Array, manim: Uint8Array): { worst: number; count: number } {
-  const left = decodePng(aula);
-  const right = decodePng(manim);
-  if (left.width !== right.width || left.height !== right.height) return { worst: 255, count: 1 };
+/** True when pixel `i` of `image` differs from one of its 8 neighbours in a colour channel. */
+function onEdge(image: Bitmap, i: number): boolean {
+  const [x, y] = [i % image.width, Math.floor(i / image.width)];
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      const [nx, ny] = [x + dx, y + dy];
+      if (nx < 0 || ny < 0 || nx >= image.width || ny >= image.height) continue;
+      const j = ny * image.width + nx;
+      for (let c = 0; c < 3; c++) if (image.rgba[i * 4 + c] !== image.rgba[j * 4 + c]) return true;
+    }
+  }
+  return false;
+}
+
+/** The worst colour channel delta, and how many pixels are past their limit: 12, or 20 on an
+ * antialiased edge of Manim's frame (`EDGE_PIXEL`). A pixel counts once. */
+export function bitmapMiss(aula: Bitmap, manim: Bitmap): { worst: number; count: number } {
+  if (aula.width !== manim.width || aula.height !== manim.height) return { worst: 255, count: 1 };
   let worst = 0;
   let count = 0;
-  for (let i = 0; i < left.rgba.length; i++) {
-    const d = delta(left.rgba[i] ?? 0, right.rgba[i] ?? 0);
-    if (d > PIXEL) count += 1;
-    if (d > worst) worst = d;
+  for (let i = 0; i < aula.width * aula.height; i++) {
+    let d = 0;
+    for (let c = 0; c < 3; c++) d = Math.max(d, delta(aula.rgba[i * 4 + c] ?? 0, manim.rgba[i * 4 + c] ?? 0));
+    worst = Math.max(worst, d);
+    if (d > PIXEL && (d > EDGE_PIXEL || !onEdge(manim, i))) count += 1;
   }
-  return { worst, count: Math.floor(count / 4) };
+  return { worst, count };
+}
+
+/** `bitmapMiss` of two PNG files. */
+export function pixelMiss(aula: Uint8Array, manim: Uint8Array): { worst: number; count: number } {
+  return bitmapMiss(decodePng(aula), decodePng(manim));
 }

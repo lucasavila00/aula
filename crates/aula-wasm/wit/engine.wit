@@ -319,6 +319,12 @@ interface engine {
   v-group: func(children: list<borrow<mobject>>) -> mobject;
   polygon: func(points: list<point>) -> result<mobject, diagnostic>;
   polyline: func(points: list<point>) -> result<mobject, diagnostic>;
+  /// Manim CE's boolean operations, with Manim's points in Manim's order: Skia's PathOps
+  /// (`union` is its `Simplify` of all the shapes), then skia-pathops' contour directions and
+  /// start points. `shapes` has, for each shape, the points of each member of its family (4
+  /// for each cubic). The result is the points, 4 for each cubic.
+  path-boolean: func(op: boolean-op, shapes: list<list<list<point>>>) -> result<list<point>, diagnostic>;
+  enum boolean-op { union, intersection, difference, exclusion }
   /// A point cloud (Manim `PMobject`): a square of side `side` on each point. The frame draws
   /// each square as Manim's camera draws a point: a block of whole pixels.
   point-squares: func(points: list<point>, side: f64) -> result<mobject, diagnostic>;
@@ -503,13 +509,13 @@ interface engine {
 
   /// How the narrator reads a `pronounce` word: words, which misaki reads with aula's
   /// lexicon (`{ say: "…" }`), or phonemes of Kokoro's token table (`{ phonemes: "…" }`).
-  variant reading { words(string), phonemes(string) }
+  variant pronunciation { words(string), phonemes(string) }
   /// One part of a `say` text: plain text (no reading), or one written word and its reading
   /// (`pronounce`).
-  record say-part { text: string, reading: option<reading> }
+  record say-part { text: string, reading: option<pronunciation> }
   /// One entry of the project lexicon (`defineProject({ lexicon })`): a written word and its
   /// reading.
-  record lexicon-entry { word: string, reading: reading }
+  record lexicon-entry { word: string, reading: pronunciation }
 
   /// One narration chapter being built: the rows of the chapter format.
   resource chapter {

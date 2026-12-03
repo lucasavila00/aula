@@ -6,7 +6,7 @@ maxout and layer norm of the embedding (W, b, G, b), the same for each of the fo
 layers, and the tagger's linear layer (W, b). symbols.txt has spaCy's symbol table: line i is the
 string whose id is i (the string store gives these strings their symbol id, not their hash).
 
-    uv run --with spacy==3.8.18 --with <en_core_web_sm 3.8.0 wheel> python -I tools/export_tagger.py data
+    uv run --frozen --project tools python -I tools/export_tagger.py data
 """
 
 import sys

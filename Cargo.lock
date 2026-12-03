@@ -53,6 +53,7 @@ name = "aula-core"
 version = "0.1.0"
 dependencies = [
  "rustybuzz",
+ "valo-pathops",
 ]
 
 [[package]]
@@ -1185,6 +1186,12 @@ name = "utf_types"
 version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3a3b425286980a367278453f3b6d28cdcb134b574e5a35824a6ff5eebad50bb6"
+
+[[package]]
+name = "valo-pathops"
+version = "0.27.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b6c6851f102493f920c73cba96699a441d925418e3d3895663aa52d809c559f6"
 
 [[package]]
 name = "velato"

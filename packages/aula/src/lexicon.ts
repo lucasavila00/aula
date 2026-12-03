@@ -1,7 +1,7 @@
 // The project lexicon (`defineProject({ lexicon })`, issue #483) in the engine's form. The
 // engine (crates/aula-wasm/src/lexicon.rs) finds its words in each `say`.
 import type { Reading } from "./engine.ts";
-import type { LexiconEntry, Reading as RawReading } from "./generated/interfaces/aula-engine-engine.js";
+import type { LexiconEntry, Pronunciation as RawReading } from "./generated/interfaces/aula-engine-engine.js";
 
 /** The project lexicon: each key is a written word, and each value is its reading, the same
  * object that `pronounce` takes. A kit exports one, and a project spreads it into its own. */

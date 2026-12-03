@@ -15,6 +15,7 @@
 //! origin, y up. Stroke widths are Manim stroke widths (1 = 0.01 units).
 
 pub mod anim;
+pub mod boolean;
 pub mod code;
 pub mod color;
 pub mod effects;
