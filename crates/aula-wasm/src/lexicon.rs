@@ -12,7 +12,8 @@
 //!   and an extension (`.ts`) with "dot" before it. Each part can be a word of the table. A dot
 //!   at the end of a word ends a sentence, and it stays.
 //! - A symbol alone ([`SYMBOLS`]: `≤`, `=>`, `#`, `∑`) is said as words.
-//! - A unit after a number ([`UNITS`]: `50 ms`, `8GB`, `25°C`) is said as words.
+//! - A unit after a number ([`UNITS`]: `50 ms`, `8GB`, `25°C`) is said as words, and most units
+//!   alone too (`in ms`).
 //! - Some forms of numbers and maths are said as words: a power (`x²`, `10⁻³`), a function
 //!   (`f(x)`, `f'(x)`), a factorial (`n!`), a fraction (`3/4`), a time (`9:30am`), a date
 //!   (`2026-12-02`), a size (`1920x1080`), an amount (`$1.5M`) and a number that ends in `.0`.
@@ -23,8 +24,10 @@
 //!
 //! A word keeps its place in the word timings: the narrator reads each word of a cue alone with
 //! the same phonemizer (`timesOfWords`), so the lexicon gives it the same phonemes there. Only a
-//! unit after a number with a space (`50 ms`) depends on the word before it. Alone, the unit
-//! has misaki's reading, and the alignment of the word timings gives it the sounds of its words.
+//! unit after a number depends on the word before it: `1 ms` is "millisecond", and `ms` alone
+//! is "milliseconds". A unit that is said as words only after a number (`2 s`, `5 min`) has
+//! misaki's reading alone, and the alignment of the word timings gives it the sounds of its
+//! words.
 
 /// Each word, in lower case, and its phonemes. The match has any case. The phonemes use misaki's
 /// symbols (`A` = eɪ, `I` = aɪ, `Q` = əʊ, `W` = aʊ, `Y` = ɔɪ), and each symbol is in Kokoro's
@@ -64,8 +67,6 @@ const WORDS: &[(&str, &str)] = &[
     ("eslint", "ˌiːˈɛs lˈɪnt"),
     // "gigaflops", not "G F L O P S".
     ("gflops", "ɡˈɪɡəflɒps"),
-    // "G i B", not "gib".
-    ("gib", "ʤˌiːˌIbˈiː"),
     // "GOO-id", not "gid".
     ("guid", "ɡˈuːɪd"),
     // "hertz", not "H Z".
@@ -91,8 +92,6 @@ const WORDS: &[(&str, &str)] = &[
     ("katex", "kˈatɛk"),
     // "kilohertz", not "K H Z".
     ("khz", "kˈɪlQhəːts"),
-    // "K i B", not "kye B".
-    ("kib", "kˌAˌIbˈiː"),
     // "KO-ko-ro", not "ko-KO-ro".
     ("kokoro", "kˈQkəɹQ"),
     // "cube control", not "cubectal".
@@ -109,10 +108,6 @@ const WORDS: &[(&str, &str)] = &[
     ("matlab", "mˈat lˌab"),
     // "mat plot lib", not "mapletlib".
     ("matplotlib", "mˈat plˈɒt lˈɪb"),
-    // "M i B", not "my B".
-    ("mib", "ˌɛmˌIbˈiː"),
-    // "M M", not "m".
-    ("mm", "ˌɛmˈɛm"),
     // "mute" (Rust), not "moot".
     ("mut", "mjˈuːt"),
     // "my pie", not "my pee".
@@ -149,6 +144,8 @@ const WORDS: &[(&str, &str)] = &[
     ("scala", "skˈɑːlə"),
     // "SER-dee", not "serd".
     ("serde", "sˈɜːdi"),
+    // "SPAY-see", not "spa sigh".
+    ("spacy", "spˈA sˌiː"),
     // "signum", not "S G N".
     ("sgn", "sˈɪɡnəm"),
     // "SIM-dee", not "S I M D".
@@ -198,8 +195,6 @@ const WORDS: &[(&str, &str)] = &[
     // "YAM-el", not "W Y A M L" or "IM-el".
     ("yaml", "jˈamᵊl"),
     ("yml", "jˈamᵊl"),
-    // "microseconds", not "micro S".
-    ("µs", "mˈIkɹQsˌɛkᵊndz"),
 ];
 
 /// The words that match only in this case: in another case they are other words (`Mr`, `cap`,
@@ -277,36 +272,39 @@ const SYMBOLS: &[(&str, &str)] = &[
     ("⊆", "subset of or equal to"),
 ];
 
-/// A unit after a number, and its words for one and for more. misaki reads `MHz` and `GHz` well,
-/// and the table has `Hz` and `kHz`, so they are not here.
-const UNITS: &[(&str, &str, &str)] = &[
-    ("%", "percent", "percent"),
-    ("°C", "degree Celsius", "degrees Celsius"),
-    ("°F", "degree Fahrenheit", "degrees Fahrenheit"),
-    ("GB", "gigabyte", "gigabytes"),
-    ("GiB", "gibibyte", "gibibytes"),
-    ("KB", "kilobyte", "kilobytes"),
-    ("KiB", "kibibyte", "kibibytes"),
-    ("MB", "megabyte", "megabytes"),
-    ("MiB", "mebibyte", "mebibytes"),
-    ("TB", "terabyte", "terabytes"),
-    ("cm", "centimetre", "centimetres"),
-    ("dB", "decibel", "decibels"),
-    ("kB", "kilobyte", "kilobytes"),
-    ("kg", "kilogram", "kilograms"),
-    ("km", "kilometre", "kilometres"),
-    ("mA", "milliamp", "milliamps"),
-    ("mAh", "milliamp hour", "milliamp hours"),
-    ("mg", "milligram", "milligrams"),
-    ("min", "minute", "minutes"),
-    ("ml", "millilitre", "millilitres"),
-    ("mL", "millilitre", "millilitres"),
-    ("mm", "millimetre", "millimetres"),
-    ("ms", "millisecond", "milliseconds"),
-    ("ns", "nanosecond", "nanoseconds"),
-    ("px", "pixel", "pixels"),
-    ("s", "second", "seconds"),
-    ("µs", "microsecond", "microseconds"),
+/// A unit, its words for one and for more, and true when it is said as words alone too. A unit
+/// that can be another word alone (`s`, `min`, `%`) is said as words only after a number. The
+/// others are words alone too (`in ms`, `the MB`), so the narrator reads the same phonemes in the
+/// cue and in the word alone (the word timings). misaki reads `MHz` and `GHz` well, and the table
+/// of words has `Hz` and `kHz`, so they are not here.
+const UNITS: &[(&str, &str, &str, bool)] = &[
+    ("%", "percent", "percent", false),
+    ("°C", "degree Celsius", "degrees Celsius", false),
+    ("°F", "degree Fahrenheit", "degrees Fahrenheit", false),
+    ("GB", "gigabyte", "gigabytes", true),
+    ("GiB", "gibibyte", "gibibytes", true),
+    ("KB", "kilobyte", "kilobytes", true),
+    ("KiB", "kibibyte", "kibibytes", true),
+    ("MB", "megabyte", "megabytes", true),
+    ("MiB", "mebibyte", "mebibytes", true),
+    ("TB", "terabyte", "terabytes", true),
+    ("cm", "centimetre", "centimetres", true),
+    ("dB", "decibel", "decibels", true),
+    ("kB", "kilobyte", "kilobytes", true),
+    ("kg", "kilogram", "kilograms", true),
+    ("km", "kilometre", "kilometres", true),
+    ("mA", "milliamp", "milliamps", true),
+    ("mAh", "milliamp hour", "milliamp hours", true),
+    ("mg", "milligram", "milligrams", true),
+    ("min", "minute", "minutes", false),
+    ("ml", "millilitre", "millilitres", true),
+    ("mL", "millilitre", "millilitres", true),
+    ("mm", "millimetre", "millimetres", true),
+    ("ms", "millisecond", "milliseconds", true),
+    ("ns", "nanosecond", "nanoseconds", true),
+    ("px", "pixel", "pixels", true),
+    ("s", "second", "seconds", false),
+    ("µs", "microsecond", "microseconds", true),
 ];
 
 /// The phonemes of a word of the tables.
@@ -481,9 +479,17 @@ fn is_number(t: &str) -> bool {
     !t.is_empty() && number_len(t) == t.len()
 }
 
+/// The words of a unit that is said as words alone (`in ms`).
+fn unit_alone(u: &str) -> Option<String> {
+    UNITS
+        .iter()
+        .find(|(symbol, .., alone)| *alone && *symbol == u)
+        .map(|(_, _, more, _)| more.to_string())
+}
+
 /// The words of a unit after the number `n`: one or more.
 fn unit(n: &str, u: &str) -> Option<&'static str> {
-    let (_, one, more) = UNITS.iter().find(|(symbol, _, _)| *symbol == u)?;
+    let (_, one, more, _) = UNITS.iter().find(|(symbol, ..)| *symbol == u)?;
     Some(if matches!(n, "1" | "-1" | "−1") { one } else { more })
 }
 
@@ -720,8 +726,9 @@ fn say(t: &str, before: Option<&str>) -> String {
     if let Some(words) = symbol(t) {
         return words.to_string();
     }
-    let rules: [&dyn Fn(&str) -> Option<String>; 9] = [
+    let rules: [&dyn Fn(&str) -> Option<String>; 10] = [
         &|c| symbol(c).map(str::to_string),
+        &unit_alone,
         &number_and_unit,
         &function,
         &factorial,
@@ -820,15 +827,16 @@ mod tests {
             ("60 Hz", "60 [Hz](/hˈɜːts/)"),
             ("3GHz", "3 GHz"),
             ("5 mm", "5 millimetres"),
-            ("the mm", "the [mm](/ˌɛmˈɛm/)"),
+            ("in ms", "in milliseconds"),
+            ("the MB.", "the megabytes."),
         ] {
             assert_eq!(apply(text), expected, "{text}");
         }
-        for (symbol, one, more) in UNITS {
+        for (symbol, one, more, _) in UNITS {
             assert_eq!(apply(&format!("1 {symbol}")), format!("1 {one}"), "{symbol}");
             assert_eq!(apply(&format!("2 {symbol}")), format!("2 {more}"), "{symbol}");
         }
-        for text in ["the 1990s", "3s", "ms", "in ms", "1, ms", "a s", "50ms2"] {
+        for text in ["the 1990s", "3s", "a s", "min(a, b)", "the %", "50ms2", "en-GB"] {
             assert_eq!(apply(text), text);
         }
     }
