@@ -130,6 +130,10 @@ pub enum Kind {
     /// of its first child, the tip. It is not an arrow for the audits: its numbers and labels
     /// sit on it by design.
     Axis,
+    /// A point cloud (Manim `PMobject`): one square for each point, made by
+    /// [`crate::shapes::point_squares`]. The frame draws each square as Manim's camera draws a
+    /// point: a block of whole pixels.
+    Points,
 }
 
 /// One node of the scene tree.
@@ -214,6 +218,7 @@ impl Mob {
                 Kind::Text(_) => "Text",
                 Kind::Arrow => "Arrow",
                 Kind::Axis => "NumberLine",
+                Kind::Points => "PMobject",
             },
             kind,
             updaters: Vec::new(),
@@ -741,6 +746,10 @@ impl Mob {
     /// True for an arrow.
     pub fn is_arrow(&self) -> bool {
         self.node().kind == Kind::Arrow
+    }
+    /// True for a point cloud ([`Kind::Points`]).
+    pub fn is_points(&self) -> bool {
+        self.node().kind == Kind::Points
     }
     /// Text attributes, for text.
     pub(crate) fn text_info(&self) -> Option<TextInfo> {

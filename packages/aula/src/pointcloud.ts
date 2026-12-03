@@ -1,7 +1,8 @@
 // Manim CE's point clouds: PMobject, Mobject1D, Mobject2D, PGroup, PointCloudDot and Point.
-// Each point is a small filled square, `strokeWidth` pixels of the frame wide, as Manim's
-// camera draws it. The points of one colour run are the subpaths of one node, so
-// a cloud of thousands of points is a few nodes. The points and their colours are read back from
+// Each point is a small filled square, `strokeWidth` pixels of the frame wide. The frame draws
+// it as Manim's camera draws a point: a block of whole pixels (the engine's `point-squares`).
+// The points of one colour run are the subpaths of one node, so a cloud of thousands of
+// points is a few nodes. The points and their colours are read back from
 // the nodes, so every Mobject method and animation keeps them right.
 import {
   type Color,
@@ -14,13 +15,13 @@ import {
   TAU,
   WHITE,
   Mobject,
-  Polyline,
   add,
   mul,
   norm,
   raw,
   sub,
   wrong,
+  wrap,
 } from "./engine.ts";
 import { type ParsableManimColor, colorGradient, colorToRgba, rgbaToColor } from "./colors.ts";
 import { engine } from "./load.ts";
@@ -34,24 +35,6 @@ type Rgba = [number, number, number, number];
 
 /** Frame units of one pixel of the frame. */
 const PIXEL = FRAME_WIDTH / PIXEL_WIDTH;
-
-/** The square subpaths of `points` with side `side`, four lines each. */
-function squares(points: readonly Point[], side: number): Point[] {
-  const h = side / 2;
-  return points.flatMap(([x, y]) => {
-    const corners: Point[] = [
-      [x - h, y - h],
-      [x + h, y - h],
-      [x + h, y + h],
-      [x - h, y + h],
-      [x - h, y - h],
-    ];
-    return corners.slice(0, 4).flatMap((a, i) => {
-      const b = corners[i + 1] ?? a;
-      return [a, add(a, mul(sub(b, a), 1 / 3)), add(a, mul(sub(b, a), 2 / 3)), b];
-    });
-  });
-}
 
 /** The points of a node of squares (the centres of its square subpaths), and their side. */
 function squareCentres(node: Mobject): { points: Point[]; side: number } {
@@ -123,7 +106,7 @@ export class PMobjectMobject extends Mobject {
     for (let i = 1; i <= points.length; i++) {
       const a = rgbas[start] ?? [1, 1, 1, 1];
       if (i < points.length && sameRgba(a, rgbas[i] ?? a)) continue;
-      const run = Polyline(ORIGIN, ORIGIN).setPoints(squares(points.slice(start, i), side));
+      const run = wrap(engine.pointSquares([...points.slice(start, i)], side));
       run.setFill(rgbaToColor(a), { opacity: a[3] }).setStroke({ width: 0 });
       this.add(run);
       start = i;
@@ -168,7 +151,7 @@ export class PMobjectMobject extends Mobject {
     }
     return this;
   }
-  /** The size of a point, in pixels of a 1080-pixel-high frame. */
+  /** The size of a point, in pixels of the 854×480 frame. */
   override getStrokeWidth(): number {
     return this.#strokeWidth;
   }
@@ -332,7 +315,7 @@ function clouds(m: PMobjectMobject): PMobjectMobject[] {
 
 /** The options of a point cloud (Manim's keyword arguments). */
 export interface PMobjectOptions {
-  /** The size of a point, in pixels of a 1080-pixel-high frame (default 4). */
+  /** The size of a point, in pixels of the 854×480 frame (default 4). */
   strokeWidth?: number;
   /** The colour of new points (default white). */
   color?: ParsableManimColor;

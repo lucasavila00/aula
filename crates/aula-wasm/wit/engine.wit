@@ -317,6 +317,9 @@ interface engine {
   v-group: func(children: list<borrow<mobject>>) -> mobject;
   polygon: func(points: list<point>) -> result<mobject, diagnostic>;
   polyline: func(points: list<point>) -> result<mobject, diagnostic>;
+  /// A point cloud (Manim `PMobject`): a square of side `side` on each point. The frame draws
+  /// each square as Manim's camera draws a point: a block of whole pixels.
+  point-squares: func(points: list<point>, side: f64) -> result<mobject, diagnostic>;
   rectangle: func(width: f64, height: f64) -> result<mobject, diagnostic>;
   rounded-rectangle: func(width: f64, height: f64, radius: f64) -> result<mobject, diagnostic>;
   square: func(side: f64) -> result<mobject, diagnostic>;

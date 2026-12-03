@@ -25,8 +25,9 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use aula_core::Mob;
-use aula_core::shapes::{cubic_bezier, rectangle, regular_polygon, square};
+use aula_core::color::WHITE;
+use aula_core::shapes::{cubic_bezier, point_squares, rectangle, regular_polygon, square};
+use aula_core::{Mob, SCALE};
 use aula_lottie::Recording;
 use vello_cpu::Pixmap;
 
@@ -100,4 +101,36 @@ fn stills_match_manim_within_the_limit() {
         }
     }
     assert!(misses.is_empty(), "{}", misses.join("\n"));
+}
+
+/// `Point(p, stroke_width=w)` in white: Manim's camera fills a block of whole pixels, from
+/// `(left, top)` to `(right, bottom)`, all 255, with no antialiasing (#469). The blocks are
+/// Manim CE 0.22.1's frames of these points, as above.
+#[test]
+fn points_fill_the_pixels_that_manim_fills() {
+    let cases: [([f64; 2], f64, [usize; 4]); 12] = [
+        ([1.0, 0.0], 4.0, [486, 239, 489, 242]),
+        ([1.0, 0.0], 3.0, [486, 239, 488, 241]),
+        ([1.0, 0.0], 5.0, [485, 238, 489, 242]),
+        ([0.0, 0.0], 4.0, [426, 239, 429, 242]),
+        ([0.0, 0.0], 3.0, [426, 239, 428, 241]),
+        ([0.0, 0.0], 5.0, [425, 238, 429, 242]),
+        ([-1.234, -0.567], 4.0, [351, 273, 354, 276]),
+        ([-1.234, -0.567], 3.0, [351, 273, 353, 275]),
+        ([-1.234, -0.567], 5.0, [350, 272, 354, 276]),
+        ([2.5, 1.25], 4.0, [576, 163, 579, 166]),
+        ([2.5, 1.25], 3.0, [576, 163, 578, 165]),
+        ([2.5, 1.25], 5.0, [575, 162, 579, 166]),
+    ];
+    for (p, width, [left, top, right, bottom]) in cases {
+        let cloud = point_squares(&[p], width / SCALE);
+        cloud.set_fill(WHITE, 1.0).set_stroke(WHITE, 0.0, 1.0);
+        let ours = still(&cloud);
+        for (i, px) in ours.chunks(4).enumerate() {
+            let (x, y) = (i % 854, i / 854);
+            let inside = (left..=right).contains(&x) && (top..=bottom).contains(&y);
+            let want = if inside { 255 } else { 0 };
+            assert_eq!(px[0], want, "Point({p:?}, stroke_width={width}): pixel ({x}, {y})");
+        }
+    }
 }
