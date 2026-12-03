@@ -32,11 +32,11 @@ test.skipIf(!present && process.env["CI"] === undefined)(
   "aula-voice gives the same word times on each run",
   { timeout: 600_000 },
   async () => {
-    const first = await createAulaVoice(capabilities, fetch, MODELS).speak(SENTENCE, 1);
-    const second = await createAulaVoice(capabilities, fetch, MODELS).speak(SENTENCE, 1);
+    const first = await createAulaVoice(capabilities, fetch, MODELS).speak(SENTENCE.split(" "), 1);
+    const second = await createAulaVoice(capabilities, fetch, MODELS).speak(SENTENCE.split(" "), 1);
     // The times depend on the model; the words and the equality do not.
     expect({
-      words: first.words.map((w) => `${w.text}@${String(w.char)}`),
+      words: first.words.map((w) => w.text),
       sameSamples: Buffer.from(second.samples.buffer).equals(Buffer.from(first.samples.buffer)),
       sameWordTimes: JSON.stringify(second.words) === JSON.stringify(first.words),
     }).toMatchInlineSnapshot(`
@@ -44,17 +44,17 @@ test.skipIf(!present && process.env["CI"] === undefined)(
         "sameSamples": true,
         "sameWordTimes": true,
         "words": [
-          "A@0",
-          "bank@2",
-          "lends@7",
-          "the@13",
-          "deposits@17",
-          "of@26",
-          "savers@29",
-          "to@36",
-          "borrowers,@39",
-          "plus@50",
-          "interest.@55",
+          "A",
+          "bank",
+          "lends",
+          "the",
+          "deposits",
+          "of",
+          "savers",
+          "to",
+          "borrowers,",
+          "plus",
+          "interest.",
         ],
       }
     `);

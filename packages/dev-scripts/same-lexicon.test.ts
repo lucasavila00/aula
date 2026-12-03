@@ -16,7 +16,7 @@ import { Capabilities } from "@beff/diy";
 import * as esbuild from "esbuild-wasm";
 import { expect, test } from "vitest";
 
-import { narrationScript, phonemize, type ScriptCue } from "../aula/src/text.ts";
+import { narrationScript, phonemize, type ScriptCue, words } from "../aula/src/text.ts";
 import { frames as bundleFrames } from "../aula-app/src/build/frames.ts";
 import { checkProject } from "../aula-project/src/check.ts";
 import { wordNotes } from "../aula-project/src/notes.ts";
@@ -83,7 +83,7 @@ async function browser(): Promise<ScriptCue[][]> {
 }
 
 /** The spoken text of each cue. */
-const spoken = (script: ScriptCue[][]): string[][] => script.map((cues) => cues.map((c) => c.spoken));
+const spoken = (script: ScriptCue[][]): string[][] => script.map((cues) => cues.map((c) => c.words.join(" ")));
 
 /** The notes of `aula check` on a script, with no place: each one names the files in its way. */
 const notes = (script: ScriptCue[][]): string[] =>
@@ -91,7 +91,7 @@ const notes = (script: ScriptCue[][]): string[] =>
 
 /** The script with no reading from `pronounce` or the project lexicon. */
 const written = (script: ScriptCue[][]): ScriptCue[][] =>
-  script.map((cues) => cues.map((c) => ({ ...c, spoken: c.text })));
+  script.map((cues) => cues.map((c) => ({ ...c, words: words(c.text) })));
 
 test("the CLI and the browser give the same phonemes for the words of the project lexicon", async () => {
   const [nodeCues, browserCues] = [await cli(), await browser()];

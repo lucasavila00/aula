@@ -231,7 +231,7 @@ export function localVideos(capabilities: BuildCapabilities): {
         if (cue === undefined) break;
         build.doing = { what: "Narrating", index, cue: { at: speeches.length, of: cues.length } };
         build.changed();
-        speeches.push(await capabilities.voice.speak(cue.spoken, cue.speed));
+        speeches.push(await capabilities.voice.speak(cue.words, cue.speed));
       }
       if (speeches.length < cues.length) continue;
       build.doing = { what: "Drawing", index };

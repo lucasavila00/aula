@@ -43,6 +43,10 @@ aula gives each word of a `say` a start time. The engine starts the move of each
 
 `aula check` uses no clock. `aula preview` and `aula timeline` use the clock of the narrator (`time`), with no audio. aula-voice's clock is its speech without the samples: the engine gives the duration of each token without the sound head, so its clock is the clock of its audio. The word times come from these durations (`alignWords`).
 
+The engine gives the narrator the words of each cue (`words` of a script cue), and the narrator gives the start of each word, in the same order (`starts`). The words come from one word splitter: `words` of `crates/aula-engine/src/text.rs`. A word is a run with no space. The narrator does not split the text. It joins the words with one space and phonemizes the whole cue in context, so the prosody is the prosody of the training data. Then it reads each word alone and aligns it to the spoken sounds (`alignWords`). A narrator that gives another number of starts than the words of the cue is an error.
+
+The engine knows the words of each `say`: a `say` has no space at its start or end, and the `say`s of a cue are joined with one space. So the first word of `say` k is the number of words of the `say`s before it. The `say` starts at the start of that word. After the last word of the cue, it is the end of the speech. No word has a character place, so a character outside the Basic Multilingual Plane (an emoji, `𝑥`) does not move a word ([#488](https://github.com/lucasavila00/aula/issues/488)).
+
 In the web app (`aula web` and the Pages build), the build gives the timeline the length of each chapter on the clock of its narrator (`time`, in `localVideos` of `packages/aula-project/src/videos.ts`). In the browser, that clock is not aula-voice's clock: it is the engine's estimate from the text (`estimateNarration`, in `portNarrator` of `packages/aula-app/src/narrator/port.ts`): 16.7 characters a second at the speed of each cue (the rate of aula-voice on the paragraphs of `projects/`), with no word times. When a chapter is narrated, the length of its narration replaces the estimate. The page draws a chapter only on its narration.
 
 ## Math
@@ -82,7 +86,9 @@ say`The base class is ${pronounce("Mobject", { phonemes: "ˈɛm ˈɒbʤɪkt" })}
 
 Use `pronounce` only for a word whose reading changes with the context. It is only for a `say`: the title and the headings get their readings from the [project lexicon](#the-project-lexicon). A word that has one reading in the whole video goes in the [project lexicon](#the-project-lexicon). A word that is read badly in every video goes in the lexicon.
 
-How it works: a `say` keeps two texts. The written text is the text of the cue (`text` of a script cue): the screen, the word times and the script use it. The spoken text (`spoken`) is the written text with each `pronounce` word in misaki's inline form, `[word](/phonemes/)`, and the narrator speaks it. A reading in words becomes phonemes when the chapter is read (the lexicon, then misaki, and only the symbols of the token table), so the spoken text has one inline form for the one written word. The lexicon does not change a word that has an inline form. The narrator gives the word times on the words of the spoken text, and an inline form is a part of one word there (`tokens` of `align.ts`, `words` of `crates/aula-engine/src/text.rs`), also when its phonemes have spaces. So the two texts have the same number of words, and `chapter-narration` puts the time of each spoken word on the written word with the same number.
+How it works: a `say` keeps two texts. The written text is the text of the cue (`text` of a script cue): the screen, the word times and the script use it. The spoken text (`spoken` of a say) is the written text with each `pronounce` word in misaki's inline form, `[word](/phonemes/)`. A reading in words becomes phonemes when the chapter is read (the lexicon, then misaki, and only the symbols of the token table), so the spoken text has one inline form for the one written word. The lexicon does not change a word that has an inline form. The engine splits the spoken text of each `say` into words (`words` of `crates/aula-engine/src/text.rs`), and an inline form is a part of one word, also when its phonemes have spaces. These are the words of the script cue (`words`), and the narrator speaks them. So written word i and spoken word i are one pair, and `chapter-narration` puts start i on written word i.
+
+Only `pronounce` and the project lexicon make the inline form. A `say` whose written text has the inline form (`[x](/y/)`) is an error of `aula check`: misaki would read `y` as phonemes and not say the text ([#492](https://github.com/lucasavila00/aula/issues/492)). Use `pronounce` to give a word a reading.
 
 ### The project lexicon
 
@@ -134,7 +140,7 @@ A word that `pronounce` or the project lexicon decides has no note. So to remove
 - In the project lexicon, when the word has one reading in the whole video. When the reading of the note is correct, copy it: `Lottie: { phonemes: "lˈɒti" }`. This entry tells the next reader that a person, or an agent, decided the reading.
 - With `pronounce` at that use, when the reading changes with the context (`sin`, `3:00`, `*`).
 
-The notes come from the narration script (`wordNotes` of `@beff/aula-project`, on `unclearWords` of `@beff/aula/text`). The engine reads the spoken text of each cue as the narrator does, and lists the words that go to eSpeak NG (`unknown_words` of `crates/aula-g2p`). The phonemes do not change. The CLI and the browser read the same script, so they give the same notes (`packages/dev-scripts/same-lexicon.test.ts`).
+The notes come from the narration script (`wordNotes` of `@beff/aula-project`, on `unclearWords` of `@beff/aula/text`). The engine reads the words of each cue (`words` of a script cue) as the narrator does, and lists the words that go to eSpeak NG (`unknown_words` of `crates/aula-g2p`). The phonemes do not change. The CLI and the browser read the same script, so they give the same notes (`packages/dev-scripts/same-lexicon.test.ts`).
 
 ## Reproducibility
 

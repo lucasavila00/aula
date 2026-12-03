@@ -9,6 +9,9 @@ const phonemize = (text: string): Promise<string> => Promise.resolve(text.toLowe
 
 /** Seconds, to the millisecond, at the end of `tokens` tokens of the fake model after its first
  * pad (0.2 s): 1/80 s each. */
+/** The words of a text, at its spaces. */
+const split = (text: string): string[] => text.split(" ").filter(Boolean);
+
 const ms = (tokens: number): number => Math.round((0.2 + tokens / 80) * 1000) / 1000;
 
 /** The token id of a phoneme. */
@@ -44,22 +47,22 @@ function fakeModel(): AulaVoiceModel & { calls: number[][] } {
 describe("aula-voice", () => {
   test("each call has the pad token at both ends; the last pad is cut, and 16 frames of the first stay", async () => {
     const model = fakeModel();
-    const speech = await speakAulaVoice({ model, phonemize }, "Hi you.", 1);
+    const speech = await speakAulaVoice({ model, phonemize }, ["Hi", "you."], 1);
     expect(model.calls).toEqual([[0, ...Array.from("hi you.", id), 0]]);
     // 16 frames of the first pad, then 7 tokens of 1 frame.
     expect(speech.samples.length).toBe((16 + 7) * 300);
     expect(speech.samples.subarray(0, 16 * 300).every((sample) => sample === 0.5)).toBe(true);
     expect(speech.samples.subarray(16 * 300).every((sample) => sample === 0.25)).toBe(true);
     expect(speech.words).toEqual([
-      { text: "Hi", char: 0, start: 0.2, end: 0.225 },
-      { text: "you.", char: 3, start: 0.238, end: 0.275 },
+      { text: "Hi", start: 0.2, end: 0.225 },
+      { text: "you.", start: 0.238, end: 0.275 },
     ]);
   });
 
   test("a long text is cut at its sentences, with the pause of the mark between the calls", async () => {
     const sentence = `${"a".repeat(149)}.`;
     const model = fakeModel();
-    const speech = await speakAulaVoice({ model, phonemize }, `${sentence} ${sentence}`, 1);
+    const speech = await speakAulaVoice({ model, phonemize }, [sentence, sentence], 1);
     expect(model.calls.map((ids) => ids.length - 2)).toEqual([150, 150]);
     expect(Math.max(...model.calls.map((ids) => ids.length - 2))).toBeLessThanOrEqual(MAX_TOKENS);
     // Two times 16 + 150 frames, and a pause of 0.25 s after the first sentence: the second
@@ -71,23 +74,23 @@ describe("aula-voice", () => {
 
   test("the clock is the clock of the speech, from the token lengths alone", async () => {
     const text = `Hi you. ${"b".repeat(200)}, ${"c".repeat(100)}.`;
-    const speech = await speakAulaVoice({ model: fakeModel(), phonemize }, text, 1);
+    const speech = await speakAulaVoice({ model: fakeModel(), phonemize }, split(text), 1);
     const timing = await timeAulaVoice(
       { model: { ...fakeModel(), speak: () => expect.unreachable() }, phonemize },
-      text,
+      split(text),
       1,
     );
     expect(timing).toEqual({ samples: speech.samples.length, sampleRate: speech.sampleRate, words: speech.words });
   });
 
   test("a text with nothing to pronounce is an error", async () => {
-    await expect(speakAulaVoice({ model: fakeModel(), phonemize }, "   ", 1)).rejects.toThrow("Nothing to say");
+    await expect(speakAulaVoice({ model: fakeModel(), phonemize }, [], 1)).rejects.toThrow("Nothing to say");
   });
 
   test("the phonemes of a pronounce word reach the model, and its word time covers them", async () => {
     const model = fakeModel();
     const british = britishPhonemizer(new Set(KOKORO_VOCAB.keys()));
-    const speech = await speakAulaVoice({ model, phonemize: british }, "It is [GB](/ɡˈɪɡə bˌIts/).", 1);
+    const speech = await speakAulaVoice({ model, phonemize: british }, ["It", "is", "[GB](/ɡˈɪɡə bˌIts/)."], 1);
     const said = (model.calls[0] ?? []).map((token) => [...KOKORO_VOCAB].find(([, v]) => v === token)?.[0]).join("");
     expect(said).toContain("ɡˈɪɡə bˌIts.");
     expect(speech.words.map((w) => w.text)).toEqual(["It", "is", "[GB](/ɡˈɪɡə bˌIts/)."]);

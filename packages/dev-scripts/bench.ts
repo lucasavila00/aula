@@ -211,7 +211,7 @@ async function lottieBuild(
     for (let index = 0; index < project.chapters; index++) {
       const cues = script.right.script[index] ?? [];
       const speeches = [];
-      for (const cue of cues) speeches.push(await narrator.speak(cue.text, cue.speed));
+      for (const cue of cues) speeches.push(await narrator.speak(cue.words, cue.speed));
       metas.push(joinChapter(cues, speeches).narration);
     }
   });
@@ -256,10 +256,10 @@ function firstChapter(script: readonly ScriptCue[][]): { name: string; line: num
 async function narrate(cues: ScriptCue[]): Promise<{ seconds: number; audioSeconds: number }> {
   log.out(`\n== Narration of "${cues[0]?.text ?? ""}" (${NARRATOR})`);
   return heavy(async () => {
-    await narrator.speak("Warm up.", 1);
+    await narrator.speak(["Warm", "up."], 1);
     const start = performance.now();
     const speeches = [];
-    for (const cue of cues) speeches.push(await narrator.speak(cue.text, cue.speed));
+    for (const cue of cues) speeches.push(await narrator.speak(cue.words, cue.speed));
     const narrated = joinChapter(cues, speeches);
     return { seconds: since(start), audioSeconds: narrated.samples.length / narrated.narration.sampleRate };
   });

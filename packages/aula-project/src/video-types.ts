@@ -87,8 +87,9 @@ export type BuildCapability = Capability<"build", BuildLike>;
 /** The narrator of the build: aula-voice in a worker of the page (aula-app's narrator/port.ts).
  * `time` is the clock of a cue before its speech. */
 export interface VoiceLike extends Clock {
-  /** The audio and the word times of `text` at `speed` (1 is normal). */
-  speak(text: string, speed: number): Promise<Speech>;
+  /** The audio and the word times of `words` (the words of a cue, `ScriptCue.words`) at
+   * `speed` (1 is normal). */
+  speak(words: readonly string[], speed: number): Promise<Speech>;
   /** Calls `changed` with each step of the model's download on first use ("downloading the
    * narrator, 12 of 34 MB"), and with "" when the model is ready. */
   onDownload(changed: (step: string) => void): void;

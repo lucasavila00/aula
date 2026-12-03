@@ -9,10 +9,10 @@ export interface NarratorStart {
   port: MessagePort;
 }
 
-/** Build worker to narrator worker, on the port: speak `text` at `speed`. */
+/** Build worker to narrator worker, on the port: speak `words` (the words of a cue) at `speed`. */
 export interface SpeakRequest {
   id: number;
-  text: string;
+  words: readonly string[];
   speed: number;
 }
 

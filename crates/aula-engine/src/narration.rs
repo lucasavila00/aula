@@ -1,13 +1,13 @@
 //! The narration of one chapter (or its estimate) and the word clock: the audio sample of a
-//! character position in a cue. The WIT record `narration` has the same fields.
+//! word of a cue, by its number. The WIT record `narration` has the same fields.
 
-/// One spoken word of a cue.
+use crate::text::word_spans;
+
+/// One spoken word of a cue. Word i of a cue is word i of its text ([`crate::words`]).
 #[derive(Clone, Debug)]
 pub struct Word {
     /// The word as written.
     pub text: String,
-    /// Character index of the word in the cue text.
-    pub char: usize,
     /// Audio sample where the word starts.
     pub start_frame: i64,
 }
@@ -23,7 +23,8 @@ pub struct Cue {
     pub speech_start_frame: i64,
     /// Where speech ends.
     pub end_frame: i64,
-    /// Word timings, from the token durations of the narrator (aula-voice). None in an estimate.
+    /// Word timings, from the token durations of the narrator (aula-voice): one for each word of
+    /// `text`, in order. None in an estimate.
     pub words: Vec<Word>,
 }
 
@@ -98,23 +99,20 @@ pub fn frame_at(sample: i64, rate: f64, fps: f64) -> i64 {
     (sample as f64 / rate * fps).round_ties_even() as i64
 }
 
-/// Audio sample of character `index` of `cue`: the start of the word that holds it or
-/// follows it, from the word timings, or a character estimate weighted by punctuation.
-/// Past the last word it is the cue's speech end.
-pub fn sample_at(cue: &Cue, index: usize) -> i64 {
-    let text = &cue.text;
+/// Audio sample where word number `word` of `cue` starts ([`crate::words`] of its text). Past
+/// the last word it is the cue's speech end. With no word timings (an estimate), it is a
+/// character estimate weighted by punctuation.
+pub fn sample_at(cue: &Cue, word: usize) -> i64 {
     if !cue.words.is_empty() {
-        for w in &cue.words {
-            let len = w.text.chars().count();
-            if (w.char <= index && index < w.char + len) || w.char >= index {
-                return w.start_frame;
-            }
-        }
-        return cue.end_frame;
+        return cue.words.get(word).map_or(cue.end_frame, |w| w.start_frame);
     }
-    let start = cue.speech_start_frame;
+    let text = &cue.text;
     let weights = text_weights(text);
-    let index = index.min(weights.len() - 1);
+    let index = match word_spans(text).get(word) {
+        Some((byte, _)) => text[..*byte].chars().count(),
+        None => weights.len() - 1,
+    };
+    let start = cue.speech_start_frame;
     let estimate =
         start as f64 + weights[index] / weights[weights.len() - 1] * (cue.end_frame - start) as f64;
     estimate as i64
@@ -132,10 +130,10 @@ mod tests {
             end_frame: 1900,
             words: if words {
                 vec![
-                    Word { text: "A".into(), char: 0, start_frame: 100 },
-                    Word { text: "line".into(), char: 2, start_frame: 300 },
-                    Word { text: "ends".into(), char: 7, start_frame: 800 },
-                    Word { text: "there".into(), char: 12, start_frame: 1200 },
+                    Word { text: "A".into(), start_frame: 100 },
+                    Word { text: "line".into(), start_frame: 300 },
+                    Word { text: "ends".into(), start_frame: 800 },
+                    Word { text: "there.".into(), start_frame: 1200 },
                 ]
             } else {
                 vec![]
@@ -144,17 +142,18 @@ mod tests {
     }
 
     #[test]
-    fn positions_start_on_their_word() {
-        // "ends" starts at character 7; inside "line" (3) is on "line".
-        assert_eq!(sample_at(&cue(true), 7), 800);
-        assert_eq!(sample_at(&cue(true), 3), 300);
-        assert_eq!(sample_at(&cue(true), 18), 1900);
+    fn a_word_number_starts_on_its_word() {
+        assert_eq!(sample_at(&cue(true), 2), 800);
+        assert_eq!(sample_at(&cue(true), 1), 300);
+        // Past the last word: the end of the speech.
+        assert_eq!(sample_at(&cue(true), 4), 1900);
     }
 
     #[test]
     fn estimate_without_words() {
-        // 18 characters, the final "." weighs 8: "owns" starts at weight 7 of 25.
-        let at = sample_at(&cue(false), 7);
+        // 18 characters, the final "." weighs 8: "ends" (word 2) starts at weight 7 of 25.
+        let at = sample_at(&cue(false), 2);
         assert_eq!(at, 100 + (7.0 / 25.0 * 1800.0) as i64);
+        assert_eq!(sample_at(&cue(false), 4), 1900);
     }
 }

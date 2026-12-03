@@ -26,7 +26,7 @@ pub(crate) fn script_markdown(title: String, t: Vec<ChapterText>) -> String {
 fn line(c: ScriptCue) -> narration::Line {
     narration::Line {
         text: c.text,
-        spoken: c.spoken,
+        words: c.words,
         kind: match c.kind {
             CueKind::Title => narration::Kind::Title,
             CueKind::Heading => narration::Kind::Heading,
@@ -54,7 +54,7 @@ pub(crate) fn narration_script(
                 .into_iter()
                 .map(|line| ScriptCue {
                     text: line.text,
-                    spoken: line.spoken,
+                    words: line.words,
                     kind: match line.kind {
                         narration::Kind::Title => CueKind::Title,
                         narration::Kind::Heading => CueKind::Heading,
@@ -82,20 +82,11 @@ pub(crate) fn chapter_narration(
     let lines: Vec<narration::Line> = cues.into_iter().map(line).collect();
     let spoken: Vec<narration::Spoken> = spoken
         .into_iter()
-        .map(|s| narration::Spoken {
-            samples: s.samples.into(),
-            words: s
-                .words
-                .into_iter()
-                .map(|w| narration::SpokenWord {
-                    text: w.text,
-                    char: w.char as usize,
-                    start: w.start,
-                })
-                .collect(),
-        })
+        .map(|s| narration::Spoken { samples: s.samples.into(), starts: s.starts })
         .collect();
-    Ok(narration_record(narration::narration(&lines, &spoken, sample_rate)))
+    narration::narration(&lines, &spoken, sample_rate)
+        .map(narration_record)
+        .map_err(|message| err(message, None))
 }
 
 pub(crate) fn check(t: ChapterText) -> Vec<Diagnostic> {
@@ -123,6 +114,11 @@ pub(crate) fn estimate_narration(cues: Vec<ScriptCue>) -> Narration {
     narration_record(narration::estimate(&lines))
 }
 
+/// The words of a narration text (`aula_engine::words`).
+pub(crate) fn words(text: &str) -> Vec<String> {
+    aula_engine::words(text).into_iter().map(str::to_string).collect()
+}
+
 /// eSpeak NG: the component that engine-build.ts plugs into the engine.
 struct Espeak;
 
@@ -148,7 +144,8 @@ pub(crate) fn phonemize(text: &str) -> Result<String, Diagnostic> {
 }
 
 /// The words of one narration text whose reading is not clear (issue #495), in the order of
-/// the text: each use. `spoken` is the spoken text of a script cue. A word that `pronounce` or
+/// the text: each use. `given` is the words of a script cue (`Line::words`), which the narrator
+/// speaks joined with one space (`spoken`). A word that `pronounce` or
 /// the project lexicon decides has misaki's inline form in it, so it is never in the list. Each
 /// other word is as it is written.
 ///
@@ -158,8 +155,10 @@ pub(crate) fn phonemize(text: &str) -> Result<String, Diagnostic> {
 ///   reading is the phonemes of the word alone. misaki reads `spoken` here as the narrator
 ///   does, so these are the words that eSpeak NG reads in the narration. A symbol that eSpeak
 ///   NG reads (`=`, `≤`) is not a word.
-pub(crate) fn unclear_words(spoken: &str) -> Result<Vec<UnclearWord>, Diagnostic> {
-    let words: Vec<&str> = aula_engine::words(spoken).into_iter().map(|(_, w)| w).collect();
+pub(crate) fn unclear_words(given: &[String]) -> Result<Vec<UnclearWord>, Diagnostic> {
+    let spoken = given.join(" ");
+    let spoken = spoken.as_str();
+    let words: Vec<&str> = given.iter().map(String::as_str).collect();
     // The lexicon reads a square bracket as a round one.
     let said: Vec<String> = words.iter().map(|w| w.replace('[', "(").replace(']', ")")).collect();
     let open = |i: usize| !aula_engine::has_inline_form(words[i]);

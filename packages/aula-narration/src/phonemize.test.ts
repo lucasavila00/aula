@@ -1,6 +1,6 @@
 // The phonemes and batches of real text, with misaki (in the engine) and Kokoro v1.0's token
 // table (vocab.ts).
-import { phonemize as engine } from "@beff/aula/text";
+import { phonemize as engine, words as wordsOf } from "@beff/aula/text";
 import { expect, test } from "vitest";
 
 import { splitPhonemes, timesOfWords, tokenize } from "./tokens.ts";
@@ -89,7 +89,7 @@ test("each word gets the time of its own sounds, also where the reading depends 
   expect(phonemes).toMatchInlineSnapshot(`"fɹˌɒm ðə tˈɛkst, ði ˈɛnʤɪn dɹˈɔːz ðə fɹˈAm."`);
   // One phoneme every 0.1 seconds: a word's time gives the phonemes that it covers.
   const timings = Array.from(phonemes).map((phoneme, i) => ({ phoneme, start: i / 10, end: (i + 1) / 10 }));
-  const words = await timesOfWords(phonemize, text, timings);
+  const words = await timesOfWords(phonemize, wordsOf(text), timings);
   expect(words.map((word) => `${word.text} ${phonemes.slice(Math.round(word.start * 10), Math.round(word.end * 10))}`))
     .toMatchInlineSnapshot(`
       [
@@ -197,7 +197,7 @@ test("a word of the lexicon keeps its place in the word timings", async () => {
     `"ɹˈʌn ɹˈʌst sˈiː ˌɒn ði ˈɒnɪks fˈIl, ðˈɛn ˈQpᵊn pˈakɪʤ dˈɒt ʤˈAsᵊn at twˈɛnti fˈɔː kˈɪlQhəːts."`,
   );
   const timings = Array.from(phonemes).map((phoneme, i) => ({ phoneme, start: i / 10, end: (i + 1) / 10 }));
-  const words = await timesOfWords(phonemize, text, timings);
+  const words = await timesOfWords(phonemize, wordsOf(text), timings);
   expect(words.map((word) => `${word.text} ${phonemes.slice(Math.round(word.start * 10), Math.round(word.end * 10))}`))
     .toMatchInlineSnapshot(`
       [
@@ -259,7 +259,7 @@ test("a unit after a number keeps its place in the word timings", async () => {
   const text = "It waits 50 ms, then 2 s.";
   const phonemes = await phonemize(text);
   const timings = Array.from(phonemes).map((phoneme, i) => ({ phoneme, start: i / 10, end: (i + 1) / 10 }));
-  const words = await timesOfWords(phonemize, text, timings);
+  const words = await timesOfWords(phonemize, wordsOf(text), timings);
   expect(words.map((word) => `${word.text} ${phonemes.slice(Math.round(word.start * 10), Math.round(word.end * 10))}`))
     .toMatchInlineSnapshot(`
     [

@@ -30,7 +30,7 @@ export function wordNotes(script: readonly ScriptCue[][], only: readonly number[
   script.forEach((cues, index) => {
     if (only !== null && !only.includes(index)) return;
     for (const cue of cues) {
-      for (const { word, kind, reading } of unclearWords(cue.spoken)) {
+      for (const { word, kind, reading } of unclearWords(cue.words)) {
         const lower = word.slice(0, 1).toLowerCase() + word.slice(1);
         const key = `${kind} ${lower}`;
         const note = notes.get(key);

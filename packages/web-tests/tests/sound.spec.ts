@@ -28,15 +28,10 @@ test("the sound has no step when it starts, stops and jumps to another chapter",
   test.setTimeout(4 * 60_000);
   await page.addInitScript((tone: typeof TONE) => {
     window.played = [];
-    /** The speech of `text`: a tone for each word, 0.25 s that rises and falls in 20 ms, then
+    /** The speech of the words `given`: a tone for each word, 0.25 s that rises and falls in 20 ms, then
      * 0.05 s of silence, with these word times. */
-    const speech = (text: string) => {
-      const words = [...text.matchAll(/\S+/g)].map((m, i) => ({
-        text: m[0],
-        char: m.index,
-        start: i * 0.3,
-        end: i * 0.3 + 0.25,
-      }));
+    const speech = (given: string[]) => {
+      const words = given.map((text, i) => ({ text, start: i * 0.3, end: i * 0.3 + 0.25 }));
       const rate = 24_000;
       const samples = new Float32Array(Math.round(rate * 0.3 * Math.max(1, words.length)));
       const edge = 0.02 * rate;
@@ -53,12 +48,15 @@ test("the sound has no step when it starts, stops and jumps to another chapter",
     // The narrator workers are a fake that speaks the tone on the port to the build worker.
     class FakeNarrator extends EventTarget {
       postMessage({ port }: { port: MessagePort }): void {
-        port.addEventListener("message", ({ data: { id, text } }: MessageEvent<{ id: number; text: string }>) => {
-          setTimeout(() => {
-            const { words, samples, rate } = speech(text);
-            port.postMessage({ kind: "speech", id, samples, sampleRate: rate, words }, [samples.buffer]);
-          }, 300);
-        });
+        port.addEventListener(
+          "message",
+          ({ data: { id, words: given } }: MessageEvent<{ id: number; words: string[] }>) => {
+            setTimeout(() => {
+              const { words, samples, rate } = speech(given);
+              port.postMessage({ kind: "speech", id, samples, sampleRate: rate, words }, [samples.buffer]);
+            }, 300);
+          },
+        );
         port.start();
         port.postMessage({ kind: "download", step: "" });
       }
