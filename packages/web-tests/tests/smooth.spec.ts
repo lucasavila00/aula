@@ -13,8 +13,9 @@ import { mainThreadTasks, TRACE_CATEGORIES } from "../main-thread.ts";
 // work (#421). The test prints each task that goes over 50 ms of wall time or of CPU time, with its
 // longest steps (timers, frames, events, scripts, style and layout).
 //
-// The narrator is a fake in place of the narrator workers, so CI downloads no model. It speaks
-// each cue after a short time, as a fast narrator does: the cues arrive while the video plays.
+// The narrator is a fake in place of the narrator workers, so CI downloads no model. It gives the
+// clock of a cue at once, and speaks each cue after a short time, as a fast narrator does: the
+// drawings and the cue sounds arrive while the video plays.
 
 /** A real video of projects/ with many chapters. */
 const VIDEO = "From Chapter Module to Video";
@@ -25,7 +26,7 @@ const SPEAK_MS = 300;
 /** The CPU time of a long task, in milliseconds. */
 const LONG_TASK_MS = 50;
 
-test("no long task on the main thread while a video plays, its cues arrive and its chapters change", async ({
+test("no long task on the main thread while a video plays, and its drawings and cue sounds arrive", async ({
   page,
   browser,
 }) => {
@@ -44,7 +45,13 @@ test("no long task on the main thread while a video plays, its cues arrive and i
       postMessage({ port }: { port: MessagePort }): void {
         port.addEventListener(
           "message",
-          ({ data: { id, words: given } }: MessageEvent<{ id: number; words: string[] }>) => {
+          ({ data: { id, kind, words: given } }: MessageEvent<{ id: number; kind: string; words: string[] }>) => {
+            // The clock of a cue: the length and the word times of its speech, at once.
+            if (kind === "time") {
+              const { words, samples } = speech(given);
+              port.postMessage({ kind: "timing", id, samples: samples.length, sampleRate: 24_000, words });
+              return;
+            }
             setTimeout(() => {
               const { words, samples } = speech(given);
               port.postMessage({ kind: "speech", id, samples, sampleRate: 24_000, words }, [samples.buffer]);
