@@ -94,7 +94,7 @@ const onScreen = (move: (s: m.Scene) => void) =>
     ],
   });
 
-test("a text on screen has at most three words and does not repeat the narration", () => {
+test("a text on screen that repeats the narration is a warning", () => {
   const texts = onScreen((s) => {
     s.play(
       m.FadeIn(m.Text("area 4", { fontSize: 24 }).moveTo([-4, 2])),
@@ -106,7 +106,6 @@ test("a text on screen has at most three words and does not repeat the narration
   });
   expect(diagnostics(texts)).toMatchInlineSnapshot(`
     [
-      "warning line 99: text on screen over 3 words: "one big square of four"; make it shorter",
       "warning line 99: text on screen repeats the narration: "holds four unit"; use other words",
     ]
   `);
@@ -123,8 +122,8 @@ test("a path in sources that is not a file is a warning at the paragraph's line;
   );
   expect(diagnostics(sourced, (path) => files.has(path))).toMatchInlineSnapshot(`
     [
-      "warning line 118: "notes/squares.md": this path is not a file: correct the path or add the file",
-      "warning line 118: the video must end with a recap paragraph (sources: ["recap"])",
+      "warning line 117: "notes/squares.md": this path is not a file: correct the path or add the file",
+      "warning line 117: the video must end with a recap paragraph (sources: ["recap"])",
     ]
   `);
 });
@@ -166,9 +165,9 @@ test("more than about eight labels on screen at one instant is a warning at the 
         "warning line 93: 9 labels on screen (about 8 at most): show fewer labels at one time, or split the picture",
       ],
       "nineThenFewer": [
-        "warning line 156: brief: "n0" leaves in the move that shows it",
-        "warning line 156: brief: "n1" leaves in the move that shows it",
-        "warning line 156: brief: "n2" leaves in the move that shows it",
+        "warning line 155: brief: "n0" leaves in the move that shows it",
+        "warning line 155: brief: "n1" leaves in the move that shows it",
+        "warning line 155: brief: "n2" leaves in the move that shows it",
         "warning line 93: 9 labels on screen (about 8 at most): show fewer labels at one time, or split the picture",
       ],
       "twoOverHalf": [

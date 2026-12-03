@@ -31,8 +31,6 @@ const MAX_LABELS = 8;
 /** The opacity over which a text counts as a label on screen: a text that fades in or out
  * counts while it is more than half opaque. */
 const LABEL_OPACITY = 0.5;
-/** The most words of one text on screen. */
-const MAX_TEXT_WORDS = 3;
 /** Consecutive narration words that make a text on screen an echo. */
 const ECHO_WORDS = 3;
 const quote = (s: string): string => JSON.stringify(s);
@@ -78,8 +76,6 @@ export function findings(p: CheckedParagraph, chapter: CheckedChapter, notes: Pa
     for (const shown of instant.texts) texts.set(JSON.stringify([shown.place, shown.text]), shown);
   }
   for (const shown of texts.values()) {
-    if (shown.text.split(/\s+/).filter(Boolean).length > MAX_TEXT_WORDS)
-      add(`text on screen over ${String(MAX_TEXT_WORDS)} words: ${quote(shown.text)}; make it shorter`, shown.place);
     if (echoes(shown.text, spoken))
       add(`text on screen repeats the narration: ${quote(shown.text)}; use other words`, shown.place);
   }
