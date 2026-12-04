@@ -82,7 +82,7 @@ export function zipBytes(entries: ReadonlyMap<string, Uint8Array>): Uint8Array {
 }
 
 /** The files of the zip `bytes`, by paths from its root. A path that leaves the root throws. */
-export function zipTree(bytes: Uint8Array): Tree {
+export function zipTree(bytes: Uint8Array): Tree & { bytes(path: string): Uint8Array | null } {
   const files = new Map<string, Uint8Array>();
   for (const [path, data] of Object.entries(unzipSync(bytes))) {
     if (path.endsWith("/")) continue;
@@ -92,8 +92,9 @@ export function zipTree(bytes: Uint8Array): Tree {
     files.set(path, data);
   }
   const text = new TextDecoder();
-  return pathsTree(files.keys(), (path) => {
+  const tree = pathsTree(files.keys(), (path) => {
     const data = files.get(path);
     return Promise.resolve(data === undefined ? null : text.decode(data));
   });
+  return { ...tree, bytes: (path) => files.get(path) ?? null };
 }

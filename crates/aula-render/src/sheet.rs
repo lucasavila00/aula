@@ -6,7 +6,7 @@ use vello_cpu::kurbo::{BezPath, Rect};
 use vello_cpu::{Pixmap, RenderContext, Resources};
 
 /// Fills `mob`'s outlines (pixel units, origin at `offset`) in its fill colour.
-fn fill(ctx: &mut RenderContext, mob: &aula_core::Mob, offset: (f64, f64)) {
+pub(crate) fn fill(ctx: &mut RenderContext, mob: &aula_core::Mob, offset: (f64, f64)) {
     for m in mob.family() {
         let n = m.node();
         if n.path.is_empty() || n.style.fill_opacity <= 0.0 {

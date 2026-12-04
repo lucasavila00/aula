@@ -8,7 +8,7 @@
 //   then the project's `script`.
 // The spoken text of each cue, and so its phonemes, must be the same.
 
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -31,7 +31,7 @@ const EXAMPLE = "examples/project-lexicon";
 
 /** The cues of the CLI's script. */
 async function cli(): Promise<ScriptCue[][]> {
-  const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync } });
+  const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
   const project = await loadProject(capabilities, ROOT, path.join(ROOT, EXAMPLE));
   const checked = checkProject(project, host(capabilities, ROOT), null);
   expect(checked.findings).toEqual([]);

@@ -16,6 +16,7 @@ export function zipFiles(bytes: Uint8Array, name: string): FilesLike {
   return {
     name: () => Promise.resolve(name),
     read: (path) => tree.read(path),
+    bytes: (path) => Promise.resolve(tree.bytes(path)),
     list: (folder) => tree.list(folder),
     watch: () => undefined,
   };

@@ -80,7 +80,10 @@ use aula_core::{Anim, Clock, Color, Mob, Stage};
 use crate::audit::Layout;
 use crate::narration::{Cue, Narration, frame_at, sample_at};
 use crate::screen::Screen;
-use crate::text::{ChapterText, Move, ParagraphText, Place, Say, SayPart, has_inline_form};
+use crate::text::{
+    ChapterText, EMBED_TAIL, Embed, EmbedKind, Move, ParagraphText, Place, Say, SayPart,
+    has_inline_form,
+};
 
 /// The least seconds of one part of a move: below it, the narration waits.
 pub const MIN_PART: f64 = 0.5;
@@ -163,6 +166,26 @@ pub trait FrameSink {
     /// the move.
     fn real(&mut self, _at: i64, _leaves: &[Mob]) {}
 }
+
+/// A clip that the render pass played: where its sound starts, and what it is.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Played {
+    /// The path of the file, as the `embed` row has it.
+    pub path: String,
+    /// The path of its picture, for a sound.
+    pub image: Option<String>,
+    /// A video, or a sound.
+    pub kind: EmbedKind,
+    /// The audio sample where the clip starts, on the clock of the picture (after the waits
+    /// before it).
+    pub start: i64,
+    /// The length of the clip in frames.
+    pub frames: i64,
+}
+
+/// The file behind an `embed` row, as the host read its header: what it is and its length in
+/// seconds.
+pub type ClipFile = Result<(EmbedKind, f64), String>;
 
 /// Frames per second of a chapter run and of its Lottie file.
 pub const FPS: f64 = 15.0;
@@ -412,6 +435,8 @@ pub struct Chapter {
     delay: i64,
     /// Each wait of the narration: the audio sample where it waits, and its frames.
     waits: Vec<(i64, i64)>,
+    /// The clips that played, in order.
+    played: Vec<Played>,
     /// The scene's own updaters (Manim `Scene.add_updater`), each with its key: they run on
     /// every frame after the updaters of the objects.
     updaters: Vec<(u32, SceneUpdater)>,
@@ -490,6 +515,7 @@ impl Chapter {
             last_move: None,
             delay: 0,
             waits: vec![],
+            played: vec![],
             scene: false,
         }
     }
@@ -560,6 +586,11 @@ impl Chapter {
     pub fn waits(&self) -> Vec<(i64, i64)> {
         let samples = |frames: i64| (frames as f64 * self.rate / self.fps).round() as i64;
         self.waits.iter().map(|&(at, frames)| (at, samples(frames))).collect()
+    }
+
+    /// The clips that played (the render pass), in order.
+    pub fn played(&self) -> &[Played] {
+        &self.played
     }
 
     /// The narration on the clock of the picture (the render pass): each cue and word after a
@@ -654,6 +685,7 @@ impl Chapter {
             notes,
             says: vec![],
             moves: vec![],
+            embeds: vec![],
         });
         if self.pass == Pass::Render {
             let cue = self.written.paragraphs.len();
@@ -778,6 +810,13 @@ impl Chapter {
             .at(place)
             .hint("a move starts on the first word of the say above it: put this show below the first say"));
         };
+        if let Some(before) = p.embeds.last().filter(|e| e.say == say) {
+            let before = before.place.clone();
+            return Err(Diagnostic::error("show: the say above has an embed")
+                .at(place)
+                .related("its embed", before)
+                .hint("the clip plays after its say, and the moves of that say are above it: put this show below the next say"));
+        }
         if let Some(before) = p.moves.last().filter(|m| m.say == say) {
             let before = before.place.clone();
             return Err(Diagnostic::error("show: the say above already has a move")
@@ -786,6 +825,94 @@ impl Chapter {
                 .hint("a say has one move: split the say at the word where this move starts, or join the two moves"));
         }
         p.moves.push(Move { place, note: note.to_string(), timing: timing.to_string(), done, say });
+        Ok(())
+    }
+
+    /// A prepared clip, after the `say` above it: the narration is silent for the clip and
+    /// `EMBED_TAIL` frames, then the next `say` starts. `file` is what the host read in the file
+    /// header: a problem is an error at this row, and the chapter goes on.
+    pub fn embed(
+        &mut self,
+        place: &Place,
+        note: &str,
+        path: &str,
+        image: Option<&str>,
+        file: ClipFile,
+    ) -> Result<(), Diagnostic> {
+        self.end_move()?;
+        let place = self.here(place);
+        if note.trim().is_empty() {
+            self.problem(
+                "embed: empty note".into(),
+                &place,
+                "the note says what the clip shows, in one line",
+            );
+        }
+        let (kind, seconds) = match file {
+            Ok(found) => found,
+            Err(message) => {
+                self.problem(
+                    message,
+                    &place,
+                    "give a file of the project folder: an MP4 or WebM video, or a WAV or MP3 sound with a PNG or JPEG image",
+                );
+                (EmbedKind::Sound, 0.0)
+            }
+        };
+        let p = self.current("embed", &place)?;
+        let Some(say) = p.says.len().checked_sub(1) else {
+            return Err(Diagnostic::error("embed: called before the first say of its paragraph")
+                .at(place)
+                .hint("a clip plays after a say: put this embed below it"));
+        };
+        if let Some(before) = p.embeds.last().filter(|e| e.say == say) {
+            let before = before.place.clone();
+            return Err(Diagnostic::error("embed: the say above already has an embed")
+                .at(place)
+                .related("its embed", before)
+                .hint("a say has one embed: put the second one after another say"));
+        }
+        let sentence = p.says[say].text.trim_end().ends_with(['.', '!', '?']);
+        let frames = (seconds * FPS - 1e-9).ceil().max(0.0) as i64;
+        let embed = Embed {
+            place: place.clone(),
+            note: note.to_string(),
+            path: path.to_string(),
+            image: image.map(str::to_string),
+            kind,
+            frames,
+            say,
+        };
+        p.embeds.push(embed);
+        if self.pass == Pass::Order && !sentence {
+            self.report.push(
+                Diagnostic::warning("embed: the say above does not end a sentence")
+                    .at(place.clone())
+                    .hint("the narration stops after that say: end it with a period, or put the embed after a say that ends a sentence"),
+            );
+        }
+        if self.pass != Pass::Render {
+            return Ok(());
+        }
+        let p = self.written.paragraphs.last().unwrap();
+        let next = sample_at(&self.cues[self.written.paragraphs.len()], p.first_word(p.says.len()));
+        let at = self.frame_of(next) + self.delay;
+        if self.frame > at {
+            self.narration_waits(next, self.frame - at);
+        }
+        self.wait_frames(self.frame_of(next) + self.delay - self.frame);
+        let start = next + self.waits().iter().map(|&(_, samples)| samples).sum::<i64>();
+        let held = frames + EMBED_TAIL;
+        self.delay += held;
+        self.waits.push((next, held));
+        self.played.push(Played {
+            path: path.to_string(),
+            image: image.map(str::to_string),
+            kind,
+            start,
+            frames,
+        });
+        self.wait_frames(held);
         Ok(())
     }
 

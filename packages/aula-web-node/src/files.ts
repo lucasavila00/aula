@@ -26,6 +26,12 @@ export function httpFiles(fetch: Get, events: Events): FilesModule {
       if (!response.ok) throw new Error(`/files/${path}: HTTP ${String(response.status)}`);
       return response.text();
     },
+    bytes: async (path) => {
+      const response = await fetch(`/files/${encode(path)}`);
+      if (response.status === 404) return null;
+      if (!response.ok) throw new Error(`/files/${path}: HTTP ${String(response.status)}`);
+      return new Uint8Array(await response.arrayBuffer());
+    },
     list: async (folder) => {
       const response = await fetch(`/folders/${encode(folder)}`);
       if (response.status === 404) return [];

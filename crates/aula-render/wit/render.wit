@@ -24,6 +24,11 @@ interface render {
 
   /// One contact sheet as a PNG file: `tiles` (at most `cols * rows`) tiled with their names.
   sheet: func(tiles: list<tile>, cols: u32, rows: u32) -> result<list<u8>, string>;
+
+  /// The review still of an `embed` as a PNG file, from `held` (a PNG file: the picture that
+  /// stays): with `picture` (a PNG or JPEG file) fitted 16:9 on its background; or with `lines`
+  /// as a card (the first line big); or `held` as it is when there is neither.
+  embed-still: func(held: list<u8>, picture: option<list<u8>>, lines: list<string>) -> result<list<u8>, string>;
 }
 
 world aula-render {

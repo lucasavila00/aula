@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fsPromises from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -7,7 +7,7 @@ import { expect, test } from "vitest";
 
 import { createLocks } from "./locks.ts";
 
-const fs = { ...fsPromises, existsSync };
+const fs = { ...fsPromises, existsSync, statSync, readFileSync };
 
 // Two lock sets, as two processes have: each SQLite connection holds its own file lock.
 const twoProcesses = async () => {

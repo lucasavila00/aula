@@ -4,7 +4,7 @@
 
 import type { ProjectDefinition } from "@beff/aula";
 import { chapterNames, FPS } from "@beff/aula/run";
-import type { ChapterText, Narration } from "@beff/aula/text";
+import type { ChapterText, Narration, PlayedEmbed } from "@beff/aula/text";
 import { chapterIndex, paragraphCue, placeText } from "./chapters.ts";
 import { wrongArgument } from "./diagnostics.ts";
 import { paragraphWindow, type Still, stillsOf } from "./stills.ts";
@@ -56,16 +56,18 @@ export function previewJobs(targets: readonly Target[], chapters: readonly Chapt
 }
 
 /** The pictures of a drawn job with `frames` Lottie frames: the frames `[from, to)` of its motion
- * stills, and its move stills. */
+ * stills, and its move stills and the stills of its `embed` rows (`embeds`: the clips that play,
+ * `ChapterRun.embeds`). */
 export function pictureStills(
   narration: Narration,
   job: Job,
   frames: number,
+  embeds: readonly PlayedEmbed[] = [],
 ): { window: [number, number]; stills: Still[] } {
   const { text, cue } = job;
   const window: [number, number] =
     text === null || cue === null ? [0, frames] : paragraphWindow(narration, text, cue, frames);
-  const stills = stillsOf(narration, text, frames).filter((s) => cue === null || s.cue === cue);
+  const stills = stillsOf(narration, text, frames, embeds).filter((s) => cue === null || s.cue === cue);
   return { window, stills };
 }
 
@@ -75,7 +77,23 @@ export interface TileGroup {
   folder: string;
   cols: number;
   rows: number;
-  tiles: { name: string; frame: number }[];
+  tiles: { name: string; frame: number; embed?: TileEmbed }[];
+}
+
+/** What a still of an `embed` row draws over its frame: the picture of a sound (a path from the
+ * project folder), or the lines of the card of a video. */
+export interface TileEmbed {
+  picture: string | undefined;
+  lines: string[];
+}
+
+/** What the still of an `embed` row draws: a sound shows its image (or the picture that stays);
+ * a video shows a card with its note, its file and its length. */
+export function tileEmbed(still: Still): TileEmbed | undefined {
+  const clip = still.embed;
+  if (clip === undefined) return undefined;
+  if (clip.kind === "sound") return { picture: clip.image, lines: [] };
+  return { picture: undefined, lines: [still.note.replace(/^embed: /, ""), `${clip.path} · ${clip.length}`] };
 }
 
 /** The picture folders of a chapter: `stills/`, a still at the frame of each move, and `motion/`,
@@ -89,7 +107,15 @@ export function pictureGroups(window: readonly [number, number], stills: readonl
     motion.push({ name: `t${(k / 2).toFixed(1).padStart(5, "0")}s`, frame: Math.floor((k * FPS) / 2) });
   }
   return [
-    { folder: "stills", cols: 3, rows: 3, tiles: stills.map((s) => ({ name: s.name, frame: s.frame })) },
+    {
+      folder: "stills",
+      cols: 3,
+      rows: 3,
+      tiles: stills.map((s) => {
+        const embed = tileEmbed(s);
+        return embed === undefined ? { name: s.name, frame: s.frame } : { name: s.name, frame: s.frame, embed };
+      }),
+    },
     { folder: "motion", cols: 4, rows: 4, tiles: motion },
   ];
 }
@@ -99,7 +125,8 @@ export function movesMarkdown(stills: readonly Still[]): string {
   return stills
     .map((still) => {
       const at = still.place ? placeText(still.place) : "title card";
-      return `- ${at}, ${(still.frame / FPS).toFixed(1)} s: ${still.note} (stills/${still.name}.png)\n`;
+      const clip = still.embed === undefined ? "" : ` (${still.embed.path}, ${still.embed.length})`;
+      return `- ${at}, ${(still.frame / FPS).toFixed(1)} s: ${still.note}${clip} (stills/${still.name}.png)\n`;
     })
     .join("");
 }
