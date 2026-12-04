@@ -632,6 +632,8 @@ test("an error in the narrator worker stops the app with the error screen", asyn
   // The error screen is the whole page: no player, no list.
   await expect(page.locator("main")).toHaveCount(0);
   await expect(page.locator("nav")).toHaveCount(0);
+  // The splash goes with the page it covered.
+  await expect(page.locator("#splash")).toHaveCount(0);
   failure = null;
 });
 
@@ -842,7 +844,11 @@ test("the sidebar renders from tree.json before WASM loads, narrator waits for l
     "2. From Chapter Module to Video",
     "3. Inside the Rust Engine",
   ]);
-  await expect(other.getByRole("status")).toBeHidden();
+  await expect(other.getByRole("navigation").getByRole("status")).toBeHidden();
+  // The splash tells the same: the list is here, the engine is not.
+  await expect(other.locator('#splash li[data-stage="videos"] .splash-detail')).toHaveText("3 videos");
+  await expect(other.locator('#splash li[data-stage="engine"] .splash-detail')).toHaveText("Loading esbuild…");
+  await expect(other.locator("#splash .splash-status")).toHaveText("Loading the engine…");
   const before = await other.evaluate(() => window.workerUrls ?? []);
   expect(before.some((url) => /\/assets\/aula-voice-worker-[^/]*\.js$/.test(url))).toBe(false);
 
@@ -872,10 +878,66 @@ test("the sidebar shows a loading status while tree.json is in flight and hides 
     await route.continue();
   });
   await other.goto("/");
-  await expect(other.getByRole("status")).toHaveText("Loading videos…");
+  await expect(other.getByRole("navigation").getByRole("status")).toHaveText("Loading videos…");
   await expect(other.getByText("No videos yet.")).toBeHidden();
   treeGate.release();
   await expect(other.getByRole("list", { name: "Videos" }).getByRole("button")).toHaveCount(3);
-  await expect(other.getByRole("status")).toBeHidden();
+  await expect(other.getByRole("navigation").getByRole("status")).toBeHidden();
+  await other.close();
+});
+
+/** The splash's line of each row, as `label: detail`. */
+const splashRows = (target: Page): Promise<string[]> =>
+  target.locator("#splash li").evaluateAll((items) => items.map((item) => item.textContent ?? ""));
+
+test("the splash paints from index.html before any script, and goes when the first picture shows", async () => {
+  const scripts = holding();
+  await page.route("**/assets/**/*.js", async (route) => {
+    await scripts.released;
+    await route.continue();
+  });
+  const wasm = holding();
+  await page.route("**/*.wasm", async (route) => {
+    await wasm.released;
+    await route.continue();
+  });
+  await page.reload({ waitUntil: "commit" });
+  const splash = page.locator("#splash");
+  // No script has run: the HTML alone shows the splash, over the whole window, with its rows.
+  await expect(splash).toBeVisible();
+  await expect(page.locator("#splash .splash-status")).toHaveText("Loading aula…");
+  expect(await splashRows(page)).toEqual(["AppLoading…", "EngineWaiting", "VideosWaiting", "VoiceWaiting"]);
+  const viewport = page.viewportSize();
+  expect(await splash.boundingBox()).toMatchObject({ x: 0, y: 0, ...viewport });
+  await expect(page.locator("main")).toHaveCount(0);
+
+  // The script runs, and the engine's wasm is in flight: each stage says what it waits for.
+  scripts.release();
+  await expect(page.locator("#splash .splash-status")).toHaveText("Loading the engine…");
+  await expect(page.locator('#splash li[data-stage="app"]')).toHaveAttribute("data-mode", "done");
+  await expect(page.locator('#splash li[data-stage="engine"] .splash-detail')).toHaveText("Loading esbuild…");
+  await expect(page.locator('#splash li[data-stage="videos"] .splash-detail')).toHaveText("3 videos");
+  // The page behind the splash is laid out already: nothing moves when the splash goes.
+  const nav = page.locator("nav");
+  const before = await nav.boundingBox();
+  expect(before).not.toBeNull();
+  await expect(splash).not.toHaveAttribute("data-state", "done");
+
+  wasm.release();
+  await expect(picture()).toHaveCount(1, { timeout: 60_000 });
+  await expect(splash).toHaveAttribute("data-state", "done");
+  await expect(splash).toBeHidden();
+  expect(await nav.boundingBox()).toEqual(before);
+  await page.unroute("**/assets/**/*.js");
+  await page.unroute("**/*.wasm");
+});
+
+test("a script that does not load: the splash says so, with no page behind it", async ({ browser }) => {
+  const other = await browser.newPage();
+  await other.route("**/assets/**/*.js", (route) => route.abort());
+  await other.goto("/");
+  await expect(other.locator("#splash")).toBeVisible();
+  await expect(other.locator("#splash .splash-status")).toHaveText("The app did not load. Reload the page.");
+  await expect(other.locator("#splash")).toHaveAttribute("data-failed", "");
   await other.close();
 });

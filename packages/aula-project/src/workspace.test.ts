@@ -21,6 +21,9 @@ const unreached = (): never => {
   throw new Error("the load went past the list of the projects");
 };
 
+/** A bundler's build that never answers. */
+const unanswered = (): Promise<never> => new Promise(() => undefined);
+
 describe("loadProjects", () => {
   test("two projects with one name, after the order prefix, are a diagnostic that names both folders", async () => {
     const files = workspace(["01-rows", "02-basics/03-rows"]);
@@ -35,5 +38,21 @@ describe("loadProjects", () => {
       _tag: "Left",
       left: [{ severity: "error", message: "two projects have the name rows: 01-rows and 02-basics/03-rows" }],
     });
+  });
+
+  test("it tells when the engine is loaded, while the bundle is still in progress", async () => {
+    const loaded = Promise.withResolvers<void>();
+    // A bundler that never answers: the load stays at the bundle, after the engine's load.
+    void loadProjects(
+      workspace(["01-rows"]),
+      workspaceHost(() => []),
+      { load: unreached },
+      { build: unanswered },
+      {},
+      () => {
+        loaded.resolve();
+      },
+    );
+    await expect(loaded.promise).resolves.toBeUndefined();
   });
 });

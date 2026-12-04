@@ -312,3 +312,10 @@ test("a section: its heading above its videos, and Next chooses the next video",
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
   await expect(page.getByRole("alert")).toBeHidden();
 });
+
+test("index.html has the loading splash: it paints before the page's script", async ({ request }) => {
+  const html = await (await request.get("/")).text();
+  expect(html).toContain('id="splash"');
+  // The splash is in the HTML and its style is inline: neither waits for a file.
+  expect(html).toMatch(/<style>[^<]*#splash\{/);
+});

@@ -91,13 +91,15 @@ const LIST = "aula-projects.ts";
  * project of each subfolder and section. `player` maps the packages that the page provides (`@beff/aula`
  * and `@beff/aula-method`) to the URLs of their modules. A Left has the diagnostics of the
  * workspace's code (a bundle or a module error, or two projects with one name), at its line; the build shows them. It loads
- * the engine first: the projects' code calls it. */
+ * the engine first: the projects' code calls it. `engineLoaded` is called when the engine is
+ * loaded, before the projects run (the web app's splash shows it). */
 export async function loadProjects(
   files: WorkspaceFiles,
   host: Host,
   modules: ModulesLike,
   esbuild: Esbuild,
   player: ImportMap,
+  engineLoaded?: () => void,
 ): Promise<Either<Diagnostic[], LocalProject[]>> {
   const root = await files.name();
   const listed = await projectModules(files, root);
@@ -115,7 +117,12 @@ export async function loadProjects(
     read: (path: string) => (path === LIST ? Promise.resolve(list) : files.read(path)),
     list: (folder: string) => files.list(folder),
   };
-  const [bundled] = await Promise.all([bundle(esbuild, tree, LIST, player), loadEngine()]);
+  const [bundled] = await Promise.all([
+    bundle(esbuild, tree, LIST, player),
+    loadEngine().then(() => {
+      engineLoaded?.();
+    }),
+  ]);
   if (bundled._tag === "Left") return bundled;
   const loaded = await importUserModule(() => modules.load(bundled.right));
   if (loaded._tag === "Left") return { _tag: "Left", left: [diagnosticOf(loaded.left, LIST, host)] };

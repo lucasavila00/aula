@@ -44,8 +44,11 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL): v
     // The worker starts once the build worker finishes its first project load (and `loadEngine`),
     // so its 31 MB weight file and duplicate engine fetch do not starve the initial load, while
     // still preloading before the viewer clicks play.
-    narrator: () =>
-      narratorWorker(() => new Worker(new URL("./narrator/aula-voice-worker.ts", import.meta.url), { type: "module" })),
+    narrator: (progress) =>
+      narratorWorker(
+        () => new Worker(new URL("./narrator/aula-voice-worker.ts", import.meta.url), { type: "module" }),
+        progress,
+      ),
     onError: (crash) => {
       platform.addEventListener("error", (event) => {
         // An error event with no Error: a script of another origin, or one that did not load.

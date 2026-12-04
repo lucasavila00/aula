@@ -11,6 +11,14 @@ export interface NarratorStart {
   port: MessagePort;
 }
 
+/** Narrator worker to page: how far the narrator's load is. `download`: `received` bytes of the
+ * weight file arrived, of `total` (null: the server did not say); `start`: the model and its
+ * first clock and speech run; `ready`: the first request can come. The page's splash shows it. */
+export type NarratorProgress =
+  | { kind: "download"; received: number; total: number | null }
+  | { kind: "start" }
+  | { kind: "ready" };
+
 /** Build worker to narrator worker, on the port: speak `words` (the words of a cue), or give
  * their clock with no audio (`time`). */
 export interface SpeakRequest {
