@@ -61,3 +61,28 @@ fn same_output_every_run() {
     assert_eq!(first, run(&one));
     assert_eq!(first, run(&G2p::new().unwrap()));
 }
+
+#[test]
+fn zero_copy_matches_from_parts() {
+    let rows: Vec<(String, String)> =
+        serde_json::from_str(include_str!("data/espeak.json")).unwrap();
+    let mut espeak = Recorded(rows.into_iter().collect());
+    let bin = G2p::new().unwrap();
+    let json = G2p::from_parts(
+        include_str!("../data/gb_gold.json"),
+        include_str!("../data/gb_silver.json"),
+        include_str!("../data/spacy_en.json"),
+        include_bytes!("../data/tagger.bin"),
+        include_str!("../data/symbols.txt"),
+    )
+    .unwrap();
+    for line in include_str!("data/misaki.jsonl").lines() {
+        let row: Value = serde_json::from_str(line).unwrap();
+        let text = row["text"].as_str().unwrap();
+        assert_eq!(
+            bin.phonemize(text, &mut espeak).ok(),
+            json.phonemize(text, &mut espeak).ok(),
+            "mismatch for {text:?}"
+        );
+    }
+}
