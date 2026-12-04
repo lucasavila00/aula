@@ -33,7 +33,7 @@ const GLUE = [
 
 /** The host of Node, with `root` (the working directory): it names the absolute paths of the
  * user's own files from `root` (installed packages are not the user's), and reads the file
- * system for `exists`. The files `glue` (absolute paths) are also glue: the caller's own files. */
+ * system for `exists` and `media`. The files `glue` (absolute paths) are also glue: the caller's own files. */
 export function host(capabilities: Capabilities<FsCapability>, root: string, glue: readonly string[] = []): Host {
   const all = [...GLUE, ...glue];
   return {
@@ -43,6 +43,13 @@ export function host(capabilities: Capabilities<FsCapability>, root: string, glu
         ? path.relative(root, file)
         : undefined,
     exists: (file) => capabilities.fs.existsSync(path.resolve(root, file)),
+    media: (file) => {
+      const full = path.resolve(root, file);
+      const stat = capabilities.fs.statSync(full, { throwIfNoEntry: false });
+      if (stat === undefined || !stat.isFile()) return undefined;
+      let bytes: Uint8Array | undefined;
+      return { size: stat.size, read: () => (bytes ??= capabilities.fs.readFileSync(full)) };
+    },
   };
 }
 

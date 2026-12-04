@@ -56,6 +56,7 @@ describe("aula CLI", () => {
           notes: [],
           says: [{ place: at, text: "a", spoken: "a" }],
           moves: done.map((d) => ({ place: at, note: "n", timing: "25%", done: d, say: 0 })),
+          embeds: [],
         },
       ],
     });
@@ -81,6 +82,7 @@ describe("aula CLI", () => {
         notes: [],
         says: [{ place: placeAt(line + 1), text: "a", spoken: "a" }],
         moves: [],
+        embeds: [],
       })),
     };
     expect(paragraphCue(text, "01-a", 150)).toBe(2);

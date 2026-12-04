@@ -41,6 +41,10 @@ export function siteTree(download: (url: string) => Promise<Uint8Array>): FilesL
       const { files } = await list();
       return files.has(path) ? text.decode(await download(`tree/${encode(path)}`)) : null;
     },
+    bytes: async (path) => {
+      const { files } = await list();
+      return files.has(path) ? download(`tree/${encode(path)}`) : null;
+    },
     list: async (folder) => (await list()).folders.list(folder),
     watch: () => undefined,
   };

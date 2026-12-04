@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -17,7 +17,7 @@ const WEIGHTS = new Uint8Array([1, 2, 3]);
 
 function capabilities(lines: string[]): Capabilities<FsCapability | LogCapability | WeightsCapability> {
   return Capabilities.create<FsCapability | LogCapability | WeightsCapability>({
-    fs: { ...fs, existsSync },
+    fs: { ...fs, existsSync, statSync, readFileSync },
     log: { out: (line) => lines.push(line), write: () => undefined, err: () => undefined },
     weights: () => Promise.resolve(WEIGHTS),
   });

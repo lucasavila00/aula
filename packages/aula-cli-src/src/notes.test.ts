@@ -1,5 +1,5 @@
 // The notes of `aula check` (#495): one for each word whose reading is not clear.
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
@@ -17,7 +17,7 @@ const FIXTURE = "packages/aula-cli-src/src/fixtures/notes";
 async function checkNotes(only: readonly string[], json = false): Promise<{ ok: boolean; out: string[] }> {
   const out: string[] = [];
   const capabilities = Capabilities.create<FsCapability | LogCapability>({
-    fs: { ...fs, existsSync },
+    fs: { ...fs, existsSync, statSync, readFileSync },
     log: {
       out: (line) => void out.push(line),
       write: (text) => void out.push(text),

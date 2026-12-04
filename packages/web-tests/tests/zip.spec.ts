@@ -25,11 +25,16 @@ const TEMP = mkdtempSync(join(tmpdir(), "aula-zip-"));
 const ZIP = join(TEMP, "inside-the-rust-engine.zip");
 /** The unzipped bundle: a project folder with its kit in `node_modules`. */
 const FOLDER = join(TEMP, "inside-the-rust-engine");
+/** The bundle of the example with clips (`embed`): its files `clips/` and `samples/` are in the zip. */
+const CLIPS_ZIP = join(TEMP, "embed-clip.zip");
 
 test.beforeAll(() => {
   execFileSync("node", [join(ROOT, "packages/aula-cli-src/src/cli.ts"), "bundle", VIDEO.folder, ZIP], { cwd: ROOT });
   mkdirSync(FOLDER, { recursive: true });
   execFileSync("unzip", ["-q", ZIP, "-d", FOLDER]);
+  execFileSync("node", [join(ROOT, "packages/aula-cli-src/src/cli.ts"), "bundle", "examples/embed-clip", CLIPS_ZIP], {
+    cwd: ROOT,
+  });
 });
 
 test.beforeEach(async ({ page }) => {
@@ -76,6 +81,21 @@ test("a bundle zip dropped on the page plays after one click on play: its sound 
   await expect(page.locator("main")).toHaveAttribute("data-playback", "starting");
   await page.locator("main button.play").click();
   await plays(page);
+});
+
+test("a bundle zip with clips plays: the clip of an embed row covers the scene while it plays", async ({ page }) => {
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Open a .zip file" }).click();
+  await (await chooser).setFiles(CLIPS_ZIP);
+  await expect(page.locator("nav ol button.on")).toContainText("Embed Clip", { timeout: 60_000 });
+  await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
+  // The first clip is a video: its file comes from the zip (a blob), and it plays on the audio clock.
+  const clip = page.locator("div.embed video");
+  await expect(clip).toBeVisible({ timeout: 60_000 });
+  await expect(clip).toHaveAttribute("src", /^blob:/);
+  await expect(page.getByRole("alert")).toBeHidden();
+  // The clip ends: the scene shows again.
+  await expect(page.locator("div.embed")).toBeHidden({ timeout: 60_000 });
 });
 
 /** The files of `folder`, as paths from it. */

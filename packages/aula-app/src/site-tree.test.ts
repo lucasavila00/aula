@@ -37,6 +37,14 @@ test("the site's tree: its name, its folders and its files come from tree.json",
   expect(asked).toEqual(["tree.json", "tree/01-a/index.ts", "tree/02-s/03-b/my%20file.md"]);
 });
 
+test("the bytes of a listed file are what the site serves, and an unlisted file has none", async () => {
+  const { download, asked } = site();
+  const tree = siteTree(download);
+  expect(await tree.bytes("01-a/index.ts")).toEqual(new TextEncoder().encode("export default 1;\n"));
+  expect(await tree.bytes("01-a/clip.mp4")).toBeNull();
+  expect(asked).toEqual(["tree.json", "tree/01-a/index.ts"]);
+});
+
 test("a path that tree.json does not list has no file, and no request", async () => {
   const { download, asked } = site();
   const tree = siteTree(download);

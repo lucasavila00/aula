@@ -5,7 +5,8 @@ use aula_engine::narration as n;
 use aula_engine::text as t;
 
 use crate::bindings::aula::engine::types::{
-    ChapterText, Diagnostic, Frame, Location, Move, Note, ParagraphText, Related, Say, Severity,
+    ChapterText, Diagnostic, Embed, EmbedKind, Frame, Location, Move, Note, ParagraphText, Related,
+    Say, Severity,
 };
 use crate::bindings::exports::aula::engine::engine::{
     Instant, Narration, NarrationCue, NarrationWord, Screen, Shown,
@@ -86,6 +87,22 @@ pub(crate) fn wit_screen(x: &aula_engine::Screen) -> Screen {
     Screen { instants: x.instants.iter().map(instant).collect() }
 }
 
+/// The WIT form of a clip kind.
+pub(crate) fn kind(x: t::EmbedKind) -> EmbedKind {
+    match x {
+        t::EmbedKind::Video => EmbedKind::Video,
+        t::EmbedKind::Sound => EmbedKind::Sound,
+    }
+}
+
+/// The engine's form of a WIT clip kind.
+pub(crate) fn engine_kind(x: EmbedKind) -> t::EmbedKind {
+    match x {
+        EmbedKind::Video => t::EmbedKind::Video,
+        EmbedKind::Sound => t::EmbedKind::Sound,
+    }
+}
+
 /// The WIT form of a chapter text.
 pub(crate) fn wit_text(x: &t::ChapterText) -> ChapterText {
     ChapterText {
@@ -123,6 +140,19 @@ pub(crate) fn wit_text(x: &t::ChapterText) -> ChapterText {
                         say: m.say as u32,
                     })
                     .collect(),
+                embeds: p
+                    .embeds
+                    .iter()
+                    .map(|e| Embed {
+                        place: location(&e.place),
+                        note: e.note.clone(),
+                        path: e.path.clone(),
+                        image: e.image.clone(),
+                        kind: kind(e.kind),
+                        frames: e.frames as u32,
+                        say: e.say as u32,
+                    })
+                    .collect(),
             })
             .collect(),
     }
@@ -155,6 +185,19 @@ pub(crate) fn chapter_text(x: ChapterText) -> t::ChapterText {
                         timing: m.timing,
                         done: m.done,
                         say: m.say as usize,
+                    })
+                    .collect(),
+                embeds: p
+                    .embeds
+                    .into_iter()
+                    .map(|e| t::Embed {
+                        place: place(&e.place),
+                        note: e.note,
+                        path: e.path,
+                        image: e.image,
+                        kind: engine_kind(e.kind),
+                        frames: i64::from(e.frames),
+                        say: e.say as usize,
                     })
                     .collect(),
             })

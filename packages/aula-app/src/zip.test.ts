@@ -36,6 +36,13 @@ test("a zip's files: their text, the subfolders of a folder, and null for a miss
   `);
 });
 
+test("a zip's file bytes are the bytes of the file, and null for a missing file", async () => {
+  const clip = Uint8Array.of(0, 255, 7, 128);
+  const files = zipFiles(zipSync({ "clips/a.mp4": clip }), "demo");
+  expect(await files.bytes("clips/a.mp4")).toEqual(clip);
+  expect(await files.bytes("clips/b.mp4")).toBeNull();
+});
+
 test("a path that leaves the root throws", () => {
   expect(() => zipFiles(zipSync({ "../evil.ts": strToU8("") }), "evil")).toThrowErrorMatchingInlineSnapshot(
     `[Error: the zip has the path ../evil.ts, which is outside its root]`,

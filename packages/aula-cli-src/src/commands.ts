@@ -13,9 +13,9 @@ import path from "node:path";
 
 import type { Capabilities } from "@beff/diy";
 
-import { renderChapter, type ProjectDefinition } from "@beff/aula";
+import { m, renderChapter, type ProjectDefinition } from "@beff/aula";
 import { chapterNames } from "@beff/aula/run";
-import { narrationScript, type Narration, type NarrationWait } from "@beff/aula/text";
+import { narrationScript, type Narration, type NarrationWait, type PlayedEmbed } from "@beff/aula/text";
 import { zipBytes } from "@beff/aula-bundle/zip";
 import { scriptAudio, type TokenBatch, wav } from "@beff/aula-narration";
 import {
@@ -31,6 +31,9 @@ import {
   narrationAt,
   noteLine,
   notesLine,
+  type Overlay,
+  type TileGroup,
+  overlayPlan,
   pictureGroups,
   pictureStills,
   previewJobs,
@@ -51,7 +54,7 @@ import type {
   RenderCapability,
   SpawnCapability,
 } from "./capabilities.ts";
-import { assemble, ffmpeg, VIDEO } from "./media.ts";
+import { assemble, ffmpeg, hasAudio, type Placed, VIDEO } from "./media.ts";
 import { narrate } from "./narrate.ts";
 import { Parsers } from "./parsers.ts";
 import { printDiagnostics } from "./problems.ts";
@@ -103,6 +106,8 @@ interface Drawn {
   frames: number;
   /** The waits of the narration. */
   waits: NarrationWait[];
+  /** The clips of the `embed` rows that play, in order. */
+  embeds: PlayedEmbed[];
   /** The narration on the clock of the picture: with the waits. */
   narration: Narration;
 }
@@ -120,12 +125,47 @@ async function drawChapter(
 ): Promise<Drawn> {
   const built = renderChapter(project, index, { host: host(capabilities, root), narration });
   if (!built.ok || built.value === undefined) {
-    return { ok: false, findings: built.diagnostics, frames: 0, waits: [], narration };
+    return { ok: false, findings: built.diagnostics, frames: 0, waits: [], embeds: [], narration };
   }
   await capabilities.fs.writeFile(lottie, built.value.lottie, "utf8");
-  const { frames, waits } = built.value;
-  return { ok: true, findings: built.diagnostics, frames, waits, narration: built.value.narration };
+  const { frames, waits, embeds } = built.value;
+  return { ok: true, findings: built.diagnostics, frames, waits, embeds, narration: built.value.narration };
 }
+
+/** The clips of `overlays` with their files in the project `folder` (an absolute path), and what
+ * ffmpeg finds in them. */
+async function placedClips(
+  capabilities: Capabilities<SpawnCapability>,
+  folder: string,
+  overlays: readonly Overlay[],
+): Promise<Placed[]> {
+  return Promise.all(
+    overlays.map(async (o) => {
+      const file = path.join(folder, o.path);
+      const picture = o.image === undefined ? undefined : path.join(folder, o.image);
+      const video = o.kind === "video";
+      return {
+        file,
+        picture,
+        seen: video || picture !== undefined,
+        heard: !video || (await hasAudio(capabilities, file)),
+        at: o.at,
+        seconds: o.seconds,
+      };
+    }),
+  );
+}
+
+/** `groups` with the pictures of its `embed` stills as files of the project `folder`. */
+const inFolder = (folder: string, groups: readonly TileGroup[]): TileGroup[] =>
+  groups.map((group) => ({
+    ...group,
+    tiles: group.tiles.map((tile) => {
+      const { embed } = tile;
+      if (embed?.picture === undefined) return tile;
+      return { ...tile, embed: { ...embed, picture: path.join(folder, embed.picture) } };
+    }),
+  }));
 
 /** The line of one project in `check`. */
 const rowLine = (project: ProjectDefinition, r: Checked): string =>
@@ -242,8 +282,9 @@ export async function preview(
         waits.push(...drawn.findings.filter((d) => !isError(d)));
         const { out } = job;
         // The narration with its waits: the frames of the moves and paragraphs.
-        const { window, stills } = pictureStills(drawn.narration, job, drawn.frames);
-        const sheets = await capabilities.render.pictures({ lottie, out, groups: pictureGroups(window, stills) });
+        const { window, stills } = pictureStills(drawn.narration, job, drawn.frames, drawn.embeds);
+        const groups = inFolder(folderOf(project), pictureGroups(window, stills));
+        const sheets = await capabilities.render.pictures({ lottie, out, groups });
         await capabilities.fs.mkdir(out, { recursive: true });
         await capabilities.fs.writeFile(path.join(out, "moves.md"), movesMarkdown(stills));
         job.written.push(path.join(out, "moves.md"), ...sheets);
@@ -332,7 +373,16 @@ export async function exportVideo(
       ),
     );
     await capabilities.fs.mkdir(path.dirname(file), { recursive: true });
-    await assemble(capabilities, { work, clips, audio, seconds: plan.seconds, out: file });
+    const placed = await placedClips(
+      capabilities,
+      folderOf(project),
+      overlayPlan(
+        drawn.map((d) => d.narration),
+        drawn.map((d) => d.embeds),
+      ),
+    );
+    const background = (project.theme ?? m.theme).background;
+    await assemble(capabilities, { work, clips, audio, seconds: plan.seconds, out: file, placed, background });
     capabilities.log.out(file);
     return true;
   });
