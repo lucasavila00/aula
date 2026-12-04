@@ -24,7 +24,8 @@
 //! time of its frame. Layer in and out points round up to the next whole frame, and so does a
 //! hold keyframe when no keyframe follows it before that frame: an instant change stays on the
 //! grid. A property keeps one keyframe for each output frame at most, and a second one only
-//! where a hold needs it. The leaves of an
+//! where a hold needs it. A linear keyframe that lies within a small error of the line between
+//! its kept neighbours is left out ([`Writer::property`]). The leaves of an
 //! object on the real clock ([`aula_core::Clock::Real`]) keep their place and their look on the
 //! tape; the engine gives their looks at whole frames after the move ([`FrameSink::real`]).
 
@@ -244,6 +245,9 @@ impl Span {
 /// Everything recorded about one chapter.
 #[derive(Default)]
 pub struct Recording {
+    /// Whether the document keeps every keyframe, with none left out as one that the player can
+    /// interpolate ([`Writer::property`]). Only a test of that rule and the scene turn it on.
+    full: bool,
     /// The output time of each recorded frame, in frames (NaN on the tape of a move until
     /// its retime).
     times: Vec<f64>,
@@ -276,6 +280,12 @@ struct Scratch {
 }
 
 impl Recording {
+    /// A recording whose document leaves out the linear keyframes that a player interpolates
+    /// to within a small error (`prune`), or has every keyframe.
+    pub fn new(prune: bool) -> Self {
+        Recording { full: !prune, ..Recording::default() }
+    }
+
     /// Records a frame of the stage at the next whole output frame.
     pub fn frame(&mut self, mobjects: &[Mob]) {
         self.record(mobjects, Some(self.end), &HashSet::new());
@@ -425,7 +435,7 @@ impl Recording {
     /// `serde_json` writes it.
     pub fn lottie(&self, name: &str, background: [f64; 3]) -> String {
         let end = self.end.max(1);
-        let mut w = Writer::default();
+        let mut w = Writer { prune: !self.full, ..Writer::default() };
         w.raw(r#"{"assets":[],"ddd":0,"fr":"#);
         w.num(FPS);
         w.raw(&format!(r#","h":{PIXEL_HEIGHT},"ip":0,"layers":["#));
@@ -687,6 +697,21 @@ struct Writer {
     /// The keyframes of the property that is written: the recorded frame, whether it holds,
     /// and its sample.
     keys: Vec<(usize, bool, usize)>,
+    /// The keyframes of the property as written: the time, whether it holds, and its sample.
+    written: Vec<(f64, bool, usize)>,
+    /// Whether a property leaves out the linear keyframes that a player interpolates.
+    prune: bool,
+    pruning: Pruning,
+}
+
+/// The buffers of [`prune`], kept from one property to the next.
+#[derive(Default)]
+struct Pruning {
+    /// The numbers of every keyframe, one after another.
+    numbers: Vec<f64>,
+    /// Where the numbers of each keyframe start, and the end of the last.
+    starts: Vec<usize>,
+    keep: Vec<bool>,
 }
 
 impl Writer {
@@ -861,7 +886,9 @@ impl Writer {
     /// are joined, so the one segment in their place still changes only the path or only the
     /// transform (#340). So a run of linear samples has one keyframe for each output frame,
     /// the last one in it. A keyframe on a whole frame stays (the last sample of each part).
-    fn property(&mut self, samples: &[(usize, Value)], timing: &Timing) {
+    /// Then [`prune`] leaves out the linear keyframes that lie within `error` of the line
+    /// between their neighbours (`error` is in the unit of the property).
+    fn property(&mut self, samples: &[(usize, Value)], timing: &Timing, error: f64) {
         if let [(_, only)] = samples {
             return self.fixed(only);
         }
@@ -883,8 +910,7 @@ impl Writer {
             }
         }
         let time = |f: usize| timing.times[f];
-        self.raw(r#"{"a":1,"k":["#);
-        let mut first = true;
+        self.written.clear();
         for i in 0..self.keys.len() {
             let (f, hold, sample) = self.keys[i];
             let t = time(f);
@@ -900,27 +926,133 @@ impl Writer {
             if thin {
                 continue;
             }
-            if !first {
+            let t = if hold {
+                let up = t.ceil();
+                if self.keys.get(i + 1).is_none_or(|k| time(k.0) > up) { up } else { t }
+            } else {
+                t
+            };
+            self.written.push((if t.fract() == 0.0 { t } else { r4(t) }, hold, sample));
+        }
+        if self.prune {
+            prune(&mut self.written, samples, error, &mut self.pruning);
+        }
+        self.raw(r#"{"a":1,"k":["#);
+        for i in 0..self.written.len() {
+            let (t, hold, sample) = self.written[i];
+            if i > 0 {
                 self.raw(",");
             }
-            first = false;
-            if hold {
-                let up = t.ceil();
-                let t = if self.keys.get(i + 1).is_none_or(|k| time(k.0) > up) { up } else { t };
-                self.raw(r#"{"h":1,"s":"#);
-                self.value(&samples[sample].1, true);
-                self.raw(r#","t":"#);
-                self.key_time(t);
+            self.raw(if hold {
+                r#"{"h":1,"s":"#
             } else {
-                self.raw(r#"{"i":{"x":1.0,"y":1.0},"o":{"x":0.0,"y":0.0},"s":"#);
-                self.value(&samples[sample].1, true);
-                self.raw(r#","t":"#);
-                self.key_time(t);
-            }
+                r#"{"i":{"x":1.0,"y":1.0},"o":{"x":0.0,"y":0.0},"s":"#
+            });
+            self.value(&samples[sample].1, true);
+            self.raw(r#","t":"#);
+            self.key_time(t);
             self.raw("}");
         }
         self.raw("]}");
     }
+}
+
+/// The error that [`prune`] allows, in the unit of each property. A path point, a position and a
+/// stroke width are in pixels.
+const POINT_ERROR: f64 = 0.01;
+/// A scale is in percent: 0.001 % of a 1280 px frame is 0.013 px.
+const SCALE_ERROR: f64 = 0.001;
+/// A colour channel is 0 to 1: a quarter of one level of an 8-bit channel.
+const COLOR_ERROR: f64 = 0.001;
+/// An opacity is in percent: 0.1 % is a quarter of one level of an 8-bit channel.
+const OPACITY_ERROR: f64 = 0.1;
+
+impl Value<'_> {
+    /// Every number that the value writes, in the order it writes them.
+    fn numbers(&self, out: &mut Vec<f64>) {
+        match self {
+            Value::One(x) => out.push(*x),
+            Value::Two(xs) => out.extend_from_slice(xs),
+            Value::Four(xs) => out.extend_from_slice(xs),
+            Value::Path(p) => {
+                for j in 0..p.rule.n {
+                    for pt in [p.i(j), p.o(j), p.v(j)] {
+                        out.extend([r3(pt[0]), r3(pt[1])]);
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Marks in `keep` the keyframes of `lo..=hi` that stay, with `lo` and `hi` kept: the one
+/// that is farthest from the line between the two (more than `error`), then each side.
+fn simplify(times: &[f64], numbers: &Pruning, lo: usize, hi: usize, error: f64, keep: &mut [bool]) {
+    let at = |k: usize| &numbers.numbers[numbers.starts[k]..numbers.starts[k + 1]];
+    let mut worst = (error, None);
+    let span = times[hi] - times[lo];
+    for i in lo + 1..hi {
+        let w = (times[i] - times[lo]) / span;
+        let (a, b, v) = (at(lo), at(hi), at(i));
+        let miss =
+            (0..v.len()).map(|c| (v[c] - (a[c] + w * (b[c] - a[c]))).abs()).fold(0.0, f64::max);
+        if miss > worst.0 {
+            worst = (miss, Some(i));
+        }
+    }
+    if let Some(i) = worst.1 {
+        keep[i] = true;
+        simplify(times, numbers, lo, i, error, keep);
+        simplify(times, numbers, i, hi, error, keep);
+    }
+}
+
+/// Leaves out the linear keyframes of one property that a player interpolates to within
+/// `error` of the full file: a player draws the line between the two keyframes around them.
+/// Every keyframe where a linear stretch starts or ends stays: the first and the last
+/// keyframe, a hold keyframe, and the keyframe after it, where the encoding changes. Only the
+/// keyframes inside a stretch of linear keyframes go. Their values are the numbers that they
+/// write, so a path, a colour and a scale all follow one rule: no number is farther than
+/// `error` from its place on the line between the kept keyframes. The error never builds up
+/// from one drop to the next: each drop is measured against the keyframes that stay.
+fn prune(
+    written: &mut Vec<(f64, bool, usize)>,
+    samples: &[(usize, Value)],
+    error: f64,
+    buffers: &mut Pruning,
+) {
+    buffers.numbers.clear();
+    buffers.starts.clear();
+    for &(_, _, sample) in written.iter() {
+        buffers.starts.push(buffers.numbers.len());
+        samples[sample].1.numbers(&mut buffers.numbers);
+    }
+    buffers.starts.push(buffers.numbers.len());
+    let count = written.len();
+    let width = |k: usize| buffers.starts[k + 1] - buffers.starts[k];
+    let mut keep = std::mem::take(&mut buffers.keep);
+    keep.clear();
+    keep.resize(count, true);
+    let times: Vec<f64> = written.iter().map(|w| w.0).collect();
+    let mut start = 0;
+    while start < count {
+        let mut stop = start;
+        while stop + 1 < count && !written[stop].1 {
+            stop += 1;
+        }
+        let same = (start..=stop).all(|k| width(k) == width(start));
+        if stop > start + 1 && same && times[stop] > times[start] {
+            keep[start + 1..stop].fill(false);
+            simplify(&times, buffers, start, stop, error, &mut keep);
+        }
+        start = stop + 1;
+    }
+    let mut k = 0;
+    written.retain(|_| {
+        k += 1;
+        keep[k - 1]
+    });
+    buffers.keep = keep;
 }
 
 /// Appends a sample, unless it holds the value of the sample before it.
@@ -1011,14 +1143,14 @@ fn layer(w: &mut Writer, index: usize, span: &Span, start: usize, stop: usize, t
     for row in &rows {
         sample(&mut samples, row.frame, Value::Two([r2(row.moved[2]), r2(row.moved[3])]));
     }
-    w.property(&samples, &timing);
+    w.property(&samples, &timing, POINT_ERROR);
     w.raw(TRANSFORM_MIDDLE);
     samples.clear();
     for row in &rows {
         let scale = [r4(row.moved[0] * 100.0), r4(row.moved[1] * 100.0)];
         sample(&mut samples, row.frame, Value::Two(scale));
     }
-    w.property(&samples, &timing);
+    w.property(&samples, &timing, SCALE_ERROR);
     w.raw(&format!(r#"}},"nm":"leaf {index}","op":{stop},"shapes":[{{"it":["#));
 
     let count = paths.iter().map(|p| p.1.paths.len()).max().unwrap_or(0);
@@ -1029,35 +1161,39 @@ fn layer(w: &mut Writer, index: usize, span: &Span, start: usize, stop: usize, t
             sample(&mut samples, *frame, Value::Path(rule.view(path_of(look, k))));
         }
         w.raw(r#"{"ks":"#);
-        w.property(&samples, &timing);
+        w.property(&samples, &timing, POINT_ERROR);
         w.raw(r#","ty":"sh"},"#);
     }
     let any_stroke = rows.iter().any(|r| r.stroke[3] > 0.0);
     let any_fill = rows.iter().any(|r| r.fill[3] > 0.0);
     // Lottie draws earlier items on top: stroke above fill, as the engine draws. The miter
     // limit is Cairo's default (Manim sets none).
-    let mut track = |w: &mut Writer, get: &dyn Fn(&Row) -> Value<'static>| {
+    let mut track = |w: &mut Writer, get: &dyn Fn(&Row) -> Value<'static>, error: f64| {
         samples.clear();
         for row in &rows {
             sample(&mut samples, row.frame, get(row));
         }
-        w.property(&samples, &timing);
+        w.property(&samples, &timing, error);
     };
     if any_stroke {
         let ends = span.changes[0].look.ends;
         w.raw(r#"{"c":"#);
-        track(w, &|r| Value::Four([r4(r.stroke[0]), r4(r.stroke[1]), r4(r.stroke[2]), 1.0]));
+        track(
+            w,
+            &|r| Value::Four([r4(r.stroke[0]), r4(r.stroke[1]), r4(r.stroke[2]), 1.0]),
+            COLOR_ERROR,
+        );
         w.raw(&format!(r#","lc":{},"lj":{},"ml":10,"o":"#, ends[0], ends[1]));
-        track(w, &|r| Value::One(r2(r.stroke[3] * 100.0)));
+        track(w, &|r| Value::One(r2(r.stroke[3] * 100.0)), OPACITY_ERROR);
         w.raw(r#","ty":"st","w":"#);
-        track(w, &|r| Value::One(r2(r.stroke[4])));
+        track(w, &|r| Value::One(r2(r.stroke[4])), POINT_ERROR);
         w.raw("},");
     }
     if any_fill {
         w.raw(r#"{"c":"#);
-        track(w, &|r| Value::Four([r4(r.fill[0]), r4(r.fill[1]), r4(r.fill[2]), 1.0]));
+        track(w, &|r| Value::Four([r4(r.fill[0]), r4(r.fill[1]), r4(r.fill[2]), 1.0]), COLOR_ERROR);
         w.raw(r#","o":"#);
-        track(w, &|r| Value::One(r2(r.fill[3] * 100.0)));
+        track(w, &|r| Value::One(r2(r.fill[3] * 100.0)), OPACITY_ERROR);
         w.raw(r#","r":1,"ty":"fl"},"#);
     }
     w.group_transform();
@@ -1267,7 +1403,7 @@ mod tests {
     fn a_compressed_part_keeps_its_keyframes_between_whole_frames() {
         let none = HashSet::new();
         let rect = rectangle(2.0, 1.0).set_fill(Color::hex("#FF0000"), 1.0);
-        let mut r = Recording::default();
+        let mut r = Recording::new(false);
         r.record(std::slice::from_ref(&rect), Some(0), &none);
         r.record(std::slice::from_ref(&rect), Some(1), &none);
         for _ in 0..17 {
@@ -1299,6 +1435,105 @@ mod tests {
         }
     }
 
+    /// The keyframes `(time, value, hold)` of a property of numbers, after [`prune`].
+    fn pruned(keys: &[(f64, f64, bool)], error: f64) -> Vec<(f64, f64, bool)> {
+        let samples: Vec<(usize, Value)> =
+            keys.iter().enumerate().map(|(k, key)| (k, Value::One(key.1))).collect();
+        let mut written: Vec<(f64, bool, usize)> =
+            keys.iter().enumerate().map(|(k, key)| (key.0, key.2, k)).collect();
+        prune(&mut written, &samples, error, &mut Pruning::default());
+        written.iter().map(|&(t, hold, k)| (t, keys[k].1, hold)).collect()
+    }
+
+    fn times_of(keys: &[(f64, f64, bool)]) -> Vec<f64> {
+        keys.iter().map(|k| k.0).collect()
+    }
+
+    #[test]
+    fn prune_leaves_out_the_keyframes_on_the_line() {
+        let keys: Vec<_> = (0..10).map(|k| (f64::from(k), f64::from(k) * 3.0, k == 9)).collect();
+        let out = pruned(&keys, 0.01);
+        assert_eq!(times_of(&out), [0.0, 9.0]);
+        assert!(out[1].2);
+    }
+
+    #[test]
+    fn prune_follows_the_time_of_the_keyframes_not_their_count() {
+        // Even steps in value at uneven times are not a line.
+        let times = [0.0, 1.0, 2.0, 6.0, 7.0];
+        let keys: Vec<_> = times.iter().enumerate().map(|(k, &t)| (t, k as f64, k == 4)).collect();
+        // The keyframe at 1 is on the line of its neighbours at 0 and 2, but not of the end.
+        assert_eq!(times_of(&pruned(&keys, 0.01)), [0.0, 2.0, 6.0, 7.0]);
+    }
+
+    #[test]
+    fn prune_keeps_a_curve_and_its_corner() {
+        let xs = [0.0, 1.0, 4.0, 9.0, 16.0, 17.0, 18.0, 19.0, 20.0];
+        let keys: Vec<_> = xs.iter().enumerate().map(|(k, &x)| (k as f64, x, k == 8)).collect();
+        // The squares are a curve (no keyframe is on the line of its neighbours) and the
+        // corner at 16 stays. The straight stretch after it goes.
+        assert_eq!(times_of(&pruned(&keys, 0.01)), [0.0, 1.0, 2.0, 3.0, 4.0, 8.0]);
+    }
+
+    #[test]
+    fn prune_keeps_every_hold_and_the_keyframe_after_it() {
+        let keys = [
+            (0.0, 0.0, false),
+            (1.0, 1.0, false),
+            (2.0, 2.0, true),
+            (3.0, 2.0, false),
+            (4.0, 2.0, false),
+            (5.0, 2.0, true),
+            (6.0, 7.0, true),
+        ];
+        assert_eq!(times_of(&pruned(&keys, 0.01)), [0.0, 2.0, 3.0, 5.0, 6.0]);
+    }
+
+    #[test]
+    fn prune_does_not_add_the_error_of_each_drop() {
+        // A slow ramp: each keyframe is 0.004 from the line of its neighbours, but the
+        // keyframes of a long stretch drift 0.04 from the line of the ends.
+        let before: Vec<_> =
+            (0..21).map(|k| (f64::from(k), f64::from(k * k) * 0.0002, k == 20)).collect();
+        let out = pruned(&before, 0.01);
+        assert!(out.len() > 2);
+        let at = |keys: &[(f64, f64, bool)], t: f64| {
+            let k = keys.iter().rposition(|k| k.0 <= t).unwrap();
+            let next = (k + 1).min(keys.len() - 1);
+            let ((t0, x0, _), (t1, x1, _)) = (keys[k], keys[next]);
+            if t1 > t0 { x0 + (x1 - x0) * (t - t0) / (t1 - t0) } else { x0 }
+        };
+        for k in &before {
+            assert!((at(&out, k.0) - at(&before, k.0)).abs() <= 0.01 + 1e-9, "t={}", k.0);
+        }
+    }
+
+    #[test]
+    fn a_pruned_move_has_a_few_keyframes_and_the_full_one_has_each() {
+        let none = HashSet::new();
+        let rect = rectangle(2.0, 1.0).set_fill(Color::hex("#FF0000"), 1.0);
+        let make = |prune: bool| {
+            let mut r = Recording::new(prune);
+            r.record(std::slice::from_ref(&rect), Some(0), &none);
+            for _ in 0..20 {
+                rect.shift([0.1, 0.0]);
+                r.record(std::slice::from_ref(&rect), None, &none);
+            }
+            let times: Vec<f64> = (0..20).map(|k| f64::from(k + 1) * 5.0 / 20.0).collect();
+            r.retime(&times);
+            r.record(std::slice::from_ref(&rect), Some(6), &none);
+            document(&r)
+        };
+        let (full, pruned) = (make(false), make(true));
+        let count = |doc: &Json| doc["layers"][0]["ks"]["p"]["k"].as_array().unwrap().len();
+        assert!(count(&full) >= 5, "{}", count(&full));
+        assert!(count(&pruned) <= 3, "{}", count(&pruned));
+        let end = |doc: &Json| {
+            doc["layers"][0]["ks"]["p"]["k"].as_array().unwrap().last().unwrap().clone()
+        };
+        assert_eq!(end(&full), end(&pruned));
+    }
+
     /// #565: many layers move on a part whose tape frames are half an output frame apart (the
     /// compression of the first of two equal parts of a move). Each property has one keyframe for
     /// each output frame, so the file grows with the frame count, not with the tape.
@@ -1315,7 +1550,7 @@ mod tests {
             .collect();
         let frames = 30;
         let keyframes = |step: f64| {
-            let mut r = Recording::default();
+            let mut r = Recording::new(false);
             r.record(&rects, Some(0), &none);
             let tape = (f64::from(frames) / step) as i64;
             for _ in 0..tape {
