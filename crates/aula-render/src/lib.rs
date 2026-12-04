@@ -5,6 +5,7 @@
 //! video to ffmpeg.
 
 mod embed;
+mod picture;
 mod player;
 mod sheet;
 

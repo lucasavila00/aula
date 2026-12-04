@@ -11,6 +11,7 @@
 import { inflateSync } from "node:zlib";
 
 import { m, renderScene, type Leaf } from "@beff/aula";
+import { FPS } from "@beff/aula/run";
 
 import { framePng } from "./frame-png.ts";
 
@@ -114,7 +115,7 @@ function sq(dx = 0): m.Mobject {
 function stillOf(mob: m.Mobject): Leaf[] {
   const run = renderScene((s) => {
     s.add(mob);
-    s.wait(1 / 15);
+    s.wait(1 / FPS);
   });
   return run.trace[0] ?? [];
 }
@@ -724,7 +725,7 @@ export function aulaPixels(): Record<string, Uint8Array> {
     if (make === undefined) continue;
     const run = renderScene((s) => {
       s.add(make());
-      s.wait(1 / 15);
+      s.wait(1 / FPS);
     });
     out[name] = framePng(run.lottie, 0);
   }

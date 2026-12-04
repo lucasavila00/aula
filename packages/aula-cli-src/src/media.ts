@@ -8,8 +8,8 @@ import type { Capabilities } from "@beff/diy";
 import type { FsCapability, LogCapability, SpawnCapability } from "./capabilities.ts";
 import { run } from "./process.ts";
 
-/** The one format of `aula export`: H.264 at 1280×720 and 30 fps, with AAC audio. */
-export const VIDEO = { width: 1280, height: 720, fps: 30 } as const;
+/** The one format of `aula export`: H.264 at 1280×720 and 60 fps, with AAC audio. */
+export const VIDEO = { width: 1280, height: 720, fps: 60 } as const;
 
 /** Runs ffmpeg quietly with `args`; the error has ffmpeg's message. A missing ffmpeg is the
  * error `ffmpeg is not on the PATH`. */

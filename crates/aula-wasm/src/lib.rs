@@ -380,6 +380,15 @@ impl Guest for Component {
     fn text(content: String, settings: TextSettings) -> Result<mobject::Handle, Diagnostic> {
         mobject::text(content, settings)
     }
+    fn image(
+        path: String,
+        mime: String,
+        width: u32,
+        height: u32,
+        bytes: Vec<u8>,
+    ) -> Result<mobject::Handle, Diagnostic> {
+        mobject::image(path, mime, width, height, bytes)
+    }
     fn code(code: String, settings: CodeSettings) -> Result<mobject::Handle, Diagnostic> {
         mobject::code(code, settings)
     }

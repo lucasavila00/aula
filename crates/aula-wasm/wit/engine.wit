@@ -38,7 +38,7 @@ interface types {
   enum embed-kind { video, sound }
   /// One `embed`, after say number `say`: a prepared clip that plays while the narration is
   /// silent. `path` is as written, from the project folder; `image` stays on screen while a
-  /// sound plays. `frames` is the length of its file in frames (15 frames a second), rounded up.
+  /// sound plays. `frames` is the length of its file in frames (60 frames a second), rounded up.
   record embed { place: location, note: string, path: string, image: option<string>, kind: embed-kind, frames: u32, say: u32 }
   /// One note of a paragraph: a key and its values, which `timeline` prints.
   record note { key: string, values: list<string> }
@@ -301,6 +301,11 @@ interface engine {
     t2s: list<tuple<string, bool>>,
   }
   text: func(content: string, settings: text-settings) -> result<mobject, diagnostic>;
+  /// A picture of a file of the project (Manim's `ImageMobject`), 2 units high and centred.
+  /// `path` is the name of the file in messages, `mime` the media type of `bytes` (`image/png`,
+  /// `image/jpeg`, `image/webp`, `image/gif` or `image/svg+xml`), and `width` and `height` its
+  /// size in pixels, as the host read it from the file's header.
+  image: func(path: string, mime: string, width: u32, height: u32, bytes: list<u8>) -> result<mobject, diagnostic>;
   /// The colour theme of `code` (Manim's `formatter_style`).
   enum code-style { dark, light }
   /// The background of `code`.
@@ -557,7 +562,7 @@ interface engine {
     /// (`prune`); only a test of that rule turns it off.
     render: static func(narration: narration, background: color, chapter: u32, count: u32, name: string, lint: bool, prune: bool) -> result<chapter, diagnostic>;
     /// A Manim construct: no narration, no heading, no docked label. The background is
-    /// black. `play` and `wait` run from t = 0 at 15 frames a second. `trace` is the
+    /// black. `play` and `wait` run from t = 0 at 60 frames a second. `trace` is the
     /// leaves of each frame. The Lottie keeps every keyframe.
     scene: static func() -> result<chapter, diagnostic>;
     /// The chapter header: its heading and metaphor, before the body. The heading is the parts

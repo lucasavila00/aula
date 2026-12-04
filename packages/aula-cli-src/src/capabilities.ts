@@ -59,7 +59,7 @@ export interface RenderLike {
    * `<out>/<folder>/<name>.png` at the frame of each tile of each group, and the contact sheets
    * `sheet-NN.png` of each folder. Returns the sheet paths. */
   pictures(job: Pictures): Promise<string[]>;
-  /** Writes the frames of one chapter as an H.264 MP4 file with no audio, at 1280×720 and 30 fps
+  /** Writes the frames of one chapter as an H.264 MP4 file with no audio, at 1280×720 and 60 fps
    * (`ffmpeg`). The player draws the Lottie file between its frames. */
   clip(job: Clip): Promise<void>;
 }

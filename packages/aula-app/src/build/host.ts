@@ -93,8 +93,8 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     const name = await files.name();
     if (name === null) return { _tag: "Right", right: [] };
     const workspace = { name: () => Promise.resolve(name), read: files.read, list: files.list };
-    // The clips of the `embed` rows: the engine reads their headers at once, so the build reads
-    // the files first. Each load reads them again.
+    // The clips of the `embed` rows and the pictures of `m.Image`: the engine reads their headers
+    // at once, so the build reads the files first. Each load reads them again.
     const clips = new Map<string, Uint8Array | null>();
     const wanted = new Set<string>();
     const media = (path: string): MediaSource | undefined => {
@@ -115,14 +115,15 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       env.post({ kind: "narrator" }, []);
     }
     // A project reads its clips when it is built, not when the workspace is listed: each pass
-    // reads the script, the paths that the `embed` rows asked for are read, and the next pass
-    // finds them. A path that was read is not asked for again.
+    // reads the script and runs the moves with no clock, the paths that the `embed` rows and
+    // `m.Image` asked for are read, and the next pass finds them. A path that was read is not asked for again.
     const right = loaded.right.map((project) => ({
       ...project,
       ready: async (): Promise<void> => {
         for (;;) {
           wanted.clear();
           project.script();
+          project.walk?.();
           const missing = [...wanted].filter((path) => !clips.has(path));
           if (missing.length === 0) return;
           await Promise.all(missing.map(async (path) => clips.set(path, await files.bytes(path))));

@@ -200,6 +200,31 @@ const sum = m.Text("assets = loans + cash", { t2c: { loans: m.YELLOW } });
 card.width = 4;
 ```
 
+## Images
+
+`m.Image(path, { height, width })` is a picture from a file of the project, an object of the scene like a shape. It moves, scales, rotates and fades with the same calls (`shift`, `scale`, `rotate`, `m.FadeIn`, `setOpacity`, `animate`), and it is cropped like the other objects: the frame cuts what is outside it. It is 2 units high and as wide as the file's ratio gives; `height` or `width` fits it to that size. Its opacity is its fill opacity. It has no stroke.
+
+```ts
+const photo = m.Image("pictures/photo.png", { height: 3 }).shift(m.mul(m.LEFT, 3));
+s.play(m.FadeIn(photo));
+s.play(photo.animate.shift(m.UP).rotate(m.PI / 12));
+```
+
+| Format | What aula draws |
+| --- | --- |
+| PNG, JPEG, WebP | The file, as it is. |
+| GIF | The first frame. The file is cut after it, so every viewer shows the same frame. |
+| SVG | A picture, at the size of its `width` and `height` (or its `viewBox`). |
+
+Rules:
+
+- The path is from the chapter file, with `/`, and the file is inside the project folder. It is not a URL. A call in a rows list or in a move of a chapter finds the file; a call outside a chapter is an error.
+- `aula check` stops at the line of the call when the file is missing, is outside the project folder, has an unknown format, or is too large: a file has a maximum of 10 MB and 36 million pixels.
+- Each viewer shows one still, so aula refuses a file whose picture depends on the viewer, with the fix in the message: an animated WebP, a JPEG with an EXIF orientation (turn it upright and save it again), a CMYK or 12-bit JPEG, and an SVG with a script, an animation, a `<foreignObject>`, text, an `<image>`, or a reference to another file (turn the text into paths). An animated PNG loses its animation chunks and shows its first image.
+- The picture is embedded in the Lottie file of the chapter, so `aula web`, the Pages site, `preview` and `export` show the same file. `aula bundle` and `aula site` carry it with the project folder, as they carry the files of an [`embed`](./chapters.md#clips-between-says).
+- The preview and the export scale the picture with a bilinear filter (a box filter first, when it shrinks to less than half), and draw an SVG file at the size it shows, with resvg. The browser draws it with its own scaler, so the edges of two renderings can differ by a pixel; the same renderer gives the same pixels on each run.
+- A picture is made when the chapter runs, so `aula web` reads its file in an extra pass that runs the moves with no clock (`LocalProject.walk`) before it draws.
+
 ## Arrows, arcs and curves
 
 The shapes of Manim's `geometry` modules and `FunctionGraph` take Manim's arguments and defaults.

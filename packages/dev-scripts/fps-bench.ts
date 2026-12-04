@@ -267,6 +267,8 @@ async function browserRun(url: string, title: string, busiest: number): Promise<
     const builtHeap = (await metric("JSHeapUsedSize")) / 1e6;
     const builtMemory = residentMemory();
     await page.locator("main .chapters button").nth(busiest).click();
+    await page.waitForSelector(`.stage > div[data-index="${String(busiest)}"]`, { timeout: 10 * 60_000 });
+    await page.waitForSelector('main[data-build="done"]', { timeout: 10 * 60_000 });
     await page.waitForSelector('main[data-playback="playing"]', { timeout: 60_000 });
     await page.waitForTimeout(1000);
     const cpu = await metric("TaskDuration");

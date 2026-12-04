@@ -21,7 +21,7 @@ Each command reads the project's modules. A result goes to the path that the com
 | --- | --- |
 | [`check <folder> [<chapter> ...] [--json]`](#check) | Every check that draws no frames, and a note for each word whose reading is not clear. CI runs it. |
 | [`preview <folder> <out> [<chapter>[:<line>] ...]`](#preview) | PNG pictures for review: stills, motion stills and contact sheets. |
-| [`export <folder> <file.mp4>`](#export) | The video file to send: narrated in this run, H.264 and AAC at 1280 × 720 and 30 fps. It plays in browsers, chat apps and video players. |
+| [`export <folder> <file.mp4>`](#export) | The video file to send: narrated in this run, H.264 and AAC at 1280 × 720 and 60 fps. It plays in browsers, chat apps and video players. |
 | [`web [<folder>] [--port N]`](./web.md) | The web app: watch the video of the folder (when it has `index.ts`), or the videos of its subfolders and sections in order, in a browser, built and narrated in the browser while they play. |
 | [`bundle <folder> <file.zip>`](#bundle) | The project zip: the project folder, and the packages that it imports. Send it when the receiver must edit the video. |
 | [`script <folder>`](#script-and-timeline) | Prints the narration text, with lines. |
@@ -39,6 +39,7 @@ Each command reads the project's modules. A result goes to the path that the com
 - A chapter that does not load is an error finding, with its load error. `check` still checks the other chapters.
 - **Narration waits**: `check` does not time the moves, so it does not find the narration waits. `preview` prints them. Refer to [Chapters](./chapters.md#how-long-a-move-takes).
 - **Clips**: `check` reads the header of the file of each [`embed`](./chapters.md#clips-between-says) (its format, its codec and its length), and reports at the line of the `embed` a file that is missing, outside the project folder, in a format that aula does not play, above 50 MB or with no length. It warns when the `say` above an `embed` does not end a sentence.
+- **Pictures**: `check` reads each file of an [`m.Image`](./api.md#images) and reports at the line of the call a file that is missing, outside the project folder, in a format that aula does not draw, a picture that depends on the viewer (an animated WebP, an EXIF rotation, an SVG with text or a script), above 10 MB or above 36 million pixels.
 - **Open moves**: a ``` show`note``25%` ``` with no move function runs as a hold. It is not a finding. `check` counts the open moves. With chapters, it counts only the open moves of those chapters.
 
 The text rules:
@@ -78,14 +79,14 @@ For each chapter, it writes the folder `<out>/<chapter>/`, or `<out>/<chapter>-L
 | `moves.md` | Each move and each [`embed`](./chapters.md#clips-between-says): its line, its second, its note and its still. |
 | `stills/L0131.png` | One still for each move, at its end state: the last frame before the next move starts, or before the end of the chapter. The name is the line of the move in the chapter module. |
 | `stills/sheet-00.png` | Contact sheets (3 × 3) of the stills. |
-| `motion/t012.5s.png` | One frame every 0.5 seconds (frame `floor(k × 15 / 2)`). The name is the second of the chapter. Open one at full size when a sheet is too small to read. |
+| `motion/t012.5s.png` | One frame every 0.5 seconds (frame `floor(k × 60 / 2)`). The name is the second of the chapter. Open one at full size when a sheet is too small to read. |
 | `motion/sheet-00.png` | Contact sheets (4 × 4) of these frames. |
 
 Give the chapter folders to a reviewer, with the output of `script` and `timeline`. Refer to the picture review of [REVIEW.md](../../packages/aula-method/REVIEW.md#the-picture-review).
 
 ## export
 
-`export` writes one MP4 file that plays everywhere. Send it to a person who only watches the video. It has one format, with no options: H.264 video at 1280 × 720 and 30 fps (`yuv420p`), AAC audio, and the index at the start of the file (`+faststart`).
+`export` writes one MP4 file that plays everywhere. Send it to a person who only watches the video. It has one format, with no options: H.264 video at 1280 × 720 and 60 fps (`yuv420p`), AAC audio, and the index at the start of the file (`+faststart`).
 
 ```bash
 pnpm aula export first-video out/first-video.mp4
@@ -93,7 +94,7 @@ pnpm aula export first-video out/first-video.mp4
 
 1. It runs `check` on the whole project and prints the findings. An error or an open move stops it, so an unfinished video is never exported.
 2. It narrates the script with aula-voice (the voice `bf_emma`), as `aula web` does. The narration is the clock of the video: each move starts on its spoken word, as in `aula web`. It prints one line for each cue. It keeps no narration on disk.
-3. It draws each chapter on the narration, in parallel, and encodes it with `ffmpeg`. The engine records the Lottie file at 15 fps. The renderer draws it at 30 fps: the Lottie player gives the frames between two keyframes. For a project with [clips](./chapters.md#clips-between-says), `ffmpeg` also lays each video, or the picture of each sound, over the chapter at the second of its `embed`, fitted to 1280 × 720 on the background of the theme, and mixes its sound into the silence of the narration (the audio stays 24 kHz mono). A project with no clip is encoded as before.
+3. It draws each chapter on the narration, in parallel, and encodes it with `ffmpeg`. The engine records the Lottie file at 60 fps, and the renderer draws it at 60 fps. For a project with [clips](./chapters.md#clips-between-says), `ffmpeg` also lays each video, or the picture of each sound, over the chapter at the second of its `embed`, fitted to 1280 × 720 on the background of the theme, and mixes its sound into the silence of the narration (the audio stays 24 kHz mono). A project with no clip is encoded as before.
 4. It puts the narration waits into the audio as silence, and joins the chapters with the audio. It prints the length of the narration, and stops when the video and the narration differ by more than one frame.
 
 The video has the title card and each chapter in order, with no subtitles.

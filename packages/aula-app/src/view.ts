@@ -109,7 +109,12 @@ export class Page implements View {
       animationData: animation,
       // lottie-web makes the elements of a layer when the layer first shows, not all of them
       // (hundreds) at the load: the load holds the page's thread for less than a millisecond.
-      rendererSettings: { preserveAspectRatio: "xMidYMid meet", progressiveLoad: true },
+      // A picture fills the box that its layer says, as the preview and the export draw it.
+      rendererSettings: {
+        preserveAspectRatio: "xMidYMid meet",
+        imagePreserveAspectRatio: "none",
+        progressiveLoad: true,
+      },
     });
     const old = this.pictures.get(index);
     old?.animation.destroy();
@@ -117,6 +122,15 @@ export class Page implements View {
     if (this.shown === index) this.shown = null;
     this.pictures.set(index, { element, animation: item });
     return item.totalFrames;
+  }
+
+  remove(index: number): void {
+    const old = this.pictures.get(index);
+    if (!old) return;
+    old.animation.destroy();
+    old.element.remove();
+    this.pictures.delete(index);
+    if (this.shown === index) this.shown = null;
   }
 
   show(index: number | null, frame: number): void {

@@ -110,6 +110,12 @@ describe("projectPath", () => {
     expect(projectPath("./clips//a/../demo.mp4")).toEqual({ path: "clips/demo.mp4" });
   });
 
+  test("starts at the folder of the chapter file when it is given, and stays inside the project folder", () => {
+    expect(projectPath("shot.png", "chapters/one")).toEqual({ path: "chapters/one/shot.png" });
+    expect(projectPath("../pictures/shot.png", "chapters/one")).toEqual({ path: "chapters/pictures/shot.png" });
+    expect("problem" in projectPath("../../../shot.png", "chapters/one")).toBe(true);
+  });
+
   test("refuses a URL, an absolute path, a path outside the folder and an empty path", () => {
     expect(problem("https://example.com/a.mp4")).toContain("is a URL");
     expect(problem("/etc/a.mp4")).toContain("not a path from the project folder");

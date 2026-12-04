@@ -14,7 +14,9 @@
 //!   earlier one holds until the next frame.
 //!
 //! Layers keep the engine's drawing order. Text is already glyph outlines, so the
-//! file has no text layers, fonts or images.
+//! file has no text layers or fonts. A picture ([`aula_core::Kind::Image`]) is an image layer
+//! with the file embedded as a data URL in the document's assets; its position, rotation,
+//! scale and opacity are keyframed from the four corners of its path.
 //!
 //! **Times.** Each recorded frame has its time on the output frame grid. Outside a move, it is
 //! a whole frame. A move runs once and records each of its parts on a tape that is never
@@ -32,9 +34,10 @@
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
-use aula_core::{Mob, PIXEL_HEIGHT, PIXEL_WIDTH, SCALE};
+use aula_core::{ImageFile, Mob, PIXEL_HEIGHT, PIXEL_WIDTH, SCALE};
 use aula_engine::FrameSink;
 use aula_engine::chapter::FPS;
+use base64::Engine as _;
 
 type Pt = [f64; 2];
 
@@ -58,6 +61,8 @@ struct Look {
     stroke: [f64; 5],
     /// Lottie's line cap and line join (`lc`, `lj`).
     ends: [u8; 2],
+    /// The file of a picture: its path has the four corners that place it.
+    image: Option<Rc<ImageFile>>,
 }
 
 fn px(p: Pt) -> Pt {
@@ -85,6 +90,7 @@ fn held_look(m: &Mob, pool: &mut Pool) -> Look {
         fill: [0.0; 4],
         stroke: [0.0; 5],
         ends: [cap(m.node().style.cap), join(m.node().style.joint)],
+        image: m.image_file(),
     })
 }
 
@@ -95,8 +101,9 @@ fn look_of(m: &Mob, hidden: bool, pool: &mut Pool) -> Option<Look> {
         return None;
     }
     let s = n.style;
+    let image = m.image_file();
     let fill = s.fill_opacity > 0.0;
-    let stroke = s.stroke_width > 0.0 && s.stroke_opacity > 0.0;
+    let stroke = image.is_none() && s.stroke_width > 0.0 && s.stroke_opacity > 0.0;
     if !fill && !stroke && !hidden {
         return None;
     }
@@ -132,7 +139,8 @@ fn look_of(m: &Mob, hidden: bool, pool: &mut Pool) -> Option<Look> {
         b.closed = sp.closed;
         paths.push(b);
     }
-    if paths.is_empty() {
+    // A picture needs the three corners that place it.
+    if paths.is_empty() || (image.is_some() && paths[0].v.len() < 3) {
         pool.paths.push(paths);
         return None;
     }
@@ -150,6 +158,7 @@ fn look_of(m: &Mob, hidden: bool, pool: &mut Pool) -> Option<Look> {
             s.stroke_width * 0.01 * SCALE,
         ],
         ends: [cap(s.cap), join(s.joint)],
+        image,
     })
 }
 
@@ -436,18 +445,48 @@ impl Recording {
     pub fn lottie(&self, name: &str, background: [f64; 3]) -> String {
         let end = self.end.max(1);
         let mut w = Writer { prune: !self.full, ..Writer::default() };
-        w.raw(r#"{"assets":[],"ddd":0,"fr":"#);
+        let open_spans: HashSet<usize> = self.open.values().copied().collect();
+        let stop_of =
+            |s: usize| if open_spans.contains(&s) { end } else { self.shown(self.spans[s].end) };
+        let mut files: Vec<Rc<ImageFile>> = Vec::new();
+        for &s in self.order.iter().rev() {
+            let span = &self.spans[s];
+            if stop_of(s) > self.shown(span.start)
+                && let Some(file) = &span.changes[0].look.image
+                && !files.contains(file)
+            {
+                files.push(file.clone());
+            }
+        }
+        w.raw(r#"{"assets":["#);
+        for (i, file) in files.iter().enumerate() {
+            if i > 0 {
+                w.raw(",");
+            }
+            w.raw(&format!(
+                r#"{{"e":1,"h":{},"id":"image_{i}","p":"data:{};base64,"#,
+                file.height, file.mime
+            ));
+            w.raw(&base64::engine::general_purpose::STANDARD.encode(&file.bytes));
+            w.raw(&format!(r#"","u":"","w":{}}}"#, file.width));
+        }
+        w.raw(r#"],"ddd":0,"fr":"#);
         w.num(FPS);
         w.raw(&format!(r#","h":{PIXEL_HEIGHT},"ip":0,"layers":["#));
         let mut layers = 0;
         for &s in self.order.iter().rev() {
             let span = &self.spans[s];
             let start = self.shown(span.start);
-            let open = self.open.values().any(|&o| o == s);
-            let stop = if open { end } else { self.shown(span.end) };
+            let stop = stop_of(s);
             if stop > start {
                 layers += 1;
-                layer(&mut w, layers, span, start, stop, &self.times);
+                match &span.changes[0].look.image {
+                    Some(file) => {
+                        let id = files.iter().position(|f| f == file).expect("collected above");
+                        image_layer(&mut w, layers, id, span, start, stop, &self.times);
+                    }
+                    None => layer(&mut w, layers, span, start, stop, &self.times),
+                }
                 w.raw(",");
             }
         }
@@ -1200,6 +1239,82 @@ fn layer(w: &mut Writer, index: usize, span: &Span, start: usize, stop: usize, t
     w.raw(r#"],"nm":"leaf","ty":"gr"}],"sr":1,"st":0,"ty":4}"#);
 }
 
+/// The layer transform that places a picture of `size` pixels on the corners of `look`:
+/// position (its top left corner), rotation (degrees, continuing from `after`), scale
+/// (percent, negative for a flip) and opacity (percent). A shear is not drawn. `None` when the
+/// look has no corners.
+fn picture_place(
+    look: &Look,
+    size: [f64; 2],
+    after: f64,
+) -> Option<([f64; 2], f64, [f64; 2], f64)> {
+    let v = &look.paths.first()?.v;
+    let (top_right, top_left, bottom_left) = (*v.first()?, *v.get(1)?, *v.get(2)?);
+    let across = [(top_right[0] - top_left[0]) / size[0], (top_right[1] - top_left[1]) / size[0]];
+    let down = [(bottom_left[0] - top_left[0]) / size[1], (bottom_left[1] - top_left[1]) / size[1]];
+    let turn = across[1].atan2(across[0]);
+    let mut degrees = turn.to_degrees();
+    // The turn that is nearest to the one before it: a full turn is not a spin the other way.
+    degrees += ((after - degrees) / 360.0).round() * 360.0;
+    let scale = [across[0].hypot(across[1]), -down[0] * turn.sin() + down[1] * turn.cos()];
+    Some((top_left, degrees, scale, look.fill[3]))
+}
+
+/// Writes the image layer of `span` (a picture of asset `image_{asset}`), shown from output
+/// frame `start` to `stop`: the layer transform follows the corners of the picture's path.
+fn image_layer(
+    w: &mut Writer,
+    index: usize,
+    asset: usize,
+    span: &Span,
+    start: usize,
+    stop: usize,
+    times: &[f64],
+) {
+    let file = span.changes[0].look.image.as_ref().expect("an image span");
+    let size = [f64::from(file.width), f64::from(file.height)];
+    let mut rows: Vec<Row> = Vec::new();
+    let mut places: Vec<([f64; 2], f64, [f64; 2], f64)> = Vec::new();
+    for Change { frame, before, look } in &span.changes {
+        let after = places.last().map_or(0.0, |p| p.1);
+        let place = picture_place(look, size, after)
+            .or_else(|| places.last().copied())
+            .unwrap_or(([0.0, 0.0], 0.0, [0.0, 0.0], 0.0));
+        let place = (place.0, place.1, place.2, if look.paths.is_empty() { 0.0 } else { place.3 });
+        rows.push(Row {
+            frame: *frame,
+            before: *before,
+            joined: !places.is_empty(),
+            moved: [1.0, 1.0, 0.0, 0.0],
+            fill: look.fill,
+            stroke: look.stroke,
+        });
+        places.push(place);
+    }
+    let timing = Timing { times, rows: &rows };
+    let mut samples: Vec<(usize, Value)> = Vec::new();
+    w.raw(&format!(r#"{{"ao":0,"bm":0,"ddd":0,"ind":{index},"ip":{start},"ks":{{"a":{{"a":0,"k":[0.0,0.0]}},"o":"#));
+    let mut track = |w: &mut Writer,
+                     get: &dyn Fn(&([f64; 2], f64, [f64; 2], f64)) -> Value<'static>,
+                     error: f64| {
+        samples.clear();
+        for (row, place) in rows.iter().zip(&places) {
+            sample(&mut samples, row.frame, get(place));
+        }
+        w.property(&samples, &timing, error);
+    };
+    track(w, &|p| Value::One(r2(p.3 * 100.0)), OPACITY_ERROR);
+    w.raw(r#","p":"#);
+    track(w, &|p| Value::Two([r2(p.0[0]), r2(p.0[1])]), POINT_ERROR);
+    w.raw(r#","r":"#);
+    track(w, &|p| Value::One(r4(p.1)), SCALE_ERROR);
+    w.raw(r#","s":"#);
+    track(w, &|p| Value::Two([r4(p.2[0] * 100.0), r4(p.2[1] * 100.0)]), SCALE_ERROR);
+    w.raw(&format!(
+        r#"}},"nm":"image {index}","op":{stop},"refId":"image_{asset}","sr":1,"st":0,"ty":2}}"#
+    ));
+}
+
 /// Path `k` of `look`, or a point when it has fewer.
 fn path_of(look: &Look, k: usize) -> &Bez {
     look.paths.get(k).unwrap_or(&NOTHING)
@@ -1714,5 +1829,46 @@ mod tests {
         let out = uniform_paths(vec![tri.clone(), Bez { closed: true, ..empty_bez() }]);
         assert!(out.iter().all(|p| p.closed && p.v.len() == 3));
         assert_eq!(out[0], tri);
+    }
+
+    fn picture(width: u32, height: u32) -> aula_core::Mob {
+        aula_core::shapes::image(aula_core::ImageFile {
+            path: "a.png".into(),
+            mime: "image/png".into(),
+            width,
+            height,
+            bytes: vec![1, 2, 3],
+        })
+    }
+
+    #[test]
+    fn a_picture_is_an_image_layer_with_its_asset_and_a_picture_that_moves_is_keyframes() {
+        let mut r = Recording::default();
+        let pic = picture(200, 100);
+        for _ in 0..3 {
+            r.frame(std::slice::from_ref(&pic));
+        }
+        pic.shift([1.0, 0.0]);
+        r.frame(std::slice::from_ref(&pic));
+        let doc = document(&r);
+        let assets = doc["assets"].as_array().unwrap();
+        assert_eq!(assets.len(), 1);
+        assert_eq!(assets[0]["p"], "data:image/png;base64,AQID");
+        assert_eq!((assets[0]["w"].clone(), assets[0]["h"].clone()), (json!(200), json!(100)));
+        let layer = &doc["layers"][0];
+        assert_eq!(layer["ty"], 2);
+        assert_eq!(layer["refId"], assets[0]["id"]);
+        assert_eq!(layer["ks"]["p"]["k"].as_array().unwrap().len(), 3);
+    }
+
+    #[test]
+    fn two_pictures_of_one_file_share_an_asset() {
+        let mut r = Recording::default();
+        let (a, b) = (picture(2, 2), picture(2, 2));
+        b.shift([2.0, 0.0]);
+        r.frame(&[a, b]);
+        let doc = document(&r);
+        assert_eq!(doc["assets"].as_array().unwrap().len(), 1);
+        assert_eq!(doc["layers"].as_array().unwrap().iter().filter(|l| l["ty"] == 2).count(), 2);
     }
 }

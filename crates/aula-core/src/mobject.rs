@@ -115,6 +115,31 @@ pub struct TextInfo {
     pub(crate) number: Option<Box<crate::numbers::Number>>,
 }
 
+/// A picture file of the project, as an image object shows it.
+#[derive(Debug)]
+pub struct ImageFile {
+    /// The path the chapter gave, for messages.
+    pub path: String,
+    /// The media type of `bytes`: `image/png`, `image/jpeg`, `image/webp`, `image/gif` or
+    /// `image/svg+xml`.
+    pub mime: String,
+    /// The size in pixels (of an SVG: its own size).
+    pub width: u32,
+    /// The size in pixels.
+    pub height: u32,
+    /// The file.
+    pub bytes: Vec<u8>,
+}
+
+/// Two files are equal when they have the same path, type and size: the same file of the project.
+impl PartialEq for ImageFile {
+    fn eq(&self, other: &Self) -> bool {
+        self.path == other.path
+            && self.mime == other.mime
+            && (self.width, self.height) == (other.width, other.height)
+    }
+}
+
 /// What a node is, for the audits.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Kind {
@@ -134,6 +159,9 @@ pub enum Kind {
     /// [`crate::shapes::point_squares`]. The frame draws each square as Manim's camera draws a
     /// point: a block of whole pixels.
     Points,
+    /// A picture of a file (Manim `ImageMobject`): its own path is the rectangle that the
+    /// picture fills, and its fill opacity is the picture's opacity.
+    Image(Rc<ImageFile>),
 }
 
 /// One node of the scene tree.
@@ -219,6 +247,7 @@ impl Mob {
                 Kind::Arrow => "Arrow",
                 Kind::Axis => "NumberLine",
                 Kind::Points => "PMobject",
+                Kind::Image(_) => "ImageMobject",
             },
             kind,
             updaters: Vec::new(),
@@ -747,9 +776,20 @@ impl Mob {
     pub fn is_arrow(&self) -> bool {
         self.node().kind == Kind::Arrow
     }
+    /// True for an image ([`Kind::Image`]).
+    pub fn is_image(&self) -> bool {
+        matches!(self.node().kind, Kind::Image(_))
+    }
     /// True for a point cloud ([`Kind::Points`]).
     pub fn is_points(&self) -> bool {
         self.node().kind == Kind::Points
+    }
+    /// The picture file, for an image.
+    pub fn image_file(&self) -> Option<Rc<ImageFile>> {
+        match &self.node().kind {
+            Kind::Image(file) => Some(file.clone()),
+            _ => None,
+        }
     }
     /// Text attributes, for text.
     pub(crate) fn text_info(&self) -> Option<TextInfo> {
