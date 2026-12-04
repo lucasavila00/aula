@@ -4,6 +4,7 @@
 
 use std::collections::HashMap;
 
+use aula_core::text::missing_glyphs;
 use aula_core::{Mob, P, Vec2Ext};
 
 use crate::chapter::Chapter;
@@ -37,6 +38,7 @@ fn fix(key: &str) -> &'static str {
     match key.split('|').next().unwrap_or("") {
         "brief" => "keep the text on screen until a later move, or do not show it",
         "tiny" => "make the font size larger",
+        "glyph" => "use characters that the font has, or draw the symbol as a shape",
         "frame" => "move the text into the frame",
         "arrow" => "move the arrow or the text",
         "overlap" => "move one of the texts",
@@ -213,6 +215,17 @@ impl Chapter {
                 self.layout.keep_first(
                     format!("tiny|{}", t.text()),
                     format!("tiny text ({size:.0}): {}", debug(&t.text())),
+                );
+            }
+            let missing: String = missing_glyphs(&t.text()).into_iter().collect();
+            if !missing.is_empty() {
+                self.layout.keep_first(
+                    format!("glyph|{}", t.text()),
+                    format!(
+                        "no glyph for {} (a box is drawn): {}",
+                        debug(&missing),
+                        debug(&t.text())
+                    ),
                 );
             }
             let b = boxes.get(t);

@@ -6,7 +6,7 @@
 
 import type { Either } from "@beff/aula/errors";
 import { type Diagnostic, renderDiagnostic } from "@beff/aula/text";
-import type { BuildState, BuiltChapter, Video } from "@beff/aula-project";
+import type { BuildState, BuiltChapter, Place, Video } from "@beff/aula-project";
 
 /** A diagnostic with its text, as `renderDiagnostic` of `@beff/aula/text` writes it. The text
  * needs the engine, which only the build worker loads: so the build worker writes it, and the
@@ -25,13 +25,18 @@ export function diagnosticText(diagnostic: Diagnostic): string {
 }
 
 /** A question of the build worker about the workspace's files: its name (null when there are no
- * files), the text of a file, or the subfolders of a folder. */
-export type FilesQuestion = { kind: "name" } | { kind: "read"; path: string } | { kind: "list"; folder: string };
+ * files), the text or the bytes of a file, or the subfolders of a folder. */
+export type FilesQuestion =
+  | { kind: "name" }
+  | { kind: "read"; path: string }
+  | { kind: "bytes"; path: string }
+  | { kind: "list"; folder: string };
 
 /** The answer to a `FilesQuestion`, by its kind. */
 export type FilesAnswer =
   | { kind: "name"; name: string | null }
   | { kind: "read"; text: string | null }
+  | { kind: "bytes"; bytes: Uint8Array | null }
   | { kind: "list"; names: string[] };
 
 /** Page to build worker. */
@@ -41,13 +46,13 @@ export type ToBuild =
   /** Watch video `name`: the states of its build come back with `watch`, the number of this
    * watch. */
   | { kind: "watch"; watch: number; name: string }
-  | { kind: "seek"; name: string; seconds: number }
+  | { kind: "seek"; name: string; place: Place }
   /** The viewer chose a video that the files do not have yet: the build stops after its request
    * in progress, so the worker is free for the next list and watch. */
   | { kind: "halt" }
-  /** The files changed, with the player at video second `seconds`: the build starts its loop
+  /** The files changed, with the player at `place` of its timeline: the build starts its loop
    * there. */
-  | { kind: "refresh"; seconds: number }
+  | { kind: "refresh"; place: Place }
   | { kind: "files"; id: number; answer: FilesAnswer }
   /** The port to the narrator worker (src/narrator/start.ts), one time when the page opens. */
   | { kind: "narrator"; port: MessagePort };

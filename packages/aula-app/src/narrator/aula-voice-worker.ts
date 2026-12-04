@@ -3,7 +3,7 @@
 // with misaki (in the engine) as its text front end, and the pipeline of @beff/aula-narration. It
 // needs no WebGPU.
 //
-// It downloads the weight file: from the site in the Pages build, and from the server in the build
+// It downloads the weight file: from the site (beside its page) in a site, and from the server in the build
 // of `aula web`, which serves the file of the CLI's model cache (vite.ts). The page shows no
 // progress: the worker writes the time of the load to the console.
 

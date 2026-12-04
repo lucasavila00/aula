@@ -34,6 +34,12 @@ interface types {
   record say { place: location, text: string, spoken: string }
   /// One move: an open move (done false) or a move with a function (done true), after say number `say`.
   record move { place: location, note: string, timing: string, done: bool, say: u32 }
+  /// What a prepared clip is: a video (with its sound), or a sound.
+  enum embed-kind { video, sound }
+  /// One `embed`, after say number `say`: a prepared clip that plays while the narration is
+  /// silent. `path` is as written, from the project folder; `image` stays on screen while a
+  /// sound plays. `frames` is the length of its file in frames (15 frames a second), rounded up.
+  record embed { place: location, note: string, path: string, image: option<string>, kind: embed-kind, frames: u32, say: u32 }
   /// One note of a paragraph: a key and its values, which `timeline` prints.
   record note { key: string, values: list<string> }
   record paragraph-text {
@@ -42,6 +48,7 @@ interface types {
     notes: list<note>,
     says: list<say>,
     moves: list<move>,
+    embeds: list<embed>,
   }
   /// What a chapter writes: its part of the script and of the storyboard.
   record chapter-text {
@@ -80,7 +87,7 @@ interface host {
 }
 
 interface engine {
-  use types.{point, color, diagnostic, location, note, chapter-text};
+  use types.{point, color, diagnostic, location, note, chapter-text, embed-kind};
 
   /// One object on screen: its id (the same in every instant while it lives), the chapter line
   /// of the call that first showed it, its text as written (empty for a shape), the corners
@@ -511,6 +518,13 @@ interface engine {
   /// move that is longer than its say ends.
   record narration-wait { sample: u32, samples: u32 }
 
+  /// What the host read in the header of the file of an `embed`: what it is, and its length in
+  /// seconds.
+  record clip-file { kind: embed-kind, seconds: f64 }
+  /// A clip that played (render pass): its file, and the audio sample where it starts on the
+  /// clock of the picture, in the silence of its wait. `frames` is its length in frames.
+  record played-embed { path: string, image: option<string>, kind: embed-kind, start: u32, frames: u32 }
+
   /// How the narrator reads a `pronounce` word: words, which misaki reads with aula's
   /// lexicon (`{ say: "…" }`), or phonemes of Kokoro's token table (`{ phonemes: "…" }`).
   variant pronunciation { words(string), phonemes(string) }
@@ -561,6 +575,10 @@ interface engine {
     /// A move: its note and its timing text, a share of its say (`25%`) or seconds (`3s`). No
     /// timing is an error.
     show: func(place: location, note: string, timing: option<string>) -> result<_, diagnostic>;
+    /// A prepared clip after the last `say`: the narration is silent for `frames` of the file
+    /// and 0.25 s more, then the next `say` starts. `file` is what the host read in the file's
+    /// header, or why it could not: an error at this row, and the chapter goes on.
+    embed: func(place: location, note: string, path: string, image: option<string>, file: result<clip-file, string>) -> result<_, diagnostic>;
     /// An open move: its note and its timing text, as `show`.
     open: func(place: location, note: string, timing: option<string>) -> result<_, diagnostic>;
     play: func(place: location, anims: list<borrow<animation>>, run-time: option<f64>) -> result<_, diagnostic>;
@@ -607,6 +625,8 @@ interface engine {
     closed: func() -> list<u32>;
     /// Each wait of the narration (render pass, after `finish`).
     waits: func() -> list<narration-wait>;
+    /// Each clip that played, in order (render pass, after `finish`).
+    played: func() -> list<played-embed>;
     /// The narration on the clock of the picture: each cue and word after a wait comes later
     /// by the wait (render pass, after `finish`).
     narration: func() -> narration;

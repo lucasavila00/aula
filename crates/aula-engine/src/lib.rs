@@ -21,13 +21,13 @@ pub mod trace;
 pub use aula_core::Anim;
 pub use aula_diagnostic::{Diagnostic, Location, Severity};
 pub use chapter::{
-    Chapter, FrameSink, Header, IntoAnims, LONG_WAIT, Length, MIN_PART, Options, Play, SLOW_MOVE,
-    Timed,
+    Chapter, ClipFile, FrameSink, Header, IntoAnims, LONG_WAIT, Length, MIN_PART, Options, Play,
+    Played, SLOW_MOVE, Timed,
 };
 pub use narration::Narration;
 pub use screen::{Instant, Screen, Shown};
 pub use text::{
-    ChapterText, Move, PHONEMES, ParagraphText, Place, Say, SayPart, SayTexts, has_inline_form,
-    say_texts, words,
+    ChapterText, EMBED_TAIL, Embed, EmbedKind, Move, PHONEMES, ParagraphText, Place, Say, SayPart,
+    SayTexts, has_inline_form, say_texts, words,
 };
 pub use trace::{Leaf, Trace};

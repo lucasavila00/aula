@@ -1,5 +1,15 @@
 # @beff/aula-cli
 
+## 0.4.3
+
+### Patch Changes
+
+- 2019c4a: `m.Text` draws the IPA letters of Kokoro and misaki (`ʃ ɹ ɛ ɒ` and the others), the Greek letters and the arrows `↓ → ↗ ↘` with a fallback face, a subset of Noto Sans, where it drew empty boxes. `aula check` warns for a character that no font of aula has, as `no glyph for "日" (a box is drawn)`.
+- 0e9ef36: In the web app, a seek or an edit starts the build at the cue where the player is. Before, the build read the video second on its own timeline, which differs from the page's for a short time after a chapter is drawn, so it could start at another cue and play the sound late.
+- 75cb017: The web app no longer clicks for one sample when resuming playback in the middle of a word: each voice's gain now starts at 0 instead of the default 1, so a start time that rounds down for the buffer source and up for `setValueAtTime(0, when)` does not leak a full-level sample.
+- Updated dependencies [2019c4a]
+  - @beff/aula@0.4.3
+
 ## 0.4.2
 
 ### Patch Changes

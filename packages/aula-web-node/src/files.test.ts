@@ -29,6 +29,8 @@ describe("the Node build's files", () => {
     }).files();
     expect(await files?.read("a b/c.ts")).toBe("x");
     expect(await files?.read("missing.ts")).toBeNull();
+    expect(await files?.bytes("a b/c.ts")).toEqual(new TextEncoder().encode("x"));
+    expect(await files?.bytes("missing.mp4")).toBeNull();
     expect(await files?.list("packages")).toEqual(["kit"]);
     expect(await files?.list("nothing")).toEqual([]);
     expect(await files?.name()).toBe("videos");

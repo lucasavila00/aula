@@ -2,9 +2,16 @@ import { Capabilities } from "@beff/diy";
 import type { Diagnostic } from "@beff/aula/text";
 import { describe, expect, test } from "vitest";
 
-import type { BuildCapability, BuildState, BuildWatcher, BuiltChapter, LottieAnimation } from "@beff/aula-project";
+import type {
+  BuildCapability,
+  BuildState,
+  BuildWatcher,
+  BuiltChapter,
+  LottieAnimation,
+  Place,
+} from "@beff/aula-project";
 import type { AudioCapability } from "./capabilities.ts";
-import { createPlayer, type View } from "./player.ts";
+import { type Clip, createPlayer, type View } from "./player.ts";
 
 /** One cue of a drawn chapter, at 10 samples a second: its start and its length in seconds,
  * whether it is spoken, and the version of its sound (an edit makes a new one). */
@@ -19,6 +26,8 @@ interface Part {
   length: number;
   cues: CueSpec[];
   picture?: number;
+  /** The clips of its `embed` rows: start and length in seconds, and the file. */
+  clips?: { at: number; seconds: number; path: string }[];
 }
 /** A chapter of `seconds` with one spoken cue over all of it, with version `version` of its sound
  * and picture. */
@@ -85,7 +94,19 @@ function setup() {
         samples: cue.spoken ? own : undefined,
       };
     });
-    const chapter: BuiltChapter = { animation, rate: 10, length: Math.round(10 * part.length), cues };
+    const chapter: BuiltChapter = {
+      animation,
+      rate: 10,
+      length: Math.round(10 * part.length),
+      cues,
+      embeds: (part.clips ?? []).map(({ at, seconds, path }) => ({
+        path,
+        kind: "video" as const,
+        background: "#000000",
+        at: Math.round(10 * at),
+        seconds,
+      })),
+    };
     built.set(key, chapter);
     return chapter;
   };
@@ -106,7 +127,7 @@ function setup() {
       chapters: lengths.map((_, index) => chapterOf(index, parts[index] ?? null)),
     };
   };
-  const seeks: number[] = [];
+  const seeks: Place[] = [];
   /** Each start: its audio time and offset. */
   const started: [number, number][] = [];
   /** The seconds of the rise of each start. */
@@ -116,6 +137,7 @@ function setup() {
   /** Each stop: the audio time of its fall and the seconds of the fall. */
   const falls: [number, number][] = [];
   const shown: (number | null)[] = [];
+  const clips: (Clip | null)[] = [];
   const loads: number[] = [];
   const errors: string[] = [];
   let time = 0;
@@ -141,8 +163,8 @@ function setup() {
         watcher = watching;
         watcher.changed({ ...timeline([], []), building: true });
       },
-      seek: (_name, seconds) => {
-        seeks.push(seconds);
+      seek: (_name, place) => {
+        seeks.push(place);
       },
     },
     audio: {
@@ -176,6 +198,9 @@ function setup() {
       loads.push(index);
       return 10 * animation.fr;
     },
+    embed: (clip) => {
+      clips.push(clip);
+    },
     show: (index) => {
       shown.push(index);
     },
@@ -198,10 +223,55 @@ function setup() {
   };
   /** The audio time and the offset of the last sound started. */
   const last = (): [number, number] => started.at(-1) ?? [NaN, NaN];
-  return { player, publish, timeline, seeks, started, rises, stopped, falls, last, shown, audio, loads, errors };
+  return {
+    player,
+    publish,
+    timeline,
+    seeks,
+    started,
+    rises,
+    stopped,
+    falls,
+    last,
+    shown,
+    audio,
+    loads,
+    errors,
+    clips,
+  };
 }
 
 describe("the player", () => {
+  test("a clip of an embed row shows over the picture while the position is in its time, and plays with the clock", () => {
+    const { player, publish, timeline, clips, audio } = setup();
+    const part: Part = {
+      length: 8,
+      cues: [{ at: 0, length: 8, spoken: true }],
+      clips: [{ at: 2, seconds: 3, path: "clips/a.mp4" }],
+    };
+    player.choose("a", true);
+    publish(timeline([8], [part], false));
+    audio.advance(1.1);
+    player.tick();
+    expect(clips.at(-1)).toBeNull();
+    audio.advance(2);
+    player.tick();
+    expect(clips.at(-1)).toMatchObject({ path: "clips/a.mp4", kind: "video", playing: true });
+    expect(clips.at(-1)?.offset).toBeCloseTo(1);
+    // A pause holds the clip at its frame.
+    player.pause();
+    player.tick();
+    expect(clips.at(-1)).toMatchObject({ playing: false });
+    expect(clips.at(-1)?.offset).toBeCloseTo(1);
+    // A seek into the clip shows its frame there, and past the clip shows none.
+    player.seek(4);
+    player.tick();
+    expect(clips.at(-1)?.offset).toBeCloseTo(2);
+    player.seek(5.5);
+    player.tick();
+    expect(clips.at(-1)).toBeNull();
+  });
+
   test("the position follows playback with no seek: the app gives it to the build with an edit", () => {
     const { player, publish, timeline, seeks, audio } = setup();
     expect(player.position()).toBe(0);
@@ -338,7 +408,7 @@ describe("the player", () => {
     player.choose("a", true);
     publish(timeline([4, 10, 4], [null, null, null]));
     player.seek(13.5);
-    expect(seeks).toEqual([13.5]);
+    expect(seeks).toEqual([{ chapter: 1, seconds: 9.5 }]);
     // Only 0.5 s is ready after the seek point.
     publish(timeline([4, 10, 4], [null, done(10), null]));
     expect(player.tick()).toMatchObject({ now: 13.5, playback: "starting" });
@@ -364,12 +434,33 @@ describe("the player", () => {
     expect(shown.at(-1)).toBe(2);
   });
 
+  test("a seek and the place of an edit are on the player's timeline, which the build's newer timeline does not change", () => {
+    const { player, publish, timeline, seeks } = setup();
+    player.choose("a", true);
+    publish(timeline([4, 10, 4], [null, null, null]));
+    expect(player.place()).toEqual({ chapter: 0, seconds: 0 });
+    // The build drew chapter 1 and it is 5 s: second 10 is in chapter 2 of its timeline, and in
+    // chapter 1 of the page's until the page takes the new timeline.
+    player.seek(10);
+    expect(seeks).toEqual([{ chapter: 1, seconds: 6 }]);
+    expect(player.place()).toEqual({ chapter: 1, seconds: 6 });
+    // The new timeline keeps the position in seconds: now it is in the next chapter.
+    publish(timeline([4, 5, 4], [null, done(5), null]));
+    expect(player.position()).toBe(10);
+    expect(player.place()).toEqual({ chapter: 2, seconds: 1 });
+  });
+
+  test("the place is the start before a video is chosen", () => {
+    const { player } = setup();
+    expect(player.place()).toEqual({ chapter: 0, seconds: 0 });
+  });
+
   test("a seek moves the clock, tells the build, and shows that chapter once built", () => {
     const { player, publish, timeline, seeks, started, shown } = setup();
     player.choose("a", true);
     publish(timeline([2, 2, 2], [null, null, null]));
     player.seek(4.5);
-    expect(seeks).toEqual([4.5]);
+    expect(seeks).toEqual([{ chapter: 2, seconds: 0.5 }]);
     expect(player.tick()).toMatchObject({ now: 4.5, playback: "starting" });
     expect(shown.at(-1)).toBeNull();
     publish(timeline([2, 2, 2], [null, null, done(2)]));

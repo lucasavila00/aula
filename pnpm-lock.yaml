@@ -200,9 +200,6 @@ importers:
 
   packages/aula-web-pages:
     dependencies:
-      '@beff/aula-bundle':
-        specifier: workspace:*
-        version: link:../aula-bundle
       aula-app:
         specifier: workspace:*
         version: link:../aula-app

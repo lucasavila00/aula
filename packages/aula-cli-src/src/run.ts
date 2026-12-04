@@ -41,6 +41,14 @@ aula web [<folder>] [--port N]        the web app for the folder if it has index
                                           the page narrates in the browser
 aula bundle <folder> <file.zip>       the project zip: the project folder, and the
                                           packages it imports, to share or host
+aula site <folder> <out> [--title <text>] [--base <path>]
+                                          a website of the projects of a playlist folder (the
+                                          same projects, order and sections as aula web):
+                                          the folder's files with the packages they import,
+                                          and the web app, as plain files in <out> for any
+                                          static host; --title is the site's title (default:
+                                          the folder's name); --base pins the site to a base
+                                          path such as /aula/ (default: it works at any path)
 aula script <folder>                  print the narration text with lines
 aula timeline <folder> [<chapter> ...]
                                           print each say and move with its line, second
@@ -55,14 +63,16 @@ Errors make the exit code 1. Warnings do not change it.`;
 /** The parsed command line after the command. */
 export interface Args {
   positional: string[];
-  values: Map<string, number>;
+  values: Map<string, number | string>;
   /** The options with no value that the command line has. */
   flags: Set<string>;
 }
 
 // The options that take a value, with what the value is.
-const VALUED: Readonly<Record<string, string>> = {
-  "--port": "a port number",
+const VALUED: Readonly<Record<string, { what: string; number: boolean }>> = {
+  "--port": { what: "a port number", number: true },
+  "--title": { what: "a title", number: false },
+  "--base": { what: "a base path", number: false },
 };
 
 /** Parses the arguments after the command; `allowed` are its options. */
@@ -74,7 +84,11 @@ export function parse(argv: readonly string[], allowed: readonly string[]): Args
     if (what !== undefined && allowed.includes(arg)) {
       i += 1;
       const value = argv[i];
-      if (value === undefined) throw wrongArgument(`${arg} needs ${what}`);
+      if (value === undefined) throw wrongArgument(`${arg} needs ${what.what}`);
+      if (!what.number) {
+        args.values.set(arg, value);
+        continue;
+      }
       if (!/^[0-9]+$/.test(value)) throw wrongArgument(`${arg} ${value} is not a number`);
       args.values.set(arg, Number(value));
     } else if (allowed.includes(arg)) {
@@ -91,6 +105,7 @@ export function parse(argv: readonly string[], allowed: readonly string[]): Args
 const OPTIONS: Readonly<Record<string, readonly string[]>> = {
   check: ["--json"],
   web: ["--port"],
+  site: ["--title", "--base"],
 };
 
 /** True for the help command. */
@@ -161,7 +176,30 @@ export async function run(
  * port. */
 export function webOptions(cwd: string, args: Args): { root: string; port: number } {
   if (args.positional.length > 1) throw wrongArgument("aula web takes one folder", "run `aula help` for the usage");
-  return { root: path.resolve(cwd, args.positional[0] ?? "."), port: args.values.get("--port") ?? 0 };
+  const port = args.values.get("--port");
+  return { root: path.resolve(cwd, args.positional[0] ?? "."), port: typeof port === "number" ? port : 0 };
+}
+
+/** The options of `site`: the playlist folder and the output folder (absolute), the title
+ * (default: the name of the folder) and the base path (null: the site works at any path). */
+export function siteOptions(
+  cwd: string,
+  args: Args,
+): { folder: string; out: string; title: string; base: string | null } {
+  const [folder, out, ...more] = args.positional;
+  if (folder === undefined || out === undefined || more.length > 0)
+    throw wrongArgument("aula site takes a playlist folder and an output folder", "run `aula help` for the usage");
+  const title = args.values.get("--title");
+  const base = args.values.get("--base");
+  if (typeof base === "string" && !(base.startsWith("/") && base.endsWith("/")))
+    throw wrongArgument(`--base ${base} must start and end with /`, "for example --base /aula/");
+  const root = path.resolve(cwd, folder);
+  return {
+    folder: root,
+    out: path.resolve(cwd, out),
+    title: typeof title === "string" ? title : path.basename(root),
+    base: typeof base === "string" ? base : null,
+  };
 }
 
 /** The options of `command`. */

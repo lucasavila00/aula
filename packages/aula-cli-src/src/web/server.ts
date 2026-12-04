@@ -1,7 +1,7 @@
 // `aula web [folder]`: the web app (packages/aula-web-node, which Vite builds into web/app/) for
 // the projects of a folder (each subfolder with `index.ts`, and the folder itself if it has one),
 // served on 127.0.0.1. The app builds, narrates and plays the videos in the browser (aula-voice
-// in a worker of the page, as in the Pages build). This server does only file work: it gives the
+// in a worker of the page, as in a site). This server does only file work: it gives the
 // page the app, the folder's files, their changes and aula-voice's weight file.
 //
 // Routes (every `GET` route answers `HEAD` too):

@@ -12,6 +12,11 @@
 // each change. The build draws each chapter on the narrator's clock, then speaks its cues one at a
 // time. The player holds, for each drawn chapter, its picture and, for each spoken cue, its sound.
 //
+// A clip of an `embed` row plays over the picture of its chapter, while the position is in the
+// clip's time (the silence of the cue sound, where the wait of the narration is). The player
+// gives the page the clip and its offset on each animation frame, and the page plays the clip
+// to that offset.
+//
 // The picture of a drawn chapter shows at once, also when it is paused or when no sound is ready.
 // On every animation frame the view shows the Lottie frame of the chapter at the clock's time.
 //
@@ -45,9 +50,16 @@
 import type { Capabilities } from "@beff/diy";
 import type { Diagnostic } from "@beff/aula/text";
 
-import type { BuildCapability, BuildState, BuiltChapter, LottieAnimation, TimelineChapter } from "@beff/aula-project";
+import type {
+  BuildCapability,
+  BuildState,
+  BuiltChapter,
+  LottieAnimation,
+  Place,
+  TimelineChapter,
+} from "@beff/aula-project";
 import type { AudioCapability, Sound, Voice } from "./capabilities.ts";
-import { chapterAt } from "./timeline.ts";
+import { chapterAt, placeAt } from "./timeline.ts";
 
 /** Seconds between scheduling and the first sample, so no cue starts late: the audio thread
  * takes the new sources before their time, also when the page's thread is a little late. */
@@ -74,6 +86,9 @@ export interface View {
   add(index: number, animation: LottieAnimation): number;
   /** Shows frame `frame` of chapter `index`, or no picture (null). */
   show(index: number | null, frame: number): void;
+  /** Shows the clip of an `embed` row over the picture, or no clip (null). The player calls it at
+   * each animation frame: the page follows the clip to `offset`. */
+  embed(clip: Clip | null): void;
   /** Removes every picture, chapter and error. */
   clear(): void;
   chapters(chapters: readonly TimelineChapter[], duration: number): void;
@@ -83,6 +98,21 @@ export interface View {
   /** Shows the warnings of the built chapters (none: hides them). */
   warn(diagnostics: readonly Diagnostic[]): void;
   build(state: "running" | "failed" | "done"): void;
+}
+
+/** The clip of an `embed` row that the page shows at one animation frame. */
+export interface Clip {
+  /** The same for each frame of one embed. */
+  key: string;
+  path: string;
+  image?: string;
+  kind: "video" | "sound";
+  /** The background of the theme, around the clip. */
+  background: string;
+  /** Seconds from the start of the clip. */
+  offset: number;
+  /** True while the clock runs: the clip plays. Else it holds the frame at `offset`. */
+  playing: boolean;
 }
 
 /** The state of the player at one animation frame. */
@@ -148,6 +178,8 @@ export interface Player {
   chapter(start: number): void;
   /** The position now, in video seconds: 0 before a video is chosen. */
   position(): number;
+  /** The position now, as a place on the player's timeline: the build uses it as it is. */
+  place(): Place;
   /** Starts the sound clock: call it inside a click. A video that plays later, out of a click
    * (a zip that opens), then has its sound. */
   unlock(): void;
@@ -301,7 +333,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     const current = video;
     anchor = Math.min(Math.max(seconds, 0), current.duration);
     ended = false;
-    capabilities.build.seek(current.name, anchor);
+    capabilities.build.seek(current.name, placeAt(current.chapters, anchor));
     if (playing) wake();
     // A seek starts again: it waits for the buffer after the new position.
     silence();
@@ -314,9 +346,26 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     const chapter = current.loaded[index];
     if (!chapter) {
       view.show(null, 0);
+      view.embed(null);
       return;
     }
-    const frame = (now - (current.chapters[index]?.start ?? 0)) * chapter.fps;
+    const seconds = now - (current.chapters[index]?.start ?? 0);
+    const { rate, embeds } = chapter.source;
+    const embed = embeds.find((e) => e.at / rate <= seconds && seconds < e.at / rate + e.seconds);
+    view.embed(
+      embed
+        ? {
+            key: `${String(index)}:${String(embed.at)}:${embed.path}`,
+            path: embed.path,
+            ...(embed.image === undefined ? {} : { image: embed.image }),
+            kind: embed.kind,
+            background: embed.background,
+            offset: seconds - embed.at / rate,
+            playing: running,
+          }
+        : null,
+    );
+    const frame = seconds * chapter.fps;
     view.show(index, Math.min(Math.max(frame, 0), chapter.frames - 1));
   };
 
@@ -414,6 +463,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     pause,
     seek,
     position,
+    place: () => placeAt(video?.chapters ?? [], position()),
     unlock: wake,
     chapter: (start) => {
       seek(start);

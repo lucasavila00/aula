@@ -9,6 +9,7 @@
 // the page does not copy them on its thread, and a Lottie goes in parts (lottie-parts.ts).
 
 import { Capabilities } from "@beff/diy";
+import type { MediaSource } from "@beff/aula/run";
 import type { Either } from "@beff/aula/errors";
 import type { Diagnostic } from "@beff/aula/text";
 import type { Esbuild, ImportMap } from "@beff/aula-bundle";
@@ -71,6 +72,12 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       if (answer.kind !== "read") throw new Error(`the page answered ${answer.kind} to a read of ${path}`);
       return answer.text;
     },
+    bytes: async (path: string): Promise<Uint8Array | null> => {
+      const answer = await ask({ kind: "bytes", path });
+      if (answer.kind !== "bytes")
+        throw new Error(`the page answered ${answer.kind} to a read of the bytes of ${path}`);
+      return answer.bytes;
+    },
     list: async (folder: string): Promise<string[]> => {
       const answer = await ask({ kind: "list", folder });
       if (answer.kind !== "list") throw new Error(`the page answered ${answer.kind} to a list of ${folder}`);
@@ -81,7 +88,39 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     const name = await files.name();
     if (name === null) return { _tag: "Right", right: [] };
     const workspace = { name: () => Promise.resolve(name), read: files.read, list: files.list };
-    return loadProjects(workspace, workspaceHost(frames), env.modules, await env.esbuild(), env.player);
+    // The clips of the `embed` rows: the engine reads their headers at once, so the build reads
+    // the files first. Each load reads them again.
+    const clips = new Map<string, Uint8Array | null>();
+    const wanted = new Set<string>();
+    const media = (path: string): MediaSource | undefined => {
+      const found = clips.get(path);
+      if (found === undefined) wanted.add(path);
+      return found ? { size: found.length, read: () => found } : undefined;
+    };
+    const loaded = await loadProjects(
+      workspace,
+      workspaceHost(frames, media),
+      env.modules,
+      await env.esbuild(),
+      env.player,
+    );
+    if (loaded._tag === "Left") return loaded;
+    // A project reads its clips when it is built, not when the workspace is listed: each pass
+    // reads the script, the paths that the `embed` rows asked for are read, and the next pass
+    // finds them. A path that was read is not asked for again.
+    const right = loaded.right.map((project) => ({
+      ...project,
+      ready: async (): Promise<void> => {
+        for (;;) {
+          wanted.clear();
+          project.script();
+          const missing = [...wanted].filter((path) => !clips.has(path));
+          if (missing.length === 0) return;
+          await Promise.all(missing.map(async (path) => clips.set(path, await files.bytes(path))));
+        }
+      },
+    }));
+    return { _tag: "Right", right };
   };
   // The port to the narrator worker: the page gives it when it opens.
   const narrator = Promise.withResolvers<MessagePort>();
@@ -148,13 +187,13 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
         });
         return;
       case "seek":
-        built.build.seek(message.name, message.seconds);
+        built.build.seek(message.name, message.place);
         return;
       case "halt":
         built.halt();
         return;
       case "refresh":
-        built.refresh(message.seconds);
+        built.refresh(message.place);
         return;
       case "files": {
         const answer = answers.get(message.id);

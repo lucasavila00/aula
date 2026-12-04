@@ -34,7 +34,14 @@ async function pictures(job: Pictures): Promise<string[]> {
   const sheets: string[] = [];
   for (const group of job.groups) {
     const folder = path.join(job.out, group.folder);
-    const tiles = group.tiles.map((t) => ({ name: t.name, png: player.png(t.frame) }));
+    const tiles = await Promise.all(
+      group.tiles.map(async (t) => {
+        const held = player.png(t.frame);
+        if (t.embed === undefined) return { name: t.name, png: held };
+        const picture = t.embed.picture === undefined ? undefined : await readFile(t.embed.picture);
+        return { name: t.name, png: render.embedStill(held, picture, t.embed.lines) };
+      }),
+    );
     await mkdir(folder, { recursive: true });
     for (const tile of tiles) await writeFile(path.join(folder, `${tile.name}.png`), tile.png);
     const per = group.cols * group.rows;

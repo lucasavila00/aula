@@ -13,7 +13,7 @@
 // `.github/workflows/bench.yml` runs it by hand. The aula commands take the heavy lock
 // themselves; this script takes it for its own narration.
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import { type Profiler, Session } from "node:inspector/promises";
 import os from "node:os";
@@ -41,7 +41,7 @@ const log = { out: console.log, write: (text: string) => process.stdout.write(te
 const models = path.join(os.homedir(), ".cache/aula/models");
 const effects = {
   clock: { now: () => performance.now(), timeout: (s: number) => AbortSignal.timeout(s * 1000) },
-  fs: { ...fs, existsSync },
+  fs: { ...fs, existsSync, statSync, readFileSync },
   log,
   spawn,
 };

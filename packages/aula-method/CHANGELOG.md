@@ -1,5 +1,18 @@
 # @beff/aula-method
 
+## 0.4.3
+
+### Patch Changes
+
+- 2b5d49b: `aula check` no longer warns when more than eight texts are on screen.
+- 67afd96: `aula check` no longer warns when a text on screen repeats three words of the narration.
+- a56dc17: Remove the rule "Nothing hides from the checks" (Pictures 12) from RULES.md, the blocking item for it in REVIEW.md and the sentence for it in the animator briefs of SKILL.md. It told the author to draw each text in the one way that the checks can count. A viewer reads other texts too (`m.MathTex`, `m.Code`), and a rule built around what the checks see tests the checks, not the picture.
+- 0ddd83e: `sources` has one rule: `aula check` warns for each source that is a file path and is not a file. It no longer warns when a paragraph has no sources, `["recap"]` is no longer a special value, and the check that the last paragraph is a recap is removed (the sentence in Scripts 9 stays, with no check). The check read the tag of the paragraph and not what it says, and it passed a recap that adds facts.
+- 74ea49b: `aula check` no longer warns when a text on screen has more than three words.
+- 4458d98: The only rule for `sources` is that `aula check` warns for a source that is a file path and is not a file. RULES.md (Scripts 2) says that any string is valid in `sources`, and the examples and the videos no longer pass `["recap"]`.
+- Updated dependencies [2019c4a]
+  - @beff/aula@0.4.3
+
 ## 0.4.2
 
 ### Patch Changes

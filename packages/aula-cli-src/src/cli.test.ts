@@ -9,7 +9,7 @@ import { nameOf } from "@beff/aula-project/node";
 import { describe, expect, test } from "vitest";
 
 import { theme } from "./fixtures/errors/theme.ts";
-import { parse } from "./run.ts";
+import { optionsOf, parse, siteOptions } from "./run.ts";
 
 // A wrong argument throws Problems: the snapshot is its diagnostics.
 expect.addSnapshotSerializer({
@@ -20,6 +20,8 @@ expect.addSnapshotSerializer({
 
 // A place in a chapter module.
 const placeAt = (line: number) => ({ file: "c.ts", line, col: 1 });
+
+const options = (argv: string[]) => siteOptions("/work", parse(argv, optionsOf("site")));
 
 describe("aula CLI", () => {
   test("a chapter is its name, and the title card is title", () => {
@@ -54,6 +56,7 @@ describe("aula CLI", () => {
           notes: [],
           says: [{ place: at, text: "a", spoken: "a" }],
           moves: done.map((d) => ({ place: at, note: "n", timing: "25%", done: d, say: 0 })),
+          embeds: [],
         },
       ],
     });
@@ -79,6 +82,7 @@ describe("aula CLI", () => {
         notes: [],
         says: [{ place: placeAt(line + 1), text: "a", spoken: "a" }],
         moves: [],
+        embeds: [],
       })),
     };
     expect(paragraphCue(text, "01-a", 150)).toBe(2);
@@ -92,6 +96,25 @@ describe("aula CLI", () => {
         },
       ]
     `);
+  });
+
+  test("aula site: the folders, the title (the folder's name by default) and the base path", () => {
+    expect(options(["videos", "out"])).toEqual({
+      folder: "/work/videos",
+      out: "/work/out",
+      title: "videos",
+      base: null,
+    });
+    expect(options(["/a/b", "out", "--title", "My videos", "--base", "/aula/"])).toEqual({
+      folder: "/a/b",
+      out: "/work/out",
+      title: "My videos",
+      base: "/aula/",
+    });
+    expect(() => options(["videos"])).toThrow("aula site takes a playlist folder and an output folder");
+    expect(() => options(["a", "b", "c"])).toThrow("aula site takes a playlist folder and an output folder");
+    expect(() => options(["a", "b", "--base", "aula"])).toThrow("--base aula must start and end with /");
+    expect(() => options(["a", "b", "--port", "1"])).toThrow("unknown option --port");
   });
 
   test("options: valued options and unknown ones", () => {

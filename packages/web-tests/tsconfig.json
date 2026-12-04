@@ -4,5 +4,5 @@
     "lib": ["es2024", "dom", "dom.iterable", "dom.asynciterable"]
   },
   "include": ["**/*.ts"],
-  "exclude": ["node_modules"]
+  "exclude": ["node_modules", "site"]
 }

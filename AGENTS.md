@@ -17,9 +17,9 @@
 
 ## Videos and examples
 
-- `projects/` has only the real videos: full videos made with the skill, that a person watches. The Pages site ships every project of `projects/` (`aula bundle`), with no list to edit.
-- `examples/` has the small examples and the test fixtures that the tests, the docs and the bench use, in `examples/<name>/`. The Pages site does not ship them.
-- A new real video is a new folder in `projects/`, with the next free order prefix (`04-<name>`): the prefix sets its place in the list of the Pages site, and it is not part of the project's name ([The order of the videos](docs/agents/web.md#the-order-of-the-videos)). A new test case or docs example is a new folder in `examples/`. No file lists them.
+- `projects/` has only the real videos: full videos made with the skill, that a person watches. The public website is `aula site projects/`: it shows every project of `projects/`, with no list to edit.
+- `examples/` has the small examples and the test fixtures that the tests, the docs and the bench use, in `examples/<name>/`. The public website does not show them.
+- A new real video is a new folder in `projects/`, with the next free order prefix (`04-<name>`): the prefix sets its place in the list of the public website, and it is not part of the project's name ([The order of the videos](docs/agents/web.md#the-order-of-the-videos)). A new test case or docs example is a new folder in `examples/`. No file lists them.
 - Do not add a draft or a fixture to `projects/`.
 - Both use the kit (`packages/example-kit/`, `example-kit`). Run the commands from the repository root with the project folder: `pnpm aula check projects/<folder>`, `pnpm aula check examples/<name>`, `pnpm aula web examples`.
 - A new package goes in `packages/`. No other top-level folder holds JS or TS code: JS and TS live only in `packages/`, `projects/` and `examples/`.

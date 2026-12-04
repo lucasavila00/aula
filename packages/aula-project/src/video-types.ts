@@ -31,6 +31,12 @@ export interface TimelineChapter {
   start: number;
 }
 
+/** A place in the video: a chapter and the seconds from its start. */
+export interface Place {
+  chapter: number;
+  seconds: number;
+}
+
 /** One cue of a drawn chapter: its place, and its sound when it is spoken. */
 export interface Cue {
   /** The sample of the chapter where its sound starts. */
@@ -39,6 +45,20 @@ export interface Cue {
   length: number;
   /** Mono samples at the rate of the chapter; undefined until the cue is spoken. */
   samples: Float32Array<ArrayBuffer> | undefined;
+}
+
+/** A clip of an `embed` row in a drawn chapter: it plays from sample `at` of the chapter (the
+ * silence of its wait) for `seconds`. */
+export interface BuiltEmbed {
+  /** The file, a path from the workspace root. */
+  path: string;
+  /** The picture of a sound. */
+  image?: string;
+  kind: "video" | "sound";
+  /** The background of the theme, around the clip. */
+  background: string;
+  at: number;
+  seconds: number;
 }
 
 /** One drawn chapter: its Lottie animation, drawn on the narrator's clock, and its cues. The
@@ -50,6 +70,7 @@ export interface BuiltChapter {
   /** The samples of the chapter, with its waits. */
   length: number;
   cues: Cue[];
+  embeds: BuiltEmbed[];
 }
 
 /** The state of a video's build. */
@@ -86,8 +107,9 @@ export interface BuildLike {
    * keeps one video: the build of another video stops after its request in progress, and its
    * drawings and sounds are dropped. */
   watch(name: string, watcher: BuildWatcher): void;
-  /** The viewer sought to video second `seconds`: the build makes the cue there next. */
-  seek(name: string, seconds: number): void;
+  /** The viewer sought to `place`, on the timeline of the player: the build makes the cue there
+   * next. */
+  seek(name: string, place: Place): void;
 }
 export type BuildCapability = Capability<"build", BuildLike>;
 

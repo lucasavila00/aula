@@ -43,6 +43,8 @@ for (const name of readdirSync(join(PACKAGE, "src/generated"))) {
 }
 // The web app (packages/aula-web-node's build, made by `pnpm build`).
 copy("web/app");
+// The site page (packages/aula-web-pages's build, made by `pnpm build`).
+copy("web/site");
 // The licenses of the third-party code and data in the engine and renderer components, as in
 // @beff/aula (packages/aula/scripts/dist.ts).
 const ROOT = join(PACKAGE, "../..");
@@ -51,6 +53,7 @@ const LICENSES: Record<string, string> = {
   "espeak-ng-COPYING.txt": "crates/aula-g2p/espeak/COPYING",
   "fonts-OFL-NunitoSans.txt": "crates/aula-core/fonts/OFL.txt",
   "fonts-OFL-JetBrainsMono.txt": "crates/aula-core/fonts/OFL-JetBrainsMono.txt",
+  "fonts-OFL-NotoSans.txt": "crates/aula-core/fonts/OFL-NotoSans.txt",
 };
 for (const [name, from] of Object.entries(LICENSES)) {
   cpSync(join(ROOT, from), join(DIST, "licenses", name));

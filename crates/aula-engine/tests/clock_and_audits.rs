@@ -683,6 +683,18 @@ fn text_rules() {
 }
 
 #[test]
+fn missing_glyph_rule() {
+    let lines = audit(vec![
+        rectangle(9.0, 4.0),
+        label("ʃˈɛlf ə→", 21.0).move_to([0.0, 1.0]),
+        label("ok 日本", 21.0).move_to([0.0, -1.0]),
+    ]);
+    assert!(!lines.iter().any(|l| l.contains("ʃˈɛlf")), "{lines:#?}");
+    let want = "no glyph for \"日本\" (a box is drawn): \"ok日本\"";
+    assert!(lines.iter().any(|l| l.ends_with(want)), "missing {want:?} in {lines:#?}");
+}
+
+#[test]
 fn overlap_and_crossings() {
     let lines = audit(vec![
         rectangle(9.0, 4.0),

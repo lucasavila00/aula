@@ -92,7 +92,7 @@ const onScreen = (move: (s: m.Scene) => void) =>
     ],
   });
 
-test("a text on screen has at most three words", () => {
+test("a text on screen may have more than three words", () => {
   const texts = onScreen((s) => {
     s.play(
       m.FadeIn(m.Text("area 4", { fontSize: 24 }).moveTo([-4, 2])),
@@ -101,11 +101,7 @@ test("a text on screen has at most three words", () => {
       m.FadeIn(m.MathTex("a = s \\cdot s \\text{ for every square}").moveTo([3, -2])),
     );
   });
-  expect(diagnostics(texts)).toMatchInlineSnapshot(`
-    [
-      "warning line 97: text on screen over 3 words: "one big square of four"; make it shorter",
-    ]
-  `);
+  expect(diagnostics(texts)).toMatchInlineSnapshot(`[]`);
 });
 
 test("a path in sources that is not a file is a warning at the paragraph's line; free text and a URL are not paths", () => {
@@ -119,56 +115,7 @@ test("a path in sources that is not a file is a warning at the paragraph's line;
   );
   expect(diagnostics(sourced, (path) => files.has(path))).toMatchInlineSnapshot(`
     [
-      "warning line 114: "notes/squares.md": this path is not a file: correct the path or add the file",
+      "warning line 110: "notes/squares.md": this path is not a file: correct the path or add the file",
     ]
-  `);
-});
-
-/** `count` short texts in columns of five, from `x`, each at the opacity `opacity`. */
-const column = (count: number, x = -5, opacity = 1) =>
-  Array.from({ length: count }, (_, i) =>
-    m
-      .Text(`n${String(i)}`, { fontSize: 20 })
-      .moveTo([x + Math.floor(i / 5) * 2, 3 - (i % 5) * 1.2])
-      .setOpacity(opacity),
-  );
-
-/** Eight texts, then `count` more at `opacity`. */
-const eightAnd = (count: number, opacity: number) =>
-  onScreen((s) => {
-    s.play(...column(8).map((t) => m.FadeIn(t)));
-    s.play(...column(count, 1, opacity).map((t) => m.FadeIn(t)));
-  });
-
-test("more than about eight labels on screen at one instant is a warning at the move; a text counts while it is more than half opaque", () => {
-  expect({
-    eight: diagnostics(onScreen((s) => s.play(...column(8).map((t) => m.FadeIn(t))))),
-    nine: diagnostics(onScreen((s) => s.play(...column(9).map((t) => m.FadeIn(t))))),
-    nineThenFewer: diagnostics(
-      onScreen((s) => {
-        const texts = column(9);
-        s.play(...texts.map((t) => m.FadeIn(t)));
-        s.play(...texts.slice(0, 3).map((t) => m.FadeOut(t)));
-      }),
-    ),
-    fourFaint: diagnostics(eightAnd(4, 0.4)),
-    twoOverHalf: diagnostics(eightAnd(2, 0.6)),
-  }).toMatchInlineSnapshot(`
-    {
-      "eight": [],
-      "fourFaint": [],
-      "nine": [
-        "warning line 91: 9 labels on screen (about 8 at most): show fewer labels at one time, or split the picture",
-      ],
-      "nineThenFewer": [
-        "warning line 151: brief: "n0" leaves in the move that shows it",
-        "warning line 151: brief: "n1" leaves in the move that shows it",
-        "warning line 151: brief: "n2" leaves in the move that shows it",
-        "warning line 91: 9 labels on screen (about 8 at most): show fewer labels at one time, or split the picture",
-      ],
-      "twoOverHalf": [
-        "warning line 91: 10 labels on screen (about 8 at most): show fewer labels at one time, or split the picture",
-      ],
-    }
   `);
 });

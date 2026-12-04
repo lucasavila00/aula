@@ -1,10 +1,10 @@
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 
 import { AULA_VOICE_WEIGHTS } from "../../aula-narration/src/aula-voice.ts";
+import { PROJECTS_SITE } from "../sites.ts";
 
 // The real narrator worker and the build worker of the Pages build (not the fake of
 // pages.spec.ts). The page posts its first message as soon as it starts a worker: the port to the
@@ -17,7 +17,7 @@ import { AULA_VOICE_WEIGHTS } from "../../aula-narration/src/aula-voice.ts";
 // `message` listener reads it and throws, and the page gets the worker's `error` event. That
 // error comes only from the listener: a worker that lost the message gives none.
 
-const ASSETS = fileURLToPath(new URL("../../aula-web-pages/dist/assets", import.meta.url));
+const ASSETS = join(PROJECTS_SITE, "assets");
 
 /** The file of a worker in the build: Vite names it `<name>-<hash>.js`. */
 function asset(name: string): string {
@@ -83,12 +83,10 @@ test("the build worker reads a message posted when it starts", async ({ page }) 
   expect(answer).toMatch(/null.*kind/);
 });
 
-// A page cannot fetch a GitHub release (no CORS header), so the Pages build serves its own copy of
-// aula-voice's weight file. (The build of `aula web` has none: node.spec.ts.)
-test("the Pages build serves aula-voice's weight file as a site asset", async ({ request }) => {
-  const files = readdirSync(ASSETS).filter((name) => name.endsWith(".avw"));
-  expect(files).toHaveLength(1);
-  const response = await request.get(`/assets/${String(files[0])}`);
+// A page cannot fetch a GitHub release (no CORS header), so `aula site` writes its own copy of
+// aula-voice's weight file into the site. (The build of `aula web` has none: node.spec.ts.)
+test("a site has aula-voice's weight file beside its page", async ({ request }) => {
+  const response = await request.get(`/${AULA_VOICE_WEIGHTS.path}`);
   expect(response.status()).toBe(200);
   const body = await response.body();
   expect(createHash("sha256").update(body).digest("hex")).toBe(AULA_VOICE_WEIGHTS.sha256);

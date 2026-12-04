@@ -3,9 +3,10 @@
 //
 // Two kinds come from outside the shared app:
 // - `files`, the workspace's files, is a build-time module that each entry injects: the Node
-//   build reads them over `aula web`'s HTTP routes, the Pages build from a folder the viewer
-//   opens (with its picker) or from a project zip. In both builds, a zip that the viewer drops
-//   or opens takes the place of the module's files (src/zip.ts).
+//   build reads them over `aula web`'s HTTP routes, the site build from the tree of files that
+//   `aula site` wrote beside the page, or from a folder the viewer opens (with its picker). In
+//   both builds, a zip that the viewer drops or opens takes the place of the module's files
+//   (src/zip.ts).
 // - The browser's services (time, sound, the narrator, esbuild, modules, storage) come from
 //   src/services.ts, from the `platform` (`window`) that the entry gives to `startApp`.
 //
@@ -14,7 +15,6 @@
 
 import type { Capability } from "@beff/diy";
 import type { Speech as NarrationSpeech } from "@beff/aula-narration";
-import type { Video } from "@beff/aula-project";
 
 /** The files of the workspace, by paths from its root (`/`-separated, no leading `/`). */
 export interface FilesLike {
@@ -22,6 +22,8 @@ export interface FilesLike {
   name(): Promise<string>;
   /** The text of `path`, or null when there is no such file. */
   read(path: string): Promise<string | null>;
+  /** The bytes of `path` (a clip of an `embed`), or null when there is no such file. */
+  bytes(path: string): Promise<Uint8Array | null>;
   /** The names of the subfolders of `folder` ("" is the root). */
   list(folder: string): Promise<string[]>;
   /** Calls `changed` each time files that were read change. */
@@ -40,14 +42,6 @@ interface FilesControls {
   open(bytes: Uint8Array, name: string): Promise<void>;
 }
 
-/** Videos that the module ships as project zips (the Pages build's real videos). The app lists
- * them with the projects of its files, each video one time. */
-interface Shelf {
-  videos(): Promise<Video[]>;
-  /** The project zip of video `name`. */
-  zip(name: string): Promise<Uint8Array>;
-}
-
 /** The parts of the sidebar where a files module puts its controls. */
 interface FilesSlots {
   /** Above the list of videos: a question about a link. */
@@ -62,7 +56,6 @@ interface FilesSlots {
 export interface FilesModule {
   /** The workspace's files; null while there is none (no folder opened yet). */
   files(): FilesLike | null;
-  shelf?: Shelf;
   /** Puts the module's controls into the sidebar. */
   mount?(slots: FilesSlots, controls: FilesControls): void;
 }

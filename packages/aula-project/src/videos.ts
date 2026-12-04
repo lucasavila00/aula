@@ -37,10 +37,11 @@
 
 import type { Capabilities, Capability } from "@beff/diy";
 import type { Either } from "@beff/aula/errors";
+import { FPS } from "@beff/aula/run";
 import { type Diagnostic, estimateNarration, type Narration, type ScriptCue } from "@beff/aula/text";
 import { type CuePlace, cueSamples, placeCues, type Speech, timeChapter, type Timing } from "@beff/aula-narration";
 
-import type { BuildLike, BuildState, BuildWatcher, BuiltChapter, VoiceCapability } from "./video-types.ts";
+import type { BuildLike, BuildState, BuildWatcher, BuiltChapter, Place, VoiceCapability } from "./video-types.ts";
 import type { LocalProject } from "./workspace.ts";
 
 /** The workspace's projects, loaded from the files now on each call; a Left has the diagnostics of
@@ -73,12 +74,6 @@ interface Drawing {
   keys: string[];
   places: CuePlace[];
   warnings: Diagnostic[];
-}
-
-/** A place in the video: a chapter and the seconds from its start. */
-interface Place {
-  chapter: number;
-  seconds: number;
 }
 
 /** The next thing that the loop makes. */
@@ -165,16 +160,6 @@ class Build {
     return this.samples(rate).map((sample) => sample / rate);
   }
 
-  /** The place of video second `seconds`. */
-  at(seconds: number): Place {
-    const starts = this.seconds().slice(0, -1);
-    const chapter = Math.max(
-      0,
-      starts.findLastIndex((start) => start <= seconds),
-    );
-    return { chapter, seconds: Math.max(0, seconds - (starts[chapter] ?? 0)) };
-  }
-
   /** The cues in the order of the loop: from the cue at the position to the end, then from the
    * start to the position. Each is its chapter and its index. */
   order(): [number, number][] {
@@ -236,9 +221,9 @@ class Build {
     const narration = timeChapter(cues, timings);
     const drawn = project.render(index, narration);
     if (drawn._tag === "Left") return drawn;
-    const { lottie, waits, warnings } = drawn.right;
+    const { lottie, waits, embeds, background, warnings } = drawn.right;
     this.drawn[index] = true;
-    const made = JSON.stringify([keys, narration, lottie, waits]);
+    const made = JSON.stringify([keys, narration, lottie, waits, embeds, background]);
     if (this.drawings[index]?.made === made) return { _tag: "Right", right: undefined };
     const places = placeCues(narration, waits);
     const chapter: BuiltChapter = {
@@ -249,6 +234,14 @@ class Build {
         at: place.at,
         length: place.length,
         samples: this.sound(keys[i] ?? "", place),
+      })),
+      embeds: embeds.map(({ path, image, kind, start, frames }) => ({
+        path,
+        ...(image === undefined ? {} : { image }),
+        kind,
+        background,
+        at: start,
+        seconds: frames / FPS,
       })),
     };
     this.drawings[index] = { made, chapter, keys, places, warnings };
@@ -292,9 +285,9 @@ class Build {
 /** The build over the projects of `capabilities.workspace`. */
 export function localVideos(capabilities: BuildCapabilities): {
   build: BuildLike;
-  /** Files changed, with the player at video second `seconds`: the kept projects are dropped, and
-   * the build loads them again and runs its loop again from that position. */
-  refresh(seconds: number): void;
+  /** Files changed, with the player at `place` of its timeline: the kept projects are dropped, and
+   * the build loads them again and runs its loop again from that place. */
+  refresh(place: Place): void;
   /** Stops the build after its request in progress, and drops it: the viewer chose a video that
    * the files do not have yet. */
   halt(): void;
@@ -322,6 +315,7 @@ export function localVideos(capabilities: BuildCapabilities): {
     if (projects._tag === "Left") return projects;
     const project = projects.right.find((p) => p.name === build.name);
     if (!project) throw new Error(`the workspace has no project ${build.name}`);
+    await project.ready?.();
     const read = project.script();
     if (read._tag === "Left") return read;
     const { script } = read.right;
@@ -375,11 +369,11 @@ export function localVideos(capabilities: BuildCapabilities): {
   };
 
   return {
-    refresh: (seconds) => {
+    refresh: (place) => {
       loaded = null;
       const build = current;
       if (stopped || !build) return;
-      build.place = build.at(seconds);
+      build.place = place;
       if (build.running) build.stale = true;
       else run(build);
     },
@@ -424,8 +418,8 @@ export function localVideos(capabilities: BuildCapabilities): {
         current.watcher = watcher;
         current.changed();
       },
-      seek: (name, seconds) => {
-        if (current?.name === name) current.place = current.at(seconds);
+      seek: (name, place) => {
+        if (current?.name === name) current.place = place;
       },
     },
   };
