@@ -274,6 +274,8 @@ pub struct Recording {
     /// The place of each span in `order`; valid unless `rank_valid` is false.
     rank: Vec<usize>,
     rank_valid: bool,
+    /// Leaves held on the real clock on the current move's tape, or opened by [`Self::real`].
+    move_held: HashSet<usize>,
     pool: Pool,
     scratch: Scratch,
 }
@@ -313,6 +315,9 @@ impl Recording {
         self.times.push(at.map_or(f64::NAN, |at| at as f64));
         if let Some(at) = at {
             self.end = self.end.max(at + 1);
+            self.move_held.clear();
+        } else {
+            self.move_held.extend(held.iter().copied());
         }
         let mut drawn = std::mem::take(&mut self.scratch.drawn);
         for top in mobjects {
@@ -414,22 +419,75 @@ impl Recording {
     }
 
     /// The looks of `leaves` (on the real clock) at whole output frame `at`, after the retime
-    /// of their move. A leaf that is not on screen at `at` is skipped.
+    /// of their move. A leaf that is not on screen at `at` is skipped, and children added or
+    /// replaced by a real-clock updater during the move open and close their spans at `at`.
     fn real(&mut self, at: usize, leaves: &[Mob]) {
         let f = self.times.len();
         self.times.push(at as f64);
         self.end = self.end.max(at + 1);
-        for m in leaves {
-            let Some(spans) = self.of_leaf.get(&m.id()) else { continue };
+        let present: HashSet<usize> = leaves.iter().map(Mob::id).collect();
+        for &id in &self.move_held {
+            if present.contains(&id) {
+                continue;
+            }
+            let Some(spans) = self.of_leaf.get(&id) else { continue };
+            let open_id = self.open.get(&id).copied();
             let covers = |s: usize| {
                 let span = &self.spans[s];
-                let open = self.open.get(&m.id()) == Some(&s);
+                let open = open_id == Some(s);
                 self.shown(span.start) <= at && (open || self.shown(span.end) > at)
             };
             if let Some(s) = spans.iter().copied().rev().find(|&s| covers(s)) {
-                let held = held_look(m, &mut self.pool);
-                self.spans[s].see(f, held, &mut self.pool);
+                self.spans[s].end = f;
+                if open_id == Some(s) {
+                    self.open.remove(&id);
+                }
             }
+        }
+        let mut previous: Option<usize> = None;
+        for m in leaves {
+            let id = m.id();
+            let open_id = self.open.get(&id).copied();
+            let existing = self.of_leaf.get(&id).and_then(|spans| {
+                spans.iter().copied().rev().find(|&s| {
+                    let span = &self.spans[s];
+                    let open = open_id == Some(s);
+                    self.shown(span.start) <= at && (open || self.shown(span.end) > at)
+                })
+            });
+            if let Some(s) = existing {
+                let held = held_look(m, &mut self.pool);
+                if m.z_index() == self.spans[s].z && held.ends == self.spans[s].changes[0].look.ends
+                {
+                    self.spans[s].see(f, held, &mut self.pool);
+                    previous = Some(s);
+                    continue;
+                }
+                self.spans[s].end = f;
+                if open_id == Some(s) {
+                    self.open.remove(&id);
+                }
+                self.pool.give(held);
+            }
+            let Some(l) = look(m, &mut self.pool) else { continue };
+            let z = m.z_index();
+            let s = self.spans.len();
+            let change = Change { frame: f, before: None, look: Rc::new(l) };
+            self.spans.push(Span { start: f, end: 0, z, changes: vec![change], seen: f });
+            self.mobs.entry(id).or_insert_with(|| m.clone());
+            self.open.insert(id, s);
+            self.of_leaf.entry(id).or_default().push(s);
+            self.move_held.insert(id);
+            let pos = previous
+                .filter(|&p| self.spans[p].z == z)
+                .and_then(|p| self.order.iter().position(|&o| o == p))
+                .map(|i| i + 1)
+                .unwrap_or_else(|| {
+                    self.order.iter().rposition(|&o| self.spans[o].z <= z).map_or(0, |i| i + 1)
+                });
+            self.order.insert(pos, s);
+            self.rank_valid = false;
+            previous = Some(s);
         }
     }
 
@@ -1870,5 +1928,77 @@ mod tests {
         let doc = document(&r);
         assert_eq!(doc["assets"].as_array().unwrap().len(), 1);
         assert_eq!(doc["layers"].as_array().unwrap().iter().filter(|l| l["ty"] == 2).count(), 2);
+    }
+
+    #[test]
+    fn real_clock_replaced_children_are_recorded_during_a_move() {
+        use aula_core::Mob;
+        use aula_core::shapes::circle;
+        let holder = Mob::group([circle(0.2).set_fill(Color::hex("#FFFF00"), 1.0)]);
+        let mut r = Recording::default();
+        r.frame(std::slice::from_ref(&holder));
+        // Tape of a 2-frame move (frames 1 and 2) while `holder` is on the real clock.
+        let held: HashSet<usize> = holder.family().iter().map(Mob::id).collect();
+        r.record(std::slice::from_ref(&holder), None, &held);
+        r.record(std::slice::from_ref(&holder), None, &held);
+        r.retime(&[1.0, 2.0]);
+        // On each move frame, the real-clock updater replaces `holder`'s child via `become`.
+        for at in 1..=2 {
+            let fresh = Mob::group([circle(0.2)
+                .set_fill(Color::hex("#FFFF00"), 1.0)
+                .shift([at as f64, 0.0])]);
+            holder.become_copy_of(&fresh);
+            r.real(at, &holder.family());
+        }
+        r.frame(std::slice::from_ref(&holder));
+        let doc = document(&r);
+        // Visible filled layers (ignoring empty holder / background): one per dot lifetime:
+        // initial [0, 1), frame-1 child [1, 2), frame-2 child [2, 4).
+        let dots: Vec<(u64, u64)> = doc["layers"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|l| l["nm"] != "background")
+            .filter(|l| l["shapes"][0]["it"].as_array().unwrap().iter().any(|it| it["ty"] == "fl"))
+            .map(|l| (l["ip"].as_u64().unwrap(), l["op"].as_u64().unwrap()))
+            .collect();
+        assert_eq!(dots.len(), 3, "expected 3 dot spans, got {dots:?}");
+        assert!(dots.contains(&(0, 1)), "initial dot should close at frame 1: {dots:?}");
+        assert!(dots.contains(&(1, 2)), "frame-1 dot should cover [1, 2): {dots:?}");
+        assert!(dots.contains(&(2, 4)), "frame-2 dot should cover [2, 4): {dots:?}");
+    }
+
+    #[test]
+    fn real_clock_replaced_children_close_when_parent_leaves_mid_move() {
+        use aula_core::Mob;
+        use aula_core::shapes::circle;
+        let holder = Mob::group([circle(0.2).set_fill(Color::hex("#FFFF00"), 1.0)]);
+        let mut r = Recording::default();
+        r.frame(std::slice::from_ref(&holder));
+        // Part 0 (frame 1): holder is on stage. Part 1 (frame 2): holder was removed.
+        let held: HashSet<usize> = holder.family().iter().map(Mob::id).collect();
+        r.record(std::slice::from_ref(&holder), None, &held);
+        r.record(&[], None, &HashSet::new());
+        r.retime(&[1.0, 2.0]);
+        // Frame 1: holder replaces its child.
+        let fresh =
+            Mob::group([circle(0.2).set_fill(Color::hex("#FFFF00"), 1.0).shift([1.0, 0.0])]);
+        holder.become_copy_of(&fresh);
+        r.real(1, &holder.family());
+        // Frame 2: holder has left the stage, so no real-clock leaves are active.
+        r.real(2, &[]);
+        r.frame(&[]);
+        let doc = document(&r);
+        let dots: Vec<(u64, u64)> = doc["layers"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|l| l["nm"] != "background")
+            .filter(|l| l["shapes"][0]["it"].as_array().unwrap().iter().any(|it| it["ty"] == "fl"))
+            .map(|l| (l["ip"].as_u64().unwrap(), l["op"].as_u64().unwrap()))
+            .collect();
+        assert_eq!(dots.len(), 2, "expected 2 dot spans, got {dots:?}");
+        assert!(dots.contains(&(0, 1)), "initial dot should close at frame 1: {dots:?}");
+        assert!(dots.contains(&(1, 2)), "frame-1 dot should close at frame 2: {dots:?}");
     }
 }

@@ -897,3 +897,110 @@ fn a_move_does_not_animate_an_object_on_the_real_clock() {
     s.say(&here!(), "It then restarts.").unwrap();
     assert!(s.closed().is_empty());
 }
+
+#[test]
+fn real_clock_updater_reads_animated_value_tracker_at_each_frame_of_a_move() {
+    use aula_core::Clock;
+    use aula_core::motion::ValueTracker;
+    use aula_core::rate::linear;
+    let rate = ValueTracker::new(1.0);
+    let dot = aula_core::shapes::dot([0.0, 0.0], 0.1, WHITE);
+    let track = Rc::new(RefCell::new(vec![]));
+    let seen = Rc::new(RefCell::new(vec![]));
+    let sink = Box::new(Track(dot.id(), track.clone()));
+    let mut s = Chapter::new(&meta(), 1, 2, BLACK, Options { lint: false }, Some(sink));
+    let rate_read = rate.clone();
+    let seen_write = seen.clone();
+    dot.add_keyed_updater(1, false, Clock::Real, move |m, dt| {
+        let r = rate_read.get_value();
+        seen_write.borrow_mut().push(r);
+        m.shift([r * dt, 0.0]);
+    });
+    s.add(&dot);
+    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet" });
+    s.paragraph(&here!(), vec![]).unwrap();
+    s.say(&here!(), "A line ends there.").unwrap();
+    s.show(&here!(), "rate ramps up", Some("25%")).unwrap();
+    s.play(&here!(), rate.animate_to(4.0).rate(linear)).unwrap();
+    s.say(&here!(), "It then restarts.").unwrap();
+    s.finish().unwrap();
+
+    // Move runs on frames 130..186 (56 frames); before it rate is 1, after it rate is 4.
+    let seen = seen.borrow();
+    assert!((seen[129] - 1.0).abs() < 1e-9, "before move: {}", seen[129]);
+    let expected_first = 1.0 + 3.0 / 56.0;
+    assert!(
+        (seen[130] - expected_first).abs() < 0.02,
+        "first frame of move read rate {} instead of ~{expected_first:.4}",
+        seen[130]
+    );
+    let expected_mid = 1.0 + 3.0 * 28.0 / 56.0;
+    assert!(
+        (seen[157] - expected_mid).abs() < 0.02,
+        "mid frame of move read rate {} instead of ~{expected_mid:.4}",
+        seen[157]
+    );
+    assert!((seen[185] - 4.0).abs() < 1e-9, "last frame of move: {}", seen[185]);
+    assert!((seen[186] - 4.0).abs() < 1e-9, "hold after move: {}", seen[186]);
+    // Keeps flowing at rate 4 through the hold and through the next say with no show.
+    let track = track.borrow();
+    for w in track[186..].windows(2) {
+        let speed = (w[1].1 - w[0].1) * 60.0;
+        assert!((speed - 4.0).abs() < 1e-9, "frame {}: {speed}", w[1].0);
+    }
+}
+
+#[test]
+fn real_clock_updater_tracks_multi_part_compressed_move_and_manual_sets() {
+    use aula_core::Clock;
+    use aula_core::motion::ValueTracker;
+    use aula_core::rate::linear;
+    let rate = ValueTracker::new(1.0);
+    // Owned and mutated solely by the real-clock updater: must keep accumulating across moves.
+    let phase = ValueTracker::new(0.0);
+    let dot = aula_core::shapes::dot([0.0, 0.0], 0.1, WHITE);
+    let track = Rc::new(RefCell::new(vec![]));
+    let seen = Rc::new(RefCell::new(vec![]));
+    let sink = Box::new(Track(dot.id(), track.clone()));
+    let mut s = Chapter::new(&meta(), 1, 2, BLACK, Options { lint: false }, Some(sink));
+    let (rate_r, phase_rw, seen_w) = (rate.clone(), phase.clone(), seen.clone());
+    dot.add_keyed_updater(1, false, Clock::Real, move |m, dt| {
+        let r = rate_r.get_value();
+        seen_w.borrow_mut().push(r);
+        phase_rw.set_value(phase_rw.get_value() + r * dt);
+        m.move_to([phase_rw.get_value(), 0.0]);
+    });
+    s.add(&dot);
+    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet" });
+    s.paragraph(&here!(), vec![]).unwrap();
+    s.say(&here!(), "A line ends there.").unwrap();
+    // 100% move: 225 frames (130..355) split across 3 equal parts (75, 75, 75 frames),
+    // compressed from longer tapes (225, 113, 75).
+    s.show(&here!(), "rate ramps, jumps, drains, waits", Some("100%")).unwrap();
+    s.play(&here!(), rate.animate_to(4.0).rate(linear)).unwrap();
+    rate.set_value(2.0);
+    s.play(&here!(), rate.animate_to(0.0).rate(linear)).unwrap();
+    s.hold(&here!(), Some(1.0)).unwrap();
+    rate.set_value(0.5);
+    s.say(&here!(), "It then restarts.").unwrap();
+    s.finish().unwrap();
+
+    let seen = seen.borrow();
+    // Part 0 (frames 130..205, 75 frames): ramps smoothly 1.0 -> 4.0.
+    assert!((seen[130] - (1.0 + 3.0 / 75.0)).abs() < 0.02, "part 0 start: {}", seen[130]);
+    assert!((seen[204] - 4.0).abs() < 1e-9, "part 0 end: {}", seen[204]);
+    // Part 1 (frames 205..280, 75 frames): discontinuous jump to 2.0, then ramps 2.0 -> 0.0.
+    assert!((seen[205] - (2.0 - 2.0 / 75.0)).abs() < 0.02, "part 1 start: {}", seen[205]);
+    assert!(seen[279].abs() < 1e-9, "part 1 end: {}", seen[279]);
+    // Part 2 (frames 280..355, 75 frames): wait holds rate at 0.0.
+    for (i, &r) in seen[280..355].iter().enumerate() {
+        assert!(r.abs() < 1e-9, "part 2 frame {i}: {r}");
+    }
+    // After the move, `rate.set_value(0.5)` took effect for the hold and next say.
+    assert!((rate.get_value() - 0.5).abs() < 1e-9);
+    assert!((seen[355] - 0.5).abs() < 1e-9, "post-move hold: {}", seen[355]);
+    // `phase` accumulated monotonically without ever resetting.
+    let track = track.borrow();
+    assert!(track.windows(2).all(|w| w[1].1 >= w[0].1 - 1e-12));
+    assert!((phase.get_value() - track.last().unwrap().1).abs() < 1e-9);
+}

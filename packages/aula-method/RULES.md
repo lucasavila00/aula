@@ -52,7 +52,7 @@ The storyboard is the `metaphor` of each chapter, the `storyboard` header of the
 6. **Mark numbers that are only illustrative.** Mark a picture with sizes that are not data, for example with a "schematic units" note. Do not show invented numbers as data. Each size, step or ruler agrees with one of these: the narration speaks it, or it is marked schematic.
 7. **Actors act.** An actor (a person, an institution, a force) pushes, cuts, routes, moves or pays an object of the picture. It is not a stamp on the picture.
 8. **Show a contrast as two pictures** that behave differently, side by side. Do not write "A ≠ B".
-9. **No leftovers.** An object that has done its job leaves fully. Half-faded ghosts, stray bars and old labels confuse the next picture.
+9. **No leftovers.** An object that has done its job leaves fully. Half-faded ghosts, stray bars, old labels, and frozen mid-transit dots from a stopped stream confuse the next picture.
 10. **Banned:**
     - a box, card or pill that contains only a claim, a key point or a question;
     - a list of reasons as stacked labels with arrows into a title. Show each cause as it acts on the object;
