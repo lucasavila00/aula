@@ -15,7 +15,7 @@
 
 import { Capabilities } from "@beff/diy";
 
-import type { BuildCapability, BuildLike } from "@beff/aula-project";
+import type { BuildCapability, BuildLike, Video } from "@beff/aula-project";
 import { type BuildWorker, buildClient } from "./build/client.ts";
 import type { AudioCapability, FilesLike, FilesModule } from "./capabilities.ts";
 import { type Crash, showCrash } from "./crash.ts";
@@ -51,9 +51,19 @@ export function runApp(services: Services, files: FilesModule): void {
   let opened: FilesLike | null = null;
   /** The count of the changes of the set of files: a folder or a zip opens. */
   let changes = 0;
+  let crashed = false;
+  let narrated = false;
   const current = (): FilesLike | null => opened ?? files.files();
-  const built = buildClient(services.build(), current, () => services.pause());
-  built.narrate(services.narrator());
+  const built = buildClient(
+    services.build(),
+    current,
+    () => services.pause(),
+    () => {
+      if (crashed || narrated) return;
+      narrated = true;
+      built.narrate(services.narrator());
+    },
+  );
   const page = new Page(document);
   page.reads(async (path) => (await current()?.bytes(path)) ?? null);
   /** The video that the viewer chose last; null before a choice. */
@@ -72,7 +82,6 @@ export function runApp(services: Services, files: FilesModule): void {
   const player = createPlayer(all, page);
   // The one handler of the page: an error that went up stops the app. Playback, the builds and
   // the frame loop stop, and the error screen takes the place of the page. The first error wins.
-  let crashed = false;
   services.onError((crash) => {
     if (crashed) return;
     crashed = true;
@@ -104,20 +113,31 @@ export function runApp(services: Services, files: FilesModule): void {
   /** Lists the projects of the files. Call it each time the set of files changes: the build
    * keeps this load. With `play`, plays the project when there is only one. Else, when no video
    * is chosen, chooses the first project, paused. A list of files that changed during the load
-   * shows nothing. */
+   * shows nothing. When the source provides a precomputed video list (`tree.json` of `aula site`),
+   * the sidebar renders at once without waiting for esbuild or the engine. */
   async function list(play = false): Promise<void> {
     const at = changes;
+    const now = current();
+    page.listing(true);
+    const show = (own: readonly Video[]): void => {
+      page.videos(own, (name, playing) => {
+        player.choose(name, playing);
+      });
+      const [only, ...more] = own;
+      if (play && only !== undefined && more.length === 0) page.pick(only.name, true);
+      else if (wanted === null && only !== undefined) page.pick(only.name, false);
+    };
+    const fast = await now?.videos?.();
+    if (at !== changes) return;
+    if (fast !== null && fast !== undefined) {
+      show(fast);
+      return;
+    }
     const projects = await build.list();
     // The files changed during the load: the list of the new files comes after it.
     if (at !== changes) return;
     if (projects._tag === "Left") page.fail("The videos could not load.", projects.left);
-    const own = projects._tag === "Right" ? projects.right : [];
-    page.videos(own, (name, playing) => {
-      player.choose(name, playing);
-    });
-    const [only, ...more] = own;
-    if (play && only !== undefined && more.length === 0) page.pick(only.name, true);
-    else if (wanted === null && only !== undefined) page.pick(only.name, false);
+    show(projects._tag === "Right" ? projects.right : []);
   }
   // After an edit, the builds make their chapters again, from the chapter that plays.
   const watched = new WeakSet<FilesLike>();
@@ -134,6 +154,7 @@ export function runApp(services: Services, files: FilesModule): void {
   const open = async (bytes: Uint8Array, name: string): Promise<void> => {
     changes++;
     opened = zipFiles(bytes, name);
+    built.halt();
     page.forgetClips();
     page.recover();
     await list(true);
@@ -149,6 +170,7 @@ export function runApp(services: Services, files: FilesModule): void {
       changed: () => {
         changes++;
         opened = null;
+        built.halt();
         page.forgetClips();
         watch();
         void list();

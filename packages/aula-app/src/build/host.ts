@@ -53,38 +53,43 @@ export interface BuildHostEnv {
 /** The build over the page's files: give it each message of the page. */
 export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
   let asked = 0;
+  let trees = 0;
+  let narratorAsked = false;
   const answers = new Map<number, (answer: FilesAnswer) => void>();
-  const ask = (question: FilesQuestion): Promise<FilesAnswer> => {
-    const id = asked++;
-    const { promise, resolve } = Promise.withResolvers<FilesAnswer>();
-    answers.set(id, resolve);
-    env.post({ kind: "files", id, question }, []);
-    return promise;
-  };
-  const files = {
-    name: async (): Promise<string | null> => {
-      const answer = await ask({ kind: "name" });
-      if (answer.kind !== "name") throw new Error(`the page answered ${answer.kind} to a question of the name`);
-      return answer.name;
-    },
-    read: async (path: string): Promise<string | null> => {
-      const answer = await ask({ kind: "read", path });
-      if (answer.kind !== "read") throw new Error(`the page answered ${answer.kind} to a read of ${path}`);
-      return answer.text;
-    },
-    bytes: async (path: string): Promise<Uint8Array | null> => {
-      const answer = await ask({ kind: "bytes", path });
-      if (answer.kind !== "bytes")
-        throw new Error(`the page answered ${answer.kind} to a read of the bytes of ${path}`);
-      return answer.bytes;
-    },
-    list: async (folder: string): Promise<string[]> => {
-      const answer = await ask({ kind: "list", folder });
-      if (answer.kind !== "list") throw new Error(`the page answered ${answer.kind} to a list of ${folder}`);
-      return answer.names;
-    },
+  const filesOf = (tree: number) => {
+    const ask = (question: FilesQuestion): Promise<FilesAnswer> => {
+      const id = asked++;
+      const { promise, resolve } = Promise.withResolvers<FilesAnswer>();
+      answers.set(id, resolve);
+      env.post({ kind: "files", id, tree, question }, []);
+      return promise;
+    };
+    return {
+      name: async (): Promise<string | null> => {
+        const answer = await ask({ kind: "name" });
+        if (answer.kind !== "name") throw new Error(`the page answered ${answer.kind} to a question of the name`);
+        return answer.name;
+      },
+      read: async (path: string): Promise<string | null> => {
+        const answer = await ask({ kind: "read", path });
+        if (answer.kind !== "read") throw new Error(`the page answered ${answer.kind} to a read of ${path}`);
+        return answer.text;
+      },
+      bytes: async (path: string): Promise<Uint8Array | null> => {
+        const answer = await ask({ kind: "bytes", path });
+        if (answer.kind !== "bytes")
+          throw new Error(`the page answered ${answer.kind} to a read of the bytes of ${path}`);
+        return answer.bytes;
+      },
+      list: async (folder: string): Promise<string[]> => {
+        const answer = await ask({ kind: "list", folder });
+        if (answer.kind !== "list") throw new Error(`the page answered ${answer.kind} to a list of ${folder}`);
+        return answer.names;
+      },
+    };
   };
   const projects = async (): Promise<Either<Diagnostic[], LocalProject[]>> => {
+    const files = filesOf(trees++);
     const name = await files.name();
     if (name === null) return { _tag: "Right", right: [] };
     const workspace = { name: () => Promise.resolve(name), read: files.read, list: files.list };
@@ -105,6 +110,10 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       env.player,
     );
     if (loaded._tag === "Left") return loaded;
+    if (!narratorAsked) {
+      narratorAsked = true;
+      env.post({ kind: "narrator" }, []);
+    }
     // A project reads its clips when it is built, not when the workspace is listed: each pass
     // reads the script, the paths that the `embed` rows asked for are read, and the next pass
     // finds them. A path that was read is not asked for again.
@@ -122,7 +131,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     }));
     return { _tag: "Right", right };
   };
-  // The port to the narrator worker: the page gives it when it opens.
+  // The port to the narrator worker: the page gives it after the first project load finishes.
   const narrator = Promise.withResolvers<MessagePort>();
   const built = localVideos(
     Capabilities.create<VoiceCapability | WorkspaceCapability>({

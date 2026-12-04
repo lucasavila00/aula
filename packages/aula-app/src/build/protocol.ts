@@ -89,7 +89,10 @@ export type FromBuild =
       drawings: [number, DrawingMessage | undefined][];
       sounds: SoundMessage[];
     }
-  | { kind: "files"; id: number; question: FilesQuestion }
+  | { kind: "files"; id: number; tree: number; question: FilesQuestion }
+  /** The first project load (and `loadEngine`) finished: the page starts the narrator worker now
+   * so its download does not compete with `esbuild` and the engine's WebAssembly. */
+  | { kind: "narrator" }
   /** An error that went up in the build worker: the app stops with it. Its stack is at the
    * original places of the workspace's files. */
   | { kind: "error"; message: string; stack: string };

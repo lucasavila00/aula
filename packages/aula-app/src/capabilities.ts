@@ -15,6 +15,7 @@
 
 import type { Capability } from "@beff/diy";
 import type { Speech as NarrationSpeech } from "@beff/aula-narration";
+import type { Video } from "@beff/aula-project";
 
 /** The files of the workspace, by paths from its root (`/`-separated, no leading `/`). */
 export interface FilesLike {
@@ -26,6 +27,10 @@ export interface FilesLike {
   bytes(path: string): Promise<Uint8Array | null>;
   /** The names of the subfolders of `folder` ("" is the root). */
   list(folder: string): Promise<string[]>;
+  /** The precomputed videos of the workspace when the source already knows them (`tree.json` of
+   * `aula site`), so the sidebar renders before esbuild and the engine load; null when the build
+   * worker should list them. */
+  videos?(): Promise<Video[] | null>;
   /** Calls `changed` each time files that were read change. */
   watch(changed: () => void): void;
 }

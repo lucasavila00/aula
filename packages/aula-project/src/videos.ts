@@ -312,10 +312,12 @@ export function localVideos(capabilities: BuildCapabilities): {
    * the player shows them until an edit. Other errors go up to the app's listener. */
   const pass = async (build: Build): Promise<Either<Diagnostic[], void>> => {
     const projects = await (loaded ?? load());
+    if (build.halted) return { _tag: "Right", right: undefined };
     if (projects._tag === "Left") return projects;
     const project = projects.right.find((p) => p.name === build.name);
     if (!project) throw new Error(`the workspace has no project ${build.name}`);
     await project.ready?.();
+    if (build.halted) return { _tag: "Right", right: undefined };
     const read = project.script();
     if (read._tag === "Left") return read;
     const { script } = read.right;
@@ -378,6 +380,7 @@ export function localVideos(capabilities: BuildCapabilities): {
       else run(build);
     },
     halt: () => {
+      loaded = null;
       if (!current) return;
       current.halted = true;
       current.watcher = null;

@@ -7,7 +7,8 @@ export const MARKUP = `
     <nav>
       <div class="notice px-2"></div>
       <h1 id="videos-heading">Videos</h1>
-      <p class="muted" hidden>No videos yet.</p>
+      <p class="loading muted" role="status" aria-live="polite" hidden>Loading videos…</p>
+      <p class="empty muted" hidden>No videos yet.</p>
       <ol aria-labelledby="videos-heading"></ol>
       <section class="own" aria-labelledby="own-heading">
         <h1 id="own-heading">Your own video</h1>

@@ -41,8 +41,9 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL): v
       new Promise((resolve) => {
         platform.setTimeout(resolve, 0);
       }),
-    // The worker starts when the page opens, so its download runs while the page loads and
-    // builds the project, not after the person presses play.
+    // The worker starts once the build worker finishes its first project load (and `loadEngine`),
+    // so its 31 MB weight file and duplicate engine fetch do not starve the initial load, while
+    // still preloading before the viewer clicks play.
     narrator: () =>
       narratorWorker(() => new Worker(new URL("./narrator/aula-voice-worker.ts", import.meta.url), { type: "module" })),
     onError: (crash) => {

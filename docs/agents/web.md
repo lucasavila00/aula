@@ -91,8 +91,8 @@ The page has one narrator: [aula-voice](https://github.com/lucasavila00/aula-voi
 
 In both builds, aula's engine runs the weight file, and misaki in the engine gives the phonemes.
 
-- The narrator starts to load when the page opens: its worker starts, and its download runs while the page loads and builds the project, not after the click on a video. The page narrates the first video when it opens: refer to [The page](#the-page).
-- The page shows no progress of the build or of the loads: they are fast, so a status line only flashes. The workers write the load times to the browser console: `aula: narrator model loaded in 1.2 s`, `aula: esbuild loaded in 0.3 s`. A real failure still shows the error.
+- The narrator worker starts right after the build worker finishes its first project and engine load (`loadProjects`), so its 34 MB weight file and engine download do not compete with `esbuild` and the engine on cold load, while still preloading before the first click on play. The page narrates the first video when it opens: refer to [The page](#the-page).
+- While the list of videos is loading, the sidebar shows `Loading videos…`. The page shows no progress of the build or of the narrator load: they are fast, so a status line only flashes. The workers write the load times to the browser console: `aula: narrator model loaded in 1.2 s`, `aula: esbuild loaded in 0.3 s`. A real failure still shows the error.
 
 - The build keeps the clock and the speech of each cue of the chosen video while the page is open, by the words of the cue. After an edit, it narrates only the cues that changed. It starts at the cue that the player is at, then goes to the end, then makes the cues before it. So the part that you watch is ready first. A seek is not necessary: the page gives the position of the player to the build with each edit. When you choose another video, the build drops the clocks and the speech of the old one.
 - The build compares each speech with the clock of its cue. A difference is an error that stops the app, with the text of the cue.
@@ -118,10 +118,10 @@ The output has these files:
 
 - `index.html` and `assets/`: the web app (`packages/aula-web-pages`). The command sets the title of `index.html` (`--title`) and, with `--base`, the `<base>` of the page.
 - `tree/`: the playlist folder as plain files, and its packages in `tree/node_modules/<name>/`, found as `aula bundle` finds them.
-- `tree.json`: the name of the folder and the path of each file of `tree/`. A static host cannot list a folder, so the page reads the list to find the folders and the files (`siteTree` of `packages/aula-app/src/site-tree.ts`).
+- `tree.json`: the name of the folder, the path of each file of `tree/`, and the precomputed `videos` list (names, titles, sections and order). A static host cannot list a folder, so the page reads the list to find the folders and the files (`siteTree` of `packages/aula-app/src/site-tree.ts`, which caches each file download in memory) and renders the sidebar from `videos` before esbuild and the engine load.
 - `aula-voice.avw`: the narrator's weight file, beside the page, because a page cannot fetch a GitHub release (no CORS header).
 
-There is no zip and no list of videos. The page finds the projects, their order, their titles and their sections in the tree, with `projectModules`, the same code as `aula web`. So the two give the same list for the same folder (`site.test.ts` checks it for `examples/playlist/`). The page opens the tree at start, and the first video is chosen, paused at 0:00.
+There is no zip. `aula site` finds the projects, their order, their titles and their sections in the tree with the same `projectModules` and `loadProjects` code as `aula web`, and writes them into `tree.json`. So the two give the same list for the same folder (`site.test.ts` checks it for `examples/playlist/`). The page opens the tree at start, renders the sidebar from `tree.json`, and chooses the first video, paused at 0:00.
 
 **Open a folder** opens a folder of projects or a project folder (an unzipped project zip). Then the page lists the projects of that folder in place of the site's videos. A zip, opened or from a link, takes the place of the list in the same way. After a reload, the site's videos are back.
 
