@@ -1,5 +1,17 @@
 # @beff/aula-cli
 
+## 0.7.0
+
+### Minor Changes
+
+- 1320de9: Prebuild one canonical workspace bundle (`bundle.json`) in `aula site` and `aula web`, remove raw folder opening ("Open a folder") from the Pages web app, and lazy-load `esbuild-wasm` in the browser only when opening `.zip` bundles (issue #592).
+
+### Patch Changes
+
+- bbf6d9f: The web app starts to download the narrator model (aula-voice, 34 MB) at the first byte of `index.html`, in parallel with esbuild and the engine, and not after the engine loads. The splash shows the download from the start.
+- 311af98: `aula web` plays the clips and pictures of `embed` rows when it serves a parent folder of projects (`aula web examples`, or a playlist folder). The page asked for `samples/a.wav` at the root of the served folder, and not at `<project folder>/samples/a.wav`, so the video went on in silence.
+  - @beff/aula@0.7.0
+
 ## 0.6.2
 
 ### Patch Changes
