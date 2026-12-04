@@ -37,6 +37,7 @@ import type {
 import { fault } from "./errors.ts";
 import type { Lexicon } from "./lexicon.ts";
 import type { MediaInfo } from "./media.ts";
+import type { PlacedPicture } from "./picture.ts";
 import type { Theme } from "./theme.ts";
 import {
   getSmoothCubicBezierHandlePoints,
@@ -3004,6 +3005,37 @@ export function Text(text: string, opts: TextOptions = {}): Mobject {
   return mob;
 }
 
+/** The options of Image. */
+export interface ImageOptions {
+  /** The height in scene units (default 2, or what `width` gives). */
+  height?: number;
+  /** The width in scene units. */
+  width?: number;
+}
+
+/** A picture from a file of the project (`m.Image("shot.png")`), an object of the scene like a
+ * shape: it moves, scales, rotates and fades (`fadeIn`, `setOpacity`), and the frame crops it.
+ * The path is from the chapter file and stays inside the project folder (no URLs). PNG, JPEG and
+ * WebP are shown as they are, a GIF shows its first frame, and an SVG is a picture. It is 2 units
+ * high, as wide as the file's ratio gives. `aula check` reports a missing file, an unknown
+ * format and a file that is too large, at this call. A picture has no stroke. */
+export function Image(path: string, opts: ImageOptions = {}): Mobject {
+  const { height, width } = opts;
+  if (typeof path !== "string") fault("m.Image: the path must be a string", 'm.Image("pictures/shot.png")');
+  if (placing === undefined) {
+    fault(
+      `m.Image(${JSON.stringify(path)}): called outside a chapter`,
+      "make the picture in the rows or in a move of a chapter, which know the project folder",
+    );
+  }
+  const found = placing.picture(path);
+  if (typeof found === "string") fault(found);
+  const mob = wrap(engine.image(found.path, found.mime, found.width, found.height, found.bytes));
+  if (height !== undefined) mob.scaleToFitHeight(height);
+  if (width !== undefined) mob.scaleToFitWidth(width);
+  return mob;
+}
+
 /** The background panel of Code (Manim's `background_config`). Colours default to the
  * formatter style's panel. */
 export interface CodeBackgroundConfig {
@@ -4068,6 +4100,9 @@ export interface ChapterSlot {
   /** What the file `path` of an `embed` is (a path from the project folder), or why it cannot
    * play: the message of the error. */
   clip(path: string): MediaInfo | string;
+  /** The picture of the file `path` of an `m.Image` (a path from the chapter file, inside the
+   * project folder), or why it cannot be drawn: the message of the error. */
+  picture(path: string): PlacedPicture | string;
 }
 
 const err = (val: string): Result<ClipFile, string> => ({ tag: "err", val });
@@ -4094,10 +4129,24 @@ function clipFile(slot: ChapterSlot, path: string, image: string | undefined): R
   return { tag: "ok", val: { kind: main.kind, seconds: main.seconds } };
 }
 
+/** The chapter that runs: where `m.Image` looks for its file. */
+let placing: ChapterSlot | undefined;
+
+/** Runs `f` with `slot` as the chapter that runs. */
+function inSlot<T>(slot: ChapterSlot, f: () => T): T {
+  const before = placing;
+  placing = slot;
+  try {
+    return f();
+  } finally {
+    placing = before;
+  }
+}
+
 /** The rows of a chapter: a new call of its `rows`, with the seed of `shuffle` at its start. */
-function rowsOf(chapter: ChapterDefinition): RowData[] {
+function rowsOf(chapter: ChapterDefinition, slot: ChapterSlot): RowData[] {
   freshSeed();
-  return chapter.rows().map((r) => r[ROW]);
+  return inSlot(slot, () => chapter.rows().map((r) => r[ROW]));
 }
 
 /** The notes in the engine's form: each key with its values, in the record's order. */
@@ -4107,6 +4156,17 @@ function noteList(notes: Notes): { key: string; values: string[] }[] {
 
 /** Gives the rows to the engine in order; with a scene, it runs each move after its `show`. */
 function write(
+  handle: RawChapter,
+  chapter: ChapterDefinition,
+  rows: readonly RowData[],
+  slot: ChapterSlot,
+  scene?: Scene,
+  card?: () => void,
+): void {
+  inSlot(slot, () => writeRows(handle, chapter, rows, slot, scene, card));
+}
+
+function writeRows(
   handle: RawChapter,
   chapter: ChapterDefinition,
   rows: readonly RowData[],
@@ -4195,7 +4255,9 @@ function playCard(
   };
   moving = true;
   try {
-    card(scene, { ...heading, start, end, chrome });
+    inSlot(slot, () => {
+      card(scene, { ...heading, start, end, chrome });
+    });
   } finally {
     moving = false;
   }
@@ -4221,7 +4283,7 @@ export function readRows(
   chapter: ChapterDefinition,
   slot: ChapterSlot,
 ): { text: RawChapterText; diagnostics: Diagnostic[] } {
-  const rows = rowsOf(chapter);
+  const rows = rowsOf(chapter, slot);
   const { text, problems } = textOf(chapter, rows, slot);
   return { text, diagnostics: problems };
 }
@@ -4237,7 +4299,7 @@ export function checkRows(
   slot: ChapterSlot,
   exists: (path: string) => boolean,
 ): { diagnostics: Diagnostic[] } {
-  const rows = rowsOf(chapter);
+  const rows = rowsOf(chapter, slot);
   const { text } = textOf(chapter, rows, slot);
   const handle = engine.Chapter.orderPass(slot.number, slot.count + 1);
   const scene = new Scene(handle, slot);
@@ -4270,6 +4332,7 @@ export function checkTitleCard(title: string, theme: Theme, card: Card, count: n
     frames: () => [],
     lexicon: [],
     clip: () => "no files",
+    picture: () => "a picture needs a project folder",
   };
   const scene = playCard(handle, slot, { file: "", line: 0, col: 0 }, card, { title, chapter: 0, count, theme });
   handle.finish();
@@ -4335,7 +4398,7 @@ export function drawRows(
   slot: ChapterSlot,
   drawing: Drawing,
 ): ChapterRun {
-  const rows = rowsOf(chapter);
+  const rows = rowsOf(chapter, slot);
   const handle = engine.Chapter.render(
     drawing.narration,
     theme.background,
@@ -4374,6 +4437,7 @@ export function drawTitle(title: string, theme: Theme, card: Card, drawing: Draw
     frames: () => [],
     lexicon: [],
     clip: () => "no files",
+    picture: () => "a picture needs a project folder",
   };
   playCard(handle, slot, { file: "", line: 0, col: 0 }, card, { title, chapter: 0, count, theme });
   return finished(handle);
@@ -4416,6 +4480,7 @@ export function renderScene(draw: (s: Scene) => void): SceneRun {
     frames: () => [],
     lexicon: [],
     clip: () => "no files",
+    picture: () => "a picture needs a project folder",
   };
   draw(new Scene(handle, slot));
   handle.finish();

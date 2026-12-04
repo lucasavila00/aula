@@ -384,9 +384,10 @@ function probeWebm(bytes: Uint8Array): MediaInfo | string {
 
 // --- paths ----------------------------------------------------------------------------------
 
-/** The path `given` of a file of the project, with no `.` and no `..` (from the project folder),
- * or the problem with it: a URL, an absolute path, or a path outside the project folder. */
-export function projectPath(given: string): { path: string } | { problem: string } {
+/** The path `given` of a file of the project, from the folder `from` of the project (default: the
+ * project folder), as a path from the project folder with no `.` and no `..`, or the problem with
+ * it: a URL, an absolute path, or a path outside the project folder. */
+export function projectPath(given: string, from = ""): { path: string } | { problem: string } {
   if (given.trim() === "") return { problem: "has an empty path" };
   if (/^[a-z][a-z0-9+.-]*:/i.test(given)) {
     return { problem: `is a URL (${JSON.stringify(given)}): aula plays files of the project folder` };
@@ -394,7 +395,7 @@ export function projectPath(given: string): { path: string } | { problem: string
   if (given.startsWith("/") || given.includes("\\")) {
     return { problem: `is not a path from the project folder with "/" (${JSON.stringify(given)})` };
   }
-  const parts: string[] = [];
+  const parts: string[] = from.split("/").filter((part) => part !== "");
   for (const part of given.split("/")) {
     if (part === "" || part === ".") continue;
     if (part === "..") {
