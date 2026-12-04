@@ -47,7 +47,9 @@ test("the sound has no step when it starts, stops and jumps to another chapter",
     };
     // The narrator workers are a fake that speaks the tone on the port to the build worker.
     class FakeNarrator extends EventTarget {
-      postMessage({ port }: { port: MessagePort }): void {
+      postMessage({ port }: { port?: MessagePort }): void {
+        // The page's second message is the weight file: the fake needs no model.
+        if (!port) return;
         port.addEventListener(
           "message",
           ({ data: { id, kind, words: given } }: MessageEvent<{ id: number; kind: string; words: string[] }>) => {

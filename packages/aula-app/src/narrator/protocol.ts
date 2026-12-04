@@ -1,23 +1,27 @@
 // The messages of a narrator worker (aula-voice-worker.ts). The page starts a
-// narrator worker and posts it one message: a port to the build worker (src/build/). Then the
-// build worker and the narrator worker talk on that port, not through the page.
+// narrator worker and posts it two messages: a port to the build worker (src/build/), and, when
+// its download ends, aula-voice's weight file. Then the build worker and the narrator worker talk
+// on that port, not through the page.
 
 import type { Timing } from "@beff/aula-narration";
 
 import type { Speech } from "../capabilities.ts";
 
-/** Page to narrator worker, its one message: the port to the build worker. */
+/** Page to narrator worker, its first message: the port to the build worker. */
 export interface NarratorStart {
   port: MessagePort;
 }
 
-/** Narrator worker to page: how far the narrator's load is. `download`: `received` bytes of the
- * weight file arrived, of `total` (null: the server did not say); `start`: the model and its
- * first clock and speech run; `ready`: the first request can come. The page's splash shows it. */
-export type NarratorProgress =
-  | { kind: "download"; received: number; total: number | null }
-  | { kind: "start" }
-  | { kind: "ready" };
+/** Page to narrator worker, its second message: the bytes of aula-voice's weight file, which the
+ * page downloads from the first byte of its HTML, in parallel with the engine. */
+export interface NarratorWeights {
+  weights: ArrayBuffer;
+}
+
+/** Narrator worker to page: how far the narrator's load is. `start`: the weight file is here and
+ * the model and its first clock and speech run; `ready`: the first request can come. The page's
+ * splash shows it (the page itself knows the progress of the weight file's download). */
+export type NarratorProgress = { kind: "start" } | { kind: "ready" };
 
 /** Build worker to narrator worker, on the port: speak `words` (the words of a cue), or give
  * their clock with no audio (`time`). */
@@ -42,12 +46,18 @@ function errorMessage(reason: unknown): WorkerMessage {
 
 /** The scope of a narrator worker (`self`): the page's message and the worker's own errors. */
 interface NarratorScope {
-  addEventListener(type: "message", listener: (event: MessageEvent<NarratorStart>) => void): void;
+  addEventListener(
+    type: "message",
+    listener: (event: MessageEvent<Partial<NarratorStart> & Partial<NarratorWeights>>) => void,
+  ): void;
   addEventListener(type: "unhandledrejection", listener: (event: PromiseRejectionEvent) => void): void;
 }
 
-/** The side of a narrator worker: the port to the build worker, once the page gives it. */
+/** The side of a narrator worker: the port to the build worker, and the weight file, once the page
+ * gives them. */
 export interface NarratorEndpoint {
+  /** The bytes of the weight file, when the page's download ends. */
+  weights: Promise<Uint8Array>;
   /** Posts `message` to the build worker. Before the port comes, it waits. */
   post: (message: WorkerMessage, transfer?: Transferable[]) => void;
   /** Calls `speak` with each request of the build worker. */
@@ -70,8 +80,14 @@ export function narratorEndpoint(scope: NarratorScope): NarratorEndpoint {
   scope.addEventListener("unhandledrejection", (event) => {
     post(errorMessage(event.reason));
   });
+  const weights = Promise.withResolvers<Uint8Array>();
   scope.addEventListener("message", (event) => {
-    const { port: given } = event.data;
+    const { port: given, weights: bytes } = event.data;
+    if (bytes) {
+      weights.resolve(new Uint8Array(bytes));
+      return;
+    }
+    if (!given) throw new Error("the narrator worker got a message with no port and no weights");
     port = given;
     given.addEventListener("message", (request: MessageEvent<SpeakRequest>) => {
       if (!speak) throw new Error("the narrator worker got a request before its listener");
@@ -82,6 +98,7 @@ export function narratorEndpoint(scope: NarratorScope): NarratorEndpoint {
     for (const message of early.splice(0)) given.postMessage(message);
   });
   return {
+    weights: weights.promise,
     post,
     requests: (listener) => {
       speak = listener;

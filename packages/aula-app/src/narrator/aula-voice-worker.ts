@@ -3,12 +3,10 @@
 // with misaki (in the engine) as its text front end, and the pipeline of @beff/aula-narration. It
 // needs no WebGPU.
 //
-// It downloads the weight file: from the site (beside its page) in a site, and from the server in the build
-// of `aula web`, which serves the file of the CLI's model cache (vite.ts). The worker reports the
-// bytes that arrive and the steps of its start to the page, which shows them in its splash
+// It does not download the weight file: the page does, from the first byte of its HTML (the inline
+// script that vite.ts writes), in parallel with the engine, and posts the bytes here when they are
+// here. The worker reports the steps of its start to the page, which shows them in its splash
 // (`NarratorProgress`), and writes the time of the load to the console.
-
-import weights from "virtual:aula-voice.avw?url";
 
 import {
   type AulaVoiceParts,
@@ -19,25 +17,12 @@ import {
 } from "@beff/aula-narration";
 import { aulaVoiceModel } from "@beff/aula-narration/tts";
 
-import { readWithProgress } from "./download.ts";
 import { type NarratorProgress, narratorEndpoint } from "./protocol.ts";
 
 // The port to the build worker, from the page: the requests come on it, and the answers and an
 // error that no code handles go on it.
 const endpoint = narratorEndpoint(self);
 const post = endpoint.post;
-
-/** The weight file. It comes from the site (the build checked its SHA-256) or from the server of
- * `aula web` (the CLI checked it), so the page checks no hash. */
-async function download(): Promise<Uint8Array> {
-  const response = await fetch(weights);
-  if (!response.ok) throw new Error(`${weights}: HTTP ${String(response.status)}`);
-  return readWithProgress(
-    response,
-    (received, total) => report({ kind: "download", received, total }),
-    () => performance.now(),
-  );
-}
 
 /** Tells the page how far the load is. */
 function report(progress: NarratorProgress): void {
@@ -46,8 +31,8 @@ function report(progress: NarratorProgress): void {
 }
 
 async function load(): Promise<AulaVoiceParts> {
+  const bytes = await endpoint.weights;
   const start = performance.now();
-  const bytes = await download();
   report({ kind: "start" });
   const model = await aulaVoiceModel(bytes);
   const parts = { model, phonemize: britishPhonemizer(new Set(KOKORO_VOCAB.keys())) };

@@ -8,7 +8,7 @@ While the page loads, a splash shows what it waits for (the engine, the list of 
 
 The list is numbered: 1., 2., 3. When a video ends, a **Next** button names the next video. Click it to watch that video: it does not start alone. A set of videos, such as a course, can have sections: each section has a heading above its videos. To change the order, ask the agent: the agent renames the folders of the videos.
 
-The narrator is aula-voice, a female British voice. Your browser speaks, in `aula web` and on the site. It downloads the narrator (34 MB) when the page opens. The narration is the same in both places.
+The narrator is aula-voice, a female British voice. Your browser speaks, in `aula web` and on the site. It starts to download the narrator (34 MB) as soon as the page opens, while the rest of the app loads. The narration is the same in both places.
 
 ## Ask for changes
 

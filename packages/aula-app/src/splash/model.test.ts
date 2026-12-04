@@ -19,7 +19,7 @@ test("before the script runs, only the app loads", () => {
     ["app", "loading", "Loading…"],
     ["engine", "waiting", "Waiting"],
     ["videos", "waiting", "Waiting"],
-    ["voice", "waiting", "Waiting for the engine"],
+    ["voice", "waiting", "Waiting"],
   ]);
   expect(status(START)).toBe("Loading aula…");
   expect(progress(START)).toBe(0);
@@ -53,6 +53,10 @@ test("the voice row shows the download in megabytes", () => {
   expect(rows(withVoice(started, "download"))[3]).toMatchObject({ mode: "loading", detail: "Downloading…" });
   expect(rows(withVoice(started, "download", 5_300_000, 33_228_000))[3]?.detail).toBe("Downloading… 5.3 of 33 MB");
   expect(rows(withVoice(started, "download", 12_000_000))[3]?.detail).toBe("Downloading… 12 MB");
+  expect(rows(withVoice(started, "downloaded", 33_228_000, 33_228_000))[3]).toMatchObject({
+    mode: "loading",
+    detail: "Downloaded",
+  });
   expect(rows(withVoice(started, "start"))[3]?.detail).toBe("Starting…");
   expect(rows(withVoice(started, "done"))[3]).toMatchObject({ mode: "done", detail: "Ready" });
   expect(megabytes(1_049_000)).toBe("1.0");

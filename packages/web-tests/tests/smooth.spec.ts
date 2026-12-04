@@ -42,7 +42,9 @@ test("no long task on the main thread while a video plays, and its drawings and 
     // are a fake. The page gives it a port to the build: the requests come on that port, and the
     // fake answers on it.
     class FakeNarrator extends EventTarget {
-      postMessage({ port }: { port: MessagePort }): void {
+      postMessage({ port }: { port?: MessagePort }): void {
+        // The page's second message is the weight file: the fake needs no model.
+        if (!port) return;
         port.addEventListener(
           "message",
           ({ data: { id, kind, words: given } }: MessageEvent<{ id: number; kind: string; words: string[] }>) => {

@@ -9,6 +9,7 @@ import { runApp, type Services } from "./app.ts";
 import type { BuildWorker } from "./build/client.ts";
 import { crashOf, ForeignError, placeStack } from "./crash.ts";
 import type { FilesModule } from "./capabilities.ts";
+import { readWithProgress } from "./narrator/download.ts";
 import { narratorWorker } from "./narrator/start.ts";
 import { webAudio } from "./webaudio.ts";
 
@@ -21,6 +22,16 @@ export interface Platform {
   addEventListener: Window["addEventListener"];
   location: { reload(): void };
   setTimeout(run: () => void, ms: number): number;
+  performance: { now(): number };
+  /** The request for aula-voice's weight file, which the inline script in the page's head started
+   * at the first byte of the HTML (`VOICE_SCRIPT`, src/splash/markup.ts, written by vite.ts). */
+  aulaVoice?: Promise<Response>;
+}
+
+declare global {
+  interface Window {
+    aulaVoice?: Promise<Response>;
+  }
 }
 
 /** The frames of an error of the page. The page runs no bundle of the workspace: the build
@@ -41,12 +52,21 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL): v
       new Promise((resolve) => {
         platform.setTimeout(resolve, 0);
       }),
+    // The weight file (33 MB) downloads from the first byte of the HTML, in parallel with esbuild
+    // and the engine: the page reads that request here and gives the bytes to the narrator worker.
+    weights: async (progress) => {
+      const request = platform.aulaVoice;
+      if (!request) throw new Error("the page has no request for aula-voice's weight file");
+      const response = await request;
+      if (!response.ok) throw new Error(`${response.url}: HTTP ${String(response.status)}`);
+      return readWithProgress(response, progress, () => platform.performance.now());
+    },
     // The worker starts once the build worker finishes its first project load (and `loadEngine`),
-    // so its 31 MB weight file and duplicate engine fetch do not starve the initial load, while
-    // still preloading before the viewer clicks play.
-    narrator: (progress) =>
+    // so its duplicate fetch of the engine does not compete with the engine's first load.
+    narrator: (weights, progress) =>
       narratorWorker(
         () => new Worker(new URL("./narrator/aula-voice-worker.ts", import.meta.url), { type: "module" }),
+        weights,
         progress,
       ),
     onError: (crash) => {

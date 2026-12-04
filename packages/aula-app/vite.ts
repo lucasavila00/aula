@@ -9,6 +9,7 @@ import { AULA_VOICE_WEIGHTS, SERVER_WEIGHTS_PATH } from "@beff/aula-narration";
 import tailwindcss from "@tailwindcss/vite";
 import type { Plugin, UserConfig } from "vite";
 
+import { voiceScript } from "./src/narrator/early.ts";
 import { SPLASH_MARKUP, SPLASH_SCRIPT, SPLASH_STYLE } from "./src/splash/markup.ts";
 
 const here = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
@@ -16,9 +17,6 @@ const here = (path: string): string => fileURLToPath(new URL(path, import.meta.u
 /** The name of the build's folder in `assets/` while Rollup writes the chunks. The
  * `aula-build-folder` plugin replaces it with the build's id. */
 const FOLDER = "aula-build-folder-id";
-
-/** The module id of aula-voice's weight file: the worker imports it with `?url`. */
-const WEIGHTS_ID = "virtual:aula-voice.avw";
 
 /** Where the page gets aula-voice's weight file:
  * - `server`: the page fetches it from the server that serves the page (`SERVER_WEIGHTS_PATH`:
@@ -29,30 +27,18 @@ const WEIGHTS_ID = "virtual:aula-voice.avw";
  * In both, the build has no copy of the file, so the CLI's npm package has none. */
 type Weights = "server" | "beside";
 
-/** The URL of the weight file for `weights`, as the worker's code. The worker is a chunk in
- * `assets/`, so the site's folder is the one above it. */
-const weightsUrl = (weights: Weights): string =>
-  weights === "server"
-    ? JSON.stringify(SERVER_WEIGHTS_PATH)
-    : `new URL(/* @vite-ignore */ ${JSON.stringify(`../${AULA_VOICE_WEIGHTS.path}`)}, import.meta.url).href`;
-
-/** aula-voice's weight file, for the worker (`import weights from "virtual:aula-voice.avw?url"`):
- * a module with its URL. */
-function aulaVoiceWeights(weights: Weights): Plugin {
-  const served = `\0${WEIGHTS_ID}`;
-  return {
-    name: "aula-voice-weights",
-    resolveId: (id) => (id === `${WEIGHTS_ID}?url` ? served : null),
-    load: (id) => (id === served ? `export default ${weightsUrl(weights)};` : null),
-  };
-}
+/** The URL of the weight file for `weights`, as the page's HTML names it: a path from the server's
+ * root, or from the page (and its `<base>`, which `aula site` writes). */
+const weightsUrl = (weights: Weights): string => (weights === "server" ? SERVER_WEIGHTS_PATH : AULA_VOICE_WEIGHTS.path);
 
 /** The loading splash (src/splash/): its style, its error script and its markup go into the
- * page's HTML, so it paints on the first response, before the script bundle. */
-function splash(): Plugin {
+ * page's HTML, so it paints on the first response, before the script bundle. With them goes the
+ * request for the weight file (src/narrator/early.ts), which starts in parallel with the bundle. */
+function splash(weights: Weights): Plugin {
   return {
     name: "aula-splash",
     transformIndexHtml: () => [
+      { tag: "script", children: voiceScript(weightsUrl(weights)), injectTo: "head-prepend" },
       { tag: "script", children: SPLASH_SCRIPT, injectTo: "head-prepend" },
       { tag: "style", children: SPLASH_STYLE, injectTo: "head-prepend" },
       { tag: "div", attrs: { id: "splash" }, children: SPLASH_MARKUP, injectTo: "body-prepend" },
@@ -114,8 +100,8 @@ export function appBuild(options: { root: string; outDir: string; base: string; 
   return {
     root: options.root,
     base: options.base,
-    plugins: [tailwindcss(), aulaVoiceWeights(options.weights), splash(), buildFolder()],
-    worker: { format: "es", plugins: () => [aulaVoiceWeights(options.weights)] },
+    plugins: [tailwindcss(), splash(options.weights), buildFolder()],
+    worker: { format: "es" },
     build: {
       outDir: options.outDir,
       emptyOutDir: true,

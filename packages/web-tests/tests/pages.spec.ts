@@ -165,7 +165,9 @@ test.beforeAll(async ({ browser }) => {
         if (this.port) this.port.postMessage(data, transfer);
         else this.early.push(data);
       }
-      postMessage({ port }: { port: MessagePort }): void {
+      postMessage({ port }: { port?: MessagePort }): void {
+        // The page's second message is the weight file: the fake needs no model.
+        if (!port) return;
         this.port = port;
         port.addEventListener("message", (event: MessageEvent<{ id: number; kind: string; words: string[] }>) => {
           if (event.data.kind === "time") this.time(event.data);
@@ -864,6 +866,46 @@ test("the sidebar renders from tree.json before WASM loads, narrator waits for l
     .toBe(1);
   expect(treeRequests.length).toBeGreaterThan(0);
   expect(new Set(treeRequests).size).toBe(treeRequests.length);
+  await other.close();
+});
+
+test("the voice download starts from the HTML, before the scripts and the engine, and happens once", async ({
+  browser,
+}) => {
+  const other = await browser.newPage();
+  await other.addInitScript(idleNarrators);
+  const weights: string[] = [];
+  other.on("request", (request) => {
+    if (new URL(request.url()).pathname.endsWith("/aula-voice.avw")) weights.push(request.url());
+  });
+  // Held: the entry script and the wasm files. Only the inline script of the HTML can ask.
+  const scripts = holding();
+  await other.route("**/assets/**/*.js", async (route) => {
+    await scripts.released;
+    await route.continue();
+  });
+  const wasm = holding();
+  await other.route("**/*.wasm", async (route) => {
+    await wasm.released;
+    await route.continue();
+  });
+  await other.goto("/", { waitUntil: "commit" });
+  await expect.poll(() => weights.length, { timeout: 30_000 }).toBe(1);
+  await expect(other.locator('#splash li[data-stage="app"]')).not.toHaveAttribute("data-mode", "done");
+  // The page's script reads the request in flight: the splash shows the download while the engine
+  // has not loaded.
+  scripts.release();
+  await expect(other.locator('#splash li[data-stage="engine"] .splash-detail')).toHaveText("Loading esbuild…");
+  await expect(other.locator('#splash li[data-stage="voice"] .splash-detail')).toHaveText(/^Downloaded$|^Downloading/, {
+    timeout: 60_000,
+  });
+  wasm.release();
+  await expect(other.locator('#splash li[data-stage="engine"] .splash-detail')).toHaveText("Ready", {
+    timeout: 60_000,
+  });
+  // The narrator worker starts now, and does not ask for the file again.
+  await expect(other.locator('#splash li[data-stage="voice"] .splash-detail')).toHaveText("Downloaded");
+  expect(weights).toHaveLength(1);
   await other.close();
 });
 
