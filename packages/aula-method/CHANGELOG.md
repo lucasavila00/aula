@@ -1,5 +1,16 @@
 # @beff/aula-method
 
+## 0.6.1
+
+### Patch Changes
+
+- 5d7bd89: `config` and `configs` are in aula's pronunciation lexicon, and the G2P reads the past tense of a dictionary word with a doubled consonant (`capped`, `planned`, `dropped`) or with `-ied` (`carried`, `applied`) from its stem. `aula check` no longer gives a "no dictionary has it" note for these words (issue #575).
+- f9e6622: Step 5 of `SKILL.md` and the animator brief name `node_modules/@beff/aula/dist/`, where `engine.d.ts` and `manim.d.ts` are in the published package, so an animator that opens the path directly finds them.
+- e6594c5: Real-clock `dt` updaters now read per-frame `ValueTracker` (and `ComplexValueTracker`) values during moves instead of only end-of-move values, and Lottie recording now opens and closes dynamic child spans replaced inside real-clock updaters (`become`) during moves. Documented the ambient real-clock stream pattern (pooled dots + animated `ValueTracker`s + fading/draining and removing when finished) in `docs/agents/chapters.md`, `SKILL.md`, and `RULES.md`.
+- Updated dependencies [5d7bd89]
+- Updated dependencies [e6594c5]
+  - @beff/aula@0.6.1
+
 ## 0.6.0
 
 ### Minor Changes
