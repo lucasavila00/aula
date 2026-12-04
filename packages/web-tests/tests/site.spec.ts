@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 
@@ -6,34 +6,56 @@ import { idleNarrators } from "../idle-narrator.ts";
 import { EXAMPLES_SITE, EXAMPLES_TITLE } from "../sites.ts";
 
 // A site that `aula site` made of examples/ (see sites.ts), served as static files, with the real
-// narrator: the weight file comes from the site, beside its page. The page opens the tree of
-// files that the command wrote, lists the projects with the order and the sections of the layout
-// (as `aula web examples` does: node.spec.ts), and plays one.
+// narrator: the weight file comes from the site, beside its page. The page opens the prebuilt
+// `bundle.json` that the command wrote (without loading `esbuild-wasm`), lists the projects with
+// the order and the sections of the layout (as `aula web examples` does: node.spec.ts), and plays one.
 
 /** The name of a video's button: its number, then its title. */
 const numbered = (name: string): RegExp => new RegExp(`^\\d+\\. ${name}$`);
 
 test.describe.configure({ mode: "serial" });
 
-test("the site has the title that the command was given, and a tree of files", async ({ page, request }) => {
+test("the site has the title that the command was given, and a prebuilt bundle.json without tree/", async ({
+  page,
+  request,
+}) => {
   expect(readFileSync(join(EXAMPLES_SITE, "index.html"), "utf8")).toContain(`<title>${EXAMPLES_TITLE}</title>`);
   // This test asks for no speech, and a page that closes while it downloads the weight file must
   // not leave a half download for the next test.
   await page.addInitScript(idleNarrators);
   await page.goto("/");
   await expect(page).toHaveTitle(EXAMPLES_TITLE);
-  const tree: { name: string; files: string[]; videos?: { name: string; title: string; section?: string }[] } = await (
-    await request.get("/tree.json")
-  ).json();
-  expect(tree.name).toBe("examples");
-  expect(tree.files).toContain("playlist/01-start-here/index.ts");
-  expect(tree.files).toContain("node_modules/example-kit/package.json");
-  expect(tree.videos).toContainEqual({ name: "start-here", title: "Start Here", section: "Playlist" });
-  expect(tree.videos).toContainEqual({ name: "next-steps", title: "Next Steps", section: "Playlist" });
-  expect((await request.get("/tree/playlist/01-start-here/index.ts")).status()).toBe(200);
+  const bundle: {
+    name: string;
+    projects: { name: string; module: string; section?: string }[];
+    code: string;
+    map: string;
+    videos?: { name: string; title: string; section?: string }[];
+    media?: string[];
+  } = await (await request.get("/bundle.json")).json();
+  expect(bundle.name).toBe("examples");
+  expect(bundle.projects).toContainEqual({
+    name: "start-here",
+    module: "playlist/01-start-here/index.ts",
+    section: "Playlist",
+  });
+  expect(bundle.code.length).toBeGreaterThan(0);
+  expect(bundle.map.length).toBeGreaterThan(0);
+  expect(bundle.videos).toContainEqual({ name: "start-here", title: "Start Here", section: "Playlist" });
+  expect(bundle.videos).toContainEqual({ name: "next-steps", title: "Next Steps", section: "Playlist" });
+  expect(bundle.media).toContain("embed-clip/clips/demo.mp4");
+  expect((await request.get("/media/embed-clip/clips/demo.mp4")).status()).toBe(200);
+  expect(existsSync(join(EXAMPLES_SITE, "tree.json"))).toBe(false);
+  expect(existsSync(join(EXAMPLES_SITE, "tree"))).toBe(false);
 });
 
-test("the page lists the videos in the order and the sections of the layout, and plays one", async ({ page }) => {
+test("the page lists the videos in the order and the sections of the layout, plays one, and never loads esbuild", async ({
+  page,
+}) => {
+  const requests: string[] = [];
+  page.on("request", (request) => {
+    requests.push(new URL(request.url()).pathname);
+  });
   await page.goto("/");
   const section = page.getByRole("list", { name: "Playlist" });
   await expect(page.getByRole("heading", { name: "Playlist" })).toBeVisible();
@@ -50,4 +72,6 @@ test("the page lists the videos in the order and the sections of the layout, and
   await expect(next).toBeVisible();
   await next.click();
   await expect(page.locator("nav ol button.on")).toHaveText(numbered("Next Steps"));
+  expect(requests.filter((p) => /esbuild/i.test(p))).toEqual([]);
+  expect(requests.filter((p) => p.endsWith(".ts"))).toEqual([]);
 });

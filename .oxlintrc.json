@@ -127,7 +127,6 @@
           "packages/aula-cli-src/src/locks.ts",
           "packages/aula-cli-src/src/render-child.ts",
           "packages/aula-cli-src/src/web/server.ts",
-          "packages/aula-web-pages/src/main.ts",
           "packages/aula/src/user-code.ts"
         ]
       }

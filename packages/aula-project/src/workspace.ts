@@ -16,9 +16,18 @@ import {
   narrationScript,
   type ScriptCue,
 } from "@beff/aula/text";
-import { bundle, type Bundle, type Esbuild, type ImportMap, projectModules, type Tree } from "@beff/aula-bundle";
+import {
+  type Bundle,
+  type Bundler,
+  bundleWorkspace,
+  type ImportMap,
+  linkBundle,
+  LIST_MODULE,
+  type Tree,
+  type WorkspaceBundle,
+} from "@beff/aula-bundle";
 
-/** The files of a workspace: a tree, and its name (the opened folder or zip). */
+/** The files of a workspace: a tree, and its name (the opened zip or folder). */
 export interface WorkspaceFiles extends Tree {
   name(): Promise<string>;
 }
@@ -26,7 +35,7 @@ export interface WorkspaceFiles extends Tree {
 /** Loads a bundle as a module: its exports, and the URL its stack frames carry (the caller maps
  * them back through the bundle's source map). */
 export interface ModulesLike {
-  load(bundle: Bundle): Promise<{ url: string; exports: unknown }>;
+  load(bundle: Pick<Bundle, "code" | "map">): Promise<{ url: string; exports: unknown }>;
 }
 
 /** One project of the workspace, as the engine runs it. */
@@ -90,61 +99,61 @@ export const workspaceHost = (frames: Host["frames"], media?: Host["media"]): Ho
 const propertyOf = (value: unknown, key: string): unknown =>
   typeof value === "object" && value !== null ? Reflect.get(value, key) : undefined;
 
-/** The module that the page writes: it imports every project module and lists the projects. */
-const LIST = "aula-projects.ts";
+/** Loads the projects of an already-built `WorkspaceBundle` without touching any bundler. Links
+ * the canonical external specifiers to `player`, imports the module through `modules`, and runs
+ * the projects on the engine. `engineLoaded` is called once the engine WebAssembly is ready. */
+export async function loadBuiltProjects(
+  bundled: WorkspaceBundle,
+  host: Host,
+  modules: ModulesLike,
+  player: ImportMap,
+  engineLoaded?: () => void,
+): Promise<Either<Diagnostic[], LocalProject[]>> {
+  await loadEngine();
+  engineLoaded?.();
+  const code = linkBundle(bundled.code, player);
+  const loaded = await importUserModule(() => modules.load({ code, map: bundled.map }));
+  if (loaded._tag === "Left") return { _tag: "Left", left: [diagnosticOf(loaded.left, LIST_MODULE, host)] };
+  const exported = propertyOf(loaded.right.exports, "default");
+  if (!Array.isArray(exported)) throw new Error(`${LIST_MODULE} has no list of projects`);
+  const out = exported.map((definition: unknown, i) => {
+    const project = bundled.projects[i];
+    if (!Engine.isProjectDefinition(definition)) {
+      throw new Error(
+        `the default export of ${project?.module ?? ""} is not made by defineProject: write \`export default defineProject({ title, theme, chapters: [ … ] })\``,
+      );
+    }
+    return localProject(
+      project?.name ?? "",
+      folderOfModule(project?.module ?? "index.ts"),
+      project?.section,
+      definition,
+      host,
+    );
+  });
+  return { _tag: "Right", right: out };
+}
 
-/** The projects in `files`, in the order of the playlist, run with `esbuild` and named by `host`
- * (the bundles' frames mapped back to the workspace's files): the folder's own project, or the
- * project of each subfolder and section. `player` maps the packages that the page provides (`@beff/aula`
- * and `@beff/aula-method`) to the URLs of their modules. A Left has the diagnostics of the
- * workspace's code (a bundle or a module error, or two projects with one name), at its line; the build shows them. It loads
- * the engine first: the projects' code calls it. `engineLoaded` is called when the engine is
- * loaded, before the projects run (the web app's splash shows it). */
+/** Bundles `files` with `bundler` into a `WorkspaceBundle` and loads its projects on the engine,
+ * running `loadEngine` in parallel with bundling. `engineLoaded` is called when the engine is
+ * loaded, before the projects run. */
 export async function loadProjects(
   files: WorkspaceFiles,
   host: Host,
   modules: ModulesLike,
-  esbuild: Esbuild,
+  bundler: Bundler,
   player: ImportMap,
   engineLoaded?: () => void,
 ): Promise<Either<Diagnostic[], LocalProject[]>> {
   const root = await files.name();
-  const listed = await projectModules(files, root);
-  if (listed._tag === "Left") return listed;
-  const found = listed.right.map((project) => project.module);
-  if (found.length === 0) {
-    throw new Error("no project here: open a folder that has index.ts, or whose subfolders have index.ts");
-  }
-  // One bundle for all the projects, so they share one copy of each kit.
-  const list = [
-    ...found.map((module, i) => `import p${String(i)} from ${JSON.stringify(`./${module}`)};`),
-    `export default [${found.map((_, i) => `p${String(i)}`).join(", ")}];`,
-  ].join("\n");
-  const tree = {
-    read: (path: string) => (path === LIST ? Promise.resolve(list) : files.read(path)),
-    list: (folder: string) => files.list(folder),
-  };
   const [bundled] = await Promise.all([
-    bundle(esbuild, tree, LIST, player),
+    bundleWorkspace(bundler, files, root),
     loadEngine().then(() => {
       engineLoaded?.();
     }),
   ]);
   if (bundled._tag === "Left") return bundled;
-  const loaded = await importUserModule(() => modules.load(bundled.right));
-  if (loaded._tag === "Left") return { _tag: "Left", left: [diagnosticOf(loaded.left, LIST, host)] };
-  const exported = propertyOf(loaded.right.exports, "default");
-  if (!Array.isArray(exported)) throw new Error(`${LIST} has no list of projects`);
-  const out = exported.map((definition: unknown, i) => {
-    if (!Engine.isProjectDefinition(definition)) {
-      throw new Error(
-        `the default export of ${found[i] ?? ""} is not made by defineProject: write \`export default defineProject({ title, theme, chapters: [ … ] })\``,
-      );
-    }
-    const { name, section, module } = listed.right[i] ?? { name: "", module: "index.ts" };
-    return localProject(name, folderOfModule(module), section, definition, host);
-  });
-  return { _tag: "Right", right: out };
+  return loadBuiltProjects(bundled.right.bundle, host, modules, player);
 }
 
 /** The folder of a project module (a path from the root of the workspace): "" for `index.ts`. */

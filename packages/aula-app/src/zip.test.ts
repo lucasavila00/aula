@@ -13,12 +13,13 @@ test("a zip's files: their text, the subfolders of a folder, and null for a miss
     }),
     "demo",
   );
+  expect(await files.bundle()).toBeNull();
   expect({
-    entry: await files.read("index.ts"),
-    missing: await files.read("other.ts"),
-    root: await files.list(""),
-    modules: await files.list("node_modules"),
-    none: await files.list("pictures/a"),
+    entry: await files.source?.read("index.ts"),
+    missing: await files.source?.read("other.ts"),
+    root: await files.source?.list(""),
+    modules: await files.source?.list("node_modules"),
+    none: await files.source?.list("pictures/a"),
   }).toMatchInlineSnapshot(`
     {
       "entry": "export default 1;",

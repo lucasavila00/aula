@@ -25,6 +25,8 @@ const [first] = EXAMPLES;
 if (!first) throw new Error("no example project");
 const { title } = first;
 let page: Page;
+/** All request pathnames issued by `page` across cold load, playback, and live edits. */
+const requestedPaths: string[] = [];
 
 /** The requests of the weight file of `page`. */
 let weightRequests = 0;
@@ -83,6 +85,9 @@ const spoken = async (): Promise<string[]> =>
 
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
+  page.on("request", (request) => {
+    requestedPaths.push(new URL(request.url()).pathname);
+  });
   await page.addInitScript(recordSpeech);
   await page.route(`**${SERVER_WEIGHTS_PATH}`, async (route: Route) => {
     weightRequests++;
@@ -163,12 +168,19 @@ test("the server serves the weight file of the model cache, and has no narration
   }
 });
 
-test("the folder's files: only inside it, no hidden files", async ({ request }) => {
-  expect((await request.get("/files/package.json")).status()).toBe(200);
+test("the server sends a prebuilt /bundle.json and safe /files media, with no raw folder routes", async ({
+  request,
+}) => {
+  const bundle: { _tag: string; right?: { projects: { name: string }[]; code: string } } = await (
+    await request.get("/bundle.json")
+  ).json();
+  expect(bundle._tag).toBe("Right");
+  expect(bundle.right?.projects.map((p) => p.name)).toContain("two-columns");
+  expect((await request.get("/files/embed-clip/clips/demo.mp4")).status()).toBe(200);
   expect((await request.get("/files/.git/config")).status()).toBe(404);
   expect((await request.get("/files/..%2Fsecret")).status()).toBe(404);
-  const listing: string[] = await (await request.get("/folders")).json();
-  expect(listing).toContain("two-columns");
+  expect((await request.get("/folders")).status()).toBe(404);
+  expect((await request.get("/name")).status()).toBe(404);
 });
 
 test("one click plays; a seek into an unbuilt chapter builds and plays it", async () => {
@@ -341,4 +353,11 @@ test("index.html has the loading splash: it paints before the page's script", as
   expect(html).toContain('id="splash"');
   // The splash is in the HTML and its style is inline: neither waits for a file.
   expect(html).toMatch(/<style>[^<]*#splash\{/);
+});
+
+test("cold load, playback, and live edits never fetch esbuild or raw .ts sources", () => {
+  expect(requestedPaths).toContain("/bundle.json");
+  expect(requestedPaths.filter((p) => /esbuild/i.test(p))).toEqual([]);
+  expect(requestedPaths.filter((p) => p.endsWith(".ts"))).toEqual([]);
+  expect(requestedPaths.filter((p) => p === "/name" || p.startsWith("/folders"))).toEqual([]);
 });

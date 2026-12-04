@@ -23,8 +23,5 @@
     "lottie-web": "^5.13.0",
     "tailwindcss": "^4.3.5",
     "vite": "^8.4.0"
-  },
-  "devDependencies": {
-    "@types/wicg-file-system-access": "^2023.10.7"
   }
 }

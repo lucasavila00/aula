@@ -121,7 +121,7 @@ A project imports only the files of its own folder and packages. When a project 
 
 `@beff/aula` and `@beff/aula-method` are not in the zip: the web app provides them. A zip uses the engine of the web app that opens it. When the API of `@beff/aula` changes, an old zip can stop working. Its source is in the zip, so you can fix it.
 
-To edit a zip that you get, unzip it and open the folder: `aula web <folder>`, or the folder button of the Pages site.
+To edit a zip that you get, unzip it and open the folder with `aula web <folder>`.
 
 `bundle` prints the path of the zip, the file count and the size.
 
@@ -136,9 +136,9 @@ pnpm aula site videos site-out --title "My videos" --base /my-videos/
 
 The first folder has the projects: its `index.ts`, or the `index.ts` of each subfolder and of each section. The order, the titles and the sections are those of [`aula web`](./web.md#the-order-of-the-videos). `site` writes these files into the second folder:
 
-- The playlist folder as plain files, with `node_modules/<name>/` for each package that its projects import, as [`bundle`](#bundle) finds them. Hidden files and `node_modules` of the folder stay out. There are no zips.
-- The web app, set to open that folder at start, and the narrator's weight file (from the model cache; the first run downloads it).
-- `tree.json`, the list of the files, because a static host cannot list a folder. Refer to [Web app](./web.md#a-site-of-a-playlist-folder).
+- `bundle.json`: the prebuilt workspace bundle (`WorkspaceBundle`), precomputed `videos` list, and copied `media` paths. No raw `.ts` source tree or `tree.json` is written. Refer to [Web app](./web.md#a-site-of-a-playlist-folder).
+- `media/`: static media files (video/audio clips and images) referenced by the projects.
+- The web app, set to open `bundle.json` at start without loading `esbuild-wasm`, and the narrator's weight file (from the model cache; the first run downloads it).
 
 Options: `--title <text>` is the title of the page (default: the name of the playlist folder). `--base <path>` is the path that the site has on its host, such as `/my-videos/`: it must start and end with `/`. With no `--base`, every URL of the site is relative to the page, so the site works in any folder of a host. The output folder must be outside the playlist folder. Files of an older run in it (the site's own files) are replaced.
 

@@ -73,10 +73,12 @@ export function buildClient(
 
   const answer = async (tree: number, question: FilesQuestion): Promise<FilesAnswer> => {
     const now = snapshot(tree);
-    if (question.kind === "name") return { kind: "name", name: now ? await now.name() : null };
+    if (question.kind === "bundle") return { kind: "bundle", result: now ? await now.bundle() : null };
     if (question.kind === "bytes") return { kind: "bytes", bytes: now ? await now.bytes(question.path) : null };
-    if (question.kind === "read") return { kind: "read", text: now ? await now.read(question.path) : null };
-    return { kind: "list", names: now ? await now.list(question.folder) : [] };
+    const source = now?.source;
+    if (question.kind === "name") return { kind: "name", name: source ? await source.name() : null };
+    if (question.kind === "read") return { kind: "read", text: source ? await source.read(question.path) : null };
+    return { kind: "list", names: source ? await source.list(question.folder) : [] };
   };
 
   /** Takes a state of the build: it parses the Lottie of each new drawing, a part in each task

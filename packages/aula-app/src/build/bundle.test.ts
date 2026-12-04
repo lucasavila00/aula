@@ -1,7 +1,16 @@
 import * as esbuild from "esbuild-wasm";
 import { describe, expect, test } from "vitest";
 
-import { type Bundle, bundle, projectModules, resolvePackage, type Tree } from "@beff/aula-bundle";
+import {
+  type Bundle,
+  bundle,
+  bundleWorkspace,
+  linkBundle,
+  projectModules,
+  PROVIDED_IMPORTS,
+  resolvePackage,
+  type Tree,
+} from "@beff/aula-bundle";
 import { original, registerSourceMap } from "./frames.ts";
 
 /** A checkout in memory. */
@@ -220,5 +229,38 @@ describe("projectModules", () => {
     const importer = "02-basics/01-rows/index.ts";
     expect(await resolvePackage(t, "example-kit", importer)).toBe("packages/kit/index.ts");
     expect(await resolvePackage(t, "lib", importer)).toBe("node_modules/lib/lib.js");
+  });
+});
+
+describe("bundleWorkspace & linkBundle", () => {
+  test("produces a canonical WorkspaceBundle with placeholder externals and links to concrete URLs without touching user strings", async () => {
+    const t = tree(
+      {
+        "01-demo/index.ts": [
+          `import { defineProject } from "@beff/aula";`,
+          `const note = 'example: import { defineProject } from "@beff/aula"';`,
+          `export default defineProject({ title: note, chapters: [] });`,
+        ].join("\n"),
+      },
+      { "": ["01-demo"] },
+    );
+    const out = await bundleWorkspace(esbuild, t, "course");
+    expect(out._tag).toBe("Right");
+    if (out._tag !== "Right") return;
+    expect(out.right.bundle.name).toBe("course");
+    expect(out.right.bundle.projects).toEqual([{ name: "demo", module: "01-demo/index.ts" }]);
+    expect(out.right.bundle.code).toContain(JSON.stringify(PROVIDED_IMPORTS["@beff/aula"]));
+    expect(out.right.inputs).toContain("01-demo/index.ts");
+
+    const linked = linkBundle(out.right.bundle.code, {
+      "@beff/aula": "https://pages.test/assets/1234abcd/aula.js",
+      "@beff/aula-method": "https://pages.test/assets/1234abcd/aula-method.js",
+    });
+    expect(linked).toContain(`from "https://pages.test/assets/1234abcd/aula.js"`);
+    expect(linked).not.toContain(JSON.stringify(PROVIDED_IMPORTS["@beff/aula"]));
+    // User string literal mentioning "@beff/aula" stays untouched.
+    expect(linked).toContain('import { defineProject } from "@beff/aula"');
+    // Line count is unchanged, preserving source-map line alignment.
+    expect(linked.split("\n").length).toBe(out.right.bundle.code.split("\n").length);
   });
 });

@@ -50,8 +50,8 @@ export function pathsTree(paths: Iterable<string>, read: Tree["read"]): Tree {
   };
 }
 
-/** The part of esbuild this module uses. */
-export interface Esbuild {
+/** Host-provided bundler capability (esbuild in Node, or lazy-loaded esbuild-wasm in the browser). */
+export interface Bundler {
   build(options: BuildOptions & { write: false }): Promise<BuildResult<BuildOptions & { write: false }>>;
 }
 
@@ -65,6 +65,49 @@ export interface Bundle {
 
 /** Bare specifiers and the URLs of their modules. */
 export type ImportMap = Readonly<Record<string, string>>;
+
+/** The packages that the player provides: external in every bundle. */
+export const PROVIDED: readonly string[] = ["@beff/aula", "@beff/aula-method"];
+
+/** Canonical external specifiers written into a `WorkspaceBundle` for the player-provided packages.
+ * `linkBundle` rewrites them to the host's concrete module URLs at load time. */
+export const PROVIDED_IMPORTS: ImportMap = Object.fromEntries(PROVIDED.map((name) => [name, `aula-provide:${name}`]));
+
+/** The synthetic entry module that imports every project in a workspace and exports them in
+ * playlist order. */
+export const LIST_MODULE = "aula-projects.ts";
+
+/** Rewrites the canonical placeholder specifiers in a prebuilt bundle to `player`'s concrete
+ * module URLs (e.g. `assets/<id>/aula.js` in the browser, or `@beff/aula` in Node). Neither string
+ * contains newlines, so line numbers in the source map stay aligned. */
+export function linkBundle(code: string, player: ImportMap): string {
+  let out = code;
+  for (const [pkg, placeholder] of Object.entries(PROVIDED_IMPORTS)) {
+    const target = player[pkg];
+    if (target !== undefined) out = out.replaceAll(JSON.stringify(placeholder), JSON.stringify(target));
+  }
+  return out;
+}
+
+/** The single canonical prebuilt bundle of a workspace, consumed identically by the browser from
+ * `aula web`, `aula site`, and lazy-bundled project `.zip` files. */
+export interface WorkspaceBundle {
+  /** The workspace folder or zip name. */
+  name: string;
+  /** The projects of the workspace, in playlist order. */
+  projects: ProjectModule[];
+  /** Bundled ESM module for `LIST_MODULE`, with canonical `PROVIDED_IMPORTS` externals. */
+  code: string;
+  /** Source map JSON whose source names start with `SOURCE_PREFIX`. */
+  map: string;
+}
+
+/** The output of `bundleWorkspace`: the canonical `WorkspaceBundle` and the workspace-relative
+ * input file paths esbuild read (used by `aula web` to watch edited files and kits). */
+export interface BundledWorkspace {
+  bundle: WorkspaceBundle;
+  inputs: string[];
+}
 
 export const SOURCE_PREFIX = "tree:";
 
@@ -151,14 +194,14 @@ const diagnostic = ({ text, location: at }: EsbuildMessage): Diagnostic => ({
 /** Bundles the module `entry` (a path from the root) of `tree`; a Left has esbuild's messages (an
  * error of the user's code) as diagnostics. */
 export async function bundle(
-  esbuild: Esbuild,
+  bundler: Bundler,
   tree: Tree,
   entry: string,
   imports: ImportMap,
 ): Promise<Either<Diagnostic[], Bundle>> {
   let result: BuildResult<BuildOptions & { write: false }>;
   try {
-    result = await esbuild.build({
+    result = await bundler.build({
       entryPoints: [entry],
       bundle: true,
       write: false,
@@ -367,4 +410,37 @@ export async function projectModules(tree: Tree, root: string): Promise<Either<D
     });
   });
   return errors.length > 0 ? { _tag: "Left", left: errors } : { _tag: "Right", right: found };
+}
+
+/** Bundles every project of `tree` (rooted at `root`) into one canonical `WorkspaceBundle` using
+ * the host-provided `bundler`. Used by `aula site`, `aula web`, and (for `.zip` files) the browser.
+ * Throws when the tree has no project (`index.ts`). */
+export async function bundleWorkspace(
+  bundler: Bundler,
+  tree: Tree,
+  root: string,
+): Promise<Either<Diagnostic[], BundledWorkspace>> {
+  const listed = await projectModules(tree, root);
+  if (listed._tag === "Left") return listed;
+  const projects = listed.right;
+  if (projects.length === 0) {
+    throw new Error("no project here: open a folder that has index.ts, or whose subfolders have index.ts");
+  }
+  const list = [
+    ...projects.map((project, i) => `import p${String(i)} from ${JSON.stringify(`./${project.module}`)};`),
+    `export default [${projects.map((_, i) => `p${String(i)}`).join(", ")}];`,
+  ].join("\n");
+  const virtual: Tree = {
+    read: (path) => (path === LIST_MODULE ? Promise.resolve(list) : tree.read(path)),
+    list: (folder) => tree.list(folder),
+  };
+  const bundled = await bundle(bundler, virtual, LIST_MODULE, PROVIDED_IMPORTS);
+  if (bundled._tag === "Left") return bundled;
+  return {
+    _tag: "Right",
+    right: {
+      bundle: { name: root, projects, code: bundled.right.code, map: bundled.right.map },
+      inputs: bundled.right.inputs,
+    },
+  };
 }

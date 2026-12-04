@@ -13,11 +13,10 @@ import { unzipSync, zipSync } from "fflate";
 
 import type { Either } from "@beff/aula/errors";
 import type { Diagnostic } from "@beff/aula/text";
-import { bundle, type Esbuild, type ImportMap, pathsTree, type Tree } from "./index.ts";
+import { bundle, type Bundler, type ImportMap, pathsTree, PROVIDED, type Tree } from "./index.ts";
 import { Parsers } from "./parsers.ts";
 
-/** The packages that the player provides: external in every bundle, so not in a zip. */
-export const PROVIDED: readonly string[] = ["@beff/aula", "@beff/aula-method"];
+export { PROVIDED };
 
 /** The folder and the name of the package (not installed: a workspace package) that holds `file`.
  * A file in no package throws: a project uses only its own folder and packages. */
@@ -46,12 +45,12 @@ const installedPackage = (file: string): string | null =>
  * path in the zip, and the path in the tree that it is read from. The files of the project folder
  * itself are not in it. A Left has esbuild's messages (an error of the user's code). */
 export async function packageFiles(
-  esbuild: Esbuild,
+  bundler: Bundler,
   tree: Tree,
   folder: string,
 ): Promise<Either<Diagnostic[], Map<string, string>>> {
   const imports: ImportMap = Object.fromEntries(PROVIDED.map((name) => [name, name]));
-  const bundled = await bundle(esbuild, tree, `${folder}/index.ts`, imports);
+  const bundled = await bundle(bundler, tree, `${folder}/index.ts`, imports);
   if (bundled._tag === "Left") return bundled;
   const files = new Map<string, string>();
   for (const file of bundled.right.inputs) {

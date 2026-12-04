@@ -3,9 +3,9 @@
 // follow from it. A state only moves forward: a message that comes late, or a second load of the
 // projects after an edit, never takes a stage back.
 
-/** The stages of the engine row, in order. `esbuild`: the bundler's WebAssembly loads; `engine`:
- * the engine's WebAssembly loads; `project`: the project's code is bundled and run. */
-const ENGINE_PHASES = ["esbuild", "engine", "project", "done"] as const;
+/** The stages of the engine row, in order. `engine`: the engine's WebAssembly loads; `project`:
+ * the project's code runs. */
+const ENGINE_PHASES = ["engine", "project", "done"] as const;
 export type EnginePhase = (typeof ENGINE_PHASES)[number];
 
 /** The stages of the voice row, in order. `waiting`: the page's script has not started the load;
@@ -30,7 +30,7 @@ export interface SplashState {
 
 export const START: SplashState = {
   app: false,
-  engine: "esbuild",
+  engine: "engine",
   videos: null,
   voice: "waiting",
   received: 0,
@@ -63,7 +63,6 @@ const voiceDetail = (state: SplashState): string => {
 };
 
 const engineDetail: Record<EnginePhase, string> = {
-  esbuild: "Loading esbuild…",
   engine: "Loading the engine…",
   project: "Loading the project…",
   done: "Ready",
@@ -112,10 +111,10 @@ export function status(state: SplashState): string {
 }
 
 /** The weight of each load in the bar. The downloads are most of the wait: the voice's weight
- * file, the engine and esbuild. */
+ * file and the engine. */
 const WEIGHTS = { app: 0.05, engine: 0.4, videos: 0.05, voice: 0.5 } as const;
 
-const ENGINE_SHARE: Record<EnginePhase, number> = { esbuild: 0, engine: 0.3, project: 0.8, done: 1 };
+const ENGINE_SHARE: Record<EnginePhase, number> = { engine: 0, project: 0.8, done: 1 };
 
 /** The bar's fill, from 0 to 1. */
 export function progress(state: SplashState): number {

@@ -27,9 +27,8 @@ test("before the script runs, only the app loads", () => {
 
 const detail = (state: SplashState): string | undefined => rows(state)[1]?.detail;
 
-test("the engine row goes through esbuild, the engine and the project", () => {
-  expect(detail(started)).toBe("Loading esbuild…");
-  expect(detail(withEngine(started, "engine"))).toBe("Loading the engine…");
+test("the engine row goes through the engine and the project", () => {
+  expect(detail(started)).toBe("Loading the engine…");
   expect(detail(withEngine(started, "project"))).toBe("Loading the project…");
   const done = withEngine(started, "done");
   expect(rows(done)[1]).toMatchObject({ mode: "done", detail: "Ready" });
@@ -37,7 +36,7 @@ test("the engine row goes through esbuild, the engine and the project", () => {
 
 test("a stage never goes back", () => {
   const far = withEngine(started, "project");
-  expect(withEngine(far, "esbuild").engine).toBe("project");
+  expect(withEngine(far, "engine").engine).toBe("project");
   const voice = withVoice(started, "start");
   expect(withVoice(voice, "download", 5, 10)).toBe(voice);
   expect(withVoice(withVoice(started, "download", 8, 10), "download", 3, 10).received).toBe(8);
