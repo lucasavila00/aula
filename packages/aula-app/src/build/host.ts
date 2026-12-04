@@ -105,15 +105,22 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       env.player,
     );
     if (loaded._tag === "Left") return loaded;
-    // Each pass reads the scripts: the paths that the `embed` rows asked for are read, and the
-    // next pass finds them. A path that was read is not asked for again.
-    for (;;) {
-      wanted.clear();
-      for (const project of loaded.right) project.script();
-      const missing = [...wanted].filter((path) => !clips.has(path));
-      if (missing.length === 0) return loaded;
-      await Promise.all(missing.map(async (path) => clips.set(path, await files.bytes(path))));
-    }
+    // A project reads its clips when it is built, not when the workspace is listed: each pass
+    // reads the script, the paths that the `embed` rows asked for are read, and the next pass
+    // finds them. A path that was read is not asked for again.
+    const right = loaded.right.map((project) => ({
+      ...project,
+      ready: async (): Promise<void> => {
+        for (;;) {
+          wanted.clear();
+          project.script();
+          const missing = [...wanted].filter((path) => !clips.has(path));
+          if (missing.length === 0) return;
+          await Promise.all(missing.map(async (path) => clips.set(path, await files.bytes(path))));
+        }
+      },
+    }));
+    return { _tag: "Right", right };
   };
   // The port to the narrator worker: the page gives it when it opens.
   const narrator = Promise.withResolvers<MessagePort>();

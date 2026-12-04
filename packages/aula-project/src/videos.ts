@@ -315,6 +315,7 @@ export function localVideos(capabilities: BuildCapabilities): {
     if (projects._tag === "Left") return projects;
     const project = projects.right.find((p) => p.name === build.name);
     if (!project) throw new Error(`the workspace has no project ${build.name}`);
+    await project.ready?.();
     const read = project.script();
     if (read._tag === "Left") return read;
     const { script } = read.right;

@@ -41,6 +41,9 @@ export interface LocalProject {
   chapters: number;
   /** The title of each chapter: the project title (the title card), then each heading. */
   titles: string[];
+  /** Reads the files that the engine cannot read at once (the clips of the `embed` rows, in the
+   * web build), before `script` and `render`. A host with synchronous files has none. */
+  ready?(): Promise<void>;
   /** The narration script of the engine, from the chapters' texts; a Left has the
    * diagnostics. */
   script(): Either<Diagnostic[], { script: ScriptCue[][] }>;
