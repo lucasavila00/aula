@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import { pathsTree, projectModules } from "@beff/aula-bundle";
+import { projectModules, PROVIDED_IMPORTS, type WorkspaceBundle } from "@beff/aula-bundle";
 import type { Video } from "@beff/aula-project";
 import type { FsCapability, LogCapability, WeightsCapability } from "./capabilities.ts";
 import { diskTree } from "./project-zip.ts";
@@ -35,24 +35,13 @@ async function write(root: string, files: Record<string, string>): Promise<void>
   }
 }
 
-interface TreeJson {
-  name: string;
-  files: string[];
+interface SiteBundleJson extends WorkspaceBundle {
   videos: Video[];
+  media: string[];
 }
 
-async function treeJson(out: string): Promise<TreeJson> {
-  return JSON.parse(await fs.readFile(path.join(out, "tree.json"), "utf8"));
-}
-
-/** The projects that the page finds in the site's tree: `projectModules` over the paths of
- * `tree.json`, as the page does, reading the files from `out/tree`. */
-async function pageProjects(out: string): Promise<unknown> {
-  const { name, files } = await treeJson(out);
-  const tree = pathsTree(files, async (file) =>
-    files.includes(file) ? fs.readFile(path.join(out, "tree", file), "utf8") : null,
-  );
-  return projectModules(tree, name);
+async function bundleJson(out: string): Promise<SiteBundleJson> {
+  return JSON.parse(await fs.readFile(path.join(out, "bundle.json"), "utf8"));
 }
 
 /** A project module that imports `lib` and puts `twice(1)` in its title. */
@@ -64,25 +53,21 @@ const emptyProject = (title: string): string =>
 
 const site0 = { folder: PLAYLIST, title: "Playlist videos", base: null };
 
-test("the site of examples/playlist: the page, the tree with its packages, the same projects as `aula web`", async () => {
+test("the site of examples/playlist: prebuilt bundle.json, no tree/ or tree.json, same projects as `aula web`", async () => {
   const out = await temp();
   const lines: string[] = [];
   expect(await site(capabilities(lines), { ...site0, out })).toBe(true);
-  const { name, files, videos } = await treeJson(out);
+  const { name, projects, code, map, videos, media } = await bundleJson(out);
   expect(name).toBe("playlist");
   expect(videos).toEqual([
     { name: "start-here", title: "Start Here" },
     { name: "next-steps", title: "Next Steps" },
   ]);
-  expect(files.filter((file) => !file.startsWith("node_modules/"))).toEqual([
-    "01-start-here/a-dot-appears.ts",
-    "01-start-here/index.ts",
-    "02-next-steps/a-dot-moves.ts",
-    "02-next-steps/index.ts",
-  ]);
-  expect(files).toContain("node_modules/example-kit/package.json");
-  expect(files).toEqual(files.toSorted());
-  for (const file of files) expect(existsSync(path.join(out, "tree", file))).toBe(true);
+  expect(code).toContain(JSON.stringify(PROVIDED_IMPORTS["@beff/aula"]));
+  expect(map).toContain('"tree:01-start-here/index.ts"');
+  expect(media).toEqual([]);
+  expect(existsSync(path.join(out, "tree"))).toBe(false);
+  expect(existsSync(path.join(out, "tree.json"))).toBe(false);
   expect(await fs.readFile(path.join(out, "aula-voice.avw"))).toEqual(Buffer.from(WEIGHTS));
   expect(await fs.readFile(path.join(out, "index.html"), "utf8")).toContain("<title>Playlist videos</title>");
   expect(existsSync(path.join(out, "assets"))).toBe(true);
@@ -98,11 +83,11 @@ test("the site of examples/playlist: the page, the tree with its packages, the s
       { module: "02-next-steps/index.ts", name: "next-steps" },
     ],
   });
-  expect(await pageProjects(out)).toEqual(web);
+  expect(projects).toEqual(web._tag === "Right" ? web.right : []);
   await fs.rm(out, { recursive: true });
 });
 
-test("sections and order come from the layout; a package is shared, and a project with its own version of it keeps it", async () => {
+test("sections, order, nested package overrides, and static media are preserved without shipping raw sources", async () => {
   const root = await temp();
   const out = await temp();
   await write(root, {
@@ -113,37 +98,31 @@ test("sections and order come from the layout; a package is shared, and a projec
     "videos/02-basics/01-first/index.ts": project("lib", "First"),
     "videos/02-basics/01-first/notes.md": "# Notes\n",
     "videos/02-basics/01-first/.hidden": "x",
+    "videos/02-basics/01-first/pictures/fig.png": "png-data",
     "videos/02-basics/02-second/index.ts": project("lib", "Second"),
     "videos/02-basics/node_modules/lib/package.json": JSON.stringify({ name: "lib", main: "main.js" }),
     "videos/02-basics/node_modules/lib/main.js": "export const twice = (x) => 3 * x;\n",
     "videos/01-intro/index.ts": project("lib", "Intro"),
   });
   await site(capabilities([]), { folder: path.join(root, "videos"), out, title: "T", base: "/aula/" });
-  const { files, videos } = await treeJson(out);
-  expect(files.filter((file) => !file.endsWith("/index.ts"))).toEqual([
-    "02-basics/01-first/node_modules/lib/main.js",
-    "02-basics/01-first/node_modules/lib/package.json",
-    "02-basics/01-first/notes.md",
-    "02-basics/02-second/node_modules/lib/main.js",
-    "02-basics/02-second/node_modules/lib/package.json",
-    "node_modules/lib/main.js",
-    "node_modules/lib/package.json",
-  ]);
+  const { projects, videos, media } = await bundleJson(out);
   expect(videos).toEqual([
     { name: "intro", title: "Intro 2" },
     { name: "first", title: "First 3", section: "Basics" },
     { name: "second", title: "Second 3", section: "Basics" },
     { name: "last", title: "Last 2" },
   ]);
-  expect(await pageProjects(out)).toEqual({
-    _tag: "Right",
-    right: [
-      { module: "01-intro/index.ts", name: "intro" },
-      { module: "02-basics/01-first/index.ts", name: "first", section: "Basics" },
-      { module: "02-basics/02-second/index.ts", name: "second", section: "Basics" },
-      { module: "10-last/index.ts", name: "last" },
-    ],
-  });
+  expect(projects).toEqual([
+    { module: "01-intro/index.ts", name: "intro" },
+    { module: "02-basics/01-first/index.ts", name: "first", section: "Basics" },
+    { module: "02-basics/02-second/index.ts", name: "second", section: "Basics" },
+    { module: "10-last/index.ts", name: "last" },
+  ]);
+  expect(media).toEqual(["02-basics/01-first/pictures/fig.png"]);
+  expect(await fs.readFile(path.join(out, "media/02-basics/01-first/pictures/fig.png"), "utf8")).toBe("png-data");
+  expect(existsSync(path.join(out, "media/02-basics/01-first/notes.md"))).toBe(false);
+  expect(existsSync(path.join(out, "tree"))).toBe(false);
+  expect(existsSync(path.join(out, "tree.json"))).toBe(false);
   expect(await fs.readFile(path.join(out, "index.html"), "utf8")).toContain('<base href="/aula/" />');
   await fs.rm(root, { recursive: true });
   await fs.rm(out, { recursive: true });
@@ -152,13 +131,19 @@ test("sections and order come from the layout; a package is shared, and a projec
 test("a second run replaces the files of the first", async () => {
   const root = await temp();
   const out = await temp();
-  await write(root, { "a/index.ts": emptyProject("A"), "b/index.ts": emptyProject("B") });
+  await write(root, {
+    "a/index.ts": emptyProject("A"),
+    "b/index.ts": emptyProject("B"),
+    "b/pictures/old.png": "old",
+  });
   await site(capabilities([]), { folder: root, out, title: "T", base: null });
   await fs.rm(path.join(root, "b"), { recursive: true });
   await site(capabilities([]), { folder: root, out, title: "T", base: null });
-  expect((await treeJson(out)).files).toEqual(["a/index.ts"]);
-  expect((await treeJson(out)).videos).toEqual([{ name: "a", title: "A" }]);
-  expect(existsSync(path.join(out, "tree/b"))).toBe(false);
+  const parsed = await bundleJson(out);
+  expect(parsed.projects).toEqual([{ module: "a/index.ts", name: "a" }]);
+  expect(parsed.videos).toEqual([{ name: "a", title: "A" }]);
+  expect(parsed.media).toEqual([]);
+  expect(existsSync(path.join(out, "media/b/pictures/old.png"))).toBe(false);
   await fs.rm(root, { recursive: true });
   await fs.rm(out, { recursive: true });
 });

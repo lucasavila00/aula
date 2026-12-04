@@ -12,7 +12,6 @@ export const MARKUP = `
       <ol aria-labelledby="videos-heading"></ol>
       <section class="own" aria-labelledby="own-heading">
         <h1 id="own-heading">Your own video</h1>
-        <div class="workspace px-2"></div>
         <div class="zip px-2">
           <button class="open-zip text-[#0b57d0]">Open a .zip file</button>
           <input type="file" accept=".zip,application/zip" hidden />

@@ -54,6 +54,7 @@ import type {
   RenderCapability,
   SpawnCapability,
 } from "./capabilities.ts";
+import { createNodeBundler } from "./bundler.ts";
 import { assemble, ffmpeg, hasAudio, type Placed, VIDEO } from "./media.ts";
 import { narrate } from "./narrate.ts";
 import { Parsers } from "./parsers.ts";
@@ -401,12 +402,12 @@ export async function bundle(
   const home = folderOf(project);
   const root = path.parse(home).root;
   const folder = path.relative(root, home).split(path.sep).join("/");
-  const esbuild = await import("esbuild-wasm");
+  const bundler = createNodeBundler();
   let files: Awaited<ReturnType<typeof projectFiles>>;
   try {
-    files = await projectFiles(capabilities, esbuild, root, folder);
+    files = await projectFiles(capabilities, bundler, root, folder);
   } finally {
-    await esbuild.stop();
+    await bundler.stop();
   }
   const entries = new Map<string, Uint8Array>();
   for (const [at, from] of files)

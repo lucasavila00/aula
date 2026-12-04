@@ -6,6 +6,7 @@
 
 import type { Either } from "@beff/aula/errors";
 import { type Diagnostic, renderDiagnostic } from "@beff/aula/text";
+import type { WorkspaceBundle } from "@beff/aula-bundle";
 import type { BuildState, BuiltChapter, Place, Video } from "@beff/aula-project";
 
 /** A diagnostic with its text, as `renderDiagnostic` of `@beff/aula/text` writes it. The text
@@ -24,9 +25,11 @@ export function diagnosticText(diagnostic: Diagnostic): string {
   return text;
 }
 
-/** A question of the build worker about the workspace's files: its name (null when there are no
- * files), the text or the bytes of a file, or the subfolders of a folder. */
+/** A question of the build worker about the workspace: its prebuilt bundle (null for a `.zip`
+ * that needs browser bundling), its name, the text or bytes of a file, or the subfolders of a
+ * folder. */
 export type FilesQuestion =
+  | { kind: "bundle" }
   | { kind: "name" }
   | { kind: "read"; path: string }
   | { kind: "bytes"; path: string }
@@ -34,6 +37,7 @@ export type FilesQuestion =
 
 /** The answer to a `FilesQuestion`, by its kind. */
 export type FilesAnswer =
+  | { kind: "bundle"; result: Either<Diagnostic[], WorkspaceBundle> | null }
   | { kind: "name"; name: string | null }
   | { kind: "read"; text: string | null }
   | { kind: "bytes"; bytes: Uint8Array | null }
@@ -76,7 +80,7 @@ export interface SoundMessage {
 }
 
 /** The steps of a project load that the worker tells the page. */
-export type LoadStage = "esbuild" | "engine" | "project";
+export type LoadStage = "engine" | "project";
 
 /** Build worker to page. */
 export type FromBuild =

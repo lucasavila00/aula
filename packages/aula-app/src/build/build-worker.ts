@@ -1,6 +1,7 @@
 // The build worker, an entry file: the page starts it (src/services.ts), and it runs the build
 // of the videos off the page's thread (host.ts). It makes the capabilities from the worker's
-// globals: esbuild-wasm (on this thread) and Blob-URL modules for the workspace's bundles.
+// globals: Blob-URL modules for workspace bundles, and a lazy `esbuild-wasm` `Bundler` that is
+// only dynamically imported when the viewer opens a `.zip` file.
 //
 // It is an entry chunk of the app's build (`assets/<id>/build-worker.js`, vite.ts), not a Vite
 // worker bundle: so it shares the modules of `@beff/aula` with `assets/<id>/aula.js`, which the
@@ -10,10 +11,7 @@
 // goes to the page, with its stack at the original places of the workspace's files. The page stops
 // the app with it (crash.ts).
 
-import * as esbuild from "esbuild-wasm";
-import esbuildWasm from "esbuild-wasm/esbuild.wasm?url";
-
-import { SOURCE_PREFIX } from "@beff/aula-bundle";
+import { type Bundler, SOURCE_PREFIX } from "@beff/aula-bundle";
 import type { ModulesLike } from "@beff/aula-project";
 
 import { crashOf } from "../crash.ts";
@@ -57,20 +55,24 @@ const modules: ModulesLike = {
   },
 };
 
-let ready: Promise<void> | null = null;
+let bundlerPromise: Promise<Bundler> | null = null;
+
+/** Lazily imports and initializes `esbuild-wasm` only when needed (opening a `.zip` file). */
+function loadBrowserBundler(): Promise<Bundler> {
+  bundlerPromise ??= (async () => {
+    const start = performance.now();
+    const [esbuild, wasm] = await Promise.all([import("esbuild-wasm"), import("esbuild-wasm/esbuild.wasm?url")]);
+    // This worker's own thread: esbuild needs no worker of its own.
+    await esbuild.initialize({ wasmURL: wasm.default, worker: false });
+    console.log(`aula: esbuild loaded in ${((performance.now() - start) / 1000).toFixed(1)} s`);
+    return esbuild;
+  })();
+  return bundlerPromise;
+}
 
 const host = buildHost({
   post,
-  esbuild: async () => {
-    // This worker's own thread: esbuild needs no worker of its own.
-    ready ??= (async () => {
-      const start = performance.now();
-      await esbuild.initialize({ wasmURL: esbuildWasm, worker: false });
-      console.log(`aula: esbuild loaded in ${((performance.now() - start) / 1000).toFixed(1)} s`);
-    })();
-    await ready;
-    return esbuild;
-  },
+  bundler: loadBrowserBundler,
   modules,
   player: PLAYER,
 });
