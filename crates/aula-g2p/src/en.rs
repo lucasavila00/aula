@@ -573,6 +573,15 @@ impl Lexicon {
             && self.is_known(drop_last(word, 2))
         {
             drop_last(word, 2).to_string()
+        } else if n > 5 && doubled_ed(word) && self.is_known(drop_last(word, 3)) {
+            // aula: `capped`, `dropped`, `planned`. misaki gives these to eSpeak NG.
+            drop_last(word, 3).to_string()
+        } else if n > 4
+            && word.ends_with("ied")
+            && self.is_known(&format!("{}y", drop_last(word, 3)))
+        {
+            // aula: `carried`, `copied`, `applied`. misaki gives these to eSpeak NG.
+            format!("{}y", drop_last(word, 3))
         } else {
             return Ok(None);
         };
@@ -900,6 +909,16 @@ fn doubled_ing(word: &str) -> bool {
         return true;
     }
     let Some(stem) = word.strip_suffix("ing") else { return false };
+    let mut chars = stem.chars().rev();
+    match (chars.next(), chars.next()) {
+        (Some(a), Some(b)) => a == b && "bcdgklmnprstvxz".contains(a),
+        _ => false,
+    }
+}
+
+/// A doubled consonant before `ed` (`capped`, `planned`): the same letters as `doubled_ing`.
+fn doubled_ed(word: &str) -> bool {
+    let Some(stem) = word.strip_suffix("ed") else { return false };
     let mut chars = stem.chars().rev();
     match (chars.next(), chars.next()) {
         (Some(a), Some(b)) => a == b && "bcdgklmnprstvxz".contains(a),

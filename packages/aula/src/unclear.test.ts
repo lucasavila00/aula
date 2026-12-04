@@ -64,6 +64,8 @@ test("a word that a dictionary has is not in the list", () => {
     "It is 50 ms and 8GB, at 9:30am, with x² ≤ 1 → f(x) = 3/4.",
     "The API uses HTTP in JavaScript, on GitHub.",
     "Version v1.2.3 of tan x.",
+    // The lexicon has config, and the past tense of a dictionary word has its stem's reading.
+    "The config caps it, so it capped, dropped and carried the configs.",
   ]) {
     expect({ text, words: lines(text) }).toEqual({ text, words: [] });
   }
