@@ -244,21 +244,21 @@ fn with_g2p<T>(f: impl FnOnce(&aula_g2p::G2p) -> T) -> Result<T, Diagnostic> {
 }
 
 /// The G2P's data: the host downloads the data files and gives them here once (#600). The
-/// buffers are leaked into `&'static [u8]` and `&'static str`, which `from_static_parts`
-/// borrows for the life of the G2P.
+/// buffers are leaked into `&'static [u8]`, which `from_static_parts` borrows for the life of
+/// the G2P.
 pub(crate) fn load_g2p_data(
     gold: Vec<u8>,
     silver: Vec<u8>,
     spacy: Vec<u8>,
     tagger: Vec<u8>,
-    symbols: String,
+    symbols: Vec<u8>,
 ) -> Result<(), Diagnostic> {
     let g2p = aula_g2p::G2p::from_static_parts(
         Box::leak(gold.into_boxed_slice()),
         Box::leak(silver.into_boxed_slice()),
         Box::leak(spacy.into_boxed_slice()),
         Box::leak(tagger.into_boxed_slice()),
-        Box::leak(symbols.into_boxed_str()),
+        Box::leak(symbols.into_boxed_slice()),
     )
     .map_err(|e| err(e, None))?;
     G2P.with(|g| *g.borrow_mut() = Some(g2p));

@@ -14,6 +14,7 @@ const KINDS = new Map([
   [".html", "text/html; charset=utf-8"],
   [".js", "text/javascript"],
   [".css", "text/css"],
+  [".bin", "application/octet-stream"],
   [".svg", "image/svg+xml"],
   [".wasm", "application/wasm"],
   [".json", "application/json"],

@@ -15,7 +15,9 @@
 //! differently (`$`, `\S`, `\w`). A token's norm is the special case's norm, or the
 //! `lexeme_norm` table's, or `BASE_NORMS`', or Python's `str.lower()`.
 
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
+use std::sync::OnceLock;
 
 use fancy_regex::Regex;
 use serde_json::Value;
@@ -160,6 +162,41 @@ struct OwnedTables {
     base_norms: HashMap<String, String>,
 }
 
+/// One of the four patterns, compiled on its first use.
+///
+/// Compiling the patterns at construction is the last large startup cost: the converted
+/// patterns are tens of kilobytes because Python's `\S` and `\w` are expanded to explicit
+/// classes over Unicode, and compiling them costs milliseconds. The tokenizer is usually
+/// constructed before it tokenizes (a wasm worker statics `G2p` before any caption runs), so
+/// the compile moves to the first token instead of the construction. The pattern text is
+/// already valid (it comes from `build.rs` or `tools/export_spacy.py`), so a compile failure
+/// is unreachable data corruption.
+struct LazyPattern {
+    name: &'static str,
+    src: Cow<'static, str>,
+    compiled: OnceLock<Regex>,
+}
+
+impl LazyPattern {
+    fn new(name: &'static str, src: Cow<'static, str>) -> LazyPattern {
+        LazyPattern { name, src, compiled: OnceLock::new() }
+    }
+
+    fn get(&self) -> &Regex {
+        self.compiled.get_or_init(|| {
+            Regex::new(&self.src).unwrap_or_else(|e| panic!("spaCy pattern `{}`: {e}", self.name))
+        })
+    }
+
+    fn find(&self, text: &str) -> Option<(usize, usize)> {
+        self.get().find(text).ok().flatten().map(|m| (m.start(), m.end()))
+    }
+
+    fn find_iter(&self, text: &str) -> Vec<(usize, usize)> {
+        self.get().find_iter(text).filter_map(Result::ok).map(|m| (m.start(), m.end())).collect()
+    }
+}
+
 enum TokTables {
     Owned(OwnedTables),
     Static(BinTables<'static>),
@@ -167,10 +204,10 @@ enum TokTables {
 
 /// spaCy's English tokenizer.
 pub struct Tokenizer {
-    prefix: Regex,
-    suffix: Regex,
-    infix: Regex,
-    url: Regex,
+    prefix: LazyPattern,
+    suffix: LazyPattern,
+    infix: LazyPattern,
+    url: LazyPattern,
     tables: TokTables,
 }
 
@@ -232,6 +269,30 @@ fn class_of(keep: impl Fn(char) -> bool, limit: u32, negate: bool) -> String {
     out
 }
 
+/// Python's `\S` class: everything outside `pyunicode`'s whitespace, up to `0xFFFF`.
+/// Built once: scanning every code point costs milliseconds a construction.
+fn not_space_class() -> &'static str {
+    static NOT_SPACE: OnceLock<String> = OnceLock::new();
+    NOT_SPACE.get_or_init(|| class_of(pyunicode::char_is_space, 0xFFFF, true))
+}
+
+/// Python's `\w` class: `_`, letters, digits and numerics, up to `0x10FFFF`. Built once.
+fn word_class() -> &'static str {
+    static WORD: OnceLock<String> = OnceLock::new();
+    WORD.get_or_init(|| {
+        class_of(
+            |c| {
+                c == '_'
+                    || pyunicode::char_is_alpha(c)
+                    || pyunicode::char_is_digit(c)
+                    || c.is_numeric()
+            },
+            0x10_FFFF,
+            false,
+        )
+    })
+}
+
 /// A Python `re` pattern (flag UNICODE only) in fancy-regex's syntax. Python's `$` (no MULTILINE)
 /// is the end of the text or the place before a final newline; `\S` and `\w` are Python's
 /// `str.isspace` and `str.isalnum` (and `_`), which differ from Rust's on a few characters.
@@ -291,20 +352,13 @@ impl Tokenizer {
     /// The tokenizer of `data/spacy_en.json` (see `tools/export_spacy.py`).
     pub fn from_json(data: &str) -> Result<Tokenizer, String> {
         let data: Value = serde_json::from_str(data).map_err(|e| format!("spaCy data: {e}"))?;
-        let not_space = class_of(pyunicode::char_is_space, 0xFFFF, true);
-        let word = class_of(
-            |c| {
-                c == '_'
-                    || pyunicode::char_is_alpha(c)
-                    || pyunicode::char_is_digit(c)
-                    || c.is_numeric()
-            },
-            0x10_FFFF,
-            false,
-        );
-        let compile = |name: &str| -> Result<Regex, String> {
-            let pattern = convert(text_field(&data, name)?, &not_space, &word);
-            Regex::new(&pattern).map_err(|e| format!("spaCy data: pattern `{name}`: {e}"))
+        let not_space = not_space_class();
+        let word = word_class();
+        let compile = |name: &'static str| -> Result<LazyPattern, String> {
+            Ok(LazyPattern::new(
+                name,
+                Cow::Owned(convert(text_field(&data, name)?, not_space, word)),
+            ))
         };
         let (prefix, suffix, infix, url) =
             (compile("prefix")?, compile("suffix")?, compile("infix")?, compile("url")?);
@@ -399,13 +453,10 @@ impl Tokenizer {
             pos += len;
             Ok(s)
         };
-        let prefix =
-            Regex::new(take_str()?).map_err(|e| format!("spaCy data: pattern `prefix`: {e}"))?;
-        let suffix =
-            Regex::new(take_str()?).map_err(|e| format!("spaCy data: pattern `suffix`: {e}"))?;
-        let infix =
-            Regex::new(take_str()?).map_err(|e| format!("spaCy data: pattern `infix`: {e}"))?;
-        let url = Regex::new(take_str()?).map_err(|e| format!("spaCy data: pattern `url`: {e}"))?;
+        let prefix = LazyPattern::new("prefix", Cow::Borrowed(take_str()?));
+        let suffix = LazyPattern::new("suffix", Cow::Borrowed(take_str()?));
+        let infix = LazyPattern::new("infix", Cow::Borrowed(take_str()?));
+        let url = LazyPattern::new("url", Cow::Borrowed(take_str()?));
         let norms = BinNorms::parse(b, &mut pos)?;
         let base_norms = BinTable::parse(b, &mut pos)?;
         let rules = BinTable::parse(b, &mut pos)?;
@@ -457,26 +508,20 @@ impl Tokenizer {
     }
 
     fn find_prefix(&self, text: &str) -> usize {
-        match self.prefix.find(text) {
-            Ok(Some(m)) => m.end() - m.start(),
-            _ => 0,
-        }
+        self.prefix.find(text).map_or(0, |(start, end)| end - start)
     }
 
     fn find_suffix(&self, text: &str) -> usize {
-        match self.suffix.find(text) {
-            Ok(Some(m)) => m.end() - m.start(),
-            _ => 0,
-        }
+        self.suffix.find(text).map_or(0, |(start, end)| end - start)
     }
 
     fn find_infix(&self, text: &str) -> Vec<(usize, usize)> {
-        self.infix.find_iter(text).filter_map(Result::ok).map(|m| (m.start(), m.end())).collect()
+        self.infix.find_iter(text)
     }
 
     fn url_match(&self, text: &str) -> bool {
         // `re.match`: the pattern starts with `^`.
-        matches!(self.url.find(text), Ok(Some(m)) if m.start() == 0)
+        self.url.find(text).is_some_and(|(start, _)| start == 0)
     }
 
     fn has_rule(&self, text: &str) -> bool {

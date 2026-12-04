@@ -705,10 +705,10 @@ interface engine {
   /// where misaki raises one (for example a number of more than 4,300 digits).
   phonemize: func(text: string, lexicon: list<lexicon-entry>) -> result<string, diagnostic>;
   /// The G2P's data, as the host downloads it (#600): `gb_gold.bin`, `gb_silver.bin`,
-  /// `spacy_en.bin`, `tagger.bin` and `symbols.txt`, in that order. The engine builds misaki's
+  /// `spacy_en.bin`, `tagger.bin` and `symbols.bin`, in that order. The engine builds misaki's
   /// G2P from them and keeps it for the process. Without this call, the G2P functions fail.
   load-g2p-data: func(
-    gold: list<u8>, silver: list<u8>, spacy: list<u8>, tagger: list<u8>, symbols: string,
+    gold: list<u8>, silver: list<u8>, spacy: list<u8>, tagger: list<u8>, symbols: list<u8>,
   ) -> result<_, diagnostic>;
   /// The problems of a project lexicon, at `place` (the `defineProject` call): a key that is
   /// not one word, a reading in words that is empty, and a reading in phonemes with a symbol

@@ -100,7 +100,7 @@ async function build(component: Component): Promise<void> {
     writeFileSync(path, bytes);
   }
   if (component.crate === "aula-wasm") {
-    for (const name of ["gb_gold.bin", "gb_silver.bin", "spacy_en.bin", "tagger.bin", "symbols.txt"]) {
+    for (const name of ["gb_gold.bin", "gb_silver.bin", "spacy_en.bin", "tagger.bin", "symbols.bin"]) {
       copyFileSync(join(dataDir, name), join(component.out, name));
     }
   }

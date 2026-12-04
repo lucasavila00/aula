@@ -1,5 +1,5 @@
-//! Prebuilds `gb_gold.bin`, `gb_silver.bin`, and `spacy_en.bin` into zero-copy binary tables at
-//! compile time.
+//! Prebuilds `gb_gold.bin`, `gb_silver.bin`, `spacy_en.bin` and `symbols.bin` into zero-copy binary
+//! tables at compile time.
 
 use std::collections::BTreeMap;
 use std::env;
@@ -402,10 +402,33 @@ fn build_spacy_bin(json_path: &Path, out_path: &Path) {
     fs::write(out_path, out).expect("write spacy_en.bin");
 }
 
+fn build_symbols_bin(txt_path: &Path, out_path: &Path) {
+    let txt = fs::read_to_string(txt_path).expect("read symbols.txt");
+    let mut entries: BTreeMap<&str, u32> = BTreeMap::new();
+    for (i, s) in txt.lines().enumerate() {
+        entries.insert(s, u32::try_from(i).expect("symbol index fits in u32"));
+    }
+    let mut buf = Vec::new();
+    let mut offs = Vec::with_capacity(entries.len() + 1);
+    for (s, id) in &entries {
+        offs.push(buf.len() as u32);
+        buf.extend_from_slice(&id.to_le_bytes());
+        buf.extend_from_slice(s.as_bytes());
+    }
+    offs.push(buf.len() as u32);
+    let mut out = Vec::with_capacity(4 + offs.len() * 4 + buf.len());
+    out.extend_from_slice(&(entries.len() as u32).to_le_bytes());
+    for o in offs {
+        out.extend_from_slice(&o.to_le_bytes());
+    }
+    out.extend_from_slice(&buf);
+    fs::write(out_path, out).expect("write symbols.bin");
+}
+
 fn main() {
     let data_dir = Path::new("data");
     let out_dir = Path::new(&env::var("OUT_DIR").unwrap()).to_path_buf();
-    for f in ["gb_gold.json", "gb_silver.json", "spacy_en.json"] {
+    for f in ["gb_gold.json", "gb_silver.json", "spacy_en.json", "symbols.txt"] {
         println!("cargo:rerun-if-changed=data/{f}");
     }
     println!("cargo:rerun-if-changed=src/pyunicode.rs");
@@ -414,19 +437,18 @@ fn main() {
     build_front_dict(&data_dir.join("gb_gold.json"), &out_dir.join("gb_gold.bin"));
     build_front_dict(&data_dir.join("gb_silver.json"), &out_dir.join("gb_silver.bin"));
     build_spacy_bin(&data_dir.join("spacy_en.json"), &out_dir.join("spacy_en.bin"));
+    build_symbols_bin(&data_dir.join("symbols.txt"), &out_dir.join("symbols.bin"));
     // The engine build (`packages/aula/scripts/engine-build.ts`) places a copy of the data
     // files in `generated/` for the host to download (#600): the data is not compiled into
     // `aula.core5.wasm` any more.
     if let Ok(dir) = env::var("AULA_G2P_DATA_OUT") {
         let dir = Path::new(&dir);
         fs::create_dir_all(dir).expect("create the data download directory");
-        for f in ["gb_gold.bin", "gb_silver.bin", "spacy_en.bin"] {
+        for f in ["gb_gold.bin", "gb_silver.bin", "spacy_en.bin", "symbols.bin"] {
             fs::copy(out_dir.join(f), dir.join(f))
                 .expect("copy the data to the download directory");
         }
-        for f in ["tagger.bin", "symbols.txt"] {
-            fs::copy(data_dir.join(f), dir.join(f))
-                .expect("copy the data to the download directory");
-        }
+        fs::copy(data_dir.join("tagger.bin"), dir.join("tagger.bin"))
+            .expect("copy the data to the download directory");
     }
 }

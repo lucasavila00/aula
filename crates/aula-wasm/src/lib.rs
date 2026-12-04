@@ -1000,7 +1000,7 @@ impl Guest for Component {
         silver: Vec<u8>,
         spacy: Vec<u8>,
         tagger: Vec<u8>,
-        symbols: String,
+        symbols: Vec<u8>,
     ) -> Result<(), Diagnostic> {
         text::load_g2p_data(gold, silver, spacy, tagger, symbols)
     }

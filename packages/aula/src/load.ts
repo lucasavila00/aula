@@ -52,7 +52,7 @@ const G2PDATA: Readonly<Record<string, URL>> = {
   "gb_silver.bin": new URL("./generated/gb_silver.bin", import.meta.url),
   "spacy_en.bin": new URL("./generated/spacy_en.bin", import.meta.url),
   "tagger.bin": new URL("./generated/tagger.bin", import.meta.url),
-  "symbols.txt": new URL("./generated/symbols.txt", import.meta.url),
+  "symbols.bin": new URL("./generated/symbols.bin", import.meta.url),
 };
 
 /** The engine before `loadEngine()`: each use fails with the fix. */
@@ -128,10 +128,10 @@ export function initG2p(): Promise<void> {
       bytes(G2PDATA["gb_silver.bin"] ?? fault("the G2P data has no file gb_silver.bin")),
       bytes(G2PDATA["spacy_en.bin"] ?? fault("the G2P data has no file spacy_en.bin")),
       bytes(G2PDATA["tagger.bin"] ?? fault("the G2P data has no file tagger.bin")),
-      bytes(G2PDATA["symbols.txt"] ?? fault("the G2P data has no file symbols.txt")),
+      bytes(G2PDATA["symbols.bin"] ?? fault("the G2P data has no file symbols.bin")),
     ]);
     await loadEngine();
-    engine.loadG2pData(gold, silver, spacy, tagger, new TextDecoder().decode(symbols));
+    engine.loadG2pData(gold, silver, spacy, tagger, symbols);
   })();
   return data;
 }
