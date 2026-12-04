@@ -61,6 +61,8 @@ function setup(
   options: { fail?: number; wait?: number; lie?: { text: string; samples?: number; start?: number } } = {},
 ) {
   const rendered: [number, number][] = [];
+  /** The order of the reads of the files, the drawings and the requests for a clock. */
+  const events: string[] = [];
   const timed: string[] = [];
   const spoken: string[] = [];
   /** Each chapter's picture: a test edits it. */
@@ -72,8 +74,20 @@ function setup(
     ...(section === undefined ? {} : { section }),
     chapters: cues().length,
     titles: cues().map((c) => (c[0]?.text ?? "").slice(0, -1)),
-    script: () => ({ _tag: "Right", right: { script: cues().map((c) => [...c]) } }),
+    script: () => {
+      if (name === "demo") events.push("script");
+      return { _tag: "Right", right: { script: cues().map((c) => [...c]) } };
+    },
+    readScript: () => {
+      if (name === "demo") events.push("read script");
+      return Promise.resolve({ _tag: "Right", right: { script: cues().map((c) => [...c]) } });
+    },
+    readChapter: (index) => {
+      if (name === "demo") events.push(`read chapter ${String(index)}`);
+      return Promise.resolve();
+    },
     render: (index, narration) => {
+      if (name === "demo") events.push(`render ${String(index)}`);
       if (index === options.fail) return { _tag: "Left", left: [broke(index)] };
       if (name === "demo") rendered.push([index, narration.cues.length]);
       const lottie = JSON.stringify({ fr: 60, layers: [], nm: pictures[index] ?? "" });
@@ -100,6 +114,7 @@ function setup(
     },
     voice: {
       time: (words) => {
+        events.push(`time ${words.join(" ")}`);
         timed.push(words.join(" "));
         return Promise.resolve(clockOf(words));
       },
@@ -122,6 +137,7 @@ function setup(
   const states = new Map<string, BuildState>();
   return {
     loads,
+    events,
     rendered,
     timed,
     spoken,
@@ -179,6 +195,22 @@ describe("the app's build", () => {
         { name: "other", title: "other", section: "Extras" },
       ],
     });
+  });
+
+  test("the script is read once, the first request is the first clock, and each chapter reads its files just before its drawing", async () => {
+    const { watch, events, hold } = setup();
+    hold("Title.");
+    watch("demo");
+    await settle();
+    expect(events).toEqual(["read script", "time Title.", "read chapter 0", "render 0"]);
+  });
+
+  test("the files of a chapter outside the window are not read", async () => {
+    const { watch, events } = setup();
+    watch("demo");
+    await settle();
+    expect(events.filter((e) => e.startsWith("read chapter"))).toEqual(["read chapter 0", "read chapter 1"]);
+    expect(events.filter((e) => e === "script" || e === "read script")).toEqual(["read script"]);
   });
 
   test("a chapter is published with its drawing before any speech, with the places of its cues", async () => {

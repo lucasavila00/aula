@@ -383,9 +383,8 @@ export function localVideos(capabilities: BuildCapabilities): {
       if (projects._tag === "Left") return projects;
       const project = projects.right.find((p) => p.name === build.name);
       if (!project) throw new Error(`the workspace has no project ${build.name}`);
-      await project.ready?.();
+      const read = await (project.readScript?.() ?? project.script());
       if (build.stale || build.halted) return { _tag: "Right", right: undefined };
-      const read = project.script();
       if (read._tag === "Left") return read;
       const { script } = read.right;
       build.project = project;
@@ -404,6 +403,8 @@ export function localVideos(capabilities: BuildCapabilities): {
     const project = build.project;
     for (let step = build.next(); step && !build.stale && !build.halted; step = build.next()) {
       if (step.kind === "draw") {
+        await project.readChapter?.(step.chapter);
+        if (build.stale || build.halted) break;
         const drawn = build.draw(project, step.chapter);
         if (drawn._tag === "Left") return drawn;
         continue;

@@ -114,22 +114,32 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       narratorAsked = true;
       env.post({ kind: "narrator" }, []);
     }
-    // A project reads its clips when it is built, not when the workspace is listed: each pass
-    // reads the script and runs the moves with no clock, the paths that the `embed` rows and
-    // `m.Image` asked for are read, and the next pass finds them. A path that was read is not asked for again.
-    const right = loaded.right.map((project) => ({
-      ...project,
-      ready: async (): Promise<void> => {
-        for (;;) {
-          wanted.clear();
-          project.script();
-          project.walk?.();
-          const missing = [...wanted].filter((path) => !clips.has(path));
-          if (missing.length === 0) return;
-          await Promise.all(missing.map(async (path) => clips.set(path, await files.bytes(path))));
-        }
-      },
-    }));
+    // A project reads its clips when it is built, not when the workspace is listed. The script
+    // comes first, so the first request to the narrator goes at once: `readScript` runs it, reads
+    // the clips that the `embed` rows asked for, and runs it again only while a clip is missing.
+    // A chapter reads its pictures (`m.Image`: a move makes them) just before it is drawn
+    // (`readChapter` runs its moves with no clock). A path that was read is not asked for again.
+    const read = async <T>(run: () => T): Promise<T> => {
+      for (;;) {
+        wanted.clear();
+        const result = run();
+        const missing = [...wanted].filter((path) => !clips.has(path));
+        if (missing.length === 0) return result;
+        await Promise.all(missing.map(async (path) => clips.set(path, await files.bytes(path))));
+      }
+    };
+    const right = loaded.right.map((project) => {
+      const walked = new Set<number>();
+      return {
+        ...project,
+        readScript: () => read(() => project.script()),
+        readChapter: async (index: number): Promise<void> => {
+          if (walked.has(index)) return;
+          await read(() => project.walk?.(index));
+          walked.add(index);
+        },
+      };
+    });
     return { _tag: "Right", right };
   };
   // The port to the narrator worker: the page gives it after the first project load finishes.

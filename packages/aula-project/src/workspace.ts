@@ -41,13 +41,17 @@ export interface LocalProject {
   chapters: number;
   /** The title of each chapter: the project title (the title card), then each heading. */
   titles: string[];
-  /** Reads the files that the engine cannot read at once (the clips of the `embed` rows and the
-   * pictures of `m.Image`, in the web build), before `script` and `render`. A host with synchronous files has none. */
-  ready?(): Promise<void>;
-  /** Runs the moves of each chapter with no clock and no frames, so that the host sees the files
-   * that they ask for (the pictures of `m.Image`: a move makes them, and `script` runs no move).
-   * `ready` calls it. */
-  walk?(): void;
+  /** `script` after it reads the files that the texts of the chapters ask for (the clips of the
+   * `embed` rows, in the web build), which the engine cannot read at once. It runs `script` once
+   * when no file is missing. A host with synchronous files has none: the build calls `script`. */
+  readScript?(): Promise<Either<Diagnostic[], { script: ScriptCue[][] }>>;
+  /** Reads the files that the moves of chapter `index` ask for (the pictures of `m.Image`: a move
+   * makes them, and `script` runs no move), before `render` draws it. `walk` finds them. A host
+   * with synchronous files has none. */
+  readChapter?(index: number): Promise<void>;
+  /** Runs the moves of chapter `index` with no clock and no frames, so that the host sees the files
+   * that they ask for. `readChapter` calls it. */
+  walk?(index: number): void;
   /** The narration script of the engine, from the chapters' texts; a Left has the
    * diagnostics. */
   script(): Either<Diagnostic[], { script: ScriptCue[][] }>;
@@ -157,8 +161,8 @@ function localProject(
       const script = narrationScript(definition, chapters);
       return { _tag: "Right", right: { script } };
     },
-    walk: () => {
-      for (const i of definition.chapters.keys()) Engine.checkChapter(definition, i + 1, { host });
+    walk: (index) => {
+      if (index > 0) Engine.checkChapter(definition, index, { host });
     },
     render: (index, narration) => {
       const run = Engine.renderChapter(definition, index, { host, narration });
