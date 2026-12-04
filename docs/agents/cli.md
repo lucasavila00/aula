@@ -44,6 +44,7 @@ Each command reads the project's modules. A result goes to the path that the com
 
 The text rules:
 
+- The project title, each chapter heading and each paragraph have words that the narrator can say.
 - Each chapter has a metaphor.
 - Each paragraph has a minimum of one move.
 
@@ -66,7 +67,7 @@ note: "Lottie": no dictionary has it, and eSpeak NG says /lˈɒti/ (2 uses, the 
 
 The pictures are PNG files of the frames of the Lottie file, at the frames that the engine gives. aula needs no video tool.
 
-- With chapters, it prints only the findings of those chapters, as `check` does. An error in another chapter, also a chapter that does not load, does not stop it.
+- With chapters, it prints only the findings of those chapters, as `check` does, and times only those chapters. An error in another chapter, also a chapter whose `rows` does not load, does not stop it. When a syntax or import error in another chapter module stops Node from loading `index.ts`, the diagnostic says `stopped by an error in <chapter>: …`.
 - With no chapter, it draws all the chapters of the project.
 - `<chapter>:<line>` draws only the paragraph that holds line `<line>` of the chapter module: the frames from the start of that paragraph to the start of the next one. This is the cheapest picture of one move.
 - It deletes the old contents of each chapter folder that it writes.

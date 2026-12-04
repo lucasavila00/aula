@@ -5,32 +5,64 @@
 
 import { checkChapter, checkLexicon, checkTitle, readChapter, type ProjectDefinition } from "@beff/aula";
 import { chapterNames, type Host } from "@beff/aula/run";
-import { check as rules } from "@beff/aula/text";
-import type { ChapterText, Narration, ScriptCue } from "@beff/aula/text";
+import { check as rules, phonemize } from "@beff/aula/text";
+import type { ChapterText, Location, Narration, ScriptCue } from "@beff/aula/text";
 import { type Timing, timeChapter } from "@beff/aula-narration";
 import { chapterIndex, openCount } from "./chapters.ts";
-import { isError, type Diagnostic } from "./diagnostics.ts";
+import { error, isError, Problems, type Diagnostic } from "./diagnostics.ts";
 
 /** The clock of the narrator: the times of the words of a cue, with no audio. */
 export interface Clock {
   time(words: readonly string[]): Promise<Timing>;
 }
 
-/** The narration of each chapter of `chapters` (the narration script) on the clock of the
- * narrator, with no audio. */
-export async function clock(narrator: Clock, chapters: readonly ScriptCue[][]): Promise<Narration[]> {
-  const narrations: Narration[] = [];
-  for (const cues of chapters) {
+/** True when `spoken` has a sound (`aula-narration`'s `isSound`). */
+const hasSpokenSound = (spoken: string): boolean =>
+  Array.from(phonemize(spoken)).some((c) => /\p{L}/u.test(c) && c !== "ˈ" && c !== "ˌ");
+
+/** The location of a script cue's `place` (`file:line`), when it has one. */
+function cueLocation(place: string | undefined): Location | undefined {
+  if (place === undefined) return undefined;
+  const colon = place.lastIndexOf(":");
+  const line = Number(place.slice(colon + 1));
+  return colon > 0 && Number.isInteger(line) ? { file: place.slice(0, colon), line, col: 0 } : undefined;
+}
+
+/** The narration of chapters `only` (all when null) of `chapters` (the narration script) on the
+ * clock of the narrator, with no audio. Throws Problems at the cue's line when a cue has no
+ * spoken words. */
+export async function clock(
+  narrator: Clock,
+  chapters: readonly ScriptCue[][],
+  only: readonly number[] | null = null,
+  names: readonly string[] = [],
+): Promise<ReadonlyMap<number, Narration>> {
+  const narrations = new Map<number, Narration>();
+  for (const [index, cues] of chapters.entries()) {
+    if (only !== null && !only.includes(index)) continue;
     const timings: Timing[] = [];
-    for (const cue of cues) timings.push(await narrator.time(cue.words));
-    narrations.push(timeChapter(cues, timings));
+    for (const cue of cues) {
+      const spoken = cue.words.join(" ");
+      if (!cue.words.length || !hasSpokenSound(spoken)) {
+        const chapter = names[index] ?? `chapter ${String(index)}`;
+        const location = cueLocation(cue.place);
+        throw new Problems([
+          error(`cannot narrate ${cue.kind} in ${chapter}: ${JSON.stringify(cue.text)} has no spoken words`, {
+            ...(location === undefined ? {} : { location }),
+            hint: `give the ${cue.kind} words that the narrator can say`,
+          }),
+        ]);
+      }
+      timings.push(await narrator.time(cue.words));
+    }
+    narrations.set(index, timeChapter(cues, timings));
   }
   return narrations;
 }
 
 /** The narration of chapter `index`. */
-export function narrationAt(narrations: readonly Narration[], index: number): Narration {
-  const narration = narrations[index];
+export function narrationAt(narrations: ReadonlyMap<number, Narration>, index: number): Narration {
+  const narration = narrations.get(index);
   if (narration === undefined) throw new Error(`no narration of chapter ${String(index)}`);
   return narration;
 }

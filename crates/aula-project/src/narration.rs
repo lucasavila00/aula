@@ -58,7 +58,7 @@ impl Line {
 /// period when the written text has no final mark.
 fn with_stop(text: &str, spoken: &str) -> (String, String) {
     let (text, spoken) = (text.trim(), spoken.trim());
-    if text.ends_with(['.', '!', '?']) {
+    if text.is_empty() || text.ends_with(['.', '!', '?']) {
         (text.to_string(), spoken.to_string())
     } else {
         (format!("{text}."), format!("{spoken}."))
@@ -386,5 +386,21 @@ mod tests {
         let words: Vec<(&str, i64)> =
             n.cues[0].words.iter().map(|w| (w.text.as_str(), w.start_frame)).collect();
         assert_eq!(words, [("The", 800), ("GB", 1800), ("story.", 2800)]);
+    }
+
+    #[test]
+    fn an_empty_title_or_heading_does_not_become_a_lone_stop() {
+        let empty = ChapterText {
+            place: None,
+            heading: String::new(),
+            heading_spoken: String::new(),
+            metaphor: String::new(),
+            paragraphs: vec![],
+        };
+        let chapters = script("", "", &[empty]);
+        assert_eq!(chapters[0][0].text, "");
+        assert!(chapters[0][0].words.is_empty());
+        assert_eq!(chapters[1][0].text, "");
+        assert!(chapters[1][0].words.is_empty());
     }
 }

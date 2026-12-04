@@ -255,24 +255,24 @@ export async function preview(
   given: readonly string[],
 ): Promise<boolean> {
   const targets = previewTargets(project, given);
-  const checked = checkProject(project, host(capabilities, root), targetChapters(targets, given));
+  const only = targetChapters(targets, given);
+  const checked = checkProject(project, host(capabilities, root), only);
   await printChecked(capabilities, root, project, checked);
   // Only an error of the chapters that it draws stops the preview.
   if (checked.errors > 0) return false;
   const all = checked.texts;
-  const n = await clock(capabilities.narrator, narrationScript(project, all));
-
   const jobs = previewJobs(targets, all).map((job) => ({
     ...job,
     out: path.join(folder, job.base),
     written: [] as string[],
   }));
   return withWork(capabilities, async (work) => {
-    for (const job of jobs) await capabilities.fs.rm(job.out, { recursive: true, force: true });
     const stopped: Diagnostic[] = [];
     const waits: Diagnostic[] = [];
-    await withHeavy(capabilities, () =>
-      parallel(jobs, capabilities.env.parallelism, async (job) => {
+    await withHeavy(capabilities, async () => {
+      const n = await clock(capabilities.narrator, narrationScript(project, all), only, chapterNames(project));
+      for (const job of jobs) await capabilities.fs.rm(job.out, { recursive: true, force: true });
+      await parallel(jobs, capabilities.env.parallelism, async (job) => {
         const lottie = path.join(work, `${job.base}.json`);
         const drawn = await drawChapter(capabilities, root, project, job.index, narrationAt(n, job.index), lottie);
         if (!drawn.ok) {
@@ -288,8 +288,8 @@ export async function preview(
         await capabilities.fs.mkdir(out, { recursive: true });
         await capabilities.fs.writeFile(path.join(out, "moves.md"), movesMarkdown(stills));
         job.written.push(path.join(out, "moves.md"), ...sheets);
-      }),
-    );
+      });
+    });
     if (stopped.length) {
       await printDiagnostics(capabilities, root, stopped);
       return false;

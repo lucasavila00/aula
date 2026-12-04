@@ -14,18 +14,22 @@ export function exists(capabilities: Capabilities<FsCapability>, file: string | 
   return capabilities.fs.existsSync(file);
 }
 
+const SELF = new URL(import.meta.url).pathname;
+
 /** The host of the CLI, with `root` (the working directory). This file is glue too: it imports the
  * project. */
 export function host(capabilities: Capabilities<FsCapability>, root: string): Host {
-  return nodeHost(capabilities, root, [new URL(import.meta.url).pathname]);
+  return nodeHost(capabilities, root, [SELF]);
 }
 
 /** Imports the project module of `folder` (an absolute path), and with it every chapter module.
- * Throws Problems for a folder with no project module or a wrong export. */
+ * Throws Problems for a folder with no project module, a wrong export, or an import failure in
+ * another chapter when `only` names chapters. */
 export function loadProject(
   capabilities: Capabilities<FsCapability>,
   root: string,
   folder: string,
+  only: readonly string[] = [],
 ): Promise<ProjectDefinition> {
-  return load(capabilities, (url) => import(url), root, folder);
+  return load(capabilities, (url) => import(url), root, folder, only, [SELF]);
 }

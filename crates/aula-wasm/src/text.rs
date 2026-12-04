@@ -52,7 +52,22 @@ fn title_texts(parts: Vec<SayPart>, project: &crate::lexicon::Project) -> aula_e
     aula_engine::say_texts(&all)
 }
 
-/// The problems of the title's `pronounce` words, at `place`: those of a `say` row.
+/// Kokoro v1.0's token table: the narrator keeps only these symbols (`aula-narration`'s `vocab.ts`).
+const KOKORO_VOCAB: &str = "$;:,.!?—…\"()“” ̃ʣʥʦʨᵝꭧAIOQSTWYᵊabcdefhijklmnopqrstuvwxyzɑɐɒæβɔɕçɖðʤəɚɛɜɟɡɥɨɪʝɯɰŋɳɲɴøɸθœɹɾɻʁɽʂʃʈʧʊʋʌɣɤχʎʒʔˈˌːʰʲ↓→↗↘ᵻ";
+
+/// True when `spoken` has a sound in Kokoro's token table (`timesOfWords`'s `isSound`): without
+/// one, the narrator has no sound to time or speak.
+fn has_spoken_sound(spoken: &str) -> bool {
+    let Ok(phonemes) = phonemize(&crate::lexicon::apply(spoken)) else {
+        return false;
+    };
+    phonemes.chars().any(|c| {
+        c != 'ˈ' && c != 'ˌ' && (c.is_alphabetic() || c == 'ː') && KOKORO_VOCAB.contains(c)
+    })
+}
+
+/// The problems of the title, at `place`: an empty title, a title with no spoken words, and the
+/// problems of its `pronounce` words.
 pub(crate) fn check_title(place: aula_engine::Place, parts: Vec<SayPart>) -> Vec<Diagnostic> {
     let mut out = Vec::new();
     let mut all = Vec::new();
@@ -62,8 +77,25 @@ pub(crate) fn check_title(place: aula_engine::Place, parts: Vec<SayPart>) -> Vec
             Err(d) => out.push(aula_diagnostic::Diagnostic::error(d.message).at(place.clone())),
         }
     }
-    for (message, hint) in aula_engine::say_texts(&all).problems {
+    let texts = aula_engine::say_texts(&all);
+    for (message, hint) in texts.problems {
         out.push(aula_diagnostic::Diagnostic::error(message).at(place.clone()).hint(hint));
+    }
+    if out.is_empty() && texts.text.trim().is_empty() {
+        out.push(
+            aula_diagnostic::Diagnostic::error("defineProject: empty title")
+                .at(place.clone())
+                .hint("the title card is spoken first: give it a few words"),
+        );
+    } else if out.is_empty() && !has_spoken_sound(&texts.spoken) {
+        out.push(
+            aula_diagnostic::Diagnostic::error(format!(
+                "defineProject: title {:?} has no spoken words",
+                texts.text
+            ))
+            .at(place.clone())
+            .hint("give the title words that the narrator can say"),
+        );
     }
     out.iter().map(diagnostic).collect()
 }
@@ -120,7 +152,34 @@ pub(crate) fn chapter_narration(
 }
 
 pub(crate) fn check(t: ChapterText) -> Vec<Diagnostic> {
-    storyboard::check(&chapter_text(t)).iter().map(diagnostic).collect()
+    let t = chapter_text(t);
+    let mut out = storyboard::check(&t);
+    if !t.heading.trim().is_empty() && !has_spoken_sound(&t.heading_spoken) {
+        let mut d = aula_diagnostic::Diagnostic::error(format!(
+            "defineChapter: heading {:?} has no spoken words",
+            t.heading
+        ))
+        .hint("give the heading words that the narrator can say");
+        if let Some(place) = &t.place {
+            d = d.at(place.clone());
+        }
+        out.push(d);
+    }
+    for p in &t.paragraphs {
+        let spoken = p.spoken_words().join(" ");
+        if !p.says.is_empty() && !spoken.trim().is_empty() && !has_spoken_sound(&spoken) {
+            let mut d = aula_diagnostic::Diagnostic::error(format!(
+                "paragraph {:?} has no spoken words",
+                p.text()
+            ))
+            .hint("give the say rows words that the narrator can say");
+            if let Some(place) = &p.place {
+                d = d.at(place.clone());
+            }
+            out.push(d);
+        }
+    }
+    out.iter().map(diagnostic).collect()
 }
 
 pub(crate) fn timeline(n: Narration, t: ChapterText) -> Vec<String> {
