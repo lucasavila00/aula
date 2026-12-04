@@ -112,7 +112,8 @@ async function main(argv: readonly string[]): Promise<number> {
   }
   // The project, loaded one time: its chapters run in this process, on the one engine instance.
   const { folder, rest: after } = folderArgs(cwd, command, args);
-  const project = await loadProject(capabilities, cwd, folder);
+  const only = command === "preview" ? after.slice(1) : command === "check" || command === "timeline" ? after : [];
+  const project = await loadProject(capabilities, cwd, folder, only);
   return (await run(capabilities, cwd, command, project, after, args.flags)) ? 0 : 1;
 }
 

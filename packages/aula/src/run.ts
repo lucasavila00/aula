@@ -109,10 +109,11 @@ export function definedAt(definition: { readonly call: Error }, host: Host = NOD
   return host.frames(definition.call)[1] ?? { function: "", file: "", line: 0, col: 0 };
 }
 
-/** The location of a syntax error in an imported module: V8 starts the stack with `file:line`. */
+/** The location of a syntax error in an imported module: V8 and Node's TypeScript parser start
+ * the stack with `file:line` (either a `file:` URL or an absolute path). */
 function syntaxLocation(stack: string): { file: string; line: number } | undefined {
   const first = stack.split("\n")[0] ?? "";
-  const m = /^(file:\S+?):(\d+)$/.exec(first);
+  const m = /^((?:file:|\/)\S+?):(\d+)(?::\d+)?$/.exec(first);
   if (m?.[1] === undefined || m[2] === undefined) return undefined;
   return { file: framePath(m[1]), line: Number(m[2]) };
 }
