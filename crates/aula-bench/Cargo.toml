@@ -1,0 +1,17 @@
+[package]
+name = "aula-bench"
+description = "The benchmark of the Rust engine: time and allocations of the moves, the recording and the Lottie output."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+aula-core.workspace = true
+aula-engine.workspace = true
+aula-lottie.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true
