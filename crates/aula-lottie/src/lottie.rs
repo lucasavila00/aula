@@ -1057,6 +1057,34 @@ mod tests {
         }
     }
 
+    /// The bytes of the file: the order of the keys, the number formats and the keyframes of a
+    /// moving, stroked and filled rectangle that morphs into a circle on a compressed tape.
+    #[test]
+    fn the_file_has_these_exact_bytes() {
+        use aula_core::anim::{Stage, replacement_transform};
+        use aula_core::shapes::circle;
+        let none = HashSet::new();
+        let rect = rectangle(2.0, 1.0)
+            .set_fill(Color::hex("#FF0000"), 0.5)
+            .set_stroke(Color::hex("#EBB24C"), 4.0, 1.0);
+        let round = circle(0.5).set_fill(Color::hex("#00FF00"), 1.0).shift([1.0, 0.5]);
+        let mut stage = Stage { mobjects: vec![rect.clone()], foreground: vec![] };
+        let mut r = Recording::default();
+        r.record(&stage.mobjects, Some(0), &none);
+        let mut anim = replacement_transform(&rect, &round);
+        anim.0.begin(&mut stage);
+        for k in 1..=4 {
+            anim.0.interpolate(f64::from(k) / 4.0, &mut stage);
+            r.record(&stage.mobjects, None, &none);
+        }
+        anim.0.finish(&mut stage);
+        let times: Vec<f64> = (1..=4).map(|k| 1.0 + f64::from(k) * 0.75).collect();
+        r.retime(&times);
+        r.record(&stage.mobjects, Some(4), &none);
+        let file = serde_json::to_string(&r.lottie("golden", [0.1, 0.2, 0.3])).unwrap();
+        assert_eq!(file, include_str!("../fixtures/morph.json"));
+    }
+
     #[test]
     fn uniform_paths_pad_without_changing_the_outline() {
         let tri = Bez {
