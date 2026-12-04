@@ -6,7 +6,7 @@
 
 import * as Engine from "@beff/aula";
 import type { Either } from "@beff/aula/errors";
-import { diagnosticOf, type Host, importUserModule, loadEngine } from "@beff/aula/run";
+import { diagnosticOf, type Host, importUserModule, initG2p, loadEngine } from "@beff/aula/run";
 import {
   type ChapterText,
   type Diagnostic,
@@ -110,6 +110,7 @@ export async function loadBuiltProjects(
   engineLoaded?: () => void,
 ): Promise<Either<Diagnostic[], LocalProject[]>> {
   await loadEngine();
+  await initG2p();
   engineLoaded?.();
   const code = linkBundle(bundled.code, player);
   const loaded = await importUserModule(() => modules.load({ code, map: bundled.map }));
@@ -148,7 +149,8 @@ export async function loadProjects(
   const root = await files.name();
   const [bundled] = await Promise.all([
     bundleWorkspace(bundler, files, root),
-    loadEngine().then(() => {
+    loadEngine().then(async () => {
+      await initG2p();
       engineLoaded?.();
     }),
   ]);

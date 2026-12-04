@@ -51,7 +51,7 @@ export interface Host {
 export const FPS = 60;
 
 /** `tts`: the narrator engine (tokens to audio), after `loadEngine()`. */
-export { loadEngine, tts } from "./load.ts";
+export { initG2p, loadEngine, tts } from "./load.ts";
 /** The name of chapter 0, the title card. */
 export const TITLE = "title";
 

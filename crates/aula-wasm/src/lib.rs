@@ -995,6 +995,15 @@ impl Guest for Component {
         let project = crate::lexicon::project(lexicon).0;
         text::phonemize(&crate::lexicon::apply(&project.apply(&text)))
     }
+    fn load_g2p_data(
+        gold: Vec<u8>,
+        silver: Vec<u8>,
+        spacy: Vec<u8>,
+        tagger: Vec<u8>,
+        symbols: String,
+    ) -> Result<(), Diagnostic> {
+        text::load_g2p_data(gold, silver, spacy, tagger, symbols)
+    }
     fn check_lexicon(
         at: bindings::aula::engine::types::Location,
         entries: Vec<bindings::exports::aula::engine::engine::LexiconEntry>,

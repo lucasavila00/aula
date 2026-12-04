@@ -410,7 +410,23 @@ fn main() {
     }
     println!("cargo:rerun-if-changed=src/pyunicode.rs");
     println!("cargo:rerun-if-changed=src/pyunicode_tables.rs");
+    println!("cargo:rerun-if-env-changed=AULA_G2P_DATA_OUT");
     build_front_dict(&data_dir.join("gb_gold.json"), &out_dir.join("gb_gold.bin"));
     build_front_dict(&data_dir.join("gb_silver.json"), &out_dir.join("gb_silver.bin"));
     build_spacy_bin(&data_dir.join("spacy_en.json"), &out_dir.join("spacy_en.bin"));
+    // The engine build (`packages/aula/scripts/engine-build.ts`) places a copy of the data
+    // files in `generated/` for the host to download (#600): the data is not compiled into
+    // `aula.core5.wasm` any more.
+    if let Ok(dir) = env::var("AULA_G2P_DATA_OUT") {
+        let dir = Path::new(&dir);
+        fs::create_dir_all(dir).expect("create the data download directory");
+        for f in ["gb_gold.bin", "gb_silver.bin", "spacy_en.bin"] {
+            fs::copy(out_dir.join(f), dir.join(f))
+                .expect("copy the data to the download directory");
+        }
+        for f in ["tagger.bin", "symbols.txt"] {
+            fs::copy(data_dir.join(f), dir.join(f))
+                .expect("copy the data to the download directory");
+        }
+    }
 }

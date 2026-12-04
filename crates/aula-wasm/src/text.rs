@@ -1,5 +1,7 @@
 //! The text rules: script, check, timeline, the narration of a chapter and its estimate.
 
+use std::cell::RefCell;
+
 use aula_project::narration;
 use aula_project::storyboard;
 
@@ -221,14 +223,52 @@ impl aula_g2p::Espeak for Espeak {
 }
 
 thread_local! {
-    /// misaki's G2P, made on the first call: it reads its dictionaries and tagger then.
-    static G2P: aula_g2p::G2p = aula_g2p::G2p::new().expect("the data of aula-g2p");
+    /// misaki's G2P, once `load-g2p-data` has run: the host downloads the data files (#600) and
+    /// the engine builds the G2P from them.
+    static G2P: RefCell<Option<aula_g2p::G2p>> = const { RefCell::new(None) };
+}
+
+/// Runs `f` with misaki's G2P: an error when `load-g2p-data` has not run yet, telling the
+/// host to call `initG2p()` of `@beff/aula/run` first.
+fn with_g2p<T>(f: impl FnOnce(&aula_g2p::G2p) -> T) -> Result<T, Diagnostic> {
+    G2P.with(|g| {
+        let borrowed = g.borrow();
+        let Some(g2p) = borrowed.as_ref() else {
+            return Err(err(
+                "the G2P data is not loaded: the host gives it with initG2p() of \"@beff/aula/run\" first".to_string(),
+                None,
+            ));
+        };
+        Ok(f(g2p))
+    })
+}
+
+/// The G2P's data: the host downloads the data files and gives them here once (#600). The
+/// buffers are leaked into `&'static [u8]` and `&'static str`, which `from_static_parts`
+/// borrows for the life of the G2P.
+pub(crate) fn load_g2p_data(
+    gold: Vec<u8>,
+    silver: Vec<u8>,
+    spacy: Vec<u8>,
+    tagger: Vec<u8>,
+    symbols: String,
+) -> Result<(), Diagnostic> {
+    let g2p = aula_g2p::G2p::from_static_parts(
+        Box::leak(gold.into_boxed_slice()),
+        Box::leak(silver.into_boxed_slice()),
+        Box::leak(spacy.into_boxed_slice()),
+        Box::leak(tagger.into_boxed_slice()),
+        Box::leak(symbols.into_boxed_str()),
+    )
+    .map_err(|e| err(e, None))?;
+    G2P.with(|g| *g.borrow_mut() = Some(g2p));
+    Ok(())
 }
 
 /// The phonemes of English text as misaki reads it. The `phonemize` export puts aula's
 /// pronunciation lexicon (`lexicon.rs`) before it.
 pub(crate) fn phonemize(text: &str) -> Result<String, Diagnostic> {
-    G2P.with(|g2p| g2p.phonemize(text, &mut Espeak))
+    with_g2p(|g2p| g2p.phonemize(text, &mut Espeak))?
         .map_err(|e| err(format!("misaki cannot read {text:?}: {}", e.0), None))
 }
 
@@ -251,8 +291,7 @@ pub(crate) fn unclear_words(given: &[String]) -> Result<Vec<UnclearWord>, Diagno
     // The lexicon reads a square bracket as a round one.
     let said: Vec<String> = words.iter().map(|w| w.replace('[', "(").replace(']', ")")).collect();
     let open = |i: usize| !aula_engine::has_inline_form(words[i]);
-    let parts = G2P
-        .with(|g2p| g2p.unknown_words(&crate::lexicon::apply(spoken), &mut Espeak))
+    let parts = with_g2p(|g2p| g2p.unknown_words(&crate::lexicon::apply(spoken), &mut Espeak))?
         .map_err(|e| err(format!("misaki cannot read {spoken:?}: {}", e.0), None))?;
     // Each part is a piece of one word, and the parts are in the order of the text: `at` is the
     // word and the byte in it after the last part.

@@ -14,7 +14,7 @@
 
 import { Capabilities } from "@beff/diy";
 import type { Either } from "@beff/aula/errors";
-import { loadEngine, type MediaSource } from "@beff/aula/run";
+import { initG2p, loadEngine, type MediaSource } from "@beff/aula/run";
 import type { Diagnostic } from "@beff/aula/text";
 import type { Bundler, ImportMap, WorkspaceBundle } from "@beff/aula-bundle";
 import {
@@ -113,7 +113,8 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     // before returning a Left guarantees `renderDiagnostic` in `shown` always has the engine ready.
     const [prebuilt] = await Promise.all([
       files.bundle(),
-      loadEngine().then(() => {
+      loadEngine().then(async () => {
+        await initG2p();
         env.post({ kind: "stage", stage: "engine" }, []);
       }),
     ]);

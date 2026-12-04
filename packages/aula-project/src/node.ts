@@ -9,7 +9,7 @@ import { pathToFileURL } from "node:url";
 import type { Capabilities } from "@beff/diy";
 
 import { isProjectDefinition, type ProjectDefinition } from "@beff/aula";
-import { definedAt, type Host, importUserModule, loadEngine, v8Frames } from "@beff/aula/run";
+import { definedAt, type Host, importUserModule, initG2p, loadEngine, v8Frames } from "@beff/aula/run";
 import type { Diagnostic } from "@beff/aula/text";
 import { projectName } from "@beff/aula-bundle";
 import type { FsCapability } from "@beff/aula-narration/node";
@@ -152,6 +152,7 @@ export async function loadProject(
     );
   }
   await loadEngine();
+  await initG2p();
   const loaded = await importUserModule(() => load(pathToFileURL(file).href));
   if (loaded._tag === "Left") {
     throw stoppedByOtherChapter(capabilities, root, folder, file, only, glue, loaded.left) ?? loaded.left;
