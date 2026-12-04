@@ -58,8 +58,9 @@
 //! the move plus the Manim seconds played. An updater on the real clock
 //! ([`aula_core::Clock::Real`]) does not run on the tape. When the move ends, it runs on the
 //! final frames of the move with real seconds ([`step`]), so its speed is the same in the move
-//! and in the hold after it, and the sink records the looks of its object at whole frames
-//! ([`FrameSink::real`]). Its object is closed in the move: an animation or a fade of it is an
+//! and in the hold after it; any `ValueTracker` written after the first part starts is replayed
+//! at each output frame along the compressed tape and restored afterwards, and the sink records
+//! the looks of its object at whole frames ([`FrameSink::real`]). Its object is closed in the move: an animation or a fade of it is an
 //! error, and the runner makes a read of it from the move code an error
 //! ([`Chapter::closed`]). Outside a move, all updaters run together on the real clock.
 //!
@@ -75,6 +76,7 @@ use std::collections::{HashMap, HashSet};
 use aula_diagnostic::Diagnostic;
 
 use aula_core::anim::fade_out;
+use aula_core::motion::TrackerTape;
 use aula_core::{Anim, Clock, Color, Mob, Stage};
 
 use crate::audit::Layout;
@@ -283,6 +285,8 @@ struct Moving {
     tape: usize,
     /// The objects on the real clock on the stage, from each tape frame where they changed.
     real: Vec<(usize, Vec<Mob>)>,
+    /// The `ValueTracker` values recorded on the tape, replayed while real-clock updaters run.
+    trackers: Option<TrackerTape>,
 }
 
 /// One part of a move on the tape.
@@ -970,6 +974,7 @@ impl Chapter {
             seconds: 0.0,
             tape: 0,
             real: vec![],
+            trackers: None,
         });
         Ok(())
     }
@@ -981,6 +986,11 @@ impl Chapter {
         let least = round(MIN_PART * self.fps);
         let render = self.pass == Pass::Render;
         let Some(moving) = self.moving.as_mut() else { return Part::Free };
+        // Start recording tracker writes once the first part begins (before that, both clocks
+        // are at `moving.start`, so setup calls like `callUpdater: true` stay out of the tape).
+        if render && moving.trackers.is_none() {
+            moving.trackers = Some(TrackerTape::start());
+        }
         moving.manim += manim;
         let tape = if render { tape(moving.frames, manim, moving.manim, least) } else { 0 };
         moving.parts.push(TapePart { tape, manim, play });
@@ -991,9 +1001,12 @@ impl Chapter {
     /// compresses the tape of each part to its final frames. Then the updaters on the real
     /// clock run on these frames. An engine bug when a part is longer than its tape.
     fn end_move(&mut self) -> Result<(), Diagnostic> {
-        let Some(moving) = self.moving.take() else { return Ok(()) };
+        let Some(mut moving) = self.moving.take() else { return Ok(()) };
         if self.pass != Pass::Render {
             return Ok(());
+        }
+        if let Some(trackers) = moving.trackers.as_mut() {
+            trackers.finish();
         }
         let least = round(MIN_PART * self.fps);
         let manims: Vec<f64> = moving.parts.iter().map(|p| p.manim).collect();
@@ -1019,6 +1032,9 @@ impl Chapter {
             let Some((_, real)) = moving.real.iter().rev().find(|(from, _)| *from <= shown) else {
                 break;
             };
+            if let Some(trackers) = moving.trackers.as_ref() {
+                trackers.apply(o as f64, &times, shown);
+            }
             let dt = step(o - moving.start, self.fps);
             for m in real {
                 m.update_clock(dt, false, Some(Clock::Real));
@@ -1027,6 +1043,9 @@ impl Chapter {
                 let leaves: Vec<Mob> = real.iter().flat_map(Mob::family).collect();
                 sink.real(o, &leaves);
             }
+        }
+        if let Some(trackers) = moving.trackers.as_ref() {
+            trackers.restore();
         }
         if drawing {
             self.frames_drawn += (at - moving.start) as usize;
@@ -1115,6 +1134,9 @@ impl Chapter {
         let Some(moving) = self.moving.as_mut() else { return };
         if moving.real.last().is_none_or(|(_, last)| *last != real) {
             moving.real.push((moving.tape, real.clone()));
+        }
+        if let Some(trackers) = moving.trackers.as_ref() {
+            trackers.sample();
         }
         moving.tape += 1;
         if drawing && let Some(sink) = self.sink.as_mut() {

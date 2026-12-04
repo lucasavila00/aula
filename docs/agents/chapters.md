@@ -203,7 +203,30 @@ The object of an updater on the real clock, and its members, are closed in a mov
 - A read or a change of it from the move code, after the first part, is an error at its line: `getCenter: this object runs on the real clock, so a move cannot read or change it after its first part`, with the fix `read or change it before the first play of the move, or give its dt updater { clock: "move" }`.
 - An animation of it (`m.FadeOut(stream)`, or of a group that holds it) and an `s.fadeAll` that fades it are errors at the play: `s.play: this changes an object on the real clock in a move`. Stop its updater first (`clearUpdaters`) before the first play of the move, or keep it with `s.fadeAll({ keep })`.
 - `s.add` and `s.remove` of it work at each place in a move: it starts or stops on the next whole frame.
-- A read of it from a group, from `s.canvas()` or from another updater is not checked: it gives its state at the start of the move. An updater on the real clock that reads another object gets the state of that object at the end of the move.
+- A read of it from a group, from `s.canvas()` or from another updater is not checked: it gives its state at the start of the move. An updater on the real clock that reads another mobject gets the state of that mobject at the end of the move. A `ValueTracker` (or `ComplexValueTracker`) that the move changes is replayed frame by frame while real-clock updaters run, so a real-clock updater reads the value of the tracker at each output frame of the move, and keeps its own trackers (such as a phase that only the real-clock updater changes).
+
+For continuous ambient motion (for example a flowing stream of dots), drive the phase from a real-clock `dt` updater on a `VGroup` of pooled dots, and animate `ValueTracker`s in moves for rate, density, or opacity:
+
+```ts
+const rate = m.ValueTracker(1);
+const opacity = m.ValueTracker(1);
+const phase = m.ValueTracker(0);
+const dots = Array.from({ length: 8 }, () => m.Dot(m.ORIGIN, { radius: 0.06, color: m.YELLOW }));
+const stream = m.VGroup(...dots).addUpdater(
+  (_, dt) => {
+    phase.incrementValue(rate.getValue() * dt);
+    const op = opacity.getValue();
+    dots.forEach((d, i) => {
+      const t = (phase.getValue() + i / dots.length) % 1;
+      d.moveTo([-3 + 6 * t, 0]);
+      d.setFill(undefined, { opacity: op });
+    });
+  },
+  { callUpdater: true },
+);
+```
+
+Because the updater runs on the real clock, the stream keeps flowing through the hold after a `25%` move and through a `say` with no `show`, with no need to set the move timing to `100%`. Mutating a fixed pool of dots keeps one Lottie layer per dot (calling `become` inside a real-clock updater also works, but creates new layers on each frame). When the stream is done, animate `opacity` (or a drain tracker) to `0` and call `s.remove(stream)`, or stop the updater with `clearUpdaters()` before the first play and play `m.FadeOut(stream)`, so no dots remain mid-transit.
 
 ## Rules
 
