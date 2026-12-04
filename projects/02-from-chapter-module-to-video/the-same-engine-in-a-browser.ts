@@ -15,7 +15,7 @@ const VIDEOS = "packages/aula-project/src/videos.ts";
 const WORKER = "packages/aula-app/src/narrator/aula-voice-worker.ts";
 const PLAYER = "packages/aula-app/src/player.ts";
 const PAGES = "packages/aula-web-pages/src/main.ts";
-const PAGES_TREE = "packages/aula-web-pages/src/tree.ts";
+const PAGES_TREE = "packages/aula-web-pages/src/folder-tree.ts";
 
 /** A blue host box with no name, centred at `center`. */
 const hostBox = (width: number, height: number, center: m.Point): m.Mobject =>
