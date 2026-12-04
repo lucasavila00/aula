@@ -1,5 +1,15 @@
 # @beff/aula-method
 
+## 0.5.1
+
+### Patch Changes
+
+- 511a97e: The Lottie file of a chapter is smaller. The engine leaves out each keyframe that the player draws within a small error (0.01 px for points) without it: a keyframe on the straight line between its neighbours. The first and the last keyframe of a move, the hold keyframes and the keyframes where the encoding changes stay. Calm motion costs about the same at any frame rate, and a fast curve keeps its detail.
+- fa9d797: The engine builds the Lottie file of a chapter faster and with much less memory. It writes the file straight to a string, with no tree of values in between, and it reuses the buffers of the frame loop. The files are the same, byte for byte.
+- Updated dependencies [511a97e]
+- Updated dependencies [fa9d797]
+  - @beff/aula@0.5.1
+
 ## 0.5.0
 
 ### Minor Changes
