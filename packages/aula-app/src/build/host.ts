@@ -102,13 +102,12 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       if (found === undefined) wanted.add(path);
       return found ? { size: found.length, read: () => found } : undefined;
     };
-    const loaded = await loadProjects(
-      workspace,
-      workspaceHost(frames, media),
-      env.modules,
-      await env.esbuild(),
-      env.player,
-    );
+    const esbuild = await env.esbuild();
+    env.post({ kind: "stage", stage: "esbuild" }, []);
+    const loaded = await loadProjects(workspace, workspaceHost(frames, media), env.modules, esbuild, env.player, () => {
+      env.post({ kind: "stage", stage: "engine" }, []);
+    });
+    env.post({ kind: "stage", stage: "project" }, []);
     if (loaded._tag === "Left") return loaded;
     if (!narratorAsked) {
       narratorAsked = true;

@@ -20,7 +20,9 @@ import { type BuildWorker, buildClient } from "./build/client.ts";
 import type { AudioCapability, FilesLike, FilesModule } from "./capabilities.ts";
 import { type Crash, showCrash } from "./crash.ts";
 import { MARKUP } from "./markup.ts";
+import type { NarratorProgress } from "./narrator/protocol.ts";
 import { createPlayer } from "./player.ts";
+import { Splash } from "./splash/splash.ts";
 import { Page } from "./view.ts";
 import { zipFiles, zipName } from "./zip.ts";
 
@@ -34,8 +36,9 @@ export interface Services {
   build(): BuildWorker;
   /** Resolves in a later task: the page draws and plays between two parts of a long work. */
   pause(): Promise<void>;
-  /** Starts the narrator worker: the port to give to the build worker. */
-  narrator(): MessagePort;
+  /** Starts the narrator worker: the port to give to the build worker. `progress` gets each report
+   * of the worker's load. */
+  narrator(progress: (report: NarratorProgress) => void): MessagePort;
   /** Calls `crash` with each error that went up to the page (its `error` and
    * `unhandledrejection` events): its message and its place. */
   onError(crash: (crash: Crash) => void): void;
@@ -46,7 +49,10 @@ export interface Services {
 /** Starts the app in `services.document`. */
 export function runApp(services: Services, files: FilesModule): void {
   const document = services.document;
-  document.body.innerHTML = MARKUP;
+  // The splash (src/splash/) is in the page's HTML and stays: the app's markup goes beside it.
+  const splash = new Splash(document);
+  document.body.insertAdjacentHTML("afterbegin", MARKUP);
+  splash.start();
   /** The zip that the viewer opened last, in place of the module's files. */
   let opened: FilesLike | null = null;
   /** The count of the changes of the set of files: a folder or a zip opens. */
@@ -61,10 +67,23 @@ export function runApp(services: Services, files: FilesModule): void {
     () => {
       if (crashed || narrated) return;
       narrated = true;
-      built.narrate(services.narrator());
+      splash.voice("download");
+      built.narrate(
+        services.narrator((report) => {
+          if (report.kind === "download") splash.voice("download", report.received, report.total);
+          else splash.voice(report.kind === "ready" ? "done" : "start");
+        }),
+      );
+    },
+    (stage) => {
+      splash.engine(stage === "esbuild" ? "engine" : stage === "engine" ? "project" : "done");
     },
   );
   const page = new Page(document);
+  // The first video is drawn, or the load failed and the page shows why: the splash ends.
+  page.onSettled = () => {
+    splash.end();
+  };
   page.reads(async (path) => (await current()?.bytes(path)) ?? null);
   /** The video that the viewer chose last; null before a choice. */
   let wanted: string | null = null;
@@ -120,6 +139,8 @@ export function runApp(services: Services, files: FilesModule): void {
     const now = current();
     page.listing(true);
     const show = (own: readonly Video[]): void => {
+      splash.videos(own.length);
+      if (own.length === 0) splash.end();
       page.videos(own, (name, playing) => {
         player.choose(name, playing);
       });

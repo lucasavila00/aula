@@ -71,6 +71,9 @@ export class Page implements View {
   dragging = false;
   /** Called on a chapter click with its start. */
   onChapter: (start: number) => void = () => undefined;
+  /** Called when the page has something to show in place of the loading splash: a picture on the
+   * stage, an error or a failed build. */
+  onSettled: () => void = () => undefined;
 
   readonly document: Document;
 
@@ -141,6 +144,7 @@ export class Page implements View {
       this.shown = shown;
     }
     picture?.animation.goToAndStop(frame, true);
+    if (picture) this.onSettled();
   }
 
   /** Gives the page the bytes of the workspace's files (for the clips). */
@@ -266,6 +270,7 @@ export class Page implements View {
       this.alert.append(log);
     }
     this.alert.hidden = false;
+    this.onSettled();
   }
 
   recover(): void {
@@ -285,6 +290,7 @@ export class Page implements View {
 
   build(state: "running" | "failed" | "done"): void {
     this.main.dataset["build"] = state;
+    if (state === "failed") this.onSettled();
   }
 
   /** The controls at one animation frame. */

@@ -9,6 +9,8 @@ import { AULA_VOICE_WEIGHTS, SERVER_WEIGHTS_PATH } from "@beff/aula-narration";
 import tailwindcss from "@tailwindcss/vite";
 import type { Plugin, UserConfig } from "vite";
 
+import { SPLASH_MARKUP, SPLASH_SCRIPT, SPLASH_STYLE } from "./src/splash/markup.ts";
+
 const here = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
 
 /** The name of the build's folder in `assets/` while Rollup writes the chunks. The
@@ -42,6 +44,19 @@ function aulaVoiceWeights(weights: Weights): Plugin {
     name: "aula-voice-weights",
     resolveId: (id) => (id === `${WEIGHTS_ID}?url` ? served : null),
     load: (id) => (id === served ? `export default ${weightsUrl(weights)};` : null),
+  };
+}
+
+/** The loading splash (src/splash/): its style, its error script and its markup go into the
+ * page's HTML, so it paints on the first response, before the script bundle. */
+function splash(): Plugin {
+  return {
+    name: "aula-splash",
+    transformIndexHtml: () => [
+      { tag: "script", children: SPLASH_SCRIPT, injectTo: "head-prepend" },
+      { tag: "style", children: SPLASH_STYLE, injectTo: "head-prepend" },
+      { tag: "div", attrs: { id: "splash" }, children: SPLASH_MARKUP, injectTo: "body-prepend" },
+    ],
   };
 }
 
@@ -99,7 +114,7 @@ export function appBuild(options: { root: string; outDir: string; base: string; 
   return {
     root: options.root,
     base: options.base,
-    plugins: [tailwindcss(), aulaVoiceWeights(options.weights), buildFolder()],
+    plugins: [tailwindcss(), aulaVoiceWeights(options.weights), splash(), buildFolder()],
     worker: { format: "es", plugins: () => [aulaVoiceWeights(options.weights)] },
     build: {
       outDir: options.outDir,

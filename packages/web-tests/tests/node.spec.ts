@@ -128,10 +128,14 @@ test("the page narrates with the aula-voice worker, and gets its weight file fro
   );
   await other.goto("/");
   await narrator;
-  await other.locator("nav ol button", { hasText: title }).first().click();
-  // The build waits for the narrator, which waits for its download (33.5 MB).
+  // The build waits for the narrator, which waits for its download (33.5 MB). The splash says so.
   await expect.poll(() => asked, { timeout: 60_000 }).toEqual([SERVER_WEIGHTS_PATH]);
+  await expect(other.locator("#splash .splash-status")).toHaveText("Loading the voice…");
+  await expect(other.locator("#splash")).not.toHaveAttribute("data-state", "done");
   held.resolve();
+  // The first picture needs the narrator's clock: the splash goes with it.
+  await expect(other.locator("#splash")).toBeHidden({ timeout: 3 * 60_000 });
+  await other.locator("nav ol button", { hasText: title }).first().click();
   // Then the narrator loads, the page narrates the cues and plays.
   const seek = other.getByRole("slider", { name: "Seek" });
   await expect.poll(async () => Number(await seek.inputValue()), { timeout: 3 * 60_000 }).toBeGreaterThan(0.5);
@@ -162,15 +166,18 @@ test("the folder's files: only inside it, no hidden files", async ({ request }) 
 });
 
 test("one click plays; a seek into an unbuilt chapter builds and plays it", async () => {
-  // The weight file is held, so the narration waits and the seek below comes first.
+  // The weight file is held: the splash covers the page, and says so, until it comes.
+  await expect(page.locator("#splash .splash-status")).toHaveText("Loading the voice…");
+  expect(weightRequests).toBe(1);
+  weightsHeld.resolve();
+  await expect(page.locator("#splash")).toBeHidden({ timeout: 3 * 60_000 });
+  // The first picture shows; the rest of the video is not narrated yet, and the seek comes first.
   await page.locator("nav ol button", { hasText: title }).first().click();
   // The chapters show at once, with estimated times; seek into the last one.
   await expect(chapters()).not.toHaveCount(0);
   const target = (await chapters().count()) - 1;
   expect(target).toBeGreaterThan(0);
   await chapters().nth(target).click();
-  expect(weightRequests).toBe(1);
-  weightsHeld.resolve();
   await playing();
   expect(await shownIndex()).toBe((await chapters().count()) - 1);
   await expect(page.getByRole("button", { name: "Mute" })).toHaveAttribute("aria-pressed", "false");
@@ -311,4 +318,11 @@ test("a section: its heading above its videos, and Next chooses the next video",
   await expect(next).toBeHidden();
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
   await expect(page.getByRole("alert")).toBeHidden();
+});
+
+test("index.html has the loading splash: it paints before the page's script", async ({ request }) => {
+  const html = await (await request.get("/")).text();
+  expect(html).toContain('id="splash"');
+  // The splash is in the HTML and its style is inline: neither waits for a file.
+  expect(html).toMatch(/<style>[^<]*#splash\{/);
 });

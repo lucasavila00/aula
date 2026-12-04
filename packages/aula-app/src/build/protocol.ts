@@ -75,6 +75,9 @@ export interface SoundMessage {
   samples: Float32Array<ArrayBuffer>;
 }
 
+/** The steps of a project load that the worker tells the page. */
+export type LoadStage = "esbuild" | "engine" | "project";
+
 /** Build worker to page. */
 export type FromBuild =
   | { kind: "listed"; id: number; videos: Either<Diagnostic[], Video[]> }
@@ -93,6 +96,9 @@ export type FromBuild =
   /** The first project load (and `loadEngine`) finished: the page starts the narrator worker now
    * so its download does not compete with `esbuild` and the engine's WebAssembly. */
   | { kind: "narrator" }
+  /** A step of the load of a project: esbuild is ready, the engine is ready, the project's code
+   * ran. The page's splash shows them (src/splash/). */
+  | { kind: "stage"; stage: LoadStage }
   /** An error that went up in the build worker: the app stops with it. Its stack is at the
    * original places of the workspace's files. */
   | { kind: "error"; message: string; stack: string };

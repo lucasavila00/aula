@@ -14,7 +14,7 @@ import type { Diagnostic } from "@beff/aula/text";
 import type { FilesLike } from "../capabilities.ts";
 import { ForeignError, placeStack } from "../crash.ts";
 import { lottieOf } from "./lottie-parts.ts";
-import type { DrawingMessage, FilesAnswer, FilesQuestion, FromBuild, ToBuild } from "./protocol.ts";
+import type { DrawingMessage, FilesAnswer, FilesQuestion, FromBuild, LoadStage, ToBuild } from "./protocol.ts";
 
 /** The part of the build worker that the page uses. */
 export interface BuildWorker {
@@ -42,12 +42,13 @@ export interface BuildClient {
 /** The build in `worker`, over the workspace's files that `files` gives now (null: none).
  * `pause` resolves in a later task of the page: the page can draw and play between two parts of
  * work. `onNarrator` runs once the worker finishes its first project load and is ready for the
- * narrator port. */
+ * narrator port. `onStage` gets each step of a project load (esbuild, the engine, the project). */
 export function buildClient(
   worker: BuildWorker,
   files: () => FilesLike | null,
   pause: () => Promise<void>,
   onNarrator: () => void,
+  onStage: (stage: LoadStage) => void,
 ): BuildClient {
   const post = (message: ToBuild, transfer: Transferable[] = []): void => {
     worker.postMessage(message, transfer);
@@ -145,6 +146,9 @@ export function buildClient(
         return;
       case "narrator":
         onNarrator();
+        return;
+      case "stage":
+        onStage(message.stage);
         return;
       case "error":
         worker.terminate();
