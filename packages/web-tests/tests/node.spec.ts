@@ -128,10 +128,14 @@ test("the page narrates with the aula-voice worker, and gets its weight file fro
   );
   await other.goto("/");
   await narrator;
-  await other.locator("nav ol button", { hasText: title }).first().click();
-  // The build waits for the narrator, which waits for its download (33.5 MB).
+  // The build waits for the narrator, which waits for its download (33.5 MB). The splash says so.
   await expect.poll(() => asked, { timeout: 60_000 }).toEqual([SERVER_WEIGHTS_PATH]);
+  await expect(other.locator("#splash .splash-status")).toHaveText("Loading the voice…");
+  await expect(other.locator("#splash")).not.toHaveAttribute("data-state", "done");
   held.resolve();
+  // The first picture needs the narrator's clock: the splash goes with it.
+  await expect(other.locator("#splash")).toBeHidden({ timeout: 3 * 60_000 });
+  await other.locator("nav ol button", { hasText: title }).first().click();
   // Then the narrator loads, the page narrates the cues and plays.
   const seek = other.getByRole("slider", { name: "Seek" });
   await expect.poll(async () => Number(await seek.inputValue()), { timeout: 3 * 60_000 }).toBeGreaterThan(0.5);
