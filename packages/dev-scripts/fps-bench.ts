@@ -69,7 +69,7 @@ function keyframes(value: unknown): { all: number; holds: number } {
   return count;
 }
 
-interface Chapter {
+interface BenchChapter {
   raw: number;
   gzip: number;
   keyframes: number;
@@ -77,7 +77,7 @@ interface Chapter {
 }
 
 /** The Lottie build of `folder` in Node, as the watch path of `aula web` runs it. */
-async function nodeBuild(folder: string): Promise<{ seconds: number[]; fps: number; chapters: Chapter[] }> {
+async function nodeBuild(folder: string): Promise<{ seconds: number[]; fps: number; chapters: BenchChapter[] }> {
   const esbuild = await import("esbuild-wasm");
   const parent = path.dirname(path.resolve(root, folder));
   const at = (file: string): string => path.join(parent, file);
@@ -140,7 +140,7 @@ async function nodeBuild(folder: string): Promise<{ seconds: number[]; fps: numb
     seconds.push(since(start));
   }
   let fps = 0;
-  const chapters = lotties.map((text): Chapter => {
+  const chapters = lotties.map((text): BenchChapter => {
     const json: unknown = JSON.parse(text);
     fps = typeof json === "object" && json !== null ? Number(Reflect.get(json, "fr")) : 0;
     const { all, holds } = keyframes(json);
@@ -332,7 +332,7 @@ try {
     const busiest = node.chapters.reduce((best, c, i, all) => (c.raw > (all[best]?.raw ?? 0) ? i : best), 0);
     log.out(`== Browser: ${folder}, chapter ${String(busiest)} played`);
     const browser = await browserRun(server.url, await titleOf(folder), busiest);
-    const sum = (f: (c: Chapter) => number): number => node.chapters.reduce((s, c) => s + f(c), 0);
+    const sum = (f: (c: BenchChapter) => number): number => node.chapters.reduce((s, c) => s + f(c), 0);
     rows.push({
       folder,
       fps: node.fps,
