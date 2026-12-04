@@ -51,11 +51,12 @@ impl G2p {
         Ok(G2p { inner: en::G2p::new(lexicon, tokenizer, tagger) })
     }
 
-    /// The G2P with the data of this crate (`data/`), reading `tagger.bin` weights in place.
+    /// The G2P with the data of this crate (`data/`), prebuilding dictionaries into binary tables
+    /// and reading `tagger.bin` weights in place.
     pub fn new() -> Result<G2p, String> {
-        let lexicon = en::Lexicon::new(
-            include_str!("../data/gb_gold.json"),
-            include_str!("../data/gb_silver.json"),
+        let lexicon = en::Lexicon::from_bin(
+            include_bytes!(concat!(env!("OUT_DIR"), "/gb_gold.bin")),
+            include_bytes!(concat!(env!("OUT_DIR"), "/gb_silver.bin")),
         )?;
         let tokenizer = tokenizer::Tokenizer::from_json(include_str!("../data/spacy_en.json"))?;
         let tagger = tagger::Tagger::from_static_weights(
