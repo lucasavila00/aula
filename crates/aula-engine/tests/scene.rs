@@ -32,11 +32,11 @@ fn a_circle_fades_in_from_the_start() {
     scene.finish().unwrap();
     assert_eq!(scene.background(), Color::hex("#000000"));
     assert!((scene.chapter_seconds() - 1.0).abs() < 1e-9);
-    assert_eq!(scene.frames_drawn(), 15);
+    assert_eq!(scene.frames_drawn(), 60);
     let frames = &kept.borrow().frames;
-    assert_eq!(frames.len(), 15);
+    assert_eq!(frames.len(), 60);
     let first = &frames[0][0];
-    let last = &frames[14][0];
+    let last = &frames[59][0];
     assert_eq!(frames[0].len(), 1);
     assert!(first.closed);
     assert!(!first.points.is_empty());

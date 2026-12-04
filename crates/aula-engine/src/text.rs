@@ -223,8 +223,8 @@ pub struct Embed {
     pub say: usize,
 }
 
-/// The frames of silence after a clip, before the next `say` (0.25 s at 15 frames a second).
-pub const EMBED_TAIL: i64 = 4;
+/// The frames of silence after a clip, before the next `say` (0.25 s at 60 frames a second).
+pub const EMBED_TAIL: i64 = 15;
 
 /// One paragraph: one narration cue.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

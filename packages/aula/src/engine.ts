@@ -4404,7 +4404,7 @@ export interface SceneRun {
   trace: Leaf[][];
 }
 
-/** Draws `draw` as a Manim construct. `s.play` and `s.wait` run from t = 0 at 15 frames a
+/** Draws `draw` as a Manim construct. `s.play` and `s.wait` run from t = 0 at 60 frames a
  * second, on a black background. There is no project, no narration and no heading. */
 export function renderScene(draw: (s: Scene) => void): SceneRun {
   const handle = engine.Chapter.scene();

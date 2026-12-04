@@ -34,7 +34,7 @@ aula preview <folder> <out> [<chapter>[:<line>] ...]
                                           PNG pictures for review: per chapter, stills,
                                           motion stills, contact sheets and moves.md
 aula export <folder> <file.mp4>      the video to send: narrated in this run, H.264 and
-                                          AAC at 1280x720 and 30 fps; needs ffmpeg
+                                          AAC at 1280x720 and 60 fps; needs ffmpeg
 aula web [<folder>] [--port N]        the web app for the folder if it has index.ts, else
                                           for each subfolder with index.ts, in the order of
                                           the folder names (default: the current folder);

@@ -84,6 +84,8 @@ export type PlayerCapabilities = Capabilities<AudioCapability | BuildCapability>
 export interface View {
   /** Adds chapter `index`'s animation, hidden; its frame count. */
   add(index: number, animation: LottieAnimation): number;
+  /** Removes chapter `index`'s animation, if loaded. */
+  remove(index: number): void;
   /** Shows frame `frame` of chapter `index`, or no picture (null). */
   show(index: number | null, frame: number): void;
   /** Shows the clip of an `embed` row over the picture, or no clip (null). The player calls it at
@@ -140,6 +142,8 @@ interface Video {
   chapters: TimelineChapter[];
   duration: number;
   loaded: (Loaded | undefined)[];
+  /** The chapter last reported to the build: changing chapter moves its `[c, c + 1]` window. */
+  chapter: number;
   /** True while the page shows the build's error. */
   failed: boolean;
   /** True after the player scheduled the first sound of this video. */
@@ -259,7 +263,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     const parts = readyParts(current, position());
     return voices.some(
       (voice) =>
-        voice.end > now &&
+        voice.end > now + SAME &&
         !parts.some((part) => part.samples === voice.samples && Math.abs(audioAt(part.start) - voice.at) < SAME),
     );
   };
@@ -316,7 +320,12 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     wake();
     // It plays already: the clock starts, and the sound scheduled on it plays.
     if (playing) return;
-    if (ended) anchor = 0;
+    if (ended) {
+      anchor = 0;
+      const place = placeAt(video.chapters, 0);
+      video.chapter = place.chapter;
+      capabilities.build.seek(video.name, place);
+    }
     ended = false;
     playing = true;
     schedule();
@@ -333,11 +342,22 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     const current = video;
     anchor = Math.min(Math.max(seconds, 0), current.duration);
     ended = false;
-    capabilities.build.seek(current.name, placeAt(current.chapters, anchor));
+    const place = placeAt(current.chapters, anchor);
+    current.chapter = place.chapter;
+    capabilities.build.seek(current.name, place);
     if (playing) wake();
     // A seek starts again: it waits for the buffer after the new position.
     silence();
     schedule();
+  };
+
+  /** Reports a chapter transition during playback so the build moves its active chapter window. */
+  const follow = (current: Video, now: number): void => {
+    if (current.chapters.length === 0) return;
+    const at = chapterAt(current.chapters, now);
+    if (at === current.chapter) return;
+    current.chapter = at;
+    capabilities.build.seek(current.name, placeAt(current.chapters, now));
   };
 
   /** Shows the frame of video second `now`, or nothing while its chapter is not drawn. */
@@ -373,7 +393,10 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
    * each new cue sound its sound. */
   const take = (current: Video, index: number, chapter: BuiltChapter | undefined): void => {
     if (!chapter) {
-      current.loaded[index] = undefined;
+      if (current.loaded[index]) {
+        current.loaded[index] = undefined;
+        view.remove(index);
+      }
       return;
     }
     const old = current.loaded[index];
@@ -443,6 +466,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
         chapters: [],
         duration: 0,
         loaded: [],
+        chapter: 0,
         failed: false,
         sounded: false,
       };
@@ -473,9 +497,12 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
       if (!video) return null;
       const current = video;
       let now = position();
-      // A late cue: the clock stops at the end of the ready part, and the picture holds.
+      // A late cue: the clock stops at the end of the ready part, and the picture holds. Earlier
+      // chapters may already have been dropped from the active window, so check from the current
+      // chapter's start at earliest.
       if (running) {
-        const end = readyEnd(current, anchor);
+        const from = Math.max(anchor, current.chapters[current.chapter]?.start ?? 0);
+        const end = readyEnd(current, from);
         if (now >= end) {
           anchor = end;
           silence();
@@ -487,6 +514,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
         playing = false;
         ended = true;
       }
+      follow(current, now);
       draw(current, now);
       return {
         now,

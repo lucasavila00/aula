@@ -14,6 +14,7 @@ import {
   show,
 } from "./index.ts";
 import type { Row } from "./index.ts";
+import { FPS } from "./run.ts";
 import { chapterNarration, narrationScript, type ScriptCue } from "./text.ts";
 
 const theme: m.Theme = {
@@ -66,7 +67,7 @@ function partEnds(lottie: string): number[] {
   const circle = layers.find((l) => l.ks.s.a === 1);
   if (circle === undefined) throw new Error("no layer grows");
   const last = circle.ks.s.k.at(-1)?.t ?? 0;
-  return [circle.ip / 15, (last + 1) / 15];
+  return [circle.ip / FPS, (last + 1) / FPS];
 }
 
 /** The ends of the parts of a move with two plays on its say (20 words, 6 s on the fake

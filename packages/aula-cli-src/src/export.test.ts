@@ -73,7 +73,7 @@ const media = ["ffmpeg", "ffprobe"].every((tool) => spawnSync(tool, ["-version"]
 // Outside CI it skips when ffmpeg or ffprobe is missing. In CI it always runs: the workflow
 // installs them, and a missing ffmpeg fails the test with "ffmpeg is not on the PATH".
 test.skipIf(!media && process.env["CI"] === undefined)(
-  "export writes an H.264 and AAC MP4 at 1280x720 and 30 fps, as long as the narration",
+  "export writes an H.264 and AAC MP4 at 1280x720 and 60 fps, as long as the narration",
   { timeout: 120_000 },
   async () => {
     const temp = await fs.mkdtemp(path.join(os.tmpdir(), "aula-export-test-"));
@@ -103,14 +103,14 @@ test.skipIf(!media && process.env["CI"] === undefined)(
     const info: unknown = JSON.parse(probe.stdout);
     expect(info).toMatchObject({
       streams: [
-        { codec_type: "video", codec_name: "h264", width: 1280, height: 720, r_frame_rate: "30/1", pix_fmt: "yuv420p" },
+        { codec_type: "video", codec_name: "h264", width: 1280, height: 720, r_frame_rate: "60/1", pix_fmt: "yuv420p" },
         { codec_type: "audio", codec_name: "aac" },
       ],
     });
     // The narration line: the video is as long as the narration, within one frame.
     const line = out.find((l) => l.startsWith("video "));
     const [video, narration] = (line?.match(/[0-9.]+/g) ?? []).map(Number);
-    expect(Math.abs((video ?? 0) - (narration ?? 1))).toBeLessThanOrEqual(1 / 30);
+    expect(Math.abs((video ?? 0) - (narration ?? 1))).toBeLessThanOrEqual(1 / 60);
     await fs.rm(temp, { recursive: true, force: true });
   },
 );
@@ -174,7 +174,7 @@ test.skipIf(!media && process.env["CI"] === undefined)(
     expect(await exportVideo(capabilities, ROOT, example, file)).toBe(true);
     const line = out.find((l) => l.startsWith("video "));
     const [video, narration] = (line?.match(/[0-9.]+/g) ?? []).map(Number);
-    expect(Math.abs((video ?? 0) - (narration ?? 1))).toBeLessThanOrEqual(1 / 30);
+    expect(Math.abs((video ?? 0) - (narration ?? 1))).toBeLessThanOrEqual(1 / 60);
     const probe = await run(capabilities, "ffprobe", [
       "-v",
       "error",

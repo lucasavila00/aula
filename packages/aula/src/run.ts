@@ -47,7 +47,7 @@ export interface Host {
 
 /** Frames per second of the Lottie files: the engine's rate (`engine.fps()`, which
  * `constants.test.ts` checks), as a value here: an import does not load the engine. */
-export const FPS = 15;
+export const FPS = 60;
 
 /** `tts`: the narrator engine (tokens to audio), after `loadEngine()`. */
 export { loadEngine, tts } from "./load.ts";

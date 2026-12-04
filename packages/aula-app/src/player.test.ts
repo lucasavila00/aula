@@ -139,6 +139,7 @@ function setup() {
   const shown: (number | null)[] = [];
   const clips: (Clip | null)[] = [];
   const loads: number[] = [];
+  const removed: number[] = [];
   const errors: string[] = [];
   let time = 0;
   /** The clock's state: the browser can stop it. */
@@ -198,6 +199,9 @@ function setup() {
       loads.push(index);
       return 10 * animation.fr;
     },
+    remove: (index) => {
+      removed.push(index);
+    },
     embed: (clip) => {
       clips.push(clip);
     },
@@ -236,6 +240,7 @@ function setup() {
     shown,
     audio,
     loads,
+    removed,
     errors,
     clips,
   };
@@ -679,5 +684,71 @@ describe("the sound has no clicks", () => {
     expect(started[1]?.[0]).toBeCloseTo(2.2);
     expect(started[1]?.[1]).toBeCloseTo(2);
     expect(rises[1]).toBe(0.05);
+  });
+});
+
+describe("the chapter window", () => {
+  test("when playback enters the next chapter, the player notifies the build once and drops old drawings via view.remove", () => {
+    const { player, publish, timeline, seeks, loads, removed, stopped, audio } = setup();
+    player.choose("a", true);
+    publish(timeline([4, 4, 4], [done(4), done(4), null]));
+    expect(loads).toEqual([0, 1]);
+    audio.advance(2.1);
+    player.tick();
+    expect(seeks).toEqual([]);
+    // Cross into chapter 1: notifies the build once.
+    audio.advance(2.05);
+    player.tick();
+    expect(seeks).toHaveLength(1);
+    expect(seeks[0]?.chapter).toBe(1);
+    expect(seeks[0]?.seconds).toBeCloseTo(0.05);
+    // Subsequent ticks in chapter 1 do not notify again.
+    audio.advance(1);
+    player.tick();
+    expect(seeks).toHaveLength(1);
+    // Build drops chapter 0 and adds chapter 2: view.remove(0) runs, no voice stops.
+    publish(timeline([4, 4, 4], [null, done(4), done(4)], false));
+    expect(removed).toEqual([0]);
+    expect(loads).toEqual([0, 1, 2]);
+    expect(stopped).toEqual([]);
+    // Playback keeps advancing through chapter 1 and into chapter 2 without snapping back to 0.
+    audio.advance(2);
+    const mid = player.tick();
+    expect(mid?.playback).toBe("playing");
+    expect(mid?.now).toBeCloseTo(7.05);
+    audio.advance(1);
+    const ch2 = player.tick();
+    expect(ch2?.playback).toBe("playing");
+    expect(ch2?.now).toBeCloseTo(8.05);
+    expect(seeks).toHaveLength(2);
+    expect(seeks[1]?.chapter).toBe(2);
+  });
+
+  test("dropping the previous chapter at the exact chapter boundary does not cross-fade the playing audio", () => {
+    const { player, publish, timeline, seeks, stopped, removed, audio } = setup();
+    player.choose("a", true);
+    publish(timeline([2, 2, 2], [done(2), done(2), null]));
+    // Advance to the exact boundary of chapter 1 (2.0 s after LEAD 0.1 s: 2.1 - 0.1 === 2.0).
+    audio.advance(2.1);
+    player.tick();
+    expect(seeks).toEqual([{ chapter: 1, seconds: 0 }]);
+    publish(timeline([2, 2, 2], [null, done(2), done(2)], false));
+    expect(removed).toEqual([0]);
+    expect(stopped).toEqual([]);
+  });
+
+  test("playing again after the video ended notifies the build to move back to chapter 0", () => {
+    const { player, publish, timeline, seeks, audio } = setup();
+    player.choose("a", true);
+    publish(timeline([4, 4], [done(4), done(4)], false));
+    audio.advance(4.5);
+    player.tick();
+    expect(seeks).toHaveLength(1);
+    expect(seeks[0]?.chapter).toBe(1);
+    audio.advance(4.5);
+    expect(player.tick()?.playback).toBe("ended");
+    player.play();
+    expect(seeks).toHaveLength(2);
+    expect(seeks[1]).toEqual({ chapter: 0, seconds: 0 });
   });
 });

@@ -58,9 +58,9 @@ test("the two-columns chapter compiles to Lottie against a fake narration", asyn
   expect(built.ok).toBe(true);
   const frames = built.value?.frames ?? 0;
   // The video covers the fake narration: 22 words at a quarter second.
-  expect(frames).toBeGreaterThanOrEqual(Math.ceil(5.5 * 15));
+  expect(frames).toBeGreaterThanOrEqual(Math.ceil(5.5 * 60));
 
   const lottie: unknown = JSON.parse(built.value?.lottie ?? "null");
-  expect(lottie).toMatchObject({ fr: 15, ip: 0, op: frames, w: expect.any(Number), h: expect.any(Number) });
+  expect(lottie).toMatchObject({ fr: 60, ip: 0, op: frames, w: expect.any(Number), h: expect.any(Number) });
   expect(lottie).toHaveProperty("layers.0");
 });

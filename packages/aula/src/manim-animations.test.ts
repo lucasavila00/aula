@@ -3,6 +3,7 @@
 import { expect, test } from "vitest";
 
 import { defineProject, m, renderChapter } from "./index.ts";
+import { renderScene } from "./run.ts";
 import { estimateNarration, narrationScript } from "./text.ts";
 
 const theme: m.Theme = {
@@ -67,9 +68,9 @@ test("each new animation has Manim CE's default run time", () => {
       "Homotopy: 3.00",
       "Rotating: 5.00",
       "Broadcast: 3.00",
-      "Blink: 1.47",
+      "Blink: 1.50",
       "LaggedStartMap: 2.00",
-      "AddTextLetterByLetter, 5 letters: 0.53",
+      "AddTextLetterByLetter, 5 letters: 0.50",
       "ShowPassingFlash: 1.00",
       "Wiggle: 2.00",
       "ChangeSpeed, 2x: 1.00",
@@ -200,7 +201,7 @@ test("movement, rotation, numbers and updater animations end where Manim CE ends
       "ComplexHomotopy z + t: [1.00, 1.00]",
       "PhaseFlow [1, 0] for 2: [3.00, 1.00]",
       "MaintainPositionRelativeTo: [1.00, 1.00]",
-      "UpdateFromFunc calls: 10",
+      "UpdateFromFunc calls: 32",
       "Wiggle settles: [-0.10, 0.10]",
     ]
   `);
@@ -325,24 +326,23 @@ test("updaters: always, fAlways, alwaysShift, alwaysRotate, turnAnimationIntoUpd
 });
 
 test("cycleAnimation wraps to the start on the frame where the cycle ends, as in Manim CE (#330)", () => {
-  const lines = run((s, log) => {
+  const xs: number[] = [];
+  renderScene((s) => {
     const square = m.Square({ sideLength: 1, color: m.WHITE });
     // oxlint-disable-next-line typescript/unbound-method -- Manim's ApplyMethod takes a method of a Mobject
     m.cycleAnimation(m.ApplyMethod(square.shift, m.RIGHT));
     s.add(square);
-    const xs: number[] = [];
     const record = (): void => {
       xs.push(square.getPoints()[0]?.[0] ?? Number.NaN);
     };
     s.addUpdater(record);
     s.wait(2);
     s.removeUpdater(record);
-    const frames = xs.slice(14, 17).map((x) => x.toFixed(4));
-    log(`frames 14 to 16: ${frames.join(" ")}`);
   });
-  // Manim CE 0.22.1: 1.4936541801409713, then 0.5 (the corner before the shift), then
-  // 0.5063458198590287.
-  expect(lines).toEqual(["frames 14 to 16: 1.4937 0.5000 0.5063"]);
+  const frames = xs.slice(59, 62).map((x) => x.toFixed(4));
+  // Manim CE 0.22.1 (at 60 fps): 0.5 + smooth(59/60) = 1.4987794292203243, then 0.5 (the corner
+  // before the shift), then 0.5 + smooth(1/60) = 0.5012205707796759.
+  expect(`frames 59 to 61: ${frames.join(" ")}`).toBe("frames 59 to 61: 1.4988 0.5000 0.5012");
 });
 
 test("Animation options and members: name, remover, introducer, rate functions, run time", () => {

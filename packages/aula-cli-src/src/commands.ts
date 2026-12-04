@@ -301,7 +301,7 @@ export async function preview(
 }
 
 /** `aula export`: checks (it stops on an error or an open move), narrates the script with
- * the narrator, draws every chapter on the narration, in parallel, at 1280×720 and 30 fps, puts the
+ * the narrator, draws every chapter on the narration, in parallel, at 1280×720 and 60 fps, puts the
  * waits of the narration into its audio, and writes `file`: one H.264 and AAC MP4 file. It keeps
  * no narration. */
 export async function exportVideo(
