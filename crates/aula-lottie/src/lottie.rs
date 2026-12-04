@@ -38,7 +38,7 @@ type Pt = [f64; 2];
 
 /// One closed or open bezier path, in Lottie form (pixels, y down; tangents relative to
 /// their vertex).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 struct Bez {
     v: Vec<Pt>,
     i: Vec<Pt>,
@@ -70,15 +70,15 @@ fn near(a: Pt, b: Pt) -> bool {
     (a[0] - b[0]).abs() < 1e-6 && (a[1] - b[1]).abs() < 1e-6
 }
 
-fn look(m: &Mob) -> Option<Look> {
-    look_of(m, false)
+fn look(m: &Mob, pool: &mut Pool) -> Option<Look> {
+    look_of(m, false, pool)
 }
 
 /// The look of a leaf on the real clock: as [`look`], but a leaf that draws nothing now keeps
 /// its paths, with no fill and no stroke. Its layer stays, so the looks after its move
 /// continue it.
-fn held_look(m: &Mob) -> Look {
-    look_of(m, true).unwrap_or_else(|| Look {
+fn held_look(m: &Mob, pool: &mut Pool) -> Look {
+    look_of(m, true, pool).unwrap_or_else(|| Look {
         paths: vec![],
         fill: [0.0; 4],
         stroke: [0.0; 5],
@@ -87,7 +87,7 @@ fn held_look(m: &Mob) -> Look {
 }
 
 /// The look of `m`; with `hidden`, also when it draws nothing (with no fill and no stroke).
-fn look_of(m: &Mob, hidden: bool) -> Option<Look> {
+fn look_of(m: &Mob, hidden: bool, pool: &mut Pool) -> Option<Look> {
     let n = m.node();
     if n.path.is_empty() && !hidden {
         return None;
@@ -98,35 +98,40 @@ fn look_of(m: &Mob, hidden: bool) -> Option<Look> {
     if !fill && !stroke && !hidden {
         return None;
     }
-    let (mut paths, subpaths) = if m.is_points() {
-        (point_blocks(&m.points()), &[][..])
+    let mut paths = pool.paths();
+    let subpaths = if m.is_points() {
+        point_blocks(&m.points(), pool, &mut paths);
+        &[][..]
     } else {
-        (Vec::new(), &n.path.subpaths[..])
+        &n.path.subpaths[..]
     };
     for sp in subpaths {
         if sp.curves.is_empty() {
             continue;
         }
-        let mut v = vec![px(sp.start)];
-        let mut i = vec![[0.0, 0.0]];
-        let mut o: Vec<Pt> = vec![];
+        let mut b = pool.bez();
+        b.v.push(px(sp.start));
+        b.i.push([0.0, 0.0]);
         for c in &sp.curves {
-            let last = *v.last().unwrap();
-            o.push(sub(px(c[0]), last));
+            let last = *b.v.last().unwrap();
+            b.o.push(sub(px(c[0]), last));
             let end = px(c[2]);
-            v.push(end);
-            i.push(sub(px(c[1]), end));
+            b.v.push(end);
+            b.i.push(sub(px(c[1]), end));
         }
-        o.push([0.0, 0.0]);
-        if sp.closed && v.len() > 1 && near(v[0], *v.last().unwrap()) {
+        b.o.push([0.0, 0.0]);
+        if sp.closed && b.v.len() > 1 && near(b.v[0], *b.v.last().unwrap()) {
             // The closing curve ends on the start vertex: fold it into vertex 0.
-            v.pop();
-            i[0] = i.pop().unwrap();
-            o.pop();
+            b.v.pop();
+            let closing = b.i.pop().unwrap();
+            b.i[0] = closing;
+            b.o.pop();
         }
-        paths.push(Bez { v, i, o, closed: sp.closed });
+        b.closed = sp.closed;
+        paths.push(b);
     }
     if paths.is_empty() {
+        pool.paths.push(paths);
         return None;
     }
     let c = |c: aula_core::Color| [c.r, c.g, c.b];
@@ -152,8 +157,7 @@ fn look_of(m: &Mob, hidden: bool) -> Option<Look> {
 /// `p - 1` to `p + 2` for a width of 4 (`get_thickening_nudges`: `range(-w // 2 + 1, w // 2 + 1)`,
 /// with `w` the width truncated to a whole number of pixels). So the block has whole-pixel
 /// edges and no antialiasing.
-fn point_blocks(points: &[Pt]) -> Vec<Bez> {
-    let mut out = Vec::new();
+fn point_blocks(points: &[Pt], pool: &mut Pool, out: &mut Vec<Bez>) {
     for sq in points.chunks_exact(16) {
         let (a, b, c) = (sq[0], sq[4], sq[8]);
         let [x, y] = px([(a[0] + c[0]) / 2.0, (a[1] + c[1]) / 2.0]);
@@ -167,14 +171,41 @@ fn point_blocks(points: &[Pt]) -> Vec<Bez> {
         let hi = (w / 2.0).floor() + 1.0;
         let (x0, y0) = (x.trunc() + lo, y.trunc() + lo);
         let (x1, y1) = (x.trunc() + hi, y.trunc() + hi);
-        out.push(Bez {
-            v: vec![[x0, y0], [x1, y0], [x1, y1], [x0, y1]],
-            i: vec![[0.0, 0.0]; 4],
-            o: vec![[0.0, 0.0]; 4],
-            closed: true,
-        });
+        let mut b = pool.bez();
+        b.v.extend([[x0, y0], [x1, y0], [x1, y1], [x0, y1]]);
+        b.i.resize(4, [0.0, 0.0]);
+        b.o.resize(4, [0.0, 0.0]);
+        b.closed = true;
+        out.push(b);
     }
-    out
+}
+
+/// The vectors of looks that did not change. A frame takes them from here instead of
+/// allocating, so only a look that is new allocates, and only until the pool has enough.
+#[derive(Default)]
+struct Pool {
+    bezs: Vec<Bez>,
+    paths: Vec<Vec<Bez>>,
+}
+
+impl Pool {
+    fn bez(&mut self) -> Bez {
+        self.bezs.pop().unwrap_or_default()
+    }
+
+    fn paths(&mut self) -> Vec<Bez> {
+        self.paths.pop().unwrap_or_default()
+    }
+
+    fn give(&mut self, mut look: Look) {
+        for mut b in look.paths.drain(..) {
+            b.v.clear();
+            b.i.clear();
+            b.o.clear();
+            self.bezs.push(b);
+        }
+        self.paths.push(look.paths);
+    }
 }
 
 /// One change of the look of a leaf: the recorded frame, the recorded frame before it where
@@ -199,8 +230,10 @@ struct Span {
 
 impl Span {
     /// The leaf is seen at recorded frame `f` with look `l`.
-    fn see(&mut self, f: usize, l: Look) {
-        if *self.changes.last().unwrap().look != l {
+    fn see(&mut self, f: usize, l: Look, pool: &mut Pool) {
+        if *self.changes.last().unwrap().look == l {
+            pool.give(l);
+        } else {
             self.changes.push(Change { frame: f, before: Some(self.seen), look: Rc::new(l) });
         }
         self.seen = f;
@@ -224,6 +257,21 @@ pub struct Recording {
     of_leaf: HashMap<usize, Vec<usize>>,
     /// Spans from bottom to top.
     order: Vec<usize>,
+    /// The place of each span in `order`; valid unless `rank_valid` is false.
+    rank: Vec<usize>,
+    rank_valid: bool,
+    pool: Pool,
+    scratch: Scratch,
+}
+
+/// The buffers of one frame, kept for the next one.
+#[derive(Default)]
+struct Scratch {
+    drawn: Vec<(usize, Look, f64)>,
+    /// The `z_index` and the cap and join of each leaf drawn.
+    present: HashMap<usize, (f64, [u8; 2])>,
+    staying: Vec<usize>,
+    ranks: Vec<usize>,
 }
 
 impl Recording {
@@ -246,10 +294,14 @@ impl Recording {
         if let Some(at) = at {
             self.end = self.end.max(at + 1);
         }
-        let mut drawn: Vec<(usize, Look, f64)> = Vec::new();
+        let mut drawn = std::mem::take(&mut self.scratch.drawn);
         for top in mobjects {
             for m in top.family() {
-                let l = if held.contains(&m.id()) { Some(held_look(&m)) } else { look(&m) };
+                let l = if held.contains(&m.id()) {
+                    Some(held_look(&m, &mut self.pool))
+                } else {
+                    look(&m, &mut self.pool)
+                };
                 if let Some(l) = l {
                     self.mobs.entry(m.id()).or_insert_with(|| m.clone());
                     drawn.push((m.id(), l, m.z_index()));
@@ -258,40 +310,58 @@ impl Recording {
         }
         // Manim draws the members sorted by `z_index` (a stable sort). A layer has one cap and
         // one join: a change of them starts a new span, as a change of `z_index` does.
-        let present_ends: HashMap<usize, [u8; 2]> = drawn.iter().map(|d| (d.0, d.1.ends)).collect();
         drawn.sort_by(|a, b| a.2.total_cmp(&b.2));
         // Close the spans of leaves that left or changed their `z_index`.
-        let present: HashMap<usize, f64> = drawn.iter().map(|d| (d.0, d.2)).collect();
+        let present = &mut self.scratch.present;
+        present.clear();
+        present.extend(drawn.iter().map(|d| (d.0, (d.2, d.1.ends))));
         self.open.retain(|id, span| {
             let s = &self.spans[*span];
-            let keep = present.get(id).is_some_and(|z| *z == s.z)
-                && present_ends.get(id).is_some_and(|e| *e == s.changes[0].look.ends);
+            let keep = present
+                .get(id)
+                .is_some_and(|(z, ends)| *z == s.z && *ends == s.changes[0].look.ends);
             if !keep {
                 self.spans[*span].end = f;
             }
             keep
         });
         // Leaves that stay but changed their drawing order (`bring_to_back`) get new spans
-        // in the new order: all but the longest run that kept its order.
-        let rank: HashMap<usize, usize> =
-            self.order.iter().enumerate().map(|(i, &span)| (span, i)).collect();
-        let staying: Vec<usize> =
-            drawn.iter().map(|d| d.0).filter(|id| self.open.contains_key(id)).collect();
-        let ranks: Vec<usize> = staying.iter().map(|id| rank[&self.open[id]]).collect();
-        let kept = longest_increasing(&ranks);
-        for (k, id) in staying.iter().enumerate() {
-            if !kept[k]
-                && let Some(span) = self.open.remove(id)
-            {
-                self.spans[span].end = f;
+        // in the new order: all but the longest run that kept its order. One leaf, or none,
+        // cannot change its order.
+        let staying = &mut self.scratch.staying;
+        staying.clear();
+        staying.extend(drawn.iter().map(|d| d.0).filter(|id| self.open.contains_key(id)));
+        if staying.len() > 1 {
+            if !self.rank_valid {
+                self.rank.resize(self.spans.len(), 0);
+                for (i, &span) in self.order.iter().enumerate() {
+                    self.rank[span] = i;
+                }
+                self.rank_valid = true;
+            }
+            let ranks = &mut self.scratch.ranks;
+            ranks.clear();
+            ranks.extend(staying.iter().map(|id| self.rank[self.open[id]]));
+            if !ranks.is_sorted_by(|a, b| a < b) {
+                let kept = longest_increasing(ranks);
+                for (k, id) in staying.iter().enumerate() {
+                    if !kept[k]
+                        && let Some(span) = self.open.remove(id)
+                    {
+                        self.spans[span].end = f;
+                    }
+                }
             }
         }
         let mut previous: Option<usize> = None;
-        for (id, l, z) in drawn {
+        for (id, l, z) in drawn.drain(..) {
             let span = match self.open.get(&id) {
-                Some(&s) if held.contains(&id) => s,
+                Some(&s) if held.contains(&id) => {
+                    self.pool.give(l);
+                    s
+                }
                 Some(&s) => {
-                    self.spans[s].see(f, l);
+                    self.spans[s].see(f, l, &mut self.pool);
                     s
                 }
                 None => {
@@ -305,11 +375,13 @@ impl Recording {
                         .and_then(|p| self.order.iter().position(|&o| o == p))
                         .map_or(0, |i| i + 1);
                     self.order.insert(at, s);
+                    self.rank_valid = false;
                     s
                 }
             };
             previous = Some(span);
         }
+        self.scratch.drawn = drawn;
     }
 
     /// The tape of a move ends: its last `times.len()` recorded frames get their output times.
@@ -335,7 +407,8 @@ impl Recording {
                 self.shown(span.start) <= at && (open || self.shown(span.end) > at)
             };
             if let Some(s) = spans.iter().copied().rev().find(|&s| covers(s)) {
-                self.spans[s].see(f, held_look(m));
+                let held = held_look(m, &mut self.pool);
+                self.spans[s].see(f, held, &mut self.pool);
             }
         }
     }
