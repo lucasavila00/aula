@@ -1,5 +1,15 @@
 # @beff/aula-cli
 
+## 0.6.1
+
+### Patch Changes
+
+- b54bfec: Speed up `aula site` cold loads by precomputing the sidebar video list in `tree.json`, caching `siteTree` downloads in memory, showing a `Loading videos…` status while listing, and deferring the `aula-voice` narrator worker start until the first project and engine load completes.
+- 5d7bd89: `config` and `configs` are in aula's pronunciation lexicon, and the G2P reads the past tense of a dictionary word with a doubled consonant (`capped`, `planned`, `dropped`) or with `-ied` (`carried`, `applied`) from its stem. `aula check` no longer gives a "no dictionary has it" note for these words (issue #575).
+- Updated dependencies [5d7bd89]
+- Updated dependencies [e6594c5]
+  - @beff/aula@0.6.1
+
 ## 0.6.0
 
 ### Minor Changes
