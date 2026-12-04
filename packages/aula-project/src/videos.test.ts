@@ -96,7 +96,9 @@ function setup(
       if (options.wait === undefined || index !== 0)
         return { _tag: "Right", right: { lottie, waits: [], embeds: [], background: "#000000", warnings: [] } };
       const warning: Diagnostic = { ...broke(index), severity: "warning", message: "the narration waits" };
-      const embeds: PlayedEmbed[] = [{ path: "clips/a.mp4", image: "clips/a.png", kind: "sound", start: 0, frames: 120 }];
+      const embeds: PlayedEmbed[] = [
+        { path: "clips/a.mp4", image: "clips/a.png", kind: "sound", start: 0, frames: 120 },
+      ];
       const waits = [{ sample: 0, samples: options.wait }];
       return { _tag: "Right", right: { lottie, waits, embeds, background: "#000000", warnings: [warning] } };
     },
