@@ -184,7 +184,7 @@ mod tests {
     fn a_paragraph_with_only_a_clip_needs_no_move() {
         let mut clip = paragraph(&["A clip plays."], &[]);
         clip.embeds.push(aula_engine::Embed {
-            place: Some(at()),
+            place: at(),
             note: "a test pattern".into(),
             path: "clips/demo.mp4".into(),
             image: None,

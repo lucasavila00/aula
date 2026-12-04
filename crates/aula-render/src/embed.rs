@@ -23,7 +23,11 @@ fn decode(bytes: &[u8]) -> Result<Picture, String> {
                 }
             }
         }
-        return Ok(Picture { width: pixmap.width() as usize, height: pixmap.height() as usize, data });
+        return Ok(Picture {
+            width: pixmap.width() as usize,
+            height: pixmap.height() as usize,
+            data,
+        });
     }
     let mut decoder = jpeg_decoder::Decoder::new(bytes);
     let pixels = decoder.decode().map_err(|e| e.to_string())?;
@@ -66,7 +70,8 @@ fn draw_fitted(out: &mut Pixmap, picture: &Picture) {
             let alpha = sample(3) / 255.0;
             let to = ((y0 + y) * w + x0 + x) * 4;
             for k in 0..3 {
-                dst[to + k] = (sample(k) * alpha + dst[to + k] as f64 * (1.0 - alpha)).round() as u8;
+                dst[to + k] =
+                    (sample(k) * alpha + dst[to + k] as f64 * (1.0 - alpha)).round() as u8;
             }
         }
     }
@@ -75,15 +80,22 @@ fn draw_fitted(out: &mut Pixmap, picture: &Picture) {
 /// The still: `held` (a PNG file, the picture that stays), with `picture` (a PNG or JPEG file)
 /// fitted over it on its background, or with `lines` as a card (the first line big), or `held`
 /// as it is when there is neither.
-pub(crate) fn still(held: &[u8], picture: Option<&[u8]>, lines: &[&str]) -> Result<Vec<u8>, String> {
+pub(crate) fn still(
+    held: &[u8],
+    picture: Option<&[u8]>,
+    lines: &[&str],
+) -> Result<Vec<u8>, String> {
     let held = Pixmap::from_png(std::io::Cursor::new(held)).map_err(|e| format!("held: {e}"))?;
     if picture.is_none() && lines.is_empty() {
         return Ok(held.into_png().expect("a PNG file encodes into memory"));
     }
     let (w, h) = (held.width(), held.height());
-    let background = [held.data_as_u8_slice()[0], held.data_as_u8_slice()[1], held.data_as_u8_slice()[2]];
+    let background =
+        [held.data_as_u8_slice()[0], held.data_as_u8_slice()[1], held.data_as_u8_slice()[2]];
     let mut out = Pixmap::new(w, h);
-    out.data_as_u8_slice_mut().chunks_mut(4).for_each(|p| p.copy_from_slice(&[background[0], background[1], background[2], 255]));
+    out.data_as_u8_slice_mut()
+        .chunks_mut(4)
+        .for_each(|p| p.copy_from_slice(&[background[0], background[1], background[2], 255]));
     if let Some(bytes) = picture {
         draw_fitted(&mut out, &decode(bytes)?);
     }
@@ -101,7 +113,9 @@ pub(crate) fn still(held: &[u8], picture: Option<&[u8]>, lines: &[&str]) -> Resu
         let mut overlay = Pixmap::new(w, h);
         ctx.flush();
         ctx.render(&mut overlay, &mut Resources::new());
-        for (d, o) in out.data_as_u8_slice_mut().chunks_mut(4).zip(overlay.data_as_u8_slice().chunks(4)) {
+        for (d, o) in
+            out.data_as_u8_slice_mut().chunks_mut(4).zip(overlay.data_as_u8_slice().chunks(4))
+        {
             let keep = 255 - o[3] as u32;
             for k in 0..4 {
                 d[k] = (o[k] as u32 + d[k] as u32 * keep / 255) as u8;
