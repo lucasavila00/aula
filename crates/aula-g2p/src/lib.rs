@@ -3,8 +3,8 @@
 //! part-of-speech tagger of spaCy's `en_core_web_sm` 3.8.0.
 //!
 //! eSpeak NG is not in this crate. misaki reads the words that its dictionaries do not have with
-//! eSpeak NG; here the caller gives eSpeak NG ([`Espeak`]: in aula, the eSpeak NG component that
-//! aula-wasm is composed with), and [`espeak`] does the rest of misaki's fallback.
+//! eSpeak NG; here the caller gives eSpeak NG ([`Espeak`]: in aura, the eSpeak NG component that
+//! aura-wasm is composed with), and [`espeak`] does the rest of misaki's fallback.
 
 pub mod en;
 pub mod espeak;
@@ -51,14 +51,17 @@ impl G2p {
         Ok(G2p { inner: en::G2p::new(lexicon, tokenizer, tagger) })
     }
 
-    /// The G2P with the data of this crate (`data/`), prebuilding dictionaries into binary tables
-    /// and `symbols.bin`.
+    /// The G2P with the data of this crate (`data/`), prebuilding dictionaries and spaCy tables
+    /// into zero-copy binary tables and reading `tagger.bin` weights in place.
     pub fn new() -> Result<G2p, String> {
         let lexicon = en::Lexicon::from_bin(
             include_bytes!(concat!(env!("OUT_DIR"), "/gb_gold.bin")),
             include_bytes!(concat!(env!("OUT_DIR"), "/gb_silver.bin")),
         )?;
-        let tokenizer = tokenizer::Tokenizer::from_json(include_str!("../data/spacy_en.json"))?;
+        let tokenizer = tokenizer::Tokenizer::from_bin(include_bytes!(concat!(
+            env!("OUT_DIR"),
+            "/spacy_en.bin"
+        )))?;
         let tagger = tagger::Tagger::from_static_symbols(
             include_bytes!("../data/tagger.bin"),
             include_bytes!(concat!(env!("OUT_DIR"), "/symbols.bin")),

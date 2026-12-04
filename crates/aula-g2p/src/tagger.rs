@@ -45,6 +45,7 @@ fn u32_le(b: &[u8], i: usize) -> usize {
     u32::from_le_bytes([b[p], b[p + 1], b[p + 2], b[p + 3]]) as usize
 }
 
+/// A prebuilt spaCy symbol table: symbols sorted lexicographically, each with its id (`symbols.bin`).
 struct BinSymbols<'a> {
     n: usize,
     offs: &'a [u8],
@@ -87,36 +88,74 @@ enum Symbols {
     Static(BinSymbols<'static>),
 }
 
+enum Weights {
+    Static(&'static [u8]),
+    Owned(Vec<u8>),
+}
+
+impl Weights {
+    #[inline]
+    fn bytes(&self) -> &[u8] {
+        match self {
+            Weights::Static(b) => b,
+            Weights::Owned(v) => v,
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+struct F32Slice {
+    offset: usize,
+}
+
+impl F32Slice {
+    #[inline]
+    fn get(self, w: &[u8], i: usize) -> f32 {
+        let p = (self.offset + i) * 4;
+        f32::from_le_bytes([w[p], w[p + 1], w[p + 2], w[p + 3]])
+    }
+
+    #[inline]
+    fn byte_slice(self, w: &[u8], start: usize, len: usize) -> &[u8] {
+        let s = (self.offset + start) * 4;
+        &w[s..s + len * 4]
+    }
+}
+
 struct Maxout {
     /// (WIDTH, PIECES, inputs)
-    w: Vec<f32>,
-    b: Vec<f32>,
-    gain: Vec<f32>,
-    bias: Vec<f32>,
+    w: F32Slice,
+    b: F32Slice,
+    gain: F32Slice,
+    bias: F32Slice,
     inputs: usize,
 }
 
 /// The tagger's weights and spaCy's symbol table.
 pub struct Tagger {
-    embed: Vec<Vec<f32>>,
+    weights: Weights,
+    embed: Vec<F32Slice>,
     reduce: Maxout,
     layers: Vec<Maxout>,
-    out_w: Vec<f32>,
-    out_b: Vec<f32>,
+    out_w: F32Slice,
+    out_b: F32Slice,
     symbols: Symbols,
 }
 
-struct Reader<'a> {
-    bytes: &'a [u8],
-    at: usize,
+struct Reader {
+    total_f32: usize,
+    at_f32: usize,
 }
 
-impl Reader<'_> {
-    fn take(&mut self, count: usize) -> Result<Vec<f32>, String> {
-        let end = self.at + count * 4;
-        let slice = self.bytes.get(self.at..end).ok_or("tagger weights: the file is too short")?;
-        self.at = end;
-        Ok(slice.chunks_exact(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect())
+impl Reader {
+    fn take(&mut self, count: usize) -> Result<F32Slice, String> {
+        let end = self.at_f32 + count;
+        if end > self.total_f32 {
+            return Err("tagger weights: the file is too short".into());
+        }
+        let slice = F32Slice { offset: self.at_f32 };
+        self.at_f32 = end;
+        Ok(slice)
     }
     fn maxout(&mut self, inputs: usize) -> Result<Maxout, String> {
         Ok(Maxout {
@@ -130,42 +169,59 @@ impl Reader<'_> {
 }
 
 impl Tagger {
+    fn parse_layout(
+        byte_len: usize,
+    ) -> Result<(Vec<F32Slice>, Maxout, Vec<Maxout>, F32Slice, F32Slice), String> {
+        if !byte_len.is_multiple_of(4) {
+            return Err("tagger weights: byte length is not a multiple of 4".into());
+        }
+        let total_f32 = byte_len / 4;
+        let mut reader = Reader { total_f32, at_f32: 0 };
+        let embed =
+            ROWS.iter().map(|&rows| reader.take(rows * WIDTH)).collect::<Result<Vec<_>, _>>()?;
+        let reduce = reader.maxout(WIDTH * ROWS.len())?;
+        let layers =
+            (0..LAYERS).map(|_| reader.maxout(WIDTH * 3)).collect::<Result<Vec<_>, _>>()?;
+        let out_w = reader.take(LABELS.len() * WIDTH)?;
+        let out_b = reader.take(LABELS.len())?;
+        if reader.at_f32 != total_f32 {
+            return Err("tagger weights: the file is too long".into());
+        }
+        Ok((embed, reduce, layers, out_w, out_b))
+    }
+
     /// The tagger from `tagger.bin` (little-endian float32 weights, `tools/export_tagger.py`) and
     /// `symbols.txt` (spaCy's symbol table, one string per line).
     pub fn new(weights: &[u8], symbols: &str) -> Result<Tagger, String> {
-        let mut reader = Reader { bytes: weights, at: 0 };
-        let embed =
-            ROWS.iter().map(|&rows| reader.take(rows * WIDTH)).collect::<Result<Vec<_>, _>>()?;
-        let reduce = reader.maxout(WIDTH * ROWS.len())?;
-        let layers =
-            (0..LAYERS).map(|_| reader.maxout(WIDTH * 3)).collect::<Result<Vec<_>, _>>()?;
-        let out_w = reader.take(LABELS.len() * WIDTH)?;
-        let out_b = reader.take(LABELS.len())?;
-        if reader.at != weights.len() {
-            return Err("tagger weights: the file is too long".into());
-        }
+        let (embed, reduce, layers, out_w, out_b) = Self::parse_layout(weights.len())?;
         let symbols = symbols.lines().enumerate().map(|(i, s)| (s.to_string(), i as u64)).collect();
-        Ok(Tagger { embed, reduce, layers, out_w, out_b, symbols: Symbols::Owned(symbols) })
+        Ok(Tagger {
+            weights: Weights::Owned(weights.to_vec()),
+            embed,
+            reduce,
+            layers,
+            out_w,
+            out_b,
+            symbols: Symbols::Owned(symbols),
+        })
     }
 
-    /// The tagger from `tagger.bin` and a zero-copy prebuilt `symbols.bin`.
+    /// The tagger from static little-endian float32 bytes (`tagger.bin`) and a zero-copy prebuilt
+    /// `symbols.bin`.
     pub fn from_static_symbols(
-        weights: &[u8],
+        weights: &'static [u8],
         symbols_bin: &'static [u8],
     ) -> Result<Tagger, String> {
-        let mut reader = Reader { bytes: weights, at: 0 };
-        let embed =
-            ROWS.iter().map(|&rows| reader.take(rows * WIDTH)).collect::<Result<Vec<_>, _>>()?;
-        let reduce = reader.maxout(WIDTH * ROWS.len())?;
-        let layers =
-            (0..LAYERS).map(|_| reader.maxout(WIDTH * 3)).collect::<Result<Vec<_>, _>>()?;
-        let out_w = reader.take(LABELS.len() * WIDTH)?;
-        let out_b = reader.take(LABELS.len())?;
-        if reader.at != weights.len() {
-            return Err("tagger weights: the file is too long".into());
-        }
-        let symbols = Symbols::Static(BinSymbols::from_bytes(symbols_bin)?);
-        Ok(Tagger { embed, reduce, layers, out_w, out_b, symbols })
+        let (embed, reduce, layers, out_w, out_b) = Self::parse_layout(weights.len())?;
+        Ok(Tagger {
+            weights: Weights::Static(weights),
+            embed,
+            reduce,
+            layers,
+            out_w,
+            out_b,
+            symbols: Symbols::Static(BinSymbols::from_bytes(symbols_bin)?),
+        })
     }
 
     /// spaCy's id of a string: its symbol id, or its 64-bit MurmurHash2 (seed 1).
@@ -185,6 +241,7 @@ impl Tagger {
         if tokens.is_empty() {
             return Vec::new();
         }
+        let w = self.weights.bytes();
         let n = tokens.len();
         let mut x = vec![0f32; (n + 2 * PAD) * WIDTH];
         let mut concat = vec![0f32; WIDTH * ROWS.len()];
@@ -196,14 +253,14 @@ impl Tagger {
                 part.fill(0.0);
                 for h in murmur3_128_u64(key, SEEDS[column]) {
                     let row = (h as usize) % rows;
-                    let values = &self.embed[column][row * WIDTH..(row + 1) * WIDTH];
-                    for (p, v) in part.iter_mut().zip(values) {
-                        *p += *v;
+                    let values = self.embed[column].byte_slice(w, row * WIDTH, WIDTH);
+                    for (p, chunk) in part.iter_mut().zip(values.chunks_exact(4)) {
+                        *p += f32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
                     }
                 }
             }
             let start = (PAD + i) * WIDTH;
-            maxout_norm(&self.reduce, &concat, &mut x[start..start + WIDTH]);
+            maxout_norm(w, &self.reduce, &concat, &mut x[start..start + WIDTH]);
         }
         let total = n + 2 * PAD;
         let mut window = vec![0f32; WIDTH * 3];
@@ -218,7 +275,7 @@ impl Tagger {
                 if i + 1 < total {
                     window[2 * WIDTH..].copy_from_slice(&x[(i + 1) * WIDTH..(i + 2) * WIDTH]);
                 }
-                maxout_norm(layer, &window, &mut delta[i * WIDTH..(i + 1) * WIDTH]);
+                maxout_norm(w, layer, &window, &mut delta[i * WIDTH..(i + 1) * WIDTH]);
             }
             for (a, d) in x.iter_mut().zip(&delta) {
                 *a += *d;
@@ -228,8 +285,9 @@ impl Tagger {
             .map(|i| {
                 let row = &x[(PAD + i) * WIDTH..(PAD + i + 1) * WIDTH];
                 let mut best = (f64::NEG_INFINITY, 0);
-                for (label, weights) in self.out_w.chunks_exact(WIDTH).enumerate() {
-                    let score = dot(weights, row) + f64::from(self.out_b[label]);
+                for label in 0..LABELS.len() {
+                    let weights = self.out_w.byte_slice(w, label * WIDTH, WIDTH);
+                    let score = dot_bytes(weights, row) + f64::from(self.out_b.get(w, label));
                     if score > best.0 {
                         best = (score, label);
                     }
@@ -254,18 +312,21 @@ impl Tagger {
     }
 }
 
-fn dot(a: &[f32], b: &[f32]) -> f64 {
-    a.iter().zip(b).map(|(x, y)| f64::from(*x) * f64::from(*y)).sum()
+fn dot_bytes(a: &[u8], b: &[f32]) -> f64 {
+    a.chunks_exact(4)
+        .zip(b)
+        .map(|(x, y)| f64::from(f32::from_le_bytes([x[0], x[1], x[2], x[3]])) * f64::from(*y))
+        .sum()
 }
 
-fn maxout_norm(layer: &Maxout, input: &[f32], out: &mut [f32]) {
+fn maxout_norm(w: &[u8], layer: &Maxout, input: &[f32], out: &mut [f32]) {
     let mut best = [0f64; WIDTH];
     for (o, slot) in best.iter_mut().enumerate() {
         let mut top = f64::NEG_INFINITY;
         for p in 0..PIECES {
             let row = (o * PIECES + p) * layer.inputs;
-            let value =
-                dot(&layer.w[row..row + layer.inputs], input) + f64::from(layer.b[o * PIECES + p]);
+            let value = dot_bytes(layer.w.byte_slice(w, row, layer.inputs), input)
+                + f64::from(layer.b.get(w, o * PIECES + p));
             top = top.max(value);
         }
         *slot = top;
@@ -274,8 +335,8 @@ fn maxout_norm(layer: &Maxout, input: &[f32], out: &mut [f32]) {
     let var = best.iter().map(|v| (v - mean) * (v - mean)).sum::<f64>() / WIDTH as f64 + 1e-8;
     let scale = 1.0 / var.sqrt();
     for o in 0..WIDTH {
-        out[o] =
-            ((best[o] - mean) * scale * f64::from(layer.gain[o]) + f64::from(layer.bias[o])) as f32;
+        out[o] = ((best[o] - mean) * scale * f64::from(layer.gain.get(w, o))
+            + f64::from(layer.bias.get(w, o))) as f32;
     }
 }
 
