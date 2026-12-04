@@ -51,15 +51,21 @@ impl G2p {
         Ok(G2p { inner: en::G2p::new(lexicon, tokenizer, tagger) })
     }
 
-    /// The G2P with the data of this crate (`data/`), which is in the program.
+    /// The G2P with the data of this crate (`data/`), prebuilding spaCy tables into `spacy_en.bin`.
     pub fn new() -> Result<G2p, String> {
-        G2p::from_parts(
+        let lexicon = en::Lexicon::new(
             include_str!("../data/gb_gold.json"),
             include_str!("../data/gb_silver.json"),
-            include_str!("../data/spacy_en.json"),
+        )?;
+        let tokenizer = tokenizer::Tokenizer::from_bin(include_bytes!(concat!(
+            env!("OUT_DIR"),
+            "/spacy_en.bin"
+        )))?;
+        let tagger = tagger::Tagger::new(
             include_bytes!("../data/tagger.bin"),
             include_str!("../data/symbols.txt"),
-        )
+        )?;
+        Ok(G2p { inner: en::G2p::new(lexicon, tokenizer, tagger) })
     }
 
     /// The phonemes of `text`, as misaki gives them. The words that the dictionaries cannot read
