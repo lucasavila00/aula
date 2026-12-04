@@ -311,6 +311,7 @@ mod tests {
         let recording = Rc::new(RefCell::new(Recording::default()));
         recording.borrow_mut().frame(&[arc(1.0, 0.0, FRAC_PI_2, 9)]);
         let lottie = recording.borrow().lottie("arc", [0.0, 0.0, 0.0]);
+        let lottie: Json = serde_json::from_str(&lottie).unwrap();
         let path = first_path(&lottie).unwrap();
         let lines = chords(&path, Affine::IDENTITY)
             .elements()
