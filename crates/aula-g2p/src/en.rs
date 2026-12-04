@@ -6,6 +6,7 @@
 //! The ratings of misaki are left out: they never change the phonemes.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::sync::OnceLock;
 
 use fancy_regex::Regex;
 use serde_json::Value;
@@ -1185,8 +1186,30 @@ pub struct G2p {
     lexicon: Lexicon,
     tokenizer: crate::tokenizer::Tokenizer,
     tagger: crate::tagger::Tagger,
-    link: Regex,
-    subtoken: Regex,
+    link: &'static Regex,
+    subtoken: &'static Regex,
+}
+
+/// The markdown-link pattern, compiled once for the process: the pattern is fixed, and every
+/// `G2p::new()` would otherwise recompile it per construction.
+fn link_regex() -> &'static Regex {
+    static LINK: OnceLock<Regex> = OnceLock::new();
+    LINK.get_or_init(|| {
+        Regex::new(r"\[([^\]]+)\]\(([^\)]*)\)")
+            .unwrap_or_else(|e| panic!("aula-g2p: a fixed pattern does not compile: {e}"))
+    })
+}
+
+/// The subtokens pattern, compiled once for the process (like [`link_regex`]).
+fn subtoken_regex() -> &'static Regex {
+    static SUBTOKEN: OnceLock<Regex> = OnceLock::new();
+    SUBTOKEN.get_or_init(|| {
+        Regex::new(concat!(
+            r"^['‘’]+|\p{Lu}(?=\p{Lu}\p{Ll})|(?:^-)?(?:\d?[,.]?\d)+|[-_]+|['‘’]{2,}",
+            r"|\p{L}*?(?:['‘’]\p{L})*?\p{Ll}(?=\p{Lu})|\p{L}+(?:['‘’]\p{L})*|[^-_\p{L}'‘’\d]|['‘’]+(?:\z|(?=\n\z))"
+        ))
+        .unwrap_or_else(|e| panic!("aula-g2p: a fixed pattern does not compile: {e}"))
+    })
 }
 
 /// A link of misaki's markdown syntax, `[text](feature)`, and its feature.
@@ -1204,17 +1227,7 @@ impl G2p {
         tokenizer: crate::tokenizer::Tokenizer,
         tagger: crate::tagger::Tagger,
     ) -> G2p {
-        // The patterns cannot fail: they are fixed.
-        let link = Regex::new(r"\[([^\]]+)\]\(([^\)]*)\)").map_err(|e| e.to_string());
-        let subtoken = Regex::new(concat!(
-            r"^['‘’]+|\p{Lu}(?=\p{Lu}\p{Ll})|(?:^-)?(?:\d?[,.]?\d)+|[-_]+|['‘’]{2,}",
-            r"|\p{L}*?(?:['‘’]\p{L})*?\p{Ll}(?=\p{Lu})|\p{L}+(?:['‘’]\p{L})*|[^-_\p{L}'‘’\d]|['‘’]+(?:\z|(?=\n\z))"
-        ))
-        .map_err(|e| e.to_string());
-        match (link, subtoken) {
-            (Ok(link), Ok(subtoken)) => G2p { lexicon, tokenizer, tagger, link, subtoken },
-            (Err(e), _) | (_, Err(e)) => panic!("aula-g2p: a fixed pattern does not compile: {e}"),
-        }
+        G2p { lexicon, tokenizer, tagger, link: link_regex(), subtoken: subtoken_regex() }
     }
 
     fn preprocess(&self, text: &str) -> Res<(String, Vec<String>, BTreeMap<usize, Feature>)> {

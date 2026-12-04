@@ -3,8 +3,8 @@
 //! part-of-speech tagger of spaCy's `en_core_web_sm` 3.8.0.
 //!
 //! eSpeak NG is not in this crate. misaki reads the words that its dictionaries do not have with
-//! eSpeak NG; here the caller gives eSpeak NG ([`Espeak`]: in aula, the eSpeak NG component that
-//! aula-wasm is composed with), and [`espeak`] does the rest of misaki's fallback.
+//! eSpeak NG; here the caller gives eSpeak NG ([`Espeak`]: in aura, the eSpeak NG component that
+//! aura-wasm is composed with), and [`espeak`] does the rest of misaki's fallback.
 
 pub mod en;
 pub mod espeak;
@@ -62,9 +62,9 @@ impl G2p {
             env!("OUT_DIR"),
             "/spacy_en.bin"
         )))?;
-        let tagger = tagger::Tagger::from_static_weights(
+        let tagger = tagger::Tagger::from_static_symbols(
             include_bytes!("../data/tagger.bin"),
-            include_str!("../data/symbols.txt"),
+            include_bytes!(concat!(env!("OUT_DIR"), "/symbols.bin")),
         )?;
         Ok(G2p { inner: en::G2p::new(lexicon, tokenizer, tagger) })
     }

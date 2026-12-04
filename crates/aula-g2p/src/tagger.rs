@@ -39,6 +39,55 @@ pub struct TagInput<'a> {
     pub whitespace: bool,
 }
 
+#[inline]
+fn u32_le(b: &[u8], i: usize) -> usize {
+    let p = i * 4;
+    u32::from_le_bytes([b[p], b[p + 1], b[p + 2], b[p + 3]]) as usize
+}
+
+/// A prebuilt spaCy symbol table: symbols sorted lexicographically, each with its id (`symbols.bin`).
+struct BinSymbols<'a> {
+    n: usize,
+    offs: &'a [u8],
+    buf: &'a [u8],
+}
+
+impl<'a> BinSymbols<'a> {
+    fn from_bytes(b: &'a [u8]) -> Result<Self, String> {
+        if b.len() < 4 {
+            return Err("symbols bin: truncated header".into());
+        }
+        let n = u32_le(b, 0);
+        let offs_end = 4 + (n + 1) * 4;
+        if b.len() < offs_end {
+            return Err("symbols bin: truncated offsets".into());
+        }
+        Ok(Self { n, offs: &b[4..offs_end], buf: &b[offs_end..] })
+    }
+
+    fn get(&self, text: &str) -> Option<u64> {
+        let kb = text.as_bytes();
+        let (mut lo, mut hi) = (0usize, self.n);
+        while lo < hi {
+            let mid = (lo + hi) >> 1;
+            let s = u32_le(self.offs, mid);
+            let e = u32_le(self.offs, mid + 1);
+            let k = &self.buf[s + 4..e];
+            match k.cmp(kb) {
+                std::cmp::Ordering::Less => lo = mid + 1,
+                std::cmp::Ordering::Greater => hi = mid,
+                std::cmp::Ordering::Equal => return Some(u32_le(&self.buf[s..], 0) as u64),
+            }
+        }
+        None
+    }
+}
+
+enum Symbols {
+    Owned(std::collections::HashMap<String, u64>),
+    Static(BinSymbols<'static>),
+}
+
 enum Weights {
     Static(&'static [u8]),
     Owned(Vec<u8>),
@@ -90,7 +139,7 @@ pub struct Tagger {
     layers: Vec<Maxout>,
     out_w: F32Slice,
     out_b: F32Slice,
-    symbols: std::collections::HashMap<String, u64>,
+    symbols: Symbols,
 }
 
 struct Reader {
@@ -153,15 +202,17 @@ impl Tagger {
             layers,
             out_w,
             out_b,
-            symbols,
+            symbols: Symbols::Owned(symbols),
         })
     }
 
-    /// Zero-copy tagger weights from static little-endian float32 bytes (`tagger.bin`) and
-    /// `symbols.txt`.
-    pub fn from_static_weights(weights: &'static [u8], symbols: &str) -> Result<Tagger, String> {
+    /// The tagger from static little-endian float32 bytes (`tagger.bin`) and a zero-copy prebuilt
+    /// `symbols.bin`.
+    pub fn from_static_symbols(
+        weights: &'static [u8],
+        symbols_bin: &'static [u8],
+    ) -> Result<Tagger, String> {
         let (embed, reduce, layers, out_w, out_b) = Self::parse_layout(weights.len())?;
-        let symbols = symbols.lines().enumerate().map(|(i, s)| (s.to_string(), i as u64)).collect();
         Ok(Tagger {
             weights: Weights::Static(weights),
             embed,
@@ -169,13 +220,17 @@ impl Tagger {
             layers,
             out_w,
             out_b,
-            symbols,
+            symbols: Symbols::Static(BinSymbols::from_bytes(symbols_bin)?),
         })
     }
 
     /// spaCy's id of a string: its symbol id, or its 64-bit MurmurHash2 (seed 1).
     pub fn string_id(&self, text: &str) -> u64 {
-        if let Some(&id) = self.symbols.get(text) {
+        let found = match &self.symbols {
+            Symbols::Owned(map) => map.get(text).copied(),
+            Symbols::Static(bin) => bin.get(text),
+        };
+        if let Some(id) = found {
             return id;
         }
         murmur64a(text.as_bytes(), 1)
