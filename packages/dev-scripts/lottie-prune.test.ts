@@ -6,7 +6,7 @@
 // file. A property is linear between its keyframes, so these times hold the largest difference.
 // It also prints the size and the keyframes of each video, before and after.
 
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -22,7 +22,7 @@ import { texts } from "../aula-project/src/chapters.ts";
 import { host, loadProject } from "../aula-project/src/node.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
-const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync } });
+const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, readFileSync, statSync } });
 
 /** The error that each property may have, by the key of the property in the Lottie file: the
  * path, the position and the stroke width in pixels, the scale and the opacity in percent, the
