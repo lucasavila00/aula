@@ -275,6 +275,14 @@ CI runs all of these on each pull request and each push to `main`, with the Play
 
 It writes the table to stdout and the numbers to `.cache/fps-bench/fps-<rate>.json`. To time `aula export` at a rate, also set `VIDEO.fps` in `packages/aula-cli-src/src/media.ts`, and time `pnpm aula export <folder> <file.mp4>`.
 
+### The Rust benchmark
+
+`cargo run --release -p aula-bench [-- --fps <15|60>] [--paragraphs <n>] [--runs <n>] [--out <file>]` (`crates/aula-bench`) measures the Rust engine natively: the time (median of `--runs` runs, 5 by default) and the allocations (count, bytes asked for, and peak bytes live) of each part of a chapter. The parts are: running the moves with no recording; running the moves and recording the frames; and writing the Lottie file. The table is in markdown. `--out` writes the Lottie file, so you can compare the bytes of two builds with `cmp`.
+
+A chapter is TypeScript, and it runs in the WebAssembly engine. So the native benchmark runs a fixed chapter on the Rust API (`crates/aula-bench/src/workload.rs`): per paragraph it makes, moves, morphs and fades text, shapes and lines. The engine has one frame rate (15 fps, the `FPS` constant). `--fps 60` stretches the narration four times to give the frame count of 60 fps. It does not draw a frame at another rate. The default (12 paragraphs) gives 3 800 frames at 15 fps and 15 200 frames at 60 fps. To time real chapters in WebAssembly, use `pnpm bench`.
+
+CI runs the benchmark at 15 and 60 fps in the `checks` job and writes the tables to the job summary. It does not compare the numbers or fail on them: compare the summaries of two runs. The benchmark counts allocations with a global allocator (`crates/aula-bench/src/alloc.rs`). That is the only `unsafe` code of the workspace, and it is in the benchmark binary only.
+
 ## Spikes
 
 `pnpm spikes <folder>` (`packages/dev-scripts/spikes.ts`) finds one-frame glitches that only the web player shows. It draws each chapter on the estimated narration and plays its Lottie file with lottie-web's light SVG renderer (the renderer of the web app) in Chromium, at four samples per Lottie frame, as a 60 Hz display does. A sample that differs from both of its neighbours while they agree with each other is a spike. The command prints each spike, writes its before, spike and after pictures to `spikes/<project>/`, and exits with 1. The stills of `aula preview` sample whole Lottie frames, so they cannot show a spike. `examples/one-frame-streak` is the fixture of [#338](https://github.com/lucasavila00/aula/issues/338).

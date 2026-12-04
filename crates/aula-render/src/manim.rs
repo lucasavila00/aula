@@ -46,8 +46,8 @@ const CURVE_LIMIT: u8 = 14;
 pub(crate) fn player(mobs: &[Mob]) -> Player {
     let recording = Rc::new(RefCell::new(Recording::default()));
     recording.borrow_mut().frame(mobs);
-    let json = serde_json::to_vec(&recording.borrow().lottie("still", [0.0, 0.0, 0.0])).unwrap();
-    Player::parse(&json).unwrap()
+    let json = recording.borrow().lottie("still", [0.0, 0.0, 0.0]);
+    Player::parse(json.as_bytes()).unwrap()
 }
 
 /// Frame 0 of `mob` alone on black, as RGBA.
