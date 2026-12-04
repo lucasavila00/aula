@@ -1,6 +1,6 @@
 import { Capabilities } from "@beff/diy";
 import type { ScriptCue } from "@beff/aula-narration";
-import { type Diagnostic, estimateNarration } from "@beff/aula/text";
+import { type Diagnostic, estimateNarration, type PlayedEmbed } from "@beff/aula/text";
 import { describe, expect, test } from "vitest";
 
 import type { BuildState, Place, VoiceCapability } from "./video-types.ts";
@@ -79,9 +79,11 @@ function setup(
       const lottie = JSON.stringify({ fr: 15, layers: [], nm: pictures[index] ?? "" });
       // With `wait`, the narration of the title waits `wait` samples at its start for a move.
       if (options.wait === undefined || index !== 0)
-        return { _tag: "Right", right: { lottie, waits: [], warnings: [] } };
+        return { _tag: "Right", right: { lottie, waits: [], embeds: [], background: "#000000", warnings: [] } };
       const warning: Diagnostic = { ...broke(index), severity: "warning", message: "the narration waits" };
-      return { _tag: "Right", right: { lottie, waits: [{ sample: 0, samples: options.wait }], warnings: [warning] } };
+      const embeds: PlayedEmbed[] = [{ path: "clips/a.mp4", kind: "video", start: 0, frames: 30 }];
+      const waits = [{ sample: 0, samples: options.wait }];
+      return { _tag: "Right", right: { lottie, waits, embeds, background: "#000000", warnings: [warning] } };
     },
   });
   const projects = [project("demo", () => script), project("other", () => [[cue("Other.", "title")]], "Extras")];
@@ -484,5 +486,6 @@ test("a narration wait of a drawing moves the cue after it, makes the chapter lo
   expect(title?.length).toBe(50);
   expect(title?.cues.map((c) => [c.at, c.length])).toEqual([[30, 20]]);
   expect(state("demo").timeline[1]?.start).toBe(5);
+  expect(title?.embeds).toEqual([{ path: "clips/a.mp4", kind: "video", background: "#000000", at: 0, seconds: 2 }]);
   expect(state("demo").warnings.map((d) => d.message)).toEqual(["the narration waits"]);
 });

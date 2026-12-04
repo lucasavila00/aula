@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
@@ -15,7 +15,7 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 async function checkUnloaded(only: readonly string[]): Promise<{ ok: boolean; out: string[] }> {
   const out: string[] = [];
   const capabilities = Capabilities.create<FsCapability | LogCapability | NarratorCapability>({
-    fs: { ...fs, existsSync },
+    fs: { ...fs, existsSync, statSync, readFileSync },
     // A clock of 17 characters a second, with no word times.
     narrator: {
       speak: () => Promise.reject(new Error("check does not speak")),

@@ -3,7 +3,7 @@
 // its speech), with one summary.
 // Agents and CI run this same command. Every suite runs, also after a failure.
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -16,7 +16,7 @@ const root = fileURLToPath(new URL("../..", import.meta.url));
 const locks = createLocks(
   {
     clock: { now: () => performance.now(), timeout: (seconds: number) => AbortSignal.timeout(seconds * 1000) },
-    fs: { ...fs, existsSync },
+    fs: { ...fs, existsSync, statSync, readFileSync },
     log: { out: console.log, write: console.log, err: console.error },
   },
   path.join(os.homedir(), ".cache/aula/heavy.lock"),

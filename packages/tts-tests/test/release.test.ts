@@ -20,7 +20,7 @@
 // skips when the files are missing.
 
 import { createHash } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -94,7 +94,7 @@ function medianFrameSnr(ours: Float32Array, reference: Float32Array): number {
   return snrs.length % 2 === 1 ? (snrs[mid] ?? 0) : ((snrs[mid - 1] ?? 0) + (snrs[mid] ?? 0)) / 2;
 }
 const folder = aulaVoiceFolder(MODELS);
-const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync } });
+const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
 const present = existsSync(path.join(folder, AULA_VOICE_WEIGHTS.path)) && existsSync(path.join(folder, ONNX.path));
 
 const hex = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");

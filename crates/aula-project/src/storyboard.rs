@@ -35,8 +35,10 @@ pub fn move_frames(narration: &Narration, text: &ChapterText) -> Vec<ParagraphFr
 }
 
 /// The timeline of a chapter (`text`, against its `narration`): its heading and file, then
-/// each paragraph with its notes, and each `say` and move with its chapter line and its second
-/// after the chapter start, on the frame grid.
+/// each paragraph with its notes, and each `say`, move and embed with its chapter line and its
+/// second after the chapter start, on the frame grid. The `narration` is the one on the clock
+/// of the picture (`Chapter::narration`), with the waits for the moves and for the clips: a
+/// clip starts before the words of the next `say` by its length and its tail.
 pub fn timeline(narration: &Narration, text: &ChapterText) -> Vec<String> {
     let seconds = |sample: i64| frame_at(sample, narration.sample_rate, FPS) as f64 / FPS;
     let file = text.place.as_ref().map_or("", |p| p.file.as_str());
@@ -66,6 +68,16 @@ pub fn timeline(narration: &Narration, text: &ChapterText) -> Vec<String> {
                     m.timing
                 ));
             }
+            for e in p.embeds.iter().filter(|e| e.say == k) {
+                out.push(format!(
+                    "{:>5} {:6.1}s   embed {} ({}, {})",
+                    e.place.line,
+                    at(p.first_word(k + 1)) - e.held() as f64 / FPS,
+                    e.note,
+                    e.path,
+                    e.length()
+                ));
+            }
         }
     }
     out
@@ -87,7 +99,7 @@ pub fn check(text: &ChapterText) -> Vec<Diagnostic> {
         );
     }
     for p in &text.paragraphs {
-        if p.moves.is_empty() {
+        if p.moves.is_empty() && p.embeds.is_empty() {
             push(
                 &p.place,
                 "the paragraph has no move".into(),
@@ -112,6 +124,7 @@ mod tests {
             place: Some(at()),
             notes: vec![],
             says: says.iter().map(|t| Say::plain(at(), t)).collect(),
+            embeds: vec![],
             moves: moves
                 .iter()
                 .map(|(k, note)| Move {
@@ -168,6 +181,21 @@ mod tests {
     }
 
     #[test]
+    fn a_paragraph_with_only_a_clip_needs_no_move() {
+        let mut clip = paragraph(&["A clip plays."], &[]);
+        clip.embeds.push(aula_engine::Embed {
+            place: at(),
+            note: "a test pattern".into(),
+            path: "clips/demo.mp4".into(),
+            image: None,
+            kind: aula_engine::EmbedKind::Video,
+            frames: 20,
+            say: 0,
+        });
+        assert_eq!(check(&chapter(vec![clip])), Vec::<Diagnostic>::new());
+    }
+
+    #[test]
     fn a_move_after_an_emoji_starts_on_the_first_word_of_its_say() {
         use crate::narration::{Spoken, narration, script};
         let text = chapter(vec![paragraph(&["🙂 𝑥 is here.", "Then it grows."], &[(1, "x")])]);
@@ -204,5 +232,44 @@ mod tests {
         assert!(lines[1].ends_with("s paragraph"), "{lines:?}");
         assert_eq!(lines[2], "        mechanism: the row grows.");
         assert_eq!(lines[3], "        labels: row, $250,000");
+    }
+
+    #[test]
+    fn timeline_prints_an_embed_at_the_start_of_its_clip() {
+        use aula_engine::{Embed, EmbedKind};
+        let mut p = paragraph(&["A square joins the row.", "Then it grows."], &[(0, "a square")]);
+        p.embeds = vec![Embed {
+            place: Place::new("chapter.js", 9, 3),
+            note: "the demo plays".into(),
+            path: "clips/demo.mp4".into(),
+            image: None,
+            kind: EmbedKind::Video,
+            frames: 30,
+            say: 0,
+        }];
+        let text = chapter(vec![p]);
+        use crate::narration::{Spoken, narration, script};
+        let lines = &script("T", "T", std::slice::from_ref(&text))[1];
+        let spoken: Vec<Spoken> = lines
+            .iter()
+            .map(|l| Spoken {
+                samples: 10_000,
+                starts: Some((0..l.words.len()).map(|i| i as f64).collect()),
+            })
+            .collect();
+        let before = narration(lines, &spoken, 1000.0).unwrap();
+        // 34 frames: 30 of the clip and 4 of the tail.
+        let held = 34 * 1000 / 15;
+        let next = sample_at(&before.cues[1], 5);
+        let after = before.delayed(&[(next, held)]);
+        let lines = timeline(&after, &text);
+        let start = frame_at(next, 1000.0, FPS) as f64 / FPS;
+        let embed = lines.iter().find(|l| l.contains("embed")).expect("an embed line");
+        assert_eq!(
+            embed,
+            &format!("    9 {start:6.1}s   embed the demo plays (clips/demo.mp4, 2.0 s)")
+        );
+        let say = lines.iter().find(|l| l.contains("Then it grows.")).expect("the second say");
+        assert!(say.contains(&format!("{:6.1}s", start + 34.0 / 15.0)), "{lines:?}");
     }
 }

@@ -10,10 +10,12 @@ use serde_json::{Value as Json, json};
 
 use crate::bindings::aula::engine::types::{ChapterText, Diagnostic, Location, Note};
 use crate::bindings::exports::aula::engine::engine::{
-    AnimationBorrow, GuestChapter, LexiconEntry, MobjectBorrow, Narration, NarrationWait, SayPart,
-    Screen,
+    AnimationBorrow, ClipFile, GuestChapter, LexiconEntry, MobjectBorrow, Narration, NarrationWait,
+    PlayedEmbed, SayPart, Screen,
 };
-use crate::convert::{diagnostic, narration_record, place, wit_screen, wit_text};
+use crate::convert::{
+    diagnostic, engine_kind, kind, narration_record, place, wit_screen, wit_text,
+};
 use crate::lexicon::say_parts;
 use crate::mobject::{Handle, of, wrap};
 use crate::{Callback, color, err, num, run, take_all};
@@ -213,6 +215,18 @@ impl GuestChapter for ChapterRes {
         self.row("show", |c| c.show(&place(&at), &note, timing.as_deref()))
     }
 
+    fn embed(
+        &self,
+        at: Location,
+        note: String,
+        path: String,
+        image: Option<String>,
+        file: Result<ClipFile, String>,
+    ) -> Result<(), Diagnostic> {
+        let file = file.map(|f| (engine_kind(f.kind), f.seconds));
+        self.row("embed", |c| c.embed(&place(&at), &note, &path, image.as_deref(), file))
+    }
+
     fn open(&self, at: Location, note: String, timing: Option<String>) -> Result<(), Diagnostic> {
         self.row("open", |c| c.open(&place(&at), &note, timing.as_deref()))
     }
@@ -365,6 +379,21 @@ impl GuestChapter for ChapterRes {
             .map(|(sample, samples)| NarrationWait {
                 sample: sample as u32,
                 samples: samples as u32,
+            })
+            .collect()
+    }
+
+    fn played(&self) -> Vec<PlayedEmbed> {
+        let inner = self.inner.borrow();
+        inner
+            .played()
+            .iter()
+            .map(|p| PlayedEmbed {
+                path: p.path.clone(),
+                image: p.image.clone(),
+                kind: kind(p.kind),
+                start: p.start as u32,
+                frames: p.frames as u32,
             })
             .collect()
     }

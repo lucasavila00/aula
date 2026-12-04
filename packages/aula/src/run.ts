@@ -18,12 +18,15 @@ import { hasPending, takePending } from "./host.ts";
 import type { Diagnostic, Frame, Location, ChapterText, Narration } from "./text.ts";
 import { runUserCode } from "./user-code.ts";
 import { badReadings, lexiconEntries } from "./lexicon.ts";
+import { type MediaInfo, type MediaSource, probeMedia, projectPath } from "./media.ts";
 
 export { importUserModule } from "./user-code.ts";
 export { renderScene } from "./engine.ts";
 export type { Leaf, SceneRun } from "./engine.ts";
 
 export type { StackFrame } from "./engine.ts";
+export { MAX_CLIP_BYTES, MEDIA_FORMATS, probeMedia } from "./media.ts";
+export type { MediaInfo, MediaSource } from "./media.ts";
 
 /** How a host reads stack frames and names their files. */
 export interface Host {
@@ -37,6 +40,9 @@ export interface Host {
    * file. The paragraph checks get it (`CheckedChapter.exists`). The CLI reads the file
    * system; the web app has no files, and gives true. */
   exists(path: string): boolean;
+  /** The file at `path` (from the working directory, as `exists`), or undefined when there is
+   * none: what an `embed` reads in its header (`probeMedia`). A host with no files gives none. */
+  media?(path: string): MediaSource | undefined;
 }
 
 /** Frames per second of the Lottie files: the engine's rate (`engine.fps()`, which
@@ -240,9 +246,29 @@ export interface ReadOptions {
   host?: Host | undefined;
 }
 
+/** The folder of the project, as the host names it (`.` for the working directory): where the
+ * path of an `embed` starts. */
+function projectFolder(project: Pick<ProjectDefinition, "call">, host: Host): string {
+  const file = definedAt(project, host).file;
+  const name = host.name(file) ?? file;
+  const slash = name.lastIndexOf("/");
+  return slash === -1 ? "." : name.slice(0, slash);
+}
+
+/** The file `given` of an `embed` (a path from the project folder): what it is, or why it
+ * cannot play. */
+function clipOf(host: Host, folder: string, given: string): MediaInfo | string {
+  const found = projectPath(given);
+  if ("problem" in found) return `embed: ${JSON.stringify(given)} ${found.problem}`;
+  const source = host.media?.(folder === "." ? found.path : `${folder}/${found.path}`);
+  if (source === undefined) return `embed: no file ${JSON.stringify(given)} in the project folder`;
+  const probed = probeMedia(source);
+  return typeof probed === "string" ? `embed: ${JSON.stringify(given)} ${probed}` : probed;
+}
+
 /** The slot of chapter `index` (from 1) of `project`. */
 function slotOf(
-  project: Pick<ProjectDefinition, "chapters" | "lexicon">,
+  project: Pick<ProjectDefinition, "chapters" | "lexicon" | "call">,
   chapter: ChapterDefinition,
   index: number,
   host: Host,
@@ -255,13 +281,14 @@ function slotOf(
     file: host.name(source) ?? source,
     frames: (e) => host.frames(e),
     lexicon: lexiconEntries(project.lexicon),
+    clip: (given) => clipOf(host, projectFolder(project, host), given),
   };
 }
 
 /** Reads chapter `index` (from 1) of `project`: its text and its text problems, with no move
  * run. The paragraph checks run only when the chapter is checked (`checkChapter`). */
 export function readChapter(
-  project: Pick<ProjectDefinition, "title" | "chapters" | "lexicon">,
+  project: Pick<ProjectDefinition, "title" | "chapters" | "lexicon" | "call">,
   index: number,
   options: ReadOptions = {},
 ): ChapterResult<ChapterText> {
@@ -278,7 +305,7 @@ export function readChapter(
  * engine's checks of the picture after each animation, the kit findings and the paragraph
  * checks. With sync by construction, no check depends on the length of a `say`. */
 export function checkChapter(
-  project: Pick<ProjectDefinition, "title" | "chapters" | "lexicon" | "theme" | "card">,
+  project: Pick<ProjectDefinition, "title" | "chapters" | "lexicon" | "theme" | "card" | "call">,
   index: number,
   options: ReadOptions = {},
 ): ChapterResult<{ diagnostics: Diagnostic[] }> {
@@ -346,7 +373,7 @@ export interface RenderOptions extends ReadOptions {
  * length in frames, the waits of the narration and the warnings at the moves that the
  * narration waits for. */
 export function renderChapter(
-  project: Pick<ProjectDefinition, "title" | "chapters" | "lexicon" | "theme" | "card">,
+  project: Pick<ProjectDefinition, "title" | "chapters" | "lexicon" | "theme" | "card" | "call">,
   index: number,
   options: RenderOptions,
 ): ChapterResult<ChapterRun> {

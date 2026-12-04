@@ -2,8 +2,8 @@
 // with its waits. The narration, the drawing and the encoding are the caller's.
 
 import type { ProjectDefinition } from "@beff/aula";
-import type { Host } from "@beff/aula/run";
-import type { Narration } from "@beff/aula/text";
+import { FPS, type Host } from "@beff/aula/run";
+import type { EmbedKind, Narration, PlayedEmbed } from "@beff/aula/text";
 import { openMoves } from "./chapters.ts";
 import { checkProject, type Checked } from "./check.ts";
 import { error } from "./diagnostics.ts";
@@ -43,4 +43,38 @@ export function clipPlan(narrations: readonly Narration[], fps: number): { clips
     return { from: first / fps - (starts[index] ?? 0), frames: (firsts[index + 1] ?? first) - first };
   });
   return { clips, seconds: starts.at(-1) ?? 0 };
+}
+
+/** One clip of an `embed` in the whole video. */
+export interface Overlay {
+  /** The file, as written in the row (a path from the project folder). */
+  path: string;
+  /** The picture of a sound, as written; undefined for no picture of its own. */
+  image: string | undefined;
+  kind: EmbedKind;
+  /** The second where the clip starts in the whole video. */
+  at: number;
+  /** The seconds that the clip covers: its length rounded up to a frame. */
+  seconds: number;
+}
+
+/** The clips of the whole video, in order: chapter `i` starts where the chapters before it end
+ * (the same starts as `clipPlan`), and each clip starts at its sample (`ChapterRun.embeds`) on
+ * the narration of its chapter. */
+export function overlayPlan(narrations: readonly Narration[], embeds: readonly (readonly PlayedEmbed[])[]): Overlay[] {
+  let offset = 0;
+  const out: Overlay[] = [];
+  narrations.forEach((narration, index) => {
+    for (const e of embeds[index] ?? []) {
+      out.push({
+        path: e.path,
+        image: e.image,
+        kind: e.kind,
+        at: offset + e.start / narration.sampleRate,
+        seconds: e.frames / FPS,
+      });
+    }
+    offset += narration.endFrame / narration.sampleRate;
+  });
+  return out;
 }

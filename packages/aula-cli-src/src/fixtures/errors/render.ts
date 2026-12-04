@@ -2,7 +2,7 @@
 // drawing it on its estimated narration), then of loading the broken project module, as JSON (a
 // list of strings). runner.test.ts runs it under plain Node: Vitest transforms modules, so its stack
 // lines and columns would not be the chapter's.
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
@@ -22,7 +22,7 @@ await loadEngine();
 const ROOT = fileURLToPath(new URL("../../../../..", import.meta.url));
 let printed: string[] = [];
 const capabilities = Capabilities.create<FsCapability | LogCapability>({
-  fs: { ...fs, existsSync },
+  fs: { ...fs, existsSync, statSync, readFileSync },
   log: { out: (line) => void printed.push(line), write: () => undefined, err: () => undefined },
 });
 const h = host(capabilities, ROOT);

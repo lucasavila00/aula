@@ -25,13 +25,18 @@ export function diagnosticText(diagnostic: Diagnostic): string {
 }
 
 /** A question of the build worker about the workspace's files: its name (null when there are no
- * files), the text of a file, or the subfolders of a folder. */
-export type FilesQuestion = { kind: "name" } | { kind: "read"; path: string } | { kind: "list"; folder: string };
+ * files), the text or the bytes of a file, or the subfolders of a folder. */
+export type FilesQuestion =
+  | { kind: "name" }
+  | { kind: "read"; path: string }
+  | { kind: "bytes"; path: string }
+  | { kind: "list"; folder: string };
 
 /** The answer to a `FilesQuestion`, by its kind. */
 export type FilesAnswer =
   | { kind: "name"; name: string | null }
   | { kind: "read"; text: string | null }
+  | { kind: "bytes"; bytes: Uint8Array | null }
   | { kind: "list"; names: string[] };
 
 /** Page to build worker. */

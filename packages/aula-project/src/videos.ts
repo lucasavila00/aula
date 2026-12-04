@@ -37,6 +37,7 @@
 
 import type { Capabilities, Capability } from "@beff/diy";
 import type { Either } from "@beff/aula/errors";
+import { FPS } from "@beff/aula/run";
 import { type Diagnostic, estimateNarration, type Narration, type ScriptCue } from "@beff/aula/text";
 import { type CuePlace, cueSamples, placeCues, type Speech, timeChapter, type Timing } from "@beff/aula-narration";
 
@@ -220,9 +221,9 @@ class Build {
     const narration = timeChapter(cues, timings);
     const drawn = project.render(index, narration);
     if (drawn._tag === "Left") return drawn;
-    const { lottie, waits, warnings } = drawn.right;
+    const { lottie, waits, embeds, background, warnings } = drawn.right;
     this.drawn[index] = true;
-    const made = JSON.stringify([keys, narration, lottie, waits]);
+    const made = JSON.stringify([keys, narration, lottie, waits, embeds, background]);
     if (this.drawings[index]?.made === made) return { _tag: "Right", right: undefined };
     const places = placeCues(narration, waits);
     const chapter: BuiltChapter = {
@@ -233,6 +234,14 @@ class Build {
         at: place.at,
         length: place.length,
         samples: this.sound(keys[i] ?? "", place),
+      })),
+      embeds: embeds.map(({ path, image, kind, start, frames }) => ({
+        path,
+        ...(image === undefined ? {} : { image }),
+        kind,
+        background,
+        at: start,
+        seconds: frames / FPS,
       })),
     };
     this.drawings[index] = { made, chapter, keys, places, warnings };
@@ -306,6 +315,7 @@ export function localVideos(capabilities: BuildCapabilities): {
     if (projects._tag === "Left") return projects;
     const project = projects.right.find((p) => p.name === build.name);
     if (!project) throw new Error(`the workspace has no project ${build.name}`);
+    await project.ready?.();
     const read = project.script();
     if (read._tag === "Left") return read;
     const { script } = read.right;
