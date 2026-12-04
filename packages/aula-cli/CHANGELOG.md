@@ -1,5 +1,18 @@
 # @beff/aula-cli
 
+## 0.6.0
+
+### Minor Changes
+
+- c27ccf0: Chapters, `renderScene`, and `aula export` now all run at 60 fps instead of 15 fps (30 fps export), removing stepped motion on 60 Hz displays. In the web app, the build and player now keep only the playing chapter and the next chapter in memory (dropping earlier chapters' Lottie animations and DOM containers while retaining their lengths and narration), keeping browser heap and memory low at 60 fps.
+- 180371c: New object `m.Image("pictures/shot.png")`: a picture from a file of the project, an object of the scene that moves, scales, rotates and fades like a shape. PNG, JPEG and WebP are shown as they are, a GIF shows its first frame, and an SVG is a picture. The path is from the chapter file and inside the project folder. `check` reports at the line of the call a file that is missing, outside the project folder, in an unknown format, too large, or whose picture depends on the viewer (an animated WebP, a JPEG with an EXIF rotation, an SVG with text or a script). The picture is an image layer of the chapter's Lottie file, so `aula web`, the site, `preview` and `export` show it, and `aula bundle` and `aula site` carry its file.
+
+### Patch Changes
+
+- Updated dependencies [c27ccf0]
+- Updated dependencies [180371c]
+  - @beff/aula@0.6.0
+
 ## 0.5.1
 
 ### Patch Changes
