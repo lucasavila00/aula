@@ -22,6 +22,8 @@ export interface FilesLike {
   name(): Promise<string>;
   /** The text of `path`, or null when there is no such file. */
   read(path: string): Promise<string | null>;
+  /** The bytes of `path` (a clip of an `embed`), or null when there is no such file. */
+  bytes(path: string): Promise<Uint8Array | null>;
   /** The names of the subfolders of `folder` ("" is the root). */
   list(folder: string): Promise<string[]>;
   /** Calls `changed` each time files that were read change. */

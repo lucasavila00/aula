@@ -36,6 +36,10 @@ export function folderTree(
       seen.set(path, found.lastModified);
       return found.text();
     },
+    bytes: async (path) => {
+      const found = await file(path);
+      return found ? new Uint8Array(await found.arrayBuffer()) : null;
+    },
     list: async (path) => {
       const at = await folder(path.split("/").filter(Boolean));
       const names: string[] = [];

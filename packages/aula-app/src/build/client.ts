@@ -60,6 +60,7 @@ export function buildClient(
   const answer = async (question: FilesQuestion): Promise<FilesAnswer> => {
     const now = files();
     if (question.kind === "name") return { kind: "name", name: now ? await now.name() : null };
+    if (question.kind === "bytes") return { kind: "bytes", bytes: now ? await now.bytes(question.path) : null };
     if (question.kind === "read") return { kind: "read", text: now ? await now.read(question.path) : null };
     return { kind: "list", names: now ? await now.list(question.folder) : [] };
   };

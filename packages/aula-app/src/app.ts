@@ -55,6 +55,7 @@ export function runApp(services: Services, files: FilesModule): void {
   const built = buildClient(services.build(), current, () => services.pause());
   built.narrate(services.narrator());
   const page = new Page(document);
+  page.reads(async (path) => (await current()?.bytes(path)) ?? null);
   /** The video that the viewer chose last; null before a choice. */
   let wanted: string | null = null;
   const build: BuildLike = {
@@ -125,12 +126,15 @@ export function runApp(services: Services, files: FilesModule): void {
     if (!now || watched.has(now)) return;
     watched.add(now);
     now.watch(() => {
-      if (current() === now) built.refresh(player.place());
+      if (current() !== now) return;
+      page.forgetClips();
+      built.refresh(player.place());
     });
   };
   const open = async (bytes: Uint8Array, name: string): Promise<void> => {
     changes++;
     opened = zipFiles(bytes, name);
+    page.forgetClips();
     page.recover();
     await list(true);
   };
@@ -145,6 +149,7 @@ export function runApp(services: Services, files: FilesModule): void {
       changed: () => {
         changes++;
         opened = null;
+        page.forgetClips();
         watch();
         void list();
       },

@@ -92,7 +92,7 @@ function setup() {
         samples: cue.spoken ? own : undefined,
       };
     });
-    const chapter: BuiltChapter = { animation, rate: 10, length: Math.round(10 * part.length), cues };
+    const chapter: BuiltChapter = { animation, rate: 10, length: Math.round(10 * part.length), cues, embeds: [] };
     built.set(key, chapter);
     return chapter;
   };
@@ -183,6 +183,7 @@ function setup() {
       loads.push(index);
       return 10 * animation.fr;
     },
+    embed: () => undefined,
     show: (index) => {
       shown.push(index);
     },

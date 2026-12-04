@@ -12,6 +12,7 @@ import {
   type Diagnostic,
   type Narration,
   type NarrationWait,
+  type PlayedEmbed,
   narrationScript,
   type ScriptCue,
 } from "@beff/aula/text";
@@ -54,6 +55,10 @@ interface DrawnChapter {
   /** The waits of the narration, while a move that is longer than its say ends: the audio
    * gets them (`withWaits`). */
   waits: NarrationWait[];
+  /** The clips of its `embed` rows that play, in order. */
+  embeds: PlayedEmbed[];
+  /** The background of its theme: the clips of its `embed` rows sit on it. */
+  background: string;
   /** A warning at each move that the narration waits for 1 second or more. */
   warnings: Diagnostic[];
 }
@@ -61,10 +66,11 @@ interface DrawnChapter {
 /** The host of a workspace whose code runs from bundles: `frames` maps the bundles' frames back to
  * the workspace's files (paths from its root), and a frame in any other script (a URL) is glue.
  * There are no files to look at, so each path is taken as a file. */
-export const workspaceHost = (frames: Host["frames"]): Host => ({
+export const workspaceHost = (frames: Host["frames"], media?: Host["media"]): Host => ({
   frames,
   name: (file) => (/^[a-z][a-z0-9+.-]*:/.test(file) ? undefined : file),
   exists: () => true,
+  ...(media ? { media } : {}),
 });
 
 const propertyOf = (value: unknown, key: string): unknown =>
@@ -147,8 +153,8 @@ function localProject(
     render: (index, narration) => {
       const run = Engine.renderChapter(definition, index, { host, narration });
       if (!run.ok || run.value === undefined) return { _tag: "Left", left: run.diagnostics };
-      const { lottie, waits, diagnostics } = run.value;
-      return { _tag: "Right", right: { lottie, waits, warnings: diagnostics } };
+      const { lottie, waits, embeds, diagnostics } = run.value;
+      return { _tag: "Right", right: { lottie, waits, embeds, background: (definition.theme ?? Engine.m.theme).background, warnings: diagnostics } };
     },
   };
 }
