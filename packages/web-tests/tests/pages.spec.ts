@@ -33,6 +33,8 @@ declare global {
     /** Each sound of the page: the time (`performance.now()`) when the page schedules it, and
      * when it starts to play. */
     soundStarts: { scheduled: number; plays: number }[];
+    /** Worker script URLs constructed by a test page. */
+    workerUrls?: string[];
   }
 }
 
@@ -791,5 +793,89 @@ test("index.html is the only file with a fixed name: the entry chunks are in the
   const started = other.waitForEvent("worker", (worker) => worker.url().includes("/build-worker.js"));
   await other.goto("/");
   expect(new URL((await started).url()).pathname).toBe(`/assets/${id}/build-worker.js`);
+  await other.close();
+});
+
+test("the sidebar renders from tree.json before WASM loads, narrator waits for loadProjects, and tree files are fetched once", async ({
+  browser,
+}) => {
+  const other = await browser.newPage();
+  await other.addInitScript(() => {
+    const urls: string[] = [];
+    window.workerUrls = urls;
+    class IdleNarrator extends EventTarget {
+      postMessage(): void {
+        // Idle fake: CI downloads no model.
+      }
+      terminate(): void {
+        // Nothing to stop.
+      }
+    }
+    Object.defineProperty(window, "Worker", {
+      value: new Proxy(Worker, {
+        construct: (real, args: [URL | string, WorkerOptions?]) => {
+          const url = String(args[0]);
+          urls.push(url);
+          return /\/assets\/aula-voice-worker-[^/]*\.js$/.test(url)
+            ? new IdleNarrator()
+            : Reflect.construct(real, args);
+        },
+      }),
+    });
+  });
+  const treeRequests: string[] = [];
+  other.on("request", (request) => {
+    const pathname = new URL(request.url()).pathname;
+    if (pathname.startsWith("/tree/")) treeRequests.push(pathname);
+  });
+  // Hold every .wasm request (esbuild.wasm and aula.core5.wasm): the sidebar must still populate
+  // from tree.json, and aula-voice-worker must not start until loadProjects() finishes.
+  const wasmGate = holding();
+  await other.route("**/*.wasm", async (route) => {
+    await wasmGate.released;
+    await route.continue();
+  });
+  await other.goto("/");
+  const list = other.getByRole("list", { name: "Videos" }).getByRole("button");
+  await expect(list).toHaveText([
+    "1. From Request to Video",
+    "2. From Chapter Module to Video",
+    "3. Inside the Rust Engine",
+  ]);
+  await expect(other.getByRole("status")).toBeHidden();
+  const before = await other.evaluate(() => window.workerUrls ?? []);
+  expect(before.some((url) => /\/assets\/aula-voice-worker-[^/]*\.js$/.test(url))).toBe(false);
+
+  wasmGate.release();
+  await expect
+    .poll(
+      () =>
+        other.evaluate(
+          () => (window.workerUrls ?? []).filter((url) => /\/assets\/aula-voice-worker-[^/]*\.js$/.test(url)).length,
+        ),
+      { timeout: 60_000 },
+    )
+    .toBe(1);
+  expect(treeRequests.length).toBeGreaterThan(0);
+  expect(new Set(treeRequests).size).toBe(treeRequests.length);
+  await other.close();
+});
+
+test("the sidebar shows a loading status while tree.json is in flight and hides it once videos render", async ({
+  browser,
+}) => {
+  const other = await browser.newPage();
+  await other.addInitScript(idleNarrators);
+  const treeGate = holding();
+  await other.route("**/tree.json", async (route) => {
+    await treeGate.released;
+    await route.continue();
+  });
+  await other.goto("/");
+  await expect(other.getByRole("status")).toHaveText("Loading videos…");
+  await expect(other.getByText("No videos yet.")).toBeHidden();
+  treeGate.release();
+  await expect(other.getByRole("list", { name: "Videos" }).getByRole("button")).toHaveCount(3);
+  await expect(other.getByRole("status")).toBeHidden();
   await other.close();
 });

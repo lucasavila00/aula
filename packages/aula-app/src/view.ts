@@ -310,13 +310,24 @@ export class Page implements View {
     this.nextButton.textContent = `Next: ${String(at + 2)}. ${next.title}`;
   }
 
+  /** Shows or hides the loading state in the sidebar while the video list is being loaded. */
+  listing(loading: boolean): void {
+    const nav = find(this.document, "nav", HTMLElement);
+    find(nav, ":scope > .loading", HTMLElement).hidden = !loading;
+    if (loading) {
+      find(nav, ":scope > .empty", HTMLElement).hidden = true;
+      find(nav, ":scope > ol", HTMLElement).replaceChildren();
+    }
+  }
+
   /** The list of videos, in order; a click on one calls `choose` with its name, to play. A click on
    * the chosen video plays it. Each video shows its number (its place in the list, across the
    * sections) and its title; a list of one video shows no number. The videos of a section come
    * under its heading. */
   videos(videos: readonly Video[], choose: (name: string, play: boolean) => void): void {
     const nav = find(this.document, "nav", HTMLElement);
-    find(nav, ":scope > .muted", HTMLElement).hidden = videos.length > 0;
+    find(nav, ":scope > .loading", HTMLElement).hidden = true;
+    find(nav, ":scope > .empty", HTMLElement).hidden = videos.length > 0;
     this.listed = videos;
     const element = <K extends keyof HTMLElementTagNameMap>(tag: K, className = ""): HTMLElementTagNameMap[K] => {
       const made = this.document.createElement(tag);

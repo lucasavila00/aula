@@ -455,6 +455,7 @@ export function localVideos(capabilities: BuildCapabilities): {
       else run(build);
     },
     halt: () => {
+      loaded = null;
       if (!current) return;
       current.halted = true;
       current.watcher = null;

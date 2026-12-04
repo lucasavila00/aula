@@ -22,10 +22,14 @@ test("the site has the title that the command was given, and a tree of files", a
   await page.addInitScript(idleNarrators);
   await page.goto("/");
   await expect(page).toHaveTitle(EXAMPLES_TITLE);
-  const tree: { name: string; files: string[] } = await (await request.get("/tree.json")).json();
+  const tree: { name: string; files: string[]; videos?: { name: string; title: string; section?: string }[] } = await (
+    await request.get("/tree.json")
+  ).json();
   expect(tree.name).toBe("examples");
   expect(tree.files).toContain("playlist/01-start-here/index.ts");
   expect(tree.files).toContain("node_modules/example-kit/package.json");
+  expect(tree.videos).toContainEqual({ name: "start-here", title: "Start Here", section: "Playlist" });
+  expect(tree.videos).toContainEqual({ name: "next-steps", title: "Next Steps", section: "Playlist" });
   expect((await request.get("/tree/playlist/01-start-here/index.ts")).status()).toBe(200);
 });
 

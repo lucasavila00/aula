@@ -474,6 +474,17 @@ describe("the app's build", () => {
     expect(spoken).toEqual(WINDOW_01);
   });
 
+  test("a halt drops the loaded projects so the next watch loads fresh ones", async () => {
+    const { built, watch, loads } = setup();
+    watch("demo");
+    await settle();
+    expect(loads.count).toBe(1);
+    built.halt();
+    watch("demo");
+    await settle();
+    expect(loads.count).toBe(2);
+  });
+
   test("a watch of the video that is built keeps its build", async () => {
     const { watch, state, spoken } = setup();
     watch("demo");

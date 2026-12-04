@@ -41,24 +41,37 @@ export interface BuildClient {
 
 /** The build in `worker`, over the workspace's files that `files` gives now (null: none).
  * `pause` resolves in a later task of the page: the page can draw and play between two parts of
- * work. */
+ * work. `onNarrator` runs once the worker finishes its first project load and is ready for the
+ * narrator port. */
 export function buildClient(
   worker: BuildWorker,
   files: () => FilesLike | null,
   pause: () => Promise<void>,
+  onNarrator: () => void,
 ): BuildClient {
   const post = (message: ToBuild, transfer: Transferable[] = []): void => {
     worker.postMessage(message, transfer);
   };
   let asked = 0;
   const lists = new Map<number, (videos: Either<Diagnostic[], Video[]>) => void>();
+  /** The files snapshot bound to each load id so an in-flight load never mixes files from two
+   * sources when the viewer opens a zip or folder. */
+  const trees = new Map<number, FilesLike | null>();
   /** The number of the current watch, and its watcher. */
   let watch = 0;
   let watcher: BuildWatcher | null = null;
   let chapters: (BuiltChapter | undefined)[] = [];
 
-  const answer = async (question: FilesQuestion): Promise<FilesAnswer> => {
-    const now = files();
+  const snapshot = (tree: number): FilesLike | null => {
+    if (!trees.has(tree)) {
+      for (const old of trees.keys()) if (old < tree - 4) trees.delete(old);
+      trees.set(tree, files());
+    }
+    return trees.get(tree) ?? null;
+  };
+
+  const answer = async (tree: number, question: FilesQuestion): Promise<FilesAnswer> => {
+    const now = snapshot(tree);
     if (question.kind === "name") return { kind: "name", name: now ? await now.name() : null };
     if (question.kind === "bytes") return { kind: "bytes", bytes: now ? await now.bytes(question.path) : null };
     if (question.kind === "read") return { kind: "read", text: now ? await now.read(question.path) : null };
@@ -126,9 +139,12 @@ export function buildClient(
         taken = taken.then(() => take(message));
         return;
       case "files":
-        void answer(message.question).then((reply) => {
+        void answer(message.tree, message.question).then((reply) => {
           post({ kind: "files", id: message.id, answer: reply });
         });
+        return;
+      case "narrator":
+        onNarrator();
         return;
       case "error":
         worker.terminate();
