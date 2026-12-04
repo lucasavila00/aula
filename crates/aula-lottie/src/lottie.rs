@@ -23,9 +23,9 @@
 //! the last frame of each part lands on the last whole frame of the part. A keyframe keeps the
 //! time of its frame. Layer in and out points round up to the next whole frame, and so does a
 //! hold keyframe when no keyframe follows it before that frame: an instant change stays on the
-//! grid. A property keeps about two keyframes for each output frame at most. A linear keyframe
-//! that lies within a small error of the line between its kept neighbours is left out
-//! ([`prune`]). The leaves of an
+//! grid. A property keeps one keyframe for each output frame at most, and a second one only
+//! where a hold needs it. A linear keyframe that lies within a small error of the line between
+//! its kept neighbours is left out ([`prune`]). The leaves of an
 //! object on the real clock ([`aula_core::Clock::Real`]) keep their place and their look on the
 //! tape; the engine gives their looks at whole frames after the move ([`FrameSink::real`]).
 
@@ -677,12 +677,13 @@ fn prune(keys: Vec<Json>, error: f64) -> Vec<Json> {
 /// holds until the frame before the next sample where the leaf was seen. Each keyframe is at
 /// the output time of its frame. A hold rounds up to the next whole frame when the next
 /// keyframe comes after that frame. A linear keyframe between two linear segments of its
-/// neighbouring frames, less than half an output frame after the keyframe before it, is left
-/// out (a compressed part of a move has many samples in each output frame): its two segments
-/// are joined, so the one segment in their place still changes only the path or only the
-/// transform (#340). A keyframe on a whole frame stays (the last sample of each part). Then
-/// [`prune`] leaves out the linear keyframes that lie within `error` of the line between their
-/// neighbours (`error` is in the unit of the property).
+/// neighbouring frames, when the keyframe after it is in the same output frame (the interval
+/// `(n - 1, n]`), is left out (a compressed part of a move has many samples in each output
+/// frame): its two segments are joined, so the one segment in their place still changes only
+/// the path or only the transform (#340). So a run of linear samples has one keyframe for each
+/// output frame, the last one in it. A keyframe on a whole frame stays (the last sample of
+/// each part). Then [`prune`] leaves out the linear keyframes that lie within `error` of the
+/// line between their neighbours (`error` is in the unit of the property).
 fn animated(
     samples: Vec<(usize, Json)>,
     wrap: bool,
@@ -720,17 +721,17 @@ fn animated(
     }
     let value = |v: &Json| if wrap || v.is_number() { json!([v]) } else { v.clone() };
     let time = |f: usize| timing.times[f];
-    let mut out: Vec<Json> = Vec::new();
-    let mut last = f64::NEG_INFINITY;
+    let mut out = Vec::new();
     for (i, &(f, hold, v)) in keys.iter().enumerate() {
         let t = time(f);
         let thin = !hold
             && t.fract() != 0.0
-            && t - last < 0.5
             && i > 0
             && !keys[i - 1].1
             && before(f) == Some(keys[i - 1].0)
-            && keys.get(i + 1).is_some_and(|k| before(k.0) == Some(f));
+            && keys
+                .get(i + 1)
+                .is_some_and(|k| before(k.0) == Some(f) && time(k.0).ceil() == t.ceil());
         if thin {
             continue;
         }
@@ -741,7 +742,6 @@ fn animated(
         } else {
             out.push(json!({"t": key_time(t), "s": value(v), "o": {"x": 0.0, "y": 0.0}, "i": {"x": 1.0, "y": 1.0}}));
         }
-        last = t;
     }
     if timing.prune {
         out = prune(out, error);
@@ -1091,7 +1091,7 @@ mod tests {
             .collect()
     }
 
-    /// A part of a move: 20 frames on the tape, compressed to the output frames 2 to 6 after
+    /// A part of a move: 17 frames on the tape, compressed to the output frames 2 to 6 after
     /// the whole frames 0 and 1. A rectangle moves on each tape frame.
     #[test]
     fn a_compressed_part_keeps_its_keyframes_between_whole_frames() {
@@ -1100,11 +1100,11 @@ mod tests {
         let mut r = Recording::new(false);
         r.record(std::slice::from_ref(&rect), Some(0), &none);
         r.record(std::slice::from_ref(&rect), Some(1), &none);
-        for _ in 0..20 {
-            rect.shift([0.1, 0.0]);
+        for _ in 0..17 {
+            rect.shift([2.0 / 17.0, 0.0]);
             r.record(std::slice::from_ref(&rect), None, &none);
         }
-        let times: Vec<f64> = (0..20).map(|k| 1.0 + f64::from(k + 1) * 5.0 / 20.0).collect();
+        let times: Vec<f64> = (0..17).map(|k| 1.0 + f64::from(k + 1) * 5.0 / 17.0).collect();
         r.retime(&times);
         r.record(std::slice::from_ref(&rect), Some(7), &none);
         assert_eq!(r.frames(), 8);
@@ -1122,10 +1122,10 @@ mod tests {
         // Two units to the right (60 pixels a unit), on the last frame of the part.
         let x = keys.last().unwrap()["s"][0].as_f64().unwrap();
         assert!((x - 120.1).abs() < 0.02, "{x}");
-        // About two keyframes for each output frame, not four.
+        // One keyframe for each output frame, not four.
         for frame in 1..6 {
             let inside = t.iter().filter(|&&t| t > f64::from(frame) && t <= f64::from(frame + 1));
-            assert!(inside.count() <= 2, "frame {frame}: {t:?}");
+            assert!(inside.count() <= 1, "frame {frame}: {t:?}");
         }
     }
 
@@ -1227,12 +1227,65 @@ mod tests {
         };
         let (full, pruned) = (make(false), make(true));
         let count = |doc: &Json| doc["layers"][0]["ks"]["p"]["k"].as_array().unwrap().len();
-        assert!(count(&full) >= 10, "{}", count(&full));
+        assert!(count(&full) >= 5, "{}", count(&full));
         assert!(count(&pruned) <= 3, "{}", count(&pruned));
         let end = |doc: &Json| {
             doc["layers"][0]["ks"]["p"]["k"].as_array().unwrap().last().unwrap().clone()
         };
         assert_eq!(end(&full), end(&pruned));
+    }
+
+    /// #565: many layers move on a part whose tape frames are half an output frame apart (the
+    /// compression of the first of two equal parts of a move). Each property has one keyframe for
+    /// each output frame, so the file grows with the frame count, not with the tape.
+    #[test]
+    fn a_move_with_many_layers_has_one_keyframe_for_each_output_frame() {
+        let none = HashSet::new();
+        let layers = 40;
+        let rects: Vec<Mob> = (0..layers)
+            .map(|k| {
+                rectangle(0.5, 0.5)
+                    .set_fill(Color::hex("#00FF00"), 1.0)
+                    .move_to([f64::from(k) * 0.1 - 2.0, 0.0])
+            })
+            .collect();
+        let frames = 30;
+        let keyframes = |step: f64| {
+            let mut r = Recording::new(false);
+            r.record(&rects, Some(0), &none);
+            let tape = (f64::from(frames) / step) as i64;
+            for _ in 0..tape {
+                for rect in &rects {
+                    rect.shift([0.01, 0.0]);
+                }
+                r.record(&rects, None, &none);
+            }
+            let times: Vec<f64> = (0..tape).map(|k| 0.0 + (k + 1) as f64 * step).collect();
+            r.retime(&times);
+            r.record(&rects, Some(frames as usize + 1), &none);
+            let doc = r.lottie("t", [0.0, 0.0, 0.0]);
+            let mut counts = Vec::new();
+            for layer in doc["layers"].as_array().unwrap() {
+                if layer["ks"]["p"]["a"] != 1 {
+                    continue;
+                }
+                let keys = layer["ks"]["p"]["k"].as_array().unwrap();
+                let t: Vec<f64> = keys.iter().map(|k| k["t"].as_f64().unwrap()).collect();
+                for frame in 0..frames {
+                    let inside =
+                        t.iter().filter(|&&t| t > f64::from(frame) && t <= f64::from(frame + 1));
+                    assert!(inside.count() <= 1, "step {step}, frame {frame}: {t:?}");
+                }
+                counts.push(keys.len());
+            }
+            counts
+        };
+        let whole = keyframes(1.0);
+        let half = keyframes(0.5);
+        let quarter = keyframes(0.25);
+        assert_eq!(whole.len(), layers as usize);
+        assert_eq!(half, whole);
+        assert_eq!(quarter, whole);
     }
 
     /// #340 on a compressed tape: the growth and the morph of
