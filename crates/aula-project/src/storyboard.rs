@@ -99,7 +99,7 @@ pub fn check(text: &ChapterText) -> Vec<Diagnostic> {
         );
     }
     for p in &text.paragraphs {
-        if p.moves.is_empty() {
+        if p.moves.is_empty() && p.embeds.is_empty() {
             push(
                 &p.place,
                 "the paragraph has no move".into(),
@@ -178,6 +178,21 @@ mod tests {
         let problems = check(&text);
         let messages: Vec<&str> = problems.iter().map(|p| p.message.as_str()).collect();
         assert_eq!(messages, ["the paragraph has no move"]);
+    }
+
+    #[test]
+    fn a_paragraph_with_only_a_clip_needs_no_move() {
+        let mut clip = paragraph(&["A clip plays."], &[]);
+        clip.embeds.push(aula_engine::Embed {
+            place: Some(at()),
+            note: "a test pattern".into(),
+            path: "clips/demo.mp4".into(),
+            image: None,
+            kind: aula_engine::EmbedKind::Video,
+            frames: 20,
+            say: 0,
+        });
+        assert_eq!(check(&chapter(vec![clip])), Vec::<Diagnostic>::new());
     }
 
     #[test]

@@ -1,5 +1,5 @@
 import { type ChildProcess, spawn, spawnSync, type SpawnOptions } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -79,7 +79,7 @@ test.skipIf(!media && process.env["CI"] === undefined)(
     const out: string[] = [];
     const base = Capabilities.create<EnvCapability | FsCapability | LogCapability | SpawnCapability>({
       env: { variables: {}, temp, parallelism: 2 },
-      fs: { ...fs, existsSync },
+      fs: { ...fs, existsSync, statSync, readFileSync },
       log: {
         out: (line) => void out.push(line),
         write: (text) => void out.push(text),
@@ -135,7 +135,7 @@ test("export stops at check on an open move", async () => {
     | SpawnCapability
   >({
     env: { variables: {}, temp: os.tmpdir(), parallelism: 1 },
-    fs: { ...fs, existsSync },
+    fs: { ...fs, existsSync, statSync, readFileSync },
     log: {
       out: (line) => void out.push(line),
       write: (text) => void out.push(text),

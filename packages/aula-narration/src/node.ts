@@ -11,7 +11,7 @@
 // and the download.
 
 import { createHash } from "node:crypto";
-import type { existsSync } from "node:fs";
+import type { existsSync, readFileSync, statSync } from "node:fs";
 import type * as fsPromises from "node:fs/promises";
 import path from "node:path";
 
@@ -35,12 +35,15 @@ import { type Speech, type TokenBatch, tokenBatches } from "./tokens.ts";
 import { KOKORO_VOCAB } from "./vocab.ts";
 
 /** The file operations of the tools: a subset of `node:fs/promises`, and `existsSync`, which
- * never throws. @beff/aula-project and the CLI take the same capability. */
+ * never throws, with `statSync` and `readFileSync` (the header of a clip, which a check reads
+ * in one synchronous call). @beff/aula-project and the CLI take the same capability. */
 type FsLike = Pick<
   typeof fsPromises,
   "readFile" | "writeFile" | "rename" | "rm" | "mkdir" | "mkdtemp" | "readdir" | "stat"
 > & {
   existsSync: typeof existsSync;
+  statSync: typeof statSync;
+  readFileSync: typeof readFileSync;
 };
 export type FsCapability = Capability<"fs", FsLike>;
 
