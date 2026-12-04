@@ -1,5 +1,15 @@
 # @beff/aula-cli
 
+## 0.6.2
+
+### Patch Changes
+
+- c26436f: The web app sends its first request to the narrator sooner. The build runs the script of a project once, and reads the files of a chapter (its `m.Image` pictures) just before it draws that chapter, not for every chapter before the first request.
+- 0f7d26e: The web app (`aula web` and the Pages site) shows a loading splash from the first byte of `index.html`, before the script bundle, with the stage of the engine, the list of videos and the narrator download, until the first picture shows.
+- 4187f0e: `aula preview` and `aula timeline` with chapter names now time only the requested chapters instead of every chapter of the project, hold the heavy lock across the narrator clock and the frame draws in `preview`, and write model cache files through unique temporary folders so parallel animators do not fail when another chapter does not load or when the model cache initializes concurrently (issue #581). `aula check` reports an empty or unpronounceable title, heading or paragraph at its source line, narration errors name the cue text and chapter instead of `"the model gave no phoneme timings"`, and a module import error in another chapter says `stopped by an error in <chapter>: …`.
+- Updated dependencies [4187f0e]
+  - @beff/aula@0.6.2
+
 ## 0.6.1
 
 ### Patch Changes
