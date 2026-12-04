@@ -50,6 +50,9 @@ const WORDS: &[(&str, &str)] = &[
     ("cauchy", "kˈQʃi"),
     // "change log", not "C H A N G E L O G".
     ("changelog", "ʧˈAnʤ lˈɒɡ"),
+    // "CON-fig" (stress on the first syllable), not eSpeak NG's "con-FIG".
+    ("config", "kˈɒnfɪɡ"),
+    ("configs", "kˈɒnfɪɡz"),
     // "koz", the maths function, not "koss".
     ("cos", "kˈɒz"),
     // "cosec", not "C S C".
@@ -1382,6 +1385,9 @@ mod tests {
             ("CUDA", "[CUDA](/kˈuːdə/)"),
             ("esbuild", "[esbuild](/ˌiːˌɛs bˈɪld/)"),
             ("Kokoro", "[Kokoro](/kˈQkəɹQ/)"),
+            ("config", "[config](/kˈɒnfɪɡ/)"),
+            ("Config.", "[Config](/kˈɒnfɪɡ/)."),
+            ("configs", "[configs](/kˈɒnfɪɡz/)"),
         ] {
             assert_eq!(apply(text), expected, "{text}");
         }
