@@ -188,7 +188,7 @@ pub struct Played {
 pub type ClipFile = Result<(EmbedKind, f64), String>;
 
 /// Frames per second of a chapter run and of its Lottie file.
-pub const FPS: f64 = 15.0;
+pub const FPS: f64 = 60.0;
 
 /// How a chapter runs.
 pub struct Options {

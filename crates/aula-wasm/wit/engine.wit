@@ -38,7 +38,7 @@ interface types {
   enum embed-kind { video, sound }
   /// One `embed`, after say number `say`: a prepared clip that plays while the narration is
   /// silent. `path` is as written, from the project folder; `image` stays on screen while a
-  /// sound plays. `frames` is the length of its file in frames (15 frames a second), rounded up.
+  /// sound plays. `frames` is the length of its file in frames (60 frames a second), rounded up.
   record embed { place: location, note: string, path: string, image: option<string>, kind: embed-kind, frames: u32, say: u32 }
   /// One note of a paragraph: a key and its values, which `timeline` prints.
   record note { key: string, values: list<string> }

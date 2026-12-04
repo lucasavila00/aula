@@ -172,7 +172,7 @@ impl GuestChapter for ChapterRes {
     }
 
     fn scene() -> Result<crate::bindings::exports::aula::engine::engine::Chapter, Diagnostic> {
-        let recording = Rc::new(RefCell::new(Recording::new(false)));
+        let recording = Rc::new(RefCell::new(Recording::new(false).with_fps(15.0)));
         let trace = Rc::new(RefCell::new(Trace::default()));
         let sink = Box::new(Sinks { recording: recording.clone(), trace: trace.clone() });
         Ok(crate::bindings::exports::aula::engine::engine::Chapter::new(ChapterRes {

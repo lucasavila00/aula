@@ -244,7 +244,7 @@ mod tests {
             path: "clips/demo.mp4".into(),
             image: None,
             kind: EmbedKind::Video,
-            frames: 30,
+            frames: 120,
             say: 0,
         }];
         let text = chapter(vec![p]);
@@ -258,8 +258,8 @@ mod tests {
             })
             .collect();
         let before = narration(lines, &spoken, 1000.0).unwrap();
-        // 34 frames: 30 of the clip and 4 of the tail.
-        let held = 34 * 1000 / 15;
+        // 135 frames: 120 of the clip and 15 of the tail.
+        let held = 135 * 1000 / 60;
         let next = sample_at(&before.cues[1], 5);
         let after = before.delayed(&[(next, held)]);
         let lines = timeline(&after, &text);
@@ -270,6 +270,6 @@ mod tests {
             &format!("    9 {start:6.1}s   embed the demo plays (clips/demo.mp4, 2.0 s)")
         );
         let say = lines.iter().find(|l| l.contains("Then it grows.")).expect("the second say");
-        assert!(say.contains(&format!("{:6.1}s", start + 34.0 / 15.0)), "{lines:?}");
+        assert!(say.contains(&format!("{:6.1}s", start + 135.0 / 60.0)), "{lines:?}");
     }
 }

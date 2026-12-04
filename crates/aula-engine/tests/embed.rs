@@ -87,15 +87,15 @@ fn the_clip_is_a_wait_of_the_narration_before_the_next_say() {
         &|s| s.embed(&here!(), "a clip plays", "clips/a.mp4", None, clip(2.0)),
         Some(Box::new(Count(count.clone()))),
     );
-    // 30 frames of clip and the tail.
-    assert_eq!(s.waits(), vec![(142000, 34 * 1600)]);
-    assert_eq!(s.narration().end_frame, 240000 + 34 * 1600);
+    // 120 frames of clip and the tail (15 frames).
+    assert_eq!(s.waits(), vec![(142000, 135 * 400)]);
+    assert_eq!(s.narration().end_frame, 240000 + 135 * 400);
     let played = s.played();
     assert_eq!(played.len(), 1);
     assert_eq!((played[0].path.as_str(), played[0].kind), ("clips/a.mp4", EmbedKind::Video));
-    assert_eq!((played[0].start, played[0].frames), (142000, 30));
-    // The picture holds the same frames: round(240000 / 24000 * 15) and the wait.
-    assert_eq!(*count.borrow(), 150 + 34);
+    assert_eq!((played[0].start, played[0].frames), (142000, 120));
+    // The picture holds the same frames: round(240000 / 24000 * 60) and the wait.
+    assert_eq!(*count.borrow(), 600 + 135);
 }
 
 #[test]
@@ -103,7 +103,7 @@ fn the_next_say_starts_after_the_tail() {
     let s = render(&|s| s.embed(&here!(), "a clip", "a.mp4", None, clip(1.0)), None);
     let after = s.narration();
     // The words of the second say come later by the clip and the tail.
-    assert_eq!(after.cues[1].words[4].start_frame, 142000 + (15 + EMBED_TAIL) * 1600);
+    assert_eq!(after.cues[1].words[4].start_frame, 142000 + (60 + EMBED_TAIL) * 400);
     assert_eq!(after.cues[1].words[3].start_frame, 102000);
 }
 
@@ -117,11 +117,11 @@ fn a_move_longer_than_the_say_ends_before_the_clip() {
         },
         None,
     );
-    // The say starts on frame 32 and the next say on frame 89: the move ends on frame 122.
+    // The say starts on frame 130 and the next say on frame 355: the move ends on frame 490.
     let waits = s.waits();
     assert_eq!(waits.len(), 2);
-    assert_eq!(waits[0], (142000, (32 + 90 - 89) * 1600));
-    assert_eq!(waits[1], (142000, 19 * 1600));
+    assert_eq!(waits[0], (142000, (130 + 360 - 355) * 400));
+    assert_eq!(waits[1], (142000, 75 * 400));
     let played = s.played();
     assert_eq!(played[0].start, 142000 + waits[0].1);
 }
@@ -136,9 +136,9 @@ fn the_clip_length_is_rounded_up_to_a_frame() {
         .unwrap();
         s.text().paragraphs[0].embeds[0].frames
     };
-    assert_eq!(frames(2.0), 30);
-    assert_eq!(frames(0.2), 3);
-    assert_eq!(frames(2.01), 31);
+    assert_eq!(frames(2.0), 120);
+    assert_eq!(frames(0.2), 12);
+    assert_eq!(frames(2.01), 121);
     assert_eq!(frames(0.0001), 1);
 }
 
@@ -150,7 +150,7 @@ fn the_text_pass_has_the_embeds_with_their_say() {
     })
     .unwrap();
     let embed = &s.text().paragraphs[0].embeds[0];
-    assert_eq!((embed.say, embed.frames, embed.kind), (0, 23, EmbedKind::Sound));
+    assert_eq!((embed.say, embed.frames, embed.kind), (0, 90, EmbedKind::Sound));
     assert_eq!(embed.image.as_deref(), Some("a.png"));
     assert!(s.text().markdown().contains("> embed: a sound plays (a.wav, 1.5 s)"));
 }
@@ -221,6 +221,6 @@ fn an_embed_after_the_last_say_waits_at_the_end_of_the_speech() {
     s.say(&here!(), "It then restarts.").unwrap();
     s.embed(&here!(), "a clip", "a.mp4", None, clip(1.0)).unwrap();
     s.finish().unwrap();
-    assert_eq!(s.waits(), vec![(232000, 19 * 1600)]);
+    assert_eq!(s.waits(), vec![(232000, 75 * 400)]);
     assert_eq!(s.played()[0].start, 232000);
 }
