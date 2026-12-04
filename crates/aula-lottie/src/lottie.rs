@@ -33,7 +33,6 @@ use std::rc::Rc;
 use aula_core::{Mob, PIXEL_HEIGHT, PIXEL_WIDTH, SCALE};
 use aula_engine::FrameSink;
 use aula_engine::chapter::FPS;
-use serde_json::{Value as Json, json};
 
 type Pt = [f64; 2];
 
@@ -346,39 +345,51 @@ impl Recording {
         self.end
     }
 
-    /// The Lottie document at the engine's [`FPS`], `background` behind everything.
-    pub fn lottie(&self, name: &str, background: [f64; 3]) -> Json {
+    /// The Lottie document at the engine's [`FPS`], `background` behind everything, as JSON
+    /// text. The text is written straight from the recording, with no tree of values in
+    /// between: the keys are in the order of their bytes, and a number is written as
+    /// `serde_json` writes it.
+    pub fn lottie(&self, name: &str, background: [f64; 3]) -> String {
         let end = self.end.max(1);
-        let mut layers: Vec<Json> = Vec::new();
+        let mut w = Writer::default();
+        w.raw(r#"{"assets":[],"ddd":0,"fr":"#);
+        w.num(FPS);
+        w.raw(&format!(r#","h":{PIXEL_HEIGHT},"ip":0,"layers":["#));
+        let mut layers = 0;
         for &s in self.order.iter().rev() {
             let span = &self.spans[s];
             let start = self.shown(span.start);
             let open = self.open.values().any(|&o| o == s);
             let stop = if open { end } else { self.shown(span.end) };
             if stop > start {
-                layers.push(layer(layers.len() + 1, span, start, stop, &self.times));
+                layers += 1;
+                layer(&mut w, layers, span, start, stop, &self.times);
+                w.raw(",");
             }
         }
-        let (w, h) = (PIXEL_WIDTH as f64, PIXEL_HEIGHT as f64);
+        let (width, height) = (PIXEL_WIDTH as f64, PIXEL_HEIGHT as f64);
         let rect = Bez {
-            v: vec![[0.0, 0.0], [w, 0.0], [w, h], [0.0, h]],
+            v: vec![[0.0, 0.0], [width, 0.0], [width, height], [0.0, height]],
             i: vec![[0.0, 0.0]; 4],
             o: vec![[0.0, 0.0]; 4],
             closed: true,
         };
-        layers.push(json!({
-            "ty": 4, "nm": "background", "ind": layers.len() + 1, "ip": 0, "op": end, "st": 0,
-            "sr": 1, "ao": 0, "ddd": 0, "bm": 0, "ks": transform(fixed([0.0, 0.0]), fixed([100.0, 100.0])),
-            "shapes": [{"ty": "gr", "nm": "background", "it": [
-                {"ty": "sh", "ks": fixed(bez(&rect))},
-                {"ty": "fl", "c": fixed([background[0], background[1], background[2], 1.0]), "o": fixed(100.0), "r": 1},
-                group_transform(),
-            ]}],
-        }));
-        json!({
-            "v": "5.7.0", "nm": name, "fr": FPS, "ip": 0, "op": end,
-            "w": PIXEL_WIDTH, "h": PIXEL_HEIGHT, "ddd": 0, "assets": [], "layers": layers,
-        })
+        w.raw(&format!(r#"{{"ao":0,"bm":0,"ddd":0,"ind":{},"ip":0,"ks":"#, layers + 1));
+        w.raw(TRANSFORM_START);
+        w.raw(r#"{"a":0,"k":[0.0,0.0]}"#);
+        w.raw(TRANSFORM_MIDDLE);
+        w.raw(r#"{"a":0,"k":[100.0,100.0]}}"#);
+        w.raw(&format!(r#","nm":"background","op":{end},"shapes":[{{"it":["#));
+        w.raw(r#"{"ks":{"a":0,"k":"#);
+        w.path(&Uniform::of(std::iter::once(&rect)).view(&rect));
+        w.raw(r#"},"ty":"sh"},{"c":{"a":0,"k":"#);
+        w.floats(&[background[0], background[1], background[2], 1.0]);
+        w.raw(r#"},"o":{"a":0,"k":100.0},"r":1,"ty":"fl"},"#);
+        w.group_transform();
+        w.raw(r#"],"nm":"background","ty":"gr"}],"sr":1,"st":0,"ty":4}],"nm":"#);
+        w.string(name);
+        w.raw(&format!(r#","op":{end},"v":"5.7.0","w":{PIXEL_WIDTH}}}"#));
+        String::from_utf8(w.out).expect("the JSON is UTF-8")
     }
 }
 
@@ -455,19 +466,15 @@ fn r4(x: f64) -> f64 {
     (x * 10000.0).round() / 10000.0 + 0.0
 }
 
-fn pts(p: &[Pt]) -> Json {
-    Json::Array(p.iter().map(|q| json!([r3(q[0]), r3(q[1])])).collect())
+/// Two written numbers are the same: equal, or both not a number (`null`).
+fn same(a: f64, b: f64) -> bool {
+    a == b || (a.is_nan() && b.is_nan())
 }
 
-fn bez(b: &Bez) -> Json {
-    json!({"i": pts(&b.i), "o": pts(&b.o), "v": pts(&b.v), "c": b.closed})
-}
+/// The path that a path property holds when it has no path: a point.
+static NOTHING: Bez = Bez { v: Vec::new(), i: Vec::new(), o: Vec::new(), closed: false };
 
-fn empty_bez() -> Bez {
-    Bez { v: vec![], i: vec![], o: vec![], closed: false }
-}
-
-/// The keyframes of one path property with one vertex count and one closed flag.
+/// The paths of one property, as one vertex count and one closed flag.
 ///
 /// lottie-web sizes a path from its first keyframe and never reads the vertex count or
 /// closed flag of later ones: a contour that grows from nothing stays empty, and one
@@ -476,63 +483,245 @@ fn empty_bez() -> Bez {
 /// zero-length curves at its last vertex, an empty one becomes a point, and when the
 /// keyframes mix open and closed paths the closed ones are written open with an
 /// explicit closing curve. The drawn outline does not change.
-fn uniform_paths(paths: Vec<Bez>) -> Vec<Bez> {
-    let open = paths.iter().any(|p| !p.closed && !p.v.is_empty());
-    let paths: Vec<Bez> = paths
-        .into_iter()
-        .map(|mut p| {
-            if open && p.closed && !p.v.is_empty() {
-                p.v.push(p.v[0]);
-                p.i.push(p.i[0]);
-                p.o.push([0.0, 0.0]);
-                p.i[0] = [0.0, 0.0];
+///
+/// This is the rule; [`Uniform::view`] gives each path as it is written, with no copy.
+#[derive(Clone, Copy)]
+struct Uniform {
+    /// Some path is open: the closed ones are open with a closing curve.
+    open: bool,
+    /// The vertex count.
+    n: usize,
+    /// The vertex of an empty path.
+    point: Pt,
+}
+
+impl Uniform {
+    fn of<'a>(paths: impl Iterator<Item = &'a Bez> + Clone) -> Uniform {
+        let open = paths.clone().any(|p| !p.closed && !p.v.is_empty());
+        let n = paths
+            .clone()
+            .map(|p| p.v.len() + usize::from(open && p.closed && !p.v.is_empty()))
+            .max()
+            .unwrap_or(0);
+        let point = paths.into_iter().find_map(|p| p.v.first().copied()).unwrap_or([0.0, 0.0]);
+        Uniform { open, n, point }
+    }
+
+    fn view<'a>(&self, path: &'a Bez) -> Padded<'a> {
+        Padded { rule: *self, path, closing: self.open && path.closed && !path.v.is_empty() }
+    }
+}
+
+/// One path as [`Uniform`] writes it.
+#[derive(Clone, Copy)]
+struct Padded<'a> {
+    rule: Uniform,
+    path: &'a Bez,
+    /// The closing curve is written: the path is closed and the others are open.
+    closing: bool,
+}
+
+impl Padded<'_> {
+    fn closed(&self) -> bool {
+        !self.rule.open
+    }
+
+    /// The vertices written before the padding.
+    fn own(&self) -> usize {
+        self.path.v.len() + usize::from(self.closing)
+    }
+
+    fn v(&self, j: usize) -> Pt {
+        let p = self.path;
+        if p.v.is_empty() {
+            self.rule.point
+        } else if j < p.v.len() {
+            p.v[j]
+        } else if self.closing {
+            p.v[0]
+        } else {
+            p.v[p.v.len() - 1]
+        }
+    }
+
+    fn i(&self, j: usize) -> Pt {
+        let p = self.path;
+        match j {
+            0 if self.closing => [0.0, 0.0],
+            _ if j < p.i.len() => p.i[j],
+            _ if self.closing && j == p.i.len() => p.i[0],
+            _ => [0.0, 0.0],
+        }
+    }
+
+    fn o(&self, j: usize) -> Pt {
+        let p = self.path;
+        let own = self.own();
+        // The tangent out of the last written vertex moves to the end of the padding.
+        let last = if own > 0 && !self.closing { p.o[own - 1] } else { [0.0, 0.0] };
+        if j + 1 == self.rule.n {
+            last
+        } else if j + 1 < own {
+            p.o[j]
+        } else {
+            [0.0, 0.0]
+        }
+    }
+
+    /// The same outline, to 0.001.
+    fn same(&self, other: &Padded) -> bool {
+        let close = |a: Pt, b: Pt| same(r3(a[0]), r3(b[0])) && same(r3(a[1]), r3(b[1]));
+        self.rule.n == other.rule.n
+            && self.closed() == other.closed()
+            && (0..self.rule.n).all(|j| {
+                close(self.v(j), other.v(j))
+                    && close(self.i(j), other.i(j))
+                    && close(self.o(j), other.o(j))
+            })
+    }
+}
+
+/// What a property holds at a keyframe.
+#[derive(Clone, Copy)]
+enum Value<'a> {
+    /// A number, which a keyframe writes in an array.
+    One(f64),
+    /// Two numbers.
+    Two([f64; 2]),
+    /// Four numbers.
+    Four([f64; 4]),
+    /// A path, which a keyframe writes in an array.
+    Path(Padded<'a>),
+}
+
+impl PartialEq for Value<'_> {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Value::One(a), Value::One(b)) => same(*a, *b),
+            (Value::Two(a), Value::Two(b)) => a.iter().zip(b).all(|(a, b)| same(*a, *b)),
+            (Value::Four(a), Value::Four(b)) => a.iter().zip(b).all(|(a, b)| same(*a, *b)),
+            (Value::Path(a), Value::Path(b)) => a.same(b),
+            _ => false,
+        }
+    }
+}
+
+/// The JSON text of the file.
+#[derive(Default)]
+struct Writer {
+    out: Vec<u8>,
+    /// The keyframes of the property that is written: the recorded frame, whether it holds,
+    /// and its sample.
+    keys: Vec<(usize, bool, usize)>,
+}
+
+impl Writer {
+    fn raw(&mut self, text: &str) {
+        self.out.extend_from_slice(text.as_bytes());
+    }
+
+    fn num(&mut self, x: f64) {
+        serde_json::to_writer(&mut self.out, &x).expect("a Vec takes any bytes");
+    }
+
+    fn string(&mut self, text: &str) {
+        serde_json::to_writer(&mut self.out, text).expect("a Vec takes any bytes");
+    }
+
+    fn floats(&mut self, xs: &[f64]) {
+        self.raw("[");
+        for (k, &x) in xs.iter().enumerate() {
+            if k > 0 {
+                self.raw(",");
             }
-            p.closed = !open;
-            p
-        })
-        .collect();
-    let n = paths.iter().map(|p| p.v.len()).max().unwrap_or(0);
-    let point = paths.iter().find_map(|p| p.v.first().copied()).unwrap_or([0.0, 0.0]);
-    paths
-        .into_iter()
-        .map(|mut p| {
-            if p.v.is_empty() {
-                return Bez {
-                    v: vec![point; n],
-                    i: vec![[0.0, 0.0]; n],
-                    o: vec![[0.0, 0.0]; n],
-                    closed: p.closed,
-                };
+            self.num(x);
+        }
+        self.raw("]");
+    }
+
+    fn pt(&mut self, p: Pt) {
+        self.raw("[");
+        self.num(r3(p[0]));
+        self.raw(",");
+        self.num(r3(p[1]));
+        self.raw("]");
+    }
+
+    /// A path, in the keys' order: `c`, `i`, `o`, `v`.
+    fn path(&mut self, p: &Padded) {
+        self.raw(r#"{"c":"#);
+        self.raw(if p.closed() { "true" } else { "false" });
+        for (head, which) in [(r#","i":["#, 0), (r#","o":["#, 1), (r#","v":["#, 2)] {
+            self.raw(head);
+            for j in 0..p.rule.n {
+                if j > 0 {
+                    self.raw(",");
+                }
+                self.pt(match which {
+                    0 => p.i(j),
+                    1 => p.o(j),
+                    _ => p.v(j),
+                });
             }
-            let last = p.v.len() - 1;
-            let out = std::mem::replace(&mut p.o[last], [0.0, 0.0]);
-            p.v.resize(n, p.v[last]);
-            p.i.resize(n, [0.0, 0.0]);
-            p.o.resize(n, [0.0, 0.0]);
-            p.o[n - 1] = out;
-            p
-        })
-        .collect()
+            self.raw("]");
+        }
+        self.raw("}");
+    }
+
+    /// A value, in an array when `wrap` and it is a number or a path.
+    fn value(&mut self, v: &Value, wrap: bool) {
+        match v {
+            Value::One(x) if wrap => self.floats(&[*x]),
+            Value::One(x) => self.num(*x),
+            Value::Two(xs) => self.floats(xs),
+            Value::Four(xs) => self.floats(xs),
+            Value::Path(p) if wrap => {
+                self.raw("[");
+                self.path(p);
+                self.raw("]");
+            }
+            Value::Path(p) => self.path(p),
+        }
+    }
+
+    fn fixed(&mut self, v: &Value) {
+        self.raw(r#"{"a":0,"k":"#);
+        self.value(v, false);
+        self.raw("}");
+    }
+
+    /// A keyframe time: a whole frame as an integer, else rounded to 1/10000 of a frame.
+    fn key_time(&mut self, t: f64) {
+        if t.fract() == 0.0 {
+            use std::io::Write;
+            write!(self.out, "{}", t as i64).expect("a Vec takes any bytes");
+        } else {
+            self.num(r4(t));
+        }
+    }
+
+    fn group_transform(&mut self) {
+        self.raw(r#"{"a":{"a":0,"k":[0.0,0.0]},"o":{"a":0,"k":100.0},"p":{"a":0,"k":[0.0,0.0]},"r":{"a":0,"k":0.0},"s":{"a":0,"k":[100.0,100.0]},"ty":"tr"}"#);
+    }
 }
 
-fn fixed(v: impl serde::Serialize) -> Json {
-    json!({"a": 0, "k": v})
-}
+/// The start of the transform of a layer, up to its position.
+const TRANSFORM_START: &str = r#"{"a":{"a":0,"k":[0.0,0.0]},"o":{"a":0,"k":100.0},"p":"#;
+/// The part of the transform of a layer between its position and its scale.
+const TRANSFORM_MIDDLE: &str = r#","r":{"a":0,"k":0.0},"s":"#;
 
-fn transform(p: Json, s: Json) -> Json {
-    json!({"a": fixed([0.0, 0.0]), "p": p, "s": s, "r": fixed(0.0), "o": fixed(100.0)})
-}
-
-fn group_transform() -> Json {
-    json!({"ty": "tr", "a": fixed([0.0, 0.0]), "p": fixed([0.0, 0.0]), "s": fixed([100.0, 100.0]), "r": fixed(0.0), "o": fixed(100.0)})
-}
-
-/// How a layer writes one look: the path keyframe that it draws (`base`), whether the layer
-/// transform is the identity, and the vertex count and closed flag of each path.
+/// How a layer writes one look: the path keyframe that it draws (`base`, the place of the
+/// look in the layer's paths) and whether the layer transform is the identity.
+#[derive(Clone, Copy)]
 struct Encoding {
     base: usize,
     identity: bool,
-    structure: Vec<(usize, bool)>,
+}
+
+/// Whether two looks have the same number of vertices and the same closed flags, path by path.
+fn same_structure(a: &Look, b: &Look) -> bool {
+    a.paths.len() == b.paths.len()
+        && a.paths.iter().zip(&b.paths).all(|(p, q)| p.v.len() == q.v.len() && p.closed == q.closed)
 }
 
 impl Encoding {
@@ -543,94 +732,127 @@ impl Encoding {
     /// path to a full path at scale 1 (#338), the player draws a picture that neither frame
     /// has. Every animated property of a layer obeys this one rule: each one holds where it
     /// does not.
-    fn joins(&self, next: &Encoding) -> bool {
-        self.structure == next.structure
+    fn joins(&self, next: &Encoding, bases: &[(usize, Rc<Look>)]) -> bool {
+        same_structure(&bases[self.base].1, &bases[next.base].1)
             && (self.base == next.base || (self.identity && next.identity))
     }
+}
+
+/// One change of the look of a layer, as the layer writes it.
+struct Row {
+    /// The recorded frame.
+    frame: usize,
+    /// The recorded frame before it where the leaf was seen (none for the first).
+    before: Option<usize>,
+    /// Whether it joins the change before it ([`Encoding::joins`]).
+    joined: bool,
+    /// Scale and offset of the base path.
+    moved: [f64; 4],
+    fill: [f64; 4],
+    stroke: [f64; 5],
 }
 
 /// Where the samples of one layer are in time.
 struct Timing<'a> {
     /// The output time of each recorded frame, in frames.
     times: &'a [f64],
-    /// The recorded frame before each change of the layer where its leaf was seen.
-    before: HashMap<usize, usize>,
+    /// The changes of the layer, by recorded frame.
+    rows: &'a [Row],
 }
 
-/// A keyframe time: a whole frame as an integer, else rounded to 1/10000 of a frame.
-fn key_time(t: f64) -> Json {
-    if t.fract() == 0.0 { json!(t as i64) } else { json!(r4(t)) }
+impl Timing<'_> {
+    fn row(&self, frame: usize) -> Option<&Row> {
+        self.rows.binary_search_by_key(&frame, |r| r.frame).ok().map(|k| &self.rows[k])
+    }
+
+    /// The recorded frame before the change at `frame` where the leaf was seen.
+    fn before(&self, frame: usize) -> Option<usize> {
+        self.row(frame)?.before
+    }
+
+    fn joins(&self, frame: usize) -> bool {
+        self.row(frame).is_some_and(|r| r.joined)
+    }
 }
 
-/// An animated property from `(frame, value)` samples (recorded frames): equal neighbours
-/// merge, and a sample interpolates linearly to the next one when `joins(next frame)`, else it
-/// holds until the frame before the next sample where the leaf was seen. Each keyframe is at
-/// the output time of its frame. A hold rounds up to the next whole frame when the next
-/// keyframe comes after that frame. A linear keyframe between two linear segments of its
-/// neighbouring frames, less than half an output frame after the keyframe before it, is left
-/// out (a compressed part of a move has many samples in each output frame): its two segments
-/// are joined, so the one segment in their place still changes only the path or only the
-/// transform (#340). A keyframe on a whole frame stays (the last sample of each part).
-fn animated(
-    samples: Vec<(usize, Json)>,
-    wrap: bool,
-    joins: &dyn Fn(usize) -> bool,
-    timing: &Timing,
-) -> Json {
-    let mut kept: Vec<(usize, Json)> = Vec::new();
-    for s in samples {
-        if kept.last().is_none_or(|k| k.1 != s.1) {
-            kept.push(s);
+impl Writer {
+    /// An animated property from `(frame, value)` samples (recorded frames), written as
+    /// JSON: equal neighbours are already merged, and a sample interpolates linearly to the
+    /// next one when `joins(next frame)`, else it holds until the frame before the next sample
+    /// where the leaf was seen. Each keyframe is at the output time of its frame. A hold
+    /// rounds up to the next whole frame when the next keyframe comes after that frame. A
+    /// linear keyframe between two linear segments of its neighbouring frames, less than half
+    /// an output frame after the keyframe before it, is left out (a compressed part of a move
+    /// has many samples in each output frame): its two segments are joined, so the one segment
+    /// in their place still changes only the path or only the transform (#340). A keyframe on
+    /// a whole frame stays (the last sample of each part).
+    fn property(&mut self, samples: &[(usize, Value)], timing: &Timing) {
+        if let [(_, only)] = samples {
+            return self.fixed(only);
         }
-    }
-    if kept.len() == 1 {
-        return fixed(kept.pop().unwrap().1);
-    }
-    let before = |f: usize| timing.before.get(&f).copied();
-    // The keyframes in recorded frames: the frame, whether it holds, and the value.
-    let mut keys: Vec<(usize, bool, &Json)> = Vec::new();
-    for (k, (t, v)) in kept.iter().enumerate() {
-        match kept.get(k + 1) {
-            None => keys.push((*t, true, v)),
-            Some((next, _)) => {
-                let last = before(*next).unwrap_or(*t);
-                if last != *t {
-                    keys.push((*t, true, v));
-                    if joins(*next) {
-                        keys.push((last, false, v));
+        self.keys.clear();
+        for (k, (t, _)) in samples.iter().enumerate() {
+            match samples.get(k + 1) {
+                None => self.keys.push((*t, true, k)),
+                Some((next, _)) => {
+                    let last = timing.before(*next).unwrap_or(*t);
+                    if last != *t {
+                        self.keys.push((*t, true, k));
+                        if timing.joins(*next) {
+                            self.keys.push((last, false, k));
+                        }
+                    } else {
+                        self.keys.push((*t, !timing.joins(*next), k));
                     }
-                } else {
-                    keys.push((*t, !joins(*next), v));
                 }
             }
         }
-    }
-    let value = |v: &Json| if wrap || v.is_number() { json!([v]) } else { v.clone() };
-    let time = |f: usize| timing.times[f];
-    let mut out = Vec::new();
-    let mut last = f64::NEG_INFINITY;
-    for (i, &(f, hold, v)) in keys.iter().enumerate() {
-        let t = time(f);
-        let thin = !hold
-            && t.fract() != 0.0
-            && t - last < 0.5
-            && i > 0
-            && !keys[i - 1].1
-            && before(f) == Some(keys[i - 1].0)
-            && keys.get(i + 1).is_some_and(|k| before(k.0) == Some(f));
-        if thin {
-            continue;
+        let time = |f: usize| timing.times[f];
+        self.raw(r#"{"a":1,"k":["#);
+        let mut last = f64::NEG_INFINITY;
+        let mut first = true;
+        for i in 0..self.keys.len() {
+            let (f, hold, sample) = self.keys[i];
+            let t = time(f);
+            let thin = !hold
+                && t.fract() != 0.0
+                && t - last < 0.5
+                && i > 0
+                && !self.keys[i - 1].1
+                && timing.before(f) == Some(self.keys[i - 1].0)
+                && self.keys.get(i + 1).is_some_and(|k| timing.before(k.0) == Some(f));
+            if thin {
+                continue;
+            }
+            if !first {
+                self.raw(",");
+            }
+            first = false;
+            if hold {
+                let up = t.ceil();
+                let t = if self.keys.get(i + 1).is_none_or(|k| time(k.0) > up) { up } else { t };
+                self.raw(r#"{"h":1,"s":"#);
+                self.value(&samples[sample].1, true);
+                self.raw(r#","t":"#);
+                self.key_time(t);
+            } else {
+                self.raw(r#"{"i":{"x":1.0,"y":1.0},"o":{"x":0.0,"y":0.0},"s":"#);
+                self.value(&samples[sample].1, true);
+                self.raw(r#","t":"#);
+                self.key_time(t);
+            }
+            self.raw("}");
+            last = t;
         }
-        if hold {
-            let up = t.ceil();
-            let t = if keys.get(i + 1).is_none_or(|k| time(k.0) > up) { up } else { t };
-            out.push(json!({"t": key_time(t), "s": value(v), "h": 1}));
-        } else {
-            out.push(json!({"t": key_time(t), "s": value(v), "o": {"x": 0.0, "y": 0.0}, "i": {"x": 1.0, "y": 1.0}}));
-        }
-        last = t;
+        self.raw("]}");
     }
-    json!({"a": 1, "k": out})
+}
+
+/// Appends a sample, unless it holds the value of the sample before it.
+fn sample<'a>(samples: &mut Vec<(usize, Value<'a>)>, frame: usize, value: Value<'a>) {
+    if samples.last().is_none_or(|last| last.1 != value) {
+        samples.push((frame, value));
+    }
 }
 
 /// Per-axis scale and offset that map path `a` onto `b`, if `b` is `a` moved and
@@ -682,106 +904,94 @@ fn fit(a: &[Bez], b: &[Bez]) -> Option<[f64; 4]> {
     Some(m)
 }
 
-/// The layer of `span`, shown from output frame `start` to `stop`; `times` gives the output
-/// time of each recorded frame.
-fn layer(index: usize, span: &Span, start: usize, stop: usize, times: &[f64]) -> Json {
+/// Writes the layer of `span`, shown from output frame `start` to `stop`; `times` gives the
+/// output time of each recorded frame.
+fn layer(w: &mut Writer, index: usize, span: &Span, start: usize, stop: usize, times: &[f64]) {
     // Split each look into a base path and a transform of it.
-    let mut base: Option<Rc<Look>> = None;
-    let mut paths: Vec<(usize, Vec<Bez>)> = Vec::new();
-    let mut moves: Vec<(usize, [f64; 4])> = Vec::new();
-    let mut styles: Vec<(usize, [f64; 4], [f64; 5])> = Vec::new();
-    // Whether each change frame joins the change before it (`Encoding::joins`).
-    let mut joined: HashMap<usize, bool> = HashMap::new();
+    const IDENTITY: [f64; 4] = [1.0, 1.0, 0.0, 0.0];
+    let mut paths: Vec<(usize, Rc<Look>)> = Vec::new();
+    let mut rows: Vec<Row> = Vec::new();
     let mut last: Option<Encoding> = None;
-    for Change { frame: f, look: l, .. } in &span.changes {
-        let stroked = l.stroke[3] > 0.0;
-        let m = base
-            .as_ref()
-            .and_then(|b| fit(&b.paths, &l.paths))
+    for Change { frame, before, look } in &span.changes {
+        let stroked = look.stroke[3] > 0.0;
+        let moved = paths
+            .last()
+            .and_then(|(_, base)| fit(&base.paths, &look.paths))
             .filter(|m| !stroked || ((m[0] - m[1]).abs() < 1e-6 && m[0] > 1e-3));
-        let m = match m {
-            Some(m) => m,
-            None => {
-                base = Some(l.clone());
-                paths.push((*f, l.paths.clone()));
-                [1.0, 1.0, 0.0, 0.0]
-            }
-        };
-        let encoding = Encoding {
-            base: paths.len() - 1,
-            identity: m == [1.0, 1.0, 0.0, 0.0],
-            structure: paths[paths.len() - 1].1.iter().map(|p| (p.v.len(), p.closed)).collect(),
-        };
-        joined.insert(*f, last.as_ref().is_some_and(|e| e.joins(&encoding)));
+        let moved = moved.unwrap_or_else(|| {
+            paths.push((*frame, look.clone()));
+            IDENTITY
+        });
+        let encoding = Encoding { base: paths.len() - 1, identity: moved == IDENTITY };
+        let joined = last.is_some_and(|prev| prev.joins(&encoding, &paths));
         last = Some(encoding);
-        moves.push((*f, m));
-        let mut stroke = l.stroke;
-        stroke[4] /= m[0];
-        styles.push((*f, l.fill, stroke));
+        let mut stroke = look.stroke;
+        stroke[4] /= moved[0];
+        rows.push(Row { frame: *frame, before: *before, joined, moved, fill: look.fill, stroke });
     }
-    let joins = |f: usize| joined.get(&f).copied().unwrap_or(false);
-    let timing = Timing {
-        times,
-        before: span.changes.iter().filter_map(|c| Some((c.frame, c.before?))).collect(),
-    };
-    let count = paths.iter().map(|p| p.1.len()).max().unwrap_or(0);
-    let mut items: Vec<Json> = Vec::new();
+    let timing = Timing { times, rows: &rows };
+    let mut samples: Vec<(usize, Value)> = Vec::new();
+    w.raw(&format!(r#"{{"ao":0,"bm":0,"ddd":0,"ind":{index},"ip":{start},"ks":"#));
+    w.raw(TRANSFORM_START);
+    for row in &rows {
+        sample(&mut samples, row.frame, Value::Two([r2(row.moved[2]), r2(row.moved[3])]));
+    }
+    w.property(&samples, &timing);
+    w.raw(TRANSFORM_MIDDLE);
+    samples.clear();
+    for row in &rows {
+        let scale = [r4(row.moved[0] * 100.0), r4(row.moved[1] * 100.0)];
+        sample(&mut samples, row.frame, Value::Two(scale));
+    }
+    w.property(&samples, &timing);
+    w.raw(&format!(r#"}},"nm":"leaf {index}","op":{stop},"shapes":[{{"it":["#));
+
+    let count = paths.iter().map(|p| p.1.paths.len()).max().unwrap_or(0);
     for k in 0..count {
-        let raw: Vec<(usize, Bez)> = paths
-            .iter()
-            .map(|(f, ps)| (*f, ps.get(k).cloned().unwrap_or_else(empty_bez)))
-            .collect();
-        let uniform = uniform_paths(raw.iter().map(|r| r.1.clone()).collect());
-        let samples = raw.iter().zip(&uniform).map(|((f, _), u)| (*f, bez(u))).collect();
-        items.push(json!({"ty": "sh", "ks": animated(samples, true, &joins, &timing)}));
+        let rule = Uniform::of(paths.iter().map(|p| path_of(&p.1, k)));
+        samples.clear();
+        for (frame, look) in &paths {
+            sample(&mut samples, *frame, Value::Path(rule.view(path_of(look, k))));
+        }
+        w.raw(r#"{"ks":"#);
+        w.property(&samples, &timing);
+        w.raw(r#","ty":"sh"},"#);
     }
-    let any_stroke = styles.iter().any(|s| s.2[3] > 0.0);
-    let any_fill = styles.iter().any(|s| s.1[3] > 0.0);
-    let track = |get: &dyn Fn(&[f64; 4], &[f64; 5]) -> Json| {
-        animated(
-            styles.iter().map(|(f, fill, st)| (*f, get(fill, st))).collect(),
-            false,
-            &joins,
-            &timing,
-        )
-    };
+    let any_stroke = rows.iter().any(|r| r.stroke[3] > 0.0);
+    let any_fill = rows.iter().any(|r| r.fill[3] > 0.0);
     // Lottie draws earlier items on top: stroke above fill, as the engine draws. The miter
     // limit is Cairo's default (Manim sets none).
+    let mut track = |w: &mut Writer, get: &dyn Fn(&Row) -> Value<'static>| {
+        samples.clear();
+        for row in &rows {
+            sample(&mut samples, row.frame, get(row));
+        }
+        w.property(&samples, &timing);
+    };
     if any_stroke {
-        items.push(json!({
-            "ty": "st",
-            "c": track(&|_, s| json!([r4(s[0]), r4(s[1]), r4(s[2]), 1.0])),
-            "o": track(&|_, s| json!(r2(s[3] * 100.0))),
-            "w": track(&|_, s| json!(r2(s[4]))),
-            "lc": span.changes[0].look.ends[0], "lj": span.changes[0].look.ends[1], "ml": 10,
-        }));
+        let ends = span.changes[0].look.ends;
+        w.raw(r#"{"c":"#);
+        track(w, &|r| Value::Four([r4(r.stroke[0]), r4(r.stroke[1]), r4(r.stroke[2]), 1.0]));
+        w.raw(&format!(r#","lc":{},"lj":{},"ml":10,"o":"#, ends[0], ends[1]));
+        track(w, &|r| Value::One(r2(r.stroke[3] * 100.0)));
+        w.raw(r#","ty":"st","w":"#);
+        track(w, &|r| Value::One(r2(r.stroke[4])));
+        w.raw("},");
     }
     if any_fill {
-        items.push(json!({
-            "ty": "fl",
-            "c": track(&|f, _| json!([r4(f[0]), r4(f[1]), r4(f[2]), 1.0])),
-            "o": track(&|f, _| json!(r2(f[3] * 100.0))),
-            "r": 1,
-        }));
+        w.raw(r#"{"c":"#);
+        track(w, &|r| Value::Four([r4(r.fill[0]), r4(r.fill[1]), r4(r.fill[2]), 1.0]));
+        w.raw(r#","o":"#);
+        track(w, &|r| Value::One(r2(r.fill[3] * 100.0)));
+        w.raw(r#","r":1,"ty":"fl"},"#);
     }
-    items.push(group_transform());
-    let position = animated(
-        moves.iter().map(|(f, m)| (*f, json!([r2(m[2]), r2(m[3])]))).collect(),
-        false,
-        &joins,
-        &timing,
-    );
-    let scale = animated(
-        moves.iter().map(|(f, m)| (*f, json!([r4(m[0] * 100.0), r4(m[1] * 100.0)]))).collect(),
-        false,
-        &joins,
-        &timing,
-    );
-    json!({
-        "ty": 4, "nm": format!("leaf {index}"), "ind": index, "ip": start, "op": stop,
-        "st": 0, "sr": 1, "ao": 0, "ddd": 0, "bm": 0, "ks": transform(position, scale),
-        "shapes": [{"ty": "gr", "nm": "leaf", "it": items}],
-    })
+    w.group_transform();
+    w.raw(r#"],"nm":"leaf","ty":"gr"}],"sr":1,"st":0,"ty":4}"#);
+}
+
+/// Path `k` of `look`, or a point when it has fewer.
+fn path_of(look: &Look, k: usize) -> &Bez {
+    look.paths.get(k).unwrap_or(&NOTHING)
 }
 
 #[cfg(test)]
@@ -789,6 +999,12 @@ mod tests {
     use super::*;
     use aula_core::Color;
     use aula_core::shapes::rectangle;
+    use serde_json::{Value as Json, json};
+
+    /// The file of `r`, parsed.
+    fn document(r: &Recording) -> Json {
+        serde_json::from_str(&r.lottie("t", [0.0, 0.0, 0.0])).unwrap()
+    }
 
     #[test]
     fn a_moving_rectangle_is_one_path_and_position_keyframes() {
@@ -799,7 +1015,7 @@ mod tests {
         }
         rect.shift([1.0, 0.0]);
         r.frame(std::slice::from_ref(&rect));
-        let doc = r.lottie("t", [0.0, 0.0, 0.0]);
+        let doc = document(&r);
         let leaf = &doc["layers"][0];
         assert_eq!(leaf["op"], 4);
         let shapes = &leaf["shapes"][0]["it"];
@@ -823,7 +1039,7 @@ mod tests {
         stage.bring_to_back(std::slice::from_ref(&blue));
         r.frame(&stage.mobjects);
         r.frame(&stage.mobjects);
-        let doc = r.lottie("t", [0.0, 0.0, 0.0]);
+        let doc = document(&r);
         // The fill colour of the first layer (the top one) drawn at frame `f`.
         let top = |f: u64| {
             let layer = doc["layers"]
@@ -868,7 +1084,7 @@ mod tests {
         anim.0.finish(&mut stage);
         r.frame(&stage.mobjects);
         r.frame(&stage.mobjects);
-        let doc = r.lottie("t", [0.0, 0.0, 0.0]);
+        let doc = document(&r);
         let mut animated_paths = 0;
         for layer in doc["layers"].as_array().unwrap() {
             for item in layer["shapes"][0]["it"].as_array().unwrap() {
@@ -929,7 +1145,7 @@ mod tests {
         };
         play(grow_from_center(&big, None), &mut stage, &mut r);
         play(replacement_transform(&big, &small), &mut stage, &mut r);
-        let doc = r.lottie("t", [0.0, 0.0, 0.0]);
+        let doc = document(&r);
         // Whether `prop` changes between frame `t` and `t + 1` by interpolation.
         let moves = |prop: &Json, t: u64| {
             if prop["a"] != 1 {
@@ -987,7 +1203,7 @@ mod tests {
         r.retime(&times);
         r.record(std::slice::from_ref(&rect), Some(7), &none);
         assert_eq!(r.frames(), 8);
-        let doc = r.lottie("t", [0.0, 0.0, 0.0]);
+        let doc = document(&r);
         let layer = &doc["layers"][0];
         assert_eq!((layer["ip"].as_u64(), layer["op"].as_u64()), (Some(0), Some(8)));
         let keys = layer["ks"]["p"]["k"].as_array().unwrap();
@@ -1043,7 +1259,7 @@ mod tests {
         for at in 9..12 {
             r.record(&stage.mobjects, Some(at), &none);
         }
-        let doc = r.lottie("t", [0.0, 0.0, 0.0]);
+        let doc = document(&r);
         let layers = doc["layers"].as_array().unwrap();
         let cup_layer = layers.iter().find(|l| l["ks"]["s"]["a"] == 1).unwrap();
         let path = segments(&cup_layer["shapes"][0]["it"][0]["ks"]);
@@ -1064,9 +1280,11 @@ mod tests {
         use aula_core::anim::{Stage, replacement_transform};
         use aula_core::shapes::circle;
         let none = HashSet::new();
-        let rect = rectangle(2.0, 1.0)
-            .set_fill(Color::hex("#FF0000"), 0.5)
-            .set_stroke(Color::hex("#EBB24C"), 4.0, 1.0);
+        let rect = rectangle(2.0, 1.0).set_fill(Color::hex("#FF0000"), 0.5).set_stroke(
+            Color::hex("#EBB24C"),
+            4.0,
+            1.0,
+        );
         let round = circle(0.5).set_fill(Color::hex("#00FF00"), 1.0).shift([1.0, 0.5]);
         let mut stage = Stage { mobjects: vec![rect.clone()], foreground: vec![] };
         let mut r = Recording::default();
@@ -1081,8 +1299,29 @@ mod tests {
         let times: Vec<f64> = (1..=4).map(|k| 1.0 + f64::from(k) * 0.75).collect();
         r.retime(&times);
         r.record(&stage.mobjects, Some(4), &none);
-        let file = serde_json::to_string(&r.lottie("golden", [0.1, 0.2, 0.3])).unwrap();
+        let file = r.lottie("golden", [0.1, 0.2, 0.3]);
         assert_eq!(file, include_str!("../fixtures/morph.json"));
+    }
+
+    fn empty_bez() -> Bez {
+        Bez { v: vec![], i: vec![], o: vec![], closed: false }
+    }
+
+    /// The paths of a property as they are written, in whole.
+    fn uniform_paths(paths: Vec<Bez>) -> Vec<Bez> {
+        let rule = Uniform::of(paths.iter());
+        paths
+            .iter()
+            .map(|p| {
+                let p = rule.view(p);
+                Bez {
+                    v: (0..rule.n).map(|j| p.v(j)).collect(),
+                    i: (0..rule.n).map(|j| p.i(j)).collect(),
+                    o: (0..rule.n).map(|j| p.o(j)).collect(),
+                    closed: p.closed(),
+                }
+            })
+            .collect()
     }
 
     #[test]

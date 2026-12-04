@@ -71,9 +71,8 @@ fn main() {
     let (paragraphs, stretch, runs) = (a.paragraphs, a.stretch, a.runs);
     let (moves_time, moves_used, ()) = timed(runs, || workload::moves(paragraphs, stretch));
     let (both_time, both_used, recording) = timed(runs, || workload::recorded(paragraphs, stretch));
-    let (tree_time, tree_used, tree) = timed(runs, || recording.lottie("bench", [0.0, 0.0, 0.0]));
-    let (write_time, write_used, lottie) =
-        timed(runs, || serde_json::to_string(&tree).expect("Lottie JSON"));
+    let (lottie_time, lottie_used, lottie) =
+        timed(runs, || recording.lottie("bench", [0.0, 0.0, 0.0]));
     println!(
         "chapter of {paragraphs} paragraphs, {} frames, median of {runs} runs\n",
         recording.frames()
@@ -82,8 +81,7 @@ fn main() {
     println!("| --- | ---: | ---: | ---: | ---: |");
     row("run the moves", moves_time, moves_used);
     row("run the moves and record the frames", both_time, both_used);
-    row("build the Lottie tree", tree_time, tree_used);
-    row("write the Lottie string", write_time, write_used);
+    row("write the Lottie", lottie_time, lottie_used);
     println!(
         "\nLottie: {:.1} MiB, {} keyframes",
         lottie.len() as f64 / 1048576.0,

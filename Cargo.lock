@@ -48,7 +48,6 @@ dependencies = [
  "aula-core",
  "aula-engine",
  "aula-lottie",
- "serde_json",
 ]
 
 [[package]]
@@ -100,7 +99,6 @@ version = "0.1.0"
 dependencies = [
  "aula-core",
  "aula-engine",
- "serde",
  "serde_json",
 ]
 

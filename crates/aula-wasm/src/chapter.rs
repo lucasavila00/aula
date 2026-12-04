@@ -374,8 +374,7 @@ impl GuestChapter for ChapterRes {
 
     fn lottie(&self) -> String {
         let bg = self.inner.borrow().background();
-        let json = self.recording.borrow().lottie(&self.name, [bg.r, bg.g, bg.b]);
-        serde_json::to_string(&json).expect("Lottie JSON")
+        self.recording.borrow().lottie(&self.name, [bg.r, bg.g, bg.b])
     }
 
     fn trace(&self) -> String {
