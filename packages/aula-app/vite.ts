@@ -107,6 +107,12 @@ export function appBuild(options: { root: string; outDir: string; base: string; 
       emptyOutDir: true,
       target: "es2024",
       chunkSizeWarningLimit: 4096,
+      modulePreload: {
+        polyfill: false,
+        // `build-worker.js` is an entry chunk that runs in a Web Worker (no `document`): keep
+        // `<link rel="modulepreload">` in HTML while skipping Vite's DOM preload helper for JS dynamic imports.
+        resolveDependencies: (_filename, deps, { hostType }) => (hostType === "html" ? deps : []),
+      },
       rollupOptions: {
         input: {
           index: `${options.root}/index.html`,

@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 
@@ -45,8 +45,8 @@ test("the site has the title that the command was given, and a prebuilt bundle.j
   expect(bundle.videos).toContainEqual({ name: "next-steps", title: "Next Steps", section: "Playlist" });
   expect(bundle.media).toContain("embed-clip/clips/demo.mp4");
   expect((await request.get("/media/embed-clip/clips/demo.mp4")).status()).toBe(200);
-  expect((await request.get("/tree.json")).status()).toBe(404);
-  expect((await request.get("/tree/playlist/01-start-here/index.ts")).status()).toBe(404);
+  expect(existsSync(join(EXAMPLES_SITE, "tree.json"))).toBe(false);
+  expect(existsSync(join(EXAMPLES_SITE, "tree"))).toBe(false);
 });
 
 test("the page lists the videos in the order and the sections of the layout, plays one, and never loads esbuild", async ({
