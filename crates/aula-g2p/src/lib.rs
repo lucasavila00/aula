@@ -51,15 +51,18 @@ impl G2p {
         Ok(G2p { inner: en::G2p::new(lexicon, tokenizer, tagger) })
     }
 
-    /// The G2P with the data of this crate (`data/`), which is in the program.
+    /// The G2P with the data of this crate (`data/`), prebuilding the dictionaries into binary tables.
     pub fn new() -> Result<G2p, String> {
-        G2p::from_parts(
-            include_str!("../data/gb_gold.json"),
-            include_str!("../data/gb_silver.json"),
-            include_str!("../data/spacy_en.json"),
+        let lexicon = en::Lexicon::from_bin(
+            include_bytes!(concat!(env!("OUT_DIR"), "/gb_gold.bin")),
+            include_bytes!(concat!(env!("OUT_DIR"), "/gb_silver.bin")),
+        )?;
+        let tokenizer = tokenizer::Tokenizer::from_json(include_str!("../data/spacy_en.json"))?;
+        let tagger = tagger::Tagger::new(
             include_bytes!("../data/tagger.bin"),
             include_str!("../data/symbols.txt"),
-        )
+        )?;
+        Ok(G2p { inner: en::G2p::new(lexicon, tokenizer, tagger) })
     }
 
     /// The phonemes of `text`, as misaki gives them. The words that the dictionaries cannot read
