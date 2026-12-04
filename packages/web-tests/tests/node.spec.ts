@@ -338,6 +338,16 @@ test("a section: its heading above its videos, and Next chooses the next video",
   await expect(page.getByRole("alert")).toBeHidden();
 });
 
+test("a project in a subfolder plays the clips of its embed rows, from its own folder (#593)", async () => {
+  // `aula web examples` serves the parent of the project folders: the files of the project are in
+  // `examples/embed-clip/`, and the paths of its `embed` rows start there.
+  await page.locator("nav ol button", { hasText: "Embed Clip" }).click();
+  const clip = page.locator("div.embed video");
+  await expect(clip).toBeVisible({ timeout: 3 * 60_000 });
+  await expect(clip).toHaveAttribute("src", /^blob:/);
+  await expect(page.getByRole("alert")).toBeHidden();
+});
+
 test("index.html has the loading splash: it paints before the page's script", async ({ request }) => {
   const html = await (await request.get("/")).text();
   expect(html).toContain('id="splash"');

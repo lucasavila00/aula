@@ -70,6 +70,7 @@ function setup(
   const script: ScriptCue[][] = SCRIPT.map((c) => [...c]);
   const project = (name: string, cues: () => ScriptCue[][], section?: string): LocalProject => ({
     name,
+    folder: section === undefined ? `01-${name}` : `${section}/${name}`,
     title: name,
     ...(section === undefined ? {} : { section }),
     chapters: cues().length,
@@ -95,7 +96,9 @@ function setup(
       if (options.wait === undefined || index !== 0)
         return { _tag: "Right", right: { lottie, waits: [], embeds: [], background: "#000000", warnings: [] } };
       const warning: Diagnostic = { ...broke(index), severity: "warning", message: "the narration waits" };
-      const embeds: PlayedEmbed[] = [{ path: "clips/a.mp4", kind: "video", start: 0, frames: 120 }];
+      const embeds: PlayedEmbed[] = [
+        { path: "clips/a.mp4", image: "clips/a.png", kind: "sound", start: 0, frames: 120 },
+      ];
       const waits = [{ sample: 0, samples: options.wait }];
       return { _tag: "Right", right: { lottie, waits, embeds, background: "#000000", warnings: [warning] } };
     },
@@ -582,6 +585,15 @@ test("a narration wait of a drawing moves the cue after it, makes the chapter lo
   expect(title?.length).toBe(50);
   expect(title?.cues.map((c) => [c.at, c.length])).toEqual([[30, 20]]);
   expect(state("demo").timeline[1]?.start).toBe(5);
-  expect(title?.embeds).toEqual([{ path: "clips/a.mp4", kind: "video", background: "#000000", at: 0, seconds: 2 }]);
+  expect(title?.embeds).toEqual([
+    {
+      path: "01-demo/clips/a.mp4",
+      image: "01-demo/clips/a.png",
+      kind: "sound",
+      background: "#000000",
+      at: 0,
+      seconds: 2,
+    },
+  ]);
   expect(state("demo").warnings.map((d) => d.message)).toEqual(["the narration waits"]);
 });

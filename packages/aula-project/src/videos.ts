@@ -105,6 +105,9 @@ interface Drawing {
 /** The next thing that the loop makes. */
 type Step = { kind: "time"; cue: ScriptCue } | { kind: "draw"; chapter: number } | { kind: "speak"; cue: ScriptCue };
 
+/** The path `path` of a project's file, from the workspace root. */
+const fromRoot = (folder: string, path: string): string => (folder === "" ? path : `${folder}/${path}`);
+
 /** Throws when `speech` is not on the clock `timing` of `cue`: another number of samples, or
  * another start of a word. */
 function onClock(cue: ScriptCue, speech: Speech, timing: Timing): void {
@@ -300,8 +303,8 @@ class Build {
         samples: this.sound(keys[i] ?? "", place),
       })),
       embeds: embeds.map(({ path, image, kind, start, frames }) => ({
-        path,
-        ...(image === undefined ? {} : { image }),
+        path: fromRoot(project.folder, path),
+        ...(image === undefined ? {} : { image: fromRoot(project.folder, image) }),
         kind,
         background,
         at: start,

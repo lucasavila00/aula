@@ -43,6 +43,9 @@ export interface LocalProject {
   /** The name of the project folder without its order prefix: the subfolder, or the opened
    * folder or zip for a project at the root. */
   name: string;
+  /** Its folder, as a path from the workspace root ("" for a project at the root): the paths of
+   * its files (the clips of its `embed` rows) start here. */
+  folder: string;
   /** The heading of its section, when it is in one. */
   section?: string;
   title: string;
@@ -120,7 +123,13 @@ export async function loadBuiltProjects(
         `the default export of ${project?.module ?? ""} is not made by defineProject: write \`export default defineProject({ title, theme, chapters: [ … ] })\``,
       );
     }
-    return localProject(project?.name ?? "", project?.section, definition, host);
+    return localProject(
+      project?.name ?? "",
+      folderOfModule(project?.module ?? "index.ts"),
+      project?.section,
+      definition,
+      host,
+    );
   });
   return { _tag: "Right", right: out };
 }
@@ -147,9 +156,13 @@ export async function loadProjects(
   return loadBuiltProjects(bundled.right.bundle, host, modules, player);
 }
 
+/** The folder of a project module (a path from the root of the workspace): "" for `index.ts`. */
+const folderOfModule = (module: string): string => module.slice(0, Math.max(0, module.lastIndexOf("/")));
+
 /** One project, run on the engine. */
 function localProject(
   name: string,
+  folder: string,
   section: string | undefined,
   definition: Engine.ProjectDefinition,
   host: Host,
@@ -157,6 +170,7 @@ function localProject(
   const count = definition.chapters.length + 1;
   return {
     name,
+    folder,
     ...(section === undefined ? {} : { section }),
     title: definition.title,
     chapters: count,
