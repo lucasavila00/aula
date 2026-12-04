@@ -39,6 +39,54 @@ pub struct TagInput<'a> {
     pub whitespace: bool,
 }
 
+#[inline]
+fn u32_le(b: &[u8], i: usize) -> usize {
+    let p = i * 4;
+    u32::from_le_bytes([b[p], b[p + 1], b[p + 2], b[p + 3]]) as usize
+}
+
+struct BinSymbols<'a> {
+    n: usize,
+    offs: &'a [u8],
+    buf: &'a [u8],
+}
+
+impl<'a> BinSymbols<'a> {
+    fn from_bytes(b: &'a [u8]) -> Result<Self, String> {
+        if b.len() < 4 {
+            return Err("symbols bin: truncated header".into());
+        }
+        let n = u32_le(b, 0);
+        let offs_end = 4 + (n + 1) * 4;
+        if b.len() < offs_end {
+            return Err("symbols bin: truncated offsets".into());
+        }
+        Ok(Self { n, offs: &b[4..offs_end], buf: &b[offs_end..] })
+    }
+
+    fn get(&self, text: &str) -> Option<u64> {
+        let kb = text.as_bytes();
+        let (mut lo, mut hi) = (0usize, self.n);
+        while lo < hi {
+            let mid = (lo + hi) >> 1;
+            let s = u32_le(self.offs, mid);
+            let e = u32_le(self.offs, mid + 1);
+            let k = &self.buf[s + 4..e];
+            match k.cmp(kb) {
+                std::cmp::Ordering::Less => lo = mid + 1,
+                std::cmp::Ordering::Greater => hi = mid,
+                std::cmp::Ordering::Equal => return Some(u32_le(&self.buf[s..], 0) as u64),
+            }
+        }
+        None
+    }
+}
+
+enum Symbols {
+    Owned(std::collections::HashMap<String, u64>),
+    Static(BinSymbols<'static>),
+}
+
 struct Maxout {
     /// (WIDTH, PIECES, inputs)
     w: Vec<f32>,
@@ -55,7 +103,7 @@ pub struct Tagger {
     layers: Vec<Maxout>,
     out_w: Vec<f32>,
     out_b: Vec<f32>,
-    symbols: std::collections::HashMap<String, u64>,
+    symbols: Symbols,
 }
 
 struct Reader<'a> {
@@ -97,12 +145,36 @@ impl Tagger {
             return Err("tagger weights: the file is too long".into());
         }
         let symbols = symbols.lines().enumerate().map(|(i, s)| (s.to_string(), i as u64)).collect();
+        Ok(Tagger { embed, reduce, layers, out_w, out_b, symbols: Symbols::Owned(symbols) })
+    }
+
+    /// The tagger from `tagger.bin` and a zero-copy prebuilt `symbols.bin`.
+    pub fn from_static_symbols(
+        weights: &[u8],
+        symbols_bin: &'static [u8],
+    ) -> Result<Tagger, String> {
+        let mut reader = Reader { bytes: weights, at: 0 };
+        let embed =
+            ROWS.iter().map(|&rows| reader.take(rows * WIDTH)).collect::<Result<Vec<_>, _>>()?;
+        let reduce = reader.maxout(WIDTH * ROWS.len())?;
+        let layers =
+            (0..LAYERS).map(|_| reader.maxout(WIDTH * 3)).collect::<Result<Vec<_>, _>>()?;
+        let out_w = reader.take(LABELS.len() * WIDTH)?;
+        let out_b = reader.take(LABELS.len())?;
+        if reader.at != weights.len() {
+            return Err("tagger weights: the file is too long".into());
+        }
+        let symbols = Symbols::Static(BinSymbols::from_bytes(symbols_bin)?);
         Ok(Tagger { embed, reduce, layers, out_w, out_b, symbols })
     }
 
     /// spaCy's id of a string: its symbol id, or its 64-bit MurmurHash2 (seed 1).
     pub fn string_id(&self, text: &str) -> u64 {
-        if let Some(&id) = self.symbols.get(text) {
+        let found = match &self.symbols {
+            Symbols::Owned(map) => map.get(text).copied(),
+            Symbols::Static(bin) => bin.get(text),
+        };
+        if let Some(id) = found {
             return id;
         }
         murmur64a(text.as_bytes(), 1)
