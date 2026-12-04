@@ -117,7 +117,7 @@ Rules:
 - The path is from the project folder, with `/`. It is not a URL, and it does not leave the project folder. A file of a project is in its zip and in its site, so the clip travels with the video.
 - An `embed` is below a `say` of its paragraph, and a `say` has a maximum of one `embed`. A `say` that has an `embed` has no `show`: its move would run while the clip plays. A clip does not play inside a move.
 - The clip starts where the next `say` would start, or when the move above it ends, if that is later. The narration is silent for the length of the clip and 0.25 second, and then the next `say` starts. So nothing overlaps, and nothing moves while a clip plays. The `say` above it should end a sentence: `check` warns when it does not.
-- The length of the clip is the length in the file header, rounded up to a frame (15 frames a second). Each command uses this number, so the video and the narration have the same length. A file with no length in its header is an error.
+- The length of the clip is the length in the file header, rounded up to a frame (60 frames a second). Each command uses this number, so the video and the narration have the same length. A file with no length in its header is an error.
 - A file has a maximum of 50 MB.
 - `aula check` stops at the line of the `embed` when the file is not there, is not in the project folder, has a format or codec that aula does not play, is too big, or when the `embed` is not below a `say`.
 - No settings: no gain, no offset, no sound under the narration, no sync to the words of a `say`.
@@ -187,7 +187,7 @@ show`the big square turns once, slowly``3s`((s) => {
 }),
 ```
 
-When its `say` takes 7 seconds, the first move takes 40% of it, 2.8 seconds, for 3.5 Manim seconds: the factor is 0.8. The wait gets 0.4 seconds, below the floor, so it takes 0.5 seconds. The two plays share the other 2.3 seconds as 1 to 2: 0.77 and 1.53 seconds. In whole frames at 15 frames a second, the three parts take 11, 8 and 23 frames. The second move lasts 3 seconds, and its Manim lengths add up to 3, so each run time is in seconds. Its `say` is shorter, so the narration waits for the move to end, and `preview` warns at the move.
+When its `say` takes 7 seconds, the first move takes 40% of it, 2.8 seconds, for 3.5 Manim seconds: the factor is 0.8. The wait gets 0.4 seconds, below the floor, so it takes 0.5 seconds. The two plays share the other 2.3 seconds as 1 to 2: 0.77 and 1.53 seconds. In whole frames at 60 frames a second, the three parts take 46, 30 and 92 frames. The second move lasts 3 seconds, and its Manim lengths add up to 3, so each run time is in seconds. Its `say` is shorter, so the narration waits for the move to end, and `preview` warns at the move.
 
 Outside a move (the card of a kit), Manim's run times are seconds. Refer to [Run times](./api.md#run-times).
 

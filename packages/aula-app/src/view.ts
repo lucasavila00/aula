@@ -119,6 +119,15 @@ export class Page implements View {
     return item.totalFrames;
   }
 
+  remove(index: number): void {
+    const old = this.pictures.get(index);
+    if (!old) return;
+    old.animation.destroy();
+    old.element.remove();
+    this.pictures.delete(index);
+    if (this.shown === index) this.shown = null;
+  }
+
   show(index: number | null, frame: number): void {
     const picture = index === null ? undefined : this.pictures.get(index);
     const shown = picture ? index : null;

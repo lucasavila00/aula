@@ -18,21 +18,28 @@
 //    cue, and publishes its samples with the waits inside it (`cueSamples`). A speech that is not
 //    on its clock is an error that stops the app.
 //
-// The build has one loop and one order: the cues of the video from the cue at the position to the
-// end, then from the start to the position. For each cue, it draws its chapter if this pass did
-// not draw it, then speaks the cue if it has no sound. The loop looks at the position again before
-// each request to the narrator, so a seek only sets the position: the request in progress ends,
-// its result is kept, and the loop continues from the new position.
+// The build keeps only the current chapter and the next chapter drawn (`[c, c + 1]`). When the
+// player moves to another chapter or seeks, drawings outside that window are dropped so the page
+// does not hold every chapter's Lottie in memory; seeking back to a dropped chapter draws it again
+// on its kept narration clocks and sounds.
+//
+// The build has one loop over the active window `[c, c + 1]`: from the cue at the position to the
+// end of `c`, then all cues of `c + 1`, then the earlier cues of `c`. For each cue, it draws its
+// chapter if this pass did not draw it, then speaks the cue if it has no sound. The loop looks at
+// the position again before each request to the narrator, so a seek updates the position and drops
+// chapters outside the new window: the request in progress ends, its result is kept, and the loop
+// continues in the new window (or starts again when idle).
 //
 // Until a chapter is drawn, its length on the timeline is the engine's estimate from its text
-// (`estimateNarration`). The build adds the lengths of the chapters as whole samples, and divides
-// by the rate one time for each start.
+// (`estimateNarration`). Once drawn, its exact length is kept even if its drawing is later dropped
+// outside the active window. The build adds the lengths of the chapters as whole samples, and
+// divides by the rate one time for each start.
 //
 // The build keeps the clock and the speech of each cue of the chosen video by the key of the cue:
 // its words (with the readings of `pronounce` and of the lexicons). After an edit
 // (`refresh`), it loads the workspace again and runs the loop again from the player's position.
-// It draws each chapter again, and the narrator gets a request only for a cue with a new key. A
-// drawing that is equal to the published one is not published again. After a whole pass, the
+// It draws the active chapters again, and the narrator gets a request only for a cue with a new
+// key. A drawing whose hash matches the published one is not published again. After a pass, the
 // build drops the keys that the script no longer has.
 
 import type { Capabilities, Capability } from "@beff/diy";
@@ -56,6 +63,25 @@ export type BuildCapabilities = Capabilities<VoiceCapability | WorkspaceCapabili
 /** The key of a cue: its words. */
 const keyOf = (cue: ScriptCue): string => JSON.stringify(cue.words);
 
+/** A 64-bit hash over `parts`, mixing each part's length at its boundary so large Lottie JSON
+ * strings are fingerprinted without copying or retaining them in `Drawing.made`. */
+function hashParts(parts: readonly string[]): string {
+  let h1 = 0xdeadbeef;
+  let h2 = 0x41c6ce57;
+  for (const part of parts) {
+    for (let i = 0; i < part.length; i++) {
+      const ch = part.charCodeAt(i);
+      h1 = Math.imul(h1 ^ ch, 2654435761);
+      h2 = Math.imul(h2 ^ ch, 1597334677);
+    }
+    h1 = Math.imul(h1 ^ part.length ^ 0x9e3779b9, 2654435761);
+    h2 = Math.imul(h2 ^ part.length ^ 0x85ebca6b, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (h2 >>> 0).toString(16).padStart(8, "0") + (h1 >>> 0).toString(16).padStart(8, "0");
+}
+
 /** What the build keeps of one cue, by its key. */
 interface Kept {
   timing: Timing;
@@ -68,12 +94,12 @@ interface Kept {
 
 /** One drawing of a chapter. */
 interface Drawing {
-  /** What it was made from: the keys of its cues, the narration, the Lottie and the waits. */
+  /** Hash of what it was made from: the keys of its cues, the narration, the Lottie, the waits,
+   * the embeds and the background. */
   made: string;
   chapter: BuiltChapter;
   keys: string[];
   places: CuePlace[];
-  warnings: Diagnostic[];
 }
 
 /** The next thing that the loop makes. */
@@ -105,13 +131,20 @@ class Build {
   constructor(name: string) {
     this.name = name;
   }
+  /** The loaded project of this build: null before the first load and after `refresh`. */
+  project: LocalProject | null = null;
   titles: string[] = [];
   script: ScriptCue[][] = [];
   /** The engine's estimate of each chapter, from its text. */
   estimates: Narration[] = [];
-  /** The published drawing of each chapter. */
+  /** Known sample rate and chapter lengths (in samples) kept across drawing drops. */
+  knownRate: number | undefined = undefined;
+  lengths: (number | undefined)[] = [];
+  /** Timing warnings recorded per chapter in the latest project load. */
+  warnings: Diagnostic[][] = [];
+  /** The published drawing of each chapter (only chapters in the active window are kept). */
   drawings: (Drawing | undefined)[] = [];
-  /** The chapters that this pass drew. */
+  /** The chapters that this pass drew (cleared when a chapter is dropped outside the window). */
   drawn: boolean[] = [];
   kept = new Map<string, Kept>();
   /** The position: the place of the last seek, or of the player at the last edit. */
@@ -132,10 +165,35 @@ class Build {
     this.watcher?.changed(this.state());
   }
 
+  /** The active chapter window: the current chapter and, when present, the next chapter. */
+  window(): number[] {
+    if (this.script.length === 0) return [];
+    const current = Math.min(Math.max(this.place.chapter, 0), this.script.length - 1);
+    return current + 1 < this.script.length ? [current, current + 1] : [current];
+  }
+
+  /** Drops any drawing outside the active window; returns true when at least one drawing was
+   * dropped. */
+  prune(): boolean {
+    const keep = this.window();
+    let dropped = false;
+    for (let i = 0; i < this.drawings.length; i++) {
+      if (keep.includes(i)) continue;
+      if (this.drawings[i] !== undefined) {
+        this.drawings[i] = undefined;
+        dropped = true;
+      }
+      this.drawn[i] = false;
+    }
+    return dropped;
+  }
+
   /** The rate of the timeline: the rate of the drawings, or of the estimate before the first
    * drawing. */
   rate(): number {
-    return this.drawings.find((d) => d !== undefined)?.chapter.rate ?? this.estimates[0]?.sampleRate ?? 1;
+    return (
+      this.knownRate ?? this.drawings.find((d) => d !== undefined)?.chapter.rate ?? this.estimates[0]?.sampleRate ?? 1
+    );
   }
 
   /** The start of each chapter and the end of the video, in samples at `rate`. */
@@ -143,12 +201,10 @@ class Build {
     const ends = [0];
     this.script.forEach((_, i) => {
       const drawing = this.drawings[i];
+      const known = drawing?.chapter.length ?? this.lengths[i];
       const estimate = this.estimates[i];
-      const length = drawing
-        ? drawing.chapter.length
-        : estimate
-          ? Math.round((estimate.endFrame * rate) / estimate.sampleRate)
-          : 0;
+      const length =
+        known !== undefined ? known : estimate ? Math.round((estimate.endFrame * rate) / estimate.sampleRate) : 0;
       ends.push((ends[i] ?? 0) + length);
     });
     return ends;
@@ -160,25 +216,29 @@ class Build {
     return this.samples(rate).map((sample) => sample / rate);
   }
 
-  /** The cues in the order of the loop: from the cue at the position to the end, then from the
-   * start to the position. Each is its chapter and its index. */
+  /** The cues in the order of the loop over the active window `[c, c + 1]`: from the cue at the
+   * position to the end of `c`, then all cues of `c + 1`, then the earlier cues of `c`. */
   order(): [number, number][] {
-    const all = this.script.flatMap((cues, chapter) => cues.map((_, index): [number, number] => [chapter, index]));
-    const { chapter, seconds } = this.place;
+    const chapters = this.window();
+    const chapter = chapters[0];
+    if (chapter === undefined) return [];
+    const cues = this.script[chapter] ?? [];
     const drawing = this.drawn[chapter] ? this.drawings[chapter] : undefined;
     // In a chapter that this pass drew, the first cue that ends after the position; else the
     // chapter's first cue, after its drawing.
     let first = 0;
     if (drawing) {
-      const sample = seconds * drawing.chapter.rate;
+      const sample = this.place.seconds * drawing.chapter.rate;
       const found = drawing.places.findIndex((place) => place.at + place.length > sample);
       first = found === -1 ? drawing.places.length : found;
     }
-    const from = Math.max(
-      0,
-      all.findIndex(([c, i]) => c > chapter || (c === chapter && i >= first)),
-    );
-    return [...all.slice(from), ...all.slice(0, from)];
+    const current = cues.map((_, index): [number, number] => [chapter, index]);
+    const nextChapter = chapters[1];
+    const next =
+      nextChapter === undefined
+        ? []
+        : (this.script[nextChapter] ?? []).map((_, index): [number, number] => [nextChapter, index]);
+    return [...current.slice(first), ...next, ...current.slice(0, first)];
   }
 
   /** The next thing to make, in the order of the loop; null when the pass is done. */
@@ -223,13 +283,17 @@ class Build {
     if (drawn._tag === "Left") return drawn;
     const { lottie, waits, embeds, background, warnings } = drawn.right;
     this.drawn[index] = true;
-    const made = JSON.stringify([keys, narration, lottie, waits, embeds, background]);
+    const length = narration.endFrame + waits.reduce((sum, wait) => sum + wait.samples, 0);
+    this.knownRate = narration.sampleRate;
+    this.lengths[index] = length;
+    this.warnings[index] = warnings;
+    const made = hashParts([JSON.stringify([keys, narration, waits, embeds, background]), lottie]);
     if (this.drawings[index]?.made === made) return { _tag: "Right", right: undefined };
     const places = placeCues(narration, waits);
     const chapter: BuiltChapter = {
       animation: JSON.parse(lottie),
       rate: narration.sampleRate,
-      length: narration.endFrame + waits.reduce((sum, wait) => sum + wait.samples, 0),
+      length,
       cues: places.map((place, i) => ({
         at: place.at,
         length: place.length,
@@ -244,13 +308,14 @@ class Build {
         seconds: frames / FPS,
       })),
     };
-    this.drawings[index] = { made, chapter, keys, places, warnings };
+    this.drawings[index] = { made, chapter, keys, places };
     this.changed();
     return { _tag: "Right", right: undefined };
   }
 
   /** Publishes the sound of the cue `key` in each drawing that has it. */
   spoken(key: string): void {
+    let updated = false;
     this.drawings.forEach((drawing, index) => {
       if (!drawing?.keys.includes(key)) return;
       const cues = drawing.chapter.cues.map((cue, i) => {
@@ -258,8 +323,9 @@ class Build {
         return drawing.keys[i] === key && place ? { ...cue, samples: this.sound(key, place) } : cue;
       });
       this.drawings[index] = { ...drawing, chapter: { ...drawing.chapter, cues } };
+      updated = true;
     });
-    this.changed();
+    if (updated) this.changed();
   }
 
   /** Drops the cues that the script no longer has. */
@@ -276,7 +342,7 @@ class Build {
       timeline: this.script.map((_, i) => ({ title: this.titles[i] ?? "", start: starts[i] ?? 0 })),
       duration,
       errors: this.errors,
-      warnings: this.drawings.flatMap((drawing) => drawing?.warnings ?? []),
+      warnings: this.warnings.flat(),
       chapters: this.drawings.map((drawing) => drawing?.chapter),
     };
   }
@@ -311,21 +377,31 @@ export function localVideos(capabilities: BuildCapabilities): {
   /** One pass of the loop. A Left has the diagnostics of the workspace's code that stopped it:
    * the player shows them until an edit. Other errors go up to the app's listener. */
   const pass = async (build: Build): Promise<Either<Diagnostic[], void>> => {
-    const projects = await (loaded ?? load());
-    if (projects._tag === "Left") return projects;
-    const project = projects.right.find((p) => p.name === build.name);
-    if (!project) throw new Error(`the workspace has no project ${build.name}`);
-    await project.ready?.();
-    const read = project.script();
-    if (read._tag === "Left") return read;
-    const { script } = read.right;
-    build.titles = project.titles;
-    build.script = script;
-    build.estimates = script.map((cues) => estimateNarration(cues));
-    if (build.drawings.length !== script.length)
-      build.drawings = Array.from({ length: script.length }, () => undefined);
-    build.drawn = Array.from({ length: script.length }, () => false);
-    build.changed();
+    if (!build.project) {
+      const projects = await (loaded ?? load());
+      if (build.stale || build.halted) return { _tag: "Right", right: undefined };
+      if (projects._tag === "Left") return projects;
+      const project = projects.right.find((p) => p.name === build.name);
+      if (!project) throw new Error(`the workspace has no project ${build.name}`);
+      await project.ready?.();
+      if (build.stale || build.halted) return { _tag: "Right", right: undefined };
+      const read = project.script();
+      if (read._tag === "Left") return read;
+      const { script } = read.right;
+      build.project = project;
+      build.titles = project.titles;
+      build.script = script;
+      build.estimates = script.map((cues) => estimateNarration(cues));
+      if (build.drawings.length !== script.length) {
+        build.drawings = Array.from({ length: script.length }, () => undefined);
+        build.lengths = Array.from({ length: script.length }, () => undefined);
+      }
+      build.warnings = Array.from({ length: script.length }, () => []);
+      build.drawn = Array.from({ length: script.length }, () => false);
+      build.prune();
+      build.changed();
+    }
+    const project = build.project;
     for (let step = build.next(); step && !build.stale && !build.halted; step = build.next()) {
       if (step.kind === "draw") {
         const drawn = build.draw(project, step.chapter);
@@ -374,6 +450,7 @@ export function localVideos(capabilities: BuildCapabilities): {
       const build = current;
       if (stopped || !build) return;
       build.place = place;
+      build.project = null;
       if (build.running) build.stale = true;
       else run(build);
     },
@@ -419,7 +496,13 @@ export function localVideos(capabilities: BuildCapabilities): {
         current.changed();
       },
       seek: (name, place) => {
-        if (current?.name === name) current.place = place;
+        if (current?.name !== name) return;
+        current.place = place;
+        const dropped = current.prune();
+        if (dropped) current.changed();
+        if (!stopped && !current.running && current.project && current.errors.length === 0 && current.next() !== null) {
+          run(current);
+        }
       },
     },
   };
