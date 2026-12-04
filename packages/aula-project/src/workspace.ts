@@ -34,6 +34,9 @@ export interface LocalProject {
   /** The name of the project folder without its order prefix: the subfolder, or the opened
    * folder or zip for a project at the root. */
   name: string;
+  /** Its folder, as a path from the workspace root ("" for a project at the root): the paths of
+   * its files (the clips of its `embed` rows) start here. */
+  folder: string;
   /** The heading of its section, when it is in one. */
   section?: string;
   title: string;
@@ -138,15 +141,19 @@ export async function loadProjects(
         `the default export of ${found[i] ?? ""} is not made by defineProject: write \`export default defineProject({ title, theme, chapters: [ … ] })\``,
       );
     }
-    const { name, section } = listed.right[i] ?? { name: "" };
-    return localProject(name, section, definition, host);
+    const { name, section, module } = listed.right[i] ?? { name: "", module: "index.ts" };
+    return localProject(name, folderOfModule(module), section, definition, host);
   });
   return { _tag: "Right", right: out };
 }
 
+/** The folder of a project module (a path from the root of the workspace): "" for `index.ts`. */
+const folderOfModule = (module: string): string => module.slice(0, Math.max(0, module.lastIndexOf("/")));
+
 /** One project, run on the engine. */
 function localProject(
   name: string,
+  folder: string,
   section: string | undefined,
   definition: Engine.ProjectDefinition,
   host: Host,
@@ -154,6 +161,7 @@ function localProject(
   const count = definition.chapters.length + 1;
   return {
     name,
+    folder,
     ...(section === undefined ? {} : { section }),
     title: definition.title,
     chapters: count,
