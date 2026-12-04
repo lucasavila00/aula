@@ -51,13 +51,17 @@ impl G2p {
         Ok(G2p { inner: en::G2p::new(lexicon, tokenizer, tagger) })
     }
 
-    /// The G2P with the data of this crate (`data/`), prebuilding the dictionaries into binary tables.
+    /// The G2P with the data of this crate (`data/`), prebuilding dictionaries and spaCy tables
+    /// into zero-copy binary tables.
     pub fn new() -> Result<G2p, String> {
         let lexicon = en::Lexicon::from_bin(
             include_bytes!(concat!(env!("OUT_DIR"), "/gb_gold.bin")),
             include_bytes!(concat!(env!("OUT_DIR"), "/gb_silver.bin")),
         )?;
-        let tokenizer = tokenizer::Tokenizer::from_json(include_str!("../data/spacy_en.json"))?;
+        let tokenizer = tokenizer::Tokenizer::from_bin(include_bytes!(concat!(
+            env!("OUT_DIR"),
+            "/spacy_en.bin"
+        )))?;
         let tagger = tagger::Tagger::new(
             include_bytes!("../data/tagger.bin"),
             include_str!("../data/symbols.txt"),
