@@ -11,7 +11,7 @@
 // is missing. It runs the model: `pnpm test` runs it with the narration tests, under the heavy
 // lock.
 
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -29,7 +29,7 @@ import { host, loadProject } from "../aula-project/src/node.ts";
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const MODELS = path.join(os.homedir(), ".cache/aula/models");
 
-const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync } });
+const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
 /** The download and the files of the model, as the CLI gives them. */
 const options = { fetch, models: MODELS, downloading: () => undefined };
 

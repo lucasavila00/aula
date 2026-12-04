@@ -47,6 +47,20 @@ export interface Cue {
   samples: Float32Array<ArrayBuffer> | undefined;
 }
 
+/** A clip of an `embed` row in a drawn chapter: it plays from sample `at` of the chapter (the
+ * silence of its wait) for `seconds`. */
+export interface BuiltEmbed {
+  /** The file, a path from the workspace root. */
+  path: string;
+  /** The picture of a sound. */
+  image?: string;
+  kind: "video" | "sound";
+  /** The background of the theme, around the clip. */
+  background: string;
+  at: number;
+  seconds: number;
+}
+
 /** One drawn chapter: its Lottie animation, drawn on the narrator's clock, and its cues. The
  * Lottie can be longer than the narration: a move that starts before the narrated end runs to its
  * end. The build replaces these objects and never changes one. */
@@ -56,6 +70,7 @@ export interface BuiltChapter {
   /** The samples of the chapter, with its waits. */
   length: number;
   cues: Cue[];
+  embeds: BuiltEmbed[];
 }
 
 /** The state of a video's build. */

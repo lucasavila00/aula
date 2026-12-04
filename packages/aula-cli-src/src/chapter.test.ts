@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -35,7 +35,7 @@ function narrate(text: ChapterText): Narration {
 
 // The two-columns example chapter runs in Node on the WebAssembly engine, as `aula web` builds it.
 test("the two-columns chapter compiles to Lottie against a fake narration", async () => {
-  const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync } });
+  const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
   const project = await loadProject(capabilities, ROOT, path.join(ROOT, "examples/two-columns"));
   const h = host(capabilities, ROOT);
 

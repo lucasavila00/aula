@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -10,7 +10,7 @@ import { expect, test } from "vitest";
 import type { FsCapability } from "./capabilities.ts";
 import { projectFiles } from "./project-zip.ts";
 
-const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync } });
+const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
 
 /** A new folder with `files`; its path. */
 async function folder(files: Record<string, string>): Promise<string> {

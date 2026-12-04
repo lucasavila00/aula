@@ -5,7 +5,7 @@
 // workflow caches it. It runs the model: `pnpm test` runs it with the narration
 // tests, under the heavy lock.
 
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -22,7 +22,7 @@ const MODELS = path.join(os.homedir(), ".cache/aula/models");
 const SENTENCE = "A bank lends the deposits of savers to borrowers, plus interest.";
 
 const capabilities = Capabilities.create<FsCapability | LogCapability>({
-  fs: { ...fs, existsSync },
+  fs: { ...fs, existsSync, statSync, readFileSync },
   log: { out: () => undefined, write: () => undefined, err: () => undefined },
 });
 

@@ -188,7 +188,13 @@ mod tests {
             heading: "A line".into(),
             heading_spoken: "A line".into(),
             metaphor: String::new(),
-            paragraphs: vec![ParagraphText { place: Some(at), notes: vec![], says, moves: vec![] }],
+            paragraphs: vec![ParagraphText {
+                place: Some(at),
+                notes: vec![],
+                says,
+                moves: vec![],
+                embeds: vec![],
+            }],
         };
         let chapters = script("Lines!", "Lines!", &[text]);
         let texts: Vec<Vec<&str>> =
@@ -265,7 +271,13 @@ mod tests {
             heading: "Files".into(),
             heading_spoken: "[Files](/fˈIlz/)".into(),
             metaphor: String::new(),
-            paragraphs: vec![ParagraphText { place: Some(at), notes: vec![], says, moves: vec![] }],
+            paragraphs: vec![ParagraphText {
+                place: Some(at),
+                notes: vec![],
+                says,
+                moves: vec![],
+                embeds: vec![],
+            }],
         };
         // The heading has a reading (`pronounce` or the project lexicon).
         let chapters = script("Sizes", "Sizes", &[text]);

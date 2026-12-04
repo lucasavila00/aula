@@ -13,7 +13,16 @@ import type {
 } from "./generated/interfaces/aula-engine-engine.js";
 
 export type { Diagnostic, Location, ChapterText };
-export type { Frame, Move, ParagraphText, Related, Say, Severity } from "./generated/interfaces/aula-engine-types.js";
+export type {
+  Embed,
+  EmbedKind,
+  Frame,
+  Move,
+  ParagraphText,
+  Related,
+  Say,
+  Severity,
+} from "./generated/interfaces/aula-engine-types.js";
 
 export type {
   CueKind,
@@ -22,6 +31,7 @@ export type {
   NarrationWait,
   NarrationWord,
   ParagraphFrames,
+  PlayedEmbed,
   SayPart,
   ScriptCue,
   SpokenCue,

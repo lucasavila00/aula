@@ -4,7 +4,7 @@
 // command.
 
 import { spawn } from "node:child_process";
-import { existsSync, watch } from "node:fs";
+import { existsSync, readFileSync, statSync, watch } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import { createInterface } from "node:readline";
@@ -38,7 +38,7 @@ process.stdout.on("error", (e: NodeJS.ErrnoException) => {
 const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability>({
   clock: { now: () => performance.now(), timeout: (seconds) => AbortSignal.timeout(Math.ceil(seconds * 1000)) },
   env: { variables: process.env, temp: os.tmpdir(), parallelism: os.availableParallelism() },
-  fs: { ...fs, existsSync },
+  fs: { ...fs, existsSync, statSync, readFileSync },
   log: {
     out: (line) => process.stdout.write(`${line}\n`),
     write: (text) => process.stdout.write(text),

@@ -11,7 +11,7 @@ import type {
   Place,
 } from "@beff/aula-project";
 import type { AudioCapability } from "./capabilities.ts";
-import { createPlayer, type View } from "./player.ts";
+import { type Clip, createPlayer, type View } from "./player.ts";
 
 /** One cue of a drawn chapter, at 10 samples a second: its start and its length in seconds,
  * whether it is spoken, and the version of its sound (an edit makes a new one). */
@@ -26,6 +26,8 @@ interface Part {
   length: number;
   cues: CueSpec[];
   picture?: number;
+  /** The clips of its `embed` rows: start and length in seconds, and the file. */
+  clips?: { at: number; seconds: number; path: string }[];
 }
 /** A chapter of `seconds` with one spoken cue over all of it, with version `version` of its sound
  * and picture. */
@@ -92,7 +94,19 @@ function setup() {
         samples: cue.spoken ? own : undefined,
       };
     });
-    const chapter: BuiltChapter = { animation, rate: 10, length: Math.round(10 * part.length), cues };
+    const chapter: BuiltChapter = {
+      animation,
+      rate: 10,
+      length: Math.round(10 * part.length),
+      cues,
+      embeds: (part.clips ?? []).map(({ at, seconds, path }) => ({
+        path,
+        kind: "video" as const,
+        background: "#000000",
+        at: Math.round(10 * at),
+        seconds,
+      })),
+    };
     built.set(key, chapter);
     return chapter;
   };
@@ -123,6 +137,7 @@ function setup() {
   /** Each stop: the audio time of its fall and the seconds of the fall. */
   const falls: [number, number][] = [];
   const shown: (number | null)[] = [];
+  const clips: (Clip | null)[] = [];
   const loads: number[] = [];
   const errors: string[] = [];
   let time = 0;
@@ -183,6 +198,9 @@ function setup() {
       loads.push(index);
       return 10 * animation.fr;
     },
+    embed: (clip) => {
+      clips.push(clip);
+    },
     show: (index) => {
       shown.push(index);
     },
@@ -205,10 +223,55 @@ function setup() {
   };
   /** The audio time and the offset of the last sound started. */
   const last = (): [number, number] => started.at(-1) ?? [NaN, NaN];
-  return { player, publish, timeline, seeks, started, rises, stopped, falls, last, shown, audio, loads, errors };
+  return {
+    player,
+    publish,
+    timeline,
+    seeks,
+    started,
+    rises,
+    stopped,
+    falls,
+    last,
+    shown,
+    audio,
+    loads,
+    errors,
+    clips,
+  };
 }
 
 describe("the player", () => {
+  test("a clip of an embed row shows over the picture while the position is in its time, and plays with the clock", () => {
+    const { player, publish, timeline, clips, audio } = setup();
+    const part: Part = {
+      length: 8,
+      cues: [{ at: 0, length: 8, spoken: true }],
+      clips: [{ at: 2, seconds: 3, path: "clips/a.mp4" }],
+    };
+    player.choose("a", true);
+    publish(timeline([8], [part], false));
+    audio.advance(1.1);
+    player.tick();
+    expect(clips.at(-1)).toBeNull();
+    audio.advance(2);
+    player.tick();
+    expect(clips.at(-1)).toMatchObject({ path: "clips/a.mp4", kind: "video", playing: true });
+    expect(clips.at(-1)?.offset).toBeCloseTo(1);
+    // A pause holds the clip at its frame.
+    player.pause();
+    player.tick();
+    expect(clips.at(-1)).toMatchObject({ playing: false });
+    expect(clips.at(-1)?.offset).toBeCloseTo(1);
+    // A seek into the clip shows its frame there, and past the clip shows none.
+    player.seek(4);
+    player.tick();
+    expect(clips.at(-1)?.offset).toBeCloseTo(2);
+    player.seek(5.5);
+    player.tick();
+    expect(clips.at(-1)).toBeNull();
+  });
+
   test("the position follows playback with no seek: the app gives it to the build with an edit", () => {
     const { player, publish, timeline, seeks, audio } = setup();
     expect(player.position()).toBe(0);
