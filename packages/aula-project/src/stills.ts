@@ -1,7 +1,15 @@
 // Review stills: one at each move (named by its chapter line), at the frames that the engine
 // gives.
 
-import { moveFrames, type ChapterText, type Location, type Narration } from "@beff/aula/text";
+import { FPS } from "@beff/aula/run";
+import {
+  moveFrames,
+  type ChapterText,
+  type Embed,
+  type Location,
+  type Narration,
+  type PlayedEmbed,
+} from "@beff/aula/text";
 
 /** One review still. */
 export interface Still {
@@ -14,13 +22,25 @@ export interface Still {
   note: string;
   /** The chapter's Lottie frame (0 the chapter's first) of the still. */
   frame: number;
+  /** For the still of an `embed` row: the clip that plays, and its length. The picture is the
+   * held frame, with the image of the sound over it, or a card for a video. */
+  embed?: { path: string; image: string | undefined; kind: Embed["kind"]; length: string };
 }
+
+/** The length of a clip of `frames` frames, as the script and the timeline print it. */
+export const clipLength = (frames: number): string => `${(frames / FPS).toFixed(1)} s`;
 
 /** The stills of a chapter with narration `narration`, text `text` (null for the title card)
  * and `frames` Lottie frames. A move's still is its end state: the last frame before the next move of
  * the chapter starts, or the last frame of the chapter. The title card gets one at 60 % of its
- * frames, while the title is big. */
-export function stillsOf(narration: Narration, text: ChapterText | null, frames: number): Still[] {
+ * frames, while the title is big. Each `embed` row, in `embeds` (`ChapterRun.embeds`: the clips
+ * that play, in the order of the rows), gets one too, at the first frame of its clip. */
+export function stillsOf(
+  narration: Narration,
+  text: ChapterText | null,
+  frames: number,
+  embeds: readonly PlayedEmbed[] = [],
+): Still[] {
   if (text === null) {
     return [{ name: "title", cue: 0, place: null, note: "title card", frame: Math.floor(0.6 * frames) }];
   }
@@ -28,12 +48,24 @@ export function stillsOf(narration: Narration, text: ChapterText | null, frames:
   const moves = paragraphs.flatMap((p, k) =>
     Array.from(p.moves, (start, i) => ({ start, cue: k + 1, move: text.paragraphs[k]?.moves[i] })),
   );
-  return moves.flatMap(({ start, cue, move }, i) => {
+  const ofMoves = moves.flatMap(({ start, cue, move }, i): Still[] => {
     if (move === undefined) return [];
     const next = moves[i + 1]?.start ?? frames;
     const name = `L${String(move.place.line).padStart(4, "0")}`;
     return [{ name, cue, place: move.place, note: move.note, frame: Math.max(start, next - 1) }];
   });
+  const rows = text.paragraphs.flatMap((p, k) => p.embeds.map((embed) => ({ embed, cue: k + 1 })));
+  const ofEmbeds = rows.flatMap(({ embed, cue }, i): Still[] => {
+    const played = embeds[i];
+    if (played === undefined) return [];
+    const frame = Math.min(Math.round((played.start / narration.sampleRate) * FPS), Math.max(frames - 1, 0));
+    const name = `E${String(embed.place?.line ?? 0).padStart(4, "0")}`;
+    const note = `embed: ${embed.note}`;
+    const length = clipLength(played.frames);
+    const clip = { path: played.path, image: played.image, kind: played.kind, length };
+    return [{ name, cue, place: embed.place ?? null, note, frame, embed: clip }];
+  });
+  return [...ofMoves, ...ofEmbeds].sort((a, b) => a.frame - b.frame);
 }
 
 /** The Lottie frames `[from, to)` of paragraph `cue` (1 is the first) of a chapter: from its

@@ -32,6 +32,7 @@ import {
   noteLine,
   notesLine,
   type Overlay,
+  type TileGroup,
   overlayPlan,
   pictureGroups,
   pictureStills,
@@ -155,6 +156,17 @@ async function placedClips(
   );
 }
 
+/** `groups` with the pictures of its `embed` stills as files of the project `folder`. */
+const inFolder = (folder: string, groups: readonly TileGroup[]): TileGroup[] =>
+  groups.map((group) => ({
+    ...group,
+    tiles: group.tiles.map((tile) => {
+      const { embed } = tile;
+      if (embed?.picture === undefined) return tile;
+      return { ...tile, embed: { ...embed, picture: path.join(folder, embed.picture) } };
+    }),
+  }));
+
 /** The line of one project in `check`. */
 const rowLine = (project: ProjectDefinition, r: Checked): string =>
   `${nameOf(project)}: ${String(r.errors)} errors, ${String(r.warnings)} warnings, ${String(r.open)} open moves`;
@@ -270,8 +282,9 @@ export async function preview(
         waits.push(...drawn.findings.filter((d) => !isError(d)));
         const { out } = job;
         // The narration with its waits: the frames of the moves and paragraphs.
-        const { window, stills } = pictureStills(drawn.narration, job, drawn.frames);
-        const sheets = await capabilities.render.pictures({ lottie, out, groups: pictureGroups(window, stills) });
+        const { window, stills } = pictureStills(drawn.narration, job, drawn.frames, drawn.embeds);
+        const groups = inFolder(folderOf(project), pictureGroups(window, stills));
+        const sheets = await capabilities.render.pictures({ lottie, out, groups });
         await capabilities.fs.mkdir(out, { recursive: true });
         await capabilities.fs.writeFile(path.join(out, "moves.md"), movesMarkdown(stills));
         job.written.push(path.join(out, "moves.md"), ...sheets);
