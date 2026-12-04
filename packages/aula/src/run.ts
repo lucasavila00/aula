@@ -287,9 +287,7 @@ function pictureOf(host: Host, folder: string, from: string, given: string): Pla
     return `m.Image: no file ${JSON.stringify(given)} in the project folder (the path starts at the chapter file)`;
   }
   const probed = probePicture(source);
-  return typeof probed === "string"
-    ? `m.Image: ${JSON.stringify(given)} ${probed}`
-    : { ...probed, path: found.path };
+  return typeof probed === "string" ? `m.Image: ${JSON.stringify(given)} ${probed}` : { ...probed, path: found.path };
 }
 
 /** The slot of chapter `index` (from 1) of `project`. */
@@ -308,8 +306,7 @@ function slotOf(
     frames: (e) => host.frames(e),
     lexicon: lexiconEntries(project.lexicon),
     clip: (given) => clipOf(host, projectFolder(project, host), given),
-    picture: (given) =>
-      pictureOf(host, projectFolder(project, host), chapterFolder(project, source, host), given),
+    picture: (given) => pictureOf(host, projectFolder(project, host), chapterFolder(project, source, host), given),
   };
 }
 

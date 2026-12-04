@@ -14,7 +14,7 @@ export const MAX_PICTURE_BYTES = 10 * 1024 * 1024;
 export const MAX_PICTURE_PIXELS = 36_000_000;
 
 /** The formats of a picture, for the messages. */
-export const PICTURE_FORMATS = "PNG, JPEG, WebP, GIF (its first frame) or SVG";
+const PICTURE_FORMATS = "PNG, JPEG, WebP, GIF (its first frame) or SVG";
 
 /** A picture that the engine draws: the media type, the size in pixels (for an SVG, the size
  * that it says), and the bytes of the still. */
@@ -158,7 +158,8 @@ function probeJpeg(bytes: Uint8Array): Found {
     const end = at + 2 + length;
     if (end > bytes.length) return "is cut short: it is not a complete JPEG file";
     if (marker === 0xe1 && orientation === 1) orientation = exifOrientation(bytes, at + 4, end);
-    if (JPEG_OTHER_SOF.has(marker)) return "is a kind of JPEG that aula does not draw (lossless or arithmetic): save it as a normal JPEG";
+    if (JPEG_OTHER_SOF.has(marker))
+      return "is a kind of JPEG that aula does not draw (lossless or arithmetic): save it as a normal JPEG";
     if (JPEG_SOF.has(marker)) {
       if (byteAt(bytes, at + 4) !== 8) return "has more than 8 bits for each color: save it as a normal JPEG";
       const components = byteAt(bytes, at + 9);
@@ -244,8 +245,14 @@ const SVG_REFUSED: readonly (readonly [RegExp, string])[] = [
   [/<(?:animate\w*|set)\b/i, "has an animation (<animate>, <set>): aula draws one still"],
   [/@keyframes\b/i, "has a CSS animation (@keyframes): aula draws one still"],
   [/<image\b/i, "has an <image>: put the picture in the scene as its own m.Image"],
-  [/<(?:text|tspan|textPath)\b/i, "has text: turn the text into paths in the editor, so every viewer draws the same letters"],
-  [/(?:xlink:)?href\s*=\s*["'](?!#)/i, "refers to another file or URL (href): the SVG file must hold all of its picture"],
+  [
+    /<(?:text|tspan|textPath)\b/i,
+    "has text: turn the text into paths in the editor, so every viewer draws the same letters",
+  ],
+  [
+    /(?:xlink:)?href\s*=\s*["'](?!#)/i,
+    "refers to another file or URL (href): the SVG file must hold all of its picture",
+  ],
   [/@import\b|url\(\s*(?!["']?#)/i, "refers to another file or URL: the SVG file must hold all of its picture"],
 ];
 
@@ -253,14 +260,20 @@ const LENGTH = /^\s*([0-9]*\.?[0-9]+(?:e[+-]?[0-9]+)?)\s*(?:px)?\s*$/i;
 
 /** The value of the attribute `name` of the tag `tag`, if it has it. */
 function attribute(tag: string, name: string): string | undefined {
-  return new RegExp(`(?:^|\\s)${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`).exec(tag)?.slice(1).find((v) => v !== undefined);
+  return new RegExp(`(?:^|\\s)${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`)
+    .exec(tag)
+    ?.slice(1)
+    .find((v) => v !== undefined);
 }
 
 function svgSize(root: string): { width: number; height: number } | string {
   const box = attribute(root, "viewBox");
   const given = [attribute(root, "width"), attribute(root, "height")] as const;
   if (given[0] === undefined && given[1] === undefined) {
-    const numbers = (box ?? "").trim().split(/[\s,]+/).map(Number);
+    const numbers = (box ?? "")
+      .trim()
+      .split(/[\s,]+/)
+      .map(Number);
     const [, , width, height] = numbers;
     if (numbers.length !== 4 || !(width !== undefined && width > 0) || !(height !== undefined && height > 0)) {
       return "has no size: give the <svg> a width and a height, or a viewBox";
@@ -272,19 +285,15 @@ function svgSize(root: string): { width: number; height: number } | string {
     return found?.[1] === undefined ? Number.NaN : Number(found[1]);
   });
   if (width === undefined || height === undefined || !(width > 0) || !(height > 0)) {
-    return "has a width and a height that are not both a number of pixels (50% and 2cm change with the viewer): write width=\"200\" height=\"100\"";
+    return 'has a width and a height that are not both a number of pixels (50% and 2cm change with the viewer): write width="200" height="100"';
   }
   return { width, height };
 }
 
 /** The picture of an SVG file, or undefined when the bytes are not one. */
 function probeSvg(bytes: Uint8Array): Found | undefined {
-  let text: string;
-  try {
-    text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-  } catch {
-    return undefined;
-  }
+  const text = new TextDecoder().decode(bytes);
+  if (text.includes("\uFFFD")) return undefined;
   const plain = text.replace(/^\uFEFF/, "").replace(/<!--[\s\S]*?-->/g, "");
   const root = /<svg(\s[^>]*)?>/i.exec(plain);
   if (root === null) return undefined;

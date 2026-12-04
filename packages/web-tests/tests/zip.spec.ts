@@ -27,6 +27,8 @@ const ZIP = join(TEMP, "inside-the-rust-engine.zip");
 const FOLDER = join(TEMP, "inside-the-rust-engine");
 /** The bundle of the example with clips (`embed`): its files `clips/` and `samples/` are in the zip. */
 const CLIPS_ZIP = join(TEMP, "embed-clip.zip");
+/** The bundle of the example with pictures (`m.Image`): its files `pictures/` are in the zip. */
+const PICTURES_ZIP = join(TEMP, "image-scene.zip");
 
 test.beforeAll(() => {
   execFileSync("node", [join(ROOT, "packages/aula-cli-src/src/cli.ts"), "bundle", VIDEO.folder, ZIP], { cwd: ROOT });
@@ -35,6 +37,13 @@ test.beforeAll(() => {
   execFileSync("node", [join(ROOT, "packages/aula-cli-src/src/cli.ts"), "bundle", "examples/embed-clip", CLIPS_ZIP], {
     cwd: ROOT,
   });
+  execFileSync(
+    "node",
+    [join(ROOT, "packages/aula-cli-src/src/cli.ts"), "bundle", "examples/image-scene", PICTURES_ZIP],
+    {
+      cwd: ROOT,
+    },
+  );
 });
 
 test.beforeEach(async ({ page }) => {
@@ -96,6 +105,19 @@ test("a bundle zip with clips plays: the clip of an embed row covers the scene w
   await expect(page.getByRole("alert")).toBeHidden();
   // The clip ends: the scene shows again.
   await expect(page.locator("div.embed")).toBeHidden({ timeout: 60_000 });
+});
+
+test("a bundle zip with pictures plays: each picture of m.Image is in the scene", async ({ page }) => {
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Open a .zip file" }).click();
+  await (await chooser).setFiles(PICTURES_ZIP);
+  await expect(page.locator("nav ol button.on")).toContainText("Image Scene", { timeout: 60_000 });
+  await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
+  // The files come from the zip, and lottie-web draws each one as an image element of the scene.
+  const pictures = page.locator("main svg image");
+  await expect(pictures.first()).toBeAttached({ timeout: 60_000 });
+  await expect(pictures.first()).toHaveAttribute("href", /^data:image\//);
+  await expect(page.getByRole("alert")).toBeHidden();
 });
 
 /** The files of `folder`, as paths from it. */
