@@ -19,7 +19,8 @@ vello_cpu = { version = "0.4", default-features = false, features = ["std", "png
 wit-bindgen = "0.46"
 image-webp = "0.2"
 gif = { version = "0.14", default-features = false, features = ["std"] }
-resvg = { version = "0.50", default-features = false, features = ["text"] }
+resvg = { version = "0.50", default-features = false }
+base64 = { version = "0.23", default-features = false, features = ["alloc"] }
 
 [dev-dependencies]
 aula-lottie.workspace = true
