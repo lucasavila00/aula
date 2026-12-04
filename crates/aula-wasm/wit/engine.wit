@@ -557,7 +557,7 @@ interface engine {
     /// (`prune`); only a test of that rule turns it off.
     render: static func(narration: narration, background: color, chapter: u32, count: u32, name: string, lint: bool, prune: bool) -> result<chapter, diagnostic>;
     /// A Manim construct: no narration, no heading, no docked label. The background is
-    /// black. `play` and `wait` run from t = 0 at 15 frames a second. `trace` is the
+    /// black. `play` and `wait` run from t = 0 at 60 frames a second. `trace` is the
     /// leaves of each frame. The Lottie keeps every keyframe.
     scene: static func() -> result<chapter, diagnostic>;
     /// The chapter header: its heading and metaphor, before the body. The heading is the parts

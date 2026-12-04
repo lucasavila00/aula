@@ -339,10 +339,10 @@ test("cycleAnimation wraps to the start on the frame where the cycle ends, as in
     s.wait(2);
     s.removeUpdater(record);
   });
-  const frames = xs.slice(14, 17).map((x) => x.toFixed(4));
-  // Manim CE 0.22.1 (at 15 fps): 1.4936541801409713, then 0.5 (the corner before the shift), then
-  // 0.5063458198590287.
-  expect(`frames 14 to 16: ${frames.join(" ")}`).toBe("frames 14 to 16: 1.4937 0.5000 0.5063");
+  const frames = xs.slice(59, 62).map((x) => x.toFixed(4));
+  // Manim CE 0.22.1 (at 60 fps): 0.5 + smooth(59/60) = 1.4987794292203243, then 0.5 (the corner
+  // before the shift), then 0.5 + smooth(1/60) = 0.5012205707796759.
+  expect(`frames 59 to 61: ${frames.join(" ")}`).toBe("frames 59 to 61: 1.4988 0.5000 0.5012");
 });
 
 test("Animation options and members: name, remover, introducer, rate functions, run time", () => {

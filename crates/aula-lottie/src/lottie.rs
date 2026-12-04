@@ -248,8 +248,6 @@ pub struct Recording {
     /// Whether the document keeps every keyframe, with none left out as one that the player can
     /// interpolate ([`Writer::property`]). Only a test of that rule and the scene turn it on.
     full: bool,
-    /// Frame rate written to Lottie's `fr` (`None` uses the engine's [`FPS`]).
-    fps: Option<f64>,
     /// The output time of each recorded frame, in frames (NaN on the tape of a move until
     /// its retime).
     times: Vec<f64>,
@@ -286,12 +284,6 @@ impl Recording {
     /// to within a small error (`prune`), or has every keyframe.
     pub fn new(prune: bool) -> Self {
         Recording { full: !prune, ..Recording::default() }
-    }
-
-    /// Sets the frame rate written to Lottie's `fr` (used by `Chapter::scene` at 15 fps).
-    pub fn with_fps(mut self, fps: f64) -> Self {
-        self.fps = Some(fps);
-        self
     }
 
     /// Records a frame of the stage at the next whole output frame.
@@ -445,7 +437,7 @@ impl Recording {
         let end = self.end.max(1);
         let mut w = Writer { prune: !self.full, ..Writer::default() };
         w.raw(r#"{"assets":[],"ddd":0,"fr":"#);
-        w.num(self.fps.unwrap_or(FPS));
+        w.num(FPS);
         w.raw(&format!(r#","h":{PIXEL_HEIGHT},"ip":0,"layers":["#));
         let mut layers = 0;
         for &s in self.order.iter().rev() {

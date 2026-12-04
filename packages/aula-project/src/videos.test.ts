@@ -76,7 +76,7 @@ function setup(
     render: (index, narration) => {
       if (index === options.fail) return { _tag: "Left", left: [broke(index)] };
       if (name === "demo") rendered.push([index, narration.cues.length]);
-      const lottie = JSON.stringify({ fr: 15, layers: [], nm: pictures[index] ?? "" });
+      const lottie = JSON.stringify({ fr: 60, layers: [], nm: pictures[index] ?? "" });
       // With `wait`, the narration of the title waits `wait` samples at its start for a move.
       if (options.wait === undefined || index !== 0)
         return { _tag: "Right", right: { lottie, waits: [], embeds: [], background: "#000000", warnings: [] } };
@@ -190,7 +190,7 @@ describe("the app's build", () => {
     expect(spoken).toEqual([]);
     const title = state("demo").chapters[0];
     expect(title).toMatchObject({ rate: 10, length: 20, cues: [{ at: 0, length: 20, samples: undefined }] });
-    expect(title?.animation.fr).toBe(15);
+    expect(title?.animation.fr).toBe(60);
   });
 
   test("the sound of a cue comes after its drawing, at its place", async () => {

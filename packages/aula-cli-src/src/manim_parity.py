@@ -1,6 +1,6 @@
 """Manim CE side of the parity cases. Writes one JSON file (argv[1]).
 
-Camera, when a case renders: 854×480, 15 fps, frame height 8, background black.
+Camera, when a case renders: 854×480, 60 fps, frame height 8, background black.
 `ConvexHull` order is not in this file: Python randomizes it (`PYTHONHASHSEED`).
 """
 
@@ -216,7 +216,7 @@ from manim.utils.space_ops import (
 
 config.pixel_width = 854
 config.pixel_height = 480
-config.frame_rate = 15
+config.frame_rate = 60
 config.frame_height = 8
 config.background_color = BLACK
 config.verbosity = "ERROR"
@@ -366,11 +366,11 @@ def sample(make, source=sq):
     anim = make(mob)
     anim.begin()
     frames = []
-    for k in range(15):
-        anim.interpolate((k + 1) / 15)
+    for k in range(60):
+        anim.interpolate((k + 1) / 60)
         # A remover (Uncreate, FadeOut) leaves the scene when it ends: Scene.play calls
         # clean_up_from_scene after the last interpolate.
-        if len(mob.points) == 0 or (k == 14 and anim.remover):
+        if len(mob.points) == 0 or (k == 59 and anim.remover):
             frames.append({"leaves": 0})
             continue
         p = mob.points[0]

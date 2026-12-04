@@ -450,8 +450,9 @@ pub type SceneUpdater = std::rc::Rc<dyn Fn(f64)>;
 /// The time that the updaters get before frame `k` of a play or a wait: the difference of
 /// the frame times `(k + 1) / fps` and `k / fps`, each `i * (1 / fps)`, as Manim's clock
 /// (`np.arange(0, run_time, 1 / fps)` and `dt = t - last_t`). The steps of a run add up to its
-/// time. A sum of `1 / fps` drifts: 15 steps of `1 / 15` are 0.9999999999999999, so an updater
-/// that wraps at 1 second (`cycleAnimation`) did not wrap on that frame.
+/// time. A sum of `1 / fps` drifts: 60 steps of `1 / 60` are 1.0000000000000013 (and 15 steps
+/// of `1 / 15` are 0.9999999999999999), so an updater that wraps at 1 second (`cycleAnimation`)
+/// would miss the wrap on that frame.
 fn step(k: i64, fps: f64) -> f64 {
     let frame = 1.0 / fps;
     (k + 1) as f64 * frame - k as f64 * frame
@@ -520,12 +521,12 @@ impl Chapter {
         }
     }
 
-    /// A Manim `construct`. `play` and `wait` run back to back from t = 0, at 15 frames a
+    /// A Manim `construct`. `play` and `wait` run back to back from t = 0, at 60 frames a
     /// second. There is no narration, no heading and no docked label. The background is
     /// black. [`Chapter::finish`] does not pad and does not require a paragraph.
     pub fn scene(sink: Option<Box<dyn FrameSink>>) -> Chapter {
         let black = Color::hex("#000000");
-        Chapter { fps: 15.0, lint: false, sink, scene: true, ..Chapter::blank(0, 1, black) }
+        Chapter { fps: FPS, lint: false, sink, scene: true, ..Chapter::blank(0, 1, black) }
     }
 
     /// The render pass of chapter `chapter` of `chapter_count` (0 is the title card) against
@@ -1554,7 +1555,7 @@ fn latex_in(text: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{compress, latex_in, split, step, tape};
+    use super::{FPS, compress, latex_in, split, step, tape};
 
     /// The tapes and the final frames of a move of `frames` frames with these Manim lengths, at
     /// 8 frames a part at least.
@@ -1616,11 +1617,11 @@ mod tests {
 
     #[test]
     fn frame_steps_add_up_to_the_time_as_in_manim() {
-        // #330: Manim's `turn_animation_into_updater` sums the steps; at 15 fps it reaches
-        // 1.0 on frame 15 and wraps a cycle there.
+        // #330: Manim's `turn_animation_into_updater` sums the steps; at 60 fps it reaches
+        // 1.0 on frame 60 and wraps a cycle there.
         let mut total = 0.0;
-        for k in 0..15 {
-            total += step(k, 15.0);
+        for k in 0..FPS as i64 {
+            total += step(k, FPS);
         }
         assert_eq!(total, 1.0);
         assert_eq!(total % 1.0, 0.0);

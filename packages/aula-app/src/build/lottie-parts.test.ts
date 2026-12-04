@@ -6,7 +6,7 @@ import { lottieOf, lottieParts } from "./lottie-parts.ts";
 const layer = (index: number) => ({ ind: index, nm: `leaf ${String(index)}`, data: "x".repeat(30_000) });
 
 test("the parts of a Lottie animation give back the same animation, a part after each pause", async () => {
-  const animation = { v: "5.7.0", fr: 15, ip: 0, op: 90, layers: Array.from({ length: 20 }, (_, i) => layer(i)) };
+  const animation = { v: "5.7.0", fr: 60, ip: 0, op: 90, layers: Array.from({ length: 20 }, (_, i) => layer(i)) };
   const parts = lottieParts(animation);
   // The head, then the layers in parts of about 200,000 characters.
   expect(parts.length).toBeGreaterThan(3);
