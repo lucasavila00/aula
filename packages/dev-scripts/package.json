@@ -11,8 +11,5 @@
     "@beff/diy": "^0.0.36",
     "esbuild-wasm": "^0.28.2",
     "lottie-web": "^5.13.0"
-  },
-  "devDependencies": {
-    "@types/wicg-file-system-access": "^2023.10.7"
   }
 }

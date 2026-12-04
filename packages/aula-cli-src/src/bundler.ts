@@ -1,0 +1,90 @@
+// The Node-side bundler capability (`Bundler`) and workspace tree (`nodeTree`) shared by
+// `aula site`, `aula web`, and `aula bundle`.
+//
+// `createNodeBundler` lazily loads `esbuild-wasm` on the first build and keeps it alive until
+// `stop()` is called. `nodeTree` reads workspace files relative to `folder` (so source maps stay
+// workspace-relative and never leak local disk paths) and resolves root-level `node_modules/<pkg>`
+// up through ancestor directories using Node's nearest-directory package lookup.
+
+import path from "node:path";
+
+import type { Capabilities } from "@beff/diy";
+
+import type { Bundler, Tree } from "@beff/aula-bundle";
+import type { FsCapability } from "./capabilities.ts";
+
+/** A Node-side `Bundler` that starts lazily on the first `build` and can be stopped cleanly. */
+export interface NodeBundler extends Bundler {
+  stop(): Promise<void>;
+}
+
+/** Creates a lazy Node `Bundler` backed by `esbuild-wasm`. */
+export function createNodeBundler(): NodeBundler {
+  let loaded: Promise<typeof import("esbuild-wasm")> | null = null;
+  return {
+    build: async (options) => {
+      loaded ??= import("esbuild-wasm");
+      const esbuild = await loaded;
+      return esbuild.build(options);
+    },
+    stop: async () => {
+      if (loaded === null) return;
+      const esbuild = await loaded;
+      loaded = null;
+      await esbuild.stop();
+    },
+  };
+}
+
+const ROOT_NODE_MODULE = /^node_modules\/((?:@[^/]+\/)?[^/]+)(?:\/(.*))?$/;
+
+/** A `Tree` backed by `folder` on disk, plus `diskPath` to map workspace-relative paths (including
+ * ancestor `node_modules/<pkg>` entries) to their absolute paths for file watching. */
+export interface NodeTree extends Tree {
+  diskPath(virtualPath: string): string | null;
+}
+
+/** Reads workspace files relative to `folder`. Root-level `node_modules/<pkg>/...` paths walk up
+ * from `folder` to the filesystem root, stopping at the first directory containing that package. */
+export function nodeTree(capabilities: Capabilities<FsCapability>, folder: string): NodeTree {
+  const root = path.resolve(folder);
+  const diskPath = (virtualPath: string): string | null => {
+    const match = ROOT_NODE_MODULE.exec(virtualPath);
+    if (match !== null) {
+      const pkg = match[1];
+      if (pkg === undefined) return null;
+      for (let dir = root; ;) {
+        if (capabilities.fs.existsSync(path.join(dir, "node_modules", pkg))) {
+          return path.join(dir, virtualPath);
+        }
+        const parent = path.dirname(dir);
+        if (parent === dir) return null;
+        dir = parent;
+      }
+    }
+    return path.join(root, virtualPath);
+  };
+
+  const kind = async (full: string | null): Promise<"file" | "folder" | null> => {
+    if (full === null || !capabilities.fs.existsSync(full)) return null;
+    const stat = await capabilities.fs.stat(full);
+    return stat.isFile() ? "file" : stat.isDirectory() ? "folder" : null;
+  };
+
+  return {
+    diskPath,
+    read: async (file) => {
+      const full = diskPath(file);
+      return (await kind(full)) === "file" && full !== null ? capabilities.fs.readFile(full, "utf8") : null;
+    },
+    list: async (sub) => {
+      const full = sub === "" ? root : diskPath(sub);
+      if ((await kind(full)) !== "folder" || full === null) return [];
+      const names: string[] = [];
+      for (const name of await capabilities.fs.readdir(full)) {
+        if ((await kind(path.join(full, name))) === "folder") names.push(name);
+      }
+      return names.toSorted();
+    },
+  };
+}

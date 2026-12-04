@@ -1,25 +1,21 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, relative } from "node:path";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Browser, type Page, type Request } from "@playwright/test";
 
-import { EXAMPLES } from "../examples.ts";
 import { PROJECTS_SITE } from "../sites.ts";
 import { idleNarrators } from "../idle-narrator.ts";
 
 // The public website, made as the Pages workflow makes it (`aula site projects/`, see sites.ts) and
-// served as static files. The page lists the real videos of projects/ from the tree of files that
-// the command wrote, and opens one: it narrates and plays it. A zip opens with the file button and
-// from a link (`?src=`, after one click).
-// Then the viewer opens a folder of projects and the page builds and plays its videos by itself.
-// The folder is this repository's examples, with the kit, copied into the origin private file
-// system (the folder picker returns it). The page narrates with aula-voice. The test puts a fake
-// in place of the narrator worker: CI downloads no model. It answers each speech with silence and
-// even word times, or with an error that stops the app. It answers each clock (`time`) at once,
-// with the length and the word times of the speech: the clock of a fake is the clock of its
-// speech.
+// served as static files. The page lists the real videos of projects/ from the prebuilt
+// `bundle.json` that the command wrote (without loading `esbuild-wasm`), and opens one: it narrates
+// and plays it. A zip opens with the file button and from a link (`?src=`, after one click), which
+// lazily loads `esbuild-wasm`. The page narrates with aula-voice. The test puts a fake in place of
+// the narrator worker: CI downloads no model. It answers each speech with silence and even word
+// times, or with an error that stops the app. It answers each clock (`time`) at once, with the
+// length and the word times of the speech: the clock of a fake is the clock of its speech.
 declare global {
   interface Window {
     /** The fake narrator of the tests: the time of each of the words of a cue and the number of
@@ -60,9 +56,9 @@ interface FakeAudio {
 test.describe.configure({ mode: "serial" });
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
-const [first] = EXAMPLES;
-if (!first) throw new Error("no example project");
 let page: Page;
+/** Request pathnames observed on the main `page` before any zip is opened. */
+const siteRequests: string[] = [];
 
 /** The texts the page asked the fake narrator to speak: the words of each cue, joined with one
  * space. */
@@ -99,42 +95,24 @@ const VIDEO = { name: "from-chapter-module-to-video", title: "From Chapter Modul
 /** A real video of projects/ with a long last chapter (about 1 minute). */
 const SEEK_VIDEO = "From Request to Video";
 
-/** A zip of a short example, made with `aula bundle` before the tests. */
-const ZIP = join(mkdtempSync(join(tmpdir(), "aula-pages-")), "equity-formula.zip");
-
-/** The files of `folder` (followed through links), as paths from the repository root. */
-function files(folder: string, keep: (path: string) => boolean, as = folder): { path: string; text: string }[] {
-  const real = realpathSync(join(ROOT, folder));
-  return readdirSync(real).flatMap((name) => {
-    if (name === "node_modules" || name.startsWith(".")) return [];
-    const full = join(real, name);
-    const path = join(as, name);
-    if (statSync(full).isDirectory()) return files(relative(ROOT, full), keep, path);
-    return keep(path) ? [{ path, text: readFileSync(full, "utf8") }] : [];
-  });
-}
-
-/** The folder the page opens: the examples of this repository (each folder with `index.ts`), and
- * in `node_modules` the kit and the framework package that the kit imports. */
-const EXAMPLES_FOLDER = [
-  ...files("examples", (p) => !p.endsWith(".test.ts") && /\.(ts|js|json)$/.test(p), ""),
-  ...files(
-    "packages/example-kit",
-    (p) => !p.endsWith(".test.ts") && /\.(ts|js|json)$/.test(p),
-    "node_modules/example-kit",
-  ),
-  ...files(
-    "packages/aula-method",
-    (p) => p.endsWith("/package.json") || (/\/src\/[^/]+\.ts$/.test(p) && !p.endsWith(".test.ts")),
-    "node_modules/@beff/aula-method",
-  ),
-];
+/** Zips of short examples, made with `aula bundle` before the tests. */
+const ZIP_DIR = mkdtempSync(join(tmpdir(), "aula-pages-"));
+const ZIP = join(ZIP_DIR, "equity-formula.zip");
+const TWO_COLUMNS_ZIP = join(ZIP_DIR, "two-columns.zip");
 
 test.beforeAll(async ({ browser }) => {
   execFileSync("node", [join(ROOT, "packages/aula-cli-src/src/cli.ts"), "bundle", "examples/equity-formula", ZIP], {
     cwd: ROOT,
   });
+  execFileSync(
+    "node",
+    [join(ROOT, "packages/aula-cli-src/src/cli.ts"), "bundle", "examples/two-columns", TWO_COLUMNS_ZIP],
+    { cwd: ROOT },
+  );
   page = await browser.newPage();
+  page.on("request", (request) => {
+    siteRequests.push(new URL(request.url()).pathname);
+  });
   await page.exposeFunction("fakeNarrator", async (given: string[]) => {
     const text = given.join(" ");
     if (held?.text === text) await held.released;
@@ -222,9 +200,6 @@ test.beforeAll(async ({ browser }) => {
       }
       start.call(this, when, offset, duration);
     };
-    Object.defineProperty(window, "showDirectoryPicker", {
-      value: async () => (await navigator.storage.getDirectory()).getDirectoryHandle("examples"),
-    });
   });
   await page.addInitScript(() => {
     // Each audio context of the page, as a browser stops it in the background (FakeAudio).
@@ -300,18 +275,6 @@ test.beforeAll(async ({ browser }) => {
     };
   });
   await page.goto("/");
-  await page.evaluate(async (folderFiles) => {
-    const root = await (await navigator.storage.getDirectory()).getDirectoryHandle("examples", { create: true });
-    for (const { path, text } of folderFiles) {
-      const parts = path.split("/");
-      const name = parts.pop() ?? "";
-      let folder = root;
-      for (const part of parts) folder = await folder.getDirectoryHandle(part, { create: true });
-      const writable = await (await folder.getFileHandle(name, { create: true })).createWritable();
-      await writable.write(text);
-      await writable.close();
-    }
-  }, EXAMPLES_FOLDER);
 });
 
 test.afterAll(async () => {
@@ -329,10 +292,10 @@ test("the page lists the real videos in the order of their folders, with numbers
   ]);
 });
 
-test("the page lists the real videos; one click narrates a video and plays it", async () => {
+test("the page lists the real videos; one click narrates a video and plays it without loading esbuild", async () => {
   await expect(videos().filter({ hasText: VIDEO.title })).toHaveCount(1);
   const own = page.getByRole("region", { name: "Your own video" });
-  await expect(own.getByRole("button", { name: "Open a folder" })).toBeVisible();
+  await expect(own.getByRole("button", { name: "Open a folder" })).toHaveCount(0);
   await expect(own.getByRole("button", { name: "Open a .zip file" })).toBeVisible();
   await videos().filter({ hasText: VIDEO.title }).click();
   // The video is the same entry of the list, highlighted: it shows one time.
@@ -344,6 +307,10 @@ test("the page lists the real videos; one click narrates a video and plays it", 
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
   await expect(page.getByRole("alert")).toBeHidden();
   expect(spoken).not.toEqual([]);
+  expect(siteRequests).toContain("/bundle.json");
+  expect(siteRequests.filter((p) => /esbuild/i.test(p))).toEqual([]);
+  expect(siteRequests.filter((p) => p.endsWith(".ts"))).toEqual([]);
+  expect(siteRequests.filter((p) => p.startsWith("/tree/"))).toEqual([]);
 });
 
 test("a seek into a chapter that is not drawn: its sound starts in less than 3 s, after at most 2 speeches", async () => {
@@ -482,7 +449,9 @@ test("the time from a click on another video to its sound", async () => {
   expect(ms).toBeLessThan(2_000);
 });
 
-test("a zip made by aula bundle opens with the file button, and plays to its end", async () => {
+test("a zip made by aula bundle opens with the file button, lazily loads esbuild, and plays to its end", async () => {
+  // Opening a zip with m.MathTex exercises both lazy esbuild-wasm loading and MathTex rendering.
+  expect(siteRequests.filter((p) => /esbuild/i.test(p))).toEqual([]);
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Open a .zip file" }).click();
   await (await chooser).setFiles(ZIP);
@@ -493,28 +462,16 @@ test("a zip made by aula bundle opens with the file button, and plays to its end
   await expect(page.locator("main")).toHaveAttribute("data-playback", "ended", { timeout: 60_000 });
   await expect(page.getByRole("alert")).toBeHidden();
   await expect(page.locator(".stage svg path").first()).toBeAttached();
-});
-
-test("opening a folder lists its projects in place of the zip, each video one time", async () => {
-  await page.getByRole("button", { name: "Open a folder" }).click();
-  for (const example of EXAMPLES) {
-    await expect(page.locator("nav ol button", { hasText: example.title }).first()).toBeVisible();
-  }
-  await expect(page.locator("nav ol button", { hasText: "Bank Funding and Solvency" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Open another folder \(now examples\)/ })).toBeVisible();
-  // The real videos are not in the list: the folder's videos take their place, from number 1, and
-  // its section has its heading.
-  await expect(videos().filter({ hasText: VIDEO.title })).toHaveCount(0);
-  await expect(videos().first()).toHaveText(/^1\. /);
-  const section = page.getByRole("list", { name: "Playlist" }).getByRole("button");
-  await expect(section).toHaveText([/^\d+\. Start Here$/, /^\d+\. Next Steps$/]);
+  expect(siteRequests.some((p) => /esbuild.*\.wasm$/i.test(p))).toBe(true);
 });
 
 test("one click plays a video in the page while it narrates, stops where the narration is late, and plays to its end", async () => {
   // A slow narrator: the last paragraph of chapter 1 waits until the test releases it.
   const last = "So equity is the gap between them.";
   hold(last);
-  await page.locator("nav ol button", { hasText: first.title }).first().click();
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Open a .zip file" }).click();
+  await (await chooser).setFiles(TWO_COLUMNS_ZIP);
   const main = page.locator("main");
   const position = () => page.getByRole("slider", { name: "Seek" }).inputValue().then(Number);
   // Playback starts before chapter 1 is narrated.
@@ -544,39 +501,14 @@ test("one click plays a video in the page while it narrates, stops where the nar
   expect(spoken).toContain(last);
 });
 
-test("a chapter with m.MathTex builds and plays in the page", async () => {
-  await page.locator("nav ol button", { hasText: "Equity Formula" }).click();
-  await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });
-  await expect(page.getByRole("alert")).toBeHidden();
-  await expect(page.locator(".stage svg path").first()).toBeAttached();
-});
-
-test("an edit in the folder: the page builds the changed chapter again", async () => {
-  await page.locator("nav ol button", { hasText: first.title }).first().click();
-  await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });
-  const chapters = page.getByRole("list", { name: "Chapters" }).getByRole("button");
-  await page.evaluate(async () => {
-    let folder = await (await navigator.storage.getDirectory()).getDirectoryHandle("examples");
-    folder = await folder.getDirectoryHandle("two-columns");
-    const handle = await folder.getFileHandle("a-bank-in-two-columns.ts");
-    const text = await (await handle.getFile()).text();
-    const writable = await handle.createWritable();
-    await writable.write(text.replace('heading: "A bank in two columns"', 'heading: "A bank in two columns, edited"'));
-    await writable.close();
-  });
-  await expect(chapters.nth(1)).toContainText("edited", { timeout: 30_000 });
-  await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });
-  await expect(page.getByRole("alert")).toBeHidden();
-});
-
-/** Plays the first example, pauses it, hides the page (the system interrupts the audio), shows
+/** Plays the open video, pauses it, hides the page (the system interrupts the audio), shows
  * it, and clicks play while the audio is still interrupted. When the interruption ends, the
  * clock must run again and the position must move on (#394). */
 const playAfterTheBackground = async (mode: FakeAudio["mode"]): Promise<void> => {
   await page.evaluate((chosen) => {
     window.fakeAudio.mode = chosen;
   }, mode);
-  await page.locator("nav ol button", { hasText: first.title }).first().click();
+  await videos().first().click();
   const main = page.locator("main");
   const play = page.locator("main button.play");
   const position = () => page.getByRole("slider", { name: "Seek" }).inputValue().then(Number);
@@ -614,19 +546,7 @@ test("after a pause and the background, play starts the sound again (resume() re
 
 test("an error in the narrator worker stops the app with the error screen", async () => {
   failure = "the GPU device was lost";
-  await page.locator("nav ol button", { hasText: first.title }).first().click();
-  // An edited heading: the page asks the narrator for it.
-  await page.evaluate(async () => {
-    let folder = await (await navigator.storage.getDirectory()).getDirectoryHandle("examples");
-    folder = await folder.getDirectoryHandle("two-columns");
-    const handle = await folder.getFileHandle("a-bank-in-two-columns.ts");
-    const text = await (await handle.getFile()).text();
-    const writable = await handle.createWritable();
-    await writable.write(
-      text.replace(/heading: "A bank in two columns[^"]*"/, 'heading: "A bank in two columns, failed"'),
-    );
-    await writable.close();
-  });
+  await page.reload();
   const screen = page.getByRole("alert");
   await expect(screen).toContainText("The app stopped because of an error.", { timeout: 30_000 });
   await expect(screen).toContainText("the narrator stopped: the GPU device was lost");
@@ -669,10 +589,9 @@ test("an error thrown in a build step stops the app with the error screen and it
 });
 
 test("a sound that does not start stops the app with the error screen", async () => {
-  // The app stopped in the test before: load the page again and open the folder.
+  // The app stopped in the test before: load the page again and play the first video.
   await page.reload();
-  await page.getByRole("button", { name: "Open a folder" }).click();
-  await page.locator("nav ol button", { hasText: first.title }).first().click();
+  await videos().first().click();
   const main = page.locator("main");
   const play = page.locator("main button.play");
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
@@ -800,7 +719,7 @@ test("index.html is the only file with a fixed name: the entry chunks are in the
   await other.close();
 });
 
-test("the sidebar renders from tree.json before WASM loads, narrator waits for loadProjects, and tree files are fetched once", async ({
+test("the sidebar renders from bundle.json before WASM loads, narrator waits for loadProjects, and zero esbuild requests occur", async ({
   browser,
 }) => {
   const other = await browser.newPage();
@@ -827,13 +746,12 @@ test("the sidebar renders from tree.json before WASM loads, narrator waits for l
       }),
     });
   });
-  const treeRequests: string[] = [];
+  const requests: string[] = [];
   other.on("request", (request) => {
-    const pathname = new URL(request.url()).pathname;
-    if (pathname.startsWith("/tree/")) treeRequests.push(pathname);
+    requests.push(new URL(request.url()).pathname);
   });
-  // Hold every .wasm request (esbuild.wasm and aula.core5.wasm): the sidebar must still populate
-  // from tree.json, and aula-voice-worker must not start until loadProjects() finishes.
+  // Hold every .wasm request (aula.core5.wasm): the sidebar must still populate from bundle.json,
+  // and aula-voice-worker must not start until loadBuiltProjects() finishes.
   const wasmGate = holding();
   await other.route("**/*.wasm", async (route) => {
     await wasmGate.released;
@@ -849,7 +767,7 @@ test("the sidebar renders from tree.json before WASM loads, narrator waits for l
   await expect(other.getByRole("navigation").getByRole("status")).toBeHidden();
   // The splash tells the same: the list is here, the engine is not.
   await expect(other.locator('#splash li[data-stage="videos"] .splash-detail')).toHaveText("3 videos");
-  await expect(other.locator('#splash li[data-stage="engine"] .splash-detail')).toHaveText("Loading esbuild…");
+  await expect(other.locator('#splash li[data-stage="engine"] .splash-detail')).toHaveText("Loading the engine…");
   await expect(other.locator("#splash .splash-status")).toHaveText("Loading the engine…");
   const before = await other.evaluate(() => window.workerUrls ?? []);
   expect(before.some((url) => /\/assets\/aula-voice-worker-[^/]*\.js$/.test(url))).toBe(false);
@@ -864,8 +782,10 @@ test("the sidebar renders from tree.json before WASM loads, narrator waits for l
       { timeout: 60_000 },
     )
     .toBe(1);
-  expect(treeRequests.length).toBeGreaterThan(0);
-  expect(new Set(treeRequests).size).toBe(treeRequests.length);
+  expect(requests.filter((p) => p === "/bundle.json")).toHaveLength(1);
+  expect(requests.filter((p) => /esbuild/i.test(p))).toEqual([]);
+  expect(requests.filter((p) => p.endsWith(".ts"))).toEqual([]);
+  expect(requests.filter((p) => p.startsWith("/tree/"))).toEqual([]);
   await other.close();
 });
 
@@ -895,7 +815,7 @@ test("the voice download starts from the HTML, before the scripts and the engine
   // The page's script reads the request in flight: the splash shows the download while the engine
   // has not loaded.
   scripts.release();
-  await expect(other.locator('#splash li[data-stage="engine"] .splash-detail')).toHaveText("Loading esbuild…");
+  await expect(other.locator('#splash li[data-stage="engine"] .splash-detail')).toHaveText("Loading the engine…");
   await expect(other.locator('#splash li[data-stage="voice"] .splash-detail')).toHaveText(/^Downloaded$|^Downloading/, {
     timeout: 60_000,
   });
@@ -909,20 +829,20 @@ test("the voice download starts from the HTML, before the scripts and the engine
   await other.close();
 });
 
-test("the sidebar shows a loading status while tree.json is in flight and hides it once videos render", async ({
+test("the sidebar shows a loading status while bundle.json is in flight and hides it once videos render", async ({
   browser,
 }) => {
   const other = await browser.newPage();
   await other.addInitScript(idleNarrators);
-  const treeGate = holding();
-  await other.route("**/tree.json", async (route) => {
-    await treeGate.released;
+  const bundleGate = holding();
+  await other.route("**/bundle.json", async (route) => {
+    await bundleGate.released;
     await route.continue();
   });
   await other.goto("/");
   await expect(other.getByRole("navigation").getByRole("status")).toHaveText("Loading videos…");
   await expect(other.getByText("No videos yet.")).toBeHidden();
-  treeGate.release();
+  bundleGate.release();
   await expect(other.getByRole("list", { name: "Videos" }).getByRole("button")).toHaveCount(3);
   await expect(other.getByRole("navigation").getByRole("status")).toBeHidden();
   await other.close();
@@ -957,7 +877,7 @@ test("the splash paints from index.html before any script, and goes when the fir
   scripts.release();
   await expect(page.locator("#splash .splash-status")).toHaveText("Loading the engine…");
   await expect(page.locator('#splash li[data-stage="app"]')).toHaveAttribute("data-mode", "done");
-  await expect(page.locator('#splash li[data-stage="engine"] .splash-detail')).toHaveText("Loading esbuild…");
+  await expect(page.locator('#splash li[data-stage="engine"] .splash-detail')).toHaveText("Loading the engine…");
   await expect(page.locator('#splash li[data-stage="videos"] .splash-detail')).toHaveText("3 videos");
   // The page behind the splash is laid out already: nothing moves when the splash goes.
   const nav = page.locator("nav");

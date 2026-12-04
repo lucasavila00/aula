@@ -15,7 +15,7 @@ const VIDEOS = "packages/aula-project/src/videos.ts";
 const WORKER = "packages/aula-app/src/narrator/aula-voice-worker.ts";
 const PLAYER = "packages/aula-app/src/player.ts";
 const PAGES = "packages/aula-web-pages/src/main.ts";
-const PAGES_TREE = "packages/aula-web-pages/src/folder-tree.ts";
+const PAGES_BUNDLE = "packages/aula-app/src/site-bundle.ts";
 
 /** A blue host box with no name, centred at `center`. */
 const hostBox = (width: number, height: number, center: m.Point): m.Mobject =>
@@ -263,7 +263,7 @@ export default defineChapter({
 
       paragraph`the GitHub Pages build is the same app with no server: it lists the videos of this repository in order, plays the one that you choose, and opens a folder.`(
         {
-          sources: [PAGES, PAGES_TREE, WEB, "packages/aula-web-pages/src/files.ts"],
+          sources: [PAGES, PAGES_BUNDLE, WEB, "packages/aula-web-pages/src/files.ts"],
         },
       ),
       say`The GitHub Pages build is the same app with no server. It lists the videos of this repository in order and plays the one that you choose. It can also open a folder of your own.`,

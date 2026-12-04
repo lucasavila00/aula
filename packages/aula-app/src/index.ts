@@ -5,7 +5,6 @@
 import "./app.css";
 
 export { startApp, type Platform } from "./services.ts";
-export type { FilesLike, FilesModule } from "./capabilities.ts";
-export { fileIn, folderIn } from "./handles.ts";
-export { siteTree } from "./site-tree.ts";
+export type { BundleResult, FilesLike, FilesModule } from "./capabilities.ts";
+export { siteBundle } from "./site-bundle.ts";
 export { zipName } from "./zip.ts";

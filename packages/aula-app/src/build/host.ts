@@ -1,7 +1,11 @@
 // The build in the build worker (build-worker.ts is its entry file): the video build of
-// @beff/aula-project (`localVideos`) over the page's files and the narrator, with its state
-// posted to the page. The page asks for each file that the bundle reads
-// (protocol.ts).
+// @beff/aula-project (`localVideos`) over the page's workspace and the narrator, with its state
+// posted to the page.
+//
+// `aula site` and `aula web` supply a prebuilt `WorkspaceBundle`, so the build worker loads the
+// engine and runs the bundle directly without ever touching `env.bundler()`. Only a project `.zip`
+// returns `null` from `bundle()`, triggering the lazy browser `Bundler` (`esbuild-wasm`) to
+// produce the exact same `WorkspaceBundle` format.
 //
 // The page gets a state after each change of the build, with only what changed: the drawing of a
 // chapter goes to the page one time, and the sound of a cue one time. A new drawing of a chapter
@@ -9,14 +13,15 @@
 // the page does not copy them on its thread, and a Lottie goes in parts (lottie-parts.ts).
 
 import { Capabilities } from "@beff/diy";
-import type { MediaSource } from "@beff/aula/run";
 import type { Either } from "@beff/aula/errors";
+import { loadEngine, type MediaSource } from "@beff/aula/run";
 import type { Diagnostic } from "@beff/aula/text";
-import type { Esbuild, ImportMap } from "@beff/aula-bundle";
+import type { Bundler, ImportMap, WorkspaceBundle } from "@beff/aula-bundle";
 import {
   type BuildState,
   type BuiltChapter,
   type LocalProject,
+  loadBuiltProjects,
   loadProjects,
   localVideos,
   type ModulesLike,
@@ -42,15 +47,15 @@ import {
 export interface BuildHostEnv {
   /** Posts a message to the page. */
   post(message: FromBuild, transfer: Transferable[]): void;
-  /** esbuild-wasm, started on the first use. */
-  esbuild(): Promise<Esbuild>;
+  /** Lazy browser `Bundler` (`esbuild-wasm`), only invoked when bundling a `.zip` file. */
+  bundler(): Promise<Bundler>;
   /** Loads the bundles as modules. */
   modules: ModulesLike;
   /** The URLs of the packages that the page provides (`@beff/aula`, `@beff/aula-method`). */
   player: ImportMap;
 }
 
-/** The build over the page's files: give it each message of the page. */
+/** The build over the page's workspace: give it each message of the page. */
 export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
   let asked = 0;
   let trees = 0;
@@ -65,6 +70,11 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       return promise;
     };
     return {
+      bundle: async (): Promise<Either<Diagnostic[], WorkspaceBundle> | null> => {
+        const answer = await ask({ kind: "bundle" });
+        if (answer.kind !== "bundle") throw new Error(`the page answered ${answer.kind} to a question of the bundle`);
+        return answer.result;
+      },
       name: async (): Promise<string | null> => {
         const answer = await ask({ kind: "name" });
         if (answer.kind !== "name") throw new Error(`the page answered ${answer.kind} to a question of the name`);
@@ -90,9 +100,6 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
   };
   const projects = async (): Promise<Either<Diagnostic[], LocalProject[]>> => {
     const files = filesOf(trees++);
-    const name = await files.name();
-    if (name === null) return { _tag: "Right", right: [] };
-    const workspace = { name: () => Promise.resolve(name), read: files.read, list: files.list };
     // The clips of the `embed` rows and the pictures of `m.Image`: the engine reads their headers
     // at once, so the build reads the files first. Each load reads them again.
     const clips = new Map<string, Uint8Array | null>();
@@ -102,11 +109,31 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       if (found === undefined) wanted.add(path);
       return found ? { size: found.length, read: () => found } : undefined;
     };
-    const esbuild = await env.esbuild();
-    env.post({ kind: "stage", stage: "esbuild" }, []);
-    const loaded = await loadProjects(workspace, workspaceHost(frames, media), env.modules, esbuild, env.player, () => {
-      env.post({ kind: "stage", stage: "engine" }, []);
-    });
+    // Fetch any prebuilt bundle in parallel with loading the engine WASM. Loading the engine
+    // before returning a Left guarantees `renderDiagnostic` in `shown` always has the engine ready.
+    const [prebuilt] = await Promise.all([
+      files.bundle(),
+      loadEngine().then(() => {
+        env.post({ kind: "stage", stage: "engine" }, []);
+      }),
+    ]);
+    let loaded: Either<Diagnostic[], LocalProject[]>;
+    if (prebuilt !== null) {
+      if (prebuilt._tag === "Left") {
+        env.post({ kind: "stage", stage: "project" }, []);
+        return prebuilt;
+      }
+      loaded = await loadBuiltProjects(prebuilt.right, workspaceHost(frames, media), env.modules, env.player);
+    } else {
+      const name = await files.name();
+      if (name === null) {
+        env.post({ kind: "stage", stage: "project" }, []);
+        return { _tag: "Right", right: [] };
+      }
+      const workspace = { name: () => Promise.resolve(name), read: files.read, list: files.list };
+      const bundler = await env.bundler();
+      loaded = await loadProjects(workspace, workspaceHost(frames, media), env.modules, bundler, env.player);
+    }
     env.post({ kind: "stage", stage: "project" }, []);
     if (loaded._tag === "Left") return loaded;
     if (!narratorAsked) {

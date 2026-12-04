@@ -2,48 +2,50 @@
 // replace with plain fakes.
 //
 // Two kinds come from outside the shared app:
-// - `files`, the workspace's files, is a build-time module that each entry injects: the Node
-//   build reads them over `aula web`'s HTTP routes, the site build from the tree of files that
-//   `aula site` wrote beside the page, or from a folder the viewer opens (with its picker). In
-//   both builds, a zip that the viewer drops or opens takes the place of the module's files
-//   (src/zip.ts).
-// - The browser's services (time, sound, the narrator, esbuild, modules, storage) come from
-//   src/services.ts, from the `platform` (`window`) that the entry gives to `startApp`.
+// - `files`, the workspace source, is a build-time module that each entry injects: the Node build
+//   reads prebuilt bundles and media over `aula web`'s HTTP routes, and the site build reads the
+//   prebuilt `bundle.json` and `media/` that `aula site` wrote beside the page. In both builds, a
+//   project `.zip` that the viewer drops or opens takes the place of the module's source
+//   (src/zip.ts) and is the only path that lazy-loads `esbuild-wasm` in the browser.
+// - The browser's services (time, sound, the narrator, modules, storage) come from src/services.ts,
+//   from the `platform` (`window`) that the entry gives to `startApp`.
 //
 // From `files` and the narrator, the video build of @beff/aula-project makes `build`, whose
 // state the player (src/player.ts) plays. Its capability types are @beff/aula-project's.
 
 import type { Capability } from "@beff/diy";
+import type { Either } from "@beff/aula/errors";
+import type { Diagnostic } from "@beff/aula/text";
+import type { WorkspaceBundle } from "@beff/aula-bundle";
 import type { Speech as NarrationSpeech } from "@beff/aula-narration";
-import type { Video } from "@beff/aula-project";
+import type { Video, WorkspaceFiles } from "@beff/aula-project";
 
-/** The files of the workspace, by paths from its root (`/`-separated, no leading `/`). */
+/** The result of fetching a prebuilt workspace bundle: diagnostics on build error, or the bundle. */
+export type BundleResult = Either<Diagnostic[], WorkspaceBundle>;
+
+/** The workspace source for the app: either a prebuilt `WorkspaceBundle` (`aula site` and
+ * `aula web`), or raw source files (a project `.zip` when `bundle()` returns null). */
 export interface FilesLike {
-  /** The name of the folder or the zip: a project at its root has this name. */
-  name(): Promise<string>;
-  /** The text of `path`, or null when there is no such file. */
-  read(path: string): Promise<string | null>;
-  /** The bytes of `path` (a clip of an `embed`), or null when there is no such file. */
+  /** The prebuilt bundle of the workspace (`aula site` and `aula web`), or null when the source
+   * is raw files that must be bundled in the browser (a project `.zip`). */
+  bundle(): Promise<BundleResult | null>;
+  /** Raw source files for a project `.zip`; present only when `bundle()` returns null. */
+  source?: WorkspaceFiles;
+  /** The bytes of `path` (a clip of an `embed` or a picture of `m.Image`), or null when there is
+   * no such file. */
   bytes(path: string): Promise<Uint8Array | null>;
-  /** The names of the subfolders of `folder` ("" is the root). */
-  list(folder: string): Promise<string[]>;
-  /** The precomputed videos of the workspace when the source already knows them (`tree.json` of
-   * `aula site`), so the sidebar renders before esbuild and the engine load; null when the build
-   * worker should list them. */
+  /** The precomputed videos of the workspace when the source already knows them (`bundle.json` of
+   * `aula site`), so the sidebar renders before the engine loads; null when the build worker
+   * should list them. */
   videos?(): Promise<Video[] | null>;
-  /** Calls `changed` each time files that were read change. */
+  /** Calls `changed` each time the workspace changes. */
   watch(changed: () => void): void;
 }
 
 /** What a files module's controls can do in the app. */
 interface FilesControls {
-  /** The module's files changed (another folder): the app shows them. */
-  changed(): void;
-  /** Shows the message as an error. */
-  fail(message: string): void;
   /** Opens the project zip `bytes`, named `name` (its file name without `.zip`), as a dropped
-   * zip: in place of the module's files until the next `changed`. When it has one video, it
-   * plays it. */
+   * zip: in place of the module's files. When it has one video, it plays it. */
   open(bytes: Uint8Array, name: string): Promise<void>;
 }
 
@@ -51,15 +53,11 @@ interface FilesControls {
 interface FilesSlots {
   /** Above the list of videos: a question about a link. */
   notice: HTMLElement;
-  /** In "Your own video", before "Open a .zip file": a folder picker. */
-  own: HTMLElement;
-  /** The short line under the open actions. */
-  note: HTMLElement;
 }
 
 /** The module of an entry that provides `files`, with the view it needs, if any. */
 export interface FilesModule {
-  /** The workspace's files; null while there is none (no folder opened yet). */
+  /** The workspace's source; null while there is none. */
   files(): FilesLike | null;
   /** Puts the module's controls into the sidebar. */
   mount?(slots: FilesSlots, controls: FilesControls): void;

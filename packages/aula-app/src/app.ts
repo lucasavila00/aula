@@ -86,7 +86,7 @@ export function runApp(services: Services, files: FilesModule): void {
       );
     },
     (stage) => {
-      splash.engine(stage === "esbuild" ? "engine" : stage === "engine" ? "project" : "done");
+      splash.engine(stage === "engine" ? "project" : "done");
     },
   );
   const page = new Page(document);
@@ -142,8 +142,8 @@ export function runApp(services: Services, files: FilesModule): void {
   /** Lists the projects of the files. Call it each time the set of files changes: the build
    * keeps this load. With `play`, plays the project when there is only one. Else, when no video
    * is chosen, chooses the first project, paused. A list of files that changed during the load
-   * shows nothing. When the source provides a precomputed video list (`tree.json` of `aula site`),
-   * the sidebar renders at once without waiting for esbuild or the engine. */
+   * shows nothing. When the source provides a precomputed video list (`bundle.json` of `aula site`),
+   * the sidebar renders at once without waiting for the engine. */
   async function list(play = false): Promise<void> {
     const at = changes;
     const now = current();
@@ -195,23 +195,7 @@ export function runApp(services: Services, files: FilesModule): void {
     if (!(found instanceof HTMLElement)) throw new Error(`the page has no ${selector}`);
     return found;
   };
-  files.mount?.(
-    { notice: slot("nav .notice"), own: slot("nav .workspace"), note: slot("nav .own .note") },
-    {
-      changed: () => {
-        changes++;
-        opened = null;
-        built.halt();
-        page.forgetClips();
-        watch();
-        void list();
-      },
-      fail: (message) => {
-        page.fail(message);
-      },
-      open,
-    },
-  );
+  files.mount?.({ notice: slot("nav .notice") }, { open });
   wireZip(document, open);
   watch();
   void list();
