@@ -14,7 +14,7 @@
 //   (silence, at once), as in the web tests, so the build time is the engine and the page only.
 // It writes a Markdown table to stdout and the numbers to `.cache/fps-bench/fps-<rate>.json`.
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import http from "node:http";
 import os from "node:os";
@@ -36,7 +36,7 @@ const out = path.join(root, ".cache/fps-bench");
 const log = { out: console.log, write: (text: string) => process.stdout.write(text), err: console.error };
 const effects = {
   clock: { now: () => performance.now(), timeout: (s: number) => AbortSignal.timeout(s * 1000) },
-  fs: { ...fs, existsSync },
+  fs: { ...fs, existsSync, readFileSync, statSync },
   log,
   spawn,
 };
