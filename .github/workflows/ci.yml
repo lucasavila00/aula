@@ -71,6 +71,13 @@ jobs:
           "$HOME/.cache/ffmpeg/ffprobe" -hide_banner -version | head -1
       # cargo test, Vitest, then the narration tests (aula-voice): the command agents run.
       - run: pnpm test
+      # The Rust benchmark: the tables go to the job summary. Its numbers do not fail the job.
+      - name: Benchmark the Rust engine
+        run: |
+          for fps in 15 60; do
+            echo "### aula-bench at $fps fps" >> "$GITHUB_STEP_SUMMARY"
+            cargo run --release --locked -p aula-bench -- --fps "$fps" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
       # Every chapter of every project and example runs, with every check and no frames. A project
       # can be in a section: a folder with no index.ts (examples/playlist/).
       - run: |

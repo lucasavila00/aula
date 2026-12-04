@@ -73,3 +73,18 @@ pub fn measure<T>(f: impl FnOnce() -> T) -> (T, Allocations) {
     };
     (out, used)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn measure_counts_what_the_code_allocates() {
+        // Other tests allocate at the same time, so the counts are lower bounds.
+        let (v, used) = measure(|| vec![7u8; 4096]);
+        assert_eq!(v.len(), 4096);
+        assert!(used.count >= 1);
+        assert!(used.bytes >= 4096);
+        assert!(used.peak >= 4096);
+    }
+}

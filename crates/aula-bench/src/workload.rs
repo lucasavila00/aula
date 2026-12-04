@@ -154,3 +154,22 @@ pub fn recorded(paragraphs: usize, stretch: f64) -> Recording {
     run(paragraphs, stretch, Box::new(Recorder(recording.clone())));
     Rc::try_unwrap(recording).ok().expect("one owner").into_inner()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_chapter_records_frames_and_writes_a_lottie_file() {
+        let r = recorded(1, 1.0);
+        assert!(r.frames() > 100);
+        let file = r.lottie("test", [0.0, 0.0, 0.0]);
+        assert!(file.starts_with(r#"{"assets":[],"#));
+        assert!(file.contains(r#""ty":"sh""#));
+    }
+
+    #[test]
+    fn a_longer_narration_gives_more_frames() {
+        assert!(recorded(1, 4.0).frames() > recorded(1, 1.0).frames() * 3);
+    }
+}
