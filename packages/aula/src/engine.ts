@@ -4201,6 +4201,8 @@ export interface Drawing {
   lint: boolean;
   /** The number of chapters with the title card. */
   count: number;
+  /** Leave out the linear keyframes that a player interpolates to within a small error. */
+  prune: boolean;
 }
 
 /** A drawn chapter: its problems and its Lottie, on the narration clock. */
@@ -4252,6 +4254,7 @@ export function drawRows(
     drawing.count,
     drawing.name,
     drawing.lint,
+    drawing.prune,
   );
   const scene = new Scene(handle, slot);
   const heading = { title: chapter.heading, chapter: slot.number, count: slot.count, theme };
@@ -4271,6 +4274,7 @@ export function drawTitle(title: string, theme: Theme, card: Card, drawing: Draw
     drawing.count,
     drawing.name,
     drawing.lint,
+    drawing.prune,
   );
   const count = drawing.count - 1;
   const slot: ChapterSlot = { number: 0, count, source: "", file: "", frames: () => [], lexicon: [] };

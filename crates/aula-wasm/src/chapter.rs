@@ -146,9 +146,10 @@ impl GuestChapter for ChapterRes {
         count: u32,
         name: String,
         lint: bool,
+        prune: bool,
     ) -> Result<crate::bindings::exports::aula::engine::engine::Chapter, Diagnostic> {
         let narration = crate::convert::narration(narration);
-        let recording = Rc::new(RefCell::new(Recording::default()));
+        let recording = Rc::new(RefCell::new(Recording::new(prune)));
         let options = Options { lint };
         let sink = Box::new(Recorder(recording.clone()));
         let chapter = Chapter::new(
@@ -169,7 +170,7 @@ impl GuestChapter for ChapterRes {
     }
 
     fn scene() -> Result<crate::bindings::exports::aula::engine::engine::Chapter, Diagnostic> {
-        let recording = Rc::new(RefCell::new(Recording::default()));
+        let recording = Rc::new(RefCell::new(Recording::new(false)));
         let trace = Rc::new(RefCell::new(Trace::default()));
         let sink = Box::new(Sinks { recording: recording.clone(), trace: trace.clone() });
         Ok(crate::bindings::exports::aula::engine::engine::Chapter::new(ChapterRes {

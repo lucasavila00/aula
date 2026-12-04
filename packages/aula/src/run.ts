@@ -337,6 +337,9 @@ export interface RenderOptions extends ReadOptions {
   /** Draw no frames: only the clock (the waits and the narration on the clock of the
    * picture). */
   lint?: boolean | undefined;
+  /** Leave out the linear keyframes of the Lottie that a player interpolates to within a small
+   * error (default `true`). Only the test of that rule turns it off. */
+  prune?: boolean | undefined;
 }
 
 /** Draws chapter `index` (0 is the title card) of `project` on its narration: its Lottie, its
@@ -352,6 +355,7 @@ export function renderChapter(
     narration: options.narration,
     name: chapterNames(project)[index] ?? "",
     lint: options.lint ?? false,
+    prune: options.prune ?? true,
     count: project.chapters.length + 1,
   };
   const card = project.card ?? defaultCard;

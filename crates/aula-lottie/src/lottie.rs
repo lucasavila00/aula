@@ -23,7 +23,9 @@
 //! the last frame of each part lands on the last whole frame of the part. A keyframe keeps the
 //! time of its frame. Layer in and out points round up to the next whole frame, and so does a
 //! hold keyframe when no keyframe follows it before that frame: an instant change stays on the
-//! grid. A property keeps about two keyframes for each output frame at most. The leaves of an
+//! grid. A property keeps about two keyframes for each output frame at most. A linear keyframe
+//! that lies within a small error of the line between its kept neighbours is left out
+//! ([`prune`]). The leaves of an
 //! object on the real clock ([`aula_core::Clock::Real`]) keep their place and their look on the
 //! tape; the engine gives their looks at whole frames after the move ([`FrameSink::real`]).
 
@@ -209,8 +211,10 @@ impl Span {
 }
 
 /// Everything recorded about one chapter.
-#[derive(Default)]
 pub struct Recording {
+    /// Whether the document leaves out the linear keyframes that the player can interpolate
+    /// ([`prune`]). Only a test of the pruning turns it off.
+    prune: bool,
     /// The output time of each recorded frame, in frames (NaN on the tape of a move until
     /// its retime).
     times: Vec<f64>,
@@ -227,7 +231,27 @@ pub struct Recording {
     order: Vec<usize>,
 }
 
+impl Default for Recording {
+    fn default() -> Self {
+        Recording::new(true)
+    }
+}
+
 impl Recording {
+    /// A recording whose document is pruned (`prune`) or has every keyframe.
+    pub fn new(prune: bool) -> Self {
+        Recording {
+            prune,
+            times: Vec::new(),
+            end: 0,
+            mobs: HashMap::new(),
+            spans: Vec::new(),
+            open: HashMap::new(),
+            of_leaf: HashMap::new(),
+            order: Vec::new(),
+        }
+    }
+
     /// Records a frame of the stage at the next whole output frame.
     pub fn frame(&mut self, mobjects: &[Mob]) {
         self.record(mobjects, Some(self.end), &HashSet::new());
@@ -356,7 +380,7 @@ impl Recording {
             let open = self.open.values().any(|&o| o == s);
             let stop = if open { end } else { self.shown(span.end) };
             if stop > start {
-                layers.push(layer(layers.len() + 1, span, start, stop, &self.times));
+                layers.push(layer(layers.len() + 1, span, start, stop, &self.times, self.prune));
             }
         }
         let (w, h) = (PIXEL_WIDTH as f64, PIXEL_HEIGHT as f64);
@@ -555,11 +579,97 @@ struct Timing<'a> {
     times: &'a [f64],
     /// The recorded frame before each change of the layer where its leaf was seen.
     before: HashMap<usize, usize>,
+    /// Whether to leave out the linear keyframes that the player can interpolate ([`prune`]).
+    prune: bool,
 }
 
 /// A keyframe time: a whole frame as an integer, else rounded to 1/10000 of a frame.
 fn key_time(t: f64) -> Json {
     if t.fract() == 0.0 { json!(t as i64) } else { json!(r4(t)) }
+}
+
+/// The error that [`prune`] allows, in the unit of each property. A path point, a position and a
+/// stroke width are in pixels.
+const POINT_ERROR: f64 = 0.01;
+/// A scale is in percent: 0.001 % of a 1280 px frame is 0.013 px.
+const SCALE_ERROR: f64 = 0.001;
+/// A colour channel is 0 to 1: a quarter of one level of an 8-bit channel.
+const COLOR_ERROR: f64 = 0.001;
+/// An opacity is in percent: 0.1 % is a quarter of one level of an 8-bit channel.
+const OPACITY_ERROR: f64 = 0.1;
+
+/// Every number of a keyframe value, in document order.
+fn numbers(v: &Json, out: &mut Vec<f64>) {
+    match v {
+        Json::Number(n) => out.push(n.as_f64().unwrap_or(0.0)),
+        Json::Array(a) => a.iter().for_each(|x| numbers(x, out)),
+        Json::Object(o) => o.values().for_each(|x| numbers(x, out)),
+        _ => {}
+    }
+}
+
+/// Marks in `keep` the keyframes of `lo..=hi` that stay, with `lo` and `hi` kept: the one
+/// that is farthest from the line between the two (more than `error`), then each side.
+fn simplify(
+    times: &[f64],
+    values: &[Vec<f64>],
+    lo: usize,
+    hi: usize,
+    error: f64,
+    keep: &mut [bool],
+) {
+    let mut worst = (error, None);
+    let span = times[hi] - times[lo];
+    for i in lo + 1..hi {
+        let w = (times[i] - times[lo]) / span;
+        let miss = (0..values[i].len())
+            .map(|c| (values[i][c] - (values[lo][c] + w * (values[hi][c] - values[lo][c]))).abs())
+            .fold(0.0, f64::max);
+        if miss > worst.0 {
+            worst = (miss, Some(i));
+        }
+    }
+    if let Some(i) = worst.1 {
+        keep[i] = true;
+        simplify(times, values, lo, i, error, keep);
+        simplify(times, values, i, hi, error, keep);
+    }
+}
+
+/// Leaves out the linear keyframes of one property that a player interpolates to within
+/// `error` of the full file: a player draws the line between the two keyframes around them.
+/// Every keyframe where a linear stretch starts or ends stays: the first and the last
+/// keyframe, a hold keyframe, and the keyframe after it, where the encoding changes. Only the
+/// keyframes inside a stretch of linear keyframes go. Their values are the numbers of the
+/// keyframe, so a path, a colour and a scale all follow one rule: no number is farther than
+/// `error` from its place on the line between the kept keyframes. The error never builds up
+/// from one drop to the next: each drop is measured against the keyframes that stay.
+fn prune(keys: Vec<Json>, error: f64) -> Vec<Json> {
+    let hold = |k: &Json| k.get("h").is_some();
+    let times: Vec<f64> = keys.iter().map(|k| k["t"].as_f64().unwrap_or(0.0)).collect();
+    let values: Vec<Vec<f64>> = keys
+        .iter()
+        .map(|k| {
+            let mut n = Vec::new();
+            numbers(&k["s"], &mut n);
+            n
+        })
+        .collect();
+    let mut keep = vec![true; keys.len()];
+    let mut start = 0;
+    while start < keys.len() {
+        let mut stop = start;
+        while stop + 1 < keys.len() && !hold(&keys[stop]) {
+            stop += 1;
+        }
+        let same = values[start..=stop].iter().all(|v| v.len() == values[start].len());
+        if stop > start + 1 && same && times[stop] > times[start] {
+            keep[start + 1..stop].fill(false);
+            simplify(&times, &values, start, stop, error, &mut keep);
+        }
+        start = stop + 1;
+    }
+    keys.into_iter().zip(keep).filter(|(_, k)| *k).map(|(k, _)| k).collect()
 }
 
 /// An animated property from `(frame, value)` samples (recorded frames): equal neighbours
@@ -570,12 +680,15 @@ fn key_time(t: f64) -> Json {
 /// neighbouring frames, less than half an output frame after the keyframe before it, is left
 /// out (a compressed part of a move has many samples in each output frame): its two segments
 /// are joined, so the one segment in their place still changes only the path or only the
-/// transform (#340). A keyframe on a whole frame stays (the last sample of each part).
+/// transform (#340). A keyframe on a whole frame stays (the last sample of each part). Then
+/// [`prune`] leaves out the linear keyframes that lie within `error` of the line between their
+/// neighbours (`error` is in the unit of the property).
 fn animated(
     samples: Vec<(usize, Json)>,
     wrap: bool,
     joins: &dyn Fn(usize) -> bool,
     timing: &Timing,
+    error: f64,
 ) -> Json {
     let mut kept: Vec<(usize, Json)> = Vec::new();
     for s in samples {
@@ -607,7 +720,7 @@ fn animated(
     }
     let value = |v: &Json| if wrap || v.is_number() { json!([v]) } else { v.clone() };
     let time = |f: usize| timing.times[f];
-    let mut out = Vec::new();
+    let mut out: Vec<Json> = Vec::new();
     let mut last = f64::NEG_INFINITY;
     for (i, &(f, hold, v)) in keys.iter().enumerate() {
         let t = time(f);
@@ -629,6 +742,9 @@ fn animated(
             out.push(json!({"t": key_time(t), "s": value(v), "o": {"x": 0.0, "y": 0.0}, "i": {"x": 1.0, "y": 1.0}}));
         }
         last = t;
+    }
+    if timing.prune {
+        out = prune(out, error);
     }
     json!({"a": 1, "k": out})
 }
@@ -684,7 +800,7 @@ fn fit(a: &[Bez], b: &[Bez]) -> Option<[f64; 4]> {
 
 /// The layer of `span`, shown from output frame `start` to `stop`; `times` gives the output
 /// time of each recorded frame.
-fn layer(index: usize, span: &Span, start: usize, stop: usize, times: &[f64]) -> Json {
+fn layer(index: usize, span: &Span, start: usize, stop: usize, times: &[f64], prune: bool) -> Json {
     // Split each look into a base path and a transform of it.
     let mut base: Option<Rc<Look>> = None;
     let mut paths: Vec<(usize, Vec<Bez>)> = Vec::new();
@@ -723,6 +839,7 @@ fn layer(index: usize, span: &Span, start: usize, stop: usize, times: &[f64]) ->
     let timing = Timing {
         times,
         before: span.changes.iter().filter_map(|c| Some((c.frame, c.before?))).collect(),
+        prune,
     };
     let count = paths.iter().map(|p| p.1.len()).max().unwrap_or(0);
     let mut items: Vec<Json> = Vec::new();
@@ -733,16 +850,18 @@ fn layer(index: usize, span: &Span, start: usize, stop: usize, times: &[f64]) ->
             .collect();
         let uniform = uniform_paths(raw.iter().map(|r| r.1.clone()).collect());
         let samples = raw.iter().zip(&uniform).map(|((f, _), u)| (*f, bez(u))).collect();
-        items.push(json!({"ty": "sh", "ks": animated(samples, true, &joins, &timing)}));
+        items
+            .push(json!({"ty": "sh", "ks": animated(samples, true, &joins, &timing, POINT_ERROR)}));
     }
     let any_stroke = styles.iter().any(|s| s.2[3] > 0.0);
     let any_fill = styles.iter().any(|s| s.1[3] > 0.0);
-    let track = |get: &dyn Fn(&[f64; 4], &[f64; 5]) -> Json| {
+    let track = |get: &dyn Fn(&[f64; 4], &[f64; 5]) -> Json, error: f64| {
         animated(
             styles.iter().map(|(f, fill, st)| (*f, get(fill, st))).collect(),
             false,
             &joins,
             &timing,
+            error,
         )
     };
     // Lottie draws earlier items on top: stroke above fill, as the engine draws. The miter
@@ -750,17 +869,17 @@ fn layer(index: usize, span: &Span, start: usize, stop: usize, times: &[f64]) ->
     if any_stroke {
         items.push(json!({
             "ty": "st",
-            "c": track(&|_, s| json!([r4(s[0]), r4(s[1]), r4(s[2]), 1.0])),
-            "o": track(&|_, s| json!(r2(s[3] * 100.0))),
-            "w": track(&|_, s| json!(r2(s[4]))),
+            "c": track(&|_, s| json!([r4(s[0]), r4(s[1]), r4(s[2]), 1.0]), COLOR_ERROR),
+            "o": track(&|_, s| json!(r2(s[3] * 100.0)), OPACITY_ERROR),
+            "w": track(&|_, s| json!(r2(s[4])), POINT_ERROR),
             "lc": span.changes[0].look.ends[0], "lj": span.changes[0].look.ends[1], "ml": 10,
         }));
     }
     if any_fill {
         items.push(json!({
             "ty": "fl",
-            "c": track(&|f, _| json!([r4(f[0]), r4(f[1]), r4(f[2]), 1.0])),
-            "o": track(&|f, _| json!(r2(f[3] * 100.0))),
+            "c": track(&|f, _| json!([r4(f[0]), r4(f[1]), r4(f[2]), 1.0]), COLOR_ERROR),
+            "o": track(&|f, _| json!(r2(f[3] * 100.0)), OPACITY_ERROR),
             "r": 1,
         }));
     }
@@ -770,12 +889,14 @@ fn layer(index: usize, span: &Span, start: usize, stop: usize, times: &[f64]) ->
         false,
         &joins,
         &timing,
+        POINT_ERROR,
     );
     let scale = animated(
         moves.iter().map(|(f, m)| (*f, json!([r4(m[0] * 100.0), r4(m[1] * 100.0)]))).collect(),
         false,
         &joins,
         &timing,
+        SCALE_ERROR,
     );
     json!({
         "ty": 4, "nm": format!("leaf {index}"), "ind": index, "ip": start, "op": stop,
@@ -976,7 +1097,7 @@ mod tests {
     fn a_compressed_part_keeps_its_keyframes_between_whole_frames() {
         let none = HashSet::new();
         let rect = rectangle(2.0, 1.0).set_fill(Color::hex("#FF0000"), 1.0);
-        let mut r = Recording::default();
+        let mut r = Recording::new(false);
         r.record(std::slice::from_ref(&rect), Some(0), &none);
         r.record(std::slice::from_ref(&rect), Some(1), &none);
         for _ in 0..20 {
@@ -1006,6 +1127,112 @@ mod tests {
             let inside = t.iter().filter(|&&t| t > f64::from(frame) && t <= f64::from(frame + 1));
             assert!(inside.count() <= 2, "frame {frame}: {t:?}");
         }
+    }
+
+    fn key(t: f64, x: f64, hold: bool) -> Json {
+        if hold {
+            json!({"t": t, "s": [x], "h": 1})
+        } else {
+            json!({"t": t, "s": [x], "o": {"x": 0.0, "y": 0.0}, "i": {"x": 1.0, "y": 1.0}})
+        }
+    }
+
+    fn times_of(keys: &[Json]) -> Vec<f64> {
+        keys.iter().map(|k| k["t"].as_f64().unwrap()).collect()
+    }
+
+    #[test]
+    fn prune_leaves_out_the_keyframes_on_the_line() {
+        let keys: Vec<Json> =
+            (0..10).map(|k| key(f64::from(k), f64::from(k) * 3.0, k == 9)).collect();
+        let out = prune(keys, 0.01);
+        assert_eq!(times_of(&out), [0.0, 9.0]);
+        assert_eq!(out[1]["h"], 1);
+    }
+
+    #[test]
+    fn prune_follows_the_time_of_the_keyframes_not_their_count() {
+        // Even steps in value at uneven times are not a line.
+        let times = [0.0, 1.0, 2.0, 6.0, 7.0];
+        let keys: Vec<Json> =
+            times.iter().enumerate().map(|(k, &t)| key(t, k as f64, k == 4)).collect();
+        // The keyframe at 1 is on the line of its neighbours at 0 and 2, but not of the end.
+        assert_eq!(times_of(&prune(keys, 0.01)), [0.0, 2.0, 6.0, 7.0]);
+    }
+
+    #[test]
+    fn prune_keeps_a_curve_and_its_corner() {
+        let xs = [0.0, 1.0, 4.0, 9.0, 16.0, 17.0, 18.0, 19.0, 20.0];
+        let keys: Vec<Json> =
+            xs.iter().enumerate().map(|(k, &x)| key(k as f64, x, k == 8)).collect();
+        let out = prune(keys, 0.01);
+        // The squares are a curve (no keyframe is on the line of its neighbours) and the
+        // corner at 16 stays. The straight stretch after it goes.
+        assert_eq!(times_of(&out), [0.0, 1.0, 2.0, 3.0, 4.0, 8.0]);
+    }
+
+    #[test]
+    fn prune_keeps_every_hold_and_the_keyframe_after_it() {
+        let keys = vec![
+            key(0.0, 0.0, false),
+            key(1.0, 1.0, false),
+            key(2.0, 2.0, true),
+            key(3.0, 2.0, false),
+            key(4.0, 2.0, false),
+            key(5.0, 2.0, true),
+            key(6.0, 7.0, true),
+        ];
+        let out = prune(keys, 0.01);
+        assert_eq!(times_of(&out), [0.0, 2.0, 3.0, 5.0, 6.0]);
+    }
+
+    #[test]
+    fn prune_does_not_add_the_error_of_each_drop() {
+        // A slow ramp: each keyframe is 0.004 from the line of its neighbours, but the
+        // keyframes of a long stretch drift 0.04 from the line of the ends.
+        let keys: Vec<Json> =
+            (0..21).map(|k| key(f64::from(k), f64::from(k * k) * 0.0002, k == 20)).collect();
+        let before = keys.clone();
+        let out = prune(keys.clone(), 0.01);
+        assert!(out.len() > 2);
+        let at = |keys: &[Json], t: f64| {
+            let k = keys.iter().rposition(|k| k["t"].as_f64().unwrap() <= t).unwrap();
+            let next = (k + 1).min(keys.len() - 1);
+            let (t0, t1) = (keys[k]["t"].as_f64().unwrap(), keys[next]["t"].as_f64().unwrap());
+            let (x0, x1) =
+                (keys[k]["s"][0].as_f64().unwrap(), keys[next]["s"][0].as_f64().unwrap());
+            if t1 > t0 { x0 + (x1 - x0) * (t - t0) / (t1 - t0) } else { x0 }
+        };
+        for k in &before {
+            let t = k["t"].as_f64().unwrap();
+            assert!((at(&out, t) - at(&before, t)).abs() <= 0.01 + 1e-9, "t={t}");
+        }
+    }
+
+    #[test]
+    fn a_pruned_move_has_a_few_keyframes_and_the_full_one_has_each() {
+        let none = HashSet::new();
+        let rect = rectangle(2.0, 1.0).set_fill(Color::hex("#FF0000"), 1.0);
+        let make = |prune: bool| {
+            let mut r = Recording::new(prune);
+            r.record(std::slice::from_ref(&rect), Some(0), &none);
+            for _ in 0..20 {
+                rect.shift([0.1, 0.0]);
+                r.record(std::slice::from_ref(&rect), None, &none);
+            }
+            let times: Vec<f64> = (0..20).map(|k| f64::from(k + 1) * 5.0 / 20.0).collect();
+            r.retime(&times);
+            r.record(std::slice::from_ref(&rect), Some(6), &none);
+            r.lottie("t", [0.0, 0.0, 0.0])
+        };
+        let (full, pruned) = (make(false), make(true));
+        let count = |doc: &Json| doc["layers"][0]["ks"]["p"]["k"].as_array().unwrap().len();
+        assert!(count(&full) >= 10, "{}", count(&full));
+        assert!(count(&pruned) <= 3, "{}", count(&pruned));
+        let end = |doc: &Json| {
+            doc["layers"][0]["ks"]["p"]["k"].as_array().unwrap().last().unwrap().clone()
+        };
+        assert_eq!(end(&full), end(&pruned));
     }
 
     /// #340 on a compressed tape: the growth and the morph of
