@@ -45,7 +45,13 @@ function recordSpeech(): void {
         if (!/\/assets\/aula-voice-worker-[^/]*\.js$/.test(String(args[0]))) return worker;
         const post = worker.postMessage.bind(worker);
         Object.defineProperty(worker, "postMessage", {
-          value: ({ port: build }: { port: MessagePort }) => {
+          value: (message: { port?: MessagePort; weights?: ArrayBuffer }, transfer: Transferable[] = []) => {
+            const build = message.port;
+            // The page's second message is the weight file: it goes to the worker as it is.
+            if (!build) {
+              post(message, transfer);
+              return;
+            }
             const relay = new MessageChannel();
             build.addEventListener("message", (event: MessageEvent<{ kind: string; words: string[] }>) => {
               if (event.data.kind === "speak") window.spokenTexts.push(event.data.words.join(" "));

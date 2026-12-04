@@ -8,10 +8,12 @@
 const ENGINE_PHASES = ["esbuild", "engine", "project", "done"] as const;
 export type EnginePhase = (typeof ENGINE_PHASES)[number];
 
-/** The stages of the voice row, in order. `waiting`: the narrator worker starts after the engine
- * and the projects are loaded; `download`: the weight file arrives; `start`: the model and its
- * first clock and speech run. */
-const VOICE_PHASES = ["waiting", "download", "start", "done"] as const;
+/** The stages of the voice row, in order. `waiting`: the page's script has not started the load;
+ * `download`: the weight file arrives (the page's download starts in the HTML, in parallel with
+ * the engine); `downloaded`: it is here, and the narrator worker, which starts after the engine
+ * and the projects are loaded, has not taken it yet; `start`: the model and its first clock and
+ * speech run. */
+const VOICE_PHASES = ["waiting", "download", "downloaded", "start", "done"] as const;
 export type VoicePhase = (typeof VOICE_PHASES)[number];
 
 export interface SplashState {
@@ -51,7 +53,8 @@ export function megabytes(bytes: number): string {
 }
 
 const voiceDetail = (state: SplashState): string => {
-  if (state.voice === "waiting") return "Waiting for the engine";
+  if (state.voice === "waiting") return "Waiting";
+  if (state.voice === "downloaded") return "Downloaded";
   if (state.voice === "start") return "Starting…";
   if (state.voice === "done") return "Ready";
   if (state.total === null)
@@ -117,7 +120,7 @@ const ENGINE_SHARE: Record<EnginePhase, number> = { esbuild: 0, engine: 0.3, pro
 /** The bar's fill, from 0 to 1. */
 export function progress(state: SplashState): number {
   const download = state.total === null || state.total <= 0 ? 0 : Math.min(state.received / state.total, 1);
-  const voice = { waiting: 0, download: 0.9 * download, start: 0.95, done: 1 }[state.voice];
+  const voice = { waiting: 0, download: 0.9 * download, downloaded: 0.9, start: 0.95, done: 1 }[state.voice];
   const sum =
     WEIGHTS.app * (state.app ? 1 : 0) +
     WEIGHTS.engine * ENGINE_SHARE[state.engine] +

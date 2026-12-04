@@ -36,9 +36,12 @@ export interface Services {
   build(): BuildWorker;
   /** Resolves in a later task: the page draws and plays between two parts of a long work. */
   pause(): Promise<void>;
-  /** Starts the narrator worker: the port to give to the build worker. `progress` gets each report
-   * of the worker's load. */
-  narrator(progress: (report: NarratorProgress) => void): MessagePort;
+  /** The download of aula-voice's weight file, which the page's HTML started before this script
+   * ran. `progress` gets the bytes that arrived and the length (null when unknown). */
+  weights(progress: (received: number, total: number | null) => void): Promise<Uint8Array<ArrayBuffer>>;
+  /** Starts the narrator worker with the downloaded `weights`: the port to give to the build
+   * worker. `progress` gets each report of the worker's load. */
+  narrator(weights: Promise<Uint8Array<ArrayBuffer>>, progress: (report: NarratorProgress) => void): MessagePort;
   /** Calls `crash` with each error that went up to the page (its `error` and
    * `unhandledrejection` events): its message and its place. */
   onError(crash: (crash: Crash) => void): void;
@@ -53,6 +56,15 @@ export function runApp(services: Services, files: FilesModule): void {
   const splash = new Splash(document);
   document.body.insertAdjacentHTML("afterbegin", MARKUP);
   splash.start();
+  // The weight file has been downloading since the first byte of the HTML, in parallel with this
+  // script, esbuild and the engine. The narrator worker, which starts after the engine, takes it.
+  splash.voice("download");
+  const weights = services
+    .weights((received, total) => splash.voice("download", received, total))
+    .then((bytes) => {
+      splash.voice("downloaded", bytes.length, bytes.length);
+      return bytes;
+    });
   /** The zip that the viewer opened last, in place of the module's files. */
   let opened: FilesLike | null = null;
   /** The count of the changes of the set of files: a folder or a zip opens. */
@@ -67,11 +79,9 @@ export function runApp(services: Services, files: FilesModule): void {
     () => {
       if (crashed || narrated) return;
       narrated = true;
-      splash.voice("download");
       built.narrate(
-        services.narrator((report) => {
-          if (report.kind === "download") splash.voice("download", report.received, report.total);
-          else splash.voice(report.kind === "ready" ? "done" : "start");
+        services.narrator(weights, (report) => {
+          splash.voice(report.kind === "ready" ? "done" : "start");
         }),
       );
     },
