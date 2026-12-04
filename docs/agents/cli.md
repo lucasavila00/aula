@@ -39,6 +39,7 @@ Each command reads the project's modules. A result goes to the path that the com
 - A chapter that does not load is an error finding, with its load error. `check` still checks the other chapters.
 - **Narration waits**: `check` does not time the moves, so it does not find the narration waits. `preview` prints them. Refer to [Chapters](./chapters.md#how-long-a-move-takes).
 - **Clips**: `check` reads the header of the file of each [`embed`](./chapters.md#clips-between-says) (its format, its codec and its length), and reports at the line of the `embed` a file that is missing, outside the project folder, in a format that aula does not play, above 50 MB or with no length. It warns when the `say` above an `embed` does not end a sentence.
+- **Pictures**: `check` reads each file of an [`m.Image`](./api.md#images) and reports at the line of the call a file that is missing, outside the project folder, in a format that aula does not draw, a picture that depends on the viewer (an animated WebP, an EXIF rotation, an SVG with text or a script), above 10 MB or above 36 million pixels.
 - **Open moves**: a ``` show`note``25%` ``` with no move function runs as a hold. It is not a finding. `check` counts the open moves. With chapters, it counts only the open moves of those chapters.
 
 The text rules:

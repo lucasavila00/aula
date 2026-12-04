@@ -19,6 +19,7 @@ import type { Diagnostic, Frame, Location, ChapterText, Narration } from "./text
 import { runUserCode } from "./user-code.ts";
 import { badReadings, lexiconEntries } from "./lexicon.ts";
 import { type MediaInfo, type MediaSource, probeMedia, projectPath } from "./media.ts";
+import { type PlacedPicture, probePicture } from "./picture.ts";
 
 export { importUserModule } from "./user-code.ts";
 export { renderScene } from "./engine.ts";
@@ -266,6 +267,29 @@ function clipOf(host: Host, folder: string, given: string): MediaInfo | string {
   return typeof probed === "string" ? `embed: ${JSON.stringify(given)} ${probed}` : probed;
 }
 
+/** The folder of the chapter file `file`, from the project folder ("" for the project folder). */
+function chapterFolder(project: Pick<ProjectDefinition, "call">, file: string, host: Host): string {
+  const folder = projectFolder(project, host);
+  const name = host.name(file) ?? file;
+  const slash = name.lastIndexOf("/");
+  const dir = slash === -1 ? "." : name.slice(0, slash);
+  if (dir === folder) return "";
+  return dir.startsWith(`${folder}/`) ? dir.slice(folder.length + 1) : "";
+}
+
+/** The file `given` of an `m.Image` (a path from the chapter file, in the folder `from` of the
+ * project): its picture, or why it cannot be drawn. */
+function pictureOf(host: Host, folder: string, from: string, given: string): PlacedPicture | string {
+  const found = projectPath(given, from);
+  if ("problem" in found) return `m.Image: ${JSON.stringify(given)} ${found.problem}`;
+  const source = host.media?.(folder === "." ? found.path : `${folder}/${found.path}`);
+  if (source === undefined) {
+    return `m.Image: no file ${JSON.stringify(given)} in the project folder (the path starts at the chapter file)`;
+  }
+  const probed = probePicture(source);
+  return typeof probed === "string" ? `m.Image: ${JSON.stringify(given)} ${probed}` : { ...probed, path: found.path };
+}
+
 /** The slot of chapter `index` (from 1) of `project`. */
 function slotOf(
   project: Pick<ProjectDefinition, "chapters" | "lexicon" | "call">,
@@ -282,6 +306,7 @@ function slotOf(
     frames: (e) => host.frames(e),
     lexicon: lexiconEntries(project.lexicon),
     clip: (given) => clipOf(host, projectFolder(project, host), given),
+    picture: (given) => pictureOf(host, projectFolder(project, host), chapterFolder(project, source, host), given),
   };
 }
 

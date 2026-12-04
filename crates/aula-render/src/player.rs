@@ -13,6 +13,8 @@ use vello_cpu::kurbo::{self, Affine, BezPath, PathEl, Point, QuadBez, Shape, Str
 use vello_cpu::peniko::{BlendMode, Brush, Fill};
 use vello_cpu::{Pixmap, RenderContext, Resources};
 
+use crate::picture::Pictures;
+
 /// How far a chord may leave its curve, in pixels: Cairo's default tolerance, which Manim's
 /// camera keeps.
 const CHORD: f64 = 0.1;
@@ -21,7 +23,7 @@ const CHORD: f64 = 0.1;
 const ARC: f64 = 0.025;
 
 /// Draws velato's output into a vello_cpu context.
-struct Sink<'a>(&'a mut RenderContext);
+struct Sink<'a>(&'a mut RenderContext, &'a mut Pictures);
 
 /// Pixels per unit of `transform`.
 fn scale(transform: Affine) -> f64 {
@@ -171,7 +173,9 @@ impl RenderSink for Sink<'_> {
         self.0.fill_path(&path);
     }
 
-    fn draw_image(&mut self, _: &velato::model::ImageAsset, _: Affine, _: f64) {}
+    fn draw_image(&mut self, asset: &velato::model::ImageAsset, transform: Affine, alpha: f64) {
+        self.1.draw(self.0, asset, transform, alpha);
+    }
 }
 
 /// A parsed Lottie file, ready to render frames.
@@ -179,6 +183,7 @@ pub struct Player {
     composition: Composition,
     renderer: Renderer,
     resources: Resources,
+    pictures: Pictures,
     context: RenderContext,
     pixmap: Pixmap,
     /// The context and the pixels of [`Player::rgba`], made for its first size.
@@ -189,11 +194,13 @@ impl Player {
     /// Parses Lottie JSON.
     pub(crate) fn parse(json: &[u8]) -> Result<Player, String> {
         let composition = Composition::from_slice(json).map_err(|e| e.to_string())?;
+        let pictures = Pictures::load(&composition.images)?;
         let (w, h) = (composition.width as u16, composition.height as u16);
         Ok(Player {
             composition,
             renderer: Renderer::new(),
             resources: Resources::new(),
+            pictures,
             context: RenderContext::new(w, h),
             pixmap: Pixmap::new(w, h),
             sized: None,
@@ -218,6 +225,7 @@ impl Player {
             &self.composition,
             &mut self.renderer,
             &mut self.resources,
+            &mut self.pictures,
             frame,
             Affine::IDENTITY,
             target,
@@ -238,6 +246,7 @@ impl Player {
             &self.composition,
             &mut self.renderer,
             &mut self.resources,
+            &mut self.pictures,
             frame,
             Affine::scale(scale),
             target,
@@ -256,12 +265,13 @@ fn draw<'a>(
     composition: &Composition,
     renderer: &mut Renderer,
     resources: &mut Resources,
+    pictures: &mut Pictures,
     frame: f64,
     transform: Affine,
     (context, pixmap): (&mut RenderContext, &'a mut Pixmap),
 ) -> &'a [u8] {
     context.reset();
-    let mut sink = Sink(context);
+    let mut sink = Sink(context, pictures);
     renderer.append(composition, frame, transform, 1.0, &mut sink);
     context.flush();
     context.render(&mut *pixmap, resources);
