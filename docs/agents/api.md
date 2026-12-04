@@ -223,7 +223,7 @@ Rules:
 - Each viewer shows one still, so aula refuses a file whose picture depends on the viewer, with the fix in the message: an animated WebP, a JPEG with an EXIF orientation (turn it upright and save it again), a CMYK or 12-bit JPEG, and an SVG with a script, an animation, a `<foreignObject>`, text, an `<image>`, or a reference to another file (turn the text into paths). An animated PNG loses its animation chunks and shows its first image.
 - The picture is embedded in the Lottie file of the chapter, so `aula web`, the Pages site, `preview` and `export` show the same file. `aula bundle` and `aula site` carry it with the project folder, as they carry the files of an [`embed`](./chapters.md#clips-between-says).
 - The preview and the export scale the picture with a bilinear filter (a box filter first, when it shrinks to less than half), and draw an SVG file at the size it shows, with resvg. The browser draws it with its own scaler, so the edges of two renderings can differ by a pixel; the same renderer gives the same pixels on each run.
-- A picture is made when the chapter runs, so `aula web` reads its file in an extra pass that runs the moves with no clock (`LocalProject.walk`) before it draws.
+- A picture is made when the chapter runs, so `aula web` reads its file in an extra pass over the chapter that runs the moves with no clock (`LocalProject.walk`), just before it draws the chapter.
 
 ## Arrows, arcs and curves
 
