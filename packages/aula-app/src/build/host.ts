@@ -74,7 +74,8 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     },
     bytes: async (path: string): Promise<Uint8Array | null> => {
       const answer = await ask({ kind: "bytes", path });
-      if (answer.kind !== "bytes") throw new Error(`the page answered ${answer.kind} to a read of the bytes of ${path}`);
+      if (answer.kind !== "bytes")
+        throw new Error(`the page answered ${answer.kind} to a read of the bytes of ${path}`);
       return answer.bytes;
     },
     list: async (folder: string): Promise<string[]> => {
@@ -96,7 +97,13 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       if (found === undefined) wanted.add(path);
       return found ? { size: found.length, read: () => found } : undefined;
     };
-    const loaded = await loadProjects(workspace, workspaceHost(frames, media), env.modules, await env.esbuild(), env.player);
+    const loaded = await loadProjects(
+      workspace,
+      workspaceHost(frames, media),
+      env.modules,
+      await env.esbuild(),
+      env.player,
+    );
     if (loaded._tag === "Left") return loaded;
     // Each pass reads the scripts: the paths that the `embed` rows asked for are read, and the
     // next pass finds them. A path that was read is not asked for again.

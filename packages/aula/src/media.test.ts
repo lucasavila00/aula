@@ -30,12 +30,22 @@ function wav(samples: number, format = 1): Uint8Array {
 describe("probeMedia", () => {
   test("reads the kind, the format and the length of each file the example plays", () => {
     const seen = Object.fromEntries(
-      ["clips/demo.mp4", "clips/demo.webm", "samples/tone.wav", "samples/tone.mp3", "samples/tone.png", "samples/tone.jpg"].map(
-        (name) => {
-          const info = probe(file(name));
-          return [name, typeof info === "string" ? info : { ...info, ...("seconds" in info ? { seconds: Number(info.seconds.toFixed(2)) } : {}) }];
-        },
-      ),
+      [
+        "clips/demo.mp4",
+        "clips/demo.webm",
+        "samples/tone.wav",
+        "samples/tone.mp3",
+        "samples/tone.png",
+        "samples/tone.jpg",
+      ].map((name) => {
+        const info = probe(file(name));
+        return [
+          name,
+          typeof info === "string"
+            ? info
+            : { ...info, ...("seconds" in info ? { seconds: Number(info.seconds.toFixed(2)) } : {}) },
+        ];
+      }),
     );
     expect(seen["clips/demo.mp4"]).toMatchObject({ kind: "video", format: "mp4" });
     expect(seen["clips/demo.webm"]).toMatchObject({ kind: "video", format: "webm" });
@@ -88,6 +98,12 @@ describe("probeMedia", () => {
   });
 });
 
+/** The problem of the path `given`, or "" when it is a path. */
+const problem = (given: string): string => {
+  const found = projectPath(given);
+  return "problem" in found ? found.problem : "";
+};
+
 describe("projectPath", () => {
   test("takes a path from the project folder and cleans it", () => {
     expect(projectPath("clips/demo.mp4")).toEqual({ path: "clips/demo.mp4" });
@@ -95,7 +111,6 @@ describe("projectPath", () => {
   });
 
   test("refuses a URL, an absolute path, a path outside the folder and an empty path", () => {
-    const problem = (given: string): string => ("problem" in projectPath(given) ? (projectPath(given) as { problem: string }).problem : "");
     expect(problem("https://example.com/a.mp4")).toContain("is a URL");
     expect(problem("/etc/a.mp4")).toContain("not a path from the project folder");
     expect(problem("..\\a.mp4")).toContain("not a path from the project folder");

@@ -154,7 +154,16 @@ function localProject(
       const run = Engine.renderChapter(definition, index, { host, narration });
       if (!run.ok || run.value === undefined) return { _tag: "Left", left: run.diagnostics };
       const { lottie, waits, embeds, diagnostics } = run.value;
-      return { _tag: "Right", right: { lottie, waits, embeds, background: (definition.theme ?? Engine.m.theme).background, warnings: diagnostics } };
+      return {
+        _tag: "Right",
+        right: {
+          lottie,
+          waits,
+          embeds,
+          background: (definition.theme ?? Engine.m.theme).background,
+          warnings: diagnostics,
+        },
+      };
     },
   };
 }

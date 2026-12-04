@@ -125,11 +125,11 @@ export async function assemble(
   const join = ["-f", "concat", "-safe", "0", "-i", concat, "-i", options.audio];
   const placed = options.placed ?? [];
   const mapped =
-    placed.length === 0
-      ? ["-map", "0:v:0", "-map", "1:a:0"]
-      : overlayArgs(placed, options.background ?? "black");
+    placed.length === 0 ? ["-map", "0:v:0", "-map", "1:a:0"] : overlayArgs(placed, options.background ?? "black");
   const video =
-    placed.length === 0 ? ["-c:v", "copy"] : ["-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p"];
+    placed.length === 0
+      ? ["-c:v", "copy"]
+      : ["-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p"];
   const codecs = [...video, "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart"];
   await ffmpeg(capabilities, [...join, ...mapped, ...codecs, options.out]);
   const length = await duration(capabilities, options.out);

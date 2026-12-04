@@ -41,6 +41,13 @@ const host: Host = {
   },
 };
 
+/** The rows of a say and an embed of the file `given`. */
+const clipRows = (given: string, options?: { image: string }) => () => [
+  paragraph(),
+  say`A clip plays.`,
+  embed`a clip`(given, options),
+];
+
 /** Reads a one-chapter project with these rows: its diagnostics as `severity line: message`. */
 function diagnostics(rows: () => Row[]): string[] {
   const chapter = defineChapter({ heading: "Rows", metaphor: "a sheet", rows });
@@ -62,39 +69,34 @@ test("a clip after a say is read with its length, and a sound with a picture or 
 });
 
 test("a file that is not in the project folder, or that is not a clip, is an error at the embed line", () => {
-  const rows = (given: string, options?: { image: string }) => () => [
-    paragraph(),
-    say`A clip plays.`,
-    embed`a clip`(given, options),
-  ];
-  expect(diagnostics(rows("clips/missing.mp4"))).toMatchInlineSnapshot(`
+  expect(diagnostics(clipRows("clips/missing.mp4"))).toMatchInlineSnapshot(`
     [
-      "error 68: embed: no file "clips/missing.mp4" in the project folder",
+      "error 48: embed: no file "clips/missing.mp4" in the project folder",
     ]
   `);
-  expect(diagnostics(rows("../outside.mp4"))).toMatchInlineSnapshot(`
+  expect(diagnostics(clipRows("../outside.mp4"))).toMatchInlineSnapshot(`
     [
-      "error 68: embed: "../outside.mp4" is outside the project folder ("../outside.mp4")",
+      "error 48: embed: "../outside.mp4" is outside the project folder ("../outside.mp4")",
     ]
   `);
-  expect(diagnostics(rows("https://example.com/a.mp4"))).toMatchInlineSnapshot(`
+  expect(diagnostics(clipRows("https://example.com/a.mp4"))).toMatchInlineSnapshot(`
     [
-      "error 68: embed: "https://example.com/a.mp4" is a URL ("https://example.com/a.mp4"): aula plays files of the project folder",
+      "error 48: embed: "https://example.com/a.mp4" is a URL ("https://example.com/a.mp4"): aula plays files of the project folder",
     ]
   `);
-  expect(diagnostics(rows("notes.txt"))).toMatchInlineSnapshot(`
+  expect(diagnostics(clipRows("notes.txt"))).toMatchInlineSnapshot(`
     [
-      "error 68: embed: "notes.txt" has an unknown format: aula plays MP4 (H.264, AAC) or WebM (VP8 or VP9, Opus or Vorbis) video; WAV (PCM) or MP3 sound; PNG or JPEG picture",
+      "error 48: embed: "notes.txt" has an unknown format: aula plays MP4 (H.264, AAC) or WebM (VP8 or VP9, Opus or Vorbis) video; WAV (PCM) or MP3 sound; PNG or JPEG picture",
     ]
   `);
-  expect(diagnostics(rows("clips/demo.mp4", { image: "samples/tone.png" }))).toMatchInlineSnapshot(`
+  expect(diagnostics(clipRows("clips/demo.mp4", { image: "samples/tone.png" }))).toMatchInlineSnapshot(`
     [
-      "error 68: embed: "clips/demo.mp4" is a video, which has its own picture: leave out { image }",
+      "error 48: embed: "clips/demo.mp4" is a video, which has its own picture: leave out { image }",
     ]
   `);
-  expect(diagnostics(rows("samples/tone.png"))).toMatchInlineSnapshot(`
+  expect(diagnostics(clipRows("samples/tone.png"))).toMatchInlineSnapshot(`
     [
-      "error 68: embed: "samples/tone.png" is a picture, and a picture goes with a sound: embed\`note\`("sound.wav", { image: "samples/tone.png" })",
+      "error 48: embed: "samples/tone.png" is a picture, and a picture goes with a sound: embed\`note\`("sound.wav", { image: "samples/tone.png" })",
     ]
   `);
 });
@@ -102,7 +104,7 @@ test("a file that is not in the project folder, or that is not a clip, is an err
 test("an embed with no say before it, or a second embed after one say, is an error", () => {
   expect(diagnostics(() => [paragraph(), embed`a clip`("clips/demo.mp4"), say`Late.`])).toMatchInlineSnapshot(`
     [
-      "error 79: embed: called before the first say of its paragraph",
+      "error 105: embed: called before the first say of its paragraph",
     ]
   `);
   expect(
@@ -114,7 +116,7 @@ test("an embed with no say before it, or a second embed after one say, is an err
     ]),
   ).toMatchInlineSnapshot(`
     [
-      "error 85: embed: the say above already has an embed",
+      "error 115: embed: the say above already has an embed",
     ]
   `);
   expect(
@@ -126,7 +128,7 @@ test("an embed with no say before it, or a second embed after one say, is an err
     ]),
   ).toMatchInlineSnapshot(`
     [
-      "error 93: show: the say above has an embed",
+      "error 127: show: the say above has an embed",
     ]
   `);
 });

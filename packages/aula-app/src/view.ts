@@ -145,7 +145,9 @@ export class Page implements View {
   private url(path: string): Promise<string | null> {
     let found = this.urls.get(path);
     if (!found) {
-      found = this.bytes(path).then((bytes) => (bytes ? URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: mime(path) })) : null));
+      found = this.bytes(path).then((bytes) =>
+        bytes ? URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: mime(path) })) : null,
+      );
       this.urls.set(path, found);
     }
     return found;
@@ -194,7 +196,8 @@ export class Page implements View {
     if (clip.playing) {
       if (media.paused || drift > DRIFT) media.currentTime = clip.offset;
       // The browser can refuse a play (no click yet) or cut it short (a pause while it loads): the
-      // next frame asks again.
+      // next frame asks again, so the page does not fail on it.
+      // oxlint-disable-next-line aula/no-catch, aula/no-swallow -- the play that a browser refuses or interrupts is asked again on the next animation frame
       if (media.paused) void media.play().catch(() => undefined);
     } else {
       if (!media.paused) media.pause();

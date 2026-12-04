@@ -94,7 +94,11 @@ function setup() {
         samples: cue.spoken ? own : undefined,
       };
     });
-    const chapter: BuiltChapter = { animation, rate: 10, length: Math.round(10 * part.length), cues,
+    const chapter: BuiltChapter = {
+      animation,
+      rate: 10,
+      length: Math.round(10 * part.length),
+      cues,
       embeds: (part.clips ?? []).map(({ at, seconds, path }) => ({
         path,
         kind: "video" as const,

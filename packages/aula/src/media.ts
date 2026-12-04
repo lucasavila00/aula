@@ -218,7 +218,8 @@ function aacObjectType(bytes: Uint8Array, entry: Box): number | undefined {
 function probeMp4(bytes: Uint8Array): MediaInfo | string {
   const data = view(bytes);
   const moov = boxes(bytes, 0, bytes.length).find((b) => b.type === "moov");
-  if (moov === undefined) return "has an MP4 header with no movie box (moov): it may be cut, or not ready for streaming";
+  if (moov === undefined)
+    return "has an MP4 header with no movie box (moov): it may be cut, or not ready for streaming";
   const mvhd = childOf(bytes, moov, "mvhd");
   let seconds = 0;
   if (mvhd !== undefined) {
@@ -234,7 +235,9 @@ function probeMp4(bytes: Uint8Array): MediaInfo | string {
       const mehd = childOf(bytes, childOf(bytes, moov, "mvex"), "mehd");
       if (mehd !== undefined && scaleOf(data, mvhd) > 0) {
         const wide = (bytes[mehd.start] ?? 0) === 1;
-        const fragment = wide ? Number(data.getBigUint64(mehd.start + 4, false)) : data.getUint32(mehd.start + 4, false);
+        const fragment = wide
+          ? Number(data.getBigUint64(mehd.start + 4, false))
+          : data.getUint32(mehd.start + 4, false);
         seconds = fragment / scaleOf(data, mvhd);
       }
     }

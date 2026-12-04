@@ -65,7 +65,7 @@ export function stillsOf(
     const clip = { path: played.path, image: played.image, kind: played.kind, length };
     return [{ name, cue, place: embed.place ?? null, note, frame, embed: clip }];
   });
-  return [...ofMoves, ...ofEmbeds].sort((a, b) => a.frame - b.frame);
+  return [...ofMoves, ...ofEmbeds].toSorted((a, b) => a.frame - b.frame);
 }
 
 /** The Lottie frames `[from, to)` of paragraph `cue` (1 is the first) of a chapter: from its

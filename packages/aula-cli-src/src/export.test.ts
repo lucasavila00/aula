@@ -115,6 +115,8 @@ test.skipIf(!media && process.env["CI"] === undefined)(
   },
 );
 
+const near = (a: number | undefined, b: number): boolean => Math.abs((a ?? 999) - b) <= 12;
+
 /** The seconds (every quarter) where the centre pixel of the frame of `file` is the green of the
  * pictures of `examples/embed-clip` (RGB 45, 106, 79, within the rounding of the encoder). */
 async function greenSeconds(
@@ -122,10 +124,20 @@ async function greenSeconds(
   file: string,
 ): Promise<number[]> {
   const pixels = `${file}.rgb`;
-  const args = ["-v", "error", "-i", file, "-vf", "fps=4,format=rgb24,crop=1:1:640:360", "-f", "rawvideo", "-pix_fmt", "rgb24"];
+  const args = [
+    "-v",
+    "error",
+    "-i",
+    file,
+    "-vf",
+    "fps=4,format=rgb24,crop=1:1:640:360",
+    "-f",
+    "rawvideo",
+    "-pix_fmt",
+    "rgb24",
+  ];
   await ffmpeg(capabilities, [...args.slice(2), pixels]);
   const bytes = await capabilities.fs.readFile(pixels);
-  const near = (a: number | undefined, b: number): boolean => Math.abs((a ?? 999) - b) <= 12;
   const seconds: number[] = [];
   for (let at = 0; at * 3 < bytes.length; at++) {
     if (near(bytes[at * 3], 45) && near(bytes[at * 3 + 1], 106) && near(bytes[at * 3 + 2], 79)) seconds.push(at / 4);
@@ -164,7 +176,13 @@ test.skipIf(!media && process.env["CI"] === undefined)(
     const [video, narration] = (line?.match(/[0-9.]+/g) ?? []).map(Number);
     expect(Math.abs((video ?? 0) - (narration ?? 1))).toBeLessThanOrEqual(1 / 30);
     const probe = await run(capabilities, "ffprobe", [
-      ...["-v", "error", "-of", "json", "-show_entries", "stream=codec_type,codec_name,width,height,sample_rate,channels", file],
+      "-v",
+      "error",
+      "-of",
+      "json",
+      "-show_entries",
+      "stream=codec_type,codec_name,width,height,sample_rate,channels",
+      file,
     ]);
     expect(JSON.parse(probe.stdout)).toMatchObject({
       streams: [

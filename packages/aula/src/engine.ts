@@ -3830,15 +3830,18 @@ export function embed(strings: TemplateStringsArray): (path: string, options?: E
   const note = tagText("embed", strings);
   const usage = 'embed`note`("samples/a.wav", { image: "samples/a.png" })';
   return (path, options) => {
-    if (typeof path !== "string") fault("embed: give the path of the file after the note", 'embed`note`("clips/demo.mp4")');
+    if (typeof path !== "string")
+      fault("embed: give the path of the file after the note", 'embed`note`("clips/demo.mp4")');
     const given: unknown = options;
     if (given !== undefined && (typeof given !== "object" || given === null)) {
       fault("embed: the options are an object", usage);
     }
-    const wrong = given === undefined ? undefined : Object.keys(given).find((k) => k !== "image");
-    if (wrong !== undefined) fault(`embed: the options have ${JSON.stringify(wrong)}; the only option is image`, usage);
+    const unknown = given === undefined ? undefined : Object.keys(given).find((k) => k !== "image");
+    if (unknown !== undefined)
+      fault(`embed: the options have ${JSON.stringify(unknown)}; the only option is image`, usage);
     const image: unknown = options?.image;
-    if (image !== undefined && typeof image !== "string") fault("embed: image is the path of a PNG or JPEG file", usage);
+    if (image !== undefined && typeof image !== "string")
+      fault("embed: image is the path of a PNG or JPEG file", usage);
     return row("embed", (call) => ({ kind: "embed", call, note, path, image }));
   };
 }
@@ -4067,10 +4070,11 @@ export interface ChapterSlot {
   clip(path: string): MediaInfo | string;
 }
 
+const err = (val: string): Result<ClipFile, string> => ({ tag: "err", val });
+
 /** What the engine gets for an `embed`: the kind and the length of the clip, or the problem of
  * its file. */
 function clipFile(slot: ChapterSlot, path: string, image: string | undefined): Result<ClipFile, string> {
-  const err = (val: string): Result<ClipFile, string> => ({ tag: "err", val });
   const main = slot.clip(path);
   if (typeof main === "string") return err(main);
   if (main.kind === "image") {
@@ -4079,7 +4083,8 @@ function clipFile(slot: ChapterSlot, path: string, image: string | undefined): R
     );
   }
   if (image !== undefined) {
-    if (main.kind === "video") return err(`embed: ${JSON.stringify(path)} is a video, which has its own picture: leave out { image }`);
+    if (main.kind === "video")
+      return err(`embed: ${JSON.stringify(path)} is a video, which has its own picture: leave out { image }`);
     const picture = slot.clip(image);
     if (typeof picture === "string") return err(picture);
     if (picture.kind !== "image") {
@@ -4257,7 +4262,15 @@ export function checkRows(
 export function checkTitleCard(title: string, theme: Theme, card: Card, count: number): { diagnostics: Diagnostic[] } {
   freshSeed();
   const handle = engine.Chapter.orderPass(0, count + 1);
-  const slot: ChapterSlot = { number: 0, count, source: "", file: "", frames: () => [], lexicon: [], clip: () => "no files" };
+  const slot: ChapterSlot = {
+    number: 0,
+    count,
+    source: "",
+    file: "",
+    frames: () => [],
+    lexicon: [],
+    clip: () => "no files",
+  };
   const scene = playCard(handle, slot, { file: "", line: 0, col: 0 }, card, { title, chapter: 0, count, theme });
   handle.finish();
   return { diagnostics: [...handle.report(), ...scene.warnings] };
@@ -4349,7 +4362,15 @@ export function drawTitle(title: string, theme: Theme, card: Card, drawing: Draw
     drawing.lint,
   );
   const count = drawing.count - 1;
-  const slot: ChapterSlot = { number: 0, count, source: "", file: "", frames: () => [], lexicon: [], clip: () => "no files" };
+  const slot: ChapterSlot = {
+    number: 0,
+    count,
+    source: "",
+    file: "",
+    frames: () => [],
+    lexicon: [],
+    clip: () => "no files",
+  };
   playCard(handle, slot, { file: "", line: 0, col: 0 }, card, { title, chapter: 0, count, theme });
   return finished(handle);
 }
@@ -4383,7 +4404,15 @@ export interface SceneRun {
  * second, on a black background. There is no project, no narration and no heading. */
 export function renderScene(draw: (s: Scene) => void): SceneRun {
   const handle = engine.Chapter.scene();
-  const slot: ChapterSlot = { number: 0, count: 1, source: "scene", file: "scene", frames: () => [], lexicon: [], clip: () => "no files" };
+  const slot: ChapterSlot = {
+    number: 0,
+    count: 1,
+    source: "scene",
+    file: "scene",
+    frames: () => [],
+    lexicon: [],
+    clip: () => "no files",
+  };
   draw(new Scene(handle, slot));
   handle.finish();
   const trace: unknown = JSON.parse(handle.trace());
