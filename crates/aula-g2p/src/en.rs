@@ -138,6 +138,182 @@ enum Entry {
     Tagged(HashMap<String, Option<String>>),
 }
 
+enum EntryRef<'a> {
+    Plain(&'a str),
+    Tagged(&'a HashMap<String, Option<String>>),
+    BinTagged(&'a [u8]),
+}
+
+impl EntryRef<'_> {
+    fn tag(&self, key: &str) -> Option<Option<&str>> {
+        match self {
+            EntryRef::Plain(_) => None,
+            EntryRef::Tagged(map) => map.get(key).map(|v| v.as_deref()),
+            EntryRef::BinTagged(rec) => bin_tagged_get(rec, key),
+        }
+    }
+    fn has_tag(&self, key: &str) -> bool {
+        self.tag(key).is_some()
+    }
+}
+
+fn bin_tagged_get<'a>(rec: &'a [u8], key: &str) -> Option<Option<&'a str>> {
+    let count = (rec[0] & 0x7f) as usize;
+    let mut pos = 1;
+    for _ in 0..count {
+        let tlen = rec[pos] as usize;
+        pos += 1;
+        let tk = std::str::from_utf8(&rec[pos..pos + tlen]).ok()?;
+        pos += tlen;
+        let vlen = rec[pos] as usize;
+        pos += 1;
+        let tv = if vlen == 0 {
+            None
+        } else {
+            let s = std::str::from_utf8(&rec[pos..pos + vlen - 1]).ok()?;
+            pos += vlen - 1;
+            Some(s)
+        };
+        if tk == key {
+            return Some(tv);
+        }
+    }
+    None
+}
+
+#[inline]
+fn u32_le(b: &[u8], i: usize) -> usize {
+    let p = i * 4;
+    u32::from_le_bytes([b[p], b[p + 1], b[p + 2], b[p + 3]]) as usize
+}
+
+struct FrontDict<'a> {
+    n_blocks: usize,
+    block_offs: &'a [u8],
+    blocks: &'a [u8],
+}
+
+impl<'a> FrontDict<'a> {
+    fn from_bytes(b: &'a [u8]) -> Result<Self, String> {
+        if b.len() < 4 {
+            return Err("binary dictionary: truncated header".into());
+        }
+        let n_blocks = u32_le(b, 0);
+        let offs_end = 4 + n_blocks * 4;
+        if b.len() < offs_end {
+            return Err("binary dictionary: truncated offsets".into());
+        }
+        Ok(Self { n_blocks, block_offs: &b[4..offs_end], blocks: &b[offs_end..] })
+    }
+
+    #[inline]
+    fn first_key(&self, blk: usize) -> &'a [u8] {
+        let p = u32_le(self.block_offs, blk);
+        let klen = self.blocks[p + 2] as usize;
+        &self.blocks[p + 3..p + 3 + klen]
+    }
+
+    #[inline]
+    fn get_exact(&self, key: &str) -> Option<EntryRef<'a>> {
+        let kb = key.as_bytes();
+        let (mut lo, mut hi) = (0usize, self.n_blocks);
+        while lo < hi {
+            let mid = (lo + hi) >> 1;
+            if self.first_key(mid) <= kb {
+                lo = mid + 1;
+            } else {
+                hi = mid;
+            }
+        }
+        if lo == 0 {
+            return None;
+        }
+        let mut p = u32_le(self.block_offs, lo - 1);
+        let count = self.blocks[p] as usize;
+        p += 1;
+        let mut cur_buf = [0u8; 128];
+        for _ in 0..count {
+            let lcp = self.blocks[p] as usize;
+            let suf_len = self.blocks[p + 1] as usize;
+            p += 2;
+            cur_buf[lcp..lcp + suf_len].copy_from_slice(&self.blocks[p..p + suf_len]);
+            let cur_len = lcp + suf_len;
+            p += suf_len;
+            let vtag = self.blocks[p];
+            let v_start = p;
+            if vtag & 0x80 == 0 {
+                let vlen = vtag as usize;
+                let vs = &self.blocks[p + 1..p + 1 + vlen];
+                p += 1 + vlen;
+                match cur_buf[..cur_len].cmp(kb) {
+                    std::cmp::Ordering::Equal => {
+                        return Some(EntryRef::Plain(std::str::from_utf8(vs).ok()?));
+                    }
+                    std::cmp::Ordering::Greater => return None,
+                    std::cmp::Ordering::Less => {}
+                }
+            } else {
+                let n_tags = (vtag & 0x7f) as usize;
+                let mut q = p + 1;
+                for _ in 0..n_tags {
+                    let tlen = self.blocks[q] as usize;
+                    q += 1 + tlen;
+                    let vlen = self.blocks[q] as usize;
+                    q += 1 + if vlen == 0 { 0 } else { vlen - 1 };
+                }
+                p = q;
+                match cur_buf[..cur_len].cmp(kb) {
+                    std::cmp::Ordering::Equal => {
+                        return Some(EntryRef::BinTagged(&self.blocks[v_start..p]));
+                    }
+                    std::cmp::Ordering::Greater => return None,
+                    std::cmp::Ordering::Less => {}
+                }
+            }
+        }
+        None
+    }
+
+    fn get(&self, key: &str) -> Option<EntryRef<'a>> {
+        if let Some(v) = self.get_exact(key) {
+            return Some(v);
+        }
+        if char_len(key) < 2 {
+            return None;
+        }
+        let lower = py::lower(key);
+        if key == lower {
+            let cap = py::capitalize(key);
+            if key != cap {
+                return self.get_exact(&cap);
+            }
+        } else if key == py::capitalize(&lower) {
+            return self.get_exact(&lower);
+        }
+        None
+    }
+}
+
+enum Dictionary {
+    Owned(HashMap<String, Entry>),
+    Static(FrontDict<'static>),
+}
+
+impl Dictionary {
+    fn get(&self, key: &str) -> Option<EntryRef<'_>> {
+        match self {
+            Dictionary::Owned(map) => map.get(key).map(|e| match e {
+                Entry::Plain(s) => EntryRef::Plain(s),
+                Entry::Tagged(m) => EntryRef::Tagged(m),
+            }),
+            Dictionary::Static(front) => front.get(key),
+        }
+    }
+    fn contains_key(&self, key: &str) -> bool {
+        self.get(key).is_some()
+    }
+}
+
 /// misaki's `TokenContext`.
 #[derive(Debug, Clone, Copy, Default)]
 struct Ctx {
@@ -251,8 +427,8 @@ fn merge_tokens(tokens: &[Tok], unk: Option<&str>) -> Res<Tok> {
 
 /// misaki's `Lexicon` (British).
 pub struct Lexicon {
-    golds: HashMap<String, Entry>,
-    silvers: HashMap<String, Entry>,
+    golds: Dictionary,
+    silvers: Dictionary,
 }
 
 fn parse_dictionary(json: &str) -> Result<HashMap<String, Entry>, String> {
@@ -323,12 +499,23 @@ type Found = Option<String>;
 impl Lexicon {
     /// The lexicon from misaki's `gb_gold.json` and `gb_silver.json`.
     pub fn new(gold: &str, silver: &str) -> Result<Lexicon, String> {
-        Ok(Lexicon { golds: parse_dictionary(gold)?, silvers: parse_dictionary(silver)? })
+        Ok(Lexicon {
+            golds: Dictionary::Owned(parse_dictionary(gold)?),
+            silvers: Dictionary::Owned(parse_dictionary(silver)?),
+        })
+    }
+
+    /// The lexicon from prebuilt front-coded binary tables.
+    pub fn from_bin(gold: &'static [u8], silver: &'static [u8]) -> Result<Lexicon, String> {
+        Ok(Lexicon {
+            golds: Dictionary::Static(FrontDict::from_bytes(gold)?),
+            silvers: Dictionary::Static(FrontDict::from_bytes(silver)?),
+        })
     }
 
     fn gold_plain(&self, word: &str) -> String {
         match self.golds.get(word) {
-            Some(Entry::Plain(s)) => s.clone(),
+            Some(EntryRef::Plain(s)) => s.to_string(),
             _ => String::new(),
         }
     }
@@ -338,8 +525,10 @@ impl Lexicon {
         for c in word.chars().filter(|&c| py::char_is_alpha(c)) {
             let mut buf = [0u8; 4];
             match self.golds.get(&py::upper(c.encode_utf8(&mut buf))) {
-                Some(Entry::Plain(s)) => ps.push_str(s),
-                Some(Entry::Tagged(_)) => return err("get_NNP: join of a dict"),
+                Some(EntryRef::Plain(s)) => ps.push_str(s),
+                Some(EntryRef::Tagged(_) | EntryRef::BinTagged(_)) => {
+                    return err("get_NNP: join of a dict");
+                }
                 None => return Ok(None),
             }
         }
@@ -424,8 +613,10 @@ impl Lexicon {
         if word == "used" || word == "Used" || word == "USED" {
             let key =
                 if (tag == "VBD" || tag == "JJ") && ctx.future_to { "VBD" } else { "DEFAULT" };
-            if let Some(Entry::Tagged(map)) = self.golds.get("used") {
-                return Ok(Some(map.get(key).cloned().flatten()));
+            if let Some(entry @ (EntryRef::Tagged(_) | EntryRef::BinTagged(_))) =
+                self.golds.get("used")
+            {
+                return Ok(Some(entry.tag(key).flatten().map(str::to_string)));
             }
         }
         Ok(None)
@@ -472,19 +663,19 @@ impl Lexicon {
         }
         let ps: Found = match entry {
             None => None,
-            Some(Entry::Plain(s)) => Some(s.clone()),
-            Some(Entry::Tagged(map)) => {
+            Some(EntryRef::Plain(s)) => Some(s.to_string()),
+            Some(ref tagged @ (EntryRef::Tagged(_) | EntryRef::BinTagged(_))) => {
                 let key: Option<String> =
-                    if ctx.is_some_and(|c| c.future_vowel.is_none()) && map.contains_key("None") {
+                    if ctx.is_some_and(|c| c.future_vowel.is_none()) && tagged.has_tag("None") {
                         Some("None".into())
-                    } else if tag.is_some_and(|t| map.contains_key(t)) {
+                    } else if tag.is_some_and(|t| tagged.has_tag(t)) {
                         tag.map(str::to_string)
                     } else {
                         parent_tag(tag)
                     };
-                match key.as_deref().and_then(|k| map.get(k)) {
-                    Some(found) => found.clone(),
-                    None => map.get("DEFAULT").cloned().flatten(),
+                match key.as_deref().and_then(|k| tagged.tag(k)) {
+                    Some(found) => found.map(str::to_string),
+                    None => tagged.tag("DEFAULT").flatten().map(str::to_string),
                 }
             }
         };
