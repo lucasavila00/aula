@@ -2,10 +2,11 @@
 //! no fill). Set colours afterwards: `rectangle(2.0, 1.0).set_stroke(ASSET, 2.5, 1.0)`.
 
 use std::f64::consts::{FRAC_PI_2, TAU};
+use std::rc::Rc;
 
 use crate::color::{Color, WHITE};
 use crate::geometry::{P, Vec2Ext};
-use crate::mobject::{Kind, Mob, Style};
+use crate::mobject::{ImageFile, Kind, Mob, Style};
 use crate::path::{Path, Subpath, straight};
 
 fn shape(path: Path) -> Mob {
@@ -53,6 +54,21 @@ pub(crate) fn path(path: Path) -> Mob {
 pub fn rectangle(width: f64, height: f64) -> Mob {
     let (w, h) = (width / 2.0, height / 2.0);
     polygon(&[[w, h], [-w, h], [-w, -h], [w, -h]]).named("Rectangle")
+}
+
+/// A picture of `file`, 2 units high (Manim's `ImageMobject`), centred on the origin. Its
+/// corners are those of [`rectangle`]; the picture follows them.
+pub fn image(file: ImageFile) -> Mob {
+    let height = 2.0;
+    let width = height * f64::from(file.width) / f64::from(file.height);
+    let m = rectangle(width, height).named("ImageMobject");
+    {
+        let mut n = m.node_mut();
+        n.kind = Kind::Image(Rc::new(file));
+        n.style.fill_opacity = 1.0;
+        n.style.stroke_width = 0.0;
+    }
+    m
 }
 
 /// Manim's `Arc` default: 9 anchors, so 8 cubics.

@@ -301,6 +301,11 @@ interface engine {
     t2s: list<tuple<string, bool>>,
   }
   text: func(content: string, settings: text-settings) -> result<mobject, diagnostic>;
+  /// A picture of a file of the project (Manim's `ImageMobject`), 2 units high and centred.
+  /// `path` is the name of the file in messages, `mime` the media type of `bytes` (`image/png`,
+  /// `image/jpeg`, `image/webp`, `image/gif` or `image/svg+xml`), and `width` and `height` its
+  /// size in pixels, as the host read it from the file's header.
+  image: func(path: string, mime: string, width: u32, height: u32, bytes: list<u8>) -> result<mobject, diagnostic>;
   /// The colour theme of `code` (Manim's `formatter_style`).
   enum code-style { dark, light }
   /// The background of `code`.

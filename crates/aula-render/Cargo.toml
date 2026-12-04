@@ -17,6 +17,9 @@ i_overlay = { version = "9.2", default-features = false }
 velato = { version = "0.12", default-features = false }
 vello_cpu = { version = "0.4", default-features = false, features = ["std", "png", "u8_pipeline"] }
 wit-bindgen = "0.46"
+image-webp = "0.2"
+gif = { version = "0.14", default-features = false, features = ["std"] }
+resvg = { version = "0.50", default-features = false, features = ["text"] }
 
 [dev-dependencies]
 aula-lottie.workspace = true
