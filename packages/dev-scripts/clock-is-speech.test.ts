@@ -18,7 +18,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { narrationScript } from "@beff/aula/text";
+import { narrationScript } from "@beff/aula-core/text";
 import { expect, test } from "vitest";
 
 import { AULA_VOICE_WEIGHTS, joinChapter, type Speech, timeChapter, type Timing } from "../aula-narration/src/index.ts";

@@ -7,9 +7,9 @@
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
-    "@beff/aula": "workspace:*",
     "@beff/aula-narration": "workspace:*",
-    "@beff/diy": "^0.0.36"
+    "@beff/diy": "^0.0.36",
+    "@beff/aula-core": "workspace:*"
   },
   "devDependencies": {
     "onnxruntime-web": "^1.31.1"

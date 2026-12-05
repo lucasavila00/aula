@@ -1,0 +1,31 @@
+{
+  "name": "@beff/aula-core",
+  "version": "0.8.2",
+  "type": "module",
+  "description": "Private engine of aula: Manim CE API, defineChapter, loadEngine, check/read/render. Published consumers use @beff/aula.",
+  "license": "MIT AND GPL-3.0-or-later",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lucasavila00/aula.git",
+    "directory": "packages/aula-core"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./text": "./src/text.ts",
+    "./errors": "./src/errors.ts",
+    "./run": "./src/run.ts"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "prepare": "node scripts/engine-build.ts",
+    "build:engine": "node scripts/engine-build.ts",
+    "build": "tsc -p tsconfig.build.json && node scripts/dist.ts",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "mathjax-full": "3.2.2"
+  },
+  "private": true
+}

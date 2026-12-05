@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { checkChapter, defineChapter, defineProject, say, show, type OpenMove } from "@beff/aula";
+import { checkChapter, defineChapter, defineProject, say, show, type OpenMove } from "@beff/aula-core";
 
 import { theme } from "example-kit";
 import { paragraph } from "./paragraph.ts";

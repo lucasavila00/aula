@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
-import { defineChapter, defineProject, paragraph, readChapter, say, show } from "@beff/aula";
-import { estimateNarration, narrationScript, type Theme } from "@beff/aula/text";
+import { defineChapter, defineProject, paragraph, readChapter, say, show } from "@beff/aula-core";
+import { estimateNarration, narrationScript, type Theme } from "@beff/aula-core/text";
 
 const theme: Theme = {
   background: "#000000",

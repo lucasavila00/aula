@@ -6,8 +6,8 @@ import { kit } from "example-kit";
 
 const { CODE, ERROR, GREY, HOST, INK, box, label, rowColumn, segment, tick, timeLine } = kit.aula;
 
-const RUN = "packages/aula/src/run.ts";
-const ENGINE = "packages/aula/src/engine.ts";
+const RUN = "packages/aula-core/src/run.ts";
+const ENGINE = "packages/aula-core/src/engine.ts";
 const CHAPTERS = "docs/agents/chapters.md";
 const CLI = "docs/agents/cli.md";
 const COMMANDS = "packages/aula-project/src/check.ts";

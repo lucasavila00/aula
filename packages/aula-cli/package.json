@@ -2,7 +2,7 @@
   "name": "@beff/aula-cli",
   "version": "0.8.2",
   "type": "module",
-  "description": "The aula command: runs chapter modules on the @beff/aula engine, checks and lints them, writes PNG pictures for review, makes project zips, and serves the web player with narration.",
+  "description": "The aula command: runs chapter modules on the inlined engine, checks and lints them, writes PNG pictures for review, makes project zips, and serves the web player with narration.",
   "license": "MIT AND GPL-3.0-or-later",
   "repository": {
     "type": "git",
@@ -23,7 +23,6 @@
     "node": ">=24"
   },
   "dependencies": {
-    "@beff/aula": "workspace:*",
     "esbuild-wasm": "^0.28.2"
   }
 }

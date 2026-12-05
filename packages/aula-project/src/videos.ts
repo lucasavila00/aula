@@ -43,9 +43,9 @@
 // build drops the keys that the script no longer has.
 
 import type { Capabilities, Capability } from "@beff/diy";
-import type { Either } from "@beff/aula/errors";
-import { FPS } from "@beff/aula/run";
-import { type Diagnostic, estimateNarration, type Narration, type ScriptCue } from "@beff/aula/text";
+import type { Either } from "@beff/aula-core/errors";
+import { FPS } from "@beff/aula-core/run";
+import { type Diagnostic, estimateNarration, type Narration, type ScriptCue } from "@beff/aula-core/text";
 import { type CuePlace, cueSamples, placeCues, type Speech, timeChapter, type Timing } from "@beff/aula-narration";
 
 import type { BuildLike, BuildState, BuildWatcher, BuiltChapter, Place, VoiceCapability } from "./video-types.ts";

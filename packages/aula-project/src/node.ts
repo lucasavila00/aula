@@ -3,14 +3,15 @@
 // export is made by `defineProject` (in @beff/aula): its title, its theme and its chapters in
 // order. The folder also has the chapter modules and the project's other files.
 
+import { existsSync } from "node:fs";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 import type { Capabilities } from "@beff/diy";
 
-import { isProjectDefinition, type ProjectDefinition } from "@beff/aula";
-import { definedAt, type Host, importUserModule, initG2p, loadEngine, loadTex, v8Frames } from "@beff/aula/run";
-import type { Diagnostic } from "@beff/aula/text";
+import { isProjectDefinition, type ProjectDefinition } from "@beff/aula-core";
+import { definedAt, type Host, importUserModule, initG2p, loadEngine, loadTex, v8Frames } from "@beff/aula-core/run";
+import type { Diagnostic } from "@beff/aula-core/text";
 import { projectName } from "@beff/aula-bundle";
 import type { FsCapability } from "@beff/aula-narration/node";
 import { diagnosticsOf, error, Problems, wrongArgument } from "./diagnostics.ts";
@@ -25,11 +26,21 @@ export type LoadModule = (url: string) => Promise<unknown>;
 /** The module of a project folder: its default export is the project. */
 const PROJECT_MODULE = "index.ts";
 
-/** The glue between a chapter and the engine: its frames are never a chapter place. */
-const GLUE = [
-  `${path.dirname(new URL(import.meta.resolve("@beff/aula")).pathname)}/`,
-  new URL(import.meta.url).pathname,
-];
+/** Absolute paths that mark engine frames (never a chapter place). In the workspace these are
+ * the `@beff/aula-core` / `@beff/aula` package folders; in the published CLI bundle the engine
+ * lives next to this chunk, so the chunk directory alone is enough. */
+function gluePaths(): string[] {
+  const here = fileURLToPath(import.meta.url);
+  const dir = path.dirname(here);
+  const out = [here, `${dir}${path.sep}`];
+  for (const name of ["aula-core", "aula"] as const) {
+    const root = path.resolve(dir, "..", "..", name);
+    if (existsSync(path.join(root, "package.json"))) out.push(`${root}${path.sep}`);
+  }
+  return out;
+}
+
+const GLUE = gluePaths();
 
 /** The host of Node, with `root` (the working directory): it names the absolute paths of the
  * user's own files from `root` (installed packages are not the user's), and reads the file

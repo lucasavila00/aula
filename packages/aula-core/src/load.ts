@@ -61,7 +61,7 @@ const unloaded = new Proxy({} as Engine, {
   get: (_, name): never =>
     fault(
       `the aula engine is not loaded (engine.${String(name)})`,
-      'await loadEngine() of "@beff/aula/run" before the first call to the engine',
+      "await loadEngine() before the first call to the engine",
     ),
 });
 

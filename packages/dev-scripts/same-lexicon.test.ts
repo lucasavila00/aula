@@ -18,7 +18,7 @@ import { Capabilities } from "@beff/diy";
 import * as esbuild from "esbuild-wasm";
 import { expect, test } from "vitest";
 
-import { narrationScript, phonemize, type ScriptCue, words } from "../aula/src/text.ts";
+import { narrationScript, phonemize, type ScriptCue, words } from "../aula-core/src/text.ts";
 import { frames as bundleFrames } from "../aula-app/src/build/frames.ts";
 import { checkProject } from "../aula-project/src/check.ts";
 import { wordNotes } from "../aula-project/src/notes.ts";

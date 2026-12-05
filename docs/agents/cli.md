@@ -134,11 +134,7 @@ pnpm aula site videos site-out
 pnpm aula site videos site-out --title "My videos" --base /my-videos/
 ```
 
-The first folder has the projects: its `index.ts`, or the `index.ts` of each subfolder and of each section. The order, the titles and the sections are those of [`aula web`](./web.md#the-order-of-the-videos). `site` writes these files into the second folder:
-
-- `bundle.json`: the prebuilt workspace bundle (`WorkspaceBundle`), precomputed `videos` list, and copied `media` paths. No raw `.ts` source tree or `tree.json` is written. Refer to [Web app](./web.md#a-site-of-a-playlist-folder).
-- `media/`: static media files (video/audio clips and images) referenced by the projects.
-- The web app, set to open `bundle.json` at start without loading `esbuild-wasm`, and the narrator's weight file (from the model cache; the first run downloads it).
+The first folder has the projects: its `index.ts`, or the `index.ts` of each subfolder and of each section. The order, the titles and the sections are those of [`aula web`](./web.md#the-order-of-the-videos). `site` writes the website into the second folder. Only that folder as a whole is the output: its files and names can change. Refer to [Web app](./web.md#a-site-of-a-playlist-folder). The first run that needs the narrator downloads the model (about 21 MB).
 
 Options: `--title <text>` is the title of the page (default: the name of the playlist folder). `--base <path>` is the path that the site has on its host, such as `/my-videos/`: it must start and end with `/`. With no `--base`, every URL of the site is relative to the page, so the site works in any folder of a host. The output folder must be outside the playlist folder. Files of an older run in it (the site's own files) are replaced.
 
@@ -170,7 +166,7 @@ echo '{"id": "a", "text": "It costs $5."}' | pnpm aula tokens
 ## Files
 
 - Work files (the Lottie files, and for `export` the narration audio and the chapter videos) go to a new folder in the system's temporary folder. The command deletes it when it ends.
-- The model of the narrator goes to `~/.cache/aula/models/aula-voice/`: aula-voice's raw model (approximately 21 MB, `model.f16-text-fp32.safetensors`) and the weight file that aula makes from it (`aula-voice-<hash>.avw`, hash = first 12 hex digits of its SHA-256). The first command that narrates or times the video (`check`, `preview`, `timeline`, `export`, `aula web`) downloads it. It checks the SHA-256 of each file of the release and of the weight file. The npm package has no model file. `aula web` narrates in the browser, and serves the weight file to its page from this folder (`GET /models/aula-voice-<hash>.avw`). The license and the attribution of the model are in its [model card](https://github.com/lucasavila00/aula-voice/releases/download/v0.2.2/MODEL_CARD.md). When the narrator cannot load, the command stops with the error. It has no other clock.
+- The first command that narrates or times the video (`check`, `preview`, `timeline`, `export`, `aula web`) downloads the narrator's model (about 21 MB) and makes the weight file. It checks the SHA-256 of each file of the release and of the weight file. The npm package has no model file. `aula web` narrates in the browser and serves the weight file to its page. The license and the attribution of the model are in its [model card](https://github.com/lucasavila00/aula-voice/releases/download/v0.2.2/MODEL_CARD.md). When the narrator cannot load, the command stops with the error. It has no other clock.
 - Results go to the paths that the commands take: `preview` writes to `<out>`, `export` writes `<file.mp4>`, and `bundle` writes `<file.zip>`.
 
 ## Locks

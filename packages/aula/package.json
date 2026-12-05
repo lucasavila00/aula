@@ -2,7 +2,7 @@
   "name": "@beff/aula",
   "version": "0.8.2",
   "type": "module",
-  "description": "The aula engine for narrated explainer videos: the Manim CE API, defineChapter, its rows, readChapter and renderChapter over a Rust WebAssembly component. Chapters and kits import it; the aula command is @beff/aula-cli.",
+  "description": "The aula engine for narrated explainer videos: the Manim CE API, defineChapter, its rows over a Rust WebAssembly component. Chapters and kits import it; the aula command is @beff/aula-cli.",
   "license": "MIT AND GPL-3.0-or-later",
   "repository": {
     "type": "git",
@@ -10,10 +10,7 @@
     "directory": "packages/aula"
   },
   "exports": {
-    ".": "./src/index.ts",
-    "./text": "./src/text.ts",
-    "./errors": "./src/errors.ts",
-    "./run": "./src/run.ts"
+    ".": "./src/index.ts"
   },
   "files": [
     "dist",
@@ -25,18 +22,6 @@
       ".": {
         "types": "./dist/index.d.ts",
         "default": "./dist/index.js"
-      },
-      "./text": {
-        "types": "./dist/text.d.ts",
-        "default": "./dist/text.js"
-      },
-      "./errors": {
-        "types": "./dist/errors.d.ts",
-        "default": "./dist/errors.js"
-      },
-      "./run": {
-        "types": "./dist/run.d.ts",
-        "default": "./dist/run.js"
       }
     }
   },
@@ -44,10 +29,16 @@
     "node": ">=24"
   },
   "scripts": {
-    "prepare": "node scripts/engine-build.ts",
-    "build:engine": "node scripts/engine-build.ts",
-    "build": "tsc -p tsconfig.build.json && node scripts/dist.ts",
+    "build": "node scripts/build.ts",
+    "prepack": "node scripts/prepack.ts",
+    "postpack": "node scripts/postpack.ts",
     "typecheck": "tsc --noEmit -p ."
+  },
+  "devDependencies": {
+    "@beff/aula-core": "workspace:*",
+    "rolldown": "^1.4.0",
+    "typescript": "5.9.3",
+    "dts-bundle-generator": "^9.5.1"
   },
   "dependencies": {
     "mathjax-full": "3.2.2"

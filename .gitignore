@@ -18,3 +18,5 @@ packages/web-tests/playwright-report/
 # The sites that the web tests make with `aula site`.
 packages/web-tests/site/
 /spikes
+packages/aula-core/dist
+packages/aula/package.publish.json

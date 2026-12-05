@@ -8,10 +8,10 @@ const { CODE, ENGINE, ERROR, GREY, HOST, INK, arrow, box, code, label, rowColumn
 
 const BUILD = "packages/aula/scripts/engine-build.ts";
 const WIT = "crates/aula-wasm/wit/engine.wit";
-const ENGINE_TS = "packages/aula/src/engine.ts";
-const GEOMETRY_TS = "packages/aula/src/geometry.ts";
-const HOST_TS = "packages/aula/src/host.ts";
-const RUN = "packages/aula/src/run.ts";
+const ENGINE_TS = "packages/aula-core/src/engine.ts";
+const GEOMETRY_TS = "packages/aula-core/src/geometry.ts";
+const HOST_TS = "packages/aula-core/src/host.ts";
+const RUN = "packages/aula-core/src/run.ts";
 const DEVELOPMENT = "docs/agents/development.md";
 
 /** The x of the wall between the TypeScript side and the engine side. */
@@ -21,7 +21,7 @@ const MID_Y = -0.6;
 /** The height of the wall and of the two boxes. */
 const SIDE_H = 5.2;
 
-/** The Circle function of packages/aula/src/geometry.ts, without its style type, wrapped to fit one side. */
+/** The Circle function of packages/aula-core/src/geometry.ts, without its style type, wrapped to fit one side. */
 const CIRCLE = [
   "export function Circle(",
   "  opts: { radius?: number } = {},",
