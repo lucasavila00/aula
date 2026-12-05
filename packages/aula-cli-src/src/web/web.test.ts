@@ -79,6 +79,45 @@ describe("aula web", () => {
       // Raw folder listing and /name routes are gone.
       expect((await fetch(`${url}/folders`)).status).toBe(404);
       expect((await fetch(`${url}/name`)).status).toBe(404);
+
+      // Timing warnings: print each text once; a rebuild with the same texts prints nothing.
+      const warning =
+        "warning: this move runs 3.3 s, 3.3 times its 1.0 s in Manim: it moves slowly\n" +
+        "   --> 01-demo/01-slow.ts:10:7";
+      const before = lines.length;
+      expect(
+        (
+          await fetch(`${url}/warnings`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify([warning]),
+          })
+        ).status,
+      ).toBe(204);
+      expect(lines.slice(before)).toEqual([warning]);
+      expect(
+        (
+          await fetch(`${url}/warnings`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify([warning]),
+          })
+        ).status,
+      ).toBe(204);
+      expect(lines.slice(before)).toEqual([warning]);
+      const second = `${warning}\n(also another)`;
+      expect(
+        (
+          await fetch(`${url}/warnings`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify([warning, second]),
+          })
+        ).status,
+      ).toBe(204);
+      expect(lines.slice(before)).toEqual([warning, second]);
+      expect((await fetch(`${url}/warnings`, { method: "POST", body: "{}" })).status).toBe(400);
+      expect((await fetch(`${url}/warnings`, { method: "POST", body: "not-json" })).status).toBe(400);
     } finally {
       stop.abort();
       await running;

@@ -101,7 +101,7 @@ Refer to [Chapters](./chapters.md) for each call, and to [RULES.md](../../packag
 pnpm aula check first-video-draft
 ```
 
-`check` runs every check that draws no frames. It needs no narration and no clock: it runs the moves in order and checks the picture after each play. An open move runs as a hold, so it is not a problem. `check` prints each problem as a diagnostic, then the number of open moves. Refer to [CLI](./cli.md#diagnostics).
+`check` runs every check that draws no frames. It runs the moves in order and checks the picture after each play. When there is no error, it times the moves on the narrator's clock (`time`, no audio) and prints the timing warnings. An open move runs as a hold, so it is not a problem. `check` prints each problem as a diagnostic, then the number of open moves. The first run that times a video downloads the model (aula-voice). Refer to [CLI](./cli.md#diagnostics).
 
 ```bash
 pnpm aula script first-video-draft

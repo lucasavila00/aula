@@ -45,7 +45,6 @@ export class Page implements View {
   readonly volume: HTMLInputElement;
   readonly fullscreen: HTMLButtonElement;
   readonly alert: HTMLElement;
-  readonly notes: HTMLElement;
   readonly chapterList: HTMLElement;
   readonly nextButton: HTMLButtonElement;
   /** Each loaded chapter's picture, by index. */
@@ -90,7 +89,6 @@ export class Page implements View {
     this.volume = find(this.box, ".volume", HTMLInputElement);
     this.fullscreen = find(this.box, ".fullscreen", HTMLButtonElement);
     this.alert = find(this.main, ".error", HTMLElement);
-    this.notes = find(this.main, ".warnings", HTMLElement);
     this.chapterList = find(this.main, ".chapters", HTMLElement);
     this.nextButton = find(this.box, ".next", HTMLButtonElement);
     this.nextButton.addEventListener("click", () => {
@@ -232,7 +230,6 @@ export class Page implements View {
     this.chapterList.replaceChildren();
     this.ticks.replaceChildren();
     this.alert.hidden = true;
-    this.notes.hidden = true;
   }
 
   /** The chapters below the player and their ticks on the seek bar. */
@@ -275,17 +272,6 @@ export class Page implements View {
 
   recover(): void {
     this.alert.hidden = true;
-  }
-
-  /** Shows the text of each warning, or nothing when there is none. */
-  warn(diagnostics: readonly Diagnostic[]): void {
-    this.notes.hidden = diagnostics.length === 0;
-    if (diagnostics.length === 0) return;
-    const text = this.document.createElement("p");
-    text.textContent = "The timing warnings of the drawn chapters:";
-    const log = this.document.createElement("pre");
-    log.textContent = diagnostics.map((d) => diagnosticText(d)).join("\n");
-    this.notes.replaceChildren(text, log);
   }
 
   build(state: "running" | "failed" | "done"): void {

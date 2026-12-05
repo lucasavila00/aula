@@ -3,11 +3,11 @@
 // error) and goes up to the CLI entry, which prints it. Warnings do not change the result.
 //
 // The commands take the project that the CLI entry loaded, call the project operations of
-// @beff/aula-project and print their results. `check` needs no narration: each move belongs to its say,
-// so its checks look at the pictures in the order of the moves. `timeline` and `preview` draw on
-// the clock of the narrator (`time`), with no audio; `export` draws
-// on the narration. Work files (the Lottie files) go to a temporary folder that the command
-// removes. A result goes to the path that the command takes.
+// @beff/aula-project and print their results. `check` first runs the order pass (no clock), then
+// times the moves on the narrator's clock (`time`, no audio) with `lint: true` so it prints the
+// same timing warnings as `aula preview` and the `aula web` terminal. `timeline` and `preview`
+// also draw on that clock; `export` draws on the narration. Work files (the Lottie files) go to a
+// temporary folder that the command removes. A result goes to the path that the command takes.
 
 import path from "node:path";
 
@@ -193,12 +193,43 @@ function printCounts(capabilities: Capabilities<LogCapability>, project: Project
   capabilities.log.out(rowLine(project, checked));
 }
 
-/** `aula check`: every check, with no narration and no frames, on `project` (on its chapters
- * `only`, when given). After the findings, it prints a note for each word of the narration of
- * those chapters whose reading is not clear: a note does not change the result. With `json`, it
- * prints one JSON object in place of the text: the counts, the findings and the notes. */
+/** The timing warnings of chapters `only` (all when null) on the narrator's clock, with no
+ * frames (`lint: true`). Same path as `preview`'s clock phase: `time` then `renderChapter`. */
+async function timeChapters(
+  capabilities: Capabilities<FsCapability | LocksCapability | NarratorCapability>,
+  root: string,
+  project: ProjectDefinition,
+  texts: Checked["texts"],
+  only: readonly number[] | null,
+): Promise<Diagnostic[]> {
+  const names = chapterNames(project);
+  const indexes = (only ?? names.map((_, i) => i)).filter((i) => i > 0);
+  if (indexes.length === 0) return [];
+  return withHeavy(capabilities, async () => {
+    const n = await clock(capabilities.narrator, narrationScript(project, texts), only, names);
+    const h = host(capabilities, root);
+    const warnings: Diagnostic[] = [];
+    for (const index of indexes) {
+      const drawn = renderChapter(project, index, {
+        host: h,
+        narration: narrationAt(n, index),
+        lint: true,
+      });
+      warnings.push(...drawn.diagnostics.filter((d) => !isError(d)));
+    }
+    return warnings;
+  });
+}
+
+/** `aula check`: every check, with no frames, on `project` (on its chapters `only`, when given).
+ * After the order-pass findings, when there is no error it times the moves on the narrator's
+ * clock (`time`, no audio) and prints the timing warnings (narration waits and slow moves), the
+ * same texts as `aula preview` and the `aula web` terminal. After the findings, it prints a note
+ * for each word of the narration of those chapters whose reading is not clear: a note does not
+ * change the result. With `json`, it prints one JSON object in place of the text: the counts, the
+ * findings and the notes. */
 export async function check(
-  capabilities: Capabilities<FsCapability | LogCapability>,
+  capabilities: Capabilities<FsCapability | LogCapability | LocksCapability | NarratorCapability>,
   root: string,
   project: ProjectDefinition,
   only: readonly string[],
@@ -206,17 +237,20 @@ export async function check(
 ): Promise<boolean> {
   const chapters = chapterIndexes(project, only);
   const checked = checkProject(project, host(capabilities, root), chapters);
+  const timing = checked.errors === 0 ? await timeChapters(capabilities, root, project, checked.texts, chapters) : [];
+  const findings = [...checked.findings, ...timing];
+  const warnings = checked.warnings + timing.length;
   const notes = wordNotes(narrationScript(project, checked.texts), chapters);
   if (json) {
-    const { findings, others, errors, warnings, open } = checked;
+    const { others, errors, open } = checked;
     const result = { name: nameOf(project), errors, warnings, openMoves: open, others, findings, notes };
     capabilities.log.out(JSON.stringify(result, null, 2));
     return errors === 0;
   }
-  await printDiagnostics(capabilities, root, checked.findings);
+  await printDiagnostics(capabilities, root, findings);
   for (const note of notes) capabilities.log.out(noteLine(note));
   if (notes.length > 0) capabilities.log.out(notesLine(notes));
-  printCounts(capabilities, project, checked);
+  printCounts(capabilities, project, { ...checked, findings, warnings });
   return checked.errors === 0;
 }
 

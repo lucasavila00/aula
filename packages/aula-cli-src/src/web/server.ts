@@ -16,6 +16,9 @@
 // - `GET /changes`: server-sent events, one `changed` event each time watched files change. The
 //   server watches the workspace folders, the bundled input folders (including kits), and any
 //   served media folders, and waits until no file changed for 0.1 seconds (reload.ts).
+// - `POST /warnings`: the build worker sends the rendered texts of the timing warnings of the
+//   drawn chapters. The server prints each text once; a rebuild that posts the same texts again
+//   prints nothing.
 
 import { once } from "node:events";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
@@ -166,14 +169,27 @@ export async function serve(
     return result;
   };
   const weights = shared(capabilities.weights);
+  /** Timing-warning texts already printed for the current warning set. */
+  const printed = new Set<string>();
+  const reportWarnings = (texts: readonly string[]): void => {
+    const current = new Set(texts);
+    for (const old of printed) if (!current.has(old)) printed.delete(old);
+    for (const text of texts) {
+      if (printed.has(text)) continue;
+      printed.add(text);
+      capabilities.log.out(text);
+    }
+  };
   const server = createServer((request, response) => {
-    answer(capabilities, options.root, watching, weights, buildBundle, request, response).catch((error: unknown) => {
-      const fix = error instanceof AulaError && error.hint !== undefined ? `: ${error.hint}` : "";
-      const message = `${error instanceof Error ? error.message : String(error)}${fix}`;
-      capabilities.log.err(`aula web: ${request.url ?? ""}: ${message}`);
-      if (!response.headersSent) send(request, response, `${message}\n`, "text/plain", 500);
-      else response.destroy();
-    });
+    answer(capabilities, options.root, watching, weights, buildBundle, reportWarnings, request, response).catch(
+      (error: unknown) => {
+        const fix = error instanceof AulaError && error.hint !== undefined ? `: ${error.hint}` : "";
+        const message = `${error instanceof Error ? error.message : String(error)}${fix}`;
+        capabilities.log.err(`aula web: ${request.url ?? ""}: ${message}`);
+        if (!response.headersSent) send(request, response, `${message}\n`, "text/plain", 500);
+        else response.destroy();
+      },
+    );
   });
   server.listen(options.port, "127.0.0.1");
   await once(server, "listening");
@@ -244,16 +260,46 @@ async function mediaFile(
   return true;
 }
 
+/** The body of `request` as UTF-8 text. */
+async function readBody(request: IncomingMessage): Promise<string> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of request) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+  return Buffer.concat(chunks).toString("utf8");
+}
+
+/** True when `value` is a JSON array of strings. */
+function warningTexts(value: unknown): string[] | null {
+  return Array.isArray(value) && value.every((item) => typeof item === "string") ? value : null;
+}
+
 async function answer(
   capabilities: Capabilities<FsCapability>,
   root: string,
   watching: Changes,
   weights: () => Promise<Uint8Array>,
   buildBundle: () => Promise<Either<Diagnostic[], WorkspaceBundle>>,
+  reportWarnings: (texts: readonly string[]) => void,
   request: IncomingMessage,
   response: ServerResponse,
 ): Promise<void> {
   const path = new URL(request.url ?? "/", "http://localhost").pathname;
+  if (path === "/warnings" && request.method === "POST") {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(await readBody(request)) as unknown;
+    } catch {
+      send(request, response, "expected a JSON array of strings\n", "text/plain", 400);
+      return;
+    }
+    const texts = warningTexts(parsed);
+    if (texts === null) {
+      send(request, response, "expected a JSON array of strings\n", "text/plain", 400);
+      return;
+    }
+    reportWarnings(texts);
+    send(request, response, "", "text/plain", 204);
+    return;
+  }
   if (request.method !== "GET" && request.method !== "HEAD") {
     notFound(request, response);
     return;
