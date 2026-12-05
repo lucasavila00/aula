@@ -242,10 +242,12 @@ test("a move does not read an object on the real clock after its first part", ()
     ],
   });
   const line = Number(new Error().stack?.match(/sync\.test\.ts:(\d+)/)?.[1]) - 7;
+  const closedFix =
+    "Animate a ValueTracker that its updater reads (for example a rate or an opacity), then `s.remove` the object. If the object does not move by itself in a hold, give it an updater without `dt`.";
   const found = checkChapter(project, 1).diagnostics[0];
   expect([found?.message, found?.hint, found?.location?.line]).toEqual([
     "getCenter: this object runs on the real clock, so a move cannot read or change it after its first part",
-    'read or change it before the first play of the move, or give its dt updater { clock: "move" }',
+    closedFix,
     line,
   ]);
   // On the clock of the move, it is not closed.
@@ -257,14 +259,33 @@ test("a move does not read an object on the real clock after its first part", ()
       dot.getCenter();
     }),
   ).toBeUndefined();
-  // An animation of it in a move is an error of the engine.
-  expect(
-    first((s) => {
-      const dot = runner();
-      s.add(dot);
-      s.play(m.FadeOut(dot));
-    }),
-  ).toBe("s.play: this changes an object on the real clock in a move");
+  // An animation of it in a move is an error of the engine, with the same fix.
+  const fadeProject = defineProject({
+    title: "Sync",
+    theme,
+    chapters: [
+      defineChapter({
+        heading: "Sync",
+        metaphor: "a clock",
+        rows: () => {
+          const dot = runner();
+          return [
+            paragraph(),
+            say`A square.`,
+            show`the dot fades``25%`((s) => {
+              s.add(dot);
+              s.play(m.FadeOut(dot));
+            }),
+          ];
+        },
+      }),
+    ],
+  });
+  const faded = checkChapter(fadeProject, 1).diagnostics[0];
+  expect([faded?.message, faded?.hint]).toEqual([
+    "s.play: this changes an object on the real clock in a move",
+    closedFix,
+  ]);
 });
 
 test("a runTime of a play and the seconds of a wait in a move are numbers above 0", () => {
@@ -364,6 +385,81 @@ test("ambient real-clock stream flows through holds and reads animated ValueTrac
   // After `s.remove(stream)`, the updater stopped running (no extra frames after opacity hits 0).
   const lastOpacity = seenOpacities.at(-1);
   expect(lastOpacity).toBeCloseTo(0, 6);
+  expect(checkChapter(project, 1).diagnostics).toEqual([]);
+});
+
+test("ambient real-clock stream fades while another object animates in the same move", () => {
+  const seenRates: number[] = [];
+  const seenOpacities: number[] = [];
+  const { project, run } = draw(() => {
+    let rate: m.ValueTracker;
+    let opacity: m.ValueTracker;
+    let stream: m.Mobject;
+    return [
+      paragraph(),
+      say`A stream starts slow and speeds up cleanly while the narrator speaks.`,
+      show`stream appears and accelerates``25%`((s) => {
+        rate = m.ValueTracker(1);
+        opacity = m.ValueTracker(1);
+        const phase = m.ValueTracker(0);
+        const dots = Array.from({ length: 4 }, () => m.Dot(m.ORIGIN, { radius: 0.08, color: m.YELLOW }));
+        stream = m.VGroup(...dots).addUpdater(
+          (_, dt) => {
+            const r = rate.getValue();
+            const op = opacity.getValue();
+            phase.incrementValue(r * dt);
+            seenRates.push(r);
+            seenOpacities.push(op);
+            dots.forEach((d, i) => {
+              const t = (phase.getValue() + i / dots.length) % 1;
+              d.moveTo([-2 + 4 * t, 0]);
+              d.setFill(undefined, { opacity: op });
+            });
+          },
+          { callUpdater: true },
+        );
+        s.add(stream);
+        s.play(rate.animate({ rateFunc: m.linear }).setValue(4));
+      }),
+      say`Now the narration continues with no show row at all so the stream must keep flowing.`,
+      say`Finally the valve closes and the stream fades out cleanly before the next picture arrives.`,
+      show`valve closes and stream fades``25%`((s) => {
+        s.play(m.Create(m.Circle()));
+        s.play(rate.animate({ rateFunc: m.linear }).setValue(0), opacity.animate({ rateFunc: m.linear }).setValue(0));
+        s.remove(stream);
+      }),
+    ];
+  });
+
+  expect(run.diagnostics).toEqual([]);
+  expect(run.value).toBeDefined();
+  const rampingRates = seenRates.filter((r) => r > 1.1 && r < 3.9);
+  expect(rampingRates.length).toBeGreaterThan(10);
+  const firstFour = seenRates.findIndex((r) => Math.abs(r - 4) < 1e-9);
+  const afterFour = firstFour >= 0 ? seenRates.slice(firstFour) : seenRates;
+  const rampingDown = afterFour.filter((r) => r > 0.05 && r < 3.95);
+  expect(rampingDown.length).toBeGreaterThan(10);
+  const rampingOpacities = seenOpacities.filter((op) => op > 0.05 && op < 0.95);
+  expect(rampingOpacities.length).toBeGreaterThan(10);
+  expect(checkChapter(project, 1).diagnostics).toEqual([]);
+});
+
+test("a rope with alwaysRedraw fades in the second part of a move with no diagnostics", () => {
+  const { project, run } = draw(() => {
+    const a = m.Dot([-1, 0]);
+    const b = m.Dot([1, 0]);
+    const rope = m.alwaysRedraw(() => m.Line(a.getCenter(), b.getCenter()));
+    return [
+      paragraph(),
+      say`Two dots are tied by a rope that follows them as they move apart on the screen.`,
+      show`the left dot shifts and the rope fades``50%`((s) => {
+        s.add(a, b, rope);
+        s.play(a.animate.shift(m.UP));
+        s.play(m.FadeOut(rope));
+      }),
+    ];
+  });
+  expect(run.diagnostics).toEqual([]);
   expect(checkChapter(project, 1).diagnostics).toEqual([]);
 });
 

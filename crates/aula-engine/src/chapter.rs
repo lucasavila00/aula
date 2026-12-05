@@ -59,9 +59,10 @@
 //! ([`aula_core::Clock::Real`]) does not run on the tape. When the move ends, it runs on the
 //! final frames of the move with real seconds ([`step`]), so its speed is the same in the move
 //! and in the hold after it; any `ValueTracker` written after the first part starts is replayed
-//! at each output frame along the compressed tape and restored afterwards, and the sink records
-//! the looks of its object at whole frames ([`FrameSink::real`]). Its object is closed in the move: an animation or a fade of it is an
-//! error, and the runner makes a read of it from the move code an error
+//! at each output frame along the compressed tape in every part of the move (also when the move
+//! animates other objects) and restored afterwards, and the sink records the looks of its object
+//! at whole frames ([`FrameSink::real`]). Its object is closed in the move: an animation or a fade
+//! of it is an error, and the runner makes a read of it from the move code an error
 //! ([`Chapter::closed`]). Outside a move, all updaters run together on the real clock.
 //!
 //! Every row takes its place in the chapter file (the JS binding passes the line and
@@ -97,7 +98,7 @@ pub const SLOW_MOVE: f64 = 3.0;
 /// The Manim length of a fade of the canvas in a move, and of a wait with no seconds.
 const PART_SECONDS: f64 = 1.0;
 /// The fix of a change of an object on the real clock in a move.
-const CLOSED_HINT: &str = "an object with a dt updater runs on the real clock, and a move does not change it: stop its updater before the first play of the move (clearUpdaters), or give the updater { clock: \"move\" }";
+const CLOSED_HINT: &str = "Animate a ValueTracker that its updater reads (for example a rate or an opacity), then `s.remove` the object. If the object does not move by itself in a hold, give it an updater without `dt`.";
 /// The fix of a move with no timing or a wrong one.
 const TIMING_HINT: &str =
     "write the share of its say after the note, as show`note``25%`, or seconds, as show`note``3s`";
@@ -1027,14 +1028,16 @@ impl Chapter {
             sink.retime(&times);
         }
         for o in moving.start..at {
-            // The objects on the real clock of the tape frame on show at `o`.
+            // The tape frame on show at output frame `o`.
             let shown = times.partition_point(|&t| t <= o as f64).saturating_sub(1);
-            let Some((_, real)) = moving.real.iter().rev().find(|(from, _)| *from <= shown) else {
-                break;
-            };
+            // Replay animated trackers on every output frame of every part, also when no
+            // real-clock object is on stage yet for this tape frame.
             if let Some(trackers) = moving.trackers.as_ref() {
                 trackers.apply(o as f64, &times, shown);
             }
+            let Some((_, real)) = moving.real.iter().rev().find(|(from, _)| *from <= shown) else {
+                continue;
+            };
             let dt = step(o - moving.start, self.fps);
             for m in real {
                 m.update_clock(dt, false, Some(Clock::Real));
