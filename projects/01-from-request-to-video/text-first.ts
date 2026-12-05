@@ -283,7 +283,11 @@ export default defineChapter({
 
       paragraph`aula check runs the moves of each chapter in order with every check, with no clock, no audio and no frames.`(
         {
-          sources: ["packages/aula-project/src/check.ts", "packages/aula/src/run.ts", "packages/aula/src/engine.ts"],
+          sources: [
+            "packages/aula-project/src/check.ts",
+            "packages/aula-core/src/run.ts",
+            "packages/aula-core/src/engine.ts",
+          ],
         },
       ),
       say`Now the agent runs aula check. It runs each chapter on the engine with every check, and draws no frames. An open move only holds the picture.`,

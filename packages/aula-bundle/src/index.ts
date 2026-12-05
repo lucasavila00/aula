@@ -16,8 +16,8 @@
 
 import type { BuildOptions, BuildResult, Plugin } from "esbuild-wasm";
 
-import type { Either } from "@beff/aula/errors";
-import type { Diagnostic } from "@beff/aula/text";
+import type { Either } from "@beff/aula-core/errors";
+import type { Diagnostic } from "@beff/aula-core/text";
 import { type PackageJson, Parsers } from "./parsers.ts";
 
 export type { PackageJson } from "./parsers.ts";

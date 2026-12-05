@@ -6,8 +6,8 @@ import { fileURLToPath } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import { readChapter, renderChapter } from "@beff/aula";
-import type { ChapterText, Narration } from "@beff/aula/text";
+import { readChapter, renderChapter } from "@beff/aula-core";
+import type { ChapterText, Narration } from "@beff/aula-core/text";
 import type { FsCapability } from "./capabilities.ts";
 import { host, loadProject } from "./project.ts";
 

@@ -2,7 +2,7 @@
 // finding: it does not change the result of the check. The author gives each word its reading
 // with `pronounce` or in the project lexicon, and then the word has no note.
 
-import { unclearWords, type ScriptCue, type UnclearKind } from "@beff/aula/text";
+import { unclearWords, type ScriptCue, type UnclearKind } from "@beff/aula-core/text";
 
 /** One word of the narration whose reading is not clear. */
 export interface WordNote {

@@ -13,9 +13,9 @@ import path from "node:path";
 
 import type { Capabilities } from "@beff/diy";
 
-import { m, renderChapter, type ProjectDefinition } from "@beff/aula";
-import { chapterNames } from "@beff/aula/run";
-import { narrationScript, type Narration, type NarrationWait, type PlayedEmbed } from "@beff/aula/text";
+import { m, renderChapter, type ProjectDefinition } from "@beff/aula-core";
+import { chapterNames } from "@beff/aula-core/run";
+import { narrationScript, type Narration, type NarrationWait, type PlayedEmbed } from "@beff/aula-core/text";
 import { zipBytes } from "@beff/aula-bundle/zip";
 import { scriptAudio, type TokenBatch, wav } from "@beff/aula-narration";
 import {

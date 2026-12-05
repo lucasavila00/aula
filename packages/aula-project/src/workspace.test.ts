@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { defineProject } from "@beff/aula";
+import { defineProject } from "@beff/aula-core";
 import { PROVIDED_IMPORTS, type WorkspaceBundle } from "@beff/aula-bundle";
 
 import { loadBuiltProjects, loadProjects, workspaceHost, type WorkspaceFiles } from "./workspace.ts";

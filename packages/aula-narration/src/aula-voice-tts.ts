@@ -4,7 +4,7 @@
 // audio, token lengths and word times. The test of the same word times
 // (`packages/dev-scripts/same-times.test.ts`) checks it.
 
-import { loadEngine, tts } from "@beff/aula/run";
+import { loadEngine, tts } from "@beff/aula-core/run";
 
 import type { AulaVoiceModel } from "./aula-voice.ts";
 

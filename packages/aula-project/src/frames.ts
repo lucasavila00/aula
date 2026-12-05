@@ -1,7 +1,7 @@
 // The stack frames of an error in a page, where the user's code runs from bundles: each stack line
 // of V8, SpiderMonkey or JavaScriptCore, mapped to its original place by the caller.
 
-import type { StackFrame } from "@beff/aula/run";
+import type { StackFrame } from "@beff/aula-core/run";
 
 /** One line of a V8 (`at f (url:1:2)`) or SpiderMonkey/JavaScriptCore (`f@url:1:2`) stack. */
 function parseFrame(raw: string): { functionName: string; url: string; line: number; column: number } | null {

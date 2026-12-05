@@ -65,7 +65,7 @@ misaki reads some technical words and symbols badly. aula's pronunciation lexico
 
 The G2P (`crates/aula-g2p`) has one rule that misaki does not have: the past tense of a dictionary word with a doubled consonant (`capped`, `planned`) or with `-ied` (`carried`) is read from its stem and the ending, as misaki already does for `baked` and `picked`. misaki gives these to eSpeak NG, and `aula check` gave a note for each one. The words that the rule cannot reach (no dictionary has the stem) still go to the lexicon table.
 
-A text that the lexicon changes has one space between its words and round brackets in place of square ones, for the same reason. A text with no word of the lexicon does not change. `phonemize` of `@beff/aula/text` gives the phonemes with the lexicon. The parity test with Python misaki (`packages/aula/src/phonemize.test.ts`) uses the engine's `misaki`, which has no lexicon.
+A text that the lexicon changes has one space between its words and round brackets in place of square ones, for the same reason. A text with no word of the lexicon does not change. The parity test with Python misaki (`packages/aula-core/src/phonemize.test.ts`) uses the engine's `misaki`, which has no lexicon.
 
 A word keeps its place in the word timings: the narrator reads each word alone with the same lexicon. Only a unit after a number depends on the word before it. A unit that is a unit only after a number (`2 s`) has misaki's reading alone, and the alignment gives it the sounds of its words.
 
@@ -139,7 +139,7 @@ export default defineProject({
 - **The same in each place.** The CLI and the browser (`aula web`, a site) read the lexicon from the project module, so they give the same phonemes (`packages/dev-scripts/same-lexicon.test.ts`).
 - **Plain data only.** The lexicon has words, not patterns or functions. A word whose reading changes with the context (a version string such as `v1.2.3`) uses `pronounce`. A class of words that all projects read badly (a unit, a form of number) gets a rule in aula's lexicon.
 
-To test a reading before the narration, give the lexicon to `phonemize` of `@beff/aula/text`: `phonemize("I like aula.", { aula: { phonemes: "ˈWlə" } })`. `aula check` gives an error at the `defineProject` call when a key is not one word (a space, a square bracket, or a mark at its start or end), when a `say` reading is empty, when a reading is not `{ say }` or `{ phonemes }`, or when a phoneme is not in Kokoro's token table. A chapter leaves out an entry with an error.
+`aula check` gives an error at the `defineProject` call when a key is not one word (a space, a square bracket, or a mark at its start or end), when a `say` reading is empty, when a reading is not `{ say }` or `{ phonemes }`, or when a phoneme is not in Kokoro's token table. A chapter leaves out an entry with an error. Test a reading with `aula check --json` (its notes).
 
 ### Words whose reading is not clear
 
@@ -161,7 +161,7 @@ A word that `pronounce` or the project lexicon decides has no note. So to remove
 - In the project lexicon, when the word has one reading in the whole video. When the reading of the note is correct, copy it: `Lottie: { phonemes: "lˈɒti" }`. This entry tells the next reader that a person, or an agent, decided the reading.
 - With `pronounce` at that use, when the reading changes with the context (`sin`, `3:00`, `*`).
 
-The notes come from the narration script (`wordNotes` of `@beff/aula-project`, on `unclearWords` of `@beff/aula/text`). The engine reads the words of each cue (`words` of a script cue) as the narrator does, and lists the words that go to eSpeak NG (`unknown_words` of `crates/aula-g2p`). The phonemes do not change. The CLI and the browser read the same script, so they give the same notes (`packages/dev-scripts/same-lexicon.test.ts`).
+The notes come from the narration script (`wordNotes` of `@beff/aula-project`). The engine reads the words of each cue (`words` of a script cue) as the narrator does, and lists the words that go to eSpeak NG (`unknown_words` of `crates/aula-g2p`). The phonemes do not change. The CLI and the browser read the same script, so they give the same notes (`packages/dev-scripts/same-lexicon.test.ts`).
 
 ## Reproducibility
 

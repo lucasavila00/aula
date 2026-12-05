@@ -4,7 +4,7 @@
 // (`file:line:col`, the original place in the user's files when the error comes from a bundle),
 // the stack and a "Reload" button. The app does not go on in a broken state.
 
-import type { StackFrame } from "@beff/aula/run";
+import type { StackFrame } from "@beff/aula-core/run";
 
 /** An error that comes from outside the page's own code (a worker, a script that did not load):
  * its message, and its stack as the browser gave it. */

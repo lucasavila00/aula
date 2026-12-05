@@ -7,7 +7,7 @@ import { AUDIO, FAINT, GREY, INK, RED, VALUE, label } from "./parts.ts";
 const AUDIT = "crates/aula-engine/src/audit.rs";
 const CHAPTER = "crates/aula-engine/src/chapter.rs";
 const SCREEN = "crates/aula-engine/src/screen.rs";
-const ENGINE_TS = "packages/aula/src/engine.ts";
+const ENGINE_TS = "packages/aula-core/src/engine.ts";
 const DIAGNOSTIC = "crates/aula-diagnostic/src/lib.rs";
 
 /** A label on the inspected frame, with its measuring box. */

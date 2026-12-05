@@ -23,8 +23,8 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { basename, dirname, join } from "node:path";
 
 import type { Capabilities } from "@beff/diy";
-import { AulaError, type Either } from "@beff/aula/errors";
-import type { Diagnostic } from "@beff/aula/text";
+import { AulaError, type Either } from "@beff/aula-core/errors";
+import type { Diagnostic } from "@beff/aula-core/text";
 import { bundleWorkspace, type WorkspaceBundle } from "@beff/aula-bundle";
 import { SERVER_WEIGHTS_PATH } from "@beff/aula-narration";
 

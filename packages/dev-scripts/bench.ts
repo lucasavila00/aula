@@ -21,8 +21,8 @@ import path from "node:path";
 import readline from "node:readline";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { loadTex, slugOf } from "../aula/src/run.ts";
-import { type Diagnostic, type Narration, renderDiagnostic } from "../aula/src/text.ts";
+import { loadTex, slugOf } from "../aula-core/src/run.ts";
+import { type Diagnostic, type Narration, renderDiagnostic } from "../aula-core/src/text.ts";
 import { frames as bundleFrames } from "../aula-app/src/build/frames.ts";
 import { loadProjects, workspaceHost } from "../aula-project/src/workspace.ts";
 import { createLocks } from "../aula-cli-src/src/locks.ts";

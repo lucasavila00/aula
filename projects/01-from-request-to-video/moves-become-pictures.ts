@@ -163,7 +163,7 @@ export default defineChapter({
           sources: [
             "docs/agents/development.md",
             "crates/aula-wasm/wit/engine.wit",
-            "packages/aula/src/run.ts",
+            "packages/aula-core/src/run.ts",
             "projects/03-inside-the-rust-engine/index.ts",
           ],
         },

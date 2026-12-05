@@ -12,7 +12,7 @@
 // (and `student_durations`, if the graph takes `given_durations`: then each cue also runs with them).
 import { readFile } from "node:fs/promises";
 
-import { loadEngine } from "@beff/aula/run";
+import { loadEngine } from "@beff/aula-core/run";
 import * as ort from "onnxruntime-web";
 
 import { difference, sha256 } from "../src/fixtures.ts";
