@@ -63,11 +63,6 @@ pub struct Allocations {
 
 /// Runs `f` and counts its allocations.
 pub fn measure<T>(f: impl FnOnce() -> T) -> (T, Allocations) {
-    // Tests share one global allocator. Holding this lock for the whole measure keeps other
-    // tests from freeing during `f` (which would make `peak` drop below what `f` allocated) and
-    // from calling `measure` (which would reset `PEAK`). Production runs are single-threaded.
-    #[cfg(test)]
-    let _alone = test_lock();
     let (count, bytes, live) = (COUNT.load(Relaxed), BYTES.load(Relaxed), LIVE.load(Relaxed));
     PEAK.store(live, Relaxed);
     let out = f();
@@ -77,27 +72,4 @@ pub fn measure<T>(f: impl FnOnce() -> T) -> (T, Allocations) {
         peak: PEAK.load(Relaxed).saturating_sub(live),
     };
     (out, used)
-}
-
-/// Serializes tests that allocate through the counting allocator (#616).
-#[cfg(test)]
-pub(crate) fn test_lock() -> std::sync::MutexGuard<'static, ()> {
-    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn measure_counts_what_the_code_allocates() {
-        // `measure` takes `test_lock`, so other tests in this binary cannot free or reset
-        // `PEAK` during the measured allocation (#616).
-        let (v, used) = measure(|| vec![7u8; 4096]);
-        assert_eq!(v.len(), 4096);
-        assert!(used.count >= 1);
-        assert!(used.bytes >= 4096);
-        assert!(used.peak >= 4096);
-    }
 }

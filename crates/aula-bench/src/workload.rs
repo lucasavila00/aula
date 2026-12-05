@@ -161,9 +161,6 @@ mod tests {
 
     #[test]
     fn the_chapter_records_frames_and_writes_a_lottie_file() {
-        // Same lock as `alloc::measure`: these tests allocate and free a lot, and must not run
-        // beside the peak check (#616).
-        let _alone = crate::alloc::test_lock();
         let r = recorded(1, 1.0);
         assert!(r.frames() > 100);
         let file = r.lottie("test", [0.0, 0.0, 0.0]);
@@ -173,7 +170,6 @@ mod tests {
 
     #[test]
     fn a_longer_narration_gives_more_frames() {
-        let _alone = crate::alloc::test_lock();
         assert!(recorded(1, 4.0).frames() > recorded(1, 1.0).frames() * 3);
     }
 }

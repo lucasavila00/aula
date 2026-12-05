@@ -7,6 +7,19 @@ rust-version.workspace = true
 publish.workspace = true
 license.workspace = true
 
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "aula-bench"
+path = "src/main.rs"
+
+# Serial by construction (#616): no libtest threads. See tests/alloc_peak.rs.
+[[test]]
+name = "alloc_peak"
+path = "tests/alloc_peak.rs"
+harness = false
+
 [dependencies]
 aula-core.workspace = true
 aula-engine.workspace = true
