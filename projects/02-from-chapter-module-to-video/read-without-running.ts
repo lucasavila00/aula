@@ -91,7 +91,7 @@ export default defineChapter({
     const textName = label("chapter text", TEXT).moveTo([-1.2, -2.15]);
     // Fully inside each teal block (left of centre), not clipped across its edge.
     const tags = [tag("chapter.ts:3"), tag("chapter.ts:8")].map((t, i) => {
-      const block = blocks[i]!;
+      const block = blocks[i];
       return t.moveTo([block.getCenter()[0] - 0.35, block.getCenter()[1]]);
     });
 
