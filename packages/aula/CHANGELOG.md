@@ -1,5 +1,12 @@
 # @beff/aula
 
+## 0.8.1
+
+### Patch Changes
+
+- 763759f: `aula check` and `aula web` stop with a clear error when the project's installed `@beff/aula` version is not the version the CLI was built with, so a mixed-version setup fails at the first command instead of in the browser (#610).
+- bdbfd9a: The narrator uses aula-voice 0.2.1. It is the model of 0.2.0 (arm 23, `convnext-src` head) with the same code, trained to step 100,000 instead of 50,000. The sound is better: mel loss 0.2350 to 0.2184, STFT loss 0.7070 to 0.6785. The first narration downloads the new model (approximately 21 MB) into `~/.cache/aula/models/aula-voice/v0.2.1/`. The word times change: the speech is a little faster.
+
 ## 0.8.0
 
 ### Minor Changes
