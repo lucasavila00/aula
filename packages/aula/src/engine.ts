@@ -3498,8 +3498,11 @@ export interface CheckedChapter extends RawChapterText {
   exists(path: string): boolean;
 }
 
-/** One kit finding: a warning that `aula check` prints. */
+/** One kit finding: a warning that `aula check` prints. Assert on `code` in tests, never on
+ * `message`: the text can change in any release. */
 export interface Finding {
+  /** Stable id of the finding, for tests and for `aula check --json`. */
+  code: string;
   message: string;
   /** The default is the line of the paragraph. */
   at?: Location;

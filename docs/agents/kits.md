@@ -182,8 +182,11 @@ aula checks only the structure of the chapters and the layout of their pictures.
 - A rule on the picture reports from a move with `s.warn(message, at?)`. It reads the Mobjects that the kit made. `aula check` prints it.
 
 ```ts
-/** One kit finding: a warning that `aula check` prints. */
+/** One kit finding: a warning that `aula check` prints. Assert on `code` in tests, never on
+ * `message`: the text can change in any release. */
 export interface Finding {
+  /** Stable id of the finding, for tests and for `aula check --json`. */
+  code: string;
   message: string;
   /** The default is the line of the paragraph. */
   at?: Location;
@@ -193,7 +196,7 @@ export interface Finding {
 export type Check = (p: CheckedParagraph, chapter: CheckedChapter) => Finding[];
 ```
 
-The paragraph is a `CheckedParagraph`: its place, its index, its notes, its says, its moves and its `screen`. `screen.instants` are the instants of the paragraph, one for each animation that changes the screen. An instant has `place`, the line of the move (its `show`) whose animation ended there, `texts`, the texts on screen at the end of the animation (`m.Text`, not `m.Code` or `m.MathTex`), one for each text object, and `dashed`, the dashed shapes on screen (`m.DashedVMobject`, `m.DashedLine`). Each has `id`, the same for the same object in every instant, `place`, the line of the call that first showed it, `low` and `high`, the corners of its bounds at that instant, and `opacity`, from 0 to 1: the largest fill opacity of the letters of a text, or the largest stroke opacity of the dashes of a dashed shape. The moves run only when the chapter is checked or drawn, so when it is only read, there are no instants. The chapter is a `CheckedChapter`: its text, its number and the number of chapters. A finding is a message that says the fix.
+The paragraph is a `CheckedParagraph`: its place, its index, its notes, its says, its moves and its `screen`. `screen.instants` are the instants of the paragraph, one for each animation that changes the screen. An instant has `place`, the line of the move (its `show`) whose animation ended there, `texts`, the texts on screen at the end of the animation (`m.Text`, not `m.Code` or `m.MathTex`), one for each text object, and `dashed`, the dashed shapes on screen (`m.DashedVMobject`, `m.DashedLine`). Each has `id`, the same for the same object in every instant, `place`, the line of the call that first showed it, `low` and `high`, the corners of its bounds at that instant, and `opacity`, from 0 to 1: the largest fill opacity of the letters of a text, or the largest stroke opacity of the dashes of a dashed shape. The moves run only when the chapter is checked or drawn, so when it is only read, there are no instants. The chapter is a `CheckedChapter`: its text, its number and the number of chapters. A finding has a stable `code` and a message that says the fix.
 
 ### The paragraph of the method
 
@@ -364,7 +367,7 @@ test("a sheet follows its recap panel", () => {
 });
 ```
 
-To test a paragraph check, run `aula check --json` on a small fixture project in the kit. That is the same command that CI runs: it prints `errors`, `warnings` and `findings` (the diagnostics, with `file:line`). Drawing a chapter does not run the paragraph checks, on purpose: a render must not depend on a check.
+To test a paragraph check, run `aula check --json` on a small fixture project in the kit. That is the same command that CI runs: it prints `errors`, `warnings` and `findings` (the diagnostics, with `file:line` and a stable `code`). Drawing a chapter does not run the paragraph checks, on purpose: a render must not depend on a check. Assert on `code`, never on `message`: the text of a message can change in any release. A kit gives each of its own findings a `code`.
 
 ```ts
 import { execFileSync } from "node:child_process";
@@ -382,8 +385,6 @@ function check(folder: string) {
 
 test("a paragraph with no mechanism gets the warning", () => {
   const { findings } = check("test/fixture");
-  expect(findings.map((f) => f.message)).toContain(
-    "the paragraph has no mechanism: name the one mechanism that the viewer must understand",
-  );
+  expect(findings.map((f) => f.code)).toContain("method-no-mechanism");
 });
 ```
