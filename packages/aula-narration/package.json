@@ -12,7 +12,6 @@
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
-    "@beff/aula": "workspace:*",
     "@beff/diy": "^0.0.36",
     "@beff/aula-core": "workspace:*"
   }

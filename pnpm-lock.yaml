@@ -126,9 +126,9 @@ importers:
 
   packages/aula-bundle:
     dependencies:
-      '@beff/aula':
+      '@beff/aula-core':
         specifier: workspace:*
-        version: link:../aula
+        version: link:../aula-core
       '@beff/client':
         specifier: ^1.0.1
         version: 1.0.1
@@ -184,15 +184,13 @@ importers:
       '@beff/aula':
         specifier: workspace:*
         version: link:../aula
+    devDependencies:
       '@beff/aula-core':
         specifier: workspace:*
         version: link:../aula-core
 
   packages/aula-narration:
     dependencies:
-      '@beff/aula':
-        specifier: workspace:*
-        version: link:../aula
       '@beff/aula-core':
         specifier: workspace:*
         version: link:../aula-core
@@ -202,9 +200,6 @@ importers:
 
   packages/aula-project:
     dependencies:
-      '@beff/aula':
-        specifier: workspace:*
-        version: link:../aula
       '@beff/aula-bundle':
         specifier: workspace:*
         version: link:../aula-bundle
@@ -243,9 +238,6 @@ importers:
 
   packages/dev-scripts:
     dependencies:
-      '@beff/aula':
-        specifier: workspace:*
-        version: link:../aula
       '@beff/aula-core':
         specifier: workspace:*
         version: link:../aula-core

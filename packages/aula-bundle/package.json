@@ -13,7 +13,6 @@
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
-    "@beff/aula": "workspace:*",
     "@beff/client": "^1.0.1",
     "esbuild-wasm": "^0.28.2",
     "fflate": "^0.8.3",

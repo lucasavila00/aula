@@ -7,20 +7,12 @@
 // Checks and renders are the `aula` command (`aula check`, `aula preview`, …), not this package.
 // Engine helpers (`checkChapter`, `Host`, `./text`, `./errors`, `./run`) live in private
 // `@beff/aula-core` only.
-export {
-  m,
-  defineChapter,
-  defineProject,
-  embed,
-  paragraph,
-  pronounce,
-  say,
-  show,
-} from "@beff/aula-core";
+export { m, defineChapter, defineProject, embed, paragraph, pronounce, say, show } from "@beff/aula-core";
 export type {
   Card,
   ChapterDefinition,
   ChapterFields,
+  CheckedChapter,
   CheckedParagraph,
   Check,
   Finding,
@@ -36,5 +28,5 @@ export type {
   SayRow,
   Shown,
   Lexicon,
+  Theme,
 } from "@beff/aula-core";
-export type { Theme } from "@beff/aula-core";

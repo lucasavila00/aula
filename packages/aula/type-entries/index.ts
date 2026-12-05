@@ -1,17 +1,9 @@
-export {
-  m,
-  defineChapter,
-  defineProject,
-  embed,
-  paragraph,
-  pronounce,
-  say,
-  show,
-} from "../../aula-core/dist/index.js";
+export { m, defineChapter, defineProject, embed, paragraph, pronounce, say, show } from "../../aula-core/dist/index.js";
 export type {
   Card,
   ChapterDefinition,
   ChapterFields,
+  CheckedChapter,
   CheckedParagraph,
   Check,
   Finding,

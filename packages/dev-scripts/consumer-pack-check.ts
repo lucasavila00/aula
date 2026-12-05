@@ -68,6 +68,7 @@ try {
     run("pnpm", ["pack", "--out", cliTgz], join(ROOT, "packages/aula-cli"));
   }
   if (process.env.METHOD_TGZ === undefined) {
+    run("pnpm", ["--filter", "@beff/aula-method", "build"], ROOT);
     run("pnpm", ["pack", "--out", methodTgz], join(ROOT, "packages/aula-method"));
   }
 
@@ -193,9 +194,7 @@ if (JSON.stringify(gotMethod) !== JSON.stringify(wantMethod)) {
     throw new Error("check --json missing findings/errors/warnings");
   }
 
-  const installedRaw: unknown = JSON.parse(
-    readFileSync(join(install, "node_modules/@beff/aula/package.json"), "utf8"),
-  );
+  const installedRaw: unknown = JSON.parse(readFileSync(join(install, "node_modules/@beff/aula/package.json"), "utf8"));
   if (typeof installedRaw !== "object" || installedRaw === null) throw new Error("installed package.json missing");
   writeFileSync(
     join(install, "node_modules/@beff/aula/package.json"),

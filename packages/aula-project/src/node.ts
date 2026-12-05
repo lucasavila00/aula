@@ -3,8 +3,9 @@
 // export is made by `defineProject` (in @beff/aula): its title, its theme and its chapters in
 // order. The folder also has the chapter modules and the project's other files.
 
+import { existsSync } from "node:fs";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 import type { Capabilities } from "@beff/diy";
 
@@ -25,17 +26,16 @@ export type LoadModule = (url: string) => Promise<unknown>;
 /** The module of a project folder: its default export is the project. */
 const PROJECT_MODULE = "index.ts";
 
-/** Absolute paths that mark engine frames (never a chapter place). In the workspace this is
- * `@beff/aula-core`; in the published CLI bundle the engine lives next to this chunk. */
+/** Absolute paths that mark engine frames (never a chapter place). In the workspace these are
+ * the `@beff/aula-core` / `@beff/aula` package folders; in the published CLI bundle the engine
+ * lives next to this chunk, so the chunk directory alone is enough. */
 function gluePaths(): string[] {
-  const here = new URL(import.meta.url).pathname;
-  const out = [here, `${path.dirname(here)}/`];
-  for (const name of ["@beff/aula-core", "@beff/aula"] as const) {
-    try {
-      out.push(`${path.dirname(new URL(import.meta.resolve(name)).pathname)}/`);
-    } catch {
-      // The published CLI has no separate engine package.
-    }
+  const here = fileURLToPath(import.meta.url);
+  const dir = path.dirname(here);
+  const out = [here, `${dir}${path.sep}`];
+  for (const name of ["aula-core", "aula"] as const) {
+    const root = path.resolve(dir, "..", "..", name);
+    if (existsSync(path.join(root, "package.json"))) out.push(`${root}${path.sep}`);
   }
   return out;
 }

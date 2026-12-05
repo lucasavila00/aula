@@ -481,7 +481,7 @@ export default defineProject({
 });
 ```
 
-`phonemize(text, lexicon)` of `@beff/aula/text` gives the phonemes of a text with a lexicon, to test a reading before the narration. `checkLexicon(project)` of `@beff/aula` gives the problems of the lexicon, and `checkTitle(project)` the problems of the `pronounce` words of the title, as `aula check` does. `unclearWords(spoken)` of `@beff/aula/text` gives the words of a text whose reading is not clear, as the notes of `aula check` do (refer to [Narration](./narration.md#words-whose-reading-is-not-clear)).
+`aula check` reports lexicon problems at the `defineProject` call, and unclear-word notes in `--json` (refer to [Narration](./narration.md#words-whose-reading-is-not-clear)). Test a reading with `aula check --json`, not a library call.
 
 ## What `m` has
 
