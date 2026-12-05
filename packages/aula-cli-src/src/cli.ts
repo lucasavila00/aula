@@ -78,6 +78,10 @@ async function main(argv: readonly string[]): Promise<number> {
   }
   const args = parse(rest, optionsOf(command));
   if (command === "web") {
+    const { assertAulaVersion } = await import("./aula-version.ts");
+    const options = webOptions(cwd, args);
+    // Fail before the server starts when the folder's @beff/aula is not this CLI's (#610).
+    assertAulaVersion(capabilities, options.root);
     const { serve } = await import("./web/server.ts");
     const stop = new AbortController();
     for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => stop.abort());
@@ -94,7 +98,7 @@ async function main(argv: readonly string[]): Promise<number> {
         return watcher;
       },
     });
-    await serve(Capabilities.extend(capabilities, web), { ...webOptions(cwd, args), stop: stop.signal });
+    await serve(Capabilities.extend(capabilities, web), { ...options, stop: stop.signal });
     return 0;
   }
   if (command === "site") {
@@ -112,6 +116,11 @@ async function main(argv: readonly string[]): Promise<number> {
   }
   // The project, loaded one time: its chapters run in this process, on the one engine instance.
   const { folder, rest: after } = folderArgs(cwd, command, args);
+  if (command === "check") {
+    const { assertAulaVersion } = await import("./aula-version.ts");
+    // Fail before the project loads when its @beff/aula is not this CLI's (#610).
+    assertAulaVersion(capabilities, folder);
+  }
   const only = command === "preview" ? after.slice(1) : command === "check" || command === "timeline" ? after : [];
   const project = await loadProject(capabilities, cwd, folder, only);
   return (await run(capabilities, cwd, command, project, after, args.flags)) ? 0 : 1;

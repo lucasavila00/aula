@@ -4,9 +4,10 @@
 import parse from "../generated/parser.js";
 
 /** The part of a package.json that aula reads: how a package names its module and its
- * workspace packages. */
+ * workspace packages, and its version when the CLI compares it to the project's. */
 export interface PackageJson {
   name?: string;
+  version?: string;
   exports?: unknown;
   module?: string;
   main?: string;

@@ -21,6 +21,7 @@ import type { Diagnostic } from "@beff/aula/text";
 import { type PackageJson, Parsers } from "./parsers.ts";
 
 export type { PackageJson } from "./parsers.ts";
+export { Parsers } from "./parsers.ts";
 
 /** The files of a folder, by paths from it (`/`-separated, no leading `/`). */
 export interface Tree {
