@@ -1,4 +1,4 @@
-//! The weight file (format "AVW1", written by aula_voice.engine_weights):
+//! The weight file (format "AVW1", written by aula_voice.engine_weights / aula-narration's avw.ts):
 //!
 //! ```text
 //! "AVW1"  u32 header length (little endian)  JSON header  zero bytes to a multiple of 16
@@ -6,10 +6,11 @@
 //! tensor 1 ...
 //! ```
 //!
-//! The header is `{"kind": "student", "dtype", "config": {"vocab", "voices", "channels", "head_blocks"},
-//! "tensors": [[name, shape], ...]}`. The tensors must be those of the model, in order, with the shapes
-//! that the config gives. Layouts: linear [in, out], convolution [kernel, in, out], depthwise
-//! convolution [kernel, channels].
+//! The header is `{"kind": "student", "config": {"vocab", "voices", "channels", "head_blocks"},
+//! "tensors": [[name, shape, dtype], ...]}` with `dtype` `"f32"` or `"f16"` on each tensor (a file
+//! may mix both). The tensors must be those of the model, in order, with the shapes that the config
+//! gives. Layouts: linear [in, out], convolution [kernel, in, out], depthwise convolution
+//! [kernel, channels]. Values are stored as written and converted to float32 for the math.
 
 use crate::Error;
 use crate::json::{self, Value};
@@ -24,7 +25,8 @@ const FEEDFORWARD: usize = 640;
 const PREDICTOR: usize = 128;
 const HEAD: usize = 256;
 const HEAD_INNER: usize = 768;
-const BINS2: usize = 1202;
+/// Three values for each of 601 bins: log magnitude, phase, aperiodic log magnitude.
+const BINS3: usize = 1803;
 const MAX_HEAD_BLOCKS: usize = 64;
 const MAX_VOCAB: usize = 1 << 16;
 const MAX_VOICES: usize = 1 << 12;
@@ -109,8 +111,11 @@ pub fn tensor_list(vocab: usize, voices: usize, head_blocks: usize) -> Vec<(Stri
     }
     add(s("model.head.norm_out.weight"), &[HEAD]);
     add(s("model.head.norm_out.bias"), &[HEAD]);
-    add(s("model.head.out.weight"), &[HEAD, BINS2]);
-    add(s("model.head.out.bias"), &[BINS2]);
+    add(s("model.head.out.weight"), &[HEAD, BINS3]);
+    add(s("model.head.out.bias"), &[BINS3]);
+    // The source input of the head convnext-src: 3 × bins → head channels.
+    add(s("model.head.source_in.weight"), &[BINS3, HEAD]);
+    add(s("model.head.source_in.bias"), &[HEAD]);
     add(s("vowel_tokens"), &[vocab]);
     list
 }
@@ -119,24 +124,27 @@ fn bad(message: impl Into<String>) -> Error {
     Error::new(format!("bad weight file: {}", message.into()))
 }
 
-/// fp16 bits to a float (exact).
+/// fp16 bits to a float (bit-exact: every finite fp16 value is an exact float32).
 fn half(bits: u16) -> f32 {
-    let sign = if bits & 0x8000 != 0 { -1.0f32 } else { 1.0 };
-    let exponent = ((bits >> 10) & 0x1f) as i32;
-    let fraction = (bits & 0x3ff) as f32;
-    match exponent {
-        0 => sign * fraction * f32::from_bits(0x3380_0000), // 2^-24
-        31 => {
-            if fraction != 0.0 {
-                f32::NAN
-            } else {
-                sign * f32::INFINITY
+    let sign = (u32::from(bits) & 0x8000) << 16;
+    let exponent = (bits >> 10) & 0x1f;
+    let fraction = u32::from(bits & 0x3ff);
+    let bits32 = match exponent {
+        0 if fraction == 0 => sign,
+        0 => {
+            // Subnormal: rewrite as a normal float32.
+            let mut e: i32 = 127 - 15 + 1;
+            let mut f = fraction;
+            while f & 0x400 == 0 {
+                f <<= 1;
+                e -= 1;
             }
+            sign | ((e as u32) << 23) | ((f & 0x3ff) << 13)
         }
-        _ => {
-            sign * (1.0 + fraction / 1024.0) * f32::from_bits(((exponent - 15 + 127) as u32) << 23)
-        }
-    }
+        31 => sign | 0x7f80_0000 | (fraction << 13),
+        _ => sign | ((u32::from(exponent) - 15 + 127) << 23) | (fraction << 13),
+    };
+    f32::from_bits(bits32)
 }
 
 impl Weights {
@@ -160,15 +168,6 @@ impl Weights {
             Some(KIND) => {}
             other => return Err(bad(format!("the header's kind is {other:?}, not \"{KIND}\""))),
         }
-        let bytes_per = match header.get("dtype").and_then(Value::as_str) {
-            Some("f32") => 4,
-            Some("f16") => 2,
-            other => {
-                return Err(bad(format!(
-                    "the header's dtype is {other:?}, not \"f32\" or \"f16\""
-                )));
-            }
-        };
         let config = header.get("config").ok_or_else(|| bad("the header has no config"))?;
         let count = |key: &str, limit: usize| -> Result<usize, Error> {
             match config.get(key).and_then(Value::as_count) {
@@ -195,6 +194,7 @@ impl Weights {
         if listed.len() != expected.len() {
             return Err(bad(format!("{} tensors; the model has {}", listed.len(), expected.len())));
         }
+        let mut dtypes = Vec::with_capacity(expected.len());
         for (item, (name, shape)) in listed.iter().zip(&expected) {
             let pair = item.as_array().unwrap_or(&[]);
             let got_name = pair.first().and_then(Value::as_str);
@@ -210,10 +210,20 @@ impl Weights {
                     "the shape of \"{name}\" is {got_shape:?}; the config gives {shape:?}"
                 )));
             }
+            let dtype = match pair.get(2).and_then(Value::as_str) {
+                Some("f32") => 4usize,
+                Some("f16") => 2,
+                other => {
+                    return Err(bad(format!(
+                        "the dtype of \"{name}\" is {other:?}, not \"f32\" or \"f16\""
+                    )));
+                }
+            };
+            dtypes.push(dtype);
         }
         let mut at = (8 + length).div_ceil(16) * 16;
         let mut tensors = Vec::with_capacity(expected.len());
-        for (name, shape) in &expected {
+        for ((name, shape), bytes_per) in expected.iter().zip(dtypes) {
             let n: usize = shape.iter().product();
             let bytes = file.get(at..at + n * bytes_per).ok_or_else(|| {
                 bad(format!(

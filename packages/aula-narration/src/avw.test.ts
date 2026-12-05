@@ -23,17 +23,25 @@ const SETTINGS = {
   head_kernel: 7,
   head_blocks: 1,
   vocab_size: 2,
+  f0_min: 50,
+  f0_max: 600,
+  pitch_reference_hz: 200,
+  harmonic_limit: 0.2083,
+  head: "convnext-src",
+  source_phase: "seeded",
+  source_aperiodic: true,
 };
 const config = (settings: object = SETTINGS, format = "aula-voice-raw"): Uint8Array =>
   encode({ format, format_version: 1, student_config: settings, tokens: { vowel_ids: [1] } });
 
-/** A safetensors file with the tensors `shapes`, all zero. */
-function safetensors(shapes: Record<string, number[]>): Uint8Array {
+/** A safetensors file with the tensors `shapes`, all zero. Optional `dtypes` pick F16 or F32. */
+function safetensors(shapes: Record<string, number[]>, dtypes: Record<string, "F16" | "F32"> = {}): Uint8Array {
   const header: Record<string, unknown> = { __metadata__: { format: "pt" } };
   let at = 0;
   for (const [name, shape] of Object.entries(shapes)) {
-    const size = shape.reduce((a, b) => a * b, 1) * 4;
-    header[name] = { dtype: "F32", shape, data_offsets: [at, at + size] };
+    const dtype = dtypes[name] ?? "F32";
+    const size = shape.reduce((a, b) => a * b, 1) * (dtype === "F16" ? 2 : 4);
+    header[name] = { dtype, shape, data_offsets: [at, at + size] };
     at += size;
   }
   const text = encode(header);
@@ -55,4 +63,12 @@ test("a missing tensor, an unknown tensor or a cut file is an error", () => {
   const extra = safetensors({ "tokens.weight": [2, 192], "voices.weight": [1, 192], "critic.weight": [1] });
   expect(() => studentWeightFile(extra, config({ ...SETTINGS, head_blocks: 0 }))).toThrow("critic.weight");
   expect(() => studentWeightFile(SMALL.subarray(0, 100), config())).toThrow("truncated");
+});
+
+test("an F16 tensor is accepted (missing later tensors still fail for the same reason)", () => {
+  const mixed = safetensors(
+    { "tokens.weight": [2, 192], "voices.weight": [1, 192], "head.blocks.0.gamma": [256] },
+    { "head.blocks.0.gamma": "F16" },
+  );
+  expect(() => studentWeightFile(mixed, config())).toThrow('no tensor "encoder.blocks.0.norm1.weight"');
 });

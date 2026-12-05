@@ -10,7 +10,7 @@ const IDS: [u32; 9] = [1, 20, 31, 44, 52, 60, 3, 18, 2];
 /// The hashes of src/narrator.ts (the optimized build): durations, then audio.
 const GOLDEN: (&str, &str) = (
     "36adfec4f5d3dc52f8356928c2d2aa60d5043f79a92c86199853dfd0ba8684ed",
-    "c75813e325606cad69e2fefebe4f8e37d72e0a4a53e971213b71c23f53fd89d7",
+    "c865b8df768e6905432457bfa3c7926ea3d116d3445de017bd2e841c2a888d94",
 );
 
 /// `randomWeights` of src/fixtures.ts: the same bytes for the tensors (the header may differ).
@@ -27,9 +27,9 @@ fn random_weights(edit: impl Fn(&mut String, &mut Vec<usize>)) -> Vec<u8> {
         edit(name, shape);
     }
     let list: Vec<String> =
-        declared.iter().map(|(n, s)| format!("[\"{n}\",{s:?}]").replace(' ', "")).collect();
+        declared.iter().map(|(n, s)| format!("[\"{n}\",{s:?},\"f32\"]").replace(' ', "")).collect();
     let header = format!(
-        "{{\"kind\":\"{KIND}\",\"dtype\":\"f32\",\"config\":{{\"vocab\":{vocab},\"voices\":{voices},\"channels\":192,\"head_blocks\":8}},\"tensors\":[{}]}}",
+        "{{\"kind\":\"{KIND}\",\"config\":{{\"vocab\":{vocab},\"voices\":{voices},\"channels\":192,\"head_blocks\":8}},\"tensors\":[{}]}}",
         list.join(",")
     );
     let mut file = b"AVW1".to_vec();

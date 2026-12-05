@@ -30,8 +30,10 @@ function shapeOf(name: string, vocab: number, voices = 2): number[] {
     [/head\.blocks\.\d+\.project\.weight$/, [768, 256]],
     [/^model\.head\.(blocks\.\d+\.\w+|norm_in|norm_out|embed)\.?(bias|weight)?$/, [256]],
     [/head\.blocks\.\d+\.gamma$/, [256]],
-    [/head\.out\.weight$/, [256, 1202]],
-    [/head\.out\.bias$/, [1202]],
+    [/head\.out\.weight$/, [256, 1803]],
+    [/head\.out\.bias$/, [1803]],
+    [/head\.source_in\.weight$/, [1803, 256]],
+    [/head\.source_in\.bias$/, [256]],
     [/depthwise\.weight$/, [7, C]],
     [/expand\.weight$/, [C, 640]],
     [/expand\.bias$/, [640]],
@@ -73,11 +75,12 @@ export function randomWeights(options: WeightOptions = {}): ArrayBuffer {
   const next = random(options.seed ?? 2);
   const tensors = tensorNames().map((name) => [name, shapeOf(name, vocab, voices)] as [string, number[]]);
   const config = options.config ?? { vocab, voices, channels: 192, head_blocks: 8 };
-  const declared = tensors.map(([name, shape]): [string, number[]] => [
+  const declared = tensors.map(([name, shape]): [string, number[], "f32"] => [
     name,
     options.shapes ? options.shapes(name, shape) : shape,
+    "f32",
   ]);
-  const header = new TextEncoder().encode(JSON.stringify({ kind: "student", dtype: "f32", config, tensors: declared }));
+  const header = new TextEncoder().encode(JSON.stringify({ kind: "student", config, tensors: declared }));
   const start = Math.ceil((8 + header.length) / 16) * 16;
   const sizes = declared.map(([, s]) => s.reduce((a, b) => a * b, 1));
   const total = start + sizes.reduce((a, n) => a + Math.ceil(n / 4) * 16, 0);

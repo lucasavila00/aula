@@ -1,6 +1,6 @@
 // The aula-voice narrator (https://github.com/lucasavila00/aula-voice): Kokoro v1.0's British
-// voice bf_emma, distilled into a small model (about 8.4M parameters) that gives a duration for
-// each token. It owns its whole pipeline:
+// voice bf_emma, distilled into a small model (about 9.0M parameters, v0.2.0, head convnext-src)
+// that gives a duration for each token. It owns its whole pipeline:
 //
 // 1. misaki's British G2P (in the engine: phonemize.ts) gives the phonemes of the text, and Kokoro's
 //    token table (vocab.ts) gives their ids: the tokens of `aula tokens`, which the model was
@@ -9,16 +9,15 @@
 //    (`splitPhonemes`). No training clip is longer than 15 s, so a batch is about that long.
 // 3. One model call for each batch (aula's engine, aula-tts: `aula-voice-tts.ts`), with the pad
 //    token 0 at both ends, gives its audio and the length of each token in frames of 300 samples.
-// 4. The frames of the two pad tokens are cut, but the last `LEAD` frames of the first pad stay:
-//    the model starts the sound of the first phoneme a few frames before the pad ends. The audio
-//    ends `TRAIL` frames after the end of the last sound (or at the last pad, if that is sooner):
-//    the frames after it are silent (issue #531). The pause that the batch's last mark calls for
-//    (`pauseAfter`) follows each batch but the last.
-// 5. The token lengths give each phoneme a start and an end. They are one token late (Kokoro's
-//    are, and the model learned them): the frames of a token hold the sound of the next token. So
-//    a phoneme gets the frames of the token before it, and the first phoneme the last `FIRST`
-//    frames of the first pad (aula-voice issue #70). Each given word, read alone, is aligned to
-//    these phonemes (`timesOfWords`), so each word gets a start and an end.
+// 4. The frames of the two pad tokens are cut, but the last `LEAD` frames of the first pad stay,
+//    so that the cut is in silence before the first sound. The audio ends `TRAIL` frames after the
+//    end of the last sound, in the silence of the last pad. The pause that the batch's last mark
+//    calls for (`pauseAfter`) follows each batch but the last.
+// 5. The token lengths give each phoneme a start and an end: the frames of its own token. The model
+//    learned durations that put each token on its own sound (aula-voice issue #81): the first pad
+//    holds the silence before the first sound, and the last pad the silence after the last sound.
+//    Each given word, read alone, is aligned to these phonemes (`timesOfWords`), so each word gets
+//    a start and an end.
 //
 // The narrator takes the words of a cue as the engine splits them (`ScriptCue.words`), joins them
 // with one space, and phonemizes the whole cue in context. It splits no text: it gives the time of
@@ -50,30 +49,33 @@ export interface ModelFile {
 }
 
 /** The release of aula-voice with the raw model (its model card is MODEL_CARD.md there). */
-export const AULA_VOICE_RELEASE = "v0.1.3";
+export const AULA_VOICE_RELEASE = "v0.2.0";
 const RELEASE_URL = `https://github.com/lucasavila00/aula-voice/releases/download/${AULA_VOICE_RELEASE}`;
 
-/** The raw model of the release: the float32 weights by their PyTorch names, and the settings. */
+/** The raw model of the release: f16 weights with the text side (tokens, voices, encoder,
+ * duration) in float32 (`model.f16-text-fp32.safetensors`, aula-voice#103 / aula#433), and the
+ * settings. */
 export const AULA_VOICE_FILES = {
   model: {
-    path: "model.safetensors",
-    bytes: 33_489_768,
-    sha256: "122b3602c825f3ae23e23d44239da3641d14fb83bedec230f8e23952836b9e20",
+    path: "model.f16-text-fp32.safetensors",
+    bytes: 21_484_448,
+    sha256: "00dc9a0c9cc1992c8ed16e7a188113d8fec27da919c056a36ffb8b147dbf08dc",
   },
   config: {
     path: "config.json",
-    bytes: 2346,
-    sha256: "e71a54f3a27ca153fd2cea9470395889cbc86cd6d66476ffbcf3918087443c6d",
+    bytes: 2214,
+    sha256: "340eefd2b52b2b3579ff9305414b614cd59437af92952d7815b1dc136e93680d",
   },
 } as const satisfies Record<string, ModelFile>;
 
 /** The engine's weight file that aula makes from the raw model (`studentWeightFile` of avw.ts).
  * The conversion gives the same bytes on every machine, so its SHA-256 is pinned too: it is the
- * file that `studentWeightFile` makes from the release's `model.safetensors` and `config.json`. */
+ * file that `studentWeightFile` makes from the release's `model.f16-text-fp32.safetensors` and
+ * `config.json`. Each tensor keeps its own dtype. */
 export const AULA_VOICE_WEIGHTS: ModelFile = {
   path: "aula-voice.avw",
-  bytes: 33_478_208,
-  sha256: "7a6039017a2783f7f3954a3531148e761b683807ebd3bb1436505f72379e81a1",
+  bytes: 21_474_688,
+  sha256: "a1ef7a8c151a975f002d7c4262c5677056e9fc3601a440469aacabc3eeeb1c6b",
 };
 
 /** The path where `aula web` serves the weight file from the CLI's model cache. The page of
@@ -92,20 +94,13 @@ const SAMPLE_RATE = 24_000;
 const HOP = 300;
 /** Tokens of one model call: about 15 s of speech, the longest training clip. */
 export const MAX_TOKENS = 250;
-/** Frames of the first pad that stay before the speech of a call (200 ms): the model starts the
- * first phoneme up to about 12 frames before the end of the pad, and a cut there
- * clicks. */
+/** Frames of the first pad that stay before the speech of a call (200 ms). The model starts the
+ * first sound where the first pad ends, but a few frames sooner in some calls, and a cut in the
+ * sound clicks. */
 const LEAD = 16;
-/** Frames of the first pad that hold the sound of the first phoneme (about 40 ms): the start of
- * the first word. The token lengths are one token late, so the first pad holds silence, then the
- * start of the first sound (aula-voice issue #70). */
-const FIRST = 3;
-/** Frames that stay after the end of the last sound of a call (200 ms, as `LEAD`). The token
- * lengths are one token late, so the frames of the last sound's token, of the final mark and of the
- * last pad are about 0.75 s of silence (issue #531). On 200 clips of aula-voice's validation set
- * (aula-voice issue #70), the sound of the pinned model falls below 40 dB under its loudest frame
- * within 16 frames of the end of its last sound in 99% of the clips, and below 60 dB within 13
- * frames in 95%. */
+/** Frames that stay after the end of the last sound of a call (200 ms, as `LEAD`): the decay of the
+ * last sound, then silence. The last pad holds the pause after the call, about 0.7 s of silence
+ * (issue #531). */
 const TRAIL = 16;
 /** Tokens with no sound of their own: the marks and the space. */
 const SILENT = new Set(';:,.!?—…"()“” ');
@@ -175,16 +170,14 @@ async function layout(parts: AulaVoiceParts, words: readonly string[], audio: bo
     const edges = [0];
     for (let i = 0; i < spoken.durations.length; i++) edges.push((edges[i] ?? 0) + Number(spoken.durations[i]) * HOP);
     const head = Math.max((edges[1] ?? 0) - LEAD * HOP, 0);
-    // The token lengths are one token late: the sound of token i + 1 of `padded` (phoneme i) is in
-    // the frames of token i. The first phoneme starts `FIRST` frames before the first pad ends.
-    const first = Math.max((edges[1] ?? 0) - FIRST * HOP, head);
-    // The end of the last phoneme with a sound; `TRAIL` frames after it, the audio ends.
+    // Phoneme i is token i + 1 of `padded`. The end of the last phoneme with a sound; `TRAIL`
+    // frames after it, the audio ends (in the last pad).
     const last = known.findLastIndex((phoneme) => !SILENT.has(phoneme));
-    const end = edges.at(-2) ?? head;
-    const tail = last < 0 ? end : Math.min(end, Math.max((edges[last + 1] ?? end) + TRAIL * HOP, head));
+    const end = edges.at(-1) ?? head;
+    const tail = last < 0 ? (edges.at(-2) ?? head) : Math.min(end, (edges[last + 2] ?? end) + TRAIL * HOP);
     known.forEach((phoneme, i) => {
-      const start = Math.min(i === 0 ? first : (edges[i] ?? head), tail) - head + offset;
-      const stop = Math.min(edges[i + 1] ?? tail, tail) - head + offset;
+      const start = Math.min(edges[i + 1] ?? head, tail) - head + offset;
+      const stop = Math.min(edges[i + 2] ?? tail, tail) - head + offset;
       timings.push({ phoneme, start: start / SAMPLE_RATE, end: stop / SAMPLE_RATE });
     });
     const pause = index < batches.length - 1 ? Math.floor(pauseAfter(batch) * SAMPLE_RATE) : 0;
