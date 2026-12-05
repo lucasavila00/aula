@@ -12,16 +12,19 @@
 // phase of that source is float64 work (aula-voice `export.SourceGraph`); a ULP of error there
 // rotates every later harmonic. So:
 // - even PyTorch CPU against the same weights on CUDA is only about 54–76 dB on this head
-//   (the old ConvNeXt head was about 110 dB);
-// - aula-voice's own export rule is therefore 50 dB, not bit-exact;
-// - the Rust engine against ONNX Runtime Web lands around 120 dB here (still not the same
-//   float64 ops, so SHA-256 of the PCM differs), which is far above the rule and far above
-//   what the ear can hear.
-// Requiring `sameBytes` would force the engine to clone ORT's float64 path for no audible gain,
-// and would reject a correct engine that already beats ADR-001's limit by ~70 dB. This test
-// keeps equal durations, a median frame SNR of 50 dB or more, and a whole-call SNR of 40 dB or
-// more. An engine bug makes many frames bad, and the median finds it; the 40 dB floor finds a
-// very large error in a few frames.
+//   (aula-voice#99; the old ConvNeXt head was about 110 dB);
+// - aula-voice's own export rule against PyTorch is therefore 50 dB, not bit-exact;
+// - the Rust engine against ONNX Runtime Web lands around 122 dB here (still not the same
+//   float64 ops, so SHA-256 of the PCM differs).
+// Requiring `sameBytes` would force the engine to clone ORT's float64 path for no audible gain.
+// But a 50 dB floor against ORT would be too loose: that number already budgets for the
+// CPU-vs-CUDA gap, and the parity build is ~70 dB above it, so a real engine bug could still
+// clear 50 dB. The floors are therefore:
+// - parity build: equal durations, median frame SNR ≥ 100 dB (catches engine bugs the way
+//   `sameBytes` did), whole-call SNR ≥ 40 dB;
+// - optimized build: equal durations, median frame SNR ≥ 50 dB, whole-call SNR ≥ 40 dB.
+// An engine bug makes many frames bad, and the median finds it; the 40 dB floor finds a very
+// large error in a few frames.
 //
 // The inputs are the token batches of real cues (misaki and Kokoro's token table, at most 250
 // tokens a call, as the narrator calls the model).
@@ -201,7 +204,7 @@ test.skipIf(!present && process.env["CI"] === undefined)(
           build: parity ? "parity" : "optimized",
           tokens: ids.length,
           equalDurations: equal,
-          medianFrameSnrAtLeast50: frameSnr >= 50,
+          ...(parity ? { medianFrameSnrAtLeast100: frameSnr >= 100 } : { medianFrameSnrAtLeast50: frameSnr >= 50 }),
           snrAtLeast40: snr >= 40,
         });
         console.log(
@@ -215,8 +218,8 @@ test.skipIf(!present && process.env["CI"] === undefined)(
       expect(result).toEqual({
         ...result,
         equalDurations: true,
-        medianFrameSnrAtLeast50: true,
         snrAtLeast40: true,
+        ...(result.build === "parity" ? { medianFrameSnrAtLeast100: true } : { medianFrameSnrAtLeast50: true }),
       });
     }
   },
