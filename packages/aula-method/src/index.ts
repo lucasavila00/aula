@@ -34,14 +34,20 @@ function isPath(source: string): boolean {
  * its own rules calls it and adds its findings (refer to `paragraph`). */
 export function findings(p: CheckedParagraph, chapter: CheckedChapter, notes: ParagraphNotes): Finding[] {
   const out: Finding[] = [];
-  const add = (message: string, at = p.place): void => {
-    out.push({ message, ...(at === undefined ? {} : { at }) });
+  const add = (code: string, message: string, at = p.place): void => {
+    out.push({ code, message, ...(at === undefined ? {} : { at }) });
   };
   if (notes.mechanism.trim() === "")
-    add("the paragraph has no mechanism: name the one mechanism that the viewer must understand");
+    add(
+      "method-no-mechanism",
+      "the paragraph has no mechanism: name the one mechanism that the viewer must understand",
+    );
   for (const source of notes.sources) {
     if (isPath(source) && !chapter.exists(source))
-      add(`${quote(source)}: this path is not a file: correct the path or add the file`);
+      add(
+        "method-missing-source",
+        `${quote(source)}: this path is not a file: correct the path or add the file`,
+      );
   }
   return out;
 }

@@ -71,7 +71,7 @@ test("a kit adds its own findings", () => {
     ...findings(p, c, notes),
     ...p.moves
       .filter((move) => !move.note.includes("unit"))
-      .map((move) => ({ message: "name the unit", at: move.place })),
+      .map((move) => ({ code: "kit-name-unit", message: "name the unit", at: move.place })),
   ]);
   expect(diagnostics(chapter(wrapped, say`The square grows.`, show`the square grows``25%`))).toMatchInlineSnapshot(`
     [

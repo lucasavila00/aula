@@ -41,7 +41,6 @@ use bindings::exports::aula::engine::engine::{
     FlashSettings, Glyph, Guest, GuestAnimation, Mismatches, Rate, RateName, TextSettings,
 };
 
-pub(crate) use convert::err;
 
 /// The component.
 pub(crate) struct Component;

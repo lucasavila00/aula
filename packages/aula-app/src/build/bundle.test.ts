@@ -74,6 +74,7 @@ describe("bundle", () => {
         "_tag": "Left",
         "left": [
           {
+            "code": "bundle-error",
             "location": {
               "col": 17,
               "file": "videos/first.ts",
@@ -106,6 +107,7 @@ describe("bundle", () => {
         "_tag": "Left",
         "left": [
           {
+            "code": "bundle-error",
             "location": {
               "col": 15,
               "file": "videos/first.ts",
@@ -208,6 +210,7 @@ describe("projectModules", () => {
       left: [
         {
           severity: "error",
+          code: "duplicate-project-name",
           message: "two projects have the name rows: 01-rows and basics/02-rows",
           hint: "the name of a project is its folder name without the order prefix: rename one of the folders",
           stack: [],

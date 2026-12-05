@@ -48,6 +48,7 @@ export async function clock(
         const location = cueLocation(cue.place);
         throw new Problems([
           error(`cannot narrate ${cue.kind} in ${chapter}: ${JSON.stringify(cue.text)} has no spoken words`, {
+            code: "cue-no-spoken",
             ...(location === undefined ? {} : { location }),
             hint: `give the ${cue.kind} words that the narrator can say`,
           }),

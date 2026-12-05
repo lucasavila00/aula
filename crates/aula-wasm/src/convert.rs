@@ -12,11 +12,6 @@ use crate::bindings::exports::aula::engine::engine::{
     Instant, Narration, NarrationCue, NarrationWord, Screen, Shown,
 };
 
-/// An error with `message` and `hint`. Uses [`err_code`] with `engine-error`.
-pub(crate) fn err(message: String, hint: Option<&str>) -> Diagnostic {
-    err_code(message, hint, "engine-error")
-}
-
 /// An error with `message`, `hint` and a stable `code`.
 pub(crate) fn err_code(message: String, hint: Option<&str>, code: &str) -> Diagnostic {
     let mut x = d::Diagnostic::error(message).code(code);
