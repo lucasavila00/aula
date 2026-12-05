@@ -18,7 +18,7 @@ use crate::convert::{
 };
 use crate::lexicon::say_parts;
 use crate::mobject::{Handle, of, wrap};
-use crate::{Callback, color, err, num, run, take_all};
+use crate::{Callback, color, num, run, take_all};
 
 /// One chapter being built.
 pub(crate) struct ChapterRes {
@@ -77,9 +77,10 @@ impl ChapterRes {
     /// The chapter, unless one of its own updaters or animation functions is running.
     fn inner(&self, call: &str) -> Result<RefMut<'_, Chapter>, Diagnostic> {
         self.inner.try_borrow_mut().map_err(|_| {
-            err(
+            crate::convert::err_code(
                 format!("s.{call}: called from inside an updater or an animation function"),
                 Some("an updater or an animation function changes only its objects: call it in the move"),
+                "chapter-reentrant",
             )
         })
     }
@@ -106,9 +107,10 @@ pub(crate) fn seconds(
 ) -> Result<f64, Diagnostic> {
     let x = num(label, param, x)?;
     if x < least || (least > 0.0 && x <= 0.0) {
-        return Err(err(
+        return Err(crate::convert::err_code(
             format!("{label}: {param} must be {expected}; got the number {}", crate::js_number(x)),
             None,
+            "bad-argument",
         ));
     }
     Ok(x)
@@ -310,9 +312,10 @@ impl GuestChapter for ChapterRes {
         if self.inner("replace")?.replace(&of(&old), &of(&new)) {
             Ok(())
         } else {
-            Err(err(
+            Err(crate::convert::err_code(
                 "s.replace: the old Mobject is not on the stage".to_string(),
                 Some("add it with s.add first, or call s.add(newMobject)"),
+                "chapter-replace-not-on-stage",
             ))
         }
     }
@@ -339,9 +342,10 @@ impl GuestChapter for ChapterRes {
 
     fn heading_cue(&self) -> Result<(f64, f64), Diagnostic> {
         self.inner("headingCue")?.heading_cue().ok_or_else(|| {
-            err(
+            crate::convert::err_code(
                 "headingCue: the chapter has no narration".to_string(),
                 Some("the card runs only when the chapter is drawn"),
+                "heading-cue-no-narration",
             )
         })
     }

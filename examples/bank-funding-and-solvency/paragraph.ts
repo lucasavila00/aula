@@ -17,7 +17,7 @@ function accounting(p: CheckedParagraph): Finding[] {
   if (out === undefined || notes.some((note) => OTHER_SIDE.some((word) => note.includes(word)))) return [];
   return [
     {
-      code: "bank-cash-without-other-side",
+      code: "bank-accounting-cash",
       message:
         "cash leaves and no liability or equity changes in this paragraph: show the equal change (the accounting rule of the bank project's GUIDE.md)",
       at: out.place,

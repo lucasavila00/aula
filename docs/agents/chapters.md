@@ -93,7 +93,7 @@ Each `show` has its timing, also an open move and a hold. ``show`note` `` with n
 | `s.fadeAll({ keep })` | Fades everything out, except the docked heading and the objects in `keep`. It is one part of the move, with a Manim length of 1. |
 | `s.canvas()` | Everything on screen except the docked heading, as one group. |
 | `s.time` | The seconds since the chapter start. In a move, the clock of the move: the start of the move plus the Manim lengths of its parts so far. |
-| `s.warn(message, at)` | A kit finding on the picture: a warning with a message that says the fix. `aula check` prints it. Refer to [Kits](./kits.md#editorial-rules). |
+| `s.warn(code, message, at)` | A kit finding on the picture: a warning with a stable `code` and a message that says the fix. `aula check` prints it. Assert on `code` in tests, never on `message`. Refer to [Kits](./kits.md#editorial-rules). |
 
 ## Clips between says
 

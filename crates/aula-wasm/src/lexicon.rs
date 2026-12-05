@@ -1000,9 +1000,9 @@ pub(crate) fn say_parts(
     Ok(out)
 }
 
-/// The project lexicon of `entries` and the problems of its entries, each a message and a
-/// hint. An entry with a problem is left out of the lexicon.
-pub(crate) fn project(entries: Vec<LexiconEntry>) -> (Project, Vec<(String, String)>) {
+/// The project lexicon of `entries` and the problems of its entries, each a code, a message and
+/// a hint. An entry with a problem is left out of the lexicon.
+pub(crate) fn project(entries: Vec<LexiconEntry>) -> (Project, Vec<(String, String, String)>) {
     let mut words = Vec::new();
     let mut problems = Vec::new();
     for LexiconEntry { word, reading } in entries {
@@ -1012,22 +1012,25 @@ pub(crate) fn project(entries: Vec<LexiconEntry>) -> (Project, Vec<(String, Stri
             }
             Pronunciation::Words(_) => String::new(),
         };
-        let problem = if !is_project_key(&word) {
+        let problem: Option<(String, String, String)> = if !is_project_key(&word) {
             Some((
+                "lexicon-key".into(),
                 format!("lexicon: the key {word:?} is not one word"),
-                "write one word with no space, no square bracket and no mark at its start or end: the match finds the marks around the word and a possessive `'s`",
+                "write one word with no space, no square bracket and no mark at its start or end: the match finds the marks around the word and a possessive `'s`".into(),
             ))
         } else if matches!(&reading, Pronunciation::Words(w) if w.trim().is_empty()) {
             Some((
+                "lexicon-empty-reading".into(),
                 format!("lexicon: the reading of {word:?} is empty"),
-                "give the words that the narrator says, as { say: \"…\" }",
+                "give the words that the narrator says, as { say: \"…\" }".into(),
             ))
         } else if !unknown.is_empty() {
             Some((
+                "lexicon-symbols".into(),
                 format!(
                     "lexicon: the reading of {word:?} has symbols that are not in Kokoro's token table: {unknown:?}"
                 ),
-                "write the phonemes with misaki's symbols (`A` = eɪ, `I` = aɪ, `Q` = əʊ, `W` = aʊ, `Y` = ɔɪ), as `aula tokens` shows them, or give the reading as { say: \"…\" }",
+                "write the phonemes with misaki's symbols (`A` = eɪ, `I` = aɪ, `Q` = əʊ, `W` = aʊ, `Y` = ɔɪ), as `aula tokens` shows them, or give the reading as { say: \"…\" }".into(),
             ))
         } else {
             match reading_phonemes(reading) {
@@ -1036,13 +1039,18 @@ pub(crate) fn project(entries: Vec<LexiconEntry>) -> (Project, Vec<(String, Stri
                     None
                 }
                 Ok(_) => Some((
+                    "lexicon-no-phonemes".into(),
                     format!("lexicon: the reading of {word:?} has no phonemes"),
-                    "give the phonemes, or the words, that the narrator must say",
+                    "give the phonemes, or the words, that the narrator must say".into(),
                 )),
-                Err(e) => Some((format!("lexicon: the reading of {word:?}: {}", e.message), "")),
+                Err(e) => Some((
+                    e.code.unwrap_or_else(|| "lexicon-reading".to_string()),
+                    format!("lexicon: the reading of {word:?}: {}", e.message),
+                    String::new(),
+                )),
             }
         };
-        problems.extend(problem.map(|(message, hint)| (message, hint.to_string())));
+        problems.extend(problem);
     }
     (Project::new(words), problems)
 }
@@ -1136,7 +1144,7 @@ mod project_tests {
             entry("x", Pronunciation::Phonemes(" ".into())),
         ]);
         assert_eq!(lexicon.apply("aula GB Mobject x"), "[aula](/ˈWlə/) GB Mobject x");
-        let messages: Vec<&str> = problems.iter().map(|(m, _)| m.as_str()).collect();
+        let messages: Vec<&str> = problems.iter().map(|(_, m, _)| m.as_str()).collect();
         assert_eq!(
             messages,
             [

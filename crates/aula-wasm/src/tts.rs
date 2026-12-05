@@ -9,13 +9,13 @@ use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::exports::aula::engine::tts::{
     Encoding, Guest, GuestTtsModel, SpeakOptions, TtsModel, TtsOutput,
 };
-use crate::{Component, err, run};
+use crate::{Component, run};
 
 /// A loaded model.
 pub(crate) struct TtsModelRes(RefCell<Engine>);
 
 fn fail(e: aula_tts::Error) -> Diagnostic {
-    err(e.to_string(), None)
+    crate::convert::err_code(e.to_string(), None, "tts-error")
 }
 
 /// Calls `f` with the engine's options for `o`.

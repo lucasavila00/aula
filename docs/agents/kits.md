@@ -179,7 +179,7 @@ if (n > 3 || !columns.every((c) => c <= 2)) {
 aula checks only the structure of the chapters and the layout of their pictures. A kit chooses its own style rules, and reports them in two ways:
 
 - A rule on the text is a paragraph check. `paragraph(notes, check)` takes the notes of the paragraph (plain data that `aula timeline` prints) and one function. aula calls it one time, when the chapter is checked (`aula check`), with the paragraph and the chapter text, and reports the findings that it returns. `aula check` prints each finding with its `file:line:col`.
-- A rule on the picture reports from a move with `s.warn(message, at?)`. It reads the Mobjects that the kit made. `aula check` prints it.
+- A rule on the picture reports from a move with `s.warn(code, message, at?)`. It reads the Mobjects that the kit made. `aula check` prints it.
 
 ```ts
 /** One kit finding: a warning that `aula check` prints. Assert on `code` in tests, never on
@@ -196,7 +196,7 @@ export interface Finding {
 export type Check = (p: CheckedParagraph, chapter: CheckedChapter) => Finding[];
 ```
 
-The paragraph is a `CheckedParagraph`: its place, its index, its notes, its says, its moves and its `screen`. `screen.instants` are the instants of the paragraph, one for each animation that changes the screen. An instant has `place`, the line of the move (its `show`) whose animation ended there, `texts`, the texts on screen at the end of the animation (`m.Text`, not `m.Code` or `m.MathTex`), one for each text object, and `dashed`, the dashed shapes on screen (`m.DashedVMobject`, `m.DashedLine`). Each has `id`, the same for the same object in every instant, `place`, the line of the call that first showed it, `low` and `high`, the corners of its bounds at that instant, and `opacity`, from 0 to 1: the largest fill opacity of the letters of a text, or the largest stroke opacity of the dashes of a dashed shape. The moves run only when the chapter is checked or drawn, so when it is only read, there are no instants. The chapter is a `CheckedChapter`: its text, its number and the number of chapters. A finding has a stable `code` and a message that says the fix.
+The paragraph is a `CheckedParagraph`: its place, its index, its notes, its says, its moves and its `screen`. `screen.instants` are the instants of the paragraph, one for each animation that changes the screen. An instant has `place`, the line of the move (its `show`) whose animation ended there, `texts`, the texts on screen at the end of the animation (`m.Text`, not `m.Code` or `m.MathTex`), one for each text object, and `dashed`, the dashed shapes on screen (`m.DashedVMobject`, `m.DashedLine`). Each has `id`, the same for the same object in every instant, `place`, the line of the call that first showed it, `low` and `high`, the corners of its bounds at that instant, and `opacity`, from 0 to 1: the largest fill opacity of the letters of a text, or the largest stroke opacity of the dashes of a dashed shape. The moves run only when the chapter is checked or drawn, so when it is only read, there are no instants. The chapter is a `CheckedChapter`: its text, its number and the number of chapters. A finding has a stable `code` and a message that says the fix: assert on `code`, never on `message`.
 
 ### The paragraph of the method
 
@@ -220,10 +220,10 @@ export function paragraph(
 ): (notes: Omit<ParagraphNotes, "mechanism">, check?: Check) => Row;
 ```
 
-A chapter writes ``paragraph`mechanism`({ sources })`` in place of the core `paragraph()`. The default check, `findings`, gives these warnings:
+A chapter writes ``paragraph`mechanism`({ sources })`` in place of the core `paragraph()`. The default check, `findings`, gives these warnings (assert on `code` in tests):
 
-- The paragraph has no mechanism.
-- A path in `sources` is not a file (refer to [Check the sources](#check-the-sources)).
+- `method-no-mechanism`: the paragraph has no mechanism.
+- `method-missing-source`: a path in `sources` is not a file (refer to [Check the sources](#check-the-sources)).
 
 ### Add domain checks to the paragraph
 

@@ -12,7 +12,7 @@ use crate::bindings::exports::aula::engine::engine::{
     Glyph, GuestMobject, GuestTracker, JointType, Mobject, MobjectBorrow, NumberLineSettings,
     NumberSettings, TextSettings,
 };
-use crate::{AnimationRes, Callback, color, err, hex, num, pt, pts, run, threw};
+use crate::{AnimationRes, Callback, color, hex, num, pt, pts, run, threw};
 
 /// An owned `mobject` handle.
 pub(crate) type Handle = Mobject;
@@ -68,7 +68,11 @@ pub(crate) fn image(
     bytes: Vec<u8>,
 ) -> Result<Handle, Diagnostic> {
     if width == 0 || height == 0 {
-        return Err(err(format!("Image: {path:?} has no size"), None));
+        return Err(crate::convert::err_code(
+            format!("Image: {path:?} has no size"),
+            None,
+            "image-no-size",
+        ));
     }
     Ok(wrap(aula_core::shapes::image(aula_core::ImageFile { path, mime, width, height, bytes })))
 }
@@ -113,7 +117,11 @@ pub(crate) fn code(code: String, o: CodeSettings) -> Result<Handle, Diagnostic> 
                 "give the name or a file extension of one of these grammars, or no language for plain text: {}",
                 aula_highlight::languages().join(", ")
             );
-            err(format!("{l}: aula has no grammar for the language {name:?}"), Some(hint.as_str()))
+            crate::convert::err_code(
+                format!("{l}: aula has no grammar for the language {name:?}"),
+                Some(hint.as_str()),
+                "code-no-grammar",
+            )
         })?),
     };
     let text = aula_core::code::expand_tabs(&code, o.tab_width as usize);
@@ -134,15 +142,20 @@ pub(crate) fn tex(name: String, parts: Vec<Vec<Glyph>>, c: String) -> Result<Han
             let (a, b, cc, d, e, f) = g.transform;
             let m = [a, b, cc, d, e, f];
             if m.iter().any(|x| !x.is_finite()) {
-                return Err(err(
+                return Err(crate::convert::err_code(
                     format!(
                         "{name}: the map of glyph {j} of part {i} has a number that is not finite"
                     ),
                     None,
+                    "tex-bad-transform",
                 ));
             }
             let path = aula_core::svg::svg_path(&g.d, &m).map_err(|e| {
-                err(format!("{name}: the path of glyph {j} of part {i}: {e}"), None)
+                crate::convert::err_code(
+                    format!("{name}: the path of glyph {j} of part {i}: {e}"),
+                    None,
+                    "tex-bad-path",
+                )
             })?;
             part.push(path);
         }
@@ -347,9 +360,10 @@ impl GuestMobject for MobjectRes {
     fn stretch(&self, k: f64, dim: u32, edge: (f64, f64)) -> Result<(), Diagnostic> {
         let l = label!("stretch");
         if dim > 1 {
-            return Err(err(
+            return Err(crate::convert::err_code(
                 format!("{l}: dim must be 0 (x) or 1 (y); got the number {dim}"),
                 None,
+                "mobject-bad-dim",
             ));
         }
         self.m().stretch(num(l, "factor", k)?, dim as usize, pt(l, "aboutEdge", edge)?);
@@ -418,12 +432,13 @@ impl GuestMobject for MobjectRes {
                 0 => self.m().scale_to_fit_width(other.width()),
                 1 => self.m().scale_to_fit_height(other.height()),
                 _ => {
-                    return Err(err(
+                    return Err(crate::convert::err_code(
                         format!(
                             "{}: dimToMatch must be 0 (x) or 1 (y); got the number {dim}",
                             label!("replace")
                         ),
                         None,
+                        "mobject-bad-dim",
                     ));
                 }
             };
@@ -668,7 +683,7 @@ impl GuestMobject for MobjectRes {
         let l = label!("setPoints");
         let ps = pts(l, "points", &points)?;
         self.m().set_points(&ps).map(|_| ()).ok_or_else(|| {
-            err(
+            crate::convert::err_code(
                 format!(
                     "{l}: points must be one point or four points for each curve (a multiple of 4); got {}",
                     ps.len()
@@ -676,6 +691,7 @@ impl GuestMobject for MobjectRes {
                 Some(
                     "each curve is [anchor, handle, handle, anchor], as mob.getPoints() gives them",
                 ),
+                "mobject-bad-points",
             )
         })
     }
@@ -689,22 +705,31 @@ impl GuestMobject for MobjectRes {
         if self.m().add_tip(length, width, at_start) {
             Ok(())
         } else {
-            Err(err(format!("{l}: the Mobject has no path of its own to put a tip on"), None))
+            Err(crate::convert::err_code(
+                format!("{l}: the Mobject has no path of its own to put a tip on"),
+                None,
+                "mobject-no-tip-path",
+            ))
         }
     }
 }
 
 /// The error of `restore` without `save-state`.
 pub(crate) fn no_saved_state(l: &str) -> Diagnostic {
-    err(
+    crate::convert::err_code(
         format!("{l}: the Mobject has no saved state"),
         Some("call mob.saveState() first, then change it, then restore it"),
+        "mobject-no-saved-state",
     )
 }
 
 /// The error of a number method on a Mobject that is not a number.
 fn not_a_number(l: &str) -> Diagnostic {
-    err(format!("{l}: the Mobject is not a DecimalNumber or an Integer"), None)
+    crate::convert::err_code(
+        format!("{l}: the Mobject is not a DecimalNumber or an Integer"),
+        None,
+        "mobject-not-number",
+    )
 }
 
 /// A number (`m.DecimalNumber`, `m.Integer`).
@@ -732,11 +757,12 @@ pub(crate) fn number_line(o: NumberLineSettings) -> Result<Handle, Diagnostic> {
     let (min, max, step) =
         (num(l, "xRange[0]", min)?, num(l, "xRange[1]", max)?, num(l, "xRange[2]", step)?);
     if max <= min || step <= 0.0 {
-        return Err(err(
+        return Err(crate::convert::err_code(
             format!(
                 "{l}: xRange must be [min, max, step] with min < max and step > 0; got [{min}, {max}, {step}]"
             ),
             None,
+            "number-line-bad-range",
         ));
     }
     let nums = |param: &str, xs: &[f64]| -> Result<Vec<f64>, Diagnostic> {

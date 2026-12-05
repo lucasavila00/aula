@@ -186,6 +186,7 @@ function isMessage(value: unknown): value is EsbuildMessage {
 /** The diagnostic of an esbuild message, at its place in the tree. */
 const diagnostic = ({ text, location: at }: EsbuildMessage): Diagnostic => ({
   severity: "error",
+  code: "bundle-error",
   message: text,
   ...(at ? { location: { file: at.file.replace(SOURCE_PREFIX, ""), line: at.line, col: at.column + 1 } } : {}),
   stack: [],
@@ -404,6 +405,7 @@ export async function projectModules(tree: Tree, root: string): Promise<Either<D
     const folders = [found[first], project].map((p) => (p?.module ?? "").slice(0, -"/index.ts".length));
     errors.push({
       severity: "error",
+      code: "duplicate-project-name",
       message: `two projects have the name ${project.name}: ${folders.join(" and ")}`,
       hint: "the name of a project is its folder name without the order prefix: rename one of the folders",
       stack: [],
