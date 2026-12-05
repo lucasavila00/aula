@@ -777,6 +777,9 @@ test("the sidebar renders from bundle.json before WASM loads, narrator waits for
   await expect(other.locator("#splash .splash-status")).toHaveText("Loading the engine…");
   const before = await other.evaluate(() => window.workerUrls ?? []);
   expect(before.some((url) => /\/assets\/aula-voice-worker-[^/]*\.js$/.test(url))).toBe(false);
+  // While the engine WASM is held, chapter code has not run: no MathJax yet (#626). After the
+  // engine loads, the first video is chosen paused and its build may await loadTex.
+  expect(requests.filter((p) => /tex-mathjax|mathjax/i.test(p))).toEqual([]);
 
   wasmGate.release();
   await expect
@@ -790,7 +793,6 @@ test("the sidebar renders from bundle.json before WASM loads, narrator waits for
     .toBe(1);
   expect(requests.filter((p) => p === "/bundle.json")).toHaveLength(1);
   expect(requests.filter((p) => /esbuild/i.test(p))).toEqual([]);
-  expect(requests.filter((p) => /tex-mathjax|mathjax/i.test(p))).toEqual([]);
   expect(requests.filter((p) => p.endsWith(".ts"))).toEqual([]);
   expect(requests.filter((p) => p.startsWith("/tree/"))).toEqual([]);
   await other.close();
