@@ -290,6 +290,9 @@ test("the page lists the real videos in the order of their folders, with numbers
     "2. From Chapter Module to Video",
     "3. Inside the Rust Engine",
   ]);
+  // Cold visit: the list needs no esbuild and no MathJax (#626).
+  expect(siteRequests.filter((p) => /esbuild/i.test(p))).toEqual([]);
+  expect(siteRequests.filter((p) => /tex-mathjax|mathjax/i.test(p))).toEqual([]);
 });
 
 test("the page lists the real videos; one click narrates a video and plays it without loading esbuild", async () => {
@@ -449,8 +452,10 @@ test("the time from a click on another video to its sound", async () => {
   expect(ms).toBeLessThan(2_000);
 });
 
-test("a zip made by aula bundle opens with the file button, lazily loads esbuild, and plays to its end", async () => {
-  // Opening a zip with m.MathTex exercises both lazy esbuild-wasm loading and MathTex rendering.
+test("a zip made by aula bundle opens with the file button, lazily loads esbuild, and plays MathTex to its end", async () => {
+  // Opening a zip with m.MathTex exercises lazy esbuild-wasm loading and MathTex rendering.
+  // MathJax may already be in siteRequests from an earlier video in this serial suite; cold load
+  // without it is checked when the list first paints.
   expect(siteRequests.filter((p) => /esbuild/i.test(p))).toEqual([]);
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Open a .zip file" }).click();
@@ -463,6 +468,7 @@ test("a zip made by aula bundle opens with the file button, lazily loads esbuild
   await expect(page.getByRole("alert")).toBeHidden();
   await expect(page.locator(".stage svg path").first()).toBeAttached();
   expect(siteRequests.some((p) => /esbuild.*\.wasm$/i.test(p))).toBe(true);
+  expect(siteRequests.some((p) => /tex-mathjax/i.test(p))).toBe(true);
 });
 
 test("one click plays a video in the page while it narrates, stops where the narration is late, and plays to its end", async () => {
@@ -771,6 +777,9 @@ test("the sidebar renders from bundle.json before WASM loads, narrator waits for
   await expect(other.locator("#splash .splash-status")).toHaveText("Loading the engine…");
   const before = await other.evaluate(() => window.workerUrls ?? []);
   expect(before.some((url) => /\/assets\/aula-voice-worker-[^/]*\.js$/.test(url))).toBe(false);
+  // While the engine WASM is held, chapter code has not run: no MathJax yet (#626). After the
+  // engine loads, the first video is chosen paused and its build may await loadTex.
+  expect(requests.filter((p) => /tex-mathjax|mathjax/i.test(p))).toEqual([]);
 
   wasmGate.release();
   await expect

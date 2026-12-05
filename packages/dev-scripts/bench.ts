@@ -21,7 +21,7 @@ import path from "node:path";
 import readline from "node:readline";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { slugOf } from "../aula/src/run.ts";
+import { loadTex, slugOf } from "../aula/src/run.ts";
 import { type Diagnostic, type Narration, renderDiagnostic } from "../aula/src/text.ts";
 import { frames as bundleFrames } from "../aula-app/src/build/frames.ts";
 import { loadProjects, workspaceHost } from "../aula-project/src/workspace.ts";
@@ -197,6 +197,7 @@ async function lottieBuild(
   log.out("\n== Lottie build of the watch path");
   let start = performance.now();
   const loaded = await loadProjects(files, workspaceHost(bundleFrames), loader, esbuild, player);
+  await loadTex();
   if (loaded._tag === "Left") throw failure(loaded.left);
   const load = since(start);
   const [project] = loaded.right;
