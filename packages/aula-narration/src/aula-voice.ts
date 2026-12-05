@@ -1,6 +1,6 @@
 // The aula-voice narrator (https://github.com/lucasavila00/aula-voice): Kokoro v1.0's British
-// voice bf_emma, distilled into a small model (about 8.4M parameters) that gives a duration for
-// each token. It owns its whole pipeline:
+// voice bf_emma, distilled into a small model (about 9.0M parameters, v0.2.0, head convnext-src)
+// that gives a duration for each token. It owns its whole pipeline:
 //
 // 1. misaki's British G2P (in the engine: phonemize.ts) gives the phonemes of the text, and Kokoro's
 //    token table (vocab.ts) gives their ids: the tokens of `aula tokens`, which the model was
@@ -49,20 +49,20 @@ export interface ModelFile {
 }
 
 /** The release of aula-voice with the raw model (its model card is MODEL_CARD.md there). */
-export const AULA_VOICE_RELEASE = "v0.1.3";
+export const AULA_VOICE_RELEASE = "v0.2.0";
 const RELEASE_URL = `https://github.com/lucasavila00/aula-voice/releases/download/${AULA_VOICE_RELEASE}`;
 
 /** The raw model of the release: the float32 weights by their PyTorch names, and the settings. */
 export const AULA_VOICE_FILES = {
   model: {
     path: "model.safetensors",
-    bytes: 33_489_768,
-    sha256: "122b3602c825f3ae23e23d44239da3641d14fb83bedec230f8e23952836b9e20",
+    bytes: 35_955_076,
+    sha256: "03bdd37a34c50ec7a9b0668bdeb22ec8db0c42eb430a1c49bbdc9c09d4a7c91d",
   },
   config: {
     path: "config.json",
-    bytes: 2346,
-    sha256: "e71a54f3a27ca153fd2cea9470395889cbc86cd6d66476ffbcf3918087443c6d",
+    bytes: 2214,
+    sha256: "340eefd2b52b2b3579ff9305414b614cd59437af92952d7815b1dc136e93680d",
   },
 } as const satisfies Record<string, ModelFile>;
 
@@ -71,8 +71,8 @@ export const AULA_VOICE_FILES = {
  * file that `studentWeightFile` makes from the release's `model.safetensors` and `config.json`. */
 export const AULA_VOICE_WEIGHTS: ModelFile = {
   path: "aula-voice.avw",
-  bytes: 33_478_208,
-  sha256: "7a6039017a2783f7f3954a3531148e761b683807ebd3bb1436505f72379e81a1",
+  bytes: 35_943_424,
+  sha256: "2fd7d4582fffd84ca5f928870113db2ee5552b0f3d65a8634e56b068ece52e72",
 };
 
 /** The path where `aula web` serves the weight file from the CLI's model cache. The page of

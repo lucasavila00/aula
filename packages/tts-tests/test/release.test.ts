@@ -6,14 +6,11 @@
 // - the parity build gives the bytes of ONNX Runtime Web (one thread, graph optimizations
 //   disabled): the same durations and the same audio;
 // - the optimized build gives the durations of ONNX Runtime Web (all graph optimizations), and
-//   audio near to it: for each call, the median SNR of its frames is 60 dB or more, and the SNR of
+//   audio near to it: for each call, the median SNR of its frames is 50 dB or more, and the SNR of
 //   the whole call is 40 dB or more.
-// Why the frames: the model is sensitive in a few frames. In PyTorch, a change of about 1 part in a
-// million in all the weights of aula-voice 0.1.3 moves a call of 134 tokens to 51 dB SNR, and 94% of
-// that error is in 5 frames. The optimized build rounds in a different order, so it can show the
-// same error there. An engine bug makes many frames bad, and the median finds it. The sensitivity
-// of the weights makes only a few frames bad, and the median does not change. The 40 dB floor of
-// the whole call finds a very large error in a few frames.
+// Why 50 dB: the v0.2.0 head (convnext-src) is sensitive to rounding of the source phase; the
+// export rule of aula-voice is 50 dB (ADR-001). An engine bug makes many frames bad, and the median
+// finds it. The 40 dB floor of the whole call finds a very large error in a few frames.
 // The inputs are the token batches of real cues (misaki and Kokoro's token table, at most 250
 // tokens a call, as the narrator calls the model).
 // It downloads about 100 MB on first use (the workflow caches them), so it runs in CI; outside CI it
@@ -45,10 +42,10 @@ import { load, options } from "../src/narrator.ts";
 
 /** The release's ONNX export: the reference of the engine. */
 const ONNX = {
-  url: "https://github.com/lucasavila00/aula-voice/releases/download/v0.1.3/model.onnx",
+  url: "https://github.com/lucasavila00/aula-voice/releases/download/v0.2.0/model.onnx",
   path: "model.onnx",
-  bytes: 33_845_549,
-  sha256: "6ad073e16269cbd73d6133486d1d77c3b1cf9f2fbb54d100f3c3d77dfbb0e5cf",
+  bytes: 37_711_448,
+  sha256: "f94f46ff4da5aa83c35cebd8b6ef064a708c8eb1ca0d74e8c0e244b8b8e1314a",
 };
 
 /** Real cues: a heading, and paragraphs with numbers and a question; the last one is
@@ -193,7 +190,7 @@ test.skipIf(!present && process.env["CI"] === undefined)(
           tokens: ids.length,
           equalDurations: equal,
           sameBytes: equal && sha256(ours.audio) === sha256(audio),
-          medianFrameSnrAtLeast60: frameSnr >= 60,
+          medianFrameSnrAtLeast50: frameSnr >= 50,
           snrAtLeast40: snr >= 40,
         });
         console.log(
@@ -206,7 +203,7 @@ test.skipIf(!present && process.env["CI"] === undefined)(
       expect(result).toEqual({
         ...result,
         equalDurations: true,
-        medianFrameSnrAtLeast60: true,
+        medianFrameSnrAtLeast50: true,
         snrAtLeast40: true,
         ...(result.build === "parity" ? { sameBytes: true } : {}),
       });

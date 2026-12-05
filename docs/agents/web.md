@@ -133,4 +133,4 @@ After a deploy, a page from the browser's cache reloads itself one time, and get
 
 The server of `aula web` does file and bundling work: the app, the prebuilt `GET /bundle.json`, static media under `GET /files/<path>`, file-change notifications (`GET /changes`), and the model file. It does no narration.
 
-`GET /models/aula-voice.avw` gives aula-voice's weight file from the CLI's model cache (`~/.cache/aula/models/aula-voice/`). On the first request, the server downloads the raw model of aula-voice's release v0.1.3, checks the SHA-256 of each file, makes the weight file and checks its SHA-256, as the first narration of the CLI does. The npm package of the CLI has no copy of it.
+`GET /models/aula-voice.avw` gives aula-voice's weight file from the CLI's model cache (`~/.cache/aula/models/aula-voice/`). On the first request, the server downloads the raw model of aula-voice's release v0.2.0, checks the SHA-256 of each file, makes the weight file and checks its SHA-256, as the first narration of the CLI does. The npm package of the CLI has no copy of it.
