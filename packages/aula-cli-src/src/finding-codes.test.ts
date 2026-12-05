@@ -28,10 +28,7 @@ interface CheckJson {
 }
 
 /** `aula check --json` on `project`: its parsed JSON. */
-async function checkJson(
-  project: Parameters<typeof check>[2],
-  only: readonly string[] = [],
-): Promise<CheckJson> {
+async function checkJson(project: Parameters<typeof check>[2], only: readonly string[] = []): Promise<CheckJson> {
   const out: string[] = [];
   const work = await fs.mkdtemp(path.join(os.tmpdir(), "aula-finding-codes-"));
   try {

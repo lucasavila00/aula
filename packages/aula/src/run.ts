@@ -130,10 +130,7 @@ function stringOf(e: unknown, key: string): string | undefined {
 }
 
 /** An error diagnostic. `code` defaults to `error` when the caller does not give one. */
-export function error(
-  message: string,
-  more: { location?: Location; hint?: string; code?: string } = {},
-): Diagnostic {
+export function error(message: string, more: { location?: Location; hint?: string; code?: string } = {}): Diagnostic {
   const { code = "error", ...rest } = more;
   return { severity: "error", code, message, ...rest, stack: [], related: [] };
 }
