@@ -52,10 +52,7 @@ function findings(p: CheckedParagraph, chapter: CheckedChapter, notes: Paragraph
     );
   for (const source of notes.sources) {
     if (isPath(source) && !chapter.exists(source))
-      add(
-        "method-missing-source",
-        `${quote(source)}: this path is not a file: correct the path or add the file`,
-      );
+      add("method-missing-source", `${quote(source)}: this path is not a file: correct the path or add the file`);
   }
   return out;
 }
