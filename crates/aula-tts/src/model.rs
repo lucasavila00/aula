@@ -155,11 +155,10 @@ pub struct Model {
     pub vocab: usize,
     pub voices: usize,
     head_blocks: usize,
+    /// Linear weights are MLAS-packed and the three convolutions are im2col+packed in place at
+    /// load (the AVW file stays the smaller on-disk layout; see issue #624).
     t: Vec<Vec<f32>>,
     l: Layout,
-    conv1: Vec<f32>,
-    conv2: Vec<f32>,
-    embed: Vec<f32>,
     plan: Plan,
     /// The inverse DFT as a matrix [1202, 1200] (only in the parity build).
     basis: Option<Vec<f32>>,
@@ -246,6 +245,8 @@ fn noise_table() -> (Vec<f32>, Vec<f32>) {
 
 impl Model {
     /// A model from checked weights. `parity`: the DFT as a matrix product, as the graph does it.
+    /// Packs linear weights and the three convolutions in place so the plain copies are dropped
+    /// (the weight file on disk stays AVW1 / f16+f32 logical layout).
     pub fn new(w: Weights, parity: bool) -> Model {
         let l = layout();
         let mut t = w.tensors;
@@ -269,9 +270,10 @@ impl Model {
                 *tensor = pack(tensor, shape[0], shape[1]);
             }
         }
-        let conv1 = im2col_weight(&t[l.duration], 3, CHANNELS, 128);
-        let conv2 = im2col_weight(&t[l.duration + 4], 3, 128, 128);
-        let embed = im2col_weight(&t[l.after], HEAD_KERNEL, CHANNELS + 3, HEAD);
+        // Replace the plain convolution tensors with im2col+packed so we do not keep both.
+        t[l.duration] = im2col_weight(&t[l.duration], 3, CHANNELS, 128);
+        t[l.duration + 4] = im2col_weight(&t[l.duration + 4], 3, 128, 128);
+        t[l.after] = im2col_weight(&t[l.after], HEAD_KERNEL, CHANNELS + 3, HEAD);
         let (noise_re, noise_im) = noise_table();
         let mut model = Model {
             vocab: w.vocab,
@@ -279,9 +281,6 @@ impl Model {
             head_blocks: w.head_blocks,
             t,
             l,
-            conv1,
-            conv2,
-            embed,
             plan: Plan::new(FFT),
             basis: None,
             forward: None,
@@ -307,9 +306,6 @@ impl Model {
     /// The weight file's tensors and the work space, in bytes.
     pub fn weight_bytes(&self) -> usize {
         4 * (self.t.iter().map(|v| v.len()).sum::<usize>()
-            + self.conv1.len()
-            + self.conv2.len()
-            + self.embed.len()
             + self.basis.as_ref().map_or(0, |b| b.len())
             + self.forward.as_ref().map_or(0, |b| b.len())
             + self.seeded_phases.len()
@@ -334,16 +330,7 @@ impl Model {
         let hidden = take(&mut s.hidden, count * CHANNELS);
         stack(&t[l.encoder..l.encoder + stack_tensors(4)], 4, x, count, hidden, &mut s.stack);
         let logits = take(&mut s.logits, count);
-        predictor(
-            &t[l.duration..l.duration + 10],
-            &self.conv1,
-            &self.conv2,
-            hidden,
-            count,
-            1,
-            logits,
-            &mut s.stack,
-        );
+        predictor(&t[l.duration..l.duration + 10], hidden, count, 1, logits, &mut s.stack);
     }
 
     /// The frames of each token from the logits of `encode`: round((exp(clip(x, 0, log 401)) - 1) /
@@ -474,7 +461,7 @@ impl Model {
             input[i * IN + CHANNELS..(i + 1) * IN].copy_from_slice(&s.condition[i * 3..i * 3 + 3]);
         }
         let x = take(&mut s.head_x, frames * HEAD);
-        conv(input, frames, IN, &self.embed, &t[first + 1], HEAD, HEAD_KERNEL, x, &mut s.columns);
+        conv(input, frames, IN, &t[first], &t[first + 1], HEAD, HEAD_KERNEL, x, &mut s.columns);
         // The source features through source_in, added before norm_in (as ConvNeXtSourceHead.trunk).
         let last = first + 4 + self.head_blocks * HEAD_BLOCK;
         linear(

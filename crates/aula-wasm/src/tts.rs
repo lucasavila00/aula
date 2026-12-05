@@ -30,7 +30,7 @@ impl Guest for Component {
 impl GuestTtsModel for TtsModelRes {
     fn load(weights: Vec<u8>) -> Result<TtsModel, Diagnostic> {
         run(|| {
-            let engine = Engine::new(&weights).map_err(fail)?;
+            let engine = Engine::new(weights).map_err(fail)?;
             Ok(TtsModel::new(TtsModelRes(RefCell::new(engine))))
         })
     }

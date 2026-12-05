@@ -33,9 +33,13 @@ const MAX_VOICES: usize = 1 << 12;
 
 /// The tensors of a weight file, as float32.
 pub struct Weights {
+    /// Token ids are below this.
     pub vocab: usize,
+    /// Voice ids are below this.
     pub voices: usize,
+    /// How many ConvNeXt blocks the head has.
     pub head_blocks: usize,
+    /// One float32 buffer per tensor, still in the file's logical layout until [`crate::model::Model::new`] packs them.
     pub tensors: Vec<Vec<f32>>,
 }
 

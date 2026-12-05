@@ -527,12 +527,10 @@ pub fn stack(
     s.inner = inner;
 }
 
-/// The duration predictor: x [rows, CHANNELS] to y [rows, outputs]. `w`: its 10 tensors; `conv1` and
-/// `conv2` are its convolution weights in im2col order.
+/// The duration predictor: x [rows, CHANNELS] to y [rows, outputs]. `w`: its 10 tensors; `w[0]` and
+/// `w[4]` are the convolution weights in im2col order (replaced in place at load).
 pub fn predictor(
     w: &[Vec<f32>],
-    conv1: &[f32],
-    conv2: &[f32],
     x: &[f32],
     rows: usize,
     outputs: usize,
@@ -543,11 +541,11 @@ pub fn predictor(
     let mut a = core::mem::take(&mut s.a);
     let mut b = core::mem::take(&mut s.b);
     let ab = take(&mut a, rows * P);
-    conv(x, rows, CHANNELS, conv1, &w[1], P, 3, ab, &mut s.columns);
+    conv(x, rows, CHANNELS, &w[0], &w[1], P, 3, ab, &mut s.columns);
     gelu(ab);
     layer_norm(ab, rows, P, &w[2], &w[3]);
     let bb = take(&mut b, rows * P);
-    conv(ab, rows, P, conv2, &w[5], P, 3, bb, &mut s.columns);
+    conv(ab, rows, P, &w[4], &w[5], P, 3, bb, &mut s.columns);
     gelu(bb);
     layer_norm(bb, rows, P, &w[6], &w[7]);
     linear(bb, rows, P, &w[8], &w[9], outputs, y, false);

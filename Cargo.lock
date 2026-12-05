@@ -54,6 +54,7 @@ dependencies = [
  "aula-core",
  "aula-engine",
  "aula-lottie",
+ "aula-tts",
 ]
 
 [[package]]
