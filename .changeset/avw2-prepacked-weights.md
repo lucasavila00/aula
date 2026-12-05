@@ -2,4 +2,4 @@
 "@beff/aula-cli": patch
 ---
 
-The narrator's weight file is AVW2: linear weights are stored already MLAS-packed and the three convolutions in im2col layout, so the engine does not re-lay them out when it loads. An old AVW1 file is refused; delete `~/.cache/aula/models/aula-voice/aula-voice.avw` (or the whole model folder) so the next narration remakes it. The pinned size of `aula-voice.avw` grows because packed tensors are float32.
+The narrator still ships the same AVW1 weight file (about 21 MB). Packing for matrix products happens at load time in place, so the engine does not keep a second copy of each convolution weight after load. `aula-bench --weights` reports the load time.

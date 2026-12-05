@@ -1,30 +1,23 @@
-//! The weight file (format "AVW2", written by aula-narration's avw.ts):
+//! The weight file (format "AVW1", written by aula_voice.engine_weights / aula-narration's avw.ts):
 //!
 //! ```text
-//! "AVW2"  u32 header length (little endian)  JSON header  zero bytes to a multiple of 16
+//! "AVW1"  u32 header length (little endian)  JSON header  zero bytes to a multiple of 16
 //! tensor 0 (f32 or f16, little endian)  zero bytes to a multiple of 16
 //! tensor 1 ...
 //! ```
 //!
 //! The header is `{"kind": "student", "config": {"vocab", "voices", "channels", "head_blocks"},
-//! "tensors": [[name, shape, dtype, layout], ...]}` with `dtype` `"f32"` or `"f16"` and `layout`
-//! `"plain"`, `"packed"` or `"im2col"`. Linear weights that the engine multiplies are stored already
-//! MLAS-packed (`packed`); the three convolutions are stored in im2col+packed order (`im2col`).
-//! Each tensor starts on a 16-byte boundary. Packed and im2col tensors are always f32. Plain f32
-//! tensors are copied once into the final buffer (the workspace forbids `unsafe`, so the engine
-//! does not transmute the file bytes); f16 is decoded to float32. `Model::new` does not re-lay
-//! the weights out.
+//! "tensors": [[name, shape, dtype], ...]}` with `dtype` `"f32"` or `"f16"` on each tensor (a file
+//! may mix both). The tensors must be those of the model, in order, with the shapes that the config
+//! gives. Layouts: linear [in, out], convolution [kernel, in, out], depthwise convolution
+//! [kernel, channels]. Values are stored as written and converted to float32 for the math.
 
 use crate::Error;
 use crate::json::{self, Value};
-use crate::kernels::{im2col_len, packed_len};
 
 /// The kind in the header of a weight file: the aula-voice student (a ConvNeXt head and an
 /// inverse STFT, 300 samples a frame).
 pub const KIND: &str = "student";
-
-/// The magic of the current weight file.
-pub const MAGIC: &[u8; 4] = b"AVW2";
 
 /// The channels of the body.
 pub const CHANNELS: usize = 192;
@@ -38,19 +31,7 @@ const MAX_HEAD_BLOCKS: usize = 64;
 const MAX_VOCAB: usize = 1 << 16;
 const MAX_VOICES: usize = 1 << 12;
 
-/// How a tensor is stored in the file.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Layout {
-    /// Row-major values: `product(shape)` elements.
-    Plain,
-    /// MLAS `pack` of a linear weight whose logical shape is `[k, n]`.
-    Packed,
-    /// `im2col_weight` of a convolution whose logical shape is `[kernel, cin, cout]`.
-    Im2col,
-}
-
-/// The tensors of a weight file, as float32 in the engine's run layout (already packed / im2col
-/// where needed).
+/// The tensors of a weight file, as float32.
 pub struct Weights {
     /// Token ids are below this.
     pub vocab: usize,
@@ -58,27 +39,11 @@ pub struct Weights {
     pub voices: usize,
     /// How many ConvNeXt blocks the head has.
     pub head_blocks: usize,
-    tensors: Vec<Vec<f32>>,
+    /// One float32 buffer per tensor, still in the file's logical layout until [`crate::model::Model::new`] packs them.
+    pub tensors: Vec<Vec<f32>>,
 }
 
-impl Weights {
-    /// The floats of tensor `i`.
-    pub fn get(&self, i: usize) -> &[f32] {
-        &self.tensors[i]
-    }
-
-    /// Borrowed views of `count` tensors from `start`.
-    pub fn refs(&self, start: usize, count: usize) -> Vec<&[f32]> {
-        self.tensors[start..start + count].iter().map(Vec::as_slice).collect()
-    }
-
-    /// Bytes held by the decoded tensors.
-    pub fn memory_bytes(&self) -> usize {
-        4 * self.tensors.iter().map(Vec::capacity).sum::<usize>()
-    }
-}
-
-/// The names and logical shapes of the tensors of a model, in the order of the weight file.
+/// The names and shapes of the tensors of a model, in the order of the weight file.
 pub fn tensor_list(vocab: usize, voices: usize, head_blocks: usize) -> Vec<(String, Vec<usize>)> {
     let c = CHANNELS;
     let mut list: Vec<(String, Vec<usize>)> = Vec::new();
@@ -159,63 +124,6 @@ pub fn tensor_list(vocab: usize, voices: usize, head_blocks: usize) -> Vec<(Stri
     list
 }
 
-/// The storage layout the engine expects for a tensor name with the given logical shape.
-pub fn expected_layout(name: &str, shape: &[usize]) -> Layout {
-    let _ = shape;
-    if is_linear_packed(name) {
-        Layout::Packed
-    } else if is_im2col(name) {
-        Layout::Im2col
-    } else {
-        Layout::Plain
-    }
-}
-
-/// Linear weights that `Model::new` used to pack for `gemm`.
-pub fn is_linear_packed(name: &str) -> bool {
-    const SUFFIXES: &[&str] = &[
-        "qkv.weight",
-        "attention.out.weight",
-        "expand.weight",
-        "project.weight",
-        "duration.out.weight",
-        "frame_position.weight",
-        "prosody_head.weight",
-        "prosody_projection.weight",
-        "head.out.weight",
-        "source_in.weight",
-    ];
-    SUFFIXES.iter().any(|suffix| name.ends_with(suffix))
-}
-
-/// Convolution weights that `Model::new` used to lay out with `im2col_weight`.
-pub fn is_im2col(name: &str) -> bool {
-    name.ends_with("duration.conv1.weight")
-        || name.ends_with("duration.conv2.weight")
-        || name.ends_with("head.embed.weight")
-}
-
-/// How many f32 values a tensor occupies in the file for its layout.
-pub fn stored_floats(layout: Layout, shape: &[usize]) -> Result<usize, Error> {
-    match layout {
-        Layout::Plain => Ok(shape.iter().product()),
-        Layout::Packed => {
-            if shape.len() != 2 {
-                return Err(bad(format!("a packed tensor needs shape [k, n], got {shape:?}")));
-            }
-            Ok(packed_len(shape[0], shape[1]))
-        }
-        Layout::Im2col => {
-            if shape.len() != 3 {
-                return Err(bad(format!(
-                    "an im2col tensor needs shape [kernel, cin, cout], got {shape:?}"
-                )));
-            }
-            Ok(im2col_len(shape[0], shape[1], shape[2]))
-        }
-    }
-}
-
 fn bad(message: impl Into<String>) -> Error {
     Error::new(format!("bad weight file: {}", message.into()))
 }
@@ -243,34 +151,11 @@ fn half(bits: u16) -> f32 {
     f32::from_bits(bits32)
 }
 
-fn parse_layout(value: Option<&Value>) -> Result<Layout, Error> {
-    match value.and_then(Value::as_str) {
-        Some("plain") => Ok(Layout::Plain),
-        Some("packed") => Ok(Layout::Packed),
-        Some("im2col") => Ok(Layout::Im2col),
-        other => Err(bad(format!(
-            "the layout is {other:?}, not \"plain\", \"packed\" or \"im2col\""
-        ))),
-    }
-}
-
 impl Weights {
-    /// Reads and checks a weight file. `file` may be dropped after this returns: every tensor is
-    /// copied into an owned buffer in the final (packed / im2col) layout.
+    /// Reads and checks a weight file.
     pub fn read(file: &[u8]) -> Result<Weights, Error> {
-        if file.len() < 4 {
-            return Err(Error::new("not an engine weight file (it is truncated before the magic)"));
-        }
-        if &file[..4] == b"AVW1" {
-            return Err(Error::new(
-                "weight file format \"AVW1\" is no longer supported; re-make aula-voice.avw \
-                 (delete ~/.cache/aula/models/aula-voice/aula-voice.avw and run a command that narrates)",
-            ));
-        }
-        if &file[..4] != MAGIC {
-            return Err(Error::new(
-                "not an engine weight file (it does not start with \"AVW2\")",
-            ));
+        if file.len() < 4 || &file[..4] != b"AVW1" {
+            return Err(Error::new("not an engine weight file (it does not start with \"AVW1\")"));
         }
         let length =
             file.get(4..8).ok_or_else(|| bad("the file is truncated in the header length"))?;
@@ -313,7 +198,7 @@ impl Weights {
         if listed.len() != expected.len() {
             return Err(bad(format!("{} tensors; the model has {}", listed.len(), expected.len())));
         }
-        let mut metas = Vec::with_capacity(expected.len());
+        let mut dtypes = Vec::with_capacity(expected.len());
         for (item, (name, shape)) in listed.iter().zip(&expected) {
             let pair = item.as_array().unwrap_or(&[]);
             let got_name = pair.first().and_then(Value::as_str);
@@ -338,35 +223,19 @@ impl Weights {
                     )));
                 }
             };
-            let layout = parse_layout(pair.get(3))?;
-            let want = expected_layout(name, shape);
-            if layout != want {
-                return Err(bad(format!(
-                    "the layout of \"{name}\" is {layout:?}; the engine needs {want:?}"
-                )));
-            }
-            if layout != Layout::Plain && dtype != 4 {
-                return Err(bad(format!(
-                    "the tensor \"{name}\" is {layout:?} and must be \"f32\", not f16"
-                )));
-            }
-            let floats = stored_floats(layout, shape)?;
-            metas.push((name.clone(), dtype, floats));
+            dtypes.push(dtype);
         }
         let mut at = (8 + length).div_ceil(16) * 16;
-        let mut tensors = Vec::with_capacity(metas.len());
-        for (name, bytes_per, floats) in &metas {
-            let bytes_len = floats * bytes_per;
-            let bytes = file.get(at..at + bytes_len).ok_or_else(|| {
+        let mut tensors = Vec::with_capacity(expected.len());
+        for ((name, shape), bytes_per) in expected.iter().zip(dtypes) {
+            let n: usize = shape.iter().product();
+            let bytes = file.get(at..at + n * bytes_per).ok_or_else(|| {
                 bad(format!(
                     "the file is truncated in the tensor \"{name}\" ({} bytes)",
                     file.len()
                 ))
             })?;
-            if !at.is_multiple_of(16) {
-                return Err(bad(format!("the tensor \"{name}\" is not aligned to 16 bytes")));
-            }
-            let values: Vec<f32> = if *bytes_per == 4 {
+            let values: Vec<f32> = if bytes_per == 4 {
                 bytes
                     .chunks_exact(4)
                     .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]))
@@ -378,7 +247,7 @@ impl Weights {
                 return Err(bad(format!("the tensor \"{name}\" has a value that is not finite")));
             }
             tensors.push(values);
-            at += bytes_len.div_ceil(16) * 16;
+            at += (n * bytes_per).div_ceil(16) * 16;
         }
         if at != file.len() {
             return Err(bad(format!(
@@ -401,14 +270,5 @@ mod tests {
         assert_eq!(half(0x0001), f32::from_bits(0x3380_0000));
         assert_eq!(half(0x7bff), 65504.0);
         assert!(half(0x7c01).is_nan());
-    }
-
-    #[test]
-    fn avw1_is_refused() {
-        let Err(err) = Weights::read(b"AVW1....") else {
-            panic!("AVW1 must be refused");
-        };
-        assert!(err.message().contains("AVW1"), "{}", err.message());
-        assert!(err.message().contains("no longer supported"), "{}", err.message());
     }
 }

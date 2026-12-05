@@ -78,10 +78,10 @@ struct Call<'a> {
 }
 
 impl Engine {
-    /// An engine from the bytes of a weight file ("AVW2", written by `studentWeightFile`). The file
-    /// is checked: its header, the names, shapes and layouts of its tensors, its size and its values.
-    /// Takes ownership of the bytes and drops them after the tensors are copied into the model
-    /// (packed / im2col layout is already in the file, so there is no second relayout).
+    /// An engine from the bytes of a weight file ("AVW1", written by `studentWeightFile`). The file
+    /// is checked: its header, the names and shapes of its tensors, its size and its values.
+    /// Takes ownership of the bytes and drops them after the tensors are decoded; packing for
+    /// `gemm` / im2col happens in [`Model::new`] so the on-disk file stays small (issue #624).
     pub fn new(weight_file: Vec<u8>) -> Result<Engine, Error> {
         Self::from_weights(Weights::read(&weight_file)?)
     }

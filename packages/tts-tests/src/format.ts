@@ -1,16 +1,11 @@
-// The weight file format of the engines ("AVW2", written by avw.ts), for the tests: the names of
-// the tensors and the header. It does not depend on an engine.
+// The weight file format of the engines ("AVW1", written by aula_voice.engine_weights / avw.ts),
+// for the tests: the names of the tensors and the header. It does not depend on an engine.
 
-import { im2colLen, packedLen } from "@beff/aula-narration";
-
-/** How a tensor is stored in the file. */
-export type Layout = "plain" | "packed" | "im2col";
-
-/** The header of a weight file. Each tensor is [name, shape, dtype, layout]. */
+/** The header of a weight file. Each tensor is [name, shape, dtype]. */
 export interface Header {
   kind: "student";
   config: { vocab: number; voices: number; channels: number; head_blocks: number };
-  tensors: [string, number[], "f32" | "f16", Layout][];
+  tensors: [string, number[], "f32" | "f16"][];
 }
 
 /** The tensor names of a transformer stack. */
@@ -103,42 +98,6 @@ export function tensorNames(headBlocks = 8): string[] {
   ];
 }
 
-/** The storage layout the engine expects for a tensor name. */
-export function expectedLayout(name: string): Layout {
-  if (
-    [
-      "qkv.weight",
-      "attention.out.weight",
-      "expand.weight",
-      "project.weight",
-      "duration.out.weight",
-      "frame_position.weight",
-      "prosody_head.weight",
-      "prosody_projection.weight",
-      "head.out.weight",
-      "source_in.weight",
-    ].some((suffix) => name.endsWith(suffix))
-  ) {
-    return "packed";
-  }
-  if (
-    name.endsWith("duration.conv1.weight") ||
-    name.endsWith("duration.conv2.weight") ||
-    name.endsWith("head.embed.weight")
-  ) {
-    return "im2col";
-  }
-  return "plain";
-}
-
-/** How many f32 values a tensor occupies in the file. */
-export function storedFloats(name: string, shape: number[]): number {
-  const layout = expectedLayout(name);
-  if (layout === "packed") return packedLen(shape[0]!, shape[1]!);
-  if (layout === "im2col") return im2colLen(shape[0]!, shape[1]!, shape[2]!);
-  return shape.reduce((a, b) => a * b, 1);
-}
-
 /** A check of the fields that the tests read. */
 function isHeader(value: unknown): value is Header {
   return (
@@ -149,7 +108,7 @@ function isHeader(value: unknown): value is Header {
 /** Reads the header of a weight file; `data` is the byte offset of the first tensor. */
 export function readHeader(file: ArrayBuffer): { header: Header; data: number } {
   const bytes = new Uint8Array(file);
-  if (new TextDecoder().decode(bytes.subarray(0, 4)) !== "AVW2") throw new Error("not an engine weight file");
+  if (new TextDecoder().decode(bytes.subarray(0, 4)) !== "AVW1") throw new Error("not an engine weight file");
   const length = new DataView(file).getUint32(4, true);
   const header: unknown = JSON.parse(new TextDecoder().decode(bytes.subarray(8, 8 + length)));
   if (!isHeader(header)) throw new Error("the header of the weight file is not a header");

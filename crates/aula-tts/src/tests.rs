@@ -3,8 +3,7 @@
 //! test/adversarial.test.ts), so the golden hashes here are the hashes of the WebAssembly build
 //! there: the native build and the WebAssembly build give the same bytes.
 
-use crate::kernels::{im2col_weight, pack};
-use crate::weights::{KIND, Layout, MAGIC, expected_layout, tensor_list};
+use crate::weights::{KIND, tensor_list};
 use crate::{Engine, Options};
 
 const IDS: [u32; 9] = [1, 20, 31, 44, 52, 60, 3, 18, 2];
@@ -13,14 +12,6 @@ const GOLDEN: (&str, &str) = (
     "36adfec4f5d3dc52f8356928c2d2aa60d5043f79a92c86199853dfd0ba8684ed",
     "c865b8df768e6905432457bfa3c7926ea3d116d3445de017bd2e841c2a888d94",
 );
-
-fn layout_name(layout: Layout) -> &'static str {
-    match layout {
-        Layout::Plain => "plain",
-        Layout::Packed => "packed",
-        Layout::Im2col => "im2col",
-    }
-}
 
 /// `randomWeights` of src/fixtures.ts: the same bytes for the tensors (the header may differ).
 fn random_weights(edit: impl Fn(&mut String, &mut Vec<usize>)) -> Vec<u8> {
@@ -35,29 +26,23 @@ fn random_weights(edit: impl Fn(&mut String, &mut Vec<usize>)) -> Vec<u8> {
     for (name, shape) in &mut declared {
         edit(name, shape);
     }
-    let list: Vec<String> = declared
-        .iter()
-        .map(|(n, s)| {
-            let layout = expected_layout(n, s);
-            format!("[\"{n}\",{s:?},\"f32\",\"{}\"]", layout_name(layout)).replace(' ', "")
-        })
-        .collect();
+    let list: Vec<String> =
+        declared.iter().map(|(n, s)| format!("[\"{n}\",{s:?},\"f32\"]").replace(' ', "")).collect();
     let header = format!(
         "{{\"kind\":\"{KIND}\",\"config\":{{\"vocab\":{vocab},\"voices\":{voices},\"channels\":192,\"head_blocks\":8}},\"tensors\":[{}]}}",
         list.join(",")
     );
-    let mut file = MAGIC.to_vec();
+    let mut file = b"AVW1".to_vec();
     file.extend((header.len() as u32).to_le_bytes());
     file.extend(header.as_bytes());
     file.resize(file.len().div_ceil(16) * 16, 0);
     for (name, shape) in &tensors {
-        let logical: usize = shape.iter().product();
+        let size: usize = shape.iter().product();
         let norm =
             ["norm.weight", "norm1.weight", "norm2.weight", "norm_in.weight", "norm_out.weight"]
                 .iter()
                 .any(|n| name.ends_with(n));
-        let mut values = Vec::with_capacity(logical);
-        for j in 0..logical {
+        for j in 0..size {
             let v = if name.ends_with("_tokens") {
                 (j % 2) as f32
             } else if norm {
@@ -66,14 +51,7 @@ fn random_weights(edit: impl Fn(&mut String, &mut Vec<usize>)) -> Vec<u8> {
                 (0.2 * next()) as f32
             };
             // The duration bias of `engine()`: about 4 frames a token.
-            values.push(if name == "model.duration.out.bias" { 5f64.ln() as f32 } else { v });
-        }
-        let stored = match expected_layout(name, shape) {
-            Layout::Plain => values,
-            Layout::Packed => pack(&values, shape[0], shape[1]),
-            Layout::Im2col => im2col_weight(&values, shape[0], shape[1], shape[2]),
-        };
-        for v in stored {
+            let v = if name == "model.duration.out.bias" { 5f64.ln() as f32 } else { v };
             file.extend(v.to_le_bytes());
         }
         file.resize(file.len().div_ceil(16) * 16, 0);
@@ -264,11 +242,4 @@ fn bad_weight_files_give_errors() {
     let at = (8 + header).div_ceil(16) * 16;
     nan[at..at + 4].copy_from_slice(&f32::NAN.to_le_bytes());
     assert!(Engine::new(nan).is_err(), "a NaN weight");
-    let avw1 = {
-        let mut old = good.clone();
-        old[..4].copy_from_slice(b"AVW1");
-        old
-    };
-    let err = Engine::new(avw1).err().expect("AVW1");
-    assert!(err.message().contains("AVW1"), "{}", err.message());
 }

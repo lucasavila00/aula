@@ -1,8 +1,7 @@
 // Shared parts of the narrator engine tests: random weight files, seeded random numbers,
 // and byte comparisons of float32 arrays.
 import { createHash } from "node:crypto";
-import { im2colWeight, packFloats } from "@beff/aula-narration";
-import { expectedLayout, storedFloats, tensorNames } from "./format.ts";
+import { tensorNames } from "./format.ts";
 
 /** A seeded generator of floats in [-0.5, 0.5) (a linear congruential generator). */
 function random(seed: number): () => number {
@@ -69,44 +68,34 @@ export interface WeightOptions {
   durationBias?: number;
 }
 
-/** A weight file with random weights (fp32), in the AVW2 format (packed / im2col layouts). */
+/** A weight file with random weights (fp32), in the format of aula_voice.engine_weights. */
 export function randomWeights(options: WeightOptions = {}): ArrayBuffer {
   const vocab = options.vocab ?? 178;
   const voices = options.voices ?? 2;
   const next = random(options.seed ?? 2);
   const tensors = tensorNames().map((name) => [name, shapeOf(name, vocab, voices)] as [string, number[]]);
   const config = options.config ?? { vocab, voices, channels: 192, head_blocks: 8 };
-  const declared = tensors.map(([name, shape]): [string, number[], "f32", "plain" | "packed" | "im2col"] => [
+  const declared = tensors.map(([name, shape]): [string, number[], "f32"] => [
     name,
     options.shapes ? options.shapes(name, shape) : shape,
     "f32",
-    expectedLayout(name),
   ]);
   const header = new TextEncoder().encode(JSON.stringify({ kind: "student", config, tensors: declared }));
   const start = Math.ceil((8 + header.length) / 16) * 16;
-  const sizes = tensors.map(([name, shape]) => storedFloats(name, shape));
+  const sizes = declared.map(([, s]) => s.reduce((a, b) => a * b, 1));
   const total = start + sizes.reduce((a, n) => a + Math.ceil(n / 4) * 16, 0);
   const file = new ArrayBuffer(total);
-  new Uint8Array(file).set(new TextEncoder().encode("AVW2"));
+  new Uint8Array(file).set(new TextEncoder().encode("AVW1"));
   new DataView(file).setUint32(4, header.length, true);
   new Uint8Array(file).set(header, 8);
   let at = start;
-  tensors.forEach(([name, shape], i) => {
-    const logical = shape.reduce((a, b) => a * b, 1);
+  tensors.forEach(([name], i) => {
+    const data = new Float32Array(file, at, sizes[i]);
     const isNorm = /norm[12]?\.weight$|norm(_in|_out)\.weight$/.test(name);
-    const values = new Float32Array(logical);
-    for (let j = 0; j < logical; j++) values[j] = name.endsWith("_tokens") ? j % 2 : isNorm ? 1 : 0.2 * next();
-    if (name === "model.duration.out.bias" && options.durationBias !== undefined) values.fill(options.durationBias);
-    if (options.poke && name === options.poke.name) values[options.poke.index] = options.poke.value;
-    const layout = expectedLayout(name);
-    const stored =
-      layout === "packed"
-        ? packFloats(values, shape[0]!, shape[1]!)
-        : layout === "im2col"
-          ? im2colWeight(values, shape[0]!, shape[1]!, shape[2]!)
-          : values;
-    new Float32Array(file, at, sizes[i]).set(stored);
-    at += Math.ceil(sizes[i]! / 4) * 16;
+    for (let j = 0; j < sizes[i]; j++) data[j] = name.endsWith("_tokens") ? j % 2 : isNorm ? 1 : 0.2 * next();
+    if (name === "model.duration.out.bias" && options.durationBias !== undefined) data.fill(options.durationBias);
+    if (options.poke && name === options.poke.name) data[options.poke.index] = options.poke.value;
+    at += Math.ceil(sizes[i] / 4) * 16;
   });
   return file;
 }

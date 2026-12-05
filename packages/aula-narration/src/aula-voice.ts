@@ -75,8 +75,8 @@ export const AULA_VOICE_FILES = {
  * im2col+packed (always f32); plain tensors keep the dtype of the raw file. */
 export const AULA_VOICE_WEIGHTS: ModelFile = {
   path: "aula-voice.avw",
-  bytes: 35_834_752,
-  sha256: "c4ae418717758ed36ea2ccb1acaf0e88340f78d3d6b18f33d5b4d8868dd050e8",
+  bytes: 21_474_688,
+  sha256: "98f886dafba9abfb98bbe1c1143ee026d08e579c7926c88501535c543f92212b",
 };
 
 /** The path where `aula web` serves the weight file from the CLI's model cache. The page of
