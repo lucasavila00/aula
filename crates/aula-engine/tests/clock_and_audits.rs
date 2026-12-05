@@ -713,7 +713,8 @@ fn overlap_and_crossings() {
 /// same box, and text that only touches or sits clear of it, must not.
 #[test]
 fn text_crossing_a_shape_warns_and_intentional_cases_do_not() {
-    let box_ = rectangle(3.2, 2.2).set_stroke(WHITE, 2.0, 1.0).set_fill(WHITE, 0.45).move_to([0.0, 0.6]);
+    let box_ =
+        rectangle(3.2, 2.2).set_stroke(WHITE, 2.0, 1.0).set_fill(WHITE, 0.45).move_to([0.0, 0.6]);
     // Box bottom is at y = 0.6 - 1.1 = -0.5. Caption centre at -0.55 crosses that edge.
     let crossing = label("601 bins · 20 Hz apart · 0–12 kHz", 16.0).move_to([0.0, -0.55]);
     let found = audit(vec![box_.clone(), crossing]);
@@ -751,7 +752,10 @@ fn text_crossing_a_shape_warns_and_intentional_cases_do_not() {
 #[test]
 fn text_overlaps_shape_names_the_chapter_line() {
     let s = order(&|s| {
-        let box_ = rectangle(3.2, 2.2).set_stroke(WHITE, 2.0, 1.0).set_fill(WHITE, 0.45).move_to([0.0, 0.6]);
+        let box_ = rectangle(3.2, 2.2)
+            .set_stroke(WHITE, 2.0, 1.0)
+            .set_fill(WHITE, 0.45)
+            .move_to([0.0, 0.6]);
         let bins = label("601 bins", 16.0).move_to([0.0, -0.55]);
         s.play(&here!(), vec![fade_in(&box_), fade_in(&bins)]).unwrap();
         s.hold(&here!(), None).unwrap();
@@ -763,7 +767,9 @@ fn text_overlaps_shape_names_the_chapter_line() {
         .expect("expected a text-overlaps-shape warning");
     assert_eq!(hit.severity, Severity::Warning);
     assert!(
-        hit.location.as_ref().is_some_and(|l| l.file.ends_with("clock_and_audits.rs") && l.line > 0),
+        hit.location
+            .as_ref()
+            .is_some_and(|l| l.file.ends_with("clock_and_audits.rs") && l.line > 0),
         "{hit:#?}"
     );
     assert_eq!(
