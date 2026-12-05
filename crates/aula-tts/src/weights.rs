@@ -124,24 +124,27 @@ fn bad(message: impl Into<String>) -> Error {
     Error::new(format!("bad weight file: {}", message.into()))
 }
 
-/// fp16 bits to a float (exact).
+/// fp16 bits to a float (bit-exact: every finite fp16 value is an exact float32).
 fn half(bits: u16) -> f32 {
-    let sign = if bits & 0x8000 != 0 { -1.0f32 } else { 1.0 };
-    let exponent = ((bits >> 10) & 0x1f) as i32;
-    let fraction = (bits & 0x3ff) as f32;
-    match exponent {
-        0 => sign * fraction * f32::from_bits(0x3380_0000), // 2^-24
-        31 => {
-            if fraction != 0.0 {
-                f32::NAN
-            } else {
-                sign * f32::INFINITY
+    let sign = (u32::from(bits) & 0x8000) << 16;
+    let exponent = (bits >> 10) & 0x1f;
+    let fraction = u32::from(bits & 0x3ff);
+    let bits32 = match exponent {
+        0 if fraction == 0 => sign,
+        0 => {
+            // Subnormal: rewrite as a normal float32.
+            let mut e: i32 = 127 - 15 + 1;
+            let mut f = fraction;
+            while f & 0x400 == 0 {
+                f <<= 1;
+                e -= 1;
             }
+            sign | ((e as u32) << 23) | ((f & 0x3ff) << 13)
         }
-        _ => {
-            sign * (1.0 + fraction / 1024.0) * f32::from_bits(((exponent - 15 + 127) as u32) << 23)
-        }
-    }
+        31 => sign | 0x7f80_0000 | (fraction << 13),
+        _ => sign | ((u32::from(exponent) - 15 + 127) << 23) | (fraction << 13),
+    };
+    f32::from_bits(bits32)
 }
 
 impl Weights {

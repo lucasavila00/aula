@@ -263,9 +263,7 @@ export function studentWeightFile(model: Uint8Array, config: Uint8Array): Uint8A
   });
   // The header as Python's json.dumps writes it (", " and ": "), so the bytes are the script's.
   // Each tensor entry is [name, shape, dtype]: the file can mix f16 and f32 (issue #433).
-  const list = laid
-    .map(([name, raw]) => `["${name}", [${raw.shape.join(", ")}], "${raw.dtype}"]`)
-    .join(", ");
+  const list = laid.map(([name, raw]) => `["${name}", [${raw.shape.join(", ")}], "${raw.dtype}"]`).join(", ");
   const header = new TextEncoder().encode(
     `{"kind": "student", "config": {"vocab": ${String(vocab)}, "voices": ${String(voices.shape[0] ?? 0)}, ` +
       `"channels": ${String(channels)}, "head_blocks": ${String(headBlocks)}}, "tensors": [${list}]}`,

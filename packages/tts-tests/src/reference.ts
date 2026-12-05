@@ -270,14 +270,27 @@ export interface Weights {
   vocab: number;
 }
 
-/** fp16 bits to a float (exact), as crates/aula-tts/src/weights.rs. */
+/** fp16 bits to a float (bit-exact), as crates/aula-tts/src/weights.rs. */
 function half(bits: number): number {
-  const sign = bits & 0x8000 ? -1 : 1;
+  const sign = (bits & 0x8000) << 16;
   const exponent = (bits >> 10) & 0x1f;
-  const fraction = bits & 0x3ff;
-  if (exponent === 0) return sign * fraction * Math.fround(2 ** -24);
-  if (exponent === 31) return fraction !== 0 ? Number.NaN : sign * Infinity;
-  return sign * (1 + fraction / 1024) * Math.fround(2 ** (exponent - 15));
+  let fraction = bits & 0x3ff;
+  let bits32: number;
+  if (exponent === 0) {
+    if (fraction === 0) bits32 = sign;
+    else {
+      let e = 127 - 15 + 1;
+      while ((fraction & 0x400) === 0) {
+        fraction <<= 1;
+        e -= 1;
+      }
+      bits32 = sign | (e << 23) | ((fraction & 0x3ff) << 13);
+    }
+  } else if (exponent === 31) bits32 = sign | 0x7f80_0000 | (fraction << 13);
+  else bits32 = sign | ((exponent - 15 + 127) << 23) | (fraction << 13);
+  const buf = new ArrayBuffer(4);
+  new DataView(buf).setUint32(0, bits32 >>> 0, true);
+  return new DataView(buf).getFloat32(0, true);
 }
 
 /** The tensors of an engine weight file in memory (always float32; f16 entries are converted). */

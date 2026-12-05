@@ -26,10 +26,8 @@ fn random_weights(edit: impl Fn(&mut String, &mut Vec<usize>)) -> Vec<u8> {
     for (name, shape) in &mut declared {
         edit(name, shape);
     }
-    let list: Vec<String> = declared
-        .iter()
-        .map(|(n, s)| format!("[\"{n}\",{s:?},\"f32\"]").replace(' ', ""))
-        .collect();
+    let list: Vec<String> =
+        declared.iter().map(|(n, s)| format!("[\"{n}\",{s:?},\"f32\"]").replace(' ', "")).collect();
     let header = format!(
         "{{\"kind\":\"{KIND}\",\"config\":{{\"vocab\":{vocab},\"voices\":{voices},\"channels\":192,\"head_blocks\":8}},\"tensors\":[{}]}}",
         list.join(",")

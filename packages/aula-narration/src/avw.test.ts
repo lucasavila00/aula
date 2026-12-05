@@ -35,10 +35,7 @@ const config = (settings: object = SETTINGS, format = "aula-voice-raw"): Uint8Ar
   encode({ format, format_version: 1, student_config: settings, tokens: { vowel_ids: [1] } });
 
 /** A safetensors file with the tensors `shapes`, all zero. Optional `dtypes` pick F16 or F32. */
-function safetensors(
-  shapes: Record<string, number[]>,
-  dtypes: Record<string, "F16" | "F32"> = {},
-): Uint8Array {
+function safetensors(shapes: Record<string, number[]>, dtypes: Record<string, "F16" | "F32"> = {}): Uint8Array {
   const header: Record<string, unknown> = { __metadata__: { format: "pt" } };
   let at = 0;
   for (const [name, shape] of Object.entries(shapes)) {
