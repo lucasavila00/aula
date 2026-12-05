@@ -11,10 +11,10 @@ aula-voice has a clock (`time`: the word times, with no audio) and a speech (`sp
 | Place | How it runs |
 | --- | --- |
 | CLI | aula's engine (aula-tts, in the engine's WebAssembly component), in the CLI process (`aulaVoice` of `@beff/aula-narration/node`). Its `time` asks the engine for the token lengths only. |
-| `aula web` | WebAssembly, in a worker of the page, as in a site. The server gives the page the weight file of the CLI's model cache. The page uses `time` and `speak`: it draws each chapter on the clocks of its cues, then speaks the cues (refer to [Word timings](#word-timings)). |
+| `aula web` | WebAssembly, in a worker of the page, as in a site. The server gives the page the weight file. The page uses `time` and `speak`: it draws each chapter on the clocks of its cues, then speaks the cues (refer to [Word timings](#word-timings)). |
 | A site (`aula site`) | The same engine, in a worker of the page. The page uses `time` and `speak`, as in `aula web`. |
 
-The CLI has no native inference code. aula-voice runs on aula's engine (`tts` of `@beff/aula`). The release [v0.2.2](https://github.com/lucasavila00/aula-voice/releases/tag/v0.2.2) of aula-voice has the raw model aula uses: `model.f16-text-fp32.safetensors` (f16 weights with the text side — tokens, voices, encoder, duration — in float32) and `config.json` (the settings and the vowel ids). aula pins both by URL, size and SHA-256 (`AULA_VOICE_FILES`). aula makes the engine's weight file (`.avw`) from them (`studentWeightFile` of `avw.ts`, a port of aula-voice's `engine_weights.py`), with one dtype per tensor, and checks its SHA-256 too (`AULA_VOICE_WEIGHTS`): the conversion gives the same bytes on every machine. The CLI makes it on first use. The npm package of the CLI has no model file: `aula web` serves the weight file of the model cache to its page. `aula site` makes the file and writes it beside the page of the site.
+The CLI has no native inference code. aula-voice runs on aula's engine (`tts` of `@beff/aula`). The release [v0.2.2](https://github.com/lucasavila00/aula-voice/releases/tag/v0.2.2) of aula-voice has the raw model aula uses: `model.f16-text-fp32.safetensors` (f16 weights with the text side — tokens, voices, encoder, duration — in float32) and `config.json` (the settings and the vowel ids). aula pins both by URL, size and SHA-256, makes the engine's weight file from them, and checks its SHA-256: the conversion gives the same bytes on every machine. The CLI makes it on first use. The npm package of the CLI has no model file: `aula web` serves the weight file to its page. `aula site` includes the weight file in the site output.
 
 No training clip is longer than 15 seconds. So the narrator cuts the phonemes of a cue into calls of at most 250 tokens (about 15 seconds), at a sentence, a clause or a word (`splitPhonemes`). It cuts the frames of the pad tokens at the two ends of each call (it keeps the last 200 ms of the first pad: the model starts the first sound a little before that pad ends), and puts the pause of the last mark (0.25 second after a sentence, 0.1 second after a clause) between two calls.
 
@@ -32,7 +32,7 @@ aula keeps no narration on disk:
 
 ## Requirements
 
-- The first narration or clock downloads the raw model of aula-voice (approximately 21 MB) into `~/.cache/aula/models/aula-voice/`, and makes the weight file there. `check`, `preview` and `timeline` use the clock; `export` and `aula web` narrate. Refer to [CLI](./cli.md#files).
+- The first narration or clock downloads the model of aula-voice (about 21 MB) and makes the weight file. `check`, `preview` and `timeline` use the clock; `export` and `aula web` narrate. Refer to [CLI](./cli.md#files).
 - Narration needs only Node.
 
 You need no API key.

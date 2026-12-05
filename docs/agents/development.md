@@ -292,6 +292,13 @@ CI runs the benchmark at 15 and 60 fps in the `checks` job and writes the tables
 
 It is slow: about 12 samples a second on a CI machine, so about 30 minutes for one project of `projects/`. CI does not run it on each push. The workflow `.github/workflows/spikes.yml` runs it only by hand: `gh workflow run spikes.yml [-f project=<folder>]`. With no folder, it runs every folder of `projects/` and `examples/`. It uploads the pictures as the `spikes` artifact when it finds a spike. Each known cause has a fast engine test that runs on each push: for #338, the test of `crates/aula-lottie` that no layer interpolates its path and its transform together.
 
+## Settings that are not supported
+
+These settings are for development only. They are not part of the published API. Do not depend on them, and do not name them outside this page:
+
+- `AULA_VOICE_WEIGHTS`: a different weight file for the narrator. The CLI reads it. It is a tool for development.
+- `AULA_MANIM_PARITY` and `AULA_MANIM_PYTHON`: for the Manim parity tests (see [Manim](#manim)).
+
 ## Manim
 
 `packages/aula-cli-src/src/manim-parity.test.ts` compares the first batch of `m` to Manim CE 0.22.1. It renders each case in Manim and through `renderScene`. A point, a colour channel or an opacity farther than `1e-3` is a miss. A pixel channel farther than 12 is a miss. The test is off unless `AULA_MANIM_PARITY=1`. It is slow: Manim renders every still, and the install of Cairo and TeX is large. CI does not run it on each push. The workflow `.github/workflows/manim.yml` runs it only by hand: `gh workflow run manim.yml`. It makes the Python environment from `packages/aula-cli-src/manim/uv.lock` with `uv sync --frozen`. To run the test locally, make the environment the same way and set `AULA_MANIM_PYTHON` to its Python.
