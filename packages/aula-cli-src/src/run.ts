@@ -49,7 +49,7 @@ aula site <folder> <out> [--title <text>] [--base <path>]
                                           static host; --title is the site's title (default:
                                           the folder's name); --base pins the site to a base
                                           path such as /aula/ (default: it works at any path)
-aula script <folder>                  print the narration text with lines
+aula script <folder> [<chapter> ...]   print the review script: chapters, beats and on-screen notes
 aula timeline <folder> [<chapter> ...]
                                           print each say and move with its line, second
                                           and note
