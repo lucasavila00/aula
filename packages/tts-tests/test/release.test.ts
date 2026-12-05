@@ -3,12 +3,26 @@
 // makes the weight file from the raw model of the release (`model.f16-text-fp32.safetensors` and
 // `config.json`: `studentWeightFile` of @beff/aula-narration's avw.ts). This test checks that:
 // - the conversion gives the same bytes two times, and the pinned SHA-256;
-// - both builds give the durations of ONNX Runtime Web, and audio near to it: for each call, the
-//   median SNR of its frames is 50 dB or more, and the SNR of the whole call is 40 dB or more.
-// Why not byte parity: the v0.2.0 head (convnext-src) is sensitive to rounding of the source phase;
-// the export rule of aula-voice is 50 dB (ADR-001), not same bytes. An engine bug makes many frames
-// bad, and the median finds it. The 40 dB floor of the whole call finds a very large error in a few
-// frames. The parity build (one thread, graph optimizations disabled) still uses the same floors.
+// - both builds give the durations of ONNX Runtime Web, and audio within the SNR limits below.
+//
+// Why this test no longer requires byte identity (v0.1.x did; v0.2.0 cannot):
+// v0.2.0's head is `convnext-src` (aula-voice ADR-001 / arm 23). The trunk still matches bit-
+// for-bit across runtimes, but the head builds a seeded harmonic source at F0, takes its forward
+// STFT as an input, and sets output phase = source phase + a learned correction. The running
+// phase of that source is float64 work (aula-voice `export.SourceGraph`); a ULP of error there
+// rotates every later harmonic. So:
+// - even PyTorch CPU against the same weights on CUDA is only about 54–76 dB on this head
+//   (the old ConvNeXt head was about 110 dB);
+// - aula-voice's own export rule is therefore 50 dB, not bit-exact;
+// - the Rust engine against ONNX Runtime Web lands around 120 dB here (still not the same
+//   float64 ops, so SHA-256 of the PCM differs), which is far above the rule and far above
+//   what the ear can hear.
+// Requiring `sameBytes` would force the engine to clone ORT's float64 path for no audible gain,
+// and would reject a correct engine that already beats ADR-001's limit by ~70 dB. This test
+// keeps equal durations, a median frame SNR of 50 dB or more, and a whole-call SNR of 40 dB or
+// more. An engine bug makes many frames bad, and the median finds it; the 40 dB floor finds a
+// very large error in a few frames.
+//
 // The inputs are the token batches of real cues (misaki and Kokoro's token table, at most 250
 // tokens a call, as the narrator calls the model).
 // It downloads about 100 MB on first use (the workflow caches them), so it runs in CI; outside CI it
@@ -35,7 +49,7 @@ import { aulaVoiceFolder, aulaVoiceWeightFile, type FsCapability } from "@beff/a
 import * as ort from "onnxruntime-web";
 import { expect, test } from "vitest";
 
-import { difference } from "../src/fixtures.ts";
+import { difference, sha256 } from "../src/fixtures.ts";
 import { load, options } from "../src/narrator.ts";
 
 /** The release's dequantized ONNX for the f16-text-fp32 weights: the reference of the engine. */
@@ -191,7 +205,8 @@ test.skipIf(!present && process.env["CI"] === undefined)(
           snrAtLeast40: snr >= 40,
         });
         console.log(
-          `${parity ? "parity" : "optimized"}, ${String(ids.length)} tokens: median frame SNR ${frameSnr.toFixed(1)} dB, whole SNR ${snr.toFixed(1)} dB`,
+          `${parity ? "parity" : "optimized"}, ${String(ids.length)} tokens: median frame SNR ${frameSnr.toFixed(1)} dB, whole SNR ${snr.toFixed(1)} dB` +
+            (equal && sha256(ours.audio) === sha256(audio) ? ", same bytes" : ""),
         );
       }
       await session.release();
