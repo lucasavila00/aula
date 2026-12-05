@@ -45,8 +45,9 @@
       "ignoreDependencies": ["esbuild-wasm"]
     },
     "packages/aula-cli-src": {
-      // The renderer's child process: render.ts starts it by its path.
-      "entry": ["src/render-child.ts"],
+      // The renderer's child process: render.ts starts it by its path. The resolve hook is
+      // registered by URL from load-user.ts (`module.register`), not imported as a module.
+      "entry": ["src/render-child.ts", "src/aula-resolve-hook.ts"],
       // @beff/client: the generated Beff validators (generated/, ignored by Git) import it.
       "ignoreDependencies": ["@beff/client"]
     },

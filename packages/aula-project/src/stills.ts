@@ -9,7 +9,7 @@ import {
   type Location,
   type Narration,
   type PlayedEmbed,
-} from "@beff/aula/text";
+} from "@beff/aula-core/text";
 
 /** One review still. */
 export interface Still {

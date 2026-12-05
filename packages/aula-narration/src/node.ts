@@ -16,7 +16,7 @@ import type * as fsPromises from "node:fs/promises";
 import path from "node:path";
 
 import type { Capabilities, Capability } from "@beff/diy";
-import { fault } from "@beff/aula/errors";
+import { fault } from "@beff/aula-core/errors";
 
 import {
   AULA_VOICE_FILES,

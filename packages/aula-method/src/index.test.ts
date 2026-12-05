@@ -1,9 +1,8 @@
 import { expect, test } from "vitest";
-import { defineChapter, defineProject, m, say, show, type OpenMove, type Row } from "@beff/aula";
-import { checkChapter } from "@beff/aula/check";
+import { checkChapter, defineChapter, defineProject, m, say, show, type OpenMove, type Row } from "@beff/aula-core";
 import { v8Frames } from "@beff/aula-core/run";
 
-import { findings, paragraph, type ParagraphNotes } from "./index.ts";
+import { paragraph, type ParagraphNotes } from "./index.ts";
 
 const theme: m.Theme = {
   background: "#000000",
@@ -19,13 +18,13 @@ const theme: m.Theme = {
 /** The diagnostics of `check` on a one-chapter project: it runs its moves in order, and the
  * paragraph checks run then. Each is `<severity> line <n>: <message>`. `exists` says which paths
  * are files. */
-async function diagnostics(
+function diagnostics(
   chapter: ReturnType<typeof defineChapter>,
   exists: (path: string) => boolean = () => true,
-): Promise<string[]> {
+): string[] {
   const project = defineProject({ title: "A project", theme, chapters: [chapter] });
   const host = { frames: v8Frames, name: (file: string) => file, exists };
-  const checked = await checkChapter(project, 1, { host });
+  const checked = checkChapter(project, 1, { host });
   return checked.diagnostics.map((d) => `${d.severity} line ${String(d.location?.line)}: ${d.message}`);
 }
 
@@ -44,39 +43,38 @@ const chapter = (first: Row, line: Row, note: OpenMove) =>
     ],
   });
 
-test("a paragraph with no mechanism is a warning", async () => {
+test("a paragraph with no mechanism is a warning", () => {
   const broken = chapter(
     paragraph``({ sources: [] }),
     say`A square with sides of one unit has an area of one.`,
     show`a caption under a dashed square``25%`,
   );
-  expect(await diagnostics(broken)).toMatchInlineSnapshot(`
+  expect(diagnostics(broken)).toMatchInlineSnapshot(`
     [
       "warning line 48: the paragraph has no mechanism: name the one mechanism that the viewer must understand",
     ]
   `);
 });
 
-test("a paragraph with a mechanism passes", async () => {
+test("a paragraph with a mechanism passes", () => {
   const clean = chapter(
     paragraph`the area grows four times.`({ sources: ["a book on squares"] }),
     say`So the square with sides of two holds four unit squares.`,
     show`the four unit squares hold``25%`,
   );
-  expect(await diagnostics(clean)).toMatchInlineSnapshot(`[]`);
+  expect(diagnostics(clean)).toMatchInlineSnapshot(`[]`);
 });
 
-test("a kit adds its own findings", async () => {
+test("a kit adds its own findings", () => {
   const notes: ParagraphNotes = { sources: [], mechanism: "the area grows." };
-  const wrapped = paragraph`the area grows.`(notes, (p, c) => [
-    ...findings(p, c, notes),
-    ...p.moves
+  const wrapped = paragraph`the area grows.`(notes, (p) =>
+    p.moves
       .filter((move) => !move.note.includes("unit"))
       .map((move) => ({ message: "name the unit", at: move.place })),
-  ]);
-  expect(await diagnostics(chapter(wrapped, say`The square grows.`, show`the square grows``25%`))).toMatchInlineSnapshot(`
+  );
+  expect(diagnostics(chapter(wrapped, say`The square grows.`, show`the square grows``25%`))).toMatchInlineSnapshot(`
     [
-      "warning line 76: name the unit",
+      "warning line 74: name the unit",
     ]
   `);
 });
@@ -93,7 +91,7 @@ const onScreen = (move: (s: m.Scene) => void) =>
     ],
   });
 
-test("a text on screen may have more than three words", async () => {
+test("a text on screen may have more than three words", () => {
   const texts = onScreen((s) => {
     s.play(
       m.FadeIn(m.Text("area 4", { fontSize: 24 }).moveTo([-4, 2])),
@@ -102,10 +100,10 @@ test("a text on screen may have more than three words", async () => {
       m.FadeIn(m.MathTex("a = s \\cdot s \\text{ for every square}").moveTo([3, -2])),
     );
   });
-  expect(await diagnostics(texts)).toMatchInlineSnapshot(`[]`);
+  expect(diagnostics(texts)).toMatchInlineSnapshot(`[]`);
 });
 
-test("a path in sources that is not a file is a warning at the paragraph's line; free text and a URL are not paths", async () => {
+test("a path in sources that is not a file is a warning at the paragraph's line; free text and a URL are not paths", () => {
   const files = new Set(["notes/square.md"]);
   const sourced = chapter(
     paragraph`the area grows four times.`({
@@ -114,7 +112,7 @@ test("a path in sources that is not a file is a warning at the paragraph's line;
     say`So the square with sides of two holds four unit squares.`,
     show`the four unit squares hold``25%`,
   );
-  expect(await diagnostics(sourced, (path) => files.has(path))).toMatchInlineSnapshot(`
+  expect(diagnostics(sourced, (path) => files.has(path))).toMatchInlineSnapshot(`
     [
       "warning line 110: "notes/squares.md": this path is not a file: correct the path or add the file",
     ]

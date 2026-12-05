@@ -1,5 +1,5 @@
 import { Capabilities } from "@beff/diy";
-import type { Diagnostic } from "@beff/aula/text";
+import type { Diagnostic } from "@beff/aula-core/text";
 import { describe, expect, test } from "vitest";
 
 import type {

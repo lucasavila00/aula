@@ -334,7 +334,7 @@ aula calls the card after the header of each chapter, and on the title card, onl
 
 ## Tests
 
-Kit tests use [Vitest](https://vitest.dev). Call `await checkChapter(...)` from `@beff/aula/check`; nothing to load. Each check function loads the engine, G2P and TeX on the first call. There is no setup file and no `loadEngine` step. This repository's Vitest setup still loads the engine for internal packages that call `@beff/aula-core` directly (`packages/dev-scripts/engine-setup.ts`).
+Kit tests use [Vitest](https://vitest.dev). The engine loads on its first use, not when a module imports `@beff/aula`. The CLI and the web app load it before they run a project. A test calls the engine directly, so it loads the engine first: call `await loadEngine()` of `@beff/aula/run` in a Vitest setup file (`setupFiles` in `vitest.config.ts`), or in `beforeAll`. Before the load, each call to the engine fails with "the aula engine is not loaded". This repository's setup file is `packages/dev-scripts/engine-setup.ts`.
 
 A component needs no chapter, so most tests need no other setup:
 

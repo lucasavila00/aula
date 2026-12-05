@@ -4,7 +4,7 @@
 
 import { readChapter, type ProjectDefinition } from "@beff/aula-core";
 import type { Host } from "@beff/aula-core/run";
-import { paragraphAt, type ChapterText } from "@beff/aula/text";
+import { paragraphAt, type ChapterText } from "@beff/aula-core/text";
 import { Problems, wrongArgument } from "./diagnostics.ts";
 
 /** The chapter index of `name`: a chapter name such as `02-the-run`, or `title`. */

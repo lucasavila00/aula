@@ -4,7 +4,7 @@
 
 import type { ProjectDefinition } from "@beff/aula-core";
 import { chapterNames, FPS } from "@beff/aula-core/run";
-import type { ChapterText, Narration, PlayedEmbed } from "@beff/aula/text";
+import type { ChapterText, Narration, PlayedEmbed } from "@beff/aula-core/text";
 import { chapterIndex, paragraphCue } from "./chapters.ts";
 import { wrongArgument } from "./diagnostics.ts";
 import { paragraphWindow, type Still, stillsOf } from "./stills.ts";

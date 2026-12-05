@@ -65,7 +65,7 @@ misaki reads some technical words and symbols badly. aula's pronunciation lexico
 
 The G2P (`crates/aula-g2p`) has one rule that misaki does not have: the past tense of a dictionary word with a doubled consonant (`capped`, `planned`) or with `-ied` (`carried`) is read from its stem and the ending, as misaki already does for `baked` and `picked`. misaki gives these to eSpeak NG, and `aula check` gave a note for each one. The words that the rule cannot reach (no dictionary has the stem) still go to the lexicon table.
 
-A text that the lexicon changes has one space between its words and round brackets in place of square ones, for the same reason. A text with no word of the lexicon does not change. `phonemize` of `@beff/aula/text` gives the phonemes with the lexicon. The parity test with Python misaki (`packages/aula/src/phonemize.test.ts`) uses the engine's `misaki`, which has no lexicon.
+A text that the lexicon changes has one space between its words and round brackets in place of square ones, for the same reason. A text with no word of the lexicon does not change. `phonemize` of `@beff/aula/text` gives the phonemes with the lexicon. The parity test with Python misaki (`packages/aula-core/src/phonemize.test.ts`) uses the engine's `misaki`, which has no lexicon.
 
 A word keeps its place in the word timings: the narrator reads each word alone with the same lexicon. Only a unit after a number depends on the word before it. A unit that is a unit only after a number (`2 s`) has misaki's reading alone, and the alignment gives it the sounds of its words.
 

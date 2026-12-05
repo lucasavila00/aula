@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { Capabilities } from "@beff/diy";
 
 import { checkTitle, defineProject, readChapter, renderChapter } from "@beff/aula-core";
-import { estimateNarration, narrationScript, renderDiagnostic, type Diagnostic } from "@beff/aula/text";
+import { estimateNarration, narrationScript, renderDiagnostic, type Diagnostic } from "@beff/aula-core/text";
 import type { FsCapability, LogCapability } from "../../capabilities.ts";
 import { host, loadProject } from "../../project.ts";
 import { diagnosticsOf, printDiagnostics } from "../../problems.ts";

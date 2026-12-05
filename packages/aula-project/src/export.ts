@@ -3,7 +3,7 @@
 
 import type { ProjectDefinition } from "@beff/aula-core";
 import { FPS, type Host } from "@beff/aula-core/run";
-import type { EmbedKind, Narration, PlayedEmbed } from "@beff/aula/text";
+import type { EmbedKind, Narration, PlayedEmbed } from "@beff/aula-core/text";
 import { openMoves } from "./chapters.ts";
 import { checkProject, type Checked } from "./check.ts";
 import { error } from "./diagnostics.ts";

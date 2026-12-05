@@ -10,7 +10,7 @@ import {
   type ChapterText,
   type Narration,
   type NarrationCue,
-} from "@beff/aula/text";
+} from "@beff/aula-core/text";
 import { chapterIndex, chapterText } from "./chapters.ts";
 import { type Clock, clock, narrationAt } from "./check.ts";
 import { Problems, wrongArgument } from "./diagnostics.ts";

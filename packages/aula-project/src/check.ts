@@ -5,8 +5,8 @@
 
 import { checkChapter, checkLexicon, checkTitle, readChapter, type ProjectDefinition } from "@beff/aula-core";
 import { chapterNames, type Host } from "@beff/aula-core/run";
-import { check as rules, phonemize } from "@beff/aula/text";
-import type { ChapterText, Location, Narration, ScriptCue } from "@beff/aula/text";
+import { check as rules, phonemize } from "@beff/aula-core/text";
+import type { ChapterText, Location, Narration, ScriptCue } from "@beff/aula-core/text";
 import { type Timing, timeChapter } from "@beff/aula-narration";
 import { chapterIndex, openCount } from "./chapters.ts";
 import { error, isError, Problems, type Diagnostic } from "./diagnostics.ts";

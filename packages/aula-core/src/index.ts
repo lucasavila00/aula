@@ -47,3 +47,4 @@ export type {
 } from "./engine.ts";
 export type { ChapterResult, Host, ReadOptions, RenderOptions, StackFrame } from "./run.ts";
 export type { Lexicon } from "./lexicon.ts";
+export type { Theme } from "./theme.ts";

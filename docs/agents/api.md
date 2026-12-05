@@ -562,7 +562,7 @@ Each name has a doc comment, which your editor shows. A name that `m` does not h
 
 ## Out of scope
 
-[`packages/aula/manim-ce.json`](../../packages/aula/manim-ce.json) lists every public class, function, constant and option of Manim CE, with its CE signature. `packages/aula/scripts/manim-ce.py` makes it from the CE source. A test (`packages/aula/src/manim-ce.test.ts`) fails when a CE name is not in `m` and not in this table. A key is a CE name in camelCase (`Arc`), a member (`Mobject.getImage`), an option (`Rotate(axis)`, `Mobject.rotate(axis)`) or a whole module (`manim.utils.file_ops`).
+[`packages/aula-core/manim-ce.json`](../../packages/aula-core/manim-ce.json) lists every public class, function, constant and option of Manim CE, with its CE signature. `packages/aula-core/scripts/manim-ce.py` makes it from the CE source. A test (`packages/aula-core/src/manim-ce.test.ts`) fails when a CE name is not in `m` and not in this table. A key is a CE name in camelCase (`Arc`), a member (`Mobject.getImage`), an option (`Rotate(axis)`, `Mobject.rotate(axis)`) or a whole module (`manim.utils.file_ops`).
 
 | CE names | Reason |
 | --- | --- |

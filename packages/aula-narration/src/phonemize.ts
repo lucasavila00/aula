@@ -4,7 +4,7 @@
 // as Kokoro's tokenizer keeps only those.
 
 import { loadEngine, initG2p } from "@beff/aula-core/run";
-import { phonemize } from "@beff/aula/text";
+import { phonemize } from "@beff/aula-core/text";
 
 import type { Phonemize } from "./tokens.ts";
 

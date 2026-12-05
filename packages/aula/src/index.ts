@@ -1,46 +1,40 @@
-// `@beff/aula`: a chapter module imports `m` (the Manim-style API), `defineChapter`
+// `@beff/aula`: the published authoring API. A chapter module imports `m`, `defineChapter`
 // and the rows; a project module imports `defineProject`:
 //
 //   import { m, defineChapter, paragraph, say, show } from "@beff/aula";
 //   import { defineProject } from "@beff/aula";
 //
-// Chapter checks and renders are `@beff/aula/check` (`checkChapter`, `readChapter`, …).
+// Checks and renders are the `aula` command (`aula check`, `aula preview`, …), not this package.
+// Engine helpers (`checkChapter`, `Host`, `./text`, `./errors`, `./run`) live in private
+// `@beff/aula-core` only.
 export {
   m,
   defineChapter,
   defineProject,
   embed,
-  isProjectDefinition,
   paragraph,
   pronounce,
   say,
   show,
-  tagText,
 } from "@beff/aula-core";
 export type {
   Card,
   ChapterDefinition,
   ChapterFields,
-  ChapterRun,
-  CheckedChapter,
   CheckedParagraph,
   Check,
   Finding,
   Heading,
   Notes,
   OpenMove,
-  Leaf,
   Pronounce,
   Reading,
-  SceneRun,
-  Untimed,
   ProjectDefinition,
   ProjectFields,
-  Instant,
   EmbedOptions,
   Row,
   SayRow,
-  Screen,
   Shown,
   Lexicon,
 } from "@beff/aula-core";
+export type { Theme } from "@beff/aula-core";

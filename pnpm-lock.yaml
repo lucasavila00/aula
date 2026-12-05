@@ -53,6 +53,9 @@ importers:
       '@beff/aula':
         specifier: workspace:*
         version: link:../packages/aula
+      '@beff/aula-core':
+        specifier: workspace:*
+        version: link:../packages/aula-core
       '@beff/aula-method':
         specifier: workspace:*
         version: link:../packages/aula-method

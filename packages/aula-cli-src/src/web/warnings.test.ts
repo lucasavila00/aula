@@ -53,7 +53,7 @@ function slowProject() {
   });
 }
 
-/** Narrator clock: 0.3 s a word at 1000 samples/s (same as packages/aula/src/sync.test.ts). */
+/** Narrator clock: 0.3 s a word at 1000 samples/s (same as packages/aula-core/src/sync.test.ts). */
 function fakeClock() {
   return {
     speak: () => Promise.reject(new Error("does not speak")),

@@ -29,7 +29,7 @@ export function loadTex(): Promise<void> {
  * a AulaError that names the part. */
 export function texGlyphs(name: Formula, parts: readonly string[], separator: string, fontSize: number): Glyph[][] {
   if (impl === undefined) {
-    fault("MathJax is not loaded", 'await loadTex() before the first MathTex or Tex');
+    fault("MathJax is not loaded", "await loadTex() before the first MathTex or Tex");
   }
   return impl.texGlyphs(name, parts, separator, fontSize);
 }

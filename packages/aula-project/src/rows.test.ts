@@ -2,7 +2,7 @@
 
 import { expect, test } from "vitest";
 
-import { chapterNarration, narrationScript, timeline, type ChapterText, type Narration } from "@beff/aula/text";
+import { chapterNarration, narrationScript, timeline, type ChapterText, type Narration } from "@beff/aula-core/text";
 import { formatDuration, formatScript, movesMarkdown, scriptBeats, timedChapter } from "./rows.ts";
 
 const place = (line: number) => ({ file: "chapter.ts", line, col: 1 });

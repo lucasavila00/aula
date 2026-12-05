@@ -6,7 +6,7 @@ import path from "node:path";
 import { expect, test } from "vitest";
 
 import { defineChapter, defineProject, m, paragraph, readChapter, renderChapter, say, show } from "@beff/aula-core";
-import { estimateNarration, type Narration, narrationScript, type Theme } from "@beff/aula/text";
+import { estimateNarration, type Narration, narrationScript, type Theme } from "@beff/aula-core/text";
 import { Capabilities } from "@beff/diy";
 
 import type { SpawnCapability } from "./capabilities.ts";

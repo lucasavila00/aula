@@ -48,7 +48,7 @@
 // start is an error: it goes up to the page's error handler.
 
 import type { Capabilities } from "@beff/diy";
-import type { Diagnostic } from "@beff/aula/text";
+import type { Diagnostic } from "@beff/aula-core/text";
 
 import type {
   BuildCapability,

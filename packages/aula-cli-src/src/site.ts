@@ -14,13 +14,14 @@
 // - `aula-voice-<hash>.avw`: the narrator's weight file, from the model cache (hash = first 12
 //   hex digits of its SHA-256).
 
+import { existsSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import type { Capabilities } from "@beff/diy";
 
-import { fault } from "@beff/aula/errors";
+import { fault } from "@beff/aula-core/errors";
 import { v8Frames } from "@beff/aula-core/run";
 import {
   bundleWorkspace,
@@ -102,7 +103,7 @@ async function mediaFiles(
 /** Stub for `@beff/aula-method` while reading project metadata: `loadBuiltProjects` only reads
  * `defineProject` (title, chapters) and never runs chapter checks. Keeping it external avoids
  * importing the userspace `@beff/aula-method` package from the CLI. */
-const METHOD_STUB = "export const findings = () => [];\nexport const paragraph = () => () => ({});\n";
+const METHOD_STUB = "export const paragraph = () => () => ({});\n";
 
 /** Loads the site's projects from the already-built `WorkspaceBundle` to precompute `bundle.json`'s
  * `videos` list (name, title, optional section) in playlist order. */
@@ -115,8 +116,11 @@ async function listVideos(
   try {
     const method = path.join(scratch, "aula-method.mjs");
     await capabilities.fs.writeFile(method, METHOD_STUB);
+    // Prefer the CLI's bundled public entry (published CLI has no `@beff/aula` dependency);
+    // fall back to resolving the workspace package when running from sources.
+    const bundledAula = path.join(path.dirname(fileURLToPath(import.meta.url)), "aula.js");
     const player: ImportMap = {
-      "@beff/aula": import.meta.resolve("@beff/aula"),
+      "@beff/aula": existsSync(bundledAula) ? pathToFileURL(bundledAula).href : import.meta.resolve("@beff/aula"),
       "@beff/aula-method": pathToFileURL(method).href,
     };
     const modules: ModulesLike = {

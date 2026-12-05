@@ -6,7 +6,7 @@ import type { Capabilities } from "@beff/diy";
 import type { FsCapability } from "../capabilities.ts";
 import { PACKAGE } from "../package.ts";
 import { exists } from "../project.ts";
-import { fault } from "@beff/aula/errors";
+import { fault } from "@beff/aula-core/errors";
 
 const APP = new URL("web/app/", PACKAGE);
 

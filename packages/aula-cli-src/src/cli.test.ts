@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 
 import { defineProject, defineChapter } from "@beff/aula";
 import { chapterNames } from "@beff/aula-core/run";
-import type { ChapterText } from "@beff/aula/text";
+import type { ChapterText } from "@beff/aula-core/text";
 import { chapterIndex, header, openCount, paragraphCue, Problems } from "@beff/aula-project";
 import { nameOf } from "@beff/aula-project/node";
 import { describe, expect, test } from "vitest";

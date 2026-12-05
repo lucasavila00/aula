@@ -10,7 +10,7 @@ import type { Capabilities } from "@beff/diy";
 
 import { isProjectDefinition, type ProjectDefinition } from "@beff/aula-core";
 import { definedAt, type Host, importUserModule, initG2p, loadEngine, loadTex, v8Frames } from "@beff/aula-core/run";
-import type { Diagnostic } from "@beff/aula/text";
+import type { Diagnostic } from "@beff/aula-core/text";
 import { projectName } from "@beff/aula-bundle";
 import type { FsCapability } from "@beff/aula-narration/node";
 import { diagnosticsOf, error, Problems, wrongArgument } from "./diagnostics.ts";
@@ -25,11 +25,22 @@ export type LoadModule = (url: string) => Promise<unknown>;
 /** The module of a project folder: its default export is the project. */
 const PROJECT_MODULE = "index.ts";
 
-/** The glue between a chapter and the engine: its frames are never a chapter place. */
-const GLUE = [
-  `${path.dirname(new URL(import.meta.resolve("@beff/aula-core")).pathname)}/`,
-  new URL(import.meta.url).pathname,
-];
+/** Absolute paths that mark engine frames (never a chapter place). In the workspace this is
+ * `@beff/aula-core`; in the published CLI bundle the engine lives next to this chunk. */
+function gluePaths(): string[] {
+  const here = new URL(import.meta.url).pathname;
+  const out = [here, `${path.dirname(here)}/`];
+  for (const name of ["@beff/aula-core", "@beff/aula"] as const) {
+    try {
+      out.push(`${path.dirname(new URL(import.meta.resolve(name)).pathname)}/`);
+    } catch {
+      // The published CLI has no separate engine package.
+    }
+  }
+  return out;
+}
+
+const GLUE = gluePaths();
 
 /** The host of Node, with `root` (the working directory): it names the absolute paths of the
  * user's own files from `root` (installed packages are not the user's), and reads the file

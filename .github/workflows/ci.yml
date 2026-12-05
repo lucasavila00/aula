@@ -111,7 +111,7 @@ jobs:
           npm install "$RUNNER_TEMP/aula.tgz" "$RUNNER_TEMP/aula-cli.tgz" "$RUNNER_TEMP/aula-method.tgz" ./example-kit
           npx aula check first-video
           npx aula timeline first-video
-      - name: Consumer API pack check (@beff/aula/check, no /run, no version skew)
+      - name: Consumer pack check (no /run, no aula-core, no version skew)
         run: AULA_TGZ="$RUNNER_TEMP/aula.tgz" CLI_TGZ="$RUNNER_TEMP/aula-cli.tgz" node packages/dev-scripts/consumer-pack-check.ts
       # The files of each tarball, and the CLI alone from its tarball in a new folder outside the
       # checkout. @beff/aula is not on npm before the first release, so its tarball comes too.

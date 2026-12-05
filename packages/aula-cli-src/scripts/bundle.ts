@@ -3,7 +3,7 @@
 // packages/aula-cli (the published @beff/aula-cli) has only the bundle, the files that it reads
 // at run time and the dependencies of the bundle. esbuild bundles the two entry points (the CLI and
 // the render process) with the workspace packages and @beff/aula-core inlined, plus the public
-// `@beff/aula` entries that user chapters remap to. Then it copies the files that the CLI reads
+// `@beff/aula` entry that user chapters remap to. Then it copies the files that the CLI reads
 // at run time. dist/ mirrors this package (dist/src/ has the code), so `PACKAGE` (src/package.ts)
 // holds in both.
 //
@@ -26,9 +26,7 @@ await esbuild.build({
     "src/cli.ts",
     "src/render-child.ts",
     { in: join(AULA, "index.ts"), out: "aula" },
-    { in: join(AULA, "text.ts"), out: "aula-text" },
-    { in: join(AULA, "errors.ts"), out: "aula-errors" },
-    { in: join(AULA, "check.ts"), out: "aula-check" },
+    { in: join(PACKAGE, "src/aula-resolve-hook.ts"), out: "aula-resolve-hook" },
   ],
   outdir: join(DIST, "src"),
   bundle: true,

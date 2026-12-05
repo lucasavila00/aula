@@ -17,7 +17,7 @@ import { pathToFileURL } from "node:url";
 import { chromium } from "@playwright/test";
 import { readChapter, renderChapter, type ProjectDefinition } from "@beff/aula-core";
 import { loadEngine } from "@beff/aula-core/run";
-import { estimateNarration, narrationScript } from "@beff/aula/text";
+import { estimateNarration, narrationScript } from "@beff/aula-core/text";
 
 interface Lottie {
   w: number;

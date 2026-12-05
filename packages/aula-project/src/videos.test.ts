@@ -1,6 +1,6 @@
 import { Capabilities } from "@beff/diy";
 import type { ScriptCue } from "@beff/aula-narration";
-import { type Diagnostic, estimateNarration, type PlayedEmbed } from "@beff/aula/text";
+import { type Diagnostic, estimateNarration, type PlayedEmbed } from "@beff/aula-core/text";
 import { describe, expect, test } from "vitest";
 
 import type { BuildState, Place, VoiceCapability } from "./video-types.ts";
