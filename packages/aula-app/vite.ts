@@ -21,10 +21,11 @@ const FOLDER = "aula-build-folder-id";
 /** Where the page gets aula-voice's weight file:
  * - `server`: the page fetches it from the server that serves the page (`SERVER_WEIGHTS_PATH`:
  *   `aula web` serves it from the CLI's model cache).
- * - `beside`: the page fetches `aula-voice.avw` from the site's own folder (`aula site` writes it
- *   there, from the CLI's model cache). A page cannot fetch a GitHub release (it sends no CORS
- *   header), so the site serves its own copy.
- * In both, the build has no copy of the file, so the CLI's npm package has none. */
+ * - `beside`: the page fetches `AULA_VOICE_WEIGHTS.path` (content-hashed) from the site's own
+ *   folder (`aula site` writes it there, from the CLI's model cache). A page cannot fetch a GitHub
+ *   release (it sends no CORS header), so the site serves its own copy.
+ * In both, the build has no copy of the file, so the CLI's npm package has none. The name carries
+ * the content hash so the browser's HTTP cache cannot keep an old file after a new model (#623). */
 type Weights = "server" | "beside";
 
 /** The URL of the weight file for `weights`, as the page's HTML names it: a path from the server's
