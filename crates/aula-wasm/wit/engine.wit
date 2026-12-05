@@ -20,6 +20,8 @@ interface types {
   /// The one diagnostic format (crates/aula-diagnostic).
   record diagnostic {
     severity: severity,
+    /// Stable id for tests and for `aula check --json`. Assert on this, never on `message`.
+    code: option<string>,
     message: string,
     location: option<location>,
     source: option<string>,

@@ -84,6 +84,8 @@ pub struct Frame {
 pub struct Diagnostic {
     /// Error or warning.
     pub severity: Severity,
+    /// Stable id for tests and for `aula check --json`. Assert on this, never on [`Self::message`].
+    pub code: Option<String>,
     /// What is wrong and what is expected, with the allowed values.
     pub message: String,
     /// The primary place: the chapter line for chapter problems.
@@ -102,6 +104,7 @@ impl Diagnostic {
     fn new(severity: Severity, message: impl Into<String>) -> Diagnostic {
         Diagnostic {
             severity,
+            code: None,
             message: message.into(),
             location: None,
             source: None,
@@ -119,6 +122,12 @@ impl Diagnostic {
     /// A warning.
     pub fn warning(message: impl Into<String>) -> Diagnostic {
         Diagnostic::new(Severity::Warning, message)
+    }
+
+    /// With a stable `code` (kebab-case), for tests and for `aula check --json`.
+    pub fn code(mut self, code: impl Into<String>) -> Diagnostic {
+        self.code = Some(code.into());
+        self
     }
 
     /// At `location`.

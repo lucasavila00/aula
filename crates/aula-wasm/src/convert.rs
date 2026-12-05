@@ -12,9 +12,18 @@ use crate::bindings::exports::aula::engine::engine::{
     Instant, Narration, NarrationCue, NarrationWord, Screen, Shown,
 };
 
-/// An error with `message` and `hint`.
+/// An error with `message` and `hint`. Uses [`err_code`] with `engine-error`.
 pub(crate) fn err(message: String, hint: Option<&str>) -> Diagnostic {
-    diagnostic(&d::Diagnostic { hint: hint.map(str::to_string), ..d::Diagnostic::error(message) })
+    err_code(message, hint, "engine-error")
+}
+
+/// An error with `message`, `hint` and a stable `code`.
+pub(crate) fn err_code(message: String, hint: Option<&str>, code: &str) -> Diagnostic {
+    let mut x = d::Diagnostic::error(message).code(code);
+    if let Some(h) = hint {
+        x = x.hint(h);
+    }
+    diagnostic(&x)
 }
 
 pub(crate) fn location(l: &d::Location) -> Location {
@@ -32,6 +41,7 @@ pub(crate) fn diagnostic(x: &d::Diagnostic) -> Diagnostic {
             d::Severity::Error => Severity::Error,
             d::Severity::Warning => Severity::Warning,
         },
+        code: x.code.clone(),
         message: x.message.clone(),
         location: x.location.as_ref().map(location),
         source: x.source.clone(),
@@ -56,6 +66,7 @@ pub(crate) fn from_wit(x: Diagnostic) -> d::Diagnostic {
             Severity::Error => d::Severity::Error,
             Severity::Warning => d::Severity::Warning,
         },
+        code: x.code,
         message: x.message,
         location: x.location.as_ref().map(place),
         source: x.source,

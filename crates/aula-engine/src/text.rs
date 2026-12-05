@@ -49,8 +49,8 @@ pub struct SayTexts {
     /// The text that the narrator speaks: `text` with each `pronounce` word in misaki's inline
     /// form `[word](/phonemes/)`.
     pub spoken: String,
-    /// The problems of the `pronounce` words: a message and a hint each.
-    pub problems: Vec<(String, &'static str)>,
+    /// The problems of the `pronounce` words: a code, a message and a hint each.
+    pub problems: Vec<(&'static str, String, &'static str)>,
 }
 
 /// The written text, the spoken text and the problems of `parts`. A row, the title and a
@@ -89,7 +89,7 @@ fn pronounce_problems(
     phonemes: &str,
     before: Option<char>,
     after: Option<char>,
-) -> Vec<(String, &'static str)> {
+) -> Vec<(&'static str, String, &'static str)> {
     let mut out = Vec::new();
     let joined = |c: Option<char>| c.is_some_and(|c| c.is_alphanumeric() || c == ']');
     if written.is_empty()
@@ -98,6 +98,7 @@ fn pronounce_problems(
         || joined(after)
     {
         out.push((
+            "pronounce-word",
             format!("pronounce: the written part must be one word: {written:?}"),
             "give one word with no space and no square bracket, and put a space or a mark between it and the words around it",
         ));
@@ -110,6 +111,7 @@ fn pronounce_problems(
     }
     if !unknown.is_empty() {
         out.push((
+            "pronounce-symbols",
             format!(
                 "pronounce: the reading of {written:?} has symbols that are not in Kokoro's token table: {unknown:?}"
             ),
@@ -117,6 +119,7 @@ fn pronounce_problems(
         ));
     } else if phonemes.trim().is_empty() {
         out.push((
+            "pronounce-empty",
             format!("pronounce: the reading of {written:?} has no phonemes"),
             "give the phonemes, or the words, that the narrator must say",
         ));
@@ -358,7 +361,7 @@ mod tests {
         assert!(t.problems.is_empty());
         // Two words, and a symbol that is not in the token table.
         let bad = [SayPart::Pronounce { written: "lead pipes".into(), phonemes: "l/d".into() }];
-        let problems: Vec<String> = say_texts(&bad).problems.into_iter().map(|p| p.0).collect();
+        let problems: Vec<String> = say_texts(&bad).problems.into_iter().map(|p| p.1).collect();
         assert_eq!(
             problems,
             [
