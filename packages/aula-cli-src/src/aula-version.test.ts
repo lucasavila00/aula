@@ -83,44 +83,36 @@ describe("aula version check", () => {
     }
   });
 
-  test(
-    "aula check stops on a mismatch, and passes the version gate on a match",
-    { timeout: 60_000 },
-    async () => {
-      const cli = cliAulaVersion(fsCapability);
-      const bad = await projectWithAula("0.0.0-mismatch");
-      try {
-        const failed = await runAula("check", bad);
-        expect(failed.code).toBe(1);
-        expect(failed.err).toContain(`the CLI's @beff/aula is ${cli}, but the project has @beff/aula 0.0.0-mismatch`);
-        expect(failed.err).toContain("align the versions");
-      } finally {
-        await fs.rm(bad, { recursive: true, force: true });
-      }
-      const ok = await runAula("check", path.join(ROOT, "examples/first-video"));
-      expect(ok.err).not.toContain("align the versions");
-      expect(ok.code).toBe(0);
-    },
-  );
+  test("aula check stops on a mismatch, and passes the version gate on a match", { timeout: 60_000 }, async () => {
+    const cli = cliAulaVersion(fsCapability);
+    const bad = await projectWithAula("0.0.0-mismatch");
+    try {
+      const failed = await runAula("check", bad);
+      expect(failed.code).toBe(1);
+      expect(failed.err).toContain(`the CLI's @beff/aula is ${cli}, but the project has @beff/aula 0.0.0-mismatch`);
+      expect(failed.err).toContain("align the versions");
+    } finally {
+      await fs.rm(bad, { recursive: true, force: true });
+    }
+    const ok = await runAula("check", path.join(ROOT, "examples/first-video"));
+    expect(ok.err).not.toContain("align the versions");
+    expect(ok.code).toBe(0);
+  });
 
-  test(
-    "aula web stops on a mismatch, and passes the version gate on a match",
-    { timeout: 60_000 },
-    async () => {
-      const cli = cliAulaVersion(fsCapability);
-      const bad = await projectWithAula("0.0.0-mismatch");
-      try {
-        const failed = await runAula("web", bad);
-        expect(failed.code).toBe(1);
-        expect(failed.err).toContain(`the CLI's @beff/aula is ${cli}, but the project has @beff/aula 0.0.0-mismatch`);
-        expect(failed.err).toContain("align the versions");
-      } finally {
-        await fs.rm(bad, { recursive: true, force: true });
-      }
-      const ok = await runAula("web", path.join(ROOT, "examples/first-video"));
-      // Matching: the server starts (or is stopped after the URL); the version gate did not fail.
-      expect(ok.err).not.toContain("align the versions");
-      expect(ok.code === 0 || ok.code === null).toBe(true);
-    },
-  );
+  test("aula web stops on a mismatch, and passes the version gate on a match", { timeout: 60_000 }, async () => {
+    const cli = cliAulaVersion(fsCapability);
+    const bad = await projectWithAula("0.0.0-mismatch");
+    try {
+      const failed = await runAula("web", bad);
+      expect(failed.code).toBe(1);
+      expect(failed.err).toContain(`the CLI's @beff/aula is ${cli}, but the project has @beff/aula 0.0.0-mismatch`);
+      expect(failed.err).toContain("align the versions");
+    } finally {
+      await fs.rm(bad, { recursive: true, force: true });
+    }
+    const ok = await runAula("web", path.join(ROOT, "examples/first-video"));
+    // Matching: the server starts (or is stopped after the URL); the version gate did not fail.
+    expect(ok.err).not.toContain("align the versions");
+    expect(ok.code === 0 || ok.code === null).toBe(true);
+  });
 });
