@@ -315,7 +315,7 @@ impl Chapter {
         let regions: Vec<(usize, Bx)> = self
             .family_members()
             .into_iter()
-            .filter(|m| is_region(m))
+            .filter(is_region)
             .filter(|m| !texts.iter().any(|t| t.contains(m)))
             .filter(|m| !arrows.iter().any(|a| a.contains(m)))
             .filter_map(|m| {
