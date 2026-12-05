@@ -32,7 +32,7 @@ aula keeps no narration on disk:
 
 ## Requirements
 
-- The first narration or clock downloads the raw model of aula-voice (approximately 21 MB) into `~/.cache/aula/models/aula-voice/`, and makes the weight file there. `check` needs no narration and no clock. Refer to [CLI](./cli.md#files).
+- The first narration or clock downloads the raw model of aula-voice (approximately 21 MB) into `~/.cache/aula/models/aula-voice/`, and makes the weight file there. `check`, `preview` and `timeline` use the clock; `export` and `aula web` narrate. Refer to [CLI](./cli.md#files).
 - Narration needs only Node.
 
 You need no API key.
