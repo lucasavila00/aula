@@ -4,12 +4,10 @@
 //! of several runs and the allocations of one run: running the moves, recording the frames,
 //! and the Lottie output. See `docs/agents/development.md` (Benchmarks).
 
-mod alloc;
-mod workload;
-
 use std::time::{Duration, Instant};
 
-use alloc::{Allocations, measure};
+use aula_bench::alloc::{self, Allocations, measure};
+use aula_bench::workload;
 
 #[global_allocator]
 static ALLOCATOR: alloc::Counting = alloc::Counting;

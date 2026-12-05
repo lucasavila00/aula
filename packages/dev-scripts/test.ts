@@ -26,6 +26,9 @@ const NARRATION = [
   "packages/dev-scripts/same-times.test.ts",
   "packages/dev-scripts/clock-is-speech.test.ts",
 ];
+// `cargo test --workspace` runs every crate's parallel suite and aula-bench's serial
+// alloc-peak target (`tests/alloc_peak.rs`, harness = false; #616). Do not move peak
+// asserts into unit tests.
 const suites: { name: string; command: string; args: string[]; cwd: string; heavy?: boolean }[] = [
   { name: "Rust", command: "cargo", args: ["test", "--workspace", "--locked"], cwd: root },
   {
