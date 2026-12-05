@@ -5,7 +5,7 @@ This page is the technical reference. For how the person watches the video, refe
 The web app builds and plays the video of a project in the browser: the projects of a folder (the folder itself if it has `index.ts`, else each subfolder with `index.ts` and each [section](#the-order-of-the-videos)). It has two builds of the same app:
 
 - **`aula web [<folder>]`** serves it for a folder on your computer (the default is the current folder). The server bundles the projects in Node (`GET /bundle.json`) and serves media files (`GET /files/<path>`), file-change events (`GET /changes`), and the narrator model file (`GET /models/aula-voice.avw`). The page narrates in the browser.
-- **A site** (`aula site`, [a website of a playlist folder](#a-site-of-a-playlist-folder)) runs fully in the browser, on any static host. It serves the prebuilt `bundle.json` and static `media/` that `aula site` wrote, without loading `esbuild-wasm` on cold load. MathJax loads only when a chapter first needs TeX (`m.MathTex` / `m.Tex`). The public website (https://lucasavila00.github.io/aula/) is the site of the real videos of this repository.
+- **A site** (`aula site`, [a website of a playlist folder](#a-site-of-a-playlist-folder)) runs fully in the browser, on any static host. It serves the prebuilt `bundle.json` and static `media/` that `aula site` wrote, without loading `esbuild-wasm` on cold load. MathJax is loaded with a memoized dynamic `import()` (`loadTex`) before chapter script/walk runs, so a cold visit does not download it. The public website (https://lucasavila00.github.io/aula/) is the site of the real videos of this repository.
 
 Both builds open a [project zip](#project-zips), the file that `aula bundle` makes.
 
