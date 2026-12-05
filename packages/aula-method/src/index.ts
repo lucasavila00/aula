@@ -5,7 +5,6 @@
  * `aula check` prints. */
 import {
   paragraph as row,
-  tagText,
   type Check,
   type CheckedChapter,
   type CheckedParagraph,
@@ -30,9 +29,18 @@ function isPath(source: string): boolean {
   return !/\s/.test(source) && !source.includes("://") && /[/.]/.test(source);
 }
 
-/** The broken rules of paragraph `p` of the complete chapter text `chapter`. A kit that adds
- * its own rules calls it and adds its findings (refer to `paragraph`). */
-export function findings(p: CheckedParagraph, chapter: CheckedChapter, notes: ParagraphNotes): Finding[] {
+/** The text of a row tag: one plain string, with no `${…}` and no line break. */
+function tagText(name: string, strings: TemplateStringsArray): string {
+  if (strings.length !== 1 || strings.raw.length !== 1) {
+    throw new Error(`${name}: a \${…} is not allowed in this tag`);
+  }
+  const text = strings[0] ?? "";
+  if (text.includes("\n")) throw new Error(`${name}: the text must be one line`);
+  return text;
+}
+
+/** The broken rules of paragraph `p` of the complete chapter text `chapter`. */
+function findings(p: CheckedParagraph, chapter: CheckedChapter, notes: ParagraphNotes): Finding[] {
   const out: Finding[] = [];
   const add = (code: string, message: string, at = p.place): void => {
     out.push({ code, message, ...(at === undefined ? {} : { at }) });
@@ -51,13 +59,16 @@ export function findings(p: CheckedParagraph, chapter: CheckedChapter, notes: Pa
 
 /** ``paragraph`mechanism`({ sources })``: a paragraph with its notes, a core paragraph
  * row. The text of the tag is the mechanism: one line, with no `${…}`. `aula timeline` prints the
- * notes. Each finding is a warning at the paragraph's line. The default check is `findings`. A
- * kit gives its own check to add or remove findings:
- * ``paragraph`…`(notes, (p, chapter) => [...findings(p, chapter, { mechanism, ...notes }), ...mine(p)])``. */
+ * notes. Each finding is a warning at the paragraph's line. The default check is the method's
+ * rules. A kit gives its own check to add findings:
+ * ``paragraph`…`(notes, (p, chapter) => mine(p))``. */
 export function paragraph(
   strings: TemplateStringsArray,
 ): (notes: Omit<ParagraphNotes, "mechanism">, check?: Check) => Row {
   const mechanism = tagText("paragraph", strings);
   return ({ sources }, check) =>
-    row({ mechanism, sources }, check ?? ((p, chapter) => findings(p, chapter, { mechanism, sources })));
+    row({ mechanism, sources }, (p, chapter) => [
+      ...findings(p, chapter, { mechanism, sources }),
+      ...(check?.(p, chapter) ?? []),
+    ]);
 }

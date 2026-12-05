@@ -1,7 +1,7 @@
 // Child processes run to completion, with their output captured.
 
 import type { Capabilities } from "@beff/diy";
-import { aulaError } from "@beff/aula/errors";
+import { aulaError } from "@beff/aula-core/errors";
 
 import type { SpawnCapability } from "./capabilities.ts";
 

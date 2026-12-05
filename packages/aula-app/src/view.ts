@@ -4,7 +4,7 @@
 // the markup.
 
 import lottie, { type AnimationItem } from "lottie-web/build/player/lottie_light";
-import type { Diagnostic } from "@beff/aula/text";
+import type { Diagnostic } from "@beff/aula-core/text";
 
 import type { LottieAnimation, TimelineChapter, Video } from "@beff/aula-project";
 import type { Clip, Moment, Player, View } from "./player.ts";

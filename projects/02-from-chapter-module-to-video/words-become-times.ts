@@ -17,7 +17,7 @@ const NARRATION = "docs/agents/narration.md";
 const REPRODUCIBLE = "packages/aula-cli-src/src/reproducibility.test.ts";
 const CLI_AULA_VOICE = "packages/aula-cli-src/src/aula-voice.ts";
 const WORKER = "packages/aula-app/src/narrator/aula-voice-worker.ts";
-const TEXT_TS = "packages/aula/src/text.ts";
+const TEXT_TS = "packages/aula-core/src/text.ts";
 const DEVELOPMENT = "docs/agents/development.md";
 
 /** The time line: its height, and its ends. */

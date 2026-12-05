@@ -23,7 +23,7 @@ import {
   speakAulaVoice,
   timeAulaVoice,
 } from "../aula-narration/src/index.ts";
-import { words as wordsOf } from "../aula/src/text.ts";
+import { words as wordsOf } from "../aula-core/src/text.ts";
 import { aulaVoiceModel } from "../aula-narration/src/aula-voice-tts.ts";
 import { aulaVoice, aulaVoiceFolder, type FsCapability } from "../aula-narration/src/node.ts";
 

@@ -1,0 +1,12 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "allowImportingTsExtensions": false,
+    "rewriteRelativeImportExtensions": false,
+    "noEmit": true,
+    "declaration": true,
+    "skipLibCheck": true
+  },
+  "include": ["type-entries/*.ts", "../aula-core/dist/**/*.d.ts"],
+  "exclude": ["node_modules", "dist", "src", "scripts"]
+}

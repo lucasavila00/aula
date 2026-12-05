@@ -282,10 +282,13 @@ pub(crate) fn load_g2p_data(
 /// The phonemes of English text as misaki reads it. The `phonemize` export puts aula's
 /// pronunciation lexicon (`lexicon.rs`) before it.
 pub(crate) fn phonemize(text: &str) -> Result<String, Diagnostic> {
-    with_g2p(|g2p| g2p.phonemize(text, &mut Espeak))?
-        .map_err(|e| {
-            crate::convert::err_code(format!("misaki cannot read {text:?}: {}", e.0), None, "misaki-read-error")
-        })
+    with_g2p(|g2p| g2p.phonemize(text, &mut Espeak))?.map_err(|e| {
+        crate::convert::err_code(
+            format!("misaki cannot read {text:?}: {}", e.0),
+            None,
+            "misaki-read-error",
+        )
+    })
 }
 
 /// The words of one narration text whose reading is not clear (issue #495), in the order of

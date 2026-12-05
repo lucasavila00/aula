@@ -13,9 +13,9 @@
 // the page does not copy them on its thread, and a Lottie goes in parts (lottie-parts.ts).
 
 import { Capabilities } from "@beff/diy";
-import type { Either } from "@beff/aula/errors";
-import { initG2p, loadEngine, loadTex, type MediaSource } from "@beff/aula/run";
-import type { Diagnostic } from "@beff/aula/text";
+import type { Either } from "@beff/aula-core/errors";
+import { initG2p, loadEngine, loadTex, type MediaSource } from "@beff/aula-core/run";
+import type { Diagnostic } from "@beff/aula-core/text";
 import type { Bundler, ImportMap, WorkspaceBundle } from "@beff/aula-bundle";
 import {
   type BuildState,

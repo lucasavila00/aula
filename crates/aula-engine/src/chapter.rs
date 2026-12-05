@@ -629,8 +629,7 @@ impl Chapter {
     }
 
     fn problem(&mut self, code: &str, message: String, place: &Place, hint: &str) {
-        self.problems
-            .push(Diagnostic::error(message).code(code).at(place.clone()).hint(hint));
+        self.problems.push(Diagnostic::error(message).code(code).at(place.clone()).hint(hint));
     }
 
     fn current(&mut self, call: &str, place: &Place) -> Result<&mut ParagraphText, Diagnostic> {

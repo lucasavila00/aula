@@ -1,6 +1,6 @@
 // The phonemes and batches of real text, with misaki (in the engine) and Kokoro v1.0's token
 // table (vocab.ts).
-import { phonemize as engine, words as wordsOf } from "@beff/aula/text";
+import { phonemize as engine, words as wordsOf } from "@beff/aula-core/text";
 import { expect, test } from "vitest";
 
 import { splitPhonemes, timesOfWords, tokenize } from "./tokens.ts";

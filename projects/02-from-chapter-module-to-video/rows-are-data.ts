@@ -6,7 +6,7 @@ import { kit } from "example-kit";
 
 const { GREY, HOST, INK, arrow, box, engineBox, label, rowColumn, tag } = kit.aula;
 
-const ENGINE = "packages/aula/src/engine.ts";
+const ENGINE = "packages/aula-core/src/engine.ts";
 const CHAPTERS = "docs/agents/chapters.md";
 const PROJECT = "packages/aula-project/src/node.ts";
 

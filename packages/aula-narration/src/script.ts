@@ -8,7 +8,7 @@
 // (`timeChapter`) and plays each cue alone: `placeCues` gives the place of each cue sound on the
 // clock of the picture, and `cueSamples` its samples. Both give the same samples.
 
-import { chapterNarration, type Narration, type NarrationWait, type ScriptCue } from "@beff/aula/text";
+import { chapterNarration, type Narration, type NarrationWait, type ScriptCue } from "@beff/aula-core/text";
 
 import type { WordTime } from "./align.ts";
 import type { Timing } from "./aula-voice.ts";

@@ -29,6 +29,7 @@ const LAYERS: Readonly<Record<string, Layer>> = {
   "packages/aula-web-node": "shell",
   "packages/aula-web-pages": "shell",
   "packages/aula": "core",
+  "packages/aula-core": "core",
   "packages/aula-narration": "core",
   "packages/aula-bundle": "core",
   "packages/aula-project": "core",

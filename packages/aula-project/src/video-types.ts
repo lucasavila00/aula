@@ -3,8 +3,8 @@
 
 import type { Capability } from "@beff/diy";
 
-import type { Either } from "@beff/aula/errors";
-import type { Diagnostic } from "@beff/aula/text";
+import type { Either } from "@beff/aula-core/errors";
+import type { Diagnostic } from "@beff/aula-core/text";
 import type { Speech } from "@beff/aula-narration";
 
 import type { Clock } from "./check.ts";

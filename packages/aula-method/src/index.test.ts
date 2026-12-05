@@ -1,8 +1,8 @@
 import { expect, test } from "vitest";
-import { checkChapter, defineChapter, defineProject, m, say, show, type OpenMove, type Row } from "@beff/aula";
-import { v8Frames } from "@beff/aula/run";
+import { checkChapter, defineChapter, defineProject, m, say, show, type OpenMove, type Row } from "@beff/aula-core";
+import { v8Frames } from "@beff/aula-core/run";
 
-import { findings, paragraph, type ParagraphNotes } from "./index.ts";
+import { paragraph, type ParagraphNotes } from "./index.ts";
 
 const theme: m.Theme = {
   background: "#000000",
@@ -67,15 +67,14 @@ test("a paragraph with a mechanism passes", () => {
 
 test("a kit adds its own findings", () => {
   const notes: ParagraphNotes = { sources: [], mechanism: "the area grows." };
-  const wrapped = paragraph`the area grows.`(notes, (p, c) => [
-    ...findings(p, c, notes),
-    ...p.moves
+  const wrapped = paragraph`the area grows.`(notes, (p) =>
+    p.moves
       .filter((move) => !move.note.includes("unit"))
       .map((move) => ({ code: "kit-name-unit", message: "name the unit", at: move.place })),
-  ]);
+  );
   expect(diagnostics(chapter(wrapped, say`The square grows.`, show`the square grows``25%`))).toMatchInlineSnapshot(`
     [
-      "warning line 76: name the unit",
+      "warning line 73: name the unit",
     ]
   `);
 });
@@ -115,7 +114,7 @@ test("a path in sources that is not a file is a warning at the paragraph's line;
   );
   expect(diagnostics(sourced, (path) => files.has(path))).toMatchInlineSnapshot(`
     [
-      "warning line 110: "notes/squares.md": this path is not a file: correct the path or add the file",
+      "warning line 107: "notes/squares.md": this path is not a file: correct the path or add the file",
     ]
   `);
 });

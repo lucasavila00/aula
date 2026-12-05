@@ -6,8 +6,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { defineChapter, defineProject, m, paragraph, say, show } from "@beff/aula";
-import { importUserModule } from "@beff/aula/run";
-import type { Theme } from "@beff/aula/text";
+import { importUserModule } from "@beff/aula-core/run";
+import type { Theme } from "@beff/aula-core/text";
 import { britishPhonemizer, KOKORO_VOCAB, speakAulaVoice, timeAulaVoice } from "@beff/aula-narration";
 import { diagnosticsOf } from "@beff/aula-project";
 import { Capabilities } from "@beff/diy";

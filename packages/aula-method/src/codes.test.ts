@@ -1,7 +1,7 @@
 // Stable codes of the method's paragraph findings (#640 item 4).
 import { expect, test } from "vitest";
-import { checkChapter, defineChapter, defineProject, m, say, show } from "@beff/aula";
-import { v8Frames } from "@beff/aula/run";
+import { checkChapter, defineChapter, defineProject, m, say, show } from "@beff/aula-core";
+import { v8Frames } from "@beff/aula-core/run";
 
 import { paragraph } from "./index.ts";
 

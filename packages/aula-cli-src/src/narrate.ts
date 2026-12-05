@@ -6,7 +6,7 @@
 
 import type { Capabilities } from "@beff/diy";
 import { type NarratedChapter, narrateScript } from "@beff/aula-narration";
-import type { ScriptCue } from "@beff/aula/text";
+import type { ScriptCue } from "@beff/aula-core/text";
 
 import type { NarratorCapability, LogCapability } from "./capabilities.ts";
 

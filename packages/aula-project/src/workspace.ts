@@ -4,9 +4,9 @@
 // afresh from the files (@beff/aula-bundle), imports the bundle with the caller's `ModulesLike`,
 // and runs the chapters on the engine with the same functions as the CLI.
 
-import * as Engine from "@beff/aula";
-import type { Either } from "@beff/aula/errors";
-import { diagnosticOf, type Host, importUserModule, initG2p, loadEngine } from "@beff/aula/run";
+import * as Engine from "@beff/aula-core";
+import type { Either } from "@beff/aula-core/errors";
+import { diagnosticOf, type Host, importUserModule, initG2p, loadEngine } from "@beff/aula-core/run";
 import {
   type ChapterText,
   type Diagnostic,
@@ -15,7 +15,7 @@ import {
   type PlayedEmbed,
   narrationScript,
   type ScriptCue,
-} from "@beff/aula/text";
+} from "@beff/aula-core/text";
 import {
   type Bundle,
   type Bundler,

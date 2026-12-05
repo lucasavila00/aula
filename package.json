@@ -3,7 +3,7 @@
   "packageManager": "pnpm@10.34.9",
   "scripts": {
     "aula": "aula",
-    "build:engine": "pnpm --filter @beff/aula build:engine",
+    "build:engine": "pnpm --filter @beff/aula-core build:engine",
     "test": "node packages/dev-scripts/test.ts",
     "bench": "node packages/dev-scripts/bench.ts",
     "bench:fps": "node packages/dev-scripts/fps-bench.ts",

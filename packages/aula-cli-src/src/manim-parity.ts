@@ -10,8 +10,8 @@
 
 import { inflateSync } from "node:zlib";
 
-import { m, renderScene, type Leaf } from "@beff/aula";
-import { FPS } from "@beff/aula/run";
+import { m, renderScene, type Leaf } from "@beff/aula-core";
+import { FPS } from "@beff/aula-core/run";
 
 import { framePng } from "./frame-png.ts";
 
