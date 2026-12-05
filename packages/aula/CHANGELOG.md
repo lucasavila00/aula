@@ -1,5 +1,24 @@
 # @beff/aula
 
+## 0.8.0
+
+### Minor Changes
+
+- 245d322: The narrator uses aula-voice 0.2.0 (run 6, arm 23, `convnext-src` head at step 50,000) on float32 weights. The model learned durations on each token's own sound (aula-voice#81), so aula drops the one-token shift and `FIRST` of #530. Each call still ends 200 ms after its last sound: the last pad holds the silence after the call. Fixes #531. The first narration downloads the new model (approximately 36 MB) into `~/.cache/aula/models/aula-voice/v0.2.0/`. The word times change.
+- 5dd4e3e: Move the G2P data (`gb_gold.bin`, `gb_silver.bin`, `spacy_en.bin`, `tagger.bin`, `symbols.txt`, ~10.5 MB) out of the compiled engine into plain files. `aula.core5.wasm` drops from 20.2 MB to 7.2 MB raw (10.3 MB to 2.9 MB gzipped). The engine's `loadG2pData` WIT function takes the five parts, and `initG2p()` (newly exported from `@beff/aula/run`) fetches them and hands them over; call sites that read words (narration, project loading, the build host) call it after `loadEngine()`. Byte-identical phonemization to the embedded build.
+
+### Patch Changes
+
+- c93a3a7: Compile the four spaCy tokenizer patterns lazily (`Tokenizer::from_bin` and `G2p::new()` no longer pay the ~12 ms fancy-regex compiles at construction) and build the Python `\S`/`\w` class tables once per process in `Tokenizer::from_json`, so repeated constructions are nearly free (#601). Also compile `en::G2p`'s two fixed patterns once per process instead of in every construction.
+
+  **Behavior note:** a malformed `spacy_en.bin` now panics on first tokenize instead of returning an error at construction; the bin is trusted build output.
+
+- 789f682: Prebuild `gb_gold.json` and `gb_silver.json` into zero-copy front-coded binary tables (`front_nofence B=32`) so `G2p::new()` avoids runtime JSON parsing and `HashMap` expansion.
+- 637beea: Prebuild `spacy_en.json` into a zero-copy binary table (`spacy_en.bin`) so `Tokenizer::from_bin` skips runtime JSON parsing, `HashMap` construction, and rule pattern discovery.
+- c93a3a7: Prebuild `symbols.txt` into a zero-copy UTF-8 sorted binary table (`symbols.bin`) so `Tagger` queries symbol IDs in place without allocating a `HashMap<String, u64>`.
+- 854fb13: Read `tagger.bin` little-endian `f32` weights directly from `&'static [u8]` instead of copying 6.28 MB into `Vec<f32>` at `G2p::new()`.
+- 245d322: The narrator uses aula-voice 0.2.0's `model.f16-text-fp32.safetensors` (f16 weights with the text side in float32). The engine weight file holds one dtype per tensor; the math stays float32. Durations match the float32 release. Fixes #433.
+
 ## 0.7.0
 
 ## 0.6.2
