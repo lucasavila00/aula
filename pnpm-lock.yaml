@@ -126,9 +126,6 @@ importers:
       '@beff/aula':
         specifier: workspace:*
         version: link:../aula
-      '@beff/aula-core':
-        specifier: workspace:*
-        version: link:../aula-core
       '@beff/client':
         specifier: ^1.0.1
         version: 1.0.1
@@ -267,9 +264,6 @@ importers:
 
   packages/tts-tests:
     dependencies:
-      '@beff/aula':
-        specifier: workspace:*
-        version: link:../aula
       '@beff/aula-core':
         specifier: workspace:*
         version: link:../aula-core
@@ -286,9 +280,6 @@ importers:
 
   packages/web-tests:
     dependencies:
-      '@beff/aula-core':
-        specifier: workspace:*
-        version: link:../aula-core
       '@beff/client':
         specifier: ^1.0.1
         version: 1.0.1

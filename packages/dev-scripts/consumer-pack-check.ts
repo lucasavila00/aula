@@ -101,11 +101,14 @@ export default defineConfig({ test: { include: ["*.test.ts"] } });
   run("npx", ["vitest", "run"], install);
 
   // Older @beff/aula version string in the project must not block the CLI.
-  const installedAula = JSON.parse(readFileSync(join(install, "node_modules/@beff/aula/package.json"), "utf8")) as {
-    version: string;
-  };
-  installedAula.version = "0.0.0-old";
-  writeFileSync(join(install, "node_modules/@beff/aula/package.json"), JSON.stringify(installedAula, null, 2) + "\n");
+  const installedRaw: unknown = JSON.parse(
+    readFileSync(join(install, "node_modules/@beff/aula/package.json"), "utf8"),
+  );
+  if (typeof installedRaw !== "object" || installedRaw === null) throw new Error("installed @beff/aula package.json missing");
+  writeFileSync(
+    join(install, "node_modules/@beff/aula/package.json"),
+    JSON.stringify({ ...installedRaw, version: "0.0.0-old" }, null, 2) + "\n",
+  );
   run("npx", ["aula", "check", "."], install);
 
   console.log("consumer pack check ok");

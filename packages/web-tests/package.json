@@ -9,7 +9,6 @@
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
-    "@beff/client": "^1.0.1",
-    "@beff/aula-core": "workspace:*"
+    "@beff/client": "^1.0.1"
   }
 }

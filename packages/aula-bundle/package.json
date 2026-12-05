@@ -16,7 +16,6 @@
     "@beff/aula": "workspace:*",
     "@beff/client": "^1.0.1",
     "esbuild-wasm": "^0.28.2",
-    "fflate": "^0.8.3",
-    "@beff/aula-core": "workspace:*"
+    "fflate": "^0.8.3"
   }
 }

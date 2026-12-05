@@ -1,12 +1,22 @@
 // Bundles the public entries of @beff/aula with @beff/aula-core inlined (Rolldown), and emits
 // rolled-up types that do not import the private package. Copies the engine wasm and G2P data.
 import { execFileSync } from "node:child_process";
+import process from "node:process";
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { rolldown } from "rolldown";
+
+function prop(obj: object, key: string): unknown {
+  return Reflect.get(obj, key);
+}
+function stringProp(obj: object, key: string): string {
+  const v = prop(obj, key);
+  if (typeof v !== "string") throw new Error(`${key} is not a string`);
+  return v;
+}
 
 const PACKAGE = fileURLToPath(new URL("..", import.meta.url));
 const ROOT = join(PACKAGE, "../..");
@@ -75,14 +85,16 @@ for (const [name, from] of Object.entries(LICENSES)) {
   cpSync(join(ROOT, from), join(DIST, "licenses", name));
 }
 
-const pkg = JSON.parse(readFileSync(join(PACKAGE, "package.json"), "utf8")) as {
-  name: string;
-  version: string;
-  type: string;
-  description: string;
-  license: string;
-  repository: unknown;
-  engines?: unknown;
+const pkgRaw: unknown = JSON.parse(readFileSync(join(PACKAGE, "package.json"), "utf8"));
+if (typeof pkgRaw !== "object" || pkgRaw === null) throw new Error("package.json is not an object");
+const pkg = {
+  name: stringProp(pkgRaw, "name"),
+  version: stringProp(pkgRaw, "version"),
+  type: stringProp(pkgRaw, "type"),
+  description: stringProp(pkgRaw, "description"),
+  license: stringProp(pkgRaw, "license"),
+  repository: prop(pkgRaw, "repository"),
+  engines: prop(pkgRaw, "engines"),
 };
 const published = {
   name: pkg.name,
@@ -99,7 +111,15 @@ const published = {
     "./check": { types: "./dist/check.d.ts", default: "./dist/check.js" },
   },
   engines: pkg.engines,
-  dependencies: { "mathjax-full": require(join(CORE, "package.json")).dependencies["mathjax-full"] as string },
+  dependencies: {
+    "mathjax-full": (() => {
+      const corePkg: unknown = require(join(CORE, "package.json"));
+      if (typeof corePkg !== "object" || corePkg === null) throw new Error("aula-core package.json missing");
+      const deps = prop(corePkg, "dependencies");
+      if (typeof deps !== "object" || deps === null) throw new Error("aula-core has no dependencies");
+      return stringProp(deps, "mathjax-full");
+    })(),
+  },
   publishConfig: { access: "public" },
 };
 writeFileSync(join(PACKAGE, "package.publish.json"), JSON.stringify(published, null, 2) + "\n");

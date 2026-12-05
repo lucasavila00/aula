@@ -8,7 +8,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 /** The public entry files the CLI remaps `@beff/aula` to: the bundled files next to the CLI in
  * `dist/src/`, or the shim sources next to `aula-cli-src` when running from the workspace. */
-export function aulaPublicEntries(fromFile = import.meta.url): Readonly<Record<string, string>> {
+function aulaPublicEntries(fromFile = import.meta.url): Readonly<Record<string, string>> {
   const dir = dirname(fileURLToPath(fromFile));
   const bundled = {
     "@beff/aula": join(dir, "aula.js"),
