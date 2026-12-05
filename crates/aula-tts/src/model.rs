@@ -234,9 +234,7 @@ fn noise_table() -> (Vec<f32>, Vec<f32>) {
             let phase = 2.0
                 * core::f64::consts::PI
                 * hash32(
-                    NOISE_SEED
-                        .wrapping_add((t as u32).wrapping_mul(65_536))
-                        .wrapping_add(b as u32),
+                    NOISE_SEED.wrapping_add((t as u32).wrapping_mul(65_536)).wrapping_add(b as u32),
                 ) as f64
                 / 4_294_967_296.0;
             re[t * BINS + b] = libm::cos(phase) as f32;
@@ -559,11 +557,8 @@ impl Model {
         for t in 0..frames {
             for n in 0..FFT {
                 let at = t * HOP + n;
-                let sample = if at < pad || at >= pad + samples {
-                    0.0
-                } else {
-                    s.source_wave[at - pad]
-                };
+                let sample =
+                    if at < pad || at >= pad + samples { 0.0 } else { s.source_wave[at - pad] };
                 s.segment[n] = sample * window[n];
             }
             if let Some(basis) = &self.forward {
@@ -592,11 +587,8 @@ impl Model {
                 if k >= BAND_FROM {
                     magnitude = 0.0;
                 }
-                let (pr, pi) = if magnitude > 1e-7 {
-                    (re / magnitude, im / magnitude)
-                } else {
-                    (1.0, 0.0)
-                };
+                let (pr, pi) =
+                    if magnitude > 1e-7 { (re / magnitude, im / magnitude) } else { (1.0, 0.0) };
                 let base = t * BINS3;
                 s.source_features[base + k] = (libm::logf(magnitude + 1e-4) + 4.0) / 5.0;
                 s.source_features[base + BINS + k] = pr;
@@ -621,10 +613,10 @@ impl Model {
                 let pr = s.source_phasor[t * 2 * BINS + k];
                 let pi = s.source_phasor[t * 2 * BINS + BINS + k];
                 let aperiodic = exp(s.head_out[t * BINS3 + 2 * BINS + k].min(6.0));
-                s.complex[t * 2 * BINS + k] = corr_re * pr - corr_im * pi
-                    + aperiodic * self.noise_re[noise_t * BINS + k];
-                s.complex[t * 2 * BINS + BINS + k] = corr_re * pi + corr_im * pr
-                    + aperiodic * self.noise_im[noise_t * BINS + k];
+                s.complex[t * 2 * BINS + k] =
+                    corr_re * pr - corr_im * pi + aperiodic * self.noise_re[noise_t * BINS + k];
+                s.complex[t * 2 * BINS + BINS + k] =
+                    corr_re * pi + corr_im * pr + aperiodic * self.noise_im[noise_t * BINS + k];
             }
         }
     }
