@@ -1116,11 +1116,8 @@ fn real_clock_updater_reads_tracker_ramped_in_later_part_after_other_animation()
     s.finish().unwrap();
 
     let seen = seen.borrow();
-    let ramping: Vec<f64> = seen
-        .iter()
-        .map(|(_, op)| *op)
-        .filter(|op| *op > 0.05 && *op < 0.95)
-        .collect();
+    let ramping: Vec<f64> =
+        seen.iter().map(|(_, op)| *op).filter(|op| *op > 0.05 && *op < 0.95).collect();
     assert!(
         ramping.len() > 10,
         "expected intermediate opacities while another object animates first; got {} intermediates from {} samples",
