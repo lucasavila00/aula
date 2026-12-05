@@ -290,6 +290,9 @@ test("the page lists the real videos in the order of their folders, with numbers
     "2. From Chapter Module to Video",
     "3. Inside the Rust Engine",
   ]);
+  // Cold visit: the list needs no esbuild and no MathJax (#626).
+  expect(siteRequests.filter((p) => /esbuild/i.test(p))).toEqual([]);
+  expect(siteRequests.filter((p) => /tex-mathjax|mathjax/i.test(p))).toEqual([]);
 });
 
 test("the page lists the real videos; one click narrates a video and plays it without loading esbuild", async () => {
@@ -449,10 +452,11 @@ test("the time from a click on another video to its sound", async () => {
   expect(ms).toBeLessThan(2_000);
 });
 
-test("a zip made by aula bundle opens with the file button, lazily loads esbuild and MathJax, and plays to its end", async () => {
-  // Opening a zip with m.MathTex exercises both lazy esbuild-wasm loading and MathTex rendering.
+test("a zip made by aula bundle opens with the file button, lazily loads esbuild, and plays MathTex to its end", async () => {
+  // Opening a zip with m.MathTex exercises lazy esbuild-wasm loading and MathTex rendering.
+  // MathJax may already be in siteRequests from an earlier video in this serial suite; cold load
+  // without it is checked when the list first paints.
   expect(siteRequests.filter((p) => /esbuild/i.test(p))).toEqual([]);
-  expect(siteRequests.filter((p) => /tex-mathjax|mathjax/i.test(p))).toEqual([]);
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Open a .zip file" }).click();
   await (await chooser).setFiles(ZIP);
@@ -786,6 +790,7 @@ test("the sidebar renders from bundle.json before WASM loads, narrator waits for
     .toBe(1);
   expect(requests.filter((p) => p === "/bundle.json")).toHaveLength(1);
   expect(requests.filter((p) => /esbuild/i.test(p))).toEqual([]);
+  expect(requests.filter((p) => /tex-mathjax|mathjax/i.test(p))).toEqual([]);
   expect(requests.filter((p) => p.endsWith(".ts"))).toEqual([]);
   expect(requests.filter((p) => p.startsWith("/tree/"))).toEqual([]);
   await other.close();
