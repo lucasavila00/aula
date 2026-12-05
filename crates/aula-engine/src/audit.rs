@@ -42,6 +42,7 @@ fn fix(key: &str) -> &'static str {
         "frame" => "move the text into the frame",
         "arrow" => "move the arrow or the text",
         "overlap" => "move one of the texts",
+        "shape" => "move the text clear of the box, or fade the box before the caption",
         _ => unreachable!("no fix for the layout key {key}"),
     }
 }
@@ -97,15 +98,27 @@ pub(crate) struct Bx {
 }
 
 impl Bx {
+    fn from_corners(lo: P, hi: P) -> Bx {
+        Bx {
+            x: (lo[0] + hi[0]) / 2.0,
+            y: (lo[1] + hi[1]) / 2.0,
+            width: hi[0] - lo[0],
+            height: hi[1] - lo[1],
+        }
+    }
+
     fn of(m: &Mob) -> Bx {
         match m.bounds() {
             None => Bx { x: 0.0, y: 0.0, width: 0.0, height: 0.0 },
-            Some((lo, hi)) => Bx {
-                x: (lo[0] + hi[0]) / 2.0,
-                y: (lo[1] + hi[1]) / 2.0,
-                width: hi[0] - lo[0],
-                height: hi[1] - lo[1],
-            },
+            Some((lo, hi)) => Bx::from_corners(lo, hi),
+        }
+    }
+
+    /// The node's own path box (no children): a shape's stroke/fill region.
+    fn own(m: &Mob) -> Bx {
+        match m.own_bounds() {
+            None => Bx { x: 0.0, y: 0.0, width: 0.0, height: 0.0 },
+            Some((lo, hi)) => Bx::from_corners(lo, hi),
         }
     }
 }
@@ -142,6 +155,40 @@ fn touch(p: &Bx, q: &Bx) -> bool {
     let dx = (p.width + q.width) / 2.0 - (p.x - q.x).abs();
     let dy = (p.height + q.height) / 2.0 - (p.y - q.y).abs();
     dx > -TEXT_GAP && dy > -TEXT_GAP
+}
+
+/// The axis-aligned boxes share a positive area. Edges that only touch do not count.
+fn overlap(p: &Bx, q: &Bx) -> bool {
+    let dx = (p.width + q.width) / 2.0 - (p.x - q.x).abs();
+    let dy = (p.height + q.height) / 2.0 - (p.y - q.y).abs();
+    dx > 0.0 && dy > 0.0
+}
+
+/// `inner` lies fully inside `outer` (edges inclusive): a label drawn in its box.
+fn covers(outer: &Bx, inner: &Bx) -> bool {
+    let left = |b: &Bx| b.x - b.width / 2.0;
+    let right = |b: &Bx| b.x + b.width / 2.0;
+    let bottom = |b: &Bx| b.y - b.height / 2.0;
+    let top = |b: &Bx| b.y + b.height / 2.0;
+    left(inner) >= left(outer)
+        && right(inner) <= right(outer)
+        && bottom(inner) >= bottom(outer)
+        && top(inner) <= top(outer)
+}
+
+/// A visible 2D painted region: closed outline, fill, or image. Open strokes (lines, arrow
+/// shafts) are not regions; the arrow check samples the shaft. New closed or filled kinds
+/// match this test with no kind list to maintain.
+fn is_region(m: &Mob) -> bool {
+    if !m.has_points() || m.is_text() {
+        return false;
+    }
+    let fill = m.fill_opacity();
+    let stroke = m.stroke_opacity();
+    if fill <= 0.2 && stroke <= 0.2 {
+        return false;
+    }
+    m.is_closed() || fill > 0.2 || m.is_image()
 }
 
 impl Chapter {
@@ -258,6 +305,30 @@ impl Chapter {
                     self.layout.keep_first(
                         format!("overlap|{lo}|{hi}"),
                         format!("text overlap: {} / {}", debug(&ta), debug(&tb)),
+                    );
+                }
+            }
+        }
+        // Text vs every visible painted region. Glyphs under a text and tips under an arrow are
+        // skipped (those families already have their own checks). A label fully inside a region
+        // is intentional; a partial cross of glyph boxes with a foreign region's stroke/fill is not.
+        let regions: Vec<(usize, Bx)> = self
+            .family_members()
+            .into_iter()
+            .filter(is_region)
+            .filter(|m| !texts.iter().any(|t| t.contains(m)))
+            .filter(|m| !arrows.iter().any(|a| a.contains(m)))
+            .filter_map(|m| {
+                let b = Bx::own(&m);
+                (b.width > 0.0 && b.height > 0.0).then_some((m.id(), b))
+            })
+            .collect();
+        for (i, t) in texts.iter().enumerate() {
+            for (id, shape) in &regions {
+                if parts[i].iter().any(|piece| overlap(piece, shape) && !covers(shape, piece)) {
+                    self.layout.keep_first(
+                        format!("shape|{}|{id}", t.text()),
+                        format!("text overlaps shape: {}", debug(&t.text())),
                     );
                 }
             }

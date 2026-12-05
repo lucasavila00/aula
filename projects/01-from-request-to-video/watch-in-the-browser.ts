@@ -371,8 +371,10 @@ export default defineChapter({
           s.play(...[...pages, kitBox].map((x) => m.FadeIn(x, { shift: m.mul(m.UP, 0.3) })));
           s.play(
             m.LaggedStart(
-              ...pages.map((x) => x.animate.scale(0.6).moveTo(ZIP_C)),
-              kitBox.animate.scale(0.9).moveTo(ZIP_C),
+              // Pages shrink away into the zip. The kit stays ≥ font 14 and fully inside the
+              // 1.0×0.8 zip box so packing does not raise text–shape or tiny-text warnings.
+              ...pages.map((x) => x.animate.scale(0.35).moveTo(ZIP_C).setOpacity(0)),
+              kitBox.animate.scale(0.75).moveTo(ZIP_C),
               { lagRatio: 0.2 },
             ),
           );
