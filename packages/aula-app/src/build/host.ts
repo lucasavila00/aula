@@ -14,7 +14,7 @@
 
 import { Capabilities } from "@beff/diy";
 import type { Either } from "@beff/aula/errors";
-import { initG2p, loadEngine, type MediaSource } from "@beff/aula/run";
+import { initG2p, loadEngine, loadTex, type MediaSource } from "@beff/aula/run";
 import type { Diagnostic } from "@beff/aula/text";
 import type { Bundler, ImportMap, WorkspaceBundle } from "@beff/aula-bundle";
 import {
@@ -146,6 +146,8 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     // the clips that the `embed` rows asked for, and runs it again only while a clip is missing.
     // A chapter reads its pictures (`m.Image`: a move makes them) just before it is drawn
     // (`readChapter` runs its moves with no clock). A path that was read is not asked for again.
+    // MathJax is loaded once before that sync chapter code (`loadTex`), as esbuild-wasm is loaded
+    // only when opening a `.zip`: a cold visit never downloads it (#626).
     const read = async <T>(run: () => T): Promise<T> => {
       for (;;) {
         wanted.clear();
@@ -159,9 +161,13 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       const walked = new Set<number>();
       return {
         ...project,
-        readScript: () => read(() => project.script()),
+        readScript: async () => {
+          await loadTex();
+          return read(() => project.script());
+        },
         readChapter: async (index: number): Promise<void> => {
           if (walked.has(index)) return;
+          await loadTex();
           await read(() => project.walk?.(index));
           walked.add(index);
         },
