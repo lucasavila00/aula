@@ -117,6 +117,7 @@ describe("aula web", () => {
       ).toBe(204);
       expect(lines.slice(before)).toEqual([warning, second]);
       expect((await fetch(`${url}/warnings`, { method: "POST", body: "{}" })).status).toBe(400);
+      expect((await fetch(`${url}/warnings`, { method: "POST", body: "not-json" })).status).toBe(400);
     } finally {
       stop.abort();
       await running;

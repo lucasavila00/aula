@@ -284,7 +284,14 @@ async function answer(
 ): Promise<void> {
   const path = new URL(request.url ?? "/", "http://localhost").pathname;
   if (path === "/warnings" && request.method === "POST") {
-    const texts = warningTexts(JSON.parse(await readBody(request)) as unknown);
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(await readBody(request)) as unknown;
+    } catch {
+      send(request, response, "expected a JSON array of strings\n", "text/plain", 400);
+      return;
+    }
+    const texts = warningTexts(parsed);
     if (texts === null) {
       send(request, response, "expected a JSON array of strings\n", "text/plain", 400);
       return;

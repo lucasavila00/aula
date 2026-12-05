@@ -216,7 +216,9 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       });
     });
     sent = chapters;
-    const { warnings, chapters: _drawn, ...rest } = state;
+    // `state` is already without `chapters` (destructured above). Drop `warnings` too: the page
+    // does not show them; `reportWarnings` sends their texts to the `aula web` terminal.
+    const { warnings, ...rest } = state;
     env.reportWarnings?.(shown(warnings).map((diagnostic) => diagnostic.text));
     const texts = { ...rest, errors: shown(state.errors) };
     env.post({ kind: "state", watch, state: texts, count: chapters.length, drawings, sounds }, transfer);
