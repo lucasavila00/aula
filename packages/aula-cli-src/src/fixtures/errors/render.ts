@@ -13,13 +13,14 @@ import { estimateNarration, narrationScript, renderDiagnostic, type Diagnostic }
 import type { FsCapability, LogCapability } from "../../capabilities.ts";
 import { host, loadProject } from "../../project.ts";
 import { diagnosticsOf, printDiagnostics } from "../../problems.ts";
-import { importUserModule, initG2p, loadEngine } from "@beff/aula/run";
+import { importUserModule, initG2p, loadEngine, loadTex } from "@beff/aula/run";
 import badTitle from "./bad-title.ts";
 import errors from "./index.ts";
 import { theme } from "./theme.ts";
 
 await loadEngine();
 await initG2p();
+await loadTex();
 const ROOT = fileURLToPath(new URL("../../../../..", import.meta.url));
 let printed: string[] = [];
 const capabilities = Capabilities.create<FsCapability | LogCapability>({

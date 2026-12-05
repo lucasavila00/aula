@@ -14,7 +14,7 @@
 
 import { Capabilities } from "@beff/diy";
 import type { Either } from "@beff/aula/errors";
-import { initG2p, loadEngine, type MediaSource } from "@beff/aula/run";
+import { initG2p, isTexNotLoaded, loadEngine, loadTex, type MediaSource } from "@beff/aula/run";
 import type { Diagnostic } from "@beff/aula/text";
 import type { Bundler, ImportMap, WorkspaceBundle } from "@beff/aula-bundle";
 import {
@@ -146,13 +146,20 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     // the clips that the `embed` rows asked for, and runs it again only while a clip is missing.
     // A chapter reads its pictures (`m.Image`: a move makes them) just before it is drawn
     // (`readChapter` runs its moves with no clock). A path that was read is not asked for again.
+    // Retries when a chapter asks for a clip that is not read yet, or for MathJax before the
+    // first `MathTex`/`Tex` (loaded only then, so a video with no math never downloads it).
     const read = async <T>(run: () => T): Promise<T> => {
       for (;;) {
         wanted.clear();
-        const result = run();
-        const missing = [...wanted].filter((path) => !clips.has(path));
-        if (missing.length === 0) return result;
-        await Promise.all(missing.map(async (path) => clips.set(path, await files.bytes(path))));
+        try {
+          const result = run();
+          const missing = [...wanted].filter((path) => !clips.has(path));
+          if (missing.length === 0) return result;
+          await Promise.all(missing.map(async (path) => clips.set(path, await files.bytes(path))));
+        } catch (e) {
+          if (!isTexNotLoaded(e)) throw e;
+          await loadTex();
+        }
       }
     };
     const right = loaded.right.map((project) => {

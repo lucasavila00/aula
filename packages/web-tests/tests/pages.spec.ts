@@ -449,9 +449,10 @@ test("the time from a click on another video to its sound", async () => {
   expect(ms).toBeLessThan(2_000);
 });
 
-test("a zip made by aula bundle opens with the file button, lazily loads esbuild, and plays to its end", async () => {
+test("a zip made by aula bundle opens with the file button, lazily loads esbuild and MathJax, and plays to its end", async () => {
   // Opening a zip with m.MathTex exercises both lazy esbuild-wasm loading and MathTex rendering.
   expect(siteRequests.filter((p) => /esbuild/i.test(p))).toEqual([]);
+  expect(siteRequests.filter((p) => /tex-mathjax|mathjax/i.test(p))).toEqual([]);
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Open a .zip file" }).click();
   await (await chooser).setFiles(ZIP);
@@ -463,6 +464,7 @@ test("a zip made by aula bundle opens with the file button, lazily loads esbuild
   await expect(page.getByRole("alert")).toBeHidden();
   await expect(page.locator(".stage svg path").first()).toBeAttached();
   expect(siteRequests.some((p) => /esbuild.*\.wasm$/i.test(p))).toBe(true);
+  expect(siteRequests.some((p) => /tex-mathjax/i.test(p))).toBe(true);
 });
 
 test("one click plays a video in the page while it narrates, stops where the narration is late, and plays to its end", async () => {
