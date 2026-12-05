@@ -359,6 +359,23 @@ impl Mob {
         any.then_some((lo, hi))
     }
 
+    /// `(min, max)` of this node's own path points, without children, or `None` when empty.
+    /// Layout audits use this for a shape's stroke/fill box so a child label does not enlarge it.
+    pub fn own_bounds(&self) -> Option<(P, P)> {
+        let n = self.node();
+        let mut lo = [f64::INFINITY; 2];
+        let mut hi = [f64::NEG_INFINITY; 2];
+        let mut any = false;
+        for p in n.path.points() {
+            any = true;
+            for k in 0..2 {
+                lo[k] = lo[k].min(p[k]);
+                hi[k] = hi[k].max(p[k]);
+            }
+        }
+        any.then_some((lo, hi))
+    }
+
     /// Manim's `get_critical_point(direction)`: per axis the min, the max or the middle.
     pub fn critical(&self, direction: P) -> P {
         match self.bounds() {

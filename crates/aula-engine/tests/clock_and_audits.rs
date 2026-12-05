@@ -14,7 +14,8 @@ use aula_core::text::text;
 use aula_core::{Color, Mob};
 use aula_engine::narration::{Cue, Word};
 use aula_engine::{
-    Chapter, ChapterText, Diagnostic, FrameSink, Header, Length, Narration, Options, Timed,
+    Chapter, ChapterText, Diagnostic, FrameSink, Header, Length, Narration, Options, Severity,
+    Timed,
 };
 
 /// The place of the call: this test file and line.
@@ -706,6 +707,69 @@ fn overlap_and_crossings() {
     for w in ["text overlap: \"cash\" / \"debt\"", "arrow crosses text: \"bonds\""] {
         assert!(lines.iter().any(|l| l.ends_with(w)), "missing {w:?} in {lines:#?}");
     }
+}
+
+/// Issue #618: a caption whose glyph box crosses a box edge must warn; a title inside the
+/// same box, and text that only touches or sits clear of it, must not.
+#[test]
+fn text_crossing_a_shape_warns_and_intentional_cases_do_not() {
+    let box_ = rectangle(3.2, 2.2).set_stroke(WHITE, 2.0, 1.0).set_fill(WHITE, 0.45).move_to([0.0, 0.6]);
+    // Box bottom is at y = 0.6 - 1.1 = -0.5. Caption centre at -0.55 crosses that edge.
+    let crossing = label("601 bins · 20 Hz apart · 0–12 kHz", 16.0).move_to([0.0, -0.55]);
+    let found = audit(vec![box_.clone(), crossing]);
+    // Messages quote Manim's Text.text (whitespace stripped), as text overlap / arrow crosses text.
+    let want = "text overlaps shape: \"601bins·20Hzapart·0–12kHz\"";
+    assert!(found.iter().any(|l| l.ends_with(want)), "missing {want:?} in {found:#?}");
+
+    let title = label("head", 32.0).move_to([0.0, 0.6]);
+    let inside = audit(vec![box_.clone(), title]);
+    assert!(
+        inside.iter().all(|l| !l.contains("text overlaps shape")),
+        "label inside its box must not warn: {inside:#?}"
+    );
+
+    // Just under the box, clear of the border (centre at -0.85, glyph half-height ≪ 0.35).
+    let clear = label("clear caption", 16.0).move_to([0.0, -0.85]);
+    let clear_lines = audit(vec![box_.clone(), clear]);
+    assert!(
+        clear_lines.iter().all(|l| !l.contains("text overlaps shape")),
+        "text clear of the box must not warn: {clear_lines:#?}"
+    );
+
+    // Adjacent: the text's top edge meets the box bottom; edges that only touch do not warn.
+    let adjacent = label("touch", 16.0);
+    let half = adjacent.height() / 2.0;
+    let touching = adjacent.move_to([0.0, -0.5 - half]);
+    let touch_lines = audit(vec![box_, touching]);
+    assert!(
+        touch_lines.iter().all(|l| !l.contains("text overlaps shape")),
+        "text that only touches the box edge must not warn: {touch_lines:#?}"
+    );
+}
+
+/// A finding for text-vs-shape points at the play that left the picture that way.
+#[test]
+fn text_overlaps_shape_names_the_chapter_line() {
+    let s = order(&|s| {
+        let box_ = rectangle(3.2, 2.2).set_stroke(WHITE, 2.0, 1.0).set_fill(WHITE, 0.45).move_to([0.0, 0.6]);
+        let bins = label("601 bins", 16.0).move_to([0.0, -0.55]);
+        s.play(&here!(), vec![fade_in(&box_), fade_in(&bins)]).unwrap();
+        s.hold(&here!(), None).unwrap();
+    });
+    let hit = s
+        .report()
+        .iter()
+        .find(|d| d.message.contains("text overlaps shape"))
+        .expect("expected a text-overlaps-shape warning");
+    assert_eq!(hit.severity, Severity::Warning);
+    assert!(
+        hit.location.as_ref().is_some_and(|l| l.file.ends_with("clock_and_audits.rs") && l.line > 0),
+        "{hit:#?}"
+    );
+    assert_eq!(
+        hit.hint.as_deref(),
+        Some("move the text clear of the box, or fade the box before the caption")
+    );
 }
 
 /// An axis of `Axes`: a number line from -2 to 2 with a tip and numbers, at `rotation`.

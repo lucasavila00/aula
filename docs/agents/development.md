@@ -93,13 +93,13 @@ The card needs a few hooks from the engine. Keep them few and small: the hook gi
 | Hook            | WIT (`chapter`) | Rust (`Chapter`) | What it does                                                                                                                                                           |
 | --------------- | --------------- | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | The heading cue | `heading-cue`   | `heading_cue`    | The seconds where the speech of cue 0 (the heading, or the title on the title card) starts and ends, on the frame grid.                                                |
-| The chrome      | `chrome`        | `set_chrome`     | The objects of the card and the docked heading. `fadeAll`, `clear`, `canvas` and `mobjects` leave them, and the reading checks skip them. The overlap checks see them. |
+| The chrome      | `chrome`        | `set_chrome`     | The objects of the card and the docked heading. `fadeAll`, `clear`, `canvas` and `mobjects` leave them, and the reading checks skip them. The overlap checks (text–text and text–shape) see them. |
 
 The engine takes only one value of the theme: the colour of the frame (`background` of `chapter.render`), for the Lottie file. The text pass takes no theme.
 
 The engine does not draw the card: after the `header` row, the runner (`engine.ts`, `playCard`) calls the card of the project on its own scene, with the place of the `defineChapter` call. The title card is the card alone.
 
-The overlap check runs only on the last frame of each play, and `aula check` draws no frame inside a play. So a test of the card checks its frames: `packages/aula/src/card.test.ts` measures the gap between the number and a long heading on each frame of the dock.
+The overlap checks run only on the last frame of each play, and `aula check` draws no frame inside a play. They cover text that overlaps text, text whose glyph box crosses a painted shape (a closed or filled region, or an image) without lying fully inside it, and an arrow that crosses text. A label drawn fully inside its box is intentional and does not warn. So a test of the card checks its frames: `packages/aula/src/card.test.ts` measures the gap between the number and a long heading on each frame of the dock.
 
 ## The pipeline
 
