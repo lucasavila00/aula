@@ -10,10 +10,12 @@ use serde_json::{Value as Json, json};
 
 use crate::bindings::aula::engine::types::{ChapterText, Diagnostic, Location, Note};
 use crate::bindings::exports::aula::engine::engine::{
-    AnimationBorrow, GuestChapter, LexiconEntry, MobjectBorrow, Narration, NarrationWait, SayPart,
-    Screen,
+    AnimationBorrow, ClipFile, GuestChapter, LexiconEntry, MobjectBorrow, Narration, NarrationWait,
+    PlayedEmbed, SayPart, Screen,
 };
-use crate::convert::{diagnostic, narration_record, place, wit_screen, wit_text};
+use crate::convert::{
+    diagnostic, engine_kind, kind, narration_record, place, wit_screen, wit_text,
+};
 use crate::lexicon::say_parts;
 use crate::mobject::{Handle, of, wrap};
 use crate::{Callback, color, err, num, run, take_all};
@@ -146,9 +148,10 @@ impl GuestChapter for ChapterRes {
         count: u32,
         name: String,
         lint: bool,
+        prune: bool,
     ) -> Result<crate::bindings::exports::aula::engine::engine::Chapter, Diagnostic> {
         let narration = crate::convert::narration(narration);
-        let recording = Rc::new(RefCell::new(Recording::default()));
+        let recording = Rc::new(RefCell::new(Recording::new(prune)));
         let options = Options { lint };
         let sink = Box::new(Recorder(recording.clone()));
         let chapter = Chapter::new(
@@ -169,7 +172,7 @@ impl GuestChapter for ChapterRes {
     }
 
     fn scene() -> Result<crate::bindings::exports::aula::engine::engine::Chapter, Diagnostic> {
-        let recording = Rc::new(RefCell::new(Recording::default()));
+        let recording = Rc::new(RefCell::new(Recording::new(false)));
         let trace = Rc::new(RefCell::new(Trace::default()));
         let sink = Box::new(Sinks { recording: recording.clone(), trace: trace.clone() });
         Ok(crate::bindings::exports::aula::engine::engine::Chapter::new(ChapterRes {
@@ -210,6 +213,18 @@ impl GuestChapter for ChapterRes {
 
     fn show(&self, at: Location, note: String, timing: Option<String>) -> Result<(), Diagnostic> {
         self.row("show", |c| c.show(&place(&at), &note, timing.as_deref()))
+    }
+
+    fn embed(
+        &self,
+        at: Location,
+        note: String,
+        path: String,
+        image: Option<String>,
+        file: Result<ClipFile, String>,
+    ) -> Result<(), Diagnostic> {
+        let file = file.map(|f| (engine_kind(f.kind), f.seconds));
+        self.row("embed", |c| c.embed(&place(&at), &note, &path, image.as_deref(), file))
     }
 
     fn open(&self, at: Location, note: String, timing: Option<String>) -> Result<(), Diagnostic> {
@@ -368,14 +383,28 @@ impl GuestChapter for ChapterRes {
             .collect()
     }
 
+    fn played(&self) -> Vec<PlayedEmbed> {
+        let inner = self.inner.borrow();
+        inner
+            .played()
+            .iter()
+            .map(|p| PlayedEmbed {
+                path: p.path.clone(),
+                image: p.image.clone(),
+                kind: kind(p.kind),
+                start: p.start as u32,
+                frames: p.frames as u32,
+            })
+            .collect()
+    }
+
     fn narration(&self) -> Narration {
         narration_record(self.inner.borrow().narration())
     }
 
     fn lottie(&self) -> String {
         let bg = self.inner.borrow().background();
-        let json = self.recording.borrow().lottie(&self.name, [bg.r, bg.g, bg.b]);
-        serde_json::to_string(&json).expect("Lottie JSON")
+        self.recording.borrow().lottie(&self.name, [bg.r, bg.g, bg.b])
     }
 
     fn trace(&self) -> String {

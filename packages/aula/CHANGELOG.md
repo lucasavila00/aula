@@ -1,5 +1,51 @@
 # @beff/aula
 
+## 0.7.0
+
+## 0.6.2
+
+### Patch Changes
+
+- 4187f0e: `aula preview` and `aula timeline` with chapter names now time only the requested chapters instead of every chapter of the project, hold the heavy lock across the narrator clock and the frame draws in `preview`, and write model cache files through unique temporary folders so parallel animators do not fail when another chapter does not load or when the model cache initializes concurrently (issue #581). `aula check` reports an empty or unpronounceable title, heading or paragraph at its source line, narration errors name the cue text and chapter instead of `"the model gave no phoneme timings"`, and a module import error in another chapter says `stopped by an error in <chapter>: …`.
+
+## 0.6.1
+
+### Patch Changes
+
+- 5d7bd89: `config` and `configs` are in aula's pronunciation lexicon, and the G2P reads the past tense of a dictionary word with a doubled consonant (`capped`, `planned`, `dropped`) or with `-ied` (`carried`, `applied`) from its stem. `aula check` no longer gives a "no dictionary has it" note for these words (issue #575).
+- e6594c5: Real-clock `dt` updaters now read per-frame `ValueTracker` (and `ComplexValueTracker`) values during moves instead of only end-of-move values, and Lottie recording now opens and closes dynamic child spans replaced inside real-clock updaters (`become`) during moves. Documented the ambient real-clock stream pattern (pooled dots + animated `ValueTracker`s + fading/draining and removing when finished) in `docs/agents/chapters.md`, `SKILL.md`, and `RULES.md`.
+
+## 0.6.0
+
+### Minor Changes
+
+- c27ccf0: Chapters, `renderScene`, and `aula export` now all run at 60 fps instead of 15 fps (30 fps export), removing stepped motion on 60 Hz displays. In the web app, the build and player now keep only the playing chapter and the next chapter in memory (dropping earlier chapters' Lottie animations and DOM containers while retaining their lengths and narration), keeping browser heap and memory low at 60 fps.
+- 180371c: New object `m.Image("pictures/shot.png")`: a picture from a file of the project, an object of the scene that moves, scales, rotates and fades like a shape. PNG, JPEG and WebP are shown as they are, a GIF shows its first frame, and an SVG is a picture. The path is from the chapter file and inside the project folder. `check` reports at the line of the call a file that is missing, outside the project folder, in an unknown format, too large, or whose picture depends on the viewer (an animated WebP, a JPEG with an EXIF rotation, an SVG with text or a script). The picture is an image layer of the chapter's Lottie file, so `aula web`, the site, `preview` and `export` show it, and `aula bundle` and `aula site` carry its file.
+
+## 0.5.1
+
+### Patch Changes
+
+- 511a97e: The Lottie file of a chapter is smaller. The engine leaves out each keyframe that the player draws within a small error (0.01 px for points) without it: a keyframe on the straight line between its neighbours. The first and the last keyframe of a move, the hold keyframes and the keyframes where the encoding changes stay. Calm motion costs about the same at any frame rate, and a fast curve keeps its detail.
+- fa9d797: The engine builds the Lottie file of a chapter faster and with much less memory. It writes the file straight to a string, with no tree of values in between, and it reuses the buffers of the frame loop. The files are the same, byte for byte.
+
+## 0.5.0
+
+### Minor Changes
+
+- f811187: New command `aula site <playlist-folder> <out-folder> [--title <text>] [--base <path>]`: a website of a folder of projects, as plain files for any static host. It copies the folder with the packages that its projects import, and writes the web app set to open that tree, with the narrator's weight file beside the page. The order, the titles and the sections are those of `aula web`. The public website is made with it.
+- 40229d8: New row `` embed`note`("clips/demo.mp4") ``: a prepared clip (MP4 or WebM video, WAV or MP3 sound with an optional PNG or JPEG picture) plays between two `say` rows while the narration is silent. `check` reads the file header and reports a bad file at the `embed` line; `script` and `timeline` print each clip with its length; `preview` shows the picture of the clip; `export` lays the video and the sound into the MP4 file with `ffmpeg`; `aula web` and the site play the clip on the audio clock.
+
+### Patch Changes
+
+- eebcfa9: The Lottie file of a chapter has at most one keyframe for each property and each output frame in a run of linear keyframes. Before, a part of a move that the engine compressed to half a frame for each sample kept all of its samples, so a chapter with many moving layers grew about 2 times (and more) above 15 fps.
+
+## 0.4.3
+
+### Patch Changes
+
+- 2019c4a: `m.Text` draws the IPA letters of Kokoro and misaki (`ʃ ɹ ɛ ɒ` and the others), the Greek letters and the arrows `↓ → ↗ ↘` with a fallback face, a subset of Noto Sans, where it drew empty boxes. `aula check` warns for a character that no font of aula has, as `no glyph for "日" (a box is drawn)`.
+
 ## 0.4.2
 
 ## 0.4.1

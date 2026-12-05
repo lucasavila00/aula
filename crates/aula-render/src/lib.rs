@@ -4,6 +4,8 @@
 //! reads the Lottie files and writes the PNG files that it returns, or sends the raw frames of a
 //! video to ffmpeg.
 
+mod embed;
+mod picture;
 mod player;
 mod sheet;
 
@@ -35,6 +37,15 @@ impl Guest for Component {
             tiles.iter().map(|t| (t.name.as_str(), t.png.as_slice())).collect();
         sheet::tile(&tiles, cols, rows)
     }
+
+    fn embed_still(
+        held: Vec<u8>,
+        picture: Option<Vec<u8>>,
+        lines: Vec<String>,
+    ) -> Result<Vec<u8>, String> {
+        let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
+        embed::still(&held, picture.as_deref(), &lines)
+    }
 }
 
 impl GuestPlayer for PlayerResource {
@@ -65,6 +76,9 @@ impl GuestPlayer for PlayerResource {
 
 #[cfg(test)]
 mod manim;
+
+#[cfg(test)]
+mod text_glyphs;
 
 #[cfg(test)]
 mod tests {

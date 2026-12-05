@@ -3,8 +3,8 @@
 //! part-of-speech tagger of spaCy's `en_core_web_sm` 3.8.0.
 //!
 //! eSpeak NG is not in this crate. misaki reads the words that its dictionaries do not have with
-//! eSpeak NG; here the caller gives eSpeak NG ([`Espeak`]: in aula, the eSpeak NG component that
-//! aula-wasm is composed with), and [`espeak`] does the rest of misaki's fallback.
+//! eSpeak NG; here the caller gives eSpeak NG ([`Espeak`]: in aura, the eSpeak NG component that
+//! aura-wasm is composed with), and [`espeak`] does the rest of misaki's fallback.
 
 pub mod en;
 pub mod espeak;
@@ -51,14 +51,34 @@ impl G2p {
         Ok(G2p { inner: en::G2p::new(lexicon, tokenizer, tagger) })
     }
 
-    /// The G2P with the data of this crate (`data/`), which is in the program.
+    /// The G2P from the prebuilt binary tables of [`from_bin`] and the tagger weights of the
+    /// static data: each slice borrows the caller's memory for the life of the G2P.
+    pub fn from_static_parts(
+        gold: &'static [u8],
+        silver: &'static [u8],
+        spacy: &'static [u8],
+        tagger: &'static [u8],
+        symbols: &'static [u8],
+    ) -> Result<G2p, String> {
+        let lexicon = en::Lexicon::from_bin(gold, silver)?;
+        let tokenizer = tokenizer::Tokenizer::from_bin(spacy)?;
+        let tagger = tagger::Tagger::from_static_symbols(tagger, symbols)?;
+        Ok(G2p { inner: en::G2p::new(lexicon, tokenizer, tagger) })
+    }
+
+    /// The G2P with the data of this crate (`data/`), prebuilding dictionaries and spaCy tables
+    /// into zero-copy binary tables and reading `tagger.bin` weights in place.
+    ///
+    /// The data is compiled into the program: in the engine (wasm32), the host gives it at
+    /// runtime with [`G2p::from_static_parts`], so this constructor is not linked there.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn new() -> Result<G2p, String> {
-        G2p::from_parts(
-            include_str!("../data/gb_gold.json"),
-            include_str!("../data/gb_silver.json"),
-            include_str!("../data/spacy_en.json"),
+        Self::from_static_parts(
+            include_bytes!(concat!(env!("OUT_DIR"), "/gb_gold.bin")),
+            include_bytes!(concat!(env!("OUT_DIR"), "/gb_silver.bin")),
+            include_bytes!(concat!(env!("OUT_DIR"), "/spacy_en.bin")),
             include_bytes!("../data/tagger.bin"),
-            include_str!("../data/symbols.txt"),
+            include_bytes!(concat!(env!("OUT_DIR"), "/symbols.bin")),
         )
     }
 

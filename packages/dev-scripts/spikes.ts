@@ -3,10 +3,10 @@
 //   node packages/dev-scripts/spikes.ts <project folder> [<out folder>]
 //
 // It draws each chapter on the estimated narration, plays its Lottie file with lottie-web's light
-// SVG renderer (the renderer of packages/aula-app) in Chromium, and samples it four times per Lottie
-// frame, as a 60 Hz display does with subframe interpolation. A sample that differs from both of its
-// neighbours while they agree with each other is a spike: no intended motion jumps away for one
-// sample and comes back. The whole-frame pictures of `aula preview` cannot see them (#338). Each
+// SVG renderer (the renderer of packages/aula-app) in Chromium, and samples it at 60 Hz (one sample
+// per frame at 60 fps, or subframe samples for lower-rate Lotties). A sample that differs from both
+// of its neighbours while they agree with each other is a spike: no intended motion jumps away for
+// one sample and comes back. The whole-frame pictures of `aula preview` cannot see them (#338). Each
 // spike is printed, and its before, spike and after pictures go to <out folder>. It exits with 1 when
 // it finds one.
 import { mkdirSync } from "node:fs";
@@ -27,8 +27,8 @@ interface Lottie {
   op: number;
 }
 
-/** Samples per Lottie frame: a 60 Hz display on the 15 fps Lottie frame grid. */
-const PER_FRAME = 4;
+/** Target display rate: at 60 fps this is 1 sample per Lottie frame (more on lower-rate Lotties). */
+const DISPLAY_HZ = 60;
 /** The size of the grey picture that the samples are compared on. */
 const W = 214;
 const H = 120;
@@ -116,8 +116,9 @@ for (let index = 1; index <= project.chapters.length; index++) {
   };
 
   const name = String(index).padStart(2, "0");
-  const samples = (data.op - data.ip) * PER_FRAME;
-  const at = (k: number) => data.ip + k / PER_FRAME;
+  const perFrame = Math.max(1, Math.round(DISPLAY_HZ / data.fr));
+  const samples = (data.op - data.ip) * perFrame;
+  const at = (k: number) => data.ip + k / perFrame;
   let [p0, p1] = [await sample(at(0)), await sample(at(1))];
   let found = 0;
   for (let k = 1; k < samples; k++) {

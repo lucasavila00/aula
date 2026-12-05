@@ -9,7 +9,7 @@
 // `pnpm build:engine` and the package's `prepare` run it. A published package ships the built
 // components.
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -66,6 +66,10 @@ function plugInto(socket: Uint8Array, plug: string): Uint8Array {
 async function build(component: Component): Promise<void> {
   // jco is a development dependency: only a checkout builds the components.
   const { componentNew, transpile } = await import("@bytecodealliance/jco");
+  // The G2P's data files (#600): `build.rs` copies them where the env says, and the copies
+  // reach `generated/` with the components (below).
+  const dataDir = join(ROOT, "target", "aula-g2p-data");
+  if (component.crate === "aula-wasm") process.env.AULA_G2P_DATA_OUT = dataDir;
   cargo(
     [
       "rustc",
@@ -94,6 +98,11 @@ async function build(component: Component): Promise<void> {
     const path = join(component.out, name);
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, bytes);
+  }
+  if (component.crate === "aula-wasm") {
+    for (const name of ["gb_gold.bin", "gb_silver.bin", "spacy_en.bin", "tagger.bin", "symbols.bin"]) {
+      copyFileSync(join(dataDir, name), join(component.out, name));
+    }
   }
 }
 

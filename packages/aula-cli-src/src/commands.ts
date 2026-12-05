@@ -13,9 +13,9 @@ import path from "node:path";
 
 import type { Capabilities } from "@beff/diy";
 
-import { renderChapter, type ProjectDefinition } from "@beff/aula";
+import { m, renderChapter, type ProjectDefinition } from "@beff/aula";
 import { chapterNames } from "@beff/aula/run";
-import { narrationScript, type Narration, type NarrationWait } from "@beff/aula/text";
+import { narrationScript, type Narration, type NarrationWait, type PlayedEmbed } from "@beff/aula/text";
 import { zipBytes } from "@beff/aula-bundle/zip";
 import { scriptAudio, type TokenBatch, wav } from "@beff/aula-narration";
 import {
@@ -31,6 +31,9 @@ import {
   narrationAt,
   noteLine,
   notesLine,
+  type Overlay,
+  type TileGroup,
+  overlayPlan,
   pictureGroups,
   pictureStills,
   previewJobs,
@@ -51,7 +54,8 @@ import type {
   RenderCapability,
   SpawnCapability,
 } from "./capabilities.ts";
-import { assemble, ffmpeg, VIDEO } from "./media.ts";
+import { createNodeBundler } from "./bundler.ts";
+import { assemble, ffmpeg, hasAudio, type Placed, VIDEO } from "./media.ts";
 import { narrate } from "./narrate.ts";
 import { Parsers } from "./parsers.ts";
 import { printDiagnostics } from "./problems.ts";
@@ -103,6 +107,8 @@ interface Drawn {
   frames: number;
   /** The waits of the narration. */
   waits: NarrationWait[];
+  /** The clips of the `embed` rows that play, in order. */
+  embeds: PlayedEmbed[];
   /** The narration on the clock of the picture: with the waits. */
   narration: Narration;
 }
@@ -120,12 +126,47 @@ async function drawChapter(
 ): Promise<Drawn> {
   const built = renderChapter(project, index, { host: host(capabilities, root), narration });
   if (!built.ok || built.value === undefined) {
-    return { ok: false, findings: built.diagnostics, frames: 0, waits: [], narration };
+    return { ok: false, findings: built.diagnostics, frames: 0, waits: [], embeds: [], narration };
   }
   await capabilities.fs.writeFile(lottie, built.value.lottie, "utf8");
-  const { frames, waits } = built.value;
-  return { ok: true, findings: built.diagnostics, frames, waits, narration: built.value.narration };
+  const { frames, waits, embeds } = built.value;
+  return { ok: true, findings: built.diagnostics, frames, waits, embeds, narration: built.value.narration };
 }
+
+/** The clips of `overlays` with their files in the project `folder` (an absolute path), and what
+ * ffmpeg finds in them. */
+async function placedClips(
+  capabilities: Capabilities<SpawnCapability>,
+  folder: string,
+  overlays: readonly Overlay[],
+): Promise<Placed[]> {
+  return Promise.all(
+    overlays.map(async (o) => {
+      const file = path.join(folder, o.path);
+      const picture = o.image === undefined ? undefined : path.join(folder, o.image);
+      const video = o.kind === "video";
+      return {
+        file,
+        picture,
+        seen: video || picture !== undefined,
+        heard: !video || (await hasAudio(capabilities, file)),
+        at: o.at,
+        seconds: o.seconds,
+      };
+    }),
+  );
+}
+
+/** `groups` with the pictures of its `embed` stills as files of the project `folder`. */
+const inFolder = (folder: string, groups: readonly TileGroup[]): TileGroup[] =>
+  groups.map((group) => ({
+    ...group,
+    tiles: group.tiles.map((tile) => {
+      const { embed } = tile;
+      if (embed?.picture === undefined) return tile;
+      return { ...tile, embed: { ...embed, picture: path.join(folder, embed.picture) } };
+    }),
+  }));
 
 /** The line of one project in `check`. */
 const rowLine = (project: ProjectDefinition, r: Checked): string =>
@@ -215,24 +256,24 @@ export async function preview(
   given: readonly string[],
 ): Promise<boolean> {
   const targets = previewTargets(project, given);
-  const checked = checkProject(project, host(capabilities, root), targetChapters(targets, given));
+  const only = targetChapters(targets, given);
+  const checked = checkProject(project, host(capabilities, root), only);
   await printChecked(capabilities, root, project, checked);
   // Only an error of the chapters that it draws stops the preview.
   if (checked.errors > 0) return false;
   const all = checked.texts;
-  const n = await clock(capabilities.narrator, narrationScript(project, all));
-
   const jobs = previewJobs(targets, all).map((job) => ({
     ...job,
     out: path.join(folder, job.base),
     written: [] as string[],
   }));
   return withWork(capabilities, async (work) => {
-    for (const job of jobs) await capabilities.fs.rm(job.out, { recursive: true, force: true });
     const stopped: Diagnostic[] = [];
     const waits: Diagnostic[] = [];
-    await withHeavy(capabilities, () =>
-      parallel(jobs, capabilities.env.parallelism, async (job) => {
+    await withHeavy(capabilities, async () => {
+      const n = await clock(capabilities.narrator, narrationScript(project, all), only, chapterNames(project));
+      for (const job of jobs) await capabilities.fs.rm(job.out, { recursive: true, force: true });
+      await parallel(jobs, capabilities.env.parallelism, async (job) => {
         const lottie = path.join(work, `${job.base}.json`);
         const drawn = await drawChapter(capabilities, root, project, job.index, narrationAt(n, job.index), lottie);
         if (!drawn.ok) {
@@ -242,13 +283,14 @@ export async function preview(
         waits.push(...drawn.findings.filter((d) => !isError(d)));
         const { out } = job;
         // The narration with its waits: the frames of the moves and paragraphs.
-        const { window, stills } = pictureStills(drawn.narration, job, drawn.frames);
-        const sheets = await capabilities.render.pictures({ lottie, out, groups: pictureGroups(window, stills) });
+        const { window, stills } = pictureStills(drawn.narration, job, drawn.frames, drawn.embeds);
+        const groups = inFolder(folderOf(project), pictureGroups(window, stills));
+        const sheets = await capabilities.render.pictures({ lottie, out, groups });
         await capabilities.fs.mkdir(out, { recursive: true });
         await capabilities.fs.writeFile(path.join(out, "moves.md"), movesMarkdown(stills));
         job.written.push(path.join(out, "moves.md"), ...sheets);
-      }),
-    );
+      });
+    });
     if (stopped.length) {
       await printDiagnostics(capabilities, root, stopped);
       return false;
@@ -260,7 +302,7 @@ export async function preview(
 }
 
 /** `aula export`: checks (it stops on an error or an open move), narrates the script with
- * the narrator, draws every chapter on the narration, in parallel, at 1280×720 and 30 fps, puts the
+ * the narrator, draws every chapter on the narration, in parallel, at 1280×720 and 60 fps, puts the
  * waits of the narration into its audio, and writes `file`: one H.264 and AAC MP4 file. It keeps
  * no narration. */
 export async function exportVideo(
@@ -332,7 +374,16 @@ export async function exportVideo(
       ),
     );
     await capabilities.fs.mkdir(path.dirname(file), { recursive: true });
-    await assemble(capabilities, { work, clips, audio, seconds: plan.seconds, out: file });
+    const placed = await placedClips(
+      capabilities,
+      folderOf(project),
+      overlayPlan(
+        drawn.map((d) => d.narration),
+        drawn.map((d) => d.embeds),
+      ),
+    );
+    const background = (project.theme ?? m.theme).background;
+    await assemble(capabilities, { work, clips, audio, seconds: plan.seconds, out: file, placed, background });
     capabilities.log.out(file);
     return true;
   });
@@ -351,12 +402,12 @@ export async function bundle(
   const home = folderOf(project);
   const root = path.parse(home).root;
   const folder = path.relative(root, home).split(path.sep).join("/");
-  const esbuild = await import("esbuild-wasm");
+  const bundler = createNodeBundler();
   let files: Awaited<ReturnType<typeof projectFiles>>;
   try {
-    files = await projectFiles(capabilities, esbuild, root, folder);
+    files = await projectFiles(capabilities, bundler, root, folder);
   } finally {
-    await esbuild.stop();
+    await bundler.stop();
   }
   const entries = new Map<string, Uint8Array>();
   for (const [at, from] of files)

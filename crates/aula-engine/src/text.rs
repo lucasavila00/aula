@@ -195,6 +195,37 @@ pub struct Move {
     pub say: usize,
 }
 
+/// What a prepared clip is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EmbedKind {
+    /// A video with its sound.
+    Video,
+    /// A sound, with a picture or with the held picture.
+    Sound,
+}
+
+/// One `embed`: a prepared clip that plays between two `say` rows, while the narration is silent.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Embed {
+    /// Where it is.
+    pub place: Place,
+    /// The storyboard note: what the clip shows.
+    pub note: String,
+    /// The path of the file, from the project folder, as written.
+    pub path: String,
+    /// The path of the picture that stays on screen while a sound plays.
+    pub image: Option<String>,
+    /// A video, or a sound.
+    pub kind: EmbedKind,
+    /// The length of the clip in frames: the length of its file, rounded up to a frame.
+    pub frames: i64,
+    /// The index of the `say` before it in its paragraph: the narration pauses after that say.
+    pub say: usize,
+}
+
+/// The frames of silence after a clip, before the next `say` (0.25 s at 60 frames a second).
+pub const EMBED_TAIL: i64 = 15;
+
 /// One paragraph: one narration cue.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ParagraphText {
@@ -206,6 +237,20 @@ pub struct ParagraphText {
     pub says: Vec<Say>,
     /// The moves.
     pub moves: Vec<Move>,
+    /// The prepared clips.
+    pub embeds: Vec<Embed>,
+}
+
+impl Embed {
+    /// The length of the clip as the script and the timeline print it: seconds, in frames.
+    pub fn length(&self) -> String {
+        format!("{:.1} s", self.frames as f64 / crate::chapter::FPS)
+    }
+
+    /// The frames that the clip holds: its length and the silence after it.
+    pub fn held(&self) -> i64 {
+        self.frames + EMBED_TAIL
+    }
 }
 
 impl ParagraphText {
@@ -254,7 +299,11 @@ impl ChapterText {
         };
         let mut parts = vec![format!("{}## {}\n", at(&self.place), self.heading)];
         for p in &self.paragraphs {
-            parts.push(format!("{}{}\n", at(&p.place), p.text()));
+            let mut part = format!("{}{}\n", at(&p.place), p.text());
+            for e in &p.embeds {
+                part.push_str(&format!("\n> embed: {} ({}, {})\n", e.note, e.path, e.length()));
+            }
+            parts.push(part);
         }
         parts.join("\n")
     }

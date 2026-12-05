@@ -15,7 +15,7 @@ const VIDEOS = "packages/aula-project/src/videos.ts";
 const WORKER = "packages/aula-app/src/narrator/aula-voice-worker.ts";
 const PLAYER = "packages/aula-app/src/player.ts";
 const PAGES = "packages/aula-web-pages/src/main.ts";
-const PAGES_VIDEOS = "packages/aula-web-pages/src/videos.ts";
+const PAGES_BUNDLE = "packages/aula-app/src/site-bundle.ts";
 
 /** A blue host box with no name, centred at `center`. */
 const hostBox = (width: number, height: number, center: m.Point): m.Mobject =>
@@ -263,7 +263,7 @@ export default defineChapter({
 
       paragraph`the GitHub Pages build is the same app with no server: it lists the videos of this repository in order, plays the one that you choose, and opens a folder.`(
         {
-          sources: [PAGES, PAGES_VIDEOS, WEB, "packages/aula-web-pages/src/files.ts"],
+          sources: [PAGES, PAGES_BUNDLE, WEB, "packages/aula-web-pages/src/files.ts"],
         },
       ),
       say`The GitHub Pages build is the same app with no server. It lists the videos of this repository in order and plays the one that you choose. It can also open a folder of your own.`,
@@ -280,7 +280,7 @@ export default defineChapter({
       ),
 
       paragraph`a chapter is text and functions: aula reads the text to narrate, then runs the functions on the word times, with one engine in Node and in the browser.`(
-        { sources: ["recap"] },
+        { sources: [] },
       ),
       say`So a chapter is text and functions. aula reads the text without running a single move,`,
       show`the browser leaves; the row column comes back at the left, and its plugs come off as the tiles slide into the engine box``25%`(

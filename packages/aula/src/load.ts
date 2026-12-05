@@ -44,6 +44,17 @@ const CORE: Readonly<Record<string, URL>> = {
   ),
 };
 
+/** The G2P's data files (#600): the prebuilt tables of crates/aula-g2p, copied into
+ * `generated/` by `scripts/engine-build.ts`. Each URL is written out, so that a bundler
+ * finds the file, as with the core wasm files. */
+const G2PDATA: Readonly<Record<string, URL>> = {
+  "gb_gold.bin": new URL("./generated/gb_gold.bin", import.meta.url),
+  "gb_silver.bin": new URL("./generated/gb_silver.bin", import.meta.url),
+  "spacy_en.bin": new URL("./generated/spacy_en.bin", import.meta.url),
+  "tagger.bin": new URL("./generated/tagger.bin", import.meta.url),
+  "symbols.bin": new URL("./generated/symbols.bin", import.meta.url),
+};
+
 /** The engine before `loadEngine()`: each use fails with the fix. */
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- each property of the proxy throws
 const unloaded = new Proxy({} as Engine, {
@@ -62,6 +73,7 @@ export let engine: Engine = unloaded;
 export let tts: Tts = unloaded as unknown as Tts;
 let root: Root | undefined;
 let loading: Promise<void> | undefined;
+let data: Promise<void> | undefined;
 
 /** The compiled core module at `url`: a file in Node, else a download. */
 async function compile(url: URL): Promise<CoreModule> {
@@ -92,6 +104,36 @@ export function loadEngine(): Promise<void> {
     tts = loaded.tts;
   })();
   return loading;
+}
+
+/** The bytes at `url`: a file in Node, else a download. */
+async function bytes(url: URL): Promise<Uint8Array> {
+  if (url.protocol === "file:") {
+    const { readFile } = await import("node:fs/promises");
+    return readFile(url);
+  }
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`${url.href}: HTTP ${String(response.status)}`);
+  return new Uint8Array(await response.arrayBuffer());
+}
+
+/** Downloads the G2P's data and gives it to the engine, on the first call only: every call
+ * gives the same promise. Call it after `loadEngine()` where words are read (the narrator,
+ * the checks): the data is not compiled into the engine any more (#600), so the engine's G2P
+ * functions fail without it. */
+export function initG2p(): Promise<void> {
+  data ??= (async () => {
+    const [gold, silver, spacy, tagger, symbols] = await Promise.all([
+      bytes(G2PDATA["gb_gold.bin"] ?? fault("the G2P data has no file gb_gold.bin")),
+      bytes(G2PDATA["gb_silver.bin"] ?? fault("the G2P data has no file gb_silver.bin")),
+      bytes(G2PDATA["spacy_en.bin"] ?? fault("the G2P data has no file spacy_en.bin")),
+      bytes(G2PDATA["tagger.bin"] ?? fault("the G2P data has no file tagger.bin")),
+      bytes(G2PDATA["symbols.bin"] ?? fault("the G2P data has no file symbols.bin")),
+    ]);
+    await loadEngine();
+    engine.loadG2pData(gold, silver, spacy, tagger, symbols);
+  })();
+  return data;
 }
 
 /** True when `value` is the error of a WIT `result` of the engine (jco's ComponentError). */

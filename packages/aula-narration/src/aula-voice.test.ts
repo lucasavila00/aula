@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import { type AulaVoiceModel, MAX_TOKENS, speakAulaVoice, timeAulaVoice } from "./aula-voice.ts";
 import { britishPhonemizer } from "./phonemize.ts";
+import { timesOfWords } from "./tokens.ts";
 import { KOKORO_VOCAB } from "./vocab.ts";
 
 /** A fake misaki: the text itself, lower case, as its phonemes. */
@@ -150,7 +151,21 @@ describe("aula-voice", () => {
   });
 
   test("a text with nothing to pronounce is an error", async () => {
-    await expect(speakAulaVoice({ model: fakeModel(), phonemize }, [])).rejects.toThrow("Nothing to say");
+    const model = fakeModel();
+    await expect(speakAulaVoice({ model, phonemize }, [])).rejects.toThrow('Nothing to say: "" has no phonemes');
+    await expect(timeAulaVoice({ model, phonemize }, ["."])).rejects.toThrow(
+      'Nothing to say: "." has no spoken sounds',
+    );
+    await expect(timeAulaVoice({ model, phonemize }, ["..."])).rejects.toThrow(
+      'Nothing to say: "..." has no spoken sounds',
+    );
+    expect(model.calls).toEqual([]);
+    await expect(timesOfWords(phonemize, ["Hello"], [{ phoneme: ".", start: 0, end: 0.1 }])).rejects.toThrow(
+      'the narrator gave no phoneme timings for "Hello"',
+    );
+    await expect(timesOfWords(phonemize, ["."], [{ phoneme: ".", start: 0, end: 0.1 }])).rejects.toThrow(
+      'Nothing to say: "." has no spoken sounds',
+    );
   });
 
   test("the phonemes of a pronounce word reach the model, and its word time covers them", async () => {

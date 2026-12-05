@@ -200,6 +200,31 @@ const sum = m.Text("assets = loans + cash", { t2c: { loans: m.YELLOW } });
 card.width = 4;
 ```
 
+## Images
+
+`m.Image(path, { height, width })` is a picture from a file of the project, an object of the scene like a shape. It moves, scales, rotates and fades with the same calls (`shift`, `scale`, `rotate`, `m.FadeIn`, `setOpacity`, `animate`), and it is cropped like the other objects: the frame cuts what is outside it. It is 2 units high and as wide as the file's ratio gives; `height` or `width` fits it to that size. Its opacity is its fill opacity. It has no stroke.
+
+```ts
+const photo = m.Image("pictures/photo.png", { height: 3 }).shift(m.mul(m.LEFT, 3));
+s.play(m.FadeIn(photo));
+s.play(photo.animate.shift(m.UP).rotate(m.PI / 12));
+```
+
+| Format | What aula draws |
+| --- | --- |
+| PNG, JPEG, WebP | The file, as it is. |
+| GIF | The first frame. The file is cut after it, so every viewer shows the same frame. |
+| SVG | A picture, at the size of its `width` and `height` (or its `viewBox`). |
+
+Rules:
+
+- The path is from the chapter file, with `/`, and the file is inside the project folder. It is not a URL. A call in a rows list or in a move of a chapter finds the file; a call outside a chapter is an error.
+- `aula check` stops at the line of the call when the file is missing, is outside the project folder, has an unknown format, or is too large: a file has a maximum of 10 MB and 36 million pixels.
+- Each viewer shows one still, so aula refuses a file whose picture depends on the viewer, with the fix in the message: an animated WebP, a JPEG with an EXIF orientation (turn it upright and save it again), a CMYK or 12-bit JPEG, and an SVG with a script, an animation, a `<foreignObject>`, text, an `<image>`, or a reference to another file (turn the text into paths). An animated PNG loses its animation chunks and shows its first image.
+- The picture is embedded in the Lottie file of the chapter, so `aula web`, the Pages site, `preview` and `export` show the same file. `aula bundle` and `aula site` carry it with the project folder, as they carry the files of an [`embed`](./chapters.md#clips-between-says).
+- The preview and the export scale the picture with a bilinear filter (a box filter first, when it shrinks to less than half), and draw an SVG file at the size it shows, with resvg. The browser draws it with its own scaler, so the edges of two renderings can differ by a pixel; the same renderer gives the same pixels on each run.
+- A picture is made when the chapter runs, so `aula web` reads its file in an extra pass over the chapter that runs the moves with no clock (`LocalProject.walk`), just before it draws the chapter.
+
 ## Arrows, arcs and curves
 
 The shapes of Manim's `geometry` modules and `FunctionGraph` take Manim's arguments and defaults.
@@ -503,7 +528,7 @@ Each name has a doc comment, which your editor shows. A name that `m` does not h
 - **`BraceLabel.shiftBrace`** replaces the brace in the group. In Manim, the old brace stays in the group.
 - **`Group`** is a `VGroup`, and `VDict` gives `vdict[key]` as `get(key)` and `set(key, value)`.
 - **`Rectangle`'s colour** is the `color` option. In Manim, `color` is also its first positional argument.
-- **Text** uses the house font, Nunito Sans. `Code` uses JetBrains Mono. It has no `code_file` (read the file in the chapter), and `formatterStyle` has two of bat's themes, not the Pygments styles. `MathTex` and `Tex` use MathJax and its TeX font. They have no `tex_template` and no `tex_environment`, and `\color` is not available: colour the parts with `setColorByTex`. For lines, put `\begin{aligned} … \end{aligned}` in one part.
+- **Text** uses the house font, Nunito Sans. A character that it lacks (the IPA letters, the Greek letters, four arrows) is drawn with a fallback face, Noto Sans; `aula check` warns for a character that no face has (CJK, emoji), which would be a box. `Code` uses JetBrains Mono. It has no `code_file` (read the file in the chapter), and `formatterStyle` has two of bat's themes, not the Pygments styles. `MathTex` and `Tex` use MathJax and its TeX font. They have no `tex_template` and no `tex_environment`, and `\color` is not available: colour the parts with `setColorByTex`. For lines, put `\begin{aligned} … \end{aligned}` in one part.
 - **The chrome** (the title card, the chapter cards and the docked heading) is drawn by the default card, `m.card`, with the `theme` of the project. A project can give its own card. Refer to [Kits](./kits.md#replace-the-card).
 - **`ImplicitFunction`** looks for the curve on a grid of `2 ** minDepth` cells on each side (at most `maxQuads` cells). Manim makes the grid finer near the curve.
 - **`Vector.coordinateLabel`** gives a `MathTex` matrix, not a `Matrix`.

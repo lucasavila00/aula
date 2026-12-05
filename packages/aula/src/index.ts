@@ -10,6 +10,7 @@ export * as m from "./manim.ts";
 export {
   defineChapter,
   defineProject,
+  embed,
   isProjectDefinition,
   paragraph,
   pronounce,
@@ -38,6 +39,7 @@ export type {
   ProjectDefinition,
   ProjectFields,
   Instant,
+  EmbedOptions,
   Row,
   SayRow,
   Screen,

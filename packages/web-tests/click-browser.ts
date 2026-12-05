@@ -23,7 +23,9 @@ declare global {
 
 export function clickBrowser(): void {
   class FakeNarrator extends EventTarget {
-    postMessage({ port }: { port: MessagePort }): void {
+    postMessage({ port }: { port?: MessagePort }): void {
+      // The page's second message is the weight file: the fake needs no model.
+      if (!port) return;
       port.addEventListener("message", (event: MessageEvent<{ id: number; kind: string; words: string[] }>) => {
         const { id, kind, words } = event.data;
         const times = words.map((word, i) => ({ text: word, start: i * 0.3, end: i * 0.3 + 0.25 }));

@@ -17,7 +17,7 @@ import {
 } from "./index.ts";
 import type { Card, ChapterDefinition, Lexicon } from "./index.ts";
 import { v8Frames } from "./run.ts";
-import { chapterNarration, narrationScript, phonemize, scriptMarkdown, type Theme } from "./text.ts";
+import { chapterNarration, check, narrationScript, phonemize, scriptMarkdown, type Theme } from "./text.ts";
 
 const theme: Theme = {
   background: "#000000",
@@ -199,4 +199,38 @@ test("aula check: a bad pronounce of a heading is an error at the line of its sa
       `pronounce: the reading of "GB" has symbols that are not in Kokoro's token table: "/"`,
     ].map((message) => [message, "spoken-titles.test.ts", line]),
   );
+});
+
+test("aula check: an empty or unpronounceable title, heading or paragraph is an error at its line", () => {
+  const emptyTitle = defineProject({ title: "", chapters: [] });
+  const emptyTitleLine = 205;
+  expect(checkTitle(emptyTitle, { host }).map((d) => [d.message, d.location?.file, d.location?.line])).toEqual([
+    ["defineProject: empty title", "spoken-titles.test.ts", emptyTitleLine],
+  ]);
+
+  const dotsTitle = defineProject({ title: "...", chapters: [] });
+  const dotsTitleLine = 211;
+  expect(checkTitle(dotsTitle, { host }).map((d) => [d.message, d.location?.file, d.location?.line])).toEqual([
+    ['defineProject: title "..." has no spoken words', "spoken-titles.test.ts", dotsTitleLine],
+  ]);
+
+  const badChapter = defineChapter({
+    heading: "...",
+    metaphor: "a pipe",
+    rows: () => [paragraph(), say`...`, show`hold``25%`],
+  });
+  const headingLine = 217;
+  const paragraphLine = 220;
+  const read = readChapter(defineProject({ title: "Pipes", theme, chapters: [badChapter] }), 1, { host });
+  expect(read.value).toBeDefined();
+  expect(
+    check(read.value ?? { heading: "", headingSpoken: "", metaphor: "", paragraphs: [] }).map((d) => [
+      d.message,
+      d.location?.file,
+      d.location?.line,
+    ]),
+  ).toEqual([
+    ['defineChapter: heading "..." has no spoken words', "spoken-titles.test.ts", headingLine],
+    ['paragraph "..." has no spoken words', "spoken-titles.test.ts", paragraphLine],
+  ]);
 });

@@ -1,6 +1,6 @@
 // The pure parts of the player: times and the seek bar.
 
-import type { TimelineChapter } from "@beff/aula-project";
+import type { Place, TimelineChapter } from "@beff/aula-project";
 
 /** `m:ss` of `seconds`. */
 export function clock(seconds: number): string {
@@ -14,6 +14,12 @@ export function chapterAt(chapters: readonly TimelineChapter[], t: number): numb
     0,
     chapters.findLastIndex((chapter) => chapter.start <= t),
   );
+}
+
+/** The place of video second `t` on `chapters`: its chapter and the seconds from its start. */
+export function placeAt(chapters: readonly TimelineChapter[], t: number): Place {
+  const chapter = chapterAt(chapters, t);
+  return { chapter, seconds: Math.max(0, t - (chapters[chapter]?.start ?? 0)) };
 }
 
 /** The seek bar's background: the played part, then the rest. */

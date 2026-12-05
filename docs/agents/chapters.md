@@ -78,6 +78,7 @@ The `theme` of the project gives their colours and text sizes. The card gives th
 | ``` show`note``3s`((s) => { … }) ``` | A move of 3 seconds. Use seconds only when a share of the `say` does not fit. |
 | ``` show`note``25%` ``` | An open move: no animation yet. It runs as a hold. `aula check` counts the open moves. |
 | ``` show`note``25%`(() => {}) ``` | A hold: the picture does not change. |
+| ``` embed`note`("clips/demo.mp4") ``` | A prepared clip that plays between two `say` rows, while the narration is silent. The note says what the viewer sees and hears. Refer to [Clips between says](#clips-between-says). |
 
 Each `show` has its timing, also an open move and a hold. ``show`note` `` with no timing is a type error, and aula stops at its line: `show: the move has no timing`.
 
@@ -93,6 +94,35 @@ Each `show` has its timing, also an open move and a hold. ``show`note` `` with n
 | `s.canvas()` | Everything on screen except the docked heading, as one group. |
 | `s.time` | The seconds since the chapter start. In a move, the clock of the move: the start of the move plus the Manim lengths of its parts so far. |
 | `s.warn(message, at)` | A kit finding on the picture: a warning with a message that says the fix. `aula check` prints it. Refer to [Kits](./kits.md#editorial-rules). |
+
+## Clips between says
+
+An `embed` plays a file that you prepared (a screen recording, a sound) in the middle of a paragraph. The narration is silent while it plays. Write it below the `say` that comes before it:
+
+```ts
+say`Here is the page that the viewer sees.`,
+embed`a recording of the page`("clips/page.mp4"),
+say`Now the second page.`,
+embed`a bell rings over a picture of the bell`("samples/bell.wav", { image: "samples/bell.png" }),
+```
+
+| Call | Description |
+| --- | --- |
+| ``` embed`note`("clips/demo.mp4") ``` | A video (MP4 with H.264 and AAC, or WebM with VP8 or VP9 and Opus or Vorbis). It fits the 16:9 picture, centred, on the background of the theme. Its own sound plays. |
+| ``` embed`note`("samples/a.wav", { image: "samples/a.png" }) ``` | A sound (WAV with PCM, or MP3) over a picture (PNG or JPEG). The picture is the only option, and it is only for a sound. |
+| ``` embed`note`("samples/a.wav") ``` | A sound with no picture. The picture that is on the screen stays. |
+
+Rules:
+
+- The path is from the project folder, with `/`. It is not a URL, and it does not leave the project folder. A file of a project is in its zip and in its site, so the clip travels with the video.
+- An `embed` is below a `say` of its paragraph, and a `say` has a maximum of one `embed`. A `say` that has an `embed` has no `show`: its move would run while the clip plays. A clip does not play inside a move.
+- The clip starts where the next `say` would start, or when the move above it ends, if that is later. The narration is silent for the length of the clip and 0.25 second, and then the next `say` starts. So nothing overlaps, and nothing moves while a clip plays. The `say` above it should end a sentence: `check` warns when it does not.
+- The length of the clip is the length in the file header, rounded up to a frame (60 frames a second). Each command uses this number, so the video and the narration have the same length. A file with no length in its header is an error.
+- A file has a maximum of 50 MB.
+- `aula check` stops at the line of the `embed` when the file is not there, is not in the project folder, has a format or codec that aula does not play, is too big, or when the `embed` is not below a `say`.
+- No settings: no gain, no offset, no sound under the narration, no sync to the words of a `say`.
+
+`script` and `timeline` print each `embed` with its file and length. `preview` shows the picture of a sound, or the held picture, and a card with the name and the length for a video. `aula web` plays the clip in the page, on the clock of the narration. `export` puts the video and the sound into the MP4 file with `ffmpeg`. Refer to [CLI](./cli.md#export).
 
 ## State across moves
 
@@ -157,7 +187,7 @@ show`the big square turns once, slowly``3s`((s) => {
 }),
 ```
 
-When its `say` takes 7 seconds, the first move takes 40% of it, 2.8 seconds, for 3.5 Manim seconds: the factor is 0.8. The wait gets 0.4 seconds, below the floor, so it takes 0.5 seconds. The two plays share the other 2.3 seconds as 1 to 2: 0.77 and 1.53 seconds. In whole frames at 15 frames a second, the three parts take 11, 8 and 23 frames. The second move lasts 3 seconds, and its Manim lengths add up to 3, so each run time is in seconds. Its `say` is shorter, so the narration waits for the move to end, and `preview` warns at the move.
+When its `say` takes 7 seconds, the first move takes 40% of it, 2.8 seconds, for 3.5 Manim seconds: the factor is 0.8. The wait gets 0.4 seconds, below the floor, so it takes 0.5 seconds. The two plays share the other 2.3 seconds as 1 to 2: 0.77 and 1.53 seconds. In whole frames at 60 frames a second, the three parts take 46, 30 and 92 frames. The second move lasts 3 seconds, and its Manim lengths add up to 3, so each run time is in seconds. Its `say` is shorter, so the narration waits for the move to end, and `preview` warns at the move.
 
 Outside a move (the card of a kit), Manim's run times are seconds. Refer to [Run times](./api.md#run-times).
 
@@ -173,7 +203,30 @@ The object of an updater on the real clock, and its members, are closed in a mov
 - A read or a change of it from the move code, after the first part, is an error at its line: `getCenter: this object runs on the real clock, so a move cannot read or change it after its first part`, with the fix `read or change it before the first play of the move, or give its dt updater { clock: "move" }`.
 - An animation of it (`m.FadeOut(stream)`, or of a group that holds it) and an `s.fadeAll` that fades it are errors at the play: `s.play: this changes an object on the real clock in a move`. Stop its updater first (`clearUpdaters`) before the first play of the move, or keep it with `s.fadeAll({ keep })`.
 - `s.add` and `s.remove` of it work at each place in a move: it starts or stops on the next whole frame.
-- A read of it from a group, from `s.canvas()` or from another updater is not checked: it gives its state at the start of the move. An updater on the real clock that reads another object gets the state of that object at the end of the move.
+- A read of it from a group, from `s.canvas()` or from another updater is not checked: it gives its state at the start of the move. An updater on the real clock that reads another mobject gets the state of that mobject at the end of the move. A `ValueTracker` (or `ComplexValueTracker`) that the move changes is replayed frame by frame while real-clock updaters run, so a real-clock updater reads the value of the tracker at each output frame of the move, and keeps its own trackers (such as a phase that only the real-clock updater changes).
+
+For continuous ambient motion (for example a flowing stream of dots), drive the phase from a real-clock `dt` updater on a `VGroup` of pooled dots, and animate `ValueTracker`s in moves for rate, density, or opacity:
+
+```ts
+const rate = m.ValueTracker(1);
+const opacity = m.ValueTracker(1);
+const phase = m.ValueTracker(0);
+const dots = Array.from({ length: 8 }, () => m.Dot(m.ORIGIN, { radius: 0.06, color: m.YELLOW }));
+const stream = m.VGroup(...dots).addUpdater(
+  (_, dt) => {
+    phase.incrementValue(rate.getValue() * dt);
+    const op = opacity.getValue();
+    dots.forEach((d, i) => {
+      const t = (phase.getValue() + i / dots.length) % 1;
+      d.moveTo([-3 + 6 * t, 0]);
+      d.setFill(undefined, { opacity: op });
+    });
+  },
+  { callUpdater: true },
+);
+```
+
+Because the updater runs on the real clock, the stream keeps flowing through the hold after a `25%` move and through a `say` with no `show`, with no need to set the move timing to `100%`. Mutating a fixed pool of dots keeps one Lottie layer per dot (calling `become` inside a real-clock updater also works, but creates new layers on each frame). When the stream is done, animate `opacity` (or a drain tracker) to `0` and call `s.remove(stream)`, or stop the updater with `clearUpdaters()` before the first play and play `m.FadeOut(stream)`, so no dots remain mid-transit.
 
 ## Rules
 

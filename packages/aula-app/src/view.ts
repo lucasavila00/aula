@@ -7,9 +7,25 @@ import lottie, { type AnimationItem } from "lottie-web/build/player/lottie_light
 import type { Diagnostic } from "@beff/aula/text";
 
 import type { LottieAnimation, TimelineChapter, Video } from "@beff/aula-project";
-import type { Moment, Player, View } from "./player.ts";
+import type { Clip, Moment, Player, View } from "./player.ts";
 import { bar, clock } from "./timeline.ts";
 import { diagnosticText } from "./build/protocol.ts";
+
+/** Seconds that a playing clip can differ from the player's clock before the page seeks it. */
+const DRIFT = 0.25;
+
+const MIME: Record<string, string> = {
+  mp4: "video/mp4",
+  webm: "video/webm",
+  wav: "audio/wav",
+  mp3: "audio/mpeg",
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+};
+
+/** The media type of a clip file, from its extension. */
+const mime = (path: string): string => MIME[path.split(".").pop()?.toLowerCase() ?? ""] ?? "application/octet-stream";
 
 const find = <T extends Element>(root: ParentNode, selector: string, kind: new () => T): T => {
   const found = root.querySelector(selector);
@@ -43,10 +59,21 @@ export class Page implements View {
   private select: (button: HTMLButtonElement, play: boolean) => void = () => undefined;
   /** Plays the chosen video (`wire` sets it). */
   private play: () => void = () => undefined;
+  /** The clip of the `embed` row that shows now. */
+  private clip: { key: string; element: HTMLElement; media: HTMLMediaElement } | null = null;
+  /** The blob URL of each clip file that was read. */
+  private urls = new Map<string, Promise<string | null>>();
+  /** Reads the bytes of a workspace file for the clips (`reads` sets it). */
+  private bytes: (path: string) => Promise<Uint8Array | null> = () => Promise.resolve(null);
+  /** The output volume of the page, from 0 to 1. */
+  private level = 1;
   /** True while the viewer drags the seek bar. */
   dragging = false;
   /** Called on a chapter click with its start. */
   onChapter: (start: number) => void = () => undefined;
+  /** Called when the page has something to show in place of the loading splash: a picture on the
+   * stage, an error or a failed build. */
+  onSettled: () => void = () => undefined;
 
   readonly document: Document;
 
@@ -85,7 +112,12 @@ export class Page implements View {
       animationData: animation,
       // lottie-web makes the elements of a layer when the layer first shows, not all of them
       // (hundreds) at the load: the load holds the page's thread for less than a millisecond.
-      rendererSettings: { preserveAspectRatio: "xMidYMid meet", progressiveLoad: true },
+      // A picture fills the box that its layer says, as the preview and the export draw it.
+      rendererSettings: {
+        preserveAspectRatio: "xMidYMid meet",
+        imagePreserveAspectRatio: "none",
+        progressiveLoad: true,
+      },
     });
     const old = this.pictures.get(index);
     old?.animation.destroy();
@@ -93,6 +125,15 @@ export class Page implements View {
     if (this.shown === index) this.shown = null;
     this.pictures.set(index, { element, animation: item });
     return item.totalFrames;
+  }
+
+  remove(index: number): void {
+    const old = this.pictures.get(index);
+    if (!old) return;
+    old.animation.destroy();
+    old.element.remove();
+    this.pictures.delete(index);
+    if (this.shown === index) this.shown = null;
   }
 
   show(index: number | null, frame: number): void {
@@ -103,9 +144,87 @@ export class Page implements View {
       this.shown = shown;
     }
     picture?.animation.goToAndStop(frame, true);
+    if (picture) this.onSettled();
+  }
+
+  /** Gives the page the bytes of the workspace's files (for the clips). */
+  reads(bytes: (path: string) => Promise<Uint8Array | null>): void {
+    this.bytes = bytes;
+  }
+
+  /** The clip files changed: the next clip reads them again. */
+  forgetClips(): void {
+    for (const url of this.urls.values()) void url.then((found) => found && URL.revokeObjectURL(found));
+    this.urls.clear();
+    this.embed(null);
+  }
+
+  /** The blob URL of the clip file `path`, or null when there is no such file. */
+  private url(path: string): Promise<string | null> {
+    let found = this.urls.get(path);
+    if (!found) {
+      found = this.bytes(path).then((bytes) =>
+        bytes ? URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: mime(path) })) : null,
+      );
+      this.urls.set(path, found);
+    }
+    return found;
+  }
+
+  embed(clip: Clip | null): void {
+    if (!clip) {
+      this.clip?.element.remove();
+      this.clip = null;
+      return;
+    }
+    if (this.clip?.key !== clip.key) {
+      this.clip?.element.remove();
+      const element = this.document.createElement("div");
+      element.className = "embed";
+      element.style.zIndex = "1";
+      const media = this.document.createElement(clip.kind === "video" ? "video" : "audio");
+      media.preload = "auto";
+      media.volume = this.level;
+      if (media instanceof HTMLVideoElement) media.playsInline = true;
+      const pictures: HTMLElement[] = [];
+      if (clip.kind === "video") pictures.push(media);
+      else if (clip.image !== undefined) {
+        const picture = this.document.createElement("img");
+        void this.url(clip.image).then((found) => {
+          if (found) picture.src = found;
+        });
+        pictures.push(picture);
+      }
+      for (const picture of pictures) {
+        picture.style.cssText = "width:100%;height:100%;object-fit:contain;display:block";
+      }
+      if (pictures.length > 0) element.style.background = clip.background;
+      element.append(...pictures);
+      if (clip.kind === "sound") element.append(media);
+      this.stage.append(element);
+      this.clip = { key: clip.key, element, media };
+      const key = clip.key;
+      void this.url(clip.path).then((found) => {
+        if (found && this.clip?.key === key) media.src = found;
+      });
+    }
+    const { media } = this.clip;
+    if (media.readyState === 0) return;
+    const drift = Math.abs(media.currentTime - clip.offset);
+    if (clip.playing) {
+      if (media.paused || drift > DRIFT) media.currentTime = clip.offset;
+      // The browser can refuse a play (no click yet) or cut it short (a pause while it loads): the
+      // next frame asks again, so the page does not fail on it.
+      // oxlint-disable-next-line aula/no-catch, aula/no-swallow -- the play that a browser refuses or interrupts is asked again on the next animation frame
+      if (media.paused) void media.play().catch(() => undefined);
+    } else {
+      if (!media.paused) media.pause();
+      if (drift > 0.04) media.currentTime = clip.offset;
+    }
   }
 
   clear(): void {
+    this.clip = null;
     for (const picture of this.pictures.values()) picture.animation.destroy();
     this.pictures.clear();
     this.shown = null;
@@ -151,6 +270,7 @@ export class Page implements View {
       this.alert.append(log);
     }
     this.alert.hidden = false;
+    this.onSettled();
   }
 
   recover(): void {
@@ -170,6 +290,7 @@ export class Page implements View {
 
   build(state: "running" | "failed" | "done"): void {
     this.main.dataset["build"] = state;
+    if (state === "failed") this.onSettled();
   }
 
   /** The controls at one animation frame. */
@@ -195,13 +316,24 @@ export class Page implements View {
     this.nextButton.textContent = `Next: ${String(at + 2)}. ${next.title}`;
   }
 
+  /** Shows or hides the loading state in the sidebar while the video list is being loaded. */
+  listing(loading: boolean): void {
+    const nav = find(this.document, "nav", HTMLElement);
+    find(nav, ":scope > .loading", HTMLElement).hidden = !loading;
+    if (loading) {
+      find(nav, ":scope > .empty", HTMLElement).hidden = true;
+      find(nav, ":scope > ol", HTMLElement).replaceChildren();
+    }
+  }
+
   /** The list of videos, in order; a click on one calls `choose` with its name, to play. A click on
    * the chosen video plays it. Each video shows its number (its place in the list, across the
    * sections) and its title; a list of one video shows no number. The videos of a section come
    * under its heading. */
   videos(videos: readonly Video[], choose: (name: string, play: boolean) => void): void {
     const nav = find(this.document, "nav", HTMLElement);
-    find(nav, ":scope > .muted", HTMLElement).hidden = videos.length > 0;
+    find(nav, ":scope > .loading", HTMLElement).hidden = true;
+    find(nav, ":scope > .empty", HTMLElement).hidden = videos.length > 0;
     this.listed = videos;
     const element = <K extends keyof HTMLElementTagNameMap>(tag: K, className = ""): HTMLElementTagNameMap[K] => {
       const made = this.document.createElement(tag);
@@ -274,7 +406,9 @@ export class Page implements View {
   /** Connects the controls to `player`. `level` sets the output volume. */
   wire(player: Player, level: (volume: number) => void): void {
     const loudness = (): void => {
-      level(this.mute.ariaPressed === "true" ? 0 : Number(this.volume.value));
+      this.level = this.mute.ariaPressed === "true" ? 0 : Number(this.volume.value);
+      level(this.level);
+      if (this.clip) this.clip.media.volume = this.level;
     };
     this.onChapter = (start) => {
       player.chapter(start);

@@ -11,5 +11,9 @@ license.workspace = true
 fancy-regex = "0.16"
 serde_json.workspace = true
 
+[build-dependencies]
+fancy-regex = "0.16"
+serde_json.workspace = true
+
 [lints]
 workspace = true

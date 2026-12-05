@@ -21,7 +21,7 @@ Each command reads the project's modules. A result goes to the path that the com
 | --- | --- |
 | [`check <folder> [<chapter> ...] [--json]`](#check) | Every check that draws no frames, and a note for each word whose reading is not clear. CI runs it. |
 | [`preview <folder> <out> [<chapter>[:<line>] ...]`](#preview) | PNG pictures for review: stills, motion stills and contact sheets. |
-| [`export <folder> <file.mp4>`](#export) | The video file to send: narrated in this run, H.264 and AAC at 1280 × 720 and 30 fps. It plays in browsers, chat apps and video players. |
+| [`export <folder> <file.mp4>`](#export) | The video file to send: narrated in this run, H.264 and AAC at 1280 × 720 and 60 fps. It plays in browsers, chat apps and video players. |
 | [`web [<folder>] [--port N]`](./web.md) | The web app: watch the video of the folder (when it has `index.ts`), or the videos of its subfolders and sections in order, in a browser, built and narrated in the browser while they play. |
 | [`bundle <folder> <file.zip>`](#bundle) | The project zip: the project folder, and the packages that it imports. Send it when the receiver must edit the video. |
 | [`script <folder>`](#script-and-timeline) | Prints the narration text, with lines. |
@@ -38,10 +38,13 @@ Each command reads the project's modules. A result goes to the path that the com
 - **Sources**: a paragraph check can ask if a path, from the working directory, is a file. The paragraph of `@beff/aula-method` reports each path in its `sources` that is not a file. Run `check` from the folder that the paths start from. Refer to [Kits](./kits.md#check-the-sources).
 - A chapter that does not load is an error finding, with its load error. `check` still checks the other chapters.
 - **Narration waits**: `check` does not time the moves, so it does not find the narration waits. `preview` prints them. Refer to [Chapters](./chapters.md#how-long-a-move-takes).
+- **Clips**: `check` reads the header of the file of each [`embed`](./chapters.md#clips-between-says) (its format, its codec and its length), and reports at the line of the `embed` a file that is missing, outside the project folder, in a format that aula does not play, above 50 MB or with no length. It warns when the `say` above an `embed` does not end a sentence.
+- **Pictures**: `check` reads each file of an [`m.Image`](./api.md#images) and reports at the line of the call a file that is missing, outside the project folder, in a format that aula does not draw, a picture that depends on the viewer (an animated WebP, an EXIF rotation, an SVG with text or a script), above 10 MB or above 36 million pixels.
 - **Open moves**: a ``` show`note``25%` ``` with no move function runs as a hold. It is not a finding. `check` counts the open moves. With chapters, it counts only the open moves of those chapters.
 
 The text rules:
 
+- The project title, each chapter heading and each paragraph have words that the narrator can say.
 - Each chapter has a metaphor.
 - Each paragraph has a minimum of one move.
 
@@ -64,7 +67,7 @@ note: "Lottie": no dictionary has it, and eSpeak NG says /lˈɒti/ (2 uses, the 
 
 The pictures are PNG files of the frames of the Lottie file, at the frames that the engine gives. aula needs no video tool.
 
-- With chapters, it prints only the findings of those chapters, as `check` does. An error in another chapter, also a chapter that does not load, does not stop it.
+- With chapters, it prints only the findings of those chapters, as `check` does, and times only those chapters. An error in another chapter, also a chapter whose `rows` does not load, does not stop it. When a syntax or import error in another chapter module stops Node from loading `index.ts`, the diagnostic says `stopped by an error in <chapter>: …`.
 - With no chapter, it draws all the chapters of the project.
 - `<chapter>:<line>` draws only the paragraph that holds line `<line>` of the chapter module: the frames from the start of that paragraph to the start of the next one. This is the cheapest picture of one move.
 - It deletes the old contents of each chapter folder that it writes.
@@ -74,17 +77,17 @@ For each chapter, it writes the folder `<out>/<chapter>/`, or `<out>/<chapter>-L
 
 | File | Contents |
 | --- | --- |
-| `moves.md` | Each move: its line, its second, its note and its still. |
+| `moves.md` | Each move and each [`embed`](./chapters.md#clips-between-says): its line, its second, its note and its still. |
 | `stills/L0131.png` | One still for each move, at its end state: the last frame before the next move starts, or before the end of the chapter. The name is the line of the move in the chapter module. |
 | `stills/sheet-00.png` | Contact sheets (3 × 3) of the stills. |
-| `motion/t012.5s.png` | One frame every 0.5 seconds (frame `floor(k × 15 / 2)`). The name is the second of the chapter. Open one at full size when a sheet is too small to read. |
+| `motion/t012.5s.png` | One frame every 0.5 seconds (frame `floor(k × 60 / 2)`). The name is the second of the chapter. Open one at full size when a sheet is too small to read. |
 | `motion/sheet-00.png` | Contact sheets (4 × 4) of these frames. |
 
 Give the chapter folders to a reviewer, with the output of `script` and `timeline`. Refer to the picture review of [REVIEW.md](../../packages/aula-method/REVIEW.md#the-picture-review).
 
 ## export
 
-`export` writes one MP4 file that plays everywhere. Send it to a person who only watches the video. It has one format, with no options: H.264 video at 1280 × 720 and 30 fps (`yuv420p`), AAC audio, and the index at the start of the file (`+faststart`).
+`export` writes one MP4 file that plays everywhere. Send it to a person who only watches the video. It has one format, with no options: H.264 video at 1280 × 720 and 60 fps (`yuv420p`), AAC audio, and the index at the start of the file (`+faststart`).
 
 ```bash
 pnpm aula export first-video out/first-video.mp4
@@ -92,7 +95,7 @@ pnpm aula export first-video out/first-video.mp4
 
 1. It runs `check` on the whole project and prints the findings. An error or an open move stops it, so an unfinished video is never exported.
 2. It narrates the script with aula-voice (the voice `bf_emma`), as `aula web` does. The narration is the clock of the video: each move starts on its spoken word, as in `aula web`. It prints one line for each cue. It keeps no narration on disk.
-3. It draws each chapter on the narration, in parallel, and encodes it with `ffmpeg`. The engine records the Lottie file at 15 fps. The renderer draws it at 30 fps: the Lottie player gives the frames between two keyframes.
+3. It draws each chapter on the narration, in parallel, and encodes it with `ffmpeg`. The engine records the Lottie file at 60 fps, and the renderer draws it at 60 fps. For a project with [clips](./chapters.md#clips-between-says), `ffmpeg` also lays each video, or the picture of each sound, over the chapter at the second of its `embed`, fitted to 1280 × 720 on the background of the theme, and mixes its sound into the silence of the narration (the audio stays 24 kHz mono). A project with no clip is encoded as before.
 4. It puts the narration waits into the audio as silence, and joins the chapters with the audio. It prints the length of the narration, and stops when the video and the narration differ by more than one frame.
 
 The video has the title card and each chapter in order, with no subtitles.
@@ -118,13 +121,35 @@ A project imports only the files of its own folder and packages. When a project 
 
 `@beff/aula` and `@beff/aula-method` are not in the zip: the web app provides them. A zip uses the engine of the web app that opens it. When the API of `@beff/aula` changes, an old zip can stop working. Its source is in the zip, so you can fix it.
 
-To edit a zip that you get, unzip it and open the folder: `aula web <folder>`, or the folder button of the Pages site.
+To edit a zip that you get, unzip it and open the folder with `aula web <folder>`.
 
 `bundle` prints the path of the zip, the file count and the size.
+
+## site
+
+`site` makes a website of the projects of a playlist folder, to host them. The page lists the videos in order, narrates and plays the one that you choose, and needs no server code: any static host serves it.
+
+```bash
+pnpm aula site videos site-out
+pnpm aula site videos site-out --title "My videos" --base /my-videos/
+```
+
+The first folder has the projects: its `index.ts`, or the `index.ts` of each subfolder and of each section. The order, the titles and the sections are those of [`aula web`](./web.md#the-order-of-the-videos). `site` writes these files into the second folder:
+
+- `bundle.json`: the prebuilt workspace bundle (`WorkspaceBundle`), precomputed `videos` list, and copied `media` paths. No raw `.ts` source tree or `tree.json` is written. Refer to [Web app](./web.md#a-site-of-a-playlist-folder).
+- `media/`: static media files (video/audio clips and images) referenced by the projects.
+- The web app, set to open `bundle.json` at start without loading `esbuild-wasm`, and the narrator's weight file (from the model cache; the first run downloads it).
+
+Options: `--title <text>` is the title of the page (default: the name of the playlist folder). `--base <path>` is the path that the site has on its host, such as `/my-videos/`: it must start and end with `/`. With no `--base`, every URL of the site is relative to the page, so the site works in any folder of a host. The output folder must be outside the playlist folder. Files of an older run in it (the site's own files) are replaced.
+
+`site` prints the output folder, the number of projects and files, and the size.
+
+The public website is made in this way: the Pages workflow runs `aula site projects/ <out>`.
 
 ## script and timeline
 
 - `script` prints the narration as Markdown for people to read, with the chapter line of each heading and paragraph. No tool reads this Markdown.
+- `script` prints each `embed` after the text of its paragraph, as `> embed: <note> (<path>, <seconds> s)`. `timeline` prints it in the list of the paragraph, with the same file and length.
 - `timeline` prints the storyboard header, then for each chapter (all, or the given chapters) its file and its metaphor, and each paragraph with its notes, each `say` and each move, with its line, its second and its note. The seconds are on the predicted clock, with the narration waits, as in `preview`.
 
 ## tokens

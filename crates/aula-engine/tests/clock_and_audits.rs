@@ -129,9 +129,9 @@ fn chapter_has_exactly_its_frames() {
         s.play(&here!(), fade_in(&label("label", 21.0))).unwrap();
     });
     finished.unwrap();
-    // round(240000/24000*15)
-    assert_eq!(*count.borrow(), 150);
-    assert_eq!(s.frames_drawn(), 150);
+    // round(240000/24000*60)
+    assert_eq!(*count.borrow(), 600);
+    assert_eq!(s.frames_drawn(), 600);
 }
 
 /// Runs `body` in the render pass (lint mode unless `sink`).
@@ -159,8 +159,8 @@ fn code_below_a_say_starts_on_its_first_word() {
         s.show(&here!(), "the second line appears", Some("25%")).unwrap();
         s.finish().unwrap();
     });
-    // "It" at sample 142000 is frame round(88.75) = 89.
-    assert!((start.get() - 89.0 / 15.0).abs() < 1e-9, "{}", start.get());
+    // "It" at sample 142000 is frame 355.
+    assert!((start.get() - 355.0 / 60.0).abs() < 1e-9, "{}", start.get());
 }
 
 #[test]
@@ -177,8 +177,8 @@ fn a_move_after_an_emoji_and_a_maths_letter_starts_on_its_word() {
     start.set(s.time());
     s.show(&here!(), "the second line appears", Some("25%")).unwrap();
     s.finish().unwrap();
-    // On "It" (word 4), at sample 142000: frame 89.
-    assert!((start.get() - 89.0 / 15.0).abs() < 1e-9, "{}", start.get());
+    // On "It" (word 4), at sample 142000: frame 355.
+    assert!((start.get() - 355.0 / 60.0).abs() < 1e-9, "{}", start.get());
 }
 
 #[test]
@@ -249,9 +249,9 @@ fn tape_of(timing: &str, plays: usize) -> (Vec<f64>, Chapter) {
 }
 
 /// The tape frames of part `i` (from 1) of a move of `frames` frames, whose parts have equal
-/// Manim lengths: the most that the split can give it, `ceil(frames / i)`, at least 8 (0.5 s).
+/// Manim lengths: the most that the split can give it, `ceil(frames / i)`, at least 30 (0.5 s).
 fn tape_part(frames: i64, i: i64) -> usize {
-    ((frames + i - 1) / i).max(8) as usize
+    ((frames + i - 1) / i).max(30) as usize
 }
 
 /// The end of each part of a move of `frames` frames with `plays` parts (the output frame
@@ -265,7 +265,7 @@ fn part_ends(timing: &str, plays: usize, frames: i64) -> (Vec<i64>, Chapter) {
     let mut ends = vec![];
     let mut at = 0;
     for (i, size) in sizes.iter().enumerate() {
-        let start = if i == 0 { 31.0 } else { tape[at - 1] };
+        let start = if i == 0 { 129.0 } else { tape[at - 1] };
         at += size;
         let last = tape[at - 1];
         assert_eq!(last.fract(), 0.0, "part {i} ends on a whole frame");
@@ -278,42 +278,42 @@ fn part_ends(timing: &str, plays: usize, frames: i64) -> (Vec<i64>, Chapter) {
 
 #[test]
 fn a_move_takes_a_share_of_its_say_and_its_parts_split_it() {
-    // "A" starts at sample 52000 (frame 32, ties to even) and "It" at 142000 (frame 89): the
-    // say has 57 frames. A quarter is round(14.25) = 14 frames.
-    let (ends, s) = part_ends("25%", 1, 14);
-    assert_eq!(ends, [46]);
+    // "A" starts at sample 52000 (frame 130) and "It" at 142000 (frame 355): the
+    // say has 225 frames. A quarter is round(56.25) = 56 frames.
+    let (ends, s) = part_ends("25%", 1, 56);
+    assert_eq!(ends, [186]);
     assert!(s.waits().is_empty());
     assert!(s.report().is_empty(), "{:?}", s.report());
-    // All of the say: three parts of 19 frames each, in order.
-    let (ends, _) = part_ends("100%", 3, 57);
-    assert_eq!(ends, [51, 70, 89]);
-    // 60% (34 frames) in two parts.
-    let (ends, _) = part_ends("60%", 2, 34);
-    assert_eq!(ends, [49, 66]);
-    // Seconds are seconds, whatever the length of the say: 2 s is 30 frames.
-    let (ends, _) = part_ends("2s", 2, 30);
-    assert_eq!(ends, [47, 62]);
+    // All of the say: three parts of 75 frames each, in order.
+    let (ends, _) = part_ends("100%", 3, 225);
+    assert_eq!(ends, [205, 280, 355]);
+    // 60% (135 frames) in two parts.
+    let (ends, _) = part_ends("60%", 2, 135);
+    assert_eq!(ends, [197, 265]);
+    // Seconds are seconds, whatever the length of the say: 2 s is 120 frames.
+    let (ends, _) = part_ends("2s", 2, 120);
+    assert_eq!(ends, [190, 250]);
 }
 
 #[test]
 fn a_move_with_one_part_is_not_compressed() {
-    // A quarter of the say (14 frames) in one part: its tape is its frames, from frame 32.
+    // A quarter of the say (56 frames) in one part: its tape is its frames, from frame 130.
     let (tape, _) = tape_of("25%", 1);
-    assert_eq!(tape, (32..46).map(f64::from).collect::<Vec<_>>());
+    assert_eq!(tape, (130..186).map(f64::from).collect::<Vec<_>>());
 }
 
 #[test]
 fn a_compressed_part_has_its_frames_between_whole_frames() {
-    // All of the say (57 frames) in three parts: the second part has ceil(57 / 2) = 29 frames
-    // on the tape and 19 in the video, from frame 51 to 69.
+    // All of the say (225 frames) in three parts: the second part has ceil(225 / 2) = 113 frames
+    // on the tape and 75 in the video, from frame 205 to 279.
     let (tape, _) = tape_of("100%", 3);
-    let second = &tape[57..57 + 29];
-    let step = 19.0 / 29.0;
+    let second = &tape[225..225 + 113];
+    let step = 75.0 / 113.0;
     for (k, t) in second.iter().enumerate() {
-        let expected = 50.0 + (k + 1) as f64 * step;
+        let expected = 204.0 + (k + 1) as f64 * step;
         assert!((t - expected).abs() < 1e-9, "tape frame {k}: {t}, not {expected}");
     }
-    assert_eq!(second[28], 69.0);
+    assert_eq!(second[112], 279.0);
 }
 
 #[test]
@@ -337,9 +337,9 @@ fn the_move_clock_counts_manim_seconds() {
         t.borrow_mut().push(s.time());
         s.finish().unwrap();
     });
-    let start = 32.0 / 15.0;
+    let start = 130.0 / 60.0;
     let times = times.borrow();
-    for (t, expected) in times.iter().zip([start, start + 1.0, start + 2.0, 89.0 / 15.0]) {
+    for (t, expected) in times.iter().zip([start, start + 1.0, start + 2.0, 355.0 / 60.0]) {
         assert!((t - expected).abs() < 1e-9, "{times:?}");
     }
 }
@@ -453,9 +453,9 @@ fn a_pronounce_word_that_is_not_one_word_or_has_unknown_phonemes_is_an_error() {
 
 #[test]
 fn each_part_is_at_least_half_a_second() {
-    // A quarter of the say is 14 frames; three parts of at least 8 frames take 24.
-    let (ends, s) = part_ends("25%", 3, 14);
-    assert_eq!(ends, [40, 48, 56]);
+    // A quarter of the say is 56 frames; three parts of at least 30 frames take 90.
+    let (ends, s) = part_ends("25%", 3, 56);
+    assert_eq!(ends, [160, 190, 220]);
     assert!(s.waits().is_empty());
 }
 
@@ -482,7 +482,7 @@ fn a_move_much_slower_than_its_manim_length_is_a_warning() {
     assert!(run("25%", 1.0).report().is_empty());
     // Seconds have the same check: 3 s for a fade of 0.3 s.
     assert_eq!(run("3s", 0.3).report().len(), 1);
-    // A part at the floor (0.5 s) has none: 10% is 6 frames, so the part has 8.
+    // A part at the floor (0.5 s) has none: 10% is 22 frames, so the part has 30.
     assert!(run("10%", 0.1).report().is_empty());
 }
 
@@ -502,22 +502,22 @@ fn a_long_move_makes_the_narration_wait() {
             s.finish().unwrap();
         })
     };
-    // 6 s in three parts of 2 s, and the say has 57 frames: the narration waits 33 frames at
+    // 6 s in three parts of 2 s, and the say has 225 frames: the narration waits 135 frames at
     // "It".
     let s = run("6s", 3);
-    assert_eq!(s.waits(), [(142000, 33 * 1600)]);
-    assert!((s.chapter_seconds() - (150.0 + 33.0) / 15.0).abs() < 1e-9);
+    assert_eq!(s.waits(), [(142000, 135 * 400)]);
+    assert!((s.chapter_seconds() - (600.0 + 135.0) / 60.0).abs() < 1e-9);
     let warning = &s.report()[0];
     assert_eq!(warning.message, "the narration waits 2.2 s for this move");
     assert_eq!(warning.location.as_ref().map(|l| l.line), Some(line));
     // The word "It" comes later in the narration on the clock of the picture.
-    assert_eq!(s.narration().cues[1].words[4].start_frame, 142000 + 33 * 1600);
-    // Ten parts of at least 0.5 s (8 frames) do not fit in 57 frames: the narration waits 23.
+    assert_eq!(s.narration().cues[1].words[4].start_frame, 142000 + 135 * 400);
+    // Ten parts of at least 0.5 s (30 frames) do not fit in 225 frames: the narration waits 75.
     let s = run("25%", 10);
-    assert_eq!(s.waits(), [(142000, 23 * 1600)]);
+    assert_eq!(s.waits(), [(142000, 75 * 400)]);
     // A short wait is no warning.
     let s = run("4s", 2);
-    assert_eq!(s.waits(), [(142000, 3 * 1600)]);
+    assert_eq!(s.waits(), [(142000, 15 * 400)]);
     assert!(s.report().is_empty());
 }
 
@@ -552,16 +552,16 @@ fn ends_of(timing: &str, sizes: &[usize], body: &dyn Fn(&mut Chapter)) -> Vec<i6
 
 #[test]
 fn the_parts_of_a_move_split_it_by_their_manim_lengths() {
-    // All of the say (57 frames) for a play of 1 s, a wait of 0.5 s and a play of 1.5 s: 3
-    // Manim seconds, 19 frames each.
-    // The tapes: 57 frames, ceil(57 × 0.5 / 1.5) = 19 and ceil(57 × 1.5 / 3) = 29.
-    let ends = ends_of("100%", &[57, 19, 29], &|s| {
+    // All of the say (225 frames) for a play of 1 s, a wait of 0.5 s and a play of 1.5 s: 3
+    // Manim seconds, 75 frames each.
+    // The tapes: 225 frames, ceil(225 × 0.5 / 1.5) = 75 and ceil(225 × 1.5 / 3) = 113.
+    let ends = ends_of("100%", &[225, 75, 113], &|s| {
         s.play(&here!(), fade_in(&label("one", 21.0))).unwrap();
         s.hold(&here!(), Some(0.5)).unwrap();
         s.play(&here!(), fade_in(&label("two", 21.0)).run_time(1.5)).unwrap();
     });
-    // The wait has 9.5 frames: its end rounds down.
-    assert_eq!(ends, [32 + 19, 32 + 19 + 9, 89]);
+    // The wait has 37.5 frames: its end rounds down.
+    assert_eq!(ends, [130 + 75, 130 + 75 + 37, 355]);
 }
 
 #[test]
@@ -683,6 +683,18 @@ fn text_rules() {
 }
 
 #[test]
+fn missing_glyph_rule() {
+    let lines = audit(vec![
+        rectangle(9.0, 4.0),
+        label("ʃˈɛlf ə→", 21.0).move_to([0.0, 1.0]),
+        label("ok 日本", 21.0).move_to([0.0, -1.0]),
+    ]);
+    assert!(!lines.iter().any(|l| l.contains("ʃˈɛlf")), "{lines:#?}");
+    let want = "no glyph for \"日本\" (a box is drawn): \"ok日本\"";
+    assert!(lines.iter().any(|l| l.ends_with(want)), "missing {want:?} in {lines:#?}");
+}
+
+#[test]
 fn overlap_and_crossings() {
     let lines = audit(vec![
         rectangle(9.0, 4.0),
@@ -796,8 +808,8 @@ fn the_card_hooks_give_the_heading_cue_and_keep_the_chrome() {
     assert_eq!(Chapter::text_pass(1, 2).heading_cue(), None);
     let options = Options { lint: true };
     let mut s = Chapter::new(&meta(), 1, 2, BLACK, options, None);
-    // Cue 0 speaks from sample 2000 to 42000 at 24 kHz: frames 1 and 26 at 15 fps.
-    assert_eq!(s.heading_cue(), Some((1.0 / 15.0, 26.0 / 15.0)));
+    // Cue 0 speaks from sample 2000 to 42000 at 24 kHz: frames 5 and 105 at 60 fps.
+    assert_eq!(s.heading_cue(), Some((5.0 / 60.0, 105.0 / 60.0)));
     let (card, other) = (label("A heading", 24.0), label("other", 21.0));
     s.add(&card);
     s.add(&other);
@@ -851,12 +863,12 @@ fn an_updater_on_the_real_clock_keeps_its_speed_in_the_move_and_the_hold() {
     s.add(&dot);
     body(&mut s);
     let track = track.borrow();
-    // One position for each output frame, in order: the move (frames 32 to 88) comes from the
+    // One position for each output frame, in order: the move (frames 130 to 354) comes from the
     // looks on the real clock.
     let frames: Vec<i64> = track.iter().map(|p| p.0).collect();
-    assert_eq!(frames, (0..150).collect::<Vec<_>>());
+    assert_eq!(frames, (0..600).collect::<Vec<_>>());
     for w in track.windows(2) {
-        let speed = (w[1].1 - w[0].1) * 15.0;
+        let speed = (w[1].1 - w[0].1) * 60.0;
         assert!((speed - 1.0).abs() < 1e-9, "frame {}: {speed} units a second", w[1].0);
     }
 }
@@ -884,4 +896,111 @@ fn a_move_does_not_animate_an_object_on_the_real_clock() {
     // Outside a move, nothing is closed.
     s.say(&here!(), "It then restarts.").unwrap();
     assert!(s.closed().is_empty());
+}
+
+#[test]
+fn real_clock_updater_reads_animated_value_tracker_at_each_frame_of_a_move() {
+    use aula_core::Clock;
+    use aula_core::motion::ValueTracker;
+    use aula_core::rate::linear;
+    let rate = ValueTracker::new(1.0);
+    let dot = aula_core::shapes::dot([0.0, 0.0], 0.1, WHITE);
+    let track = Rc::new(RefCell::new(vec![]));
+    let seen = Rc::new(RefCell::new(vec![]));
+    let sink = Box::new(Track(dot.id(), track.clone()));
+    let mut s = Chapter::new(&meta(), 1, 2, BLACK, Options { lint: false }, Some(sink));
+    let rate_read = rate.clone();
+    let seen_write = seen.clone();
+    dot.add_keyed_updater(1, false, Clock::Real, move |m, dt| {
+        let r = rate_read.get_value();
+        seen_write.borrow_mut().push(r);
+        m.shift([r * dt, 0.0]);
+    });
+    s.add(&dot);
+    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet" });
+    s.paragraph(&here!(), vec![]).unwrap();
+    s.say(&here!(), "A line ends there.").unwrap();
+    s.show(&here!(), "rate ramps up", Some("25%")).unwrap();
+    s.play(&here!(), rate.animate_to(4.0).rate(linear)).unwrap();
+    s.say(&here!(), "It then restarts.").unwrap();
+    s.finish().unwrap();
+
+    // Move runs on frames 130..186 (56 frames); before it rate is 1, after it rate is 4.
+    let seen = seen.borrow();
+    assert!((seen[129] - 1.0).abs() < 1e-9, "before move: {}", seen[129]);
+    let expected_first = 1.0 + 3.0 / 56.0;
+    assert!(
+        (seen[130] - expected_first).abs() < 0.02,
+        "first frame of move read rate {} instead of ~{expected_first:.4}",
+        seen[130]
+    );
+    let expected_mid = 1.0 + 3.0 * 28.0 / 56.0;
+    assert!(
+        (seen[157] - expected_mid).abs() < 0.02,
+        "mid frame of move read rate {} instead of ~{expected_mid:.4}",
+        seen[157]
+    );
+    assert!((seen[185] - 4.0).abs() < 1e-9, "last frame of move: {}", seen[185]);
+    assert!((seen[186] - 4.0).abs() < 1e-9, "hold after move: {}", seen[186]);
+    // Keeps flowing at rate 4 through the hold and through the next say with no show.
+    let track = track.borrow();
+    for w in track[186..].windows(2) {
+        let speed = (w[1].1 - w[0].1) * 60.0;
+        assert!((speed - 4.0).abs() < 1e-9, "frame {}: {speed}", w[1].0);
+    }
+}
+
+#[test]
+fn real_clock_updater_tracks_multi_part_compressed_move_and_manual_sets() {
+    use aula_core::Clock;
+    use aula_core::motion::ValueTracker;
+    use aula_core::rate::linear;
+    let rate = ValueTracker::new(1.0);
+    // Owned and mutated solely by the real-clock updater: must keep accumulating across moves.
+    let phase = ValueTracker::new(0.0);
+    let dot = aula_core::shapes::dot([0.0, 0.0], 0.1, WHITE);
+    let track = Rc::new(RefCell::new(vec![]));
+    let seen = Rc::new(RefCell::new(vec![]));
+    let sink = Box::new(Track(dot.id(), track.clone()));
+    let mut s = Chapter::new(&meta(), 1, 2, BLACK, Options { lint: false }, Some(sink));
+    let (rate_r, phase_rw, seen_w) = (rate.clone(), phase.clone(), seen.clone());
+    dot.add_keyed_updater(1, false, Clock::Real, move |m, dt| {
+        let r = rate_r.get_value();
+        seen_w.borrow_mut().push(r);
+        phase_rw.set_value(phase_rw.get_value() + r * dt);
+        m.move_to([phase_rw.get_value(), 0.0]);
+    });
+    s.add(&dot);
+    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet" });
+    s.paragraph(&here!(), vec![]).unwrap();
+    s.say(&here!(), "A line ends there.").unwrap();
+    // 100% move: 225 frames (130..355) split across 3 equal parts (75, 75, 75 frames),
+    // compressed from longer tapes (225, 113, 75).
+    s.show(&here!(), "rate ramps, jumps, drains, waits", Some("100%")).unwrap();
+    s.play(&here!(), rate.animate_to(4.0).rate(linear)).unwrap();
+    rate.set_value(2.0);
+    s.play(&here!(), rate.animate_to(0.0).rate(linear)).unwrap();
+    s.hold(&here!(), Some(1.0)).unwrap();
+    rate.set_value(0.5);
+    s.say(&here!(), "It then restarts.").unwrap();
+    s.finish().unwrap();
+
+    let seen = seen.borrow();
+    // Part 0 (frames 130..205, 75 frames): ramps smoothly 1.0 -> 4.0.
+    assert!((seen[130] - (1.0 + 3.0 / 75.0)).abs() < 0.02, "part 0 start: {}", seen[130]);
+    assert!((seen[204] - 4.0).abs() < 1e-9, "part 0 end: {}", seen[204]);
+    // Part 1 (frames 205..280, 75 frames): discontinuous jump to 2.0, then ramps 2.0 -> 0.0.
+    assert!((seen[205] - (2.0 - 2.0 / 75.0)).abs() < 0.02, "part 1 start: {}", seen[205]);
+    assert!(seen[279].abs() < 1e-9, "part 1 end: {}", seen[279]);
+    // Part 2 (frames 280..355, 75 frames): wait holds rate at 0.0.
+    for (i, &r) in seen[280..355].iter().enumerate() {
+        assert!(r.abs() < 1e-9, "part 2 frame {i}: {r}");
+    }
+    // After the move, `rate.set_value(0.5)` took effect for the hold and next say.
+    assert!((rate.get_value() - 0.5).abs() < 1e-9);
+    assert!((seen[355] - 0.5).abs() < 1e-9, "post-move hold: {}", seen[355]);
+    // `phase` accumulated monotonically without ever resetting.
+    let track = track.borrow();
+    assert!(track.windows(2).all(|w| w[1].1 >= w[0].1 - 1e-12));
+    assert!((phase.get_value() - track.last().unwrap().1).abs() < 1e-9);
 }

@@ -51,19 +51,20 @@ test("the still of a move is just before the next move", () => {
   const { value: text } = readChapter(defineProject({ title: "Floors", theme, chapters: [chapter] }), 1);
   if (text === undefined) throw new Error("the chapter did not read");
   const narration = estimateNarration(narrationScript({ title: "Floors" }, [text])[1] ?? []);
-  const stills = stillsOf(narration, text, 160);
+  const stills = stillsOf(narration, text, 640);
   expect(stills.map((s) => `${s.name} frame ${String(s.frame)}: ${s.note}`)).toMatchInlineSnapshot(`
     [
-      "L0040 frame 128: the tiles arrive one by one",
-      "L0045 frame 155: the floor flashes",
-      "L0048 frame 159: the floor dims",
+      "L0040 frame 514: the tiles arrive one by one",
+      "L0045 frame 624: the floor flashes",
+      "L0048 frame 639: the floor dims",
     ]
   `);
 });
 
 // The engine starts a move at the Lottie frame nearest to its word. Here the word of the second
-// move is at 2.026 s of the chapter: frame 30.39, which rounds down to 30.
-// The still of the first move is frame 29, not frame 30, where the second move starts.
+// move is at 2.026 s of the chapter: frame 121.56, which rounds to 122 (and 2.006 s is frame
+// 120.36, which rounds down to 120).
+// The still of the first move is frame 119, not frame 120, where the second move starts.
 test("the still of a move is on the frame grid, before a next move that rounds down", () => {
   const chapter = defineChapter({
     heading: "Grid",
@@ -84,20 +85,20 @@ test("the still of a move is on the frame grid, before a next move that rounds d
         endFrame: 5000,
         words: [
           { text: "First.", startFrame: 1000 },
-          { text: "Then.", startFrame: 2026 },
+          { text: "Then.", startFrame: 2006 },
         ],
       },
     ],
   };
-  const stills = stillsOf(narration, text, 75);
+  const stills = stillsOf(narration, text, 300);
   expect(stills.map((s) => `${s.note}: frame ${String(s.frame)}`)).toMatchInlineSnapshot(`
     [
-      "a square: frame 29",
-      "a circle: frame 74",
+      "a square: frame 119",
+      "a circle: frame 299",
     ]
   `);
   // The paragraph starts at its cue, 1 s after the chapter start, and runs to the chapter end.
-  expect(paragraphWindow(narration, text, 1, 75)).toEqual([15, 75]);
+  expect(paragraphWindow(narration, text, 1, 300)).toEqual([60, 300]);
 });
 
 // The preview writes each still from the Lottie file at the frame of its move: the same PNG file

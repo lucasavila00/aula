@@ -210,7 +210,7 @@ export default defineChapter({
       ),
 
       paragraph`the three questions sit on different parts of the video's core objects: cash and the cushion on the balance sheet, protection in the insurance slot, investors on the claims ladder.`(
-        { sources: ["recap"] },
+        { sources: [NOTES] },
       ),
       say`So`,
       say`cash, solvency and protection are separate questions. Confidence can`,

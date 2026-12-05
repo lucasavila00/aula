@@ -4,7 +4,7 @@
 // command.
 
 import { spawn } from "node:child_process";
-import { existsSync, watch } from "node:fs";
+import { existsSync, readFileSync, statSync, watch } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import { createInterface } from "node:readline";
@@ -38,7 +38,7 @@ process.stdout.on("error", (e: NodeJS.ErrnoException) => {
 const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability>({
   clock: { now: () => performance.now(), timeout: (seconds) => AbortSignal.timeout(Math.ceil(seconds * 1000)) },
   env: { variables: process.env, temp: os.tmpdir(), parallelism: os.availableParallelism() },
-  fs: { ...fs, existsSync },
+  fs: { ...fs, existsSync, statSync, readFileSync },
   log: {
     out: (line) => process.stdout.write(`${line}\n`),
     write: (text) => process.stdout.write(text),
@@ -49,7 +49,7 @@ const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability 
 
 const { diagnosticsOf, printDiagnostics } = await import("./problems.ts");
 const { host, loadProject } = await import("./project.ts");
-const { USAGE, folderArgs, isHelp, optionsOf, parse, run, webOptions } = await import("./run.ts");
+const { USAGE, folderArgs, isHelp, optionsOf, parse, run, siteOptions, webOptions } = await import("./run.ts");
 
 const locks = createLocks(base, path.join(os.homedir(), ".cache/aula/heavy.lock"));
 const render = createRender(base, process.execPath);
@@ -97,6 +97,11 @@ async function main(argv: readonly string[]): Promise<number> {
     await serve(Capabilities.extend(capabilities, web), { ...webOptions(cwd, args), stop: stop.signal });
     return 0;
   }
+  if (command === "site") {
+    const { site } = await import("./site.ts");
+    const weights = Capabilities.create<WeightsCapability>({ weights: aulaVoiceWeights(base, fetch, models) });
+    return (await site(Capabilities.extend(capabilities, weights), siteOptions(cwd, args))) ? 0 : 1;
+  }
   if (command === "tokens") {
     const { tokens, tokensArgs } = await import("./commands.ts");
     tokensArgs(args.positional);
@@ -107,7 +112,8 @@ async function main(argv: readonly string[]): Promise<number> {
   }
   // The project, loaded one time: its chapters run in this process, on the one engine instance.
   const { folder, rest: after } = folderArgs(cwd, command, args);
-  const project = await loadProject(capabilities, cwd, folder);
+  const only = command === "preview" ? after.slice(1) : command === "check" || command === "timeline" ? after : [];
+  const project = await loadProject(capabilities, cwd, folder, only);
   return (await run(capabilities, cwd, command, project, after, args.flags)) ? 0 : 1;
 }
 

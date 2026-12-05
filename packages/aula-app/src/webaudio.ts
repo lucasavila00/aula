@@ -102,8 +102,11 @@ export function webAudio(create: () => AudioContext): AudioLike {
           const when = Math.max(asked, soon(context));
           const source = context.createBufferSource();
           source.buffer = buffer;
-          // Each voice has its own level: it rises at the start and falls before the stop.
+          // Each voice has its own level: silent until it starts (default gain is 1, and
+          // `source.start(when)` can round down by a sample before `setValueAtTime(0, when)`
+          // rounds up), then it rises at the start and falls before the stop.
           const voice = context.createGain();
+          voice.gain.value = 0;
           voice.gain.setValueAtTime(0, when);
           voice.gain.linearRampToValueAtTime(1, when + fade);
           source.connect(voice).connect(gain);

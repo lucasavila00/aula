@@ -1,7 +1,8 @@
 name: Pages
 
-# The GitHub Pages build of the web app (packages/aula-web-pages), published on each
-# push to main. It runs fully in the browser: see docs/agents/web.md.
+# The GitHub Pages site of the real videos, made by `aula site projects/` (the command that a user
+# runs for a site of their own videos), published on each push to main. It runs fully in the
+# browser: see docs/agents/web.md.
 on:
   push:
     branches: [main]
@@ -9,19 +10,17 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages
   cancel-in-progress: true
 
+# Separate build and deploy jobs so deploy-pages does not query the artifact metadata API
+# milliseconds after upload-pages-artifact finalizes, and so rerunning a failed deploy does not
+# upload a second github-pages artifact.
 jobs:
-  publish:
+  build:
     runs-on: ubuntu-24.04
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       # rustup reads rust-toolchain.toml: the pinned toolchain and the wasm32 target.
@@ -34,10 +33,23 @@ jobs:
           cache: pnpm
       # The install builds the engine component (the prepare script of packages/aula).
       - run: pnpm install --frozen-lockfile
-      # Makes the project zip of each real video with `aula bundle projects/<folder>`, in the order of the playlist, then builds the page.
+      # The page of the site, then the command: it copies projects/ with its packages, and writes
+      # the page and the narrator's weight file.
       - run: pnpm --filter aula-web-pages build
+      - run: pnpm aula site projects site --title "Aula videos"
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with:
-          path: packages/aula-web-pages/dist
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
       - id: deploy
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5

@@ -1,17 +1,16 @@
 // The Vite configuration of the app's builds (packages/aula-web-node, packages/aula-web-pages):
 // each build package's vite.config.ts calls `appBuild` with its folder and output.
 import { createHash } from "node:crypto";
-import { existsSync } from "node:fs";
 import * as fs from "node:fs/promises";
-import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { AULA_VOICE_WEIGHTS, SERVER_WEIGHTS_PATH } from "@beff/aula-narration";
-import { aulaVoiceFolder, aulaVoiceWeightFile, type FsCapability } from "@beff/aula-narration/node";
-import { Capabilities } from "@beff/diy";
 import tailwindcss from "@tailwindcss/vite";
 import type { Plugin, UserConfig } from "vite";
+
+import { voiceScript } from "./src/narrator/early.ts";
+import { SPLASH_MARKUP, SPLASH_SCRIPT, SPLASH_STYLE } from "./src/splash/markup.ts";
 
 const here = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
 
@@ -19,39 +18,31 @@ const here = (path: string): string => fileURLToPath(new URL(path, import.meta.u
  * `aula-build-folder` plugin replaces it with the build's id. */
 const FOLDER = "aula-build-folder-id";
 
-/** The module id of aula-voice's weight file: the worker imports it with `?url`. */
-const WEIGHTS_ID = "virtual:aula-voice.avw";
-
 /** Where the page gets aula-voice's weight file:
- * - `site`: the build puts the file in the site (the Pages build). A page cannot fetch a GitHub
- *   release (it sends no CORS header), so the site serves its own copy.
  * - `server`: the page fetches it from the server that serves the page (`SERVER_WEIGHTS_PATH`:
- *   `aula web` serves it from the CLI's model cache). The build has no copy of the file, so the
- *   CLI's npm package has none. */
-type Weights = "site" | "server";
+ *   `aula web` serves it from the CLI's model cache).
+ * - `beside`: the page fetches `aula-voice.avw` from the site's own folder (`aula site` writes it
+ *   there, from the CLI's model cache). A page cannot fetch a GitHub release (it sends no CORS
+ *   header), so the site serves its own copy.
+ * In both, the build has no copy of the file, so the CLI's npm package has none. */
+type Weights = "server" | "beside";
 
-/** aula-voice's weight file, for the worker (`import weights from "virtual:aula-voice.avw?url"`).
- * For `site`, the build gets the weight file as the CLI does (`aulaVoiceWeightFile`): it downloads
- * the pinned raw files once into aula's model cache, checks their SHA-256, makes the weight file
- * and checks its SHA-256. Vite serves that file and puts it in the build as an asset. For
- * `server`, the module is the server's path of the file. */
-function aulaVoiceWeights(weights: Weights): Plugin {
-  const models = join(homedir(), ".cache/aula/models");
-  const file = join(aulaVoiceFolder(models), AULA_VOICE_WEIGHTS.path);
-  const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync } });
-  const served = `\0${WEIGHTS_ID}`;
-  let ready: Promise<unknown> | undefined;
+/** The URL of the weight file for `weights`, as the page's HTML names it: a path from the server's
+ * root, or from the page (and its `<base>`, which `aula site` writes). */
+const weightsUrl = (weights: Weights): string => (weights === "server" ? SERVER_WEIGHTS_PATH : AULA_VOICE_WEIGHTS.path);
+
+/** The loading splash (src/splash/): its style, its error script and its markup go into the
+ * page's HTML, so it paints on the first response, before the script bundle. With them goes the
+ * request for the weight file (src/narrator/early.ts), which starts in parallel with the bundle. */
+function splash(weights: Weights): Plugin {
   return {
-    name: "aula-voice-weights",
-    config: () => (weights === "site" ? { server: { fs: { allow: [dirname(file)] } } } : {}),
-    async resolveId(id) {
-      if (id !== `${WEIGHTS_ID}?url`) return null;
-      if (weights === "server") return served;
-      ready ??= aulaVoiceWeightFile(capabilities, { fetch, models, downloading: () => undefined });
-      await ready;
-      return `${file}?url`;
-    },
-    load: (id) => (id === served ? `export default ${JSON.stringify(SERVER_WEIGHTS_PATH)};` : null),
+    name: "aula-splash",
+    transformIndexHtml: () => [
+      { tag: "script", children: voiceScript(weightsUrl(weights)), injectTo: "head-prepend" },
+      { tag: "script", children: SPLASH_SCRIPT, injectTo: "head-prepend" },
+      { tag: "style", children: SPLASH_STYLE, injectTo: "head-prepend" },
+      { tag: "div", attrs: { id: "splash" }, children: SPLASH_MARKUP, injectTo: "body-prepend" },
+    ],
   };
 }
 
@@ -109,13 +100,19 @@ export function appBuild(options: { root: string; outDir: string; base: string; 
   return {
     root: options.root,
     base: options.base,
-    plugins: [tailwindcss(), aulaVoiceWeights(options.weights), buildFolder()],
-    worker: { format: "es", plugins: () => [aulaVoiceWeights(options.weights)] },
+    plugins: [tailwindcss(), splash(options.weights), buildFolder()],
+    worker: { format: "es" },
     build: {
       outDir: options.outDir,
       emptyOutDir: true,
       target: "es2024",
       chunkSizeWarningLimit: 4096,
+      modulePreload: {
+        polyfill: false,
+        // `build-worker.js` is an entry chunk that runs in a Web Worker (no `document`): keep
+        // `<link rel="modulepreload">` in HTML while skipping Vite's DOM preload helper for JS dynamic imports.
+        resolveDependencies: (_filename, deps, { hostType }) => (hostType === "html" ? deps : []),
+      },
       rollupOptions: {
         input: {
           index: `${options.root}/index.html`,

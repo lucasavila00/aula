@@ -8,8 +8,8 @@ import type { Capabilities } from "@beff/diy";
 import type { FsCapability, LogCapability, SpawnCapability } from "./capabilities.ts";
 import { run } from "./process.ts";
 
-/** The one format of `aula export`: H.264 at 1280×720 and 30 fps, with AAC audio. */
-export const VIDEO = { width: 1280, height: 720, fps: 30 } as const;
+/** The one format of `aula export`: H.264 at 1280×720 and 60 fps, with AAC audio. */
+export const VIDEO = { width: 1280, height: 720, fps: 60 } as const;
 
 /** Runs ffmpeg quietly with `args`; the error has ffmpeg's message. A missing ffmpeg is the
  * error `ffmpeg is not on the PATH`. */
@@ -30,23 +30,111 @@ async function duration(capabilities: Capabilities<SpawnCapability>, file: strin
   return h * 3600 + m * 60 + s;
 }
 
+/** True when ffmpeg finds an audio stream in `file`. */
+export async function hasAudio(capabilities: Capabilities<SpawnCapability>, file: string): Promise<boolean> {
+  const { stderr } = await run(capabilities, "ffmpeg", ["-i", file]);
+  return /Stream #\S+: Audio:/.test(stderr);
+}
+
+/** A clip that plays in the video: its files (absolute paths), where it starts and how long it
+ * covers. */
+export interface Placed {
+  /** The video or the sound. */
+  file: string;
+  /** The picture of a sound, when it has its own. */
+  picture: string | undefined;
+  /** True when the clip has a picture: a video, or a sound with its own picture. */
+  seen: boolean;
+  /** True when the clip has sound to mix in. */
+  heard: boolean;
+  at: number;
+  seconds: number;
+}
+
+/** A colour for ffmpeg: `#RRGGBB` as it is; any other (a name or a short form) is black. */
+const ffmpegColor = (color: string): string => (/^#[0-9a-fA-F]{6}$/.test(color) ? color : "black");
+
+/** The ffmpeg arguments that lay `placed` over the joined chapter videos (input 0) and mix their
+ * sound into the narration audio (input 1): each picture fits 1280x720 on `background`, and the
+ * audio stays 24 kHz mono. */
+function overlayArgs(placed: readonly Placed[], background: string): string[] {
+  const { width, height, fps } = VIDEO;
+  const fit = [
+    `fps=${String(fps)}`,
+    `scale=${String(width)}:${String(height)}:force_original_aspect_ratio=decrease`,
+    `pad=${String(width)}:${String(height)}:(ow-iw)/2:(oh-ih)/2:color=${ffmpegColor(background)}`,
+    "setsar=1",
+  ].join(",");
+  const inputs: string[] = [];
+  const graph: string[] = [];
+  const sounds: string[] = [];
+  let count = 2;
+  let video = "0:v";
+  placed.forEach((clip, i) => {
+    const at = clip.at.toFixed(3);
+    const end = (clip.at + clip.seconds).toFixed(3);
+    const length = clip.seconds.toFixed(3);
+    const main = count++;
+    inputs.push("-t", length, "-i", clip.file);
+    let picture = main;
+    if (clip.picture !== undefined) {
+      picture = count++;
+      inputs.push("-loop", "1", "-framerate", String(fps), "-t", length, "-i", clip.picture);
+    }
+    if (clip.seen) {
+      graph.push(
+        `[${String(picture)}:v]${fit},setpts=PTS-STARTPTS+${at}/TB[o${String(i)}]`,
+        `[${video}][o${String(i)}]overlay=eof_action=repeat:enable='between(t,${at},${end})'[v${String(i)}]`,
+      );
+      video = `v${String(i)}`;
+    }
+    if (clip.heard) {
+      const ms = String(Math.round(clip.at * 1000));
+      graph.push(`[${String(main)}:a]aresample=24000,aformat=channel_layouts=mono,adelay=${ms}:all=1[a${String(i)}]`);
+      sounds.push(`[a${String(i)}]`);
+    }
+  });
+  if (sounds.length > 0) {
+    graph.push(`[1:a]${sounds.join("")}amix=inputs=${String(sounds.length + 1)}:duration=first:normalize=0[mix]`);
+  }
+  const maps = [video === "0:v" ? "0:v:0" : `[${video}]`, sounds.length === 0 ? "1:a:0" : "[mix]"];
+  return [...inputs, "-filter_complex", graph.join(";"), "-map", maps[0] ?? "", "-map", maps[1] ?? ""];
+}
+
 const signed = (x: number): string => `${x >= 0 ? "+" : ""}${x.toFixed(2)}`;
 
 /** Joins the chapter videos `clips` (in the folder `work`), muxes the narration audio `audio`
- * (AAC) and writes `out` with its index at the start (`+faststart`). Checks that the video is as
+ * (AAC) and writes `out` with its index at the start (`+faststart`). The clips `placed` (the
+ * `embed` rows) go over the picture and into the audio: with some, the video is encoded again
+ * (H.264) and a picture that does not fill 16:9 sits on `background`. Checks that the video is as
  * long as the narration (`seconds`), within one frame. */
 export async function assemble(
   capabilities: Capabilities<FsCapability | LogCapability | SpawnCapability>,
-  options: { work: string; clips: readonly string[]; audio: string; seconds: number; out: string },
+  options: {
+    work: string;
+    clips: readonly string[];
+    audio: string;
+    seconds: number;
+    out: string;
+    placed?: readonly Placed[];
+    background?: string;
+  },
 ): Promise<void> {
   const concat = path.join(options.work, "concat.txt");
   await capabilities.fs.writeFile(concat, options.clips.map((v) => `file '${v}'\n`).join(""));
-  const join = ["-f", "concat", "-safe", "0", "-i", concat, "-i", options.audio, "-map", "0:v:0", "-map", "1:a:0"];
-  const codecs = ["-c:v", "copy", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart"];
-  await ffmpeg(capabilities, [...join, ...codecs, options.out]);
-  const video = await duration(capabilities, options.out);
-  const diff = video - options.seconds;
-  capabilities.log.out(`video ${video.toFixed(2)}s  narration ${options.seconds.toFixed(2)}s  diff ${signed(diff)}s`);
+  const join = ["-f", "concat", "-safe", "0", "-i", concat, "-i", options.audio];
+  const placed = options.placed ?? [];
+  const mapped =
+    placed.length === 0 ? ["-map", "0:v:0", "-map", "1:a:0"] : overlayArgs(placed, options.background ?? "black");
+  const video =
+    placed.length === 0
+      ? ["-c:v", "copy"]
+      : ["-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p"];
+  const codecs = [...video, "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart"];
+  await ffmpeg(capabilities, [...join, ...mapped, ...codecs, options.out]);
+  const length = await duration(capabilities, options.out);
+  const diff = length - options.seconds;
+  capabilities.log.out(`video ${length.toFixed(2)}s  narration ${options.seconds.toFixed(2)}s  diff ${signed(diff)}s`);
   if (Math.abs(diff) > 1 / VIDEO.fps) {
     throw new Error(`Out of sync: video and narration differ by more than one frame (${options.out})`);
   }

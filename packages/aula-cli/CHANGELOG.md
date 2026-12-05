@@ -1,5 +1,85 @@
 # @beff/aula-cli
 
+## 0.7.0
+
+### Minor Changes
+
+- 1320de9: Prebuild one canonical workspace bundle (`bundle.json`) in `aula site` and `aula web`, remove raw folder opening ("Open a folder") from the Pages web app, and lazy-load `esbuild-wasm` in the browser only when opening `.zip` bundles (issue #592).
+
+### Patch Changes
+
+- bbf6d9f: The web app starts to download the narrator model (aula-voice, 34 MB) at the first byte of `index.html`, in parallel with esbuild and the engine, and not after the engine loads. The splash shows the download from the start.
+- 311af98: `aula web` plays the clips and pictures of `embed` rows when it serves a parent folder of projects (`aula web examples`, or a playlist folder). The page asked for `samples/a.wav` at the root of the served folder, and not at `<project folder>/samples/a.wav`, so the video went on in silence.
+  - @beff/aula@0.7.0
+
+## 0.6.2
+
+### Patch Changes
+
+- c26436f: The web app sends its first request to the narrator sooner. The build runs the script of a project once, and reads the files of a chapter (its `m.Image` pictures) just before it draws that chapter, not for every chapter before the first request.
+- 0f7d26e: The web app (`aula web` and the Pages site) shows a loading splash from the first byte of `index.html`, before the script bundle, with the stage of the engine, the list of videos and the narrator download, until the first picture shows.
+- 4187f0e: `aula preview` and `aula timeline` with chapter names now time only the requested chapters instead of every chapter of the project, hold the heavy lock across the narrator clock and the frame draws in `preview`, and write model cache files through unique temporary folders so parallel animators do not fail when another chapter does not load or when the model cache initializes concurrently (issue #581). `aula check` reports an empty or unpronounceable title, heading or paragraph at its source line, narration errors name the cue text and chapter instead of `"the model gave no phoneme timings"`, and a module import error in another chapter says `stopped by an error in <chapter>: …`.
+- Updated dependencies [4187f0e]
+  - @beff/aula@0.6.2
+
+## 0.6.1
+
+### Patch Changes
+
+- b54bfec: Speed up `aula site` cold loads by precomputing the sidebar video list in `tree.json`, caching `siteTree` downloads in memory, showing a `Loading videos…` status while listing, and deferring the `aula-voice` narrator worker start until the first project and engine load completes.
+- 5d7bd89: `config` and `configs` are in aula's pronunciation lexicon, and the G2P reads the past tense of a dictionary word with a doubled consonant (`capped`, `planned`, `dropped`) or with `-ied` (`carried`, `applied`) from its stem. `aula check` no longer gives a "no dictionary has it" note for these words (issue #575).
+- Updated dependencies [5d7bd89]
+- Updated dependencies [e6594c5]
+  - @beff/aula@0.6.1
+
+## 0.6.0
+
+### Minor Changes
+
+- c27ccf0: Chapters, `renderScene`, and `aula export` now all run at 60 fps instead of 15 fps (30 fps export), removing stepped motion on 60 Hz displays. In the web app, the build and player now keep only the playing chapter and the next chapter in memory (dropping earlier chapters' Lottie animations and DOM containers while retaining their lengths and narration), keeping browser heap and memory low at 60 fps.
+- 180371c: New object `m.Image("pictures/shot.png")`: a picture from a file of the project, an object of the scene that moves, scales, rotates and fades like a shape. PNG, JPEG and WebP are shown as they are, a GIF shows its first frame, and an SVG is a picture. The path is from the chapter file and inside the project folder. `check` reports at the line of the call a file that is missing, outside the project folder, in an unknown format, too large, or whose picture depends on the viewer (an animated WebP, a JPEG with an EXIF rotation, an SVG with text or a script). The picture is an image layer of the chapter's Lottie file, so `aula web`, the site, `preview` and `export` show it, and `aula bundle` and `aula site` carry its file.
+
+### Patch Changes
+
+- Updated dependencies [c27ccf0]
+- Updated dependencies [180371c]
+  - @beff/aula@0.6.0
+
+## 0.5.1
+
+### Patch Changes
+
+- 511a97e: The Lottie file of a chapter is smaller. The engine leaves out each keyframe that the player draws within a small error (0.01 px for points) without it: a keyframe on the straight line between its neighbours. The first and the last keyframe of a move, the hold keyframes and the keyframes where the encoding changes stay. Calm motion costs about the same at any frame rate, and a fast curve keeps its detail.
+- fa9d797: The engine builds the Lottie file of a chapter faster and with much less memory. It writes the file straight to a string, with no tree of values in between, and it reuses the buffers of the frame loop. The files are the same, byte for byte.
+- Updated dependencies [511a97e]
+- Updated dependencies [fa9d797]
+  - @beff/aula@0.5.1
+
+## 0.5.0
+
+### Minor Changes
+
+- f811187: New command `aula site <playlist-folder> <out-folder> [--title <text>] [--base <path>]`: a website of a folder of projects, as plain files for any static host. It copies the folder with the packages that its projects import, and writes the web app set to open that tree, with the narrator's weight file beside the page. The order, the titles and the sections are those of `aula web`. The public website is made with it.
+- 40229d8: New row `` embed`note`("clips/demo.mp4") ``: a prepared clip (MP4 or WebM video, WAV or MP3 sound with an optional PNG or JPEG picture) plays between two `say` rows while the narration is silent. `check` reads the file header and reports a bad file at the `embed` line; `script` and `timeline` print each clip with its length; `preview` shows the picture of the clip; `export` lays the video and the sound into the MP4 file with `ffmpeg`; `aula web` and the site play the clip on the audio clock.
+
+### Patch Changes
+
+- eebcfa9: The Lottie file of a chapter has at most one keyframe for each property and each output frame in a run of linear keyframes. Before, a part of a move that the engine compressed to half a frame for each sample kept all of its samples, so a chapter with many moving layers grew about 2 times (and more) above 15 fps.
+- Updated dependencies [f811187]
+- Updated dependencies [40229d8]
+- Updated dependencies [eebcfa9]
+  - @beff/aula@0.5.0
+
+## 0.4.3
+
+### Patch Changes
+
+- 2019c4a: `m.Text` draws the IPA letters of Kokoro and misaki (`ʃ ɹ ɛ ɒ` and the others), the Greek letters and the arrows `↓ → ↗ ↘` with a fallback face, a subset of Noto Sans, where it drew empty boxes. `aula check` warns for a character that no font of aula has, as `no glyph for "日" (a box is drawn)`.
+- 0e9ef36: In the web app, a seek or an edit starts the build at the cue where the player is. Before, the build read the video second on its own timeline, which differs from the page's for a short time after a chapter is drawn, so it could start at another cue and play the sound late.
+- 75cb017: The web app no longer clicks for one sample when resuming playback in the middle of a word: each voice's gain now starts at 0 instead of the default 1, so a start time that rounds down for the buffer source and up for `setValueAtTime(0, when)` does not leak a full-level sample.
+- Updated dependencies [2019c4a]
+  - @beff/aula@0.4.3
+
 ## 0.4.2
 
 ### Patch Changes

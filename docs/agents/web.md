@@ -4,8 +4,8 @@ This page is the technical reference. For how the person watches the video, refe
 
 The web app builds and plays the video of a project in the browser: the projects of a folder (the folder itself if it has `index.ts`, else each subfolder with `index.ts` and each [section](#the-order-of-the-videos)). It has two builds of the same app:
 
-- **`aula web [<folder>]`** serves it for a folder on your computer (the default is the current folder), with the folder's files. The page narrates in the browser, and the server gives it the model file.
-- **The GitHub Pages build** (https://lucasavila00.github.io/aula/) runs fully in the browser. It lists the real videos of this repository. You can open a folder on your computer, and the page builds and plays its projects without a server.
+- **`aula web [<folder>]`** serves it for a folder on your computer (the default is the current folder). The server bundles the projects in Node (`GET /bundle.json`) and serves media files (`GET /files/<path>`), file-change events (`GET /changes`), and the narrator model file (`GET /models/aula-voice.avw`). The page narrates in the browser.
+- **A site** (`aula site`, [a website of a playlist folder](#a-site-of-a-playlist-folder)) runs fully in the browser, on any static host. It serves the prebuilt `bundle.json` and static `media/` that `aula site` wrote, without loading `esbuild-wasm` on cold load. The public website (https://lucasavila00.github.io/aula/) is the site of the real videos of this repository.
 
 Both builds open a [project zip](#project-zips), the file that `aula bundle` makes.
 
@@ -25,19 +25,21 @@ The page lists the projects of the folder: the folder itself when it has `index.
 The sidebar has two parts, in the same layout in both builds:
 
 1. **Videos**, at the top: an ordered list, each video one time. Each video shows its number and its title ("1. From Request to Video"). A list of one video shows no number. A section shows as a heading above its videos, and its videos are a little indented. The selected video is highlighted. Its chapters show under the player.
-2. **Your own video**, at the bottom: **Open a folder** (the Pages build only) and **Open a .zip file**, with one short line about them.
+2. **Your own video**, at the bottom: **Open a .zip file**, with one short line about it.
 
-When the list first shows, the page chooses the first video, paused at 0:00. If a folder is open at that time, it is the first video of the folder, so the choice does not close the folder. It is the same as a click on the video and then a click on pause. The page builds it, so the first-use work (esbuild, the engine, the narrator) is done before the first click. The title card shows when its chapter is ready. No sound plays before a click: a browser does not allow it. Each click on the page starts the sound, so a video that starts later, out of a click (a zip that opens), plays with its sound.
+When the list first shows, the page chooses the first video, paused at 0:00. It is the same as a click on the video and then a click on pause. The page builds it, so the first-use work (the engine and the narrator) is done before the first click. The title card shows when its chapter is ready. No sound plays before a click: a browser does not allow it. Each click on the page starts the sound, so a video that starts later, out of a click (a zip that opens), plays with its sound.
 
-A click on a video acts at once: the highlight moves, the sound of the video before it stops, and the stage and the chapters are empty until the new video has chapters. A click on the chosen video plays it. On the Pages build, a click on a real video downloads its zip, and the build starts after the download. The page loads the projects of the files one time for each change of the files (the page opens, a zip opens, a folder opens) and one time for each edit. A click does not load them again.
+A click on a video acts at once: the highlight moves, the sound of the video before it stops, and the stage and the chapters are empty until the new video has chapters. A click on the chosen video plays it. The page loads the projects one time for each change of the files (the page opens, a zip opens) and one time for each edit. A click does not load them again.
 
 While you want playback and the chosen video has played no sound yet, the playback state is `starting` (`data-playback="starting"` on `main`). The play button shows the pause icon, as during playback. If the start takes more than 1 second, the play button fades in and out. The state becomes `playing` at the first sound of the video. A wait after a seek and a late narration have no state of their own.
 
 One click builds and plays the video in the page:
 
 - The page draws each chapter from the narrator's clock, and makes the sound one cue (a heading or a paragraph) at a time, with the engine's narration script. The clock of a cue (`time`: its length and its word times, with no audio) is the clock of its speech, exactly. So the page gets the clock of each cue of a chapter, draws the chapter on it, and shows its picture before any sound. Then it speaks each cue, and plays it at the place that the drawing gives. The page plays the samples that `aula export` writes. Refer to [Narration](./narration.md#reproducibility).
-- The build has one order: the cues from the cue at the position to the end, then from the start to the position. For each cue, it draws its chapter if the chapter has no drawing, then speaks the cue if it has no sound. A chapter is drawn one time, and a cue is spoken one time.
+- The build keeps only the chapter that plays and the next chapter (`[c, c + 1]`). Its order is the cues from the position to the end of `c`, then all cues of `c + 1`, then the earlier cues of `c`. For each cue, it draws its chapter if the chapter has no drawing, then speaks the cue if it has no sound. When playback crosses into `c + 1` (or on a seek), the build drops the drawings outside the new window (the player destroys their Lottie animations and removes their DOM containers), keeps the overlapping chapter, and draws `c + 2`. The build keeps each chapter's length (so the timeline stays stable) and the clock and speech of every narrated cue (so seeking back to an earlier chapter redraws it without narrating it again).
 - The build (the bundle, the engine and the narration) runs in a worker, not on the page's thread. So the picture and the sound do not stop at a new cue or at a change of chapter. No sound starts or stops at full level, so the sound has no clicks. Refer to [The web app](./development.md#the-web-app).
+- A [clip](./chapters.md#clips-between-says) plays over the picture while the position is in its time: the page reads the file as bytes (`FilesLike.bytes`) and plays it in a `video` or an `audio` element that follows the audio clock of the page. A pause holds the video at its frame, a seek shows its frame, and the volume control sets its volume. In the build, the engine reads the header of each file before the chapters run (the build worker asks the page for the bytes of each path that an `embed` asks for). A site, a zip and a folder have the clip files as they are.
+- A [picture](./api.md#images) of `m.Image` is a layer of the chapter's Lottie file, with its file inside as a data URL: lottie-web draws it, with the box of its layer (`imagePreserveAspectRatio: "none"`). A move makes it, and `script` runs no move, so the build reads the files in a pass over the chapter that runs the moves with no clock (`LocalProject.walk`) just before it draws the chapter, and asks the page for the files that the pass wanted.
 - When a move is longer than its `say`, the page puts the narration wait into the audio as silence, as `aula export` does. Under the player, the page shows the timing warnings of the drawn chapters: each move that the narration waits for 1 second or more, and each play that runs 3 times the run time of its animations or more. Refer to [Chapters](./chapters.md#how-long-a-move-takes).
 - It plays the whole video as one timeline. Until a chapter is drawn, its length is the engine's estimate from its text. The picture of a chapter shows as soon as the chapter is drawn, also when the video is paused.
 - Playback starts, and starts again after a seek, when 1 second after the position is ready (or the rest of the video, when less than 1 second is left). The ready part goes to the first cue with no sound, or to the first chapter with no drawing. The silence between two cues of a drawn chapter is ready. After that, playback does not wait: the narrator is much faster than playback (17 times real time).
@@ -71,7 +73,7 @@ course/
 - **Sections.** A section is a subfolder with no `index.ts` that has one subfolder or more with `index.ts`. Its heading is its folder name without the prefix, with a space for each hyphen and a capital first letter (`02-basics` gives "Basics"). The search goes one level deep only, and it skips `node_modules` and the folders whose name starts with `.`.
 - **Numbers.** The number of a video is its place in the whole list. It continues across the sections, and it is not the prefix. Do not write a number in the title: the page adds it.
 
-`@beff/aula-bundle` (`projectModules`) finds the projects in this order. `aula web`, an opened folder or zip, and the Pages build use it. A folder rename shows without a restart, as other edits do.
+`@beff/aula-bundle` (`projectModules`) finds the projects in this order. `aula web`, `aula site`, an opened folder or zip, and a site's page use it. A folder rename shows without a restart, as other edits do.
 
 The page accepts some TypeScript that Node does not run. `aula check` and CI are the authority on what a chapter can contain.
 
@@ -85,44 +87,50 @@ The page has one narrator: [aula-voice](https://github.com/lucasavila00/aula-voi
 
 | Build | Where it runs |
 | --- | --- |
-| `aula web` | WebAssembly, in a worker of the page. The page downloads the weight file (34 MB) from the server, which serves the file of the CLI's model cache ([The model file](#the-model-file)). |
-| The Pages build | WebAssembly, in a worker of the page. The first use downloads the weight file (34 MB) from the site. |
+| `aula web` | WebAssembly, in a worker of the page. The page downloads the weight file (34 MB) from the server (from the first byte of its HTML), which serves the file of the CLI's model cache ([The model file](#the-model-file)). |
+| A site (`aula site`) | WebAssembly, in a worker of the page. The page downloads the weight file (34 MB) from the site, beside its page (from the first byte of its HTML). |
 
 In both builds, aula's engine runs the weight file, and misaki in the engine gives the phonemes.
 
-- The narrator starts to load when the page opens: its worker starts, and its download runs while the page loads and builds the project, not after the click on a video. The page narrates the first video when it opens: refer to [The page](#the-page).
-- The page shows no progress of the build or of the loads: they are fast, so a status line only flashes. The workers write the load times to the browser console: `aula: narrator model loaded in 1.2 s`, `aula: esbuild loaded in 0.3 s`. A real failure still shows the error.
+- The download of the 34 MB weight file starts at the first byte of the HTML, in parallel with the entry script and the engine ([#590](https://github.com/lucasavila00/aula/issues/590)): the build writes an inline classic script into the `<head>` (`voiceScript` of `src/narrator/early.ts`, in the same Vite plugin as the splash) that calls `fetch` for the file, with the browser's normal cache rules, and keeps the request in `window.aulaVoice`. The app reads that same request (`weights` of `src/services.ts`, with the progress that the splash shows) and gives the bytes to the narrator worker in a second message (a transferred buffer), so the file is downloaded once. The narrator worker itself starts right after the build worker finishes its first project and engine load (`loadBuiltProjects`), so its engine download does not compete with the engine on cold load, while still having the model before the first click on play. The page narrates the first video when it opens: refer to [The page](#the-page).
+- While the list of videos is loading, the sidebar shows `Loading videos…`.
+- The loading splash (`packages/aula-app/src/splash/`) covers the page from the first byte until the first picture of the first video shows. The build writes it into `index.html` (a Vite plugin in `vite.ts`: an inline style, an inline classic script and `div#splash`), so it paints before the 3 MB script bundle and needs no file, in `aula web` and on Pages alike. It is a fixed layer over the page, with rows of a fixed height, so nothing moves when it fades out. It has four rows (App, Engine, Videos, Voice) and a line with what the page waits for, and the bar fills with the weights of the loads. The page tells it what loads: the build worker posts a `stage` message (`engine`, then `project`, from the `engineLoaded` callback of `loadBuiltProjects`), the page reads the weight file's download itself (the bytes, in the Voice row, from the start), the narrator worker posts `NarratorProgress` to the page (`start`, `ready`), and the page knows when the list of videos arrives. The model of the splash (`model.ts`) is pure and has tests; `splash.ts` only sets text and attributes. A script that does not load shows `The app did not load` on the splash (the inline script in the head), and the error screen replaces the splash with the page. The workers also write the load times to the browser console: `aula: narrator model loaded in 1.2 s`, `aula: esbuild loaded in 0.3 s` (when opening a zip). A real failure still shows the error.
 
 - The build keeps the clock and the speech of each cue of the chosen video while the page is open, by the words of the cue. After an edit, it narrates only the cues that changed. It starts at the cue that the player is at, then goes to the end, then makes the cues before it. So the part that you watch is ready first. A seek is not necessary: the page gives the position of the player to the build with each edit. When you choose another video, the build drops the clocks and the speech of the old one.
 - The build compares each speech with the clock of its cue. A difference is an error that stops the app, with the text of the cue.
 
-The page starts the narrator worker in `packages/aula-app/src/services.ts` (`narratorWorker` of `src/narrator/start.ts`), and gives the build worker a port to it. The build worker asks for the clock (`time`) and the speech (`speak`) of each cue on that port (`portNarrator` of `src/narrator/port.ts`).
+The page starts the narrator worker in `packages/aula-app/src/services.ts` (`narratorWorker` of `src/narrator/start.ts`), gives it the weight file that the page downloaded, and gives the build worker a port to it. The build worker asks for the clock (`time`) and the speech (`speak`) of each cue on that port (`portNarrator` of `src/narrator/port.ts`).
 
 ## Project zips
 
 A project zip is the file that [`aula bundle`](./cli.md#bundle) makes: the project folder, with `node_modules/<name>/` for each package that it imports, such as its kit. The page bundles the `index.ts` of a zip in the same way as that of a folder. A zip does not change, so the page does not build it again.
 
 - **Drop** a zip on the page of either build, or click **Open a .zip file**. When the zip has one video, the page plays it. A browser starts the sound only after a click on the page, and a drop is not a click: after a drop on a page with no click before it, the video waits for a click on play.
-- **A link** opens a zip in the Pages build: `https://lucasavila00.github.io/aula/?src=<URL of the zip>`. The page downloads the zip, so its host must allow CORS. GitHub Pages and raw GitHub URLs allow it. The page shows the host of the URL, and opens the zip only after you click **Open the video from \<host\>**.
+- **A link** opens a zip in a site: `https://lucasavila00.github.io/aula/?src=<URL of the zip>`. The page downloads the zip, so its host must allow CORS. GitHub Pages and raw GitHub URLs allow it. The page shows the host of the URL, and opens the zip only after you click **Open the video from \<host\>**.
 
 The page keeps the zip in memory and writes no file. A path in the zip that goes out of its root (`..`) is an error.
 
 The code of a zip runs in the page, as the code of a folder does. It has the same rights as the code of the page. Open only a zip that you trust. That is why a link waits for a click.
 
-## The Pages build
+## A site of a playlist folder
 
-The Pages build is published on each push to `main`.
+`aula site <folder> <out>` makes a website of a playlist folder, as plain files, for any static host ([`site`](./cli.md#site)). The public website is one: the Pages workflow runs `aula site projects/` on each push to `main`, so the page lists every project of `projects/`, in the [order of the folder names](#the-order-of-the-videos). A new real video in `projects/` is on the page after the next build, with no other change. The examples of `examples/` are not on the page.
 
-The page lists every real video of this repository: each project of `projects/`, in the [order of the folder names](#the-order-of-the-videos). The build finds them with the same code as the app, makes a project zip of each with `aula bundle` (`packages/aula-web-pages/bundle-videos.ts`), and ships the zips and their list, `videos/index.json`, in `videos/`. The list has the videos in order, each with its section. The zip of a video is `videos/<name>.zip`, with the name without the prefix. A new real video in `projects/` is on the page after the next build, with no other change. The examples of `examples/` are not on the page. A click on a video opens its zip, as any zip. The video stays in its place in the list, highlighted. The page narrates it in the browser, as it narrates any project.
+The output has these files:
 
-**Open a folder** opens a folder of projects or a project folder (an unzipped project zip). Then the page lists the projects of that folder after the real videos, and the numbers continue. A project that is also a real video shows one time. After a reload, open the folder again.
+- `index.html` and `assets/`: the web app (`packages/aula-web-pages`). The command sets the title of `index.html` (`--title`) and, with `--base`, the `<base>` of the page.
+- `bundle.json`: the prebuilt workspace bundle (`WorkspaceBundle` from `@beff/aula-bundle`: `name`, `projects`, bundled ESM `code` with placeholder `@beff/aula` / `@beff/aula-method` imports, source `map`), plus the precomputed `videos` list (names, titles, sections and order) and the list of copied `media` paths. The page reads `bundle.json` once (`siteBundle` of `packages/aula-app/src/site-bundle.ts`), renders the sidebar from `videos` before WASM loads, and links the bundle directly against the app's `@beff/aula` / `@beff/aula-method` chunks without loading `esbuild-wasm`.
+- `media/`: static media files referenced by projects (video/audio clips and images), at their workspace-relative paths. No raw `.ts` source tree or `tree.json` is copied.
+- `aula-voice.avw`: the narrator's weight file, beside the page, because a page cannot fetch a GitHub release (no CORS header).
 
-To open a folder, the browser must have the File System Access API. Use Chrome or Edge.
+There is no zip and no in-browser bundling on cold load. `aula site` bundles the workspace once in Node with the same `bundleWorkspace` helper as `aula web` and computes `videos` from that bundle via `loadBuiltProjects`, so both give the same list for the same folder (`site.test.ts` checks it for `examples/playlist/`). The page opens `bundle.json` at start, renders the sidebar from `videos`, and chooses the first video, paused at 0:00.
+
+A zip, opened with **Open a .zip file**, dropped on the page, or loaded from a `?src=` link, takes the place of the site's list and lazily loads `esbuild-wasm` in the build worker to produce the same `WorkspaceBundle`. After a reload, the site's videos are back.
 
 After a deploy, a page from the browser's cache reloads itself one time, and gets the new build. A tab that was open during the deploy can stop with an error when it loads a file later: reload it.
 
 ## The model file
 
-The server of `aula web` does only file work: the app, the folder's files and folders, their changes, the folder's name and the model file. It does no narration.
+The server of `aula web` does file and bundling work: the app, the prebuilt `GET /bundle.json`, static media under `GET /files/<path>`, file-change notifications (`GET /changes`), and the model file. It does no narration.
 
 `GET /models/aula-voice.avw` gives aula-voice's weight file from the CLI's model cache (`~/.cache/aula/models/aula-voice/`). On the first request, the server downloads the raw model of aula-voice's release v0.1.3, checks the SHA-256 of each file, makes the weight file and checks its SHA-256, as the first narration of the CLI does. The npm package of the CLI has no copy of it.

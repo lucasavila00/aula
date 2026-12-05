@@ -13,12 +13,13 @@ test("a zip's files: their text, the subfolders of a folder, and null for a miss
     }),
     "demo",
   );
+  expect(await files.bundle()).toBeNull();
   expect({
-    entry: await files.read("index.ts"),
-    missing: await files.read("other.ts"),
-    root: await files.list(""),
-    modules: await files.list("node_modules"),
-    none: await files.list("pictures/a"),
+    entry: await files.source?.read("index.ts"),
+    missing: await files.source?.read("other.ts"),
+    root: await files.source?.list(""),
+    modules: await files.source?.list("node_modules"),
+    none: await files.source?.list("pictures/a"),
   }).toMatchInlineSnapshot(`
     {
       "entry": "export default 1;",
@@ -34,6 +35,13 @@ test("a zip's files: their text, the subfolders of a folder, and null for a miss
       ],
     }
   `);
+});
+
+test("a zip's file bytes are the bytes of the file, and null for a missing file", async () => {
+  const clip = Uint8Array.of(0, 255, 7, 128);
+  const files = zipFiles(zipSync({ "clips/a.mp4": clip }), "demo");
+  expect(await files.bytes("clips/a.mp4")).toEqual(clip);
+  expect(await files.bytes("clips/b.mp4")).toBeNull();
 });
 
 test("a path that leaves the root throws", () => {

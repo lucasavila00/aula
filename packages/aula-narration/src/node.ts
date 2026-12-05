@@ -11,7 +11,7 @@
 // and the download.
 
 import { createHash } from "node:crypto";
-import type { existsSync } from "node:fs";
+import type { existsSync, readFileSync, statSync } from "node:fs";
 import type * as fsPromises from "node:fs/promises";
 import path from "node:path";
 
@@ -35,12 +35,15 @@ import { type Speech, type TokenBatch, tokenBatches } from "./tokens.ts";
 import { KOKORO_VOCAB } from "./vocab.ts";
 
 /** The file operations of the tools: a subset of `node:fs/promises`, and `existsSync`, which
- * never throws. @beff/aula-project and the CLI take the same capability. */
+ * never throws, with `statSync` and `readFileSync` (the header of a clip, which a check reads
+ * in one synchronous call). @beff/aula-project and the CLI take the same capability. */
 type FsLike = Pick<
   typeof fsPromises,
   "readFile" | "writeFile" | "rename" | "rm" | "mkdir" | "mkdtemp" | "readdir" | "stat"
 > & {
   existsSync: typeof existsSync;
+  statSync: typeof statSync;
+  readFileSync: typeof readFileSync;
 };
 export type FsCapability = Capability<"fs", FsLike>;
 
@@ -49,6 +52,25 @@ export type Fetch = (url: string, init: { headers: Record<string, string> }) => 
 
 /** The SHA-256 of `bytes`, in hexadecimal. */
 const sha256 = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
+
+/** Writes `bytes` to `destination` atomically through a unique sibling temporary folder, so
+ * concurrent processes never race on one `.part` path. */
+async function writeAtomic(
+  capabilities: Capabilities<FsCapability>,
+  destination: string,
+  bytes: Uint8Array,
+): Promise<void> {
+  const folder = path.dirname(destination);
+  await capabilities.fs.mkdir(folder, { recursive: true });
+  const work = await capabilities.fs.mkdtemp(path.join(folder, `.${path.basename(destination)}.`));
+  try {
+    const staged = path.join(work, path.basename(destination));
+    await capabilities.fs.writeFile(staged, bytes);
+    await capabilities.fs.rename(staged, destination);
+  } finally {
+    await capabilities.fs.rm(work, { recursive: true, force: true });
+  }
+}
 
 /** The bytes of the file at `url`, kept at `destination`: downloaded on first use. A kept file
  * with another SHA-256 than `hash` is downloaded again, and a download with another SHA-256 is an
@@ -74,9 +96,7 @@ async function download(
   if (sha256(bytes) !== hash) {
     fault(`the download of ${url} has the wrong SHA-256`, "run the command again; if it fails again, report it");
   }
-  await capabilities.fs.mkdir(path.dirname(destination), { recursive: true });
-  await capabilities.fs.writeFile(`${destination}.part`, bytes);
-  await capabilities.fs.rename(`${destination}.part`, destination);
+  await writeAtomic(capabilities, destination, bytes);
   return bytes;
 }
 
@@ -125,8 +145,7 @@ export async function aulaVoiceWeightFile(
   if (sha256(avw) !== AULA_VOICE_WEIGHTS.sha256) {
     fault("the weight file made from aula-voice's release has the wrong SHA-256", "report it");
   }
-  await capabilities.fs.writeFile(`${destination}.part`, avw);
-  await capabilities.fs.rename(`${destination}.part`, destination);
+  await writeAtomic(capabilities, destination, avw);
   return avw;
 }
 

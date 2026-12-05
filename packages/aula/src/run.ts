@@ -18,12 +18,16 @@ import { hasPending, takePending } from "./host.ts";
 import type { Diagnostic, Frame, Location, ChapterText, Narration } from "./text.ts";
 import { runUserCode } from "./user-code.ts";
 import { badReadings, lexiconEntries } from "./lexicon.ts";
+import { type MediaInfo, type MediaSource, probeMedia, projectPath } from "./media.ts";
+import { type PlacedPicture, probePicture } from "./picture.ts";
 
 export { importUserModule } from "./user-code.ts";
 export { renderScene } from "./engine.ts";
 export type { Leaf, SceneRun } from "./engine.ts";
 
 export type { StackFrame } from "./engine.ts";
+export { MAX_CLIP_BYTES, MEDIA_FORMATS, probeMedia } from "./media.ts";
+export type { MediaInfo, MediaSource } from "./media.ts";
 
 /** How a host reads stack frames and names their files. */
 export interface Host {
@@ -37,14 +41,17 @@ export interface Host {
    * file. The paragraph checks get it (`CheckedChapter.exists`). The CLI reads the file
    * system; the web app has no files, and gives true. */
   exists(path: string): boolean;
+  /** The file at `path` (from the working directory, as `exists`), or undefined when there is
+   * none: what an `embed` reads in its header (`probeMedia`). A host with no files gives none. */
+  media?(path: string): MediaSource | undefined;
 }
 
 /** Frames per second of the Lottie files: the engine's rate (`engine.fps()`, which
  * `constants.test.ts` checks), as a value here: an import does not load the engine. */
-export const FPS = 15;
+export const FPS = 60;
 
 /** `tts`: the narrator engine (tokens to audio), after `loadEngine()`. */
-export { loadEngine, tts } from "./load.ts";
+export { initG2p, loadEngine, tts } from "./load.ts";
 /** The name of chapter 0, the title card. */
 export const TITLE = "title";
 
@@ -102,10 +109,11 @@ export function definedAt(definition: { readonly call: Error }, host: Host = NOD
   return host.frames(definition.call)[1] ?? { function: "", file: "", line: 0, col: 0 };
 }
 
-/** The location of a syntax error in an imported module: V8 starts the stack with `file:line`. */
+/** The location of a syntax error in an imported module: V8 and Node's TypeScript parser start
+ * the stack with `file:line` (either a `file:` URL or an absolute path). */
 function syntaxLocation(stack: string): { file: string; line: number } | undefined {
   const first = stack.split("\n")[0] ?? "";
-  const m = /^(file:\S+?):(\d+)$/.exec(first);
+  const m = /^((?:file:|\/)\S+?):(\d+)(?::\d+)?$/.exec(first);
   if (m?.[1] === undefined || m[2] === undefined) return undefined;
   return { file: framePath(m[1]), line: Number(m[2]) };
 }
@@ -240,9 +248,52 @@ export interface ReadOptions {
   host?: Host | undefined;
 }
 
+/** The folder of the project, as the host names it (`.` for the working directory): where the
+ * path of an `embed` starts. */
+function projectFolder(project: Pick<ProjectDefinition, "call">, host: Host): string {
+  const file = definedAt(project, host).file;
+  const name = host.name(file) ?? file;
+  const slash = name.lastIndexOf("/");
+  return slash === -1 ? "." : name.slice(0, slash);
+}
+
+/** The file `given` of an `embed` (a path from the project folder): what it is, or why it
+ * cannot play. */
+function clipOf(host: Host, folder: string, given: string): MediaInfo | string {
+  const found = projectPath(given);
+  if ("problem" in found) return `embed: ${JSON.stringify(given)} ${found.problem}`;
+  const source = host.media?.(folder === "." ? found.path : `${folder}/${found.path}`);
+  if (source === undefined) return `embed: no file ${JSON.stringify(given)} in the project folder`;
+  const probed = probeMedia(source);
+  return typeof probed === "string" ? `embed: ${JSON.stringify(given)} ${probed}` : probed;
+}
+
+/** The folder of the chapter file `file`, from the project folder ("" for the project folder). */
+function chapterFolder(project: Pick<ProjectDefinition, "call">, file: string, host: Host): string {
+  const folder = projectFolder(project, host);
+  const name = host.name(file) ?? file;
+  const slash = name.lastIndexOf("/");
+  const dir = slash === -1 ? "." : name.slice(0, slash);
+  if (dir === folder) return "";
+  return dir.startsWith(`${folder}/`) ? dir.slice(folder.length + 1) : "";
+}
+
+/** The file `given` of an `m.Image` (a path from the chapter file, in the folder `from` of the
+ * project): its picture, or why it cannot be drawn. */
+function pictureOf(host: Host, folder: string, from: string, given: string): PlacedPicture | string {
+  const found = projectPath(given, from);
+  if ("problem" in found) return `m.Image: ${JSON.stringify(given)} ${found.problem}`;
+  const source = host.media?.(folder === "." ? found.path : `${folder}/${found.path}`);
+  if (source === undefined) {
+    return `m.Image: no file ${JSON.stringify(given)} in the project folder (the path starts at the chapter file)`;
+  }
+  const probed = probePicture(source);
+  return typeof probed === "string" ? `m.Image: ${JSON.stringify(given)} ${probed}` : { ...probed, path: found.path };
+}
+
 /** The slot of chapter `index` (from 1) of `project`. */
 function slotOf(
-  project: Pick<ProjectDefinition, "chapters" | "lexicon">,
+  project: Pick<ProjectDefinition, "chapters" | "lexicon" | "call">,
   chapter: ChapterDefinition,
   index: number,
   host: Host,
@@ -255,13 +306,15 @@ function slotOf(
     file: host.name(source) ?? source,
     frames: (e) => host.frames(e),
     lexicon: lexiconEntries(project.lexicon),
+    clip: (given) => clipOf(host, projectFolder(project, host), given),
+    picture: (given) => pictureOf(host, projectFolder(project, host), chapterFolder(project, source, host), given),
   };
 }
 
 /** Reads chapter `index` (from 1) of `project`: its text and its text problems, with no move
  * run. The paragraph checks run only when the chapter is checked (`checkChapter`). */
 export function readChapter(
-  project: Pick<ProjectDefinition, "title" | "chapters" | "lexicon">,
+  project: Pick<ProjectDefinition, "title" | "chapters" | "lexicon" | "call">,
   index: number,
   options: ReadOptions = {},
 ): ChapterResult<ChapterText> {
@@ -278,7 +331,7 @@ export function readChapter(
  * engine's checks of the picture after each animation, the kit findings and the paragraph
  * checks. With sync by construction, no check depends on the length of a `say`. */
 export function checkChapter(
-  project: Pick<ProjectDefinition, "title" | "chapters" | "lexicon" | "theme" | "card">,
+  project: Pick<ProjectDefinition, "title" | "chapters" | "lexicon" | "theme" | "card" | "call">,
   index: number,
   options: ReadOptions = {},
 ): ChapterResult<{ diagnostics: Diagnostic[] }> {
@@ -337,13 +390,16 @@ export interface RenderOptions extends ReadOptions {
   /** Draw no frames: only the clock (the waits and the narration on the clock of the
    * picture). */
   lint?: boolean | undefined;
+  /** Leave out the linear keyframes of the Lottie that a player interpolates to within a small
+   * error (default `true`). Only the test of that rule turns it off. */
+  prune?: boolean | undefined;
 }
 
 /** Draws chapter `index` (0 is the title card) of `project` on its narration: its Lottie, its
  * length in frames, the waits of the narration and the warnings at the moves that the
  * narration waits for. */
 export function renderChapter(
-  project: Pick<ProjectDefinition, "title" | "chapters" | "lexicon" | "theme" | "card">,
+  project: Pick<ProjectDefinition, "title" | "chapters" | "lexicon" | "theme" | "card" | "call">,
   index: number,
   options: RenderOptions,
 ): ChapterResult<ChapterRun> {
@@ -352,6 +408,7 @@ export function renderChapter(
     narration: options.narration,
     name: chapterNames(project)[index] ?? "",
     lint: options.lint ?? false,
+    prune: options.prune ?? true,
     count: project.chapters.length + 1,
   };
   const card = project.card ?? defaultCard;

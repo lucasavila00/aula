@@ -15,7 +15,9 @@
 //! differently (`$`, `\S`, `\w`). A token's norm is the special case's norm, or the
 //! `lexeme_norm` table's, or `BASE_NORMS`', or Python's `str.lower()`.
 
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
+use std::sync::OnceLock;
 
 use fancy_regex::Regex;
 use serde_json::Value;
@@ -47,12 +49,108 @@ impl Piece {
     }
 }
 
-/// spaCy's English tokenizer.
-pub struct Tokenizer {
-    prefix: Regex,
-    suffix: Regex,
-    infix: Regex,
-    url: Regex,
+#[inline]
+fn u32_le(b: &[u8], i: usize) -> usize {
+    let p = i * 4;
+    u32::from_le_bytes([b[p], b[p + 1], b[p + 2], b[p + 3]]) as usize
+}
+
+#[inline]
+fn u64_le(b: &[u8], i: usize) -> u64 {
+    let p = i * 8;
+    u64::from_le_bytes([b[p], b[p + 1], b[p + 2], b[p + 3], b[p + 4], b[p + 5], b[p + 6], b[p + 7]])
+}
+
+struct BinTable<'a> {
+    n: usize,
+    offs: &'a [u8],
+    buf: &'a [u8],
+}
+
+impl<'a> BinTable<'a> {
+    fn parse(b: &'a [u8], pos: &mut usize) -> Result<Self, String> {
+        let n = u32_le(&b[*pos..], 0);
+        *pos += 4;
+        let offs_len = (n + 1) * 4;
+        let offs = &b[*pos..*pos + offs_len];
+        *pos += offs_len;
+        let buf_len = u32_le(&b[*pos..], 0);
+        *pos += 4;
+        let buf = &b[*pos..*pos + buf_len];
+        *pos += buf_len;
+        Ok(Self { n, offs, buf })
+    }
+
+    fn find_record(&self, key: &str) -> Option<&'a [u8]> {
+        let kb = key.as_bytes();
+        let (mut lo, mut hi) = (0usize, self.n);
+        while lo < hi {
+            let mid = (lo + hi) >> 1;
+            let start = u32_le(self.offs, mid);
+            let klen = self.buf[start] as usize;
+            let k = &self.buf[start + 1..start + 1 + klen];
+            match k.cmp(kb) {
+                std::cmp::Ordering::Less => lo = mid + 1,
+                std::cmp::Ordering::Greater => hi = mid,
+                std::cmp::Ordering::Equal => {
+                    let end = u32_le(self.offs, mid + 1);
+                    return Some(&self.buf[start + 1 + klen..end]);
+                }
+            }
+        }
+        None
+    }
+}
+
+struct BinNorms<'a> {
+    n: usize,
+    hashes: &'a [u8],
+    offs: &'a [u8],
+    arena: &'a [u8],
+}
+
+impl<'a> BinNorms<'a> {
+    fn parse(b: &'a [u8], pos: &mut usize) -> Result<Self, String> {
+        let n = u32_le(&b[*pos..], 0);
+        *pos += 4;
+        let hashes = &b[*pos..*pos + n * 8];
+        *pos += n * 8;
+        let offs = &b[*pos..*pos + (n + 1) * 4];
+        *pos += (n + 1) * 4;
+        let arena_len = u32_le(&b[*pos..], 0);
+        *pos += 4;
+        let arena = &b[*pos..*pos + arena_len];
+        *pos += arena_len;
+        Ok(Self { n, hashes, offs, arena })
+    }
+
+    fn get(&self, h: u64) -> Option<&'a str> {
+        let (mut lo, mut hi) = (0usize, self.n);
+        while lo < hi {
+            let mid = (lo + hi) >> 1;
+            let cur = u64_le(self.hashes, mid);
+            match cur.cmp(&h) {
+                std::cmp::Ordering::Less => lo = mid + 1,
+                std::cmp::Ordering::Greater => hi = mid,
+                std::cmp::Ordering::Equal => {
+                    let s = u32_le(self.offs, mid);
+                    let e = u32_le(self.offs, mid + 1);
+                    return std::str::from_utf8(&self.arena[s..e]).ok();
+                }
+            }
+        }
+        None
+    }
+}
+
+struct BinTables<'a> {
+    norms: BinNorms<'a>,
+    base_norms: BinTable<'a>,
+    rules: BinTable<'a>,
+    patterns: BinTable<'a>,
+}
+
+struct OwnedTables {
     /// Special cases: each token's text and norm.
     rules: HashMap<String, Vec<(String, Option<String>)>>,
     /// The special cases that the second pass looks for, as token texts (without special cases),
@@ -62,6 +160,55 @@ pub struct Tokenizer {
     norms: HashMap<u64, String>,
     /// `BASE_NORMS`: text -> norm, read after `norms`.
     base_norms: HashMap<String, String>,
+}
+
+/// One of the four patterns, compiled on its first use.
+///
+/// Compiling the patterns at construction is the last large startup cost: the converted
+/// patterns are tens of kilobytes because Python's `\S` and `\w` are expanded to explicit
+/// classes over Unicode, and compiling them costs milliseconds. The tokenizer is usually
+/// constructed before it tokenizes (a wasm worker statics `G2p` before any caption runs), so
+/// the compile moves to the first token instead of the construction. The pattern text is
+/// already valid (it comes from `build.rs` or `tools/export_spacy.py`), so a compile failure
+/// is unreachable data corruption.
+struct LazyPattern {
+    name: &'static str,
+    src: Cow<'static, str>,
+    compiled: OnceLock<Regex>,
+}
+
+impl LazyPattern {
+    fn new(name: &'static str, src: Cow<'static, str>) -> LazyPattern {
+        LazyPattern { name, src, compiled: OnceLock::new() }
+    }
+
+    fn get(&self) -> &Regex {
+        self.compiled.get_or_init(|| {
+            Regex::new(&self.src).unwrap_or_else(|e| panic!("spaCy pattern `{}`: {e}", self.name))
+        })
+    }
+
+    fn find(&self, text: &str) -> Option<(usize, usize)> {
+        self.get().find(text).ok().flatten().map(|m| (m.start(), m.end()))
+    }
+
+    fn find_iter(&self, text: &str) -> Vec<(usize, usize)> {
+        self.get().find_iter(text).filter_map(Result::ok).map(|m| (m.start(), m.end())).collect()
+    }
+}
+
+enum TokTables {
+    Owned(OwnedTables),
+    Static(BinTables<'static>),
+}
+
+/// spaCy's English tokenizer.
+pub struct Tokenizer {
+    prefix: LazyPattern,
+    suffix: LazyPattern,
+    infix: LazyPattern,
+    url: LazyPattern,
+    tables: TokTables,
 }
 
 /// spaCy's string hash: MurmurHash64A of the UTF-8 bytes, seed 1.
@@ -120,6 +267,30 @@ fn class_of(keep: impl Fn(char) -> bool, limit: u32, negate: bool) -> String {
     }
     out.push(']');
     out
+}
+
+/// Python's `\S` class: everything outside `pyunicode`'s whitespace, up to `0xFFFF`.
+/// Built once: scanning every code point costs milliseconds a construction.
+fn not_space_class() -> &'static str {
+    static NOT_SPACE: OnceLock<String> = OnceLock::new();
+    NOT_SPACE.get_or_init(|| class_of(pyunicode::char_is_space, 0xFFFF, true))
+}
+
+/// Python's `\w` class: `_`, letters, digits and numerics, up to `0x10FFFF`. Built once.
+fn word_class() -> &'static str {
+    static WORD: OnceLock<String> = OnceLock::new();
+    WORD.get_or_init(|| {
+        class_of(
+            |c| {
+                c == '_'
+                    || pyunicode::char_is_alpha(c)
+                    || pyunicode::char_is_digit(c)
+                    || c.is_numeric()
+            },
+            0x10_FFFF,
+            false,
+        )
+    })
 }
 
 /// A Python `re` pattern (flag UNICODE only) in fancy-regex's syntax. Python's `$` (no MULTILINE)
@@ -181,20 +352,13 @@ impl Tokenizer {
     /// The tokenizer of `data/spacy_en.json` (see `tools/export_spacy.py`).
     pub fn from_json(data: &str) -> Result<Tokenizer, String> {
         let data: Value = serde_json::from_str(data).map_err(|e| format!("spaCy data: {e}"))?;
-        let not_space = class_of(pyunicode::char_is_space, 0xFFFF, true);
-        let word = class_of(
-            |c| {
-                c == '_'
-                    || pyunicode::char_is_alpha(c)
-                    || pyunicode::char_is_digit(c)
-                    || c.is_numeric()
-            },
-            0x10_FFFF,
-            false,
-        );
-        let compile = |name: &str| -> Result<Regex, String> {
-            let pattern = convert(text_field(&data, name)?, &not_space, &word);
-            Regex::new(&pattern).map_err(|e| format!("spaCy data: pattern `{name}`: {e}"))
+        let not_space = not_space_class();
+        let word = word_class();
+        let compile = |name: &'static str| -> Result<LazyPattern, String> {
+            Ok(LazyPattern::new(
+                name,
+                Cow::Owned(convert(text_field(&data, name)?, not_space, word)),
+            ))
         };
         let (prefix, suffix, infix, url) =
             (compile("prefix")?, compile("suffix")?, compile("infix")?, compile("url")?);
@@ -242,17 +406,22 @@ impl Tokenizer {
             suffix,
             infix,
             url,
-            rules,
-            patterns: HashMap::new(),
-            norms,
-            base_norms,
+            tables: TokTables::Owned(OwnedTables {
+                rules,
+                patterns: HashMap::new(),
+                norms,
+                base_norms,
+            }),
         };
         // `add_special_case`: the second pass looks for the special cases that the first pass
         // can split, as the first pass without special cases splits them.
         let mut patterns: HashMap<String, Vec<Vec<String>>> = HashMap::new();
-        let mut texts: Vec<&String> = tokenizer.rules.keys().collect();
+        let mut texts: Vec<String> = match &tokenizer.tables {
+            TokTables::Owned(t) => t.rules.keys().cloned().collect(),
+            TokTables::Static(_) => unreachable!(),
+        };
         texts.sort();
-        for text in texts {
+        for text in &texts {
             if !faster_heuristics
                 || tokenizer.find_prefix(text) != 0
                 || tokenizer.find_suffix(text) != 0
@@ -267,8 +436,38 @@ impl Tokenizer {
                 patterns.entry(pattern[0].clone()).or_default().push(pattern);
             }
         }
-        tokenizer.patterns = patterns;
+        if let TokTables::Owned(t) = &mut tokenizer.tables {
+            t.patterns = patterns;
+        }
         Ok(tokenizer)
+    }
+
+    /// The tokenizer from a prebuilt binary table (`build.rs`).
+    pub fn from_bin(b: &'static [u8]) -> Result<Tokenizer, String> {
+        let mut pos = 0usize;
+        let mut take_str = || -> Result<&'static str, String> {
+            let len = u32_le(&b[pos..], 0);
+            pos += 4;
+            let s =
+                std::str::from_utf8(&b[pos..pos + len]).map_err(|e| format!("spacy bin: {e}"))?;
+            pos += len;
+            Ok(s)
+        };
+        let prefix = LazyPattern::new("prefix", Cow::Borrowed(take_str()?));
+        let suffix = LazyPattern::new("suffix", Cow::Borrowed(take_str()?));
+        let infix = LazyPattern::new("infix", Cow::Borrowed(take_str()?));
+        let url = LazyPattern::new("url", Cow::Borrowed(take_str()?));
+        let norms = BinNorms::parse(b, &mut pos)?;
+        let base_norms = BinTable::parse(b, &mut pos)?;
+        let rules = BinTable::parse(b, &mut pos)?;
+        let patterns = BinTable::parse(b, &mut pos)?;
+        Ok(Tokenizer {
+            prefix,
+            suffix,
+            infix,
+            url,
+            tables: TokTables::Static(BinTables { norms, base_norms, rules, patterns }),
+        })
     }
 
     /// The tokens of `text`, as `nlp.tokenizer(text)` makes them.
@@ -285,46 +484,86 @@ impl Tokenizer {
 
     /// The norm of a lexeme: the `lexeme_norm` table, else `BASE_NORMS`, else `str.lower()`.
     fn norm(&self, text: &str) -> String {
-        if let Some(norm) = self.norms.get(&hash_string(text)) {
-            return norm.clone();
-        }
-        match self.base_norms.get(text) {
-            Some(norm) => norm.clone(),
-            None => pyunicode::lower(text),
+        let h = hash_string(text);
+        match &self.tables {
+            TokTables::Owned(t) => {
+                if let Some(norm) = t.norms.get(&h) {
+                    return norm.clone();
+                }
+                match t.base_norms.get(text) {
+                    Some(norm) => norm.clone(),
+                    None => pyunicode::lower(text),
+                }
+            }
+            TokTables::Static(t) => {
+                if let Some(norm) = t.norms.get(h) {
+                    return norm.to_string();
+                }
+                match t.base_norms.find_record(text).and_then(|r| std::str::from_utf8(r).ok()) {
+                    Some(norm) => norm.to_string(),
+                    None => pyunicode::lower(text),
+                }
+            }
         }
     }
 
     fn find_prefix(&self, text: &str) -> usize {
-        match self.prefix.find(text) {
-            Ok(Some(m)) => m.end() - m.start(),
-            _ => 0,
-        }
+        self.prefix.find(text).map_or(0, |(start, end)| end - start)
     }
 
     fn find_suffix(&self, text: &str) -> usize {
-        match self.suffix.find(text) {
-            Ok(Some(m)) => m.end() - m.start(),
-            _ => 0,
-        }
+        self.suffix.find(text).map_or(0, |(start, end)| end - start)
     }
 
     fn find_infix(&self, text: &str) -> Vec<(usize, usize)> {
-        self.infix.find_iter(text).filter_map(Result::ok).map(|m| (m.start(), m.end())).collect()
+        self.infix.find_iter(text)
     }
 
     fn url_match(&self, text: &str) -> bool {
         // `re.match`: the pattern starts with `^`.
-        matches!(self.url.find(text), Ok(Some(m)) if m.start() == 0)
+        self.url.find(text).is_some_and(|(start, _)| start == 0)
+    }
+
+    fn has_rule(&self, text: &str) -> bool {
+        match &self.tables {
+            TokTables::Owned(t) => t.rules.contains_key(text),
+            TokTables::Static(t) => t.rules.find_record(text).is_some(),
+        }
     }
 
     fn push_rule(&self, text: &str, out: &mut Vec<Piece>) -> bool {
-        let Some(tokens) = self.rules.get(text) else { return false };
-        out.extend(tokens.iter().map(|(orth, norm)| Piece {
-            text: orth.clone(),
-            spacy: false,
-            norm: norm.clone(),
-        }));
-        true
+        match &self.tables {
+            TokTables::Owned(t) => {
+                let Some(tokens) = t.rules.get(text) else { return false };
+                out.extend(tokens.iter().map(|(orth, norm)| Piece {
+                    text: orth.clone(),
+                    spacy: false,
+                    norm: norm.clone(),
+                }));
+                true
+            }
+            TokTables::Static(t) => {
+                let Some(rec) = t.rules.find_record(text) else { return false };
+                let ntoks = rec[0] as usize;
+                let mut p = 1;
+                for _ in 0..ntoks {
+                    let olen = rec[p] as usize;
+                    let orth = std::str::from_utf8(&rec[p + 1..p + 1 + olen]).unwrap().to_string();
+                    p += 1 + olen;
+                    let nlen = rec[p] as usize;
+                    p += 1;
+                    let norm = if nlen == 0 {
+                        None
+                    } else {
+                        let s = std::str::from_utf8(&rec[p..p + nlen - 1]).unwrap().to_string();
+                        p += nlen - 1;
+                        Some(s)
+                    };
+                    out.push(Piece { text: orth, spacy: false, norm });
+                }
+                true
+            }
+        }
     }
 
     /// `_tokenize_affixes`: the text split at whitespace, each piece split by `tokenize_span`.
@@ -368,7 +607,7 @@ impl Tokenizer {
         let mut string = span;
         let mut last_size = usize::MAX;
         while !string.is_empty() && string.len() != last_size {
-            if special && self.rules.contains_key(string) {
+            if special && self.has_rule(string) {
                 break;
             }
             last_size = string.len();
@@ -376,7 +615,7 @@ impl Tokenizer {
             let mut minus_pre = string;
             if pre_len != 0 {
                 minus_pre = &string[pre_len..];
-                if !minus_pre.is_empty() && special && self.rules.contains_key(minus_pre) {
+                if !minus_pre.is_empty() && special && self.has_rule(minus_pre) {
                     prefixes.push(&string[..pre_len]);
                     string = minus_pre;
                     break;
@@ -386,7 +625,7 @@ impl Tokenizer {
             let mut minus_suf = string;
             if suf_len != 0 {
                 minus_suf = &string[..string.len() - suf_len];
-                if !minus_suf.is_empty() && special && self.rules.contains_key(minus_suf) {
+                if !minus_suf.is_empty() && special && self.has_rule(minus_suf) {
                     suffixes.push(&string[string.len() - suf_len..]);
                     string = minus_suf;
                     break;
@@ -438,13 +677,42 @@ impl Tokenizer {
         // PhraseMatcher: every (start, end) whose texts equal a pattern.
         let mut matches: Vec<(usize, usize)> = Vec::new();
         for start in 0..pieces.len() {
-            let Some(candidates) = self.patterns.get(&pieces[start].text) else { continue };
-            for pattern in candidates {
-                let end = start + pattern.len();
-                if end <= pieces.len()
-                    && pattern.iter().zip(&pieces[start..end]).all(|(p, piece)| *p == piece.text)
-                {
-                    matches.push((start, end));
+            match &self.tables {
+                TokTables::Owned(t) => {
+                    let Some(candidates) = t.patterns.get(&pieces[start].text) else { continue };
+                    for pattern in candidates {
+                        let end = start + pattern.len();
+                        if end <= pieces.len()
+                            && pattern
+                                .iter()
+                                .zip(&pieces[start..end])
+                                .all(|(p, piece)| *p == piece.text)
+                        {
+                            matches.push((start, end));
+                        }
+                    }
+                }
+                TokTables::Static(t) => {
+                    let Some(rec) = t.patterns.find_record(&pieces[start].text) else { continue };
+                    let npats = rec[0] as usize;
+                    let mut p = 1;
+                    for _ in 0..npats {
+                        let plen = rec[p] as usize;
+                        p += 1;
+                        let end = start + plen;
+                        let mut matched = end <= pieces.len();
+                        for idx in 0..plen {
+                            let tlen = rec[p] as usize;
+                            let tok = &rec[p + 1..p + 1 + tlen];
+                            p += 1 + tlen;
+                            if matched && tok != pieces[start + idx].text.as_bytes() {
+                                matched = false;
+                            }
+                        }
+                        if matched {
+                            matches.push((start, end));
+                        }
+                    }
                 }
             }
         }
@@ -483,18 +751,15 @@ impl Tokenizer {
                     text.push(' ');
                 }
             }
-            match self.rules.get(&text) {
-                None => out.extend(pieces[i..end].iter().cloned()),
-                Some(tokens) => {
-                    let spacy = pieces[end - 1].spacy;
-                    out.extend(tokens.iter().map(|(orth, norm)| Piece {
-                        text: orth.clone(),
-                        spacy: false,
-                        norm: norm.clone(),
-                    }));
-                    if let Some(last) = out.last_mut() {
-                        last.spacy = spacy;
-                    }
+            if !self.has_rule(&text) {
+                out.extend(pieces[i..end].iter().cloned());
+            } else {
+                let before = out.len();
+                self.push_rule(&text, &mut out);
+                let _ = before;
+                let spacy = pieces[end - 1].spacy;
+                if let Some(last) = out.last_mut() {
+                    last.spacy = spacy;
                 }
             }
             i = end;

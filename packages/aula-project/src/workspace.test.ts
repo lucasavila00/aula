@@ -1,6 +1,9 @@
 import { describe, expect, test } from "vitest";
 
-import { loadProjects, workspaceHost, type WorkspaceFiles } from "./workspace.ts";
+import { defineProject } from "@beff/aula";
+import { PROVIDED_IMPORTS, type WorkspaceBundle } from "@beff/aula-bundle";
+
+import { loadBuiltProjects, loadProjects, workspaceHost, type WorkspaceFiles } from "./workspace.ts";
 
 /** A workspace in memory: an `index.ts` in each folder of `projects`. */
 const workspace = (projects: string[]): WorkspaceFiles => {
@@ -21,6 +24,9 @@ const unreached = (): never => {
   throw new Error("the load went past the list of the projects");
 };
 
+/** A bundler's build that never answers. */
+const unanswered = (): Promise<never> => new Promise(() => undefined);
+
 describe("loadProjects", () => {
   test("two projects with one name, after the order prefix, are a diagnostic that names both folders", async () => {
     const files = workspace(["01-rows", "02-basics/03-rows"]);
@@ -35,5 +41,59 @@ describe("loadProjects", () => {
       _tag: "Left",
       left: [{ severity: "error", message: "two projects have the name rows: 01-rows and 02-basics/03-rows" }],
     });
+  });
+
+  test("it tells when the engine is loaded, while the bundle is still in progress", async () => {
+    const loaded = Promise.withResolvers<void>();
+    // A bundler that never answers: the load stays at the bundle, after the engine's load.
+    void loadProjects(
+      workspace(["01-rows"]),
+      workspaceHost(() => []),
+      { load: unreached },
+      { build: unanswered },
+      {},
+      () => {
+        loaded.resolve();
+      },
+    );
+    await expect(loaded.promise).resolves.toBeUndefined();
+  });
+});
+
+describe("loadBuiltProjects", () => {
+  test("loads a prebuilt WorkspaceBundle without invoking any bundler and links player imports", async () => {
+    const bundle: WorkspaceBundle = {
+      name: "course",
+      projects: [{ name: "intro", module: "01-intro/index.ts", section: "Basics" }],
+      code: `import { defineProject } from ${JSON.stringify(PROVIDED_IMPORTS["@beff/aula"])};\nexport default [defineProject({ title: "Intro", chapters: [] })];\n`,
+      map: '{"version":3,"sources":[],"mappings":""}',
+    };
+    const seen: string[] = [];
+    let engineCalled = false;
+    const loaded = await loadBuiltProjects(
+      bundle,
+      workspaceHost(() => []),
+      {
+        load: ({ code }) => {
+          seen.push(code);
+          return Promise.resolve({
+            url: "blob:test",
+            exports: { default: [defineProject({ title: "Intro", chapters: [] })] },
+          });
+        },
+      },
+      { "@beff/aula": "https://site.test/assets/abc/aula.js" },
+      () => {
+        engineCalled = true;
+      },
+    );
+    expect(engineCalled).toBe(true);
+    expect(seen[0]).toContain(`from "https://site.test/assets/abc/aula.js"`);
+    expect(seen[0]).not.toContain("aula-provide:");
+    expect(loaded._tag).toBe("Right");
+    if (loaded._tag !== "Right") return;
+    expect(loaded.right.map((p) => ({ name: p.name, section: p.section, title: p.title }))).toEqual([
+      { name: "intro", section: "Basics", title: "Intro" },
+    ]);
   });
 });

@@ -30,7 +30,7 @@
 // narrator worker of the web app in the browser).
 
 import type { PhonemeTime, WordTime } from "./align.ts";
-import { batchesOf, pauseAfter, type Phonemize, type Speech, timesOfWords, tokenize } from "./tokens.ts";
+import { batchesOf, isSound, pauseAfter, type Phonemize, type Speech, timesOfWords, tokenize } from "./tokens.ts";
 import { KOKORO_VOCAB } from "./vocab.ts";
 
 /** The clock of one cue with no audio: the length of its speech, in samples at `sampleRate`,
@@ -142,12 +142,22 @@ async function layout(parts: AulaVoiceParts, words: readonly string[], audio: bo
   const text = words.join(" ");
   const batches = await batchesOf(parts.phonemize, text, MAX_TOKENS);
   if (!batches.length) throw new Error(`Nothing to say: ${JSON.stringify(text)} has no phonemes`);
+  const tokenized = batches.map((batch) => {
+    const { ids, known } = tokenize(KOKORO_VOCAB, batch);
+    if (!ids.length) {
+      throw new Error(
+        `No phonemes of ${JSON.stringify(text)} (${JSON.stringify(batch)}) are in the model's token table`,
+      );
+    }
+    return { batch, ids, known };
+  });
+  if (!tokenized.some(({ known }) => known.some(isSound))) {
+    throw new Error(`Nothing to say: ${JSON.stringify(text)} has no spoken sounds`);
+  }
   const pieces: Piece[] = [];
   const timings: PhonemeTime[] = [];
   let offset = 0;
-  for (const [index, batch] of batches.entries()) {
-    const { ids, known } = tokenize(KOKORO_VOCAB, batch);
-    if (!ids.length) throw new Error(`No phonemes of ${JSON.stringify(batch)} are in the model's token table`);
+  for (const [index, { batch, ids, known }] of tokenized.entries()) {
     const padded = [0, ...ids, 0];
     const spoken = audio
       ? parts.model.speak(padded, VOICE)

@@ -59,6 +59,20 @@ pub(crate) fn text(content: String, o: TextSettings) -> Result<Handle, Diagnosti
     Ok(wrap(aula_core::text::text_styled(&content, size, c, &style)))
 }
 
+/// A picture of a file of the project (`m.Image`).
+pub(crate) fn image(
+    path: String,
+    mime: String,
+    width: u32,
+    height: u32,
+    bytes: Vec<u8>,
+) -> Result<Handle, Diagnostic> {
+    if width == 0 || height == 0 {
+        return Err(err(format!("Image: {path:?} has no size"), None));
+    }
+    Ok(wrap(aula_core::shapes::image(aula_core::ImageFile { path, mime, width, height, bytes })))
+}
+
 /// Highlighted source code (`m.Code`). A language with no grammar is an error; no language is
 /// plain text.
 pub(crate) fn code(code: String, o: CodeSettings) -> Result<Handle, Diagnostic> {

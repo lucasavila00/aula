@@ -20,7 +20,7 @@
 // skips when the files are missing.
 
 import { createHash } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -94,7 +94,7 @@ function medianFrameSnr(ours: Float32Array, reference: Float32Array): number {
   return snrs.length % 2 === 1 ? (snrs[mid] ?? 0) : ((snrs[mid - 1] ?? 0) + (snrs[mid] ?? 0)) / 2;
 }
 const folder = aulaVoiceFolder(MODELS);
-const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync } });
+const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
 const present = existsSync(path.join(folder, AULA_VOICE_WEIGHTS.path)) && existsSync(path.join(folder, ONNX.path));
 
 const hex = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
@@ -125,9 +125,33 @@ test.skipIf(!present && process.env["CI"] === undefined)(
   async () => {
     const avw = await aulaVoiceWeightFile(capabilities, { fetch, models: MODELS, downloading: () => undefined });
     // The conversion is deterministic: the same bytes again, from the kept raw files.
-    const again = studentWeightFile(await raw(AULA_VOICE_FILES.model), await raw(AULA_VOICE_FILES.config));
+    const rawModel = await raw(AULA_VOICE_FILES.model);
+    const rawConfig = await raw(AULA_VOICE_FILES.config);
+    const again = studentWeightFile(rawModel, rawConfig);
     expect(hex(again)).toBe(AULA_VOICE_WEIGHTS.sha256);
     expect(hex(avw)).toBe(AULA_VOICE_WEIGHTS.sha256);
+
+    // Concurrent calls on a cold cache folder never race on temporary `.part` files.
+    const cold = await fs.mkdtemp(path.join(os.tmpdir(), "aula-voice-cold-"));
+    try {
+      const localFetch = (url: string): Promise<Response> => {
+        const body = url.endsWith(AULA_VOICE_FILES.model.path) ? rawModel : rawConfig;
+        return Promise.resolve(
+          new Response(new Uint8Array(body), {
+            status: 200,
+            headers: { "Content-Length": String(body.byteLength) },
+          }),
+        );
+      };
+      const concurrent = await Promise.all(
+        Array.from({ length: 6 }, () =>
+          aulaVoiceWeightFile(capabilities, { fetch: localFetch, models: cold, downloading: () => undefined }),
+        ),
+      );
+      for (const built of concurrent) expect(hex(built)).toBe(AULA_VOICE_WEIGHTS.sha256);
+    } finally {
+      await fs.rm(cold, { recursive: true, force: true });
+    }
 
     const phonemize = britishPhonemizer(new Set(KOKORO_VOCAB.keys()));
     const calls: number[][] = [];

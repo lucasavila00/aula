@@ -9,11 +9,11 @@ import { pathToFileURL } from "node:url";
 import type { Capabilities } from "@beff/diy";
 
 import { isProjectDefinition, type ProjectDefinition } from "@beff/aula";
-import { definedAt, type Host, loadEngine, v8Frames } from "@beff/aula/run";
+import { definedAt, type Host, importUserModule, initG2p, loadEngine, v8Frames } from "@beff/aula/run";
 import type { Diagnostic } from "@beff/aula/text";
 import { projectName } from "@beff/aula-bundle";
 import type { FsCapability } from "@beff/aula-narration/node";
-import { Problems, error, wrongArgument } from "./diagnostics.ts";
+import { diagnosticsOf, error, Problems, wrongArgument } from "./diagnostics.ts";
 
 /** The file operations of the tools (@beff/aula-narration defines them, so the core packages and
  * the CLI take the same capability). */
@@ -33,7 +33,7 @@ const GLUE = [
 
 /** The host of Node, with `root` (the working directory): it names the absolute paths of the
  * user's own files from `root` (installed packages are not the user's), and reads the file
- * system for `exists`. The files `glue` (absolute paths) are also glue: the caller's own files. */
+ * system for `exists` and `media`. The files `glue` (absolute paths) are also glue: the caller's own files. */
 export function host(capabilities: Capabilities<FsCapability>, root: string, glue: readonly string[] = []): Host {
   const all = [...GLUE, ...glue];
   return {
@@ -43,6 +43,13 @@ export function host(capabilities: Capabilities<FsCapability>, root: string, glu
         ? path.relative(root, file)
         : undefined,
     exists: (file) => capabilities.fs.existsSync(path.resolve(root, file)),
+    media: (file) => {
+      const full = path.resolve(root, file);
+      const stat = capabilities.fs.statSync(full, { throwIfNoEntry: false });
+      if (stat === undefined || !stat.isFile()) return undefined;
+      let bytes: Uint8Array | undefined;
+      return { size: stat.size, read: () => (bytes ??= capabilities.fs.readFileSync(full)) };
+    },
   };
 }
 
@@ -50,15 +57,92 @@ function propertyOf(e: unknown, key: string): unknown {
   return typeof e === "object" && e !== null ? Reflect.get(e, key) : undefined;
 }
 
+function slugOf(text: string): string {
+  return text
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
+/** The chapter files that `projectFile` (`index.ts`) lists in `chapters: [ … ]`, with each
+ * chapter's `NN-<slug>` name from its `heading` (or its file name when its heading cannot be read). */
+function listedChapters(
+  capabilities: Capabilities<FsCapability>,
+  folder: string,
+  projectFile: string,
+): { number: number; file: string; name: string }[] {
+  const source = capabilities.fs.readFileSync(projectFile, "utf8");
+  const imports = new Map<string, string>();
+  for (const match of source.matchAll(/^\s*import\s+([A-Za-z_$][\w$]*)\s+from\s+["'](\.[^"']+)["']/gm)) {
+    if (match[1] !== undefined && match[2] !== undefined) {
+      imports.set(match[1], path.resolve(folder, match[2]));
+    }
+  }
+  const list = /chapters\s*:\s*\[([^\]]*)\]/s.exec(source)?.[1];
+  if (list === undefined) return [];
+  const ids = list
+    .replace(/\/\/.*$/gm, "")
+    .split(",")
+    .map((part) => part.trim())
+    .filter((part) => /^[A-Za-z_$][\w$]*$/.test(part));
+  return ids.flatMap((id, index) => {
+    const chapterFile = imports.get(id);
+    if (chapterFile === undefined) return [];
+    const number = index + 1;
+    const body = capabilities.fs.existsSync(chapterFile) ? capabilities.fs.readFileSync(chapterFile, "utf8") : "";
+    const heading = /heading\s*:\s*(?:say\s*`([^`$]+)`|"([^"]+)"|'([^']+)')/.exec(body);
+    const raw = heading?.[1] ?? heading?.[2] ?? heading?.[3] ?? path.basename(chapterFile, path.extname(chapterFile));
+    const slug = slugOf(raw) || path.basename(chapterFile, path.extname(chapterFile));
+    return [{ number, file: chapterFile, name: `${String(number).padStart(2, "0")}-${slug}` }];
+  });
+}
+
+/** When `only` names chapters and `thrown` failed in another chapter module of `projectFile`,
+ * returns the diagnostic naming that chapter (`stopped by an error in NN-…: …`). */
+function stoppedByOtherChapter(
+  capabilities: Capabilities<FsCapability>,
+  root: string,
+  folder: string,
+  projectFile: string,
+  only: readonly string[],
+  glue: readonly string[],
+  thrown: unknown,
+): Problems | undefined {
+  if (only.length === 0) return undefined;
+  const chapters = listedChapters(capabilities, folder, projectFile);
+  if (chapters.length === 0) return undefined;
+  const wanted = only.map((arg) => arg.split(":")[0] ?? arg);
+  const isWanted = (entry: { number: number; name: string }): boolean =>
+    wanted.some((w) => w === entry.name || Number(/^(\d+)-/.exec(w)?.[1]) === entry.number);
+  const diagnostics = diagnosticsOf(thrown, host(capabilities, root, glue));
+  const [first] = diagnostics;
+  if (first === undefined) return undefined;
+  const files = [
+    ...(first.location === undefined ? [] : [path.resolve(root, first.location.file)]),
+    ...(thrown instanceof Error ? v8Frames(thrown).map((frame) => frame.file) : []),
+  ];
+  const byFile = new Map(chapters.map((entry) => [entry.file, entry]));
+  const hit = files.map((candidate) => byFile.get(candidate)).find((entry) => entry !== undefined);
+  if (hit === undefined || isWanted(hit)) return undefined;
+  return new Problems(
+    diagnostics.map((d, i) => (i === 0 ? { ...d, message: `stopped by an error in ${hit.name}: ${d.message}` } : d)),
+  );
+}
+
 /** Imports the project module of `folder` (an absolute path) with `load`, and with it every
  * chapter module. Its default export is the project. A folder with no project module or a wrong
- * export throws Problems; an import error goes up as it is, and the caller reports it at its
- * line. It loads the engine first: the project's code calls it. */
+ * export throws Problems; when `only` names chapters and another chapter module fails during
+ * import, throws Problems naming that chapter; any other import error goes up as it is, and the
+ * caller reports it at its line. It loads the engine first: the project's code calls it. */
 export async function loadProject(
   capabilities: Capabilities<FsCapability>,
   load: LoadModule,
   root: string,
   folder: string,
+  only: readonly string[] = [],
+  glue: readonly string[] = [],
 ): Promise<ProjectDefinition> {
   const file = path.join(folder, PROJECT_MODULE);
   if (!capabilities.fs.existsSync(file)) {
@@ -68,7 +152,12 @@ export async function loadProject(
     );
   }
   await loadEngine();
-  const module: unknown = await load(pathToFileURL(file).href);
+  await initG2p();
+  const loaded = await importUserModule(() => load(pathToFileURL(file).href));
+  if (loaded._tag === "Left") {
+    throw stoppedByOtherChapter(capabilities, root, folder, file, only, glue, loaded.left) ?? loaded.left;
+  }
+  const module: unknown = loaded.right;
   const exported: unknown = propertyOf(module, "default");
   if (!isProjectDefinition(exported)) {
     const rel = path.relative(root, file);

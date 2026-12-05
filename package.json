@@ -6,6 +6,7 @@
     "build:engine": "pnpm --filter @beff/aula build:engine",
     "test": "node packages/dev-scripts/test.ts",
     "bench": "node packages/dev-scripts/bench.ts",
+    "bench:fps": "node packages/dev-scripts/fps-bench.ts",
     "spikes": "node packages/dev-scripts/spikes.ts",
     "typecheck": "pnpm -r --if-present typecheck",
     "format": "oxfmt --ignore-path=.gitignore --ignore-path=.oxfmtignore packages projects examples",

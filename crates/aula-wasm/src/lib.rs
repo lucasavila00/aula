@@ -380,6 +380,15 @@ impl Guest for Component {
     fn text(content: String, settings: TextSettings) -> Result<mobject::Handle, Diagnostic> {
         mobject::text(content, settings)
     }
+    fn image(
+        path: String,
+        mime: String,
+        width: u32,
+        height: u32,
+        bytes: Vec<u8>,
+    ) -> Result<mobject::Handle, Diagnostic> {
+        mobject::image(path, mime, width, height, bytes)
+    }
     fn code(code: String, settings: CodeSettings) -> Result<mobject::Handle, Diagnostic> {
         mobject::code(code, settings)
     }
@@ -985,6 +994,15 @@ impl Guest for Component {
     ) -> Result<String, Diagnostic> {
         let project = crate::lexicon::project(lexicon).0;
         text::phonemize(&crate::lexicon::apply(&project.apply(&text)))
+    }
+    fn load_g2p_data(
+        gold: Vec<u8>,
+        silver: Vec<u8>,
+        spacy: Vec<u8>,
+        tagger: Vec<u8>,
+        symbols: Vec<u8>,
+    ) -> Result<(), Diagnostic> {
+        text::load_g2p_data(gold, silver, spacy, tagger, symbols)
     }
     fn check_lexicon(
         at: bindings::aula::engine::types::Location,

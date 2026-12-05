@@ -94,3 +94,13 @@ test("a pixel counts once, with a limit of 12 inside and 20 on an antialiased ed
   expect(bitmapMiss(aula, manim)).toEqual({ worst: 21, count: 2 });
   expect(bitmapMiss(manim, manim)).toEqual({ worst: 0, count: 0 });
 });
+
+test("aulaReport records 60 frames for every 1 s animation and stills have leaves", () => {
+  const report = aulaReport();
+  expect(Object.keys(report.stills).length).toBeGreaterThan(0);
+  expect(misses({ ...report, stills: {} }, { ...report, stills: {} })).toEqual([]);
+  const wrong = Object.entries(report.anims)
+    .filter(([, frames]) => !Array.isArray(frames) || frames.length !== 60)
+    .map(([name]) => name);
+  expect(wrong).toEqual([]);
+});

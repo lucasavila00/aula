@@ -3,7 +3,8 @@
 //! [`always_redraw`]. Updaters themselves are on [`Mob`] (`add_updater`); the engine
 //! runs them on every frame.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 use std::rc::Rc;
 
 use crate::anim::{Anim, Animation, Morph, Stage, align_children};
@@ -176,6 +177,135 @@ pub fn fade_out_to(mob: &Mob, point: P) -> Anim {
 
 // --- ValueTracker --------------------------------------------------------------------
 
+/// One `ValueTracker` written during a move's tape.
+struct TrackedValue {
+    cell: Rc<Cell<f64>>,
+    samples: Vec<f64>,
+    final_value: f64,
+}
+
+#[derive(Default)]
+struct TrackerLog {
+    frames: usize,
+    by_ptr: HashMap<usize, usize>,
+    entries: Vec<TrackedValue>,
+}
+
+impl TrackerLog {
+    fn touch(&mut self, cell: &Rc<Cell<f64>>, old: f64) {
+        let key = Rc::as_ptr(cell) as usize;
+        if let std::collections::hash_map::Entry::Vacant(slot) = self.by_ptr.entry(key) {
+            let idx = self.entries.len();
+            slot.insert(idx);
+            self.entries.push(TrackedValue {
+                cell: cell.clone(),
+                samples: vec![old; self.frames],
+                final_value: 0.0,
+            });
+        }
+    }
+}
+
+thread_local! {
+    static TRACKER_TAPE: RefCell<Vec<Rc<RefCell<TrackerLog>>>> = const { RefCell::new(Vec::new()) };
+}
+
+fn write_tracker(cell: &Rc<Cell<f64>>, value: f64) {
+    let old = cell.get();
+    cell.set(value);
+    TRACKER_TAPE.with(|stack| {
+        if let Some(tape) = stack.borrow().last() {
+            tape.borrow_mut().touch(cell, old);
+        }
+    });
+}
+
+/// Records every [`ValueTracker`] changed while a move runs on its tape, then replays their
+/// values at each output frame while real-clock updaters run and restores the end-of-move
+/// values afterwards.
+pub struct TrackerTape {
+    log: Rc<RefCell<TrackerLog>>,
+    active: bool,
+}
+
+impl TrackerTape {
+    /// Starts recording `ValueTracker` writes on the current thread until [`Self::finish`] or drop.
+    pub fn start() -> TrackerTape {
+        let log = Rc::new(RefCell::new(TrackerLog::default()));
+        TRACKER_TAPE.with(|stack| stack.borrow_mut().push(log.clone()));
+        TrackerTape { log, active: true }
+    }
+
+    /// Samples every recorded tracker at the end of the current tape frame.
+    pub fn sample(&self) {
+        let mut log = self.log.borrow_mut();
+        for e in &mut log.entries {
+            e.samples.push(e.cell.get());
+        }
+        log.frames += 1;
+    }
+
+    /// Stops recording and captures each recorded tracker's end-of-move value.
+    pub fn finish(&mut self) {
+        self.detach();
+        let mut log = self.log.borrow_mut();
+        for e in &mut log.entries {
+            e.final_value = e.cell.get();
+        }
+    }
+
+    /// Sets every recorded tracker to its value at output frame `at` along `times`, where
+    /// `shown` is the tape frame at or before `at`.
+    pub fn apply(&self, at: f64, times: &[f64], shown: usize) {
+        let log = self.log.borrow();
+        if log.entries.is_empty() || times.is_empty() {
+            return;
+        }
+        let next = times
+            .get(shown + 1)
+            .filter(|&&t1| times[shown] < at && at < t1)
+            .map(|&t1| (shown + 1, (at - times[shown]) / (t1 - times[shown])));
+        for e in &log.entries {
+            let Some(&v0) = e.samples.get(shown) else { continue };
+            let value = match next {
+                Some((j, u)) => match e.samples.get(j) {
+                    Some(&v1) => v0 + (v1 - v0) * u,
+                    None => v0,
+                },
+                None => v0,
+            };
+            e.cell.set(value);
+        }
+    }
+
+    /// Restores every recorded tracker to its end-of-move value.
+    pub fn restore(&self) {
+        let log = self.log.borrow();
+        for e in &log.entries {
+            e.cell.set(e.final_value);
+        }
+    }
+
+    fn detach(&mut self) {
+        if !self.active {
+            return;
+        }
+        self.active = false;
+        TRACKER_TAPE.with(|stack| {
+            let mut stack = stack.borrow_mut();
+            if let Some(pos) = stack.iter().rposition(|t| Rc::ptr_eq(t, &self.log)) {
+                stack.remove(pos);
+            }
+        });
+    }
+}
+
+impl Drop for TrackerTape {
+    fn drop(&mut self) {
+        self.detach();
+    }
+}
+
 /// Manim `ValueTracker`: a number that animations change and updaters read. It is not
 /// drawn and not on stage. Clones share the value.
 #[derive(Clone, Debug)]
@@ -192,7 +322,7 @@ impl ValueTracker {
     }
     /// Sets the value now.
     pub fn set_value(&self, value: f64) {
-        self.0.set(value);
+        write_tracker(&self.0, value);
     }
     /// Manim `tracker.animate.set_value(value)`.
     pub fn animate_to(&self, value: f64) -> Anim {
@@ -221,10 +351,10 @@ impl Animation for Track {
         self.from = self.cell.get();
     }
     fn interpolate(&mut self, alpha: f64, _stage: &mut Stage) {
-        self.cell.set(self.from + (self.to - self.from) * (self.rate)(alpha));
+        write_tracker(&self.cell, self.from + (self.to - self.from) * (self.rate)(alpha));
     }
     fn finish(&mut self, _stage: &mut Stage) {
-        self.cell.set(self.to);
+        write_tracker(&self.cell, self.to);
     }
     fn mobject(&self) -> Option<Mob> {
         None

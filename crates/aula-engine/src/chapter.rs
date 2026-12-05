@@ -58,8 +58,9 @@
 //! the move plus the Manim seconds played. An updater on the real clock
 //! ([`aula_core::Clock::Real`]) does not run on the tape. When the move ends, it runs on the
 //! final frames of the move with real seconds ([`step`]), so its speed is the same in the move
-//! and in the hold after it, and the sink records the looks of its object at whole frames
-//! ([`FrameSink::real`]). Its object is closed in the move: an animation or a fade of it is an
+//! and in the hold after it; any `ValueTracker` written after the first part starts is replayed
+//! at each output frame along the compressed tape and restored afterwards, and the sink records
+//! the looks of its object at whole frames ([`FrameSink::real`]). Its object is closed in the move: an animation or a fade of it is an
 //! error, and the runner makes a read of it from the move code an error
 //! ([`Chapter::closed`]). Outside a move, all updaters run together on the real clock.
 //!
@@ -75,12 +76,16 @@ use std::collections::{HashMap, HashSet};
 use aula_diagnostic::Diagnostic;
 
 use aula_core::anim::fade_out;
+use aula_core::motion::TrackerTape;
 use aula_core::{Anim, Clock, Color, Mob, Stage};
 
 use crate::audit::Layout;
 use crate::narration::{Cue, Narration, frame_at, sample_at};
 use crate::screen::Screen;
-use crate::text::{ChapterText, Move, ParagraphText, Place, Say, SayPart, has_inline_form};
+use crate::text::{
+    ChapterText, EMBED_TAIL, Embed, EmbedKind, Move, ParagraphText, Place, Say, SayPart,
+    has_inline_form,
+};
 
 /// The least seconds of one part of a move: below it, the narration waits.
 pub const MIN_PART: f64 = 0.5;
@@ -164,8 +169,28 @@ pub trait FrameSink {
     fn real(&mut self, _at: i64, _leaves: &[Mob]) {}
 }
 
+/// A clip that the render pass played: where its sound starts, and what it is.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Played {
+    /// The path of the file, as the `embed` row has it.
+    pub path: String,
+    /// The path of its picture, for a sound.
+    pub image: Option<String>,
+    /// A video, or a sound.
+    pub kind: EmbedKind,
+    /// The audio sample where the clip starts, on the clock of the picture (after the waits
+    /// before it).
+    pub start: i64,
+    /// The length of the clip in frames.
+    pub frames: i64,
+}
+
+/// The file behind an `embed` row, as the host read its header: what it is and its length in
+/// seconds.
+pub type ClipFile = Result<(EmbedKind, f64), String>;
+
 /// Frames per second of a chapter run and of its Lottie file.
-pub const FPS: f64 = 15.0;
+pub const FPS: f64 = 60.0;
 
 /// How a chapter runs.
 pub struct Options {
@@ -260,6 +285,8 @@ struct Moving {
     tape: usize,
     /// The objects on the real clock on the stage, from each tape frame where they changed.
     real: Vec<(usize, Vec<Mob>)>,
+    /// The `ValueTracker` values recorded on the tape, replayed while real-clock updaters run.
+    trackers: Option<TrackerTape>,
 }
 
 /// One part of a move on the tape.
@@ -412,6 +439,8 @@ pub struct Chapter {
     delay: i64,
     /// Each wait of the narration: the audio sample where it waits, and its frames.
     waits: Vec<(i64, i64)>,
+    /// The clips that played, in order.
+    played: Vec<Played>,
     /// The scene's own updaters (Manim `Scene.add_updater`), each with its key: they run on
     /// every frame after the updaters of the objects.
     updaters: Vec<(u32, SceneUpdater)>,
@@ -425,8 +454,9 @@ pub type SceneUpdater = std::rc::Rc<dyn Fn(f64)>;
 /// The time that the updaters get before frame `k` of a play or a wait: the difference of
 /// the frame times `(k + 1) / fps` and `k / fps`, each `i * (1 / fps)`, as Manim's clock
 /// (`np.arange(0, run_time, 1 / fps)` and `dt = t - last_t`). The steps of a run add up to its
-/// time. A sum of `1 / fps` drifts: 15 steps of `1 / 15` are 0.9999999999999999, so an updater
-/// that wraps at 1 second (`cycleAnimation`) did not wrap on that frame.
+/// time. A sum of `1 / fps` drifts: 60 steps of `1 / 60` are 1.0000000000000013 (and 15 steps
+/// of `1 / 15` are 0.9999999999999999), so an updater that wraps at 1 second (`cycleAnimation`)
+/// would miss the wrap on that frame.
 fn step(k: i64, fps: f64) -> f64 {
     let frame = 1.0 / fps;
     (k + 1) as f64 * frame - k as f64 * frame
@@ -490,16 +520,17 @@ impl Chapter {
             last_move: None,
             delay: 0,
             waits: vec![],
+            played: vec![],
             scene: false,
         }
     }
 
-    /// A Manim `construct`. `play` and `wait` run back to back from t = 0, at 15 frames a
+    /// A Manim `construct`. `play` and `wait` run back to back from t = 0, at 60 frames a
     /// second. There is no narration, no heading and no docked label. The background is
     /// black. [`Chapter::finish`] does not pad and does not require a paragraph.
     pub fn scene(sink: Option<Box<dyn FrameSink>>) -> Chapter {
         let black = Color::hex("#000000");
-        Chapter { fps: 15.0, lint: false, sink, scene: true, ..Chapter::blank(0, 1, black) }
+        Chapter { fps: FPS, lint: false, sink, scene: true, ..Chapter::blank(0, 1, black) }
     }
 
     /// The render pass of chapter `chapter` of `chapter_count` (0 is the title card) against
@@ -560,6 +591,11 @@ impl Chapter {
     pub fn waits(&self) -> Vec<(i64, i64)> {
         let samples = |frames: i64| (frames as f64 * self.rate / self.fps).round() as i64;
         self.waits.iter().map(|&(at, frames)| (at, samples(frames))).collect()
+    }
+
+    /// The clips that played (the render pass), in order.
+    pub fn played(&self) -> &[Played] {
+        &self.played
     }
 
     /// The narration on the clock of the picture (the render pass): each cue and word after a
@@ -654,6 +690,7 @@ impl Chapter {
             notes,
             says: vec![],
             moves: vec![],
+            embeds: vec![],
         });
         if self.pass == Pass::Render {
             let cue = self.written.paragraphs.len();
@@ -778,6 +815,13 @@ impl Chapter {
             .at(place)
             .hint("a move starts on the first word of the say above it: put this show below the first say"));
         };
+        if let Some(before) = p.embeds.last().filter(|e| e.say == say) {
+            let before = before.place.clone();
+            return Err(Diagnostic::error("show: the say above has an embed")
+                .at(place)
+                .related("its embed", before)
+                .hint("the clip plays after its say, and the moves of that say are above it: put this show below the next say"));
+        }
         if let Some(before) = p.moves.last().filter(|m| m.say == say) {
             let before = before.place.clone();
             return Err(Diagnostic::error("show: the say above already has a move")
@@ -786,6 +830,94 @@ impl Chapter {
                 .hint("a say has one move: split the say at the word where this move starts, or join the two moves"));
         }
         p.moves.push(Move { place, note: note.to_string(), timing: timing.to_string(), done, say });
+        Ok(())
+    }
+
+    /// A prepared clip, after the `say` above it: the narration is silent for the clip and
+    /// `EMBED_TAIL` frames, then the next `say` starts. `file` is what the host read in the file
+    /// header: a problem is an error at this row, and the chapter goes on.
+    pub fn embed(
+        &mut self,
+        place: &Place,
+        note: &str,
+        path: &str,
+        image: Option<&str>,
+        file: ClipFile,
+    ) -> Result<(), Diagnostic> {
+        self.end_move()?;
+        let place = self.here(place);
+        if note.trim().is_empty() {
+            self.problem(
+                "embed: empty note".into(),
+                &place,
+                "the note says what the clip shows, in one line",
+            );
+        }
+        let (kind, seconds) = match file {
+            Ok(found) => found,
+            Err(message) => {
+                self.problem(
+                    message,
+                    &place,
+                    "give a file of the project folder: an MP4 or WebM video, or a WAV or MP3 sound with a PNG or JPEG image",
+                );
+                (EmbedKind::Sound, 0.0)
+            }
+        };
+        let p = self.current("embed", &place)?;
+        let Some(say) = p.says.len().checked_sub(1) else {
+            return Err(Diagnostic::error("embed: called before the first say of its paragraph")
+                .at(place)
+                .hint("a clip plays after a say: put this embed below it"));
+        };
+        if let Some(before) = p.embeds.last().filter(|e| e.say == say) {
+            let before = before.place.clone();
+            return Err(Diagnostic::error("embed: the say above already has an embed")
+                .at(place)
+                .related("its embed", before)
+                .hint("a say has one embed: put the second one after another say"));
+        }
+        let sentence = p.says[say].text.trim_end().ends_with(['.', '!', '?']);
+        let frames = (seconds * FPS - 1e-9).ceil().max(0.0) as i64;
+        let embed = Embed {
+            place: place.clone(),
+            note: note.to_string(),
+            path: path.to_string(),
+            image: image.map(str::to_string),
+            kind,
+            frames,
+            say,
+        };
+        p.embeds.push(embed);
+        if self.pass == Pass::Order && !sentence {
+            self.report.push(
+                Diagnostic::warning("embed: the say above does not end a sentence")
+                    .at(place.clone())
+                    .hint("the narration stops after that say: end it with a period, or put the embed after a say that ends a sentence"),
+            );
+        }
+        if self.pass != Pass::Render {
+            return Ok(());
+        }
+        let p = self.written.paragraphs.last().unwrap();
+        let next = sample_at(&self.cues[self.written.paragraphs.len()], p.first_word(p.says.len()));
+        let at = self.frame_of(next) + self.delay;
+        if self.frame > at {
+            self.narration_waits(next, self.frame - at);
+        }
+        self.wait_frames(self.frame_of(next) + self.delay - self.frame);
+        let start = next + self.waits().iter().map(|&(_, samples)| samples).sum::<i64>();
+        let held = frames + EMBED_TAIL;
+        self.delay += held;
+        self.waits.push((next, held));
+        self.played.push(Played {
+            path: path.to_string(),
+            image: image.map(str::to_string),
+            kind,
+            start,
+            frames,
+        });
+        self.wait_frames(held);
         Ok(())
     }
 
@@ -842,6 +974,7 @@ impl Chapter {
             seconds: 0.0,
             tape: 0,
             real: vec![],
+            trackers: None,
         });
         Ok(())
     }
@@ -853,6 +986,11 @@ impl Chapter {
         let least = round(MIN_PART * self.fps);
         let render = self.pass == Pass::Render;
         let Some(moving) = self.moving.as_mut() else { return Part::Free };
+        // Start recording tracker writes once the first part begins (before that, both clocks
+        // are at `moving.start`, so setup calls like `callUpdater: true` stay out of the tape).
+        if render && moving.trackers.is_none() {
+            moving.trackers = Some(TrackerTape::start());
+        }
         moving.manim += manim;
         let tape = if render { tape(moving.frames, manim, moving.manim, least) } else { 0 };
         moving.parts.push(TapePart { tape, manim, play });
@@ -863,9 +1001,12 @@ impl Chapter {
     /// compresses the tape of each part to its final frames. Then the updaters on the real
     /// clock run on these frames. An engine bug when a part is longer than its tape.
     fn end_move(&mut self) -> Result<(), Diagnostic> {
-        let Some(moving) = self.moving.take() else { return Ok(()) };
+        let Some(mut moving) = self.moving.take() else { return Ok(()) };
         if self.pass != Pass::Render {
             return Ok(());
+        }
+        if let Some(trackers) = moving.trackers.as_mut() {
+            trackers.finish();
         }
         let least = round(MIN_PART * self.fps);
         let manims: Vec<f64> = moving.parts.iter().map(|p| p.manim).collect();
@@ -891,6 +1032,9 @@ impl Chapter {
             let Some((_, real)) = moving.real.iter().rev().find(|(from, _)| *from <= shown) else {
                 break;
             };
+            if let Some(trackers) = moving.trackers.as_ref() {
+                trackers.apply(o as f64, &times, shown);
+            }
             let dt = step(o - moving.start, self.fps);
             for m in real {
                 m.update_clock(dt, false, Some(Clock::Real));
@@ -899,6 +1043,9 @@ impl Chapter {
                 let leaves: Vec<Mob> = real.iter().flat_map(Mob::family).collect();
                 sink.real(o, &leaves);
             }
+        }
+        if let Some(trackers) = moving.trackers.as_ref() {
+            trackers.restore();
         }
         if drawing {
             self.frames_drawn += (at - moving.start) as usize;
@@ -987,6 +1134,9 @@ impl Chapter {
         let Some(moving) = self.moving.as_mut() else { return };
         if moving.real.last().is_none_or(|(_, last)| *last != real) {
             moving.real.push((moving.tape, real.clone()));
+        }
+        if let Some(trackers) = moving.trackers.as_ref() {
+            trackers.sample();
         }
         moving.tape += 1;
         if drawing && let Some(sink) = self.sink.as_mut() {
@@ -1427,7 +1577,7 @@ fn latex_in(text: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{compress, latex_in, split, step, tape};
+    use super::{FPS, compress, latex_in, split, step, tape};
 
     /// The tapes and the final frames of a move of `frames` frames with these Manim lengths, at
     /// 8 frames a part at least.
@@ -1489,11 +1639,11 @@ mod tests {
 
     #[test]
     fn frame_steps_add_up_to_the_time_as_in_manim() {
-        // #330: Manim's `turn_animation_into_updater` sums the steps; at 15 fps it reaches
-        // 1.0 on frame 15 and wraps a cycle there.
+        // #330: Manim's `turn_animation_into_updater` sums the steps; at 60 fps it reaches
+        // 1.0 on frame 60 and wraps a cycle there.
         let mut total = 0.0;
-        for k in 0..15 {
-            total += step(k, 15.0);
+        for k in 0..FPS as i64 {
+            total += step(k, FPS);
         }
         assert_eq!(total, 1.0);
         assert_eq!(total % 1.0, 0.0);

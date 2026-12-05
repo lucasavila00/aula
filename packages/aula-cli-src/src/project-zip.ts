@@ -5,13 +5,13 @@ import path from "node:path";
 
 import type { Capabilities } from "@beff/diy";
 
-import type { Esbuild, Tree } from "@beff/aula-bundle";
+import type { Bundler, Tree } from "@beff/aula-bundle";
 import { packageFiles } from "@beff/aula-bundle/zip";
 import { Problems } from "@beff/aula-project";
 import type { FsCapability } from "./capabilities.ts";
 
 /** The files of the folder `root` on the disk, by paths from it. */
-function diskTree(capabilities: Capabilities<FsCapability>, root: string): Tree {
+export function diskTree(capabilities: Capabilities<FsCapability>, root: string): Tree {
   const kind = async (file: string): Promise<"file" | "folder" | null> => {
     const full = path.join(root, file);
     if (!capabilities.fs.existsSync(full)) return null;
@@ -36,12 +36,12 @@ function diskTree(capabilities: Capabilities<FsCapability>, root: string): Tree 
  * path in the zip, and the path from `root` that it is read from. */
 export async function projectFiles(
   capabilities: Capabilities<FsCapability>,
-  esbuild: Esbuild,
+  bundler: Bundler,
   root: string,
   folder: string,
 ): Promise<Map<string, string>> {
   const tree = diskTree(capabilities, root);
-  const found = await packageFiles(esbuild, tree, folder);
+  const found = await packageFiles(bundler, tree, folder);
   // A bundle error has esbuild's messages: the CLI prints them.
   if (found._tag === "Left") throw new Problems(found.left);
   const files = found.right;

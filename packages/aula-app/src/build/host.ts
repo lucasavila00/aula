@@ -1,7 +1,11 @@
 // The build in the build worker (build-worker.ts is its entry file): the video build of
-// @beff/aula-project (`localVideos`) over the page's files and the narrator, with its state
-// posted to the page. The page asks for each file that the bundle reads
-// (protocol.ts).
+// @beff/aula-project (`localVideos`) over the page's workspace and the narrator, with its state
+// posted to the page.
+//
+// `aula site` and `aula web` supply a prebuilt `WorkspaceBundle`, so the build worker loads the
+// engine and runs the bundle directly without ever touching `env.bundler()`. Only a project `.zip`
+// returns `null` from `bundle()`, triggering the lazy browser `Bundler` (`esbuild-wasm`) to
+// produce the exact same `WorkspaceBundle` format.
 //
 // The page gets a state after each change of the build, with only what changed: the drawing of a
 // chapter goes to the page one time, and the sound of a cue one time. A new drawing of a chapter
@@ -10,12 +14,14 @@
 
 import { Capabilities } from "@beff/diy";
 import type { Either } from "@beff/aula/errors";
+import { initG2p, loadEngine, type MediaSource } from "@beff/aula/run";
 import type { Diagnostic } from "@beff/aula/text";
-import type { Esbuild, ImportMap } from "@beff/aula-bundle";
+import type { Bundler, ImportMap, WorkspaceBundle } from "@beff/aula-bundle";
 import {
   type BuildState,
   type BuiltChapter,
   type LocalProject,
+  loadBuiltProjects,
   loadProjects,
   localVideos,
   type ModulesLike,
@@ -41,49 +47,129 @@ import {
 export interface BuildHostEnv {
   /** Posts a message to the page. */
   post(message: FromBuild, transfer: Transferable[]): void;
-  /** esbuild-wasm, started on the first use. */
-  esbuild(): Promise<Esbuild>;
+  /** Lazy browser `Bundler` (`esbuild-wasm`), only invoked when bundling a `.zip` file. */
+  bundler(): Promise<Bundler>;
   /** Loads the bundles as modules. */
   modules: ModulesLike;
   /** The URLs of the packages that the page provides (`@beff/aula`, `@beff/aula-method`). */
   player: ImportMap;
 }
 
-/** The build over the page's files: give it each message of the page. */
+/** The build over the page's workspace: give it each message of the page. */
 export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
   let asked = 0;
+  let trees = 0;
+  let narratorAsked = false;
   const answers = new Map<number, (answer: FilesAnswer) => void>();
-  const ask = (question: FilesQuestion): Promise<FilesAnswer> => {
-    const id = asked++;
-    const { promise, resolve } = Promise.withResolvers<FilesAnswer>();
-    answers.set(id, resolve);
-    env.post({ kind: "files", id, question }, []);
-    return promise;
-  };
-  const files = {
-    name: async (): Promise<string | null> => {
-      const answer = await ask({ kind: "name" });
-      if (answer.kind !== "name") throw new Error(`the page answered ${answer.kind} to a question of the name`);
-      return answer.name;
-    },
-    read: async (path: string): Promise<string | null> => {
-      const answer = await ask({ kind: "read", path });
-      if (answer.kind !== "read") throw new Error(`the page answered ${answer.kind} to a read of ${path}`);
-      return answer.text;
-    },
-    list: async (folder: string): Promise<string[]> => {
-      const answer = await ask({ kind: "list", folder });
-      if (answer.kind !== "list") throw new Error(`the page answered ${answer.kind} to a list of ${folder}`);
-      return answer.names;
-    },
+  const filesOf = (tree: number) => {
+    const ask = (question: FilesQuestion): Promise<FilesAnswer> => {
+      const id = asked++;
+      const { promise, resolve } = Promise.withResolvers<FilesAnswer>();
+      answers.set(id, resolve);
+      env.post({ kind: "files", id, tree, question }, []);
+      return promise;
+    };
+    return {
+      bundle: async (): Promise<Either<Diagnostic[], WorkspaceBundle> | null> => {
+        const answer = await ask({ kind: "bundle" });
+        if (answer.kind !== "bundle") throw new Error(`the page answered ${answer.kind} to a question of the bundle`);
+        return answer.result;
+      },
+      name: async (): Promise<string | null> => {
+        const answer = await ask({ kind: "name" });
+        if (answer.kind !== "name") throw new Error(`the page answered ${answer.kind} to a question of the name`);
+        return answer.name;
+      },
+      read: async (path: string): Promise<string | null> => {
+        const answer = await ask({ kind: "read", path });
+        if (answer.kind !== "read") throw new Error(`the page answered ${answer.kind} to a read of ${path}`);
+        return answer.text;
+      },
+      bytes: async (path: string): Promise<Uint8Array | null> => {
+        const answer = await ask({ kind: "bytes", path });
+        if (answer.kind !== "bytes")
+          throw new Error(`the page answered ${answer.kind} to a read of the bytes of ${path}`);
+        return answer.bytes;
+      },
+      list: async (folder: string): Promise<string[]> => {
+        const answer = await ask({ kind: "list", folder });
+        if (answer.kind !== "list") throw new Error(`the page answered ${answer.kind} to a list of ${folder}`);
+        return answer.names;
+      },
+    };
   };
   const projects = async (): Promise<Either<Diagnostic[], LocalProject[]>> => {
-    const name = await files.name();
-    if (name === null) return { _tag: "Right", right: [] };
-    const workspace = { name: () => Promise.resolve(name), read: files.read, list: files.list };
-    return loadProjects(workspace, workspaceHost(frames), env.modules, await env.esbuild(), env.player);
+    const files = filesOf(trees++);
+    // The clips of the `embed` rows and the pictures of `m.Image`: the engine reads their headers
+    // at once, so the build reads the files first. Each load reads them again.
+    const clips = new Map<string, Uint8Array | null>();
+    const wanted = new Set<string>();
+    const media = (path: string): MediaSource | undefined => {
+      const found = clips.get(path);
+      if (found === undefined) wanted.add(path);
+      return found ? { size: found.length, read: () => found } : undefined;
+    };
+    // Fetch any prebuilt bundle in parallel with loading the engine WASM. Loading the engine
+    // before returning a Left guarantees `renderDiagnostic` in `shown` always has the engine ready.
+    const [prebuilt] = await Promise.all([
+      files.bundle(),
+      loadEngine().then(async () => {
+        await initG2p();
+        env.post({ kind: "stage", stage: "engine" }, []);
+      }),
+    ]);
+    let loaded: Either<Diagnostic[], LocalProject[]>;
+    if (prebuilt !== null) {
+      if (prebuilt._tag === "Left") {
+        env.post({ kind: "stage", stage: "project" }, []);
+        return prebuilt;
+      }
+      loaded = await loadBuiltProjects(prebuilt.right, workspaceHost(frames, media), env.modules, env.player);
+    } else {
+      const name = await files.name();
+      if (name === null) {
+        env.post({ kind: "stage", stage: "project" }, []);
+        return { _tag: "Right", right: [] };
+      }
+      const workspace = { name: () => Promise.resolve(name), read: files.read, list: files.list };
+      const bundler = await env.bundler();
+      loaded = await loadProjects(workspace, workspaceHost(frames, media), env.modules, bundler, env.player);
+    }
+    env.post({ kind: "stage", stage: "project" }, []);
+    if (loaded._tag === "Left") return loaded;
+    if (!narratorAsked) {
+      narratorAsked = true;
+      env.post({ kind: "narrator" }, []);
+    }
+    // A project reads its clips when it is built, not when the workspace is listed. The script
+    // comes first, so the first request to the narrator goes at once: `readScript` runs it, reads
+    // the clips that the `embed` rows asked for, and runs it again only while a clip is missing.
+    // A chapter reads its pictures (`m.Image`: a move makes them) just before it is drawn
+    // (`readChapter` runs its moves with no clock). A path that was read is not asked for again.
+    const read = async <T>(run: () => T): Promise<T> => {
+      for (;;) {
+        wanted.clear();
+        const result = run();
+        const missing = [...wanted].filter((path) => !clips.has(path));
+        if (missing.length === 0) return result;
+        await Promise.all(missing.map(async (path) => clips.set(path, await files.bytes(path))));
+      }
+    };
+    const right = loaded.right.map((project) => {
+      const walked = new Set<number>();
+      return {
+        ...project,
+        readScript: () => read(() => project.script()),
+        readChapter: async (index: number): Promise<void> => {
+          if (walked.has(index)) return;
+          await read(() => project.walk?.(index));
+          walked.add(index);
+        },
+      };
+    });
+    return { _tag: "Right", right };
   };
-  // The port to the narrator worker: the page gives it when it opens.
+  // The port to the narrator worker: the page gives it after the first project load finishes.
   const narrator = Promise.withResolvers<MessagePort>();
   const built = localVideos(
     Capabilities.create<VoiceCapability | WorkspaceCapability>({
@@ -148,13 +234,13 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
         });
         return;
       case "seek":
-        built.build.seek(message.name, message.seconds);
+        built.build.seek(message.name, message.place);
         return;
       case "halt":
         built.halt();
         return;
       case "refresh":
-        built.refresh(message.seconds);
+        built.refresh(message.place);
         return;
       case "files": {
         const answer = answers.get(message.id);

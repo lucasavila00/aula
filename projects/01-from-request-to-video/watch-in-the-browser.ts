@@ -401,7 +401,7 @@ export default defineChapter({
 
       paragraph`recap: three layers, text checked before code, and words that set the clock carry one video from the request to the browser.`(
         {
-          sources: ["recap"],
+          sources: [],
         },
       ),
       say`So, three layers: the core runs the video, the framework says how to make it, and the project holds the subject.`,

@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -35,7 +35,7 @@ function narrate(text: ChapterText): Narration {
 
 // The two-columns example chapter runs in Node on the WebAssembly engine, as `aula web` builds it.
 test("the two-columns chapter compiles to Lottie against a fake narration", async () => {
-  const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync } });
+  const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
   const project = await loadProject(capabilities, ROOT, path.join(ROOT, "examples/two-columns"));
   const h = host(capabilities, ROOT);
 
@@ -58,9 +58,9 @@ test("the two-columns chapter compiles to Lottie against a fake narration", asyn
   expect(built.ok).toBe(true);
   const frames = built.value?.frames ?? 0;
   // The video covers the fake narration: 22 words at a quarter second.
-  expect(frames).toBeGreaterThanOrEqual(Math.ceil(5.5 * 15));
+  expect(frames).toBeGreaterThanOrEqual(Math.ceil(5.5 * 60));
 
   const lottie: unknown = JSON.parse(built.value?.lottie ?? "null");
-  expect(lottie).toMatchObject({ fr: 15, ip: 0, op: frames, w: expect.any(Number), h: expect.any(Number) });
+  expect(lottie).toMatchObject({ fr: 60, ip: 0, op: frames, w: expect.any(Number), h: expect.any(Number) });
   expect(lottie).toHaveProperty("layers.0");
 });

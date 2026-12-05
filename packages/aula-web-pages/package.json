@@ -1,19 +1,18 @@
 {
   "name": "aula-web-pages",
   "private": true,
-  "description": "The web app's GitHub Pages build: every real video of projects/ as a project zip (made by `aula bundle`), a zip from a link (`?src=`), then the files of a folder that the viewer opens (File System Access), and aula-voice in the browser as its narrator. bundle-videos.ts makes the zips; Vite builds it into dist/.",
+  "description": "The web app's build for `aula site`: the tree of files that the command writes beside the page, a zip from a link (`?src=`), then the files of a folder that the viewer opens (File System Access), and aula-voice in the browser as its narrator. Vite builds it into packages/aula-cli-src/web/site/, and the command copies it into each site.",
   "type": "module",
   "scripts": {
-    "build": "node bundle-videos.ts && vite build",
+    "prepare": "vite build",
+    "build": "vite build",
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
-    "@beff/aula-bundle": "workspace:*",
     "aula-app": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
-    "@types/wicg-file-system-access": "^2023.10.7",
     "vite": "^8.4.0"
   }
 }

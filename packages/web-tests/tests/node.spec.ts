@@ -25,6 +25,8 @@ const [first] = EXAMPLES;
 if (!first) throw new Error("no example project");
 const { title } = first;
 let page: Page;
+/** All request pathnames issued by `page` across cold load, playback, and live edits. */
+const requestedPaths: string[] = [];
 
 /** The requests of the weight file of `page`. */
 let weightRequests = 0;
@@ -45,7 +47,13 @@ function recordSpeech(): void {
         if (!/\/assets\/aula-voice-worker-[^/]*\.js$/.test(String(args[0]))) return worker;
         const post = worker.postMessage.bind(worker);
         Object.defineProperty(worker, "postMessage", {
-          value: ({ port: build }: { port: MessagePort }) => {
+          value: (message: { port?: MessagePort; weights?: ArrayBuffer }, transfer: Transferable[] = []) => {
+            const build = message.port;
+            // The page's second message is the weight file: it goes to the worker as it is.
+            if (!build) {
+              post(message, transfer);
+              return;
+            }
             const relay = new MessageChannel();
             build.addEventListener("message", (event: MessageEvent<{ kind: string; words: string[] }>) => {
               if (event.data.kind === "speak") window.spokenTexts.push(event.data.words.join(" "));
@@ -77,6 +85,9 @@ const spoken = async (): Promise<string[]> =>
 
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
+  page.on("request", (request) => {
+    requestedPaths.push(new URL(request.url()).pathname);
+  });
   await page.addInitScript(recordSpeech);
   await page.route(`**${SERVER_WEIGHTS_PATH}`, async (route: Route) => {
     weightRequests++;
@@ -128,10 +139,14 @@ test("the page narrates with the aula-voice worker, and gets its weight file fro
   );
   await other.goto("/");
   await narrator;
-  await other.locator("nav ol button", { hasText: title }).first().click();
-  // The build waits for the narrator, which waits for its download (33.5 MB).
+  // The build waits for the narrator, which waits for its download (33.5 MB). The splash says so.
   await expect.poll(() => asked, { timeout: 60_000 }).toEqual([SERVER_WEIGHTS_PATH]);
+  await expect(other.locator("#splash .splash-status")).toHaveText("Loading the voice…");
+  await expect(other.locator("#splash")).not.toHaveAttribute("data-state", "done");
   held.resolve();
+  // The first picture needs the narrator's clock: the splash goes with it.
+  await expect(other.locator("#splash")).toBeHidden({ timeout: 3 * 60_000 });
+  await other.locator("nav ol button", { hasText: title }).first().click();
   // Then the narrator loads, the page narrates the cues and plays.
   const seek = other.getByRole("slider", { name: "Seek" });
   await expect.poll(async () => Number(await seek.inputValue()), { timeout: 3 * 60_000 }).toBeGreaterThan(0.5);
@@ -153,24 +168,34 @@ test("the server serves the weight file of the model cache, and has no narration
   }
 });
 
-test("the folder's files: only inside it, no hidden files", async ({ request }) => {
-  expect((await request.get("/files/package.json")).status()).toBe(200);
+test("the server sends a prebuilt /bundle.json and safe /files media, with no raw folder routes", async ({
+  request,
+}) => {
+  const bundle: { _tag: string; right?: { projects: { name: string }[]; code: string } } = await (
+    await request.get("/bundle.json")
+  ).json();
+  expect(bundle._tag).toBe("Right");
+  expect(bundle.right?.projects.map((p) => p.name)).toContain("two-columns");
+  expect((await request.get("/files/embed-clip/clips/demo.mp4")).status()).toBe(200);
   expect((await request.get("/files/.git/config")).status()).toBe(404);
   expect((await request.get("/files/..%2Fsecret")).status()).toBe(404);
-  const listing: string[] = await (await request.get("/folders")).json();
-  expect(listing).toContain("two-columns");
+  expect((await request.get("/folders")).status()).toBe(404);
+  expect((await request.get("/name")).status()).toBe(404);
 });
 
 test("one click plays; a seek into an unbuilt chapter builds and plays it", async () => {
-  // The weight file is held, so the narration waits and the seek below comes first.
+  // The weight file is held: the splash covers the page, and says so, until it comes.
+  await expect(page.locator("#splash .splash-status")).toHaveText("Loading the voice…");
+  expect(weightRequests).toBe(1);
+  weightsHeld.resolve();
+  await expect(page.locator("#splash")).toBeHidden({ timeout: 3 * 60_000 });
+  // The first picture shows; the rest of the video is not narrated yet, and the seek comes first.
   await page.locator("nav ol button", { hasText: title }).first().click();
   // The chapters show at once, with estimated times; seek into the last one.
   await expect(chapters()).not.toHaveCount(0);
   const target = (await chapters().count()) - 1;
   expect(target).toBeGreaterThan(0);
   await chapters().nth(target).click();
-  expect(weightRequests).toBe(1);
-  weightsHeld.resolve();
   await playing();
   expect(await shownIndex()).toBe((await chapters().count()) - 1);
   await expect(page.getByRole("button", { name: "Mute" })).toHaveAttribute("aria-pressed", "false");
@@ -311,4 +336,28 @@ test("a section: its heading above its videos, and Next chooses the next video",
   await expect(next).toBeHidden();
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
   await expect(page.getByRole("alert")).toBeHidden();
+});
+
+test("a project in a subfolder plays the clips of its embed rows, from its own folder (#593)", async () => {
+  // `aula web examples` serves the parent of the project folders: the files of the project are in
+  // `examples/embed-clip/`, and the paths of its `embed` rows start there.
+  await page.locator("nav ol button", { hasText: "Embed Clip" }).click();
+  const clip = page.locator("div.embed video");
+  await expect(clip).toBeVisible({ timeout: 3 * 60_000 });
+  await expect(clip).toHaveAttribute("src", /^blob:/);
+  await expect(page.getByRole("alert")).toBeHidden();
+});
+
+test("index.html has the loading splash: it paints before the page's script", async ({ request }) => {
+  const html = await (await request.get("/")).text();
+  expect(html).toContain('id="splash"');
+  // The splash is in the HTML and its style is inline: neither waits for a file.
+  expect(html).toMatch(/<style>[^<]*#splash\{/);
+});
+
+test("cold load, playback, and live edits never fetch esbuild or raw .ts sources", () => {
+  expect(requestedPaths).toContain("/bundle.json");
+  expect(requestedPaths.filter((p) => /esbuild/i.test(p))).toEqual([]);
+  expect(requestedPaths.filter((p) => p.endsWith(".ts"))).toEqual([]);
+  expect(requestedPaths.filter((p) => p === "/name" || p.startsWith("/folders"))).toEqual([]);
 });

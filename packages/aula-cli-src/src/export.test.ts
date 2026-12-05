@@ -1,5 +1,5 @@
 import { type ChildProcess, spawn, spawnSync, type SpawnOptions } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -23,6 +23,7 @@ import type {
 import { exportVideo } from "./commands.ts";
 import { theme } from "./fixtures/errors/theme.ts";
 import { ffmpeg } from "./media.ts";
+import { loadProject } from "./project.ts";
 import { run } from "./process.ts";
 import { createRender } from "./render.ts";
 
@@ -72,14 +73,14 @@ const media = ["ffmpeg", "ffprobe"].every((tool) => spawnSync(tool, ["-version"]
 // Outside CI it skips when ffmpeg or ffprobe is missing. In CI it always runs: the workflow
 // installs them, and a missing ffmpeg fails the test with "ffmpeg is not on the PATH".
 test.skipIf(!media && process.env["CI"] === undefined)(
-  "export writes an H.264 and AAC MP4 at 1280x720 and 30 fps, as long as the narration",
+  "export writes an H.264 and AAC MP4 at 1280x720 and 60 fps, as long as the narration",
   { timeout: 120_000 },
   async () => {
     const temp = await fs.mkdtemp(path.join(os.tmpdir(), "aula-export-test-"));
     const out: string[] = [];
     const base = Capabilities.create<EnvCapability | FsCapability | LogCapability | SpawnCapability>({
       env: { variables: {}, temp, parallelism: 2 },
-      fs: { ...fs, existsSync },
+      fs: { ...fs, existsSync, statSync, readFileSync },
       log: {
         out: (line) => void out.push(line),
         write: (text) => void out.push(text),
@@ -102,14 +103,95 @@ test.skipIf(!media && process.env["CI"] === undefined)(
     const info: unknown = JSON.parse(probe.stdout);
     expect(info).toMatchObject({
       streams: [
-        { codec_type: "video", codec_name: "h264", width: 1280, height: 720, r_frame_rate: "30/1", pix_fmt: "yuv420p" },
+        { codec_type: "video", codec_name: "h264", width: 1280, height: 720, r_frame_rate: "60/1", pix_fmt: "yuv420p" },
         { codec_type: "audio", codec_name: "aac" },
       ],
     });
     // The narration line: the video is as long as the narration, within one frame.
     const line = out.find((l) => l.startsWith("video "));
     const [video, narration] = (line?.match(/[0-9.]+/g) ?? []).map(Number);
-    expect(Math.abs((video ?? 0) - (narration ?? 1))).toBeLessThanOrEqual(1 / 30);
+    expect(Math.abs((video ?? 0) - (narration ?? 1))).toBeLessThanOrEqual(1 / 60);
+    await fs.rm(temp, { recursive: true, force: true });
+  },
+);
+
+const near = (a: number | undefined, b: number): boolean => Math.abs((a ?? 999) - b) <= 12;
+
+/** The seconds (every quarter) where the centre pixel of the frame of `file` is the green of the
+ * pictures of `examples/embed-clip` (RGB 45, 106, 79, within the rounding of the encoder). */
+async function greenSeconds(
+  capabilities: Capabilities<FsCapability | SpawnCapability>,
+  file: string,
+): Promise<number[]> {
+  const pixels = `${file}.rgb`;
+  const args = [
+    "-v",
+    "error",
+    "-i",
+    file,
+    "-vf",
+    "fps=4,format=rgb24,crop=1:1:640:360",
+    "-f",
+    "rawvideo",
+    "-pix_fmt",
+    "rgb24",
+  ];
+  await ffmpeg(capabilities, [...args.slice(2), pixels]);
+  const bytes = await capabilities.fs.readFile(pixels);
+  const seconds: number[] = [];
+  for (let at = 0; at * 3 < bytes.length; at++) {
+    if (near(bytes[at * 3], 45) && near(bytes[at * 3 + 1], 106) && near(bytes[at * 3 + 2], 79)) seconds.push(at / 4);
+  }
+  return seconds;
+}
+
+test.skipIf(!media && process.env["CI"] === undefined)(
+  "export lays the clips of the embed rows over the picture and into the audio",
+  { timeout: 240_000 },
+  async () => {
+    const temp = await fs.mkdtemp(path.join(os.tmpdir(), "aula-export-embed-test-"));
+    const out: string[] = [];
+    const base = Capabilities.create<EnvCapability | FsCapability | LogCapability | SpawnCapability>({
+      env: { variables: {}, temp, parallelism: 2 },
+      fs: { ...fs, existsSync, statSync, readFileSync },
+      log: {
+        out: (line) => void out.push(line),
+        write: (text) => void out.push(text),
+        err: (line) => void out.push(line),
+      },
+      spawn,
+    });
+    const capabilities = Capabilities.extend(
+      base,
+      Capabilities.create<NarratorCapability | LocksCapability | RenderCapability>({
+        narrator,
+        locks: { heavy: () => Promise.resolve(() => Promise.resolve()) },
+        render: createRender(base, "node"),
+      }),
+    );
+    const example = await loadProject(capabilities, ROOT, path.join(ROOT, "examples/embed-clip"));
+    const file = path.join(temp, "embed.mp4");
+    expect(await exportVideo(capabilities, ROOT, example, file)).toBe(true);
+    const line = out.find((l) => l.startsWith("video "));
+    const [video, narration] = (line?.match(/[0-9.]+/g) ?? []).map(Number);
+    expect(Math.abs((video ?? 0) - (narration ?? 1))).toBeLessThanOrEqual(1 / 60);
+    const probe = await run(capabilities, "ffprobe", [
+      "-v",
+      "error",
+      "-of",
+      "json",
+      "-show_entries",
+      "stream=codec_type,codec_name,width,height,sample_rate,channels",
+      file,
+    ]);
+    expect(JSON.parse(probe.stdout)).toMatchObject({
+      streams: [
+        { codec_type: "video", codec_name: "h264", width: 1280, height: 720 },
+        { codec_type: "audio", codec_name: "aac", sample_rate: "24000", channels: 1 },
+      ],
+    });
+    // Two sounds with a picture of their own: each covers 1.2 s and more, so at least 4 quarters.
+    expect((await greenSeconds(capabilities, file)).length).toBeGreaterThanOrEqual(8);
     await fs.rm(temp, { recursive: true, force: true });
   },
 );
@@ -135,7 +217,7 @@ test("export stops at check on an open move", async () => {
     | SpawnCapability
   >({
     env: { variables: {}, temp: os.tmpdir(), parallelism: 1 },
-    fs: { ...fs, existsSync },
+    fs: { ...fs, existsSync, statSync, readFileSync },
     log: {
       out: (line) => void out.push(line),
       write: (text) => void out.push(text),

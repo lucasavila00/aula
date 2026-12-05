@@ -34,6 +34,12 @@ interface types {
   record say { place: location, text: string, spoken: string }
   /// One move: an open move (done false) or a move with a function (done true), after say number `say`.
   record move { place: location, note: string, timing: string, done: bool, say: u32 }
+  /// What a prepared clip is: a video (with its sound), or a sound.
+  enum embed-kind { video, sound }
+  /// One `embed`, after say number `say`: a prepared clip that plays while the narration is
+  /// silent. `path` is as written, from the project folder; `image` stays on screen while a
+  /// sound plays. `frames` is the length of its file in frames (60 frames a second), rounded up.
+  record embed { place: location, note: string, path: string, image: option<string>, kind: embed-kind, frames: u32, say: u32 }
   /// One note of a paragraph: a key and its values, which `timeline` prints.
   record note { key: string, values: list<string> }
   record paragraph-text {
@@ -42,6 +48,7 @@ interface types {
     notes: list<note>,
     says: list<say>,
     moves: list<move>,
+    embeds: list<embed>,
   }
   /// What a chapter writes: its part of the script and of the storyboard.
   record chapter-text {
@@ -80,7 +87,7 @@ interface host {
 }
 
 interface engine {
-  use types.{point, color, diagnostic, location, note, chapter-text};
+  use types.{point, color, diagnostic, location, note, chapter-text, embed-kind};
 
   /// One object on screen: its id (the same in every instant while it lives), the chapter line
   /// of the call that first showed it, its text as written (empty for a shape), the corners
@@ -294,6 +301,11 @@ interface engine {
     t2s: list<tuple<string, bool>>,
   }
   text: func(content: string, settings: text-settings) -> result<mobject, diagnostic>;
+  /// A picture of a file of the project (Manim's `ImageMobject`), 2 units high and centred.
+  /// `path` is the name of the file in messages, `mime` the media type of `bytes` (`image/png`,
+  /// `image/jpeg`, `image/webp`, `image/gif` or `image/svg+xml`), and `width` and `height` its
+  /// size in pixels, as the host read it from the file's header.
+  image: func(path: string, mime: string, width: u32, height: u32, bytes: list<u8>) -> result<mobject, diagnostic>;
   /// The colour theme of `code` (Manim's `formatter_style`).
   enum code-style { dark, light }
   /// The background of `code`.
@@ -511,6 +523,13 @@ interface engine {
   /// move that is longer than its say ends.
   record narration-wait { sample: u32, samples: u32 }
 
+  /// What the host read in the header of the file of an `embed`: what it is, and its length in
+  /// seconds.
+  record clip-file { kind: embed-kind, seconds: f64 }
+  /// A clip that played (render pass): its file, and the audio sample where it starts on the
+  /// clock of the picture, in the silence of its wait. `frames` is its length in frames.
+  record played-embed { path: string, image: option<string>, kind: embed-kind, start: u32, frames: u32 }
+
   /// How the narrator reads a `pronounce` word: words, which misaki reads with aula's
   /// lexicon (`{ say: "…" }`), or phonemes of Kokoro's token table (`{ phonemes: "…" }`).
   variant pronunciation { words(string), phonemes(string) }
@@ -538,11 +557,13 @@ interface engine {
     order-pass: static func(chapter: u32, count: u32) -> result<chapter, diagnostic>;
     /// The render pass of chapter `chapter` of `count` (`name` names the Lottie) against the
     /// narration of this chapter, on frames of colour `background`. The narration has a cue for
-    /// the heading (or the title) and for each paragraph. Each move runs once.
-    render: static func(narration: narration, background: color, chapter: u32, count: u32, name: string, lint: bool) -> result<chapter, diagnostic>;
+    /// the heading (or the title) and for each paragraph. Each move runs once. The Lottie
+    /// leaves out the linear keyframes that a player interpolates to within a small error
+    /// (`prune`); only a test of that rule turns it off.
+    render: static func(narration: narration, background: color, chapter: u32, count: u32, name: string, lint: bool, prune: bool) -> result<chapter, diagnostic>;
     /// A Manim construct: no narration, no heading, no docked label. The background is
-    /// black. `play` and `wait` run from t = 0 at 15 frames a second. `trace` is the
-    /// leaves of each frame.
+    /// black. `play` and `wait` run from t = 0 at 60 frames a second. `trace` is the
+    /// leaves of each frame. The Lottie keeps every keyframe.
     scene: static func() -> result<chapter, diagnostic>;
     /// The chapter header: its heading and metaphor, before the body. The heading is the parts
     /// of a `say` (a plain string is one part), with the rules of `say`: its problems are
@@ -561,6 +582,10 @@ interface engine {
     /// A move: its note and its timing text, a share of its say (`25%`) or seconds (`3s`). No
     /// timing is an error.
     show: func(place: location, note: string, timing: option<string>) -> result<_, diagnostic>;
+    /// A prepared clip after the last `say`: the narration is silent for `frames` of the file
+    /// and 0.25 s more, then the next `say` starts. `file` is what the host read in the file's
+    /// header, or why it could not: an error at this row, and the chapter goes on.
+    embed: func(place: location, note: string, path: string, image: option<string>, file: result<clip-file, string>) -> result<_, diagnostic>;
     /// An open move: its note and its timing text, as `show`.
     open: func(place: location, note: string, timing: option<string>) -> result<_, diagnostic>;
     play: func(place: location, anims: list<borrow<animation>>, run-time: option<f64>) -> result<_, diagnostic>;
@@ -607,6 +632,8 @@ interface engine {
     closed: func() -> list<u32>;
     /// Each wait of the narration (render pass, after `finish`).
     waits: func() -> list<narration-wait>;
+    /// Each clip that played, in order (render pass, after `finish`).
+    played: func() -> list<played-embed>;
     /// The narration on the clock of the picture: each cue and word after a wait comes later
     /// by the wait (render pass, after `finish`).
     narration: func() -> narration;
@@ -677,6 +704,12 @@ interface engine {
   /// (crates/aula-g2p), with eSpeak NG for the words its dictionaries do not have. An error
   /// where misaki raises one (for example a number of more than 4,300 digits).
   phonemize: func(text: string, lexicon: list<lexicon-entry>) -> result<string, diagnostic>;
+  /// The G2P's data, as the host downloads it (#600): `gb_gold.bin`, `gb_silver.bin`,
+  /// `spacy_en.bin`, `tagger.bin` and `symbols.bin`, in that order. The engine builds misaki's
+  /// G2P from them and keeps it for the process. Without this call, the G2P functions fail.
+  load-g2p-data: func(
+    gold: list<u8>, silver: list<u8>, spacy: list<u8>, tagger: list<u8>, symbols: list<u8>,
+  ) -> result<_, diagnostic>;
   /// The problems of a project lexicon, at `place` (the `defineProject` call): a key that is
   /// not one word, a reading in words that is empty, and a reading in phonemes with a symbol
   /// that is not in Kokoro's token table or with no phonemes.
