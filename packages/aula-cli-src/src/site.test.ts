@@ -8,6 +8,7 @@ import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
 import { projectModules, PROVIDED_IMPORTS, type WorkspaceBundle } from "@beff/aula-bundle";
+import { AULA_VOICE_WEIGHTS } from "@beff/aula-narration";
 import type { Video } from "@beff/aula-project";
 import type { FsCapability, LogCapability, WeightsCapability } from "./capabilities.ts";
 import { diskTree } from "./project-zip.ts";
@@ -68,8 +69,11 @@ test("the site of examples/playlist: prebuilt bundle.json, no tree/ or tree.json
   expect(media).toEqual([]);
   expect(existsSync(path.join(out, "tree"))).toBe(false);
   expect(existsSync(path.join(out, "tree.json"))).toBe(false);
-  expect(await fs.readFile(path.join(out, "aula-voice.avw"))).toEqual(Buffer.from(WEIGHTS));
-  expect(await fs.readFile(path.join(out, "index.html"), "utf8")).toContain("<title>Playlist videos</title>");
+  expect(await fs.readFile(path.join(out, AULA_VOICE_WEIGHTS.path))).toEqual(Buffer.from(WEIGHTS));
+  const html = await fs.readFile(path.join(out, "index.html"), "utf8");
+  expect(html).toContain("<title>Playlist videos</title>");
+  expect(html).toContain(AULA_VOICE_WEIGHTS.path);
+  expect(existsSync(path.join(out, "aula-voice.avw"))).toBe(false);
   expect(existsSync(path.join(out, "assets"))).toBe(true);
   expect(existsSync(path.join(out, "videos"))).toBe(false);
   expect(lines).toEqual([expect.stringMatching(/^.+: 2 projects, \d+ files, \d+ kB$/)]);
@@ -144,6 +148,20 @@ test("a second run replaces the files of the first", async () => {
   expect(parsed.videos).toEqual([{ name: "a", title: "A" }]);
   expect(parsed.media).toEqual([]);
   expect(existsSync(path.join(out, "media/b/pictures/old.png"))).toBe(false);
+  await fs.rm(root, { recursive: true });
+  await fs.rm(out, { recursive: true });
+});
+
+test("a second run removes an older weight file name", async () => {
+  const root = await temp();
+  const out = await temp();
+  await write(root, { "a/index.ts": emptyProject("A") });
+  await fs.writeFile(path.join(out, "aula-voice.avw"), "stale");
+  await fs.writeFile(path.join(out, "aula-voice-deadbeefcafe.avw"), "stale-hash");
+  await site(capabilities([]), { folder: root, out, title: "T", base: null });
+  expect(existsSync(path.join(out, "aula-voice.avw"))).toBe(false);
+  expect(existsSync(path.join(out, "aula-voice-deadbeefcafe.avw"))).toBe(false);
+  expect(await fs.readFile(path.join(out, AULA_VOICE_WEIGHTS.path))).toEqual(Buffer.from(WEIGHTS));
   await fs.rm(root, { recursive: true });
   await fs.rm(out, { recursive: true });
 });

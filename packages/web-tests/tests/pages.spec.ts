@@ -796,7 +796,7 @@ test("the voice download starts from the HTML, before the scripts and the engine
   await other.addInitScript(idleNarrators);
   const weights: string[] = [];
   other.on("request", (request) => {
-    if (new URL(request.url()).pathname.endsWith("/aula-voice.avw")) weights.push(request.url());
+    if (/\/aula-voice-[0-9a-f]+\.avw$/.test(new URL(request.url()).pathname)) weights.push(request.url());
   });
   // Held: the entry script and the wasm files. Only the inline script of the HTML can ask.
   const scripts = holding();

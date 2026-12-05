@@ -10,9 +10,10 @@
 //   the watcher sees a change.
 // - `GET /files/<path>`: a media file of the folder (for `embed` clips and `m.Image` pictures),
 //   by its path from the folder. Paths with a part that starts with `.` are refused.
-// - `GET /models/aula-voice.avw` (`SERVER_WEIGHTS_PATH`): aula-voice's weight file, from the
-//   CLI's model cache. The first request downloads the raw model, checks it and makes the file
-//   (`aulaVoiceWeightFile`), as the first narration does. The CLI's npm package has no copy of it.
+// - `GET /models/aula-voice-<hash>.avw` (`SERVER_WEIGHTS_PATH`): aula-voice's weight file, from the
+//   CLI's model cache (hash = first 12 hex digits of its SHA-256). The first request downloads the
+//   raw model, checks it and makes the file (`aulaVoiceWeightFile`), as the first narration does.
+//   The CLI's npm package has no copy of it.
 // - `GET /changes`: server-sent events, one `changed` event each time watched files change. The
 //   server watches the workspace folders, the bundled input folders (including kits), and any
 //   served media folders, and waits until no file changed for 0.1 seconds (reload.ts).
