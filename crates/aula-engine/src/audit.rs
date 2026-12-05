@@ -309,14 +309,15 @@ impl Chapter {
                 }
             }
         }
-        // Text vs every visible painted region. Glyphs under a text are skipped (they are in
-        // that text's family). A label fully inside a region is intentional; a partial cross
-        // of glyph boxes with a foreign region's stroke/fill is not.
+        // Text vs every visible painted region. Glyphs under a text and tips under an arrow are
+        // skipped (those families already have their own checks). A label fully inside a region
+        // is intentional; a partial cross of glyph boxes with a foreign region's stroke/fill is not.
         let regions: Vec<(usize, Bx)> = self
             .family_members()
             .into_iter()
             .filter(|m| is_region(m))
             .filter(|m| !texts.iter().any(|t| t.contains(m)))
+            .filter(|m| !arrows.iter().any(|a| a.contains(m)))
             .filter_map(|m| {
                 let b = Bx::own(&m);
                 (b.width > 0.0 && b.height > 0.0).then_some((m.id(), b))
