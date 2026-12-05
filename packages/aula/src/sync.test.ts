@@ -129,8 +129,7 @@ function readRows(rows: () => Row[]) {
 }
 
 test("a move with no timing, or a wrong one, stops at its row", () => {
-  const fix =
-    "add a share of the say (`25%`) or seconds (`3s`) after the note; see How long a move takes";
+  const fix = "add a share of the say (`25%`) or seconds (`3s`) after the note; see How long a move takes";
   const line = new Error().stack?.match(/sync\.test\.ts:(\d+)/)?.[1];
   // @ts-expect-error -- `show`note`` with no timing is not a row.
   const none = readRows(() => [paragraph(), say`A square.`, show`a square`]);
