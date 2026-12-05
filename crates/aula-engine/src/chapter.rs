@@ -100,7 +100,7 @@ const PART_SECONDS: f64 = 1.0;
 const CLOSED_HINT: &str = "an object with a dt updater runs on the real clock, and a move does not change it: stop its updater before the first play of the move (clearUpdaters), or give the updater { clock: \"move\" }";
 /// The fix of a move with no timing or a wrong one.
 const TIMING_HINT: &str =
-    "write the share of its say after the note, as show`note``25%`, or seconds, as show`note``3s`";
+    "add a share of the say (`25%`) or seconds (`3s`) after the note; see How long a move takes";
 
 /// The length of a move, from the timing of its `show` ([`Length::parse`]).
 #[derive(Clone, Copy, Debug, PartialEq)]
