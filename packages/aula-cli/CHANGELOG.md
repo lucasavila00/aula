@@ -1,5 +1,20 @@
 # @beff/aula-cli
 
+## 0.8.2
+
+### Patch Changes
+
+- a9b868d: The narrator uses aula-voice 0.2.2. It is the model of 0.2.1, trained to step 150,000 instead of 100,000. The training data now has short clips too (aula-voice#111), so the narrator reads short texts better, for example a heading of one word. The first narration downloads the new model (approximately 21 MB) into `~/.cache/aula/models/aula-voice/v0.2.2/`. The word times change: the speech is a little slower.
+- 073bc23: `aula check` times moves on the narrator's clock and prints the same timing warnings as `aula preview` and the `aula web` terminal; the player no longer shows them under the video (#612).
+- 76b1bc3: Remove the build worker's `POST /warnings` channel and the `aula web` warnings endpoint. Timing warnings stay on `aula check` and `aula preview`; the player still does not show them. Static/Pages builds no longer attempt that POST (which GitHub Pages answered with 405 and crashed the app).
+- ae6cc46: `aula script` prints a review script with chapter lengths, each spoken beat and on-screen notes from the same timed rows as `aula timeline`. `moves.md` uses that full chapter view so it includes the words of each move (#621).
+- df826b2: `aula check` warns when text overlaps a painted shape (a closed or filled region, or an image) unless the text lies fully inside that shape. A caption that sits on a box border is a warning; a label drawn inside its chip is not (#618).
+- Updated dependencies [a9b868d]
+- Updated dependencies [073bc23]
+- Updated dependencies [76b1bc3]
+- Updated dependencies [df826b2]
+  - @beff/aula@0.8.2
+
 ## 0.8.1
 
 ### Patch Changes
