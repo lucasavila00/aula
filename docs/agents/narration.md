@@ -20,7 +20,7 @@ No training clip is longer than 15 seconds. So the narrator cuts the phonemes of
 
 The CLI and the browser give the same word times. `packages/dev-scripts/same-times.test.ts` proves it: the CLI and the browser run the same engine (`@beff/aula-narration/tts`), and the test gives equal word times and lengths on the texts of the test, and keeps them as a snapshot. It runs in CI.
 
-The CLI commands `preview`, `timeline` and `export` use this narrator. They have no narrator option. `check` uses no narrator: it needs no clock.
+The CLI commands `check`, `preview`, `timeline` and `export` use this narrator. They have no narrator option. `check`, `preview` and `timeline` use its clock (`time`); `export` narrates.
 
 ## The script
 
@@ -41,7 +41,7 @@ You need no API key.
 
 aula gives each word of a `say` a start time. The engine starts the move of each `say` on the first word of that `say`. The move takes the share of the `say` that its timing gives (`` `25%` ``), or its seconds (`` `3s` ``), and then the picture holds until the first word of the next `say`. When a move is longer than its `say`, the narration waits: aula puts silence into the audio before the next `say` (`withWaits` of `@beff/aula-narration`). Refer to [Chapters](./chapters.md#how-long-a-move-takes).
 
-`aula check` uses no clock. `aula preview` and `aula timeline` use the clock of the narrator (`time`), with no audio. aula-voice's clock is its speech without the samples: the engine gives the duration of each token without the sound head, so its clock is the clock of its audio. The word times come from these durations (`alignWords`). Each phoneme gets the frames of its own token. Kokoro's durations are one token late against its audio, so aula-voice learned durations that are corrected: the frames of each token hold its own sound, the first pad holds the silence before the speech, and the last pad the silence after it ([aula-voice#81](https://github.com/lucasavila00/aula-voice/issues/81): a forced aligner puts the words at these times).
+`aula check`, `aula preview` and `aula timeline` use the clock of the narrator (`time`), with no audio. aula-voice's clock is its speech without the samples: the engine gives the duration of each token without the sound head, so its clock is the clock of its audio. The word times come from these durations (`alignWords`). Each phoneme gets the frames of its own token. Kokoro's durations are one token late against its audio, so aula-voice learned durations that are corrected: the frames of each token hold its own sound, the first pad holds the silence before the speech, and the last pad the silence after it ([aula-voice#81](https://github.com/lucasavila00/aula-voice/issues/81): a forced aligner puts the words at these times).
 
 The engine gives the narrator the words of each cue (`words` of a script cue), and the narrator gives the start of each word, in the same order (`starts`). The words come from one word splitter: `words` of `crates/aula-engine/src/text.rs`. A word is a run with no space. The narrator does not split the text. It joins the words with one space and phonemizes the whole cue in context, so the prosody is the prosody of the training data. Then it reads each word alone and aligns it to the spoken sounds (`alignWords`). A narrator that gives another number of starts than the words of the cue is an error.
 

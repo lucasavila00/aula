@@ -1,7 +1,7 @@
-// `check` of a project: its findings, its counts and the text of each chapter. `check` needs no
-// narration: each move belongs to its say, so its checks look at the pictures in the order of the moves.
-// The clock of the narrator (`time`) is for `timeline` and
-// `preview`, which draw with no audio.
+// `check` of a project: its findings, its counts and the text of each chapter. The order pass
+// needs no narration: each move belongs to its say, so its checks look at the pictures in the
+// order of the moves. The CLI's `check` command then times the moves on the narrator's clock
+// (`time`) with `lint: true`, as `timeline` and `preview` do.
 
 import { checkChapter, checkLexicon, checkTitle, readChapter, type ProjectDefinition } from "@beff/aula";
 import { chapterNames, type Host } from "@beff/aula/run";
@@ -87,10 +87,11 @@ const EMPTY: ChapterText = { heading: "", headingSpoken: "", metaphor: "", parag
 /** `check` on one project: reads every chapter (its text and text problems) and runs the text
  * rules on each chapter that loaded. With no error in chapters `only` (all when null), it runs
  * their moves in order with no clock (`checkChapter`), with every engine and kit check: the
- * paragraph checks run then, one time. It needs no narration. It counts the open moves of
- * chapters `only`. A chapter that does not load is an error finding and is not run. The findings
- * and the counts are those of chapters `only`: the other chapters give only their counts, so the
- * check of one chapter does not report the half-written code of another. */
+ * paragraph checks run then, one time. The order pass needs no narration. The CLI's `check`
+ * command times the moves afterwards. It counts the open moves of chapters `only`. A chapter that
+ * does not load is an error finding and is not run. The findings and the counts are those of
+ * chapters `only`: the other chapters give only their counts, so the check of one chapter does not
+ * report the half-written code of another. */
 export function checkProject(project: ProjectDefinition, host: Host, only: readonly number[] | null): Checked {
   const reads = project.chapters.map((_, i) => readChapter(project, i + 1, { host }));
   const unloaded = new Map<number, Diagnostic[]>();
