@@ -1,11 +1,11 @@
 // The plan of `preview`: which chapters it draws, the folder name of each, and, after a chapter is
-// drawn, its frame window, its stills and the text of its `moves.md`. The drawing of the PNG
-// files is the caller's.
+// drawn, its frame window and its stills. The caller writes `moves.md` from the timed chapter
+// (the full agent view). The drawing of the PNG files is the caller's.
 
 import type { ProjectDefinition } from "@beff/aula";
 import { chapterNames, FPS } from "@beff/aula/run";
 import type { ChapterText, Narration, PlayedEmbed } from "@beff/aula/text";
-import { chapterIndex, paragraphCue, placeText } from "./chapters.ts";
+import { chapterIndex, paragraphCue } from "./chapters.ts";
 import { wrongArgument } from "./diagnostics.ts";
 import { paragraphWindow, type Still, stillsOf } from "./stills.ts";
 
@@ -118,15 +118,4 @@ export function pictureGroups(window: readonly [number, number], stills: readonl
     },
     { folder: "motion", cols: 4, rows: 4, tiles: motion },
   ];
-}
-
-/** The text of `moves.md`: one line for each still, with its place, its second and its note. */
-export function movesMarkdown(stills: readonly Still[]): string {
-  return stills
-    .map((still) => {
-      const at = still.place ? placeText(still.place) : "title card";
-      const clip = still.embed === undefined ? "" : ` (${still.embed.path}, ${still.embed.length})`;
-      return `- ${at}, ${(still.frame / FPS).toFixed(1)} s: ${still.note}${clip} (stills/${still.name}.png)\n`;
-    })
-    .join("");
 }

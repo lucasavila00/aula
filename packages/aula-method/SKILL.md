@@ -36,9 +36,9 @@ The roles are a default. The coordinator can also take the writer and animator r
 | Command | Use |
 | --- | --- |
 | `aula check <project> [<chapter> ...]` | Every check that draws no frames. After the order pass, when there is no error, it times the moves on the narrator's clock and prints the timing warnings (narration waits and slow moves), the same as `aula preview`. It prints the findings, then `<name>: N errors, M warnings, T open moves`. With chapters, it prints only the findings of those chapters, and N, M and T count only those chapters. One line `other chapters: N errors, M warnings` gives the count of the findings of the other chapters. Before the last line, it prints a `note:` line for each word of the narration whose reading is not clear (a word that no dictionary has, or a word whose reading the context decides). A note is not a finding. `--json` prints the counts, the findings and the notes as one JSON object. |
-| `aula script <project>` | The narration text, with the line of each paragraph. |
+| `aula script <project> [<chapter> ...]` | The review script: each chapter with its length, each spoken beat and what is on screen. For people. |
 | `aula timeline <project> [<chapter> ...]` | The storyboard header, then each chapter file and metaphor, each paragraph with its notes, and each `say` and move, with its line, its second and its note. |
-| `aula preview <project> <folder> [<chapter>[:<line>] ...]` | It runs `check` first and prints its findings. Then PNG pictures from the Lottie file, and a warning at each move that the narration waits for 1 second or more: for each chapter a folder with `moves.md`, one still for each move (its end state, just before the next move), one frame each 0.5 seconds and contact sheets. `<chapter>:<line>` draws only the paragraph that holds that line. |
+| `aula preview <project> <folder> [<chapter>[:<line>] ...]` | It runs `check` first and prints its findings. Then PNG pictures from the Lottie file, and a warning at each move that the narration waits for 1 second or more: for each chapter a folder with `moves.md` (the full chapter timeline, with the words of each move), one still for each move (its end state, just before the next move), one frame each 0.5 seconds and contact sheets. `<chapter>:<line>` draws only the paragraph that holds that line. |
 | `aula web [<parent>]` | A local page that plays the video of each project folder in `<parent>` (default: the current folder), in the order of the folder names, in a browser, with its narration. When a file changes, it builds the video again and replaces the chapters that changed. A move with no animation holds its picture. The person watches the video here. Timing warnings are not printed here: run `aula check` or `aula preview`. |
 | `aula export <project> <file.mp4>` | The video as one MP4 file (H.264 and AAC, 1280 × 720, 60 fps) that plays everywhere. It runs `check` first and stops on an error or an open move, then narrates the video. It needs `ffmpeg` on the `PATH`. Use it to send the video. |
 | `aula bundle <project> <file.zip>` | The project zip: the source files that the video uses, its kit and its assets. The page of `aula web` or of the Pages site plays it when the person drops it. Use it to send a video that the receiver can edit, or to host it. |
@@ -76,7 +76,7 @@ If the repository has no `package.json` with the aula packages, set it up first.
 
 ## Step 2: review the text
 
-**Role**: a new reviewer. **Reads**: `aula script <project>` against the sources, and `aula timeline <project>` (the rows and the notes of each paragraph) against REVIEW.md and RULES.md. It does not open the chapter modules. **Edits**: nothing.
+**Role**: a new reviewer. **Reads**: `aula timeline <project>` (the rows, the notes and the sources of each paragraph) against REVIEW.md and RULES.md. It does not open the chapter modules. **Edits**: nothing.
 
 The coordinator starts the reviewer with the [first-round brief](#briefs).
 
@@ -88,7 +88,7 @@ Follow [The text review](REVIEW.md#the-text-review). **Exit**: `PASS`, or findin
 
 ## Step 4: text gate
 
-**Role**: coordinator. The project approves the text, if its skill gives a text gate. With no gate, continue. The person listens to the script in `aula web`: it plays the video with its narration, and each move with no animation holds its picture.
+**Role**: coordinator. The project approves the text, if its skill gives a text gate. With no gate, continue. The coordinator gives the person `aula script <project>` (or its file) with the `aula web` link. The person listens to the script in `aula web`: it plays the video with its narration, and each move with no animation holds its picture.
 
 ## Step 5: animate
 
@@ -106,7 +106,7 @@ Before the animators start, the coordinator makes one kit function for each recu
 
 ## Step 6: review the pictures
 
-**Role**: a new reviewer for each chapter, as soon as its animator finishes. Run `aula preview <project> <folder> <chapter>`. **Reads**: the contact sheets first, with no narration, then `moves.md`, `aula timeline <project> <chapter>`, the notes, RULES.md and REVIEW.md. **Edits**: nothing.
+**Role**: a new reviewer for each chapter, as soon as its animator finishes. Run `aula preview <project> <folder> <chapter>`. **Reads**: the contact sheets first, with no narration, then `moves.md` (the line, second, words and note of each move), RULES.md and REVIEW.md. **Edits**: nothing.
 
 Follow [The picture review](REVIEW.md#the-picture-review). **Exit**: no blocking finding. Each finding is blocking or polish. A finding that adds an object or changes what a move shows is blocking, also when it is small. With blocking findings, go to step 7. Then go to step 8 for that chapter.
 
@@ -134,7 +134,7 @@ Copy the brief of the role. Put the names in place of `<project>`, `<chapter>`, 
 
 **Text reviewer, first round** (step 2):
 
-> You review the text of the aula video `<project>`. You edit nothing. Read REVIEW.md, RULES.md and the sources in `<sources>`. The last line of `aula check <project>` is: `<line>`. Run `aula script <project>` and `aula timeline <project>`. Do not open the chapter modules. Follow "The text review" of REVIEW.md. Give `PASS`, or the findings.
+> You review the text of the aula video `<project>`. You edit nothing. Read REVIEW.md, RULES.md and the sources in `<sources>`. The last line of `aula check <project>` is: `<line>`. Run `aula timeline <project>`. Do not open the chapter modules. Follow "The text review" of REVIEW.md. Give `PASS`, or the findings.
 
 **Text reviewer, later round** (step 2 again):
 
@@ -146,7 +146,7 @@ Copy the brief of the role. Put the names in place of `<project>`, `<chapter>`, 
 
 **Picture reviewer** (step 6):
 
-> You review the pictures of chapter `<chapter>` of the aula video `<project>`. You edit nothing. Read REVIEW.md and RULES.md. Run `aula preview <project> <folder> <chapter>`. Look at its contact sheets first, with no narration. Then read `moves.md` and `aula timeline <project> <chapter>`. Do not open the chapter modules. Follow "The picture review" of REVIEW.md. Give no blocking finding, or the findings, each blocking or polish. List each polish defect that is cheap to fix, as a polish finding.
+> You review the pictures of chapter `<chapter>` of the aula video `<project>`. You edit nothing. Read REVIEW.md and RULES.md. Run `aula preview <project> <folder> <chapter>`. Look at its contact sheets first, with no narration. Then read `moves.md`. Do not open the chapter modules. Follow "The picture review" of REVIEW.md. Give no blocking finding, or the findings, each blocking or polish. List each polish defect that is cheap to fix, as a polish finding.
 
 **Picture reviewer, later round** (step 6 again): the same brief, and add: "The blocking findings of the earlier round are: `<findings>`. Say for each if it is fixed."
 

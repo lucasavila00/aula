@@ -4,7 +4,7 @@
 
 import { readChapter, type ProjectDefinition } from "@beff/aula";
 import type { Host } from "@beff/aula/run";
-import { paragraphAt, scriptMarkdown, type ChapterText } from "@beff/aula/text";
+import { paragraphAt, type ChapterText } from "@beff/aula/text";
 import { Problems, wrongArgument } from "./diagnostics.ts";
 
 /** The chapter index of `name`: a chapter name such as `02-the-run`, or `title`. */
@@ -48,11 +48,6 @@ export function texts(project: ProjectDefinition, host: Host): ChapterText[] {
   const problems = reads.flatMap((r) => (r.ok && r.value ? [] : r.diagnostics));
   if (problems.length) throw new Problems(problems);
   return reads.flatMap((r) => (r.value ? [r.value] : []));
-}
-
-/** The script for review, with the chapter line of each heading and paragraph. */
-export function scriptView(project: ProjectDefinition, host: Host): string {
-  return scriptMarkdown(project.title, texts(project, host));
 }
 
 /** The open moves of a chapter text: each `show` with no move function. */

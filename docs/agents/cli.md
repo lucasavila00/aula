@@ -24,7 +24,7 @@ Each command reads the project's modules. A result goes to the path that the com
 | [`export <folder> <file.mp4>`](#export) | The video file to send: narrated in this run, H.264 and AAC at 1280 × 720 and 60 fps. It plays in browsers, chat apps and video players. |
 | [`web [<folder>] [--port N]`](./web.md) | The web app: watch the video of the folder (when it has `index.ts`), or the videos of its subfolders and sections in order, in a browser, built and narrated in the browser while they play. |
 | [`bundle <folder> <file.zip>`](#bundle) | The project zip: the project folder, and the packages that it imports. Send it when the receiver must edit the video. |
-| [`script <folder>`](#script-and-timeline) | Prints the narration text, with lines. |
+| [`script <folder> [<chapter> ...]`](#script-and-timeline) | The review script: each chapter with its length, each spoken beat and what is on screen. |
 | [`timeline <folder> [<chapter> ...]`](#script-and-timeline) | Prints each paragraph with its notes, each `say` and each move, with its line, its second and its note. |
 | [`tokens`](#tokens) | Kokoro v1.0's token ids of texts. For the training data of the aula-voice narrator. |
 
@@ -77,7 +77,7 @@ For each chapter, it writes the folder `<out>/<chapter>/`, or `<out>/<chapter>-L
 
 | File | Contents |
 | --- | --- |
-| `moves.md` | Each move and each [`embed`](./chapters.md#clips-between-says): its line, its second, its note and its still. |
+| `moves.md` | The full chapter timeline: each `say` and move with its line, its second, its words and its note (and each [`embed`](./chapters.md#clips-between-says)). Stills stay in `stills/`, named by line. |
 | `stills/L0131.png` | One still for each move, at its end state: the last frame before the next move starts, or before the end of the chapter. The name is the line of the move in the chapter module. |
 | `stills/sheet-00.png` | Contact sheets (3 × 3) of the stills. |
 | `motion/t012.5s.png` | One frame every 0.5 seconds (frame `floor(k × 60 / 2)`). The name is the second of the chapter. Open one at full size when a sheet is too small to read. |
@@ -148,9 +148,9 @@ The public website is made in this way: the Pages workflow runs `aula site proje
 
 ## script and timeline
 
-- `script` prints the narration as Markdown for people to read, with the chapter line of each heading and paragraph. No tool reads this Markdown.
-- `script` prints each `embed` after the text of its paragraph, as `> embed: <note> (<path>, <seconds> s)`. `timeline` prints it in the list of the paragraph, with the same file and length.
-- `timeline` prints the storyboard header, then for each chapter (all, or the given chapters) its file and its metaphor, and each paragraph with its notes, each `say` and each move, with its line, its second and its note. The seconds are on the predicted clock, with the narration waits, as in `preview`.
+- `script` prints the review script for people: the video title and total length, each chapter with its length, and each beat in order (the spoken words in quotes, then one `On screen:` line with the notes of that `say`; an `embed` is a beat with its note). With no chapters, it prints the whole video. Redirect to a file with `> file` (no `--out` flag). It uses the same narrator clock as `timeline`.
+- `timeline` prints the storyboard header, then for each chapter (all, or the given chapters) its file and its metaphor, and each paragraph with its notes, each `say` and each move, with its line, its second and its note. The seconds are on the predicted clock, with the narration waits, as in `preview`. It is the agent view: mechanism, sources and storyboard stay here.
+- Both commands load the same timed chapters. `preview` writes that full chapter view into `moves.md` so the picture review has the words of each move next to the stills.
 
 ## tokens
 

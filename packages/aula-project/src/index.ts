@@ -10,6 +10,7 @@ export * from "./export.ts";
 export * from "./frames.ts";
 export * from "./notes.ts";
 export * from "./preview.ts";
+export * from "./rows.ts";
 export * from "./stills.ts";
 export * from "./timeline.ts";
 export * from "./video-types.ts";
