@@ -8,8 +8,8 @@ import { pathToFileURL } from "node:url";
 
 import type { Capabilities } from "@beff/diy";
 
-import { isProjectDefinition, type ProjectDefinition } from "@beff/aula";
-import { definedAt, type Host, importUserModule, initG2p, loadEngine, loadTex, v8Frames } from "@beff/aula/run";
+import { isProjectDefinition, type ProjectDefinition } from "@beff/aula-core";
+import { definedAt, type Host, importUserModule, initG2p, loadEngine, loadTex, v8Frames } from "@beff/aula-core/run";
 import type { Diagnostic } from "@beff/aula/text";
 import { projectName } from "@beff/aula-bundle";
 import type { FsCapability } from "@beff/aula-narration/node";
@@ -27,7 +27,7 @@ const PROJECT_MODULE = "index.ts";
 
 /** The glue between a chapter and the engine: its frames are never a chapter place. */
 const GLUE = [
-  `${path.dirname(new URL(import.meta.resolve("@beff/aula")).pathname)}/`,
+  `${path.dirname(new URL(import.meta.resolve("@beff/aula-core")).pathname)}/`,
   new URL(import.meta.url).pathname,
 ];
 

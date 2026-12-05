@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { StackFrame } from "@beff/aula/run";
+import type { StackFrame } from "@beff/aula-core/run";
 
 import { crashOf, ForeignError, placeStack } from "./crash.ts";
 

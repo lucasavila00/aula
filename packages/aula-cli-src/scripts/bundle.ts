@@ -2,12 +2,12 @@
 // bundles its CLI: this private package has the sources and the development dependencies, and
 // packages/aula-cli (the published @beff/aula-cli) has only the bundle, the files that it reads
 // at run time and the dependencies of the bundle. esbuild bundles the two entry points (the CLI and
-// the render process) with the workspace packages (@beff/aula-narration, @beff/aula-bundle, @beff/aula-project) and the
-// npm packages that bundle well. Then it copies the files that the CLI reads at run time. dist/
-// mirrors this package (dist/src/ has the code), so `PACKAGE` (src/package.ts) holds in both.
+// the render process) with the workspace packages and @beff/aula-core inlined, plus the public
+// `@beff/aula` entries that user chapters remap to. Then it copies the files that the CLI reads
+// at run time. dist/ mirrors this package (dist/src/ has the code), so `PACKAGE` (src/package.ts)
+// holds in both.
 //
 // External (the dependencies of packages/aula-cli):
-// - @beff/aula: the chapters of the user import the same engine as the CLI.
 // - esbuild-wasm: it reads its esbuild.wasm next to its own module.
 import { cpSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -17,19 +17,28 @@ import * as esbuild from "esbuild-wasm";
 
 const PACKAGE = fileURLToPath(new URL("..", import.meta.url));
 const DIST = join(PACKAGE, "../aula-cli/dist");
+const AULA = join(PACKAGE, "../aula/src");
 
 rmSync(DIST, { recursive: true, force: true });
 await esbuild.build({
   absWorkingDir: PACKAGE,
-  entryPoints: ["src/cli.ts", "src/render-child.ts"],
+  entryPoints: [
+    "src/cli.ts",
+    "src/render-child.ts",
+    { in: join(AULA, "index.ts"), out: "aula" },
+    { in: join(AULA, "text.ts"), out: "aula-text" },
+    { in: join(AULA, "errors.ts"), out: "aula-errors" },
+    { in: join(AULA, "check.ts"), out: "aula-check" },
+  ],
   outdir: join(DIST, "src"),
   bundle: true,
-  // The lazy imports (inference, the web server) stay in their own files.
+  // The lazy imports (inference, the web server) stay in their own files; public entries share
+  // one engine chunk with the CLI.
   splitting: true,
   format: "esm",
   platform: "node",
   target: "node24",
-  external: ["@beff/aula", "esbuild-wasm"],
+  external: ["esbuild-wasm"],
   logLevel: "warning",
 });
 await esbuild.stop();
@@ -46,7 +55,7 @@ copy("web/app");
 // The site page (packages/aula-web-pages's build, made by `pnpm build`).
 copy("web/site");
 // The licenses of the third-party code and data in the engine and renderer components, as in
-// @beff/aula (packages/aula/scripts/dist.ts).
+// @beff/aula (packages/aula/scripts/build.ts).
 const ROOT = join(PACKAGE, "../..");
 const LICENSES: Record<string, string> = {
   "aula-g2p-NOTICE.txt": "crates/aula-g2p/NOTICE",
@@ -58,3 +67,6 @@ const LICENSES: Record<string, string> = {
 for (const [name, from] of Object.entries(LICENSES)) {
   cpSync(join(ROOT, from), join(DIST, "licenses", name));
 }
+
+// Engine wasm / G2P for the public entries and the inlined core (load.ts URLs next to the chunk).
+cpSync(join(PACKAGE, "../aula-core/src/generated"), join(DIST, "src/generated"), { recursive: true });

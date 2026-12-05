@@ -1,7 +1,7 @@
 // Review stills: one at each move (named by its chapter line), at the frames that the engine
 // gives.
 
-import { FPS } from "@beff/aula/run";
+import { FPS } from "@beff/aula-core/run";
 import {
   moveFrames,
   type ChapterText,

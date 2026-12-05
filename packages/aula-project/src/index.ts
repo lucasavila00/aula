@@ -2,7 +2,6 @@
 // read stack frames and name files) and its arguments, and returns data or throws Problems. It
 // prints nothing and reads no file: the callers print, and `./node` has the parts that need Node.
 
-export * from "./aula-version.ts";
 export * from "./chapters.ts";
 export * from "./check.ts";
 export * from "./diagnostics.ts";

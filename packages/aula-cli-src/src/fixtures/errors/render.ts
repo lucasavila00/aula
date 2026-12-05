@@ -8,12 +8,12 @@ import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
 
-import { checkTitle, defineProject, readChapter, renderChapter } from "@beff/aula";
+import { checkTitle, defineProject, readChapter, renderChapter } from "@beff/aula-core";
 import { estimateNarration, narrationScript, renderDiagnostic, type Diagnostic } from "@beff/aula/text";
 import type { FsCapability, LogCapability } from "../../capabilities.ts";
 import { host, loadProject } from "../../project.ts";
 import { diagnosticsOf, printDiagnostics } from "../../problems.ts";
-import { importUserModule, initG2p, loadEngine, loadTex } from "@beff/aula/run";
+import { importUserModule, initG2p, loadEngine, loadTex } from "@beff/aula-core/run";
 import badTitle from "./bad-title.ts";
 import errors from "./index.ts";
 import { theme } from "./theme.ts";

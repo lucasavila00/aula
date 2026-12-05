@@ -2,8 +2,8 @@
 // drawn, its frame window and its stills. The caller writes `moves.md` from the timed chapter
 // (the full agent view). The drawing of the PNG files is the caller's.
 
-import type { ProjectDefinition } from "@beff/aula";
-import { chapterNames, FPS } from "@beff/aula/run";
+import type { ProjectDefinition } from "@beff/aula-core";
+import { chapterNames, FPS } from "@beff/aula-core/run";
 import type { ChapterText, Narration, PlayedEmbed } from "@beff/aula/text";
 import { chapterIndex, paragraphCue } from "./chapters.ts";
 import { wrongArgument } from "./diagnostics.ts";

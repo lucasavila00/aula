@@ -1,0 +1,113 @@
+// Bundles the public entries of @beff/aula with @beff/aula-core inlined (Rolldown), and emits
+// rolled-up types that do not import the private package. Copies the engine wasm and G2P data.
+import { execFileSync } from "node:child_process";
+import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { rolldown } from "rolldown";
+
+const PACKAGE = fileURLToPath(new URL("..", import.meta.url));
+const ROOT = join(PACKAGE, "../..");
+const CORE = join(PACKAGE, "../aula-core");
+const DIST = join(PACKAGE, "dist");
+const require = createRequire(import.meta.url);
+
+rmSync(DIST, { recursive: true, force: true });
+mkdirSync(DIST, { recursive: true });
+
+execFileSync("pnpm", ["exec", "tsc", "-p", "tsconfig.build.json"], { cwd: CORE, stdio: "inherit" });
+cpSync(join(CORE, "src/generated"), join(CORE, "dist/generated"), { recursive: true });
+
+const entries = {
+  index: join(PACKAGE, "src/index.ts"),
+  text: join(PACKAGE, "src/text.ts"),
+  errors: join(PACKAGE, "src/errors.ts"),
+  check: join(PACKAGE, "src/check.ts"),
+};
+
+const bundle = await rolldown({
+  input: entries,
+  platform: "node",
+  external: ["mathjax-full", /^mathjax-full\//],
+});
+
+await bundle.write({
+  dir: DIST,
+  format: "esm",
+  entryFileNames: "[name].js",
+  chunkFileNames: "[name]-[hash].js",
+  sourcemap: true,
+});
+await bundle.close();
+
+const dtsBin = require.resolve("dts-bundle-generator/dist/bin/dts-bundle-generator.js");
+for (const name of Object.keys(entries)) {
+  execFileSync(
+    process.execPath,
+    [
+      dtsBin,
+      join(PACKAGE, "type-entries", `${name}.ts`),
+      "-o",
+      join(DIST, `${name}.d.ts`),
+      "--no-check",
+      "--export-referenced-types",
+      "true",
+      "--project",
+      join(PACKAGE, "tsconfig.types.json"),
+    ],
+    { cwd: PACKAGE, stdio: "inherit" },
+  );
+}
+
+cpSync(join(CORE, "src/generated"), join(DIST, "generated"), { recursive: true });
+
+const LICENSES: Record<string, string> = {
+  "aula-g2p-NOTICE.txt": "crates/aula-g2p/NOTICE",
+  "espeak-ng-COPYING.txt": "crates/aula-g2p/espeak/COPYING",
+  "skia-pathops-NOTICE.txt": "crates/aula-core/NOTICE-skia",
+  "fonts-OFL-NunitoSans.txt": "crates/aula-core/fonts/OFL.txt",
+  "fonts-OFL-JetBrainsMono.txt": "crates/aula-core/fonts/OFL-JetBrainsMono.txt",
+  "fonts-OFL-NotoSans.txt": "crates/aula-core/fonts/OFL-NotoSans.txt",
+};
+for (const [name, from] of Object.entries(LICENSES)) {
+  cpSync(join(ROOT, from), join(DIST, "licenses", name));
+}
+
+const pkg = JSON.parse(readFileSync(join(PACKAGE, "package.json"), "utf8")) as {
+  name: string;
+  version: string;
+  type: string;
+  description: string;
+  license: string;
+  repository: unknown;
+  engines?: unknown;
+};
+const published = {
+  name: pkg.name,
+  version: pkg.version,
+  type: pkg.type,
+  description: pkg.description,
+  license: pkg.license,
+  repository: pkg.repository,
+  files: ["dist", "README.md"],
+  exports: {
+    ".": { types: "./dist/index.d.ts", default: "./dist/index.js" },
+    "./text": { types: "./dist/text.d.ts", default: "./dist/text.js" },
+    "./errors": { types: "./dist/errors.d.ts", default: "./dist/errors.js" },
+    "./check": { types: "./dist/check.d.ts", default: "./dist/check.js" },
+  },
+  engines: pkg.engines,
+  dependencies: { "mathjax-full": require(join(CORE, "package.json")).dependencies["mathjax-full"] as string },
+  publishConfig: { access: "public" },
+};
+writeFileSync(join(PACKAGE, "package.publish.json"), JSON.stringify(published, null, 2) + "\n");
+
+for (const file of readdirSync(DIST)) {
+  if (!file.endsWith(".js") && !file.endsWith(".d.ts") && file !== "package.publish.json") continue;
+  const body = readFileSync(join(DIST, file), "utf8");
+  if (body.includes("@beff/aula-core")) throw new Error(`${file} still names @beff/aula-core`);
+}
+
+console.log("built @beff/aula into dist/");

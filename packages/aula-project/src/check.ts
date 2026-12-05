@@ -3,8 +3,8 @@
 // order of the moves. The CLI's `check` command then times the moves on the narrator's clock
 // (`time`) with `lint: true`, as `timeline` and `preview` do.
 
-import { checkChapter, checkLexicon, checkTitle, readChapter, type ProjectDefinition } from "@beff/aula";
-import { chapterNames, type Host } from "@beff/aula/run";
+import { checkChapter, checkLexicon, checkTitle, readChapter, type ProjectDefinition } from "@beff/aula-core";
+import { chapterNames, type Host } from "@beff/aula-core/run";
 import { check as rules, phonemize } from "@beff/aula/text";
 import type { ChapterText, Location, Narration, ScriptCue } from "@beff/aula/text";
 import { type Timing, timeChapter } from "@beff/aula-narration";

@@ -44,7 +44,7 @@
 
 import type { Capabilities, Capability } from "@beff/diy";
 import type { Either } from "@beff/aula/errors";
-import { FPS } from "@beff/aula/run";
+import { FPS } from "@beff/aula-core/run";
 import { type Diagnostic, estimateNarration, type Narration, type ScriptCue } from "@beff/aula/text";
 import { type CuePlace, cueSamples, placeCues, type Speech, timeChapter, type Timing } from "@beff/aula-narration";
 

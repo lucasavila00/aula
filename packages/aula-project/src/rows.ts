@@ -1,8 +1,8 @@
 // Timed rows of a chapter: the same narrator clock as `aula timeline`, one model for the agent
 // view (full lines) and the review script (beats with on-screen notes).
 
-import { readChapter, renderChapter, type ProjectDefinition } from "@beff/aula";
-import { chapterNames, FPS, type Host } from "@beff/aula/run";
+import { readChapter, renderChapter, type ProjectDefinition } from "@beff/aula-core";
+import { chapterNames, FPS, type Host } from "@beff/aula-core/run";
 import {
   narrationScript,
   timeline as timelineOf,

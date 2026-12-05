@@ -1,8 +1,8 @@
 // The plan of `export`: its check gate, and the video frames of each chapter on the narration
 // with its waits. The narration, the drawing and the encoding are the caller's.
 
-import type { ProjectDefinition } from "@beff/aula";
-import { FPS, type Host } from "@beff/aula/run";
+import type { ProjectDefinition } from "@beff/aula-core";
+import { FPS, type Host } from "@beff/aula-core/run";
 import type { EmbedKind, Narration, PlayedEmbed } from "@beff/aula/text";
 import { openMoves } from "./chapters.ts";
 import { checkProject, type Checked } from "./check.ts";

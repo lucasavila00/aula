@@ -1,4 +1,4 @@
-import { m, renderScene } from "@beff/aula";
+import { m, renderScene } from "@beff/aula-core";
 import { expect, test } from "vitest";
 
 import { framePng } from "./frame-png.ts";

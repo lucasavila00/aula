@@ -2,8 +2,8 @@
 // views made from it. A command names a chapter by its name. The title card (`title`) has no
 // chapter: its heading is the project title.
 
-import { readChapter, type ProjectDefinition } from "@beff/aula";
-import type { Host } from "@beff/aula/run";
+import { readChapter, type ProjectDefinition } from "@beff/aula-core";
+import type { Host } from "@beff/aula-core/run";
 import { paragraphAt, type ChapterText } from "@beff/aula/text";
 import { Problems, wrongArgument } from "./diagnostics.ts";
 

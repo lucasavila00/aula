@@ -1,13 +1,12 @@
-// `@beff/aula`: a chapter module imports `m` (the Manim-style API, ./manim.ts), `defineChapter`
+// `@beff/aula`: a chapter module imports `m` (the Manim-style API), `defineChapter`
 // and the rows; a project module imports `defineProject`:
 //
 //   import { m, defineChapter, paragraph, say, show } from "@beff/aula";
 //   import { defineProject } from "@beff/aula";
 //
-// readChapter, checkChapter and renderChapter run a chapter, as the CLI and the web app do.
-// renderScene runs a Manim construct, with no narration.
-export * as m from "./manim.ts";
+// Chapter checks and renders are `@beff/aula/check` (`checkChapter`, `readChapter`, …).
 export {
+  m,
   defineChapter,
   defineProject,
   embed,
@@ -17,8 +16,7 @@ export {
   say,
   show,
   tagText,
-} from "./engine.ts";
-export { checkChapter, checkLexicon, checkTitle, readChapter, renderChapter, renderScene } from "./run.ts";
+} from "@beff/aula-core";
 export type {
   Card,
   ChapterDefinition,
@@ -44,6 +42,5 @@ export type {
   SayRow,
   Screen,
   Shown,
-} from "./engine.ts";
-export type { ChapterResult, Host, ReadOptions, RenderOptions, StackFrame } from "./run.ts";
-export type { Lexicon } from "./lexicon.ts";
+  Lexicon,
+} from "@beff/aula-core";

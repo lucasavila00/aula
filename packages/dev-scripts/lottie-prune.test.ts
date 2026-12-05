@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 
 import { Capabilities } from "@beff/diy";
-import { renderChapter } from "@beff/aula";
+import { renderChapter } from "@beff/aula-core";
 import { estimateNarration, narrationScript } from "@beff/aula/text";
 import { expect, test } from "vitest";
 

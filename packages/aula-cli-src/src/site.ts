@@ -21,7 +21,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Capabilities } from "@beff/diy";
 
 import { fault } from "@beff/aula/errors";
-import { v8Frames } from "@beff/aula/run";
+import { v8Frames } from "@beff/aula-core/run";
 import {
   bundleWorkspace,
   type ImportMap,

@@ -14,7 +14,8 @@
   },
   "dependencies": {
     "@beff/aula": "workspace:*",
-    "esbuild-wasm": "^0.28.2"
+    "esbuild-wasm": "^0.28.2",
+    "@beff/aula-core": "workspace:*"
   },
   "devDependencies": {
     "@beff/aula-bundle": "workspace:*",

@@ -14,7 +14,7 @@
 
 import { Capabilities } from "@beff/diy";
 import type { Either } from "@beff/aula/errors";
-import { initG2p, loadEngine, loadTex, type MediaSource } from "@beff/aula/run";
+import { initG2p, loadEngine, loadTex, type MediaSource } from "@beff/aula-core/run";
 import type { Diagnostic } from "@beff/aula/text";
 import type { Bundler, ImportMap, WorkspaceBundle } from "@beff/aula-bundle";
 import {
