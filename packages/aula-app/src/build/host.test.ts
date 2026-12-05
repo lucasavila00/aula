@@ -126,8 +126,7 @@ describe("buildHost", () => {
     });
   });
 
-  test("timing warnings go to reportWarnings, not the page state message", async () => {
-    const reported: string[][] = [];
+  test("timing warnings are omitted from the page state message", async () => {
     const states: Extract<FromBuild, { kind: "state" }>[] = [];
     const send = buildHost({
       post: (message) => {
@@ -152,15 +151,10 @@ describe("buildHost", () => {
           }),
       },
       player: { "@beff/aula": "https://site.test/assets/abc/aula.js" },
-      reportWarnings: (texts) => {
-        reported.push([...texts]);
-      },
     });
 
     send({ kind: "watch", watch: 1, name: "demo" });
     await expect.poll(() => states.length).toBeGreaterThan(0);
     expect(states.every((message) => !("warnings" in message.state))).toBe(true);
-    expect(reported.length).toBeGreaterThan(0);
-    expect(reported.every((texts) => Array.isArray(texts))).toBe(true);
   });
 });

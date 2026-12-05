@@ -5,9 +5,9 @@
 // The commands take the project that the CLI entry loaded, call the project operations of
 // @beff/aula-project and print their results. `check` first runs the order pass (no clock), then
 // times the moves on the narrator's clock (`time`, no audio) with `lint: true` so it prints the
-// same timing warnings as `aula preview` and the `aula web` terminal. `timeline` and `preview`
-// also draw on that clock; `export` draws on the narration. Work files (the Lottie files) go to a
-// temporary folder that the command removes. A result goes to the path that the command takes.
+// same timing warnings as `aula preview`. `timeline` and `preview` also draw on that clock;
+// `export` draws on the narration. Work files (the Lottie files) go to a temporary folder that the
+// command removes. A result goes to the path that the command takes.
 
 import path from "node:path";
 
@@ -224,7 +224,7 @@ async function timeChapters(
 /** `aula check`: every check, with no frames, on `project` (on its chapters `only`, when given).
  * After the order-pass findings, when there is no error it times the moves on the narrator's
  * clock (`time`, no audio) and prints the timing warnings (narration waits and slow moves), the
- * same texts as `aula preview` and the `aula web` terminal. After the findings, it prints a note
+ * same texts as `aula preview`. After the findings, it prints a note
  * for each word of the narration of those chapters whose reading is not clear: a note does not
  * change the result. With `json`, it prints one JSON object in place of the text: the counts, the
  * findings and the notes. */

@@ -53,9 +53,6 @@ export interface BuildHostEnv {
   modules: ModulesLike;
   /** The URLs of the packages that the page provides (`@beff/aula`, `@beff/aula-method`). */
   player: ImportMap;
-  /** Sends the rendered texts of the timing warnings to the `aula web` terminal. A Pages build or
-   * a project zip has no terminal: the default does nothing. */
-  reportWarnings?(texts: readonly string[]): void;
 }
 
 /** The build over the page's workspace: give it each message of the page. */
@@ -217,9 +214,9 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     });
     sent = chapters;
     // `state` is already without `chapters` (destructured above). Drop `warnings` too: the page
-    // does not show them; `reportWarnings` sends their texts to the `aula web` terminal.
+    // does not show them; `aula check` and `aula preview` print them.
     const { warnings, ...rest } = state;
-    env.reportWarnings?.(shown(warnings).map((diagnostic) => diagnostic.text));
+    void warnings;
     const texts = { ...rest, errors: shown(state.errors) };
     env.post({ kind: "state", watch, state: texts, count: chapters.length, drawings, sounds }, transfer);
   };

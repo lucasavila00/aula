@@ -62,7 +62,7 @@ export type ToBuild =
   | { kind: "narrator"; port: MessagePort };
 
 /** The state of a build without its chapters (they come apart, only when they change) and without
- * its timing warnings (the build worker reports those to the `aula web` terminal, not the page). */
+ * its timing warnings (`aula check` and `aula preview` print those; the player does not show them). */
 type StateMessage = Omit<BuildState, "chapters" | "warnings">;
 
 /** A drawing of a chapter as it goes to the page: its Lottie animation in parts (lottie-parts.ts),
