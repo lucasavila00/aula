@@ -23,6 +23,13 @@ const SETTINGS = {
   head_kernel: 7,
   head_blocks: 1,
   vocab_size: 2,
+  f0_min: 50,
+  f0_max: 600,
+  pitch_reference_hz: 200,
+  harmonic_limit: 0.2083,
+  head: "convnext-src",
+  source_phase: "seeded",
+  source_aperiodic: true,
 };
 const config = (settings: object = SETTINGS, format = "aula-voice-raw"): Uint8Array =>
   encode({ format, format_version: 1, student_config: settings, tokens: { vowel_ids: [1] } });

@@ -80,7 +80,14 @@ export function tensorNames(headBlocks = 8): string[] {
       `${p}.gamma`,
     );
   }
-  head.push("model.head.norm_out.weight", "model.head.norm_out.bias", "model.head.out.weight", "model.head.out.bias");
+  head.push(
+    "model.head.norm_out.weight",
+    "model.head.norm_out.bias",
+    "model.head.out.weight",
+    "model.head.out.bias",
+    "model.head.source_in.weight",
+    "model.head.source_in.bias",
+  );
   return [
     "model.tokens.weight",
     "model.voices.weight",

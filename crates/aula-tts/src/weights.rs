@@ -24,7 +24,8 @@ const FEEDFORWARD: usize = 640;
 const PREDICTOR: usize = 128;
 const HEAD: usize = 256;
 const HEAD_INNER: usize = 768;
-const BINS2: usize = 1202;
+/// Three values for each of 601 bins: log magnitude, phase, aperiodic log magnitude.
+const BINS3: usize = 1803;
 const MAX_HEAD_BLOCKS: usize = 64;
 const MAX_VOCAB: usize = 1 << 16;
 const MAX_VOICES: usize = 1 << 12;
@@ -109,8 +110,11 @@ pub fn tensor_list(vocab: usize, voices: usize, head_blocks: usize) -> Vec<(Stri
     }
     add(s("model.head.norm_out.weight"), &[HEAD]);
     add(s("model.head.norm_out.bias"), &[HEAD]);
-    add(s("model.head.out.weight"), &[HEAD, BINS2]);
-    add(s("model.head.out.bias"), &[BINS2]);
+    add(s("model.head.out.weight"), &[HEAD, BINS3]);
+    add(s("model.head.out.bias"), &[BINS3]);
+    // The source input of the head convnext-src: 3 × bins → head channels.
+    add(s("model.head.source_in.weight"), &[BINS3, HEAD]);
+    add(s("model.head.source_in.bias"), &[HEAD]);
     add(s("vowel_tokens"), &[vocab]);
     list
 }

@@ -32,7 +32,18 @@ const FIXED: Readonly<Record<string, number>> = {
   head_channels: 256,
   head_inner: 768,
   head_kernel: 7,
+  f0_min: 50,
+  f0_max: 600,
+  pitch_reference_hz: 200,
+  harmonic_limit: 0.2083,
 };
+
+/** The head of the v0.2.0 student: seeded source, aperiodic part, ConvNeXt trunk. */
+const HEAD = {
+  head: "convnext-src",
+  source_phase: "seeded",
+  source_aperiodic: true,
+} as const;
 
 /** The names of a transformer stack's tensors. */
 function stack(prefix: string, layers: number): string[] {
@@ -75,7 +86,14 @@ function order(headBlocks: number): string[] {
       head.push(`${p}.${part}.weight`, `${p}.${part}.bias`);
     head.push(`${p}.gamma`);
   }
-  head.push("head.norm_out.weight", "head.norm_out.bias", "head.out.weight", "head.out.bias");
+  head.push(
+    "head.norm_out.weight",
+    "head.norm_out.bias",
+    "head.out.weight",
+    "head.out.bias",
+    "head.source_in.weight",
+    "head.source_in.bias",
+  );
   return [
     "tokens.weight",
     "voices.weight",
@@ -195,6 +213,13 @@ export function studentWeightFile(model: Uint8Array, config: Uint8Array): Uint8A
       );
     }
   }
+  for (const [key, value] of Object.entries(HEAD)) {
+    if (field(settings, key) !== value) {
+      throw new Error(
+        `config.json has ${key} ${JSON.stringify(field(settings, key))}; the engine needs ${JSON.stringify(value)}`,
+      );
+    }
+  }
   const tensors = readSafetensors(model);
   const tokens = tensors.get("tokens.weight");
   const voices = tensors.get("voices.weight");
@@ -207,7 +232,8 @@ export function studentWeightFile(model: Uint8Array, config: Uint8Array): Uint8A
     throw new Error("config.json does not match the tensors of model.safetensors (vocab_size, head_blocks)");
   }
   // The vowel tokens: the model keeps their frames voiced. Their table is a buffer of the model, not
-  // a parameter, so config.json has it, not model.safetensors.
+  // a parameter, so config.json has it, not model.safetensors. An empty list is valid (v0.2.0 turns
+  // the rule off).
   const vowelIds = counts(field(field(json, "tokens"), "vowel_ids"));
   if (!vowelIds || vowelIds.some((id) => id >= vocab)) {
     throw new Error(`config.json's tokens.vowel_ids must be token ids below ${String(vocab)}`);

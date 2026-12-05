@@ -128,8 +128,7 @@ impl Plan {
         in_b
     }
 
-    /// rfft: x (2m reals) to out (m + 1 complex values, interleaved). The tests check irfft with it.
-    #[cfg(test)]
+    /// rfft: x (2m reals) to out (m + 1 complex values, interleaved).
     pub fn rfft(&self, x: &[f32], out: &mut [f32], work: &mut [f32]) {
         let m = self.m;
         let (a, b) = work[..4 * m].split_at_mut(2 * m);
