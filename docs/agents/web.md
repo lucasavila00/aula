@@ -4,7 +4,7 @@ This page is the technical reference. For how the person watches the video, refe
 
 The web app builds and plays the video of a project in the browser: the projects of a folder (the folder itself if it has `index.ts`, else each subfolder with `index.ts` and each [section](#the-order-of-the-videos)). It has two builds of the same app:
 
-- **`aula web [<folder>]`** serves it for a folder on your computer (the default is the current folder). The server bundles the projects in Node (`GET /bundle.json`) and serves media files (`GET /files/<path>`), file-change events (`GET /changes`), and the narrator model file (`GET /models/aula-voice.avw`). The page narrates in the browser.
+- **`aula web [<folder>]`** serves it for a folder on your computer (the default is the current folder). The server bundles the projects in Node (`GET /bundle.json`) and serves media files (`GET /files/<path>`), file-change events (`GET /changes`), and the narrator model file (`GET /models/aula-voice-<hash>.avw`). The page narrates in the browser.
 - **A site** (`aula site`, [a website of a playlist folder](#a-site-of-a-playlist-folder)) runs fully in the browser, on any static host. It serves the prebuilt `bundle.json` and static `media/` that `aula site` wrote, without loading `esbuild-wasm` on cold load. MathJax is loaded with a memoized dynamic `import()` (`loadTex`) before chapter script/walk runs, so a cold visit does not download it. The public website (https://lucasavila00.github.io/aula/) is the site of the real videos of this repository.
 
 Both builds open a [project zip](#project-zips), the file that `aula bundle` makes.
@@ -121,7 +121,7 @@ The output has these files:
 - `index.html` and `assets/`: the web app (`packages/aula-web-pages`). The command sets the title of `index.html` (`--title`) and, with `--base`, the `<base>` of the page.
 - `bundle.json`: the prebuilt workspace bundle (`WorkspaceBundle` from `@beff/aula-bundle`: `name`, `projects`, bundled ESM `code` with placeholder `@beff/aula` / `@beff/aula-method` imports, source `map`), plus the precomputed `videos` list (names, titles, sections and order) and the list of copied `media` paths. The page reads `bundle.json` once (`siteBundle` of `packages/aula-app/src/site-bundle.ts`), renders the sidebar from `videos` before WASM loads, and links the bundle directly against the app's `@beff/aula` / `@beff/aula-method` chunks without loading `esbuild-wasm`.
 - `media/`: static media files referenced by projects (video/audio clips and images), at their workspace-relative paths. No raw `.ts` source tree or `tree.json` is copied.
-- `aula-voice.avw`: the narrator's weight file, beside the page, because a page cannot fetch a GitHub release (no CORS header).
+- `aula-voice-<hash>.avw`: the narrator's weight file (hash = first 12 hex digits of its SHA-256), beside the page, because a page cannot fetch a GitHub release (no CORS header).
 
 There is no zip and no in-browser bundling on cold load. `aula site` bundles the workspace once in Node with the same `bundleWorkspace` helper as `aula web` and computes `videos` from that bundle via `loadBuiltProjects`, so both give the same list for the same folder (`site.test.ts` checks it for `examples/playlist/`). The page opens `bundle.json` at start, renders the sidebar from `videos`, and chooses the first video, paused at 0:00.
 
@@ -133,4 +133,4 @@ After a deploy, a page from the browser's cache reloads itself one time, and get
 
 The server of `aula web` does file and bundling work: the app, the prebuilt `GET /bundle.json`, static media under `GET /files/<path>`, file-change notifications (`GET /changes`), and the model file. It does no narration.
 
-`GET /models/aula-voice.avw` gives aula-voice's weight file from the CLI's model cache (`~/.cache/aula/models/aula-voice/`). On the first request, the server downloads the raw model of aula-voice's release v0.2.2, checks the SHA-256 of each file, makes the weight file and checks its SHA-256, as the first narration of the CLI does. The npm package of the CLI has no copy of it.
+`GET /models/aula-voice-<hash>.avw` (`SERVER_WEIGHTS_PATH`: hash = first 12 hex digits of the weight file's SHA-256) gives aula-voice's weight file from the CLI's model cache (`~/.cache/aula/models/aula-voice/`). On the first request, the server downloads the raw model of aula-voice's release v0.2.2, checks the SHA-256 of each file, makes the weight file and checks its SHA-256, as the first narration of the CLI does. The npm package of the CLI has no copy of it. The content-hashed name keeps the browser's HTTP cache from mixing an old file with a new app (#623).

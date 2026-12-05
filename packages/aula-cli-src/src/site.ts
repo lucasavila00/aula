@@ -1,8 +1,8 @@
 // `aula site`: a static website of the projects of a playlist folder. Node bundles the workspace
 // once at build time into the single canonical `WorkspaceBundle` (`bundle.json`), beside the built
 // web app (packages/aula-web-pages, in web/site/), static media files (`media/`), and the narrator
-// weight file (`aula-voice.avw`). The page needs no server code and never loads `esbuild-wasm`
-// unless the viewer opens a `.zip` file.
+// weight file (`AULA_VOICE_WEIGHTS.path`, content-hashed). The page needs no server code and never
+// loads `esbuild-wasm` unless the viewer opens a `.zip` file.
 //
 // The output:
 // - `index.html` and `assets/`: the web app. `index.html` has the site's title (and `<base>`).
@@ -11,7 +11,8 @@
 //   list of static `media` asset paths.
 // - `media/`: only the static media assets (clips and pictures) used by projects, never `.ts`
 //   sources or `node_modules/`.
-// - `aula-voice.avw`: the narrator's weight file, from the model cache.
+// - `aula-voice-<hash>.avw`: the narrator's weight file, from the model cache (hash = first 12
+//   hex digits of its SHA-256).
 
 import os from "node:os";
 import path from "node:path";
@@ -55,8 +56,10 @@ const PAGE = new URL("web/site/", PACKAGE);
 const PAGE_FOLDER = fileURLToPath(PAGE);
 
 /** What the command writes in the output folder (plus legacy `tree` / `tree.json` from older
- * builds): it removes them before writing the new site. */
-const WRITTEN = ["index.html", "assets", "bundle.json", "media", "tree", "tree.json", AULA_VOICE_WEIGHTS.path];
+ * builds): it removes them before writing the new site. Weight files use a content-hashed name
+ * (`aula-voice-<hash>.avw`); older fixed or hashed names are removed too. */
+const WRITTEN = ["index.html", "assets", "bundle.json", "media", "tree", "tree.json"];
+const WEIGHT_FILE = /^aula-voice(-[0-9a-f]+)?\.avw$/;
 
 /** Static media file extensions that `embed` clips and `m.Image` pictures accept. */
 const MEDIA_FILE = /\.(mp4|webm|wav|mp3|png|jpe?g|webp|gif|svg)$/i;
@@ -195,6 +198,11 @@ export async function site(
 
   await capabilities.fs.mkdir(out, { recursive: true });
   for (const name of WRITTEN) await capabilities.fs.rm(path.join(out, name), { recursive: true, force: true });
+  for (const entry of await capabilities.fs.readdir(out, { withFileTypes: true })) {
+    if (entry.isFile() && WEIGHT_FILE.test(entry.name)) {
+      await capabilities.fs.rm(path.join(out, entry.name), { force: true });
+    }
+  }
   let bytes = weights.length + Buffer.byteLength(html) + Buffer.byteLength(bundleJson);
   const copy = async (from: string | URL, to: string): Promise<void> => {
     const data = await capabilities.fs.readFile(from);

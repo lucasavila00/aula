@@ -9,8 +9,8 @@ import { idleNarrators } from "../idle-narrator.ts";
 
 // The Node build, served by `aula web`: one build of the first example project, from scratch, in
 // the page. The page narrates in the browser, as the Pages build does: the aula-voice worker, with
-// its weight file from the server (`GET /models/aula-voice.avw`, from the CLI's model cache, which
-// CI keeps). The server does no narration.
+// its weight file from the server (`GET /models/aula-voice-<hash>.avw`, from the CLI's model cache,
+// which CI keeps). The server does no narration.
 declare global {
   interface Window {
     /** The text of each request of the build worker to the narrator worker (its words, joined

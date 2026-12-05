@@ -3,6 +3,8 @@
 // in parallel with the 3 MB entry script, esbuild and the engine, not after them. The app reads
 // the request from `window.aulaVoice` (src/services.ts) and gives the bytes to the narrator
 // worker, so the file is downloaded once, with the browser's normal cache rules (a plain `fetch`).
+// `url` is the content-hashed name (`AULA_VOICE_WEIGHTS.path` / `SERVER_WEIGHTS_PATH`), so a new
+// model gets a new URL and an old cached file cannot ride along with a new app (#623).
 
 /** The script for the head, for the weight file at `url` (a path or a URL: resolved against the
  * page's base, as the page's other files are). The `catch` marks the request as handled, so a
