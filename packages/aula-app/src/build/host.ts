@@ -213,11 +213,14 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       });
     });
     sent = chapters;
-    // `state` is already without `chapters` (destructured above). Drop `warnings` too: the page
+    // `state` is already without `chapters` (destructured above). Omit `warnings` too: the page
     // does not show them; `aula check` and `aula preview` print them.
-    const { warnings, ...rest } = state;
-    void warnings;
-    const texts = { ...rest, errors: shown(state.errors) };
+    const texts = {
+      building: state.building,
+      timeline: state.timeline,
+      duration: state.duration,
+      errors: shown(state.errors),
+    };
     env.post({ kind: "state", watch, state: texts, count: chapters.length, drawings, sounds }, transfer);
   };
 
