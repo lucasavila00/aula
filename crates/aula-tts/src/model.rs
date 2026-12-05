@@ -517,10 +517,10 @@ impl Model {
         take(&mut s.source_wave, samples);
         // Pitch knots: log Hz of each frame, then the last held for the final hop.
         let mut knots = vec![0.0f64; frames + 1];
-        for t in 0..frames {
+        for (t, knot) in knots.iter_mut().enumerate().take(frames) {
             let log_f0 = s.condition[3 * t];
             let hz = (PITCH_REF * exp(log_f0)).clamp(F0_MIN, F0_MAX);
-            knots[t] = libm::log(hz.max(1.0) as f64);
+            *knot = libm::log(hz.max(1.0) as f64);
         }
         knots[frames] = knots[frames - 1];
         let mut theta = 0.0f64;
@@ -555,11 +555,11 @@ impl Model {
         take(&mut s.fft_work, work_n);
         take(&mut s.complex, 2 * BINS);
         for t in 0..frames {
-            for n in 0..FFT {
+            for (n, &w) in window.iter().enumerate() {
                 let at = t * HOP + n;
                 let sample =
                     if at < pad || at >= pad + samples { 0.0 } else { s.source_wave[at - pad] };
-                s.segment[n] = sample * window[n];
+                s.segment[n] = sample * w;
             }
             if let Some(basis) = &self.forward {
                 // Float64 matmul as the graph (export.SourceGraph).
