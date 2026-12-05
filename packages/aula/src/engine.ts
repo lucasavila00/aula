@@ -3810,9 +3810,9 @@ export function say(strings: TemplateStringsArray, ...words: readonly Pronounce[
 }
 
 /** ``show`note``timing` ``: a move. The note says what changes on screen. The timing, a
- * second template right after the note, gives the length of the move: ``25%`` is a share of the
- * `say` above it (0 < N <= 100) and scales with the narration, and ``3s`` is seconds (N > 0).
- * ``25%`` is the usual timing. ``show`note``25%` `` is an open move, ``show`note``25%`((s) =>
+ * second template right after the note, is required: each `show` gives its length. ``25%`` is a
+ * share of the `say` above it (0 < N <= 100) and scales with the narration; ``3s`` is seconds
+ * (N > 0). There is no default. ``show`note``25%` `` is an open move, ``show`note``25%`((s) =>
  * { … })`` a move, and ``show`note``25%`(() => {})`` a hold. The move starts on the first word
  * of its `say`, and its parts (each `s.play`, `s.fadeAll` and `s.wait`) split its length in
  * proportion to their Manim lengths, each at least 0.5 seconds. The longer one wins: the picture holds until the `say`

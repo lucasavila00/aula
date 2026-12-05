@@ -373,7 +373,7 @@ fn a_move_with_no_timing_or_a_wrong_one_is_an_error_at_its_line() {
     assert_eq!(
         none.hint.as_deref(),
         Some(
-            "write the share of its say after the note, as show`note``25%`, or seconds, as show`note``3s`"
+            "add a share of the say (`25%`) or seconds (`3s`) after the note; see How long a move takes"
         )
     );
     let wrong = s.open(&here!(), "a label", Some("fast")).unwrap_err();

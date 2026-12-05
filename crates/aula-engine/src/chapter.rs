@@ -101,7 +101,7 @@ const PART_SECONDS: f64 = 1.0;
 const CLOSED_HINT: &str = "Animate a ValueTracker that its updater reads (for example a rate or an opacity), then `s.remove` the object. If the object does not move by itself in a hold, give it an updater without `dt`.";
 /// The fix of a move with no timing or a wrong one.
 const TIMING_HINT: &str =
-    "write the share of its say after the note, as show`note``25%`, or seconds, as show`note``3s`";
+    "add a share of the say (`25%`) or seconds (`3s`) after the note; see How long a move takes";
 
 /// The length of a move, from the timing of its `show` ([`Length::parse`]).
 #[derive(Clone, Copy, Debug, PartialEq)]
