@@ -41,7 +41,6 @@ use bindings::exports::aula::engine::engine::{
     FlashSettings, Glyph, Guest, GuestAnimation, Mismatches, Rate, RateName, TextSettings,
 };
 
-
 /// The component.
 pub(crate) struct Component;
 
@@ -69,7 +68,11 @@ pub(crate) fn run<T>(f: impl FnOnce() -> Result<T, Diagnostic>) -> Result<T, Dia
     let result = f();
     DEPTH.with(|d| d.set(depth));
     if depth == 0 && THREW.with(|t| t.replace(false)) {
-        return Err(crate::convert::err_code("a JS callback threw".into(), None, "js-callback-threw"));
+        return Err(crate::convert::err_code(
+            "a JS callback threw".into(),
+            None,
+            "js-callback-threw",
+        ));
     }
     result
 }
@@ -1020,8 +1023,7 @@ impl Guest for Component {
             .1
             .into_iter()
             .map(|(code, message, hint)| {
-                let d =
-                    aula_diagnostic::Diagnostic::error(message).code(code).at(at.clone());
+                let d = aula_diagnostic::Diagnostic::error(message).code(code).at(at.clone());
                 crate::convert::diagnostic(&if hint.is_empty() { d } else { d.hint(hint) })
             })
             .collect()
