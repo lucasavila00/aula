@@ -1,8 +1,8 @@
 // Diagnostics, the one format of every problem the tools report, and `Problems`: the error that
 // carries them out of an operation that could not run.
 
-import { diagnosticOf, type Host } from "@beff/aula/run";
-import type { Diagnostic, Location } from "@beff/aula/text";
+import { diagnosticOf, type Host } from "@beff/aula-core/run";
+import type { Diagnostic, Location } from "@beff/aula-core/text";
 
 export type { Diagnostic };
 

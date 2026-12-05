@@ -2,8 +2,8 @@
 
 import type { Capabilities } from "@beff/diy";
 
-import { loadEngine } from "@beff/aula/run";
-import { renderDiagnostic } from "@beff/aula/text";
+import { loadEngine } from "@beff/aula-core/run";
+import { renderDiagnostic } from "@beff/aula-core/text";
 import type { Diagnostic } from "@beff/aula-project";
 import { withSource } from "@beff/aula-project/node";
 import type { FsCapability, LogCapability } from "./capabilities.ts";

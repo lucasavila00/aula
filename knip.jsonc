@@ -27,6 +27,12 @@
       "entry": ["scripts/*.ts"]
     },
     "packages/aula": {
+      // Public shim entries, the type rollup inputs, and the build scripts.
+      "entry": ["src/*.ts", "type-entries/*.ts", "scripts/*.ts"],
+      // Listed for the published package: the Rolldown bundle keeps mathjax external.
+      "ignoreDependencies": ["mathjax-full"]
+    },
+    "packages/aula-core": {
       // The generated engine component imports it for the WIT interface `aula:engine/host`.
       "entry": ["src/host.ts"]
     },
@@ -35,12 +41,13 @@
       "ignoreDependencies": ["@beff/client"]
     },
     "packages/aula-cli": {
-      // The published @beff/aula-cli: the bundle in dist/ (built, ignored by Git) imports them.
-      "ignoreDependencies": ["@beff/aula", "esbuild-wasm"]
+      // The published @beff/aula-cli: the bundle in dist/ (built, ignored by Git) imports it.
+      "ignoreDependencies": ["esbuild-wasm"]
     },
     "packages/aula-cli-src": {
-      // The renderer's child process: render.ts starts it by its path.
-      "entry": ["src/render-child.ts"],
+      // The renderer's child process: render.ts starts it by its path. The resolve hook is
+      // registered by URL from load-user.ts (`module.register`), not imported as a module.
+      "entry": ["src/render-child.ts", "src/aula-resolve-hook.ts"],
       // @beff/client: the generated Beff validators (generated/, ignored by Git) import it.
       "ignoreDependencies": ["@beff/client"]
     },

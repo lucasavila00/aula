@@ -4,12 +4,12 @@
 // the files of the workspace (a folder, a zip, the server's routes), the DOM, lottie-web and Web
 // Audio. Both sides are aula's code, in the same run: the messages are read as their types.
 
-import type { Either } from "@beff/aula/errors";
-import { type Diagnostic, renderDiagnostic } from "@beff/aula/text";
+import type { Either } from "@beff/aula-core/errors";
+import { type Diagnostic, renderDiagnostic } from "@beff/aula-core/text";
 import type { WorkspaceBundle } from "@beff/aula-bundle";
 import type { BuildState, BuiltChapter, Place, Video } from "@beff/aula-project";
 
-/** A diagnostic with its text, as `renderDiagnostic` of `@beff/aula/text` writes it. The text
+/** A diagnostic with its text, as `renderDiagnostic` of `@beff/aula-core/text` writes it. The text
  * needs the engine, which only the build worker loads: so the build worker writes it, and the
  * page shows it (`diagnosticText`). */
 type ShownDiagnostic = Diagnostic & { text: string };

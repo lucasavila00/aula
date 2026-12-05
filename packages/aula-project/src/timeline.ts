@@ -1,8 +1,8 @@
 // `timeline` and `script` of a project: both load the same timed chapters on the narrator's
 // clock. `timeline` prints the agent view; `script` prints the review script for people.
 
-import type { ProjectDefinition } from "@beff/aula";
-import type { Host } from "@beff/aula/run";
+import type { ProjectDefinition } from "@beff/aula-core";
+import type { Host } from "@beff/aula-core/run";
 import { type Clock } from "./check.ts";
 import { formatScript, formatTimeline, loadTimed } from "./rows.ts";
 

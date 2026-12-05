@@ -1,6 +1,6 @@
 // `pnpm bench:fps [<folder>...]`: what the frame rate of the engine costs, on the built engine
 // (default: every project of projects/). The rate is the one in the built engine (`FPS` in
-// crates/aula-engine/src/chapter.rs and packages/aula/src/run.ts). To measure another rate, change
+// crates/aula-engine/src/chapter.rs and packages/aula-core/src/run.ts). To measure another rate, change
 // both, run `pnpm build:engine`, and run this command again. It measures:
 // - in Node, for each project: the size of the Lottie file of each chapter (raw and gzip), its
 //   keyframes and its hold keyframes, and the time of `renderChapter` for every chapter (the
@@ -24,8 +24,8 @@ import { gzipSync } from "node:zlib";
 
 import { chromium } from "@playwright/test";
 
-import { loadTex } from "../aula/src/run.ts";
-import { type Diagnostic, type Narration, renderDiagnostic } from "../aula/src/text.ts";
+import { loadTex } from "../aula-core/src/run.ts";
+import { type Diagnostic, type Narration, renderDiagnostic } from "../aula-core/src/text.ts";
 import { frames as bundleFrames } from "../aula-app/src/build/frames.ts";
 import { loadProjects, workspaceHost } from "../aula-project/src/workspace.ts";
 import { createLocks } from "../aula-cli-src/src/locks.ts";

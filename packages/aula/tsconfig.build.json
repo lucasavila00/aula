@@ -1,12 +1,13 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "noEmit": false,
-    "outDir": "dist",
-    "rootDir": "src",
     "declaration": true,
+    "emitDeclarationOnly": true,
+    "noEmit": false,
+    "rootDir": "..",
+    "outDir": "dist-types",
     "rewriteRelativeImportExtensions": true
   },
-  "include": ["src/*.ts"],
-  "exclude": ["node_modules", "src/**/*.test.ts"]
+  "include": ["src/*.ts", "../aula-core/src/*.ts"],
+  "exclude": ["node_modules", "../aula-core/src/**/*.test.ts", "dist"]
 }

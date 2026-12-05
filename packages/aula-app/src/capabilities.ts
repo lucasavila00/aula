@@ -14,8 +14,8 @@
 // state the player (src/player.ts) plays. Its capability types are @beff/aula-project's.
 
 import type { Capability } from "@beff/diy";
-import type { Either } from "@beff/aula/errors";
-import type { Diagnostic } from "@beff/aula/text";
+import type { Either } from "@beff/aula-core/errors";
+import type { Diagnostic } from "@beff/aula-core/text";
 import type { WorkspaceBundle } from "@beff/aula-bundle";
 import type { Speech as NarrationSpeech } from "@beff/aula-narration";
 import type { Video, WorkspaceFiles } from "@beff/aula-project";

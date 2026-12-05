@@ -13,8 +13,8 @@ import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 
 import { Capabilities } from "@beff/diy";
-import { renderChapter } from "@beff/aula";
-import { estimateNarration, narrationScript } from "@beff/aula/text";
+import { renderChapter } from "@beff/aula-core";
+import { estimateNarration, narrationScript } from "@beff/aula-core/text";
 import { expect, test } from "vitest";
 
 import type { FsCapability } from "../aula-narration/src/node.ts";

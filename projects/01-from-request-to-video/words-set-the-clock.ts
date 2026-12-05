@@ -187,7 +187,7 @@ export default defineChapter({
 
       paragraph`the engine starts each move on the first word of the say above it, and the move takes a share of that say, usually a quarter, so the words are the clock.`(
         {
-          sources: ["crates/aula-engine/src/chapter.rs", "packages/aula/src/engine.ts", "README.md"],
+          sources: ["crates/aula-engine/src/chapter.rs", "packages/aula-core/src/engine.ts", "README.md"],
         },
       ),
       say`The engine runs the rows in order. At each say, it waits for the first word of that say.`,
@@ -278,7 +278,7 @@ export default defineChapter({
 
       paragraph`a move can set its own length; the longer one wins, so when the move is longer than its say, the narration waits for it.`(
         {
-          sources: ["packages/aula/src/engine.ts", "crates/aula-engine/src/chapter.rs"],
+          sources: ["packages/aula-core/src/engine.ts", "crates/aula-engine/src/chapter.rs"],
         },
       ),
       say`A move can also set its own length, in seconds. Then the longer one wins.`,

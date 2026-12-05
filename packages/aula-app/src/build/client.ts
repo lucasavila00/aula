@@ -8,8 +8,8 @@
 // page's error handler (crash.ts), with its stack.
 
 import type { BuildLike, BuildWatcher, BuiltChapter, LottieAnimation, Place, Video } from "@beff/aula-project";
-import type { Either } from "@beff/aula/errors";
-import type { Diagnostic } from "@beff/aula/text";
+import type { Either } from "@beff/aula-core/errors";
+import type { Diagnostic } from "@beff/aula-core/text";
 
 import type { FilesLike } from "../capabilities.ts";
 import { ForeignError, placeStack } from "../crash.ts";

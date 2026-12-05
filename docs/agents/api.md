@@ -481,7 +481,7 @@ export default defineProject({
 });
 ```
 
-`phonemize(text, lexicon)` of `@beff/aula/text` gives the phonemes of a text with a lexicon, to test a reading before the narration. `checkLexicon(project)` of `@beff/aula` gives the problems of the lexicon, and `checkTitle(project)` the problems of the `pronounce` words of the title, as `aula check` does. `unclearWords(spoken)` of `@beff/aula/text` gives the words of a text whose reading is not clear, as the notes of `aula check` do (refer to [Narration](./narration.md#words-whose-reading-is-not-clear)).
+`aula check` reports lexicon problems at the `defineProject` call, and unclear-word notes in `--json` (refer to [Narration](./narration.md#words-whose-reading-is-not-clear)). Test a reading with `aula check --json`, not a library call.
 
 ## What `m` has
 
@@ -564,7 +564,7 @@ Each name has a doc comment, which your editor shows. A name that `m` does not h
 
 ## Out of scope
 
-[`packages/aula/manim-ce.json`](../../packages/aula/manim-ce.json) lists every public class, function, constant and option of Manim CE, with its CE signature. `packages/aula/scripts/manim-ce.py` makes it from the CE source. A test (`packages/aula/src/manim-ce.test.ts`) fails when a CE name is not in `m` and not in this table. A key is a CE name in camelCase (`Arc`), a member (`Mobject.getImage`), an option (`Rotate(axis)`, `Mobject.rotate(axis)`) or a whole module (`manim.utils.file_ops`).
+[`packages/aula-core/manim-ce.json`](../../packages/aula-core/manim-ce.json) lists every public class, function, constant and option of Manim CE, with its CE signature. `packages/aula-core/scripts/manim-ce.py` makes it from the CE source. A test (`packages/aula-core/src/manim-ce.test.ts`) fails when a CE name is not in `m` and not in this table. A key is a CE name in camelCase (`Arc`), a member (`Mobject.getImage`), an option (`Rotate(axis)`, `Mobject.rotate(axis)`) or a whole module (`manim.utils.file_ops`).
 
 | CE names | Reason |
 | --- | --- |

@@ -1,13 +1,14 @@
-// The project of a command: @beff/aula-project loads it, with this process's `import()`. Each
-// command takes the path of the project folder. The CLI entry loads the project one time, and the
-// commands take its `ProjectDefinition`.
+// The project of a command: @beff/aula-project loads it, with an esbuild load that remaps
+// `@beff/aula` to this CLI's public entries. Each command takes the path of the project folder.
+// The CLI entry loads the project one time, and the commands take its `ProjectDefinition`.
 
 import type { Capabilities } from "@beff/diy";
 
-import type { ProjectDefinition } from "@beff/aula";
-import type { Host } from "@beff/aula/run";
+import type { ProjectDefinition } from "@beff/aula-core";
+import type { Host } from "@beff/aula-core/run";
 import { host as nodeHost, loadProject as load } from "@beff/aula-project/node";
 import type { FsCapability } from "./capabilities.ts";
+import { loadUserModule } from "./load-user.ts";
 
 /** True when `file` exists. */
 export function exists(capabilities: Capabilities<FsCapability>, file: string | URL): boolean {
@@ -31,5 +32,5 @@ export function loadProject(
   folder: string,
   only: readonly string[] = [],
 ): Promise<ProjectDefinition> {
-  return load(capabilities, (url) => import(url), root, folder, only, [SELF]);
+  return load(capabilities, loadUserModule(), root, folder, only, [SELF]);
 }

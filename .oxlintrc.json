@@ -127,7 +127,7 @@
           "packages/aula-cli-src/src/locks.ts",
           "packages/aula-cli-src/src/render-child.ts",
           "packages/aula-cli-src/src/web/server.ts",
-          "packages/aula/src/user-code.ts"
+          "packages/aula-core/src/user-code.ts"
         ]
       }
     ]
@@ -228,7 +228,8 @@
         "packages/aula-cli-src/src/reproducibility.test.ts",
         "packages/tts-tests/test/release.test.ts",
         "packages/aula-cli-src/src/manim-parity.test.ts",
-        "packages/aula/scripts/engine-build.ts",
+        "packages/aula-core/scripts/engine-build.ts",
+        "packages/aula/scripts/*.ts",
         "packages/dev-scripts/*.ts",
         "packages/tts-tests/scripts/*.ts",
         "packages/web-tests/playwright.config.ts",
@@ -244,6 +245,7 @@
     {
       "files": [
         "packages/aula/**/*.ts",
+        "packages/aula-core/**/*.ts",
         "packages/aula-cli-src/**/*.ts",
         "packages/aula-narration/**/*.ts",
         "packages/aula-project/**/*.ts",

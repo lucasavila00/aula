@@ -1,7 +1,7 @@
 /** The paragraph of the bank project: the checks of the aula method, and one domain check, the
- * accounting rule of GUIDE.md. A project extends the method's checks in this way: it calls
- * `findings` and adds its own findings. */
-import { findings, paragraph as row, type ParagraphNotes } from "@beff/aula-method";
+ * accounting rule of GUIDE.md. A project extends the method's checks in this way: it passes a
+ * check that adds its own findings. */
+import { paragraph as row, type ParagraphNotes } from "@beff/aula-method";
 import type { CheckedParagraph, Finding, Row } from "@beff/aula";
 
 /** Note words that say that cash leaves a balance sheet. */
@@ -29,6 +29,5 @@ function accounting(p: CheckedParagraph): Finding[] {
  * checks and the accounting rule. */
 export function paragraph(strings: TemplateStringsArray): (notes: Omit<ParagraphNotes, "mechanism">) => Row {
   const method = row(strings);
-  const mechanism = strings[0] ?? "";
-  return (notes) => method(notes, (p, chapter) => [...findings(p, chapter, { mechanism, ...notes }), ...accounting(p)]);
+  return (notes) => method(notes, (p) => accounting(p));
 }

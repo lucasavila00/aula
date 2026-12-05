@@ -3588,7 +3588,7 @@ export interface ChapterDefinition extends Readonly<Omit<ChapterFields, "heading
   /** The call of the heading's `say` (its line), or the defineChapter call for a plain string. */
   readonly headingCall: Error;
   /** The defineChapter call: its second frame is the chapter file (`definedAt` in
-   * `@beff/aula/run`). */
+   * the run helpers). */
   readonly call: Error;
 }
 
@@ -3662,7 +3662,7 @@ export interface ProjectDefinition extends Required<Omit<ProjectFields, "card" |
   readonly card?: Card;
   readonly [PROJECT]: true;
   /** The defineProject call: its second frame is the project module (`definedAt` in
-   * `@beff/aula/run`). */
+   * the run helpers). */
   readonly call: Error;
 }
 

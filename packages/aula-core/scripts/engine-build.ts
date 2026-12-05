@@ -1,7 +1,7 @@
 // Builds the two WebAssembly components of a checkout: a Rust crate (wasm32-unknown-unknown)
 // -> a component (`jco new`) -> the components it imports plugged in (crates/aula-compose, as
 // `wac plug`) -> JS + core wasm in a `generated` folder (`jco transpile`).
-// - the engine: crates/aula-wasm -> packages/aula/src/generated, as an `instantiate` function
+// - the engine: crates/aula-wasm -> packages/aula-core/src/generated, as an `instantiate` function
 //   that does nothing at import time: src/load.ts compiles its core wasm files and passes the
 //   host (src/host.ts) on the first `loadEngine()`. eSpeak NG (crates/aula-g2p/espeak/espeak.wasm,
 //   built by its own build.sh and committed) is plugged in;
@@ -31,7 +31,7 @@ interface Component {
 const COMPONENTS: Component[] = [
   {
     crate: "aula-wasm",
-    out: join(ROOT, "packages/aula/src/generated"),
+    out: join(ROOT, "packages/aula-core/src/generated"),
     name: "aula",
     lazy: true,
     plugs: [join(ROOT, "crates/aula-g2p/espeak/espeak.wasm")],

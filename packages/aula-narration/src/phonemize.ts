@@ -3,8 +3,8 @@
 // that misaki's dictionaries do not have. Only the phonemes in the model's vocabulary are kept,
 // as Kokoro's tokenizer keeps only those.
 
-import { loadEngine, initG2p } from "@beff/aula/run";
-import { phonemize } from "@beff/aula/text";
+import { loadEngine, initG2p } from "@beff/aula-core/run";
+import { phonemize } from "@beff/aula-core/text";
 
 import type { Phonemize } from "./tokens.ts";
 
