@@ -74,7 +74,7 @@ The `theme` of the project gives their colours and text sizes. The card gives th
 | `defineChapter({ heading, metaphor, rows })` | The chapter heading, the metaphor (the one picture that the chapter is built on), and `rows`: a function with no parameters that makes the objects of the chapter and returns the rows. The heading is a plain string (the usual form), or a ``say`…` `` when a word needs `pronounce`: ``heading: say`Why ${pronounce("lead", { say: "led" })} pipes failed` ``. The cards show the written text ("Why lead pipes failed"), and the narrator speaks the reading. |
 | `paragraph(notes?, check?)` | Starts a paragraph: one narration cue and one visual idea. `notes` and `check` are for kits. Refer to [Paragraphs](#paragraphs). |
 | ``say`text` `` | The next words of the narration. The says of a paragraph are joined with one space. A `${…}` in it can only be `pronounce(written, reading)`: one word that the narrator reads differently. aula does not show the text of a `say` row on the screen (there are no subtitles): the narrator speaks it. A `say` can also be the `heading` of `defineChapter` or the `title` of `defineProject`, and then the cards show its written text. Refer to [Narration](./narration.md#a-reading-that-depends-on-the-context). |
-| ``` show`note``25%`((s) => { … }) ``` | A move. The note says what changes on screen. The timing after it gives the length of the move: `` `25%` `` is a quarter of its `say`. The function changes the picture. The move belongs to the `say` above it. A `say` has a maximum of one `show`. Refer to [How long a move takes](#how-long-a-move-takes). |
+| ``` show`note``25%`((s) => { … }) ``` | A move. The note says what changes on screen. The timing after it gives the length of the move. The function changes the picture. The move belongs to the `say` above it. A `say` has a maximum of one `show`. Refer to [How long a move takes](#how-long-a-move-takes). |
 | ``` show`note``3s`((s) => { … }) ``` | A move of 3 seconds. Use seconds only when a share of the `say` does not fit. |
 | ``` show`note``25%` ``` | An open move: no animation yet. It runs as a hold. `aula check` counts the open moves. |
 | ``` show`note``25%`(() => {}) ``` | A hold: the picture does not change. |
@@ -146,19 +146,26 @@ The narration is the clock. You do not write times.
 - A move starts on the first word of the `say` above it. This rule has no exception.
 - Each `show` is below a `say` of its paragraph. A chapter has no move before its first `say`. The opening picture is the `show` below the first `say`.
 - To start a move on a later word, split the `say` at that word. Do not use cue numbers or quoted phrases.
-- A move takes the share of its `say` that its timing gives, usually `25%`. Refer to [How long a move takes](#how-long-a-move-takes).
+- A move takes the share of its `say`, or the seconds, that its timing gives. Refer to [How long a move takes](#how-long-a-move-takes).
 - Each paragraph changes the picture: it has a minimum of one `show`.
 - The start of a chapter is not empty. The screen holds for a 1.4-second lead-in, then the heading card fades in while the heading is spoken. The card is docked 1.0 second after the heading ends. The first word of the first paragraph comes 1.1 seconds after the heading ends. So the first move starts 0.1 second after the card is docked. If the first word comes before the card is docked, the first move starts when the card is docked.
 - After its order pass, `aula check` times the moves on the narrator's clock (`time`, no audio), as `aula preview` and `aula timeline` do. The clock adds the same pauses as the narration: 1.7 seconds after the title, 1.1 seconds after a heading and 0.25 second after a paragraph. `aula web` narrates and draws on the real word times. The narrator's clock (aula-voice) is the clock of its audio. Refer to [Narration](./narration.md#word-timings).
 
 ## How long a move takes
 
-A move starts on the first word of its `say`. Its timing, the second template after the note, gives its length:
+Each `show` gives its timing. There is no default: the length of a move is a choice for each move.
 
-- **A share of its `say`:** `` `N%` ``, with 0 < N ≤ 100. The length of a `say` is from its first word to the first word of the next `say`, or to the end of the speech of its paragraph. `` `25%` `` is a quarter of it, and the usual timing: the animation is quick, and then the picture holds until the `say` ends. A share scales with the speed of the narration. `` `100%` `` fills the `say`.
-- **Seconds:** `` `Ns` ``, with N > 0, as `` `3s` ``. It is exact: it does not change with the `say` or with the speed of the narration. Use it only when a share does not fit.
+A move starts on the first word of its `say`. Its timing, the second template after the note, gives its length. Choose one form:
 
-The timing is a number and its unit, with no space: `` `12.5%` `` and `` `0.8s` `` are correct. Other text, as `` `25` ``, `` `150%` `` or `` `fast` ``, is an error at the row: ``show: `fast` is not a timing``.
+- `` `25%` `` for a quick change and then a hold to the end of the `say`;
+- `` `100%` `` for a motion that fills the `say`;
+- `` `Ns` `` for a fixed length that does not change with the speed of the narration.
+
+**A share of its `say`:** `` `N%` ``, with 0 < N ≤ 100. The length of a `say` is from its first word to the first word of the next `say`, or to the end of the speech of its paragraph. A share scales with the speed of the narration.
+
+**Seconds:** `` `Ns` ``, with N > 0, as `` `3s` ``. It is exact: it does not change with the `say` or with the speed of the narration. Use it only when a share does not fit.
+
+The timing is a number and its unit, with no space: `` `12.5%` `` and `` `0.8s` `` are correct. Other text, as `` `25` ``, `` `150%` `` or `` `fast` ``, is an error at the row: ``show: `fast` is not a timing``. A `show` with no timing is also an error: `show: the move has no timing`.
 
 Write the function of a move as Manim code. The engine multiplies all its times by one factor, so that the move has the length that its timing states.
 
@@ -190,6 +197,10 @@ show`the big square turns once, slowly``3s`((s) => {
 When its `say` takes 7 seconds, the first move takes 40% of it, 2.8 seconds, for 3.5 Manim seconds: the factor is 0.8. The wait gets 0.4 seconds, below the floor, so it takes 0.5 seconds. The two plays share the other 2.3 seconds as 1 to 2: 0.77 and 1.53 seconds. In whole frames at 60 frames a second, the three parts take 46, 30 and 92 frames. The second move lasts 3 seconds, and its Manim lengths add up to 3, so each run time is in seconds. Its `say` is shorter, so the narration waits for the move to end, and `preview` warns at the move.
 
 Outside a move (the card of a kit), Manim's run times are seconds. Refer to [Run times](./api.md#run-times).
+
+## Upgrading
+
+An old project may have `show` rows with no timing. Each `show` needs one. Add `` `25%` `` after every note that has none: replace ``` show`note` ``` with ``` show`note``25%` ``` and ``` show`note`((s) => { … }) ``` with ``` show`note``25%`((s) => { … }) ```. One search-and-replace on the project folder does it: find `show\`([^\`]+)\`(?!\`)` and replace with `show\`$1\`\`25%\``. The result is only a start: review each move with `aula preview` and change the share where it is wrong. Refer to [How long a move takes](#how-long-a-move-takes).
 
 ## Updaters in a move
 
