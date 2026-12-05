@@ -153,7 +153,7 @@ The narration is the clock. You do not write times.
 
 ## How long a move takes
 
-Each `show` gives its timing. There is no default: the length of a move is a choice for each move.
+Each `show` gives its timing. There is no default: the length of a move is a pacing choice for each move, and a default would hide that choice.
 
 A move starts on the first word of its `say`. Its timing, the second template after the note, gives its length. Choose one form:
 
