@@ -84,7 +84,8 @@ fn main() {
             let weights = Weights::read(&file).unwrap_or_else(|e| panic!("{}", e.message()));
             reads.push(started.elapsed());
             let started = Instant::now();
-            let engine = Engine::from_weights(weights).unwrap_or_else(|e| panic!("{}", e.message()));
+            let engine =
+                Engine::from_weights(weights).unwrap_or_else(|e| panic!("{}", e.message()));
             models.push(started.elapsed());
             memory = engine.memory_bytes();
             drop(engine);
@@ -92,10 +93,7 @@ fn main() {
         reads.sort();
         models.sort();
         let mib = |b: usize| b as f64 / 1048576.0;
-        println!(
-            "narrator load from {path} ({:.1} MiB file), median of {runs} runs\n",
-            mib(bytes)
-        );
+        println!("narrator load from {path} ({:.1} MiB file), median of {runs} runs\n", mib(bytes));
         println!("| Part | Time (ms) |");
         println!("| --- | ---: |");
         println!("| Weights::read | {:.1} |", reads[reads.len() / 2].as_secs_f64() * 1000.0);
