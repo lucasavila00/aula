@@ -17,15 +17,7 @@ const AULA = "@beff/aula";
 /** The version string in the package.json of `AULA` that Node resolves from `fromFile`. */
 function aulaVersionAt(capabilities: Capabilities<FsCapability>, fromFile: string): string {
   const require = createRequire(fromFile);
-  let entry: string;
-  try {
-    entry = require.resolve(AULA);
-  } catch {
-    throw wrongArgument(
-      `could not resolve ${AULA} from ${path.dirname(fromFile)}`,
-      "install @beff/aula in the project (same version as @beff/aula-cli)",
-    );
-  }
+  const entry = require.resolve(AULA);
   let dir = path.dirname(entry);
   for (;;) {
     const file = path.join(dir, "package.json");
