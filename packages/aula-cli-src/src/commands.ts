@@ -40,6 +40,7 @@ import {
   previewTargets,
   scriptView,
   targetChapters,
+  timedChapter,
   timelineView,
   wordNotes,
   wrongArgument,
@@ -254,13 +255,15 @@ export async function check(
   return checked.errors === 0;
 }
 
-/** `aula script`: the narration script with the chapter line of each heading and paragraph. */
+/** `aula script`: the review script for people: each chapter with its length, each spoken beat
+ * and what is on screen, on the narrator's clock (the same as `timeline`). */
 export async function script(
-  capabilities: Capabilities<FsCapability | LogCapability>,
+  capabilities: Capabilities<FsCapability | LogCapability | NarratorCapability>,
   root: string,
   project: ProjectDefinition,
+  only: readonly string[],
 ): Promise<boolean> {
-  capabilities.log.write(scriptView(project, host(capabilities, root)));
+  capabilities.log.write(await scriptView(project, host(capabilities, root), capabilities.narrator, only));
   return true;
 }
 
@@ -321,7 +324,11 @@ export async function preview(
         const groups = inFolder(folderOf(project), pictureGroups(window, stills));
         const sheets = await capabilities.render.pictures({ lottie, out, groups });
         await capabilities.fs.mkdir(out, { recursive: true });
-        await capabilities.fs.writeFile(path.join(out, "moves.md"), movesMarkdown(stills));
+        const moves =
+          job.text === null
+            ? "title card\n"
+            : movesMarkdown(timedChapter(job.index, job.name, job.text, drawn.narration));
+        await capabilities.fs.writeFile(path.join(out, "moves.md"), moves);
         job.written.push(path.join(out, "moves.md"), ...sheets);
       });
     });

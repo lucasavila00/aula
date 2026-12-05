@@ -121,7 +121,12 @@ async function main(argv: readonly string[]): Promise<number> {
     // Fail before the project loads when its @beff/aula is not this CLI's (#610).
     assertAulaVersion(capabilities, folder);
   }
-  const only = command === "preview" ? after.slice(1) : command === "check" || command === "timeline" ? after : [];
+  const only =
+    command === "preview"
+      ? after.slice(1)
+      : command === "check" || command === "timeline" || command === "script"
+        ? after
+        : [];
   const project = await loadProject(capabilities, cwd, folder, only);
   return (await run(capabilities, cwd, command, project, after, args.flags)) ? 0 : 1;
 }

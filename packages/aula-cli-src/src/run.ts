@@ -49,10 +49,11 @@ aula site <folder> <out> [--title <text>] [--base <path>]
                                           static host; --title is the site's title (default:
                                           the folder's name); --base pins the site to a base
                                           path such as /aula/ (default: it works at any path)
-aula script <folder> [<chapter> ...]   print the review script: chapters, beats and on-screen notes
+aula script <folder> [<chapter> ...]  the review script: each chapter with its length,
+                                          each spoken beat and what is on screen
 aula timeline <folder> [<chapter> ...]
                                           print each say and move with its line, second
-                                          and note
+                                          and note (agent view)
 aula tokens                           Kokoro v1.0's token ids of texts, for training
                                           data: reads JSON lines {"id"?, "text"} on
                                           stdin, writes {"id"?, "batches": [{"phonemes",
@@ -118,7 +119,7 @@ const ARITY: Readonly<Record<string, readonly [number, number]>> = {
   preview: [1, Infinity],
   export: [1, 1],
   bundle: [1, 1],
-  script: [0, 0],
+  script: [0, Infinity],
   timeline: [0, Infinity],
 };
 
@@ -164,7 +165,7 @@ export async function run(
     case "bundle":
       return commands.bundle(capabilities, project, path.resolve(cwd, first));
     case "script":
-      return commands.script(capabilities, cwd, project);
+      return commands.script(capabilities, cwd, project, rest);
     case "timeline":
       return commands.timeline(capabilities, cwd, project, rest);
     default:
