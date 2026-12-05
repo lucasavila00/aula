@@ -75,11 +75,12 @@ export function randomWeights(options: WeightOptions = {}): ArrayBuffer {
   const next = random(options.seed ?? 2);
   const tensors = tensorNames().map((name) => [name, shapeOf(name, vocab, voices)] as [string, number[]]);
   const config = options.config ?? { vocab, voices, channels: 192, head_blocks: 8 };
-  const declared = tensors.map(([name, shape]): [string, number[]] => [
+  const declared = tensors.map(([name, shape]): [string, number[], "f32"] => [
     name,
     options.shapes ? options.shapes(name, shape) : shape,
+    "f32",
   ]);
-  const header = new TextEncoder().encode(JSON.stringify({ kind: "student", dtype: "f32", config, tensors: declared }));
+  const header = new TextEncoder().encode(JSON.stringify({ kind: "student", config, tensors: declared }));
   const start = Math.ceil((8 + header.length) / 16) * 16;
   const sizes = declared.map(([, s]) => s.reduce((a, b) => a * b, 1));
   const total = start + sizes.reduce((a, n) => a + Math.ceil(n / 4) * 16, 0);

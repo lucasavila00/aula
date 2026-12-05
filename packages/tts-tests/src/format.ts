@@ -1,12 +1,14 @@
-// The weight file format of the engines ("AVW1", written by aula_voice.engine_weights), for the tests:
-// the names of the tensors and the header. It does not depend on an engine.
+// The weight file format of the engines ("AVW1", written by aula_voice.engine_weights / avw.ts),
+// for the tests: the names of the tensors and the header. It does not depend on an engine.
+
+/** One tensor entry of the header: name, shape, and dtype. */
+export type TensorEntry = [string, number[], "f32" | "f16"];
 
 /** The header of a weight file. */
 export interface Header {
   kind: "student";
-  dtype: "f32" | "f16";
   config: { vocab: number; voices: number; channels: number; head_blocks: number };
-  tensors: [string, number[]][];
+  tensors: TensorEntry[];
 }
 
 /** The tensor names of a transformer stack. */

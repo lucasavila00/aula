@@ -1,4 +1,4 @@
-//! The weight file (format "AVW1", written by aula_voice.engine_weights):
+//! The weight file (format "AVW1", written by aula_voice.engine_weights / aula-narration's avw.ts):
 //!
 //! ```text
 //! "AVW1"  u32 header length (little endian)  JSON header  zero bytes to a multiple of 16
@@ -6,10 +6,11 @@
 //! tensor 1 ...
 //! ```
 //!
-//! The header is `{"kind": "student", "dtype", "config": {"vocab", "voices", "channels", "head_blocks"},
-//! "tensors": [[name, shape], ...]}`. The tensors must be those of the model, in order, with the shapes
-//! that the config gives. Layouts: linear [in, out], convolution [kernel, in, out], depthwise
-//! convolution [kernel, channels].
+//! The header is `{"kind": "student", "config": {"vocab", "voices", "channels", "head_blocks"},
+//! "tensors": [[name, shape, dtype], ...]}` with `dtype` `"f32"` or `"f16"` on each tensor (a file
+//! may mix both). The tensors must be those of the model, in order, with the shapes that the config
+//! gives. Layouts: linear [in, out], convolution [kernel, in, out], depthwise convolution
+//! [kernel, channels]. Values are stored as written and converted to float32 for the math.
 
 use crate::Error;
 use crate::json::{self, Value};
@@ -164,15 +165,6 @@ impl Weights {
             Some(KIND) => {}
             other => return Err(bad(format!("the header's kind is {other:?}, not \"{KIND}\""))),
         }
-        let bytes_per = match header.get("dtype").and_then(Value::as_str) {
-            Some("f32") => 4,
-            Some("f16") => 2,
-            other => {
-                return Err(bad(format!(
-                    "the header's dtype is {other:?}, not \"f32\" or \"f16\""
-                )));
-            }
-        };
         let config = header.get("config").ok_or_else(|| bad("the header has no config"))?;
         let count = |key: &str, limit: usize| -> Result<usize, Error> {
             match config.get(key).and_then(Value::as_count) {
@@ -199,6 +191,7 @@ impl Weights {
         if listed.len() != expected.len() {
             return Err(bad(format!("{} tensors; the model has {}", listed.len(), expected.len())));
         }
+        let mut dtypes = Vec::with_capacity(expected.len());
         for (item, (name, shape)) in listed.iter().zip(&expected) {
             let pair = item.as_array().unwrap_or(&[]);
             let got_name = pair.first().and_then(Value::as_str);
@@ -214,10 +207,20 @@ impl Weights {
                     "the shape of \"{name}\" is {got_shape:?}; the config gives {shape:?}"
                 )));
             }
+            let dtype = match pair.get(2).and_then(Value::as_str) {
+                Some("f32") => 4usize,
+                Some("f16") => 2,
+                other => {
+                    return Err(bad(format!(
+                        "the dtype of \"{name}\" is {other:?}, not \"f32\" or \"f16\""
+                    )));
+                }
+            };
+            dtypes.push(dtype);
         }
         let mut at = (8 + length).div_ceil(16) * 16;
         let mut tensors = Vec::with_capacity(expected.len());
-        for (name, shape) in &expected {
+        for ((name, shape), bytes_per) in expected.iter().zip(dtypes) {
             let n: usize = shape.iter().product();
             let bytes = file.get(at..at + n * bytes_per).ok_or_else(|| {
                 bad(format!(

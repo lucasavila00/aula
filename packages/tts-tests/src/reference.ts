@@ -270,17 +270,34 @@ export interface Weights {
   vocab: number;
 }
 
-/** The tensors of an fp32 engine weight file, by name (in the engine's layouts). */
-/** The tensors of an fp32 engine weight file in memory. */
+/** fp16 bits to a float (exact), as crates/aula-tts/src/weights.rs. */
+function half(bits: number): number {
+  const sign = bits & 0x8000 ? -1 : 1;
+  const exponent = (bits >> 10) & 0x1f;
+  const fraction = bits & 0x3ff;
+  if (exponent === 0) return sign * fraction * Math.fround(2 ** -24);
+  if (exponent === 31) return fraction !== 0 ? Number.NaN : sign * Infinity;
+  return sign * (1 + fraction / 1024) * Math.fround(2 ** (exponent - 15));
+}
+
+/** The tensors of an engine weight file in memory (always float32; f16 entries are converted). */
 export function weightsFrom(file: ArrayBuffer): Weights {
   const { header, data } = readHeader(file);
-  if (header.dtype !== "f32") throw new Error("the reference needs an fp32 weight file");
   const tensors = new Map<string, Float32Array>();
   let at = data;
-  for (const [name, shape] of header.tensors) {
+  for (const [name, shape, dtype] of header.tensors) {
     const n = shape.reduce((a, b) => a * b, 1);
-    tensors.set(name, new Float32Array(file, at, n));
-    at += Math.ceil((n * 4) / 16) * 16;
+    const width = dtype === "f16" ? 2 : 4;
+    const values = new Float32Array(n);
+    if (dtype === "f32") {
+      values.set(new Float32Array(file, at, n));
+    } else {
+      const view = new DataView(file, at, n * 2);
+      for (let i = 0; i < n; i++) values[i] = half(view.getUint16(i * 2, true));
+    }
+    if (values.some((v) => !Number.isFinite(v))) throw new Error(`the tensor "${name}" has a value that is not finite`);
+    tensors.set(name, values);
+    at += Math.ceil((n * width) / 16) * 16;
   }
   return { vocab: header.config.vocab, get: (name) => tensors.get(name)! };
 }

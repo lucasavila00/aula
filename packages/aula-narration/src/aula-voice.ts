@@ -52,12 +52,14 @@ export interface ModelFile {
 export const AULA_VOICE_RELEASE = "v0.2.0";
 const RELEASE_URL = `https://github.com/lucasavila00/aula-voice/releases/download/${AULA_VOICE_RELEASE}`;
 
-/** The raw model of the release: the float32 weights by their PyTorch names, and the settings. */
+/** The raw model of the release: f16 weights with the text side (tokens, voices, encoder,
+ * duration) in float32 (`model.f16-text-fp32.safetensors`, aula-voice#103 / aula#433), and the
+ * settings. */
 export const AULA_VOICE_FILES = {
   model: {
-    path: "model.safetensors",
-    bytes: 35_955_076,
-    sha256: "03bdd37a34c50ec7a9b0668bdeb22ec8db0c42eb430a1c49bbdc9c09d4a7c91d",
+    path: "model.f16-text-fp32.safetensors",
+    bytes: 21_484_448,
+    sha256: "00dc9a0c9cc1992c8ed16e7a188113d8fec27da919c056a36ffb8b147dbf08dc",
   },
   config: {
     path: "config.json",
@@ -68,11 +70,12 @@ export const AULA_VOICE_FILES = {
 
 /** The engine's weight file that aula makes from the raw model (`studentWeightFile` of avw.ts).
  * The conversion gives the same bytes on every machine, so its SHA-256 is pinned too: it is the
- * file that `studentWeightFile` makes from the release's `model.safetensors` and `config.json`. */
+ * file that `studentWeightFile` makes from the release's `model.f16-text-fp32.safetensors` and
+ * `config.json`. Each tensor keeps its own dtype. */
 export const AULA_VOICE_WEIGHTS: ModelFile = {
   path: "aula-voice.avw",
-  bytes: 35_943_424,
-  sha256: "2fd7d4582fffd84ca5f928870113db2ee5552b0f3d65a8634e56b068ece52e72",
+  bytes: 21_474_688,
+  sha256: "a1ef7a8c151a975f002d7c4262c5677056e9fc3601a440469aacabc3eeeb1c6b",
 };
 
 /** The path where `aula web` serves the weight file from the CLI's model cache. The page of
