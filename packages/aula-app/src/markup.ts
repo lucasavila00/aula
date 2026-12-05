@@ -1,7 +1,7 @@
 // The page's markup, the same in both builds. The sidebar has two parts: the videos (an ordered
 // list, each one time; a files module's question about a link goes above them), and "Your own video" (the files
 // module's folder picker, the button that opens a project zip, and one short line). Then the
-// player (with the "Next" button at the end of a video), the errors, the warnings and the chapters.
+// player (with the "Next" button at the end of a video), the errors and the chapters.
 
 export const MARKUP = `
     <nav>
@@ -48,7 +48,6 @@ export const MARKUP = `
         <button class="next" hidden></button>
       </div>
       <div class="error" role="alert" hidden></div>
-      <div class="warnings" hidden></div>
       <ol class="chapters" aria-label="Chapters"></ol>
     </main>
 `;

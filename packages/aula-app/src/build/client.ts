@@ -122,7 +122,8 @@ export function buildClient(
       const cues = chapter.cues.map((cue, i) => (i === sound.cue ? { ...cue, samples: sound.samples } : cue));
       chapters[sound.chapter] = { ...chapter, cues };
     }
-    watcher.changed({ ...message.state, chapters: [...chapters] });
+    // Timing warnings stay in the build worker: it reports them to the `aula web` terminal.
+    watcher.changed({ ...message.state, warnings: [], chapters: [...chapters] });
   };
   /** The states that the page took, in order. */
   let taken = Promise.resolve();

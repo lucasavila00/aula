@@ -125,4 +125,42 @@ describe("buildHost", () => {
       right: [{ name: "demo", title: "Demo" }],
     });
   });
+
+  test("timing warnings go to reportWarnings, not the page state message", async () => {
+    const reported: string[][] = [];
+    const states: Extract<FromBuild, { kind: "state" }>[] = [];
+    const send = buildHost({
+      post: (message) => {
+        if (message.kind === "state") states.push(message);
+        if (message.kind === "files") {
+          const answer: FilesAnswer =
+            message.question.kind === "bundle"
+              ? { kind: "bundle", result: { _tag: "Right", right: BUNDLE } }
+              : { kind: "bytes", bytes: null };
+          const reply: ToBuild = { kind: "files", id: message.id, answer };
+          queueMicrotask(() => {
+            send(reply);
+          });
+        }
+      },
+      bundler: () => Promise.reject(new Error("bundler must not be called")),
+      modules: {
+        load: () =>
+          Promise.resolve({
+            url: "blob:prebuilt",
+            exports: { default: [defineProject({ title: "Demo", chapters: [] })] },
+          }),
+      },
+      player: { "@beff/aula": "https://site.test/assets/abc/aula.js" },
+      reportWarnings: (texts) => {
+        reported.push([...texts]);
+      },
+    });
+
+    send({ kind: "watch", watch: 1, name: "demo" });
+    await expect.poll(() => states.length).toBeGreaterThan(0);
+    expect(states.every((message) => !("warnings" in message.state))).toBe(true);
+    expect(reported.length).toBeGreaterThan(0);
+    expect(reported.every((texts) => Array.isArray(texts))).toBe(true);
+  });
 });

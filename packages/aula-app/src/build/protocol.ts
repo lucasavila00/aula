@@ -61,8 +61,9 @@ export type ToBuild =
   /** The port to the narrator worker (src/narrator/start.ts), one time when the page opens. */
   | { kind: "narrator"; port: MessagePort };
 
-/** The state of a build without its chapters: they come apart, only when they change. */
-type StateMessage = Omit<BuildState, "chapters">;
+/** The state of a build without its chapters (they come apart, only when they change) and without
+ * its timing warnings (the build worker reports those to the `aula web` terminal, not the page). */
+type StateMessage = Omit<BuildState, "chapters" | "warnings">;
 
 /** A drawing of a chapter as it goes to the page: its Lottie animation in parts (lottie-parts.ts),
  * and the place of each cue. A cue whose `keep` is a number keeps the sound of that cue of the

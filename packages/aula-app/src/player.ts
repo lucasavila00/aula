@@ -97,8 +97,6 @@ export interface View {
   fail(message: string, diagnostics?: readonly Diagnostic[]): void;
   /** Hides the error. */
   recover(): void;
-  /** Shows the warnings of the built chapters (none: hides them). */
-  warn(diagnostics: readonly Diagnostic[]): void;
   build(state: "running" | "failed" | "done"): void;
 }
 
@@ -448,7 +446,6 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     if (playing && !running) schedule();
     if (state.errors.length > 0) view.fail("The video could not be built.", state.errors);
     else if (current.failed) view.recover();
-    view.warn(state.warnings);
     current.failed = state.errors.length > 0;
     view.build(state.errors.length > 0 ? "failed" : state.building ? "running" : "done");
   };

@@ -272,17 +272,6 @@
     background: #0b57d0;
     color: #fff;
   }
-  .warnings {
-    color: #7a5900;
-    margin-top: 1rem;
-  }
-  .warnings pre {
-    white-space: pre-wrap;
-    font-size: 0.8rem;
-    background: #fdf6e3;
-    padding: 0.75rem;
-    border-radius: 8px;
-  }
   .error pre {
     white-space: pre-wrap;
     font-size: 0.8rem;

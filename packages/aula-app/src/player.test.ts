@@ -217,7 +217,6 @@ function setup() {
     recover: () => {
       errors.length = 0;
     },
-    warn: () => undefined,
     build: () => undefined,
   };
   const player = createPlayer(capabilities, view);
