@@ -89,9 +89,11 @@ export default defineChapter({
 
     const blocks = [textBlock([-1.2, -0.55]), textBlock([-1.2, -1.4])];
     const textName = label("chapter text", TEXT).moveTo([-1.2, -2.15]);
-    const tags = [tag("chapter.ts:3"), tag("chapter.ts:8")].map((t, i) =>
-      t.moveTo([-2.3 - t.width / 2 + 0.15, i === 0 ? -0.55 : -1.4]),
-    );
+    // Fully inside each teal block (left of centre), not clipped across its edge.
+    const tags = [tag("chapter.ts:3"), tag("chapter.ts:8")].map((t, i) => {
+      const block = blocks[i]!;
+      return t.moveTo([block.getCenter()[0] - 0.35, block.getCenter()[1]]);
+    });
 
     const from: m.Point = [0.0, -0.95];
     const script = terminal("script", [4.0, 1.55]);
@@ -142,7 +144,7 @@ export default defineChapter({
         s.play(m.FadeIn(textName));
       }),
       say`Each of them still knows its file and its line.`,
-      show`a small grey file and line tag clips onto each teal block``25%`((s) => {
+      show`a small grey file and line tag sits on each teal block``25%`((s) => {
         s.play(m.LaggedStart(...tags.map((t) => m.FadeIn(t, { shift: m.mul(m.RIGHT, 0.4) })), { lagRatio: 0.5 }));
       }),
 

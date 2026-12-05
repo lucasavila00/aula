@@ -47,8 +47,9 @@ export default defineChapter({
     const engineName = label("engine", ENGINE).nextTo(engine, m.UP, { buff: 0.12 });
     const renderer = frameBox(3.0, 2.6, RENDER, 0.16).moveTo([4.0, -0.5]);
     const rendererName = label("renderer", RENDER).nextTo(renderer, m.UP, { buff: 0.12 });
-    const engineDoor = witTag([engine.left(), -0.5], true);
-    const rendererDoor = witTag([4.0, renderer.bottom()], false);
+    // Fully outside each component so "WIT" does not cross the box edge.
+    const engineDoor = witTag([engine.left() - 0.2, -0.5], true);
+    const rendererDoor = witTag([4.0, renderer.bottom() - 0.2], false);
     const host = frameBox(1.7, 1.3, GREY, 0.3).moveTo([-5.6, -0.5]);
     const hostName = label("host", INK).moveTo(host.getCenter());
     const callIn = arrow([host.right(), y(0.25)], [engineDoor.left(), y(0.25)], INK);

@@ -102,7 +102,8 @@ export default defineChapter({
       .setStroke(GREY, { width: 2.5 })
       .setFill(FAINT, { opacity: 1 })
       .moveTo([-2.0, 0.6]);
-    const esbuild = m.VGroup(esbuildFrame, label("esbuild", INK, 20).moveTo([-2.0, 0.6]));
+    // Label above the box so chapter tiles can pass through its centre without covering the name.
+    const esbuild = m.VGroup(esbuildFrame, label("esbuild", INK, 20).nextTo(esbuildFrame, m.UP, { buff: 0.08 }));
     const bundle = m
       .Rectangle({ width: 1.6, height: 1.1 })
       .setStroke(GREY, { width: 3 })
