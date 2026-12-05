@@ -1,7 +1,7 @@
 // The narrator's weight file from the pinned release of aula-voice, against ONNX Runtime Web on the
-// release's own ONNX export (`model.onnx`, the reference). aula makes the weight file from the raw
-// model of the release (model.safetensors and config.json: `studentWeightFile` of
-// @beff/aula-narration's avw.ts). This test checks that:
+// release's dequantized ONNX for the same weights (`model.f16-text-fp32-dequantized.onnx`). aula
+// makes the weight file from the raw model of the release (`model.f16-text-fp32.safetensors` and
+// `config.json`: `studentWeightFile` of @beff/aula-narration's avw.ts). This test checks that:
 // - the conversion gives the same bytes two times, and the pinned SHA-256;
 // - both builds give the durations of ONNX Runtime Web, and audio within the SNR limits below.
 //
@@ -55,12 +55,12 @@ import { expect, test } from "vitest";
 import { difference, sha256 } from "../src/fixtures.ts";
 import { load, options } from "../src/narrator.ts";
 
-/** The release's ONNX export: the reference of the engine. */
+/** The release's dequantized ONNX for the f16-text-fp32 weights: the reference of the engine. */
 const ONNX = {
-  url: "https://github.com/lucasavila00/aula-voice/releases/download/v0.2.0/model.onnx",
-  path: "model.onnx",
+  url: "https://github.com/lucasavila00/aula-voice/releases/download/v0.2.0/model.f16-text-fp32-dequantized.onnx",
+  path: "model.f16-text-fp32-dequantized.onnx",
   bytes: 37_711_448,
-  sha256: "f94f46ff4da5aa83c35cebd8b6ef064a708c8eb1ca0d74e8c0e244b8b8e1314a",
+  sha256: "93ec9bf3fc333f0712e2d700aa57970ef359cecacf1d5c20bde9124d749acabe",
 };
 
 /** Real cues: a heading, and paragraphs with numbers and a question; the last one is
