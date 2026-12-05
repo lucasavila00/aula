@@ -26,6 +26,10 @@
       // Scripts that a person runs by their paths, on the model files.
       "entry": ["scripts/*.ts"]
     },
+    "packages/aula-method": {
+      // `aula check` loads the fixture by its folder path; no module imports it.
+      "entry": ["test/fixture/index.ts"]
+    },
     "packages/aula": {
       // The generated engine component imports it for the WIT interface `aula:engine/host`.
       "entry": ["src/host.ts"]
