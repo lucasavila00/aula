@@ -57,10 +57,10 @@ import { load, options } from "../src/narrator.ts";
 
 /** The release's dequantized ONNX for the f16-text-fp32 weights: the reference of the engine. */
 const ONNX = {
-  url: "https://github.com/lucasavila00/aula-voice/releases/download/v0.2.0/model.f16-text-fp32-dequantized.onnx",
+  url: "https://github.com/lucasavila00/aula-voice/releases/download/v0.2.1/model.f16-text-fp32-dequantized.onnx",
   path: "model.f16-text-fp32-dequantized.onnx",
   bytes: 37_711_448,
-  sha256: "93ec9bf3fc333f0712e2d700aa57970ef359cecacf1d5c20bde9124d749acabe",
+  sha256: "6b4f8e840f1fa73caa8889e0b8d4e99a9862195b7f1174d8305ab4c3dcb9815e",
 };
 
 /** Real cues: a heading, and paragraphs with numbers and a question; the last one is
