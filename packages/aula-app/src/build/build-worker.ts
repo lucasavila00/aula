@@ -70,14 +70,17 @@ function loadBrowserBundler(): Promise<Bundler> {
   return bundlerPromise;
 }
 
-/** Posts the timing-warning texts to `aula web` (`POST /warnings`). A Pages build or a zip has no
- * such route: the request fails and is ignored. */
+/** Posts the timing-warning texts to `aula web` (`POST /warnings`). A Pages build or a project zip
+ * has no such route (404): that is fine. Any other status goes up to the worker's error handler. */
 const reportWarnings = (texts: readonly string[]): void => {
   void fetch(new URL("/warnings", self.location.origin), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(texts),
-  }).catch(() => undefined);
+  }).then((response) => {
+    if (response.ok || response.status === 404) return;
+    throw new Error(`POST /warnings: ${String(response.status)}`);
+  });
 };
 
 const host = buildHost({
