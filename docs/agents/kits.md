@@ -227,15 +227,14 @@ A chapter writes ``paragraph`mechanism`({ sources })`` in place of the core `par
 
 ### Add domain checks to the paragraph
 
-A kit or a project adds its own rules in code. It exports its own `paragraph` tag, which passes the tag's `strings` to the method's `paragraph` and gives it a check: ``paragraph`…`(notes, check)``. The check calls `findings` and adds findings, or removes them. The method has no settings. The bank example project adds its accounting rule, in [paragraph.ts](../../examples/bank-funding-and-solvency/paragraph.ts):
+A kit or a project adds its own rules in code. It exports its own `paragraph` tag, which passes the tag's `strings` to the method's `paragraph` and gives it a check: ``paragraph`…`(notes, check)``. The method always runs its own checks; the kit's check only adds findings. The method has no settings. The bank example project adds its accounting rule, in [paragraph.ts](../../examples/bank-funding-and-solvency/paragraph.ts):
 
 ```ts
 /** ``paragraph`mechanism`({ sources })``: a paragraph with its notes, the method's
  * checks and the accounting rule. */
 export function paragraph(strings: TemplateStringsArray): (notes: Omit<ParagraphNotes, "mechanism">) => Row {
   const method = row(strings);
-  const mechanism = strings[0] ?? "";
-  return (notes) => method(notes, (p, chapter) => [...findings(p, chapter, { mechanism, ...notes }), ...accounting(p)]);
+  return (notes) => method(notes, (p) => accounting(p));
 }
 ```
 

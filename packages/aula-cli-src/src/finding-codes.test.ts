@@ -27,6 +27,16 @@ interface CheckJson {
   findings: { code?: string | null; message: string }[];
 }
 
+/** True when `value` looks like the JSON of `aula check --json`. */
+function isCheckJson(value: unknown): value is CheckJson {
+  if (value === null || typeof value !== "object") return false;
+  if (!("findings" in value) || !Array.isArray(value.findings)) return false;
+  return value.findings.every((f: unknown) => {
+    if (f === null || typeof f !== "object" || !("message" in f)) return false;
+    return typeof f.message === "string";
+  });
+}
+
 /** `aula check --json` on `project`: its parsed JSON. */
 async function checkJson(project: Parameters<typeof check>[2], only: readonly string[] = []): Promise<CheckJson> {
   const out: string[] = [];
@@ -56,7 +66,9 @@ async function checkJson(project: Parameters<typeof check>[2], only: readonly st
     await fs.rm(work, { recursive: true, force: true });
   }
   expect(out).toHaveLength(1);
-  return JSON.parse(out[0] ?? "") as CheckJson;
+  const parsed: unknown = JSON.parse(out[0] ?? "");
+  if (!isCheckJson(parsed)) throw new Error("aula check --json: unexpected JSON");
+  return parsed;
 }
 
 test("every finding of aula check --json has a code", async () => {
@@ -64,7 +76,7 @@ test("every finding of aula check --json has a code", async () => {
   const findings = results.flatMap((r) => r.findings);
   expect(findings.length).toBeGreaterThan(0);
   for (const finding of findings) {
-    expect(finding.code, finding.message).toEqual(expect.any(String));
-    expect(finding.code, finding.message).not.toEqual("");
+    expect(typeof finding.code).toBe("string");
+    expect(finding.code).not.toBe("");
   }
 });
