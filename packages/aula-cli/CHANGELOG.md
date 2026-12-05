@@ -1,5 +1,19 @@
 # @beff/aula-cli
 
+## 0.9.0
+
+### Minor Changes
+
+- 4fe4f85: Publish only the authoring API. `@beff/aula` has one entry, `.`: `m`, `defineProject`, `defineChapter`, `paragraph`, `say`, `show`, `pronounce`, `embed`, and the types of their arguments. Remove `./run`, `./text` and `./errors`. `@beff/aula-method` exports only `paragraph` and its argument types.
+
+  Delete any engine setup file (`loadEngine` / `initG2p` / `loadTex`). Kit tests use `aula check --json`. The CLI inlines the engine so it no longer depends on the project's `@beff/aula` version. Test a lexicon reading with `aula check --json` (its notes), not `phonemize`.
+
+### Patch Changes
+
+- 0851224: The narrator uses aula-voice 0.2.4. It is the same model as 0.2.2, trained to step 250,000 instead of 150,000. The spectrum of the speech is cleaner: the mel loss goes from 0.2046 to 0.1921, and the STFT loss goes from 0.6538 to 0.6308. The first narration downloads the new model (approximately 21 MB). The word times change: the speech is a little faster.
+- c31673b: The narrator weight file uses a content-hashed name (`aula-voice-<hash>.avw`) in `aula site`, `aula web` and the page's early fetch, so the browser's HTTP cache cannot keep an old model after a deploy (#623).
+- 796d1bf: Web app: declare an empty favicon in `index.html` so browsers stop requesting `/favicon.ico` (404 on GitHub Pages) (#626).
+
 ## 0.8.2
 
 ### Patch Changes
