@@ -4,7 +4,7 @@
 //! use aula_tts::{Engine, Options};
 //!
 //! let weights: Vec<u8> = std::fs::read("student.avw").unwrap();
-//! let mut engine = Engine::new(&weights).unwrap();
+//! let mut engine = Engine::new(weights).unwrap();
 //! let speech = engine.speak(&[0, 50, 83, 156, 0], &Options::default()).unwrap();
 //! assert_eq!(speech.audio.len(), speech.durations.iter().sum::<u32>() as usize * engine.hop());
 //! ```
@@ -37,3 +37,4 @@ mod tests;
 mod weights;
 
 pub use engine::{Encoding, Engine, Error, MAX_FRAMES, MAX_TOKENS, Options, SAMPLE_RATE, Speech};
+pub use weights::Weights;

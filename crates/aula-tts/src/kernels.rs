@@ -64,6 +64,11 @@ pub fn packed_len(k: usize, n: usize) -> usize {
     n.div_ceil(L) * k * L
 }
 
+/// The floats of `im2col_weight` for a convolution [kernel, cin, cout].
+pub fn im2col_len(kernel: usize, cin: usize, cout: usize) -> usize {
+    packed_len(kernel * cin, cout)
+}
+
 /// A weight [k, n] in strips of 8 columns: strip s holds w[kk, 8s..8s + 8] for each kk, zero padded.
 pub fn pack(w: &[f32], k: usize, n: usize) -> Vec<f32> {
     let mut out = vec![0.0; packed_len(k, n)];
@@ -169,6 +174,9 @@ pub fn linear(
 }
 
 /// The weight of a convolution [kernel, in, out] in im2col order [in * kernel + kx, out], packed.
+/// AVW2 stores this layout in the file (`studentWeightFile`); the engine no longer calls it at
+/// load time. Kept so tests and the TypeScript port can match the bytes.
+#[allow(dead_code)]
 pub fn im2col_weight(w: &[f32], kernel: usize, cin: usize, cout: usize) -> Vec<f32> {
     let mut out = vec![0.0; kernel * cin * cout];
     for kx in 0..kernel {
@@ -490,7 +498,7 @@ pub const BLOCK_TENSORS: usize = 14;
 /// A transformer stack: `layers` blocks, then a layer norm. x [rows, CHANNELS] changes in place; the
 /// output goes to y. `w` are the stack's tensors.
 pub fn stack(
-    w: &[Vec<f32>],
+    w: &[&[f32]],
     layers: usize,
     x: &mut [f32],
     rows: usize,
@@ -506,33 +514,31 @@ pub fn stack(
     for l in 0..layers {
         let t = &w[l * BLOCK_TENSORS..(l + 1) * BLOCK_TENSORS];
         let hb = take(&mut h, rows * CHANNELS);
-        layer_norm_to(x, rows, CHANNELS, &t[0], &t[1], hb);
+        layer_norm_to(x, rows, CHANNELS, t[0], t[1], hb);
         let qb = take(&mut qkv, rows * 3 * CHANNELS);
-        linear(hb, rows, CHANNELS, &t[2], &t[3], 3 * CHANNELS, qb, false);
+        linear(hb, rows, CHANNELS, t[2], t[3], 3 * CHANNELS, qb, false);
         attend(qb, rows, &rotary, hb, s);
-        linear(hb, rows, CHANNELS, &t[4], &t[5], CHANNELS, x, true);
+        linear(hb, rows, CHANNELS, t[4], t[5], CHANNELS, x, true);
         let n2 = &mut qb[..rows * CHANNELS];
-        layer_norm_to(x, rows, CHANNELS, &t[6], &t[7], n2);
-        depthwise(n2, rows, CHANNELS, &t[8], &t[9], hb, &mut s.zeros);
+        layer_norm_to(x, rows, CHANNELS, t[6], t[7], n2);
+        depthwise(n2, rows, CHANNELS, t[8], t[9], hb, &mut s.zeros);
         let ib = take(&mut inner, rows * FEEDFORWARD);
-        linear(hb, rows, CHANNELS, &t[10], &t[11], FEEDFORWARD, ib, false);
+        linear(hb, rows, CHANNELS, t[10], t[11], FEEDFORWARD, ib, false);
         gelu(ib);
-        linear(ib, rows, FEEDFORWARD, &t[12], &t[13], CHANNELS, x, true);
+        linear(ib, rows, FEEDFORWARD, t[12], t[13], CHANNELS, x, true);
     }
     let norm = layers * BLOCK_TENSORS;
-    layer_norm_to(x, rows, CHANNELS, &w[norm], &w[norm + 1], y);
+    layer_norm_to(x, rows, CHANNELS, w[norm], w[norm + 1], y);
     s.rotary = rotary;
     s.h = h;
     s.qkv = qkv;
     s.inner = inner;
 }
 
-/// The duration predictor: x [rows, CHANNELS] to y [rows, outputs]. `w`: its 10 tensors; `conv1` and
-/// `conv2` are its convolution weights in im2col order.
+/// The duration predictor: x [rows, CHANNELS] to y [rows, outputs]. `w`: its 10 tensors; `w[0]` and
+/// `w[4]` are the convolution weights in im2col order (AVW2).
 pub fn predictor(
-    w: &[Vec<f32>],
-    conv1: &[f32],
-    conv2: &[f32],
+    w: &[&[f32]],
     x: &[f32],
     rows: usize,
     outputs: usize,
@@ -543,14 +549,14 @@ pub fn predictor(
     let mut a = core::mem::take(&mut s.a);
     let mut b = core::mem::take(&mut s.b);
     let ab = take(&mut a, rows * P);
-    conv(x, rows, CHANNELS, conv1, &w[1], P, 3, ab, &mut s.columns);
+    conv(x, rows, CHANNELS, w[0], w[1], P, 3, ab, &mut s.columns);
     gelu(ab);
-    layer_norm(ab, rows, P, &w[2], &w[3]);
+    layer_norm(ab, rows, P, w[2], w[3]);
     let bb = take(&mut b, rows * P);
-    conv(ab, rows, P, conv2, &w[5], P, 3, bb, &mut s.columns);
+    conv(ab, rows, P, w[4], w[5], P, 3, bb, &mut s.columns);
     gelu(bb);
-    layer_norm(bb, rows, P, &w[6], &w[7]);
-    linear(bb, rows, P, &w[8], &w[9], outputs, y, false);
+    layer_norm(bb, rows, P, w[6], w[7]);
+    linear(bb, rows, P, w[8], w[9], outputs, y, false);
     s.a = a;
     s.b = b;
 }
@@ -566,6 +572,14 @@ mod tests {
         assert_eq!(strides(100, 48).1, 64);
         assert_eq!(strides(5000, 7).0, 2048);
         assert_eq!(blocks(640, 256), vec![256, 256, 128]);
+    }
+
+    #[test]
+    fn im2col_then_pack_matches_len() {
+        let w = [1.0f32, 2.0, 3.0, 4.0, 5.0, 6.0];
+        let packed = im2col_weight(&w, 2, 1, 3);
+        assert_eq!(packed.len(), im2col_len(2, 1, 3));
+        assert_eq!(packed, pack(&[1.0, 2.0, 3.0, 4.0, 5.0, 6.0], 2, 3));
     }
 
     #[test]

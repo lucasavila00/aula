@@ -3,16 +3,17 @@
 // aula-voice releases the raw model: a safetensors file (tensors by their PyTorch names: the
 // student's state dict; each tensor is F32 or F16) and `config.json` (format "aula-voice-raw" 1:
 // the student's settings, `student_config`, and the token table's facts, `tokens`, with the vowel
-// ids). The engine (aula-tts) reads its own format, the weight file "AVW1"
+// ids). The engine (aula-tts) reads its own format, the weight file "AVW2"
 // (crates/aula-tts/src/weights.rs). This module makes that file. It is a port of aula-voice's
-// `aula_voice/engine_weights.py` for the student, but it reads the raw tensors, not the ONNX
-// export: it gives the same bytes as that script on the ONNX export of the same model when every
-// tensor is F32.
+// `aula_voice/engine_weights.py` for the student, but it also writes the linear weights already
+// MLAS-packed and the three convolutions in im2col+packed layout, so the engine does not re-lay
+// them out at load time (issue #624).
 //
-// The file: "AVW1", a u32 header length, a JSON header, zeros to a multiple of 16 bytes, then the
-// tensors in the engine's order, each padded with zeros to 16 bytes. Each tensor keeps its own
-// dtype (f32 or f16). Layouts: a linear weight [in, out], a convolution [kernel, in, out], a
-// depthwise convolution [kernel, channels].
+// The file: "AVW2", a u32 header length, a JSON header, zeros to a multiple of 16 bytes, then the
+// tensors in the engine's order, each starting on a 16-byte boundary and padded with zeros to 16
+// bytes. Each tensor entry is [name, shape, dtype, layout] with layout "plain", "packed" or
+// "im2col". Packed and im2col tensors are always f32. Plain tensors keep the dtype of the raw file
+// (f32 or f16).
 //
 // The callers check the SHA-256 of the raw files before, and of the result after (`AULA_VOICE_*`),
 // so the input is the pinned release and the output is the pinned weight file. This module is
@@ -149,6 +150,126 @@ function width(dtype: "f32" | "f16"): number {
   return dtype === "f32" ? 4 : 2;
 }
 
+/** MLAS pack strip width (crates/aula-tts/src/kernels.rs). */
+const PACK_L = 8;
+
+/** The floats of `pack(k, n)`. */
+export function packedLen(k: number, n: number): number {
+  return Math.ceil(n / PACK_L) * k * PACK_L;
+}
+
+/** A weight [k, n] in strips of 8 columns (bit-identical to aula-tts `pack`). */
+export function packFloats(w: Float32Array, k: number, n: number): Float32Array {
+  const out = new Float32Array(packedLen(k, n));
+  for (let s = 0; s * PACK_L < n; s++) {
+    const widthN = Math.min(PACK_L, n - s * PACK_L);
+    const strip = s * k * PACK_L;
+    for (let kk = 0; kk < k; kk++) {
+      for (let j = 0; j < widthN; j++) out[strip + kk * PACK_L + j] = w[kk * n + s * PACK_L + j]!;
+    }
+  }
+  return out;
+}
+
+/** The floats of `im2col_weight` for a convolution [kernel, cin, cout]. */
+export function im2colLen(kernel: number, cin: number, cout: number): number {
+  return packedLen(kernel * cin, cout);
+}
+
+/** A convolution [kernel, cin, cout] in im2col order, then packed (aula-tts `im2col_weight`). */
+export function im2colWeight(w: Float32Array, kernel: number, cin: number, cout: number): Float32Array {
+  const cols = new Float32Array(kernel * cin * cout);
+  for (let kx = 0; kx < kernel; kx++) {
+    for (let ci = 0; ci < cin; ci++) {
+      const from = (kx * cin + ci) * cout;
+      const to = (ci * kernel + kx) * cout;
+      cols.set(w.subarray(from, from + cout), to);
+    }
+  }
+  return packFloats(cols, kernel * cin, cout);
+}
+
+/** Linear weight names that the engine multiplies with `gemm` (must be MLAS-packed in AVW2). */
+function isLinearPacked(name: string): boolean {
+  return [
+    "qkv.weight",
+    "attention.out.weight",
+    "expand.weight",
+    "project.weight",
+    "duration.out.weight",
+    "frame_position.weight",
+    "prosody_head.weight",
+    "prosody_projection.weight",
+    "head.out.weight",
+    "source_in.weight",
+  ].some((suffix) => name.endsWith(suffix));
+}
+
+/** Convolution weights that the engine uses in im2col+packed form. */
+function isIm2col(name: string): boolean {
+  return (
+    name.endsWith("duration.conv1.weight") ||
+    name.endsWith("duration.conv2.weight") ||
+    name.endsWith("head.embed.weight")
+  );
+}
+
+/** Decode little-endian f16 or f32 bytes to float32 values. */
+function toFloats(raw: Raw): Float32Array {
+  if (raw.dtype === "f32") {
+    return new Float32Array(raw.bytes.buffer, raw.bytes.byteOffset, raw.bytes.byteLength / 4);
+  }
+  const view = new DataView(raw.bytes.buffer, raw.bytes.byteOffset, raw.bytes.byteLength);
+  const out = new Float32Array(raw.bytes.byteLength / 2);
+  for (let i = 0; i < out.length; i++) {
+    const bits = view.getUint16(i * 2, true);
+    const sign = (bits & 0x8000) << 16;
+    const exponent = (bits >> 10) & 0x1f;
+    const fraction = bits & 0x3ff;
+    let bits32: number;
+    if (exponent === 0) {
+      if (fraction === 0) bits32 = sign;
+      else {
+        let e = 127 - 15 + 1;
+        let f = fraction;
+        while ((f & 0x400) === 0) {
+          f <<= 1;
+          e -= 1;
+        }
+        bits32 = sign | (e << 23) | ((f & 0x3ff) << 13);
+      }
+    } else if (exponent === 31) bits32 = sign | 0x7f800000 | (fraction << 13);
+    else bits32 = sign | ((exponent - 15 + 127) << 23) | (fraction << 13);
+    out[i] = new Float32Array(new Uint32Array([bits32]).buffer)[0]!;
+  }
+  return out;
+}
+
+/** Encode float32 values as little-endian bytes. */
+function fromFloats(values: Float32Array): Uint8Array {
+  return new Uint8Array(values.buffer, values.byteOffset, values.byteLength).slice();
+}
+
+type Layout = "plain" | "packed" | "im2col";
+
+/** Apply the engine's packed / im2col storage for AVW2. */
+function engineStorage(name: string, raw: Raw): { shape: number[]; dtype: "f32" | "f16"; layout: Layout; bytes: Uint8Array } {
+  if (isLinearPacked(name)) {
+    const [k = 0, n = 0] = raw.shape;
+    return { shape: raw.shape, dtype: "f32", layout: "packed", bytes: fromFloats(packFloats(toFloats(raw), k, n)) };
+  }
+  if (isIm2col(name)) {
+    const [kernel = 0, cin = 0, cout = 0] = raw.shape;
+    return {
+      shape: raw.shape,
+      dtype: "f32",
+      layout: "im2col",
+      bytes: fromFloats(im2colWeight(toFloats(raw), kernel, cin, cout)),
+    };
+  }
+  return { shape: raw.shape, dtype: raw.dtype, layout: "plain", bytes: raw.bytes };
+}
+
 /** The tensors of a safetensors file, by name. Each tensor may be F32 or F16. */
 function readSafetensors(file: Uint8Array): Map<string, Raw> {
   if (file.length < 8) throw new Error("model.safetensors is truncated in its header length");
@@ -210,7 +331,7 @@ function engineLayout(name: string, raw: Raw): Raw {
 }
 
 /** The engine's weight file of the student, from its raw files: the safetensors model and
- * `config.json`. Each tensor keeps the dtype of the raw file (f32 or f16). */
+ * `config.json`. Plain tensors keep the dtype of the raw file; packed and im2col tensors are f32. */
 export function studentWeightFile(model: Uint8Array, config: Uint8Array): Uint8Array<ArrayBuffer> {
   const json: unknown = JSON.parse(new TextDecoder().decode(config));
   if (field(json, "format") !== "aula-voice-raw" || field(json, "format_version") !== 1) {
@@ -255,22 +376,29 @@ export function studentWeightFile(model: Uint8Array, config: Uint8Array): Uint8A
   const unused = [...tensors.keys()].filter((name) => !names.includes(name));
   if (unused.length)
     throw new Error(`model.safetensors has tensors that the student does not use: ${unused.join(", ")}`);
-  const laid = names.map((name): [string, Raw] => {
-    if (name === "vowel_tokens") return [name, { shape: [vocab], dtype: "f32", bytes: vowels }];
+  const laid = names.map((name): [string, ReturnType<typeof engineStorage>] => {
+    if (name === "vowel_tokens") {
+      return [name, { shape: [vocab], dtype: "f32", layout: "plain", bytes: vowels }];
+    }
     const raw = tensors.get(name);
     if (!raw) throw new Error(`model.safetensors has no tensor "${name}"`);
-    return [`model.${name}`, engineLayout(name, raw)];
+    return [`model.${name}`, engineStorage(name, engineLayout(name, raw))];
   });
-  // The header as Python's json.dumps writes it (", " and ": "), so the bytes are the script's.
-  // Each tensor entry is [name, shape, dtype]: the file can mix f16 and f32 (issue #433).
-  const list = laid.map(([name, raw]) => `["${name}", [${raw.shape.join(", ")}], "${raw.dtype}"]`).join(", ");
+  // The header as Python's json.dumps writes it (", " and ": "), so the bytes are stable.
+  // Each tensor entry is [name, shape, dtype, layout]: packed/im2col are always f32 (issue #624).
+  const list = laid
+    .map(
+      ([name, raw]) =>
+        `["${name}", [${raw.shape.join(", ")}], "${raw.dtype}", "${raw.layout}"]`,
+    )
+    .join(", ");
   const header = new TextEncoder().encode(
     `{"kind": "student", "config": {"vocab": ${String(vocab)}, "voices": ${String(voices.shape[0] ?? 0)}, ` +
       `"channels": ${String(channels)}, "head_blocks": ${String(headBlocks)}}, "tensors": [${list}]}`,
   );
   const size = laid.reduce((total, [, raw]) => total + pad(raw.bytes.length), pad(8 + header.length));
   const file = new Uint8Array(size);
-  file.set(new TextEncoder().encode("AVW1"));
+  file.set(new TextEncoder().encode("AVW2"));
   new DataView(file.buffer).setUint32(4, header.length, true);
   file.set(header, 8);
   let at = pad(8 + header.length);

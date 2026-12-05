@@ -24,6 +24,7 @@ harness = false
 aula-core.workspace = true
 aula-engine.workspace = true
 aula-lottie.workspace = true
+aula-tts.workspace = true
 
 [lints]
 workspace = true

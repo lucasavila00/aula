@@ -3,13 +3,13 @@
 
 use crate::fft::Plan;
 use crate::kernels::{
-    BLOCK_TENSORS, StackWork, blocks, conv, depthwise, gemm, im2col_weight, layer_norm, linear,
-    pack, predictor, stack, take,
+    BLOCK_TENSORS, StackWork, blocks, conv, depthwise, gemm, layer_norm, linear, pack, predictor,
+    stack, take,
 };
 use crate::mlas::{exp, gelu};
 use crate::musl;
 use crate::tables::STUDENT_WINDOW;
-use crate::weights::{CHANNELS, Weights, tensor_list};
+use crate::weights::{CHANNELS, Weights};
 
 // The head (aula-voice v0.2.0, head "convnext-src").
 pub const HOP: usize = 300;
@@ -155,11 +155,9 @@ pub struct Model {
     pub vocab: usize,
     pub voices: usize,
     head_blocks: usize,
-    t: Vec<Vec<f32>>,
+    /// Pre-packed AVW2 weights (f32 tensors borrow the file; f16 is decoded).
+    w: Weights,
     l: Layout,
-    conv1: Vec<f32>,
-    conv2: Vec<f32>,
-    embed: Vec<f32>,
     plan: Plan,
     /// The inverse DFT as a matrix [1202, 1200] (only in the parity build).
     basis: Option<Vec<f32>>,
@@ -246,42 +244,15 @@ fn noise_table() -> (Vec<f32>, Vec<f32>) {
 
 impl Model {
     /// A model from checked weights. `parity`: the DFT as a matrix product, as the graph does it.
+    /// The weight file already holds MLAS-packed linears and im2col convolutions (AVW2).
     pub fn new(w: Weights, parity: bool) -> Model {
-        let l = layout();
-        let mut t = w.tensors;
-        // The weights of the linear layers, packed for `gemm`.
-        let linear = [
-            "qkv.weight",
-            "attention.out.weight",
-            "expand.weight",
-            "project.weight",
-            "duration.out.weight",
-            "frame_position.weight",
-            "prosody_head.weight",
-            "prosody_projection.weight",
-            "head.out.weight",
-            "source_in.weight",
-        ];
-        for (tensor, (name, shape)) in
-            t.iter_mut().zip(tensor_list(w.vocab, w.voices, w.head_blocks))
-        {
-            if linear.iter().any(|suffix| name.ends_with(suffix)) {
-                *tensor = pack(tensor, shape[0], shape[1]);
-            }
-        }
-        let conv1 = im2col_weight(&t[l.duration], 3, CHANNELS, 128);
-        let conv2 = im2col_weight(&t[l.duration + 4], 3, 128, 128);
-        let embed = im2col_weight(&t[l.after], HEAD_KERNEL, CHANNELS + 3, HEAD);
         let (noise_re, noise_im) = noise_table();
         let mut model = Model {
             vocab: w.vocab,
             voices: w.voices,
             head_blocks: w.head_blocks,
-            t,
-            l,
-            conv1,
-            conv2,
-            embed,
+            w,
+            l: layout(),
             plan: Plan::new(FFT),
             basis: None,
             forward: None,
@@ -306,44 +277,38 @@ impl Model {
 
     /// The weight file's tensors and the work space, in bytes.
     pub fn weight_bytes(&self) -> usize {
-        4 * (self.t.iter().map(|v| v.len()).sum::<usize>()
-            + self.conv1.len()
-            + self.conv2.len()
-            + self.embed.len()
-            + self.basis.as_ref().map_or(0, |b| b.len())
-            + self.forward.as_ref().map_or(0, |b| b.len())
-            + self.seeded_phases.len()
-            + self.noise_re.len()
-            + self.noise_im.len())
+        self.w.memory_bytes()
+            + 4 * (self.basis.as_ref().map_or(0, |b| b.len())
+                + self.forward.as_ref().map_or(0, |b| b.len())
+                + self.seeded_phases.len()
+                + self.noise_re.len()
+                + self.noise_im.len())
+    }
+
+    #[inline]
+    fn t(&self, i: usize) -> &[f32] {
+        self.w.get(i)
     }
 
     /// The encoder output (to `s.hidden` [count, CHANNELS]) and the duration logits (to `s.logits`
     /// [count]). The ids and the voice are checked.
     pub fn encode(&self, ids: &[u32], voice: usize, s: &mut Scratch) {
         let l = &self.l;
-        let t = &self.t;
         let count = ids.len();
         let x = take(&mut s.embed, count * CHANNELS);
-        let voices = &t[l.voices][voice * CHANNELS..(voice + 1) * CHANNELS];
+        let voices = &self.t(l.voices)[voice * CHANNELS..(voice + 1) * CHANNELS];
         for (i, row) in x.chunks_exact_mut(CHANNELS).enumerate() {
-            let e = &t[0][ids[i] as usize * CHANNELS..(ids[i] as usize + 1) * CHANNELS];
+            let e = &self.t(0)[ids[i] as usize * CHANNELS..(ids[i] as usize + 1) * CHANNELS];
             for c in 0..CHANNELS {
                 row[c] = e[c] + voices[c];
             }
         }
         let hidden = take(&mut s.hidden, count * CHANNELS);
-        stack(&t[l.encoder..l.encoder + stack_tensors(4)], 4, x, count, hidden, &mut s.stack);
+        let encoder = self.w.refs(l.encoder, stack_tensors(4));
+        stack(&encoder, 4, x, count, hidden, &mut s.stack);
         let logits = take(&mut s.logits, count);
-        predictor(
-            &t[l.duration..l.duration + 10],
-            &self.conv1,
-            &self.conv2,
-            hidden,
-            count,
-            1,
-            logits,
-            &mut s.stack,
-        );
+        let duration = self.w.refs(l.duration, 10);
+        predictor(&duration, hidden, count, 1, logits, &mut s.stack);
     }
 
     /// The frames of each token from the logits of `encode`: round((exp(clip(x, 0, log 401)) - 1) /
@@ -361,7 +326,6 @@ impl Model {
     /// The audio of a call after `encode`, for the given durations (their sum is `total`, at least 1).
     pub fn audio(&self, ids: &[u32], durations: &[u32], voice: usize, s: &mut Scratch) -> Vec<f32> {
         let l = &self.l;
-        let t = &self.t;
         let total: usize = durations.iter().map(|&d| d as usize).sum();
         s.owner.clear();
         for (i, &d) in durations.iter().enumerate() {
@@ -389,13 +353,13 @@ impl Model {
             features,
             total,
             3,
-            &t[l.frame_voices + 1],
-            &t[l.frame_voices + 2],
+            self.t(l.frame_voices + 1),
+            self.t(l.frame_voices + 2),
             CHANNELS,
             x,
             false,
         );
-        let voices = &t[l.frame_voices][voice * CHANNELS..(voice + 1) * CHANNELS];
+        let voices = &self.t(l.frame_voices)[voice * CHANNELS..(voice + 1) * CHANNELS];
         for (i, row) in x.chunks_exact_mut(CHANNELS).enumerate() {
             let h = &s.hidden[owner[i] as usize * CHANNELS..(owner[i] as usize + 1) * CHANNELS];
             for c in 0..CHANNELS {
@@ -404,27 +368,21 @@ impl Model {
         }
         // Frame transformer A and the prosody head.
         let prosody_hidden = take(&mut s.prosody_hidden, total * CHANNELS);
-        stack(
-            &t[l.prosody..l.prosody + stack_tensors(2)],
-            2,
-            x,
-            total,
-            prosody_hidden,
-            &mut s.stack,
-        );
+        let prosody_stack = self.w.refs(l.prosody, stack_tensors(2));
+        stack(&prosody_stack, 2, x, total, prosody_hidden, &mut s.stack);
         let prosody = take(&mut s.prosody, total * 3);
         linear(
             prosody_hidden,
             total,
             CHANNELS,
-            &t[l.prosody_head],
-            &t[l.prosody_head + 1],
+            self.t(l.prosody_head),
+            self.t(l.prosody_head + 1),
             3,
             prosody,
             false,
         );
         // After norm_out (2), out (2) and source_in (2).
-        let vowels = &t[l.after + 4 + self.head_blocks * HEAD_BLOCK + 6];
+        let vowels = self.t(l.after + 4 + self.head_blocks * HEAD_BLOCK + 6);
         let voiced = take(&mut s.voiced, total);
         for i in 0..total {
             let mut v = prosody[3 * i + 1];
@@ -444,27 +402,20 @@ impl Model {
             condition,
             total,
             3,
-            &t[l.prosody_head + 2],
-            &t[l.prosody_head + 3],
+            self.t(l.prosody_head + 2),
+            self.t(l.prosody_head + 3),
             CHANNELS,
             prosody_hidden,
             true,
         );
         let acoustic = take(&mut s.acoustic, total * CHANNELS);
-        stack(
-            &t[l.acoustic..l.acoustic + stack_tensors(5)],
-            5,
-            prosody_hidden,
-            total,
-            acoustic,
-            &mut s.stack,
-        );
+        let acoustic_stack = self.w.refs(l.acoustic, stack_tensors(5));
+        stack(&acoustic_stack, 5, prosody_hidden, total, acoustic, &mut s.stack);
         self.head(total, s)
     }
 
     fn head(&self, frames: usize, s: &mut Scratch) -> Vec<f32> {
         let first = self.l.after;
-        let t = &self.t;
         const IN: usize = CHANNELS + 3;
         self.source(frames, s);
         let input = take(&mut s.head_input, frames * IN);
@@ -474,39 +425,49 @@ impl Model {
             input[i * IN + CHANNELS..(i + 1) * IN].copy_from_slice(&s.condition[i * 3..i * 3 + 3]);
         }
         let x = take(&mut s.head_x, frames * HEAD);
-        conv(input, frames, IN, &self.embed, &t[first + 1], HEAD, HEAD_KERNEL, x, &mut s.columns);
+        conv(
+            input,
+            frames,
+            IN,
+            self.t(first),
+            self.t(first + 1),
+            HEAD,
+            HEAD_KERNEL,
+            x,
+            &mut s.columns,
+        );
         // The source features through source_in, added before norm_in (as ConvNeXtSourceHead.trunk).
         let last = first + 4 + self.head_blocks * HEAD_BLOCK;
         linear(
             &s.source_features[..frames * BINS3],
             frames,
             BINS3,
-            &t[last + 4],
-            &t[last + 5],
+            self.t(last + 4),
+            self.t(last + 5),
             HEAD,
             x,
             true,
         );
-        layer_norm(x, frames, HEAD, &t[first + 2], &t[first + 3]);
+        layer_norm(x, frames, HEAD, self.t(first + 2), self.t(first + 3));
         let y = take(&mut s.head_y, frames * HEAD);
         let inner = take(&mut s.head_inner, frames * INNER);
         let update = take(&mut s.head_update, frames * HEAD);
         for b in 0..self.head_blocks {
-            let w = &t[first + 4 + b * HEAD_BLOCK..first + 4 + (b + 1) * HEAD_BLOCK];
-            depthwise(x, frames, HEAD, &w[0], &w[1], y, &mut s.zeros);
-            layer_norm(y, frames, HEAD, &w[2], &w[3]);
-            linear(y, frames, HEAD, &w[4], &w[5], INNER, inner, false);
+            let block = self.w.refs(first + 4 + b * HEAD_BLOCK, HEAD_BLOCK);
+            depthwise(x, frames, HEAD, block[0], block[1], y, &mut s.zeros);
+            layer_norm(y, frames, HEAD, block[2], block[3]);
+            linear(y, frames, HEAD, block[4], block[5], INNER, inner, false);
             gelu(inner);
-            linear(inner, frames, INNER, &w[6], &w[7], HEAD, update, false);
+            linear(inner, frames, INNER, block[6], block[7], HEAD, update, false);
             for (xr, ur) in x.chunks_exact_mut(HEAD).zip(update.chunks_exact(HEAD)) {
                 for c in 0..HEAD {
-                    xr[c] += w[8][c] * ur[c];
+                    xr[c] += block[8][c] * ur[c];
                 }
             }
         }
-        layer_norm(x, frames, HEAD, &t[last], &t[last + 1]);
+        layer_norm(x, frames, HEAD, self.t(last), self.t(last + 1));
         let out = take(&mut s.head_out, frames * BINS3);
-        linear(x, frames, HEAD, &t[last + 2], &t[last + 3], BINS3, out, false);
+        linear(x, frames, HEAD, self.t(last + 2), self.t(last + 3), BINS3, out, false);
         self.combine(frames, s);
         self.istft(frames, s)
     }

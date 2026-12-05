@@ -2,7 +2,7 @@
 // output on the pinned release (in CI).
 import { expect, test } from "vitest";
 
-import { studentWeightFile } from "./avw.ts";
+import { im2colLen, im2colWeight, packFloats, packedLen, studentWeightFile } from "./avw.ts";
 
 const encode = (value: unknown): Uint8Array => new TextEncoder().encode(JSON.stringify(value));
 
@@ -71,4 +71,16 @@ test("an F16 tensor is accepted (missing later tensors still fail for the same r
     { "head.blocks.0.gamma": "F16" },
   );
   expect(() => studentWeightFile(mixed, config())).toThrow('no tensor "encoder.blocks.0.norm1.weight"');
+});
+
+test("pack and im2col match the engine's float counts", () => {
+  expect(packedLen(3, 1)).toBe(24);
+  expect(packedLen(128, 1)).toBe(1024);
+  expect(im2colLen(3, 192, 128)).toBe(packedLen(3 * 192, 128));
+  const w = Float32Array.of(1, 2, 3, 4, 5, 6);
+  const packed = packFloats(w, 2, 3);
+  expect(packed.length).toBe(packedLen(2, 3));
+  expect([...packed.subarray(0, 3)]).toEqual([1, 2, 3]);
+  const conv = im2colWeight(w, 2, 1, 3);
+  expect(conv.length).toBe(im2colLen(2, 1, 3));
 });

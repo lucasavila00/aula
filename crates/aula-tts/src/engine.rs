@@ -78,11 +78,17 @@ struct Call<'a> {
 }
 
 impl Engine {
-    /// An engine from the bytes of a weight file ("AVW1", written by aula_voice.engine_weights). The
-    /// file is checked: its
-    /// header, the names and shapes of its tensors, its size and its values.
-    pub fn new(weight_file: &[u8]) -> Result<Engine, Error> {
-        let weights = Weights::read(weight_file)?;
+    /// An engine from the bytes of a weight file ("AVW2", written by `studentWeightFile`). The file
+    /// is checked: its header, the names, shapes and layouts of its tensors, its size and its values.
+    /// Takes ownership of the bytes and drops them after the tensors are copied into the model
+    /// (packed / im2col layout is already in the file, so there is no second relayout).
+    pub fn new(weight_file: Vec<u8>) -> Result<Engine, Error> {
+        Self::from_weights(Weights::read(&weight_file)?)
+    }
+
+    /// An engine from weights that [`Weights::read`] already checked. Used by the load bench to
+    /// time the read and the model build apart.
+    pub fn from_weights(weights: Weights) -> Result<Engine, Error> {
         Ok(Engine {
             model: Model::new(weights, cfg!(feature = "parity")),
             scratch: Scratch::default(),
