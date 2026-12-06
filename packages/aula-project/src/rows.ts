@@ -12,7 +12,7 @@ import {
   type NarrationCue,
 } from "@beff/aula-core/text";
 import { chapterIndex, chapterText } from "./chapters.ts";
-import { type Clock, clock, narrationAt } from "./check.ts";
+import { type CheckClock, clock, narrationAt } from "./check.ts";
 import { Problems } from "./diagnostics.ts";
 
 /** Silence after an embed clip, in frames (`EMBED_TAIL` in the engine). */
@@ -122,7 +122,7 @@ export function timedChapter(index: number, name: string, text: ChapterText, nar
 export async function loadTimed(
   project: ProjectDefinition,
   host: Host,
-  narrator: Clock,
+  narrator: CheckClock,
   only: readonly string[],
 ): Promise<TimedProject> {
   const names = chapterNames(project);

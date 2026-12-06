@@ -4,6 +4,7 @@
 // (`time`) with `lint: true`, as `timeline` and `preview` do.
 
 import { checkChapter, checkLexicon, checkTitle, readChapter, type ProjectDefinition } from "@beff/aula-core";
+import type { Either } from "@beff/aula-core/errors";
 import { chapterNames, type Host } from "@beff/aula-core/run";
 import { check as rules, unclearWordsFrom } from "@beff/aula-core/text";
 import type { ChapterText, Location, Narration, ScriptCue, UnclearWord } from "@beff/aula-core/text";
@@ -17,11 +18,10 @@ export interface Clock {
   time(words: readonly string[]): Promise<Timing>;
 }
 
-/** True when the narrator rejected the cue because it has no spoken sound. */
-const isNoSpoken = (err: unknown): boolean => {
-  const message = err instanceof Error ? err.message : String(err);
-  return /has no (spoken sounds|phonemes)/.test(message);
-};
+/** The check clock: `Left` when the cue has no phonemes or no spoken sound (no catch). */
+export interface CheckClock {
+  tryTime(words: readonly string[]): Promise<Either<"no-phonemes" | "no-spoken", Timing>>;
+}
 
 /** The location of a script cue's `place` (`file:line`), when it has one. */
 function cueLocation(place: string | undefined): Location | undefined {
@@ -49,7 +49,7 @@ function cueNoSpoken(cue: ScriptCue, index: number, names: readonly string[]): P
  * spoken words. Does not phonemize the cue before `narrator.time`: that call already rejects a
  * cue with no spoken sound, and a second pass would run the tagger again on the same words. */
 export async function clock(
-  narrator: Clock,
+  narrator: CheckClock,
   chapters: readonly ScriptCue[][],
   only: readonly number[] | null = null,
   names: readonly string[] = [],
@@ -60,12 +60,9 @@ export async function clock(
     const timings: Timing[] = [];
     for (const cue of cues) {
       if (!cue.words.length) throw cueNoSpoken(cue, index, names);
-      try {
-        timings.push(await narrator.time(cue.words));
-      } catch (err) {
-        if (isNoSpoken(err)) throw cueNoSpoken(cue, index, names);
-        throw err;
-      }
+      const timed = await narrator.tryTime(cue.words);
+      if (timed._tag === "Left") throw cueNoSpoken(cue, index, names);
+      timings.push(timed.right);
     }
     narrations.set(index, timeChapter(cues, timings));
   }
@@ -88,10 +85,10 @@ function unclearFromTiming(words: readonly string[], timing: Timing): UnclearWor
 }
 
 /** Like `clock`, and also the unclear words of each cue of `chapters` (for chapters `only`).
- * Each `narrator.time` builds the cue phonemes once; this turns that value into the note lists.
+ * Each `narrator.tryTime` builds the cue phonemes once; this turns that value into the note lists.
  * No process-wide G2P store. */
 export async function clockWithUnclear(
-  narrator: Clock,
+  narrator: CheckClock,
   chapters: readonly ScriptCue[][],
   only: readonly number[] | null = null,
   names: readonly string[] = [],
@@ -104,14 +101,10 @@ export async function clockWithUnclear(
     const chapterUnclear: UnclearWord[][] = [];
     for (const cue of cues) {
       if (!cue.words.length) throw cueNoSpoken(cue, index, names);
-      try {
-        const timing = await narrator.time(cue.words);
-        timings.push(timing);
-        chapterUnclear.push(unclearFromTiming(cue.words, timing));
-      } catch (err) {
-        if (isNoSpoken(err)) throw cueNoSpoken(cue, index, names);
-        throw err;
-      }
+      const timed = await narrator.tryTime(cue.words);
+      if (timed._tag === "Left") throw cueNoSpoken(cue, index, names);
+      timings.push(timed.right);
+      chapterUnclear.push(unclearFromTiming(cue.words, timed.right));
     }
     narrations.set(index, timeChapter(cues, timings));
     unclear[index] = chapterUnclear;
