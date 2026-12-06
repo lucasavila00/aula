@@ -1,5 +1,5 @@
 //! The one dense matrix product. `aula-tts` calls it for every linear layer, convolution, and
-//! attention score. The tagger will call this same function. Do not add a second product.
+//! attention score. The tagger calls this same function. Do not add a second product.
 
 use crate::simd::V4;
 
@@ -23,7 +23,34 @@ pub fn strides(n: usize, k: usize) -> (usize, usize) {
 
 /// K in blocks of `size` (the last one shorter).
 pub fn blocks(k: usize, size: usize) -> Vec<usize> {
-    (0..k).step_by(size.max(1)).map(|k0| size.min(k - k0)).collect()
+    let mut out = Vec::new();
+    write_blocks(k, size, &mut out);
+    out
+}
+
+/// Writes [`blocks`] into `out` and returns how many were written.
+/// `out` must already hold one slot per block. This does not allocate.
+pub fn fill_blocks(k: usize, size: usize, out: &mut [usize]) -> usize {
+    let size = size.max(1);
+    let mut n = 0;
+    let mut at = 0;
+    while at < k {
+        assert!(n < out.len(), "the block list is too short");
+        out[n] = size.min(k - at);
+        n += 1;
+        at += size;
+    }
+    n
+}
+
+/// Writes [`blocks`] into `out`. When `out` already has room, this does not allocate.
+pub fn write_blocks(k: usize, size: usize, out: &mut Vec<usize>) {
+    let count = k.div_ceil(size.max(1));
+    if out.len() < count {
+        out.resize(count, 0);
+    }
+    let n = fill_blocks(k, size, out);
+    out.truncate(n);
 }
 
 const R: usize = 4;
@@ -49,9 +76,59 @@ pub fn pack(w: &[f32], k: usize, n: usize) -> Vec<f32> {
     out
 }
 
+/// How `gemm` adds along K.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SumOrder {
+    /// Each K block sums from zero. Then C = S0, then C = Sj + C.
+    /// This is the duration model's order.
+    Block,
+    /// Four partial sums over the whole of K, then (s0 + s1) + (s2 + s3).
+    /// This is the tagger's old dot order.
+    Four,
+}
+
+/// Work space for one `gemm`. Size it once, at load. One inference does not grow it.
+///
+/// It holds the block sums (or the four partial sums) and the K tile. Callers write a tile
+/// before they read it.
+pub struct GemmScratch {
+    acc: Vec<V4>,
+    xa: Vec<f32>,
+    strips: usize,
+    block: usize,
+}
+
+impl Default for GemmScratch {
+    fn default() -> Self {
+        Self::new(1, 1)
+    }
+}
+
+impl GemmScratch {
+    /// Space for `strips` column strips and a K block of `block` steps.
+    /// The accumulator also holds the four partial sums of [`SumOrder::Four`].
+    pub fn new(strips: usize, block: usize) -> Self {
+        let strips = strips.max(1);
+        let block = block.max(1);
+        // partial * strip * row * half. Four partials, four rows, two halves.
+        let acc = strips * 4 * R * 2;
+        Self { acc: vec![V4::zero(); acc], xa: vec![0.0; block * R], strips, block }
+    }
+
+    /// Floats in the work space (each `V4` is four floats).
+    pub fn floats(&self) -> usize {
+        self.xa.len() + self.acc.len() * 4
+    }
+}
+
 /// y [rows, n] = x [rows, k] w [k, n] with w packed (`pack`), in the K blocks `sizes` (their sum is
-/// k): each block summed from +0 in the order of k, the block sums chained as C = S0, then C = Sj + C.
+/// k) when `order` is [`SumOrder::Block`]: each block summed from +0 in the order of k, the block
+/// sums chained as C = S0, then C = Sj + C.
+/// [`SumOrder::Four`] ignores `sizes` and adds (s0 + s1) + (s2 + s3) over the whole of K.
 /// Then y = bias + y (if any), then y = old y + y (if `add`).
+///
+/// A group of 4 rows is the fast path. A remainder of 1, 2, or 3 rows computes only those rows.
+/// The add order of each written row is the order of that row in the 4-row loop.
 pub fn gemm(
     x: &[f32],
     rows: usize,
@@ -62,66 +139,228 @@ pub fn gemm(
     bias: Option<&[f32]>,
     add: bool,
     y: &mut [f32],
+    order: SumOrder,
+    scratch: &mut GemmScratch,
 ) {
+    if rows == 0 || n == 0 {
+        return;
+    }
+    let strips = n.div_ceil(L);
+    assert!(strips <= scratch.strips, "gemm scratch has too few column strips");
+    if order == SumOrder::Block {
+        let max_block = sizes.iter().copied().max().unwrap_or(0);
+        assert!(max_block <= scratch.block, "gemm scratch K tile is too short");
+    }
     let x = &x[..rows * k];
     let y = &mut y[..rows * n];
-    let strips: Vec<&[f32]> = w[..packed_len(k, n)].chunks_exact(k * L).collect();
-    // The block sums of 4 rows, for each strip of 8 columns.
-    let mut c = vec![[[V4::zero(); 2]; R]; strips.len()];
-    // 4 rows of x for one K block, interleaved: [k][4].
-    let mut xa = [0.0f32; R * 1024];
+    let w = &w[..packed_len(k, n)];
+    let xa = &mut scratch.xa;
+    let acc = &mut scratch.acc;
+    match order {
+        SumOrder::Block => block_rows(x, rows, k, w, n, sizes, bias, add, y, xa, acc, strips),
+        SumOrder::Four => four_rows(x, rows, k, w, n, bias, add, y, acc, strips),
+    }
+}
+
+fn block_rows(
+    x: &[f32],
+    rows: usize,
+    k: usize,
+    w: &[f32],
+    n: usize,
+    sizes: &[usize],
+    bias: Option<&[f32]>,
+    add: bool,
+    y: &mut [f32],
+    xa: &mut [f32],
+    acc: &mut [V4],
+    strips: usize,
+) {
     let mut r0 = 0;
     while r0 < rows {
         let count = R.min(rows - r0);
-        let mut k0 = 0;
-        for (b, &size) in sizes.iter().enumerate() {
-            // Rows past the end repeat the last row; their sums are not written.
-            for r in 0..R {
-                let from = (r0 + r.min(count - 1)) * k + k0;
-                for (i, &v) in x[from..from + size].iter().enumerate() {
-                    xa[i * R + r] = v;
-                }
-            }
-            let xb = &xa[..size * R];
-            for (strip, cs) in strips.iter().zip(c.iter_mut()) {
-                let wb = &strip[k0 * L..(k0 + size) * L];
-                let mut s = [[V4::zero(); 2]; R];
-                for (w8, x4) in wb.chunks_exact(L).zip(xb.chunks_exact(R)) {
-                    let lo = V4::load(w8[..4].try_into().unwrap());
-                    let hi = V4::load(w8[4..].try_into().unwrap());
-                    for r in 0..R {
-                        let a = V4::splat(x4[r]);
-                        s[r][0] = s[r][0].add(a.mul(lo));
-                        s[r][1] = s[r][1].add(a.mul(hi));
-                    }
-                }
-                for r in 0..R {
-                    for h in 0..2 {
-                        cs[r][h] = if b == 0 { s[r][h] } else { s[r][h].add(cs[r][h]) };
-                    }
-                }
-            }
-            k0 += size;
+        match count {
+            4 => block_group::<4>(x, r0, k, w, n, sizes, bias, add, y, xa, acc, strips),
+            3 => block_group::<3>(x, r0, k, w, n, sizes, bias, add, y, xa, acc, strips),
+            2 => block_group::<2>(x, r0, k, w, n, sizes, bias, add, y, xa, acc, strips),
+            _ => block_group::<1>(x, r0, k, w, n, sizes, bias, add, y, xa, acc, strips),
         }
-        for (st, cs) in c.iter().enumerate() {
-            let j0 = st * L;
-            let width = L.min(n - j0);
-            for (r, cr) in cs.iter().enumerate().take(count) {
-                let (lo, hi) = (cr[0].array(), cr[1].array());
-                let out = &mut y[(r0 + r) * n + j0..(r0 + r) * n + j0 + width];
-                for l in 0..width {
-                    let mut v = if l < 4 { lo[l] } else { hi[l - 4] };
-                    if let Some(b) = bias {
-                        v += b[j0 + l];
-                    }
-                    if add {
-                        v += out[l];
-                    }
-                    out[l] = v;
-                }
+        r0 += count;
+    }
+}
+
+fn block_group<const COUNT: usize>(
+    x: &[f32],
+    r0: usize,
+    k: usize,
+    w: &[f32],
+    n: usize,
+    sizes: &[usize],
+    bias: Option<&[f32]>,
+    add: bool,
+    y: &mut [f32],
+    xa: &mut [f32],
+    acc: &mut [V4],
+    strips: usize,
+) {
+    let mut k0 = 0;
+    for (b, &size) in sizes.iter().enumerate() {
+        for r in 0..COUNT {
+            let from = (r0 + r) * k + k0;
+            for (i, &v) in x[from..from + size].iter().enumerate() {
+                xa[i * R + r] = v;
             }
         }
-        r0 += R;
+        let xb = &xa[..size * R];
+        for s in 0..strips {
+            let strip = &w[s * k * L..(s + 1) * k * L];
+            let wb = &strip[k0 * L..(k0 + size) * L];
+            let mut sum = [[V4::zero(); 2]; COUNT];
+            for (w8, x4) in wb.chunks_exact(L).zip(xb.chunks_exact(R)) {
+                let lo = V4::load(w8[..4].try_into().unwrap());
+                let hi = V4::load(w8[4..].try_into().unwrap());
+                for (r, slot) in sum.iter_mut().enumerate() {
+                    let a = V4::splat(x4[r]);
+                    slot[0] = slot[0].add(a.mul(lo));
+                    slot[1] = slot[1].add(a.mul(hi));
+                }
+            }
+            for (r, row) in sum.iter().enumerate() {
+                // Layout: strip * row * half. Only the first partial of the four-sum buffer.
+                let base = (s * R + r) * 2;
+                for (h, lane) in row.iter().enumerate() {
+                    // C = S0, then C = Sj + C. The new block is the left operand.
+                    acc[base + h] = if b == 0 { *lane } else { lane.add(acc[base + h]) };
+                }
+            }
+        }
+        k0 += size;
+    }
+    for s in 0..strips {
+        let j0 = s * L;
+        let width = L.min(n - j0);
+        for r in 0..COUNT {
+            let base = (s * R + r) * 2;
+            store_lane(
+                &acc[base],
+                &acc[base + 1],
+                bias,
+                add,
+                j0,
+                &mut y[(r0 + r) * n + j0..][..width],
+            );
+        }
+    }
+}
+
+fn four_rows(
+    x: &[f32],
+    rows: usize,
+    k: usize,
+    w: &[f32],
+    n: usize,
+    bias: Option<&[f32]>,
+    add: bool,
+    y: &mut [f32],
+    acc: &mut [V4],
+    strips: usize,
+) {
+    let mut r0 = 0;
+    while r0 < rows {
+        let count = R.min(rows - r0);
+        match count {
+            4 => four_group::<4>(x, r0, k, w, n, bias, add, y, acc, strips),
+            3 => four_group::<3>(x, r0, k, w, n, bias, add, y, acc, strips),
+            2 => four_group::<2>(x, r0, k, w, n, bias, add, y, acc, strips),
+            _ => four_group::<1>(x, r0, k, w, n, bias, add, y, acc, strips),
+        }
+        r0 += count;
+    }
+}
+
+fn four_group<const COUNT: usize>(
+    x: &[f32],
+    r0: usize,
+    k: usize,
+    w: &[f32],
+    n: usize,
+    bias: Option<&[f32]>,
+    add: bool,
+    y: &mut [f32],
+    acc: &mut [V4],
+    strips: usize,
+) {
+    // partial * strip * row * half.
+    for p in 0..4 {
+        for s in 0..strips {
+            for r in 0..COUNT {
+                let base = ((p * strips + s) * R + r) * 2;
+                acc[base] = V4::zero();
+                acc[base + 1] = V4::zero();
+            }
+        }
+    }
+    let body = k / 4 * 4;
+    let mut kk = 0;
+    while kk < body {
+        for s in 0..strips {
+            let strip = &w[s * k * L..(s + 1) * k * L];
+            for p in 0..4 {
+                let w8 = &strip[(kk + p) * L..(kk + p + 1) * L];
+                let lo = V4::load(w8[..4].try_into().unwrap());
+                let hi = V4::load(w8[4..].try_into().unwrap());
+                for r in 0..COUNT {
+                    let a = V4::splat(x[(r0 + r) * k + kk + p]);
+                    let base = ((p * strips + s) * R + r) * 2;
+                    acc[base] = acc[base].add(a.mul(lo));
+                    acc[base + 1] = acc[base + 1].add(a.mul(hi));
+                }
+            }
+        }
+        kk += 4;
+    }
+    for s in 0..strips {
+        let j0 = s * L;
+        let width = L.min(n - j0);
+        let strip = &w[s * k * L..(s + 1) * k * L];
+        for r in 0..COUNT {
+            let mut lanes = [V4::zero(); 2];
+            for h in 0..2 {
+                let part = |p: usize| acc[((p * strips + s) * R + r) * 2 + h];
+                // (s0 + s1) + (s2 + s3), then the tail one value at a time.
+                let left = part(0).add(part(1));
+                let right = part(2).add(part(3));
+                let mut sum = left.add(right);
+                let mut tail = kk;
+                while tail < k {
+                    let w8 = &strip[tail * L..(tail + 1) * L];
+                    let a = V4::splat(x[(r0 + r) * k + tail]);
+                    let lane = if h == 0 {
+                        V4::load(w8[..4].try_into().unwrap())
+                    } else {
+                        V4::load(w8[4..].try_into().unwrap())
+                    };
+                    sum = sum.add(a.mul(lane));
+                    tail += 1;
+                }
+                lanes[h] = sum;
+            }
+            store_lane(&lanes[0], &lanes[1], bias, add, j0, &mut y[(r0 + r) * n + j0..][..width]);
+        }
+    }
+}
+
+fn store_lane(lo: &V4, hi: &V4, bias: Option<&[f32]>, add: bool, j0: usize, out: &mut [f32]) {
+    let (lo, hi) = (lo.array(), hi.array());
+    for (l, slot) in out.iter_mut().enumerate() {
+        let mut v = if l < 4 { lo[l] } else { hi[l - 4] };
+        if let Some(b) = bias {
+            v += b[j0 + l];
+        }
+        if add {
+            v += *slot;
+        }
+        *slot = v;
     }
 }
 
@@ -136,6 +375,13 @@ mod tests {
         assert_eq!(strides(100, 48).1, 64);
         assert_eq!(strides(5000, 7).0, 2048);
         assert_eq!(blocks(640, 256), vec![256, 256, 128]);
+        let mut buf = Vec::with_capacity(8);
+        write_blocks(640, 256, &mut buf);
+        assert_eq!(buf, vec![256, 256, 128]);
+    }
+
+    fn scratch(n: usize, block: usize) -> GemmScratch {
+        GemmScratch::new(n.div_ceil(STRIP), block)
     }
 
     #[test]
@@ -144,10 +390,11 @@ mod tests {
         let x = [1e8f32, 1.0, -1e8];
         let w = pack(&[1.0f32, 1.0, 1.0], 3, 1);
         let mut y = [0.0f32];
-        gemm(&x, 1, 3, &w, 1, &[2, 1], Some(&[0.5]), false, &mut y);
+        let mut s = scratch(1, 4);
+        gemm(&x, 1, 3, &w, 1, &[2, 1], Some(&[0.5]), false, &mut y, SumOrder::Block, &mut s);
         assert_eq!(y[0], -1e8 + (1e8 + 1.0) + 0.5);
         let mut y = [0.0f32];
-        gemm(&x, 1, 3, &w, 1, &[3], None, false, &mut y);
+        gemm(&x, 1, 3, &w, 1, &[3], None, false, &mut y, SumOrder::Block, &mut s);
         assert_eq!(y[0], (1e8f32 + 1.0) + -1e8);
     }
 
@@ -158,7 +405,20 @@ mod tests {
         let raw: Vec<f32> = (0..12).map(|i| (i - 5) as f32 * 0.25).collect();
         let w = pack(&raw, 3, 4);
         let mut y = [0.0f32; 8];
-        gemm(&x, 2, 3, &w, 4, &[2, 1], Some(&[0.5, -0.25, 0.0, 1.0]), false, &mut y);
+        let mut s = scratch(4, 4);
+        gemm(
+            &x,
+            2,
+            3,
+            &w,
+            4,
+            &[2, 1],
+            Some(&[0.5, -0.25, 0.0, 1.0]),
+            false,
+            &mut y,
+            SumOrder::Block,
+            &mut s,
+        );
         assert_eq!(
             y.map(f32::to_bits),
             [
@@ -172,5 +432,73 @@ mod tests {
                 1_080_033_280,
             ]
         );
+    }
+
+    /// Each written row matches a one-row product, including a remainder of 1, 2, or 3 rows.
+    #[test]
+    fn short_rows_match_one_row() {
+        let (k, n, rows) = (7usize, 5, 9);
+        let raw: Vec<f32> = (0..k * n).map(|i| (i as f32) * 0.17 - 0.4).collect();
+        let w = pack(&raw, k, n);
+        let x: Vec<f32> = (0..rows * k).map(|i| (i as f32) * 0.05 - 1.0).collect();
+        let bias = [0.25f32, -0.5, 0.0, 1.5, -0.125];
+        let sizes = [4usize, 3];
+        let mut all = vec![0.0f32; rows * n];
+        let mut s = scratch(n, 8);
+        gemm(&x, rows, k, &w, n, &sizes, Some(&bias), true, &mut all, SumOrder::Block, &mut s);
+        for r in 0..rows {
+            let mut one = vec![0.0f32; n];
+            gemm(
+                &x[r * k..(r + 1) * k],
+                1,
+                k,
+                &w,
+                n,
+                &sizes,
+                Some(&bias),
+                true,
+                &mut one,
+                SumOrder::Block,
+                &mut s,
+            );
+            assert_eq!(&all[r * n..(r + 1) * n], &one[..], "row {r}");
+        }
+    }
+
+    /// The four-sum order matches a scalar dot: (s0 + s1) + (s2 + s3), then the tail.
+    #[test]
+    fn four_sum_matches_scalar_dot() {
+        let (k, n) = (10usize, 6);
+        let raw: Vec<f32> = (0..k * n).map(|i| (i as i32 - 3) as f32 * 0.25).collect();
+        let w = pack(&raw, k, n);
+        let x: Vec<f32> = (0..k).map(|i| (i as f32) * 0.5 - 1.0).collect();
+        let mut y = [0.0f32; 6];
+        let mut s = scratch(n, 16);
+        gemm(
+            &x,
+            1,
+            k,
+            &w,
+            n,
+            &[k],
+            Some(&[0.5, -0.25, 0.0, 1.0, 0.125, -1.0]),
+            false,
+            &mut y,
+            SumOrder::Four,
+            &mut s,
+        );
+        for j in 0..n {
+            let mut part = [0.0f32; 4];
+            let body = k / 4 * 4;
+            for kk in 0..body {
+                part[kk % 4] += x[kk] * raw[kk * n + j];
+            }
+            let mut expect = (part[0] + part[1]) + (part[2] + part[3]);
+            for kk in body..k {
+                expect += x[kk] * raw[kk * n + j];
+            }
+            let bias = [0.5f32, -0.25, 0.0, 1.0, 0.125, -1.0][j];
+            assert_eq!(y[j], expect + bias, "col {j}");
+        }
     }
 }

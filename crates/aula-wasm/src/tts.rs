@@ -54,7 +54,12 @@ impl GuestTtsModel for TtsModelRes {
         })
     }
     fn durations(&self, tokens: Vec<u32>, options: SpeakOptions) -> Result<Vec<u32>, Diagnostic> {
-        run(|| with_options(&options, |o| self.0.borrow_mut().durations(&tokens, o)).map_err(fail))
+        run(|| {
+            with_options(&options, |o| {
+                self.0.borrow_mut().durations(&tokens, o).map(|d| d.to_vec())
+            })
+            .map_err(fail)
+        })
     }
     fn encode(&self, tokens: Vec<u32>, options: SpeakOptions) -> Result<Encoding, Diagnostic> {
         run(|| {

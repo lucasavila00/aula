@@ -12,7 +12,8 @@
 //! - layer norm uses Welford's mean and M2 in float32;
 //! - the softmax uses MLAS's exp and its four lane sums.
 //!
-//! The kernels keep this order and work on 4 rows and 8 columns at once.
+//! The kernels keep this order. A full group is 4 rows and 8 columns. A short group computes
+//! only its real rows.
 
 use crate::mlas::{gelu, softmax_exp, softmax_exp4};
 use crate::simd::V4;
@@ -20,7 +21,7 @@ use crate::tables::INVERSE_FREQUENCIES;
 use crate::weights::CHANNELS;
 
 pub use aula_kernels::layer_norm_welford as layer_norm;
-pub use aula_kernels::{blocks, gemm, pack, packed_len, strides};
+pub use aula_kernels::{GemmScratch, SumOrder, fill_blocks, gemm, pack, packed_len, strides};
 
 const HEADS: usize = 4;
 const WIDTH: usize = 48;
@@ -51,8 +52,12 @@ pub fn linear(
     n: usize,
     y: &mut [f32],
     add: bool,
+    scratch: &mut GemmScratch,
 ) {
-    gemm(x, rows, k, w, n, &blocks(k, PACKED_K), Some(b), add, y);
+    // The longest K in this model is 1803, so 16 blocks of 256 cover every linear layer.
+    let mut sizes = [0usize; 16];
+    let count = fill_blocks(k, PACKED_K, &mut sizes);
+    gemm(x, rows, k, w, n, &sizes[..count], Some(b), add, y, SumOrder::Block, scratch);
 }
 
 /// The weight of a convolution [kernel, in, out] in im2col order [in * kernel + kx, out], packed.
@@ -80,6 +85,7 @@ pub fn conv(
     kernel: usize,
     y: &mut [f32],
     columns: &mut Vec<f32>,
+    scratch: &mut GemmScratch,
 ) {
     let k = cin * kernel;
     let half = kernel / 2;
@@ -100,7 +106,7 @@ pub fn conv(
             }
         }
     }
-    conv_gemm(cols, rows, k, w, cout, Some(b), y);
+    conv_gemm(cols, rows, k, w, cout, Some(b), y, scratch);
 }
 
 /// MlasConv's matrix product of the im2col columns `cols` [rows, k] with `w` (packed [k, cout]):
@@ -113,10 +119,13 @@ pub fn conv_gemm(
     cout: usize,
     b: Option<&[f32]>,
     y: &mut [f32],
+    scratch: &mut GemmScratch,
 ) {
     if cout > rows {
-        // One MlasGemm.
-        gemm(cols, rows, k, w, cout, &blocks(k, strides(rows, k).1), b, false, y);
+        // One MlasGemm. The longest convolution K in this model is under 2048 steps.
+        let mut sizes = [0usize; 2048];
+        let count = fill_blocks(k, strides(rows, k).1, &mut sizes);
+        gemm(cols, rows, k, w, cout, &sizes[..count], b, false, y, SumOrder::Block, scratch);
         return;
     }
     // MlasConvOperation: slices of N (the time steps) and K by the stride rule; each slice's
@@ -125,15 +134,28 @@ pub fn conv_gemm(
     let mut start = 0;
     while start < rows {
         let count_n = sn.min(rows - start);
-        let mut sizes = Vec::new();
+        let mut sizes = [0usize; 2048];
+        let mut n_sizes = 0;
         let mut k0 = 0;
         while k0 < k {
             let count_k = sk.min(k - k0);
             let inner = strides(count_n, count_k).1;
-            sizes.extend(blocks(count_k, inner));
+            n_sizes += fill_blocks(count_k, inner, &mut sizes[n_sizes..]);
             k0 += sk;
         }
-        gemm(&cols[start * k..], count_n, k, w, cout, &sizes, b, false, &mut y[start * cout..]);
+        gemm(
+            &cols[start * k..],
+            count_n,
+            k,
+            w,
+            cout,
+            &sizes[..n_sizes],
+            b,
+            false,
+            &mut y[start * cout..],
+            SumOrder::Block,
+            scratch,
+        );
         start += sn;
     }
 }
@@ -259,6 +281,8 @@ pub struct StackWork {
     columns: Vec<f32>,
     a: Vec<f32>,
     b: Vec<f32>,
+    /// The matrix-product work space. Sized once, in [`StackWork::reserve`].
+    pub(crate) gemm: GemmScratch,
 }
 
 impl StackWork {
@@ -281,7 +305,32 @@ impl StackWork {
         ]
         .iter()
         .map(|v| v.capacity())
-        .sum()
+        .sum::<usize>()
+            + self.gemm.floats()
+    }
+
+    /// Sizes every buffer of the stack, the attention and the duration predictor for `rows`
+    /// time steps, and the matrix product for `columns` outputs. One later inference of that
+    /// size does not grow these buffers.
+    pub fn reserve(&mut self, rows: usize, columns: usize) {
+        take(&mut self.rotary, 2 * rows * PAIRS);
+        take(&mut self.h, rows * CHANNELS);
+        take(&mut self.qkv, rows * 3 * CHANNELS);
+        take(&mut self.inner, rows * FEEDFORWARD);
+        take(&mut self.q, rows * WIDTH);
+        take(&mut self.kt, packed_len(WIDTH, rows));
+        take(&mut self.v, packed_len(rows, WIDTH));
+        take(&mut self.scores, QUERIES * rows);
+        take(&mut self.out, QUERIES * WIDTH);
+        take(&mut self.zeros, CHANNELS);
+        // The duration predictor's first convolution: kernel 3, `CHANNELS` inputs.
+        take(&mut self.columns, rows * CHANNELS * 3);
+        take(&mut self.a, rows * 128);
+        take(&mut self.b, rows * 128);
+        let strips = columns.max(rows).max(FEEDFORWARD).div_ceil(L);
+        // The stride rule used here never asks for a K block longer than 1024.
+        // 2048 leaves room for that block and for the DFT block list's longest step.
+        self.gemm = GemmScratch::new(strips, 2048);
     }
 }
 
@@ -298,8 +347,14 @@ fn attend(qkv: &[f32], rows: usize, rotary: &[f32], y: &mut [f32], s: &mut Stack
     let v = take(&mut s.v, packed_len(rows, WIDTH));
     let scores = take(&mut s.scores, QUERIES * rows);
     let out = take(&mut s.out, QUERIES * WIDTH);
-    let score_blocks = blocks(WIDTH, strides(rows, WIDTH).1);
-    let value_blocks = blocks(rows, strides(WIDTH, rows).1);
+    let mut score_blocks = [0usize; 8];
+    let score_n = fill_blocks(WIDTH, strides(rows, WIDTH).1, &mut score_blocks);
+    let score_blocks = &score_blocks[..score_n];
+    // Value K is the row count. The stride rule keeps each block at 256 once there are
+    // more than 48 rows, so 256 slots cover [`crate::MAX_FRAMES`].
+    let mut value_blocks = [0usize; 256];
+    let value_n = fill_blocks(rows, strides(WIDTH, rows).1, &mut value_blocks);
+    let value_blocks = &value_blocks[..value_n];
     for head in 0..HEADS {
         for r in 0..rows {
             let row = &qkv[r * 3 * CHANNELS..(r + 1) * 3 * CHANNELS];
@@ -323,7 +378,19 @@ fn attend(qkv: &[f32], rows: usize, rotary: &[f32], y: &mut [f32], s: &mut Stack
         let mut first = 0;
         while first < rows {
             let count = QUERIES.min(rows - first);
-            gemm(&q[first * WIDTH..], count, WIDTH, kt, rows, &score_blocks, None, false, scores);
+            gemm(
+                &q[first * WIDTH..],
+                count,
+                WIDTH,
+                kt,
+                rows,
+                score_blocks,
+                None,
+                false,
+                scores,
+                SumOrder::Block,
+                &mut s.gemm,
+            );
             for row in scores[..count * rows].chunks_exact_mut(rows) {
                 // The mask of the graph: + 0.
                 for x in row.iter_mut() {
@@ -331,7 +398,19 @@ fn attend(qkv: &[f32], rows: usize, rotary: &[f32], y: &mut [f32], s: &mut Stack
                 }
                 softmax(row);
             }
-            gemm(scores, count, rows, v, WIDTH, &value_blocks, None, false, out);
+            gemm(
+                scores,
+                count,
+                rows,
+                v,
+                WIDTH,
+                value_blocks,
+                None,
+                false,
+                out,
+                SumOrder::Block,
+                &mut s.gemm,
+            );
             for i in 0..count {
                 let t = first + i;
                 y[t * CHANNELS + head * WIDTH..t * CHANNELS + (head + 1) * WIDTH]
@@ -368,16 +447,16 @@ pub fn stack(
         let hb = take(&mut h, rows * CHANNELS);
         layer_norm_to(x, rows, CHANNELS, &t[0], &t[1], hb);
         let qb = take(&mut qkv, rows * 3 * CHANNELS);
-        linear(hb, rows, CHANNELS, &t[2], &t[3], 3 * CHANNELS, qb, false);
+        linear(hb, rows, CHANNELS, &t[2], &t[3], 3 * CHANNELS, qb, false, &mut s.gemm);
         attend(qb, rows, &rotary, hb, s);
-        linear(hb, rows, CHANNELS, &t[4], &t[5], CHANNELS, x, true);
+        linear(hb, rows, CHANNELS, &t[4], &t[5], CHANNELS, x, true, &mut s.gemm);
         let n2 = &mut qb[..rows * CHANNELS];
         layer_norm_to(x, rows, CHANNELS, &t[6], &t[7], n2);
         depthwise(n2, rows, CHANNELS, &t[8], &t[9], hb, &mut s.zeros);
         let ib = take(&mut inner, rows * FEEDFORWARD);
-        linear(hb, rows, CHANNELS, &t[10], &t[11], FEEDFORWARD, ib, false);
+        linear(hb, rows, CHANNELS, &t[10], &t[11], FEEDFORWARD, ib, false, &mut s.gemm);
         gelu(ib);
-        linear(ib, rows, FEEDFORWARD, &t[12], &t[13], CHANNELS, x, true);
+        linear(ib, rows, FEEDFORWARD, &t[12], &t[13], CHANNELS, x, true, &mut s.gemm);
     }
     let norm = layers * BLOCK_TENSORS;
     layer_norm_to(x, rows, CHANNELS, &w[norm], &w[norm + 1], y);
@@ -403,14 +482,14 @@ pub fn predictor(
     let mut a = core::mem::take(&mut s.a);
     let mut b = core::mem::take(&mut s.b);
     let ab = take(&mut a, rows * P);
-    conv(x, rows, CHANNELS, conv1, &w[1], P, 3, ab, &mut s.columns);
+    conv(x, rows, CHANNELS, conv1, &w[1], P, 3, ab, &mut s.columns, &mut s.gemm);
     gelu(ab);
     layer_norm(ab, rows, P, &w[2], &w[3]);
     let bb = take(&mut b, rows * P);
-    conv(ab, rows, P, conv2, &w[5], P, 3, bb, &mut s.columns);
+    conv(ab, rows, P, conv2, &w[5], P, 3, bb, &mut s.columns, &mut s.gemm);
     gelu(bb);
     layer_norm(bb, rows, P, &w[6], &w[7]);
-    linear(bb, rows, P, &w[8], &w[9], outputs, y, false);
+    linear(bb, rows, P, &w[8], &w[9], outputs, y, false, &mut s.gemm);
     s.a = a;
     s.b = b;
 }
@@ -431,9 +510,10 @@ mod tests {
         let b = vec![0.5f32; n];
         let mut y = vec![0.0f32; rows * n];
         let w = pack(&w, k, n);
+        let mut scratch = GemmScratch::new(n.div_ceil(L), 256);
         let t = Instant::now();
         for _ in 0..10 {
-            linear(&x, rows, k, &w, &b, n, &mut y, false);
+            linear(&x, rows, k, &w, &b, n, &mut y, false, &mut scratch);
         }
         let s = t.elapsed().as_secs_f64() / 10.0;
         println!("linear {rows}x{k}x{n}: {:.1} GFLOP/s", 2.0 * (rows * k * n) as f64 / s / 1e9);

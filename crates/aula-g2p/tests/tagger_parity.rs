@@ -1,7 +1,7 @@
 //! The tags of spaCy on a JSONL file of `[[text, norm, whitespace, tag], ...]` lines (path in
 //! `AULA_G2P_TAGS`): `cargo test -p aula-g2p --release --test tagger_parity -- --ignored`.
 
-use aula_g2p::tagger::{TagInput, Tagger};
+use aula_g2p::tagger::{TagInput, Tagger, TaggerScratch};
 
 #[test]
 #[ignore = "needs a reference file from spaCy"]
@@ -17,12 +17,13 @@ fn tags_match_spacy() {
             .iter()
             .map(|(text, norm, ws, _)| TagInput { text, norm, whitespace: *ws })
             .collect();
-        let tags = tagger.tag(&inputs);
+        let mut scratch = TaggerScratch::with_tokens(inputs.len().max(1));
+        let tags = tagger.tag(&inputs, &mut scratch);
         docs += 1;
         tokens += rows.len();
         let wrong: Vec<_> = rows
             .iter()
-            .zip(&tags)
+            .zip(tags)
             .filter(|(r, t)| r.3 != **t)
             .map(|(r, t)| (&r.0, &r.3, *t))
             .collect();

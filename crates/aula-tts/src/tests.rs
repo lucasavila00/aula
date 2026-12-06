@@ -3,7 +3,7 @@
 //! test/adversarial.test.ts), so the golden hashes here are the hashes of the WebAssembly build
 //! there: the native build and the WebAssembly build give the same bytes.
 
-use crate::weights::{KIND, tensor_list};
+use crate::weights::synthetic_weight_file;
 use crate::{Engine, Options};
 
 const IDS: [u32; 9] = [1, 20, 31, 44, 52, 60, 3, 18, 2];
@@ -15,48 +15,7 @@ const GOLDEN: (&str, &str) = (
 
 /// `randomWeights` of src/fixtures.ts: the same bytes for the tensors (the header may differ).
 fn random_weights(edit: impl Fn(&mut String, &mut Vec<usize>)) -> Vec<u8> {
-    let (vocab, voices) = (178, 2);
-    let mut s: u32 = 2;
-    let mut next = move || {
-        s = s.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
-        s as f64 / 4_294_967_296.0 - 0.5
-    };
-    let tensors = tensor_list(vocab, voices, 8);
-    let mut declared = tensors.clone();
-    for (name, shape) in &mut declared {
-        edit(name, shape);
-    }
-    let list: Vec<String> =
-        declared.iter().map(|(n, s)| format!("[\"{n}\",{s:?},\"f32\"]").replace(' ', "")).collect();
-    let header = format!(
-        "{{\"kind\":\"{KIND}\",\"config\":{{\"vocab\":{vocab},\"voices\":{voices},\"channels\":192,\"head_blocks\":8}},\"tensors\":[{}]}}",
-        list.join(",")
-    );
-    let mut file = b"AVW1".to_vec();
-    file.extend((header.len() as u32).to_le_bytes());
-    file.extend(header.as_bytes());
-    file.resize(file.len().div_ceil(16) * 16, 0);
-    for (name, shape) in &tensors {
-        let size: usize = shape.iter().product();
-        let norm =
-            ["norm.weight", "norm1.weight", "norm2.weight", "norm_in.weight", "norm_out.weight"]
-                .iter()
-                .any(|n| name.ends_with(n));
-        for j in 0..size {
-            let v = if name.ends_with("_tokens") {
-                (j % 2) as f32
-            } else if norm {
-                1.0
-            } else {
-                (0.2 * next()) as f32
-            };
-            // The duration bias of `engine()`: about 4 frames a token.
-            let v = if name == "model.duration.out.bias" { 5f64.ln() as f32 } else { v };
-            file.extend(v.to_le_bytes());
-        }
-        file.resize(file.len().div_ceil(16) * 16, 0);
-    }
-    file
+    synthetic_weight_file(edit)
 }
 
 fn engine() -> Engine {

@@ -2,7 +2,7 @@
 
 use std::time::Instant;
 
-use aula_g2p::tagger::{TagInput, Tagger};
+use aula_g2p::tagger::{TagInput, Tagger, TaggerScratch};
 use aula_g2p::{Espeak, G2p};
 
 struct PanicEspeak;
@@ -34,13 +34,14 @@ fn tags_and_phonemes_on_large_word_list() {
     let mut espeak = PanicEspeak;
     let words = gold_words(3000);
     assert_eq!(words.len(), 3000);
+    let mut scratch = TaggerScratch::with_tokens(8);
 
     let mut tag_hash: u64 = 0;
     let mut phone_hash: u64 = 0;
     let start = Instant::now();
     for w in &words {
-        let tags = tagger.tag(&[TagInput { text: w, norm: w, whitespace: true }]);
-        for t in &tags {
+        let tags = tagger.tag(&[TagInput { text: w, norm: w, whitespace: true }], &mut scratch);
+        for t in tags {
             for b in t.bytes() {
                 tag_hash = tag_hash.wrapping_mul(16_777_619).wrapping_add(u64::from(b));
             }

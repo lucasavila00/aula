@@ -5,6 +5,7 @@
 //! exception, this port returns an [`Error`]: Python misaki gives no phonemes for such a text.
 //! The ratings of misaki are left out: they never change the phonemes.
 
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::OnceLock;
 
@@ -1186,6 +1187,7 @@ pub struct G2p {
     lexicon: Lexicon,
     tokenizer: crate::tokenizer::Tokenizer,
     tagger: crate::tagger::Tagger,
+    tag_scratch: RefCell<crate::tagger::TaggerScratch>,
     link: &'static Regex,
     subtoken: &'static Regex,
 }
@@ -1227,7 +1229,16 @@ impl G2p {
         tokenizer: crate::tokenizer::Tokenizer,
         tagger: crate::tagger::Tagger,
     ) -> G2p {
-        G2p { lexicon, tokenizer, tagger, link: link_regex(), subtoken: subtoken_regex() }
+        G2p {
+            lexicon,
+            tokenizer,
+            tagger,
+            tag_scratch: RefCell::new(crate::tagger::TaggerScratch::with_tokens(
+                crate::tagger::SCRATCH_TOKENS,
+            )),
+            link: link_regex(),
+            subtoken: subtoken_regex(),
+        }
     }
 
     fn preprocess(&self, text: &str) -> Res<(String, Vec<String>, BTreeMap<usize, Feature>)> {
@@ -1297,12 +1308,15 @@ impl G2p {
                 whitespace: t.whitespace,
             })
             .collect();
-        let tags = self.tagger.tag(&inputs);
-        let mut tokens: Vec<Tok> = spacy
-            .iter()
-            .zip(tags)
-            .map(|(t, tag)| Tok::new(&t.text, tag, if t.whitespace { " " } else { "" }))
-            .collect();
+        let mut tokens: Vec<Tok> = {
+            let mut scratch = self.tag_scratch.borrow_mut();
+            let tags = self.tagger.tag(&inputs, &mut scratch);
+            spacy
+                .iter()
+                .zip(tags.iter().copied())
+                .map(|(t, tag)| Tok::new(&t.text, tag, if t.whitespace { " " } else { "" }))
+                .collect()
+        };
         if features.is_empty() {
             return Ok(tokens);
         }

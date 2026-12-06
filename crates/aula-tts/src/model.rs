@@ -3,8 +3,8 @@
 
 use crate::fft::Plan;
 use crate::kernels::{
-    BLOCK_TENSORS, StackWork, blocks, conv, depthwise, gemm, im2col_weight, layer_norm, linear,
-    pack, predictor, stack, take,
+    BLOCK_TENSORS, StackWork, SumOrder, conv, depthwise, fill_blocks, gemm, im2col_weight,
+    layer_norm, linear, pack, predictor, stack, take,
 };
 use crate::mlas::{exp, gelu};
 use crate::musl;
@@ -110,6 +110,8 @@ pub struct Scratch {
     columns: Vec<f32>,
     zeros: Vec<f32>,
     owner: Vec<u32>,
+    /// The frame count of each token. Sized once, in [`Scratch::prepare`].
+    pub(crate) duration_out: Vec<u32>,
 }
 
 impl Scratch {
@@ -146,7 +148,18 @@ impl Scratch {
         ];
         4 * (v.iter().map(|v| v.capacity()).sum::<usize>()
             + self.stack.floats()
-            + self.owner.capacity())
+            + self.owner.capacity()
+            + self.duration_out.capacity())
+    }
+
+    /// Sizes the duration-model work space for `tokens` time steps, and the matrix product for
+    /// `columns` outputs. Load calls this once. One later duration inference does not allocate.
+    pub fn prepare(&mut self, tokens: usize, columns: usize) {
+        take(&mut self.embed, tokens * CHANNELS);
+        take(&mut self.hidden, tokens * CHANNELS);
+        take(&mut self.logits, tokens);
+        self.duration_out.resize(tokens, 0);
+        self.stack.reserve(tokens, columns);
     }
 }
 
@@ -346,16 +359,14 @@ impl Model {
         );
     }
 
-    /// The frames of each token from the logits of `encode`: round((exp(clip(x, 0, log 401)) - 1) /
-    /// [`SPEED`]), ties to even, at least 1.
-    pub fn durations(&self, logits: &[f32]) -> Vec<u32> {
-        logits
-            .iter()
-            .map(|&x| {
-                let value = ((exp(x.clamp(0.0, TOP_LOGIT)) - 1.0) / SPEED).round_ties_even();
-                if value >= 1.0 { value as u32 } else { 1 }
-            })
-            .collect()
+    /// The frames of each token from the logits of `encode`, written into `out`:
+    /// round((exp(clip(x, 0, log 401)) - 1) / [`SPEED`]), ties to even, at least 1.
+    /// `out` is one slot per logit. This does not allocate.
+    pub fn durations(&self, logits: &[f32], out: &mut [u32]) {
+        for (slot, &x) in out.iter_mut().zip(logits) {
+            let value = ((exp(x.clamp(0.0, TOP_LOGIT)) - 1.0) / SPEED).round_ties_even();
+            *slot = if value >= 1.0 { value as u32 } else { 1 };
+        }
     }
 
     /// The audio of a call after `encode`, for the given durations (their sum is `total`, at least 1).
@@ -394,6 +405,7 @@ impl Model {
             CHANNELS,
             x,
             false,
+            &mut s.stack.gemm,
         );
         let voices = &t[l.frame_voices][voice * CHANNELS..(voice + 1) * CHANNELS];
         for (i, row) in x.chunks_exact_mut(CHANNELS).enumerate() {
@@ -422,6 +434,7 @@ impl Model {
             3,
             prosody,
             false,
+            &mut s.stack.gemm,
         );
         // After norm_out (2), out (2) and source_in (2).
         let vowels = &t[l.after + 4 + self.head_blocks * HEAD_BLOCK + 6];
@@ -449,6 +462,7 @@ impl Model {
             CHANNELS,
             prosody_hidden,
             true,
+            &mut s.stack.gemm,
         );
         let acoustic = take(&mut s.acoustic, total * CHANNELS);
         stack(
@@ -474,7 +488,18 @@ impl Model {
             input[i * IN + CHANNELS..(i + 1) * IN].copy_from_slice(&s.condition[i * 3..i * 3 + 3]);
         }
         let x = take(&mut s.head_x, frames * HEAD);
-        conv(input, frames, IN, &self.embed, &t[first + 1], HEAD, HEAD_KERNEL, x, &mut s.columns);
+        conv(
+            input,
+            frames,
+            IN,
+            &self.embed,
+            &t[first + 1],
+            HEAD,
+            HEAD_KERNEL,
+            x,
+            &mut s.columns,
+            &mut s.stack.gemm,
+        );
         // The source features through source_in, added before norm_in (as ConvNeXtSourceHead.trunk).
         let last = first + 4 + self.head_blocks * HEAD_BLOCK;
         linear(
@@ -486,6 +511,7 @@ impl Model {
             HEAD,
             x,
             true,
+            &mut s.stack.gemm,
         );
         layer_norm(x, frames, HEAD, &t[first + 2], &t[first + 3]);
         let y = take(&mut s.head_y, frames * HEAD);
@@ -495,9 +521,9 @@ impl Model {
             let w = &t[first + 4 + b * HEAD_BLOCK..first + 4 + (b + 1) * HEAD_BLOCK];
             depthwise(x, frames, HEAD, &w[0], &w[1], y, &mut s.zeros);
             layer_norm(y, frames, HEAD, &w[2], &w[3]);
-            linear(y, frames, HEAD, &w[4], &w[5], INNER, inner, false);
+            linear(y, frames, HEAD, &w[4], &w[5], INNER, inner, false, &mut s.stack.gemm);
             gelu(inner);
-            linear(inner, frames, INNER, &w[6], &w[7], HEAD, update, false);
+            linear(inner, frames, INNER, &w[6], &w[7], HEAD, update, false, &mut s.stack.gemm);
             for (xr, ur) in x.chunks_exact_mut(HEAD).zip(update.chunks_exact(HEAD)) {
                 for c in 0..HEAD {
                     xr[c] += w[8][c] * ur[c];
@@ -506,7 +532,7 @@ impl Model {
         }
         layer_norm(x, frames, HEAD, &t[last], &t[last + 1]);
         let out = take(&mut s.head_out, frames * BINS3);
-        linear(x, frames, HEAD, &t[last + 2], &t[last + 3], BINS3, out, false);
+        linear(x, frames, HEAD, &t[last + 2], &t[last + 3], BINS3, out, false, &mut s.stack.gemm);
         self.combine(frames, s);
         self.istft(frames, s)
     }
@@ -628,17 +654,23 @@ impl Model {
         // The frames [frames, 1200], times the window.
         let wave_frames = take(&mut s.segment, frames * FFT);
         match &self.basis {
-            Some(basis) => gemm(
-                out,
-                frames,
-                2 * BINS,
-                basis,
-                FFT,
-                &blocks(2 * BINS, DFT_BLOCK),
-                None,
-                false,
-                wave_frames,
-            ),
+            Some(basis) => {
+                let mut sizes = [0usize; 16];
+                let count = fill_blocks(2 * BINS, DFT_BLOCK, &mut sizes);
+                gemm(
+                    out,
+                    frames,
+                    2 * BINS,
+                    basis,
+                    FFT,
+                    &sizes[..count],
+                    None,
+                    false,
+                    wave_frames,
+                    SumOrder::Block,
+                    &mut s.stack.gemm,
+                );
+            }
             None => {
                 let plan = &self.plan;
                 let fft_work = take(&mut s.fft_work, plan.work_size());

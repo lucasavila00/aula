@@ -8,7 +8,7 @@
 
 use std::time::Instant;
 
-use aula_g2p::tagger::{TagInput, Tagger};
+use aula_g2p::tagger::{TagInput, Tagger, TaggerScratch};
 
 fn gold_words(limit: usize) -> Vec<&'static str> {
     include_str!("../data/gb_gold.json")
@@ -28,15 +28,16 @@ fn main() {
             .unwrap();
     let words = gold_words(5000);
     eprintln!("words {}", words.len());
+    let mut scratch = TaggerScratch::with_tokens(64);
 
     for w in words.iter().take(50) {
-        let _ = tagger.tag(&[TagInput { text: w, norm: w, whitespace: true }]);
+        let _ = tagger.tag(&[TagInput { text: w, norm: w, whitespace: true }], &mut scratch);
     }
 
     let start = Instant::now();
     let mut tags = 0usize;
     for w in &words {
-        tags += tagger.tag(&[TagInput { text: w, norm: w, whitespace: true }]).len();
+        tags += tagger.tag(&[TagInput { text: w, norm: w, whitespace: true }], &mut scratch).len();
     }
     let alone = start.elapsed();
     eprintln!(
@@ -51,7 +52,7 @@ fn main() {
     let start = Instant::now();
     let mut n = 0usize;
     for _ in 0..200 {
-        n += tagger.tag(&cue).len();
+        n += tagger.tag(&cue, &mut scratch).len();
     }
     let multi = start.elapsed();
     eprintln!(
@@ -63,7 +64,7 @@ fn main() {
 
     let mut hash: u64 = 0;
     for w in words.iter().take(2000) {
-        for t in tagger.tag(&[TagInput { text: w, norm: w, whitespace: true }]) {
+        for t in tagger.tag(&[TagInput { text: w, norm: w, whitespace: true }], &mut scratch) {
             for b in t.bytes() {
                 hash = hash.wrapping_mul(16_777_619).wrapping_add(u64::from(b));
             }
