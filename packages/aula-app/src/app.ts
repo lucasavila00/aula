@@ -17,6 +17,7 @@ import { Capabilities } from "@beff/diy";
 
 import type { BuildCapability, BuildLike, Video } from "@beff/aula-project";
 import { type BuildWorker, buildClient } from "./build/client.ts";
+import { BUILD_TAG } from "./build-tag.ts";
 import type { AudioCapability, FilesLike, FilesModule } from "./capabilities.ts";
 import { type Crash, showCrash } from "./crash.ts";
 import { MARKUP } from "./markup.ts";
@@ -55,6 +56,9 @@ export function runApp(services: Services, files: FilesModule): void {
   // The splash (src/splash/) is in the page's HTML and stays: the app's markup goes beside it.
   const splash = new Splash(document);
   document.body.insertAdjacentHTML("afterbegin", MARKUP);
+  const buildTag = document.querySelector(".build-tag");
+  if (!(buildTag instanceof HTMLElement)) throw new Error("the page has no .build-tag");
+  buildTag.textContent = BUILD_TAG;
   splash.start();
   // The weight file has been downloading since the first byte of the HTML, in parallel with this
   // script, esbuild and the engine. The narrator worker, which starts after the engine, takes it.

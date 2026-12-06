@@ -1,18 +1,29 @@
 // The Vite configuration of the app's builds (packages/aula-web-node, packages/aula-web-pages):
 // each build package's vite.config.ts calls `appBuild` with its folder and output.
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { AULA_VOICE_WEIGHTS, SERVER_WEIGHTS_PATH } from "@beff/aula-narration";
+import { AULA_VOICE_RELEASE, AULA_VOICE_WEIGHTS, SERVER_WEIGHTS_PATH } from "@beff/aula-narration";
 import tailwindcss from "@tailwindcss/vite";
 import type { Plugin, UserConfig } from "vite";
 
+import { buildTag } from "./src/build-tag.ts";
 import { voiceScript } from "./src/narrator/early.ts";
 import { SPLASH_MARKUP, SPLASH_SCRIPT, SPLASH_STYLE } from "./src/splash/markup.ts";
 
 const here = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
+
+/** The version of `@beff/aula` from its package.json, for the web app footer. */
+function aulaPackageVersion(): string {
+  const raw: unknown = JSON.parse(readFileSync(here("../aula/package.json"), "utf8"));
+  if (typeof raw !== "object" || raw === null) throw new Error("packages/aula/package.json is not an object");
+  const version: unknown = Reflect.get(raw, "version");
+  if (typeof version !== "string") throw new Error("packages/aula/package.json has no string version");
+  return version;
+}
 
 /** The name of the build's folder in `assets/` while Rollup writes the chunks. The
  * `aula-build-folder` plugin replaces it with the build's id. */
@@ -101,6 +112,10 @@ export function appBuild(options: { root: string; outDir: string; base: string; 
   return {
     root: options.root,
     base: options.base,
+    // The footer build tag: aula from packages/aula/package.json, aula-voice from the pinned release.
+    define: {
+      __AULA_BUILD_TAG__: JSON.stringify(buildTag(aulaPackageVersion(), AULA_VOICE_RELEASE)),
+    },
     plugins: [tailwindcss(), splash(options.weights), buildFolder()],
     worker: { format: "es" },
     build: {
