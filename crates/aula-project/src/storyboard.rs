@@ -211,9 +211,8 @@ fn sparse_picture_holds(
     p: &aula_engine::ParagraphText,
     push: &mut impl FnMut(&Option<Place>, &str, String, &str),
 ) {
-    let has_picture = |say: usize| {
-        p.moves.iter().any(|m| m.say == say) || p.embeds.iter().any(|e| e.say == say)
-    };
+    let has_picture =
+        |say: usize| p.moves.iter().any(|m| m.say == say) || p.embeds.iter().any(|e| e.say == say);
     let mut bare = 0usize;
     let mut hold_from: Option<usize> = None;
     let mut ends: Vec<(usize, usize)> = Vec::new();
@@ -384,10 +383,7 @@ mod tests {
     #[test]
     fn a_long_multi_say_hold_warns_on_speech() {
         let long = "The same still picture stays on screen while the narrator reads this long line and then the next long line with no new change.";
-        let text = chapter(vec![paragraph(
-            &[long, long],
-            &[(0, "a square appears")],
-        )]);
+        let text = chapter(vec![paragraph(&[long, long], &[(0, "a square appears")])]);
         let problems = check(&text);
         let codes: Vec<_> = problems.iter().map(|p| p.code.as_deref()).collect();
         assert!(codes.contains(&Some("held-picture-speech")), "{problems:?}");
