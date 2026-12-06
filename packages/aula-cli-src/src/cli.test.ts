@@ -36,7 +36,9 @@ const check = (argv: string[]) => checkOptions("/work", parse(argv, optionsOf("c
 describe("aula CLI", () => {
   test("USAGE uses <chapter> only and requires <folder> except tokens", () => {
     expect(USAGE).toContain("aula check <folder> [<chapter> ...] [--json] [--include-drafts]");
-    expect(USAGE).toContain("a playlist prints\n                                          progress and a short summary on stderr");
+    expect(USAGE).toContain(
+      "a playlist prints\n                                          progress and a short summary on stderr",
+    );
     expect(USAGE).toContain("aula preview <folder> <out> [<chapter>[:<line>] ...] [--include-drafts]");
     expect(USAGE).toContain("aula export <folder> <file.mp4> [--include-drafts]");
     expect(USAGE).toContain("aula web <folder> [--port N] [--host H] [--include-drafts]");
