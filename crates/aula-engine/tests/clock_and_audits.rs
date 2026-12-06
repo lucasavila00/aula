@@ -961,8 +961,15 @@ fn a_move_does_not_animate_an_object_on_the_real_clock() {
     let played = s.play(&here!(), fade_out(&dot)).unwrap_err();
     assert_eq!(played.message, "s.play: this changes an object on the real clock in a move");
     assert_eq!(played.location.as_ref().map(|l| l.line), Some(line));
+    assert_eq!(
+        played.hint.as_deref(),
+        Some(
+            "Animate a ValueTracker that its updater reads (for example a rate or an opacity), then `s.remove` the object. If the object does not move by itself in a hold, give it an updater without `dt`."
+        )
+    );
     let faded = s.clear(&here!(), &[]).unwrap_err();
     assert_eq!(faded.message, "s.fadeAll: this changes an object on the real clock in a move");
+    assert_eq!(faded.hint.as_deref(), played.hint.as_deref());
     // Outside a move, nothing is closed.
     s.say(&here!(), "It then restarts.").unwrap();
     assert!(s.closed().is_empty());
@@ -1073,4 +1080,48 @@ fn real_clock_updater_tracks_multi_part_compressed_move_and_manual_sets() {
     let track = track.borrow();
     assert!(track.windows(2).all(|w| w[1].1 >= w[0].1 - 1e-12));
     assert!((phase.get_value() - track.last().unwrap().1).abs() < 1e-9);
+}
+
+#[test]
+fn real_clock_updater_reads_tracker_ramped_in_later_part_after_other_animation() {
+    use aula_core::Clock;
+    use aula_core::anim::create;
+    use aula_core::motion::ValueTracker;
+    use aula_core::rate::linear;
+    use aula_core::shapes::circle;
+    let opacity = ValueTracker::new(1.0);
+    let rate = ValueTracker::new(4.0);
+    let dot = aula_core::shapes::dot([0.0, 0.0], 0.1, WHITE);
+    let seen = Rc::new(RefCell::new(vec![]));
+    let sink = Box::new(Count(Rc::new(RefCell::new(0))));
+    let mut s = Chapter::new(&meta(), 1, 2, BLACK, Options { lint: false }, Some(sink));
+    let (op_r, rate_r, seen_w) = (opacity.clone(), rate.clone(), seen.clone());
+    dot.add_keyed_updater(1, false, Clock::Real, move |m, dt| {
+        let op = op_r.get_value();
+        let r = rate_r.get_value();
+        seen_w.borrow_mut().push((r, op));
+        m.shift([r * dt, 0.0]);
+        let _ = op;
+    });
+    s.add(&dot);
+    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet" });
+    s.paragraph(&here!(), vec![]).unwrap();
+    s.say(&here!(), "A line ends there.").unwrap();
+    // Stream already at rate 4 / opacity 1. This move creates a circle, then fades opacity.
+    s.show(&here!(), "valve closes and stream fades", Some("25%")).unwrap();
+    let valve = circle(1.0);
+    s.play(&here!(), create(&valve)).unwrap();
+    s.play(&here!(), opacity.animate_to(0.0).rate(linear)).unwrap();
+    s.say(&here!(), "It then restarts.").unwrap();
+    s.finish().unwrap();
+
+    let seen = seen.borrow();
+    let ramping: Vec<f64> =
+        seen.iter().map(|(_, op)| *op).filter(|op| *op > 0.05 && *op < 0.95).collect();
+    assert!(
+        ramping.len() > 10,
+        "expected intermediate opacities while another object animates first; got {} intermediates from {} samples",
+        ramping.len(),
+        seen.len(),
+    );
 }

@@ -509,7 +509,7 @@ const indexing: ProxyHandler<Mobject> = {
     if (closed.size > 0 && typeof key === "string" && closed.has(target[ID])) {
       fault(
         `${key}: this object runs on the real clock, so a move cannot read or change it after its first part`,
-        'read or change it before the first play of the move, or give its dt updater { clock: "move" }',
+        "Animate a ValueTracker that its updater reads (for example a rate or an opacity), then `s.remove` the object. If the object does not move by itself in a hold, give it an updater without `dt`.",
       );
     }
     if (typeof key === "string" && INDEX.test(key)) return target.submobjects.at(Number(key));
