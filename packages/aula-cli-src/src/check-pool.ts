@@ -12,16 +12,16 @@ import type { LogCapability, SpawnCapability } from "./capabilities.ts";
 import { encodeMessage, parseWorkerMessage, type CheckJob, type WorkerMessage } from "./check-worker-protocol.ts";
 
 /** The worker entry (source in a checkout, compiled file in the npm package). */
-export const CHECK_WORKER = fileURLToPath(
+const CHECK_WORKER = fileURLToPath(
   new URL(import.meta.url.endsWith(".ts") ? "check-worker.ts" : "check-worker.js", import.meta.url),
 );
 
 /** Recycle a worker after a job when its RSS is at or above this many bytes (1 GiB).
  * Today's 4-child peak is about 2 GiB; one warm worker holds about 350 MiB after load. */
-export const CHECK_WORKER_RSS_CAP = 1024 * 1024 * 1024;
+const CHECK_WORKER_RSS_CAP = 1024 * 1024 * 1024;
 
 /** One project's check result, as `checkRoot` prints it. */
-export interface CheckPoolResult {
+interface CheckPoolResult {
   readonly ok: boolean;
   readonly lines: readonly string[];
 }

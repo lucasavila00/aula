@@ -13,7 +13,7 @@ export interface CheckJob {
 }
 
 /** The parent asks a worker to exit. */
-export interface ShutdownJob {
+interface ShutdownJob {
   readonly kind: "shutdown";
   readonly id: number;
 }
@@ -22,12 +22,12 @@ export interface ShutdownJob {
 export type ParentMessage = CheckJob | ShutdownJob;
 
 /** The worker is up and can take jobs. */
-export interface ReadyMessage {
+interface ReadyMessage {
   readonly kind: "ready";
 }
 
 /** A finished check: stdout lines and the worker's RSS after the job. */
-export interface ResultMessage {
+interface ResultMessage {
   readonly kind: "result";
   readonly id: number;
   readonly ok: boolean;
@@ -36,7 +36,7 @@ export interface ResultMessage {
 }
 
 /** A job failed inside the worker (the process still runs). */
-export interface FailMessage {
+interface FailMessage {
   readonly kind: "fail";
   readonly id: number;
   readonly message: string;
