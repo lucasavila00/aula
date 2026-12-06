@@ -268,10 +268,8 @@ impl Tagger {
         }
         let w = self.weights.as_slice();
         let pieces = WIDTH * PIECES;
-        let mut out: Vec<Vec<&'static str>> = documents
-            .iter()
-            .map(|doc| Vec::with_capacity(doc.len()))
-            .collect();
+        let mut out: Vec<Vec<&'static str>> =
+            documents.iter().map(|doc| Vec::with_capacity(doc.len())).collect();
 
         // Empty documents need no float work; they keep an empty tag list.
         let active: Vec<usize> =
@@ -281,10 +279,8 @@ impl Tagger {
         }
 
         // One working buffer per active document: padded length = n + 2 * PAD.
-        let mut xs: Vec<Vec<f32>> = active
-            .iter()
-            .map(|&i| vec![0f32; (documents[i].len() + 2 * PAD) * WIDTH])
-            .collect();
+        let mut xs: Vec<Vec<f32>> =
+            active.iter().map(|&i| vec![0f32; (documents[i].len() + 2 * PAD) * WIDTH]).collect();
 
         // --- Reduce maxout: one gemm over every real token across documents. ---
         let token_rows: usize = active.iter().map(|&i| documents[i].len()).sum();
@@ -351,8 +347,10 @@ impl Tagger {
             }
             let mut layer_x = vec![0f32; gemm_rows * layer_k];
             let mut layer_y = vec![0f32; gemm_rows * pieces];
-            let mut deltas: Vec<Vec<f32>> =
-                active.iter().map(|&di| vec![0f32; (documents[di].len() + 2 * PAD) * WIDTH]).collect();
+            let mut deltas: Vec<Vec<f32>> = active
+                .iter()
+                .map(|&di| vec![0f32; (documents[di].len() + 2 * PAD) * WIDTH])
+                .collect();
 
             row = 0;
             for (ai, &di) in active.iter().enumerate() {

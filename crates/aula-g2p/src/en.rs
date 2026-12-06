@@ -1548,8 +1548,12 @@ impl G2p {
             return Ok(Vec::new());
         }
         // Own the spaCy tokens so TagInput can borrow them for the batch.
-        let mut prepared: Vec<(String, Vec<String>, BTreeMap<usize, Feature>, Vec<crate::tokenizer::Token>)> =
-            Vec::with_capacity(texts.len());
+        let mut prepared: Vec<(
+            String,
+            Vec<String>,
+            BTreeMap<usize, Feature>,
+            Vec<crate::tokenizer::Token>,
+        )> = Vec::with_capacity(texts.len());
         for text in texts {
             let (text, words_of_text, features) = self.preprocess(text)?;
             let spacy = self.tokenizer.tokenize(&text);

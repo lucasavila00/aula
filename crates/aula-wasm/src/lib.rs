@@ -1048,10 +1048,8 @@ impl Guest for Component {
         lexicon: Vec<bindings::exports::aula::engine::engine::LexiconEntry>,
     ) -> Result<Vec<String>, Diagnostic> {
         let project = crate::lexicon::project(lexicon).0;
-        let prepared: Vec<String> = texts
-            .into_iter()
-            .map(|text| crate::lexicon::apply(&project.apply(&text)))
-            .collect();
+        let prepared: Vec<String> =
+            texts.into_iter().map(|text| crate::lexicon::apply(&project.apply(&text))).collect();
         text::phonemize_many(&prepared)
     }
     fn phonemize_with_unknowns(
