@@ -1,5 +1,13 @@
 # @beff/aula-method
 
+## 0.14.1
+
+### Patch Changes
+
+- cea7175: Web app: Safari keeps the click's `AudioContext.resume()` while the context is interrupted. Play does not replace that call after an await, and concurrent unlocks share one wait.
+- Updated dependencies [cea7175]
+  - @beff/aula@0.14.1
+
 ## 0.14.0
 
 ### Minor Changes
