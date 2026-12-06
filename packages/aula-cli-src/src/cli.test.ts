@@ -25,16 +25,16 @@ const options = (argv: string[]) => siteOptions("/work", parse(argv, optionsOf("
 const web = (argv: string[]) => webOptions("/work", parse(argv, optionsOf("web")));
 
 describe("aula CLI", () => {
-  test("USAGE documents <chapter|title> for check and preview, <chapter> for script and timeline", () => {
-    expect(USAGE).toContain("aula check <folder> [<chapter|title> ...] [--json]");
-    expect(USAGE).toContain("aula preview <folder> <out> [<chapter|title>[:<line>] ...]");
+  test("USAGE says check and preview accept title, and script and timeline do not", () => {
+    expect(USAGE).toContain("aula check <folder> [<chapter> | title ...] [--json]");
+    expect(USAGE).toContain("aula preview <folder> <out> [[<chapter> | title][:<line>] ...]");
     expect(USAGE).toContain("aula script <folder> [<chapter> ...]");
     expect(USAGE).toContain("aula timeline <folder> [<chapter> ...]");
     expect(USAGE).toContain(
-      "check and preview\nalso take title for the title card (<chapter|title>); script and timeline take\nonly <chapter>",
+      "check and preview\naccept a chapter name or title. title is the title card. script and timeline\naccept only a chapter name",
     );
-    expect(USAGE).not.toMatch(/script <folder> \[<chapter\|title>/);
-    expect(USAGE).not.toMatch(/timeline <folder> \[<chapter\|title>/);
+    expect(USAGE).not.toMatch(/script <folder> \[<chapter> \| title]/);
+    expect(USAGE).not.toMatch(/timeline <folder> \[<chapter> \| title]/);
   });
 
   test("a chapter is its name, and the title card is title", () => {
