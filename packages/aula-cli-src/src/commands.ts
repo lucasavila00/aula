@@ -416,8 +416,10 @@ export async function checkRoot(
   };
 
   const jobs = loaded.map((entry, index) => ({ entry, index }));
-  // One project: keep the in-process path (same engine, no child). A playlist uses the CPU count.
+  // One project, or a playlist with one worker: keep the in-process path (one engine). A playlist
+  // with more workers uses a child process per project so each core can work.
   const limit = progress ? Math.max(1, capabilities.env.parallelism) : 1;
+  const useChildren = progress && node !== undefined && limit > 1;
   await parallel(jobs, limit, async ({ entry, index }) => {
     // Print progress before the await so start order stays playlist order on one thread.
     if (progress) capabilities.log.err(checkProgressLine(index + 1, loaded.length, entry.label));
@@ -426,10 +428,13 @@ export async function checkRoot(
       flush();
       return;
     }
-    const slot =
-      progress && node !== undefined
-        ? await checkInChild(capabilities, node, cwd, entry, json)
-        : await checkCaptured(capabilities, cwd, entry.project, only, json);
+    let slot: CheckSlot;
+    if (useChildren) {
+      if (node === undefined) throw new Error("checkRoot: child checks need the node path");
+      slot = await checkInChild(capabilities, node, cwd, entry, json);
+    } else {
+      slot = await checkCaptured(capabilities, cwd, entry.project, only, json);
+    }
     slots[index] = slot;
     flush();
   });
