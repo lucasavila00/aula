@@ -7,7 +7,3 @@ export function buildTag(aulaVersion: string, voiceRelease: string): string {
   const voice = voiceRelease.startsWith("v") ? voiceRelease.slice(1) : voiceRelease;
   return `aula v${aulaVersion} · aula-voice v${voice}`;
 }
-
-/** The build tag shown in the page footer. Vite sets `import.meta.env.AULA_BUILD_TAG` in `appBuild`. */
-export const BUILD_TAG: string =
-  typeof import.meta.env.AULA_BUILD_TAG === "string" ? import.meta.env.AULA_BUILD_TAG : "";
