@@ -9,8 +9,9 @@
 // `context.resume()` inside the click: WebKit keeps that call pending until the clock can run
 // (Safari), and Chromium rejects it. That first call must stay the one we await: a later
 // `resume()` after an `await` is outside the gesture, so Safari stays silent. Concurrent
-// `resume()` calls (play and the document click unlock) share one in-flight wait. Only a failure
-// that is not an interruption rejects.
+// `resume()` calls in the same click (play and the document unlock) share one wait; a later
+// click starts a new wait so a hung out-of-gesture start cannot block it. Only a failure that
+// is not an interruption rejects.
 
 import type { AudioLike } from "./capabilities.ts";
 
@@ -114,11 +115,18 @@ export function webAudio(create: () => AudioContext): AudioLike {
   };
   return {
     resume: () => {
-      if (!gate)
-        gate = run().finally(() => {
-          gate = null;
-        });
-      return gate;
+      // Share one wait for sync callers in the same click (play + document unlock). Clear the
+      // gate on a microtask so a later click starts a new `context.resume()` inside that
+      // gesture. A hung resume from a drop or another out-of-gesture start must not block it.
+      if (gate) return gate;
+      const mine = run().finally(() => {
+        if (gate === mine) gate = null;
+      });
+      gate = mine;
+      queueMicrotask(() => {
+        if (gate === mine) gate = null;
+      });
+      return mine;
     },
     changed: (listener) => {
       listeners.push(listener);
