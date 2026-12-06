@@ -135,7 +135,7 @@ export const isHelp = (command: string | undefined): boolean =>
   command === undefined || command === "help" || command === "-h" || command === "--help";
 
 /** Shared missing-folder error: every command that takes a folder uses this path. */
-export function missingFolder(): never {
+function missingFolder(): never {
   throw wrongArgument("missing <folder>: the project folder, which has index.ts");
 }
 

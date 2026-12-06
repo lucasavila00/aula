@@ -124,7 +124,7 @@ export async function resolveRootProjects(
 }
 
 /** Absolute folder of one listed project under `root`. */
-export function projectFolderOf(root: string, project: LocalProject): string {
+function projectFolderOf(root: string, project: LocalProject): string {
   return project.folder === "" ? root : path.join(root, project.folder);
 }
 
