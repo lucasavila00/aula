@@ -200,12 +200,94 @@ fn block_rows(
     while r0 < rows {
         let count = R.min(rows - r0);
         match count {
-            4 => block_group::<4>(x, r0, k, w, n, sizes, bias, add, y, xa, acc, strips),
+            4 => block_group_4(x, r0, k, w, n, sizes, bias, add, y, xa, acc, strips),
             3 => block_group::<3>(x, r0, k, w, n, sizes, bias, add, y, xa, acc, strips),
             2 => block_group::<2>(x, r0, k, w, n, sizes, bias, add, y, xa, acc, strips),
             _ => block_group::<1>(x, r0, k, w, n, sizes, bias, add, y, xa, acc, strips),
         }
         r0 += count;
+    }
+}
+
+
+/// 4-row panel with named accumulators for better register use.
+/// The add tree matches [`block_group`]: each K step is `sum = sum + a * w`, left to right.
+fn block_group_4(
+    x: &[f32],
+    r0: usize,
+    k: usize,
+    w: &[f32],
+    n: usize,
+    sizes: &[usize],
+    bias: Option<&[f32]>,
+    add: bool,
+    y: &mut [f32],
+    xa: &mut [f32],
+    acc: &mut [V4],
+    strips: usize,
+) {
+    const COUNT: usize = 4;
+    let mut k0 = 0;
+    for (b, &size) in sizes.iter().enumerate() {
+        for r in 0..COUNT {
+            let from = (r0 + r) * k + k0;
+            for (i, &v) in x[from..from + size].iter().enumerate() {
+                xa[i * R + r] = v;
+            }
+        }
+        let xb = &xa[..size * R];
+        for s in 0..strips {
+            let strip = &w[s * k * L..(s + 1) * k * L];
+            let wb = &strip[k0 * L..(k0 + size) * L];
+            let mut s00 = V4::zero();
+            let mut s01 = V4::zero();
+            let mut s10 = V4::zero();
+            let mut s11 = V4::zero();
+            let mut s20 = V4::zero();
+            let mut s21 = V4::zero();
+            let mut s30 = V4::zero();
+            let mut s31 = V4::zero();
+            for (w8, x4) in wb.as_chunks::<L>().0.iter().zip(xb.as_chunks::<R>().0) {
+                let lo = V4::load(w8[..4].try_into().unwrap());
+                let hi = V4::load(w8[4..].try_into().unwrap());
+                let a0 = V4::splat(x4[0]);
+                let a1 = V4::splat(x4[1]);
+                let a2 = V4::splat(x4[2]);
+                let a3 = V4::splat(x4[3]);
+                s00 = s00.add(a0.mul(lo));
+                s01 = s01.add(a0.mul(hi));
+                s10 = s10.add(a1.mul(lo));
+                s11 = s11.add(a1.mul(hi));
+                s20 = s20.add(a2.mul(lo));
+                s21 = s21.add(a2.mul(hi));
+                s30 = s30.add(a3.mul(lo));
+                s31 = s31.add(a3.mul(hi));
+            }
+            let sum = [[s00, s01], [s10, s11], [s20, s21], [s30, s31]];
+            for (r, row) in sum.iter().enumerate() {
+                let base = (s * R + r) * 2;
+                for (h, lane) in row.iter().enumerate() {
+                    // C = S0, then C = Sj + C. The new block is the left operand.
+                    acc[base + h] = if b == 0 { *lane } else { lane.add(acc[base + h]) };
+                }
+            }
+        }
+        k0 += size;
+    }
+    for s in 0..strips {
+        let j0 = s * L;
+        let width = L.min(n - j0);
+        for r in 0..COUNT {
+            let base = (s * R + r) * 2;
+            store_lane(
+                &acc[base],
+                &acc[base + 1],
+                bias,
+                add,
+                j0,
+                &mut y[(r0 + r) * n + j0..][..width],
+            );
+        }
     }
 }
 
@@ -416,6 +498,34 @@ mod tests {
         let mut y = [0.0f32];
         gemm(&x, 1, 3, &w, 1, &[3], None, false, &mut y, SumOrder::Block, &mut s);
         assert_eq!(y[0], (1e8f32 + 1.0) + -1e8);
+    }
+
+
+    /// Speed of the 4-row block path. `cargo test -p aula-kernels block_rows_speed --release -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn block_rows_speed() {
+        let (rows, k, n) = (64usize, 192, 640);
+        let raw: Vec<f32> = (0..k * n).map(|i| (i % 5) as f32 * 0.1).collect();
+        let w = pack(&raw, k, n);
+        let x: Vec<f32> = (0..rows * k).map(|i| (i % 7) as f32 * 0.1).collect();
+        let b = vec![0.5f32; n];
+        let sizes = blocks(k, 256);
+        let mut y = vec![0.0f32; rows * n];
+        let mut s = scratch(n, 256);
+        gemm(&x, rows, k, &w, n, &sizes, Some(&b), false, &mut y, SumOrder::Block, &mut s);
+        let t0 = std::time::Instant::now();
+        let reps = 200usize;
+        for _ in 0..reps {
+            gemm(&x, rows, k, &w, n, &sizes, Some(&b), false, &mut y, SumOrder::Block, &mut s);
+        }
+        let secs = t0.elapsed().as_secs_f64() / reps as f64;
+        let flops = 2.0 * (rows * k * n) as f64;
+        println!(
+            "block_rows {rows}x{k}x{n}: {:.1} GFLOP/s ({:.2} ms)",
+            flops / secs / 1e9,
+            secs * 1e3
+        );
     }
 
     /// Bits of one product, locked on `88761998` before this move.
