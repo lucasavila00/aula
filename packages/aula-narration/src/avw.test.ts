@@ -10,6 +10,7 @@ const SETTINGS = {
   sample_rate: 24_000,
   hop: 300,
   n_fft: 1200,
+  head_fft: 600,
   channels: 192,
   heads: 4,
   feedforward: 640,
@@ -56,6 +57,14 @@ const SMALL = safetensors({ "tokens.weight": [2, 192], "voices.weight": [1, 192]
 test("a config of another format or with other settings is an error", () => {
   expect(() => studentWeightFile(SMALL, config(SETTINGS, "other"))).toThrow('"aula-voice-raw", version 1');
   expect(() => studentWeightFile(SMALL, config({ ...SETTINGS, hop: 256 }))).toThrow("hop 256; the engine needs 300");
+});
+
+test("a model whose head window is not the engine's is an error", () => {
+  const { head_fft: _, ...before } = SETTINGS;
+  expect(() => studentWeightFile(SMALL, config(before))).toThrow("head_fft undefined; the engine needs 600");
+  expect(() => studentWeightFile(SMALL, config({ ...SETTINGS, head_fft: 1200 }))).toThrow(
+    "head_fft 1200; the engine needs 600",
+  );
 });
 
 test("a missing tensor, an unknown tensor or a cut file is an error", () => {

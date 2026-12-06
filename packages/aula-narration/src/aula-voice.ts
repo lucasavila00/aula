@@ -1,5 +1,5 @@
 // The aula-voice narrator (https://github.com/lucasavila00/aula-voice): Kokoro v1.0's British
-// voice bf_emma, distilled into a small model (about 9.0M parameters, v0.2.5, head convnext-src)
+// voice bf_emma, distilled into a small model (about 8.5M parameters, v0.2.6, head convnext-src)
 // that gives a duration for each token. It owns its whole pipeline:
 //
 // 1. misaki's British G2P (in the engine: phonemize.ts) gives the phonemes of the text, and Kokoro's
@@ -90,7 +90,7 @@ export interface ModelFile {
 }
 
 /** The release of aula-voice with the raw model (its model card is MODEL_CARD.md there). */
-export const AULA_VOICE_RELEASE = "v0.2.5";
+export const AULA_VOICE_RELEASE = "v0.2.6";
 const RELEASE_URL = `https://github.com/lucasavila00/aula-voice/releases/download/${AULA_VOICE_RELEASE}`;
 
 /** The raw model of the release: f16 weights with the text side (tokens, voices, encoder,
@@ -99,13 +99,13 @@ const RELEASE_URL = `https://github.com/lucasavila00/aula-voice/releases/downloa
 export const AULA_VOICE_FILES = {
   model: {
     path: "model.f16-text-fp32.safetensors",
-    bytes: 21_484_448,
-    sha256: "35a016e19acf9b67d52aacd8d156f97690aba7ee9aeaf2b5ee55f58c38c3cdd5",
+    bytes: 20_561_048,
+    sha256: "16a09acc30b98917ed7e5e603a7e61fcc010c6d67fc98efe0429c69b9fdacf44",
   },
   config: {
     path: "config.json",
-    bytes: 2214,
-    sha256: "3102a3d2769ed4ab7b9dce6654a921cc84d4532aae9fb8c03932c3a206819889",
+    bytes: 2235,
+    sha256: "25611f0edc384a33caa7e77c9c51e8bb2d37e64c17e008a4ab73aa2de9f8e247",
   },
 } as const satisfies Record<string, ModelFile>;
 
