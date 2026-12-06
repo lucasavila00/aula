@@ -60,25 +60,31 @@ async function withCaps<T>(run: (capabilities: Caps, out: string[]) => Promise<T
 }
 
 function jsonResults(out: string[]): { name: string; errors: number }[] {
-  return out.flatMap((line) => {
-    try {
-      return [JSON.parse(line) as { name: string; errors: number }];
-    } catch {
-      return [];
-    }
-  });
+  return out
+    .filter((line) => line.startsWith("{"))
+    .map((line) => {
+      const parsed: unknown = JSON.parse(line);
+      if (typeof parsed !== "object" || parsed === null) throw new Error("check --json is not an object");
+      const name = Reflect.get(parsed, "name");
+      const errors = Reflect.get(parsed, "errors");
+      if (typeof name !== "string" || typeof errors !== "number") {
+        throw new Error("check --json is missing name or errors");
+      }
+      return { name, errors };
+    });
 }
 
+const checkArgs = (argv: string[]) => checkOptions("/work", parse(argv, optionsOf("check")));
+
 test("check options: cwd by default, folder override, chapters, --json, --include-drafts", () => {
-  const check = (argv: string[]) => checkOptions("/work", parse(argv, optionsOf("check")));
-  expect(check([])).toEqual({ root: "/work", only: [], json: false, includeDrafts: false });
-  expect(check(["examples", "--json", "--include-drafts"])).toEqual({
+  expect(checkArgs([])).toEqual({ root: "/work", only: [], json: false, includeDrafts: false });
+  expect(checkArgs(["examples", "--json", "--include-drafts"])).toEqual({
     root: "/work/examples",
     only: [],
     json: true,
     includeDrafts: true,
   });
-  expect(check(["examples/first-video", "01-double-the-side"])).toEqual({
+  expect(checkArgs(["examples/first-video", "01-double-the-side"])).toEqual({
     root: "/work/examples/first-video",
     only: ["01-double-the-side"],
     json: false,

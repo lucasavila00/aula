@@ -173,7 +173,7 @@ export async function run(
   command: string,
   project: ProjectDefinition,
   rest: readonly string[],
-  flags: ReadonlySet<string> = new Set(),
+  _flags: ReadonlySet<string> = new Set(),
 ): Promise<boolean> {
   const [first = "", ...more] = rest;
   switch (command) {
