@@ -323,40 +323,11 @@ function bezierAt(c: readonly Point[], t: number): Point {
   ];
 }
 
-/** The part of cubic `c` from `t0` to `t1`, as a cubic (Manim `partial_bezier_points`). */
-function bezierPart(c: readonly Point[], t0: number, t1: number): Point[] {
-  const p0 = bezierAt(c, t0);
-  const p3 = bezierAt(c, t1);
-  const h = (t1 - t0) / 3;
-  const d = (t: number): Point => {
-    const [a = ORIGIN, b = ORIGIN, e = ORIGIN, f = ORIGIN] = c;
-    const u = 1 - t;
-    return [
-      3 * u * u * (b[0] - a[0]) + 6 * u * t * (e[0] - b[0]) + 3 * t * t * (f[0] - e[0]),
-      3 * u * u * (b[1] - a[1]) + 6 * u * t * (e[1] - b[1]) + 3 * t * t * (f[1] - e[1]),
-    ];
-  };
-  return [p0, add(p0, mul(d(t0), h)), sub(p3, mul(d(t1), h)), p3];
-}
-
 /** The points with `n` more curves: each curve is cut into equal pieces, the first curves
- * into more (Manim `insert_n_curves_to_point_list` with `bezier_remap`). */
+ * into more (Manim `insert_n_curves_to_point_list` with `bezier_remap`). The Rust engine
+ * owns the insert. */
 function insertCurves(n: number, controls: readonly Point[]): Point[] {
-  const curves = curvesOf(controls);
-  if (curves.length === 0) {
-    const p = controls[0] ?? ORIGIN;
-    return Array.from({ length: 4 * n }, () => p);
-  }
-  const target = curves.length + n;
-  const splits = curves.map(() => 0);
-  for (let i = 0; i < target; i++) {
-    const k = Math.floor((i * curves.length) / target);
-    splits[k] = (splits[k] ?? 0) + 1;
-  }
-  return curves.flatMap((c, i) => {
-    const k = splits[i] ?? 1;
-    return Array.from({ length: k }, (_, j) => bezierPart(c, j / k, (j + 1) / k)).flat();
-  });
+  return engine.insertCurves([...controls], n);
 }
 
 /** The subpaths of control points: a curve that does not start where the last one ended
@@ -1721,9 +1692,11 @@ class MobjectClass {
     return this;
   }
   /** Sets the own path to a smooth curve through `points` (Manim `set_points_smoothly`).
-   * The style stays. */
+   * The style stays. The Rust engine owns the spline. */
   setPointsSmoothly(points: readonly Point[]): this {
-    return this.setPointsAsCorners(points).makeSmooth();
+    raw(this).setPointsSmoothly([...points]);
+    pendingOf.delete(this);
+    return this;
   }
 
   // VMobject: the path

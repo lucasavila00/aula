@@ -1171,10 +1171,6 @@ mod project_tests {
 mod tests {
     use super::{CASED, SYMBOLS, UNITS, WORDS, ambiguous, apply, middle};
 
-    /// The phonemes of Kokoro v1.0's token table (its tokenizer.json), as in
-    /// packages/aula-narration/src/phonemize.test.ts.
-    const VOCAB: &str = "$;:,.!?—…\"()“” ̃ʣʥʦʨᵝꭧAIOQSTWYᵊabcdefhijklmnopqrstuvwxyzɑɐɒæβɔɕçɖðʤəɚɛɜɟɡɥɨɪʝɯɰŋɳɲɴøɸθœɹɾɻʁɽʂʃʈʧʊʋʌɣɤχʎʒʔˈˌːʰʲ↓→↗↘ᵻ";
-
     #[test]
     fn an_inline_form_of_the_text_stays_as_it_is() {
         // A `pronounce` word of a say: the lexicon does not read it, also with spaces in it.
@@ -1227,11 +1223,6 @@ mod tests {
     }
 
     #[test]
-    fn the_token_table_is_the_engine_s() {
-        assert_eq!(aula_engine::PHONEMES, VOCAB.replace('$', ""));
-    }
-
-    #[test]
     fn each_entry_becomes_the_inline_form_and_its_phonemes_are_in_the_token_table() {
         for (w, p) in WORDS.iter().chain(CASED) {
             assert_eq!(apply(w), format!("[{w}](/{p}/)"), "{w}");
@@ -1240,7 +1231,7 @@ mod tests {
                 assert_eq!(apply(&upper), format!("[{upper}](/{p}/)"), "{upper}");
             }
             let missing: Vec<char> =
-                p.chars().filter(|c| *c != ' ' && !VOCAB.contains(*c)).collect();
+                p.chars().filter(|c| *c != ' ' && !aula_engine::PHONEMES.contains(*c)).collect();
             assert!(missing.is_empty(), "{w}: {missing:?} is not in the token table");
         }
     }

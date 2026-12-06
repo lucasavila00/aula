@@ -108,7 +108,7 @@ pnpm aula script first-video-draft
 pnpm aula timeline first-video-draft
 ```
 
-`script` prints the review script (each chapter with its length, each spoken beat and what is on screen), and `timeline` prints each paragraph with its notes, and each `say` and move with its line and its second. Both time the words with the clock of the narrator, with no audio: the first run downloads the model (aula-voice, approximately 34 MB).
+`script` prints the review script (each chapter with its length, each spoken beat and what is on screen), and `timeline` prints each paragraph with its notes, and each `say` and move with its line and its second. The engine gives each say and each embed its time. Both commands use that one clock, with no audio: the first run downloads the model (aula-voice, approximately 34 MB).
 
 ## Play it in the web player
 

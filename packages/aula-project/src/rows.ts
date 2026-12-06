@@ -2,35 +2,23 @@
 // view (full lines) and the review script (beats with on-screen notes).
 
 import { readChapter, renderChapter, type ProjectDefinition } from "@beff/aula-core";
-import { chapterNames, FPS, type Host } from "@beff/aula-core/run";
+import { chapterNames, type Host } from "@beff/aula-core/run";
 import {
   narrationScript,
+  scriptBeats,
   timeline as timelineOf,
-  words,
   type ChapterText,
   type Narration,
-  type NarrationCue,
+  type ScriptBeat,
 } from "@beff/aula-core/text";
 import { chapterIndex, chapterText } from "./chapters.ts";
 import { type CheckClock, clock, narrationAt } from "./check.ts";
 import { Problems } from "./diagnostics.ts";
 
-/** Silence after an embed clip, in frames (`EMBED_TAIL` in the engine). */
-const EMBED_TAIL = 15;
+export type { ScriptBeat };
 
 /** Placeholder text for a chapter outside `only` that did not load, so each chapter keeps its index. */
 const EMPTY: ChapterText = { heading: "", headingSpoken: "", metaphor: "", paragraphs: [] };
-
-/** One spoken or embed beat of the review script. */
-export interface ScriptBeat {
-  /** Seconds from the chapter start, on the frame grid of the picture. */
-  seconds: number;
-  kind: "say" | "embed";
-  /** The spoken words, or the embed note. */
-  text: string;
-  /** Show/open notes of the moves of this say (empty for an embed). */
-  onScreen: string[];
-}
 
 /** One chapter on the narrator's clock: its full agent lines and its review beats. */
 export interface TimedChapter {
@@ -50,59 +38,6 @@ export interface TimedProject {
   title: string;
   storyboard: string;
   chapters: readonly TimedChapter[];
-}
-
-/** Frame on the chapter grid nearest to audio sample `sample` (ties to even). */
-function frameAt(sample: number, rate: number, fps: number): number {
-  const x = (sample / rate) * fps;
-  const floored = Math.floor(x);
-  const frac = x - floored;
-  if (frac < 0.5) return floored;
-  if (frac > 0.5) return floored + 1;
-  return floored % 2 === 0 ? floored : floored + 1;
-}
-
-/** Audio sample where word number `word` of `cue` starts. Past the last word: the speech end. */
-function sampleAt(cue: NarrationCue, word: number): number {
-  if (cue.words.length > 0) return cue.words[word]?.startFrame ?? cue.endFrame;
-  // Estimate with no word times: spread by word count across the speech (timeline uses a
-  // character weight; production script and timeline always have word times from the narrator).
-  const n = Math.max(words(cue.text).length, 1);
-  const t = Math.min(word, n) / n;
-  return cue.speechStartFrame + t * (cue.endFrame - cue.speechStartFrame);
-}
-
-/** Seconds on the picture's frame grid for audio sample `sample`. */
-function secondsAt(narration: Narration, sample: number): number {
-  return frameAt(sample, narration.sampleRate, FPS) / FPS;
-}
-
-/** The review beats of a chapter: each say and each embed, with the notes of its moves. */
-export function scriptBeats(narration: Narration, text: ChapterText): ScriptBeat[] {
-  const beats: ScriptBeat[] = [];
-  for (let n = 0; n < text.paragraphs.length; n++) {
-    const p = text.paragraphs[n];
-    const cue = narration.cues[n + 1];
-    if (p === undefined || cue === undefined) break;
-    const firstWord = (index: number): number =>
-      p.says.slice(0, index).reduce((sum, say) => sum + words(say.text).length, 0);
-    for (let k = 0; k < p.says.length; k++) {
-      const say = p.says[k];
-      if (say === undefined) continue;
-      const onScreen = p.moves.filter((m) => m.say === k).map((m) => m.note);
-      beats.push({
-        seconds: secondsAt(narration, sampleAt(cue, firstWord(k))),
-        kind: "say",
-        text: say.text,
-        onScreen,
-      });
-      for (const e of p.embeds.filter((embed) => embed.say === k)) {
-        const start = secondsAt(narration, sampleAt(cue, firstWord(k + 1))) - (e.frames + EMBED_TAIL) / FPS;
-        beats.push({ seconds: start, kind: "embed", text: e.note, onScreen: [] });
-      }
-    }
-  }
-  return beats;
 }
 
 /** One timed chapter from its narration on the picture clock and its text. */

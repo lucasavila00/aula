@@ -128,8 +128,12 @@ fn pronounce_problems(
 }
 
 /// The phonemes of Kokoro v1.0's token table (its `tokenizer.json`), without the pad `$`:
-/// the symbols that a reading can use. packages/aula-narration/src/vocab.ts has the same table.
-pub const PHONEMES: &str = ";:,.!?—…\"()“” \u{303}ʣʥʦʨᵝꭧAIOQSTWYᵊabcdefhijklmnopqrstuvwxyzɑɐɒæβɔɕçɖðʤəɚɛɜɟɡɥɨɪʝɯɰŋɳɲɴøɸθœɹɾɻʁɽʂʃʈʧʊʋʌɣɤχʎʒʔˈˌːʰʲ↓→↗↘ᵻ";
+/// the symbols that a reading can use. The file is the keys of `KOKORO_VOCAB` in
+/// `packages/aula-narration/src/vocab.ts` (packages/dev-scripts/vocab.test.ts checks that).
+pub const PHONEMES: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../packages/aula-narration/src/kokoro-phonemes.txt"
+));
 
 /// The byte length of misaki's inline form (`[word](/phonemes/)`) at the start of `text`, if
 /// it starts with one. The word has no space and no square bracket; the phonemes have no `/`.
