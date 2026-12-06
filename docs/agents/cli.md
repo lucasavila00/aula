@@ -10,7 +10,7 @@ The name of a project is the name of its folder without the order prefix (digits
 
 - `<folder>` is the path of a project folder, such as `first-video`, `examples/two-columns` or `projects/01-from-request-to-video`. It has `index.ts`. For `check`, `web` and `site`, `<folder>` may also be a playlist folder.
 - `<chapter>` is a chapter name, such as `01-double-the-side` (its number and the slug of its heading).
-- `<chapter|title>` is a chapter name or `title` for the title card. `check` and `preview` take `<chapter|title>`; `script` and `timeline` take only `<chapter>` (the title card has no timeline).
+- `check` and `preview` accept a chapter name or `title`. `title` is the title card. `script` and `timeline` accept only a chapter name. Do not use `title` with `script` or `timeline`. The title card has no timeline.
 
 A wrong chapter name gives a message that lists the names that you can use. Messages name files by their paths from the working directory.
 
@@ -20,8 +20,8 @@ Each command reads the project's modules. A result goes to the path that the com
 
 | Command | Description |
 | --- | --- |
-| [`check [<folder>] [<chapter|title> ...] [--json] [--include-drafts]`](#check) | Every check that draws no frames, and a note for each word whose reading is not clear. It skips `draft: true` unless you pass `--include-drafts`. CI runs it. |
-| [`preview <folder> <out> [<chapter|title>[:<line>] ...]`](#preview) | PNG pictures for review: stills, motion stills and contact sheets. |
+| [`check [<folder>] [<chapter> | title ...] [--json] [--include-drafts]`](#check) | Every check that draws no frames, and a note for each word whose reading is not clear. It skips `draft: true` unless you pass `--include-drafts`. CI runs it. |
+| [`preview <folder> <out> [[<chapter> | title][:<line>] ...]`](#preview) | PNG pictures for review: stills, motion stills and contact sheets. |
 | [`export <folder> <file.mp4>`](#export) | The video file to send: narrated in this run, H.264 and AAC at 1280 × 720 and 60 fps. It plays in browsers, chat apps and video players. |
 | [`web [<folder>] [--port N] [--host H] [--include-drafts]`](./web.md) | The web app for a project or playlist folder (default: the current working directory). Do not point it at a monorepo root that also holds kits. It skips drafts unless you pass `--include-drafts`. `--host` defaults to `127.0.0.1`. Use `0.0.0.0` to listen on all interfaces. |
 | [`bundle <folder> <file.zip>`](#bundle) | The project zip: the project folder, and the packages that it imports. Send it when the receiver must edit the video. |
@@ -149,7 +149,7 @@ The public website is made in this way: the Pages workflow runs `aula site proje
 
 - `script` prints the review script for people: the video title and total length, each chapter with its length, and each beat in order (the spoken words in quotes, then one `On screen:` line with the notes of that `say`; an `embed` is a beat with its note). With no chapters, it prints the whole video. Redirect to a file with `> file` (no `--out` flag). It uses the same narrator clock as `timeline`.
 - `timeline` prints the storyboard header, then for each chapter (all, or the given chapters) its file and its metaphor, and each paragraph with its notes, each `say` and each move, with its line, its second and its note. The seconds are on the predicted clock, with the narration waits, as in `preview`. It is the agent view: mechanism, sources and storyboard stay here.
-- Both commands load the same timed chapters. They take only `<chapter>`, not `title`: the title card has no timeline. `preview` writes that full chapter view into `moves.md` so the picture review has the words of each move next to the stills.
+- Both commands load the same timed chapters. They accept only a chapter name. Do not use `title`. The title card has no timeline. `preview` writes that full chapter view into `moves.md` so the picture review has the words of each move next to the stills.
 
 ## tokens
 
