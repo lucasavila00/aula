@@ -1,6 +1,6 @@
 // `aula web [folder]`: the web app (packages/aula-web-node, which Vite builds into web/app/) for
 // the projects of a folder (each subfolder with `index.ts`, and the folder itself if it has one),
-// served on 127.0.0.1. Node bundles the workspace into the single canonical `WorkspaceBundle`
+// served on a listen host (default 127.0.0.1). Node bundles the workspace into the single canonical `WorkspaceBundle`
 // (`GET /bundle.json`) and watches its input folders; the browser runs the prebuilt bundle on the
 // engine and narrates with aula-voice, never loading `esbuild-wasm`.
 //
@@ -124,12 +124,21 @@ async function watchWorkspaceFolders(
   }
 }
 
-/** Serves the app on `127.0.0.1:<port>` (0 picks a free port) until `stop` aborts (the CLI
- * aborts it on SIGINT or SIGTERM). */
+/** URL to open in a browser for a listen host: `0.0.0.0` / `::` map to loopback so the printed
+ * address is clickable. */
+export function openHost(host: string): string {
+  if (host === "0.0.0.0") return "127.0.0.1";
+  if (host === "::" || host === "[::]") return "[::1]";
+  return host.includes(":") && !host.startsWith("[") ? `[${host}]` : host;
+}
+
+/** Serves the app on `<host>:<port>` (host defaults to `127.0.0.1`; port 0 picks a free port)
+ * until `stop` aborts (the CLI aborts it on SIGINT or SIGTERM). */
 export async function serve(
   capabilities: WebCapabilities,
-  options: { root: string; port: number; stop: AbortSignal },
+  options: { root: string; port: number; host?: string; stop: AbortSignal },
 ): Promise<void> {
+  const host = options.host ?? "127.0.0.1";
   let generation = 0;
   let cached: { generation: number; result: Promise<Either<Diagnostic[], WorkspaceBundle>> } | null = null;
   const watching = changes(capabilities, () => {
@@ -176,11 +185,13 @@ export async function serve(
       else response.destroy();
     });
   });
-  server.listen(options.port, "127.0.0.1");
+  server.listen(options.port, host);
   await once(server, "listening");
   const address = server.address();
   const port = typeof address === "object" && address !== null ? address.port : options.port;
-  capabilities.log.out(`aula web: open http://127.0.0.1:${String(port)}/ in a browser (Ctrl-C stops it)`);
+  const open = `http://${openHost(host)}:${String(port)}/`;
+  const bindNote = host === "0.0.0.0" || host === "::" || host === "[::]" ? ` (listening on ${host})` : "";
+  capabilities.log.out(`aula web: open ${open} in a browser${bindNote} (Ctrl-C stops it)`);
   // Stopping closes the server, the watcher, the bundler and the requests held open; serve then resolves.
   options.stop.addEventListener("abort", () => {
     watching.close();

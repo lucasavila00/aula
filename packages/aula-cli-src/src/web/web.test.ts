@@ -14,7 +14,7 @@ import type {
   WatchCapability,
   WeightsCapability,
 } from "../capabilities.ts";
-import { pathParts, serve } from "./server.ts";
+import { openHost, pathParts, serve } from "./server.ts";
 
 describe("aula web", () => {
   test("workspace paths stay inside the workspace and skip hidden files", () => {
@@ -24,6 +24,15 @@ describe("aula web", () => {
     expect(pathParts("a/../../b")).toBeNull();
     expect(pathParts(".git/config")).toBeNull();
     expect(pathParts("a//b")).toBeNull();
+  });
+
+  test("openHost maps all-interfaces binds to a loopback URL host", () => {
+    expect(openHost("127.0.0.1")).toBe("127.0.0.1");
+    expect(openHost("0.0.0.0")).toBe("127.0.0.1");
+    expect(openHost("::")).toBe("[::1]");
+    expect(openHost("[::]")).toBe("[::1]");
+    expect(openHost("::1")).toBe("[::1]");
+    expect(openHost("192.168.1.5")).toBe("192.168.1.5");
   });
 
   test("serves Node-built /bundle.json, blocks raw folder routes, and serves safe /files media", async () => {
@@ -81,6 +90,40 @@ describe("aula web", () => {
       expect((await fetch(`${url}/name`)).status).toBe(404);
       // Timing warnings are not a web route: use `aula check` / `aula preview`.
       expect((await fetch(`${url}/warnings`, { method: "POST", body: "[]" })).status).toBe(404);
+    } finally {
+      stop.abort();
+      await running;
+      await fs.rm(root, { recursive: true, force: true });
+    }
+  });
+
+  test("listens on --host and prints a loopback URL when binding 0.0.0.0", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "aula-web-host-"));
+    await fs.mkdir(path.join(root, "01-demo"), { recursive: true });
+    await fs.writeFile(
+      path.join(root, "01-demo", "index.ts"),
+      'import { defineProject } from "@beff/aula";\nexport default defineProject({ title: "Demo", chapters: [] });\n',
+    );
+
+    const lines: string[] = [];
+    const stop = new AbortController();
+    const capabilities = Capabilities.create<
+      ClockCapability | FsCapability | LogCapability | WatchCapability | WeightsCapability
+    >({
+      clock: { now: () => 0, timeout: () => new AbortController().signal },
+      fs: { ...fs, existsSync, statSync, readFileSync },
+      log: { out: (line) => lines.push(line), write: () => undefined, err: () => undefined },
+      watch: () => ({ close: () => undefined }),
+      weights: () => Promise.resolve(new Uint8Array([1, 2])),
+    });
+
+    const running = serve(capabilities, { root, port: 0, host: "0.0.0.0", stop: stop.signal });
+    while (lines.length === 0) await new Promise((r) => setTimeout(r, 10));
+    expect(lines[0]).toMatch(/open http:\/\/127\.0\.0\.1:\d+\/ in a browser \(listening on 0\.0\.0\.0\)/);
+    const url = /http:\/\/127\.0\.0\.1:\d+/.exec(lines[0] ?? "")?.[0];
+    expect(url).toBeDefined();
+    try {
+      expect((await fetch(`${url}/bundle.json`)).status).toBe(200);
     } finally {
       stop.abort();
       await running;
