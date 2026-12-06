@@ -3,7 +3,8 @@
 import { phonemize as engine, words as wordsOf } from "@beff/aula-core/text";
 import { expect, test } from "vitest";
 
-import { splitPhonemes, timesOfWords, tokenize } from "./tokens.ts";
+import { alignWords } from "./align.ts";
+import { aloneSounds, aloneSoundsPerWord, isSound, splitPhonemes, timesOfWords, tokenize } from "./tokens.ts";
 import { britishPhonemizer } from "./phonemize.ts";
 import { KOKORO_VOCAB } from "./vocab.ts";
 
@@ -274,4 +275,47 @@ test("a unit after a number keeps its place in the word timings", async () => {
       "s. ɛkᵊndz",
     ]
   `);
+});
+
+test("the phonemizer cache returns the same string for the same text", async () => {
+  const first = await phonemize("A bank lends deposits.");
+  const second = await phonemize("A bank lends deposits.");
+  expect(second).toBe(first);
+  expect(second).toBe(await phonemize("A bank lends deposits."));
+});
+
+test("two lexicons keep separate cache entries for the same text", async () => {
+  const plain = britishPhonemizer(VOCAB);
+  const withLexicon = britishPhonemizer(VOCAB, { aula: { phonemes: "ˈWlə" } });
+  const text = "I like aula.";
+  expect(await withLexicon(text)).not.toBe(await plain(text));
+  expect(await withLexicon(text)).toBe(await withLexicon(text));
+  expect(await plain(text)).toBe(await plain(text));
+});
+
+test("joined phonemes give the same word times as phonemes of each word alone", async () => {
+  const cases = [
+    "From the text, the engine draws the frame.",
+    "A bank lends the deposits of savers to borrowers, plus interest.",
+    "Run rustc on the ONNX file, then open package.json at 24 kHz.",
+    "It waits 50 ms, then 2 s.",
+    "Kokoro's voice",
+    "One word",
+  ];
+  for (const text of cases) {
+    const words = wordsOf(text);
+    const phonemes = await phonemize(text);
+    const timings = Array.from(phonemes).map((phoneme, i) => ({ phoneme, start: i / 10, end: (i + 1) / 10 }));
+    const spoken = timings.filter((timing) => isSound(timing.phoneme));
+    const batched = await timesOfWords(phonemize, words, timings);
+    const perWord = alignWords(words, spoken, await aloneSoundsPerWord(phonemize, words));
+    expect({ text, batched }).toEqual({ text, batched: perWord });
+    // When the joined read has one piece per word, aloneSounds uses that one call.
+    const joinedPieces = phonemes.split(/\s+/).filter(Boolean);
+    if (joinedPieces.length === words.length) {
+      expect(await aloneSounds(phonemize, words)).toEqual(
+        joinedPieces.map((piece) => Array.from(piece).filter(isSound)),
+      );
+    }
+  }
 });
