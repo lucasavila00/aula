@@ -1,5 +1,16 @@
 # @beff/aula-method
 
+## 0.12.0
+
+### Minor Changes
+
+- d89e44a: Draft projects: `defineProject({ draft: true })` marks a work-in-progress video in a playlist folder. `aula web` and `aula site` leave it out of the project list, and a check over every project of a folder skips it. A command that names the draft folder still runs on it.
+
+### Patch Changes
+
+- Updated dependencies [d89e44a]
+  - @beff/aula@0.12.0
+
 ## 0.11.0
 
 ### Minor Changes

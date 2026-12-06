@@ -1,5 +1,17 @@
 # @beff/aula-cli
 
+## 0.12.0
+
+### Minor Changes
+
+- d89e44a: Draft projects: `defineProject({ draft: true })` marks a work-in-progress video in a playlist folder. `aula web` and `aula site` leave it out of the project list, and a check over every project of a folder skips it. A command that names the draft folder still runs on it.
+
+### Patch Changes
+
+- 89d2495: When `aula web` / `aula site` finds no project in the opened folder, the error tells you to run from a project or playlist folder, or pass the folder argument (with an example command).
+- ba7d4b8: `aula web` / `aula site` take a project or playlist folder as the root (cwd by default, or the folder argument). There is no project-list config and no kit-vs-project discovery: point the command at that folder, not at a monorepo root that also holds kits (#656).
+- 6a319e1: `aula web` accepts `--host H` (default `127.0.0.1`) so the server can listen on all interfaces with `--host 0.0.0.0`. When binding `0.0.0.0` or `::`, the printed URL uses loopback and notes the bind address (#651).
+
 ## 0.11.0
 
 ### Minor Changes
