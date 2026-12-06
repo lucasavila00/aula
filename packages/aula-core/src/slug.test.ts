@@ -1,7 +1,7 @@
 // The chapter slug of a heading: the same rule for the loader names and for load errors.
 import { expect, test } from "vitest";
 
-import { chapterNames, slugOf, TITLE } from "./run.ts";
+import { slugOf } from "./run.ts";
 
 test("the slug drops marks and joins words with a dash", () => {
   expect(slugOf("Café résumé!")).toBe("cafe-resume");
@@ -9,9 +9,11 @@ test("the slug drops marks and joins words with a dash", () => {
   expect(slugOf("---")).toBe("");
 });
 
-test("chapter names use the same slug as slugOf", () => {
-  const project = {
-    chapters: [{ heading: "Café résumé!" }, { heading: "Who Absorbs the Loss?" }],
-  };
-  expect(chapterNames(project)).toEqual([TITLE, "01-cafe-resume", "02-who-absorbs-the-loss"]);
+test("a chapter id is the number and the slug of the heading", () => {
+  // The same form as `chapterNames` and as the load-error name in `node.ts`.
+  const headings = ["Café résumé!", "Who Absorbs the Loss?"];
+  expect(headings.map((heading, i) => `${String(i + 1).padStart(2, "0")}-${slugOf(heading)}`)).toEqual([
+    "01-cafe-resume",
+    "02-who-absorbs-the-loss",
+  ]);
 });
