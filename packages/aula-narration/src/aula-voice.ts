@@ -33,8 +33,12 @@ import type { Either } from "@beff/aula-core/errors";
 import { phonemizeMany, phonemizeWithUnknowns } from "@beff/aula-core/text";
 
 import type { PhonemeTime, WordTime } from "./align.ts";
+import { keepVocab } from "./phonemize.ts";
 import { batchesOf, isSound, pauseAfter, type Phonemize, type Speech, timesOfWords, tokenize } from "./tokens.ts";
 import { KOKORO_VOCAB } from "./vocab.ts";
+
+/** The Kokoro token symbols, for filtering cue phonemes the same way as `britishPhonemizer`. */
+const KOKORO_SYMBOLS = new Set(KOKORO_VOCAB.keys());
 
 /** The G2P result of one cue, kept as a value and passed to the notes of `aula check`. No
  * process-wide store. */
@@ -163,12 +167,30 @@ interface Piece {
 }
 
 /** The G2P of `words` as one value for the notes of `aula check`: one pass for the cue, one alone
- * pass per word. The model path still uses `parts.phonemize`, so `time` and `speak` keep the same
- * clock when the host phonemizer matches the engine. */
+ * pass per word. When `collectCue` is set, `layout` reuses this value for the model path too. */
 function cuePhonemesOf(words: readonly string[]): CuePhonemes {
   const spoken = words.join(" ");
   const { phonemes, unknowns } = phonemizeWithUnknowns(spoken);
   return { spoken, phonemes, unknowns, alonePhonemes: phonemizeMany(words) };
+}
+
+/** A phonemizer that returns the vocab-filtered forms of `cue` for the same `words` and spoken
+ * text. It does not call G2P again. `layout` uses it when `collectCue` is set so the duration
+ * model and the notes share one cue pass and one alone-word pass. */
+function phonemizeFromCue(cue: CuePhonemes, words: readonly string[]): Phonemize {
+  const filteredCue = keepVocab(cue.phonemes, KOKORO_SYMBOLS);
+  const filteredAlone = cue.alonePhonemes.map((phonemes) => keepVocab(phonemes, KOKORO_SYMBOLS));
+  const readOne = async (text: string): Promise<string> => {
+    if (text === cue.spoken) return filteredCue;
+    throw new Error(`collectCue layout expected ${JSON.stringify(cue.spoken)}, got ${JSON.stringify(text)}`);
+  };
+  const readMany = async (texts: readonly string[]): Promise<string[]> => {
+    if (texts.length === words.length && texts.every((text, i) => text === words[i])) return filteredAlone;
+    throw new Error("collectCue layout expected the cue words for alone phonemes");
+  };
+  const phonemizer = readOne as Phonemize;
+  phonemizer.many = readMany;
+  return phonemizer;
 }
 
 /** The successful layout of a cue. */
@@ -187,10 +209,10 @@ function throwNoSpoken(kind: NoSpokenKind, text: string): never {
 
 /** The batches of `words` (joined with one space), spoken and laid out end to end: the pieces,
  * the length of all of them, and the time of each word. Without `audio`, the model gives the
- * token lengths only. When `collectCue` is set, the layout also builds the cue phonemes for the
- * notes of `aula check` (a separate value: the model path still uses `parts.phonemize`). A cue
- * with no phonemes or no spoken sound is a `Left`; a batch whose phonemes are not in the token
- * table still throws. */
+ * token lengths only. When `collectCue` is set, the layout builds the cue phonemes once and
+ * reuses that G2P for the model batches and the word times (same bits as a second host
+ * phonemize). A cue with no phonemes or no spoken sound is a `Left`; a batch whose phonemes are
+ * not in the token table still throws. */
 async function layout(
   parts: AulaVoiceParts,
   words: readonly string[],
@@ -198,7 +220,9 @@ async function layout(
   collectCue: boolean,
 ): Promise<Either<NoSpokenKind, LaidOut>> {
   const text = words.join(" ");
-  const batches = await batchesOf(parts.phonemize, text, MAX_TOKENS);
+  const cue = collectCue ? cuePhonemesOf(words) : undefined;
+  const phonemize = cue === undefined ? parts.phonemize : phonemizeFromCue(cue, words);
+  const batches = await batchesOf(phonemize, text, MAX_TOKENS);
   if (!batches.length) return { _tag: "Left", left: "no-phonemes" };
   const tokenized = batches.map((batch) => {
     const { ids, known } = tokenize(KOKORO_VOCAB, batch);
@@ -244,8 +268,8 @@ async function layout(
     right: {
       pieces,
       total: offset,
-      words: await timesOfWords(parts.phonemize, words, timings),
-      ...(collectCue ? { cue: cuePhonemesOf(words) } : {}),
+      words: await timesOfWords(phonemize, words, timings),
+      ...(cue === undefined ? {} : { cue }),
     },
   };
 }

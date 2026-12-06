@@ -13,7 +13,8 @@ function lexiconKey(lexicon: Lexicon): string {
   return JSON.stringify(Object.entries(lexicon));
 }
 
-function keepVocab(phonemes: string, vocab: ReadonlySet<string>): string {
+/** Keeps only the phonemes that are in `vocab`, as Kokoro's tokenizer does. */
+export function keepVocab(phonemes: string, vocab: ReadonlySet<string>): string {
   return Array.from(phonemes)
     .filter((phoneme) => vocab.has(phoneme))
     .join("")
