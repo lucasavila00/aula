@@ -1,6 +1,6 @@
 {
   "name": "@beff/aula",
-  "version": "0.13.3",
+  "version": "0.13.2",
   "type": "module",
   "description": "The aula engine for narrated explainer videos: the Manim CE API, defineChapter, its rows over a Rust WebAssembly component. Chapters and kits import it; the aula command is @beff/aula-cli.",
   "license": "MIT AND GPL-3.0-or-later",

@@ -28,7 +28,7 @@ fn main() {
             .unwrap();
     let words = gold_words(5000);
     eprintln!("words {}", words.len());
-    let mut scratch = TaggerScratch::with_tokens(64);
+    let mut scratch = TaggerScratch::with_limits(words.len(), words.len());
 
     for w in words.iter().take(50) {
         let _ = tagger.tag(&[TagInput { text: w, norm: w, whitespace: true }], &mut scratch);
@@ -47,6 +47,20 @@ fn main() {
         alone.as_secs_f64() * 1000.0
     );
 
+    let docs: Vec<[TagInput; 1]> =
+        words.iter().map(|w| [TagInput { text: w, norm: w, whitespace: true }]).collect();
+    let refs: Vec<&[TagInput]> = docs.iter().map(|d| d.as_slice()).collect();
+    let start = Instant::now();
+    let batched = tagger.tag_documents(&refs, &mut scratch);
+    let batched_tags: usize = (0..batched.len()).map(|i| batched.get(i).len()).sum();
+    let batched = start.elapsed();
+    eprintln!(
+        "batch_words {} tags {} time_ms {:.3}",
+        words.len(),
+        batched_tags,
+        batched.as_secs_f64() * 1000.0
+    );
+
     let cue: Vec<TagInput> =
         words.iter().take(40).map(|w| TagInput { text: w, norm: w, whitespace: true }).collect();
     let start = Instant::now();
@@ -56,25 +70,10 @@ fn main() {
     }
     let multi = start.elapsed();
     eprintln!(
-        "cue_shape 200 tokens_each {} total_tags {} time_ms {:.3}",
+        "multi_docs 200 tokens_each {} total_tags {} time_ms {:.3}",
         cue.len(),
         n,
         multi.as_secs_f64() * 1000.0
-    );
-
-    let start = Instant::now();
-    let mut per_word = 0usize;
-    for _ in 0..200 {
-        for w in words.iter().take(40) {
-            per_word +=
-                tagger.tag(&[TagInput { text: w, norm: w, whitespace: true }], &mut scratch).len();
-        }
-    }
-    let alone_cue = start.elapsed();
-    eprintln!(
-        "cue_shape_alone 200 tokens_each 40 total_tags {} time_ms {:.3}",
-        per_word,
-        alone_cue.as_secs_f64() * 1000.0
     );
 
     let mut hash: u64 = 0;
