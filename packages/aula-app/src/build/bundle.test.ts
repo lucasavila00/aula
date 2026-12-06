@@ -5,6 +5,7 @@ import {
   type Bundle,
   bundle,
   bundleWorkspace,
+  hasDefaultExport,
   linkBundle,
   projectModules,
   PROVIDED_IMPORTS,
@@ -18,6 +19,9 @@ const tree = (files: Record<string, string>, folders: Record<string, string[]> =
   read: (path) => Promise.resolve(files[path] ?? null),
   list: (folder) => Promise.resolve(folders[folder] ?? []),
 });
+
+/** Minimal project module body for discovery tests (default export, not a real defineProject). */
+const PROJECT = "export default {};\n";
 
 const files = {
   "videos/index.ts": [
@@ -139,10 +143,10 @@ describe("resolvePackage", () => {
   });
 });
 
-/** A workspace of project folders: `index.ts` in each folder of `projects`, and the subfolders
- * of each folder, from the paths. */
+/** A workspace of project folders: `index.ts` with a default export in each folder of `projects`,
+ * and the subfolders of each folder, from the paths. */
 const workspace = (projects: string[], others: string[] = []): Tree => {
-  const indexes = Object.fromEntries(projects.map((folder) => [`${folder}/index.ts`, ""]));
+  const indexes = Object.fromEntries(projects.map((folder) => [`${folder}/index.ts`, PROJECT]));
   const folders: Record<string, string[]> = {};
   for (const path of [...projects, ...others]) {
     const parts = path.split("/");
@@ -194,8 +198,40 @@ describe("projectModules", () => {
     expect(await modules(t)).toEqual(["s/one"]);
   });
 
+  test("an index.ts with only named exports is not a project (kit next to a playlist)", async () => {
+    const t = tree(
+      {
+        "packages/my-kit/index.ts": `export { theme }; export const theme = {};\n`,
+        "packages/my-kit/package.json": JSON.stringify({ name: "my-kit", exports: { ".": "./index.ts" } }),
+        "videos/projects/demo/index.ts": PROJECT,
+        "01-demo/index.ts": PROJECT,
+        "named-only/index.ts": `export const theme = {};\n`,
+      },
+      {
+        "": ["packages", "videos", "01-demo", "named-only"],
+        packages: ["my-kit"],
+        videos: ["projects"],
+        "videos/projects": ["demo"],
+      },
+    );
+    // Kits and other named-export modules are skipped; three-level paths are out of reach;
+    // only 01-demo has a default export within the walk.
+    expect(await modules(t)).toEqual(["01-demo"]);
+    expect(await projectModules(t, "repo")).toEqual({
+      _tag: "Right",
+      right: [{ module: "01-demo/index.ts", name: "demo" }],
+    });
+  });
+
+  test("hasDefaultExport matches export default and export { x as default }", () => {
+    expect(hasDefaultExport("export default defineProject({});")).toBe(true);
+    expect(hasDefaultExport("export { project as default };")).toBe(true);
+    expect(hasDefaultExport("export { theme }; export * as kit from './kit.ts';")).toBe(false);
+    expect(hasDefaultExport("")).toBe(false);
+  });
+
   test("a root index.ts is the one project, named by the root without its prefix", async () => {
-    const t = tree({ "index.ts": "", "a/index.ts": "" }, { "": ["a"] });
+    const t = tree({ "index.ts": PROJECT, "a/index.ts": PROJECT }, { "": ["a"] });
     expect(await projectModules(t, "01-from-request-to-video")).toEqual({
       _tag: "Right",
       right: [{ module: "index.ts", name: "from-request-to-video" }],
@@ -236,6 +272,20 @@ describe("projectModules", () => {
 });
 
 describe("bundleWorkspace & linkBundle", () => {
+  test("an opened root index.ts with no default export is a clear not-a-project diagnostic", async () => {
+    const t = tree({ "index.ts": `export const theme = {};\n` });
+    const out = await bundleWorkspace(esbuild, t, "my-kit");
+    expect(out._tag).toBe("Left");
+    if (out._tag !== "Left") return;
+    expect(out.left).toEqual([
+      expect.objectContaining({
+        code: "not-a-project",
+        message: "index.ts is not an aula project (expected `export default defineProject(...)`)",
+        location: expect.objectContaining({ file: "index.ts" }),
+      }),
+    ]);
+  });
+
   test("produces a canonical WorkspaceBundle with placeholder externals and links to concrete URLs without touching user strings", async () => {
     const t = tree(
       {

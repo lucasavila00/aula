@@ -2,7 +2,7 @@
 
 This page is the technical reference. For how the person watches the video, refer to [Watch the video](../humans/watch.md).
 
-The web app builds and plays the video of a project in the browser: the projects of a folder (the folder itself if it has `index.ts`, else each subfolder with `index.ts` and each [section](#the-order-of-the-videos)). It has two builds of the same app:
+The web app builds and plays the video of a project in the browser: the projects of a folder (the folder itself if it has `index.ts`, else each subfolder whose `index.ts` default-exports `defineProject`, and each [section](#the-order-of-the-videos)). It has two builds of the same app:
 
 - **`aula web [<folder>]`** serves it for a folder on your computer (the default is the current folder). The server bundles the projects in Node and serves media files, file-change events, and the narrator model file. The page narrates in the browser.
 - **A site** (`aula site`, [a website of a playlist folder](#a-site-of-a-playlist-folder)) runs fully in the browser, on any static host. It serves the files that `aula site` wrote, without loading `esbuild-wasm` on cold load. MathJax is loaded with a memoized dynamic `import()` (`loadTex`) before chapter script/walk runs, so a cold visit does not download it. The public website (https://lucasavila00.github.io/aula/) is the site of the real videos of this repository.
@@ -22,7 +22,7 @@ The command prints an address to open in a browser. When the host is `0.0.0.0` o
 
 ## The page
 
-The page lists the projects of the folder: the folder itself when it has `index.ts` (a project folder, or a project zip), and then no other project. Else it lists each subfolder that has `index.ts`, and the projects of each section, in the [order of the folder names](#the-order-of-the-videos). A package that a project imports, such as its kit, is in the `node_modules` folder of the folder or of the project. Packages above the folder are out of reach: the page reads only the files of the folder. An open move (a `show` with no move function) holds the picture.
+The page lists the projects of the folder: the folder itself when it has `index.ts` (a project folder, or a project zip), and then no other project. Else it lists each subfolder whose `index.ts` has a default export (`export default defineProject(...)`), and the projects of each section, in the [order of the folder names](#the-order-of-the-videos). A kit with only named exports is not a project. A package that a project imports, such as its kit, is in the `node_modules` folder of the folder or of the project. Packages above the folder are out of reach: the page reads only the files of the folder. An open move (a `show` with no move function) holds the picture.
 
 The sidebar has two parts, in the same layout in both builds:
 
@@ -72,7 +72,8 @@ course/
 - **Prefix.** A folder name can start with an order prefix: digits and a hyphen (`01-`, `20-`). It is optional.
 - **Order.** In each folder, the videos and the sections are sorted by the number of the prefix, then by the name without the prefix. A folder with no prefix comes after all the folders with a prefix, in name order. Gaps are fine (`10-`, `20-`, `30-`): to put a video between two others, use a free number, or rename the folders with `git mv`.
 - **Name.** The name of a project is the name of its folder without the prefix: `01-from-request-to-video/` is `from-request-to-video`. So a change of order does not change the name: not in `aula check`, not in the zip name, not in the URL of the zip. Two projects of one folder with the same name are an error that names the two folders.
-- **Sections.** A section is a subfolder with no `index.ts` that has one subfolder or more with `index.ts`. Its heading is its folder name without the prefix, with a space for each hyphen and a capital first letter (`02-basics` gives "Basics"). The search goes one level deep only, and it skips `node_modules` and the folders whose name starts with `.`.
+- **Project modules.** A project is a folder whose `index.ts` has a **default export** — the contract of `export default defineProject(...)`. An `index.ts` with only named exports (a kit: `export { theme }`, `export * as kit`) is not a project and is not listed. Point `aula web` and `aula site` at a project folder or at the playlist of project folders. When you open a single folder whose root `index.ts` has no default export, the diagnostic names that file and says it is not an aula project.
+- **Sections.** A section is a subfolder with no project `index.ts` that has one subfolder or more with a project `index.ts`. Its heading is its folder name without the prefix, with a space for each hyphen and a capital first letter (`02-basics` gives "Basics"). The search goes one level deep only, and it skips `node_modules` and the folders whose name starts with `.`.
 - **Numbers.** The number of a video is its place in the whole list. It continues across the sections, and it is not the prefix. Do not write a number in the title: the page adds it.
 
 `@beff/aula-bundle` (`projectModules`) finds the projects in this order. `aula web`, `aula site`, an opened folder or zip, and a site's page use it. A folder rename shows without a restart, as other edits do.
