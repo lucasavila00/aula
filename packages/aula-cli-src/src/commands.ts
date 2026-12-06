@@ -70,9 +70,7 @@ import { host, loadProject } from "./project.ts";
 
 /** The CLI entry that a playlist check starts for one project (source in a checkout, compiled
  * file in the npm package). */
-const CHECK_CLI = fileURLToPath(
-  new URL(import.meta.url.endsWith(".ts") ? "cli.ts" : "cli.js", import.meta.url),
-);
+const CHECK_CLI = fileURLToPath(new URL(import.meta.url.endsWith(".ts") ? "cli.ts" : "cli.js", import.meta.url));
 
 /** Splits captured command output into lines (no trailing empty line from a final newline). */
 function outputLines(text: string): string[] {
@@ -326,10 +324,7 @@ async function checkInChild(
     const detail = outputLines(ran.stderr);
     return {
       ok: false,
-      lines:
-        detail.length > 0
-          ? detail
-          : [`error: check of ${entry.label} failed (${processStatus(ran)})`],
+      lines: detail.length > 0 ? detail : [`error: check of ${entry.label} failed (${processStatus(ran)})`],
       skipped: false,
     };
   }
