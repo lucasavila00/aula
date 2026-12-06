@@ -75,11 +75,6 @@ function projectFolderLabel(root: string, project: LocalProject): string {
   return project.folder === "" ? path.basename(root) : project.folder;
 }
 
-/** Absolute folder of one loaded project under `root`. */
-export function projectFolderPath(root: string, project: LocalProject): string {
-  return project.folder === "" ? root : path.join(root, project.folder);
-}
-
 /** The projects of `root` after draft filtering: one shared path for check / web / site. Prints a
  * skip line for each draft left out. Throws `NO_PROJECT_MESSAGE` when the root has no project at
  * all. An empty `projects` with skip lines means every project was a draft. */
