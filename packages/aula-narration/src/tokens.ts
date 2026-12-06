@@ -188,6 +188,14 @@ const STRESS = "ˈˌ";
  * NG drops the stress of short words, so stress marks are left out of the alignment. */
 export const isSound = (phoneme: string): boolean => /\p{L}/u.test(phoneme) && !STRESS.includes(phoneme);
 
+/** Words whose reading often changes next to other words: short words and words with digits.
+ * Longer content words keep the same sounds in context, so a joined read can replace an alone
+ * read when no such word is present. */
+function readingMayDependOnContext(word: string): boolean {
+  const core = word.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, "");
+  return core.length <= 3 || /\d/.test(core);
+}
+
 /** The sounds of each of `words`, always phonemized alone. */
 export async function aloneSoundsPerWord(phonemize: Phonemize, words: readonly string[]): Promise<string[][]> {
   const read: string[][] = [];
@@ -195,19 +203,23 @@ export async function aloneSoundsPerWord(phonemize: Phonemize, words: readonly s
   return read;
 }
 
-/** The sounds of each of `words` for alignment. When the joined text yields one phoneme piece per
- * word, one phonemize call is enough: those pieces align to the same word times as the alone
- * readings (`alignWords`). Otherwise each word is phonemized alone. The process cache in
- * `britishPhonemizer` still removes repeats of the same string. */
+/** The sounds of each of `words` for alignment. When no word's reading depends on its
+ * neighbours and the joined cue yields one phoneme piece per word, one phonemize of the cue
+ * is enough (callers that already phonemized the cue hit the process cache). Otherwise each
+ * word is phonemized alone. The process cache in `britishPhonemizer` removes repeats. */
 export async function aloneSounds(phonemize: Phonemize, words: readonly string[]): Promise<string[][]> {
   if (!words.length) return [];
   if (words.length === 1) {
     const word = words[0] ?? "";
     return [Array.from(await phonemize(word)).filter(isSound)];
   }
-  const joined = await phonemize(words.join(" "));
-  const pieces = joined.split(/\s+/).filter(Boolean);
-  if (pieces.length === words.length) return pieces.map((piece) => Array.from(piece).filter(isSound));
+  if (!words.some(readingMayDependOnContext)) {
+    const joined = await phonemize(words.join(" "));
+    const pieces = joined.split(/\s+/).filter(Boolean);
+    if (pieces.length === words.length) {
+      return pieces.map((piece) => Array.from(piece).filter(isSound));
+    }
+  }
   return aloneSoundsPerWord(phonemize, words);
 }
 

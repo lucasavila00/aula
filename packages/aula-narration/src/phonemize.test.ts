@@ -301,21 +301,17 @@ test("joined phonemes give the same word times as phonemes of each word alone", 
     "It waits 50 ms, then 2 s.",
     "Kokoro's voice",
     "One word",
+    "Database replication chooses primary replicas carefully.",
   ];
   for (const text of cases) {
     const words = wordsOf(text);
     const phonemes = await phonemize(text);
     const timings = Array.from(phonemes).map((phoneme, i) => ({ phoneme, start: i / 10, end: (i + 1) / 10 }));
     const spoken = timings.filter((timing) => isSound(timing.phoneme));
+    const perWord = await aloneSoundsPerWord(phonemize, words);
     const batched = await timesOfWords(phonemize, words, timings);
-    const perWord = alignWords(words, spoken, await aloneSoundsPerWord(phonemize, words));
-    expect({ text, batched }).toEqual({ text, batched: perWord });
-    // When the joined read has one piece per word, aloneSounds uses that one call.
-    const joinedPieces = phonemes.split(/\s+/).filter(Boolean);
-    if (joinedPieces.length === words.length) {
-      expect(await aloneSounds(phonemize, words)).toEqual(
-        joinedPieces.map((piece) => Array.from(piece).filter(isSound)),
-      );
-    }
+    expect({ text, batched }).toEqual({ text, batched: alignWords(words, spoken, perWord) });
+    // aloneSounds matches the alone read (joined path only when every piece equals alone).
+    expect(await aloneSounds(phonemize, words)).toEqual(perWord);
   }
 });
