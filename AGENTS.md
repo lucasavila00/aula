@@ -12,7 +12,6 @@
 - Tests use plain fake capabilities. Mocks are forbidden in TypeScript (`.oxlintrc.json`).
 - Beff validates data that aula did not write (JSON files, OPFS, HTTP from other servers). Data that aula writes in the same run is read as its type.
 - Keep inference imports lazy (`packages/aula-narration/src/node.ts`).
-- Get process locks only through `packages/aula-cli-src/src/locks.ts`.
 - Hard-wire good defaults. Do not add settings, flags or version fields unless something must vary.
 
 ## Videos and examples
@@ -27,7 +26,7 @@
 ## Work
 
 - Check a change to one chapter with `aula check <folder> <chapter>` and `aula preview` stills. Build a whole video only when someone will watch it, or when an engine change affects every chapter.
-- Do not write wait or poll loops. Run a command in the foreground, or in the background and wait for its completion notice. The heavy lock makes heavy jobs wait.
+- Do not write wait or poll loops. Run a command in the foreground, or in the background and wait for its completion notice.
 - Push and let CI run the test suites. Run tests locally to debug a failure.
 - Use few GitHub API calls. The account has 5,000 REST calls an hour, and every agent shares them. `gh run watch` and `gh pr checks --watch` poll every 3 seconds by default: always pass `--interval 60`, run one watch for each CI run, in the background, and wait for its completion notice. Do not run `gh pr checks`, `gh pr view` or `gh run list` again and again to see if something changed.
 - Push over SSH, with git: `git push git@github.com:lucasavila00/aula.git HEAD:<branch>`. SSH can push every file, `.github/workflows/` too, and it uses no API call.

@@ -1,9 +1,8 @@
 // aula-voice on aula-tts (the CLI's narrator) is reproducible: one sentence, narrated two times by
 // two fresh narrators, gives the same samples and the same word times. The model has no noise
 // input.
-// Outside CI it skips when the weight file is missing; in CI it downloads on first use, and the
-// workflow caches it. It runs the model: `pnpm test` runs it with the narration
-// tests, under the heavy lock.
+// Outside CI it skips when the weight file is missing. In CI it downloads on first use, and the
+// workflow caches it. It runs the model. `pnpm test` runs it with the narration tests.
 
 import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";

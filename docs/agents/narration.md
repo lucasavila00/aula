@@ -171,7 +171,3 @@ The clock of a cue is the clock of its speech: for the same words, `time` and `s
 
 - `packages/dev-scripts/clock-is-speech.test.ts` runs `time` and `speak` on each cue of each project of `examples/`, and compares the samples and the word starts. For each chapter, the narration on the clocks (`timeChapter`) must be the narration of the joined speeches (`joinChapter`). `pnpm test` runs it with the narration tests, and CI runs it.
 - The build of the web app compares each speech with the clock of its cue. A difference is an error that stops the app, with the text of the cue. Text uses a font that aula includes (Nunito Sans), so the frames do not depend on the fonts of the machine.
-
-## Locks
-
-The narration is a heavy job. It waits for the host-wide heavy lock (`~/.cache/aula/heavy.lock`), so one narration or render runs on the machine at a time. Refer to [CLI](./cli.md#locks).

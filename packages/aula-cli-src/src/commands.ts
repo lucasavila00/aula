@@ -49,7 +49,6 @@ import { folderOf, nameOf } from "@beff/aula-project/node";
 import type {
   EnvCapability,
   FsCapability,
-  LocksCapability,
   LogCapability,
   NarratorCapability,
   RenderCapability,
@@ -64,17 +63,7 @@ import { projectFiles } from "./project-zip.ts";
 import { host } from "./project.ts";
 
 /** The capabilities of the commands that draw frames. */
-type Draw = EnvCapability | FsCapability | LocksCapability | LogCapability | NarratorCapability | RenderCapability;
-
-/** Runs `f` holding the host's heavy lock. */
-async function withHeavy<T>(capabilities: Capabilities<LocksCapability>, f: () => Promise<T>): Promise<T> {
-  const release = await capabilities.locks.heavy();
-  try {
-    return await f();
-  } finally {
-    await release();
-  }
-}
+type Draw = EnvCapability | FsCapability | LogCapability | NarratorCapability | RenderCapability;
 
 /** Runs `f` with a new temporary folder for the work files of one command, then removes it. */
 async function withWork<T>(
@@ -115,8 +104,7 @@ interface Drawn {
 }
 
 /** Draws chapter `index` against its `narration`, and writes its Lottie file to `lottie`. An
- * open move runs as a hold. The callers report the problems that stopped it, and go on. The
- * caller holds the heavy lock around draws. */
+ * open move runs as a hold. The callers report the problems that stopped it, and go on. */
 async function drawChapter(
   capabilities: Capabilities<FsCapability>,
   root: string,
@@ -197,7 +185,7 @@ function printCounts(capabilities: Capabilities<LogCapability>, project: Project
 /** The timing warnings of chapters `only` (all when null) on the narrator's clock, with no
  * frames (`lint: true`). Same path as `preview`'s clock phase: `time` then `renderChapter`. */
 async function timeChapters(
-  capabilities: Capabilities<FsCapability | LocksCapability | NarratorCapability>,
+  capabilities: Capabilities<FsCapability | NarratorCapability>,
   root: string,
   project: ProjectDefinition,
   texts: Checked["texts"],
@@ -206,20 +194,18 @@ async function timeChapters(
   const names = chapterNames(project);
   const indexes = (only ?? names.map((_, i) => i)).filter((i) => i > 0);
   if (indexes.length === 0) return [];
-  return withHeavy(capabilities, async () => {
-    const n = await clock(capabilities.narrator, narrationScript(project, texts), only, names);
-    const h = host(capabilities, root);
-    const warnings: Diagnostic[] = [];
-    for (const index of indexes) {
-      const drawn = renderChapter(project, index, {
-        host: h,
-        narration: narrationAt(n, index),
-        lint: true,
-      });
-      warnings.push(...drawn.diagnostics.filter((d) => !isError(d)));
-    }
-    return warnings;
-  });
+  const n = await clock(capabilities.narrator, narrationScript(project, texts), only, names);
+  const h = host(capabilities, root);
+  const warnings: Diagnostic[] = [];
+  for (const index of indexes) {
+    const drawn = renderChapter(project, index, {
+      host: h,
+      narration: narrationAt(n, index),
+      lint: true,
+    });
+    warnings.push(...drawn.diagnostics.filter((d) => !isError(d)));
+  }
+  return warnings;
 }
 
 /** `aula check`: every check, with no frames, on `project` (on its chapters `only`, when given).
@@ -230,7 +216,7 @@ async function timeChapters(
  * change the result. With `json`, it prints one JSON object in place of the text: the counts, the
  * findings and the notes. */
 export async function check(
-  capabilities: Capabilities<FsCapability | LogCapability | LocksCapability | NarratorCapability>,
+  capabilities: Capabilities<FsCapability | LogCapability | NarratorCapability>,
   root: string,
   project: ProjectDefinition,
   only: readonly string[],
@@ -307,30 +293,28 @@ export async function preview(
   return withWork(capabilities, async (work) => {
     const stopped: Diagnostic[] = [];
     const waits: Diagnostic[] = [];
-    await withHeavy(capabilities, async () => {
-      const n = await clock(capabilities.narrator, narrationScript(project, all), only, chapterNames(project));
-      for (const job of jobs) await capabilities.fs.rm(job.out, { recursive: true, force: true });
-      await parallel(jobs, capabilities.env.parallelism, async (job) => {
-        const lottie = path.join(work, `${job.base}.json`);
-        const drawn = await drawChapter(capabilities, root, project, job.index, narrationAt(n, job.index), lottie);
-        if (!drawn.ok) {
-          stopped.push(...drawn.findings);
-          return;
-        }
-        waits.push(...drawn.findings.filter((d) => !isError(d)));
-        const { out } = job;
-        // The narration with its waits: the frames of the moves and paragraphs.
-        const { window, stills } = pictureStills(drawn.narration, job, drawn.frames, drawn.embeds);
-        const groups = inFolder(folderOf(project), pictureGroups(window, stills));
-        const sheets = await capabilities.render.pictures({ lottie, out, groups });
-        await capabilities.fs.mkdir(out, { recursive: true });
-        const moves =
-          job.text === null
-            ? "title card\n"
-            : movesMarkdown(timedChapter(job.index, job.name, job.text, drawn.narration));
-        await capabilities.fs.writeFile(path.join(out, "moves.md"), moves);
-        job.written.push(path.join(out, "moves.md"), ...sheets);
-      });
+    const n = await clock(capabilities.narrator, narrationScript(project, all), only, chapterNames(project));
+    for (const job of jobs) await capabilities.fs.rm(job.out, { recursive: true, force: true });
+    await parallel(jobs, capabilities.env.parallelism, async (job) => {
+      const lottie = path.join(work, `${job.base}.json`);
+      const drawn = await drawChapter(capabilities, root, project, job.index, narrationAt(n, job.index), lottie);
+      if (!drawn.ok) {
+        stopped.push(...drawn.findings);
+        return;
+      }
+      waits.push(...drawn.findings.filter((d) => !isError(d)));
+      const { out } = job;
+      // The narration with its waits: the frames of the moves and paragraphs.
+      const { window, stills } = pictureStills(drawn.narration, job, drawn.frames, drawn.embeds);
+      const groups = inFolder(folderOf(project), pictureGroups(window, stills));
+      const sheets = await capabilities.render.pictures({ lottie, out, groups });
+      await capabilities.fs.mkdir(out, { recursive: true });
+      const moves =
+        job.text === null
+          ? "title card\n"
+          : movesMarkdown(timedChapter(job.index, job.name, job.text, drawn.narration));
+      await capabilities.fs.writeFile(path.join(out, "moves.md"), moves);
+      job.written.push(path.join(out, "moves.md"), ...sheets);
     });
     if (stopped.length) {
       await printDiagnostics(capabilities, root, stopped);
@@ -365,27 +349,25 @@ export async function exportVideo(
   return withWork(capabilities, async (work) => {
     const audio = path.join(work, "narration.wav");
     const cues = narrationScript(project, checked.texts);
-    const narrated = await withHeavy(capabilities, () => narrate(capabilities, cues));
+    const narrated = await narrate(capabilities, cues);
     const lotties = names.map((name) => path.join(work, `${name}.json`));
     const drawn: Drawn[] = [];
     const problems: Diagnostic[] = [];
     let done = 0;
-    await withHeavy(capabilities, () =>
-      parallel(
-        names.map((_, index) => index),
-        capabilities.env.parallelism,
-        async (index) => {
-          const narration = narrated[index]?.narration;
-          if (narration === undefined) throw new Error(`no narration of chapter ${String(index)}`);
-          const chapter = await drawChapter(capabilities, root, project, index, narration, lotties[index] ?? "");
-          drawn[index] = chapter;
-          if (!chapter.ok) problems.push(...chapter.findings);
-          done += 1;
-          capabilities.log.out(
-            `[${String(done)}/${String(names.length)}] ${names[index] ?? ""}: ${chapter.ok ? "drawn" : "FAILED"}`,
-          );
-        },
-      ),
+    await parallel(
+      names.map((_, index) => index),
+      capabilities.env.parallelism,
+      async (index) => {
+        const narration = narrated[index]?.narration;
+        if (narration === undefined) throw new Error(`no narration of chapter ${String(index)}`);
+        const chapter = await drawChapter(capabilities, root, project, index, narration, lotties[index] ?? "");
+        drawn[index] = chapter;
+        if (!chapter.ok) problems.push(...chapter.findings);
+        done += 1;
+        capabilities.log.out(
+          `[${String(done)}/${String(names.length)}] ${names[index] ?? ""}: ${chapter.ok ? "drawn" : "FAILED"}`,
+        );
+      },
     );
     if (problems.length) {
       await printDiagnostics(capabilities, root, problems);
@@ -403,15 +385,13 @@ export async function exportVideo(
       VIDEO.fps,
     );
     const clips = names.map((name) => path.join(work, `${name}.mp4`));
-    await withHeavy(capabilities, () =>
-      parallel(
-        names.map((_, index) => index),
-        capabilities.env.parallelism,
-        async (index) => {
-          const clip = plan.clips[index] ?? { from: 0, frames: 0 };
-          await capabilities.render.clip({ lottie: lotties[index] ?? "", out: clips[index] ?? "", ...clip });
-        },
-      ),
+    await parallel(
+      names.map((_, index) => index),
+      capabilities.env.parallelism,
+      async (index) => {
+        const clip = plan.clips[index] ?? { from: 0, frames: 0 };
+        await capabilities.render.clip({ lottie: lotties[index] ?? "", out: clips[index] ?? "", ...clip });
+      },
     );
     await capabilities.fs.mkdir(path.dirname(file), { recursive: true });
     const placed = await placedClips(

@@ -8,8 +8,7 @@
 // same-times.test.ts) on each cue of each project of examples/. For each chapter, the narration on
 // the clocks (`timeChapter`) must be the narration of the joined speeches (`joinChapter`).
 // The weight file downloads on first use, and the workflow caches it. Outside CI it skips when it
-// is missing. It runs the model: `pnpm test` runs it with the narration tests, under the heavy
-// lock.
+// is missing. It runs the model. `pnpm test` runs it with the narration tests.
 
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";

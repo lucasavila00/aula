@@ -124,7 +124,6 @@
           "packages/aula-bundle/src/index.ts",
           "packages/aula-app/src/webaudio.ts",
           "packages/aula-cli-src/src/cli.ts",
-          "packages/aula-cli-src/src/locks.ts",
           "packages/aula-cli-src/src/render-child.ts",
           "packages/aula-cli-src/src/web/server.ts",
           "packages/aula-core/src/user-code.ts"

@@ -7,11 +7,10 @@
 //   outside the timing;
 // - `aula preview` of one chapter and of one line (`<chapter>:<line>`): the steps of the command
 //   and a CPU profile of the CLI (the Lottie build) and of each render child (the PNG files);
-// - the narration of one chapter with aula-voice on WebAssembly, under the host's heavy lock.
+// - the narration of one chapter with aula-voice on WebAssembly.
 // It writes a Markdown table to $GITHUB_STEP_SUMMARY (stdout when it is not set), the numbers to
 // `.cache/bench/bench.json` and the profiles to `.cache/bench/profiles/`. The workflow
-// `.github/workflows/bench.yml` runs it by hand. The aula commands take the heavy lock
-// themselves; this script takes it for its own narration.
+// `.github/workflows/bench.yml` runs it by hand.
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
@@ -25,7 +24,6 @@ import { loadTex, slugOf } from "../aula-core/src/run.ts";
 import { type Diagnostic, type Narration, renderDiagnostic } from "../aula-core/src/text.ts";
 import { frames as bundleFrames } from "../aula-app/src/build/frames.ts";
 import { loadProjects, workspaceHost } from "../aula-project/src/workspace.ts";
-import { createLocks } from "../aula-cli-src/src/locks.ts";
 import { createAulaVoice } from "../aula-cli-src/src/aula-voice.ts";
 import { joinChapter, type ScriptCue } from "../aula-narration/src/index.ts";
 
@@ -45,20 +43,9 @@ const effects = {
   log,
   spawn,
 };
-const locks = createLocks(effects, path.join(os.homedir(), ".cache/aula/heavy.lock"));
 /** The narrator of the CLI: aula-voice on WebAssembly. */
 const NARRATOR = "aula-voice, WebAssembly";
 const narrator = createAulaVoice(effects, fetch, models);
-
-/** Runs `f` holding the host's heavy lock. */
-async function heavy<T>(f: () => Promise<T>): Promise<T> {
-  const release = await locks.heavy();
-  try {
-    return await f();
-  } finally {
-    await release();
-  }
-}
 
 /** The names of the folders in `folder`, an absolute path. */
 async function folders(folder: string): Promise<string[]> {
@@ -208,14 +195,12 @@ async function lottieBuild(
   const read = since(start);
   log.out("\n== Narration of every chapter, as the app narrates it (not timed)");
   const metas: Narration[] = [];
-  await heavy(async () => {
-    for (let index = 0; index < project.chapters; index++) {
-      const cues = script.right.script[index] ?? [];
-      const speeches = [];
-      for (const cue of cues) speeches.push(await narrator.speak(cue.words));
-      metas.push(joinChapter(cues, speeches).narration);
-    }
-  });
+  for (let index = 0; index < project.chapters; index++) {
+    const cues = script.right.script[index] ?? [];
+    const speeches = [];
+    for (const cue of cues) speeches.push(await narrator.speak(cue.words));
+    metas.push(joinChapter(cues, speeches).narration);
+  }
   const session = new Session();
   session.connect();
   await session.post("Profiler.enable");
@@ -252,18 +237,17 @@ function firstChapter(script: readonly ScriptCue[][]): { name: string; line: num
   return { name: `01-${slugOf(chapter[0]?.text ?? "")}`, line: Number(place.split(":").at(-1)), cues: chapter };
 }
 
-/** Narrates `cues` with the narrator, holding the heavy lock: the seconds of the narration and of
- * its audio. The model loads first, outside the timing. */
+/** Narrates `cues` with the narrator.
+ * Returns the seconds of the narration and of its audio.
+ * The model loads first, outside the timing. */
 async function narrate(cues: ScriptCue[]): Promise<{ seconds: number; audioSeconds: number }> {
   log.out(`\n== Narration of "${cues[0]?.text ?? ""}" (${NARRATOR})`);
-  return heavy(async () => {
-    await narrator.speak(["Warm", "up."]);
-    const start = performance.now();
-    const speeches = [];
-    for (const cue of cues) speeches.push(await narrator.speak(cue.words));
-    const narrated = joinChapter(cues, speeches);
-    return { seconds: since(start), audioSeconds: narrated.samples.length / narrated.narration.sampleRate };
-  });
+  await narrator.speak(["Warm", "up."]);
+  const start = performance.now();
+  const speeches = [];
+  for (const cue of cues) speeches.push(await narrator.speak(cue.words));
+  const narrated = joinChapter(cues, speeches);
+  return { seconds: since(start), audioSeconds: narrated.samples.length / narrated.narration.sampleRate };
 }
 
 const project = process.argv[2] || (await largestProject());

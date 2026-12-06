@@ -14,17 +14,14 @@ import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
 import type {
-  ClockCapability,
   EnvCapability,
   FsCapability,
-  LocksCapability,
   LogCapability,
   NarratorCapability,
   RenderCapability,
 } from "./capabilities.ts";
 import { check, preview, timeline } from "./commands.ts";
 import unloaded from "./fixtures/unloaded/index.ts";
-import { createLocks } from "./locks.ts";
 import { host, loadProject } from "./project.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
@@ -32,33 +29,21 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 /** `aula check` on the fixture project, whose chapter 2 does not load: its result and output. */
 async function checkUnloaded(only: readonly string[]): Promise<{ ok: boolean; out: string[] }> {
   const out: string[] = [];
-  const work = await fs.mkdtemp(path.join(os.tmpdir(), "aula-unloaded-check-"));
-  try {
-    const base = Capabilities.create<ClockCapability | FsCapability | LogCapability>({
-      clock: { now: () => 0, timeout: () => new AbortController().signal },
-      fs: { ...fs, existsSync, statSync, readFileSync },
-      log: {
-        out: (line) => void out.push(line),
-        write: (text) => void out.push(text),
-        err: (line) => void out.push(line),
-      },
-    });
-    const capabilities = Capabilities.extend(
-      base,
-      Capabilities.create<LocksCapability | NarratorCapability>({
-        locks: createLocks(base, path.join(work, "heavy.lock")),
-        // A clock of 17 characters a second, with no word times.
-        narrator: {
-          speak: () => Promise.reject(new Error("check does not speak")),
-          time: (words) => Promise.resolve({ samples: words.join(" ").length * 6, sampleRate: 100, words: null }),
-        },
-      }),
-    );
-    const ok = await check(capabilities, ROOT, unloaded, only);
-    return { ok, out };
-  } finally {
-    await fs.rm(work, { recursive: true, force: true });
-  }
+  const capabilities = Capabilities.create<FsCapability | LogCapability | NarratorCapability>({
+    fs: { ...fs, existsSync, statSync, readFileSync },
+    log: {
+      out: (line) => void out.push(line),
+      write: (text) => void out.push(text),
+      err: (line) => void out.push(line),
+    },
+    // A clock of 17 characters a second, with no word times.
+    narrator: {
+      speak: () => Promise.reject(new Error("check does not speak")),
+      time: (words) => Promise.resolve({ samples: words.join(" ").length * 6, sampleRate: 100, words: null }),
+    },
+  });
+  const ok = await check(capabilities, ROOT, unloaded, only);
+  return { ok, out };
 }
 
 test("check of a chapter by name: it prints the findings of that chapter, and only the counts of the chapter that does not load", async () => {
@@ -108,29 +93,23 @@ test("preview and timeline of a named chapter succeed when another chapter does 
   try {
     const out: string[] = [];
     const timed: string[] = [];
-    const base = Capabilities.create<ClockCapability | FsCapability | LogCapability>({
-      clock: { now: () => 0, timeout: () => new AbortController().signal },
+    const capabilities = Capabilities.create<
+      EnvCapability | FsCapability | LogCapability | NarratorCapability | RenderCapability
+    >({
+      env: { variables: {}, temp: work, parallelism: 2 },
       fs: { ...fs, existsSync, statSync, readFileSync },
       log: {
         out: (line) => void out.push(line),
         write: (text) => void out.push(text),
         err: (line) => void out.push(line),
       },
+      narrator: realPipelineNarrator(timed),
+      render: {
+        pictures: ({ out: folder, groups }) =>
+          Promise.resolve(groups.map((g) => path.join(folder, g.folder, "sheet-00.png"))),
+        clip: () => Promise.resolve(),
+      },
     });
-    const locks = createLocks(base, path.join(work, "heavy.lock"));
-    const capabilities = Capabilities.extend(
-      base,
-      Capabilities.create<EnvCapability | LocksCapability | NarratorCapability | RenderCapability>({
-        env: { variables: {}, temp: work, parallelism: 2 },
-        locks,
-        narrator: realPipelineNarrator(timed),
-        render: {
-          pictures: ({ out: folder, groups }) =>
-            Promise.resolve(groups.map((g) => path.join(folder, g.folder, "sheet-00.png"))),
-          clip: () => Promise.resolve(),
-        },
-      }),
-    );
 
     const outDir = path.join(work, "out");
     expect(await preview(capabilities, ROOT, unloaded, outDir, ["01-good"])).toBe(true);
@@ -178,38 +157,28 @@ test("parallel previews of separate chapters on one project succeed while a thir
       },
     });
     const project = defineProject({ title: "Parallel", theme, chapters: [alpha, beta, broken] });
-    const lockFile = path.join(work, "heavy.lock");
     const outDir = path.join(work, "out");
-    let now = 0;
 
     const runPreview = async (chapter: string) => {
       const out: string[] = [];
       const timed: string[] = [];
-      const base = Capabilities.create<ClockCapability | FsCapability | LogCapability>({
-        clock: {
-          now: () => (now += 10),
-          timeout: () => new AbortController().signal,
-        },
+      const capabilities = Capabilities.create<
+        EnvCapability | FsCapability | LogCapability | NarratorCapability | RenderCapability
+      >({
+        env: { variables: {}, temp: work, parallelism: 2 },
         fs: { ...fs, existsSync, statSync, readFileSync },
         log: {
           out: (line) => void out.push(line),
           write: (text) => void out.push(text),
           err: (line) => void out.push(line),
         },
+        narrator: realPipelineNarrator(timed),
+        render: {
+          pictures: ({ out: folder, groups }) =>
+            Promise.resolve(groups.map((g) => path.join(folder, g.folder, "sheet-00.png"))),
+          clip: () => Promise.resolve(),
+        },
       });
-      const capabilities = Capabilities.extend(
-        base,
-        Capabilities.create<EnvCapability | LocksCapability | NarratorCapability | RenderCapability>({
-          env: { variables: {}, temp: work, parallelism: 2 },
-          locks: createLocks(base, lockFile),
-          narrator: realPipelineNarrator(timed),
-          render: {
-            pictures: ({ out: folder, groups }) =>
-              Promise.resolve(groups.map((g) => path.join(folder, g.folder, "sheet-00.png"))),
-            clip: () => Promise.resolve(),
-          },
-        }),
-      );
       const ok = await preview(capabilities, ROOT, project, outDir, [chapter]);
       return { ok, out, timed };
     };

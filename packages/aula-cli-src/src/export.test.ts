@@ -15,7 +15,6 @@ import type {
   EnvCapability,
   FsCapability,
   NarratorCapability,
-  LocksCapability,
   LogCapability,
   RenderCapability,
   SpawnCapability,
@@ -90,9 +89,8 @@ test.skipIf(!media && process.env["CI"] === undefined)(
     });
     const capabilities = Capabilities.extend(
       base,
-      Capabilities.create<NarratorCapability | LocksCapability | RenderCapability>({
+      Capabilities.create<NarratorCapability | RenderCapability>({
         narrator,
-        locks: { heavy: () => Promise.resolve(() => Promise.resolve()) },
         render: createRender(base, "node"),
       }),
     );
@@ -163,9 +161,8 @@ test.skipIf(!media && process.env["CI"] === undefined)(
     });
     const capabilities = Capabilities.extend(
       base,
-      Capabilities.create<NarratorCapability | LocksCapability | RenderCapability>({
+      Capabilities.create<NarratorCapability | RenderCapability>({
         narrator,
-        locks: { heavy: () => Promise.resolve(() => Promise.resolve()) },
         render: createRender(base, "node"),
       }),
     );
@@ -208,13 +205,7 @@ test("export stops at check on an open move", async () => {
   });
   const out: string[] = [];
   const capabilities = Capabilities.create<
-    | EnvCapability
-    | FsCapability
-    | NarratorCapability
-    | LocksCapability
-    | LogCapability
-    | RenderCapability
-    | SpawnCapability
+    EnvCapability | FsCapability | NarratorCapability | LogCapability | RenderCapability | SpawnCapability
   >({
     env: { variables: {}, temp: os.tmpdir(), parallelism: 1 },
     fs: { ...fs, existsSync, statSync, readFileSync },
@@ -225,7 +216,6 @@ test("export stops at check on an open move", async () => {
     },
     spawn,
     narrator,
-    locks: { heavy: () => Promise.resolve(() => Promise.resolve()) },
     render: createRender(Capabilities.create<SpawnCapability>({ spawn }), "node"),
   });
   const ok = await exportVideo(capabilities, ROOT, defineProject({ title: "Open", theme, chapters: [open] }), "x.mp4");

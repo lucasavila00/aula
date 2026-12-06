@@ -147,7 +147,8 @@ describe("aula CLI", () => {
   test("export and bundle file paths accept good endings and reject bad endings", () => {
     expect(fileArgument("/work", "out/video.mp4", { extensions: [".mp4"], what: "video" })).toBe("/work/out/video.mp4");
     expect(fileArgument("/work", "/abs/clip.mp4", { extensions: [".mp4"], what: "video" })).toBe("/abs/clip.mp4");
-    expect(() => fileArgument("/work", "out/video.mov", { extensions: [".mp4"], what: "video" })).toThrowErrorMatchingInlineSnapshot(`
+    expect(() => fileArgument("/work", "out/video.mov", { extensions: [".mp4"], what: "video" }))
+      .toThrowErrorMatchingInlineSnapshot(`
       [
         {
           "code": "wrong-argument",
@@ -160,7 +161,8 @@ describe("aula CLI", () => {
       ]
     `);
     expect(fileArgument("/work", "share.zip", { extensions: [".zip"], what: "zip" })).toBe("/work/share.zip");
-    expect(() => fileArgument("/work", "share.tar", { extensions: [".zip"], what: "zip" })).toThrowErrorMatchingInlineSnapshot(`
+    expect(() => fileArgument("/work", "share.tar", { extensions: [".zip"], what: "zip" }))
+      .toThrowErrorMatchingInlineSnapshot(`
       [
         {
           "code": "wrong-argument",

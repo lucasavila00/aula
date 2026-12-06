@@ -1,6 +1,5 @@
 // The DIY capabilities of the aula tools: every effect (files, time, child processes, the
-// renderer, the locks) is a service that `cli.ts` provides once and tests replace
-// with plain fakes.
+// renderer) is a service that `cli.ts` provides once and tests replace with plain fakes.
 
 import type { Capability } from "@beff/diy";
 import type { spawn } from "node:child_process";
@@ -25,15 +24,6 @@ export type WatchCapability = Capability<"watch", WatchLike>;
 
 /** Child processes: `node:child_process` `spawn`. */
 export type SpawnCapability = Capability<"spawn", typeof spawn>;
-
-/** Releases a lock; idempotent. */
-export type Release = () => Promise<void>;
-
-/** The process locks: the host-wide heavy lock (waits; shared inside the process). */
-export interface LocksLike {
-  heavy(): Promise<Release>;
-}
-export type LocksCapability = Capability<"locks", LocksLike>;
 
 /** One chapter job of the renderer: its Lottie file, the folder of its pictures, and the picture
  * folders in it (`pictureGroups` of @beff/aula-project). */
