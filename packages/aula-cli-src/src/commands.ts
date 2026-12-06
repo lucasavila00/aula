@@ -352,7 +352,6 @@ export async function exportVideo(
   project: ProjectDefinition,
   file: string,
 ): Promise<boolean> {
-  if (!file.endsWith(".mp4")) throw wrongArgument(`the video path must end in .mp4: ${file}`);
   const names = chapterNames(project);
   const checked = exportCheck(project, host(capabilities, root));
   await printChecked(capabilities, root, project, checked);
@@ -439,7 +438,6 @@ export async function bundle(
   project: ProjectDefinition,
   file: string,
 ): Promise<boolean> {
-  if (!file.endsWith(".zip")) throw new Error(`the zip path must end in .zip: ${file}`);
   const home = folderOf(project);
   const root = path.parse(home).root;
   const folder = path.relative(root, home).split(path.sep).join("/");
