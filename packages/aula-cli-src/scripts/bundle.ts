@@ -1,8 +1,8 @@
 // Bundles the CLI into packages/aula-cli/dist/ (`pnpm build`, run before packing), as beff
 // bundles its CLI: this private package has the sources and the development dependencies, and
 // packages/aula-cli (the published @beff/aula-cli) has only the bundle, the files that it reads
-// at run time and the dependencies of the bundle. esbuild bundles the two entry points (the CLI and
-// the render process) with the workspace packages and @beff/aula-core inlined, plus the public
+// at run time and the dependencies of the bundle. esbuild bundles the entry points (the CLI, the
+// render process and the check worker) with the workspace packages and @beff/aula-core inlined, plus the public
 // `@beff/aula` entry that user chapters remap to. Then it copies the files that the CLI reads
 // at run time. dist/ mirrors this package (dist/src/ has the code), so `PACKAGE` (src/package.ts)
 // holds in both.
@@ -25,6 +25,7 @@ await esbuild.build({
   entryPoints: [
     "src/cli.ts",
     "src/render-child.ts",
+    "src/check-worker.ts",
     { in: join(AULA, "index.ts"), out: "aula" },
     { in: join(PACKAGE, "src/aula-resolve-hook.ts"), out: "aula-resolve-hook" },
   ],

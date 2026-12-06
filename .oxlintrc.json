@@ -125,6 +125,8 @@
           "packages/aula-app/src/webaudio.ts",
           "packages/aula-cli-src/src/cli.ts",
           "packages/aula-cli-src/src/render-child.ts",
+          "packages/aula-cli-src/src/check-worker.ts",
+          "packages/aula-cli-src/src/check-worker-protocol.ts",
           "packages/aula-cli-src/src/web/server.ts",
           "packages/aula-core/src/user-code.ts"
         ]
@@ -223,6 +225,8 @@
       "files": [
         "packages/aula-cli-src/src/cli.ts",
         "packages/aula-cli-src/src/render-child.ts",
+        "packages/aula-cli-src/src/check-worker.ts",
+        "packages/aula-cli-src/src/check-worker-pool.test.ts",
         "packages/aula-cli-src/src/export.test.ts",
         "packages/aula-cli-src/src/reproducibility.test.ts",
         "packages/tts-tests/test/release.test.ts",

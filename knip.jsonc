@@ -49,12 +49,14 @@
       "ignoreDependencies": ["esbuild-wasm"]
     },
     "packages/aula-cli-src": {
-      // The renderer's child process: render.ts starts it by its path. The resolve hook is
-      // registered by URL from load-user.ts (`module.register`), not imported as a module.
+      // The renderer's child process: render.ts starts it by its path. The check worker:
+      // check-pool.ts starts it by its path. The resolve hook is registered by URL from
+      // load-user.ts (`module.register`), not imported as a module.
       // check-playlist fixtures: check-playlist.test.ts copies the folder by path; no module
       // imports those project files.
       "entry": [
         "src/render-child.ts",
+        "src/check-worker.ts",
         "src/aula-resolve-hook.ts",
         "src/fixtures/check-playlist/*/index.ts",
         "src/fixtures/check-playlist/theme.ts"
