@@ -29,9 +29,24 @@
 // This module is pure: the caller passes in the model and the phonemizer (node.ts in Node, the
 // narrator worker of the web app in the browser).
 
+import { phonemize, phonemizeWithUnknowns } from "@beff/aula-core/text";
+
 import type { PhonemeTime, WordTime } from "./align.ts";
 import { batchesOf, isSound, pauseAfter, type Phonemize, type Speech, timesOfWords, tokenize } from "./tokens.ts";
 import { KOKORO_VOCAB } from "./vocab.ts";
+
+/** The G2P result of one cue, kept as a value and passed to the notes of `aula check`. No
+ * process-wide store. */
+export interface CuePhonemes {
+  /** The cue words joined with one space. */
+  spoken: string;
+  /** The phonemes of the whole cue. */
+  phonemes: string;
+  /** The texts that went to eSpeak NG, in the order of the cue. */
+  unknowns: string[];
+  /** The phonemes of each word alone, same order as the cue words. */
+  alonePhonemes: string[];
+}
 
 /** The clock of one cue with no audio: the length of its speech, in samples at `sampleRate`,
  * and the time of each of its words, or null for an estimate with no word times. */
@@ -39,6 +54,8 @@ export interface Timing {
   samples: number;
   sampleRate: number;
   words: WordTime[] | null;
+  /** The G2P of this cue when `time` built it: the notes of `aula check` take this value. */
+  cue?: CuePhonemes;
 }
 
 /** A file of the pinned model: its name, its size and its SHA-256. */
@@ -141,12 +158,39 @@ interface Piece {
   pause: number;
 }
 
+/** Keep only the phonemes in Kokoro's vocabulary (as `britishPhonemizer` does). */
+const forModel = (phonemes: string): string =>
+  Array.from(phonemes)
+    .filter((phoneme) => KOKORO_VOCAB.has(phoneme))
+    .join("")
+    .trim();
+
+/** The G2P of `words` as one value: one pass for the cue, one alone pass per word. */
+function cuePhonemesOf(words: readonly string[]): CuePhonemes {
+  const spoken = words.join(" ");
+  const { phonemes, unknowns } = phonemizeWithUnknowns(spoken);
+  return { spoken, phonemes, unknowns, alonePhonemes: words.map((word) => phonemize(word)) };
+}
+
+/** A phonemizer that returns the cue's precomputed phonemes (filtered for the model). */
+function phonemizeFromCue(cue: CuePhonemes, words: readonly string[], fallback: Phonemize): Phonemize {
+  return async (text) => {
+    if (text === cue.spoken) return forModel(cue.phonemes);
+    const at = words.indexOf(text);
+    if (at >= 0) return forModel(cue.alonePhonemes[at] ?? "");
+    return fallback(text);
+  };
+}
+
 /** The batches of `words` (joined with one space), spoken and laid out end to end: the pieces,
  * the length of all of them, and the time of each word. Without `audio`, the model gives the
- * token lengths only. */
-async function layout(parts: AulaVoiceParts, words: readonly string[], audio: boolean) {
+ * token lengths only. When `collectCue` is set, one G2P pass builds the cue phonemes and the
+ * notes take that value; the model path reuses it. */
+async function layout(parts: AulaVoiceParts, words: readonly string[], audio: boolean, collectCue: boolean) {
   const text = words.join(" ");
-  const batches = await batchesOf(parts.phonemize, text, MAX_TOKENS);
+  const cue = collectCue ? cuePhonemesOf(words) : undefined;
+  const phonemize = cue === undefined ? parts.phonemize : phonemizeFromCue(cue, words, parts.phonemize);
+  const batches = await batchesOf(phonemize, text, MAX_TOKENS);
   if (!batches.length) throw new Error(`Nothing to say: ${JSON.stringify(text)} has no phonemes`);
   const tokenized = batches.map((batch) => {
     const { ids, known } = tokenize(KOKORO_VOCAB, batch);
@@ -187,12 +231,12 @@ async function layout(parts: AulaVoiceParts, words: readonly string[], audio: bo
     pieces.push({ audio: spoken.audio?.subarray(head, tail) ?? null, length: tail - head, pause });
     offset += tail - head + pause;
   }
-  return { pieces, total: offset, words: await timesOfWords(parts.phonemize, words, timings) };
+  return { pieces, total: offset, words: await timesOfWords(phonemize, words, timings), cue };
 }
 
 /** Speaks `words` (the words of a cue), and times each of them. */
 export async function speakAulaVoice(parts: AulaVoiceParts, given: readonly string[]): Promise<Speech> {
-  const { pieces, total, words } = await layout(parts, given, true);
+  const { pieces, total, words } = await layout(parts, given, true, false);
   const samples = new Float32Array(total);
   let offset = 0;
   for (const piece of pieces) {
@@ -203,8 +247,9 @@ export async function speakAulaVoice(parts: AulaVoiceParts, given: readonly stri
 }
 
 /** The clock of `words`: the length of `speakAulaVoice`'s samples and its word times,
- * from the token lengths alone. */
+ * from the token lengths alone. Builds the cue phonemes once and returns them on `cue` so the
+ * notes of `aula check` can take that value. */
 export async function timeAulaVoice(parts: AulaVoiceParts, given: readonly string[]): Promise<Timing> {
-  const { total, words } = await layout(parts, given, false);
-  return { samples: total, sampleRate: SAMPLE_RATE, words };
+  const { total, words, cue } = await layout(parts, given, false, true);
+  return { samples: total, sampleRate: SAMPLE_RATE, words, ...(cue === undefined ? {} : { cue }) };
 }

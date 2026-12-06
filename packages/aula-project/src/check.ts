@@ -5,12 +5,12 @@
 
 import { checkChapter, checkLexicon, checkTitle, readChapter, type ProjectDefinition } from "@beff/aula-core";
 import { chapterNames, type Host } from "@beff/aula-core/run";
-import { check as rules } from "@beff/aula-core/text";
-import type { ChapterText, Location, Narration, ScriptCue } from "@beff/aula-core/text";
+import { check as rules, unclearWordsFrom } from "@beff/aula-core/text";
+import type { ChapterText, Location, Narration, ScriptCue, UnclearWord } from "@beff/aula-core/text";
 import { type Timing, timeChapter } from "@beff/aula-narration";
 import { chapterIndex, openCount } from "./chapters.ts";
 import { error, isError, Problems, type Diagnostic } from "./diagnostics.ts";
-import { scriptUnclear, type ScriptUnclear } from "./notes.ts";
+import { type ScriptUnclear } from "./notes.ts";
 
 /** The clock of the narrator: the times of the words of a cue, with no audio. */
 export interface Clock {
@@ -73,23 +73,50 @@ export async function clock(
 }
 
 /** The result of the check clock: the narrations and the unclear words of each cue (one list per
- * chapter, one list per cue). `aula check` passes `unclear` to `wordNotes` so the notes do not
- * call `unclearWords` again. */
+ * chapter, one list per cue). The unclear lists come from the cue phonemes on each `Timing`
+ * (`time` builds them once and returns them). `aula check` passes `unclear` to `wordNotes`. */
 export interface Clocked {
   narrations: ReadonlyMap<number, Narration>;
   unclear: ScriptUnclear;
 }
 
-/** Like `clock`, and also the unclear words of each cue of `chapters` (for chapters `only`). The
- * unclear lists are the same `scriptUnclear` would build: one pass, then the notes reuse them. */
+/** The unclear words of one cue from the phonemes `time` already returned. */
+function unclearFromTiming(words: readonly string[], timing: Timing): UnclearWord[] {
+  const cue = timing.cue;
+  if (cue === undefined) return [];
+  return unclearWordsFrom(words, cue.unknowns, cue.alonePhonemes);
+}
+
+/** Like `clock`, and also the unclear words of each cue of `chapters` (for chapters `only`).
+ * Each `narrator.time` builds the cue phonemes once; this turns that value into the note lists.
+ * No process-wide G2P store. */
 export async function clockWithUnclear(
   narrator: Clock,
   chapters: readonly ScriptCue[][],
   only: readonly number[] | null = null,
   names: readonly string[] = [],
 ): Promise<Clocked> {
-  const narrations = await clock(narrator, chapters, only, names);
-  return { narrations, unclear: scriptUnclear(chapters, only) };
+  const narrations = new Map<number, Narration>();
+  const unclear: UnclearWord[][][] = chapters.map((cues) => cues.map(() => []));
+  for (const [index, cues] of chapters.entries()) {
+    if (only !== null && !only.includes(index)) continue;
+    const timings: Timing[] = [];
+    const chapterUnclear: UnclearWord[][] = [];
+    for (const cue of cues) {
+      if (!cue.words.length) throw cueNoSpoken(cue, index, names);
+      try {
+        const timing = await narrator.time(cue.words);
+        timings.push(timing);
+        chapterUnclear.push(unclearFromTiming(cue.words, timing));
+      } catch (err) {
+        if (isNoSpoken(err)) throw cueNoSpoken(cue, index, names);
+        throw err;
+      }
+    }
+    narrations.set(index, timeChapter(cues, timings));
+    unclear[index] = chapterUnclear;
+  }
+  return { narrations, unclear };
 }
 
 /** The narration of chapter `index`. */

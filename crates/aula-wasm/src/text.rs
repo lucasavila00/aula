@@ -279,16 +279,22 @@ pub(crate) fn load_g2p_data(
     Ok(())
 }
 
-/// The phonemes of English text as misaki reads it. The `phonemize` export puts aula's
-/// pronunciation lexicon (`lexicon.rs`) before it.
-pub(crate) fn phonemize(text: &str) -> Result<String, Diagnostic> {
-    with_g2p(|g2p| g2p.phonemize(text, &mut Espeak))?.map_err(|e| {
+/// One G2P pass: phonemes and the texts that went to eSpeak NG. No process-wide store: the
+/// caller keeps the value and passes it (the notes of `aula check` take it from the clock).
+pub(crate) fn phonemize_with_unknowns(text: &str) -> Result<(String, Vec<String>), Diagnostic> {
+    with_g2p(|g2p| g2p.phonemize_with_unknowns(text, &mut Espeak))?.map_err(|e| {
         crate::convert::err_code(
             format!("misaki cannot read {text:?}: {}", e.0),
             None,
             "misaki-read-error",
         )
     })
+}
+
+/// The phonemes of English text as misaki reads it. The `phonemize` export puts aula's
+/// pronunciation lexicon (`lexicon.rs`) before it.
+pub(crate) fn phonemize(text: &str) -> Result<String, Diagnostic> {
+    Ok(phonemize_with_unknowns(text)?.0)
 }
 
 /// The words of one narration text whose reading is not clear (issue #495), in the order of
@@ -305,19 +311,22 @@ pub(crate) fn phonemize(text: &str) -> Result<String, Diagnostic> {
 ///   NG reads (`=`, `≤`) is not a word.
 pub(crate) fn unclear_words(given: &[String]) -> Result<Vec<UnclearWord>, Diagnostic> {
     let spoken = given.join(" ");
-    let spoken = spoken.as_str();
+    let parts = phonemize_with_unknowns(&crate::lexicon::apply(spoken.as_str()))?.1;
+    unclear_words_from(given, &parts, None)
+}
+
+/// Like [`unclear_words`], but the caller already has the eSpeak fallback parts of the spoken cue
+/// and, when given, the alone-phonemes of each word (same order as `given`). No new G2P pass when
+/// `alone` is `Some`.
+pub(crate) fn unclear_words_from(
+    given: &[String],
+    parts: &[String],
+    alone: Option<&[String]>,
+) -> Result<Vec<UnclearWord>, Diagnostic> {
     let words: Vec<&str> = given.iter().map(String::as_str).collect();
     // The lexicon reads a square bracket as a round one.
     let said: Vec<String> = words.iter().map(|w| w.replace('[', "(").replace(']', ")")).collect();
     let open = |i: usize| !aula_engine::has_inline_form(words[i]);
-    let parts = with_g2p(|g2p| g2p.unknown_words(&crate::lexicon::apply(spoken), &mut Espeak))?
-        .map_err(|e| {
-            crate::convert::err_code(
-                format!("misaki cannot read {spoken:?}: {}", e.0),
-                None,
-                "misaki-read-error",
-            )
-        })?;
     // Each part is a piece of one word, and the parts are in the order of the text: `at` is the
     // word and the byte in it after the last part.
     let mut unknown = vec![false; words.len()];
@@ -339,7 +348,10 @@ pub(crate) fn unclear_words(given: &[String]) -> Result<Vec<UnclearWord>, Diagno
         if let Some(reading) = crate::lexicon::ambiguous(words[i], before) {
             out.push(UnclearWord { word, kind: UnclearKind::Ambiguous, reading });
         } else if unknown[i] {
-            let reading = phonemize(&crate::lexicon::apply(&word))?.trim().to_string();
+            let reading = match alone {
+                Some(alone) if alone.get(i).is_some() => alone[i].trim().to_string(),
+                _ => phonemize(&crate::lexicon::apply(&word))?.trim().to_string(),
+            };
             out.push(UnclearWord { word, kind: UnclearKind::Unknown, reading });
         }
     }

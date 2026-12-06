@@ -82,19 +82,30 @@ impl G2p {
         )
     }
 
+    /// The phonemes of `text`, as misaki gives them, and the words that the dictionaries cannot
+    /// read (each text that goes to `espeak`), in the order of the text. One G2P pass. The caller
+    /// keeps the result and passes it on; this crate stores no process-wide map.
+    pub fn phonemize_with_unknowns(
+        &self,
+        text: &str,
+        espeak: &mut dyn Espeak,
+    ) -> Result<(String, Vec<String>), Error> {
+        let mut fallback = Fallback { espeak, read: Vec::new() };
+        let phonemes = self.inner.call(text, &mut fallback)?;
+        // misaki reads the words from the last to the first.
+        fallback.read.reverse();
+        Ok((phonemes, fallback.read))
+    }
+
     /// The phonemes of `text`, as misaki gives them. The words that the dictionaries cannot read
     /// go to `espeak`.
     pub fn phonemize(&self, text: &str, espeak: &mut dyn Espeak) -> Result<String, Error> {
-        self.inner.call(text, &mut Fallback { espeak, read: Vec::new() })
+        Ok(self.phonemize_with_unknowns(text, espeak)?.0)
     }
 
     /// The words of `text` that the dictionaries cannot read, in the order of the text: each
     /// text that `phonemize` gives to `espeak`.
     pub fn unknown_words(&self, text: &str, espeak: &mut dyn Espeak) -> Result<Vec<String>, Error> {
-        let mut fallback = Fallback { espeak, read: Vec::new() };
-        self.inner.call(text, &mut fallback)?;
-        // misaki reads the words from the last to the first.
-        fallback.read.reverse();
-        Ok(fallback.read)
+        Ok(self.phonemize_with_unknowns(text, espeak)?.1)
     }
 }
