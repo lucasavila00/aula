@@ -8,14 +8,17 @@
 //! `gemm` keeps two add orders. The duration model sums each K block from zero, then
 //! C = S0, then C = Sj + C. The tagger can use that order, or four partial sums
 //! (s0 + s1) + (s2 + s3). Multiply and add stay separate `f32` operations, so every target
-//! gives the same bits. The crate starts no thread, reads no files, and uses no `unsafe` code.
+//! gives the same bits. The crate starts no thread and reads no files. The only `unsafe`
+//! code is the bump allocator in `arena` (the `Allocator` trait requires it).
 
+mod arena;
 mod decode;
 mod gelu;
 mod gemm;
 mod norm;
 mod simd;
 
+pub use arena::Arena;
 pub use decode::decode_f32_le;
 pub use gelu::gelu;
 pub use gemm::{

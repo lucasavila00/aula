@@ -103,6 +103,17 @@ impl G2p {
         Ok(self.phonemize_with_unknowns(text, espeak)?.0)
     }
 
+    /// The phonemes of many independent texts. The tagger batches its matrix products across
+    /// the documents. Each string equals [`Self::phonemize`] of that text alone.
+    pub fn phonemize_many(
+        &self,
+        texts: &[&str],
+        espeak: &mut dyn Espeak,
+    ) -> Result<Vec<String>, Error> {
+        let mut fallback = Fallback { espeak, read: Vec::new() };
+        self.inner.call_many(texts, &mut fallback)
+    }
+
     /// The words of `text` that the dictionaries cannot read, in the order of the text: each
     /// text that `phonemize` gives to `espeak`.
     pub fn unknown_words(&self, text: &str, espeak: &mut dyn Espeak) -> Result<Vec<String>, Error> {

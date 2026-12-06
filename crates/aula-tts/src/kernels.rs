@@ -15,13 +15,17 @@
 //! The kernels keep this order. A full group is 4 rows and 8 columns. A short group computes
 //! only its real rows.
 
+use std::alloc::Allocator;
+
 use crate::mlas::{gelu, softmax_exp, softmax_exp4};
 use crate::simd::V4;
 use crate::tables::INVERSE_FREQUENCIES;
 use crate::weights::CHANNELS;
 
 pub use aula_kernels::layer_norm_welford as layer_norm;
-pub use aula_kernels::{GemmScratch, SumOrder, fill_blocks, gemm, pack, packed_len, strides};
+pub use aula_kernels::{
+    Arena, GemmScratch, SumOrder, fill_blocks, gemm, pack, packed_len, strides,
+};
 
 const HEADS: usize = 4;
 const WIDTH: usize = 48;
@@ -34,7 +38,7 @@ const L: usize = aula_kernels::STRIP;
 
 /// A buffer of at least `n` floats from `v` (it grows and never shrinks). The values are those of the
 /// last use: callers write before they read.
-pub fn take(v: &mut Vec<f32>, n: usize) -> &mut [f32] {
+pub fn take<A: Allocator>(v: &mut Vec<f32, A>, n: usize) -> &mut [f32] {
     if v.len() < n {
         v.resize(n, 0.0);
     }
@@ -43,7 +47,7 @@ pub fn take(v: &mut Vec<f32>, n: usize) -> &mut [f32] {
 
 /// A linear layer (MatMul with a constant weight, then Add of the bias): y = x w + b, or y += x w + b.
 /// `w` is packed (`pack`).
-pub fn linear(
+pub fn linear<A: Allocator>(
     x: &[f32],
     rows: usize,
     k: usize,
@@ -52,7 +56,7 @@ pub fn linear(
     n: usize,
     y: &mut [f32],
     add: bool,
-    scratch: &mut GemmScratch,
+    scratch: &mut GemmScratch<A>,
 ) {
     // The longest K in this model is 1803, so 16 blocks of 256 cover every linear layer.
     let mut sizes = [0usize; 16];
@@ -75,7 +79,7 @@ pub fn im2col_weight(w: &[f32], kernel: usize, cin: usize, cout: usize) -> Vec<f
 
 /// A 1-D convolution over time, zero padded (Conv, not depthwise): x [rows, cin], w in im2col order
 /// (`im2col_weight`), b [cout], y [rows, cout]. `columns` is work space.
-pub fn conv(
+pub fn conv<A: Allocator, B: Allocator>(
     x: &[f32],
     rows: usize,
     cin: usize,
@@ -84,8 +88,8 @@ pub fn conv(
     cout: usize,
     kernel: usize,
     y: &mut [f32],
-    columns: &mut Vec<f32>,
-    scratch: &mut GemmScratch,
+    columns: &mut Vec<f32, A>,
+    scratch: &mut GemmScratch<B>,
 ) {
     let k = cin * kernel;
     let half = kernel / 2;
@@ -111,7 +115,7 @@ pub fn conv(
 
 /// MlasConv's matrix product of the im2col columns `cols` [rows, k] with `w` (packed [k, cout]):
 /// y [rows, cout]. The rows are the output positions.
-pub fn conv_gemm(
+pub fn conv_gemm<A: Allocator>(
     cols: &[f32],
     rows: usize,
     k: usize,
@@ -119,7 +123,7 @@ pub fn conv_gemm(
     cout: usize,
     b: Option<&[f32]>,
     y: &mut [f32],
-    scratch: &mut GemmScratch,
+    scratch: &mut GemmScratch<A>,
 ) {
     if cout > rows {
         // One MlasGemm. The longest convolution K in this model is under 2048 steps.
@@ -163,14 +167,14 @@ pub fn conv_gemm(
 /// A depthwise convolution over time with kernel 7, zero padded: x, y [rows, c], w [7, c], b [c].
 /// The order of MLAS's GEMV: w0 x0, then taps 1 to 4 one by one (the last rows % 4 outputs of each
 /// slice of 2048 add them as ((w1 x1 + w2 x2) + w3 x3) + w4 x4), then taps 5 and 6, then the bias.
-pub fn depthwise(
+pub fn depthwise<A: Allocator>(
     x: &[f32],
     rows: usize,
     c: usize,
     w: &[f32],
     b: &[f32],
     y: &mut [f32],
-    zeros: &mut Vec<f32>,
+    zeros: &mut Vec<f32, A>,
 ) {
     // Only ever resized with zeros: never written.
     let zero = &take(zeros, c)[..];
@@ -237,19 +241,19 @@ fn softmax(row: &mut [f32]) {
         }
     }
     let shift = -top;
-    let mut chunks = row.chunks_exact_mut(4);
-    for chunk in &mut chunks {
-        let v = V4::load((&*chunk).try_into().unwrap()).add(V4::splat(shift));
+    let (chunks, rest) = row.as_chunks_mut::<4>();
+    for chunk in chunks {
+        let v = V4::load(chunk).add(V4::splat(shift));
         chunk.copy_from_slice(&softmax_exp4(v).array());
     }
-    for v in chunks.into_remainder() {
+    for v in rest {
         *v = softmax_exp(*v + shift);
     }
     let body = if d >= 4 { d / 4 * 4 } else { 0 };
     let mut sum = 0.0f32;
     if body > 0 {
         let mut lanes = [0.0f32; 4];
-        for chunk in row[..body].chunks_exact(4) {
+        for chunk in row[..body].as_chunks::<4>().0 {
             for l in 0..4 {
                 lanes[l] += chunk[l];
             }
@@ -265,73 +269,120 @@ fn softmax(row: &mut [f32]) {
     }
 }
 
-/// The work space of the transformer stacks.
-#[derive(Default)]
+/// The work space of the transformer stacks. The buffers share one [`Arena`], sized in
+/// [`StackWork::reserve`].
 pub struct StackWork {
-    rotary: Vec<f32>,
-    h: Vec<f32>,
-    qkv: Vec<f32>,
-    inner: Vec<f32>,
-    q: Vec<f32>,
-    kt: Vec<f32>,
-    v: Vec<f32>,
-    scores: Vec<f32>,
-    out: Vec<f32>,
-    zeros: Vec<f32>,
-    columns: Vec<f32>,
-    a: Vec<f32>,
-    b: Vec<f32>,
+    rotary: Vec<f32, Arena>,
+    h: Vec<f32, Arena>,
+    qkv: Vec<f32, Arena>,
+    inner: Vec<f32, Arena>,
+    q: Vec<f32, Arena>,
+    kt: Vec<f32, Arena>,
+    v: Vec<f32, Arena>,
+    scores: Vec<f32, Arena>,
+    out: Vec<f32, Arena>,
+    zeros: Vec<f32, Arena>,
+    columns: Vec<f32, Arena>,
+    a: Vec<f32, Arena>,
+    b: Vec<f32, Arena>,
     /// The matrix-product work space. Sized once, in [`StackWork::reserve`].
-    pub(crate) gemm: GemmScratch,
+    pub(crate) gemm: GemmScratch<Arena>,
+}
+
+fn empty_f32() -> Vec<f32, Arena> {
+    Vec::new_in(Arena::default())
+}
+
+impl Default for StackWork {
+    fn default() -> Self {
+        Self {
+            rotary: empty_f32(),
+            h: empty_f32(),
+            qkv: empty_f32(),
+            inner: empty_f32(),
+            q: empty_f32(),
+            kt: empty_f32(),
+            v: empty_f32(),
+            scores: empty_f32(),
+            out: empty_f32(),
+            zeros: empty_f32(),
+            columns: empty_f32(),
+            a: empty_f32(),
+            b: empty_f32(),
+            gemm: GemmScratch::empty(Arena::default()),
+        }
+    }
 }
 
 impl StackWork {
     /// The floats it holds.
     pub fn floats(&self) -> usize {
-        [
-            &self.rotary,
-            &self.h,
-            &self.qkv,
-            &self.inner,
-            &self.q,
-            &self.kt,
-            &self.v,
-            &self.scores,
-            &self.out,
-            &self.zeros,
-            &self.columns,
-            &self.a,
-            &self.b,
-        ]
-        .iter()
-        .map(|v| v.capacity())
-        .sum::<usize>()
+        self.rotary.capacity()
+            + self.h.capacity()
+            + self.qkv.capacity()
+            + self.inner.capacity()
+            + self.q.capacity()
+            + self.kt.capacity()
+            + self.v.capacity()
+            + self.scores.capacity()
+            + self.out.capacity()
+            + self.zeros.capacity()
+            + self.columns.capacity()
+            + self.a.capacity()
+            + self.b.capacity()
             + self.gemm.floats()
     }
 
+    /// Bytes [`StackWork::reserve`] asks of the arena for these sizes, including alignment slack.
+    pub fn bytes_for(rows: usize, columns: usize) -> usize {
+        let strips = columns.max(rows).max(FEEDFORWARD).div_ceil(L).max(1);
+        let acc = strips * 4 * 4 * 2;
+        let floats = 2 * rows * PAIRS
+            + rows * CHANNELS
+            + rows * 3 * CHANNELS
+            + rows * FEEDFORWARD
+            + rows * WIDTH
+            + packed_len(WIDTH, rows)
+            + packed_len(rows, WIDTH)
+            + QUERIES * rows
+            + QUERIES * WIDTH
+            + CHANNELS
+            + rows * CHANNELS * 3
+            + rows * 128
+            + rows * 128
+            + 2048 * 4;
+        floats * 4 + acc * std::mem::size_of::<V4>() + 4096
+    }
+
     /// Sizes every buffer of the stack, the attention and the duration predictor for `rows`
-    /// time steps, and the matrix product for `columns` outputs. One later inference of that
-    /// size does not grow these buffers.
-    pub fn reserve(&mut self, rows: usize, columns: usize) {
-        take(&mut self.rotary, 2 * rows * PAIRS);
-        take(&mut self.h, rows * CHANNELS);
-        take(&mut self.qkv, rows * 3 * CHANNELS);
-        take(&mut self.inner, rows * FEEDFORWARD);
-        take(&mut self.q, rows * WIDTH);
-        take(&mut self.kt, packed_len(WIDTH, rows));
-        take(&mut self.v, packed_len(rows, WIDTH));
-        take(&mut self.scores, QUERIES * rows);
-        take(&mut self.out, QUERIES * WIDTH);
-        take(&mut self.zeros, CHANNELS);
+    /// time steps, and the matrix product for `columns` outputs. The bytes come from `arena`.
+    /// One later inference of that size does not grow these buffers.
+    pub fn reserve(&mut self, rows: usize, columns: usize, arena: &Arena) {
+        self.rotary = fill(arena, 2 * rows * PAIRS);
+        self.h = fill(arena, rows * CHANNELS);
+        self.qkv = fill(arena, rows * 3 * CHANNELS);
+        self.inner = fill(arena, rows * FEEDFORWARD);
+        self.q = fill(arena, rows * WIDTH);
+        self.kt = fill(arena, packed_len(WIDTH, rows));
+        self.v = fill(arena, packed_len(rows, WIDTH));
+        self.scores = fill(arena, QUERIES * rows);
+        self.out = fill(arena, QUERIES * WIDTH);
+        self.zeros = fill(arena, CHANNELS);
         // The duration predictor's first convolution: kernel 3, `CHANNELS` inputs.
-        take(&mut self.columns, rows * CHANNELS * 3);
-        take(&mut self.a, rows * 128);
-        take(&mut self.b, rows * 128);
+        self.columns = fill(arena, rows * CHANNELS * 3);
+        self.a = fill(arena, rows * 128);
+        self.b = fill(arena, rows * 128);
         let strips = columns.max(rows).max(FEEDFORWARD).div_ceil(L);
         // The stride rule used here never asks for a K block longer than 1024.
         // 2048 leaves room for that block and for the DFT block list's longest step.
-        self.gemm = GemmScratch::new(strips, 2048);
+        self.gemm = GemmScratch::new_in(strips, 2048, arena.clone());
     }
+}
+
+pub(crate) fn fill(arena: &Arena, n: usize) -> Vec<f32, Arena> {
+    let mut v = Vec::with_capacity_in(n, arena.clone());
+    v.resize(n, 0.0);
+    v
 }
 
 const QUERIES: usize = 64;
@@ -371,7 +422,7 @@ fn attend(qkv: &[f32], rows: usize, rotary: &[f32], y: &mut [f32], s: &mut Stack
                 kt[at + L] = (a * s0 + b * c0) * root;
             }
             let vr = &row[2 * CHANNELS + head * WIDTH..2 * CHANNELS + (head + 1) * WIDTH];
-            for (strip, values) in vr.chunks_exact(L).enumerate() {
+            for (strip, values) in vr.as_chunks::<L>().0.iter().enumerate() {
                 v[(strip * rows + r) * L..(strip * rows + r + 1) * L].copy_from_slice(values);
             }
         }
@@ -436,11 +487,11 @@ pub fn stack(
     y: &mut [f32],
     s: &mut StackWork,
 ) {
-    let mut rotary = core::mem::take(&mut s.rotary);
+    let mut rotary = std::mem::replace(&mut s.rotary, empty_f32());
     rotary_table(rows, take(&mut rotary, 2 * rows * PAIRS));
-    let mut h = core::mem::take(&mut s.h);
-    let mut qkv = core::mem::take(&mut s.qkv);
-    let mut inner = core::mem::take(&mut s.inner);
+    let mut h = std::mem::replace(&mut s.h, empty_f32());
+    let mut qkv = std::mem::replace(&mut s.qkv, empty_f32());
+    let mut inner = std::mem::replace(&mut s.inner, empty_f32());
     let x = &mut x[..rows * CHANNELS];
     for l in 0..layers {
         let t = &w[l * BLOCK_TENSORS..(l + 1) * BLOCK_TENSORS];
@@ -479,8 +530,8 @@ pub fn predictor(
     s: &mut StackWork,
 ) {
     const P: usize = 128;
-    let mut a = core::mem::take(&mut s.a);
-    let mut b = core::mem::take(&mut s.b);
+    let mut a = std::mem::replace(&mut s.a, empty_f32());
+    let mut b = std::mem::replace(&mut s.b, empty_f32());
     let ab = take(&mut a, rows * P);
     conv(x, rows, CHANNELS, conv1, &w[1], P, 3, ab, &mut s.columns, &mut s.gemm);
     gelu(ab);

@@ -162,7 +162,9 @@ fn pixmap(width: usize, height: usize, rgba: &[u8]) -> Result<Pixmap, String> {
         u16::try_from(height).map_err(|_| "the picture is more than 65535 pixels high")?,
     );
     let mut out = Pixmap::new(w, h);
-    for (to, from) in out.data_as_u8_slice_mut().chunks_exact_mut(4).zip(rgba.chunks_exact(4)) {
+    for (to, from) in
+        out.data_as_u8_slice_mut().as_chunks_mut::<4>().0.iter_mut().zip(rgba.as_chunks::<4>().0)
+    {
         let a = u32::from(from[3]);
         for k in 0..3 {
             to[k] = ((u32::from(from[k]) * a + 127) / 255) as u8;
@@ -178,7 +180,7 @@ fn jpeg(bytes: &[u8]) -> Result<Pixmap, String> {
     let info = decoder.info().ok_or("JPEG: no header")?;
     let rgba: Vec<u8> = match info.pixel_format {
         jpeg_decoder::PixelFormat::RGB24 => {
-            pixels.chunks_exact(3).flat_map(|p| [p[0], p[1], p[2], 255]).collect()
+            pixels.as_chunks::<3>().0.iter().flat_map(|p| [p[0], p[1], p[2], 255]).collect()
         }
         jpeg_decoder::PixelFormat::L8 => pixels.iter().flat_map(|&g| [g, g, g, 255]).collect(),
         _ => return Err("JPEG: only RGB and gray files are drawn".into()),
@@ -196,7 +198,7 @@ fn webp(bytes: &[u8]) -> Result<Pixmap, String> {
     let rgba: Vec<u8> = if decoder.has_alpha() {
         data
     } else {
-        data.chunks_exact(3).flat_map(|p| [p[0], p[1], p[2], 255]).collect()
+        data.as_chunks::<3>().0.iter().flat_map(|p| [p[0], p[1], p[2], 255]).collect()
     };
     pixmap(w as usize, h as usize, &rgba)
 }
@@ -279,7 +281,7 @@ mod tests {
         let mut p = Pixmap::new(2, 2);
         let px: [[u8; 4]; 4] =
             [[255, 0, 0, 255], [0, 255, 0, 255], [0, 0, 255, 255], [128, 128, 128, 128]];
-        for (to, from) in p.data_as_u8_slice_mut().chunks_exact_mut(4).zip(px) {
+        for (to, from) in p.data_as_u8_slice_mut().as_chunks_mut::<4>().0.iter_mut().zip(px) {
             to.copy_from_slice(&from);
         }
         p.into_png().expect("encodes")

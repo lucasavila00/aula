@@ -1,6 +1,8 @@
 //! The one dense matrix product. `aula-tts` calls it for every linear layer, convolution, and
 //! attention score. The tagger calls this same function. Do not add a second product.
 
+use std::alloc::{Allocator, Global};
+
 use crate::simd::V4;
 
 /// MLAS's slice sizes of a non-packed SGEMM (sgemm.cpp and convolve.cpp, one thread):
@@ -91,28 +93,46 @@ pub enum SumOrder {
 ///
 /// It holds the block sums (or the four partial sums) and the K tile. Callers write a tile
 /// before they read it.
-pub struct GemmScratch {
-    acc: Vec<V4>,
-    xa: Vec<f32>,
+pub struct GemmScratch<A: Allocator = Global> {
+    acc: Vec<V4, A>,
+    xa: Vec<f32, A>,
     strips: usize,
     block: usize,
 }
 
-impl Default for GemmScratch {
+impl Default for GemmScratch<Global> {
     fn default() -> Self {
         Self::new(1, 1)
     }
 }
 
-impl GemmScratch {
+impl GemmScratch<Global> {
     /// Space for `strips` column strips and a K block of `block` steps.
     /// The accumulator also holds the four partial sums of [`SumOrder::Four`].
+    /// The memory comes from the system allocator.
     pub fn new(strips: usize, block: usize) -> Self {
+        Self::new_in(strips, block, Global)
+    }
+}
+
+impl<A: Allocator + Clone> GemmScratch<A> {
+    /// An empty work space. It does not allocate. [`GemmScratch::new_in`] gives it bytes.
+    pub fn empty(alloc: A) -> Self {
+        Self { acc: Vec::new_in(alloc.clone()), xa: Vec::new_in(alloc), strips: 1, block: 1 }
+    }
+
+    /// Space for `strips` column strips and a K block of `block` steps, taken from `alloc`.
+    /// The accumulator also holds the four partial sums of [`SumOrder::Four`].
+    pub fn new_in(strips: usize, block: usize, alloc: A) -> Self {
         let strips = strips.max(1);
         let block = block.max(1);
         // partial * strip * row * half. Four partials, four rows, two halves.
-        let acc = strips * 4 * R * 2;
-        Self { acc: vec![V4::zero(); acc], xa: vec![0.0; block * R], strips, block }
+        let acc_len = strips * 4 * R * 2;
+        let mut acc = Vec::with_capacity_in(acc_len, alloc.clone());
+        acc.resize(acc_len, V4::zero());
+        let mut xa = Vec::with_capacity_in(block * R, alloc);
+        xa.resize(block * R, 0.0);
+        Self { acc, xa, strips, block }
     }
 
     /// Floats in the work space (each `V4` is four floats).
@@ -129,7 +149,7 @@ impl GemmScratch {
 ///
 /// A group of 4 rows is the fast path. A remainder of 1, 2, or 3 rows computes only those rows.
 /// The add order of each written row is the order of that row in the 4-row loop.
-pub fn gemm(
+pub fn gemm<A: Allocator>(
     x: &[f32],
     rows: usize,
     k: usize,
@@ -140,7 +160,7 @@ pub fn gemm(
     add: bool,
     y: &mut [f32],
     order: SumOrder,
-    scratch: &mut GemmScratch,
+    scratch: &mut GemmScratch<A>,
 ) {
     if rows == 0 || n == 0 {
         return;
@@ -216,7 +236,7 @@ fn block_group<const COUNT: usize>(
             let strip = &w[s * k * L..(s + 1) * k * L];
             let wb = &strip[k0 * L..(k0 + size) * L];
             let mut sum = [[V4::zero(); 2]; COUNT];
-            for (w8, x4) in wb.chunks_exact(L).zip(xb.chunks_exact(R)) {
+            for (w8, x4) in wb.as_chunks::<L>().0.iter().zip(xb.as_chunks::<R>().0) {
                 let lo = V4::load(w8[..4].try_into().unwrap());
                 let hi = V4::load(w8[4..].try_into().unwrap());
                 for (r, slot) in sum.iter_mut().enumerate() {

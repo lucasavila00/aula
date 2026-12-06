@@ -169,7 +169,7 @@ fn look_of(m: &Mob, hidden: bool, pool: &mut Pool) -> Option<Look> {
 /// with `w` the width truncated to a whole number of pixels). So the block has whole-pixel
 /// edges and no antialiasing.
 fn point_blocks(points: &[Pt], pool: &mut Pool, out: &mut Vec<Bez>) {
-    for sq in points.chunks_exact(16) {
+    for sq in points.as_chunks::<16>().0 {
         let (a, b, c) = (sq[0], sq[4], sq[8]);
         let [x, y] = px([(a[0] + c[0]) / 2.0, (a[1] + c[1]) / 2.0]);
         let side = (b[0] - a[0]).hypot(b[1] - a[1]) * SCALE;

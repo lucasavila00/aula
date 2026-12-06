@@ -16,7 +16,7 @@ fn tagger_inference_allocates_nothing() {
     let tagger =
         Tagger::new(include_bytes!("../data/tagger.bin"), include_str!("../data/symbols.txt"))
             .unwrap();
-    let mut scratch = TaggerScratch::with_tokens(64);
+    let mut scratch = TaggerScratch::with_limits(8, 64);
     let one = [word("hello")];
     let (_, used) = measure(|| {
         let tags = tagger.tag(&one, &mut scratch);
@@ -32,6 +32,16 @@ fn tagger_inference_allocates_nothing() {
     });
     assert_eq!(many.count, 0);
     assert_eq!(many.bytes, 0);
+
+    let batch = [word("one"), word("two"), word("three"), word("four"), word("five")];
+    let refs: [&[TagInput]; 5] =
+        [&batch[0..1], &batch[1..2], &batch[2..3], &batch[3..4], &batch[4..5]];
+    let (_, grouped) = measure(|| {
+        let tags = tagger.tag_documents(&refs, &mut scratch);
+        assert_eq!(tags.len(), refs.len());
+    });
+    assert_eq!(grouped.count, 0);
+    assert_eq!(grouped.bytes, 0);
 }
 
 fn main() {

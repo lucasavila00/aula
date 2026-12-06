@@ -7,8 +7,8 @@ pub fn decode_f32_le(bytes: &[u8]) -> Result<Vec<f32>, &'static str> {
         return Err("the byte length is not a multiple of 4");
     }
     let mut out = Vec::with_capacity(bytes.len() / 4);
-    for chunk in bytes.chunks_exact(4) {
-        out.push(f32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]));
+    for chunk in bytes.as_chunks::<4>().0 {
+        out.push(f32::from_le_bytes(*chunk));
     }
     Ok(out)
 }

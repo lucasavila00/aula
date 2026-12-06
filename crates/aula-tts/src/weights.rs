@@ -234,7 +234,7 @@ impl Weights {
             let values: Vec<f32> = if bytes_per == 4 {
                 aula_kernels::decode_f32_le(bytes).map_err(bad)?
             } else {
-                bytes.chunks_exact(2).map(|b| half(u16::from_le_bytes([b[0], b[1]]))).collect()
+                bytes.as_chunks::<2>().0.iter().map(|b| half(u16::from_le_bytes(*b))).collect()
             };
             if values.iter().any(|v| !v.is_finite()) {
                 return Err(bad(format!("the tensor \"{name}\" has a value that is not finite")));
