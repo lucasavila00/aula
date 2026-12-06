@@ -12,11 +12,13 @@ Both builds open a [project zip](#project-zips), the file that `aula bundle` mak
 ```bash
 pnpm aula web
 pnpm aula web examples --port 8080
+pnpm aula web examples --host 0.0.0.0 --port 4173
 ```
 
 - `--port N` sets the port. The default is a free port.
+- `--host H` sets the listen host. The default is `127.0.0.1`. Use `0.0.0.0` to listen on all interfaces (for cloud VMs and port forwarding).
 
-The command prints the address (`http://127.0.0.1:<port>/`). It listens only on `127.0.0.1`. Ctrl-C stops it.
+The command prints an address to open in a browser. When the host is `0.0.0.0` or `::`, it prints a loopback URL (`http://127.0.0.1:<port>/` or `http://[::1]:<port>/`) and notes the bind address. Ctrl-C stops it.
 
 ## The page
 

@@ -35,11 +35,13 @@ aula preview <folder> <out> [<chapter>[:<line>] ...]
                                           motion stills, contact sheets and moves.md
 aula export <folder> <file.mp4>      the video to send: narrated in this run, H.264 and
                                           AAC at 1280x720 and 60 fps; needs ffmpeg
-aula web [<folder>] [--port N]        the web app for the folder if it has index.ts, else
+aula web [<folder>] [--port N] [--host H]
+                                          the web app for the folder if it has index.ts, else
                                           for each subfolder with index.ts, in the order of
                                           the folder names (default: the current folder);
                                           draft: true projects stay out of a playlist list;
-                                          the page narrates in the browser
+                                          the page narrates in the browser; --host defaults
+                                          to 127.0.0.1 (use 0.0.0.0 to listen on all interfaces)
 aula bundle <folder> <file.zip>       the project zip: the project folder, and the
                                           packages it imports, to share or host
 aula site <folder> <out> [--title <text>] [--base <path>]
@@ -74,6 +76,7 @@ export interface Args {
 // The options that take a value, with what the value is.
 const VALUED: Readonly<Record<string, { what: string; number: boolean }>> = {
   "--port": { what: "a port number", number: true },
+  "--host": { what: "a host", number: false },
   "--title": { what: "a title", number: false },
   "--base": { what: "a base path", number: false },
 };
@@ -107,7 +110,7 @@ export function parse(argv: readonly string[], allowed: readonly string[]): Args
 
 const OPTIONS: Readonly<Record<string, readonly string[]>> = {
   check: ["--json"],
-  web: ["--port"],
+  web: ["--port", "--host"],
   site: ["--title", "--base"],
 };
 
@@ -175,12 +178,17 @@ export async function run(
   }
 }
 
-/** The options of `web`: the folder whose projects it shows (absolute; default `cwd`), and the
- * port. */
-export function webOptions(cwd: string, args: Args): { root: string; port: number } {
+/** The options of `web`: the folder whose projects it shows (absolute; default `cwd`), the
+ * port, and the listen host (default `127.0.0.1`). */
+export function webOptions(cwd: string, args: Args): { root: string; port: number; host: string } {
   if (args.positional.length > 1) throw wrongArgument("aula web takes one folder", "run `aula help` for the usage");
   const port = args.values.get("--port");
-  return { root: path.resolve(cwd, args.positional[0] ?? "."), port: typeof port === "number" ? port : 0 };
+  const host = args.values.get("--host");
+  return {
+    root: path.resolve(cwd, args.positional[0] ?? "."),
+    port: typeof port === "number" ? port : 0,
+    host: typeof host === "string" ? host : "127.0.0.1",
+  };
 }
 
 /** The options of `site`: the playlist folder and the output folder (absolute), the title
