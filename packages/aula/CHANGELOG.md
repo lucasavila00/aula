@@ -1,5 +1,22 @@
 # @beff/aula
 
+## 0.13.1
+
+### Patch Changes
+
+- e3a16f8: The narrator uses aula-voice 0.2.5. It is the model of 0.2.4, trained 40,000 steps more with a better pitch at the start and the end of each voiced sound. In 0.2.4, the pitch dipped for one or two frames before the voice started, and the narrator made a click (for example, at "engine" in "Inside the Rust engine"). In 0.2.5, the click is softer, and words such as "eight" sound much better. The first narration downloads the new model (approximately 21 MB). The word times change a little.
+- b3e1660: The narrator clock builds each cue's phonemes once and returns that value. The notes of `aula check` take it. There is no process-wide G2P store.
+- 44408c5: The Rust engine owns smooth curves and curve insert.
+  `setPointsSmoothly` and the TypeScript curve helpers call the engine.
+  The public Manim call `m.bezier` stays in TypeScript.
+- f477c2f: The engine gives the time of each say and each embed for `aula script`. The TypeScript copy of the clock is gone.
+- 435777c: Make the English part-of-speech tagger in the engine faster. Phonemes stay the same.
+- 58af772: Keep one Kokoro symbol list in vocab.ts, and make the engine read that list.
+- 3a71152: When many spoken lines change after the pictures exist, run the picture review again.
+  A clean `aula check` is not enough after a large rewrite of the words.
+- 3a71152: `aula check` warns when a chapter has too few picture changes: more than two spoken lines for each picture, two or more spoken lines with no new picture, or a multi-line still hold that is long in speech.
+- 19c41e5: When `aula web` opens a project name that is not in the playlist (a draft that was skipped, a rename, a removal, or an empty playlist), the page shows "This video is not in the playlist" and keeps running. It does not crash.
+
 ## 0.13.0
 
 ### Patch Changes
