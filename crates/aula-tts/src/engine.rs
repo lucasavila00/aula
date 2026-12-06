@@ -46,13 +46,14 @@ pub struct Options<'a> {
     pub durations: Option<&'a [u32]>,
 }
 
-/// The output of [`Engine::speak`].
+/// The output of [`Engine::speak`]. The slices are the engine's buffers. A later call reuses
+/// those buffers.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Speech {
+pub struct Speech<'a> {
     /// The audio at [`SAMPLE_RATE`]: the sum of the durations times [`Engine::hop`] samples.
-    pub audio: Vec<f32>,
+    pub audio: &'a [f32],
     /// The frames of each token.
-    pub durations: Vec<u32>,
+    pub durations: &'a [u32],
 }
 
 /// The output of [`Engine::encode`].
@@ -170,25 +171,31 @@ impl Engine {
         Ok(&scratch.duration_out[..n])
     }
 
-    /// The audio and the frames of each token.
-    pub fn speak(&mut self, ids: &[u32], o: &Options) -> Result<Speech, Error> {
+    /// The audio and the frames of each token. The slices are the engine's buffers. After a
+    /// warm-up speak that sized the audio work space, a later speak does not allocate.
+    pub fn speak<'a>(&'a mut self, ids: &[u32], o: &Options<'_>) -> Result<Speech<'a>, Error> {
         let call = self.check(ids, o)?;
-        self.model.encode(ids, call.voice, &mut self.scratch);
+        let voice = call.voice;
+        let given = call.given;
+        self.model.encode(ids, voice, &mut self.scratch);
         let n = ids.len();
-        let durations = if let Some(given) = call.given {
-            given.to_vec()
+        if let Some(given) = given {
+            self.scratch.duration_out[..n].copy_from_slice(given);
         } else {
             let model = &self.model;
             let scratch = &mut self.scratch;
             model.durations(&scratch.logits[..n], &mut scratch.duration_out[..n]);
-            scratch.duration_out[..n].to_vec()
-        };
-        let frames = frame_count(&durations)?;
+        }
+        let frames = frame_count(&self.scratch.duration_out[..n])?;
         if frames == 0 {
             return Err(Error::new("the utterance has no frames"));
         }
-        let audio = self.model.audio(ids, &durations, call.voice, &mut self.scratch);
-        Ok(Speech { audio, durations })
+        self.model.audio(ids, voice, &mut self.scratch);
+        let samples = frames * HOP;
+        Ok(Speech {
+            audio: &self.scratch.audio_out[..samples],
+            durations: &self.scratch.duration_out[..n],
+        })
     }
 
     /// The encoder output and the duration logits, for tests that compare the engine with ONNX

@@ -4,7 +4,7 @@
 use crate::fft::Plan;
 use crate::kernels::{
     Arena, BLOCK_TENSORS, StackWork, SumOrder, conv, depthwise, fill, fill_blocks, gemm,
-    im2col_weight, layer_norm, linear, pack, predictor, stack, take,
+    im2col_weight, layer_norm, linear, pack, predictor, stack, take, take_f64,
 };
 use crate::mlas::{exp, gelu};
 use crate::musl;
@@ -111,6 +111,10 @@ pub struct Scratch {
     columns: Vec<f32>,
     zeros: Vec<f32>,
     owner: Vec<u32>,
+    /// Pitch knots for the seeded harmonic source. Grows with the longest utterance.
+    knots: Vec<f64>,
+    /// The mono samples of the last [`Model::audio`] call.
+    pub(crate) audio_out: Vec<f32>,
     /// The frame count of each token. Sized once, in [`Scratch::prepare`].
     pub(crate) duration_out: Vec<u32, Arena>,
 }
@@ -149,6 +153,8 @@ impl Default for Scratch {
             columns: Vec::new(),
             zeros: Vec::new(),
             owner: Vec::new(),
+            knots: Vec::new(),
+            audio_out: Vec::new(),
             duration_out: Vec::new_in(arena),
         }
     }
@@ -184,8 +190,10 @@ impl Scratch {
             + self.source_phasor.capacity()
             + self.complex.capacity()
             + self.columns.capacity()
-            + self.zeros.capacity();
+            + self.zeros.capacity()
+            + self.audio_out.capacity();
         4 * (floats + self.stack.floats() + self.owner.capacity() + self.duration_out.capacity())
+            + 8 * self.knots.capacity()
     }
 
     /// Sizes the duration-model work space for `tokens` time steps, and the matrix product for
@@ -412,13 +420,16 @@ impl Model {
         }
     }
 
-    /// The audio of a call after `encode`, for the given durations (their sum is `total`, at least 1).
-    pub fn audio(&self, ids: &[u32], durations: &[u32], voice: usize, s: &mut Scratch) -> Vec<f32> {
+    /// The audio of a call after `encode`. Reads each token's frames from `s.duration_out`
+    /// (their sum is `total`, at least 1). Writes the mono samples into `s.audio_out`
+    /// (length `total * HOP`).
+    pub fn audio(&self, ids: &[u32], voice: usize, s: &mut Scratch) {
         let l = &self.l;
         let t = &self.t;
-        let total: usize = durations.iter().map(|&d| d as usize).sum();
+        let n = ids.len();
+        let total: usize = s.duration_out[..n].iter().map(|&d| d as usize).sum();
         s.owner.clear();
-        for (i, &d) in durations.iter().enumerate() {
+        for (i, &d) in s.duration_out[..n].iter().enumerate() {
             s.owner.extend(core::iter::repeat_n(i as u32, d as usize));
         }
         let owner = &s.owner;
@@ -432,7 +443,7 @@ impl Model {
                 start = i;
                 previous = token;
             }
-            let owned = durations[token as usize].max(1);
+            let owned = s.duration_out[token as usize].max(1);
             let relative = ((i - start) as f32 + 0.5) / owned as f32;
             features[3 * i] = relative;
             features[3 * i + 1] = 1.0 - relative;
@@ -516,10 +527,10 @@ impl Model {
             acoustic,
             &mut s.stack,
         );
-        self.head(total, s)
+        self.head(total, s);
     }
 
-    fn head(&self, frames: usize, s: &mut Scratch) -> Vec<f32> {
+    fn head(&self, frames: usize, s: &mut Scratch) {
         let first = self.l.after;
         let t = &self.t;
         const IN: usize = CHANNELS + 3;
@@ -578,7 +589,7 @@ impl Model {
         let out = take(&mut s.head_out, frames * BINS3);
         linear(x, frames, HEAD, &t[last + 2], &t[last + 3], BINS3, out, false, &mut s.stack.gemm);
         self.combine(frames, s);
-        self.istft(frames, s)
+        self.istft(frames, s);
     }
 
     /// The seeded harmonic source at F0, its STFT features and its unit phasor (export.SourceGraph).
@@ -586,7 +597,7 @@ impl Model {
         let samples = frames * HOP;
         take(&mut s.source_wave, samples);
         // Pitch knots: log Hz of each frame, then the last held for the final hop.
-        let mut knots = vec![0.0f64; frames + 1];
+        let knots = take_f64(&mut s.knots, frames + 1);
         for (t, knot) in knots.iter_mut().enumerate().take(frames) {
             let log_f0 = s.condition[3 * t];
             let hz = (PITCH_REF * exp(log_f0)).clamp(F0_MIN, F0_MAX);
@@ -694,7 +705,8 @@ impl Model {
     }
 
     /// The inverse STFT of a complex spectrum [frames, re (601) | im (601)].
-    fn istft(&self, frames: usize, s: &mut Scratch) -> Vec<f32> {
+    /// Writes `frames * HOP` samples into `s.audio_out`.
+    fn istft(&self, frames: usize, s: &mut Scratch) {
         let out = &s.complex[..frames * 2 * BINS];
         let window: [f32; FFT] = core::array::from_fn(|i| f32::from_bits(STUDENT_WINDOW[i]));
         // The frames [frames, 1200], times the window.
@@ -761,6 +773,10 @@ impl Model {
             }
         }
         let pad = (FFT - HOP) / 2;
-        (0..frames * HOP).map(|i| wave[i + pad] / envelope[i + pad].max(1e-8)).collect()
+        let samples = frames * HOP;
+        let audio = take(&mut s.audio_out, samples);
+        for i in 0..samples {
+            audio[i] = wave[i + pad] / envelope[i + pad].max(1e-8);
+        }
     }
 }

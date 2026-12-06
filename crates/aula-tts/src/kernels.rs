@@ -45,6 +45,14 @@ pub fn take<A: Allocator>(v: &mut Vec<f32, A>, n: usize) -> &mut [f32] {
     &mut v[..n]
 }
 
+/// A buffer of at least `n` f64 values from `v` (it grows and never shrinks).
+pub fn take_f64(v: &mut Vec<f64>, n: usize) -> &mut [f64] {
+    if v.len() < n {
+        v.resize(n, 0.0);
+    }
+    &mut v[..n]
+}
+
 /// A linear layer (MatMul with a constant weight, then Add of the bias): y = x w + b, or y += x w + b.
 /// `w` is packed (`pack`).
 pub fn linear<A: Allocator>(

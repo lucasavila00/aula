@@ -48,9 +48,9 @@ impl GuestTtsModel for TtsModelRes {
     }
     fn speak(&self, tokens: Vec<u32>, options: SpeakOptions) -> Result<TtsOutput, Diagnostic> {
         run(|| {
-            let s =
-                with_options(&options, |o| self.0.borrow_mut().speak(&tokens, o)).map_err(fail)?;
-            Ok(TtsOutput { audio: s.audio, durations: s.durations })
+            let mut engine = self.0.borrow_mut();
+            let s = with_options(&options, |o| engine.speak(&tokens, o)).map_err(fail)?;
+            Ok(TtsOutput { audio: s.audio.to_vec(), durations: s.durations.to_vec() })
         })
     }
     fn durations(&self, tokens: Vec<u32>, options: SpeakOptions) -> Result<Vec<u32>, Diagnostic> {

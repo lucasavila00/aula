@@ -94,7 +94,8 @@ fn sha256_of_abc() {
 
 #[test]
 fn golden_hashes() {
-    let out = engine().speak(&IDS, &Options::default()).unwrap();
+    let mut e = engine();
+    let out = e.speak(&IDS, &Options::default()).unwrap();
     assert_eq!(sha256(out.durations.iter().copied()), GOLDEN.0, "durations");
     assert_eq!(sha256(out.audio.iter().map(|x| x.to_bits())), GOLDEN.1, "audio");
 }
@@ -103,11 +104,13 @@ fn golden_hashes() {
 fn optimized_against_parity() {
     let mut e = engine();
     let a = e.speak(&IDS, &Options::default()).unwrap();
+    let a_durations = a.durations.to_vec();
+    let a_audio = a.audio.to_vec();
     e.set_parity(true);
     let b = e.speak(&IDS, &Options::default()).unwrap();
-    assert_eq!(a.durations, b.durations);
+    assert_eq!(a_durations, b.durations);
     let (mut error, mut signal, mut max, mut peak) = (0.0f64, 0.0f64, 0.0f32, 0.0f32);
-    for (x, y) in a.audio.iter().zip(&b.audio) {
+    for (x, y) in a_audio.iter().zip(b.audio) {
         error += ((x - y) as f64).powi(2);
         signal += (*y as f64).powi(2);
         max = max.max((x - y).abs());
@@ -123,12 +126,14 @@ fn optimized_against_parity() {
 fn the_same_bytes_on_reuse() {
     let mut e = engine();
     let short = e.speak(&IDS, &Options::default()).unwrap();
+    let short_durations = short.durations.to_vec();
+    let short_audio = short.audio.to_vec();
     let long: Vec<u32> = (0..160).map(|i| 1 + (i * 7) % 60).collect();
     e.speak(&long, &Options::default()).unwrap();
     let again = e.speak(&IDS, &Options::default()).unwrap();
-    assert_eq!(again.durations, short.durations);
-    assert!(again.audio.iter().zip(&short.audio).all(|(a, b)| a.to_bits() == b.to_bits()));
-    assert_eq!(e.durations(&IDS, &Options::default()).unwrap(), short.durations);
+    assert_eq!(again.durations, short_durations);
+    assert!(again.audio.iter().zip(&short_audio).all(|(a, b)| a.to_bits() == b.to_bits()));
+    assert_eq!(e.durations(&IDS, &Options::default()).unwrap(), short_durations);
 }
 
 /// The model always gets speed 1 (aula issue #527): the frames of each token are the predicted

@@ -5,8 +5,9 @@
 //!
 //! let weights: Vec<u8> = std::fs::read("student.avw").unwrap();
 //! let mut engine = Engine::new(&weights).unwrap();
+//! let hop = engine.hop();
 //! let speech = engine.speak(&[0, 50, 83, 156, 0], &Options::default()).unwrap();
-//! assert_eq!(speech.audio.len(), speech.durations.iter().sum::<u32>() as usize * engine.hop());
+//! assert_eq!(speech.audio.len(), speech.durations.iter().sum::<u32>() as usize * hop);
 //! ```
 //!
 //! The engine is one thread and plain safe Rust. It gives the same bytes on every run and on every
