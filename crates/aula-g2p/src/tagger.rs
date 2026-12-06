@@ -15,7 +15,7 @@
 
 use std::alloc::Allocator;
 
-use aula_kernels::{Arena, GemmScratch, SumOrder, blocks, gemm, layer_norm_two_pass, pack};
+use aula_kernels::{Arena, GemmScratch, blocks, gemm_panels, layer_norm_two_pass, pack_panels};
 
 use crate::pyunicode;
 
@@ -25,9 +25,6 @@ pub const SCRATCH_TOKENS: usize = 4096;
 pub const SCRATCH_DOCS: usize = 512;
 /// The K block of a packed weight. This is the same length the duration model uses.
 const PACKED_K: usize = 256;
-/// The tagger uses the duration model's block-sum order. A test compares the tag strings
-/// with the old four-sum dot. If a tag changes, this becomes [`SumOrder::Four`].
-const ORDER: SumOrder = SumOrder::Block;
 
 /// The tag names, in the order of the tagger's outputs.
 pub const LABELS: [&str; 50] = [
@@ -150,7 +147,13 @@ impl Product {
                 raw[kk * n + o] = weight[o * k + kk];
             }
         }
-        Self { w: pack(&raw, k, n), bias: bias.to_vec(), k, n, blocks: blocks(k, PACKED_K) }
+        Self {
+            w: pack_panels(&raw, k, n, PACKED_K),
+            bias: bias.to_vec(),
+            k,
+            n,
+            blocks: blocks(k, PACKED_K),
+        }
     }
 }
 
@@ -659,17 +662,17 @@ fn gemm_product<A: Allocator>(
     y: &mut [f32],
     scratch: &mut GemmScratch<A>,
 ) {
-    gemm(
+    gemm_panels(
         input,
         rows,
         product.k,
         &product.w,
         product.n,
+        PACKED_K,
         &product.blocks,
         Some(&product.bias),
         false,
         y,
-        ORDER,
         scratch,
     );
 }

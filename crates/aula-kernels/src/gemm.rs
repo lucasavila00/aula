@@ -1,8 +1,11 @@
 //! The one dense matrix product. `aula-tts` calls it for every linear layer, convolution, and
 //! attention score. The tagger calls this same function. Do not add a second product.
+//!
+//! Weight packing lives in [`crate::gemm_pack`]. This file keeps the multiply and the add order.
 
 use std::alloc::{Allocator, Global};
 
+use crate::gemm_pack::{PANEL_ROWS, STRIP, pack_a_rows, packed_len, panels_match_blocks};
 use crate::simd::V4;
 
 /// MLAS's slice sizes of a non-packed SGEMM (sgemm.cpp and convolve.cpp, one thread):
@@ -55,28 +58,8 @@ pub fn write_blocks(k: usize, size: usize, out: &mut Vec<usize>) {
     out.truncate(n);
 }
 
-const R: usize = 4;
-/// Columns in one packed strip. Attention in `aula-tts` uses this same width.
-pub const STRIP: usize = 8;
+const R: usize = PANEL_ROWS;
 const L: usize = STRIP;
-
-/// The floats of `pack(k, n)`.
-pub fn packed_len(k: usize, n: usize) -> usize {
-    n.div_ceil(L) * k * L
-}
-
-/// A weight [k, n] in strips of 8 columns: strip s holds w[kk, 8s..8s + 8] for each kk, zero padded.
-pub fn pack(w: &[f32], k: usize, n: usize) -> Vec<f32> {
-    let mut out = vec![0.0; packed_len(k, n)];
-    for (s, strip) in out.chunks_exact_mut(k * L).enumerate() {
-        let width = L.min(n - s * L);
-        for kk in 0..k {
-            strip[kk * L..kk * L + width]
-                .copy_from_slice(&w[kk * n + s * L..kk * n + s * L + width]);
-        }
-    }
-    out
-}
 
 /// How `gemm` adds along K.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -141,9 +124,9 @@ impl<A: Allocator + Clone> GemmScratch<A> {
     }
 }
 
-/// y [rows, n] = x [rows, k] w [k, n] with w packed (`pack`), in the K blocks `sizes` (their sum is
-/// k) when `order` is [`SumOrder::Block`]: each block summed from +0 in the order of k, the block
-/// sums chained as C = S0, then C = Sj + C.
+/// y [rows, n] = x [rows, k] w [k, n] with w packed ([`crate::gemm_pack::pack`]), in the K blocks
+/// `sizes` (their sum is k) when `order` is [`SumOrder::Block`]: each block summed from +0 in the
+/// order of k, the block sums chained as C = S0, then C = Sj + C.
 /// [`SumOrder::Four`] ignores `sizes` and adds (s0 + s1) + (s2 + s3) over the whole of K.
 /// Then y = bias + y (if any), then y = old y + y (if `add`).
 ///
@@ -182,6 +165,43 @@ pub fn gemm<A: Allocator>(
     }
 }
 
+/// The same product as [`gemm`] with [`SumOrder::Block`], but `w` comes from
+/// [`crate::gemm_pack::pack_panels`] for `block`.
+///
+/// The float add order matches [`gemm`] on the strip pack of the same weights. The hot loop reads
+/// contiguous panels in K-block order (ruy / XNNPACK packing).
+pub fn gemm_panels<A: Allocator>(
+    x: &[f32],
+    rows: usize,
+    k: usize,
+    w: &[f32],
+    n: usize,
+    block: usize,
+    sizes: &[usize],
+    bias: Option<&[f32]>,
+    add: bool,
+    y: &mut [f32],
+    scratch: &mut GemmScratch<A>,
+) {
+    if rows == 0 || n == 0 {
+        return;
+    }
+    assert!(
+        panels_match_blocks(k, block, sizes),
+        "panel gemm sizes must match pack_panels block size"
+    );
+    let strips = n.div_ceil(L);
+    assert!(strips <= scratch.strips, "gemm scratch has too few column strips");
+    let max_block = sizes.iter().copied().max().unwrap_or(0);
+    assert!(max_block <= scratch.block, "gemm scratch K tile is too short");
+    let x = &x[..rows * k];
+    let y = &mut y[..rows * n];
+    let w = &w[..packed_len(k, n)];
+    let xa = &mut scratch.xa;
+    let acc = &mut scratch.acc;
+    block_rows_panels(x, rows, k, w, n, sizes, bias, add, y, xa, acc, strips);
+}
+
 fn block_rows(
     x: &[f32],
     rows: usize,
@@ -209,6 +229,33 @@ fn block_rows(
     }
 }
 
+fn block_rows_panels(
+    x: &[f32],
+    rows: usize,
+    k: usize,
+    w: &[f32],
+    n: usize,
+    sizes: &[usize],
+    bias: Option<&[f32]>,
+    add: bool,
+    y: &mut [f32],
+    xa: &mut [f32],
+    acc: &mut [V4],
+    strips: usize,
+) {
+    let mut r0 = 0;
+    while r0 < rows {
+        let count = R.min(rows - r0);
+        match count {
+            4 => block_group_panels::<4>(x, r0, k, w, n, sizes, bias, add, y, xa, acc, strips),
+            3 => block_group_panels::<3>(x, r0, k, w, n, sizes, bias, add, y, xa, acc, strips),
+            2 => block_group_panels::<2>(x, r0, k, w, n, sizes, bias, add, y, xa, acc, strips),
+            _ => block_group_panels::<1>(x, r0, k, w, n, sizes, bias, add, y, xa, acc, strips),
+        }
+        r0 += count;
+    }
+}
+
 fn block_group<const COUNT: usize>(
     x: &[f32],
     r0: usize,
@@ -225,37 +272,78 @@ fn block_group<const COUNT: usize>(
 ) {
     let mut k0 = 0;
     for (b, &size) in sizes.iter().enumerate() {
-        for r in 0..COUNT {
-            let from = (r0 + r) * k + k0;
-            for (i, &v) in x[from..from + size].iter().enumerate() {
-                xa[i * R + r] = v;
-            }
-        }
+        pack_a_rows::<COUNT>(x, r0, k, k0, size, xa);
         let xb = &xa[..size * R];
         for s in 0..strips {
             let strip = &w[s * k * L..(s + 1) * k * L];
             let wb = &strip[k0 * L..(k0 + size) * L];
-            let mut sum = [[V4::zero(); 2]; COUNT];
-            for (w8, x4) in wb.as_chunks::<L>().0.iter().zip(xb.as_chunks::<R>().0) {
-                let lo = V4::load(w8[..4].try_into().unwrap());
-                let hi = V4::load(w8[4..].try_into().unwrap());
-                for (r, slot) in sum.iter_mut().enumerate() {
-                    let a = V4::splat(x4[r]);
-                    slot[0] = slot[0].add(a.mul(lo));
-                    slot[1] = slot[1].add(a.mul(hi));
-                }
-            }
-            for (r, row) in sum.iter().enumerate() {
-                // Layout: strip * row * half. Only the first partial of the four-sum buffer.
-                let base = (s * R + r) * 2;
-                for (h, lane) in row.iter().enumerate() {
-                    // C = S0, then C = Sj + C. The new block is the left operand.
-                    acc[base + h] = if b == 0 { *lane } else { lane.add(acc[base + h]) };
-                }
-            }
+            accumulate_strip::<COUNT>(xb, wb, b, s, acc);
         }
         k0 += size;
     }
+    store_strips::<COUNT>(n, bias, add, y, r0, acc, strips);
+}
+
+fn block_group_panels<const COUNT: usize>(
+    x: &[f32],
+    r0: usize,
+    k: usize,
+    w: &[f32],
+    n: usize,
+    sizes: &[usize],
+    bias: Option<&[f32]>,
+    add: bool,
+    y: &mut [f32],
+    xa: &mut [f32],
+    acc: &mut [V4],
+    strips: usize,
+) {
+    let mut k0 = 0;
+    let mut w_at = 0;
+    for (b, &size) in sizes.iter().enumerate() {
+        pack_a_rows::<COUNT>(x, r0, k, k0, size, xa);
+        let xb = &xa[..size * R];
+        for s in 0..strips {
+            let wb = &w[w_at..w_at + size * L];
+            w_at += size * L;
+            accumulate_strip::<COUNT>(xb, wb, b, s, acc);
+        }
+        k0 += size;
+    }
+    store_strips::<COUNT>(n, bias, add, y, r0, acc, strips);
+}
+
+/// One strip of the Block micro-kernel. Same mul/add tree for strip pack and panel pack.
+fn accumulate_strip<const COUNT: usize>(xb: &[f32], wb: &[f32], b: usize, s: usize, acc: &mut [V4]) {
+    let mut sum = [[V4::zero(); 2]; COUNT];
+    for (w8, x4) in wb.as_chunks::<L>().0.iter().zip(xb.as_chunks::<R>().0) {
+        let lo = V4::load(w8[..4].try_into().unwrap());
+        let hi = V4::load(w8[4..].try_into().unwrap());
+        for (r, slot) in sum.iter_mut().enumerate() {
+            let a = V4::splat(x4[r]);
+            slot[0] = slot[0].add(a.mul(lo));
+            slot[1] = slot[1].add(a.mul(hi));
+        }
+    }
+    for (r, row) in sum.iter().enumerate() {
+        // Layout: strip * row * half. Only the first partial of the four-sum buffer.
+        let base = (s * R + r) * 2;
+        for (h, lane) in row.iter().enumerate() {
+            // C = S0, then C = Sj + C. The new block is the left operand.
+            acc[base + h] = if b == 0 { *lane } else { lane.add(acc[base + h]) };
+        }
+    }
+}
+
+fn store_strips<const COUNT: usize>(
+    n: usize,
+    bias: Option<&[f32]>,
+    add: bool,
+    y: &mut [f32],
+    r0: usize,
+    acc: &[V4],
+    strips: usize,
+) {
     for s in 0..strips {
         let j0 = s * L;
         let width = L.min(n - j0);
@@ -387,6 +475,11 @@ fn store_lane(lo: &V4, hi: &V4, bias: Option<&[f32]>, add: bool, j0: usize, out:
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::gemm_pack::{pack, pack_panels};
+
+    fn scratch(n: usize, block: usize) -> GemmScratch {
+        GemmScratch::new(n.div_ceil(STRIP), block)
+    }
 
     #[test]
     fn stride_rule() {
@@ -398,10 +491,6 @@ mod tests {
         let mut buf = Vec::with_capacity(8);
         write_blocks(640, 256, &mut buf);
         assert_eq!(buf, vec![256, 256, 128]);
-    }
-
-    fn scratch(n: usize, block: usize) -> GemmScratch {
-        GemmScratch::new(n.div_ceil(STRIP), block)
     }
 
     #[test]
@@ -452,6 +541,50 @@ mod tests {
                 1_080_033_280,
             ]
         );
+    }
+
+    /// Panel pack and strip pack give the same bits for the Block order.
+    #[test]
+    fn gemm_panels_match_strip_bits() {
+        let cases = [
+            (5usize, 7, 11, 4usize),
+            (9, 192, 576, 256),
+            (17, 640, 192, 256),
+            (3, 48, 64, 32),
+            (8, 576, 128, 256),
+        ];
+        for (rows, k, n, block) in cases {
+            let raw: Vec<f32> = (0..k * n).map(|i| (i as i32 - 9) as f32 * 0.03125).collect();
+            let x: Vec<f32> = (0..rows * k).map(|i| (i as f32) * 0.015625 - 0.5).collect();
+            let bias: Vec<f32> = (0..n).map(|i| (i as f32) * 0.125 - 1.0).collect();
+            let sizes = blocks(k, block);
+            let strip = pack(&raw, k, n);
+            let panels = pack_panels(&raw, k, n, block);
+            let mut y_strip = vec![0.25f32; rows * n];
+            let mut y_panels = y_strip.clone();
+            let mut s = scratch(n, block.max(1));
+            gemm(
+                &x,
+                rows,
+                k,
+                &strip,
+                n,
+                &sizes,
+                Some(&bias),
+                true,
+                &mut y_strip,
+                SumOrder::Block,
+                &mut s,
+            );
+            gemm_panels(
+                &x, rows, k, &panels, n, block, &sizes, Some(&bias), true, &mut y_panels, &mut s,
+            );
+            assert_eq!(
+                y_panels.iter().map(|v| v.to_bits()).collect::<Vec<_>>(),
+                y_strip.iter().map(|v| v.to_bits()).collect::<Vec<_>>(),
+                "rows={rows} k={k} n={n} block={block}"
+            );
+        }
     }
 
     /// Each written row matches a one-row product, including a remainder of 1, 2, or 3 rows.

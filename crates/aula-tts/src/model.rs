@@ -3,8 +3,8 @@
 
 use crate::fft::Plan;
 use crate::kernels::{
-    Arena, BLOCK_TENSORS, StackWork, SumOrder, conv, depthwise, fill, fill_blocks, gemm,
-    im2col_weight, layer_norm, linear, pack, predictor, stack, take,
+    Arena, BLOCK_TENSORS, PACKED_K, StackWork, SumOrder, conv, depthwise, fill, fill_blocks, gemm,
+    im2col_weight, layer_norm, linear, pack, pack_panels, predictor, stack, take,
 };
 use crate::mlas::{exp, gelu};
 use crate::musl;
@@ -305,7 +305,7 @@ impl Model {
     pub fn new(w: Weights, parity: bool) -> Model {
         let l = layout();
         let mut t = w.tensors;
-        // The weights of the linear layers, packed for `gemm`.
+        // The weights of the linear layers, panel-packed for `gemm_panels` (fixed PACKED_K).
         let linear = [
             "qkv.weight",
             "attention.out.weight",
@@ -322,7 +322,7 @@ impl Model {
             t.iter_mut().zip(tensor_list(w.vocab, w.voices, w.head_blocks))
         {
             if linear.iter().any(|suffix| name.ends_with(suffix)) {
-                *tensor = pack(tensor, shape[0], shape[1]);
+                *tensor = pack_panels(tensor, shape[0], shape[1], PACKED_K);
             }
         }
         let conv1 = im2col_weight(&t[l.duration], 3, CHANNELS, 128);

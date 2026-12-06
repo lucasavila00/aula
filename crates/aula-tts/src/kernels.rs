@@ -24,7 +24,8 @@ use crate::weights::CHANNELS;
 
 pub use aula_kernels::layer_norm_welford as layer_norm;
 pub use aula_kernels::{
-    Arena, GemmScratch, SumOrder, fill_blocks, gemm, pack, packed_len, strides,
+    Arena, GemmScratch, SumOrder, fill_blocks, gemm, gemm_panels, pack, pack_panels, packed_len,
+    strides,
 };
 
 const HEADS: usize = 4;
@@ -46,7 +47,7 @@ pub fn take<A: Allocator>(v: &mut Vec<f32, A>, n: usize) -> &mut [f32] {
 }
 
 /// A linear layer (MatMul with a constant weight, then Add of the bias): y = x w + b, or y += x w + b.
-/// `w` is packed (`pack`).
+/// `w` is panel-packed (`pack_panels` with [`PACKED_K`]).
 pub fn linear<A: Allocator>(
     x: &[f32],
     rows: usize,
@@ -61,7 +62,9 @@ pub fn linear<A: Allocator>(
     // The longest K in this model is 1803, so 16 blocks of 256 cover every linear layer.
     let mut sizes = [0usize; 16];
     let count = fill_blocks(k, PACKED_K, &mut sizes);
-    gemm(x, rows, k, w, n, &sizes[..count], Some(b), add, y, SumOrder::Block, scratch);
+    gemm_panels(
+        x, rows, k, w, n, PACKED_K, &sizes[..count], Some(b), add, y, scratch,
+    );
 }
 
 /// The weight of a convolution [kernel, in, out] in im2col order [in * kernel + kx, out], packed.
@@ -560,7 +563,7 @@ mod tests {
         let w: Vec<f32> = (0..k * n).map(|i| (i % 5) as f32 * 0.1).collect();
         let b = vec![0.5f32; n];
         let mut y = vec![0.0f32; rows * n];
-        let w = pack(&w, k, n);
+        let w = pack_panels(&w, k, n, PACKED_K);
         let mut scratch = GemmScratch::new(n.div_ceil(L), 256);
         let t = Instant::now();
         for _ in 0..10 {
