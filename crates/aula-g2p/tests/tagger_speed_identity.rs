@@ -63,3 +63,15 @@ fn tags_and_phonemes_on_large_word_list() {
     assert_eq!(phone_hash, 14_863_472_108_341_078_179);
     assert!(ms < 120_000.0, "large list too slow: {ms} ms");
 }
+
+#[test]
+fn phonemize_many_matches_one_each() {
+    let g2p = G2p::new().unwrap();
+    let mut espeak = PanicEspeak;
+    let words = gold_words(64);
+    let alone: Vec<String> =
+        words.iter().map(|w| g2p.phonemize(w, &mut espeak).expect(w)).collect();
+    let refs = words.to_vec();
+    let many = g2p.phonemize_many(&refs, &mut espeak).unwrap();
+    assert_eq!(many, alone);
+}

@@ -122,6 +122,8 @@ struct Maxout {
     inputs: usize,
     /// `maxout_norm` of an all-zero input (padding rows on the first residual layer).
     zero_out: [f32; WIDTH],
+    /// Weight matrix transposed to [inputs, WIDTH * PIECES] and packed for `aula_kernels::gemm`.
+    packed: Vec<f32>,
 }
 
 /// The tagger's weights and spaCy's symbol table.
@@ -131,9 +133,21 @@ pub struct Tagger {
     embed: Vec<F32Slice>,
     reduce: Maxout,
     layers: Vec<Maxout>,
-    out_w: F32Slice,
     out_b: F32Slice,
+    /// Tag score weights transposed to [WIDTH, LABELS] and packed for `aula_kernels::gemm`.
+    packed_out: Vec<f32>,
     symbols: Symbols,
+}
+
+/// Transpose `[n, k]` (one output row per n) into `[k, n]`, then pack for `gemm`.
+fn pack_from_nk(w_nk: &[f32], n: usize, k: usize) -> Vec<f32> {
+    let mut kn = vec![0f32; k * n];
+    for r in 0..n {
+        for c in 0..k {
+            kn[c * n + r] = w_nk[r * k + c];
+        }
+    }
+    aula_kernels::pack(&kn, k, n)
 }
 
 struct Reader {
@@ -159,6 +173,7 @@ impl Reader {
             bias: self.take(WIDTH)?,
             inputs,
             zero_out: [0.0; WIDTH],
+            packed: Vec::new(),
         })
     }
 }
@@ -190,7 +205,22 @@ impl Tagger {
         for layer in &mut layers {
             fill_zero_out(&weights, layer, &win0);
         }
-        Ok(Tagger { weights, embed, reduce, layers, out_w, out_b, symbols })
+        let pieces = WIDTH * PIECES;
+        reduce.packed = pack_from_nk(
+            reduce.w.slice(&weights, 0, pieces * reduce.inputs),
+            pieces,
+            reduce.inputs,
+        );
+        for layer in &mut layers {
+            layer.packed = pack_from_nk(
+                layer.w.slice(&weights, 0, pieces * layer.inputs),
+                pieces,
+                layer.inputs,
+            );
+        }
+        let packed_out =
+            pack_from_nk(out_w.slice(&weights, 0, LABELS.len() * WIDTH), LABELS.len(), WIDTH);
+        Ok(Tagger { weights, embed, reduce, layers, out_b, packed_out, symbols })
     }
 
     /// The tagger from `tagger.bin` (little-endian float32 weights, `tools/export_tagger.py`) and
@@ -226,76 +256,206 @@ impl Tagger {
 
     /// The tag of each token of one document.
     pub fn tag(&self, tokens: &[TagInput]) -> Vec<&'static str> {
-        if tokens.is_empty() {
+        self.tag_documents(&[tokens]).pop().unwrap_or_default()
+    }
+
+    /// The tags of many independent documents in one matrix product on the shared `gemm`.
+    /// Each document keeps its own pad, its own tags, and its own phoneme path. The result list
+    /// has one tag list per document, in input order. An empty document yields an empty tag list.
+    pub fn tag_documents(&self, documents: &[&[TagInput<'_>]]) -> Vec<Vec<&'static str>> {
+        if documents.is_empty() {
             return Vec::new();
         }
         let w = self.weights.as_slice();
-        let n = tokens.len();
-        let total = n + 2 * PAD;
-        let mut x = vec![0f32; total * WIDTH];
-        let mut concat = [0f32; WIDTH * 6];
-        for (i, token) in tokens.iter().enumerate() {
-            let features = self.features(token);
-            for (column, &key) in features.iter().enumerate() {
-                let rows = ROWS[column];
-                let part = &mut concat[column * WIDTH..(column + 1) * WIDTH];
-                part.fill(0.0);
-                for h in murmur3_128_u64(key, SEEDS[column]) {
-                    let row = (h as usize) % rows;
-                    let values = self.embed[column].slice(w, row * WIDTH, WIDTH);
-                    for (p, &v) in part.iter_mut().zip(values) {
-                        *p += v;
+        let pieces = WIDTH * PIECES;
+        let mut out: Vec<Vec<&'static str>> =
+            documents.iter().map(|doc| Vec::with_capacity(doc.len())).collect();
+
+        // Empty documents need no float work; they keep an empty tag list.
+        let active: Vec<usize> =
+            documents.iter().enumerate().filter(|(_, d)| !d.is_empty()).map(|(i, _)| i).collect();
+        if active.is_empty() {
+            return out;
+        }
+
+        // One working buffer per active document: padded length = n + 2 * PAD.
+        let mut xs: Vec<Vec<f32>> =
+            active.iter().map(|&i| vec![0f32; (documents[i].len() + 2 * PAD) * WIDTH]).collect();
+
+        // --- Reduce maxout: one gemm over every real token across documents. ---
+        let token_rows: usize = active.iter().map(|&i| documents[i].len()).sum();
+        let reduce_k = self.reduce.inputs;
+        let mut reduce_x = vec![0f32; token_rows * reduce_k];
+        let mut reduce_y = vec![0f32; token_rows * pieces];
+        let mut row = 0usize;
+        for &di in &active {
+            for token in documents[di] {
+                let features = self.features(token);
+                let dest = &mut reduce_x[row * reduce_k..(row + 1) * reduce_k];
+                for (column, &key) in features.iter().enumerate() {
+                    let rows = ROWS[column];
+                    let part = &mut dest[column * WIDTH..(column + 1) * WIDTH];
+                    part.fill(0.0);
+                    for h in murmur3_128_u64(key, SEEDS[column]) {
+                        let erow = (h as usize) % rows;
+                        let values = self.embed[column].slice(w, erow * WIDTH, WIDTH);
+                        for (p, &v) in part.iter_mut().zip(values) {
+                            *p += v;
+                        }
                     }
                 }
+                row += 1;
             }
-            let start = (PAD + i) * WIDTH;
-            maxout_norm(w, &self.reduce, &concat, &mut x[start..start + WIDTH]);
         }
-        let mut window = [0f32; WIDTH * 3];
-        let mut delta = vec![0f32; total * WIDTH];
+        aula_kernels::gemm(
+            &reduce_x,
+            token_rows,
+            reduce_k,
+            &self.reduce.packed,
+            pieces,
+            &[reduce_k],
+            Some(self.reduce.b.slice(w, 0, pieces)),
+            false,
+            &mut reduce_y,
+        );
+        row = 0;
+        for (ai, &di) in active.iter().enumerate() {
+            let n = documents[di].len();
+            for i in 0..n {
+                let pieces_row = &reduce_y[row * pieces..(row + 1) * pieces];
+                let start = (PAD + i) * WIDTH;
+                maxout_from_pieces(w, &self.reduce, pieces_row, &mut xs[ai][start..start + WIDTH]);
+                row += 1;
+            }
+        }
+
+        // --- Residual layers: layer 0 uses live windows; layers 1..3 use every padded row. ---
         for (layer_i, layer) in self.layers.iter().enumerate() {
-            for i in 0..total {
-                // On the first residual layer, far padding windows are still all zeros, so reuse
-                // the precomputed bias-only output.
+            let layer_k = layer.inputs;
+            // Count rows that enter the product.
+            let mut gemm_rows = 0usize;
+            for &di in &active {
+                let n = documents[di].len();
+                let total = n + 2 * PAD;
                 if layer_i == 0 {
                     let first = PAD.saturating_sub(1);
                     let last = PAD + n;
-                    if i < first || i > last {
-                        delta[i * WIDTH..(i + 1) * WIDTH].copy_from_slice(&layer.zero_out);
+                    gemm_rows += last.saturating_sub(first) + 1;
+                } else {
+                    gemm_rows += total;
+                }
+            }
+            let mut layer_x = vec![0f32; gemm_rows * layer_k];
+            let mut layer_y = vec![0f32; gemm_rows * pieces];
+            let mut deltas: Vec<Vec<f32>> = active
+                .iter()
+                .map(|&di| vec![0f32; (documents[di].len() + 2 * PAD) * WIDTH])
+                .collect();
+
+            row = 0;
+            for (ai, &di) in active.iter().enumerate() {
+                let n = documents[di].len();
+                let total = n + 2 * PAD;
+                let x = &xs[ai];
+                let first = PAD.saturating_sub(1);
+                let last = PAD + n;
+                for i in 0..total {
+                    if layer_i == 0 && (i < first || i > last) {
+                        deltas[ai][i * WIDTH..(i + 1) * WIDTH].copy_from_slice(&layer.zero_out);
                         continue;
                     }
+                    let win = &mut layer_x[row * layer_k..(row + 1) * layer_k];
+                    if i > 0 {
+                        win[..WIDTH].copy_from_slice(&x[(i - 1) * WIDTH..i * WIDTH]);
+                    } else {
+                        win[..WIDTH].fill(0.0);
+                    }
+                    win[WIDTH..2 * WIDTH].copy_from_slice(&x[i * WIDTH..(i + 1) * WIDTH]);
+                    if i + 1 < total {
+                        win[2 * WIDTH..].copy_from_slice(&x[(i + 1) * WIDTH..(i + 2) * WIDTH]);
+                    } else {
+                        win[2 * WIDTH..].fill(0.0);
+                    }
+                    row += 1;
                 }
-                if i > 0 {
-                    window[..WIDTH].copy_from_slice(&x[(i - 1) * WIDTH..i * WIDTH]);
-                } else {
-                    window[..WIDTH].fill(0.0);
-                }
-                window[WIDTH..2 * WIDTH].copy_from_slice(&x[i * WIDTH..(i + 1) * WIDTH]);
-                if i + 1 < total {
-                    window[2 * WIDTH..].copy_from_slice(&x[(i + 1) * WIDTH..(i + 2) * WIDTH]);
-                } else {
-                    window[2 * WIDTH..].fill(0.0);
-                }
-                maxout_norm(w, layer, &window, &mut delta[i * WIDTH..(i + 1) * WIDTH]);
             }
-            for (a, d) in x.iter_mut().zip(delta.iter()) {
-                *a += *d;
+            aula_kernels::gemm(
+                &layer_x,
+                gemm_rows,
+                layer_k,
+                &layer.packed,
+                pieces,
+                &[layer_k],
+                Some(layer.b.slice(w, 0, pieces)),
+                false,
+                &mut layer_y,
+            );
+            row = 0;
+            for (ai, &di) in active.iter().enumerate() {
+                let n = documents[di].len();
+                let total = n + 2 * PAD;
+                let first = PAD.saturating_sub(1);
+                let last = PAD + n;
+                for i in 0..total {
+                    if layer_i == 0 && (i < first || i > last) {
+                        continue;
+                    }
+                    let pieces_row = &layer_y[row * pieces..(row + 1) * pieces];
+                    maxout_from_pieces(
+                        w,
+                        layer,
+                        pieces_row,
+                        &mut deltas[ai][i * WIDTH..(i + 1) * WIDTH],
+                    );
+                    row += 1;
+                }
+                for (a, d) in xs[ai].iter_mut().zip(deltas[ai].iter()) {
+                    *a += *d;
+                }
             }
         }
-        let mut tags = Vec::with_capacity(n);
-        for i in 0..n {
-            let row = &x[(PAD + i) * WIDTH..(PAD + i + 1) * WIDTH];
-            let mut best = (f32::NEG_INFINITY, 0usize);
-            for label in 0..LABELS.len() {
-                let weights = self.out_w.slice(w, label * WIDTH, WIDTH);
-                let score = dot(weights, row) + self.out_b.get(w, label);
-                if score > best.0 {
-                    best = (score, label);
-                }
+
+        // --- Tag scores: one gemm over every real token. ---
+        let mut score_x = vec![0f32; token_rows * WIDTH];
+        let mut score_y = vec![0f32; token_rows * LABELS.len()];
+        row = 0;
+        for (ai, &di) in active.iter().enumerate() {
+            let n = documents[di].len();
+            for i in 0..n {
+                let start = (PAD + i) * WIDTH;
+                score_x[row * WIDTH..(row + 1) * WIDTH]
+                    .copy_from_slice(&xs[ai][start..start + WIDTH]);
+                row += 1;
             }
-            tags.push(LABELS[best.1]);
         }
-        tags
+        let out_bias: Vec<f32> = (0..LABELS.len()).map(|i| self.out_b.get(w, i)).collect();
+        aula_kernels::gemm(
+            &score_x,
+            token_rows,
+            WIDTH,
+            &self.packed_out,
+            LABELS.len(),
+            &[WIDTH],
+            Some(&out_bias),
+            false,
+            &mut score_y,
+        );
+        row = 0;
+        for &di in &active {
+            let n = documents[di].len();
+            for _ in 0..n {
+                let scores = &score_y[row * LABELS.len()..(row + 1) * LABELS.len()];
+                let mut best = (f32::NEG_INFINITY, 0usize);
+                for (label, &score) in scores.iter().enumerate() {
+                    if score > best.0 {
+                        best = (score, label);
+                    }
+                }
+                out[di].push(LABELS[best.1]);
+                row += 1;
+            }
+        }
+        out
     }
 
     fn features(&self, token: &TagInput) -> [u64; 6] {
@@ -337,43 +497,14 @@ impl Tagger {
     }
 }
 
-/// Dot product in f32 with four partial sums for ILP / SIMD-friendly codegen.
-#[inline]
-fn dot(a: &[f32], b: &[f32]) -> f32 {
-    debug_assert_eq!(a.len(), b.len());
-    let n = a.len();
-    let mut s0 = 0.0f32;
-    let mut s1 = 0.0f32;
-    let mut s2 = 0.0f32;
-    let mut s3 = 0.0f32;
-    let mut i = 0;
-    while i + 4 <= n {
-        // Separate mul and add (no fused multiply-add): same bytes on every target.
-        s0 += a[i] * b[i];
-        s1 += a[i + 1] * b[i + 1];
-        s2 += a[i + 2] * b[i + 2];
-        s3 += a[i + 3] * b[i + 3];
-        i += 4;
-    }
-    let mut sum = (s0 + s1) + (s2 + s3);
-    while i < n {
-        sum += a[i] * b[i];
-        i += 1;
-    }
-    sum
-}
-
-fn maxout_norm(w: &[f32], layer: &Maxout, input: &[f32], out: &mut [f32]) {
+/// Max over the three pieces of one `gemm` output row, then the tagger layer norm.
+fn maxout_from_pieces(w: &[f32], layer: &Maxout, pieces_row: &[f32], out: &mut [f32]) {
     let mut best = [0f32; WIDTH];
-    let inputs = layer.inputs;
-    let weight = layer.w.slice(w, 0, WIDTH * PIECES * inputs);
-    let bias = layer.b.slice(w, 0, WIDTH * PIECES);
     for (o, slot) in best.iter_mut().enumerate() {
         let base = o * PIECES;
         let mut top = f32::NEG_INFINITY;
         for p in 0..PIECES {
-            let row = (base + p) * inputs;
-            let value = dot(&weight[row..row + inputs], input) + bias[base + p];
+            let value = pieces_row[base + p];
             if value > top {
                 top = value;
             }
@@ -552,6 +683,37 @@ mod tests {
             hash = hash.wrapping_mul(16_777_619).wrapping_add(0xff);
         }
         assert_eq!(hash, 6_963_404_285_292_389_599);
+    }
+
+    /// A batch of documents yields the same tags as one `tag` call per document.
+    #[test]
+    fn tag_documents_match_one_tag_each() {
+        let tagger = tagger();
+        let words = gold_words(40);
+        let docs: Vec<Vec<TagInput>> = vec![
+            words[..1].iter().map(|w| TagInput { text: w, norm: w, whitespace: true }).collect(),
+            words[..2].iter().map(|w| TagInput { text: w, norm: w, whitespace: true }).collect(),
+            words[..3].iter().map(|w| TagInput { text: w, norm: w, whitespace: true }).collect(),
+            words[..9].iter().map(|w| TagInput { text: w, norm: w, whitespace: true }).collect(),
+            words[..40].iter().map(|w| TagInput { text: w, norm: w, whitespace: true }).collect(),
+            Vec::new(),
+        ];
+        let refs: Vec<&[TagInput]> = docs.iter().map(|d| d.as_slice()).collect();
+        let batched = tagger.tag_documents(&refs);
+        for (doc, got) in docs.iter().zip(batched.iter()) {
+            assert_eq!(got, &tagger.tag(doc));
+        }
+        // Many one-word documents in one call.
+        let ones: Vec<[TagInput; 1]> = words
+            .iter()
+            .take(32)
+            .map(|w| [TagInput { text: w, norm: w, whitespace: true }])
+            .collect();
+        let one_refs: Vec<&[TagInput]> = ones.iter().map(|d| d.as_slice()).collect();
+        let many = tagger.tag_documents(&one_refs);
+        for (doc, got) in ones.iter().zip(many.iter()) {
+            assert_eq!(got, &tagger.tag(doc));
+        }
     }
 
     /// Release timing of 2000 one-word documents (print for before/after in the PR).
