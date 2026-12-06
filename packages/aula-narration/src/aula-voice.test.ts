@@ -1,12 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import {
-  type AulaVoiceModel,
-  MAX_TOKENS,
-  speakAulaVoice,
-  timeAulaVoice,
-  tryTimeAulaVoice,
-} from "./aula-voice.ts";
+import { type AulaVoiceModel, MAX_TOKENS, speakAulaVoice, timeAulaVoice, tryTimeAulaVoice } from "./aula-voice.ts";
 import { britishPhonemizer } from "./phonemize.ts";
 import { timesOfWords } from "./tokens.ts";
 import { KOKORO_VOCAB } from "./vocab.ts";
