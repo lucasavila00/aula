@@ -30,7 +30,7 @@
 // narrator worker of the web app in the browser).
 
 import type { Either } from "@beff/aula-core/errors";
-import { phonemizeMany, phonemizeWithUnknowns } from "@beff/aula-core/text";
+import { phonemize, phonemizeWithUnknowns } from "@beff/aula-core/text";
 
 import type { PhonemeTime, WordTime } from "./align.ts";
 import { batchesOf, isSound, pauseAfter, type Phonemize, type Speech, timesOfWords, tokenize } from "./tokens.ts";
@@ -168,7 +168,7 @@ interface Piece {
 function cuePhonemesOf(words: readonly string[]): CuePhonemes {
   const spoken = words.join(" ");
   const { phonemes, unknowns } = phonemizeWithUnknowns(spoken);
-  return { spoken, phonemes, unknowns, alonePhonemes: phonemizeMany(words) };
+  return { spoken, phonemes, unknowns, alonePhonemes: words.map((word) => phonemize(word)) };
 }
 
 /** The successful layout of a cue. */

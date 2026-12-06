@@ -732,10 +732,6 @@ interface engine {
   /// (crates/aula-g2p), with eSpeak NG for the words its dictionaries do not have. An error
   /// where misaki raises one (for example a number of more than 4,300 digits).
   phonemize: func(text: string, lexicon: list<lexicon-entry>) -> result<string, diagnostic>;
-  /// The phonemes of many independent texts, in input order. Each string equals `phonemize` of
-  /// that text alone. The tagger batches its matrix products across the documents. The project
-  /// lexicon `lexicon` is applied as for `phonemize`.
-  phonemize-many: func(texts: list<string>, lexicon: list<lexicon-entry>) -> result<list<string>, diagnostic>;
   /// One G2P pass: the phonemes of `text` and the words that went to eSpeak NG. The caller keeps
   /// the value and passes it (no process-wide store). The project lexicon `lexicon` is applied
   /// as for `phonemize`.
