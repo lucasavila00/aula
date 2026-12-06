@@ -160,12 +160,16 @@ export function tokenize(vocab: ReadonlyMap<string, number>, phonemes: string): 
   return { ids, known };
 }
 
+/** The phoneme batches of a phoneme string, of at most `maxLength` each. Newlines are not in the
+ * vocabulary: without the space join, the lines run together. */
+export function batchesFromPhonemes(phonemes: string, maxLength = MAX_PHONEME_LENGTH): string[] {
+  return splitPhonemes(phonemes.split(/\s+/).filter(Boolean).join(" "), maxLength);
+}
+
 /** The phoneme batches of `text`, of at most `maxLength` each, one model run each: none when it
  * has no phonemes. */
 export async function batchesOf(phonemize: Phonemize, text: string, maxLength = MAX_PHONEME_LENGTH): Promise<string[]> {
-  // Newlines are not in the vocabulary: without this the lines run together.
-  const phonemes = (await phonemize(text)).split(/\s+/).filter(Boolean).join(" ");
-  return splitPhonemes(phonemes, maxLength);
+  return batchesFromPhonemes(await phonemize(text), maxLength);
 }
 
 /** One model run of a text: its phonemes, and their token ids without the pad tokens. */
@@ -191,17 +195,13 @@ const STRESS = "ˈˌ";
  * NG drops the stress of short words, so stress marks are left out of the alignment. */
 export const isSound = (phoneme: string): boolean => /\p{L}/u.test(phoneme) && !STRESS.includes(phoneme);
 
-/** The time of each of `words`, from the times of its phonemes: each word is phonemized alone,
- * and its sounds are aligned to the spoken sounds (`alignWords`). When `phonemize.many` is set,
- * all words share one batched tagger call. */
-export async function timesOfWords(
-  phonemize: Phonemize,
+/** The time of each of `words`, from spoken phoneme times and the alone reading of each word
+ * (`readings`, same order as `words`). */
+export function timesOfWordsFrom(
   words: readonly string[],
   timings: readonly PhonemeTime[],
-): Promise<WordTime[]> {
-  const readings = phonemize.many
-    ? await phonemize.many(words)
-    : await Promise.all(words.map((word) => phonemize(word)));
+  readings: readonly string[],
+): WordTime[] {
   const read = readings.map((phonemes) => Array.from(phonemes).filter(isSound));
   const spoken = timings.filter((timing) => isSound(timing.phoneme));
   if (!spoken.length) {
@@ -213,4 +213,18 @@ export async function timesOfWords(
     );
   }
   return alignWords(words, spoken, read);
+}
+
+/** The time of each of `words`, from the times of its phonemes: each word is phonemized alone,
+ * and its sounds are aligned to the spoken sounds (`alignWords`). When `phonemize.many` is set,
+ * all words share one batched tagger call. */
+export async function timesOfWords(
+  phonemize: Phonemize,
+  words: readonly string[],
+  timings: readonly PhonemeTime[],
+): Promise<WordTime[]> {
+  const readings = phonemize.many
+    ? await phonemize.many(words)
+    : await Promise.all(words.map((word) => phonemize(word)));
+  return timesOfWordsFrom(words, timings, readings);
 }
