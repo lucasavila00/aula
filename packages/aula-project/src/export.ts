@@ -15,6 +15,7 @@ export function exportCheck(project: ProjectDefinition, host: Host): Checked {
   const open = checked.texts.flatMap((t) =>
     openMoves(t).map((m) =>
       error(`show: the move "${m.note}" has no animation yet`, {
+        code: "show-open-move",
         location: m.place,
         hint: "give the show its move, show`note``25%`((s) => { … }), or make it a hold, show`note``25%`(() => {})",
       }),

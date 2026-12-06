@@ -41,8 +41,6 @@ use bindings::exports::aula::engine::engine::{
     FlashSettings, Glyph, Guest, GuestAnimation, Mismatches, Rate, RateName, TextSettings,
 };
 
-pub(crate) use convert::err;
-
 /// The component.
 pub(crate) struct Component;
 
@@ -70,7 +68,11 @@ pub(crate) fn run<T>(f: impl FnOnce() -> Result<T, Diagnostic>) -> Result<T, Dia
     let result = f();
     DEPTH.with(|d| d.set(depth));
     if depth == 0 && THREW.with(|t| t.replace(false)) {
-        return Err(err("a JS callback threw".into(), None));
+        return Err(crate::convert::err_code(
+            "a JS callback threw".into(),
+            None,
+            "js-callback-threw",
+        ));
     }
     result
 }
@@ -121,7 +123,11 @@ pub(crate) fn js_number(x: f64) -> String {
 }
 
 fn wrong(label: &str, param: &str, expected: &str, got: String) -> Diagnostic {
-    err(format!("{label}: {param} must be {expected}; got {got}"), None)
+    crate::convert::err_code(
+        format!("{label}: {param} must be {expected}; got {got}"),
+        None,
+        "bad-argument",
+    )
 }
 
 /// A finite number.
@@ -205,9 +211,10 @@ impl AnimationRes {
 
 fn take(a: &AnimationRes, label: &str, what: &str) -> Result<Anim, Diagnostic> {
     a.0.borrow_mut().take().ok_or_else(|| {
-        err(
+        crate::convert::err_code(
             format!("{label}: {what} was already played or put in another animation"),
             Some("an Animation plays once: make a new one for each play"),
+            "animation-consumed",
         )
     })
 }
@@ -362,9 +369,10 @@ impl GuestAnimation for AnimationRes {
     }
     fn run_time(&self) -> Result<f64, Diagnostic> {
         self.0.borrow().as_ref().map(Anim::length).ok_or_else(|| {
-            err(
+            crate::convert::err_code(
                 "runTime: this animation was already played or put in another animation".into(),
                 Some("an Animation plays once: make a new one for each play"),
+                "animation-consumed",
             )
         })
     }
@@ -420,9 +428,10 @@ impl Guest for Component {
             .map(|members| members.iter().map(|ps| pts(label, "points", ps)).collect())
             .collect::<Result<Vec<Vec<Vec<P>>>, Diagnostic>>()?;
         let points = boolean(op, &shapes).ok_or_else(|| {
-            err(
+            crate::convert::err_code(
                 format!("{label}: Skia's path operations found no result for these shapes"),
                 Some("Manim CE raises PathOpsError here too."),
+                "path-boolean-empty",
             )
         })?;
         Ok(points.into_iter().map(|p| (p[0], p[1])).collect())
@@ -648,9 +657,10 @@ impl Guest for Component {
     fn move_to_target(m: mobject::Borrow<'_>) -> Result<mobject::AnimHandle, Diagnostic> {
         aula_core::anim::move_to_target(&mobject::of(&m)).map(AnimationRes::handle).ok_or_else(
             || {
-                err(
+                crate::convert::err_code(
                     "MoveToTarget: the Mobject has no target".into(),
                     Some("call mob.generateTarget() first, then change mob.target"),
+                    "move-to-target-no-target",
                 )
             },
         )
@@ -1012,8 +1022,8 @@ impl Guest for Component {
         crate::lexicon::project(entries)
             .1
             .into_iter()
-            .map(|(message, hint)| {
-                let d = aula_diagnostic::Diagnostic::error(message).at(at.clone());
+            .map(|(code, message, hint)| {
+                let d = aula_diagnostic::Diagnostic::error(message).code(code).at(at.clone());
                 crate::convert::diagnostic(&if hint.is_empty() { d } else { d.hint(hint) })
             })
             .collect()

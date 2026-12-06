@@ -3498,8 +3498,11 @@ export interface CheckedChapter extends RawChapterText {
   exists(path: string): boolean;
 }
 
-/** One kit finding: a warning that `aula check` prints. */
+/** One kit finding: a warning that `aula check` prints. Assert on `code` in tests, never on
+ * `message`: the text can change in any release. */
 export interface Finding {
+  /** Stable id of the finding, for tests and for `aula check --json`. */
+  code: string;
   message: string;
   /** The default is the line of the paragraph. */
   at?: Location;
@@ -4062,11 +4065,11 @@ export class Scene {
   canvas(): Mobject {
     return wrap(this.#raw.canvas());
   }
-  /** A kit finding on the picture: a warning with `message`, at the calling line or at `at`.
-   * `aula check` reports it. */
-  warn(message: string, at?: Location): void {
+  /** A kit finding on the picture: a warning with stable `code` and `message`, at the calling
+   * line or at `at`. `aula check` reports it. Assert on `code` in tests, never on `message`. */
+  warn(code: string, message: string, at?: Location): void {
     const location = at ?? this.#place();
-    this.#warnings.push({ severity: "warning", message, location, stack: [], related: [] });
+    this.#warnings.push({ severity: "warning", code, message, location, stack: [], related: [] });
   }
   /** The kit findings so far. */
   get warnings(): readonly Diagnostic[] {
@@ -4224,11 +4227,12 @@ function findings(
     const screen = screens[index] ?? { instants: [] };
     for (const f of r.check({ ...p, index, notes: r.notes, screen }, chapter)) {
       const location = f.at ?? p.place;
-      const key = JSON.stringify([f.message, location]);
+      const key = JSON.stringify([f.code, f.message, location]);
       if (seen.has(key)) continue;
       seen.add(key);
       out.push({
         severity: "warning",
+        code: f.code,
         message: f.message,
         ...(location === undefined ? {} : { location }),
         stack: [],

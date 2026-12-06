@@ -59,7 +59,7 @@ note: "Lottie": no dictionary has it, and eSpeak NG says /lˈɒti/ (2 uses, the 
 1 note: a note is not an error. Give each word its reading with pronounce or in the project lexicon
 ```
 
-`check --json` prints one JSON object in place of the text, for a program or an agent: `name`, `errors`, `warnings`, `openMoves`, `others` (the counts of the other chapters), `findings` (the diagnostics) and `notes`. Each note has `word`, `kind` (`"unknown"` or `"ambiguous"`), `reading` (phonemes for an unknown word, words for an ambiguous word), `uses` and `place` (`file:line` of the first use, or `null` for the title). The exit code is the same as without `--json`.
+`check --json` prints one JSON object in place of the text, for a program or an agent: `name`, `errors`, `warnings`, `openMoves`, `others` (the counts of the other chapters), `findings` (the diagnostics) and `notes`. Each finding has a stable `code` (for example `show-no-timing` or `method-no-mechanism`): assert on `code`, never on `message` — the text of a message can change in any release. A kit's own findings use the `code` that the kit gives. Each note has `word`, `kind` (`"unknown"` or `"ambiguous"`), `reading` (phonemes for an unknown word, words for an ambiguous word), `uses` and `place` (`file:line` of the first use, or `null` for the title). The exit code is the same as without `--json`.
 
 ## preview
 

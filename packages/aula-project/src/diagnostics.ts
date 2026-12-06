@@ -6,9 +6,10 @@ import type { Diagnostic, Location } from "@beff/aula-core/text";
 
 export type { Diagnostic };
 
-/** An error diagnostic. */
-export function error(message: string, more: { location?: Location; hint?: string } = {}): Diagnostic {
-  return { severity: "error", message, ...more, stack: [], related: [] };
+/** An error diagnostic. `code` defaults to `error` when the caller does not give one. */
+export function error(message: string, more: { location?: Location; hint?: string; code?: string } = {}): Diagnostic {
+  const { code = "error", ...rest } = more;
+  return { severity: "error", code, message, ...rest, stack: [], related: [] };
 }
 
 /** True for an error. */
@@ -28,7 +29,7 @@ export class Problems extends Error {
  * says the fix, and `hint` is only for a message that does not list the valid choices. It has no
  * location and no frames, because aula's own code is not at fault. */
 export function wrongArgument(message: string, hint?: string): Problems {
-  return new Problems([error(message, hint === undefined ? {} : { hint })]);
+  return new Problems([error(message, { code: "wrong-argument", ...(hint === undefined ? {} : { hint }) })]);
 }
 
 /** The diagnostics of anything thrown: Problems as they are, any other error as one diagnostic

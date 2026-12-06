@@ -34,6 +34,7 @@ describe("aula CLI", () => {
     expect(() => chapterIndex(["title", "01-a", "02-b"], "02-nope")).toThrowErrorMatchingInlineSnapshot(`
       [
         {
+          "code": "wrong-argument",
           "message": "No chapter '02-nope': use one of [title, 01-a, 02-b]",
           "related": [],
           "severity": "error",
@@ -89,6 +90,7 @@ describe("aula CLI", () => {
     expect(() => paragraphCue(text, "01-a", 40)).toThrowErrorMatchingInlineSnapshot(`
       [
         {
+          "code": "wrong-argument",
           "message": "line 40 of 01-a is in no paragraph; the paragraphs start at lines 95, 140 and 210",
           "related": [],
           "severity": "error",
@@ -137,6 +139,7 @@ describe("aula CLI", () => {
     expect(() => parse(["--port", "x"], ["--port"])).toThrowErrorMatchingInlineSnapshot(`
       [
         {
+          "code": "wrong-argument",
           "message": "--port x is not a number",
           "related": [],
           "severity": "error",
@@ -147,6 +150,7 @@ describe("aula CLI", () => {
     expect(() => parse(["--draft"], [])).toThrowErrorMatchingInlineSnapshot(`
       [
         {
+          "code": "wrong-argument",
           "hint": "run \`aula help\` for the options of each command",
           "message": "unknown option --draft",
           "related": [],

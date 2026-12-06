@@ -11,8 +11,6 @@ use crate::bindings::exports::aula::engine::engine::{
     UnclearWord,
 };
 use crate::convert::{chapter_text, diagnostic, narration_record};
-use crate::err;
-
 fn texts(t: Vec<ChapterText>) -> Vec<aula_engine::ChapterText> {
     t.into_iter().map(chapter_text).collect()
 }
@@ -76,16 +74,24 @@ pub(crate) fn check_title(place: aula_engine::Place, parts: Vec<SayPart>) -> Vec
     for part in parts {
         match crate::lexicon::say_parts(vec![part], &crate::lexicon::Project::default()) {
             Ok(p) => all.extend(p),
-            Err(d) => out.push(aula_diagnostic::Diagnostic::error(d.message).at(place.clone())),
+            Err(d) => {
+                let code = d.code.unwrap_or_else(|| "pronounce-error".to_string());
+                out.push(
+                    aula_diagnostic::Diagnostic::error(d.message).code(code).at(place.clone()),
+                );
+            }
         }
     }
     let texts = aula_engine::say_texts(&all);
-    for (message, hint) in texts.problems {
-        out.push(aula_diagnostic::Diagnostic::error(message).at(place.clone()).hint(hint));
+    for (code, message, hint) in texts.problems {
+        out.push(
+            aula_diagnostic::Diagnostic::error(message).code(code).at(place.clone()).hint(hint),
+        );
     }
     if out.is_empty() && texts.text.trim().is_empty() {
         out.push(
             aula_diagnostic::Diagnostic::error("defineProject: empty title")
+                .code("empty-title")
                 .at(place.clone())
                 .hint("the title card is spoken first: give it a few words"),
         );
@@ -95,6 +101,7 @@ pub(crate) fn check_title(place: aula_engine::Place, parts: Vec<SayPart>) -> Vec
                 "defineProject: title {:?} has no spoken words",
                 texts.text
             ))
+            .code("title-no-spoken")
             .at(place.clone())
             .hint("give the title words that the narrator can say"),
         );
@@ -141,7 +148,11 @@ pub(crate) fn chapter_narration(
     sample_rate: f64,
 ) -> Result<Narration, Diagnostic> {
     if spoken.len() != cues.len() {
-        return Err(err(format!("{} speeches for {} cues", spoken.len(), cues.len()), None));
+        return Err(crate::convert::err_code(
+            format!("{} speeches for {} cues", spoken.len(), cues.len()),
+            None,
+            "narration-speech-mismatch",
+        ));
     }
     let lines: Vec<narration::Line> = cues.into_iter().map(line).collect();
     let spoken: Vec<narration::Spoken> = spoken
@@ -150,7 +161,7 @@ pub(crate) fn chapter_narration(
         .collect();
     narration::narration(&lines, &spoken, sample_rate)
         .map(narration_record)
-        .map_err(|message| err(message, None))
+        .map_err(|message| crate::convert::err_code(message, None, "narration-error"))
 }
 
 pub(crate) fn check(t: ChapterText) -> Vec<Diagnostic> {
@@ -161,6 +172,7 @@ pub(crate) fn check(t: ChapterText) -> Vec<Diagnostic> {
             "defineChapter: heading {:?} has no spoken words",
             t.heading
         ))
+        .code("heading-no-spoken")
         .hint("give the heading words that the narrator can say");
         if let Some(place) = &t.place {
             d = d.at(place.clone());
@@ -174,6 +186,7 @@ pub(crate) fn check(t: ChapterText) -> Vec<Diagnostic> {
                 "paragraph {:?} has no spoken words",
                 p.text()
             ))
+            .code("paragraph-no-spoken")
             .hint("give the say rows words that the narrator can say");
             if let Some(place) = &p.place {
                 d = d.at(place.clone());
@@ -234,9 +247,10 @@ fn with_g2p<T>(f: impl FnOnce(&aula_g2p::G2p) -> T) -> Result<T, Diagnostic> {
     G2P.with(|g| {
         let borrowed = g.borrow();
         let Some(g2p) = borrowed.as_ref() else {
-            return Err(err(
+            return Err(crate::convert::err_code(
                 "the G2P data is not loaded: the host gives it with initG2p() of \"@beff/aula/run\" first".to_string(),
                 None,
+                "g2p-not-loaded",
             ));
         };
         Ok(f(g2p))
@@ -260,7 +274,7 @@ pub(crate) fn load_g2p_data(
         Box::leak(tagger.into_boxed_slice()),
         Box::leak(symbols.into_boxed_slice()),
     )
-    .map_err(|e| err(e, None))?;
+    .map_err(|e| crate::convert::err_code(e, None, "g2p-load-error"))?;
     G2P.with(|g| *g.borrow_mut() = Some(g2p));
     Ok(())
 }
@@ -268,8 +282,13 @@ pub(crate) fn load_g2p_data(
 /// The phonemes of English text as misaki reads it. The `phonemize` export puts aula's
 /// pronunciation lexicon (`lexicon.rs`) before it.
 pub(crate) fn phonemize(text: &str) -> Result<String, Diagnostic> {
-    with_g2p(|g2p| g2p.phonemize(text, &mut Espeak))?
-        .map_err(|e| err(format!("misaki cannot read {text:?}: {}", e.0), None))
+    with_g2p(|g2p| g2p.phonemize(text, &mut Espeak))?.map_err(|e| {
+        crate::convert::err_code(
+            format!("misaki cannot read {text:?}: {}", e.0),
+            None,
+            "misaki-read-error",
+        )
+    })
 }
 
 /// The words of one narration text whose reading is not clear (issue #495), in the order of
@@ -292,7 +311,13 @@ pub(crate) fn unclear_words(given: &[String]) -> Result<Vec<UnclearWord>, Diagno
     let said: Vec<String> = words.iter().map(|w| w.replace('[', "(").replace(']', ")")).collect();
     let open = |i: usize| !aula_engine::has_inline_form(words[i]);
     let parts = with_g2p(|g2p| g2p.unknown_words(&crate::lexicon::apply(spoken), &mut Espeak))?
-        .map_err(|e| err(format!("misaki cannot read {spoken:?}: {}", e.0), None))?;
+        .map_err(|e| {
+            crate::convert::err_code(
+                format!("misaki cannot read {spoken:?}: {}", e.0),
+                None,
+                "misaki-read-error",
+            )
+        })?;
     // Each part is a piece of one word, and the parts are in the order of the text: `at` is the
     // word and the byte in it after the last part.
     let mut unknown = vec![false; words.len()];

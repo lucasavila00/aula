@@ -1,0 +1,63 @@
+// Stable codes of the method's paragraph findings (#640 item 4).
+import { expect, test } from "vitest";
+import { checkChapter, defineChapter, defineProject, m, say, show } from "@beff/aula-core";
+import { v8Frames } from "@beff/aula-core/run";
+
+import { paragraph } from "./index.ts";
+
+const theme: m.Theme = {
+  background: "#000000",
+  heading: "#FFFFFF",
+  accent: "#FFFF00",
+  docked: "#888888",
+  headingSize: 52,
+  kickerSize: 20,
+  dockedSize: 24,
+  numberSize: 16,
+};
+
+test("a paragraph with no mechanism has code method-no-mechanism", () => {
+  const project = defineProject({
+    title: "A project",
+    theme,
+    chapters: [
+      defineChapter({
+        heading: "Two squares",
+        metaphor: "a square",
+        rows: () => [
+          paragraph``({ sources: [] }),
+          say`A square appears.`,
+          show`a square fades in``25%`((s) => {
+            s.play(m.FadeIn(m.Square({ sideLength: 1 })));
+          }),
+        ],
+      }),
+    ],
+  });
+  const host = { frames: v8Frames, name: (file: string) => file, exists: () => true };
+  const codes = checkChapter(project, 1, { host }).diagnostics.map((d) => d.code);
+  expect(codes).toContain("method-no-mechanism");
+});
+
+test("a missing source path has code method-missing-source", () => {
+  const project = defineProject({
+    title: "A project",
+    theme,
+    chapters: [
+      defineChapter({
+        heading: "Two squares",
+        metaphor: "a square",
+        rows: () => [
+          paragraph`the area grows.`({ sources: ["notes/missing.md"] }),
+          say`A square appears.`,
+          show`a square fades in``25%`((s) => {
+            s.play(m.FadeIn(m.Square({ sideLength: 1 })));
+          }),
+        ],
+      }),
+    ],
+  });
+  const host = { frames: v8Frames, name: (file: string) => file, exists: () => false };
+  const codes = checkChapter(project, 1, { host }).diagnostics.map((d) => d.code);
+  expect(codes).toContain("method-missing-source");
+});

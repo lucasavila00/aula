@@ -20,10 +20,12 @@ export class AulaError extends Error {
   }
 }
 
-/** A AulaError with `message` and an optional hint: the fix. */
+/** A AulaError with `message` and an optional hint: the fix. The diagnostic's `code` is
+ * `api-error` (stable for `aula check --json`). */
 export function aulaError(message: string, hint?: string): AulaError {
   return new AulaError({
     severity: "error",
+    code: "api-error",
     message,
     stack: [],
     related: [],

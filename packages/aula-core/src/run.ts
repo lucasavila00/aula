@@ -129,9 +129,10 @@ function stringOf(e: unknown, key: string): string | undefined {
   return typeof v === "string" ? v : undefined;
 }
 
-/** An error diagnostic. */
-export function error(message: string, more: { location?: Location; hint?: string } = {}): Diagnostic {
-  return { severity: "error", message, ...more, stack: [], related: [] };
+/** An error diagnostic. `code` defaults to `error` when the caller does not give one. */
+export function error(message: string, more: { location?: Location; hint?: string; code?: string } = {}): Diagnostic {
+  const { code = "error", ...rest } = more;
+  return { severity: "error", code, message, ...rest, stack: [], related: [] };
 }
 
 function isDiagnostic(v: unknown): v is Diagnostic {
@@ -153,6 +154,7 @@ export function diagnosticOf(value: unknown, chapterFile: string, host: Host): D
   const thrown = hasPending() ? takePending() : value;
   if (!(thrown instanceof Error)) {
     return error(`threw ${typeof thrown === "string" ? thrown : String(thrown)}, not an Error`, {
+      code: "thrown",
       hint: "throw an Error: throw new Error(message)",
     });
   }
@@ -170,10 +172,12 @@ export function diagnosticOf(value: unknown, chapterFile: string, host: Host): D
     at === undefined ? undefined : { file: named(at.file), line: at.line, col: at.col };
   let message = thrown.message;
   let hint = stringOf(thrown, "hint");
+  let code = "thrown";
   const related: { label: string; location: Location }[] = [];
   if (own !== undefined) {
     message = own.message;
     hint = own.hint;
+    code = own.code ?? "engine-error";
     if (own.location !== undefined) {
       if (location !== undefined && (own.location.line !== location.line || own.location.file !== location.file)) {
         related.push({ label: "called at", location });
@@ -183,6 +187,7 @@ export function diagnosticOf(value: unknown, chapterFile: string, host: Host): D
     related.push(...own.related);
   } else {
     if (thrown.name === "SyntaxError") {
+      code = "syntax-error";
       const where = syntaxLocation(stack);
       if (where !== undefined) location = { file: named(where.file), line: where.line, col: 0 };
       if (/does not provide an export named/.test(message)) {
@@ -191,8 +196,10 @@ export function diagnosticOf(value: unknown, chapterFile: string, host: Host): D
         message = `syntax error: ${message}`;
       }
     } else if (thrown.name === "ReferenceError") {
+      code = "reference-error";
       hint = TSC;
     } else if (thrown.name === "TypeError") {
+      code = "type-error";
       if (/ is not a function/.test(message)) {
         hint = TSC;
       } else if (message.startsWith("Cannot read properties of")) {
@@ -200,13 +207,16 @@ export function diagnosticOf(value: unknown, chapterFile: string, host: Host): D
           "the value before the dot is undefined or null: check that it was made, or returned by the function that made it";
       }
     } else if (thrown.name === "RangeError") {
+      code = "range-error";
       if (message.includes("call stack")) hint = "too much recursion or a loop that never ends";
     } else if (message.startsWith("unreachable")) {
+      code = "unreachable";
       hint = "an engine bug, not a chapter error: report it with the chapter line";
     }
   }
   return {
     severity: "error",
+    code,
     message,
     ...(location === undefined ? {} : { location }),
     stack: kit,

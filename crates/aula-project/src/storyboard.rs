@@ -87,13 +87,14 @@ pub fn timeline(narration: &Narration, text: &ChapterText) -> Vec<String> {
 /// need no narration.
 pub fn check(text: &ChapterText) -> Vec<Diagnostic> {
     let mut problems = Vec::new();
-    let mut push = |at: &Option<Place>, message: String, hint: &str| {
-        let d = Diagnostic::warning(message).at_opt(at.clone());
+    let mut push = |at: &Option<Place>, code: &str, message: String, hint: &str| {
+        let d = Diagnostic::warning(message).code(code).at_opt(at.clone());
         problems.push(if hint.is_empty() { d } else { d.hint(hint) });
     };
     if text.metaphor.trim().is_empty() {
         push(
             &text.place,
+            "no-metaphor",
             "defineChapter: no metaphor".into(),
             "name the one recurring picture of the chapter",
         );
@@ -102,6 +103,7 @@ pub fn check(text: &ChapterText) -> Vec<Diagnostic> {
         if p.moves.is_empty() && p.embeds.is_empty() {
             push(
                 &p.place,
+                "paragraph-no-move",
                 "the paragraph has no move".into(),
                 "add a show`…` with what changes on screen",
             );

@@ -137,11 +137,13 @@ impl Length {
 fn length(timing: Option<&str>, place: &Place) -> Result<Length, Diagnostic> {
     let Some(text) = timing else {
         return Err(Diagnostic::error("show: the move has no timing")
+            .code("show-no-timing")
             .at(place.clone())
             .hint(TIMING_HINT));
     };
     Length::parse(text).ok_or_else(|| {
         Diagnostic::error(format!("show: `{text}` is not a timing"))
+            .code("show-bad-timing")
             .at(place.clone())
             .hint(TIMING_HINT)
     })
@@ -627,13 +629,14 @@ impl Chapter {
         &self.problems
     }
 
-    fn problem(&mut self, message: String, place: &Place, hint: &str) {
-        self.problems.push(Diagnostic::error(message).at(place.clone()).hint(hint));
+    fn problem(&mut self, code: &str, message: String, place: &Place, hint: &str) {
+        self.problems.push(Diagnostic::error(message).code(code).at(place.clone()).hint(hint));
     }
 
     fn current(&mut self, call: &str, place: &Place) -> Result<&mut ParagraphText, Diagnostic> {
         if self.written.paragraphs.is_empty() {
             return Err(Diagnostic::error(format!("{call}: called before the first paragraph()"))
+                .code("before-first-paragraph")
                 .at(place.clone())
                 .hint("start the paragraph first: paragraph()"));
         }
@@ -655,11 +658,12 @@ impl Chapter {
     pub fn header_parts(&mut self, place: &Place, heading: &[SayPart], metaphor: &str) {
         let place = self.here(place);
         let texts = crate::text::say_texts(heading);
-        for (message, hint) in texts.problems {
-            self.problem(message, &place, hint);
+        for (code, message, hint) in texts.problems {
+            self.problem(code, message, &place, hint);
         }
         if texts.text.trim().is_empty() {
             self.problem(
+                "empty-heading",
                 "defineChapter: empty heading".into(),
                 &place,
                 "the heading is spoken first: give it a few words",
@@ -682,6 +686,7 @@ impl Chapter {
         if let Some(before) = self.written.paragraphs.last().filter(|p| p.says.is_empty()) {
             let at = before.place.clone().unwrap_or_default();
             return Err(Diagnostic::error("the paragraph before has no say")
+                .code("paragraph-no-say")
                 .at(at)
                 .related("next paragraph", place)
                 .hint("each paragraph is one narration cue: give it at least one say"));
@@ -699,6 +704,7 @@ impl Chapter {
                 return Err(Diagnostic::error(format!(
                     "paragraph {cue} has no cue in the narration"
                 ))
+                .code("paragraph-no-cue")
                 .at(self.layout.place.clone()));
             };
             let at = self.frame_of(item.speech_start_frame) + self.delay;
@@ -721,25 +727,28 @@ impl Chapter {
         self.end_move()?;
         let place = self.here(place);
         let texts = crate::text::say_texts(parts);
-        for (message, hint) in texts.problems {
-            self.problem(message, &place, hint);
+        for (code, message, hint) in texts.problems {
+            self.problem(code, message, &place, hint);
         }
         let (text, spoken) = (texts.text, texts.spoken);
         let text = text.as_str();
         if text.trim().is_empty() {
             self.problem(
+                "empty-say",
                 "say: empty text".into(),
                 &place,
                 "give the next words of the narration, or delete the row",
             );
         } else if let Some(found) = latex_in(text) {
             self.problem(
+                "say-latex",
                 format!("say: the text has LaTeX ({found}); the narration speaks say text as it is"),
                 &place,
                 "write the math as words (\"P at time t\", \"a over b\"), and draw the formula with m.MathTex",
             );
         } else if text.trim() != text {
             self.problem(
+                "say-spaces",
                 format!("say: text has spaces at its start or end: {text:?}"),
                 &place,
                 "says are joined with one space: remove the outer spaces",
@@ -753,6 +762,7 @@ impl Chapter {
         p.says.push(Say { place: place.clone(), text: text.to_string(), spoken });
         if inline {
             self.problem(
+                "say-inline-form",
                 "say: the text has misaki's inline form `[…](/…/)`, and the narrator would read it as phonemes".into(),
                 &place,
                 "to give a word a reading, use pronounce: ${pronounce(\"word\", { phonemes: \"…\" })} or ${pronounce(\"word\", { say: \"…\" })}",
@@ -788,6 +798,7 @@ impl Chapter {
         {
             self.report.push(
                 Diagnostic::warning(format!("the narration waits {seconds:.1} s for this move"))
+                    .code("narration-waits")
                     .at(at)
                     .hint(
                         "give its say more words, or give the move fewer parts or a smaller share",
@@ -805,6 +816,7 @@ impl Chapter {
     ) -> Result<(), Diagnostic> {
         if note.trim().is_empty() {
             self.problem(
+                "show-empty-note",
                 "show: empty note".into(),
                 &place,
                 "the note says what changes on screen, in one line",
@@ -813,12 +825,14 @@ impl Chapter {
         let p = self.current("show", &place)?;
         let Some(say) = p.says.len().checked_sub(1) else {
             return Err(Diagnostic::error("show: called before the first say of its paragraph")
+            .code("show-before-say")
             .at(place)
             .hint("a move starts on the first word of the say above it: put this show below the first say"));
         };
         if let Some(before) = p.embeds.last().filter(|e| e.say == say) {
             let before = before.place.clone();
             return Err(Diagnostic::error("show: the say above has an embed")
+                .code("show-after-embed")
                 .at(place)
                 .related("its embed", before)
                 .hint("the clip plays after its say, and the moves of that say are above it: put this show below the next say"));
@@ -826,6 +840,7 @@ impl Chapter {
         if let Some(before) = p.moves.last().filter(|m| m.say == say) {
             let before = before.place.clone();
             return Err(Diagnostic::error("show: the say above already has a move")
+                .code("show-duplicate-move")
                 .at(place)
                 .related("its move", before)
                 .hint("a say has one move: split the say at the word where this move starts, or join the two moves"));
@@ -849,6 +864,7 @@ impl Chapter {
         let place = self.here(place);
         if note.trim().is_empty() {
             self.problem(
+                "embed-empty-note",
                 "embed: empty note".into(),
                 &place,
                 "the note says what the clip shows, in one line",
@@ -858,6 +874,7 @@ impl Chapter {
             Ok(found) => found,
             Err(message) => {
                 self.problem(
+                    "embed-file",
                     message,
                     &place,
                     "give a file of the project folder: an MP4 or WebM video, or a WAV or MP3 sound with a PNG or JPEG image",
@@ -868,12 +885,14 @@ impl Chapter {
         let p = self.current("embed", &place)?;
         let Some(say) = p.says.len().checked_sub(1) else {
             return Err(Diagnostic::error("embed: called before the first say of its paragraph")
+                .code("embed-before-say")
                 .at(place)
                 .hint("a clip plays after a say: put this embed below it"));
         };
         if let Some(before) = p.embeds.last().filter(|e| e.say == say) {
             let before = before.place.clone();
             return Err(Diagnostic::error("embed: the say above already has an embed")
+                .code("embed-duplicate")
                 .at(place)
                 .related("its embed", before)
                 .hint("a say has one embed: put the second one after another say"));
@@ -893,6 +912,7 @@ impl Chapter {
         if self.pass == Pass::Order && !sentence {
             self.report.push(
                 Diagnostic::warning("embed: the say above does not end a sentence")
+                    .code("embed-no-sentence")
                     .at(place.clone())
                     .hint("the narration stops after that say: end it with a period, or put the embed after a say that ends a sentence"),
             );
@@ -1017,6 +1037,7 @@ impl Chapter {
             Diagnostic::error(format!(
                 "a part of this move takes {frames} frames, more than its {tape} frames on the tape: an engine bug"
             ))
+            .code("engine-part-tape")
             .at(moving.place.clone())
         })?;
         if moving.parts.iter().zip(&finals).any(|(p, &f)| p.play && f > least) {
@@ -1071,6 +1092,7 @@ impl Chapter {
             return Err(Diagnostic::error(format!(
                 "{call}: this changes an object on the real clock in a move"
             ))
+            .code("real-clock-change")
             .at(place.clone())
             .related("the move", self.moving.as_ref().map(|m| m.place.clone()).unwrap_or_default())
             .hint(CLOSED_HINT));
@@ -1160,7 +1182,7 @@ impl Chapter {
             } else {
                 "s.wait: duration must be a number of 0 or more"
             };
-            return Err(Diagnostic::error(message).at(place).hint(
+            return Err(Diagnostic::error(message).code("wait-bad-duration").at(place).hint(
                 "write the seconds of the wait in Manim, as s.wait(0.5), or s.wait() for 1 second",
             ));
         }
@@ -1274,6 +1296,7 @@ impl Chapter {
         let play = play.into();
         if play.run_time.is_some_and(|x| !x.is_finite() || x <= 0.0) {
             return Err(Diagnostic::error("s.play: runTime must be a number above 0")
+                .code("play-bad-runtime")
                 .at(place)
                 .hint("write the seconds of the play in Manim, as { runTime: 2 }, or no runTime"));
         }
@@ -1290,6 +1313,7 @@ impl Chapter {
                 Diagnostic::warning(format!(
                     "animations {first} and {second} of this play change the same object: animation {second} wins for it, and the change of animation {first} is lost there"
                 ))
+                .code("shared-object-play")
                 .at(place.clone())
                 .hint("play them in two plays, or animate the parts separately"),
             );
@@ -1406,6 +1430,7 @@ impl Chapter {
                 "this move runs {seconds:.1} s, {:.1} times its {manim:.1} s in Manim: it moves slowly",
                 seconds / manim
             ))
+            .code("slow-move")
             .at(place.clone())
             .hint("give the move a smaller share of its say, as show`note``10%`; for a slow motion on purpose, write its run times in Manim, as { runTime: 3 }"),
         );
@@ -1527,11 +1552,13 @@ impl Chapter {
         self.end_move()?;
         if let Some(last) = self.written.paragraphs.last().filter(|p| p.says.is_empty()) {
             return Err(Diagnostic::error("the last paragraph has no say")
+                .code("last-paragraph-no-say")
                 .at(last.place.clone().unwrap_or_default())
                 .hint("each paragraph is one narration cue: give it at least one say"));
         }
         if self.chapter > 0 && self.written.paragraphs.is_empty() {
             return Err(Diagnostic::error("the chapter has no paragraph")
+                .code("chapter-no-paragraph")
                 .at_opt(self.written.place.clone())
                 .hint("add paragraph() and its say rows"));
         }

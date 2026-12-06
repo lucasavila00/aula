@@ -33,6 +33,20 @@ pub(crate) struct Layout {
     pub(crate) place: Place,
 }
 
+/// The stable code of a layout finding, from the kind in its key (`overlap|…`).
+fn layout_code(key: &str) -> &'static str {
+    match key.split('|').next().unwrap_or("") {
+        "brief" => "layout-brief",
+        "tiny" => "layout-tiny",
+        "glyph" => "layout-glyph",
+        "frame" => "layout-frame",
+        "arrow" => "layout-arrow",
+        "overlap" => "layout-overlap",
+        "shape" => "layout-shape",
+        _ => unreachable!("no code for the layout key {key}"),
+    }
+}
+
 /// The fix of a layout finding, from the kind in its key (`overlap|…`).
 fn fix(key: &str) -> &'static str {
     match key.split('|').next().unwrap_or("") {
@@ -77,6 +91,7 @@ impl Layout {
             })
             .map(|(key, place, message)| {
                 aula_diagnostic::Diagnostic::warning(message.trim_start())
+                    .code(layout_code(key))
                     .at(place.clone())
                     .hint(fix(key))
             })
