@@ -9,7 +9,7 @@ import { nameOf } from "@beff/aula-project/node";
 import { describe, expect, test } from "vitest";
 
 import { theme } from "./fixtures/errors/theme.ts";
-import { optionsOf, parse, siteOptions, webOptions } from "./run.ts";
+import { fileArgument, optionsOf, parse, siteOptions, webOptions } from "./run.ts";
 
 // A wrong argument throws Problems: the snapshot is its diagnostics.
 expect.addSnapshotSerializer({
@@ -130,6 +130,42 @@ describe("aula CLI", () => {
     });
     expect(() => web(["a", "b"])).toThrow("aula web takes one folder");
     expect(() => web(["examples", "--title", "x"])).toThrow("unknown option --title");
+  });
+
+  test("export and bundle file paths accept good endings and reject bad endings", () => {
+    expect(fileArgument("/work", "out/video.mp4", { extensions: [".mp4"], what: "video" })).toBe("/work/out/video.mp4");
+    expect(fileArgument("/work", "/abs/clip.mp4", { extensions: [".mp4"], what: "video" })).toBe("/abs/clip.mp4");
+    expect(() => fileArgument("/work", "out/video.mov", { extensions: [".mp4"], what: "video" })).toThrowErrorMatchingInlineSnapshot(`
+      [
+        {
+          "code": "wrong-argument",
+          "hint": "Bad path: /work/out/video.mov",
+          "message": "The video path must end with .mp4.",
+          "related": [],
+          "severity": "error",
+          "stack": [],
+        },
+      ]
+    `);
+    expect(fileArgument("/work", "share.zip", { extensions: [".zip"], what: "zip" })).toBe("/work/share.zip");
+    expect(() => fileArgument("/work", "share.tar", { extensions: [".zip"], what: "zip" })).toThrowErrorMatchingInlineSnapshot(`
+      [
+        {
+          "code": "wrong-argument",
+          "hint": "Bad path: /work/share.tar",
+          "message": "The zip path must end with .zip.",
+          "related": [],
+          "severity": "error",
+          "stack": [],
+        },
+      ]
+    `);
+    expect(() => fileArgument("/work", "a.mp4", { extensions: [".zip"], what: "zip" })).toThrow(
+      "The zip path must end with .zip.",
+    );
+    expect(() => fileArgument("/work", "a.zip", { extensions: [".mp4"], what: "video" })).toThrow(
+      "The video path must end with .mp4.",
+    );
   });
 
   test("options: valued options and unknown ones", () => {

@@ -140,6 +140,37 @@ export function folderArgs(cwd: string, command: string, args: Args): { folder: 
   return { folder: path.resolve(cwd, folder), rest };
 }
 
+/** Options for a CLI file path. */
+export interface FileArgumentOptions {
+  /** Allowed file endings. Each ending includes its dot (`.mp4`, `.zip`). */
+  extensions: readonly string[];
+  /** The kind of file in the error text (`video`, `zip`). */
+  what: string;
+}
+
+/** Writes the allowed endings for an error message (`.mp4`, `.mp4 or .webm`, `.a, .b or .c`). */
+function extensionList(extensions: readonly string[]): string {
+  const [first, second, ...rest] = extensions;
+  if (first === undefined) throw new Error("fileArgument needs at least one file ending");
+  if (second === undefined) return first;
+  if (rest.length === 0) return `${first} or ${second}`;
+  return `${[first, second, ...rest.slice(0, -1)].join(", ")} or ${rest[rest.length - 1] ?? ""}`;
+}
+
+/** Parses one CLI file path. It resolves the path from `cwd`. The path must end with one of
+ * `extensions`. This function is the single place for file-path and file-ending rules. Every
+ * command that takes a file uses it, so each command shows the same clean `wrongArgument` error.
+ * Folder and chapter arguments stay in other code. */
+export function fileArgument(cwd: string, value: string, options: FileArgumentOptions): string {
+  const file = path.resolve(cwd, value);
+  if (!options.extensions.some((extension) => file.endsWith(extension)))
+    throw wrongArgument(
+      `The ${options.what} path must end with ${extensionList(options.extensions)}.`,
+      `Bad path: ${file}`,
+    );
+  return file;
+}
+
 /** Runs project command `command` on `project`, which the CLI entry loaded, with the arguments
  * `rest` after its folder; resolves true when it found no error. `web` is cli.ts's. `cwd` is the
  * working directory of the command line: paths are relative to it. */
@@ -166,9 +197,14 @@ export async function run(
     case "preview":
       return commands.preview(capabilities, cwd, project, path.resolve(cwd, first), more);
     case "export":
-      return commands.exportVideo(capabilities, cwd, project, path.resolve(cwd, first));
+      return commands.exportVideo(
+        capabilities,
+        cwd,
+        project,
+        fileArgument(cwd, first, { extensions: [".mp4"], what: "video" }),
+      );
     case "bundle":
-      return commands.bundle(capabilities, project, path.resolve(cwd, first));
+      return commands.bundle(capabilities, project, fileArgument(cwd, first, { extensions: [".zip"], what: "zip" }));
     case "script":
       return commands.script(capabilities, cwd, project, rest);
     case "timeline":
