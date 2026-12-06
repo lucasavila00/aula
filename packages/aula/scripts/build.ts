@@ -52,23 +52,23 @@ await bundle.write({
 await bundle.close();
 
 const dtsBin = require.resolve("dts-bundle-generator/dist/bin/dts-bundle-generator.js");
-for (const name of Object.keys(entries)) {
-  execFileSync(
-    process.execPath,
-    [
-      dtsBin,
-      join(PACKAGE, "type-entries", `${name}.ts`),
-      "-o",
-      join(DIST, `${name}.d.ts`),
-      "--no-check",
-      "--export-referenced-types",
-      "true",
-      "--project",
-      join(PACKAGE, "tsconfig.types.json"),
-    ],
-    { cwd: PACKAGE, stdio: "inherit" },
-  );
-}
+execFileSync(
+  process.execPath,
+  [
+    dtsBin,
+    join(PACKAGE, "type-entries/index.ts"),
+    "-o",
+    join(DIST, "index.d.ts"),
+    "--no-check",
+    "--export-referenced-types",
+    "true",
+    "--project",
+    join(PACKAGE, "tsconfig.types.json"),
+  ],
+  { cwd: PACKAGE, stdio: "inherit" },
+);
+// Side-effect Vitest setup: no value exports (oxlint forbids an empty `export {}` in sources).
+writeFileSync(join(DIST, "vitest.d.ts"), "export {};\n");
 
 cpSync(join(CORE, "src/generated"), join(DIST, "generated"), { recursive: true });
 
