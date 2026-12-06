@@ -44,6 +44,8 @@ Refer to [Narration](./narration.md#word-timings).
 
 The folder is the root. Pass `.` for the current folder. `aula check` finds projects the same way as [`aula web`](./web.md) and `aula site`. A project folder gives one project. A playlist folder gives the projects in its subfolders. The command skips drafts unless you pass `--include-drafts`. For each draft that it skips, it prints one line. It prints the result for each project that it checks. If any project fails, the exit code is 1. If every project is a draft, the exit code is 0. You can pass chapter ids only when the folder gives one project. If the folder has no project, the message is the same as for `aula web`.
 
+When the folder lists more than one project, `check` prints progress on stderr: one line `checking N/M <folder>` before each project, in the same count for drafts that it skips. At the end it prints a short summary on stderr: how many projects passed, failed and were skipped, and the total time. A single-project run does not print those lines. Progress and the summary stay on stderr so `--json` on stdout stays valid.
+
 - With chapter ids, it runs the code of only those chapters. The text rules always run on the whole project. It prints only the findings of those chapters, and only their errors change the result. When the other chapters have findings, one line gives their count: `other chapters: N errors, M warnings`.
 - **Sources**: a paragraph check can ask if a path, from the working directory, is a file. The paragraph of `@beff/aula-method` reports each path in its `sources` that is not a file. Run `check` from the folder that the paths start from. Refer to [Kits](./kits.md#check-the-sources).
 - A chapter that does not load is an error finding, with its load error. `check` still checks the other chapters.
@@ -176,7 +178,7 @@ echo '{"id": "a", "text": "It costs $5."}' | pnpm aula tokens
 ## Files
 
 - Work files (the Lottie files, and for `export` the narration audio and the chapter videos) go to a new folder in the system's temporary folder. The command deletes it when it ends.
-- The first command that narrates or times the video downloads the narrator's model (about 21 MB) and makes the weight file. Those commands are `check`, `script`, `timeline`, `preview`, `export` and `aula web`. The command checks the SHA-256 of each file of the release and of the weight file. The npm package has no model file. `aula web` narrates in the browser and serves the weight file to its page. The license and the attribution of the model are in its [model card](https://github.com/lucasavila00/aula-voice/releases/download/v0.2.4/MODEL_CARD.md). When the narrator cannot load, the command stops with the error. It has no other clock.
+- The first command that narrates or times the video downloads the narrator's model (about 21 MB) and makes the weight file. Those commands are `check`, `script`, `timeline`, `preview`, `export` and `aula web`. The command checks the SHA-256 of each file of the release and of the weight file. The npm package has no model file. `aula web` narrates in the browser and serves the weight file to its page. The license and the attribution of the model are in its [model card](https://github.com/lucasavila00/aula-voice/releases/download/v0.2.5/MODEL_CARD.md). When the narrator cannot load, the command stops with the error. It has no other clock.
 - Results go to the paths that the commands take: `preview` writes to `<out>`, `export` writes `<file.mp4>`, and `bundle` writes `<file.zip>`.
 
 ## Diagnostics

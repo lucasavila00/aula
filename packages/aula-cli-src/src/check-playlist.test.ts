@@ -1,5 +1,6 @@
 // `aula check` on a root folder: one path for a singleton project list and a multi-project list.
 // Drafts are skipped with the shared message unless `--include-drafts`; only-drafts exits 0 (#660).
+// A playlist prints progress and a short summary on stderr (#677).
 import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
@@ -21,19 +22,23 @@ const PLAYLIST = path.join(ROOT, "examples/playlist");
 const DRAFT = path.join(PLAYLIST, "03-wip");
 const FAILING = path.join(ROOT, "packages/aula-cli-src/src/fixtures/check-playlist");
 
-type Caps = Capabilities<FsCapability | LogCapability | NarratorCapability>;
+type Caps = Capabilities<ClockCapability | FsCapability | LogCapability | NarratorCapability>;
 
-async function withCaps<T>(run: (capabilities: Caps, out: string[]) => Promise<T>): Promise<{ ok: T; out: string[] }> {
+async function withCaps<T>(
+  run: (capabilities: Caps, out: string[], err: string[]) => Promise<T>,
+  now = () => 0,
+): Promise<{ ok: T; out: string[]; err: string[] }> {
   const out: string[] = [];
+  const err: string[] = [];
   const work = await fs.mkdtemp(path.join(os.tmpdir(), "aula-check-playlist-"));
   try {
     const base = Capabilities.create<ClockCapability | FsCapability | LogCapability>({
-      clock: { now: () => 0, timeout: () => new AbortController().signal },
+      clock: { now, timeout: () => new AbortController().signal },
       fs: { ...fs, existsSync, statSync, readFileSync },
       log: {
         out: (line) => void out.push(line),
         write: (text) => void out.push(text),
-        err: (line) => void out.push(line),
+        err: (line) => void err.push(line),
       },
     });
     const capabilities = Capabilities.extend(
@@ -45,7 +50,7 @@ async function withCaps<T>(run: (capabilities: Caps, out: string[]) => Promise<T
         },
       }),
     );
-    return { ok: await run(capabilities, out), out };
+    return { ok: await run(capabilities, out, err), out, err };
   } finally {
     await fs.rm(work, { recursive: true, force: true });
   }
@@ -86,23 +91,31 @@ test("check options: required folder, chapters, --json, --include-drafts; . is t
 });
 
 test("multi list: skips drafts with the shared message and checks the rest", async () => {
-  const { ok, out } = await withCaps((capabilities) => checkRoot(capabilities, ROOT, PLAYLIST, [], true));
+  const { ok, out, err } = await withCaps((capabilities) => checkRoot(capabilities, ROOT, PLAYLIST, [], true));
   expect(ok).toBe(true);
   expect(out).toContain(draftSkipMessage("03-wip"));
   expect(jsonResults(out).map((r) => r.name)).toEqual(["start-here", "next-steps"]);
+  expect(err).toEqual([
+    "checking 1/3 01-start-here",
+    "checking 2/3 02-next-steps",
+    "checking 3/3 03-wip",
+    "2 passed, 0 failed, 1 skipped, 0.0s",
+  ]);
 });
 
 test("singleton list: skips a draft project folder with the shared message and exits 0", async () => {
-  const { ok, out } = await withCaps((capabilities) => checkRoot(capabilities, ROOT, DRAFT, [], true));
+  const { ok, out, err } = await withCaps((capabilities) => checkRoot(capabilities, ROOT, DRAFT, [], true));
   expect(ok).toBe(true);
   expect(out).toEqual([draftSkipMessage("03-wip")]);
+  expect(err).toEqual([]);
 });
 
 test("singleton list: --include-drafts checks a draft project folder", async () => {
-  const { ok, out } = await withCaps((capabilities) => checkRoot(capabilities, ROOT, DRAFT, [], true, true));
+  const { ok, out, err } = await withCaps((capabilities) => checkRoot(capabilities, ROOT, DRAFT, [], true, true));
   expect(ok).toBe(true);
   expect(out.some((line) => line.includes("skipping"))).toBe(false);
   expect(jsonResults(out)).toEqual([expect.objectContaining({ name: "wip", errors: 0 })]);
+  expect(err).toEqual([]);
 });
 
 test("multi list: --include-drafts keeps draft projects in the list", async () => {
@@ -111,13 +124,39 @@ test("multi list: --include-drafts keeps draft projects in the list", async () =
 });
 
 test("multi list: false when any project fails, drafts still skipped", async () => {
-  const { ok, out } = await withCaps((capabilities) => checkRoot(capabilities, ROOT, FAILING, [], true));
+  const { ok, out, err } = await withCaps((capabilities) => checkRoot(capabilities, ROOT, FAILING, [], true));
   expect(ok).toBe(false);
   expect(out).toContain(draftSkipMessage("03-wip"));
   const results = jsonResults(out);
   expect(results.map((r) => r.name)).toEqual(["ok", "bad"]);
   expect(results[0]?.errors).toBe(0);
   expect(results[1]?.errors).toBeGreaterThan(0);
+  expect(err).toEqual([
+    "checking 1/3 01-ok",
+    "checking 2/3 02-bad",
+    "checking 3/3 03-wip",
+    "1 passed, 1 failed, 1 skipped, 0.0s",
+  ]);
+});
+
+test("multi list: progress and summary stay on stderr with --json", async () => {
+  const { ok, out, err } = await withCaps((capabilities) => checkRoot(capabilities, ROOT, PLAYLIST, [], true));
+  expect(ok).toBe(true);
+  for (const line of out) {
+    if (line.startsWith("{")) JSON.parse(line);
+  }
+  expect(err.every((line) => !line.startsWith("{"))).toBe(true);
+  expect(err[0]).toMatch(/^checking 1\/3 /);
+  expect(err.at(-1)).toMatch(/passed, .* failed, .* skipped,/);
+});
+
+test("multi list: summary uses the clock for total time", async () => {
+  let calls = 0;
+  const { err } = await withCaps(
+    (capabilities) => checkRoot(capabilities, ROOT, PLAYLIST, [], true),
+    () => (calls++ === 0 ? 0 : 4500),
+  );
+  expect(err.at(-1)).toBe("2 passed, 0 failed, 1 skipped, 4.5s");
 });
 
 test("a folder with no project uses the shared no-project message", async () => {

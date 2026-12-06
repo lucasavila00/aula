@@ -35,8 +35,9 @@ aula check <folder> [<chapter> ...] [--json] [--include-drafts]
                                           every check, with no narration and no frames, and
                                           a note for each word whose reading is not clear;
                                           finds the projects in the folder; skips draft:
-                                          true unless --include-drafts; --json prints each
-                                          result as one JSON object
+                                          true unless --include-drafts; a playlist prints
+                                          progress and a short summary on stderr; --json
+                                          prints each result as one JSON object
 aula preview <folder> <out> [<chapter>[:<line>] ...] [--include-drafts]
                                           PNG pictures for review: per chapter, stills,
                                           motion stills, contact sheets and moves.md
