@@ -62,11 +62,7 @@ export function runApp(services: Services, files: FilesModule): void {
   // `AULA_COMMIT_SHA`; npm and local builds leave it empty).
   const tag = import.meta.env.AULA_BUILD_TAG;
   const commit = import.meta.env.AULA_COMMIT_SHA;
-  fillBuildTag(
-    buildTag,
-    typeof tag === "string" ? tag : "",
-    typeof commit === "string" ? commit : "",
-  );
+  fillBuildTag(buildTag, typeof tag === "string" ? tag : "", typeof commit === "string" ? commit : "");
   splash.start();
   // The weight file has been downloading since the first byte of the HTML, in parallel with this
   // script, esbuild and the engine. The narrator worker, which starts after the engine, takes it.
