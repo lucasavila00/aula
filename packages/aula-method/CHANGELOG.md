@@ -1,5 +1,26 @@
 # @beff/aula-method
 
+## 0.13.0
+
+### Minor Changes
+
+- 63f4123: **Breaking:** every command except `tokens` needs a `<folder>` argument. There is no cwd default. Old calls that omit the folder fail. Pass `.` for the current folder.
+
+  `preview`, `export`, `bundle`, `script` and `timeline` use the same root resolver as `check`, `web` and `site`. They accept `--include-drafts`. After filtering, they need exactly one project.
+
+  `<chapter>` is only a chapter id. The value `title` is not a chapter argument. The title card is the first scene of the video. It is not a chapter and it has no chapter id. A `check` or `preview` of the whole project includes the title card.
+
+### Patch Changes
+
+- 009c6dc: `aula check`, `aula web` and `aula site` find the projects in the root folder. A project folder gives one project. A playlist folder gives the projects in its subfolders. These commands do not check a project with `draft: true` unless you pass `--include-drafts`. For each draft that they skip, they print `skipping <folder> because it is a draft (pass --include-drafts to check it)`. You can run `aula check` on a playlist folder. You do not need a shell loop. If every project is a draft, `aula check` exits with code 0.
+- 6bc9e13: Remove the heavy lock from the CLI.
+  Commands do not wait for `~/.cache/aula/heavy.lock`.
+  Add `check` and `script` to the timing command lists in the CLI README and in the documents.
+- 8ae06e3: Rewrite the title and chapter help text in Simplified Technical English.
+- Updated dependencies [009c6dc]
+- Updated dependencies [6bc9e13]
+  - @beff/aula@0.13.0
+
 ## 0.12.0
 
 ### Minor Changes
