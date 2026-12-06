@@ -5,12 +5,15 @@ import { PROVIDED_IMPORTS, type WorkspaceBundle } from "@beff/aula-bundle";
 
 import { loadBuiltProjects, loadProjects, workspaceHost, type WorkspaceFiles } from "./workspace.ts";
 
-/** A workspace in memory: an `index.ts` in each folder of `projects`. */
+/** Minimal project module body for discovery (default export; not a real defineProject). */
+const PROJECT = "export default {};\n";
+
+/** A workspace in memory: an `index.ts` with a default export in each folder of `projects`. */
 const workspace = (projects: string[]): WorkspaceFiles => {
   const files = new Set(projects.map((folder) => `${folder}/index.ts`));
   return {
     name: () => Promise.resolve("course"),
-    read: (path) => Promise.resolve(files.has(path) ? "" : null),
+    read: (path) => Promise.resolve(files.has(path) ? PROJECT : null),
     list: (folder) => {
       const prefix = folder === "" ? "" : `${folder}/`;
       const names = projects.filter((p) => p.startsWith(prefix)).map((p) => p.slice(prefix.length).split("/")[0] ?? "");
