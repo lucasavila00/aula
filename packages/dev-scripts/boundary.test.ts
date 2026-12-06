@@ -223,18 +223,22 @@ test("an import of a core package does no async work: no top-level await", { tim
   // under them (the engine's WebAssembly, #384) holds the worker, and the worker loses the
   // first request. Node's require() of an ES module fails on a top-level await anywhere in its
   // module graph (ERR_REQUIRE_ASYNC_MODULE). The engine and any other wasm load on their first
-  // use instead.
+  // use instead. `@beff/aula/vitest` is the exception: Vitest setupFiles only, never a worker.
+  const skip = new Set(["packages/aula/src/vitest.ts"]);
   const core = Object.keys(LAYERS).filter((folder) => LAYERS[folder] === "core");
   const files = core.flatMap(entries);
   expect(files).toContain("packages/aula/src/index.ts");
+  expect(files).toContain("packages/aula/src/vitest.ts");
   expect(files).toContain("packages/aula-narration/src/index.ts");
-  const bad = files.flatMap((file) => {
-    const run = spawnSync(process.execPath, ["-e", "require(process.argv[1])", path.join(ROOT, file)], {
-      cwd: ROOT,
-      encoding: "utf8",
+  const bad = files
+    .filter((file) => !skip.has(file))
+    .flatMap((file) => {
+      const run = spawnSync(process.execPath, ["-e", "require(process.argv[1])", path.join(ROOT, file)], {
+        cwd: ROOT,
+        encoding: "utf8",
+      });
+      if (run.status === 0) return [];
+      return [`${file}: ${run.stderr.split("\n").find((line) => line.includes("Error")) ?? run.stderr}`];
     });
-    if (run.status === 0) return [];
-    return [`${file}: ${run.stderr.split("\n").find((line) => line.includes("Error")) ?? run.stderr}`];
-  });
   expect(bad).toEqual([]);
 });

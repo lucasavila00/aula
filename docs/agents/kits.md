@@ -336,7 +336,24 @@ aula calls the card after the header of each chapter, and on the title card, onl
 
 ## Tests
 
-Kit tests use [Vitest](https://vitest.dev). A component needs no chapter, so most tests need no other setup:
+Kit tests use [Vitest](https://vitest.dev). Point Vitest at `@beff/aula/vitest` so the engine is loaded once before any test constructs a Mobject (`m.Rectangle`, a kit component, …):
+
+```ts
+// vitest.config.ts
+import { defineConfig } from "vitest/config";
+
+export default defineConfig({
+  test: {
+    setupFiles: ["@beff/aula/vitest"],
+  },
+});
+```
+
+### Why a setup file
+
+An import of `@beff/aula` does no async work: chapters and kits stay sync. The Rust WebAssembly engine loads with `loadEngine()`, once per process. Mobject constructors (`m.Rectangle`, …) call into that engine synchronously, so they cannot await the load themselves. The engine has no teardown (it is a process singleton), so there is no `await using` handle to close. A Vitest setup file is the place that awaits the load. `@beff/aula/vitest` is that file. For a custom setup, call `await loadEngine()` from `@beff/aula` yourself.
+
+A component needs no chapter:
 
 ```ts
 import { expect, test } from "vitest";
@@ -366,7 +383,7 @@ test("a sheet follows its recap panel", () => {
 });
 ```
 
-To test a paragraph check, run `aula check --json` on a small fixture project in the kit. That is the same command that CI runs: it prints `errors`, `warnings` and `findings` (the diagnostics, with `file:line` and a stable `code`). Drawing a chapter does not run the paragraph checks, on purpose: a render must not depend on a check. Assert on `code`, never on `message`: the text of a message can change in any release. A kit gives each of its own findings a `code`.
+To test a paragraph check, run `aula check --json` on a small fixture project in the kit. That is the same command that CI runs: it prints `errors`, `warnings` and `findings` (the diagnostics, with `file:line` and a stable `code`). Drawing a chapter does not run the paragraph checks, on purpose: a render must not depend on a check. Assert on `code`, never on `message`: the text of a message can change in any release. A kit gives each of its own findings a `code`. Those tests do not need `@beff/aula/vitest`: the CLI loads the engine.
 
 ```ts
 import { execFileSync } from "node:child_process";
