@@ -43,6 +43,8 @@ test("the site has the title that the command was given, and a prebuilt bundle.j
   expect(bundle.map.length).toBeGreaterThan(0);
   expect(bundle.videos).toContainEqual({ name: "start-here", title: "Start Here", section: "Playlist" });
   expect(bundle.videos).toContainEqual({ name: "next-steps", title: "Next Steps", section: "Playlist" });
+  expect(bundle.videos?.some((video) => video.name === "wip")).toBe(false);
+  expect(bundle.projects.some((project) => project.name === "wip")).toBe(false);
   expect(bundle.media).toContain("embed-clip/clips/demo.mp4");
   expect((await request.get("/media/embed-clip/clips/demo.mp4")).status()).toBe(200);
   expect(existsSync(join(EXAMPLES_SITE, "tree.json"))).toBe(false);

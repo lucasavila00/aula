@@ -78,12 +78,15 @@ jobs:
             echo "### aula-bench at $fps fps" >> "$GITHUB_STEP_SUMMARY"
             cargo run --release --locked -p aula-bench -- --fps "$fps" | tee -a "$GITHUB_STEP_SUMMARY"
           done
-      # Every chapter of every project and example runs, with every check and no frames. A project
-      # can be in a section: a folder with no index.ts (examples/playlist/).
+      # Every chapter of every published project and example runs, with every check and no frames.
+      # A project can be in a section: a folder with no index.ts (examples/playlist/). Draft
+      # projects (`defineProject({ draft: true })`) stay out; check them by path when you choose to.
       - run: |
           for folder in projects/*/ projects/*/*/ examples/*/ examples/*/*/; do
             case "$folder" in */node_modules/*) continue ;; esac
-            [ ! -f "$folder/index.ts" ] || [ -f "$folder/../index.ts" ] || pnpm aula check "$folder"
+            [ ! -f "$folder/index.ts" ] || [ -f "$folder/../index.ts" ] \
+              || grep -E '^[[:space:]]*draft:[[:space:]]*true[[:space:],]' "$folder/index.ts" >/dev/null \
+              || pnpm aula check "$folder"
           done
       # The three npm packages, and the CLI from its tarball in an empty folder: an example with
       # its kit runs `aula check` there, without the workspace, and `aula timeline`, which times

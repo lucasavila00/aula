@@ -75,6 +75,10 @@ course/
 
 `@beff/aula-bundle` (`projectModules`) finds the projects in this order. `aula web`, `aula site`, an opened folder or zip, and a site's page use it. A folder rename shows without a restart, as other edits do.
 
+## Draft projects
+
+A draft is a work-in-progress video in a playlist folder: `defineProject({ draft: true, … })`. The page and `aula site` leave it out of the project list. A check over every project of a folder skips it. Commands that name the draft folder still run on it (`aula check <draft-folder>`, `aula web <draft-folder>`, and the others). Examples named `*-draft` (animatics in the docs) are finished fixtures, not drafts: they have no `draft: true`.
+
 The page accepts some TypeScript that Node does not run. `aula check` and CI are the authority on what a chapter can contain.
 
 ## Edits

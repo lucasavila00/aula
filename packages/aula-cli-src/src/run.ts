@@ -38,17 +38,19 @@ aula export <folder> <file.mp4>      the video to send: narrated in this run, H.
 aula web [<folder>] [--port N]        the web app for the folder if it has index.ts, else
                                           for each subfolder with index.ts, in the order of
                                           the folder names (default: the current folder);
+                                          draft: true projects stay out of a playlist list;
                                           the page narrates in the browser
 aula bundle <folder> <file.zip>       the project zip: the project folder, and the
                                           packages it imports, to share or host
 aula site <folder> <out> [--title <text>] [--base <path>]
                                           a website of the projects of a playlist folder (the
-                                          same projects, order and sections as aula web):
-                                          the folder's files with the packages they import,
-                                          and the web app, as plain files in <out> for any
-                                          static host; --title is the site's title (default:
-                                          the folder's name); --base pins the site to a base
-                                          path such as /aula/ (default: it works at any path)
+                                          same projects, order and sections as aula web;
+                                          draft: true projects stay out): the folder's files
+                                          with the packages they import, and the web app, as
+                                          plain files in <out> for any static host; --title
+                                          is the site's title (default: the folder's name);
+                                          --base pins the site to a base path such as /aula/
+                                          (default: it works at any path)
 aula script <folder> [<chapter> ...]  the review script: each chapter with its length,
                                           each spoken beat and what is on screen
 aula timeline <folder> [<chapter> ...]

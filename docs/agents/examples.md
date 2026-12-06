@@ -4,9 +4,9 @@ The examples are in [`examples`](../../examples): each folder with `index.ts` is
 
 | Example | Folder | What it shows |
 | --- | --- | --- |
-| `first-video-draft` | [`examples/first-video-draft`](../../examples/first-video-draft) | The first example of the docs, as a script with storyboard notes and open moves. It uses only `m` and the chapter calls. |
+| `first-video-draft` | [`examples/first-video-draft`](../../examples/first-video-draft) | The first example of the docs, as a script with storyboard notes and open moves. It uses only `m` and the chapter calls. The folder name has "draft"; it is not `defineProject({ draft: true })`. |
 | `first-video` | [`examples/first-video`](../../examples/first-video) | The same script, finished, with only `m`. |
-| `two-columns-draft` | [`examples/two-columns-draft`](../../examples/two-columns-draft) | A script with storyboard notes and no animation code: each move is an open ``` show`note``25%` ```. `aula web` plays it as an animatic. |
+| `two-columns-draft` | [`examples/two-columns-draft`](../../examples/two-columns-draft) | A script with storyboard notes and no animation code: each move is an open ``` show`note``25%` ```. `aula web` plays it as an animatic. The folder name has "draft"; it is not `defineProject({ draft: true })` (refer to [Draft projects](./web.md#draft-projects)). |
 | `two-columns` | [`examples/two-columns`](../../examples/two-columns) | The same script, finished: each `show` has its move function. It is a few seconds of video. |
 | `equity-formula` | [`examples/equity-formula`](../../examples/equity-formula) | Formulas: `m.MathTex` with `texToColorMap`, `Write`, and `TransformMatchingTex` with a `pathArc`. |
 | `project-lexicon` | [`examples/project-lexicon`](../../examples/project-lexicon) | The project lexicon: the kit's Manim names, the project's own words (`aula`, `GB`), a `pronounce` that comes before the lexicon, and a title and a heading with words of the lexicon. The title and the heading are a `say` with `pronounce` (`read` said as "red"); a plain string is the usual form. Refer to [Narration](./narration.md#the-project-lexicon). |
