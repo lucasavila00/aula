@@ -41,6 +41,10 @@ const narrator: AulaVoice = {
     const { samples, sampleRate, words } = await speak(given);
     return { samples: samples.length, sampleRate, words };
   },
+  tryTime: async (given) => {
+    const { samples, sampleRate, words } = await speak(given);
+    return { _tag: "Right", right: { samples: samples.length, sampleRate, words } };
+  },
 };
 
 const chapter = defineChapter({

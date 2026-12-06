@@ -27,6 +27,10 @@ async function checkNotes(only: readonly string[], json = false): Promise<{ ok: 
     narrator: {
       speak: () => Promise.reject(new Error("check does not speak")),
       time: (words) => Promise.resolve({ samples: words.join(" ").length * 6, sampleRate: 100, words: null }),
+      tryTime: async (words) => ({
+        _tag: "Right" as const,
+        right: { samples: words.join(" ").length * 6, sampleRate: 100, words: null },
+      }),
     },
   });
   const ok = await check(capabilities, ROOT, notes, only, json);

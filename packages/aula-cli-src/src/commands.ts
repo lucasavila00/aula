@@ -190,19 +190,19 @@ function printCounts(capabilities: Capabilities<LogCapability>, project: Project
 
 /** The timing warnings of chapters `only` (all when null) on the narrator's clock, with no
  * frames (`lint: true`). Same path as `preview`'s clock phase: `time` then `renderChapter`.
- * `script` is the narration script of the project (shared with `wordNotes`). Also returns the
+ * `cues` is the narration script of the project (shared with `wordNotes`). Also returns the
  * unclear words of each cue so `wordNotes` can reuse that list. */
 async function timeChapters(
   capabilities: Capabilities<FsCapability | NarratorCapability>,
   root: string,
   project: ProjectDefinition,
-  script: ReturnType<typeof narrationScript>,
+  cues: ReturnType<typeof narrationScript>,
   only: readonly number[] | null,
 ): Promise<{ warnings: Diagnostic[]; unclear: ScriptUnclear }> {
   const names = chapterNames(project);
   const indexes = (only ?? names.map((_, i) => i)).filter((i) => i > 0);
-  if (indexes.length === 0) return { warnings: [], unclear: script.map((cues) => cues.map(() => [])) };
-  const { narrations: n, unclear } = await clockWithUnclear(capabilities.narrator, script, only, names);
+  if (indexes.length === 0) return { warnings: [], unclear: cues.map((chapter) => chapter.map(() => [])) };
+  const { narrations: n, unclear } = await clockWithUnclear(capabilities.narrator, cues, only, names);
   const h = host(capabilities, root);
   const warnings: Diagnostic[] = [];
   for (const index of indexes) {
@@ -232,15 +232,15 @@ export async function check(
 ): Promise<boolean> {
   const chapters = chapterIndexes(project, only);
   const checked = checkProject(project, host(capabilities, root), chapters);
-  const script = narrationScript(project, checked.texts);
+  const cues = narrationScript(project, checked.texts);
   const timed =
     checked.errors === 0
-      ? await timeChapters(capabilities, root, project, script, chapters)
+      ? await timeChapters(capabilities, root, project, cues, chapters)
       : { warnings: [] as Diagnostic[], unclear: null };
   const findings = [...checked.findings, ...timed.warnings];
   const warnings = checked.warnings + timed.warnings.length;
-  // The clock builds the unclear lists once; the notes reuse that value (like `script`).
-  const notes = wordNotes(script, chapters, timed.unclear);
+  // The clock builds the unclear lists once; the notes reuse that value (like `cues`).
+  const notes = wordNotes(cues, chapters, timed.unclear);
   if (json) {
     const { others, errors, open } = checked;
     const result = { name: nameOf(project), errors, warnings, openMoves: open, others, findings, notes };

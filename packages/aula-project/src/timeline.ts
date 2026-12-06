@@ -3,7 +3,7 @@
 
 import type { ProjectDefinition } from "@beff/aula-core";
 import type { Host } from "@beff/aula-core/run";
-import { type Clock } from "./check.ts";
+import { type CheckClock } from "./check.ts";
 import { formatScript, formatTimeline, loadTimed } from "./rows.ts";
 
 /** The text of `timeline` for the chapters named `only` (all when none is given). Throws
@@ -11,7 +11,7 @@ import { formatScript, formatTimeline, loadTimed } from "./rows.ts";
 export async function timelineView(
   project: ProjectDefinition,
   host: Host,
-  narrator: Clock,
+  narrator: CheckClock,
   only: readonly string[],
 ): Promise<string> {
   return formatTimeline(await loadTimed(project, host, narrator, only));
@@ -22,7 +22,7 @@ export async function timelineView(
 export async function scriptView(
   project: ProjectDefinition,
   host: Host,
-  narrator: Clock,
+  narrator: CheckClock,
   only: readonly string[],
 ): Promise<string> {
   return formatScript(await loadTimed(project, host, narrator, only));

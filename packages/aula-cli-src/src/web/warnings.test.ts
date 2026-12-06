@@ -47,15 +47,19 @@ function slowProject() {
 }
 
 /** Narrator clock: 0.3 s a word at 1000 samples/s (same as packages/aula-core/src/sync.test.ts). */
+function fakeTiming(words: readonly string[]) {
+  return {
+    samples: words.length * 300,
+    sampleRate: 1000,
+    words: words.map((text, i) => ({ text, start: i * 0.3, end: (i + 1) * 0.3 })),
+  };
+}
+
 function fakeClock() {
   return {
     speak: () => Promise.reject(new Error("does not speak")),
-    time: (words: readonly string[]) =>
-      Promise.resolve({
-        samples: words.length * 300,
-        sampleRate: 1000,
-        words: words.map((text, i) => ({ text, start: i * 0.3, end: (i + 1) * 0.3 })),
-      }),
+    time: (words: readonly string[]) => Promise.resolve(fakeTiming(words)),
+    tryTime: async (words: readonly string[]) => ({ _tag: "Right" as const, right: fakeTiming(words) }),
   };
 }
 

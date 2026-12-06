@@ -16,7 +16,7 @@ import type * as fsPromises from "node:fs/promises";
 import path from "node:path";
 
 import type { Capabilities, Capability } from "@beff/diy";
-import { fault } from "@beff/aula-core/errors";
+import { fault, type Either } from "@beff/aula-core/errors";
 
 import {
   AULA_VOICE_FILES,
@@ -25,8 +25,10 @@ import {
   type AulaVoiceParts,
   aulaVoiceUrl,
   type ModelFile,
+  type NoSpokenKind,
   speakAulaVoice,
   timeAulaVoice,
+  tryTimeAulaVoice,
   type Timing,
 } from "./aula-voice.ts";
 import { studentWeightFile } from "./avw.ts";
@@ -155,6 +157,9 @@ export interface AulaVoice {
   speak(words: readonly string[]): Promise<Speech>;
   /** The word times and the length of `words`, with no audio: the clock of `speak`. */
   time(words: readonly string[]): Promise<Timing>;
+  /** Like `time`, as an Either: `Left` when the cue has no phonemes or no spoken sound. `aula
+   * check` branches on this so it can report `cue-no-spoken` without a catch. */
+  tryTime(words: readonly string[]): Promise<Either<NoSpokenKind, Timing>>;
 }
 
 /** aula-voice on aula-tts, with its files in `models/aula-voice/<release>/` (`aulaVoiceWeightFile`).
@@ -170,5 +175,6 @@ export function aulaVoice(capabilities: Capabilities<FsCapability>, options: Aul
   return {
     speak: async (words) => speakAulaVoice(await parts(), words),
     time: async (words) => timeAulaVoice(await parts(), words),
+    tryTime: async (words) => tryTimeAulaVoice(await parts(), words),
   };
 }
