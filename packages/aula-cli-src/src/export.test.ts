@@ -205,12 +205,7 @@ test("export stops at check on an open move", async () => {
   });
   const out: string[] = [];
   const capabilities = Capabilities.create<
-    | EnvCapability
-    | FsCapability
-    | NarratorCapability
-    | LogCapability
-    | RenderCapability
-    | SpawnCapability
+    EnvCapability | FsCapability | NarratorCapability | LogCapability | RenderCapability | SpawnCapability
   >({
     env: { variables: {}, temp: os.tmpdir(), parallelism: 1 },
     fs: { ...fs, existsSync, statSync, readFileSync },

@@ -144,12 +144,7 @@ export function folderArgs(cwd: string, command: string, args: Args): { folder: 
  * working directory of the command line: paths are relative to it. */
 export async function run(
   capabilities: Capabilities<
-    | EnvCapability
-    | FsCapability
-    | NarratorCapability
-    | LogCapability
-    | RenderCapability
-    | SpawnCapability
+    EnvCapability | FsCapability | NarratorCapability | LogCapability | RenderCapability | SpawnCapability
   >,
   cwd: string,
   command: string,
