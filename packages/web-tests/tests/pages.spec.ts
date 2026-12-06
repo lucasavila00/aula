@@ -45,6 +45,8 @@ interface FakeAudio {
   failure: string | null;
   /** The count of the audio sources that the page started. */
   starts: number;
+  /** The count of `resume()` calls made while a context was interrupted (Safari needs these). */
+  resumesWhileInterrupted: number;
   hide(): void;
   show(): void;
   /** Ends the interruption of each context. */
@@ -223,6 +225,7 @@ test.beforeAll(async ({ browser }) => {
       override resume(): Promise<void> {
         const { failure: refused, mode } = window.fakeAudio;
         if (refused !== null) return Promise.reject(new DOMException(refused, "NotAllowedError"));
+        if (this.interrupted) window.fakeAudio.resumesWhileInterrupted++;
         if (!this.interrupted) return super.resume();
         if (mode === "reject") {
           return Promise.reject(new DOMException("Cannot resume an interrupted AudioContext.", "InvalidStateError"));
@@ -250,6 +253,7 @@ test.beforeAll(async ({ browser }) => {
       mode: "pending",
       failure: null,
       starts: 0,
+      resumesWhileInterrupted: 0,
       hide: () => {
         hidden = true;
         document.dispatchEvent(new Event("visibilitychange"));
@@ -513,6 +517,7 @@ test("one click plays a video in the page while it narrates, stops where the nar
 const playAfterTheBackground = async (mode: FakeAudio["mode"]): Promise<void> => {
   await page.evaluate((chosen) => {
     window.fakeAudio.mode = chosen;
+    window.fakeAudio.resumesWhileInterrupted = 0;
   }, mode);
   await videos().first().click();
   const main = page.locator("main");
@@ -533,6 +538,8 @@ const playAfterTheBackground = async (mode: FakeAudio["mode"]): Promise<void> =>
   // The clock does not run during the interruption: the position stays until it ends.
   await expect(main).toHaveAttribute("data-playback", "playing");
   expect(await position()).toBe(paused);
+  // Safari keeps resume() pending only when the click called it while interrupted.
+  expect(await page.evaluate(() => window.fakeAudio.resumesWhileInterrupted)).toBeGreaterThan(0);
   await page.evaluate(() => {
     window.fakeAudio.end();
   });

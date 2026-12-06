@@ -5,10 +5,11 @@
 //
 // The browser or the system can stop the context at any time: a page in the background, a call,
 // another app that takes the sound. Then its state is "suspended" or "interrupted", and its clock
-// stops. `resume` starts it again and waits until it runs. While the context is interrupted, a
-// browser keeps `resume()` pending (WebKit) or rejects it (Chromium), and the interruption can
-// end with the context suspended. So `resume` waits for each change of state and tries again.
-// Only a failure that is not an interruption rejects.
+// stops. `resume` starts it again and waits until it runs. While the context is interrupted, call
+// `context.resume()` inside the click: WebKit keeps that call pending until the clock can run
+// (Safari), and Chromium rejects it. The interruption can end with the context suspended. So
+// `resume` races each attempt with the next change of state and tries again. Only a failure that
+// is not an interruption rejects.
 
 import type { AudioLike } from "./capabilities.ts";
 
@@ -58,10 +59,10 @@ export function webAudio(create: () => AudioContext): AudioLike {
         if (state === "running") return;
         if (state === "closed") throw new Error("The sound stopped: the browser closed the audio. Reload the page.");
         const change = changed(context);
-        if (state === "interrupted") {
-          await change;
-          continue;
-        }
+        // Call resume also while interrupted: Safari (WebKit) keeps that call pending until the
+        // interruption ends, and the call must sit inside the click. Waiting for statechange
+        // first and then calling resume after an await leaves the gesture, so Safari stays silent.
+        // Chromium rejects while interrupted; the next turn waits for the new state.
         const attempt = context.resume().then(
           () => ({ failed: false as const }),
           (error: unknown) => ({ failed: true as const, error }),
@@ -72,9 +73,18 @@ export function webAudio(create: () => AudioContext): AudioLike {
         if (result === "changed") continue;
         const now: string = context.state;
         if (now === "running") return;
-        if (now === "interrupted") continue;
+        if (now === "interrupted") {
+          // A reject while interrupted must not spin: wait for the interruption to end.
+          await change;
+          continue;
+        }
         if (result.failed) {
           const reason = result.error instanceof Error ? result.error.message : String(result.error);
+          // Chromium's reject can settle after the interruption ended; try again on the new state.
+          if (/interrupted/i.test(reason)) {
+            await change;
+            continue;
+          }
           throw new Error(
             `The sound could not start: ${reason}. Check the sound output of the computer, then reload the page.`,
             { cause: result.error },
