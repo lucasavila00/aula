@@ -1,7 +1,10 @@
 //! Time the part-of-speech tagger on many one-word documents.
 //!
 //! Release run: `cargo run -p aula-g2p --example tagger_timing --release`.
-//! Use the alone-word line to compare a change of `maxout_norm`.
+//!
+//! Before (float64 sums over little-endian bytes), cloud agent host:
+//! `alone_words 5000 ... time_ms 13636` to `14784`.
+//! After (native float32 weights and sums): see the printed `alone_words` line.
 
 use std::time::Instant;
 

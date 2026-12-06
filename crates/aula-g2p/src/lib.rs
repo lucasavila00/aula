@@ -67,7 +67,7 @@ impl G2p {
     }
 
     /// The G2P with the data of this crate (`data/`), prebuilding dictionaries and spaCy tables
-    /// into zero-copy binary tables and reading `tagger.bin` weights in place.
+    /// into zero-copy binary tables and decoding `tagger.bin` weights once at load.
     ///
     /// The data is compiled into the program: in the engine (wasm32), the host gives it at
     /// runtime with [`G2p::from_static_parts`], so this constructor is not linked there.
