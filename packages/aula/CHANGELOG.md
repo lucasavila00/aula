@@ -1,5 +1,13 @@
 # @beff/aula
 
+## 0.13.3
+
+### Patch Changes
+
+- 8489122: Batch independent tagger documents in one matrix product on the shared float crate. Each document keeps its own pad and its own tags. Phoneme strings stay the same.
+- c62dd0e: Move the shared float math into one crate. The voice engine calls that crate. The tagger loads its floats through that crate. Tags stay the same. Frame counts stay the same. Audio stays the same.
+- 79935dc: The duration model and the tagger allocate no heap memory during one inference. A batch of tagger documents uses that same work space. The work space is sized once at load. A batch that does not fit is an error. A product with fewer than 4 rows computes only the real rows. The tagger maxout and the tag scores use the shared product. Those weights are packed once at load. Tags stay the same. Frame counts stay the same. Audio stays the same.
+
 ## 0.13.2
 
 ### Patch Changes
