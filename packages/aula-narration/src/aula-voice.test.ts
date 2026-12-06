@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { type AulaVoiceModel, MAX_TOKENS, speakAulaVoice, timeAulaVoice } from "./aula-voice.ts";
+import { type AulaVoiceModel, MAX_TOKENS, speakAulaVoice, timeAulaVoice, tryTimeAulaVoice } from "./aula-voice.ts";
 import { britishPhonemizer } from "./phonemize.ts";
 import { timesOfWords } from "./tokens.ts";
 import { KOKORO_VOCAB } from "./vocab.ts";
@@ -93,9 +93,14 @@ describe("aula-voice", () => {
       { model: { ...fakeModel(), speak: () => expect.unreachable() }, phonemize },
       split(text),
     );
-    const { cue: _cue, ...clock } = timing;
-    expect(clock).toEqual({ samples: speech.samples.length, sampleRate: speech.sampleRate, words: speech.words });
-    expect(timing.cue).toEqual({
+    expect(timing).toEqual({ samples: speech.samples.length, sampleRate: speech.sampleRate, words: speech.words });
+    const checked = await tryTimeAulaVoice(
+      { model: { ...fakeModel(), speak: () => expect.unreachable() }, phonemize },
+      split(text),
+    );
+    expect(checked._tag).toBe("Right");
+    if (checked._tag !== "Right") return;
+    expect(checked.right.cue).toEqual({
       spoken: text,
       phonemes: expect.any(String),
       unknowns: expect.any(Array),
