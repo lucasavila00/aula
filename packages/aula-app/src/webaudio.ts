@@ -69,7 +69,8 @@ export function webAudio(create: () => AudioContext): AudioLike {
       }
       return attempt;
     };
-    if (context.state !== "running" && context.state !== "closed") start();
+    // Start in the click; the loop awaits the same promise.
+    if (context.state !== "running" && context.state !== "closed") void start();
     for (;;) {
       // The DOM types do not have "interrupted" yet.
       const state: string = context.state;
