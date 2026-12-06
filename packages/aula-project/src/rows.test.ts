@@ -137,7 +137,12 @@ test("script and timeline reject title: the title card has no timeline", async (
     title: "T",
     chapters: [defineChapter({ heading: "A", metaphor: "m", rows: () => [] })],
   });
-  await expect(loadTimed(project, {} as Host, {} as Clock, ["title"])).rejects.toThrow(
+  // Unused: loadTimed rejects title before it reads the host or the clock.
+  const host: Host = { frames: () => [], name: () => undefined, exists: () => false };
+  const narrator: Clock = {
+    time: () => Promise.reject(new Error("the title card has no timeline")),
+  };
+  await expect(loadTimed(project, host, narrator, ["title"])).rejects.toThrow(
     "the title card has no timeline: script and timeline take <chapter>, not title",
   );
 });
