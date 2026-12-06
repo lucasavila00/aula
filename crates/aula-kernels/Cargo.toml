@@ -1,0 +1,11 @@
+[package]
+name = "aula-kernels"
+description = "Shared float kernels for the voice model and the part-of-speech tagger. One matrix product, the voice layer norm, GELU, and little-endian f32 loads."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
