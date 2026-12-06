@@ -26,6 +26,10 @@
       // Scripts that a person runs by their paths, on the model files.
       "entry": ["scripts/*.ts"]
     },
+    "packages/aula-method": {
+      // `aula check` loads the fixture by its folder path; no module imports it.
+      "entry": ["test/fixture/index.ts"]
+    },
     "packages/aula": {
       // Public shim entries, the type rollup inputs, and the build scripts.
       "entry": ["src/*.ts", "type-entries/*.ts", "scripts/*.ts"],

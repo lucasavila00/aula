@@ -178,7 +178,7 @@ if (n > 3 || !columns.every((c) => c <= 2)) {
 
 aula checks only the structure of the chapters and the layout of their pictures. A kit chooses its own style rules, and reports them in two ways:
 
-- A rule on the text is a paragraph check. `paragraph(notes, check)` takes the notes of the paragraph (plain data that `aula timeline` prints) and one function. aula calls it one time, when the chapter is checked (`aula check`, `checkChapter`), with the paragraph and the chapter text, and reports the findings that it returns. `aula check` prints each finding with its `file:line:col`.
+- A rule on the text is a paragraph check. `paragraph(notes, check)` takes the notes of the paragraph (plain data that `aula timeline` prints) and one function. aula calls it one time, when the chapter is checked (`aula check`), with the paragraph and the chapter text, and reports the findings that it returns. `aula check` prints each finding with its `file:line:col`.
 - A rule on the picture reports from a move with `s.warn(code, message, at?)`. It reads the Mobjects that the kit made. `aula check` prints it.
 
 ```ts
@@ -227,23 +227,22 @@ A chapter writes ``paragraph`mechanism`({ sources })`` in place of the core `par
 
 ### Add domain checks to the paragraph
 
-A kit or a project adds its own rules in code. It exports its own `paragraph` tag, which passes the tag's `strings` to the method's `paragraph` and gives it a check: ``paragraph`…`(notes, check)``. The check calls `findings` and adds findings, or removes them. The method has no settings. The bank example project adds its accounting rule, in [paragraph.ts](../../examples/bank-funding-and-solvency/paragraph.ts):
+A kit or a project adds its own rules in code. It exports its own `paragraph` tag, which passes the tag's `strings` to the method's `paragraph` and gives it a check: ``paragraph`…`(notes, check)``. The method always runs its own checks; the kit's check only adds findings. The method has no settings. The bank example project adds its accounting rule, in [paragraph.ts](../../examples/bank-funding-and-solvency/paragraph.ts):
 
 ```ts
 /** ``paragraph`mechanism`({ sources })``: a paragraph with its notes, the method's
  * checks and the accounting rule. */
 export function paragraph(strings: TemplateStringsArray): (notes: Omit<ParagraphNotes, "mechanism">) => Row {
   const method = row(strings);
-  const mechanism = strings[0] ?? "";
-  return (notes) => method(notes, (p, chapter) => [...findings(p, chapter, { mechanism, ...notes }), ...accounting(p)]);
+  return (notes) => method(notes, (p) => accounting(p));
 }
 ```
 
-A chapter of the bank project writes ``paragraph`mechanism`({ sources })`` with this `paragraph`. The check is a pure function of data. aula calls it one time, when the chapter is checked, so a test checks a chapter with `checkChapter` (refer to [Tests](#tests)). It needs no narration.
+A chapter of the bank project writes ``paragraph`mechanism`({ sources })`` with this `paragraph`. The check is a pure function of data. aula calls it one time, when the chapter is checked, so a test runs `aula check --json` on a small fixture (refer to [Tests](#tests)). It needs no narration.
 
 ### Check the sources
 
-A paragraph check gets `chapter.exists(path)`: true when `path`, from the working directory, is a file. The CLI reads the file system (`Host.exists`). The web app has no files, so it gives true. The `findings` of the method use it: each path in a paragraph's `sources` must be a file. A source is a path when it has no space and no `://`, and it has a `/` or a `.`. So URLs and free text are not checked. `aula check` reports a missing path at the line of the paragraph:
+A paragraph check gets `chapter.exists(path)`: true when `path`, from the working directory, is a file. The CLI reads the file system. The web app has no files, so it gives true. The `findings` of the method use it: each path in a paragraph's `sources` must be a file. A source is a path when it has no space and no `://`, and it has a `/` or a `.`. So URLs and free text are not checked. `aula check` reports a missing path at the line of the paragraph:
 
 ```text
 warning: "notes/court.md": this path is not a file: correct the path or add the file
@@ -337,9 +336,7 @@ aula calls the card after the header of each chapter, and on the title card, onl
 
 ## Tests
 
-Kit tests use [Vitest](https://vitest.dev). The engine loads on its first use, not when a module imports `@beff/aula`. The CLI and the web app load it before they run a project. A test calls the engine directly, so it loads the engine first: call `await loadEngine()` of `@beff/aula/run` in a Vitest setup file (`setupFiles` in `vitest.config.ts`), or in `beforeAll`. Before the load, each call to the engine fails with "the aula engine is not loaded". This repository's setup file is `packages/dev-scripts/engine-setup.ts`.
-
-A component needs no chapter, so most tests need no other setup:
+Kit tests use [Vitest](https://vitest.dev). A component needs no chapter, so most tests need no other setup:
 
 ```ts
 import { expect, test } from "vitest";
@@ -369,35 +366,24 @@ test("a sheet follows its recap panel", () => {
 });
 ```
 
-To test a full chapter, call `readChapter(project, number)` from `@beff/aula`, as the CLI does. It needs no narration and no files, and it calls no move. It gives `{ ok, diagnostics, value }`: `value` is the chapter's text, and `diagnostics` are its text problems. To run its moves and its paragraph checks, as `aula check` does, call `checkChapter(project, number)`. It needs no narration and no clock. It gives `{ ok, diagnostics }`: the text problems, the checks of the picture, the kit findings and the paragraph checks. `renderChapter(project, number, { narration })` only draws on a narration, and it runs no paragraph check.
+To test a paragraph check, run `aula check --json` on a small fixture project in the kit. That is the same command that CI runs: it prints `errors`, `warnings` and `findings` (the diagnostics, with `file:line` and a stable `code`). Drawing a chapter does not run the paragraph checks, on purpose: a render must not depend on a check. Assert on `code`, never on `message`: the text of a message can change in any release. A kit gives each of its own findings a `code`.
 
 ```ts
+import { execFileSync } from "node:child_process";
+
 import { expect, test } from "vitest";
-import { checkChapter, readChapter } from "@beff/aula";
 
-import project from "../../examples/two-columns/index.ts";
+function check(folder: string) {
+  try {
+    return JSON.parse(execFileSync("npx", ["aula", "check", folder, "--json"], { encoding: "utf8" }));
+  } catch (error) {
+    // `aula check` exits with 1 when the project has an error; the JSON is still on stdout.
+    return JSON.parse((error as { stdout: string }).stdout);
+  }
+}
 
-test("the chapter reads with its heading and its moves", () => {
-  const { value: text, diagnostics } = readChapter(project, 1);
-  const moves = text?.paragraphs.map((p) => p.moves.map((move) => `${move.done ? "show" : "open"}: ${move.note}`));
-  expect({ heading: text?.heading, moves, diagnostics }).toMatchInlineSnapshot(`
-    {
-      "diagnostics": [],
-      "heading": "A bank in two columns",
-      "moves": [
-        [
-          "show: the loans block rises on the left, matched by gold equity on the right",
-          "show: a deposits block slides under the equity, which shrinks to the gap above it",
-        ],
-        [
-          "show: the gold equity block pulses",
-        ],
-      ],
-    }
-  `);
-});
-
-test("the chapter passes its checks", () => {
-  expect(checkChapter(project, 1).diagnostics).toEqual([]);
+test("a paragraph with no mechanism gets the warning", () => {
+  const { findings } = check("test/fixture");
+  expect(findings.map((f) => f.code)).toContain("method-no-mechanism");
 });
 ```
