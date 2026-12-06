@@ -277,22 +277,6 @@ test("a unit after a number keeps its place in the word timings", async () => {
   `);
 });
 
-test("the phonemizer cache returns the same string for the same text", async () => {
-  const first = await phonemize("A bank lends deposits.");
-  const second = await phonemize("A bank lends deposits.");
-  expect(second).toBe(first);
-  expect(second).toBe(await phonemize("A bank lends deposits."));
-});
-
-test("two lexicons keep separate cache entries for the same text", async () => {
-  const plain = britishPhonemizer(VOCAB);
-  const withLexicon = britishPhonemizer(VOCAB, { aula: { phonemes: "ˈWlə" } });
-  const text = "I like aula.";
-  expect(await withLexicon(text)).not.toBe(await plain(text));
-  expect(await withLexicon(text)).toBe(await withLexicon(text));
-  expect(await plain(text)).toBe(await plain(text));
-});
-
 test("joined phonemes give the same word times as phonemes of each word alone", async () => {
   const cases = [
     "From the text, the engine draws the frame.",

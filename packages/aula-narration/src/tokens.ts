@@ -205,8 +205,7 @@ export async function aloneSoundsPerWord(phonemize: Phonemize, words: readonly s
 
 /** The sounds of each of `words` for alignment. When no word's reading depends on its
  * neighbours and the joined cue yields one phoneme piece per word, one phonemize of the cue
- * is enough (callers that already phonemized the cue hit the process cache). Otherwise each
- * word is phonemized alone. The process cache in `britishPhonemizer` removes repeats. */
+ * is enough. Otherwise each word is phonemized alone. */
 export async function aloneSounds(phonemize: Phonemize, words: readonly string[]): Promise<string[][]> {
   if (!words.length) return [];
   if (words.length === 1) {

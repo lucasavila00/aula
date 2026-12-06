@@ -4,34 +4,18 @@
 // as Kokoro's tokenizer keeps only those.
 
 import { loadEngine, initG2p } from "@beff/aula-core/run";
-import { type Lexicon, phonemize } from "@beff/aula-core/text";
+import { phonemize } from "@beff/aula-core/text";
 
 import type { Phonemize } from "./tokens.ts";
 
-/** A stable cache key for a project lexicon: word order follows `Object.entries`. */
-function lexiconKey(lexicon: Lexicon): string {
-  return JSON.stringify(Object.entries(lexicon));
-}
-
-/** The phonemizer of Kokoro's British voices, keeping only `vocab`. The same text and lexicon
- * reuse one phoneme string for the life of the process (the POS tagger is the cost). Concurrent
- * calls with the same key share one in-flight read. */
-export function britishPhonemizer(vocab: ReadonlySet<string>, lexicon: Lexicon = {}): Phonemize {
-  const cache = new Map<string, Promise<string>>();
-  const lex = lexiconKey(lexicon);
+/** The phonemizer of Kokoro's British voices, keeping only `vocab`. */
+export function britishPhonemizer(vocab: ReadonlySet<string>): Phonemize {
   return async (text) => {
-    const key = `${lex}\0${text}`;
-    const hit = cache.get(key);
-    if (hit) return hit;
-    const pending = (async () => {
-      await loadEngine();
-      await initG2p();
-      return Array.from(phonemize(text, lexicon))
-        .filter((phoneme) => vocab.has(phoneme))
-        .join("")
-        .trim();
-    })();
-    cache.set(key, pending);
-    return pending;
+    await loadEngine();
+    await initG2p();
+    return Array.from(phonemize(text))
+      .filter((phoneme) => vocab.has(phoneme))
+      .join("")
+      .trim();
   };
 }
