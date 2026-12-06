@@ -8,7 +8,8 @@
 //
 // `projectModules` finds the projects of a tree, in the order of the playlist: its `index.ts`,
 // or the `index.ts` of each subfolder and of each section (a subfolder of project folders). The
-// order prefix of a folder name (`01-`) sets the order, and it is not part of the name.
+// order prefix of a folder name (`01-`) sets the order, and it is not part of the name. A folder
+// that has `package.json` next to `index.ts` is a package entry (a kit or library), not a project.
 //
 // esbuild strips types a little more permissively than Node's type stripping (it accepts
 // enums and parameter properties, for example). The CLI under Node, and CI, stay the
@@ -379,23 +380,30 @@ async function subfolders(tree: Tree, folder: string): Promise<string[]> {
 
 const exists = async (tree: Tree, path: string): Promise<boolean> => (await tree.read(path)) !== null;
 
+/** Whether `folder` is a package (kit or library): it has a `package.json`. A package entry
+ * `index.ts` is not an aula project, even when discovery walks past it in a monorepo root. */
+const isPackage = async (tree: Tree, folder: string): Promise<boolean> =>
+  exists(tree, folder === "" ? "package.json" : `${folder}/package.json`);
+
 /** The projects of `tree`, whose root folder is named `root`, in the order of the playlist.
  * When the root has `index.ts` (a project folder, or a project zip), it is the one project.
  * Else each subfolder with `index.ts` is a project, and a subfolder without one, whose own
  * subfolders have `index.ts`, is a section: its projects come together, at its place. The
- * search goes no deeper. A Left names two projects with the same name. */
+ * search goes no deeper. A folder with `package.json` next to `index.ts` is skipped (a package
+ * entry, not a project). A Left names two projects with the same name. */
 export async function projectModules(tree: Tree, root: string): Promise<Either<Diagnostic[], ProjectModule[]>> {
   if (await exists(tree, "index.ts"))
     return { _tag: "Right", right: [{ module: "index.ts", name: projectName(root) }] };
   const found: ProjectModule[] = [];
   for (const folder of await subfolders(tree, "")) {
     if (await exists(tree, `${folder}/index.ts`)) {
-      found.push({ module: `${folder}/index.ts`, name: projectName(folder) });
+      if (!(await isPackage(tree, folder))) found.push({ module: `${folder}/index.ts`, name: projectName(folder) });
       continue;
     }
     for (const inner of await subfolders(tree, folder)) {
       const module = `${folder}/${inner}/index.ts`;
-      if (await exists(tree, module)) found.push({ module, name: projectName(inner), section: sectionHeading(folder) });
+      if (!(await exists(tree, module)) || (await isPackage(tree, `${folder}/${inner}`))) continue;
+      found.push({ module, name: projectName(inner), section: sectionHeading(folder) });
     }
   }
   const errors: Diagnostic[] = [];
@@ -415,6 +423,25 @@ export async function projectModules(tree: Tree, root: string): Promise<Either<D
   return errors.length > 0 ? { _tag: "Left", left: errors } : { _tag: "Right", right: found };
 }
 
+/** esbuild's message when `LIST_MODULE` default-imports a module with no default export. */
+const NO_DEFAULT = /No matching export .* for import ["']default["']/i;
+
+/** A clearer diagnostic when a discovered `index.ts` has no default export (not `defineProject`). */
+function notAProject(diagnostic: Diagnostic, projects: ProjectModule[]): Diagnostic {
+  const file = diagnostic.location?.file;
+  if (file === undefined || !NO_DEFAULT.test(diagnostic.message)) return diagnostic;
+  if (!projects.some((project) => project.module === file)) return diagnostic;
+  return {
+    severity: "error",
+    code: "not-a-project",
+    message: `${file} is not an aula project (expected \`export default defineProject(...)\`)`,
+    hint: "a project folder exports defineProject as default; a kit with only named exports is a package, not a project — open the playlist folder of defineProject folders",
+    location: diagnostic.location,
+    stack: [],
+    related: [],
+  };
+}
+
 /** Bundles every project of `tree` (rooted at `root`) into one canonical `WorkspaceBundle` using
  * the host-provided `bundler`. Used by `aula site`, `aula web`, and (for `.zip` files) the browser.
  * Throws when the tree has no project (`index.ts`). */
@@ -427,7 +454,9 @@ export async function bundleWorkspace(
   if (listed._tag === "Left") return listed;
   const projects = listed.right;
   if (projects.length === 0) {
-    throw new Error("no project here: open a folder that has index.ts, or whose subfolders have index.ts");
+    throw new Error(
+      "no project here: open a project folder (index.ts), a playlist of project folders, or a section of them — not a monorepo root of kit packages",
+    );
   }
   const list = [
     ...projects.map((project, i) => `import p${String(i)} from ${JSON.stringify(`./${project.module}`)};`),
@@ -438,7 +467,9 @@ export async function bundleWorkspace(
     list: (folder) => tree.list(folder),
   };
   const bundled = await bundle(bundler, virtual, LIST_MODULE, PROVIDED_IMPORTS);
-  if (bundled._tag === "Left") return bundled;
+  if (bundled._tag === "Left") {
+    return { _tag: "Left", left: bundled.left.map((diagnostic) => notAProject(diagnostic, projects)) };
+  }
   return {
     _tag: "Right",
     right: {
