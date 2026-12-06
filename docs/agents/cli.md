@@ -19,10 +19,10 @@ Each command reads the project's modules. A result goes to the path that the com
 
 | Command | Description |
 | --- | --- |
-| [`check [<folder>] [<chapter> ...] [--json]`](#check) | Every check that draws no frames, and a note for each word whose reading is not clear. A playlist folder checks every non-draft project. CI runs it. |
+| [`check [<folder>] [<chapter> ...] [--json] [--include-drafts]`](#check) | Every check that draws no frames, and a note for each word whose reading is not clear. Skips `draft: true` unless `--include-drafts`. CI runs it. |
 | [`preview <folder> <out> [<chapter>[:<line>] ...]`](#preview) | PNG pictures for review: stills, motion stills and contact sheets. |
 | [`export <folder> <file.mp4>`](#export) | The video file to send: narrated in this run, H.264 and AAC at 1280 × 720 and 60 fps. It plays in browsers, chat apps and video players. |
-| [`web [<folder>] [--port N] [--host H]`](./web.md) | The web app for a project or playlist folder (default: cwd). Not a monorepo root that also holds kits. `--host` defaults to `127.0.0.1`; use `0.0.0.0` to listen on all interfaces. |
+| [`web [<folder>] [--port N] [--host H] [--include-drafts]`](./web.md) | The web app for a project or playlist folder (default: cwd). Not a monorepo root that also holds kits. Skips drafts unless `--include-drafts`. `--host` defaults to `127.0.0.1`; use `0.0.0.0` to listen on all interfaces. |
 | [`bundle <folder> <file.zip>`](#bundle) | The project zip: the project folder, and the packages that it imports. Send it when the receiver must edit the video. |
 | [`script <folder> [<chapter> ...]`](#script-and-timeline) | The review script: each chapter with its length, each spoken beat and what is on screen. |
 | [`timeline <folder> [<chapter> ...]`](#script-and-timeline) | Prints each paragraph with its notes, each `say` and each move, with its line, its second and its note. |
@@ -34,7 +34,7 @@ Each command reads the project's modules. A result goes to the path that the com
 
 `check` runs the text rules on each chapter that loads. When there is no error, it runs the moves of each chapter in order, with no clock (the order pass): each animation jumps to its end, and the engine checks look at the picture after each play. Then the paragraph checks of the kit run one time, with what was on screen. When there is still no error, it times the moves on the narrator's clock (`time`, no audio) with no frames (`lint: true`), and prints the timing warnings: each move that the narration waits for 1 second or more, and each move that runs 3 times its Manim length or more. Those are the same warnings as `aula preview`. It writes no files.
 
-The folder is the project root: cwd by default, or the path you pass — the same resolution as [`aula web`](./web.md) and `aula site`. A project folder (`index.ts`) is checked even when `draft: true`. A playlist folder checks every non-draft subproject, prints each project's result, and exits nonzero if any fail. Chapters are only valid on a single project folder. When the folder has no project, the message is the same as for `aula web`.
+The folder is the project root: cwd by default, or the path you pass — the same resolution as [`aula web`](./web.md) and `aula site`. It becomes a list of projects (a project folder is one entry; a playlist folder is its subprojects). Drafts are skipped unless `--include-drafts`; each skip prints one line. The command prints each project's result and exits nonzero if any fail. When every project was a draft, it exits 0. Chapters need a singleton list. When the folder has no project, the message is the same as for `aula web`.
 
 - With chapters, it runs the code of only those chapters. The text rules always run on the whole project. It prints only the findings of those chapters, and only their errors change the result. When the other chapters have findings, one line gives their count: `other chapters: N errors, M warnings`.
 - **Sources**: a paragraph check can ask if a path, from the working directory, is a file. The paragraph of `@beff/aula-method` reports each path in its `sources` that is not a file. Run `check` from the folder that the paths start from. Refer to [Kits](./kits.md#check-the-sources).

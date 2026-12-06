@@ -20,27 +20,22 @@ import { fileURLToPath } from "node:url";
 import type { Capabilities } from "@beff/diy";
 
 import { fault } from "@beff/aula-core/errors";
-import {
-  bundleProjects,
-  bundleWorkspace,
-  type ProjectModule,
-  projectModules,
-  type WorkspaceBundle,
-} from "@beff/aula-bundle";
+import { type ProjectModule } from "@beff/aula-bundle";
 import { AULA_VOICE_WEIGHTS } from "@beff/aula-narration";
-import { listedProjects, type LocalProject, Problems, type Video, wrongArgument } from "@beff/aula-project";
+import { type LocalProject, type Video, wrongArgument } from "@beff/aula-project";
 
-import { createNodeBundler, nodeTree } from "./bundler.ts";
 import type { FsCapability, LogCapability, WeightsCapability } from "./capabilities.ts";
 import { PACKAGE } from "./package.ts";
-import { loadWorkspaceProjects } from "./workspace-load.ts";
+import { resolveRootProjects } from "./workspace-load.ts";
 
-/** The options of `aula site`: absolute folders, the title, and the base path (null: none). */
+/** The options of `aula site`: absolute folders, the title, the base path (null: none), and
+ * whether draft projects are included. */
 export interface SiteOptions {
   folder: string;
   out: string;
   title: string;
   base: string | null;
+  includeDrafts?: boolean;
 }
 
 /** The folder of the built page. */
@@ -118,7 +113,7 @@ export async function site(
   capabilities: Capabilities<FsCapability | LogCapability | WeightsCapability>,
   options: SiteOptions,
 ): Promise<boolean> {
-  const { folder, out, title, base } = options;
+  const { folder, out, title, base, includeDrafts = false } = options;
   if (!capabilities.fs.existsSync(folder) || !(await capabilities.fs.stat(folder)).isDirectory()) {
     throw wrongArgument(`${folder} is not a folder`, "give the playlist folder: the folder of the projects");
   }
@@ -128,41 +123,9 @@ export async function site(
       "give an output folder that is outside the playlist folder",
     );
   }
-  const tree = nodeTree(capabilities, folder);
-  const folderName = path.basename(folder);
-  const listed = await projectModules(tree, folderName);
-  if (listed._tag === "Left") throw new Problems(listed.left);
-  if (listed.right.length === 0) {
-    throw wrongArgument(
-      `no project in ${folder}: run from a project or playlist folder, or pass it (for example: aula site examples site-out)`,
-    );
-  }
-  const bundler = createNodeBundler();
-  let workspaceBundle: WorkspaceBundle;
-  let videos: Video[];
-  try {
-    const bundled = await bundleWorkspace(bundler, tree, folderName);
-    if (bundled._tag === "Left") throw new Problems(bundled.left);
-    workspaceBundle = bundled.right.bundle;
-    const loaded = await loadWorkspaceProjects(capabilities, workspaceBundle);
-    const published = listedProjects(loaded);
-    if (published.length === 0) {
-      throw wrongArgument(
-        `no published project in ${folder}`,
-        "give a folder with at least one project that is not draft: true, or open a draft by its folder path",
-      );
-    }
-    if (published.length !== loaded.length) {
-      const keep = new Set(published.map((project) => project.name));
-      const filtered = workspaceBundle.projects.filter((project) => keep.has(project.name));
-      const rebundled = await bundleProjects(bundler, tree, folderName, filtered);
-      if (rebundled._tag === "Left") throw new Problems(rebundled.left);
-      workspaceBundle = rebundled.right.bundle;
-    }
-    videos = videosOf(published);
-  } finally {
-    await bundler.stop();
-  }
+  const { projects, bundle: workspaceBundle } = await resolveRootProjects(capabilities, folder, includeDrafts);
+  if (projects.length === 0) return true;
+  const videos = videosOf(projects);
   const media = await mediaFiles(capabilities, folder, workspaceBundle.projects);
   const bundleJson = JSON.stringify({ ...workspaceBundle, videos, media });
   const weights = await capabilities.weights();

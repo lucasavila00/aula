@@ -26,36 +26,36 @@ such as 01-double-the-side (its number and the slug of its heading), or title
 (the title card). Each chapter module holds its script, storyboard notes and
 animations; messages name its lines (file:line:col).
 
-aula check [<folder>] [<chapter> ...] [--json]
+aula check [<folder>] [<chapter> ...] [--json] [--include-drafts]
                                           every check, with no narration and no frames, and
                                           a note for each word whose reading is not clear;
-                                          default folder is cwd; a project folder is checked
-                                          even when draft: true; a playlist checks every
-                                          non-draft project; --json prints each result as
+                                          default folder is cwd; resolves a project or
+                                          playlist to a list, skips draft: true unless
+                                          --include-drafts; --json prints each result as
                                           one JSON object
 aula preview <folder> <out> [<chapter>[:<line>] ...]
                                           PNG pictures for review: per chapter, stills,
                                           motion stills, contact sheets and moves.md
 aula export <folder> <file.mp4>      the video to send: narrated in this run, H.264 and
                                           AAC at 1280x720 and 60 fps; needs ffmpeg
-aula web [<folder>] [--port N] [--host H]
+aula web [<folder>] [--port N] [--host H] [--include-drafts]
                                           the web app for a project folder (index.ts) or a
                                           playlist folder of such projects (default: cwd);
-                                          not a monorepo root that also holds kits; draft:
-                                          true projects stay out of a playlist list; the page
+                                          not a monorepo root that also holds kits; skips
+                                          draft: true unless --include-drafts; the page
                                           narrates in the browser; --host defaults to 127.0.0.1
                                           (use 0.0.0.0 to listen on all interfaces)
 aula bundle <folder> <file.zip>       the project zip: the project folder, and the
                                           packages it imports, to share or host
-aula site <folder> <out> [--title <text>] [--base <path>]
+aula site <folder> <out> [--title <text>] [--base <path>] [--include-drafts]
                                           a website of a project or playlist folder (same as
                                           aula web; not a monorepo root that also holds kits;
-                                          draft: true projects stay out): the folder's files
-                                          with the packages they import, and the web app, as
-                                          plain files in <out> for any static host; --title
-                                          is the site's title (default: the folder's name);
-                                          --base pins the site to a base path such as /aula/
-                                          (default: it works at any path)
+                                          skips draft: true unless --include-drafts): the
+                                          folder's files with the packages they import, and
+                                          the web app, as plain files in <out> for any static
+                                          host; --title is the site's title (default: the
+                                          folder's name); --base pins the site to a base path
+                                          such as /aula/ (default: it works at any path)
 aula script <folder> [<chapter> ...]  the review script: each chapter with its length,
                                           each spoken beat and what is on screen
 aula timeline <folder> [<chapter> ...]
@@ -112,9 +112,9 @@ export function parse(argv: readonly string[], allowed: readonly string[]): Args
 }
 
 const OPTIONS: Readonly<Record<string, readonly string[]>> = {
-  check: ["--json"],
-  web: ["--port", "--host"],
-  site: ["--title", "--base"],
+  check: ["--json", "--include-drafts"],
+  web: ["--port", "--host", "--include-drafts"],
+  site: ["--title", "--base", "--include-drafts"],
 };
 
 /** True for the help command. */
@@ -143,15 +143,16 @@ export function folderArgs(cwd: string, command: string, args: Args): { folder: 
 }
 
 /** The options of `check`: the folder whose projects it checks (absolute; default `cwd`), the
- * chapter names (only when the folder is one project), and `--json`. */
+ * chapter names (only when the list is a singleton), `--json`, and `--include-drafts`. */
 export function checkOptions(
   cwd: string,
   args: Args,
-): { root: string; only: string[]; json: boolean } {
+): { root: string; only: string[]; json: boolean; includeDrafts: boolean } {
   return {
     root: path.resolve(cwd, args.positional[0] ?? "."),
     only: args.positional.slice(1),
     json: args.flags.has("--json"),
+    includeDrafts: args.flags.has("--include-drafts"),
   };
 }
 
@@ -192,8 +193,11 @@ export async function run(
 }
 
 /** The options of `web`: the folder whose projects it shows (absolute; default `cwd`), the
- * port, and the listen host (default `127.0.0.1`). */
-export function webOptions(cwd: string, args: Args): { root: string; port: number; host: string } {
+ * port, the listen host (default `127.0.0.1`), and `--include-drafts`. */
+export function webOptions(
+  cwd: string,
+  args: Args,
+): { root: string; port: number; host: string; includeDrafts: boolean } {
   if (args.positional.length > 1) throw wrongArgument("aula web takes one folder", "run `aula help` for the usage");
   const port = args.values.get("--port");
   const host = args.values.get("--host");
@@ -201,15 +205,17 @@ export function webOptions(cwd: string, args: Args): { root: string; port: numbe
     root: path.resolve(cwd, args.positional[0] ?? "."),
     port: typeof port === "number" ? port : 0,
     host: typeof host === "string" ? host : "127.0.0.1",
+    includeDrafts: args.flags.has("--include-drafts"),
   };
 }
 
 /** The options of `site`: the playlist folder and the output folder (absolute), the title
- * (default: the name of the folder) and the base path (null: the site works at any path). */
+ * (default: the name of the folder), the base path (null: the site works at any path), and
+ * `--include-drafts`. */
 export function siteOptions(
   cwd: string,
   args: Args,
-): { folder: string; out: string; title: string; base: string | null } {
+): { folder: string; out: string; title: string; base: string | null; includeDrafts: boolean } {
   const [folder, out, ...more] = args.positional;
   if (folder === undefined || out === undefined || more.length > 0)
     throw wrongArgument("aula site takes a playlist folder and an output folder", "run `aula help` for the usage");
@@ -223,6 +229,7 @@ export function siteOptions(
     out: path.resolve(cwd, out),
     title: typeof title === "string" ? title : path.basename(root),
     base: typeof base === "string" ? base : null,
+    includeDrafts: args.flags.has("--include-drafts"),
   };
 }
 

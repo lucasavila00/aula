@@ -79,7 +79,7 @@ course/
 
 ## Draft projects
 
-A draft is a work-in-progress video in a playlist folder: `defineProject({ draft: true, … })`. The page and `aula site` leave it out of the project list. `aula check <playlist-folder>` skips it the same way. Commands that name the draft folder still run on it (`aula check <draft-folder>`, `aula web <draft-folder>`, and the others). Examples named `*-draft` (animatics in the docs) are finished fixtures, not drafts: they have no `draft: true`.
+A draft is a work-in-progress video: `defineProject({ draft: true, … })`. `aula check`, `aula web` and `aula site` resolve the root to a project list (a project folder is a singleton list; a playlist folder is its subprojects), then skip each draft unless you pass `--include-drafts`. Each skipped draft prints one line: `skipping <folder> because it is a draft (pass --include-drafts to check it)`. Examples named `*-draft` (animatics in the docs) are finished fixtures, not drafts: they have no `draft: true`.
 
 The page accepts some TypeScript that Node does not run. `aula check` and CI are the authority on what a chapter can contain.
 

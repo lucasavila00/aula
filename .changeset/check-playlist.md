@@ -4,4 +4,4 @@
 "@beff/aula-method": patch
 ---
 
-`aula check [<folder>]` resolves its root like `aula web` / `aula site`: cwd by default, or the folder argument. A project folder is checked even when `draft: true`. A playlist folder checks every non-draft subproject, prints each result, and exits nonzero if any fail. CI and the method skill use `aula check <playlist-folder>` instead of a manual loop.
+`aula check`, `aula web` and `aula site` resolve the root to a project list (a project folder is a singleton; a playlist folder is its subprojects), then skip `draft: true` unless `--include-drafts`. Each skip prints `skipping <folder> because it is a draft (pass --include-drafts to check it)`. `aula check` on a playlist folder replaces a manual loop; only-drafts exits 0.

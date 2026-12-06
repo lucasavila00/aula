@@ -1,5 +1,6 @@
-// Load the projects of a workspace the same way `aula site` does: from an already-built
-// `WorkspaceBundle`, with `@beff/aula-method` stubbed so chapter checks never run.
+// Load the projects of a workspace the same way `aula site` / `aula web` / `aula check` do: from
+// an already-built `WorkspaceBundle`, with `@beff/aula-method` stubbed so chapter checks never run.
+// One resolver turns a root folder into the project list; draft filtering is shared.
 
 import { existsSync } from "node:fs";
 import os from "node:os";
@@ -10,12 +11,14 @@ import type { Capabilities } from "@beff/diy";
 
 import { v8Frames } from "@beff/aula-core/run";
 import {
+  bundleProjects,
   bundleWorkspace,
   type ImportMap,
   NO_PROJECT_MESSAGE,
   type WorkspaceBundle,
 } from "@beff/aula-bundle";
 import {
+  draftSkipMessage,
   listedProjects,
   loadBuiltProjects,
   type LocalProject,
@@ -25,7 +28,7 @@ import {
 } from "@beff/aula-project";
 
 import { createNodeBundler, nodeTree } from "./bundler.ts";
-import type { FsCapability } from "./capabilities.ts";
+import type { FsCapability, LogCapability } from "./capabilities.ts";
 
 /** Stub for `@beff/aula-method` while reading project metadata: `loadBuiltProjects` only reads
  * `defineProject` (title, chapters, draft) and never runs chapter checks. Keeping it external
@@ -66,23 +69,59 @@ export async function loadWorkspaceProjects(
   }
 }
 
-/** Absolute folders of the projects `aula check` should run on under `root`: the same
- * `bundleWorkspace` + `listedProjects` resolution as `aula web` / `aula site` (a single project
- * folder is checked even when `draft: true`; a playlist omits drafts). Throws
- * `NO_PROJECT_MESSAGE` when none remain. */
-export async function checkProjectFolders(
-  capabilities: Capabilities<FsCapability>,
+/** Folder label for a skip line: path from the workspace root, or the root's name when the
+ * project is at the root. */
+export function projectFolderLabel(root: string, project: LocalProject): string {
+  return project.folder === "" ? path.basename(root) : project.folder;
+}
+
+/** Absolute folder of one loaded project under `root`. */
+export function projectFolderPath(root: string, project: LocalProject): string {
+  return project.folder === "" ? root : path.join(root, project.folder);
+}
+
+/** The projects of `root` after draft filtering: one shared path for check / web / site. Prints a
+ * skip line for each draft left out. Throws `NO_PROJECT_MESSAGE` when the root has no project at
+ * all. An empty `projects` with skip lines means every project was a draft. */
+export async function resolveRootProjects(
+  capabilities: Capabilities<FsCapability | LogCapability>,
   root: string,
-): Promise<string[]> {
+  includeDrafts: boolean,
+): Promise<{
+  loaded: LocalProject[];
+  projects: LocalProject[];
+  bundle: WorkspaceBundle;
+  inputs: string[];
+}> {
   const tree = nodeTree(capabilities, root);
+  const name = path.basename(root);
   const bundler = createNodeBundler();
   try {
-    const bundled = await bundleWorkspace(bundler, tree, path.basename(root));
+    const bundled = await bundleWorkspace(bundler, tree, name);
     if (bundled._tag === "Left") throw new Problems(bundled.left);
-    const loaded = await loadWorkspaceProjects(capabilities, bundled.right.bundle);
-    const published = listedProjects(loaded);
-    if (published.length === 0) throw new Error(NO_PROJECT_MESSAGE);
-    return published.map((project) => (project.folder === "" ? root : path.join(root, project.folder)));
+    let bundle = bundled.right.bundle;
+    const inputs = bundled.right.inputs;
+    const loaded = await loadWorkspaceProjects(capabilities, bundle);
+    if (loaded.length === 0) throw new Error(NO_PROJECT_MESSAGE);
+    const projects = listedProjects(loaded, { includeDrafts });
+    for (const project of loaded) {
+      if (project.draft && !includeDrafts) {
+        capabilities.log.out(draftSkipMessage(projectFolderLabel(root, project)));
+      }
+    }
+    if (projects.length !== loaded.length) {
+      const keep = new Set(projects.map((project) => project.name));
+      const filtered = bundle.projects.filter((project) => keep.has(project.name));
+      if (filtered.length > 0) {
+        const rebundled = await bundleProjects(bundler, tree, name, filtered);
+        if (rebundled._tag === "Left") throw new Problems(rebundled.left);
+        bundle = rebundled.right.bundle;
+      } else {
+        bundle = { ...bundle, projects: [], code: "export default [];\n", map: "{}" };
+      }
+    }
+    if (includeDrafts) bundle = { ...bundle, includeDrafts: true };
+    return { loaded, projects, bundle, inputs };
   } finally {
     await bundler.stop();
   }

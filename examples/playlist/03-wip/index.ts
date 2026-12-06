@@ -6,6 +6,6 @@ export default defineProject({
   title: "WIP Draft",
   theme,
   draft: true,
-  storyboard: `A draft project in the playlist fixture: defineProject({ draft: true }). aula web, aula site and aula check examples/playlist leave it out of the list; aula check examples/playlist/03-wip still runs on it.`,
+  storyboard: `A draft project in the playlist fixture: defineProject({ draft: true }). aula check, aula web and aula site skip it unless --include-drafts.`,
   chapters: [aDotAppears],
 });

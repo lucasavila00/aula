@@ -107,12 +107,14 @@ describe("aula CLI", () => {
       out: "/work/out",
       title: "videos",
       base: null,
+      includeDrafts: false,
     });
-    expect(options(["/a/b", "out", "--title", "My videos", "--base", "/aula/"])).toEqual({
+    expect(options(["/a/b", "out", "--title", "My videos", "--base", "/aula/", "--include-drafts"])).toEqual({
       folder: "/a/b",
       out: "/work/out",
       title: "My videos",
       base: "/aula/",
+      includeDrafts: true,
     });
     expect(() => options(["videos"])).toThrow("aula site takes a playlist folder and an output folder");
     expect(() => options(["a", "b", "c"])).toThrow("aula site takes a playlist folder and an output folder");
@@ -121,12 +123,18 @@ describe("aula CLI", () => {
   });
 
   test("aula web: the folder, the port and the host (127.0.0.1 by default)", () => {
-    expect(web([])).toEqual({ root: "/work", port: 0, host: "127.0.0.1" });
-    expect(web(["examples", "--port", "8080"])).toEqual({ root: "/work/examples", port: 8080, host: "127.0.0.1" });
-    expect(web(["examples", "--host", "0.0.0.0", "--port", "4173"])).toEqual({
+    expect(web([])).toEqual({ root: "/work", port: 0, host: "127.0.0.1", includeDrafts: false });
+    expect(web(["examples", "--port", "8080"])).toEqual({
+      root: "/work/examples",
+      port: 8080,
+      host: "127.0.0.1",
+      includeDrafts: false,
+    });
+    expect(web(["examples", "--host", "0.0.0.0", "--port", "4173", "--include-drafts"])).toEqual({
       root: "/work/examples",
       port: 4173,
       host: "0.0.0.0",
+      includeDrafts: true,
     });
     expect(() => web(["a", "b"])).toThrow("aula web takes one folder");
     expect(() => web(["examples", "--title", "x"])).toThrow("unknown option --title");

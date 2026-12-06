@@ -20,6 +20,7 @@ import type { Bundler, ImportMap, WorkspaceBundle } from "@beff/aula-bundle";
 import {
   type BuildState,
   type BuiltChapter,
+  listedProjects,
   type LocalProject,
   loadBuiltProjects,
   loadProjects,
@@ -119,11 +120,13 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       }),
     ]);
     let loaded: Either<Diagnostic[], LocalProject[]>;
+    let includeDrafts = false;
     if (prebuilt !== null) {
       if (prebuilt._tag === "Left") {
         env.post({ kind: "stage", stage: "project" }, []);
         return prebuilt;
       }
+      includeDrafts = prebuilt.right.includeDrafts === true;
       loaded = await loadBuiltProjects(prebuilt.right, workspaceHost(frames, media), env.modules, env.player);
     } else {
       const name = await files.name();
@@ -137,6 +140,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     }
     env.post({ kind: "stage", stage: "project" }, []);
     if (loaded._tag === "Left") return loaded;
+    loaded = { _tag: "Right", right: listedProjects(loaded.right, { includeDrafts }) };
     if (!narratorAsked) {
       narratorAsked = true;
       env.post({ kind: "narrator" }, []);

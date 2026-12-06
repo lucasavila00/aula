@@ -107,7 +107,9 @@ async function main(argv: readonly string[]): Promise<number> {
   if (command === "check") {
     const { checkRoot } = await import("./commands.ts");
     const options = checkOptions(cwd, args);
-    return (await checkRoot(capabilities, cwd, options.root, options.only, options.json)) ? 0 : 1;
+    return (await checkRoot(capabilities, cwd, options.root, options.only, options.json, options.includeDrafts))
+      ? 0
+      : 1;
   }
   if (command === "tokens") {
     const { tokens, tokensArgs } = await import("./commands.ts");

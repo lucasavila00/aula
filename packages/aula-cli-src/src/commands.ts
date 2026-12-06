@@ -62,7 +62,7 @@ import { Parsers } from "./parsers.ts";
 import { printDiagnostics } from "./problems.ts";
 import { projectFiles } from "./project-zip.ts";
 import { host, loadProject } from "./project.ts";
-import { checkProjectFolders } from "./workspace-load.ts";
+import { projectFolderPath, resolveRootProjects } from "./workspace-load.ts";
 
 /** The capabilities of the commands that draw frames. */
 type Draw = EnvCapability | FsCapability | LocksCapability | LogCapability | NarratorCapability | RenderCapability;
@@ -256,26 +256,28 @@ export async function check(
   return checked.errors === 0;
 }
 
-/** `aula check [<folder>]`: resolves `folder` (default cwd) like `aula web` / `aula site` through
- * `bundleWorkspace` and `listedProjects`. A project folder is checked even when `draft: true`. A
- * playlist folder checks every non-draft subproject, prints each result, and is false when any
- * fails. Chapters are only valid on a single project folder. */
+/** `aula check [<folder>]`: resolves `folder` (default cwd) to a project list like `aula web` /
+ * `aula site`, skips drafts unless `includeDrafts`, prints each result, and is false when any
+ * fail. Chapters need a singleton list. */
 export async function checkRoot(
   capabilities: Capabilities<FsCapability | LogCapability | LocksCapability | NarratorCapability>,
   cwd: string,
   folder: string,
   only: readonly string[],
   json = false,
+  includeDrafts = false,
 ): Promise<boolean> {
-  const folders = await checkProjectFolders(capabilities, folder);
-  if (folders.length !== 1 && only.length > 0) {
+  const { projects } = await resolveRootProjects(capabilities, folder, includeDrafts);
+  if (projects.length === 0) return true;
+  if (projects.length !== 1 && only.length > 0) {
     throw wrongArgument(
-      "aula check on a playlist folder takes no chapter",
-      "pass a project folder to check chapters, or omit them to check every non-draft project",
+      "aula check takes chapters only when the folder resolves to one project",
+      "pass a project folder, or omit the chapters to check every listed project",
     );
   }
   let ok = true;
-  for (const projectFolder of folders) {
+  for (const entry of projects) {
+    const projectFolder = projectFolderPath(folder, entry);
     const project = await loadProject(capabilities, cwd, projectFolder, only);
     ok = (await check(capabilities, cwd, project, only, json)) && ok;
   }
