@@ -10,8 +10,9 @@
 // command removes. A result goes to the path that the command takes.
 
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
-import type { Capabilities } from "@beff/diy";
+import { Capabilities } from "@beff/diy";
 
 import { m, renderChapter, type ProjectDefinition } from "@beff/aula-core";
 import { chapterNames } from "@beff/aula-core/run";
@@ -65,8 +66,19 @@ import { assemble, ffmpeg, hasAudio, type Placed, VIDEO } from "./media.ts";
 import { narrate } from "./narrate.ts";
 import { Parsers } from "./parsers.ts";
 import { printDiagnostics } from "./problems.ts";
+import { run as runProcess, status as processStatus } from "./process.ts";
 import { projectFiles } from "./project-zip.ts";
 import { host, loadProject } from "./project.ts";
+
+/** The CLI entry that a playlist check starts for one project (source in a checkout, compiled
+ * file in the npm package). */
+const CHECK_CLI = fileURLToPath(new URL(import.meta.url.endsWith(".ts") ? "cli.ts" : "cli.js", import.meta.url));
+
+/** Splits captured command output into lines (no trailing empty line from a final newline). */
+function outputLines(text: string): string[] {
+  if (text === "") return [];
+  return text.replace(/\n$/, "").split("\n");
+}
 
 /** The capabilities of the commands that draw frames. */
 type Draw = EnvCapability | FsCapability | LogCapability | NarratorCapability | RenderCapability;
@@ -273,17 +285,79 @@ function checkSummaryLine(passed: number, failed: number, skipped: number, ms: n
   return `${String(passed)} passed, ${String(failed)} failed, ${String(skipped)} skipped, ${checkElapsed(ms)}`;
 }
 
+/** One project's captured check: its exit sense and the stdout lines to print in playlist order. */
+interface CheckSlot {
+  ok: boolean;
+  lines: readonly string[];
+  skipped: boolean;
+}
+
+/** Runs `check` in this process and captures its stdout lines (tests and single-project path). */
+async function checkCaptured(
+  capabilities: Capabilities<FsCapability | NarratorCapability>,
+  cwd: string,
+  project: ProjectDefinition,
+  only: readonly string[],
+  json: boolean,
+): Promise<CheckSlot> {
+  const lines: string[] = [];
+  // Capture stdout for ordered playlist printing: a fresh log bag, not the parent's.
+  const nested = Capabilities.extend(
+    capabilities,
+    Capabilities.create<LogCapability>({
+      log: {
+        out: (line) => void lines.push(line),
+        write: (text) => void lines.push(text),
+        err: () => undefined,
+      },
+    }),
+  );
+  return { ok: await check(nested, cwd, project, only, json), lines, skipped: false };
+}
+
+/** Runs `aula check` on one project folder in a child process (playlist parallelism). */
+async function checkInChild(
+  capabilities: Capabilities<LogCapability | SpawnCapability>,
+  node: string,
+  cwd: string,
+  entry: { label: string; projectFolder: string; project: ProjectDefinition },
+  json: boolean,
+): Promise<CheckSlot> {
+  const args = [CHECK_CLI, "check", entry.projectFolder];
+  if (json) args.push("--json");
+  // A draft that the parent kept (`--include-drafts`) must stay a draft check in the child.
+  if (entry.project.draft) args.push("--include-drafts");
+  const ran = await runProcess(capabilities, node, args, { cwd });
+  for (const line of outputLines(ran.stderr)) capabilities.log.err(line);
+  const lines = outputLines(ran.stdout);
+  if (ran.code !== 0 && lines.length === 0) {
+    const detail = outputLines(ran.stderr);
+    return {
+      ok: false,
+      lines: detail.length > 0 ? detail : [`error: check of ${entry.label} failed (${processStatus(ran)})`],
+      skipped: false,
+    };
+  }
+  return { ok: ran.code === 0, lines, skipped: false };
+}
+
 /** `aula check <folder>`: finds the projects in `folder` the same way as `aula web` /
  * `aula site`, skips drafts unless `includeDrafts`, loads each project with `loadProject`,
  * prints each result, and is false when any fail. Chapters need a list of one project.
- * A playlist (more than one listed project) prints progress and a short summary on stderr. */
+ * A playlist (more than one listed project) prints progress and a short summary on stderr, and
+ * checks projects at the same time up to `env.parallelism`. With `node`, each project runs in a
+ * child process so each core can work; without `node` (tests), checks share this process. Results
+ * print in playlist order. */
 export async function checkRoot(
-  capabilities: Capabilities<ClockCapability | FsCapability | LogCapability | NarratorCapability>,
+  capabilities: Capabilities<
+    ClockCapability | EnvCapability | FsCapability | LogCapability | NarratorCapability | SpawnCapability
+  >,
   cwd: string,
   folder: string,
   only: readonly string[],
   json = false,
   includeDrafts = false,
+  node?: string,
 ): Promise<boolean> {
   const tree = nodeTree(capabilities, folder);
   const listed = await projectModules(tree, path.basename(folder));
@@ -324,26 +398,52 @@ export async function checkRoot(
   // keeps the same stdout and stderr as before.
   const progress = loaded.length > 1;
   const started = capabilities.clock.now();
+  const slots: (CheckSlot | undefined)[] = Array.from({ length: loaded.length });
+  let nextPrint = 0;
   let passed = 0;
   let failed = 0;
   let skipped = 0;
   let ok = true;
-  let index = 0;
-  for (const entry of loaded) {
-    index += 1;
-    if (progress) capabilities.log.err(checkProgressLine(index, loaded.length, entry.label));
+
+  const flush = (): void => {
+    while (nextPrint < loaded.length) {
+      const slot = slots[nextPrint];
+      if (slot === undefined) break;
+      for (const line of slot.lines) capabilities.log.out(line);
+      if (slot.skipped) skipped += 1;
+      else if (slot.ok) passed += 1;
+      else {
+        failed += 1;
+        ok = false;
+      }
+      nextPrint += 1;
+    }
+  };
+
+  const jobs = loaded.map((entry, index) => ({ entry, index }));
+  // One project, or a playlist with one worker: keep the in-process path (one engine). A playlist
+  // with more workers uses a child process per project so each core can work.
+  const limit = progress ? Math.max(1, capabilities.env.parallelism) : 1;
+  const useChildren = progress && node !== undefined && limit > 1;
+  await parallel(jobs, limit, async ({ entry, index }) => {
+    // Print progress before the await so start order stays playlist order on one thread.
+    if (progress) capabilities.log.err(checkProgressLine(index + 1, loaded.length, entry.label));
     if (entry.project.draft && !includeDrafts) {
-      capabilities.log.out(draftSkipMessage(entry.label));
-      skipped += 1;
-      continue;
+      slots[index] = { ok: true, lines: [draftSkipMessage(entry.label)], skipped: true };
+      flush();
+      return;
     }
-    const good = await check(capabilities, cwd, entry.project, only, json);
-    if (good) passed += 1;
-    else {
-      failed += 1;
-      ok = false;
+    let slot: CheckSlot;
+    if (useChildren) {
+      if (node === undefined) throw new Error("checkRoot: child checks need the node path");
+      slot = await checkInChild(capabilities, node, cwd, entry, json);
+    } else {
+      slot = await checkCaptured(capabilities, cwd, entry.project, only, json);
     }
-  }
+    slots[index] = slot;
+    flush();
+  });
+
   if (progress) {
     capabilities.log.err(checkSummaryLine(passed, failed, skipped, capabilities.clock.now() - started));
   }
