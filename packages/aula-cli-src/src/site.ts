@@ -185,8 +185,7 @@ export async function site(
   if (listed._tag === "Left") throw new Problems(listed.left);
   if (listed.right.length === 0) {
     throw wrongArgument(
-      `no project in ${folder}`,
-      "give a folder that has index.ts, or whose subfolders have index.ts",
+      `no project in ${folder}: run from a project or playlist folder, or pass it (for example: aula site examples site-out)`,
     );
   }
   const bundler = createNodeBundler();
