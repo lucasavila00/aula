@@ -1,5 +1,11 @@
 # @beff/aula-cli
 
+## 0.14.2
+
+### Patch Changes
+
+- a235fbe: Web app: a later click starts a new audio unlock when an earlier out-of-gesture `resume()` is still waiting. Same-click play and document unlock still share one wait. Safari still keeps the click's pending `resume()` while interrupted.
+
 ## 0.14.1
 
 ### Patch Changes
