@@ -18,26 +18,24 @@ export interface FilteredCuePhonemes {
   alone: readonly string[];
 }
 
-/** Per-run store for `aula check`: typed maps of the values this package reuses inside one run.
- * Clear at the end of the run. Do not keep across runs. */
+/** In-memory store of pure cue-text → G2P values. Lives for the process; no disk. */
 export interface RunStorage {
+  /** Cue spoken text (`words.join(" ")`) → G2P of that text. */
   readonly cuePhonemes: Map<string, CuePhonemes>;
+  /** Same spoken text → Kokoro-vocab-filtered cue and alone phonemes. */
   readonly filteredCue: Map<string, FilteredCuePhonemes>;
-  clear(): void;
 }
 
 export type RunStorageCapability = Capability<"runStorage", RunStorage>;
 
-/** In-memory `RunStorage` for one process run. */
+/** In-memory `RunStorage`. May stay for the life of the process. */
 export class InMemoryRunStorage implements RunStorage {
   readonly cuePhonemes = new Map<string, CuePhonemes>();
   readonly filteredCue = new Map<string, FilteredCuePhonemes>();
-
-  clear(): void {
-    this.cuePhonemes.clear();
-    this.filteredCue.clear();
-  }
 }
+
+/** Process-lifetime store for `aula check`. Pure cue-text keys only. Dies with the process. */
+export const processRunStorage = new InMemoryRunStorage();
 
 /** Returns the value for `id` in `map`, or computes, stores, and returns it. */
 export function getOrCompute<T>(map: Map<string, T>, id: string, compute: () => T): T {

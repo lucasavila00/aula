@@ -160,7 +160,7 @@ export interface AulaVoice {
   time(words: readonly string[]): Promise<Timing>;
   /** Like `time`, as an Either: `Left` when the cue has no phonemes or no spoken sound. `aula
    * check` branches on this so it can report `cue-no-spoken` without a catch. Pass diy
-   * `runStorage` from one check so G2P can reuse values inside that run. */
+   * `runStorage` so G2P of the same cue text can reuse a pure in-memory value. */
   tryTime(
     capabilities: Capabilities<RunStorageCapability>,
     words: readonly string[],

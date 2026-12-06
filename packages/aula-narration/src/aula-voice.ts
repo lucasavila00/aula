@@ -39,7 +39,7 @@ import {
   type CuePhonemes,
   type FilteredCuePhonemes,
   getOrCompute,
-  InMemoryRunStorage,
+  processRunStorage,
   type RunStorageCapability,
   runStorageCapabilities,
 } from "./run-storage.ts";
@@ -64,9 +64,9 @@ const KOKORO_SYMBOLS = new Set(KOKORO_VOCAB.keys());
 /** Diy bag for per-run storage. Top-level alias for the diy analyzer. */
 type RunStorageCaps = Capabilities<RunStorageCapability>;
 
-/** A throwaway in-memory store for paths that do not collect cue phonemes. */
+/** Diy bag for paths that do not collect cue phonemes (still the process store; they write nothing). */
 function unusedRunStorage(): RunStorageCaps {
-  return runStorageCapabilities(new InMemoryRunStorage());
+  return runStorageCapabilities(processRunStorage);
 }
 
 /** The clock of one cue with no audio: the length of its speech, in samples at `sampleRate`,
@@ -197,17 +197,13 @@ function filteredCuePhonemes(cue: CuePhonemes): FilteredCuePhonemes {
   };
 }
 
-/** Cue G2P for `words` through diy `runStorage` so a later ask in the same run reuses the value. */
+/** Cue G2P for `words` through diy `runStorage`. Key is the cue spoken text (pure input). */
 function cuePhonemesFor(capabilities: RunStorageCaps, words: readonly string[]): CuePhonemes {
   return getOrCompute(capabilities.runStorage.cuePhonemes, words.join(" "), () => cuePhonemesOf(words));
 }
 
-/** Filtered cue and alone phonemes for `words` through diy `runStorage`. */
-function filteredCueFor(
-  capabilities: RunStorageCaps,
-  words: readonly string[],
-  cue: CuePhonemes,
-): FilteredCuePhonemes {
+/** Filtered cue and alone phonemes for `words` through diy `runStorage`. Same spoken-text key. */
+function filteredCueFor(capabilities: RunStorageCaps, words: readonly string[], cue: CuePhonemes): FilteredCuePhonemes {
   return getOrCompute(capabilities.runStorage.filteredCue, words.join(" "), () => filteredCuePhonemes(cue));
 }
 
@@ -316,7 +312,7 @@ export async function speakAulaVoice(parts: AulaVoiceParts, given: readonly stri
 
 /** The clock of `words` as an Either: `Left` when the cue has no phonemes or no spoken sound.
  * Builds the cue phonemes once when successful so `aula check` notes can take that value. Pass
- * diy `runStorage` from one check so later cues in that run can reuse G2P. The playback clock
+ * diy `runStorage` so the same cue text can reuse pure G2P. The playback clock
  * (`timeAulaVoice`) does not collect them: seeks must stay on the model path only. */
 export async function tryTimeAulaVoice(
   capabilities: RunStorageCaps,

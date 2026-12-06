@@ -10,7 +10,7 @@ import { check as rules, unclearWords, unclearWordsFrom } from "@beff/aula-core/
 import type { ChapterText, Location, Narration, ScriptCue, UnclearWord } from "@beff/aula-core/text";
 import type { Capabilities } from "@beff/diy";
 import {
-  InMemoryRunStorage,
+  processRunStorage,
   type RunStorageCapability,
   runStorageCapabilities,
   type Timing,
@@ -26,7 +26,7 @@ export interface Clock {
 }
 
 /** The check clock: `Left` when the cue has no phonemes or no spoken sound (no catch). Pass diy
- * `runStorage` so one check can reuse G2P inside that run. */
+ * `runStorage` so G2P of the same cue text can reuse a pure in-memory value. */
 export interface CheckClock {
   tryTime(
     capabilities: Capabilities<RunStorageCapability>,
@@ -65,25 +65,20 @@ export async function clock(
   only: readonly number[] | null = null,
   names: readonly string[] = [],
 ): Promise<ReadonlyMap<number, Narration>> {
-  const runStorage = new InMemoryRunStorage();
-  const storage = runStorageCapabilities(runStorage);
-  try {
-    const narrations = new Map<number, Narration>();
-    for (const [index, cues] of chapters.entries()) {
-      if (only !== null && !only.includes(index)) continue;
-      const timings: Timing[] = [];
-      for (const cue of cues) {
-        if (!cue.words.length) throw cueNoSpoken(cue, index, names);
-        const timed = await narrator.tryTime(storage, cue.words);
-        if (timed._tag === "Left") throw cueNoSpoken(cue, index, names);
-        timings.push(timed.right);
-      }
-      narrations.set(index, timeChapter(cues, timings));
+  const storage = runStorageCapabilities(processRunStorage);
+  const narrations = new Map<number, Narration>();
+  for (const [index, cues] of chapters.entries()) {
+    if (only !== null && !only.includes(index)) continue;
+    const timings: Timing[] = [];
+    for (const cue of cues) {
+      if (!cue.words.length) throw cueNoSpoken(cue, index, names);
+      const timed = await narrator.tryTime(storage, cue.words);
+      if (timed._tag === "Left") throw cueNoSpoken(cue, index, names);
+      timings.push(timed.right);
     }
-    return narrations;
-  } finally {
-    runStorage.clear();
+    narrations.set(index, timeChapter(cues, timings));
   }
+  return narrations;
 }
 
 /** The result of the check clock: the narrations and the unclear words of each cue (one list per
@@ -104,36 +99,31 @@ function unclearFromTiming(words: readonly string[], timing: Timing): UnclearWor
 
 /** Like `clock`, and also the unclear words of each cue of `chapters` (for chapters `only`).
  * Each `narrator.tryTime` builds the cue phonemes once; this turns that value into the note lists.
- * One diy `runStorage` (`InMemoryRunStorage`) lives for this call and is cleared before return. */
+ * Diy `runStorage` is the process `InMemoryRunStorage` (pure cue-text keys; no end-of-run clear). */
 export async function clockWithUnclear(
   narrator: CheckClock,
   chapters: readonly ScriptCue[][],
   only: readonly number[] | null = null,
   names: readonly string[] = [],
 ): Promise<Clocked> {
-  const runStorage = new InMemoryRunStorage();
-  const storage = runStorageCapabilities(runStorage);
-  try {
-    const narrations = new Map<number, Narration>();
-    const unclear: UnclearWord[][][] = chapters.map((cues) => cues.map(() => []));
-    for (const [index, cues] of chapters.entries()) {
-      if (only !== null && !only.includes(index)) continue;
-      const timings: Timing[] = [];
-      const chapterUnclear: UnclearWord[][] = [];
-      for (const cue of cues) {
-        if (!cue.words.length) throw cueNoSpoken(cue, index, names);
-        const timed = await narrator.tryTime(storage, cue.words);
-        if (timed._tag === "Left") throw cueNoSpoken(cue, index, names);
-        timings.push(timed.right);
-        chapterUnclear.push(unclearFromTiming(cue.words, timed.right));
-      }
-      narrations.set(index, timeChapter(cues, timings));
-      unclear[index] = chapterUnclear;
+  const storage = runStorageCapabilities(processRunStorage);
+  const narrations = new Map<number, Narration>();
+  const unclear: UnclearWord[][][] = chapters.map((cues) => cues.map(() => []));
+  for (const [index, cues] of chapters.entries()) {
+    if (only !== null && !only.includes(index)) continue;
+    const timings: Timing[] = [];
+    const chapterUnclear: UnclearWord[][] = [];
+    for (const cue of cues) {
+      if (!cue.words.length) throw cueNoSpoken(cue, index, names);
+      const timed = await narrator.tryTime(storage, cue.words);
+      if (timed._tag === "Left") throw cueNoSpoken(cue, index, names);
+      timings.push(timed.right);
+      chapterUnclear.push(unclearFromTiming(cue.words, timed.right));
     }
-    return { narrations, unclear };
-  } finally {
-    runStorage.clear();
+    narrations.set(index, timeChapter(cues, timings));
+    unclear[index] = chapterUnclear;
   }
+  return { narrations, unclear };
 }
 
 /** The narration of chapter `index`. */

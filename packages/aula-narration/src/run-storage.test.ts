@@ -41,7 +41,7 @@ test("cuePhonemes and filteredCue stay separate", () => {
   expect(runStorage.filteredCue.get("a")?.cue).toBe("x");
 });
 
-test("clear drops values so the next run starts empty", () => {
+test("maps keep values for the life of the store", () => {
   const runStorage = new InMemoryRunStorage();
   getOrCompute(runStorage.cuePhonemes, "a", () => ({
     spoken: "a",
@@ -49,21 +49,15 @@ test("clear drops values so the next run starts empty", () => {
     unknowns: [],
     alonePhonemes: ["a"],
   }));
-  runStorage.clear();
-  let calls = 0;
+  expect(runStorage.cuePhonemes.size).toBe(1);
   expect(
-    getOrCompute(runStorage.cuePhonemes, "a", () => {
-      calls += 1;
-      return {
-        spoken: "b",
-        phonemes: "b",
-        unknowns: [],
-        alonePhonemes: ["b"],
-      };
-    }).spoken,
-  ).toBe("b");
-  expect(calls).toBe(1);
-  expect(runStorage.filteredCue.size).toBe(0);
+    getOrCompute(runStorage.cuePhonemes, "a", () => ({
+      spoken: "b",
+      phonemes: "b",
+      unknowns: [],
+      alonePhonemes: ["b"],
+    })).spoken,
+  ).toBe("a");
 });
 
 test("two InMemoryRunStorage instances do not share values", () => {
