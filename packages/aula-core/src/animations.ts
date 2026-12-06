@@ -73,6 +73,10 @@ function withPoints(m: Mobject): Mobject[] {
 /** One cubic curve: `[anchor, handle, handle, anchor]`. */
 type Cubic = [Point, Point, Point, Point];
 
+function lerpPoint(p: Point, r: Point, t: number): Point {
+  return [p[0] + (r[0] - p[0]) * t, p[1] + (r[1] - p[1]) * t];
+}
+
 /** The part of cubic `q` from `a` to `b`. Uses the engine's one cubic split. Keeps the
  * old curve count with point-curve padding (do not swap for `path.partial`). */
 function partialCubic(q: Cubic, a: number, b: number): Cubic {
