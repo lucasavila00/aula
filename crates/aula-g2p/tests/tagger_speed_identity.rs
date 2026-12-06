@@ -71,7 +71,7 @@ fn phonemize_many_matches_one_each() {
     let words = gold_words(64);
     let alone: Vec<String> =
         words.iter().map(|w| g2p.phonemize(w, &mut espeak).expect(w)).collect();
-    let refs: Vec<&str> = words.iter().copied().collect();
+    let refs = words.to_vec();
     let many = g2p.phonemize_many(&refs, &mut espeak).unwrap();
     assert_eq!(many, alone);
 }
