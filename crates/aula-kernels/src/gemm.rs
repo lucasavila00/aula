@@ -209,7 +209,6 @@ fn block_rows(
     }
 }
 
-
 /// 4-row panel with named accumulators for better register use.
 /// The add tree matches [`block_group`]: each K step is `sum = sum + a * w`, left to right.
 fn block_group_4(
@@ -499,7 +498,6 @@ mod tests {
         gemm(&x, 1, 3, &w, 1, &[3], None, false, &mut y, SumOrder::Block, &mut s);
         assert_eq!(y[0], (1e8f32 + 1.0) + -1e8);
     }
-
 
     /// Speed of the 4-row block path. `cargo test -p aula-kernels block_rows_speed --release -- --ignored --nocapture`
     #[test]
