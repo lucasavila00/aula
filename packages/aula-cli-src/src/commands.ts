@@ -285,13 +285,14 @@ interface CheckSlot {
 
 /** Runs `check` in this process and captures its stdout lines (tests and single-project path). */
 async function checkCaptured(
-  capabilities: Capabilities<FsCapability | LogCapability | NarratorCapability>,
+  capabilities: Capabilities<FsCapability | NarratorCapability>,
   cwd: string,
   project: ProjectDefinition,
   only: readonly string[],
   json: boolean,
 ): Promise<CheckSlot> {
   const lines: string[] = [];
+  // Capture stdout for ordered playlist printing: a fresh log bag, not the parent's.
   const nested = Capabilities.extend(
     capabilities,
     Capabilities.create<LogCapability>({
