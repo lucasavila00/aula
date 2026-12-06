@@ -146,12 +146,13 @@ describe("webAudio", () => {
     // keeps that call pending for the click. Waiting for statechange first loses the gesture.
     await flush();
     expect(fake.resumes.map((entry) => entry.at)).toEqual(["interrupted"]);
+    // Interruption ends while the click's resume is still pending: keep that same call. A second
+    // resume() after await would be outside the gesture and Safari would stay silent.
     fake.setState("suspended");
     await flush();
-    const second = fake.resumes[1];
-    expect(second?.at).toBe("suspended");
+    expect(fake.resumes).toHaveLength(1);
     fake.setState("running");
-    second?.resolve();
+    fake.resumes[0]?.resolve();
     await done;
     expect(audio.running()).toBe(true);
   });
@@ -175,6 +176,20 @@ describe("webAudio", () => {
     fake.setState("running");
     second?.resolve();
     await done;
+    expect(audio.running()).toBe(true);
+  });
+
+  test("concurrent resume() calls share one browser resume from the click", async () => {
+    const fake = fakeContext();
+    fake.setState("suspended");
+    const audio = webAudio(() => fake.context);
+    const first = audio.resume();
+    const second = audio.resume();
+    await flush();
+    expect(fake.resumes).toHaveLength(1);
+    fake.setState("running");
+    fake.resumes[0]?.resolve();
+    await Promise.all([first, second]);
     expect(audio.running()).toBe(true);
   });
 });
