@@ -55,7 +55,7 @@ export interface Timing {
   samples: number;
   sampleRate: number;
   words: WordTime[] | null;
-  /** The G2P of this cue when `time` built it: the notes of `aula check` take this value. */
+  /** The G2P of this cue when `tryTime` built it: the notes of `aula check` take this value. */
   cue?: CuePhonemes;
 }
 
@@ -266,8 +266,8 @@ export async function speakAulaVoice(parts: AulaVoiceParts, given: readonly stri
 }
 
 /** The clock of `words` as an Either: `Left` when the cue has no phonemes or no spoken sound.
- * Builds the cue phonemes once when successful. `aula check` branches on this; `timeAulaVoice`
- * throws the same errors as before. */
+ * Builds the cue phonemes once when successful so `aula check` notes can take that value. The
+ * playback clock (`timeAulaVoice`) does not collect them: seeks must stay on the model path only. */
 export async function tryTimeAulaVoice(
   parts: AulaVoiceParts,
   given: readonly string[],
@@ -282,11 +282,11 @@ export async function tryTimeAulaVoice(
 }
 
 /** The clock of `words`: the length of `speakAulaVoice`'s samples and its word times,
- * from the token lengths alone. Builds the cue phonemes once and returns them on `cue` so the
- * notes of `aula check` can take that value. */
+ * from the token lengths alone. No cue phonemes: the web seek path uses this, and `aula check`
+ * takes them from `tryTimeAulaVoice` instead. */
 export async function timeAulaVoice(parts: AulaVoiceParts, given: readonly string[]): Promise<Timing> {
   const text = given.join(" ");
-  const timed = await tryTimeAulaVoice(parts, given);
-  if (timed._tag === "Left") throwNoSpoken(timed.left, text);
-  return timed.right;
+  const laid = await layout(parts, given, false, false);
+  if (laid._tag === "Left") throwNoSpoken(laid.left, text);
+  return { samples: laid.right.total, sampleRate: SAMPLE_RATE, words: laid.right.words };
 }
