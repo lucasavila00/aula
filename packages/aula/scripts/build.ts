@@ -60,8 +60,13 @@ execFileSync(
     "-o",
     join(DIST, "index.d.ts"),
     "--no-check",
+    // Several core .d.ts files declare the same type names (Point in the WIT
+    // files and in pointcloud, PathFunc in engine and utils, Mobject as both the
+    // WIT class and the Manim type, …). With this on, dts-bundle-generator
+    // renames the colliding nodes and warns that they will not be exported.
+    // Public names users need are already on `m` and in type-entries/index.ts.
     "--export-referenced-types",
-    "true",
+    "false",
     "--project",
     join(PACKAGE, "tsconfig.types.json"),
   ],
