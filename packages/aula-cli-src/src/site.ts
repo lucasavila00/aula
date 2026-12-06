@@ -14,38 +14,26 @@
 // - `aula-voice-<hash>.avw`: the narrator's weight file, from the model cache (hash = first 12
 //   hex digits of its SHA-256).
 
-import { existsSync } from "node:fs";
-import os from "node:os";
 import path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 
 import type { Capabilities } from "@beff/diy";
 
 import { fault } from "@beff/aula-core/errors";
-import { v8Frames } from "@beff/aula-core/run";
 import {
   bundleProjects,
   bundleWorkspace,
-  type ImportMap,
   type ProjectModule,
   projectModules,
   type WorkspaceBundle,
 } from "@beff/aula-bundle";
 import { AULA_VOICE_WEIGHTS } from "@beff/aula-narration";
-import {
-  listedProjects,
-  loadBuiltProjects,
-  type LocalProject,
-  type ModulesLike,
-  Problems,
-  type Video,
-  workspaceHost,
-  wrongArgument,
-} from "@beff/aula-project";
+import { listedProjects, type LocalProject, Problems, type Video, wrongArgument } from "@beff/aula-project";
 
 import { createNodeBundler, nodeTree } from "./bundler.ts";
 import type { FsCapability, LogCapability, WeightsCapability } from "./capabilities.ts";
 import { PACKAGE } from "./package.ts";
+import { loadWorkspaceProjects } from "./workspace-load.ts";
 
 /** The options of `aula site`: absolute folders, the title, and the base path (null: none). */
 export interface SiteOptions {
@@ -103,45 +91,6 @@ async function mediaFiles(
   return (await walk(capabilities, folder)).filter((file) => MEDIA_FILE.test(file) && inProject(file)).toSorted();
 }
 
-/** Stub for `@beff/aula-method` while reading project metadata: `loadBuiltProjects` only reads
- * `defineProject` (title, chapters) and never runs chapter checks. Keeping it external avoids
- * importing the userspace `@beff/aula-method` package from the CLI. */
-const METHOD_STUB = "export const paragraph = () => () => ({});\n";
-
-/** Loads the site's projects from the already-built `WorkspaceBundle`. */
-async function loadSiteProjects(
-  capabilities: Capabilities<FsCapability>,
-  workspaceBundle: WorkspaceBundle,
-): Promise<LocalProject[]> {
-  const scratch = await capabilities.fs.mkdtemp(path.join(os.tmpdir(), "aula-site-videos-"));
-  let count = 0;
-  try {
-    const method = path.join(scratch, "aula-method.mjs");
-    await capabilities.fs.writeFile(method, METHOD_STUB);
-    // Prefer the CLI's bundled public entry (published CLI has no `@beff/aula` dependency);
-    // fall back to resolving the workspace package when running from sources.
-    const bundledAula = path.join(path.dirname(fileURLToPath(import.meta.url)), "aula.js");
-    const player: ImportMap = {
-      "@beff/aula": existsSync(bundledAula) ? pathToFileURL(bundledAula).href : import.meta.resolve("@beff/aula"),
-      "@beff/aula-method": pathToFileURL(method).href,
-    };
-    const modules: ModulesLike = {
-      load: async ({ code }) => {
-        count += 1;
-        const file = path.join(scratch, `bundle-${String(count)}.mjs`);
-        await capabilities.fs.writeFile(file, code);
-        const url = pathToFileURL(file).href;
-        return { url, exports: (await import(url)) as unknown };
-      },
-    };
-    const loaded = await loadBuiltProjects(workspaceBundle, workspaceHost(v8Frames), modules, player);
-    if (loaded._tag === "Left") throw new Problems(loaded.left);
-    return loaded.right;
-  } finally {
-    await capabilities.fs.rm(scratch, { recursive: true, force: true });
-  }
-}
-
 /** Precomputes `bundle.json`'s `videos` list from loaded projects (drafts already filtered). */
 const videosOf = (projects: readonly LocalProject[]): Video[] =>
   projects.map(({ name: projectName, title, section }) => ({
@@ -195,7 +144,7 @@ export async function site(
     const bundled = await bundleWorkspace(bundler, tree, folderName);
     if (bundled._tag === "Left") throw new Problems(bundled.left);
     workspaceBundle = bundled.right.bundle;
-    const loaded = await loadSiteProjects(capabilities, workspaceBundle);
+    const loaded = await loadWorkspaceProjects(capabilities, workspaceBundle);
     const published = listedProjects(loaded);
     if (published.length === 0) {
       throw wrongArgument(

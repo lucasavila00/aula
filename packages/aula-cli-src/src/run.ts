@@ -20,16 +20,19 @@ import * as commands from "./commands.ts";
 export const USAGE = `\
 aula: storyboard-first narrated aula videos.
 
-<folder> is a project folder: it has index.ts, which exports
-defineProject({ title, theme, chapters }). <chapter> is a chapter name such as
-01-double-the-side (its number and the slug of its heading), or title (the
-title card). Each chapter module holds its script, storyboard notes and
+<folder> is a project folder (index.ts with defineProject) or, for check,
+web and site, a playlist folder of such projects. <chapter> is a chapter name
+such as 01-double-the-side (its number and the slug of its heading), or title
+(the title card). Each chapter module holds its script, storyboard notes and
 animations; messages name its lines (file:line:col).
 
-aula check <folder> [<chapter> ...] [--json]
+aula check [<folder>] [<chapter> ...] [--json]
                                           every check, with no narration and no frames, and
                                           a note for each word whose reading is not clear;
-                                          --json prints the result as one JSON object
+                                          default folder is cwd; a project folder is checked
+                                          even when draft: true; a playlist checks every
+                                          non-draft project; --json prints each result as
+                                          one JSON object
 aula preview <folder> <out> [<chapter>[:<line>] ...]
                                           PNG pictures for review: per chapter, stills,
                                           motion stills, contact sheets and moves.md
@@ -120,7 +123,6 @@ export const isHelp = (command: string | undefined): boolean =>
 
 /** The number of arguments after the project folder of each project command: `[min, max]`. */
 const ARITY: Readonly<Record<string, readonly [number, number]>> = {
-  check: [0, Infinity],
   preview: [1, Infinity],
   export: [1, 1],
   bundle: [1, 1],
@@ -138,6 +140,19 @@ export function folderArgs(cwd: string, command: string, args: Args): { folder: 
   if (rest.length < arity[0] || rest.length > arity[1])
     throw wrongArgument("wrong number of arguments", "run `aula help` for the usage");
   return { folder: path.resolve(cwd, folder), rest };
+}
+
+/** The options of `check`: the folder whose projects it checks (absolute; default `cwd`), the
+ * chapter names (only when the folder is one project), and `--json`. */
+export function checkOptions(
+  cwd: string,
+  args: Args,
+): { root: string; only: string[]; json: boolean } {
+  return {
+    root: path.resolve(cwd, args.positional[0] ?? "."),
+    only: args.positional.slice(1),
+    json: args.flags.has("--json"),
+  };
 }
 
 /** Runs project command `command` on `project`, which the CLI entry loaded, with the arguments
@@ -161,8 +176,6 @@ export async function run(
 ): Promise<boolean> {
   const [first = "", ...more] = rest;
   switch (command) {
-    case "check":
-      return commands.check(capabilities, cwd, project, rest, flags.has("--json"));
     case "preview":
       return commands.preview(capabilities, cwd, project, path.resolve(cwd, first), more);
     case "export":

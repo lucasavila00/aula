@@ -461,7 +461,7 @@ The `index.ts` of a project folder has `export default defineProject({ … })` (
 | `theme` | The colours and text sizes of the chrome. The default is `m.theme`. Refer to [Kits](./kits.md#themes). |
 | `card` | The chapter card and the docked heading. The default is `m.card`. Refer to [Kits](./kits.md#replace-the-card). |
 | `lexicon` | The words that have one reading in all of the video: a plain object (`Lexicon`) from a written word to a reading, `{ say: "…" }` or `{ phonemes: "…" }`, the same object that `pronounce` takes. The narrator speaks the reading at each use of the word in a `say`, in the title and in a heading. The default is no word. Refer to [Narration](./narration.md#the-project-lexicon). |
-| `draft` | A work-in-progress project in a playlist folder. `aula web` and `aula site` leave it out of the project list, and a check over every project of a folder skips it. A command that names the draft folder (`aula check <draft-folder>`) still runs on it. The default is false. Refer to [Web app](./web.md#draft-projects). |
+| `draft` | A work-in-progress project in a playlist folder. `aula web`, `aula site` and `aula check <playlist-folder>` leave it out of the list. A command that names the draft folder (`aula check <draft-folder>`) still runs on it. The default is false. Refer to [Web app](./web.md#draft-projects). |
 | `chapters` | The chapters, in order: the default exports of their chapter modules. |
 
 ```ts

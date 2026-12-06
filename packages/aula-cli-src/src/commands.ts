@@ -61,7 +61,8 @@ import { narrate } from "./narrate.ts";
 import { Parsers } from "./parsers.ts";
 import { printDiagnostics } from "./problems.ts";
 import { projectFiles } from "./project-zip.ts";
-import { host } from "./project.ts";
+import { host, loadProject } from "./project.ts";
+import { checkProjectFolders } from "./workspace-load.ts";
 
 /** The capabilities of the commands that draw frames. */
 type Draw = EnvCapability | FsCapability | LocksCapability | LogCapability | NarratorCapability | RenderCapability;
@@ -253,6 +254,32 @@ export async function check(
   if (notes.length > 0) capabilities.log.out(notesLine(notes));
   printCounts(capabilities, project, { ...checked, findings, warnings });
   return checked.errors === 0;
+}
+
+/** `aula check [<folder>]`: resolves `folder` (default cwd) like `aula web` / `aula site` through
+ * `bundleWorkspace` and `listedProjects`. A project folder is checked even when `draft: true`. A
+ * playlist folder checks every non-draft subproject, prints each result, and is false when any
+ * fails. Chapters are only valid on a single project folder. */
+export async function checkRoot(
+  capabilities: Capabilities<FsCapability | LogCapability | LocksCapability | NarratorCapability>,
+  cwd: string,
+  folder: string,
+  only: readonly string[],
+  json = false,
+): Promise<boolean> {
+  const folders = await checkProjectFolders(capabilities, folder);
+  if (folders.length !== 1 && only.length > 0) {
+    throw wrongArgument(
+      "aula check on a playlist folder takes no chapter",
+      "pass a project folder to check chapters, or omit them to check every non-draft project",
+    );
+  }
+  let ok = true;
+  for (const projectFolder of folders) {
+    const project = await loadProject(capabilities, cwd, projectFolder, only);
+    ok = (await check(capabilities, cwd, project, only, json)) && ok;
+  }
+  return ok;
 }
 
 /** `aula script`: the review script for people: each chapter with its length, each spoken beat

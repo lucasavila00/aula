@@ -3646,9 +3646,9 @@ export interface ProjectFields {
    * the word with a capital first letter. `pronounce` comes first, and aula's own lexicon and
    * misaki come after it. The default is no word. */
   lexicon?: Lexicon;
-  /** A work-in-progress project in a playlist folder. `aula web` and `aula site` leave it out of
-   * the project list, and a check over every project of a folder skips it. A command that names
-   * the draft folder still runs on it. The default is false. */
+  /** A work-in-progress project in a playlist folder. `aula web`, `aula site` and
+   * `aula check <playlist-folder>` leave it out of the list. A command that names the draft
+   * folder still runs on it. The default is false. */
   draft?: boolean;
 }
 
