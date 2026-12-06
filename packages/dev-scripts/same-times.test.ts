@@ -66,13 +66,13 @@ test.skipIf(!existsSync(weights) && !ci)(
       const words = wordsOf(text);
       const [a, b] = [await cli.time(words), await timeAulaVoice(parts, words)];
       expect({ text, clock: b }).toEqual({ text, clock: a });
-      // `time` is `speak` without the samples.
+      // `time` is `speak` without the samples. `cue` on the clock is only for `aula check` notes.
       const spoken = await speakAulaVoice(parts, words);
       expect({
         samples: spoken.samples.length,
         sampleRate: spoken.sampleRate,
         words: spoken.words,
-      }).toEqual(a);
+      }).toEqual({ samples: a.samples, sampleRate: a.sampleRate, words: a.words });
       // Each word is inside the speech, and the words are in order.
       let last = 0;
       for (const word of a.words ?? []) {
@@ -81,7 +81,9 @@ test.skipIf(!existsSync(weights) && !ci)(
         last = word.start;
       }
       expect(last).toBeLessThanOrEqual(a.samples / a.sampleRate);
-      clocks.push({ text, clock: a });
+      // Snapshot the speech clock only: `cue` is for notes, not the times of the words.
+      const { cue: _cue, ...clock } = a;
+      clocks.push({ text, clock });
     }
     expect(clocks).toMatchSnapshot();
   },

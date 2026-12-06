@@ -93,7 +93,14 @@ describe("aula-voice", () => {
       { model: { ...fakeModel(), speak: () => expect.unreachable() }, phonemize },
       split(text),
     );
-    expect(timing).toEqual({ samples: speech.samples.length, sampleRate: speech.sampleRate, words: speech.words });
+    const { cue: _cue, ...clock } = timing;
+    expect(clock).toEqual({ samples: speech.samples.length, sampleRate: speech.sampleRate, words: speech.words });
+    expect(timing.cue).toEqual({
+      spoken: text,
+      phonemes: expect.any(String),
+      unknowns: expect.any(Array),
+      alonePhonemes: expect.any(Array),
+    });
   });
 
   test("the model gets only the ids and the voice: no speed, for a title, a heading and a paragraph", async () => {

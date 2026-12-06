@@ -6,7 +6,7 @@
 import { checkChapter, checkLexicon, checkTitle, readChapter, type ProjectDefinition } from "@beff/aula-core";
 import type { Either } from "@beff/aula-core/errors";
 import { chapterNames, type Host } from "@beff/aula-core/run";
-import { check as rules, unclearWordsFrom } from "@beff/aula-core/text";
+import { check as rules, unclearWords, unclearWordsFrom } from "@beff/aula-core/text";
 import type { ChapterText, Location, Narration, ScriptCue, UnclearWord } from "@beff/aula-core/text";
 import { type Timing, timeChapter } from "@beff/aula-narration";
 import { chapterIndex, openCount } from "./chapters.ts";
@@ -77,10 +77,11 @@ export interface Clocked {
   unclear: ScriptUnclear;
 }
 
-/** The unclear words of one cue from the phonemes `time` already returned. */
+/** The unclear words of one cue from the phonemes `time` already returned. When the clock has no
+ * `cue` (a fake narrator in a test), fall back to `unclearWords`. */
 function unclearFromTiming(words: readonly string[], timing: Timing): UnclearWord[] {
   const cue = timing.cue;
-  if (cue === undefined) return [];
+  if (cue === undefined) return unclearWords(words);
   return unclearWordsFrom(words, cue.unknowns, cue.alonePhonemes);
 }
 

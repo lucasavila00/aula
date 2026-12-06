@@ -162,28 +162,13 @@ interface Piece {
   pause: number;
 }
 
-/** Keep only the phonemes in Kokoro's vocabulary (as `britishPhonemizer` does). */
-const forModel = (phonemes: string): string =>
-  Array.from(phonemes)
-    .filter((phoneme) => KOKORO_VOCAB.has(phoneme))
-    .join("")
-    .trim();
-
-/** The G2P of `words` as one value: one pass for the cue, one alone pass per word. */
+/** The G2P of `words` as one value for the notes of `aula check`: one pass for the cue, one alone
+ * pass per word. The model path still uses `parts.phonemize`, so `time` and `speak` keep the same
+ * clock when the host phonemizer matches the engine. */
 function cuePhonemesOf(words: readonly string[]): CuePhonemes {
   const spoken = words.join(" ");
   const { phonemes, unknowns } = phonemizeWithUnknowns(spoken);
   return { spoken, phonemes, unknowns, alonePhonemes: words.map((word) => phonemize(word)) };
-}
-
-/** A phonemizer that returns the cue's precomputed phonemes (filtered for the model). */
-function phonemizeFromCue(cue: CuePhonemes, words: readonly string[], fallback: Phonemize): Phonemize {
-  return async (text) => {
-    if (text === cue.spoken) return forModel(cue.phonemes);
-    const at = words.indexOf(text);
-    if (at >= 0) return forModel(cue.alonePhonemes[at] ?? "");
-    return fallback(text);
-  };
 }
 
 /** The successful layout of a cue. */
@@ -202,9 +187,10 @@ function throwNoSpoken(kind: NoSpokenKind, text: string): never {
 
 /** The batches of `words` (joined with one space), spoken and laid out end to end: the pieces,
  * the length of all of them, and the time of each word. Without `audio`, the model gives the
- * token lengths only. When `collectCue` is set, one G2P pass builds the cue phonemes and the
- * notes take that value; the model path reuses it. A cue with no phonemes or no spoken sound is a
- * `Left` (the caller branches); a batch whose phonemes are not in the token table still throws. */
+ * token lengths only. When `collectCue` is set, the layout also builds the cue phonemes for the
+ * notes of `aula check` (a separate value: the model path still uses `parts.phonemize`). A cue
+ * with no phonemes or no spoken sound is a `Left`; a batch whose phonemes are not in the token
+ * table still throws. */
 async function layout(
   parts: AulaVoiceParts,
   words: readonly string[],
@@ -212,9 +198,7 @@ async function layout(
   collectCue: boolean,
 ): Promise<Either<NoSpokenKind, LaidOut>> {
   const text = words.join(" ");
-  const cue = collectCue ? cuePhonemesOf(words) : undefined;
-  const phonemizeCue = cue === undefined ? parts.phonemize : phonemizeFromCue(cue, words, parts.phonemize);
-  const batches = await batchesOf(phonemizeCue, text, MAX_TOKENS);
+  const batches = await batchesOf(parts.phonemize, text, MAX_TOKENS);
   if (!batches.length) return { _tag: "Left", left: "no-phonemes" };
   const tokenized = batches.map((batch) => {
     const { ids, known } = tokenize(KOKORO_VOCAB, batch);
@@ -260,8 +244,8 @@ async function layout(
     right: {
       pieces,
       total: offset,
-      words: await timesOfWords(phonemizeCue, words, timings),
-      ...(cue === undefined ? {} : { cue }),
+      words: await timesOfWords(parts.phonemize, words, timings),
+      ...(collectCue ? { cue: cuePhonemesOf(words) } : {}),
     },
   };
 }
