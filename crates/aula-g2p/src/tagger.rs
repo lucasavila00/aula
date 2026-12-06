@@ -196,7 +196,9 @@ pub struct TaggerScratch {
     gemm: GemmScratch<Arena>,
     x: Vec<f32, Arena>,
     delta: Vec<f32, Arena>,
-    reduce_in: Vec<f32, Arena>,
+    /// Layer windows. The reduce rows and the score rows use this same buffer, before and after
+    /// the layers. It is at least `(n + 8) * 288` floats, and also large enough for one reduce
+    /// row of 576 floats per token.
     windows: Vec<f32, Arena>,
     product: Vec<f32, Arena>,
     tags: Vec<&'static str, Arena>,
@@ -228,7 +230,10 @@ impl TaggerScratch {
         let wide = WIDTH * PIECES;
         let embed_k = WIDTH * ROWS.len();
         let strips = wide.div_ceil(aula_kernels::STRIP).max(1);
-        let f32s = padded * WIDTH * 2 + max_tokens * embed_k + padded * WIDTH * 3 + padded * wide;
+        // The layer window is (n + 8) * 288. A long document's reduce rows are wider than that,
+        // so the one buffer is the larger of the two. The product is the layer size.
+        let windows_len = (padded * WIDTH * 3).max(max_tokens * embed_k);
+        let f32s = padded * WIDTH * 2 + windows_len + padded * wide;
         let gemm_v4 = strips * 4 * 4 * 2;
         let bytes = f32s * 4
             + gemm_v4 * std::mem::size_of::<aula_kernels::V4>()
@@ -241,8 +246,7 @@ impl TaggerScratch {
             gemm: GemmScratch::new_in(strips, 576, arena.clone()),
             x: arena_f32(&arena, padded * WIDTH),
             delta: arena_f32(&arena, padded * WIDTH),
-            reduce_in: arena_f32(&arena, max_tokens * embed_k),
-            windows: arena_f32(&arena, padded * WIDTH * 3),
+            windows: arena_f32(&arena, windows_len),
             product: arena_f32(&arena, padded * wide),
             tags: Vec::with_capacity_in(max_tokens, arena.clone()),
             starts: Vec::with_capacity_in(max_docs, arena.clone()),
@@ -254,8 +258,14 @@ impl TaggerScratch {
     }
 
     fn fit_batch(&self, n_docs: usize, n_tokens: usize, padded: usize) {
+        let embed_k = WIDTH * ROWS.len();
         assert!(
-            n_docs <= self.max_docs && n_tokens <= self.max_tokens && padded <= self.padded,
+            n_docs <= self.max_docs
+                && n_tokens <= self.max_tokens
+                && padded <= self.padded
+                && self.windows.len() >= n_tokens * embed_k
+                && self.windows.len() >= padded * WIDTH * 3
+                && self.product.len() >= padded * WIDTH * PIECES,
             "the tagger work space is too small for {n_docs} documents and {n_tokens} tokens"
         );
     }
@@ -445,7 +455,7 @@ impl Tagger {
         let mut tok = 0usize;
         for doc in documents {
             for token in *doc {
-                let dest = &mut scratch.reduce_in[tok * embed_k..(tok + 1) * embed_k];
+                let dest = &mut scratch.windows[tok * embed_k..(tok + 1) * embed_k];
                 self.embed_token(token, w, dest);
                 tok += 1;
             }
@@ -453,7 +463,7 @@ impl Tagger {
         let reduce_n = self.reduce.product.n;
         gemm_product(
             &self.reduce.product,
-            &scratch.reduce_in[..n_tokens * embed_k],
+            &scratch.windows[..n_tokens * embed_k],
             n_tokens,
             &mut scratch.product[..n_tokens * reduce_n],
             &mut scratch.gemm,
@@ -551,15 +561,17 @@ impl Tagger {
             let base = scratch.starts[di] + PAD;
             for i in 0..doc.len() {
                 let at = (base + i) * WIDTH;
-                scratch.reduce_in[tok * WIDTH..(tok + 1) * WIDTH]
-                    .copy_from_slice(&scratch.x[at..at + WIDTH]);
+                let to = tok * WIDTH;
+                for c in 0..WIDTH {
+                    scratch.windows[to + c] = scratch.x[at + c];
+                }
                 tok += 1;
             }
         }
         let score_n = self.scores.n;
         gemm_product(
             &self.scores,
-            &scratch.reduce_in[..n_tokens * WIDTH],
+            &scratch.windows[..n_tokens * WIDTH],
             n_tokens,
             &mut scratch.product[..n_tokens * score_n],
             &mut scratch.gemm,
