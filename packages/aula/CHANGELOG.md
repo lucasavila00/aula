@@ -1,5 +1,15 @@
 # @beff/aula
 
+## 0.10.0
+
+### Minor Changes
+
+- 5b770e8: Each finding of `aula check --json` has a stable `code`. Kit findings (`Finding`, `s.warn`) give their own `code`. Assert on `code` in tests, never on `message`.
+
+### Patch Changes
+
+- 3797891: Real-clock `ValueTracker` replay runs in every part of a move also when other objects animate; the closed-object error hints name the tracker pattern; docs for updaters in a move cover streams, ropes without `dt`, and kit helpers that expose rate/opacity trackers (#634).
+
 ## 0.9.0
 
 ### Minor Changes
