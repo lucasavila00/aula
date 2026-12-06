@@ -29,6 +29,8 @@
 // This module is pure: the caller passes in the model and the phonemizer (node.ts in Node, the
 // narrator worker of the web app in the browser).
 
+import type { Either } from "@beff/aula-core/errors";
+
 import type { PhonemeTime, WordTime } from "./align.ts";
 import { batchesOf, isSound, pauseAfter, type Phonemize, type Speech, timesOfWords, tokenize } from "./tokens.ts";
 import { KOKORO_VOCAB } from "./vocab.ts";
@@ -40,6 +42,9 @@ export interface Timing {
   sampleRate: number;
   words: WordTime[] | null;
 }
+
+/** Why `layout` / `tryTimeAulaVoice` refused a cue: no phonemes, or phonemes with no sound. */
+export type NoSpokenKind = "no-phonemes" | "no-spoken";
 
 /** A file of the pinned model: its name, its size and its SHA-256. */
 export interface ModelFile {
@@ -141,13 +146,31 @@ interface Piece {
   pause: number;
 }
 
+/** The successful layout of a cue. */
+interface LaidOut {
+  pieces: Piece[];
+  total: number;
+  words: WordTime[];
+}
+
+/** Throws the same error `speak` / `time` used for a cue the model cannot say. */
+function throwNoSpoken(kind: NoSpokenKind, text: string): never {
+  if (kind === "no-phonemes") throw new Error(`Nothing to say: ${JSON.stringify(text)} has no phonemes`);
+  throw new Error(`Nothing to say: ${JSON.stringify(text)} has no spoken sounds`);
+}
+
 /** The batches of `words` (joined with one space), spoken and laid out end to end: the pieces,
  * the length of all of them, and the time of each word. Without `audio`, the model gives the
- * token lengths only. */
-async function layout(parts: AulaVoiceParts, words: readonly string[], audio: boolean) {
+ * token lengths only. A cue with no phonemes or no spoken sound is a `Left` (the caller
+ * branches); a batch whose phonemes are not in the token table still throws. */
+async function layout(
+  parts: AulaVoiceParts,
+  words: readonly string[],
+  audio: boolean,
+): Promise<Either<NoSpokenKind, LaidOut>> {
   const text = words.join(" ");
   const batches = await batchesOf(parts.phonemize, text, MAX_TOKENS);
-  if (!batches.length) throw new Error(`Nothing to say: ${JSON.stringify(text)} has no phonemes`);
+  if (!batches.length) return { _tag: "Left", left: "no-phonemes" };
   const tokenized = batches.map((batch) => {
     const { ids, known } = tokenize(KOKORO_VOCAB, batch);
     if (!ids.length) {
@@ -158,7 +181,7 @@ async function layout(parts: AulaVoiceParts, words: readonly string[], audio: bo
     return { batch, ids, known };
   });
   if (!tokenized.some(({ known }) => known.some(isSound))) {
-    throw new Error(`Nothing to say: ${JSON.stringify(text)} has no spoken sounds`);
+    return { _tag: "Left", left: "no-spoken" };
   }
   const pieces: Piece[] = [];
   const timings: PhonemeTime[] = [];
@@ -187,12 +210,18 @@ async function layout(parts: AulaVoiceParts, words: readonly string[], audio: bo
     pieces.push({ audio: spoken.audio?.subarray(head, tail) ?? null, length: tail - head, pause });
     offset += tail - head + pause;
   }
-  return { pieces, total: offset, words: await timesOfWords(parts.phonemize, words, timings) };
+  return {
+    _tag: "Right",
+    right: { pieces, total: offset, words: await timesOfWords(parts.phonemize, words, timings) },
+  };
 }
 
 /** Speaks `words` (the words of a cue), and times each of them. */
 export async function speakAulaVoice(parts: AulaVoiceParts, given: readonly string[]): Promise<Speech> {
-  const { pieces, total, words } = await layout(parts, given, true);
+  const text = given.join(" ");
+  const laid = await layout(parts, given, true);
+  if (laid._tag === "Left") throwNoSpoken(laid.left, text);
+  const { pieces, total, words } = laid.right;
   const samples = new Float32Array(total);
   let offset = 0;
   for (const piece of pieces) {
@@ -202,9 +231,22 @@ export async function speakAulaVoice(parts: AulaVoiceParts, given: readonly stri
   return { samples: limited(samples), sampleRate: SAMPLE_RATE, words };
 }
 
+/** The clock of `words` as an Either: `Left` when the cue has no phonemes or no spoken sound.
+ * `aula check` branches on this; `timeAulaVoice` throws the same errors as before. */
+export async function tryTimeAulaVoice(
+  parts: AulaVoiceParts,
+  given: readonly string[],
+): Promise<Either<NoSpokenKind, Timing>> {
+  const laid = await layout(parts, given, false);
+  if (laid._tag === "Left") return laid;
+  return { _tag: "Right", right: { samples: laid.right.total, sampleRate: SAMPLE_RATE, words: laid.right.words } };
+}
+
 /** The clock of `words`: the length of `speakAulaVoice`'s samples and its word times,
  * from the token lengths alone. */
 export async function timeAulaVoice(parts: AulaVoiceParts, given: readonly string[]): Promise<Timing> {
-  const { total, words } = await layout(parts, given, false);
-  return { samples: total, sampleRate: SAMPLE_RATE, words };
+  const text = given.join(" ");
+  const timed = await tryTimeAulaVoice(parts, given);
+  if (timed._tag === "Left") throwNoSpoken(timed.left, text);
+  return timed.right;
 }

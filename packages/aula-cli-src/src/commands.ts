@@ -26,6 +26,7 @@ import {
   type Checked,
   clipPlan,
   clock,
+  clockWithUnclear,
   type Diagnostic,
   draftSkipMessage,
   exportCheck,
@@ -35,6 +36,7 @@ import {
   noteLine,
   notesLine,
   type Overlay,
+  type ScriptUnclear,
   type TileGroup,
   overlayPlan,
   pictureGroups,
@@ -199,18 +201,20 @@ function printCounts(capabilities: Capabilities<LogCapability>, project: Project
 }
 
 /** The timing warnings of chapters `only` (all when null) on the narrator's clock, with no
- * frames (`lint: true`). Same path as `preview`'s clock phase: `time` then `renderChapter`. */
+ * frames (`lint: true`). Same path as `preview`'s clock phase: `time` then `renderChapter`.
+ * `cues` is the narration script of the project (shared with `wordNotes`). Also returns the
+ * unclear words of each cue so `wordNotes` can reuse that list. */
 async function timeChapters(
   capabilities: Capabilities<FsCapability | NarratorCapability>,
   root: string,
   project: ProjectDefinition,
-  texts: Checked["texts"],
+  cues: ReturnType<typeof narrationScript>,
   only: readonly number[] | null,
-): Promise<Diagnostic[]> {
+): Promise<{ warnings: Diagnostic[]; unclear: ScriptUnclear }> {
   const names = chapterNames(project);
   const indexes = (only ?? names.map((_, i) => i)).filter((i) => i > 0);
-  if (indexes.length === 0) return [];
-  const n = await clock(capabilities.narrator, narrationScript(project, texts), only, names);
+  if (indexes.length === 0) return { warnings: [], unclear: cues.map((chapter) => chapter.map(() => [])) };
+  const { narrations: n, unclear } = await clockWithUnclear(capabilities.narrator, cues, only, names);
   const h = host(capabilities, root);
   const warnings: Diagnostic[] = [];
   for (const index of indexes) {
@@ -221,7 +225,7 @@ async function timeChapters(
     });
     warnings.push(...drawn.diagnostics.filter((d) => !isError(d)));
   }
-  return warnings;
+  return { warnings, unclear };
 }
 
 /** `aula check`: every check, with no frames, on `project` (on its chapters `only`, when given).
@@ -240,10 +244,15 @@ export async function check(
 ): Promise<boolean> {
   const chapters = chapterIndexes(project, only);
   const checked = checkProject(project, host(capabilities, root), chapters);
-  const timing = checked.errors === 0 ? await timeChapters(capabilities, root, project, checked.texts, chapters) : [];
-  const findings = [...checked.findings, ...timing];
-  const warnings = checked.warnings + timing.length;
-  const notes = wordNotes(narrationScript(project, checked.texts), chapters);
+  const cues = narrationScript(project, checked.texts);
+  const timed =
+    checked.errors === 0
+      ? await timeChapters(capabilities, root, project, cues, chapters)
+      : { warnings: [] as Diagnostic[], unclear: null };
+  const findings = [...checked.findings, ...timed.warnings];
+  const warnings = checked.warnings + timed.warnings.length;
+  // The clock builds the unclear lists once; the notes reuse that value (like `cues`).
+  const notes = wordNotes(cues, chapters, timed.unclear);
   if (json) {
     const { others, errors, open } = checked;
     const result = { name: nameOf(project), errors, warnings, openMoves: open, others, findings, notes };

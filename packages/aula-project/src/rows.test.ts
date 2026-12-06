@@ -3,10 +3,16 @@
 import { expect, test } from "vitest";
 
 import { defineChapter, defineProject } from "@beff/aula-core";
-import { chapterNarration, narrationScript, timeline, type ChapterText, type Narration } from "@beff/aula-core/text";
+import {
+  chapterNarration,
+  narrationScript,
+  scriptBeats,
+  timeline,
+  type ChapterText,
+  type Narration,
+} from "@beff/aula-core/text";
 import type { Host } from "@beff/aula-core/run";
-import type { Clock } from "./check.ts";
-import { scriptBeats } from "@beff/aula-core/text";
+import type { CheckClock } from "./check.ts";
 import { formatDuration, formatScript, loadTimed, movesMarkdown, timedChapter } from "./rows.ts";
 
 const place = (line: number) => ({ file: "chapter.ts", line, col: 1 });
@@ -140,8 +146,8 @@ test("script and timeline reject title with the shared chapter error", async () 
   });
   // Unused: loadTimed rejects title before it reads the host or the clock.
   const host: Host = { frames: () => [], name: () => undefined, exists: () => false };
-  const narrator: Clock = {
-    time: () => Promise.reject(new Error("title is not a chapter")),
+  const narrator: CheckClock = {
+    tryTime: () => Promise.reject(new Error("title is not a chapter")),
   };
   await expect(loadTimed(project, host, narrator, ["title"])).rejects.toThrow(
     "title is not a chapter: give a chapter id such as 01-double-the-side",

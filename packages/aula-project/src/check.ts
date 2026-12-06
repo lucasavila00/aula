@@ -4,21 +4,24 @@
 // (`time`) with `lint: true`, as `timeline` and `preview` do.
 
 import { checkChapter, checkLexicon, checkTitle, readChapter, type ProjectDefinition } from "@beff/aula-core";
+import type { Either } from "@beff/aula-core/errors";
 import { chapterNames, type Host } from "@beff/aula-core/run";
-import { check as rules, phonemize } from "@beff/aula-core/text";
+import { check as rules } from "@beff/aula-core/text";
 import type { ChapterText, Location, Narration, ScriptCue } from "@beff/aula-core/text";
 import { type Timing, timeChapter } from "@beff/aula-narration";
 import { chapterIndex, openCount } from "./chapters.ts";
 import { error, isError, Problems, type Diagnostic } from "./diagnostics.ts";
+import { scriptUnclear, type ScriptUnclear } from "./notes.ts";
 
 /** The clock of the narrator: the times of the words of a cue, with no audio. */
 export interface Clock {
   time(words: readonly string[]): Promise<Timing>;
 }
 
-/** True when `spoken` has a sound (`aula-narration`'s `isSound`). */
-const hasSpokenSound = (spoken: string): boolean =>
-  Array.from(phonemize(spoken)).some((c) => /\p{L}/u.test(c) && c !== "ˈ" && c !== "ˌ");
+/** The check clock: `Left` when the cue has no phonemes or no spoken sound (no catch). */
+export interface CheckClock {
+  tryTime(words: readonly string[]): Promise<Either<"no-phonemes" | "no-spoken", Timing>>;
+}
 
 /** The location of a script cue's `place` (`file:line`), when it has one. */
 function cueLocation(place: string | undefined): Location | undefined {
@@ -28,11 +31,25 @@ function cueLocation(place: string | undefined): Location | undefined {
   return colon > 0 && Number.isInteger(line) ? { file: place.slice(0, colon), line, col: 0 } : undefined;
 }
 
+/** A cue-no-spoken finding for `cue` in chapter `index`. */
+function cueNoSpoken(cue: ScriptCue, index: number, names: readonly string[]): Problems {
+  const chapter = names[index] ?? `chapter ${String(index)}`;
+  const location = cueLocation(cue.place);
+  return new Problems([
+    error(`cannot narrate ${cue.kind} in ${chapter}: ${JSON.stringify(cue.text)} has no spoken words`, {
+      code: "cue-no-spoken",
+      ...(location === undefined ? {} : { location }),
+      hint: `give the ${cue.kind} words that the narrator can say`,
+    }),
+  ]);
+}
+
 /** The narration of chapters `only` (all when null) of `chapters` (the narration script) on the
  * clock of the narrator, with no audio. Throws Problems at the cue's line when a cue has no
- * spoken words. */
+ * spoken words. Does not phonemize the cue before `narrator.time`: that call already rejects a
+ * cue with no spoken sound, and a second pass would run the tagger again on the same words. */
 export async function clock(
-  narrator: Clock,
+  narrator: CheckClock,
   chapters: readonly ScriptCue[][],
   only: readonly number[] | null = null,
   names: readonly string[] = [],
@@ -42,23 +59,34 @@ export async function clock(
     if (only !== null && !only.includes(index)) continue;
     const timings: Timing[] = [];
     for (const cue of cues) {
-      const spoken = cue.words.join(" ");
-      if (!cue.words.length || !hasSpokenSound(spoken)) {
-        const chapter = names[index] ?? `chapter ${String(index)}`;
-        const location = cueLocation(cue.place);
-        throw new Problems([
-          error(`cannot narrate ${cue.kind} in ${chapter}: ${JSON.stringify(cue.text)} has no spoken words`, {
-            code: "cue-no-spoken",
-            ...(location === undefined ? {} : { location }),
-            hint: `give the ${cue.kind} words that the narrator can say`,
-          }),
-        ]);
-      }
-      timings.push(await narrator.time(cue.words));
+      if (!cue.words.length) throw cueNoSpoken(cue, index, names);
+      const timed = await narrator.tryTime(cue.words);
+      if (timed._tag === "Left") throw cueNoSpoken(cue, index, names);
+      timings.push(timed.right);
     }
     narrations.set(index, timeChapter(cues, timings));
   }
   return narrations;
+}
+
+/** The result of the check clock: the narrations and the unclear words of each cue (one list per
+ * chapter, one list per cue). `aula check` passes `unclear` to `wordNotes` so the notes do not
+ * call `unclearWords` again. */
+export interface Clocked {
+  narrations: ReadonlyMap<number, Narration>;
+  unclear: ScriptUnclear;
+}
+
+/** Like `clock`, and also the unclear words of each cue of `chapters` (for chapters `only`). The
+ * unclear lists are the same `scriptUnclear` would build: one pass, then the notes reuse them. */
+export async function clockWithUnclear(
+  narrator: CheckClock,
+  chapters: readonly ScriptCue[][],
+  only: readonly number[] | null = null,
+  names: readonly string[] = [],
+): Promise<Clocked> {
+  const narrations = await clock(narrator, chapters, only, names);
+  return { narrations, unclear: scriptUnclear(chapters, only) };
 }
 
 /** The narration of chapter `index`. */
@@ -100,10 +128,16 @@ export function checkProject(project: ProjectDefinition, host: Host, only: reado
     if (r.value === undefined) unloaded.set(i + 1, r.diagnostics);
   });
   const all = reads.map((r) => r.value ?? EMPTY);
-  // The diagnostics of each chapter that loaded: its read, then the text rules.
+  // The diagnostics of each chapter that loaded: its read, then the text rules. Call
+  // `rules` once per chapter: the order pass keeps that list and does not call it again.
   const own = new Map<number, Diagnostic[]>();
+  const textRules = new Map<number, Diagnostic[]>();
   reads.forEach((r, i) => {
-    if (r.value !== undefined) own.set(i + 1, [...r.diagnostics, ...rules(r.value)]);
+    if (r.value !== undefined) {
+      const checked = rules(r.value);
+      textRules.set(i + 1, checked);
+      own.set(i + 1, [...r.diagnostics, ...checked]);
+    }
   });
   const targets = (only ?? chapterNames(project).map((_, i) => i)).filter((i) => !unloaded.has(i));
   const inScope = (index: number): boolean => only === null || only.includes(index);
@@ -112,7 +146,7 @@ export function checkProject(project: ProjectDefinition, host: Host, only: reado
       // The check runs the rows again: its diagnostics take the place of the read's.
       const run = checkChapter(project, index, { host });
       const text = all[index - 1];
-      own.set(index, [...run.diagnostics, ...(index === 0 || text === undefined ? [] : rules(text))]);
+      own.set(index, [...run.diagnostics, ...(index === 0 || text === undefined ? [] : (textRules.get(index) ?? []))]);
     }
   }
   const byChapter = [...unloaded, ...[...own].toSorted(([a], [b]) => a - b)];

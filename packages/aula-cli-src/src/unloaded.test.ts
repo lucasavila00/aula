@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { defineChapter, defineProject, m, paragraph, say, show } from "@beff/aula";
 import { importUserModule } from "@beff/aula-core/run";
 import type { Theme } from "@beff/aula-core/text";
-import { britishPhonemizer, KOKORO_VOCAB, speakAulaVoice, timeAulaVoice } from "@beff/aula-narration";
+import { britishPhonemizer, KOKORO_VOCAB, speakAulaVoice, timeAulaVoice, tryTimeAulaVoice } from "@beff/aula-narration";
 import { diagnosticsOf } from "@beff/aula-project";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
@@ -40,6 +40,10 @@ async function checkUnloaded(only: readonly string[]): Promise<{ ok: boolean; ou
     narrator: {
       speak: () => Promise.reject(new Error("check does not speak")),
       time: (words) => Promise.resolve({ samples: words.join(" ").length * 6, sampleRate: 100, words: null }),
+      tryTime: async (words) => ({
+        _tag: "Right" as const,
+        right: { samples: words.join(" ").length * 6, sampleRate: 100, words: null },
+      }),
     },
   });
   const ok = await check(capabilities, ROOT, unloaded, only);
@@ -84,6 +88,10 @@ function realPipelineNarrator(timed: string[]) {
     time: (words: readonly string[]) => {
       timed.push(words.join(" "));
       return timeAulaVoice({ model, phonemize }, words);
+    },
+    tryTime: (words: readonly string[]) => {
+      timed.push(words.join(" "));
+      return tryTimeAulaVoice({ model, phonemize }, words);
     },
   };
 }
