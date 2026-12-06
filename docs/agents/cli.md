@@ -138,7 +138,7 @@ pnpm aula site videos site-out --title "My videos" --base /my-videos/
 
 The first folder is the project root (a project or a playlist of projects — the same folder `aula web` would take; not a monorepo root that also holds kits). The order, the titles and the sections are those of [`aula web`](./web.md#the-order-of-the-videos). `site` writes the website into the second folder. Only that folder as a whole is the output: its files and names can change. Refer to [Web app](./web.md#a-site-of-a-playlist-folder). The first run that needs the narrator downloads the model (about 21 MB).
 
-Options: `--title <text>` is the title of the page (default: the name of the playlist folder). `--base <path>` is the path that the site has on its host, such as `/my-videos/`: it must start and end with `/`. With no `--base`, every URL of the site is relative to the page, so the site works in any folder of a host. The output folder must be outside the playlist folder. Files of an older run in it (the site's own files) are replaced.
+Options: `--title <text>` is the title of the page (default: the name of the playlist folder). `--base <path>` is the path that the site has on its host, such as `/my-videos/`: it must start and end with `/`. With no `--base`, every URL of the site is relative to the page, so the site works in any folder of a host. `--include-drafts` keeps `draft: true` projects in the list (same as `aula check` and `aula web`). The output folder must be outside the playlist folder. Files of an older run in it (the site's own files) are replaced.
 
 `site` prints the output folder, the number of projects and files, and the size.
 
