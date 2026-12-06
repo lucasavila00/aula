@@ -44,7 +44,7 @@ Each install and build in CI and in the scripts uses the lock file as it is: `ca
 | `packages/dev-scripts` | The scripts and the repository-wide tests of this repository (private). |
 | `projects` | The real videos (private): each folder with `index.ts` is one project. Its order prefix (`01-`) sets its place in the list of the public website, which shows each of them (`aula site projects/`). |
 | `examples` | The examples and test fixtures (private): each folder with `index.ts` is one project, and `playlist/` is a section of two projects. `skills/example-video/SKILL.md` is the example of a project skill. Refer to [Examples](./examples.md). |
-| `crates/` | The Rust crates: the engine and its narrator engine, the engine component (`aula-wasm`, the WIT package `aula:engine`) and the renderer component (`aula-render`, the WIT package `aula:render`). The engine component imports eSpeak NG (`aula:espeak/espeak`), and the build plugs the eSpeak NG component into it (`packages/aula/scripts/engine-build.ts`), so the built engine imports only `host`. `.cargo/config.toml` turns on WebAssembly SIMD for both components. |
+| `crates/` | The Rust crates: the engine and its narrator engine, the shared float kernels (`aula-kernels`: the matrix product, the voice layer norm, GELU, and little-endian `f32` loads), the engine component (`aula-wasm`, the WIT package `aula:engine`) and the renderer component (`aula-render`, the WIT package `aula:render`). The engine component imports eSpeak NG (`aula:espeak/espeak`), and the build plugs the eSpeak NG component into it (`packages/aula/scripts/engine-build.ts`), so the built engine imports only `host`. `.cargo/config.toml` turns on WebAssembly SIMD for both components. |
 
 ## Packages
 

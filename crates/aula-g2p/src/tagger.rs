@@ -107,15 +107,10 @@ impl F32Slice {
 }
 
 /// Little-endian float32 bytes to native floats, once at load.
+/// The shared load is `aula_kernels::decode_f32_le`. Do not copy that loop back into this file.
 fn decode_weights(bytes: &[u8]) -> Result<Vec<f32>, String> {
-    if !bytes.len().is_multiple_of(4) {
-        return Err("tagger weights: byte length is not a multiple of 4".into());
-    }
-    let mut out = Vec::with_capacity(bytes.len() / 4);
-    for chunk in bytes.chunks_exact(4) {
-        out.push(f32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]));
-    }
-    Ok(out)
+    aula_kernels::decode_f32_le(bytes)
+        .map_err(|_| "tagger weights: byte length is not a multiple of 4".to_string())
 }
 
 struct Maxout {

@@ -1,5 +1,7 @@
-//! The kernels of the body: matrix products, convolutions, layer norm, rotary attention, the
-//! transformer stack and the duration predictor. Rows are time steps: x [rows, channels], row-major.
+//! The kernels of the body: convolutions, rotary attention, the transformer stack and the duration
+//! predictor. The matrix product, `pack`, `strides`, `blocks`, the Welford layer norm and GELU live
+//! in `aula-kernels`. Call those functions. Do not copy them back into this file.
+//! Rows are time steps: x [rows, channels], row-major.
 //!
 //! Each output value follows the order of operations of ONNX Runtime 1.31.1 (MLAS, one thread,
 //! graph optimizations disabled), as packages/engine/test/parity/reference.ts shows them:
@@ -17,12 +19,17 @@ use crate::simd::V4;
 use crate::tables::INVERSE_FREQUENCIES;
 use crate::weights::CHANNELS;
 
+pub use aula_kernels::layer_norm_welford as layer_norm;
+pub use aula_kernels::{blocks, gemm, pack, packed_len, strides};
+
 const HEADS: usize = 4;
 const WIDTH: usize = 48;
 const PAIRS: usize = WIDTH / 2;
 const FEEDFORWARD: usize = 640;
 /// The K block of a matrix product with a constant (packed) weight.
 pub const PACKED_K: usize = 256;
+/// Columns in one packed strip. This is `aula_kernels::STRIP`.
+const L: usize = aula_kernels::STRIP;
 
 /// A buffer of at least `n` floats from `v` (it grows and never shrinks). The values are those of the
 /// last use: callers write before they read.
@@ -31,126 +38,6 @@ pub fn take(v: &mut Vec<f32>, n: usize) -> &mut [f32] {
         v.resize(n, 0.0);
     }
     &mut v[..n]
-}
-
-/// MLAS's slice sizes of a non-packed SGEMM (sgemm.cpp and convolve.cpp, one thread):
-/// (StrideN, StrideK).
-pub fn strides(n: usize, k: usize) -> (usize, usize) {
-    let (mut sn, mut sk) = (128, 128);
-    if n >= k {
-        while sk / 2 >= k {
-            sn *= 2;
-            sk /= 2;
-        }
-    } else {
-        while sn > 16 && sn / 2 >= n {
-            sk *= 2;
-            sn /= 2;
-        }
-    }
-    (sn, sk)
-}
-
-/// K in blocks of `size` (the last one shorter).
-pub fn blocks(k: usize, size: usize) -> Vec<usize> {
-    (0..k).step_by(size.max(1)).map(|k0| size.min(k - k0)).collect()
-}
-
-const R: usize = 4;
-const L: usize = 8;
-
-/// The floats of `pack(k, n)`.
-pub fn packed_len(k: usize, n: usize) -> usize {
-    n.div_ceil(L) * k * L
-}
-
-/// A weight [k, n] in strips of 8 columns: strip s holds w[kk, 8s..8s + 8] for each kk, zero padded.
-pub fn pack(w: &[f32], k: usize, n: usize) -> Vec<f32> {
-    let mut out = vec![0.0; packed_len(k, n)];
-    for (s, strip) in out.chunks_exact_mut(k * L).enumerate() {
-        let width = L.min(n - s * L);
-        for kk in 0..k {
-            strip[kk * L..kk * L + width]
-                .copy_from_slice(&w[kk * n + s * L..kk * n + s * L + width]);
-        }
-    }
-    out
-}
-
-/// y [rows, n] = x [rows, k] w [k, n] with w packed (`pack`), in the K blocks `sizes` (their sum is
-/// k): each block summed from +0 in the order of k, the block sums chained as C = S0, then C = Sj + C.
-/// Then y = bias + y (if any), then y = old y + y (if `add`).
-pub fn gemm(
-    x: &[f32],
-    rows: usize,
-    k: usize,
-    w: &[f32],
-    n: usize,
-    sizes: &[usize],
-    bias: Option<&[f32]>,
-    add: bool,
-    y: &mut [f32],
-) {
-    let x = &x[..rows * k];
-    let y = &mut y[..rows * n];
-    let strips: Vec<&[f32]> = w[..packed_len(k, n)].chunks_exact(k * L).collect();
-    // The block sums of 4 rows, for each strip of 8 columns.
-    let mut c = vec![[[V4::zero(); 2]; R]; strips.len()];
-    // 4 rows of x for one K block, interleaved: [k][4].
-    let mut xa = [0.0f32; R * 1024];
-    let mut r0 = 0;
-    while r0 < rows {
-        let count = R.min(rows - r0);
-        let mut k0 = 0;
-        for (b, &size) in sizes.iter().enumerate() {
-            // Rows past the end repeat the last row; their sums are not written.
-            for r in 0..R {
-                let from = (r0 + r.min(count - 1)) * k + k0;
-                for (i, &v) in x[from..from + size].iter().enumerate() {
-                    xa[i * R + r] = v;
-                }
-            }
-            let xb = &xa[..size * R];
-            for (strip, cs) in strips.iter().zip(c.iter_mut()) {
-                let wb = &strip[k0 * L..(k0 + size) * L];
-                let mut s = [[V4::zero(); 2]; R];
-                for (w8, x4) in wb.chunks_exact(L).zip(xb.chunks_exact(R)) {
-                    let lo = V4::load(w8[..4].try_into().unwrap());
-                    let hi = V4::load(w8[4..].try_into().unwrap());
-                    for r in 0..R {
-                        let a = V4::splat(x4[r]);
-                        s[r][0] = s[r][0].add(a.mul(lo));
-                        s[r][1] = s[r][1].add(a.mul(hi));
-                    }
-                }
-                for r in 0..R {
-                    for h in 0..2 {
-                        cs[r][h] = if b == 0 { s[r][h] } else { s[r][h].add(cs[r][h]) };
-                    }
-                }
-            }
-            k0 += size;
-        }
-        for (st, cs) in c.iter().enumerate() {
-            let j0 = st * L;
-            let width = L.min(n - j0);
-            for (r, cr) in cs.iter().enumerate().take(count) {
-                let (lo, hi) = (cr[0].array(), cr[1].array());
-                let out = &mut y[(r0 + r) * n + j0..(r0 + r) * n + j0 + width];
-                for l in 0..width {
-                    let mut v = if l < 4 { lo[l] } else { hi[l - 4] };
-                    if let Some(b) = bias {
-                        v += b[j0 + l];
-                    }
-                    if add {
-                        v += out[l];
-                    }
-                    out[l] = v;
-                }
-            }
-        }
-        r0 += R;
-    }
 }
 
 /// A linear layer (MatMul with a constant weight, then Add of the bias): y = x w + b, or y += x w + b.
@@ -296,34 +183,7 @@ pub fn depthwise(
     }
 }
 
-/// Layer norm (eps 1e-5) of each row of c channels, in place: Welford's mean and M2 in float32,
-/// std = sqrt(M2 / c + eps), y = (x - mean) / std * w + b. Eight rows at once (each row alone).
-pub fn layer_norm(x: &mut [f32], rows: usize, c: usize, w: &[f32], b: &[f32]) {
-    const N: usize = 8;
-    let eps = 1e-5_f64 as f32;
-    for group in x[..rows * c].chunks_mut(N * c) {
-        let count = group.len() / c;
-        let (mut mean, mut m2) = ([0.0f32; N], [0.0f32; N]);
-        for h in 0..c {
-            let step = (h + 1) as f32;
-            let v: [f32; N] =
-                core::array::from_fn(|r| if r < count { group[r * c + h] } else { 0.0 });
-            for r in 0..N {
-                let d = v[r] - mean[r];
-                mean[r] += d / step;
-                m2[r] += d * (v[r] - mean[r]);
-            }
-        }
-        for (r, row) in group.chunks_exact_mut(c).enumerate() {
-            let std = (m2[r] / c as f32 + eps).sqrt();
-            for ((v, &wv), &bv) in row.iter_mut().zip(w).zip(b) {
-                *v = (*v - mean[r]) / std * wv + bv;
-            }
-        }
-    }
-}
-
-/// `layer_norm` from x to y.
+/// `layer_norm` from x to y. The norm itself is `aula_kernels::layer_norm_welford`.
 pub fn layer_norm_to(x: &[f32], rows: usize, c: usize, w: &[f32], b: &[f32], y: &mut [f32]) {
     y[..rows * c].copy_from_slice(&x[..rows * c]);
     layer_norm(y, rows, c, w, b);
@@ -558,28 +418,6 @@ pub fn predictor(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn stride_rule() {
-        assert_eq!(strides(1200, 1202), (128, 128));
-        assert_eq!(strides(5, 48).1, 1024);
-        assert_eq!(strides(100, 48).1, 64);
-        assert_eq!(strides(5000, 7).0, 2048);
-        assert_eq!(blocks(640, 256), vec![256, 256, 128]);
-    }
-
-    #[test]
-    fn gemm_sums_blocks_in_order() {
-        // One row, k = 3 in blocks [2, 1]: (x0 w0 + x1 w1) then + x2 w2, then + bias.
-        let x = [1e8f32, 1.0, -1e8];
-        let w = pack(&[1.0f32, 1.0, 1.0], 3, 1);
-        let mut y = [0.0f32];
-        gemm(&x, 1, 3, &w, 1, &[2, 1], Some(&[0.5]), false, &mut y);
-        assert_eq!(y[0], -1e8 + (1e8 + 1.0) + 0.5);
-        let mut y = [0.0f32];
-        gemm(&x, 1, 3, &w, 1, &[3], None, false, &mut y);
-        assert_eq!(y[0], (1e8f32 + 1.0) + -1e8);
-    }
 
     /// The speed of the kernels: `cargo test --release -p aula-tts kernel_speed -- --ignored
     /// --nocapture`.
