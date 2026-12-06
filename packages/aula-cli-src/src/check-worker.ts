@@ -45,10 +45,7 @@ const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability 
 
 const models = path.join(os.homedir(), ".cache/aula/models");
 const narrator = createAulaVoice(base, fetch, models);
-const capabilities = Capabilities.extend(
-  base,
-  Capabilities.create<NarratorCapability>({ narrator }),
-);
+const capabilities = Capabilities.extend(base, Capabilities.create<NarratorCapability>({ narrator }));
 
 /** Sends one protocol message on stdout. */
 function send(message: WorkerMessage): void {
