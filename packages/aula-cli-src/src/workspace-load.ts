@@ -36,7 +36,7 @@ import type { FsCapability, LogCapability } from "./capabilities.ts";
 const METHOD_STUB = "export const paragraph = () => () => ({});\n";
 
 /** Loads the projects of an already-built `WorkspaceBundle`. */
-export async function loadWorkspaceProjects(
+async function loadWorkspaceProjects(
   capabilities: Capabilities<FsCapability>,
   workspaceBundle: WorkspaceBundle,
 ): Promise<LocalProject[]> {
@@ -71,7 +71,7 @@ export async function loadWorkspaceProjects(
 
 /** Folder label for a skip line: path from the workspace root, or the root's name when the
  * project is at the root. */
-export function projectFolderLabel(root: string, project: LocalProject): string {
+function projectFolderLabel(root: string, project: LocalProject): string {
   return project.folder === "" ? path.basename(root) : project.folder;
 }
 
