@@ -1,9 +1,9 @@
 ---
-"@beff/aula-cli": patch
-"@beff/aula-method": patch
+"@beff/aula-cli": minor
+"@beff/aula-method": minor
 ---
 
-Every command except `tokens` needs a `<folder>` argument. There is no cwd default. Pass `.` for the current folder.
+**Breaking:** every command except `tokens` needs a `<folder>` argument. There is no cwd default. Old calls that omit the folder fail. Pass `.` for the current folder.
 
 `preview`, `export`, `bundle`, `script` and `timeline` use the same root resolver as `check`, `web` and `site`. They accept `--include-drafts`. After filtering, they need exactly one project.
 
