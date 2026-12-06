@@ -22,15 +22,16 @@ aula: storyboard-first narrated aula videos.
 
 <folder> is a project folder: it has index.ts, which exports
 defineProject({ title, theme, chapters }). <chapter> is a chapter name such as
-01-double-the-side (its number and the slug of its heading), or title (the
-title card). Each chapter module holds its script, storyboard notes and
+01-double-the-side (its number and the slug of its heading). check and preview
+also take title for the title card (<chapter|title>); script and timeline take
+only <chapter>. Each chapter module holds its script, storyboard notes and
 animations; messages name its lines (file:line:col).
 
-aula check <folder> [<chapter> ...] [--json]
+aula check <folder> [<chapter|title> ...] [--json]
                                           every check, with no narration and no frames, and
                                           a note for each word whose reading is not clear;
                                           --json prints the result as one JSON object
-aula preview <folder> <out> [<chapter>[:<line>] ...]
+aula preview <folder> <out> [<chapter|title>[:<line>] ...]
                                           PNG pictures for review: per chapter, stills,
                                           motion stills, contact sheets and moves.md
 aula export <folder> <file.mp4>      the video to send: narrated in this run, H.264 and

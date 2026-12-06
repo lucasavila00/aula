@@ -9,7 +9,7 @@ import { nameOf } from "@beff/aula-project/node";
 import { describe, expect, test } from "vitest";
 
 import { theme } from "./fixtures/errors/theme.ts";
-import { optionsOf, parse, siteOptions, webOptions } from "./run.ts";
+import { optionsOf, parse, siteOptions, USAGE, webOptions } from "./run.ts";
 
 // A wrong argument throws Problems: the snapshot is its diagnostics.
 expect.addSnapshotSerializer({
@@ -25,6 +25,18 @@ const options = (argv: string[]) => siteOptions("/work", parse(argv, optionsOf("
 const web = (argv: string[]) => webOptions("/work", parse(argv, optionsOf("web")));
 
 describe("aula CLI", () => {
+  test("USAGE documents <chapter|title> for check and preview, <chapter> for script and timeline", () => {
+    expect(USAGE).toContain("aula check <folder> [<chapter|title> ...] [--json]");
+    expect(USAGE).toContain("aula preview <folder> <out> [<chapter|title>[:<line>] ...]");
+    expect(USAGE).toContain("aula script <folder> [<chapter> ...]");
+    expect(USAGE).toContain("aula timeline <folder> [<chapter> ...]");
+    expect(USAGE).toContain(
+      "check and preview\nalso take title for the title card (<chapter|title>); script and timeline take\nonly <chapter>",
+    );
+    expect(USAGE).not.toMatch(/script <folder> \[<chapter\|title>/);
+    expect(USAGE).not.toMatch(/timeline <folder> \[<chapter\|title>/);
+  });
+
   test("a chapter is its name, and the title card is title", () => {
     const names = ["title", "01-a", "02-b"];
     expect(chapterIndex(names, "02-b")).toBe(2);
