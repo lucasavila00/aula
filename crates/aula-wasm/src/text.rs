@@ -52,17 +52,15 @@ fn title_texts(parts: Vec<SayPart>, project: &crate::lexicon::Project) -> aula_e
     aula_engine::say_texts(&all)
 }
 
-/// Kokoro v1.0's token table: the narrator keeps only these symbols (`aula-narration`'s `vocab.ts`).
-const KOKORO_VOCAB: &str = "$;:,.!?—…\"()“” ̃ʣʥʦʨᵝꭧAIOQSTWYᵊabcdefhijklmnopqrstuvwxyzɑɐɒæβɔɕçɖðʤəɚɛɜɟɡɥɨɪʝɯɰŋɳɲɴøɸθœɹɾɻʁɽʂʃʈʧʊʋʌɣɤχʎʒʔˈˌːʰʲ↓→↗↘ᵻ";
-
 /// True when `spoken` has a sound in Kokoro's token table (`timesOfWords`'s `isSound`): without
-/// one, the narrator has no sound to time or speak.
+/// one, the narrator has no sound to time or speak. The pad `$` is not a sound; the other
+/// symbols come from `aula_engine::PHONEMES` (from `vocab.ts`).
 fn has_spoken_sound(spoken: &str) -> bool {
     let Ok(phonemes) = phonemize(&crate::lexicon::apply(spoken)) else {
         return false;
     };
     phonemes.chars().any(|c| {
-        c != 'ˈ' && c != 'ˌ' && (c.is_alphabetic() || c == 'ː') && KOKORO_VOCAB.contains(c)
+        c != 'ˈ' && c != 'ˌ' && (c.is_alphabetic() || c == 'ː') && aula_engine::PHONEMES.contains(c)
     })
 }
 

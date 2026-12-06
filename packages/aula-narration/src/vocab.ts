@@ -126,3 +126,6 @@ export const KOKORO_VOCAB: ReadonlyMap<string, number> = new Map([
   ["↘", 173],
   ["ᵻ", 177],
 ]);
+
+/** The symbols of `KOKORO_VOCAB`, in table order. The engine's phoneme set comes from this list. */
+export const KOKORO_SYMBOLS: string = Array.from(KOKORO_VOCAB.keys()).join("");
