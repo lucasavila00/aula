@@ -654,4 +654,73 @@ mod tests {
             assert_eq!(y[j], expect + bias, "col {j}");
         }
     }
+
+    /// Release speed of strip pack vs panel pack on duration shapes.
+    /// `cargo test --release -p aula-kernels panel_pack_speed -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn panel_pack_speed() {
+        use std::time::Instant;
+        let shapes = [
+            ("qkv", 128usize, 192usize, 576usize, 256usize),
+            ("out", 128, 192, 192, 256),
+            ("expand", 128, 192, 640, 256),
+            ("project", 128, 640, 192, 256),
+            ("conv1", 128, 576, 128, 256),
+            ("attn_score", 64, 48, 128, 64),
+        ];
+        for (name, rows, k, n, block) in shapes {
+            let raw: Vec<f32> = (0..k * n).map(|i| (i % 17) as f32 * 0.01).collect();
+            let x: Vec<f32> = (0..rows * k).map(|i| (i % 13) as f32 * 0.01).collect();
+            let bias = vec![0.1f32; n];
+            let sizes = blocks(k, block);
+            let strip = pack(&raw, k, n);
+            let panels = pack_panels(&raw, k, n, block);
+            let mut y = vec![0.0f32; rows * n];
+            let mut s = scratch(n, block);
+            let t0 = Instant::now();
+            for _ in 0..200 {
+                let _ = pack(&raw, k, n);
+            }
+            let pack_strip = t0.elapsed() / 200;
+            let t0 = Instant::now();
+            for _ in 0..200 {
+                let _ = pack_panels(&raw, k, n, block);
+            }
+            let pack_panel = t0.elapsed() / 200;
+            for _ in 0..5 {
+                gemm(
+                    &x, rows, k, &strip, n, &sizes, Some(&bias), false, &mut y, SumOrder::Block,
+                    &mut s,
+                );
+                gemm_panels(
+                    &x, rows, k, &panels, n, block, &sizes, Some(&bias), false, &mut y, &mut s,
+                );
+            }
+            let iters = 200u32;
+            let t0 = Instant::now();
+            for _ in 0..iters {
+                gemm(
+                    &x, rows, k, &strip, n, &sizes, Some(&bias), false, &mut y, SumOrder::Block,
+                    &mut s,
+                );
+            }
+            let strip_t = t0.elapsed() / iters;
+            let t0 = Instant::now();
+            for _ in 0..iters {
+                gemm_panels(
+                    &x, rows, k, &panels, n, block, &sizes, Some(&bias), false, &mut y, &mut s,
+                );
+            }
+            let panel_t = t0.elapsed() / iters;
+            println!(
+                "{name:12} {rows}x{k}x{n}: strip={:.3}ms panel={:.3}ms ({:.2}x) pack_strip={:.3}ms pack_panel={:.3}ms",
+                strip_t.as_secs_f64() * 1e3,
+                panel_t.as_secs_f64() * 1e3,
+                strip_t.as_secs_f64() / panel_t.as_secs_f64().max(1e-12),
+                pack_strip.as_secs_f64() * 1e3,
+                pack_panel.as_secs_f64() * 1e3,
+            );
+        }
+    }
 }
