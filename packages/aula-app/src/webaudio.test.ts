@@ -31,13 +31,31 @@ interface FakeSource {
 function fakeContext(now = 16.001451247165534) {
   const gains: FakeGain[] = [];
   const sources: FakeSource[] = [];
+  const listeners = new Set<() => void>();
+  let state: string = "running";
+  const resumes: { at: string; resolve: () => void; reject: (error: unknown) => void }[] = [];
   const context = {
-    state: "running" as AudioContextState,
+    get state(): string {
+      return state;
+    },
     currentTime: now,
     sampleRate: 44_100,
     destination: {},
-    addEventListener: () => {},
-    resume: () => Promise.resolve(),
+    addEventListener: (type: string, listener: () => void, options?: { once?: boolean }) => {
+      if (type !== "statechange") return;
+      const run = (): void => {
+        if (options?.once) listeners.delete(run);
+        listener();
+      };
+      listeners.add(run);
+    },
+    removeEventListener: (type: string, listener: () => void) => {
+      if (type === "statechange") listeners.delete(listener);
+    },
+    resume: (): Promise<void> =>
+      new Promise((resolve, reject) => {
+        resumes.push({ at: state, resolve, reject });
+      }),
     createGain: (): FakeGain => {
       const events: GainEvent[] = [];
       const node: FakeGain = {
@@ -86,8 +104,19 @@ function fakeContext(now = 16.001451247165534) {
     context: context as unknown as AudioContext,
     gains,
     sources,
+    resumes,
+    setState: (next: string) => {
+      state = next;
+      // A copy: a `once` listener removes itself while this loop runs.
+      for (const listener of Array.from(listeners)) listener();
+    },
   };
 }
+
+/** Flushes microtasks from `await` of resume's state loop. */
+const flush = async (): Promise<void> => {
+  for (let i = 0; i < 5; i++) await Promise.resolve();
+};
 
 describe("webAudio", () => {
   test("a voice starts with gain 0 so no sample before setValueAtTime plays at full level (#515)", () => {
@@ -106,5 +135,46 @@ describe("webAudio", () => {
       { kind: "ramp", value: 1, at: when + 0.01 },
     ]);
     expect(fake.sources[0]?.started).toEqual({ when, offset: 0.25 });
+  });
+
+  test("while interrupted, resume() calls context.resume() inside the click (Safari #394)", async () => {
+    const fake = fakeContext();
+    fake.setState("interrupted");
+    const audio = webAudio(() => fake.context);
+    const done = audio.resume();
+    // The unlock sample starts, then resume must ask the browser while still interrupted: Safari
+    // keeps that call pending for the click. Waiting for statechange first loses the gesture.
+    await flush();
+    expect(fake.resumes.map((entry) => entry.at)).toEqual(["interrupted"]);
+    fake.setState("suspended");
+    await flush();
+    const second = fake.resumes[1];
+    expect(second?.at).toBe("suspended");
+    fake.setState("running");
+    second?.resolve();
+    await done;
+    expect(audio.running()).toBe(true);
+  });
+
+  test("while interrupted, a rejected resume waits and tries again after the interruption", async () => {
+    const fake = fakeContext();
+    fake.setState("interrupted");
+    const audio = webAudio(() => fake.context);
+    const done = audio.resume();
+    await flush();
+    const first = fake.resumes[0];
+    expect(first?.at).toBe("interrupted");
+    first?.reject(new DOMException("Cannot resume an interrupted AudioContext.", "InvalidStateError"));
+    // Still interrupted: wait for statechange, do not spin on immediate rejects.
+    await flush();
+    expect(fake.resumes).toHaveLength(1);
+    fake.setState("suspended");
+    await flush();
+    const second = fake.resumes[1];
+    expect(second?.at).toBe("suspended");
+    fake.setState("running");
+    second?.resolve();
+    await done;
+    expect(audio.running()).toBe(true);
   });
 });
