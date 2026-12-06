@@ -74,8 +74,10 @@ test.skipIf(!existsSync(weights) && !ci)(
         for (const cue of chapter) {
           const timing = await narrator.time(cue.words);
           const speech = await narrator.speak(cue.words);
-          // Exact: the same number of samples and the same start for each word.
-          expect({ cue: cue.text, clock: clockOf(speech) }).toEqual({ cue: cue.text, clock: timing });
+          // Exact: the same number of samples and the same start for each word. `time` may also
+          // carry `cue` phonemes for `aula check` notes; that value is not part of the speech clock.
+          const { cue: _cuePhonemes, ...clock } = timing;
+          expect({ cue: cue.text, clock: clockOf(speech) }).toEqual({ cue: cue.text, clock });
           timings.push(timing);
           speeches.push(speech);
           cues++;

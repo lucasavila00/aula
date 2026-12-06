@@ -127,6 +127,13 @@ export function phonemize(text: string, lexicon: Lexicon = {}): string {
   return engine.phonemize(text, lexiconEntries(lexicon));
 }
 
+/** One G2P pass of English text: its phonemes and the words that went to eSpeak NG. The caller
+ * keeps this value and passes it (no process-wide store). The project lexicon `lexicon` is
+ * applied as for `phonemize`. */
+export function phonemizeWithUnknowns(text: string, lexicon: Lexicon = {}): { phonemes: string; unknowns: string[] } {
+  return engine.phonemizeWithUnknowns(text, lexiconEntries(lexicon));
+}
+
 /** The words of one narration text whose reading is not clear, in the order of the text: each
  * use. `given` is the words of a script cue (`ScriptCue.words`), or the `words` of a plain text.
  * A word is `ambiguous` when the context decides its reading and aula's lexicon gives it one
@@ -136,6 +143,16 @@ export function phonemize(text: string, lexicon: Lexicon = {}): string {
  * a note for each word. */
 export function unclearWords(given: readonly string[]): UnclearWord[] {
   return engine.unclearWords([...given]);
+}
+
+/** Like `unclearWords`, but the caller already has the eSpeak fallback parts of the spoken cue
+ * and the alone-phonemes of each word (same order as `given`). No new G2P pass. */
+export function unclearWordsFrom(
+  given: readonly string[],
+  unknowns: readonly string[],
+  alonePhonemes: readonly string[],
+): UnclearWord[] {
+  return engine.unclearWordsFrom([...given], [...unknowns], [...alonePhonemes]);
 }
 
 /** The one plain-text form of a diagnostic. */

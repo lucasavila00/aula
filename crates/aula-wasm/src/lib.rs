@@ -1043,6 +1043,15 @@ impl Guest for Component {
         let project = crate::lexicon::project(lexicon).0;
         text::phonemize(&crate::lexicon::apply(&project.apply(&text)))
     }
+    fn phonemize_with_unknowns(
+        text: String,
+        lexicon: Vec<bindings::exports::aula::engine::engine::LexiconEntry>,
+    ) -> Result<bindings::exports::aula::engine::engine::G2pResult, Diagnostic> {
+        let project = crate::lexicon::project(lexicon).0;
+        let (phonemes, unknowns) =
+            text::phonemize_with_unknowns(&crate::lexicon::apply(&project.apply(&text)))?;
+        Ok(bindings::exports::aula::engine::engine::G2pResult { phonemes, unknowns })
+    }
     fn load_g2p_data(
         gold: Vec<u8>,
         silver: Vec<u8>,
@@ -1076,6 +1085,13 @@ impl Guest for Component {
         words: Vec<String>,
     ) -> Result<Vec<bindings::exports::aula::engine::engine::UnclearWord>, Diagnostic> {
         text::unclear_words(&words)
+    }
+    fn unclear_words_from(
+        words: Vec<String>,
+        unknowns: Vec<String>,
+        alone_phonemes: Vec<String>,
+    ) -> Result<Vec<bindings::exports::aula::engine::engine::UnclearWord>, Diagnostic> {
+        text::unclear_words_from(&words, &unknowns, Some(&alone_phonemes))
     }
     fn misaki(text: String) -> Result<String, Diagnostic> {
         text::phonemize(&text)

@@ -555,6 +555,8 @@ interface engine {
   /// and its reading now. The reading of an `ambiguous` word is in words ("gigabytes"). The
   /// reading of an `unknown` word is the phonemes of the word alone.
   record unclear-word { word: string, kind: unclear-kind, reading: string }
+  /// One G2P pass of a text: its phonemes, and the words that went to eSpeak NG, in text order.
+  record g2p-result { phonemes: string, unknowns: list<string> }
   /// One entry of the project lexicon (`defineProject({ lexicon })`): a written word and its
   /// reading.
   record lexicon-entry { word: string, reading: pronunciation }
@@ -730,6 +732,10 @@ interface engine {
   /// (crates/aula-g2p), with eSpeak NG for the words its dictionaries do not have. An error
   /// where misaki raises one (for example a number of more than 4,300 digits).
   phonemize: func(text: string, lexicon: list<lexicon-entry>) -> result<string, diagnostic>;
+  /// One G2P pass: the phonemes of `text` and the words that went to eSpeak NG. The caller keeps
+  /// the value and passes it (no process-wide store). The project lexicon `lexicon` is applied
+  /// as for `phonemize`.
+  phonemize-with-unknowns: func(text: string, lexicon: list<lexicon-entry>) -> result<g2p-result, diagnostic>;
   /// The G2P's data, as the host downloads it (#600): `gb_gold.bin`, `gb_silver.bin`,
   /// `spacy_en.bin`, `tagger.bin` and `symbols.bin`, in that order. The engine builds misaki's
   /// G2P from them and keeps it for the process. Without this call, the G2P functions fail.
@@ -748,6 +754,13 @@ interface engine {
   /// `pronounce` or the project lexicon decides is never in the list. `aula check` gives a note
   /// for each word (issue #495).
   unclear-words: func(words: list<string>) -> result<list<unclear-word>, diagnostic>;
+  /// Like `unclear-words`, but the caller already has the eSpeak fallback parts of the spoken cue
+  /// and the alone-phonemes of each word (same order as `words`). No new G2P pass.
+  unclear-words-from: func(
+    words: list<string>,
+    unknowns: list<string>,
+    alone-phonemes: list<string>,
+  ) -> result<list<unclear-word>, diagnostic>;
   /// `phonemize` without aula's lexicon: misaki alone. Only the parity tests with Python
   /// misaki use it.
   misaki: func(text: string) -> result<string, diagnostic>;

@@ -30,10 +30,24 @@
 // narrator worker of the web app in the browser).
 
 import type { Either } from "@beff/aula-core/errors";
+import { phonemize, phonemizeWithUnknowns } from "@beff/aula-core/text";
 
 import type { PhonemeTime, WordTime } from "./align.ts";
 import { batchesOf, isSound, pauseAfter, type Phonemize, type Speech, timesOfWords, tokenize } from "./tokens.ts";
 import { KOKORO_VOCAB } from "./vocab.ts";
+
+/** The G2P result of one cue, kept as a value and passed to the notes of `aula check`. No
+ * process-wide store. */
+export interface CuePhonemes {
+  /** The cue words joined with one space. */
+  spoken: string;
+  /** The phonemes of the whole cue. */
+  phonemes: string;
+  /** The texts that went to eSpeak NG, in the order of the cue. */
+  unknowns: string[];
+  /** The phonemes of each word alone, same order as the cue words. */
+  alonePhonemes: string[];
+}
 
 /** The clock of one cue with no audio: the length of its speech, in samples at `sampleRate`,
  * and the time of each of its words, or null for an estimate with no word times. */
@@ -41,6 +55,8 @@ export interface Timing {
   samples: number;
   sampleRate: number;
   words: WordTime[] | null;
+  /** The G2P of this cue when `time` built it: the notes of `aula check` take this value. */
+  cue?: CuePhonemes;
 }
 
 /** Why `layout` / `tryTimeAulaVoice` refused a cue: no phonemes, or phonemes with no sound. */
@@ -146,11 +162,21 @@ interface Piece {
   pause: number;
 }
 
+/** The G2P of `words` as one value for the notes of `aula check`: one pass for the cue, one alone
+ * pass per word. The model path still uses `parts.phonemize`, so `time` and `speak` keep the same
+ * clock when the host phonemizer matches the engine. */
+function cuePhonemesOf(words: readonly string[]): CuePhonemes {
+  const spoken = words.join(" ");
+  const { phonemes, unknowns } = phonemizeWithUnknowns(spoken);
+  return { spoken, phonemes, unknowns, alonePhonemes: words.map((word) => phonemize(word)) };
+}
+
 /** The successful layout of a cue. */
 interface LaidOut {
   pieces: Piece[];
   total: number;
   words: WordTime[];
+  cue?: CuePhonemes;
 }
 
 /** Throws the same error `speak` / `time` used for a cue the model cannot say. */
@@ -161,12 +187,15 @@ function throwNoSpoken(kind: NoSpokenKind, text: string): never {
 
 /** The batches of `words` (joined with one space), spoken and laid out end to end: the pieces,
  * the length of all of them, and the time of each word. Without `audio`, the model gives the
- * token lengths only. A cue with no phonemes or no spoken sound is a `Left` (the caller
- * branches); a batch whose phonemes are not in the token table still throws. */
+ * token lengths only. When `collectCue` is set, the layout also builds the cue phonemes for the
+ * notes of `aula check` (a separate value: the model path still uses `parts.phonemize`). A cue
+ * with no phonemes or no spoken sound is a `Left`; a batch whose phonemes are not in the token
+ * table still throws. */
 async function layout(
   parts: AulaVoiceParts,
   words: readonly string[],
   audio: boolean,
+  collectCue: boolean,
 ): Promise<Either<NoSpokenKind, LaidOut>> {
   const text = words.join(" ");
   const batches = await batchesOf(parts.phonemize, text, MAX_TOKENS);
@@ -212,14 +241,19 @@ async function layout(
   }
   return {
     _tag: "Right",
-    right: { pieces, total: offset, words: await timesOfWords(parts.phonemize, words, timings) },
+    right: {
+      pieces,
+      total: offset,
+      words: await timesOfWords(parts.phonemize, words, timings),
+      ...(collectCue ? { cue: cuePhonemesOf(words) } : {}),
+    },
   };
 }
 
 /** Speaks `words` (the words of a cue), and times each of them. */
 export async function speakAulaVoice(parts: AulaVoiceParts, given: readonly string[]): Promise<Speech> {
   const text = given.join(" ");
-  const laid = await layout(parts, given, true);
+  const laid = await layout(parts, given, true, false);
   if (laid._tag === "Left") throwNoSpoken(laid.left, text);
   const { pieces, total, words } = laid.right;
   const samples = new Float32Array(total);
@@ -232,18 +266,24 @@ export async function speakAulaVoice(parts: AulaVoiceParts, given: readonly stri
 }
 
 /** The clock of `words` as an Either: `Left` when the cue has no phonemes or no spoken sound.
- * `aula check` branches on this; `timeAulaVoice` throws the same errors as before. */
+ * Builds the cue phonemes once when successful. `aula check` branches on this; `timeAulaVoice`
+ * throws the same errors as before. */
 export async function tryTimeAulaVoice(
   parts: AulaVoiceParts,
   given: readonly string[],
 ): Promise<Either<NoSpokenKind, Timing>> {
-  const laid = await layout(parts, given, false);
+  const laid = await layout(parts, given, false, true);
   if (laid._tag === "Left") return laid;
-  return { _tag: "Right", right: { samples: laid.right.total, sampleRate: SAMPLE_RATE, words: laid.right.words } };
+  const { total, words, cue } = laid.right;
+  return {
+    _tag: "Right",
+    right: { samples: total, sampleRate: SAMPLE_RATE, words, ...(cue === undefined ? {} : { cue }) },
+  };
 }
 
 /** The clock of `words`: the length of `speakAulaVoice`'s samples and its word times,
- * from the token lengths alone. */
+ * from the token lengths alone. Builds the cue phonemes once and returns them on `cue` so the
+ * notes of `aula check` can take that value. */
 export async function timeAulaVoice(parts: AulaVoiceParts, given: readonly string[]): Promise<Timing> {
   const text = given.join(" ");
   const timed = await tryTimeAulaVoice(parts, given);
