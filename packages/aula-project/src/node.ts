@@ -10,7 +10,16 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Capabilities } from "@beff/diy";
 
 import { isProjectDefinition, type ProjectDefinition } from "@beff/aula-core";
-import { definedAt, type Host, importUserModule, initG2p, loadEngine, loadTex, slugOf, v8Frames } from "@beff/aula-core/run";
+import {
+  definedAt,
+  type Host,
+  importUserModule,
+  initG2p,
+  loadEngine,
+  loadTex,
+  slugOf,
+  v8Frames,
+} from "@beff/aula-core/run";
 import type { Diagnostic } from "@beff/aula-core/text";
 import { projectName } from "@beff/aula-bundle";
 import type { FsCapability } from "@beff/aula-narration/node";
