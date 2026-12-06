@@ -7,9 +7,9 @@ import { fileURLToPath } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import { projectModules, PROVIDED_IMPORTS, type WorkspaceBundle } from "@beff/aula-bundle";
+import { NO_PROJECT_MESSAGE, projectModules, PROVIDED_IMPORTS, type WorkspaceBundle } from "@beff/aula-bundle";
 import { AULA_VOICE_WEIGHTS } from "@beff/aula-narration";
-import type { Video } from "@beff/aula-project";
+import { draftSkipMessage, type Video } from "@beff/aula-project";
 import type { FsCapability, LogCapability, WeightsCapability } from "./capabilities.ts";
 import { diskTree } from "./project-zip.ts";
 import { pageHtml, site } from "./site.ts";
@@ -76,7 +76,8 @@ test("the site of examples/playlist: prebuilt bundle.json, no tree/ or tree.json
   expect(existsSync(path.join(out, "aula-voice.avw"))).toBe(false);
   expect(existsSync(path.join(out, "assets"))).toBe(true);
   expect(existsSync(path.join(out, "videos"))).toBe(false);
-  expect(lines).toEqual([expect.stringMatching(/^.+: 2 projects, \d+ files, \d+ kB$/)]);
+  expect(lines).toContain(draftSkipMessage("03-wip"));
+  expect(lines.at(-1)).toEqual(expect.stringMatching(/^.+: 2 projects, \d+ files, \d+ kB$/));
 
   // `projectModules` finds every folder with index.ts; the site drops drafts from the bundle.
   const web = await projectModules(diskTree(capabilities([]), PLAYLIST), "playlist");
@@ -140,15 +141,33 @@ test("sections, order, nested package overrides, and static media are preserved 
 test("draft: true projects stay out of the site list and the prebuilt bundle", async () => {
   const root = await temp();
   const out = await temp();
+  const lines: string[] = [];
   await write(root, {
     "01-done/index.ts": emptyProject("Done"),
     "02-wip/index.ts": emptyProject("WIP", true),
   });
-  await site(capabilities([]), { folder: root, out, title: "T", base: null });
+  await site(capabilities(lines), { folder: root, out, title: "T", base: null });
+  expect(lines).toContain(draftSkipMessage("02-wip"));
   const { projects, videos, map } = await bundleJson(out);
   expect(videos).toEqual([{ name: "done", title: "Done" }]);
   expect(projects).toEqual([{ module: "01-done/index.ts", name: "done" }]);
   expect(map).not.toContain('"tree:02-wip/index.ts"');
+  await fs.rm(root, { recursive: true });
+  await fs.rm(out, { recursive: true });
+});
+
+test("only drafts: skip lines and no site files, --include-drafts keeps them", async () => {
+  const root = await temp();
+  const out = await temp();
+  const lines: string[] = [];
+  await write(root, { "01-wip/index.ts": emptyProject("WIP", true) });
+  expect(await site(capabilities(lines), { folder: root, out, title: "T", base: null })).toBe(true);
+  expect(lines).toEqual([draftSkipMessage("01-wip")]);
+  expect(existsSync(path.join(out, "bundle.json"))).toBe(false);
+  const kept: string[] = [];
+  expect(await site(capabilities(kept), { folder: root, out, title: "T", base: null, includeDrafts: true })).toBe(true);
+  expect(kept.some((line) => line.includes("skipping"))).toBe(false);
+  expect((await bundleJson(out)).videos).toEqual([{ name: "wip", title: "WIP" }]);
   await fs.rm(root, { recursive: true });
   await fs.rm(out, { recursive: true });
 });
@@ -192,9 +211,7 @@ test("a folder with no project, a missing folder and an output inside the playli
   await write(root, { "notes.md": "# Notes\n" });
   const out = await temp();
   const options = { title: "T", base: null };
-  await expect(site(capabilities([]), { ...options, folder: root, out })).rejects.toThrowError(
-    /no project in .*aula site examples site-out/,
-  );
+  await expect(site(capabilities([]), { ...options, folder: root, out })).rejects.toThrow(NO_PROJECT_MESSAGE);
   await expect(site(capabilities([]), { ...options, folder: path.join(root, "none"), out })).rejects.toThrowError(
     /is not a folder/,
   );

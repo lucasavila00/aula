@@ -251,7 +251,8 @@ pnpm test                  # cargo test (incl. aula-bench's serial alloc-peak su
 pnpm check                 # format, typecheck, lint, DIY, knip, then pnpm test
 pnpm knip                  # unused files, exports, types and dependencies of the TypeScript packages
 cargo shear                # unused dependencies of the Rust crates
-pnpm aula check projects/<folder> # one project folder, with its sources; CI checks each of projects/ and examples/
+pnpm aula check projects/<folder> # one project folder, with its sources
+pnpm aula check projects          # each project that is not a draft (CI also runs aula check examples)
 pnpm test:web              # Playwright, against the videos and examples
 ```
 

@@ -4,6 +4,7 @@ import { defineProject } from "@beff/aula-core";
 import { PROVIDED_IMPORTS, type WorkspaceBundle } from "@beff/aula-bundle";
 
 import {
+  draftSkipMessage,
   listedProjects,
   loadBuiltProjects,
   loadProjects,
@@ -143,13 +144,20 @@ const listed = (name: string, folder: string, draft: boolean): LocalProject => (
 });
 
 describe("listedProjects", () => {
-  test("a playlist omits draft projects", () => {
+  test("omits draft projects, including a singleton draft at the root", () => {
     expect(
       listedProjects([listed("done", "01-done", false), listed("wip", "03-wip", true)]).map((p) => p.name),
     ).toEqual(["done"]);
+    expect(listedProjects([listed("wip", "", true)]).map((p) => p.name)).toEqual([]);
   });
 
-  test("opening a draft project folder on its own still lists it", () => {
-    expect(listedProjects([listed("wip", "", true)]).map((p) => p.name)).toEqual(["wip"]);
+  test("includeDrafts keeps every project", () => {
+    const projects = [listed("done", "01-done", false), listed("wip", "03-wip", true)];
+    expect(listedProjects(projects, { includeDrafts: true }).map((p) => p.name)).toEqual(["done", "wip"]);
+    expect(listedProjects([listed("wip", "", true)], { includeDrafts: true }).map((p) => p.name)).toEqual(["wip"]);
   });
+});
+
+test("draftSkipMessage names the folder and the flag", () => {
+  expect(draftSkipMessage("03-wip")).toBe("skipping 03-wip because it is a draft (pass --include-drafts to check it)");
 });

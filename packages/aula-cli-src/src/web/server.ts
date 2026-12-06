@@ -20,15 +20,16 @@
 
 import { once } from "node:events";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { basename, dirname, join } from "node:path";
+import { dirname, join } from "node:path";
 
 import type { Capabilities } from "@beff/diy";
 import { AulaError, type Either } from "@beff/aula-core/errors";
 import type { Diagnostic } from "@beff/aula-core/text";
-import { bundleWorkspace, type WorkspaceBundle } from "@beff/aula-bundle";
+import type { WorkspaceBundle } from "@beff/aula-bundle";
 import { SERVER_WEIGHTS_PATH } from "@beff/aula-narration";
+import { Problems } from "@beff/aula-project";
 
-import { createNodeBundler, nodeTree } from "../bundler.ts";
+import { nodeTree } from "../bundler.ts";
 import type {
   ClockCapability,
   FsCapability,
@@ -37,6 +38,7 @@ import type {
   WeightsCapability,
 } from "../capabilities.ts";
 import { exists } from "../project.ts";
+import { resolveRootProjects } from "../workspace-load.ts";
 import { asset } from "./page.ts";
 import { watcher } from "./reload.ts";
 
@@ -136,37 +138,40 @@ export function openHost(host: string): string {
  * until `stop` aborts (the CLI aborts it on SIGINT or SIGTERM). */
 export async function serve(
   capabilities: WebCapabilities,
-  options: { root: string; port: number; host?: string; stop: AbortSignal },
+  options: { root: string; port: number; host?: string; includeDrafts?: boolean; stop: AbortSignal },
 ): Promise<void> {
   const host = options.host ?? "127.0.0.1";
+  const includeDrafts = options.includeDrafts === true;
   let generation = 0;
   let cached: { generation: number; result: Promise<Either<Diagnostic[], WorkspaceBundle>> } | null = null;
   const watching = changes(capabilities, () => {
     generation += 1;
     cached = null;
   });
-  const bundler = createNodeBundler();
   const tree = nodeTree(capabilities, options.root);
   const buildBundle = (): Promise<Either<Diagnostic[], WorkspaceBundle>> => {
     if (cached !== null && cached.generation === generation) return cached.result;
     const at = generation;
     const result = (async (): Promise<Either<Diagnostic[], WorkspaceBundle>> => {
       await watchWorkspaceFolders(capabilities, options.root, watching);
-      const bundled = await bundleWorkspace(bundler, tree, basename(options.root));
-      if (bundled._tag === "Left") {
-        for (const diagnostic of bundled.left) {
+      try {
+        const resolved = await resolveRootProjects(capabilities, options.root, includeDrafts);
+        for (const input of resolved.inputs) {
+          const disk = tree.diskPath(input);
+          if (disk !== null) watching.served(disk);
+        }
+        return { _tag: "Right", right: resolved.bundle };
+      } catch (error) {
+        // Chapter/project diagnostics are a Left for the page (alert), not an HTTP 500.
+        if (!(error instanceof Problems)) throw error;
+        for (const diagnostic of error.diagnostics) {
           const file = diagnostic.location?.file;
           if (file === undefined) continue;
           const disk = tree.diskPath(file);
           if (disk !== null && exists(capabilities, disk)) watching.served(disk);
         }
-        return bundled;
+        return { _tag: "Left", left: error.diagnostics };
       }
-      for (const input of bundled.right.inputs) {
-        const disk = tree.diskPath(input);
-        if (disk !== null) watching.served(disk);
-      }
-      return { _tag: "Right", right: bundled.right.bundle };
     })();
     const entry = { generation: at, result };
     cached = entry;
@@ -192,10 +197,9 @@ export async function serve(
   const open = `http://${openHost(host)}:${String(port)}/`;
   const bindNote = host === "0.0.0.0" || host === "::" || host === "[::]" ? ` (listening on ${host})` : "";
   capabilities.log.out(`aula web: open ${open} in a browser${bindNote} (Ctrl-C stops it)`);
-  // Stopping closes the server, the watcher, the bundler and the requests held open; serve then resolves.
+  // Stopping closes the server, the watcher and the requests held open; serve then resolves.
   options.stop.addEventListener("abort", () => {
     watching.close();
-    void bundler.stop();
     server.close();
     server.closeAllConnections();
   });

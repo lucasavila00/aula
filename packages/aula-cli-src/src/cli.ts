@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// `aula`: storyboard-first narrated aula videos. Each command takes the path of a project folder
-// (the folder with `index.ts`). This entry point builds the capabilities once and runs one
-// command.
+// `aula`: storyboard-first narrated aula videos. Most commands take the path of a project folder
+// (the folder with `index.ts`). `check`, `web` and `site` also take a playlist folder. This entry
+// point builds the capabilities once and runs one command.
 
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync, statSync, watch } from "node:fs";
@@ -47,7 +47,8 @@ const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability 
 
 const { diagnosticsOf, printDiagnostics } = await import("./problems.ts");
 const { host, loadProject } = await import("./project.ts");
-const { USAGE, folderArgs, isHelp, optionsOf, parse, run, siteOptions, webOptions } = await import("./run.ts");
+const { USAGE, checkOptions, folderArgs, isHelp, optionsOf, parse, run, siteOptions, webOptions } =
+  await import("./run.ts");
 
 const render = createRender(base, process.execPath);
 // The narrator: aula-voice on WebAssembly. Its weight file is in ~/.cache/aula/models, and it
@@ -98,6 +99,13 @@ async function main(argv: readonly string[]): Promise<number> {
     const weights = Capabilities.create<WeightsCapability>({ weights: aulaVoiceWeights(base, fetch, models) });
     return (await site(Capabilities.extend(capabilities, weights), siteOptions(cwd, args))) ? 0 : 1;
   }
+  if (command === "check") {
+    const { checkRoot } = await import("./commands.ts");
+    const options = checkOptions(cwd, args);
+    return (await checkRoot(capabilities, cwd, options.root, options.only, options.json, options.includeDrafts))
+      ? 0
+      : 1;
+  }
   if (command === "tokens") {
     const { tokens, tokensArgs } = await import("./commands.ts");
     tokensArgs(args.positional);
@@ -108,12 +116,7 @@ async function main(argv: readonly string[]): Promise<number> {
   }
   // The project, loaded one time: its chapters run in this process, on the one engine instance.
   const { folder, rest: after } = folderArgs(cwd, command, args);
-  const only =
-    command === "preview"
-      ? after.slice(1)
-      : command === "check" || command === "timeline" || command === "script"
-        ? after
-        : [];
+  const only = command === "preview" ? after.slice(1) : command === "timeline" || command === "script" ? after : [];
   const project = await loadProject(capabilities, cwd, folder, only);
   return (await run(capabilities, cwd, command, project, after, args.flags)) ? 0 : 1;
 }

@@ -101,6 +101,8 @@ export interface WorkspaceBundle {
   code: string;
   /** Source map JSON whose source names start with `SOURCE_PREFIX`. */
   map: string;
+  /** When true, `draft: true` projects stay in the list (`--include-drafts`). */
+  includeDrafts?: boolean;
 }
 
 /** The output of `bundleWorkspace`: the canonical `WorkspaceBundle` and the workspace-relative

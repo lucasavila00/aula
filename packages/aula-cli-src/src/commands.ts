@@ -16,6 +16,7 @@ import type { Capabilities } from "@beff/diy";
 import { m, renderChapter, type ProjectDefinition } from "@beff/aula-core";
 import { chapterNames } from "@beff/aula-core/run";
 import { narrationScript, type Narration, type NarrationWait, type PlayedEmbed } from "@beff/aula-core/text";
+import { NO_PROJECT_MESSAGE, projectModules } from "@beff/aula-bundle";
 import { zipBytes } from "@beff/aula-bundle/zip";
 import { scriptAudio, type TokenBatch, wav } from "@beff/aula-narration";
 import {
@@ -25,6 +26,7 @@ import {
   clipPlan,
   clock,
   type Diagnostic,
+  draftSkipMessage,
   exportCheck,
   isError,
   movesMarkdown,
@@ -38,6 +40,7 @@ import {
   pictureStills,
   previewJobs,
   previewTargets,
+  Problems,
   scriptView,
   targetChapters,
   timedChapter,
@@ -54,13 +57,13 @@ import type {
   RenderCapability,
   SpawnCapability,
 } from "./capabilities.ts";
-import { createNodeBundler } from "./bundler.ts";
+import { createNodeBundler, nodeTree } from "./bundler.ts";
 import { assemble, ffmpeg, hasAudio, type Placed, VIDEO } from "./media.ts";
 import { narrate } from "./narrate.ts";
 import { Parsers } from "./parsers.ts";
 import { printDiagnostics } from "./problems.ts";
 import { projectFiles } from "./project-zip.ts";
-import { host } from "./project.ts";
+import { host, loadProject } from "./project.ts";
 
 /** The capabilities of the commands that draw frames. */
 type Draw = EnvCapability | FsCapability | LogCapability | NarratorCapability | RenderCapability;
@@ -239,6 +242,61 @@ export async function check(
   if (notes.length > 0) capabilities.log.out(notesLine(notes));
   printCounts(capabilities, project, { ...checked, findings, warnings });
   return checked.errors === 0;
+}
+
+/** `aula check [<folder>]`: finds the projects in `folder` the same way as `aula web` /
+ * `aula site`, skips drafts unless `includeDrafts`, loads each project with `loadProject`,
+ * prints each result, and is false when any fail. Chapters need a list of one project. */
+export async function checkRoot(
+  capabilities: Capabilities<FsCapability | LogCapability | LocksCapability | NarratorCapability>,
+  cwd: string,
+  folder: string,
+  only: readonly string[],
+  json = false,
+  includeDrafts = false,
+): Promise<boolean> {
+  const tree = nodeTree(capabilities, folder);
+  const listed = await projectModules(tree, path.basename(folder));
+  if (listed._tag === "Left") throw new Problems(listed.left);
+  if (listed.right.length === 0) throw new Error(NO_PROJECT_MESSAGE);
+
+  type Entry = { label: string; projectFolder: string; project: ProjectDefinition };
+  const loaded: Entry[] = [];
+  for (const mod of listed.right) {
+    const projectFolder = mod.module === "index.ts" ? folder : path.join(folder, path.dirname(mod.module));
+    const label = mod.module === "index.ts" ? path.basename(folder) : path.dirname(mod.module);
+    // Pass chapters only when the root lists one project, so a broken other chapter keeps the
+    // "stopped by an error in …" message.
+    const project = await loadProject(capabilities, cwd, projectFolder, listed.right.length === 1 ? only : []);
+    loaded.push({ label, projectFolder, project });
+  }
+
+  const projects: Entry[] = [];
+  for (const entry of loaded) {
+    if (entry.project.draft && !includeDrafts) {
+      capabilities.log.out(draftSkipMessage(entry.label));
+    } else {
+      projects.push(entry);
+    }
+  }
+  if (projects.length === 0) return true;
+  if (projects.length !== 1 && only.length > 0) {
+    throw wrongArgument(
+      "aula check takes chapters only when the folder gives one project",
+      "pass a project folder, or omit the chapters to check every listed project",
+    );
+  }
+  if (listed.right.length !== 1 && projects.length === 1 && only.length > 0) {
+    const entry = projects[0];
+    if (entry === undefined) throw new Error("checkRoot: missing project after draft filter");
+    entry.project = await loadProject(capabilities, cwd, entry.projectFolder, only);
+  }
+
+  let ok = true;
+  for (const entry of projects) {
+    ok = (await check(capabilities, cwd, entry.project, only, json)) && ok;
+  }
+  return ok;
 }
 
 /** `aula script`: the review script for people: each chapter with its length, each spoken beat
