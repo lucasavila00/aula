@@ -10,7 +10,16 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Capabilities } from "@beff/diy";
 
 import { isProjectDefinition, type ProjectDefinition } from "@beff/aula-core";
-import { definedAt, type Host, importUserModule, initG2p, loadEngine, loadTex, v8Frames } from "@beff/aula-core/run";
+import {
+  definedAt,
+  type Host,
+  importUserModule,
+  initG2p,
+  loadEngine,
+  loadTex,
+  slugOf,
+  v8Frames,
+} from "@beff/aula-core/run";
 import type { Diagnostic } from "@beff/aula-core/text";
 import { projectName } from "@beff/aula-bundle";
 import type { FsCapability } from "@beff/aula-narration/node";
@@ -66,15 +75,6 @@ export function host(capabilities: Capabilities<FsCapability>, root: string, glu
 
 function propertyOf(e: unknown, key: string): unknown {
   return typeof e === "object" && e !== null ? Reflect.get(e, key) : undefined;
-}
-
-function slugOf(text: string): string {
-  return text
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
 }
 
 /** The chapter files that `projectFile` (`index.ts`) lists in `chapters: [ … ]`, with each

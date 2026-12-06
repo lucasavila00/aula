@@ -202,9 +202,11 @@ test("when a module-level error in another chapter stops loading the project, th
       path.join(work, "good.ts"),
       `export default { heading: "Good chapter", metaphor: "a box", rows: () => [] };\n`,
     );
+    // The load error path reads the heading from the source and builds the chapter name with
+    // `slugOf` from run.ts (the same as `chapterNames`).
     await fs.writeFile(
       path.join(work, "editing.ts"),
-      `throw new ReferenceError("wipSymbol is not defined");\nexport default { heading: "Half edited", metaphor: "a box", rows: () => [] };\n`,
+      `throw new ReferenceError("wipSymbol is not defined");\nexport default { heading: "Café résumé!", metaphor: "a box", rows: () => [] };\n`,
     );
     await fs.writeFile(
       path.join(work, "index.ts"),
@@ -215,22 +217,22 @@ test("when a module-level error in another chapter stops loading the project, th
 
     const other = await importUserModule(() => loadProject(capabilities, work, work, ["01-good-chapter"]));
     const otherDiag = other._tag === "Left" ? diagnosticsOf(other.left, h)[0] : undefined;
-    expect(otherDiag?.message).toBe("stopped by an error in 02-half-edited: wipSymbol is not defined");
+    expect(otherDiag?.message).toBe("stopped by an error in 02-cafe-resume: wipSymbol is not defined");
     expect(otherDiag?.location?.file).toBe("editing.ts");
 
-    const own = await importUserModule(() => loadProject(capabilities, work, work, ["02-half-edited"]));
+    const own = await importUserModule(() => loadProject(capabilities, work, work, ["02-cafe-resume"]));
     const ownDiag = own._tag === "Left" ? diagnosticsOf(own.left, h)[0] : undefined;
     expect(ownDiag?.message).toBe("wipSymbol is not defined");
 
     // Plain Node TypeScript syntax error in another chapter module via `cli.ts`.
     await fs.writeFile(
       path.join(work, "editing.ts"),
-      `const broken = ;\nexport default { heading: "Half edited", metaphor: "a box", rows: () => [] };\n`,
+      `const broken = ;\nexport default { heading: "Café résumé!", metaphor: "a box", rows: () => [] };\n`,
     );
     const cli = fileURLToPath(new URL("cli.ts", import.meta.url));
     const ran = spawnSync("node", [cli, "check", work, "01-good-chapter"], { cwd: work, encoding: "utf8" });
     expect(ran.status).toBe(1);
-    expect(ran.stderr).toContain("error: stopped by an error in 02-half-edited: syntax error:");
+    expect(ran.stderr).toContain("error: stopped by an error in 02-cafe-resume: syntax error:");
     expect(ran.stderr).toContain("--> editing.ts:1");
   } finally {
     await fs.rm(work, { recursive: true, force: true });
