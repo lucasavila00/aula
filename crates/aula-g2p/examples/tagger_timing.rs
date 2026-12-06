@@ -46,11 +46,8 @@ fn main() {
         alone.as_secs_f64() * 1000.0
     );
 
-    let cue: Vec<TagInput> = words
-        .iter()
-        .take(40)
-        .map(|w| TagInput { text: w, norm: w, whitespace: true })
-        .collect();
+    let cue: Vec<TagInput> =
+        words.iter().take(40).map(|w| TagInput { text: w, norm: w, whitespace: true }).collect();
     let start = Instant::now();
     let mut n = 0usize;
     for _ in 0..200 {
