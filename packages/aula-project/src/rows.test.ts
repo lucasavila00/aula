@@ -143,7 +143,7 @@ test("script and timeline reject title: the title card has no timeline", async (
     time: () => Promise.reject(new Error("the title card has no timeline")),
   };
   await expect(loadTimed(project, host, narrator, ["title"])).rejects.toThrow(
-    "the title card has no timeline: script and timeline take <chapter>, not title",
+    "the title card has no timeline. script and timeline do not accept title. give a chapter name",
   );
 });
 
