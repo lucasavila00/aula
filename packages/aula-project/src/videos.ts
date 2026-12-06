@@ -49,7 +49,7 @@ import { type Diagnostic, estimateNarration, type Narration, type ScriptCue } fr
 import { type CuePlace, cueSamples, placeCues, type Speech, timeChapter, type Timing } from "@beff/aula-narration";
 
 import type { BuildLike, BuildState, BuildWatcher, BuiltChapter, Place, VoiceCapability } from "./video-types.ts";
-import type { LocalProject } from "./workspace.ts";
+import { listedProjects, type LocalProject } from "./workspace.ts";
 
 /** The workspace's projects, loaded from the files now on each call; a Left has the diagnostics of
  * the workspace's code. */
@@ -478,7 +478,7 @@ export function localVideos(capabilities: BuildCapabilities): {
         if (projects._tag === "Left") return projects;
         return {
           _tag: "Right",
-          right: projects.right.map(({ name, title, section }) => ({
+          right: listedProjects(projects.right).map(({ name, title, section }) => ({
             name,
             title,
             ...(section === undefined ? {} : { section }),

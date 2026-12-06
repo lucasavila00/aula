@@ -24,6 +24,7 @@ import type { Capabilities } from "@beff/diy";
 import { fault } from "@beff/aula-core/errors";
 import { v8Frames } from "@beff/aula-core/run";
 import {
+  bundleProjects,
   bundleWorkspace,
   type ImportMap,
   type ProjectModule,
@@ -32,7 +33,9 @@ import {
 } from "@beff/aula-bundle";
 import { AULA_VOICE_WEIGHTS } from "@beff/aula-narration";
 import {
+  listedProjects,
   loadBuiltProjects,
+  type LocalProject,
   type ModulesLike,
   Problems,
   type Video,
@@ -105,12 +108,11 @@ async function mediaFiles(
  * importing the userspace `@beff/aula-method` package from the CLI. */
 const METHOD_STUB = "export const paragraph = () => () => ({});\n";
 
-/** Loads the site's projects from the already-built `WorkspaceBundle` to precompute `bundle.json`'s
- * `videos` list (name, title, optional section) in playlist order. */
-async function listVideos(
+/** Loads the site's projects from the already-built `WorkspaceBundle`. */
+async function loadSiteProjects(
   capabilities: Capabilities<FsCapability>,
   workspaceBundle: WorkspaceBundle,
-): Promise<Video[]> {
+): Promise<LocalProject[]> {
   const scratch = await capabilities.fs.mkdtemp(path.join(os.tmpdir(), "aula-site-videos-"));
   let count = 0;
   try {
@@ -134,15 +136,19 @@ async function listVideos(
     };
     const loaded = await loadBuiltProjects(workspaceBundle, workspaceHost(v8Frames), modules, player);
     if (loaded._tag === "Left") throw new Problems(loaded.left);
-    return loaded.right.map(({ name: projectName, title, section }) => ({
-      name: projectName,
-      title,
-      ...(section === undefined ? {} : { section }),
-    }));
+    return loaded.right;
   } finally {
     await capabilities.fs.rm(scratch, { recursive: true, force: true });
   }
 }
+
+/** Precomputes `bundle.json`'s `videos` list from loaded projects (drafts already filtered). */
+const videosOf = (projects: readonly LocalProject[]): Video[] =>
+  projects.map(({ name: projectName, title, section }) => ({
+    name: projectName,
+    title,
+    ...(section === undefined ? {} : { section }),
+  }));
 
 /** The files of the page, as paths from its folder. */
 async function pageFiles(capabilities: Capabilities<FsCapability>): Promise<string[]> {
@@ -190,7 +196,22 @@ export async function site(
     const bundled = await bundleWorkspace(bundler, tree, folderName);
     if (bundled._tag === "Left") throw new Problems(bundled.left);
     workspaceBundle = bundled.right.bundle;
-    videos = await listVideos(capabilities, workspaceBundle);
+    const loaded = await loadSiteProjects(capabilities, workspaceBundle);
+    const published = listedProjects(loaded);
+    if (published.length === 0) {
+      throw wrongArgument(
+        `no published project in ${folder}`,
+        "give a folder with at least one project that is not draft: true, or open a draft by its folder path",
+      );
+    }
+    if (published.length !== loaded.length) {
+      const keep = new Set(published.map((project) => project.name));
+      const filtered = workspaceBundle.projects.filter((project) => keep.has(project.name));
+      const rebundled = await bundleProjects(bundler, tree, folderName, filtered);
+      if (rebundled._tag === "Left") throw new Problems(rebundled.left);
+      workspaceBundle = rebundled.right.bundle;
+    }
+    videos = videosOf(published);
   } finally {
     await bundler.stop();
   }

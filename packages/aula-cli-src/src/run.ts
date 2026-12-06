@@ -38,19 +38,21 @@ aula export <folder> <file.mp4>      the video to send: narrated in this run, H.
 aula web [<folder>] [--port N] [--host H]
                                           the web app for a project folder (index.ts) or a
                                           playlist folder of such projects (default: cwd);
-                                          not a monorepo root that also holds kits; the page
+                                          not a monorepo root that also holds kits; draft:
+                                          true projects stay out of a playlist list; the page
                                           narrates in the browser; --host defaults to 127.0.0.1
                                           (use 0.0.0.0 to listen on all interfaces)
 aula bundle <folder> <file.zip>       the project zip: the project folder, and the
                                           packages it imports, to share or host
 aula site <folder> <out> [--title <text>] [--base <path>]
                                           a website of a project or playlist folder (same as
-                                          aula web; not a monorepo root that also holds kits):
-                                          the folder's files with the packages they import,
-                                          and the web app, as plain files in <out> for any
-                                          static host; --title is the site's title (default:
-                                          the folder's name); --base pins the site to a base
-                                          path such as /aula/ (default: it works at any path)
+                                          aula web; not a monorepo root that also holds kits;
+                                          draft: true projects stay out): the folder's files
+                                          with the packages they import, and the web app, as
+                                          plain files in <out> for any static host; --title
+                                          is the site's title (default: the folder's name);
+                                          --base pins the site to a base path such as /aula/
+                                          (default: it works at any path)
 aula script <folder> [<chapter> ...]  the review script: each chapter with its length,
                                           each spoken beat and what is on screen
 aula timeline <folder> [<chapter> ...]
