@@ -9,6 +9,7 @@ license.workspace = true
 
 [dependencies]
 aula-kernels.workspace = true
+compact_str = "0.9"
 fancy-regex = "0.16"
 serde_json.workspace = true
 

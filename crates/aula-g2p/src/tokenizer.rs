@@ -16,9 +16,11 @@
 //! `lexeme_norm` table's, or `BASE_NORMS`', or Python's `str.lower()`.
 
 use std::borrow::Cow;
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 
+use compact_str::CompactString;
 use fancy_regex::Regex;
 use serde_json::Value;
 
@@ -28,25 +30,40 @@ use crate::pyunicode;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Token {
     /// `token.text`.
-    pub text: String,
+    pub text: CompactString,
     /// `bool(token.whitespace_)`: one space follows the token.
     pub whitespace: bool,
     /// `token.norm_`.
-    pub norm: String,
+    pub norm: CompactString,
 }
 
 /// A token while the text is split: its text, its trailing space and the norm of its special case.
 #[derive(Debug, Clone)]
 struct Piece {
-    text: String,
+    text: CompactString,
     spacy: bool,
-    norm: Option<String>,
+    norm: Option<CompactString>,
 }
 
 impl Piece {
     fn plain(text: &str) -> Piece {
-        Piece { text: text.to_string(), spacy: false, norm: None }
+        Piece { text: CompactString::new(text), spacy: false, norm: None }
     }
+}
+
+/// A short owned string, or a `'static` table hit with no heap copy.
+#[inline]
+fn static_str(s: &'static str) -> CompactString {
+    CompactString::const_new(s)
+}
+
+/// spaCy's `str.lower()`, without a heap string when `text` is already ASCII lowercase.
+#[inline]
+fn lower_compact(text: &str) -> CompactString {
+    if text.is_ascii() && text.bytes().all(|b| !b.is_ascii_uppercase()) {
+        return CompactString::new(text);
+    }
+    CompactString::from(pyunicode::lower(text))
 }
 
 #[inline]
@@ -209,6 +226,10 @@ pub struct Tokenizer {
     infix: LazyPattern,
     url: LazyPattern,
     tables: TokTables,
+    /// Cleared and reused on each [`Tokenizer::tokenize`] call.
+    pieces: RefCell<Vec<Piece>>,
+    /// Second buffer for [`Tokenizer::apply_special_cases`] when a span matches.
+    special: RefCell<Vec<Piece>>,
 }
 
 /// spaCy's string hash: MurmurHash64A of the UTF-8 bytes, seed 1.
@@ -412,6 +433,8 @@ impl Tokenizer {
                 norms,
                 base_norms,
             }),
+            pieces: RefCell::new(Vec::new()),
+            special: RefCell::new(Vec::new()),
         };
         // `add_special_case`: the second pass looks for the special cases that the first pass
         // can split, as the first pass without special cases splits them.
@@ -421,6 +444,7 @@ impl Tokenizer {
             TokTables::Static(_) => unreachable!(),
         };
         texts.sort();
+        let mut affix_buf = Vec::new();
         for text in &texts {
             if !faster_heuristics
                 || tokenizer.find_prefix(text) != 0
@@ -428,11 +452,10 @@ impl Tokenizer {
                 || !tokenizer.find_infix(text).is_empty()
                 || text.contains(' ')
             {
-                let pattern: Vec<String> = tokenizer
-                    .tokenize_affixes(text, false)
-                    .into_iter()
-                    .map(|piece| piece.text)
-                    .collect();
+                affix_buf.clear();
+                tokenizer.tokenize_affixes(text, false, &mut affix_buf);
+                let pattern: Vec<String> =
+                    affix_buf.iter().map(|piece| piece.text.to_string()).collect();
                 patterns.entry(pattern[0].clone()).or_default().push(pattern);
             }
         }
@@ -467,41 +490,45 @@ impl Tokenizer {
             infix,
             url,
             tables: TokTables::Static(BinTables { norms, base_norms, rules, patterns }),
+            pieces: RefCell::new(Vec::new()),
+            special: RefCell::new(Vec::new()),
         })
     }
 
     /// The tokens of `text`, as `nlp.tokenizer(text)` makes them.
     pub fn tokenize(&self, text: &str) -> Vec<Token> {
-        let pieces = self.apply_special_cases(self.tokenize_affixes(text, true));
-        pieces
-            .into_iter()
-            .map(|piece| {
-                let norm = piece.norm.unwrap_or_else(|| self.norm(&piece.text));
-                Token { text: piece.text, whitespace: piece.spacy, norm }
-            })
-            .collect()
+        let mut pieces = self.pieces.borrow_mut();
+        pieces.clear();
+        self.tokenize_affixes(text, true, &mut pieces);
+        self.apply_special_cases(&mut pieces);
+        let mut out = Vec::with_capacity(pieces.len());
+        for piece in pieces.drain(..) {
+            let norm = piece.norm.unwrap_or_else(|| self.norm(piece.text.as_str()));
+            out.push(Token { text: piece.text, whitespace: piece.spacy, norm });
+        }
+        out
     }
 
     /// The norm of a lexeme: the `lexeme_norm` table, else `BASE_NORMS`, else `str.lower()`.
-    fn norm(&self, text: &str) -> String {
+    fn norm(&self, text: &str) -> CompactString {
         let h = hash_string(text);
         match &self.tables {
             TokTables::Owned(t) => {
                 if let Some(norm) = t.norms.get(&h) {
-                    return norm.clone();
+                    return CompactString::new(norm);
                 }
                 match t.base_norms.get(text) {
-                    Some(norm) => norm.clone(),
-                    None => pyunicode::lower(text),
+                    Some(norm) => CompactString::new(norm),
+                    None => lower_compact(text),
                 }
             }
             TokTables::Static(t) => {
                 if let Some(norm) = t.norms.get(h) {
-                    return norm.to_string();
+                    return static_str(norm);
                 }
                 match t.base_norms.find_record(text).and_then(|r| std::str::from_utf8(r).ok()) {
-                    Some(norm) => norm.to_string(),
-                    None => pyunicode::lower(text),
+                    Some(norm) => static_str(norm),
+                    None => lower_compact(text),
                 }
             }
         }
@@ -536,9 +563,9 @@ impl Tokenizer {
             TokTables::Owned(t) => {
                 let Some(tokens) = t.rules.get(text) else { return false };
                 out.extend(tokens.iter().map(|(orth, norm)| Piece {
-                    text: orth.clone(),
+                    text: CompactString::new(orth),
                     spacy: false,
-                    norm: norm.clone(),
+                    norm: norm.as_ref().map(|n| CompactString::new(n)),
                 }));
                 true
             }
@@ -548,14 +575,14 @@ impl Tokenizer {
                 let mut p = 1;
                 for _ in 0..ntoks {
                     let olen = rec[p] as usize;
-                    let orth = std::str::from_utf8(&rec[p + 1..p + 1 + olen]).unwrap().to_string();
+                    let orth = static_str(std::str::from_utf8(&rec[p + 1..p + 1 + olen]).unwrap());
                     p += 1 + olen;
                     let nlen = rec[p] as usize;
                     p += 1;
                     let norm = if nlen == 0 {
                         None
                     } else {
-                        let s = std::str::from_utf8(&rec[p..p + nlen - 1]).unwrap().to_string();
+                        let s = static_str(std::str::from_utf8(&rec[p..p + nlen - 1]).unwrap());
                         p += nlen - 1;
                         Some(s)
                     };
@@ -567,15 +594,14 @@ impl Tokenizer {
     }
 
     /// `_tokenize_affixes`: the text split at whitespace, each piece split by `tokenize_span`.
-    fn tokenize_affixes(&self, text: &str, special: bool) -> Vec<Piece> {
-        let mut out: Vec<Piece> = Vec::new();
-        let Some(first) = text.chars().next() else { return out };
+    fn tokenize_affixes(&self, text: &str, special: bool, out: &mut Vec<Piece>) {
+        let Some(first) = text.chars().next() else { return };
         let mut in_ws = pyunicode::char_is_space(first);
         let mut start = 0;
         for (i, c) in text.char_indices() {
             if pyunicode::char_is_space(c) != in_ws {
                 if start < i {
-                    self.tokenize_span(&text[start..i], special, &mut out);
+                    self.tokenize_span(&text[start..i], special, out);
                 }
                 if c == ' ' {
                     if let Some(last) = out.last_mut() {
@@ -589,12 +615,11 @@ impl Tokenizer {
             }
         }
         if start < text.len() {
-            self.tokenize_span(&text[start..], special, &mut out);
+            self.tokenize_span(&text[start..], special, out);
             if let Some(last) = out.last_mut() {
                 last.spacy = text.ends_with(' ') && !in_ws;
             }
         }
-        out
     }
 
     /// `_tokenize` of one piece between whitespace: `_split_affixes` and `_attach_tokens`.
@@ -673,27 +698,31 @@ impl Tokenizer {
     }
 
     /// `_apply_special_cases`: the special cases found again in the token sequence.
-    fn apply_special_cases(&self, pieces: Vec<Piece>) -> Vec<Piece> {
+    fn apply_special_cases(&self, pieces: &mut Vec<Piece>) {
         // PhraseMatcher: every (start, end) whose texts equal a pattern.
         let mut matches: Vec<(usize, usize)> = Vec::new();
         for start in 0..pieces.len() {
             match &self.tables {
                 TokTables::Owned(t) => {
-                    let Some(candidates) = t.patterns.get(&pieces[start].text) else { continue };
+                    let Some(candidates) = t.patterns.get(pieces[start].text.as_str()) else {
+                        continue;
+                    };
                     for pattern in candidates {
                         let end = start + pattern.len();
                         if end <= pieces.len()
                             && pattern
                                 .iter()
                                 .zip(&pieces[start..end])
-                                .all(|(p, piece)| *p == piece.text)
+                                .all(|(p, piece)| p.as_str() == piece.text.as_str())
                         {
                             matches.push((start, end));
                         }
                     }
                 }
                 TokTables::Static(t) => {
-                    let Some(rec) = t.patterns.find_record(&pieces[start].text) else { continue };
+                    let Some(rec) = t.patterns.find_record(pieces[start].text.as_str()) else {
+                        continue;
+                    };
                     let npats = rec[0] as usize;
                     let mut p = 1;
                     for _ in 0..npats {
@@ -717,7 +746,7 @@ impl Tokenizer {
             }
         }
         if matches.is_empty() {
-            return pieces;
+            return;
         }
         // `_filter_special_spans`: longest first, then the first start; a span is kept when its
         // first and last tokens are not in a span already seen.
@@ -736,7 +765,9 @@ impl Tokenizer {
         for (start, end) in filtered {
             by_start.insert(start, end);
         }
-        let mut out = Vec::with_capacity(pieces.len());
+        let mut out = self.special.borrow_mut();
+        out.clear();
+        out.reserve(pieces.len());
         let mut i = 0;
         while i < pieces.len() {
             let Some(&end) = by_start.get(&i) else {
@@ -744,19 +775,17 @@ impl Tokenizer {
                 i += 1;
                 continue;
             };
-            let mut text = String::new();
+            let mut text = CompactString::const_new("");
             for (k, piece) in pieces[i..end].iter().enumerate() {
-                text.push_str(&piece.text);
+                text.push_str(piece.text.as_str());
                 if piece.spacy && k + 1 < end - i {
                     text.push(' ');
                 }
             }
-            if !self.has_rule(&text) {
+            if !self.has_rule(text.as_str()) {
                 out.extend(pieces[i..end].iter().cloned());
             } else {
-                let before = out.len();
-                self.push_rule(&text, &mut out);
-                let _ = before;
+                self.push_rule(text.as_str(), &mut out);
                 let spacy = pieces[end - 1].spacy;
                 if let Some(last) = out.last_mut() {
                     last.spacy = spacy;
@@ -764,7 +793,7 @@ impl Tokenizer {
             }
             i = end;
         }
-        out
+        std::mem::swap(pieces, &mut *out);
     }
 }
 
@@ -1244,9 +1273,9 @@ mod tests {
                 .unwrap()
                 .iter()
                 .map(|t| Token {
-                    text: t[0].as_str().unwrap().to_string(),
+                    text: CompactString::new(t[0].as_str().unwrap()),
                     whitespace: t[1].as_bool().unwrap(),
-                    norm: t[2].as_str().unwrap().to_string(),
+                    norm: CompactString::new(t[2].as_str().unwrap()),
                 })
                 .collect();
             texts += 1;
