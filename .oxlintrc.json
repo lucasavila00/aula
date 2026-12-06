@@ -238,6 +238,7 @@
         "packages/web-tests/playwright.config.ts",
         "packages/aula-web-node/src/**/*.ts",
         "packages/aula-web-pages/src/**/*.ts",
+        "packages/aula-app/vite.ts",
         "packages/aula-app/src/narrator/aula-voice-worker.ts",
         "packages/aula-app/src/build/build-worker.ts"
       ],

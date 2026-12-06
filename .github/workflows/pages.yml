@@ -34,8 +34,11 @@ jobs:
       # The install builds the engine component (the prepare script of packages/aula).
       - run: pnpm install --frozen-lockfile
       # The page of the site, then the command: it copies projects/ with its packages, and writes
-      # the page and the narrator's weight file.
+      # the page and the narrator's weight file. `AULA_COMMIT_SHA` is Pages-only: the web app
+      # footer shows the short hash and links to the commit. npm builds leave it unset.
       - run: pnpm --filter aula-web-pages build
+        env:
+          AULA_COMMIT_SHA: ${{ github.sha }}
       - run: pnpm aula site projects site --title "Aula videos"
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with:
