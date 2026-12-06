@@ -12,6 +12,7 @@ import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
 import { initG2p, loadEngine, loadTex } from "@beff/aula-core/run";
+import { processRunStorage, runStorageCapabilities } from "@beff/aula-narration";
 
 import type {
   ClockCapability,
@@ -89,7 +90,8 @@ async function warm(): Promise<void> {
   await initG2p();
   await loadTex();
   // First narrator use loads the weight file and keeps it for later jobs.
-  await narrator.tryTime(["warm"]);
+  // Same diy runStorage bag as `clock` / `clockWithUnclear` in aula-project.
+  await narrator.tryTime(runStorageCapabilities(processRunStorage), ["warm"]);
 }
 
 await warm();
