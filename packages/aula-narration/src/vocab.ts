@@ -127,5 +127,9 @@ export const KOKORO_VOCAB: ReadonlyMap<string, number> = new Map([
   ["ᵻ", 177],
 ]);
 
-/** The symbols of `KOKORO_VOCAB`, in table order. The engine's phoneme set comes from this list. */
+/** The symbols of `KOKORO_VOCAB`, in table order. */
 export const KOKORO_SYMBOLS: string = Array.from(KOKORO_VOCAB.keys()).join("");
+
+/** The reading symbols: `KOKORO_SYMBOLS` without the pad `$`. The engine includes
+ * `kokoro-phonemes.txt`, and `packages/dev-scripts/vocab.test.ts` checks that file against this. */
+export const KOKORO_PHONEMES: string = KOKORO_SYMBOLS.replaceAll("$", "");
