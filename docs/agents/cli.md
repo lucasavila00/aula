@@ -156,9 +156,9 @@ The public website is made in this way: the Pages workflow runs `aula site proje
 
 ## script and timeline
 
-- `script` prints the review script for people: the video title and total length, each chapter with its length, and each beat in order (the spoken words in quotes, then one `On screen:` line with the notes of that `say`; an `embed` is a beat with its note). With no chapter ids, it prints the whole video (without the title card). Redirect to a file with `> file` (no `--out` flag). It uses the same narrator clock as `timeline`.
+- `script` prints the review script for people: the video title and total length, each chapter with its length, and each beat in order (the spoken words in quotes, then one `On screen:` line with the notes of that `say`; an `embed` is a beat with its note). With no chapter ids, it prints the whole video (without the title card). Redirect to a file with `> file` (no `--out` flag). The engine gives the time of each say and each embed. The CLI only writes the text.
 - `timeline` prints the storyboard header, then for each chapter (all, or the given chapter ids) its file and its metaphor, and each paragraph with its notes, each `say` and each move, with its line, its second and its note. The seconds are on the predicted clock, with the narration waits, as in `preview`. It is the agent view: mechanism, sources and storyboard stay here.
-- Both commands load the same timed chapters. `<chapter>` is a chapter id. It is not `title`. The title card is the first scene of the video. It is not a chapter and it has no chapter id. `preview` writes that full chapter view into `moves.md` so the picture review has the words of each move next to the stills.
+- Both commands load the same timed chapters on the engine clock. `<chapter>` is a chapter id. It is not `title`. The title card is the first scene of the video. It is not a chapter and it has no chapter id. `preview` writes that full chapter view into `moves.md` so the picture review has the words of each move next to the stills.
 
 ## tokens
 

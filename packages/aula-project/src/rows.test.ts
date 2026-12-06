@@ -3,10 +3,17 @@
 import { expect, test } from "vitest";
 
 import { defineChapter, defineProject } from "@beff/aula-core";
-import { chapterNarration, narrationScript, timeline, type ChapterText, type Narration } from "@beff/aula-core/text";
+import {
+  chapterNarration,
+  narrationScript,
+  scriptBeats,
+  timeline,
+  type ChapterText,
+  type Narration,
+} from "@beff/aula-core/text";
 import type { Host } from "@beff/aula-core/run";
 import type { CheckClock } from "./check.ts";
-import { formatDuration, formatScript, loadTimed, movesMarkdown, scriptBeats, timedChapter } from "./rows.ts";
+import { formatDuration, formatScript, loadTimed, movesMarkdown, timedChapter } from "./rows.ts";
 
 const place = (line: number) => ({ file: "chapter.ts", line, col: 1 });
 

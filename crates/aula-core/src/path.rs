@@ -42,7 +42,8 @@ fn cubic_point(c: &[P; 4], t: f64) -> P {
 }
 
 /// The part of the cubic `c` between parameters `t0` and `t1` (de Casteljau).
-pub(crate) fn cubic_partial(c: &[P; 4], t0: f64, t1: f64) -> [P; 4] {
+/// TypeScript and the wasm free function call this one copy.
+pub fn cubic_partial(c: &[P; 4], t0: f64, t1: f64) -> [P; 4] {
     fn split(c: &[P; 4], t: f64) -> ([P; 4], [P; 4]) {
         let ab = c[0].lerp(c[1], t);
         let bc = c[1].lerp(c[2], t);
@@ -122,24 +123,45 @@ impl Subpath {
         if current >= count {
             return;
         }
-        if current == 0 {
-            self.curves = vec![[self.start; 3]; count];
-            return;
-        }
-        let mut factors = vec![0usize; current];
-        for i in 0..count {
-            factors[i * current / count] += 1;
-        }
-        let tuples: Vec<[P; 4]> = self.tuples().collect();
-        let mut curves = Vec::with_capacity(count);
-        for (tuple, n) in tuples.iter().zip(factors) {
-            for k in 0..n {
-                let piece = cubic_partial(tuple, k as f64 / n as f64, (k + 1) as f64 / n as f64);
-                curves.push([piece[1], piece[2], piece[3]]);
-            }
-        }
-        self.curves = curves;
+        let flat: Vec<P> =
+            if current == 0 { vec![self.start] } else { self.tuples().flatten().collect() };
+        let grown = insert_n_curves(&flat, count - current);
+        self.start = grown[0];
+        self.curves = grown.chunks_exact(4).map(|c| [c[1], c[2], c[3]]).collect();
     }
+}
+
+/// Control points with `n` more curves (Manim `insert_n_curves_to_point_list`): each curve
+/// is cut into equal pieces, the earlier curves into more. Four points for each curve.
+/// With no curves and a start point, the result is `n` point curves. With `n == 0`, the
+/// points stay the same.
+pub fn insert_n_curves(points: &[P], n: usize) -> Vec<P> {
+    if n == 0 {
+        return points.to_vec();
+    }
+    let count = points.len() / 4;
+    if count == 0 {
+        let p = points.first().copied().unwrap_or([0.0, 0.0]);
+        return vec![p; 4 * n];
+    }
+    let target = count + n;
+    let mut factors = vec![0usize; count];
+    for i in 0..target {
+        factors[i * count / target] += 1;
+    }
+    let mut out = Vec::with_capacity(4 * target);
+    for (i, &sf) in factors.iter().enumerate() {
+        if sf == 0 {
+            continue;
+        }
+        let base = 4 * i;
+        let tuple = [points[base], points[base + 1], points[base + 2], points[base + 3]];
+        for k in 0..sf {
+            let piece = cubic_partial(&tuple, k as f64 / sf as f64, (k + 1) as f64 / sf as f64);
+            out.extend(piece);
+        }
+    }
+    out
 }
 
 impl Path {
@@ -417,6 +439,18 @@ mod tests {
         let mid = Path::lerp(&a, &b, 0.5);
         assert_eq!(mid.first_point(), Some([0.0, 0.5]));
         assert_eq!(mid.last_point(), Some([2.0, 0.5]));
+    }
+
+    #[test]
+    fn insert_n_curves_splits_evenly() {
+        let line = Path::polyline(&[[0.0, 0.0], [1.0, 0.0]], false);
+        let flat: Vec<P> = line.tuples().into_iter().flatten().collect();
+        let grown = insert_n_curves(&flat, 2);
+        assert_eq!(grown.len(), 12);
+        assert_eq!(grown[0], [0.0, 0.0]);
+        assert_eq!(grown[11], [1.0, 0.0]);
+        assert_eq!(insert_n_curves(&flat, 0), flat);
+        assert_eq!(insert_n_curves(&[[2.0, 3.0]], 2).len(), 8);
     }
 
     #[test]

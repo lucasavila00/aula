@@ -3,6 +3,7 @@
 // engine.ts does not have.
 import { PI, RIGHT, TAU, type Point } from "./engine.ts";
 import { fault } from "./errors.ts";
+import { engine } from "./load.ts";
 
 // --- constants -------------------------------------------------------------------------
 
@@ -233,67 +234,11 @@ export function isClosed(points: readonly Point[]): boolean {
   return [0, 1].every((i) => Math.abs((end[i] ?? 0) - (start[i] ?? 0)) <= 1e-8 + 1e-5 * Math.abs(start[i] ?? 0));
 }
 
-function add(p: Point, q: Point): Point {
-  return [p[0] + q[0], p[1] + q[1]];
-}
-function scale(p: Point, k: number): Point {
-  return [p[0] * k, p[1] * k];
-}
-
 /** The handles of a smooth cubic spline through the anchors: `[firstHandles, secondHandles]`,
  * one of each for each curve (Manim `get_smooth_cubic_bezier_handle_points`). A closed list of
- * anchors gives a closed spline. */
+ * anchors gives a closed spline. The Rust engine owns the spline. */
 export function getSmoothCubicBezierHandlePoints(anchors: readonly Point[]): [Point[], Point[]] {
-  const n = anchors.length - 1;
-  const first = anchors[0];
-  const second = anchors[1];
-  if (first === undefined || n === 0) return [[], []];
-  if (second === undefined || n === 1) {
-    const b = second ?? first;
-    return [[lerpPoint(first, b, 1 / 3)], [lerpPoint(first, b, 2 / 3)]];
-  }
-  const at = (i: number): Point => anchors[i] ?? first;
-  const cp: number[] = [0.5];
-  if (isClosed(anchors)) {
-    cp[0] = 1 / 3;
-    const up: number[] = [1 / 3];
-    for (let i = 1; i < n - 1; i++) {
-      cp[i] = 1 / (4 - (cp[i - 1] ?? 0));
-      up[i] = -(cp[i] ?? 0) * (up[i - 1] ?? 0);
-    }
-    const cpLast = 1 / (3 - (cp[n - 2] ?? 0));
-    const upLast = cpLast * (1 - (up[n - 2] ?? 0));
-    const q: number[] = [];
-    q[n - 1] = upLast;
-    for (let i = n - 2; i >= 0; i--) q[i] = (up[i] ?? 0) - (cp[i] ?? 0) * (q[i + 1] ?? 0);
-    const aux = Array.from({ length: n }, (_, i) => add(scale(at(i), 4), scale(at(i + 1), 2)));
-    const dp: Point[] = [scale(aux[0] ?? first, 1 / 3)];
-    for (let i = 1; i < n - 1; i++) dp[i] = scale(add(aux[i] ?? first, scale(dp[i - 1] ?? first, -1)), cp[i] ?? 0);
-    dp[n - 1] = scale(add(aux[n - 1] ?? first, scale(dp[n - 2] ?? first, -1)), cpLast);
-    const y = [...dp];
-    for (let i = n - 2; i >= 0; i--) y[i] = add(dp[i] ?? first, scale(y[i + 1] ?? first, -(cp[i] ?? 0)));
-    const k = 1 / (1 + (q[0] ?? 0) + (q[n - 1] ?? 0));
-    const ends = add(y[0] ?? first, y[n - 1] ?? first);
-    const h1 = y.map((yi, i) => add(yi, scale(ends, -k * (q[i] ?? 0))));
-    const h2 = h1.map((_, i) => add(scale(at(i + 1), 2), scale(h1[i + 1 === n ? 0 : i + 1] ?? first, -1)));
-    return [h1, h2];
-  }
-  for (let i = 1; i < n - 1; i++) cp[i] = 1 / (4 - (cp[i - 1] ?? 0));
-  const dp: Point[] = [add(scale(at(0), 0.5), at(1))];
-  for (let i = 1; i < n - 1; i++) {
-    const aux = add(scale(at(i), 4), scale(at(i + 1), 2));
-    dp[i] = scale(add(aux, scale(dp[i - 1] ?? first, -1)), cp[i] ?? 0);
-  }
-  dp[n - 1] = scale(
-    add(add(scale(at(n - 1), 8), at(n)), scale(dp[n - 2] ?? first, -2)),
-    1 / (7 - 2 * (cp[n - 2] ?? 0)),
-  );
-  const h1 = [...dp];
-  for (let i = n - 2; i >= 0; i--) h1[i] = add(dp[i] ?? first, scale(h1[i + 1] ?? first, -(cp[i] ?? 0)));
-  const h2 = h1.map((_, i) =>
-    i === n - 1 ? scale(add(at(n), h1[n - 1] ?? first), 0.5) : add(scale(at(i + 1), 2), scale(h1[i + 1] ?? first, -1)),
-  );
-  return [h1, h2];
+  return engine.smoothHandles([...anchors]);
 }
 
 /** The real roots of the polynomial with coefficients `c` (lowest power first), by the

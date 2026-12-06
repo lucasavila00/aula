@@ -343,6 +343,15 @@ interface engine {
   /// for each cubic). The result is the points, 4 for each cubic.
   path-boolean: func(op: boolean-op, shapes: list<list<list<point>>>) -> result<list<point>, diagnostic>;
   enum boolean-op { union, intersection, difference, exclusion }
+  /// Smooth cubic handles through the anchors (Manim `get_smooth_cubic_bezier_handle_points`):
+  /// first handles and second handles, one of each for each curve. A closed list of anchors
+  /// gives a closed spline.
+  smooth-handles: func(anchors: list<point>) -> result<tuple<list<point>, list<point>>, diagnostic>;
+  /// The part of a cubic between `t0` and `t1` (de Casteljau). `curve` is four control points.
+  cubic-partial: func(curve: list<point>, t0: f64, t1: f64) -> result<list<point>, diagnostic>;
+  /// Control points with `n` more curves (Manim `insert_n_curves_to_point_list`). Four points
+  /// for each curve.
+  insert-curves: func(points: list<point>, n: u32) -> result<list<point>, diagnostic>;
   /// A point cloud (Manim `PMobject`): a square of side `side` on each point. The frame draws
   /// each square as Manim's camera draws a point: a block of whole pixels.
   point-squares: func(points: list<point>, side: f64) -> result<mobject, diagnostic>;
@@ -687,6 +696,21 @@ interface engine {
   check: func(text: chapter-text) -> list<diagnostic>;
   /// Each say and move of a chapter with its line and its second.
   timeline: func(narration: narration, text: chapter-text) -> list<string>;
+  /// A spoken line or an embed in the review script (`aula script`).
+  enum script-beat-kind { say, embed }
+  /// One beat of `aula script`: its time on the engine clock, its kind, and its text.
+  record script-beat {
+    /// Seconds from the chapter start, on the frame grid of the picture.
+    seconds: f64,
+    kind: script-beat-kind,
+    /// The spoken words, or the embed note.
+    text: string,
+    /// Show/open notes of the moves of this say (empty for an embed).
+    on-screen: list<string>,
+  }
+  /// The review beats of a chapter: each say and each embed, with the notes of its moves.
+  /// Times use the same engine clock as `timeline`.
+  script-beats: func(narration: narration, text: chapter-text) -> list<script-beat>;
   /// Where a paragraph starts (its cue start, the lead-in included) and where each of its moves
   /// starts: Lottie frames from the chapter start, on the engine's frame grid.
   record paragraph-frames { start: u32, moves: list<u32> }
