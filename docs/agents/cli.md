@@ -22,7 +22,7 @@ Each command reads the project's modules. A result goes to the path that the com
 | [`check <folder> [<chapter> ...] [--json]`](#check) | Every check that draws no frames, and a note for each word whose reading is not clear. CI runs it. |
 | [`preview <folder> <out> [<chapter>[:<line>] ...]`](#preview) | PNG pictures for review: stills, motion stills and contact sheets. |
 | [`export <folder> <file.mp4>`](#export) | The video file to send: narrated in this run, H.264 and AAC at 1280 × 720 and 60 fps. It plays in browsers, chat apps and video players. |
-| [`web [<folder>] [--port N] [--host H]`](./web.md) | The web app: watch the video of the folder (when it has `index.ts`), or the videos of its subfolders and sections in order, in a browser, built and narrated in the browser while they play. `--host` defaults to `127.0.0.1`; use `0.0.0.0` to listen on all interfaces. |
+| [`web [<folder>] [--port N] [--host H]`](./web.md) | The web app for a project or playlist folder (default: cwd). Not a monorepo root that also holds kits. `--host` defaults to `127.0.0.1`; use `0.0.0.0` to listen on all interfaces. |
 | [`bundle <folder> <file.zip>`](#bundle) | The project zip: the project folder, and the packages that it imports. Send it when the receiver must edit the video. |
 | [`script <folder> [<chapter> ...]`](#script-and-timeline) | The review script: each chapter with its length, each spoken beat and what is on screen. |
 | [`timeline <folder> [<chapter> ...]`](#script-and-timeline) | Prints each paragraph with its notes, each `say` and each move, with its line, its second and its note. |
@@ -134,7 +134,7 @@ pnpm aula site videos site-out
 pnpm aula site videos site-out --title "My videos" --base /my-videos/
 ```
 
-The first folder has the projects: its `index.ts`, or the `index.ts` of each subfolder and of each section. The order, the titles and the sections are those of [`aula web`](./web.md#the-order-of-the-videos). `site` writes the website into the second folder. Only that folder as a whole is the output: its files and names can change. Refer to [Web app](./web.md#a-site-of-a-playlist-folder). The first run that needs the narrator downloads the model (about 21 MB).
+The first folder is the project root (a project or a playlist of projects — the same folder `aula web` would take; not a monorepo root that also holds kits). The order, the titles and the sections are those of [`aula web`](./web.md#the-order-of-the-videos). `site` writes the website into the second folder. Only that folder as a whole is the output: its files and names can change. Refer to [Web app](./web.md#a-site-of-a-playlist-folder). The first run that needs the narrator downloads the model (about 21 MB).
 
 Options: `--title <text>` is the title of the page (default: the name of the playlist folder). `--base <path>` is the path that the site has on its host, such as `/my-videos/`: it must start and end with `/`. With no `--base`, every URL of the site is relative to the page, so the site works in any folder of a host. The output folder must be outside the playlist folder. Files of an older run in it (the site's own files) are replaced.
 

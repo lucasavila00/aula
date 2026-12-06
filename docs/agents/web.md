@@ -4,7 +4,7 @@ This page is the technical reference. For how the person watches the video, refe
 
 The web app builds and plays the video of a project in the browser: the projects of a folder (the folder itself if it has `index.ts`, else each subfolder with `index.ts` and each [section](#the-order-of-the-videos)). It has two builds of the same app:
 
-- **`aula web [<folder>]`** serves it for a folder on your computer (the default is the current folder). The server bundles the projects in Node and serves media files, file-change events, and the narrator model file. The page narrates in the browser.
+- **`aula web [<folder>]`** serves it for a folder on your computer. The folder is the project root: cwd by default, or the path you pass. That folder must be a project (`index.ts`) or a playlist of project folders — not a monorepo root that also holds kit packages. The server bundles the projects in Node and serves media files, file-change events, and the narrator model file. The page narrates in the browser.
 - **A site** (`aula site`, [a website of a playlist folder](#a-site-of-a-playlist-folder)) runs fully in the browser, on any static host. It serves the files that `aula site` wrote, without loading `esbuild-wasm` on cold load. MathJax is loaded with a memoized dynamic `import()` (`loadTex`) before chapter script/walk runs, so a cold visit does not download it. The public website (https://lucasavila00.github.io/aula/) is the site of the real videos of this repository.
 
 Both builds open a [project zip](#project-zips), the file that `aula bundle` makes.
@@ -75,7 +75,7 @@ course/
 - **Sections.** A section is a subfolder with no `index.ts` that has one subfolder or more with `index.ts`. Its heading is its folder name without the prefix, with a space for each hyphen and a capital first letter (`02-basics` gives "Basics"). The search goes one level deep only, and it skips `node_modules` and the folders whose name starts with `.`.
 - **Numbers.** The number of a video is its place in the whole list. It continues across the sections, and it is not the prefix. Do not write a number in the title: the page adds it.
 
-`@beff/aula-bundle` (`projectModules`) finds the projects in this order. `aula web`, `aula site`, an opened folder or zip, and a site's page use it. A folder rename shows without a restart, as other edits do.
+`@beff/aula-bundle` (`projectModules`) finds the projects in this order inside the folder you opened. There is no config file and no separate project list: the folder argument (or cwd) is the root. Point `aula web` and `aula site` at that project or playlist folder; do not point them at a parent that also contains kits (`packages/<kit>/index.ts` would look like a project). A folder rename shows without a restart, as other edits do.
 
 The page accepts some TypeScript that Node does not run. `aula check` and CI are the authority on what a chapter can contain.
 

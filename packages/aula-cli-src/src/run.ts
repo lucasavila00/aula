@@ -36,16 +36,16 @@ aula preview <folder> <out> [<chapter>[:<line>] ...]
 aula export <folder> <file.mp4>      the video to send: narrated in this run, H.264 and
                                           AAC at 1280x720 and 60 fps; needs ffmpeg
 aula web [<folder>] [--port N] [--host H]
-                                          the web app for the folder if it has index.ts, else
-                                          for each subfolder with index.ts, in the order of
-                                          the folder names (default: the current folder);
-                                          the page narrates in the browser; --host defaults
-                                          to 127.0.0.1 (use 0.0.0.0 to listen on all interfaces)
+                                          the web app for a project folder (index.ts) or a
+                                          playlist folder of such projects (default: cwd);
+                                          not a monorepo root that also holds kits; the page
+                                          narrates in the browser; --host defaults to 127.0.0.1
+                                          (use 0.0.0.0 to listen on all interfaces)
 aula bundle <folder> <file.zip>       the project zip: the project folder, and the
                                           packages it imports, to share or host
 aula site <folder> <out> [--title <text>] [--base <path>]
-                                          a website of the projects of a playlist folder (the
-                                          same projects, order and sections as aula web):
+                                          a website of a project or playlist folder (same as
+                                          aula web; not a monorepo root that also holds kits):
                                           the folder's files with the packages they import,
                                           and the web app, as plain files in <out> for any
                                           static host; --title is the site's title (default:
