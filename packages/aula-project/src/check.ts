@@ -149,10 +149,7 @@ export function checkProject(project: ProjectDefinition, host: Host, only: reado
       // The check runs the rows again: its diagnostics take the place of the read's.
       const run = checkChapter(project, index, { host });
       const text = all[index - 1];
-      own.set(index, [
-        ...run.diagnostics,
-        ...(index === 0 || text === undefined ? [] : (textRules.get(index) ?? [])),
-      ]);
+      own.set(index, [...run.diagnostics, ...(index === 0 || text === undefined ? [] : (textRules.get(index) ?? []))]);
     }
   }
   const byChapter = [...unloaded, ...[...own].toSorted(([a], [b]) => a - b)];
