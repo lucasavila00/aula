@@ -2,7 +2,7 @@
 // `aula export`: @beff/aula-narration narrates it with the CLI's narrator, and this
 // module prints each cue. It gives the audio and the narration of each chapter; the caller puts
 // the waits of the drawing into the audio and writes it. It is the narration of `aula web`: each
-// cue is spoken alone, and `joinChapter` places it. The caller holds the host's heavy lock.
+// cue is spoken alone, and `joinChapter` places it.
 
 import type { Capabilities } from "@beff/diy";
 import { type NarratedChapter, narrateScript } from "@beff/aula-narration";

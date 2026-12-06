@@ -43,7 +43,7 @@ The roles are a default. The coordinator can also take the writer and animator r
 | `aula export <project> <file.mp4>` | The video as one MP4 file (H.264 and AAC, 1280 × 720, 60 fps) that plays everywhere. It runs `check` first and stops on an error or an open move, then narrates the video. It needs `ffmpeg` on the `PATH`. Use it to send the video. |
 | `aula bundle <project> <file.zip>` | The project zip: the source files that the video uses, its kit and its assets. The page of `aula web` or of the Pages site plays it when the person drops it. Use it to send a video that the receiver can edit, or to host it. |
 
-Run the commands as `pnpm aula <command>` (or with the package runner of the repository), in the folder of `package.json`. Do not write wait loops around them: they wait for their locks.
+Run the commands as `pnpm aula <command>` (or with the package runner of the repository), in the folder of `package.json`. Do not write wait loops around them.
 
 ## Step 0: start
 

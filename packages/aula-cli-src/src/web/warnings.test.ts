@@ -12,15 +12,8 @@ import { describe, expect, test } from "vitest";
 
 import { defineChapter, defineProject, m, paragraph, say, show } from "@beff/aula";
 
-import type {
-  ClockCapability,
-  FsCapability,
-  LocksCapability,
-  LogCapability,
-  NarratorCapability,
-} from "../capabilities.ts";
+import type { FsCapability, LogCapability, NarratorCapability } from "../capabilities.ts";
 import { check } from "../commands.ts";
-import { createLocks } from "../locks.ts";
 
 const theme = {
   background: "#000000",
@@ -78,22 +71,15 @@ describe("aula check timing warnings", () => {
     const work = await fs.mkdtemp(path.join(os.tmpdir(), "aula-timing-check-"));
     const checkOut: string[] = [];
     try {
-      const base = Capabilities.create<ClockCapability | FsCapability | LogCapability>({
-        clock: { now: () => 0, timeout: () => new AbortController().signal },
+      const capabilities = Capabilities.create<FsCapability | LogCapability | NarratorCapability>({
         fs: { ...fs, existsSync, statSync, readFileSync },
         log: {
           out: (line) => void checkOut.push(line),
           write: (text) => void checkOut.push(text),
           err: (line) => void checkOut.push(line),
         },
+        narrator: fakeClock(),
       });
-      const capabilities = Capabilities.extend(
-        base,
-        Capabilities.create<LocksCapability | NarratorCapability>({
-          locks: createLocks(base, path.join(work, "heavy.lock")),
-          narrator: fakeClock(),
-        }),
-      );
       expect(await check(capabilities, work, project, [])).toBe(true);
     } finally {
       await fs.rm(work, { recursive: true, force: true });

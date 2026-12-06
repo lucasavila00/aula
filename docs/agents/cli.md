@@ -28,7 +28,15 @@ Each command reads the project's modules. A result goes to the path that the com
 | [`timeline <folder> [<chapter> ...]`](#script-and-timeline) | Prints each paragraph with its notes, each `say` and each move, with its line, its second and its note. |
 | [`tokens`](#tokens) | Kokoro v1.0's token ids of texts. For the training data of the aula-voice narrator. |
 
-`check`, `preview` and `timeline` do not narrate. `export` narrates in its run. After the order pass, `check` times the moves on the clock of the narrator (`time`, with no audio), as `preview` and `timeline` do. The narrator is aula-voice on WebAssembly. aula keeps no narration on disk. `aula web` narrates in the browser (aula-voice in a worker of the page), and the browser keeps no narration either. Refer to [Narration](./narration.md#word-timings).
+`check`, `script`, `preview` and `timeline` do not narrate.
+`export` narrates in its run.
+After the order pass, `check` times the moves on the clock of the narrator (`time`, with no audio).
+`script`, `preview` and `timeline` use the same clock.
+The narrator is aula-voice on WebAssembly.
+aula keeps no narration on disk.
+`aula web` narrates in the browser (aula-voice in a worker of the page).
+The browser keeps no narration either.
+Refer to [Narration](./narration.md#word-timings).
 
 ## check
 
@@ -166,12 +174,8 @@ echo '{"id": "a", "text": "It costs $5."}' | pnpm aula tokens
 ## Files
 
 - Work files (the Lottie files, and for `export` the narration audio and the chapter videos) go to a new folder in the system's temporary folder. The command deletes it when it ends.
-- The first command that narrates or times the video (`check`, `preview`, `timeline`, `export`, `aula web`) downloads the narrator's model (about 21 MB) and makes the weight file. It checks the SHA-256 of each file of the release and of the weight file. The npm package has no model file. `aula web` narrates in the browser and serves the weight file to its page. The license and the attribution of the model are in its [model card](https://github.com/lucasavila00/aula-voice/releases/download/v0.2.4/MODEL_CARD.md). When the narrator cannot load, the command stops with the error. It has no other clock.
+- The first command that narrates or times the video downloads the narrator's model (about 21 MB) and makes the weight file. Those commands are `check`, `script`, `timeline`, `preview`, `export` and `aula web`. The command checks the SHA-256 of each file of the release and of the weight file. The npm package has no model file. `aula web` narrates in the browser and serves the weight file to its page. The license and the attribution of the model are in its [model card](https://github.com/lucasavila00/aula-voice/releases/download/v0.2.4/MODEL_CARD.md). When the narrator cannot load, the command stops with the error. It has no other clock.
 - Results go to the paths that the commands take: `preview` writes to `<out>`, `export` writes `<file.mp4>`, and `bundle` writes `<file.zip>`.
-
-## Locks
-
-Narration, timing (`check`'s clock pass, `preview`, `timeline`) and frame draws (`preview` and `export`) wait for the host-wide heavy lock (`~/.cache/aula/heavy.lock`), so one heavy job runs on the machine at a time. A command that waits prints the lock that it waits for. Do not write wait loops around these commands: the locks do the waiting. The operating system releases a lock when its process stops for any reason.
 
 ## Diagnostics
 

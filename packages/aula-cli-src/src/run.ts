@@ -10,7 +10,6 @@ import type {
   EnvCapability,
   FsCapability,
   NarratorCapability,
-  LocksCapability,
   LogCapability,
   RenderCapability,
   SpawnCapability,
@@ -148,7 +147,6 @@ export async function run(
     | EnvCapability
     | FsCapability
     | NarratorCapability
-    | LocksCapability
     | LogCapability
     | RenderCapability
     | SpawnCapability

@@ -16,7 +16,6 @@ import type {
   ClockCapability,
   EnvCapability,
   FsCapability,
-  LocksCapability,
   LogCapability,
   NarratorCapability,
   RenderCapability,
@@ -24,7 +23,6 @@ import type {
   WatchCapability,
   WeightsCapability,
 } from "./capabilities.ts";
-import { createLocks } from "./locks.ts";
 import { createRender } from "./render.ts";
 import { aulaVoiceWeights, createAulaVoice } from "./aula-voice.ts";
 import { createTokens } from "./tokens.ts";
@@ -51,7 +49,6 @@ const { diagnosticsOf, printDiagnostics } = await import("./problems.ts");
 const { host, loadProject } = await import("./project.ts");
 const { USAGE, folderArgs, isHelp, optionsOf, parse, run, siteOptions, webOptions } = await import("./run.ts");
 
-const locks = createLocks(base, path.join(os.homedir(), ".cache/aula/heavy.lock"));
 const render = createRender(base, process.execPath);
 // The narrator: aula-voice on WebAssembly. Its weight file is in ~/.cache/aula/models, and it
 // loads on its first text.
@@ -59,8 +56,7 @@ const models = path.join(os.homedir(), ".cache/aula/models");
 const narrator = createAulaVoice(base, fetch, models);
 const capabilities = Capabilities.extend(
   base,
-  Capabilities.create<LocksCapability | NarratorCapability | RenderCapability>({
-    locks,
+  Capabilities.create<NarratorCapability | RenderCapability>({
     narrator,
     render,
   }),

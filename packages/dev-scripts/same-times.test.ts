@@ -5,8 +5,7 @@
 //   times and the length must be equal, `time` must be `speak` without the samples, and the word
 //   times are kept as a snapshot. The times come from the model's own durations (`alignWords`).
 // The weight file downloads on first use, and the workflow caches it. Outside CI it skips when it
-// is missing. It runs the model: `pnpm test` runs it with the narration tests, under the heavy
-// lock.
+// is missing. It runs the model. `pnpm test` runs it with the narration tests.
 
 import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";

@@ -28,7 +28,6 @@ import { loadTex } from "../aula-core/src/run.ts";
 import { type Diagnostic, type Narration, renderDiagnostic } from "../aula-core/src/text.ts";
 import { frames as bundleFrames } from "../aula-app/src/build/frames.ts";
 import { loadProjects, workspaceHost } from "../aula-project/src/workspace.ts";
-import { createLocks } from "../aula-cli-src/src/locks.ts";
 import { createAulaVoice } from "../aula-cli-src/src/aula-voice.ts";
 import { joinChapter } from "../aula-narration/src/index.ts";
 
@@ -41,7 +40,6 @@ const effects = {
   log,
   spawn,
 };
-const locks = createLocks(effects, path.join(os.homedir(), ".cache/aula/heavy.lock"));
 const narrator = createAulaVoice(effects, fetch, path.join(os.homedir(), ".cache/aula/models"));
 /** The seconds of playback that the browser measures. */
 const WINDOW = 15;
@@ -120,15 +118,10 @@ async function nodeBuild(folder: string): Promise<{ seconds: number[]; fps: numb
   if (script._tag === "Left") throw failure(script.left);
   log.out(`== Narration of ${folder} (not timed)`);
   const narrations: Narration[] = [];
-  const release = await locks.heavy();
-  try {
-    for (const chapter of script.right.script) {
-      const speeches = [];
-      for (const cue of chapter) speeches.push(await narrator.speak(cue.words));
-      narrations.push(joinChapter(chapter, speeches).narration);
-    }
-  } finally {
-    await release();
+  for (const chapter of script.right.script) {
+    const speeches = [];
+    for (const cue of chapter) speeches.push(await narrator.speak(cue.words));
+    narrations.push(joinChapter(chapter, speeches).narration);
   }
   const seconds: number[] = [];
   let lotties: string[] = [];
