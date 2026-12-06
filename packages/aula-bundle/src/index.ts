@@ -417,9 +417,9 @@ export async function projectModules(tree: Tree, root: string): Promise<Either<D
   return errors.length > 0 ? { _tag: "Left", left: errors } : { _tag: "Right", right: found };
 }
 
-/** When the opened folder has no project: run from a project or playlist folder, or pass it. */
+/** When the opened folder has no project: pass a project or playlist folder. */
 export const NO_PROJECT_MESSAGE =
-  "no project here: run from a project or playlist folder, or pass it (for example: aula web examples)";
+  "no project here: pass a project or playlist folder (for example: aula web . or aula web examples)";
 
 /** Bundles the given `projects` of `tree` (rooted at `root`) into one canonical `WorkspaceBundle`
  * using the host-provided `bundler`. Throws when `projects` is empty. */

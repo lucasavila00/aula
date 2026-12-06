@@ -2,17 +2,16 @@
 
 The `aula` command is in `@beff/aula-cli`. Run it as `pnpm aula <command>`. `pnpm aula help` prints the usage.
 
-A project is a folder with `index.ts`. Most commands take the path of the project folder. `check`, `web` and `site` also take a playlist folder. For `check` and `web`, the default folder is the current working directory. Refer to [Getting started](./getting-started.md#make-the-project).
+A project is a folder with `index.ts`. The root of a command is the folder argument: no config file and no search. `.` means the current folder. A project folder is a list of one; a playlist folder is the list of its subprojects (and section folders). Drafts are skipped unless `--include-drafts`. `check`, `web` and `site` run on that list; `preview`, `export`, `bundle`, `script` and `timeline` need exactly one project after filtering; `tokens` takes no folder. Refer to [Getting started](./getting-started.md#make-the-project).
 
 The name of a project is the name of its folder without the order prefix (digits and a hyphen, such as `01-`): `projects/01-from-request-to-video` is `from-request-to-video`. The prefix sets the order of the videos in the web app ([The order of the videos](./web.md#the-order-of-the-videos)). The commands print and use the name without the prefix.
 
 ## Arguments
 
-- `<folder>` is the path of a project folder, such as `first-video`, `examples/two-columns` or `projects/01-from-request-to-video`. It has `index.ts`. For `check`, `web` and `site`, `<folder>` may also be a playlist folder.
-- `<chapter>` is a chapter name, such as `01-double-the-side` (its number and the slug of its heading).
-- `check` and `preview` accept a chapter name or `title`. `title` is the title card. `script` and `timeline` accept only a chapter name. Do not use `title` with `script` or `timeline`. The title card has no timeline.
+- `<folder>` is the root: the path you pass, such as `.`, `first-video`, `examples/two-columns` or `projects/01-from-request-to-video`. A project folder has `index.ts`. For `check`, `web` and `site`, `<folder>` may also be a playlist folder.
+- `<chapter>` is a chapter id, such as `01-double-the-side` (its number and the slug of its heading). It is not `title`. The title card is the first scene of the video. It shows the project title from `defineProject({ title })`. It is not a chapter and it has no chapter id. A `check` or `preview` of the whole project includes the title card.
 
-A wrong chapter name gives a message that lists the names that you can use. Messages name files by their paths from the working directory.
+A wrong chapter id gives a message that lists the chapter ids that you can use. Messages name files by their paths from the working directory.
 
 Each command reads the project's modules. A result goes to the path that the command takes. A command exits with code 1 when it finds an error or cannot run. Warnings are printed, but they do not change the exit code. An error stops `preview`; a warning is advice.
 
@@ -20,13 +19,13 @@ Each command reads the project's modules. A result goes to the path that the com
 
 | Command | Description |
 | --- | --- |
-| [`check [<folder>] [<chapter> | title ...] [--json] [--include-drafts]`](#check) | Every check that draws no frames, and a note for each word whose reading is not clear. It skips `draft: true` unless you pass `--include-drafts`. CI runs it. |
-| [`preview <folder> <out> [[<chapter> | title][:<line>] ...]`](#preview) | PNG pictures for review: stills, motion stills and contact sheets. |
-| [`export <folder> <file.mp4>`](#export) | The video file to send: narrated in this run, H.264 and AAC at 1280 × 720 and 60 fps. It plays in browsers, chat apps and video players. |
-| [`web [<folder>] [--port N] [--host H] [--include-drafts]`](./web.md) | The web app for a project or playlist folder (default: the current working directory). Do not point it at a monorepo root that also holds kits. It skips drafts unless you pass `--include-drafts`. `--host` defaults to `127.0.0.1`. Use `0.0.0.0` to listen on all interfaces. |
-| [`bundle <folder> <file.zip>`](#bundle) | The project zip: the project folder, and the packages that it imports. Send it when the receiver must edit the video. |
-| [`script <folder> [<chapter> ...]`](#script-and-timeline) | The review script: each chapter with its length, each spoken beat and what is on screen. |
-| [`timeline <folder> [<chapter> ...]`](#script-and-timeline) | Prints each paragraph with its notes, each `say` and each move, with its line, its second and its note. |
+| [`check <folder> [<chapter> …] [--json] [--include-drafts]`](#check) | Every check that draws no frames, and a note for each word whose reading is not clear. It skips `draft: true` unless you pass `--include-drafts`. CI runs it. |
+| [`preview <folder> <out> [<chapter>[:<line>] …] [--include-drafts]`](#preview) | PNG pictures for review: stills, motion stills and contact sheets. Needs exactly one project after filtering. |
+| [`export <folder> <file.mp4> [--include-drafts]`](#export) | The video file to send: narrated in this run, H.264 and AAC at 1280 × 720 and 60 fps. It plays in browsers, chat apps and video players. Needs exactly one project after filtering. |
+| [`web <folder> [--port N] [--host H] [--include-drafts]`](./web.md) | The web app for a project or playlist folder. Pass `.` for the current folder. Do not point it at a monorepo root that also holds kits. It skips drafts unless you pass `--include-drafts`. `--host` defaults to `127.0.0.1`. Use `0.0.0.0` to listen on all interfaces. |
+| [`bundle <folder> <file.zip> [--include-drafts]`](#bundle) | The project zip: the project folder, and the packages that it imports. Send it when the receiver must edit the video. Needs exactly one project after filtering. |
+| [`script <folder> [<chapter> …] [--include-drafts]`](#script-and-timeline) | The review script: each chapter with its length, each spoken beat and what is on screen. |
+| [`timeline <folder> [<chapter> …] [--include-drafts]`](#script-and-timeline) | Prints each paragraph with its notes, each `say` and each move, with its line, its second and its note. |
 | [`tokens`](#tokens) | Kokoro v1.0's token ids of texts. For the training data of the aula-voice narrator. |
 
 `check`, `script`, `preview` and `timeline` do not narrate.
@@ -43,9 +42,9 @@ Refer to [Narration](./narration.md#word-timings).
 
 `check` runs the text rules on each chapter that loads. When there is no error, it runs the moves of each chapter in order, with no clock (the order pass): each animation jumps to its end, and the engine checks look at the picture after each play. Then the paragraph checks of the kit run one time, with what was on screen. When there is still no error, it times the moves on the narrator's clock (`time`, no audio) with no frames (`lint: true`), and prints the timing warnings: each move that the narration waits for 1 second or more, and each move that runs 3 times its Manim length or more. Those are the same warnings as `aula preview`. It writes no files.
 
-The folder is the project root. The default is the current working directory. You can pass a path. `aula check` finds projects the same way as [`aula web`](./web.md) and `aula site`. A project folder gives one project. A playlist folder gives the projects in its subfolders. The command skips drafts unless you pass `--include-drafts`. For each draft that it skips, it prints one line. It prints the result for each project that it checks. If any project fails, the exit code is 1. If every project is a draft, the exit code is 0. You can pass chapter names only when the folder gives one project. If the folder has no project, the message is the same as for `aula web`.
+The folder is the root. Pass `.` for the current folder. `aula check` finds projects the same way as [`aula web`](./web.md) and `aula site`. A project folder gives one project. A playlist folder gives the projects in its subfolders. The command skips drafts unless you pass `--include-drafts`. For each draft that it skips, it prints one line. It prints the result for each project that it checks. If any project fails, the exit code is 1. If every project is a draft, the exit code is 0. You can pass chapter ids only when the folder gives one project. If the folder has no project, the message is the same as for `aula web`.
 
-- With chapters, it runs the code of only those chapters. The text rules always run on the whole project. It prints only the findings of those chapters, and only their errors change the result. When the other chapters have findings, one line gives their count: `other chapters: N errors, M warnings`.
+- With chapter ids, it runs the code of only those chapters. The text rules always run on the whole project. It prints only the findings of those chapters, and only their errors change the result. When the other chapters have findings, one line gives their count: `other chapters: N errors, M warnings`.
 - **Sources**: a paragraph check can ask if a path, from the working directory, is a file. The paragraph of `@beff/aula-method` reports each path in its `sources` that is not a file. Run `check` from the folder that the paths start from. Refer to [Kits](./kits.md#check-the-sources).
 - A chapter that does not load is an error finding, with its load error. `check` still checks the other chapters.
 - **Narration waits and slow moves**: when the order pass has no error, `check` times the moves and prints them. Refer to [Chapters](./chapters.md#how-long-a-move-takes).
@@ -138,16 +137,16 @@ To edit a zip that you get, unzip it and open the folder with `aula web <folder>
 
 ## site
 
-`site` makes a website of the projects of a playlist folder, to host them. The page lists the videos in order, narrates and plays the one that you choose, and needs no server code: any static host serves it.
+`site` makes a website of the projects of a folder, to host them. The page lists the videos in order, narrates and plays the one that you choose, and needs no server code: any static host serves it.
 
 ```bash
 pnpm aula site videos site-out
 pnpm aula site videos site-out --title "My videos" --base /my-videos/
 ```
 
-The first folder is the project root (a project or a playlist of projects — the same folder `aula web` would take; not a monorepo root that also holds kits). The order, the titles and the sections are those of [`aula web`](./web.md#the-order-of-the-videos). `site` writes the website into the second folder. Only that folder as a whole is the output: its files and names can change. Refer to [Web app](./web.md#a-site-of-a-playlist-folder). The first run that needs the narrator downloads the model (about 21 MB).
+The first folder is the root (a project or a playlist of projects — the same folder `aula web` would take; not a monorepo root that also holds kits). The order, the titles and the sections are those of [`aula web`](./web.md#the-order-of-the-videos). `site` writes the website into the second folder. Only that folder as a whole is the output: its files and names can change. Refer to [Web app](./web.md#a-site-of-a-playlist-folder). The first run that needs the narrator downloads the model (about 21 MB).
 
-Options: `--title <text>` is the title of the page (default: the name of the playlist folder). `--base <path>` is the path that the site has on its host, such as `/my-videos/`. It must start and end with `/`. With no `--base`, every URL of the site is relative to the page, so the site works in any folder of a host. `--include-drafts` keeps projects with `draft: true` in the list. `aula check` and `aula web` use the same flag. The output folder must be outside the playlist folder. Files of an older run in it (the site's own files) are replaced.
+Options: `--title <text>` is the title of the page (default: the name of the folder). `--base <path>` is the path that the site has on its host, such as `/my-videos/`. It must start and end with `/`. With no `--base`, every URL of the site is relative to the page, so the site works in any folder of a host. `--include-drafts` keeps projects with `draft: true` in the list. `aula check` and `aula web` use the same flag. The output folder must be outside the root folder. Files of an older run in it (the site's own files) are replaced.
 
 `site` prints the output folder, the number of projects and files, and the size.
 
@@ -155,9 +154,9 @@ The public website is made in this way: the Pages workflow runs `aula site proje
 
 ## script and timeline
 
-- `script` prints the review script for people: the video title and total length, each chapter with its length, and each beat in order (the spoken words in quotes, then one `On screen:` line with the notes of that `say`; an `embed` is a beat with its note). With no chapters, it prints the whole video. Redirect to a file with `> file` (no `--out` flag). It uses the same narrator clock as `timeline`.
-- `timeline` prints the storyboard header, then for each chapter (all, or the given chapters) its file and its metaphor, and each paragraph with its notes, each `say` and each move, with its line, its second and its note. The seconds are on the predicted clock, with the narration waits, as in `preview`. It is the agent view: mechanism, sources and storyboard stay here.
-- Both commands load the same timed chapters. They accept only a chapter name. Do not use `title`. The title card has no timeline. `preview` writes that full chapter view into `moves.md` so the picture review has the words of each move next to the stills.
+- `script` prints the review script for people: the video title and total length, each chapter with its length, and each beat in order (the spoken words in quotes, then one `On screen:` line with the notes of that `say`; an `embed` is a beat with its note). With no chapter ids, it prints the whole video (without the title card). Redirect to a file with `> file` (no `--out` flag). It uses the same narrator clock as `timeline`.
+- `timeline` prints the storyboard header, then for each chapter (all, or the given chapter ids) its file and its metaphor, and each paragraph with its notes, each `say` and each move, with its line, its second and its note. The seconds are on the predicted clock, with the narration waits, as in `preview`. It is the agent view: mechanism, sources and storyboard stay here.
+- Both commands load the same timed chapters. `<chapter>` is a chapter id. It is not `title`. The title card is the first scene of the video. It is not a chapter and it has no chapter id. `preview` writes that full chapter view into `moves.md` so the picture review has the words of each move next to the stills.
 
 ## tokens
 

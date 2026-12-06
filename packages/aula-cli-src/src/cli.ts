@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-// `aula`: storyboard-first narrated aula videos. Most commands take the path of a project folder
-// (the folder with `index.ts`). `check`, `web` and `site` also take a playlist folder. This entry
-// point builds the capabilities once and runs one command.
+// `aula`: storyboard-first narrated aula videos. Every command except `tokens` takes a folder
+// argument (the root). A project folder has `index.ts`. `check`, `web` and `site` also take a
+// playlist folder. Pass `.` for the current folder. This entry point builds the capabilities once
+// and runs one command.
 
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync, statSync, watch } from "node:fs";
@@ -114,8 +115,10 @@ async function main(argv: readonly string[]): Promise<number> {
       ? 0
       : 1;
   }
-  // The project, loaded one time: its chapters run in this process, on the one engine instance.
-  const { folder, rest: after } = folderArgs(cwd, command, args);
+  // Singleton commands: one project after the shared root resolver and draft filter.
+  const { folder: root, rest: after } = folderArgs(cwd, command, args);
+  const { resolveOneProject } = await import("./workspace-load.ts");
+  const { folder } = await resolveOneProject(capabilities, root, args.flags.has("--include-drafts"), command);
   const only = command === "preview" ? after.slice(1) : command === "timeline" || command === "script" ? after : [];
   const project = await loadProject(capabilities, cwd, folder, only);
   return (await run(capabilities, cwd, command, project, after, args.flags)) ? 0 : 1;

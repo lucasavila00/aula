@@ -1,4 +1,4 @@
-// `aula site`: a static website of the projects of a playlist folder. Node bundles the workspace
+// `aula site`: a static website of the projects of a project or playlist folder. Node bundles the workspace
 // once at build time into the single canonical `WorkspaceBundle` (`bundle.json`), beside the built
 // web app (packages/aula-web-pages, in web/site/), static media files (`media/`), and the narrator
 // weight file (`AULA_VOICE_WEIGHTS.path`, content-hashed). The page needs no server code and never
@@ -107,7 +107,7 @@ const inside = (outer: string, inner: string): boolean => {
   return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative));
 };
 
-/** `aula site`: writes the static site of the playlist folder into `out`, with a single prebuilt
+/** `aula site`: writes the static site of the folder into `out`, with a single prebuilt
  * `bundle.json` and any static media files in `media/`. */
 export async function site(
   capabilities: Capabilities<FsCapability | LogCapability | WeightsCapability>,
@@ -115,12 +115,12 @@ export async function site(
 ): Promise<boolean> {
   const { folder, out, title, base, includeDrafts = false } = options;
   if (!capabilities.fs.existsSync(folder) || !(await capabilities.fs.stat(folder)).isDirectory()) {
-    throw wrongArgument(`${folder} is not a folder`, "give the playlist folder: the folder of the projects");
+    throw wrongArgument(`${folder} is not a folder`, "give a project or playlist folder");
   }
   if (inside(folder, out) || inside(out, folder)) {
     throw wrongArgument(
-      "the output folder and the playlist folder hold each other",
-      "give an output folder that is outside the playlist folder",
+      "the output folder and the root folder hold each other",
+      "give an output folder that is outside the root folder",
     );
   }
   const { projects, bundle: workspaceBundle } = await resolveRootProjects(capabilities, folder, includeDrafts);

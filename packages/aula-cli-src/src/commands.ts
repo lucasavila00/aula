@@ -244,11 +244,11 @@ export async function check(
   return checked.errors === 0;
 }
 
-/** `aula check [<folder>]`: finds the projects in `folder` the same way as `aula web` /
+/** `aula check <folder>`: finds the projects in `folder` the same way as `aula web` /
  * `aula site`, skips drafts unless `includeDrafts`, loads each project with `loadProject`,
  * prints each result, and is false when any fail. Chapters need a list of one project. */
 export async function checkRoot(
-  capabilities: Capabilities<FsCapability | LogCapability | LocksCapability | NarratorCapability>,
+  capabilities: Capabilities<FsCapability | LogCapability | NarratorCapability>,
   cwd: string,
   folder: string,
   only: readonly string[],

@@ -1,4 +1,4 @@
-// `aula web [folder]`: the web app (packages/aula-web-node, which Vite builds into web/app/) for
+// `aula web <folder>`: the web app (packages/aula-web-node, which Vite builds into web/app/) for
 // the projects of a folder (each subfolder with `index.ts`, and the folder itself if it has one),
 // served on a listen host (default 127.0.0.1). Node bundles the workspace into the single canonical `WorkspaceBundle`
 // (`GET /bundle.json`) and watches its input folders; the browser runs the prebuilt bundle on the
