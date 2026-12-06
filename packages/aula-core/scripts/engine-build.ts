@@ -97,7 +97,16 @@ async function build(component: Component): Promise<void> {
   for (const [name, bytes] of Object.entries(files)) {
     const path = join(component.out, name);
     mkdirSync(dirname(path), { recursive: true });
-    writeFileSync(path, bytes);
+    // jco writes a top-level `"use components";` for browser telemetry. It has no
+    // effect at run time. Bundlers warn that they may drop it, so remove it here.
+    if (name.endsWith(".js")) {
+      const text = Buffer.from(bytes)
+        .toString("utf8")
+        .replace(/^"use components";\r?\n/, "");
+      writeFileSync(path, text);
+    } else {
+      writeFileSync(path, bytes);
+    }
   }
   if (component.crate === "aula-wasm") {
     for (const name of ["gb_gold.bin", "gb_silver.bin", "spacy_en.bin", "tagger.bin", "symbols.bin"]) {
