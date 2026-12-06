@@ -1,5 +1,17 @@
 # @beff/aula-method
 
+## 0.10.0
+
+### Minor Changes
+
+- 5b770e8: Each finding of `aula check --json` has a stable `code`. Kit findings (`Finding`, `s.warn`) give their own `code`. Assert on `code` in tests, never on `message`.
+
+### Patch Changes
+
+- Updated dependencies [3797891]
+- Updated dependencies [5b770e8]
+  - @beff/aula@0.10.0
+
 ## 0.9.0
 
 ### Minor Changes
