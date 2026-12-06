@@ -81,22 +81,15 @@ fn smooth_open_handles(a: &[P], n: usize) -> (Vec<P>, Vec<P>) {
         let aux = a[i].mul(4.0).add(a[i + 1].mul(2.0));
         dp[i] = aux.sub(dp[i - 1]).mul(cp[i]);
     }
-    dp[n - 1] = a[n - 1]
-        .mul(8.0)
-        .add(a[n])
-        .sub(dp[n - 2].mul(2.0))
-        .mul(1.0 / (7.0 - 2.0 * cp[n - 2]));
+    dp[n - 1] =
+        a[n - 1].mul(8.0).add(a[n]).sub(dp[n - 2].mul(2.0)).mul(1.0 / (7.0 - 2.0 * cp[n - 2]));
     let mut h1 = dp.clone();
     for i in (0..n - 1).rev() {
         h1[i] = dp[i].sub(h1[i + 1].mul(cp[i]));
     }
     let h2: Vec<P> = (0..n)
         .map(|i| {
-            if i < n - 1 {
-                a[i + 1].mul(2.0).sub(h1[i + 1])
-            } else {
-                a[n].add(h1[n - 1]).mul(0.5)
-            }
+            if i < n - 1 { a[i + 1].mul(2.0).sub(h1[i + 1]) } else { a[n].add(h1[n - 1]).mul(0.5) }
         })
         .collect();
     (h1, h2)
@@ -105,7 +98,7 @@ fn smooth_open_handles(a: &[P], n: usize) -> (Vec<P>, Vec<P>) {
 /// The handles of a smooth cubic spline through `anchors`: `[first, second]`, one of each
 /// for each curve (Manim `get_smooth_cubic_bezier_handle_points`). A closed list of anchors
 /// gives a closed spline.
-pub(crate) fn smooth_handles(anchors: &[P]) -> (Vec<P>, Vec<P>) {
+pub fn smooth_handles(anchors: &[P]) -> (Vec<P>, Vec<P>) {
     let n = anchors.len().saturating_sub(1);
     match (anchors.first(), n) {
         (None, _) | (_, 0) => (vec![], vec![]),
