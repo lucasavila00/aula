@@ -415,6 +415,10 @@ export async function projectModules(tree: Tree, root: string): Promise<Either<D
   return errors.length > 0 ? { _tag: "Left", left: errors } : { _tag: "Right", right: found };
 }
 
+/** When the opened folder has no project: run from a project or playlist folder, or pass it. */
+export const NO_PROJECT_MESSAGE =
+  "no project here: run from a project or playlist folder, or pass it (for example: aula web examples)";
+
 /** Bundles every project of `tree` (rooted at `root`) into one canonical `WorkspaceBundle` using
  * the host-provided `bundler`. Used by `aula site`, `aula web`, and (for `.zip` files) the browser.
  * Throws when the tree has no project (`index.ts`). */
@@ -427,7 +431,7 @@ export async function bundleWorkspace(
   if (listed._tag === "Left") return listed;
   const projects = listed.right;
   if (projects.length === 0) {
-    throw new Error("no project here: open a folder that has index.ts, or whose subfolders have index.ts");
+    throw new Error(NO_PROJECT_MESSAGE);
   }
   const list = [
     ...projects.map((project, i) => `import p${String(i)} from ${JSON.stringify(`./${project.module}`)};`),

@@ -6,6 +6,7 @@ import {
   bundle,
   bundleWorkspace,
   linkBundle,
+  NO_PROJECT_MESSAGE,
   projectModules,
   PROVIDED_IMPORTS,
   resolvePackage,
@@ -236,6 +237,10 @@ describe("projectModules", () => {
 });
 
 describe("bundleWorkspace & linkBundle", () => {
+  test("an empty folder tells the user to run from a project folder or pass it", async () => {
+    await expect(bundleWorkspace(esbuild, tree({}), "repo")).rejects.toThrow(NO_PROJECT_MESSAGE);
+  });
+
   test("produces a canonical WorkspaceBundle with placeholder externals and links to concrete URLs without touching user strings", async () => {
     const t = tree(
       {

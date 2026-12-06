@@ -171,7 +171,9 @@ test("a folder with no project, a missing folder and an output inside the playli
   await write(root, { "notes.md": "# Notes\n" });
   const out = await temp();
   const options = { title: "T", base: null };
-  await expect(site(capabilities([]), { ...options, folder: root, out })).rejects.toThrowError(/no project in/);
+  await expect(site(capabilities([]), { ...options, folder: root, out })).rejects.toThrowError(
+    /no project in .*aula site examples site-out/,
+  );
   await expect(site(capabilities([]), { ...options, folder: path.join(root, "none"), out })).rejects.toThrowError(
     /is not a folder/,
   );
