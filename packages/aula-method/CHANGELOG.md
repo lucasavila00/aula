@@ -1,5 +1,13 @@
 # @beff/aula-method
 
+## 0.13.5
+
+### Patch Changes
+
+- f4d318f: Pass diy `runStorage` into the check worker warm `tryTime` call so playlist `aula check` typechecks and runs after the cue G2P reuse change.
+- Updated dependencies [f4d318f]
+  - @beff/aula@0.13.5
+
 ## 0.13.4
 
 ### Patch Changes
