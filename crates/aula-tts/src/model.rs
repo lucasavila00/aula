@@ -11,16 +11,20 @@ use crate::musl;
 use crate::tables::STUDENT_WINDOW;
 use crate::weights::{CHANNELS, Weights, tensor_list};
 
-// The head (aula-voice v0.2.0, head "convnext-src").
+// The head (aula-voice v0.2.0, head "convnext-src"; the window of 600 from v0.2.6).
 pub const HOP: usize = 300;
-const FFT: usize = 1200;
+/// The window of the head's STFT and inverse STFT (`head_fft` of config.json, aula issue #746).
+const FFT: usize = 600;
 const BINS: usize = FFT / 2 + 1;
+/// The hops in a window: each output sample is the sum of this many frames.
+const PARTS: usize = FFT / HOP;
+const _: () = assert!(FFT.is_multiple_of(HOP) && PARTS >= 2);
 const BINS3: usize = 3 * BINS;
 const HEAD: usize = 256;
 const INNER: usize = 768;
 const HEAD_KERNEL: usize = 7;
 const HEAD_BLOCK: usize = 9;
-/// The K block of the DFT MatMul (two activations): MLAS's stride rule for n = 1200, k = 1202.
+/// The K block of the DFT MatMul (two activations): MLAS's stride rule for n = 600, k = 602.
 const DFT_BLOCK: usize = 128;
 const SAMPLE_RATE: f64 = 24_000.0;
 const PITCH_REF: f32 = 200.0;
@@ -33,8 +37,9 @@ const MAX_HARMONICS: usize = 256;
 const NOISE_FRAMES: usize = 256;
 /// Harmonics kept at the lowest F0: ceil(limit × sample_rate / f0_min).
 const TOP_HARMONICS: usize = 100;
-/// First bin above the band limit plus the window's main lobe (model.source_band).
-const BAND_FROM: usize = 252;
+/// First bin above the band limit plus the window's main lobe (model.source_band): the first k with
+/// k > HARMONIC_LIMIT × FFT + 2.
+const BAND_FROM: usize = 127;
 
 /// The model's `speed` input: always 1: the durations as the model predicts them. The engine gives no
 /// other speed, because another speed adds a vowel at the end of a short input (aula issue #527).
@@ -217,9 +222,9 @@ pub struct Model {
     conv2: Vec<f32>,
     embed: Vec<f32>,
     plan: Plan,
-    /// The inverse DFT as a matrix [1202, 1200] (only in the parity build).
+    /// The inverse DFT as a matrix [602, 600] (only in the parity build).
     basis: Option<Vec<f32>>,
-    /// The forward DFT as a matrix [1200, 1202] (only in the parity build).
+    /// The forward DFT as a matrix [600, 602] (only in the parity build).
     forward: Option<Vec<f32>>,
     /// Start phase of harmonic k (index 0 unused), from hash32(SEED + k).
     seeded_phases: Vec<f32>,
@@ -237,14 +242,14 @@ fn hash32(mut value: u32) -> u32 {
     value ^ (value >> 16)
 }
 
-/// The inverse DFT as the graph builds it: rows k < 601 are W[k] cos(angle), rows 601 + k
-/// are -W[k] sin(angle), angle = ((k n) mod 1200) * float32(2 pi / 1200); W = 1/1200 for bins 0 and
-/// 600, 2/1200 for the others.
+/// The inverse DFT as the graph builds it: rows k < 301 are W[k] cos(angle), rows 301 + k
+/// are -W[k] sin(angle), angle = ((k n) mod 600) * float32(2 pi / 600); W = 1/600 for bins 0 and
+/// 300, 2/600 for the others.
 fn student_basis() -> Vec<f32> {
-    let step = f32::from_bits(0x3bab_92a6);
+    let step = f32::from_bits(0x3c2b_92a6);
     let mut basis = vec![0.0f32; 2 * BINS * FFT];
     for k in 0..BINS {
-        let w = f32::from_bits(if k == 0 || k == BINS - 1 { 0x3a5a_740e } else { 0x3ada_740e });
+        let w = f32::from_bits(if k == 0 || k == BINS - 1 { 0x3ada_740e } else { 0x3b5a_740e });
         for n in 0..FFT {
             let angle = ((k * n) % FFT) as f32 * step;
             basis[k * FFT + n] = w * libm::cosf(angle);
@@ -254,10 +259,10 @@ fn student_basis() -> Vec<f32> {
     pack(&basis, 2 * BINS, FFT)
 }
 
-/// The forward DFT as the graph builds it: columns k < 601 are cos(angle), columns 601 + k are
-/// -sin(angle); angle = ((k n) mod 1200) * float32(2 pi / 1200). Unpacked [FFT, 2 × BINS].
+/// The forward DFT as the graph builds it: columns k < 301 are cos(angle), columns 301 + k are
+/// -sin(angle); angle = ((k n) mod 600) * float32(2 pi / 600). Unpacked [FFT, 2 × BINS].
 fn forward_basis() -> Vec<f32> {
-    let step = f32::from_bits(0x3bab_92a6);
+    let step = f32::from_bits(0x3c2b_92a6);
     let mut basis = vec![0.0f32; FFT * 2 * BINS];
     for n in 0..FFT {
         for k in 0..BINS {
@@ -693,11 +698,11 @@ impl Model {
         }
     }
 
-    /// The inverse STFT of a complex spectrum [frames, re (601) | im (601)].
+    /// The inverse STFT of a complex spectrum [frames, re (301) | im (301)].
     fn istft(&self, frames: usize, s: &mut Scratch) -> Vec<f32> {
         let out = &s.complex[..frames * 2 * BINS];
         let window: [f32; FFT] = core::array::from_fn(|i| f32::from_bits(STUDENT_WINDOW[i]));
-        // The frames [frames, 1200], times the window.
+        // The frames [frames, 600], times the window.
         let wave_frames = take(&mut s.segment, frames * FFT);
         match &self.basis {
             Some(basis) => {
@@ -740,10 +745,10 @@ impl Model {
                 *v *= w;
             }
         }
-        // Overlap-add as the graph: four quarters of each frame, padded and added as
-        // ((q0 + q1) + q2) + q3; the envelope the same from the squared window.
+        // Overlap-add as the graph: the PARTS hops of each frame, padded and added in order,
+        // (q0 + q1) + …; the envelope the same from the squared window.
         let squares: [f32; FFT] = core::array::from_fn(|i| window[i] * window[i]);
-        let chunks = frames + 3;
+        let chunks = frames + PARTS - 1;
         let wave = take(&mut s.wave, chunks * HOP);
         let envelope = take(&mut s.envelope, chunks * HOP);
         for j in 0..chunks {
@@ -755,9 +760,13 @@ impl Model {
                         (0.0, 0.0)
                     }
                 };
-                let (p0, p1, p2, p3) = (part(0), part(1), part(2), part(3));
-                wave[j * HOP + i] = ((p0.0 + p1.0) + p2.0) + p3.0;
-                envelope[j * HOP + i] = ((p0.1 + p1.1) + p2.1) + p3.1;
+                let mut sum = part(0);
+                for q in 1..PARTS {
+                    let p = part(q);
+                    sum = (sum.0 + p.0, sum.1 + p.1);
+                }
+                wave[j * HOP + i] = sum.0;
+                envelope[j * HOP + i] = sum.1;
             }
         }
         let pad = (FFT - HOP) / 2;

@@ -136,4 +136,4 @@ After a deploy, a page from the browser's cache reloads itself one time, and get
 
 The server of `aula web` does file and bundling work: the app, the prebuilt workspace bundle, static media, file-change notifications, and the model file. It does no narration.
 
-On the first request for the model file, the server downloads the model of aula-voice's release v0.2.5 (about 21 MB), checks the SHA-256 of each file, makes the weight file and checks its SHA-256, as the first narration of the CLI does. The npm package of the CLI has no copy of it. The content-hashed name of the weight file keeps the browser's HTTP cache from mixing an old file with a new app (#623).
+On the first request for the model file, the server downloads the model of aula-voice's release v0.2.6 (about 21 MB), checks the SHA-256 of each file, makes the weight file and checks its SHA-256, as the first narration of the CLI does. The npm package of the CLI has no copy of it. The content-hashed name of the weight file keeps the browser's HTTP cache from mixing an old file with a new app (#623).

@@ -25,8 +25,8 @@ const FEEDFORWARD: usize = 640;
 const PREDICTOR: usize = 128;
 const HEAD: usize = 256;
 const HEAD_INNER: usize = 768;
-/// Three values for each of 601 bins: log magnitude, phase, aperiodic log magnitude.
-const BINS3: usize = 1803;
+/// Three values for each of 301 bins (a window of 600): log magnitude, phase, aperiodic log magnitude.
+const BINS3: usize = 903;
 const MAX_HEAD_BLOCKS: usize = 64;
 const MAX_VOCAB: usize = 1 << 16;
 const MAX_VOICES: usize = 1 << 12;

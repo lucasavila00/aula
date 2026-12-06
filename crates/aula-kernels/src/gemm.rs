@@ -390,7 +390,7 @@ mod tests {
 
     #[test]
     fn stride_rule() {
-        assert_eq!(strides(1200, 1202), (128, 128));
+        assert_eq!(strides(600, 602), (128, 128));
         assert_eq!(strides(5, 48).1, 1024);
         assert_eq!(strides(100, 48).1, 64);
         assert_eq!(strides(5000, 7).0, 2048);

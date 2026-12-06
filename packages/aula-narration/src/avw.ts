@@ -22,7 +22,10 @@
 const FIXED: Readonly<Record<string, number>> = {
   sample_rate: 24_000,
   hop: 300,
+  // The labels and the mel features: not the head's window.
   n_fft: 1200,
+  // The window of the head's STFT and inverse STFT: `FFT` of crates/aula-tts/src/model.rs (#746).
+  head_fft: 600,
   channels: 192,
   heads: 4,
   feedforward: 640,

@@ -58,7 +58,7 @@ pub fn linear<A: Allocator>(
     add: bool,
     scratch: &mut GemmScratch<A>,
 ) {
-    // The longest K in this model is 1803, so 16 blocks of 256 cover every linear layer.
+    // The longest K in this model is 903, so 16 blocks of 256 cover every linear layer.
     let mut sizes = [0usize; 16];
     let count = fill_blocks(k, PACKED_K, &mut sizes);
     gemm(x, rows, k, w, n, &sizes[..count], Some(b), add, y, SumOrder::Block, scratch);

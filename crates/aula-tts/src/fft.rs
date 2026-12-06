@@ -184,7 +184,7 @@ mod tests {
     /// The FFT against a plain DFT in float64, and irfft(rfft(x)) = x.
     #[test]
     fn transforms() {
-        for n in [256usize, 512, 1200] {
+        for n in [256usize, 512, 600] {
             let plan = Plan::new(n);
             let x: Vec<f32> = (0..n).map(|i| ((i * 7919) % 97) as f32 / 97.0 - 0.5).collect();
             let mut spectrum = vec![0.0; n + 2];
