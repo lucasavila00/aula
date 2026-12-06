@@ -1,7 +1,6 @@
 //! The text rules: script, check, timeline, the narration of a chapter and its estimate.
 
 use std::cell::RefCell;
-use std::collections::HashMap;
 
 use aula_project::narration;
 use aula_project::storyboard;
@@ -280,34 +279,16 @@ pub(crate) fn load_g2p_data(
     Ok(())
 }
 
-thread_local! {
-    /// Phonemes and eSpeak fallbacks of each G2P input for the life of the process. The clock
-    /// fills it; `unclear_words` (the notes of `aula check`) reads the same entries, so the notes
-    /// do not run the tagger again on those strings.
-    static G2P_CACHE: RefCell<HashMap<String, (String, Vec<String>)>> = RefCell::new(HashMap::new());
-}
-
-/// One G2P pass: the phonemes of `text` and the words that went to eSpeak NG. Same result for
-/// the same `text` for the life of the process.
-fn g2p_cached(text: &str) -> Result<(String, Vec<String>), Diagnostic> {
-    if let Some(hit) = G2P_CACHE.with(|c| c.borrow().get(text).cloned()) {
-        return Ok(hit);
-    }
-    let got = with_g2p(|g2p| g2p.phonemize_with_unknowns(text, &mut Espeak))?.map_err(|e| {
+/// The phonemes of English text as misaki reads it. The `phonemize` export puts aula's
+/// pronunciation lexicon (`lexicon.rs`) before it.
+pub(crate) fn phonemize(text: &str) -> Result<String, Diagnostic> {
+    with_g2p(|g2p| g2p.phonemize(text, &mut Espeak))?.map_err(|e| {
         crate::convert::err_code(
             format!("misaki cannot read {text:?}: {}", e.0),
             None,
             "misaki-read-error",
         )
-    })?;
-    G2P_CACHE.with(|c| c.borrow_mut().insert(text.to_string(), got.clone()));
-    Ok(got)
-}
-
-/// The phonemes of English text as misaki reads it. The `phonemize` export puts aula's
-/// pronunciation lexicon (`lexicon.rs`) before it.
-pub(crate) fn phonemize(text: &str) -> Result<String, Diagnostic> {
-    Ok(g2p_cached(text)?.0)
+    })
 }
 
 /// The words of one narration text whose reading is not clear (issue #495), in the order of
@@ -322,9 +303,6 @@ pub(crate) fn phonemize(text: &str) -> Result<String, Diagnostic> {
 ///   reading is the phonemes of the word alone. misaki reads `spoken` here as the narrator
 ///   does, so these are the words that eSpeak NG reads in the narration. A symbol that eSpeak
 ///   NG reads (`=`, `≤`) is not a word.
-///
-/// After the narrator clock has phonemized a cue (and each word alone), this reads those results
-/// from the process cache and does not run the tagger again on the same strings.
 pub(crate) fn unclear_words(given: &[String]) -> Result<Vec<UnclearWord>, Diagnostic> {
     let spoken = given.join(" ");
     let spoken = spoken.as_str();
@@ -332,7 +310,14 @@ pub(crate) fn unclear_words(given: &[String]) -> Result<Vec<UnclearWord>, Diagno
     // The lexicon reads a square bracket as a round one.
     let said: Vec<String> = words.iter().map(|w| w.replace('[', "(").replace(']', ")")).collect();
     let open = |i: usize| !aula_engine::has_inline_form(words[i]);
-    let parts = g2p_cached(&crate::lexicon::apply(spoken))?.1;
+    let parts = with_g2p(|g2p| g2p.unknown_words(&crate::lexicon::apply(spoken), &mut Espeak))?
+        .map_err(|e| {
+            crate::convert::err_code(
+                format!("misaki cannot read {spoken:?}: {}", e.0),
+                None,
+                "misaki-read-error",
+            )
+        })?;
     // Each part is a piece of one word, and the parts are in the order of the text: `at` is the
     // word and the byte in it after the last part.
     let mut unknown = vec![false; words.len()];

@@ -10,6 +10,7 @@ import type { ChapterText, Location, Narration, ScriptCue } from "@beff/aula-cor
 import { type Timing, timeChapter } from "@beff/aula-narration";
 import { chapterIndex, openCount } from "./chapters.ts";
 import { error, isError, Problems, type Diagnostic } from "./diagnostics.ts";
+import { scriptUnclear, type ScriptUnclear } from "./notes.ts";
 
 /** The clock of the narrator: the times of the words of a cue, with no audio. */
 export interface Clock {
@@ -69,6 +70,26 @@ export async function clock(
     narrations.set(index, timeChapter(cues, timings));
   }
   return narrations;
+}
+
+/** The result of the check clock: the narrations and the unclear words of each cue (one list per
+ * chapter, one list per cue). `aula check` passes `unclear` to `wordNotes` so the notes do not
+ * call `unclearWords` again. */
+export interface Clocked {
+  narrations: ReadonlyMap<number, Narration>;
+  unclear: ScriptUnclear;
+}
+
+/** Like `clock`, and also the unclear words of each cue of `chapters` (for chapters `only`). The
+ * unclear lists are the same `scriptUnclear` would build: one pass, then the notes reuse them. */
+export async function clockWithUnclear(
+  narrator: Clock,
+  chapters: readonly ScriptCue[][],
+  only: readonly number[] | null = null,
+  names: readonly string[] = [],
+): Promise<Clocked> {
+  const narrations = await clock(narrator, chapters, only, names);
+  return { narrations, unclear: scriptUnclear(chapters, only) };
 }
 
 /** The narration of chapter `index`. */

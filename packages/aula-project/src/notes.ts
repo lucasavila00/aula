@@ -2,7 +2,7 @@
 // finding: it does not change the result of the check. The author gives each word its reading
 // with `pronounce` or in the project lexicon, and then the word has no note.
 
-import { unclearWords, type ScriptCue, type UnclearKind } from "@beff/aula-core/text";
+import { unclearWords, type ScriptCue, type UnclearKind, type UnclearWord } from "@beff/aula-core/text";
 
 /** One word of the narration whose reading is not clear. */
 export interface WordNote {
@@ -19,20 +19,39 @@ export interface WordNote {
   place: string | null;
 }
 
+/** The unclear words of each cue of a narration script: one list per chapter, one list per cue.
+ * `aula check` builds this once with the clock and passes it to `wordNotes`. */
+export type ScriptUnclear = readonly (readonly (readonly UnclearWord[])[])[];
+
+/** The unclear words of every cue in `script` for chapters `only` (all when null). One pass over
+ * the script: the caller passes the result to `wordNotes` so the notes do not call `unclearWords`
+ * again. */
+export function scriptUnclear(script: readonly ScriptCue[][], only: readonly number[] | null): UnclearWord[][][] {
+  return script.map((cues, index) => {
+    if (only !== null && !only.includes(index)) return cues.map(() => []);
+    return cues.map((cue) => unclearWords(cue.words));
+  });
+}
+
 /** The notes of the narration script `script` (`narrationScript`: the cues of each chapter, the
  * title card first), for chapters `only` (all when null): one note for each word, at its first
  * use, in the order of the script. A word with a capital first letter (the start of a sentence)
  * and the same word in lower case are one word, and the note has the form in lower case: that
  * key of the project lexicon matches the two. The script has what the narrator speaks, so the
- * notes are the same in each place that reads the project. When `aula check` has already timed
- * the same script, `unclearWords` reuses those phoneme results and does not tag the same strings
- * again. */
-export function wordNotes(script: readonly ScriptCue[][], only: readonly number[] | null): WordNote[] {
+ * notes are the same in each place that reads the project. Pass `unclear` from `scriptUnclear`
+ * (or from the clock) when the caller already has those lists, so this does not call
+ * `unclearWords` again. */
+export function wordNotes(
+  script: readonly ScriptCue[][],
+  only: readonly number[] | null,
+  unclear: ScriptUnclear | null = null,
+): WordNote[] {
+  const lists = unclear ?? scriptUnclear(script, only);
   const notes = new Map<string, WordNote>();
   script.forEach((cues, index) => {
     if (only !== null && !only.includes(index)) return;
-    for (const cue of cues) {
-      for (const { word, kind, reading } of unclearWords(cue.words)) {
+    cues.forEach((cue, cueIndex) => {
+      for (const { word, kind, reading } of lists[index]?.[cueIndex] ?? []) {
         const lower = word.slice(0, 1).toLowerCase() + word.slice(1);
         const key = `${kind} ${lower}`;
         const note = notes.get(key);
@@ -42,7 +61,7 @@ export function wordNotes(script: readonly ScriptCue[][], only: readonly number[
           if (word === lower) note.word = word;
         }
       }
-    }
+    });
   });
   return [...notes.values()];
 }

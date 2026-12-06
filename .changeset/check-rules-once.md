@@ -1,6 +1,5 @@
 ---
 "@beff/aula-cli": patch
-"@beff/aula": patch
 ---
 
-`aula check` calls the text rules once per chapter, and it does not phonemize a cue before the narrator clock. The notes reuse the phonemes that the clock already built.
+`aula check` calls the text rules once per chapter. It does not phonemize a cue before the narrator clock. It builds the unclear-word lists once with the clock and passes them to the notes.
