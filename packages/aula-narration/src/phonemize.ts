@@ -13,11 +13,14 @@ function lexiconKey(lexicon: Lexicon): string {
   return JSON.stringify(Object.entries(lexicon));
 }
 
+/** One code-point pass: keep symbols in `vocab`, then trim. The engine `phonemize` already
+ * drops symbols outside Kokoro's reading table; this still applies a caller-given `vocab`. */
 function keepVocab(phonemes: string, vocab: ReadonlySet<string>): string {
-  return Array.from(phonemes)
-    .filter((phoneme) => vocab.has(phoneme))
-    .join("")
-    .trim();
+  let out = "";
+  for (const phoneme of phonemes) {
+    if (vocab.has(phoneme)) out += phoneme;
+  }
+  return out.trim();
 }
 
 /** The phonemizer of Kokoro's British voices, keeping only `vocab`. The same text and lexicon

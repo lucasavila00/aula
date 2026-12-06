@@ -310,6 +310,45 @@ pub(crate) fn phonemize(text: &str) -> Result<String, Diagnostic> {
     Ok(phonemize_with_unknowns(text)?.0)
 }
 
+/// Keeps only Kokoro reading symbols (`aula_engine::PHONEMES`) and trims.
+/// The pad `$` is not a reading symbol. The narrator used to do the same filter in JS
+/// (`Array.from` / `filter` / `join`); the `phonemize` export does it before the string
+/// crosses the wasm boundary. `misaki` stays unfiltered for fixture parity.
+/// When every character is already in the table and there is no edge whitespace, returns
+/// `phonemes` with no extra copy.
+pub(crate) fn keep_kokoro_vocab(mut phonemes: String) -> String {
+    if phonemes.chars().any(|c| !aula_engine::PHONEMES.contains(c)) {
+        let mut out = String::with_capacity(phonemes.len());
+        for c in phonemes.chars() {
+            if aula_engine::PHONEMES.contains(c) {
+                out.push(c);
+            }
+        }
+        phonemes = out;
+    }
+    let trimmed = phonemes.trim();
+    if trimmed.len() == phonemes.len() {
+        phonemes
+    } else if trimmed.is_empty() {
+        String::new()
+    } else {
+        trimmed.to_string()
+    }
+}
+
+#[cfg(test)]
+mod keep_kokoro_vocab_tests {
+    use super::keep_kokoro_vocab;
+
+    #[test]
+    fn drops_symbols_outside_the_reading_table_and_trims() {
+        assert_eq!(keep_kokoro_vocab("  hˈɛləʊ#  ".into()), "hˈɛləʊ");
+        assert_eq!(keep_kokoro_vocab("$".into()), "");
+        assert_eq!(keep_kokoro_vocab(String::new()), "");
+        assert_eq!(keep_kokoro_vocab("hˈɛləʊ".into()), "hˈɛləʊ");
+    }
+}
+
 /// Phonemes of many independent texts. Each string equals [`phonemize`] of that text alone.
 pub(crate) fn phonemize_many(texts: &[String]) -> Result<Vec<String>, Diagnostic> {
     let refs: Vec<&str> = texts.iter().map(String::as_str).collect();

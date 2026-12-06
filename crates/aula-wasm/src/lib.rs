@@ -1041,7 +1041,9 @@ impl Guest for Component {
         lexicon: Vec<bindings::exports::aula::engine::engine::LexiconEntry>,
     ) -> Result<String, Diagnostic> {
         let project = crate::lexicon::project(lexicon).0;
-        text::phonemize(&crate::lexicon::apply(&project.apply(&text)))
+        Ok(text::keep_kokoro_vocab(text::phonemize(
+            &crate::lexicon::apply(&project.apply(&text)),
+        )?))
     }
     fn phonemize_many(
         texts: Vec<String>,
@@ -1059,7 +1061,10 @@ impl Guest for Component {
         let project = crate::lexicon::project(lexicon).0;
         let (phonemes, unknowns) =
             text::phonemize_with_unknowns(&crate::lexicon::apply(&project.apply(&text)))?;
-        Ok(bindings::exports::aula::engine::engine::G2pResult { phonemes, unknowns })
+        Ok(bindings::exports::aula::engine::engine::G2pResult {
+            phonemes: text::keep_kokoro_vocab(phonemes),
+            unknowns,
+        })
     }
     fn load_g2p_data(
         gold: Vec<u8>,
