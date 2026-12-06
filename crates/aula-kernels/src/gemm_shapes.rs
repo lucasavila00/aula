@@ -191,6 +191,9 @@ fn block_group_one<const COUNT: usize, const K: usize, const N: usize, const STR
         }
     }
     let xb = &xa[..K * R];
+    // One K block: store each strip sum at once. The bytes match a write through `acc`
+    // then a read, because this path has no later block to chain.
+    let _ = acc;
     for s in 0..STRIPS {
         let strip = &w[s * K * L..(s + 1) * K * L];
         let wb = &strip[..K * L];
@@ -204,22 +207,12 @@ fn block_group_one<const COUNT: usize, const K: usize, const N: usize, const STR
                 slot[1] = slot[1].add(a.mul(hi));
             }
         }
-        for (r, row) in sum.iter().enumerate() {
-            let base = (s * R + r) * 2;
-            for (h, lane) in row.iter().enumerate() {
-                // First and only block: C = S0.
-                acc[base + h] = *lane;
-            }
-        }
-    }
-    for s in 0..STRIPS {
         let j0 = s * L;
         let width = L.min(N - j0);
-        for r in 0..COUNT {
-            let base = (s * R + r) * 2;
+        for (r, row) in sum.iter().enumerate() {
             store_lane(
-                &acc[base],
-                &acc[base + 1],
+                &row[0],
+                &row[1],
                 bias,
                 add,
                 j0,
@@ -316,6 +309,7 @@ fn block_group_one_var_n<const COUNT: usize, const K: usize>(
         }
     }
     let xb = &xa[..K * R];
+    let _ = acc;
     for s in 0..strips {
         let strip = &w[s * K * L..(s + 1) * K * L];
         let wb = &strip[..K * L];
@@ -329,21 +323,12 @@ fn block_group_one_var_n<const COUNT: usize, const K: usize>(
                 slot[1] = slot[1].add(a.mul(hi));
             }
         }
-        for (r, row) in sum.iter().enumerate() {
-            let base = (s * R + r) * 2;
-            for (h, lane) in row.iter().enumerate() {
-                acc[base + h] = *lane;
-            }
-        }
-    }
-    for s in 0..strips {
         let j0 = s * L;
         let width = L.min(n - j0);
-        for r in 0..COUNT {
-            let base = (s * R + r) * 2;
+        for (r, row) in sum.iter().enumerate() {
             store_lane(
-                &acc[base],
-                &acc[base + 1],
+                &row[0],
+                &row[1],
                 bias,
                 add,
                 j0,
@@ -496,6 +481,101 @@ mod tests {
                 compare_shape(rows, k, 48, &[k], false);
             }
             compare_shape(rows, 300, 48, &[256, 44], false);
+        }
+    }
+
+    /// Speed of specialized vs generic on the hot duration shapes.
+    /// `cargo test -p aula-kernels specialized_speed --release -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn specialized_speed() {
+        use std::hint::black_box;
+        use std::time::Instant;
+        let shapes: &[(usize, usize, usize, &[usize])] = &[
+            (128, 192, 576, &[192]),
+            (128, 192, 192, &[192]),
+            (128, 192, 640, &[192]),
+            (128, 640, 192, &[256, 256, 128]),
+            (64, 48, 128, &[48]),
+            (64, 128, 48, &[128]),
+        ];
+        for &(rows, k, n, sizes) in shapes {
+            let x = fill_x(rows, k);
+            let w = fill_w(k, n);
+            let bias: Vec<f32> = (0..n).map(|j| (j as f32) * 0.01).collect();
+            let mut y = vec![0.0f32; rows * n];
+            let mut s = scratch(n, sizes.iter().copied().max().unwrap_or(1));
+            let warm = 50;
+            let reps = 800;
+            // Alternate pairs so both paths share the same thermal and cache noise.
+            for _ in 0..warm {
+                gemm(
+                    black_box(&x),
+                    rows,
+                    k,
+                    black_box(&w),
+                    n,
+                    sizes,
+                    Some(&bias),
+                    false,
+                    &mut y,
+                    SumOrder::Block,
+                    &mut s,
+                );
+                gemm_block_generic(
+                    black_box(&x),
+                    rows,
+                    k,
+                    black_box(&w),
+                    n,
+                    sizes,
+                    Some(&bias),
+                    false,
+                    &mut y,
+                    &mut s,
+                );
+            }
+            let mut spec = std::time::Duration::ZERO;
+            let mut generic = std::time::Duration::ZERO;
+            for _ in 0..reps {
+                let t0 = Instant::now();
+                gemm(
+                    black_box(&x),
+                    rows,
+                    k,
+                    black_box(&w),
+                    n,
+                    sizes,
+                    Some(&bias),
+                    false,
+                    &mut y,
+                    SumOrder::Block,
+                    &mut s,
+                );
+                spec += t0.elapsed();
+                black_box(&y);
+                let t1 = Instant::now();
+                gemm_block_generic(
+                    black_box(&x),
+                    rows,
+                    k,
+                    black_box(&w),
+                    n,
+                    sizes,
+                    Some(&bias),
+                    false,
+                    &mut y,
+                    &mut s,
+                );
+                generic += t1.elapsed();
+                black_box(&y);
+            }
+            let ratio = generic.as_secs_f64() / spec.as_secs_f64().max(1e-12);
+            println!(
+                "{rows}x{k}x{n}: specialized {:?}, generic {:?}, speedup {ratio:.3}x",
+                spec / reps,
+                generic / reps
+            );
         }
     }
 
