@@ -336,7 +336,27 @@ aula calls the card after the header of each chapter, and on the title card, onl
 
 ## Tests
 
-Kit tests use [Vitest](https://vitest.dev). A component needs no chapter, so most tests need no other setup:
+Kit tests use [Vitest](https://vitest.dev). An import of `@beff/aula` does no async work: load the engine once in a Vitest setup file before any test constructs a Mobject (`m.Rectangle`, a kit component, …):
+
+```ts
+// vitest.setup.ts
+import { loadEngine } from "@beff/aula";
+
+await loadEngine();
+```
+
+```ts
+// vitest.config.ts
+import { defineConfig } from "vitest/config";
+
+export default defineConfig({
+  test: {
+    setupFiles: ["./vitest.setup.ts"],
+  },
+});
+```
+
+A component needs no chapter:
 
 ```ts
 import { expect, test } from "vitest";
@@ -366,7 +386,7 @@ test("a sheet follows its recap panel", () => {
 });
 ```
 
-To test a paragraph check, run `aula check --json` on a small fixture project in the kit. That is the same command that CI runs: it prints `errors`, `warnings` and `findings` (the diagnostics, with `file:line` and a stable `code`). Drawing a chapter does not run the paragraph checks, on purpose: a render must not depend on a check. Assert on `code`, never on `message`: the text of a message can change in any release. A kit gives each of its own findings a `code`.
+To test a paragraph check, run `aula check --json` on a small fixture project in the kit. That is the same command that CI runs: it prints `errors`, `warnings` and `findings` (the diagnostics, with `file:line` and a stable `code`). Drawing a chapter does not run the paragraph checks, on purpose: a render must not depend on a check. Assert on `code`, never on `message`: the text of a message can change in any release. A kit gives each of its own findings a `code`. Do not call `loadEngine` for those tests: the CLI loads the engine.
 
 ```ts
 import { execFileSync } from "node:child_process";

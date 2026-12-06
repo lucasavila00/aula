@@ -4,6 +4,7 @@
 // - the export list of `@beff/aula` and of `@beff/aula-method` equals a fixed allowlist
 // - the packed @beff/aula (package.json, JS and .d.ts) has no `@beff/aula-core`
 // - `tsc` passes on a chapter that uses the authoring API
+// - `await loadEngine()` then `m.Rectangle(...)` works from the packed package (kit Vitest)
 // - `npx aula check --json` on that chapter gives findings, also with an older @beff/aula version
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -19,6 +20,7 @@ const AULA_EXPORTS = [
   "defineChapter",
   "defineProject",
   "embed",
+  "loadEngine",
   "m",
   "paragraph",
   "pronounce",
@@ -172,12 +174,25 @@ if (JSON.stringify(gotMethod) !== JSON.stringify(wantMethod)) {
 `,
   );
 
+  writeFileSync(
+    join(install, "assert-load-engine.mjs"),
+    `import { loadEngine, m } from "@beff/aula";
+await loadEngine();
+const box = m.Rectangle({ width: 1.0, height: 1.0 });
+if (typeof box.width !== "number") {
+  console.error("m.Rectangle after loadEngine did not give a Mobject");
+  process.exit(1);
+}
+`,
+  );
+
   run("npm", ["install", aulaTgz, cliTgz, methodTgz, "typescript@5.9.3"], install);
   run("npx", ["tsc", "-p", "."], install);
   for (const spec of ["@beff/aula/run", "@beff/aula/text", "@beff/aula/errors"]) {
     assertUnexported(install, spec);
   }
   run("node", ["assert-exports.mjs"], install);
+  run("node", ["assert-load-engine.mjs"], install);
 
   const check = spawnSync("npx", ["aula", "check", ".", "--json"], {
     cwd: install,
