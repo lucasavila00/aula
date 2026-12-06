@@ -3,8 +3,8 @@
 
 use crate::fft::Plan;
 use crate::kernels::{
-    BLOCK_TENSORS, StackWork, blocks, conv, depthwise, gemm, im2col_weight, layer_norm, linear,
-    pack, predictor, stack, take,
+    Arena, BLOCK_TENSORS, StackWork, SumOrder, conv, depthwise, fill, fill_blocks, gemm,
+    im2col_weight, layer_norm, linear, pack, predictor, stack, take,
 };
 use crate::mlas::{exp, gelu};
 use crate::musl;
@@ -79,12 +79,13 @@ fn layout() -> Layout {
 }
 
 /// The work space of a call. It grows to the longest input, then stays.
-#[derive(Default)]
 pub struct Scratch {
+    /// The block that holds the duration-model buffers. Sized in [`Scratch::prepare`].
+    arena: Arena,
     stack: StackWork,
-    embed: Vec<f32>,
-    pub hidden: Vec<f32>,
-    pub logits: Vec<f32>,
+    embed: Vec<f32, Arena>,
+    pub hidden: Vec<f32, Arena>,
+    pub logits: Vec<f32, Arena>,
     features: Vec<f32>,
     frames: Vec<f32>,
     prosody_hidden: Vec<f32>,
@@ -110,43 +111,98 @@ pub struct Scratch {
     columns: Vec<f32>,
     zeros: Vec<f32>,
     owner: Vec<u32>,
+    /// The frame count of each token. Sized once, in [`Scratch::prepare`].
+    pub(crate) duration_out: Vec<u32, Arena>,
+}
+
+impl Default for Scratch {
+    fn default() -> Self {
+        let arena = Arena::default();
+        Self {
+            arena: arena.clone(),
+            stack: StackWork::default(),
+            embed: Vec::new_in(arena.clone()),
+            hidden: Vec::new_in(arena.clone()),
+            logits: Vec::new_in(arena.clone()),
+            features: Vec::new(),
+            frames: Vec::new(),
+            prosody_hidden: Vec::new(),
+            prosody: Vec::new(),
+            voiced: Vec::new(),
+            condition: Vec::new(),
+            acoustic: Vec::new(),
+            fft_work: Vec::new(),
+            segment: Vec::new(),
+            spectrum: Vec::new(),
+            wave: Vec::new(),
+            envelope: Vec::new(),
+            head_input: Vec::new(),
+            head_x: Vec::new(),
+            head_y: Vec::new(),
+            head_inner: Vec::new(),
+            head_update: Vec::new(),
+            head_out: Vec::new(),
+            source_wave: Vec::new(),
+            source_features: Vec::new(),
+            source_phasor: Vec::new(),
+            complex: Vec::new(),
+            columns: Vec::new(),
+            zeros: Vec::new(),
+            owner: Vec::new(),
+            duration_out: Vec::new_in(arena),
+        }
+    }
 }
 
 impl Scratch {
     /// The bytes it holds.
     pub fn bytes(&self) -> usize {
-        let v = [
-            &self.embed,
-            &self.hidden,
-            &self.logits,
-            &self.features,
-            &self.frames,
-            &self.prosody_hidden,
-            &self.prosody,
-            &self.voiced,
-            &self.condition,
-            &self.acoustic,
-            &self.fft_work,
-            &self.segment,
-            &self.spectrum,
-            &self.wave,
-            &self.envelope,
-            &self.head_input,
-            &self.head_x,
-            &self.head_y,
-            &self.head_inner,
-            &self.head_update,
-            &self.head_out,
-            &self.source_wave,
-            &self.source_features,
-            &self.source_phasor,
-            &self.complex,
-            &self.columns,
-            &self.zeros,
-        ];
-        4 * (v.iter().map(|v| v.capacity()).sum::<usize>()
-            + self.stack.floats()
-            + self.owner.capacity())
+        let _block = self.arena.capacity();
+        let floats = self.embed.capacity()
+            + self.hidden.capacity()
+            + self.logits.capacity()
+            + self.features.capacity()
+            + self.frames.capacity()
+            + self.prosody_hidden.capacity()
+            + self.prosody.capacity()
+            + self.voiced.capacity()
+            + self.condition.capacity()
+            + self.acoustic.capacity()
+            + self.fft_work.capacity()
+            + self.segment.capacity()
+            + self.spectrum.capacity()
+            + self.wave.capacity()
+            + self.envelope.capacity()
+            + self.head_input.capacity()
+            + self.head_x.capacity()
+            + self.head_y.capacity()
+            + self.head_inner.capacity()
+            + self.head_update.capacity()
+            + self.head_out.capacity()
+            + self.source_wave.capacity()
+            + self.source_features.capacity()
+            + self.source_phasor.capacity()
+            + self.complex.capacity()
+            + self.columns.capacity()
+            + self.zeros.capacity();
+        4 * (floats + self.stack.floats() + self.owner.capacity() + self.duration_out.capacity())
+    }
+
+    /// Sizes the duration-model work space for `tokens` time steps, and the matrix product for
+    /// `columns` outputs. Load calls this once. One later duration inference does not allocate.
+    pub fn prepare(&mut self, tokens: usize, columns: usize) {
+        let bytes = (tokens * CHANNELS * 2 + tokens) * 4
+            + tokens * std::mem::size_of::<u32>()
+            + StackWork::bytes_for(tokens, columns);
+        let arena = Arena::with_bytes(bytes);
+        self.embed = fill(&arena, tokens * CHANNELS);
+        self.hidden = fill(&arena, tokens * CHANNELS);
+        self.logits = fill(&arena, tokens);
+        let mut durations = Vec::with_capacity_in(tokens, arena.clone());
+        durations.resize(tokens, 0);
+        self.duration_out = durations;
+        self.stack.reserve(tokens, columns, &arena);
+        self.arena = arena;
     }
 }
 
@@ -325,7 +381,7 @@ impl Model {
         let count = ids.len();
         let x = take(&mut s.embed, count * CHANNELS);
         let voices = &t[l.voices][voice * CHANNELS..(voice + 1) * CHANNELS];
-        for (i, row) in x.chunks_exact_mut(CHANNELS).enumerate() {
+        for (i, row) in x.as_chunks_mut::<CHANNELS>().0.iter_mut().enumerate() {
             let e = &t[0][ids[i] as usize * CHANNELS..(ids[i] as usize + 1) * CHANNELS];
             for c in 0..CHANNELS {
                 row[c] = e[c] + voices[c];
@@ -346,16 +402,14 @@ impl Model {
         );
     }
 
-    /// The frames of each token from the logits of `encode`: round((exp(clip(x, 0, log 401)) - 1) /
-    /// [`SPEED`]), ties to even, at least 1.
-    pub fn durations(&self, logits: &[f32]) -> Vec<u32> {
-        logits
-            .iter()
-            .map(|&x| {
-                let value = ((exp(x.clamp(0.0, TOP_LOGIT)) - 1.0) / SPEED).round_ties_even();
-                if value >= 1.0 { value as u32 } else { 1 }
-            })
-            .collect()
+    /// The frames of each token from the logits of `encode`, written into `out`:
+    /// round((exp(clip(x, 0, log 401)) - 1) / [`SPEED`]), ties to even, at least 1.
+    /// `out` is one slot per logit. This does not allocate.
+    pub fn durations(&self, logits: &[f32], out: &mut [u32]) {
+        for (slot, &x) in out.iter_mut().zip(logits) {
+            let value = ((exp(x.clamp(0.0, TOP_LOGIT)) - 1.0) / SPEED).round_ties_even();
+            *slot = if value >= 1.0 { value as u32 } else { 1 };
+        }
     }
 
     /// The audio of a call after `encode`, for the given durations (their sum is `total`, at least 1).
@@ -394,9 +448,10 @@ impl Model {
             CHANNELS,
             x,
             false,
+            &mut s.stack.gemm,
         );
         let voices = &t[l.frame_voices][voice * CHANNELS..(voice + 1) * CHANNELS];
-        for (i, row) in x.chunks_exact_mut(CHANNELS).enumerate() {
+        for (i, row) in x.as_chunks_mut::<CHANNELS>().0.iter_mut().enumerate() {
             let h = &s.hidden[owner[i] as usize * CHANNELS..(owner[i] as usize + 1) * CHANNELS];
             for c in 0..CHANNELS {
                 row[c] = (h[c] + row[c]) + voices[c];
@@ -422,6 +477,7 @@ impl Model {
             3,
             prosody,
             false,
+            &mut s.stack.gemm,
         );
         // After norm_out (2), out (2) and source_in (2).
         let vowels = &t[l.after + 4 + self.head_blocks * HEAD_BLOCK + 6];
@@ -449,6 +505,7 @@ impl Model {
             CHANNELS,
             prosody_hidden,
             true,
+            &mut s.stack.gemm,
         );
         let acoustic = take(&mut s.acoustic, total * CHANNELS);
         stack(
@@ -474,7 +531,18 @@ impl Model {
             input[i * IN + CHANNELS..(i + 1) * IN].copy_from_slice(&s.condition[i * 3..i * 3 + 3]);
         }
         let x = take(&mut s.head_x, frames * HEAD);
-        conv(input, frames, IN, &self.embed, &t[first + 1], HEAD, HEAD_KERNEL, x, &mut s.columns);
+        conv(
+            input,
+            frames,
+            IN,
+            &self.embed,
+            &t[first + 1],
+            HEAD,
+            HEAD_KERNEL,
+            x,
+            &mut s.columns,
+            &mut s.stack.gemm,
+        );
         // The source features through source_in, added before norm_in (as ConvNeXtSourceHead.trunk).
         let last = first + 4 + self.head_blocks * HEAD_BLOCK;
         linear(
@@ -486,6 +554,7 @@ impl Model {
             HEAD,
             x,
             true,
+            &mut s.stack.gemm,
         );
         layer_norm(x, frames, HEAD, &t[first + 2], &t[first + 3]);
         let y = take(&mut s.head_y, frames * HEAD);
@@ -495,10 +564,11 @@ impl Model {
             let w = &t[first + 4 + b * HEAD_BLOCK..first + 4 + (b + 1) * HEAD_BLOCK];
             depthwise(x, frames, HEAD, &w[0], &w[1], y, &mut s.zeros);
             layer_norm(y, frames, HEAD, &w[2], &w[3]);
-            linear(y, frames, HEAD, &w[4], &w[5], INNER, inner, false);
+            linear(y, frames, HEAD, &w[4], &w[5], INNER, inner, false, &mut s.stack.gemm);
             gelu(inner);
-            linear(inner, frames, INNER, &w[6], &w[7], HEAD, update, false);
-            for (xr, ur) in x.chunks_exact_mut(HEAD).zip(update.chunks_exact(HEAD)) {
+            linear(inner, frames, INNER, &w[6], &w[7], HEAD, update, false, &mut s.stack.gemm);
+            for (xr, ur) in x.as_chunks_mut::<HEAD>().0.iter_mut().zip(update.as_chunks::<HEAD>().0)
+            {
                 for c in 0..HEAD {
                     xr[c] += w[8][c] * ur[c];
                 }
@@ -506,7 +576,7 @@ impl Model {
         }
         layer_norm(x, frames, HEAD, &t[last], &t[last + 1]);
         let out = take(&mut s.head_out, frames * BINS3);
-        linear(x, frames, HEAD, &t[last + 2], &t[last + 3], BINS3, out, false);
+        linear(x, frames, HEAD, &t[last + 2], &t[last + 3], BINS3, out, false, &mut s.stack.gemm);
         self.combine(frames, s);
         self.istft(frames, s)
     }
@@ -534,12 +604,14 @@ impl Model {
                 let theta_f = theta as f32;
                 let harmonics_f = harmonics as f32;
                 let mut sample = 0.0f32;
-                for k in 1..=TOP_HARMONICS {
+                for (k, &phase) in
+                    self.seeded_phases.iter().enumerate().take(TOP_HARMONICS + 1).skip(1)
+                {
                     let fade = (harmonics_f - (k - 1) as f32).clamp(0.0, 1.0);
                     if fade == 0.0 {
                         break;
                     }
-                    sample += fade * libm::cosf(k as f32 * theta_f + self.seeded_phases[k]);
+                    sample += fade * libm::cosf(k as f32 * theta_f + phase);
                 }
                 s.source_wave[t * HOP + i] = sample * libm::sqrtf(2.0 / harmonics_f);
             }
@@ -628,23 +700,32 @@ impl Model {
         // The frames [frames, 1200], times the window.
         let wave_frames = take(&mut s.segment, frames * FFT);
         match &self.basis {
-            Some(basis) => gemm(
-                out,
-                frames,
-                2 * BINS,
-                basis,
-                FFT,
-                &blocks(2 * BINS, DFT_BLOCK),
-                None,
-                false,
-                wave_frames,
-            ),
+            Some(basis) => {
+                let mut sizes = [0usize; 16];
+                let count = fill_blocks(2 * BINS, DFT_BLOCK, &mut sizes);
+                gemm(
+                    out,
+                    frames,
+                    2 * BINS,
+                    basis,
+                    FFT,
+                    &sizes[..count],
+                    None,
+                    false,
+                    wave_frames,
+                    SumOrder::Block,
+                    &mut s.stack.gemm,
+                );
+            }
             None => {
                 let plan = &self.plan;
                 let fft_work = take(&mut s.fft_work, plan.work_size());
                 let spectrum = take(&mut s.spectrum, 2 * BINS);
-                for (row, frame) in
-                    out.chunks_exact(2 * BINS).zip(wave_frames.chunks_exact_mut(FFT))
+                for (row, frame) in out
+                    .as_chunks::<{ 2 * BINS }>()
+                    .0
+                    .iter()
+                    .zip(wave_frames.as_chunks_mut::<FFT>().0.iter_mut())
                 {
                     for k in 0..BINS {
                         spectrum[2 * k] = row[k];
@@ -654,7 +735,7 @@ impl Model {
                 }
             }
         }
-        for frame in wave_frames.chunks_exact_mut(FFT) {
+        for frame in wave_frames.as_chunks_mut::<FFT>().0 {
             for (v, w) in frame.iter_mut().zip(&window) {
                 *v *= w;
             }

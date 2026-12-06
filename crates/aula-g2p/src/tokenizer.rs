@@ -217,18 +217,15 @@ pub fn hash_string(text: &str) -> u64 {
     const R: u32 = 47;
     let data = text.as_bytes();
     let mut h: u64 = 1 ^ (data.len() as u64).wrapping_mul(M);
-    let mut chunks = data.chunks_exact(8);
-    for chunk in &mut chunks {
-        let mut bytes = [0u8; 8];
-        bytes.copy_from_slice(chunk);
-        let mut k = u64::from_le_bytes(bytes);
+    let (chunks, tail) = data.as_chunks::<8>();
+    for chunk in chunks {
+        let mut k = u64::from_le_bytes(*chunk);
         k = k.wrapping_mul(M);
         k ^= k >> R;
         k = k.wrapping_mul(M);
         h ^= k;
         h = h.wrapping_mul(M);
     }
-    let tail = chunks.remainder();
     if !tail.is_empty() {
         for (i, &b) in tail.iter().enumerate().rev() {
             h ^= u64::from(b) << (8 * i);

@@ -127,7 +127,7 @@ impl Subpath {
             if current == 0 { vec![self.start] } else { self.tuples().flatten().collect() };
         let grown = insert_n_curves(&flat, count - current);
         self.start = grown[0];
-        self.curves = grown.chunks_exact(4).map(|c| [c[1], c[2], c[3]]).collect();
+        self.curves = grown.as_chunks::<4>().0.iter().map(|c| [c[1], c[2], c[3]]).collect();
     }
 }
 

@@ -216,7 +216,7 @@ fn sparse_picture_holds(
     let mut bare = 0usize;
     let mut hold_from: Option<usize> = None;
     let mut ends: Vec<(usize, usize)> = Vec::new();
-    for i in 0..p.says.len() {
+    for (i, say) in p.says.iter().enumerate() {
         if has_picture(i) {
             if let Some(from) = hold_from
                 && i > from
@@ -229,7 +229,7 @@ fn sparse_picture_holds(
         }
         bare += 1;
         if bare == MAX_BARE_SAYS + 1 {
-            let at = Some(p.says[i].place.clone());
+            let at = Some(say.place.clone());
             push(
                 &at,
                 "held-picture-says",

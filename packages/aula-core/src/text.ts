@@ -127,12 +127,6 @@ export function phonemize(text: string, lexicon: Lexicon = {}): string {
   return engine.phonemize(text, lexiconEntries(lexicon));
 }
 
-/** The phonemes of many independent texts, in input order. Each string equals `phonemize` of
- * that text alone. The tagger batches its matrix products across the documents. */
-export function phonemizeMany(texts: readonly string[], lexicon: Lexicon = {}): string[] {
-  return engine.phonemizeMany([...texts], lexiconEntries(lexicon));
-}
-
 /** One G2P pass of English text: its phonemes and the words that went to eSpeak NG. The caller
  * keeps this value and passes it (no process-wide store). The project lexicon `lexicon` is
  * applied as for `phonemize`. */

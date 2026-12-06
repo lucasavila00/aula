@@ -310,18 +310,6 @@ pub(crate) fn phonemize(text: &str) -> Result<String, Diagnostic> {
     Ok(phonemize_with_unknowns(text)?.0)
 }
 
-/// Phonemes of many independent texts. Each string equals [`phonemize`] of that text alone.
-pub(crate) fn phonemize_many(texts: &[String]) -> Result<Vec<String>, Diagnostic> {
-    let refs: Vec<&str> = texts.iter().map(String::as_str).collect();
-    with_g2p(|g2p| g2p.phonemize_many(&refs, &mut Espeak))?.map_err(|e| {
-        crate::convert::err_code(
-            format!("misaki cannot read a batch: {}", e.0),
-            None,
-            "misaki-read-error",
-        )
-    })
-}
-
 /// The words of one narration text whose reading is not clear (issue #495), in the order of
 /// the text: each use. `given` is the words of a script cue (`Line::words`), which the narrator
 /// speaks joined with one space (`spoken`). A word that `pronounce` or

@@ -29,3 +29,28 @@ pub fn layer_norm_welford(x: &mut [f32], rows: usize, c: usize, w: &[f32], b: &[
         }
     }
 }
+
+/// Layer norm of one row, from `x` to `y`. Two passes: the mean, then the variance.
+///
+/// Epsilon is `1e-8`. `y = (x - mean) * (1 / sqrt(variance / n + eps)) * gain + bias`.
+///
+/// This is the tagger's norm. The duration model uses [`layer_norm_welford`].
+/// Do not swap the two formulas.
+pub fn layer_norm_two_pass(x: &[f32], gain: &[f32], bias: &[f32], y: &mut [f32]) {
+    let n = x.len();
+    let mut mean = 0.0f32;
+    for &v in x {
+        mean += v;
+    }
+    mean /= n as f32;
+    let mut var = 0.0f32;
+    for &v in x {
+        let d = v - mean;
+        var += d * d;
+    }
+    var = var / n as f32 + 1e-8;
+    let scale = 1.0 / var.sqrt();
+    for i in 0..n {
+        y[i] = (x[i] - mean) * scale * gain[i] + bias[i];
+    }
+}

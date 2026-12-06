@@ -2,7 +2,7 @@
 
 use std::time::Instant;
 
-use aula_g2p::tagger::{TagInput, Tagger};
+use aula_g2p::tagger::{TagInput, Tagger, TaggerScratch};
 use aula_g2p::{Espeak, G2p};
 
 struct PanicEspeak;
@@ -34,13 +34,14 @@ fn tags_and_phonemes_on_large_word_list() {
     let mut espeak = PanicEspeak;
     let words = gold_words(3000);
     assert_eq!(words.len(), 3000);
+    let mut scratch = TaggerScratch::with_tokens(8);
 
     let mut tag_hash: u64 = 0;
     let mut phone_hash: u64 = 0;
     let start = Instant::now();
     for w in &words {
-        let tags = tagger.tag(&[TagInput { text: w, norm: w, whitespace: true }]);
-        for t in &tags {
+        let tags = tagger.tag(&[TagInput { text: w, norm: w, whitespace: true }], &mut scratch);
+        for t in tags {
             for b in t.bytes() {
                 tag_hash = tag_hash.wrapping_mul(16_777_619).wrapping_add(u64::from(b));
             }
@@ -62,16 +63,4 @@ fn tags_and_phonemes_on_large_word_list() {
     assert_eq!(tag_hash, 12_476_069_567_513_851_759);
     assert_eq!(phone_hash, 14_863_472_108_341_078_179);
     assert!(ms < 120_000.0, "large list too slow: {ms} ms");
-}
-
-#[test]
-fn phonemize_many_matches_one_each() {
-    let g2p = G2p::new().unwrap();
-    let mut espeak = PanicEspeak;
-    let words = gold_words(64);
-    let alone: Vec<String> =
-        words.iter().map(|w| g2p.phonemize(w, &mut espeak).expect(w)).collect();
-    let refs = words.to_vec();
-    let many = g2p.phonemize_many(&refs, &mut espeak).unwrap();
-    assert_eq!(many, alone);
 }

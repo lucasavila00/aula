@@ -37,3 +37,5 @@ mod tests;
 mod weights;
 
 pub use engine::{Encoding, Engine, Error, MAX_FRAMES, MAX_TOKENS, Options, SAMPLE_RATE, Speech};
+#[doc(hidden)]
+pub use weights::synthetic_weight_file;

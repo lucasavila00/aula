@@ -12,9 +12,17 @@ aula-kernels.workspace = true
 fancy-regex = "0.16"
 serde_json.workspace = true
 
+[dev-dependencies]
+aula-bench.workspace = true
+
 [build-dependencies]
 fancy-regex = "0.16"
 serde_json.workspace = true
+
+[[test]]
+name = "zero_alloc"
+path = "tests/zero_alloc.rs"
+harness = false
 
 [lints]
 workspace = true

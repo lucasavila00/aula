@@ -13,7 +13,19 @@
 //! The hot path uses float32 sums (thinc's numpy path). Tags and phonemes stay the same as the
 //! earlier float64 build on the gold-word and misaki fixtures.
 
+use std::alloc::Allocator;
+
+use aula_kernels::{Arena, GemmScratch, SumOrder, blocks, gemm, layer_norm_two_pass, pack};
+
 use crate::pyunicode;
+
+/// The most tokens one work space holds. A longer input is an error.
+pub const SCRATCH_TOKENS: usize = 4096;
+/// The K block of a packed weight. This is the same length the duration model uses.
+const PACKED_K: usize = 256;
+/// The tagger uses the duration model's block-sum order. A test compares the tag strings
+/// with the old four-sum dot. If a tag changes, this becomes [`SumOrder::Four`].
+const ORDER: SumOrder = SumOrder::Block;
 
 /// The tag names, in the order of the tagger's outputs.
 pub const LABELS: [&str; 50] = [
@@ -95,6 +107,7 @@ struct F32Slice {
 }
 
 impl F32Slice {
+    #[cfg(test)]
     #[inline]
     fn get(self, w: &[f32], i: usize) -> f32 {
         w[self.offset + i]
@@ -113,6 +126,32 @@ fn decode_weights(bytes: &[u8]) -> Result<Vec<f32>, String> {
         .map_err(|_| "tagger weights: byte length is not a multiple of 4".to_string())
 }
 
+/// One packed product: weight [k, n] in strips of 8, plus the bias.
+struct Product {
+    w: Vec<f32>,
+    bias: Vec<f32>,
+    k: usize,
+    n: usize,
+    blocks: Vec<usize>,
+}
+
+impl Product {
+    fn empty() -> Self {
+        Self { w: Vec::new(), bias: Vec::new(), k: 0, n: 0, blocks: Vec::new() }
+    }
+
+    /// `weight` is [n, k] (one row per output). This stores [k, n], packed once.
+    fn from_rows(weight: &[f32], bias: &[f32], n: usize, k: usize) -> Self {
+        let mut raw = vec![0.0f32; k * n];
+        for o in 0..n {
+            for kk in 0..k {
+                raw[kk * n + o] = weight[o * k + kk];
+            }
+        }
+        Self { w: pack(&raw, k, n), bias: bias.to_vec(), k, n, blocks: blocks(k, PACKED_K) }
+    }
+}
+
 struct Maxout {
     /// (WIDTH, PIECES, inputs)
     w: F32Slice,
@@ -122,8 +161,74 @@ struct Maxout {
     inputs: usize,
     /// `maxout_norm` of an all-zero input (padding rows on the first residual layer).
     zero_out: [f32; WIDTH],
-    /// Weight matrix transposed to [inputs, WIDTH * PIECES] and packed for `aula_kernels::gemm`.
-    packed: Vec<f32>,
+    product: Product,
+}
+
+/// Work space for one tagger. Size it once. One `tag` call does not allocate when the
+/// document fits. A longer document is an error.
+pub struct TaggerScratch {
+    gemm: GemmScratch<Arena>,
+    x: Vec<f32, Arena>,
+    delta: Vec<f32, Arena>,
+    /// Layer windows. The reduce rows and the score rows use this same buffer, before and after
+    /// the layers. It is at least `(n + 8) * 288` floats, and also large enough for one reduce
+    /// row of 576 floats per token.
+    windows: Vec<f32, Arena>,
+    product: Vec<f32, Arena>,
+    tags: Vec<&'static str, Arena>,
+    max_tokens: usize,
+    padded: usize,
+}
+
+fn arena_f32(arena: &Arena, n: usize) -> Vec<f32, Arena> {
+    let mut v = Vec::with_capacity_in(n, arena.clone());
+    v.resize(n, 0.0);
+    v
+}
+
+impl TaggerScratch {
+    /// A work space for one document of at most `max_tokens` tokens.
+    /// The bytes come from one block. A later call that does not fit is an error.
+    pub fn with_tokens(max_tokens: usize) -> Self {
+        let max_tokens = max_tokens.max(1);
+        let padded = max_tokens + 2 * PAD;
+        let wide = WIDTH * PIECES;
+        let embed_k = WIDTH * ROWS.len();
+        let strips = wide.div_ceil(aula_kernels::STRIP).max(1);
+        // The layer window is (n + 8) * 288. A long document's reduce rows are wider than that,
+        // so the one buffer is the larger of the two. The product is the layer size.
+        let windows_len = (padded * WIDTH * 3).max(max_tokens * embed_k);
+        let f32s = padded * WIDTH * 2 + windows_len + padded * wide;
+        let gemm_v4 = strips * 4 * 4 * 2;
+        let bytes = f32s * 4
+            + gemm_v4 * std::mem::size_of::<aula_kernels::V4>()
+            + 576 * 4 * 4
+            + max_tokens * std::mem::size_of::<&str>()
+            + 16 * 1024;
+        let arena = Arena::with_bytes(bytes);
+        Self {
+            gemm: GemmScratch::new_in(strips, 576, arena.clone()),
+            x: arena_f32(&arena, padded * WIDTH),
+            delta: arena_f32(&arena, padded * WIDTH),
+            windows: arena_f32(&arena, windows_len),
+            product: arena_f32(&arena, padded * wide),
+            tags: Vec::with_capacity_in(max_tokens, arena),
+            max_tokens,
+            padded,
+        }
+    }
+
+    fn fit(&self, n_tokens: usize, padded: usize) {
+        let embed_k = WIDTH * ROWS.len();
+        assert!(
+            n_tokens <= self.max_tokens
+                && padded <= self.padded
+                && self.windows.len() >= n_tokens * embed_k
+                && self.windows.len() >= padded * WIDTH * 3
+                && self.product.len() >= padded * WIDTH * PIECES,
+            "the tagger work space is too small for {n_tokens} tokens"
+        );
+    }
 }
 
 /// The tagger's weights and spaCy's symbol table.
@@ -133,21 +238,12 @@ pub struct Tagger {
     embed: Vec<F32Slice>,
     reduce: Maxout,
     layers: Vec<Maxout>,
+    #[cfg(test)]
+    out_w: F32Slice,
+    #[cfg(test)]
     out_b: F32Slice,
-    /// Tag score weights transposed to [WIDTH, LABELS] and packed for `aula_kernels::gemm`.
-    packed_out: Vec<f32>,
+    scores: Product,
     symbols: Symbols,
-}
-
-/// Transpose `[n, k]` (one output row per n) into `[k, n]`, then pack for `gemm`.
-fn pack_from_nk(w_nk: &[f32], n: usize, k: usize) -> Vec<f32> {
-    let mut kn = vec![0f32; k * n];
-    for r in 0..n {
-        for c in 0..k {
-            kn[c * n + r] = w_nk[r * k + c];
-        }
-    }
-    aula_kernels::pack(&kn, k, n)
 }
 
 struct Reader {
@@ -173,7 +269,7 @@ impl Reader {
             bias: self.take(WIDTH)?,
             inputs,
             zero_out: [0.0; WIDTH],
-            packed: Vec::new(),
+            product: Product::empty(),
         })
     }
 }
@@ -205,22 +301,25 @@ impl Tagger {
         for layer in &mut layers {
             fill_zero_out(&weights, layer, &win0);
         }
-        let pieces = WIDTH * PIECES;
-        reduce.packed = pack_from_nk(
-            reduce.w.slice(&weights, 0, pieces * reduce.inputs),
-            pieces,
-            reduce.inputs,
-        );
+        pack_maxout(&weights, &mut reduce);
         for layer in &mut layers {
-            layer.packed = pack_from_nk(
-                layer.w.slice(&weights, 0, pieces * layer.inputs),
-                pieces,
-                layer.inputs,
-            );
+            pack_maxout(&weights, layer);
         }
-        let packed_out =
-            pack_from_nk(out_w.slice(&weights, 0, LABELS.len() * WIDTH), LABELS.len(), WIDTH);
-        Ok(Tagger { weights, embed, reduce, layers, out_b, packed_out, symbols })
+        let score_w = out_w.slice(&weights, 0, LABELS.len() * WIDTH);
+        let score_b = out_b.slice(&weights, 0, LABELS.len());
+        let scores = Product::from_rows(score_w, score_b, LABELS.len(), WIDTH);
+        Ok(Tagger {
+            weights,
+            embed,
+            reduce,
+            layers,
+            #[cfg(test)]
+            out_w,
+            #[cfg(test)]
+            out_b,
+            scores,
+            symbols,
+        })
     }
 
     /// The tagger from `tagger.bin` (little-endian float32 weights, `tools/export_tagger.py`) and
@@ -254,208 +353,128 @@ impl Tagger {
         murmur64a(text.as_bytes(), 1)
     }
 
-    /// The tag of each token of one document.
-    pub fn tag(&self, tokens: &[TagInput]) -> Vec<&'static str> {
-        self.tag_documents(&[tokens]).pop().unwrap_or_default()
+    /// The tag of each token of one document. The tags live in `scratch`.
+    /// One call allocates nothing when `scratch` was sized for this document.
+    /// A longer document is an error.
+    pub fn tag<'a>(
+        &'a self,
+        tokens: &[TagInput],
+        scratch: &'a mut TaggerScratch,
+    ) -> &'a [&'static str] {
+        scratch.tags.clear();
+        if tokens.is_empty() {
+            return &[];
+        }
+        let n = tokens.len();
+        let total = n + 2 * PAD;
+        scratch.fit(n, total);
+        let w = self.weights.as_slice();
+        scratch.x[..total * WIDTH].fill(0.0);
+        let embed_k = WIDTH * ROWS.len();
+        for (i, token) in tokens.iter().enumerate() {
+            let dest = &mut scratch.windows[i * embed_k..(i + 1) * embed_k];
+            self.embed_token(token, w, dest);
+        }
+        let reduce_n = self.reduce.product.n;
+        gemm_product(
+            &self.reduce.product,
+            &scratch.windows[..n * embed_k],
+            n,
+            &mut scratch.product[..n * reduce_n],
+            &mut scratch.gemm,
+        );
+        for i in 0..n {
+            let src = &scratch.product[i * reduce_n..(i + 1) * reduce_n];
+            let at = (PAD + i) * WIDTH;
+            maxout_row(w, &self.reduce, src, &mut scratch.x[at..at + WIDTH]);
+        }
+        for (layer_i, layer) in self.layers.iter().enumerate() {
+            let window_k = layer.inputs;
+            let wide = layer.product.n;
+            let (from, count) = if layer_i == 0 {
+                let first = PAD.saturating_sub(1);
+                let last = PAD + n;
+                (first, last + 1 - first)
+            } else {
+                (0, total)
+            };
+            if layer_i == 0 {
+                for i in 0..from {
+                    let at = i * WIDTH;
+                    scratch.delta[at..at + WIDTH].copy_from_slice(&layer.zero_out);
+                }
+                for i in (from + count)..total {
+                    let at = i * WIDTH;
+                    scratch.delta[at..at + WIDTH].copy_from_slice(&layer.zero_out);
+                }
+            }
+            fill_windows(
+                &scratch.x[..total * WIDTH],
+                total,
+                from,
+                count,
+                &mut scratch.windows[..count * window_k],
+            );
+            gemm_product(
+                &layer.product,
+                &scratch.windows[..count * window_k],
+                count,
+                &mut scratch.product[..count * wide],
+                &mut scratch.gemm,
+            );
+            for i in 0..count {
+                let src = &scratch.product[i * wide..(i + 1) * wide];
+                let at = (from + i) * WIDTH;
+                maxout_row(w, layer, src, &mut scratch.delta[at..at + WIDTH]);
+            }
+            for i in 0..total * WIDTH {
+                scratch.x[i] += scratch.delta[i];
+            }
+        }
+        for i in 0..n {
+            let at = (PAD + i) * WIDTH;
+            let to = i * WIDTH;
+            for c in 0..WIDTH {
+                scratch.windows[to + c] = scratch.x[at + c];
+            }
+        }
+        let score_n = self.scores.n;
+        gemm_product(
+            &self.scores,
+            &scratch.windows[..n * WIDTH],
+            n,
+            &mut scratch.product[..n * score_n],
+            &mut scratch.gemm,
+        );
+        for i in 0..n {
+            let row = &scratch.product[i * score_n..(i + 1) * score_n];
+            let mut best = 0usize;
+            let mut top = f32::NEG_INFINITY;
+            for (label, &score) in row.iter().enumerate() {
+                if score > top {
+                    top = score;
+                    best = label;
+                }
+            }
+            scratch.tags.push(LABELS[best]);
+        }
+        &scratch.tags[..]
     }
 
-    /// The tags of many independent documents in one matrix product on the shared `gemm`.
-    /// Each document keeps its own pad, its own tags, and its own phoneme path. The result list
-    /// has one tag list per document, in input order. An empty document yields an empty tag list.
-    pub fn tag_documents(&self, documents: &[&[TagInput<'_>]]) -> Vec<Vec<&'static str>> {
-        if documents.is_empty() {
-            return Vec::new();
-        }
-        let w = self.weights.as_slice();
-        let pieces = WIDTH * PIECES;
-        let mut out: Vec<Vec<&'static str>> =
-            documents.iter().map(|doc| Vec::with_capacity(doc.len())).collect();
-
-        // Empty documents need no float work; they keep an empty tag list.
-        let active: Vec<usize> =
-            documents.iter().enumerate().filter(|(_, d)| !d.is_empty()).map(|(i, _)| i).collect();
-        if active.is_empty() {
-            return out;
-        }
-
-        // One working buffer per active document: padded length = n + 2 * PAD.
-        let mut xs: Vec<Vec<f32>> =
-            active.iter().map(|&i| vec![0f32; (documents[i].len() + 2 * PAD) * WIDTH]).collect();
-
-        // --- Reduce maxout: one gemm over every real token across documents. ---
-        let token_rows: usize = active.iter().map(|&i| documents[i].len()).sum();
-        let reduce_k = self.reduce.inputs;
-        let mut reduce_x = vec![0f32; token_rows * reduce_k];
-        let mut reduce_y = vec![0f32; token_rows * pieces];
-        let mut row = 0usize;
-        for &di in &active {
-            for token in documents[di] {
-                let features = self.features(token);
-                let dest = &mut reduce_x[row * reduce_k..(row + 1) * reduce_k];
-                for (column, &key) in features.iter().enumerate() {
-                    let rows = ROWS[column];
-                    let part = &mut dest[column * WIDTH..(column + 1) * WIDTH];
-                    part.fill(0.0);
-                    for h in murmur3_128_u64(key, SEEDS[column]) {
-                        let erow = (h as usize) % rows;
-                        let values = self.embed[column].slice(w, erow * WIDTH, WIDTH);
-                        for (p, &v) in part.iter_mut().zip(values) {
-                            *p += v;
-                        }
-                    }
-                }
-                row += 1;
-            }
-        }
-        aula_kernels::gemm(
-            &reduce_x,
-            token_rows,
-            reduce_k,
-            &self.reduce.packed,
-            pieces,
-            &[reduce_k],
-            Some(self.reduce.b.slice(w, 0, pieces)),
-            false,
-            &mut reduce_y,
-        );
-        row = 0;
-        for (ai, &di) in active.iter().enumerate() {
-            let n = documents[di].len();
-            for i in 0..n {
-                let pieces_row = &reduce_y[row * pieces..(row + 1) * pieces];
-                let start = (PAD + i) * WIDTH;
-                maxout_from_pieces(w, &self.reduce, pieces_row, &mut xs[ai][start..start + WIDTH]);
-                row += 1;
-            }
-        }
-
-        // --- Residual layers: layer 0 uses live windows; layers 1..3 use every padded row. ---
-        for (layer_i, layer) in self.layers.iter().enumerate() {
-            let layer_k = layer.inputs;
-            // Count rows that enter the product.
-            let mut gemm_rows = 0usize;
-            for &di in &active {
-                let n = documents[di].len();
-                let total = n + 2 * PAD;
-                if layer_i == 0 {
-                    let first = PAD.saturating_sub(1);
-                    let last = PAD + n;
-                    gemm_rows += last.saturating_sub(first) + 1;
-                } else {
-                    gemm_rows += total;
-                }
-            }
-            let mut layer_x = vec![0f32; gemm_rows * layer_k];
-            let mut layer_y = vec![0f32; gemm_rows * pieces];
-            let mut deltas: Vec<Vec<f32>> = active
-                .iter()
-                .map(|&di| vec![0f32; (documents[di].len() + 2 * PAD) * WIDTH])
-                .collect();
-
-            row = 0;
-            for (ai, &di) in active.iter().enumerate() {
-                let n = documents[di].len();
-                let total = n + 2 * PAD;
-                let x = &xs[ai];
-                let first = PAD.saturating_sub(1);
-                let last = PAD + n;
-                for i in 0..total {
-                    if layer_i == 0 && (i < first || i > last) {
-                        deltas[ai][i * WIDTH..(i + 1) * WIDTH].copy_from_slice(&layer.zero_out);
-                        continue;
-                    }
-                    let win = &mut layer_x[row * layer_k..(row + 1) * layer_k];
-                    if i > 0 {
-                        win[..WIDTH].copy_from_slice(&x[(i - 1) * WIDTH..i * WIDTH]);
-                    } else {
-                        win[..WIDTH].fill(0.0);
-                    }
-                    win[WIDTH..2 * WIDTH].copy_from_slice(&x[i * WIDTH..(i + 1) * WIDTH]);
-                    if i + 1 < total {
-                        win[2 * WIDTH..].copy_from_slice(&x[(i + 1) * WIDTH..(i + 2) * WIDTH]);
-                    } else {
-                        win[2 * WIDTH..].fill(0.0);
-                    }
-                    row += 1;
-                }
-            }
-            aula_kernels::gemm(
-                &layer_x,
-                gemm_rows,
-                layer_k,
-                &layer.packed,
-                pieces,
-                &[layer_k],
-                Some(layer.b.slice(w, 0, pieces)),
-                false,
-                &mut layer_y,
-            );
-            row = 0;
-            for (ai, &di) in active.iter().enumerate() {
-                let n = documents[di].len();
-                let total = n + 2 * PAD;
-                let first = PAD.saturating_sub(1);
-                let last = PAD + n;
-                for i in 0..total {
-                    if layer_i == 0 && (i < first || i > last) {
-                        continue;
-                    }
-                    let pieces_row = &layer_y[row * pieces..(row + 1) * pieces];
-                    maxout_from_pieces(
-                        w,
-                        layer,
-                        pieces_row,
-                        &mut deltas[ai][i * WIDTH..(i + 1) * WIDTH],
-                    );
-                    row += 1;
-                }
-                for (a, d) in xs[ai].iter_mut().zip(deltas[ai].iter()) {
-                    *a += *d;
+    fn embed_token(&self, token: &TagInput, w: &[f32], row: &mut [f32]) {
+        let features = self.features(token);
+        for (column, &key) in features.iter().enumerate() {
+            let rows = ROWS[column];
+            let part = &mut row[column * WIDTH..(column + 1) * WIDTH];
+            part.fill(0.0);
+            for h in murmur3_128_u64(key, SEEDS[column]) {
+                let at = (h as usize) % rows;
+                let values = self.embed[column].slice(w, at * WIDTH, WIDTH);
+                for (p, &v) in part.iter_mut().zip(values) {
+                    *p += v;
                 }
             }
         }
-
-        // --- Tag scores: one gemm over every real token. ---
-        let mut score_x = vec![0f32; token_rows * WIDTH];
-        let mut score_y = vec![0f32; token_rows * LABELS.len()];
-        row = 0;
-        for (ai, &di) in active.iter().enumerate() {
-            let n = documents[di].len();
-            for i in 0..n {
-                let start = (PAD + i) * WIDTH;
-                score_x[row * WIDTH..(row + 1) * WIDTH]
-                    .copy_from_slice(&xs[ai][start..start + WIDTH]);
-                row += 1;
-            }
-        }
-        let out_bias: Vec<f32> = (0..LABELS.len()).map(|i| self.out_b.get(w, i)).collect();
-        aula_kernels::gemm(
-            &score_x,
-            token_rows,
-            WIDTH,
-            &self.packed_out,
-            LABELS.len(),
-            &[WIDTH],
-            Some(&out_bias),
-            false,
-            &mut score_y,
-        );
-        row = 0;
-        for &di in &active {
-            let n = documents[di].len();
-            for _ in 0..n {
-                let scores = &score_y[row * LABELS.len()..(row + 1) * LABELS.len()];
-                let mut best = (f32::NEG_INFINITY, 0usize);
-                for (label, &score) in scores.iter().enumerate() {
-                    if score > best.0 {
-                        best = (score, label);
-                    }
-                }
-                out[di].push(LABELS[best.1]);
-                row += 1;
-            }
-        }
-        out
     }
 
     fn features(&self, token: &TagInput) -> [u64; 6] {
@@ -486,20 +505,43 @@ impl Tagger {
             suf_len += c.encode_utf8(&mut suf[suf_len..]).len();
         }
         let suffix = std::str::from_utf8(&suf[..suf_len]).unwrap();
+        let mut shape_buf = [0u8; 400];
+        let shape = shape_of(token.text, &mut shape_buf);
         [
             self.string_id(token.norm),
             prefix,
             self.string_id(suffix),
-            self.string_id(&word_shape(token.text)),
+            self.string_id(shape),
             u64::from(token.whitespace),
             u64::from(pyunicode::is_space(token.text)),
         ]
     }
 }
 
-/// Max over the three pieces of one `gemm` output row, then the tagger layer norm.
-fn maxout_from_pieces(w: &[f32], layer: &Maxout, pieces_row: &[f32], out: &mut [f32]) {
-    let mut best = [0f32; WIDTH];
+fn gemm_product<A: Allocator>(
+    product: &Product,
+    input: &[f32],
+    rows: usize,
+    y: &mut [f32],
+    scratch: &mut GemmScratch<A>,
+) {
+    gemm(
+        input,
+        rows,
+        product.k,
+        &product.w,
+        product.n,
+        &product.blocks,
+        Some(&product.bias),
+        false,
+        y,
+        ORDER,
+        scratch,
+    );
+}
+
+fn maxout_row(w: &[f32], layer: &Maxout, pieces_row: &[f32], out: &mut [f32]) {
+    let mut best = [0.0f32; WIDTH];
     for (o, slot) in best.iter_mut().enumerate() {
         let base = o * PIECES;
         let mut top = f32::NEG_INFINITY;
@@ -511,27 +553,65 @@ fn maxout_from_pieces(w: &[f32], layer: &Maxout, pieces_row: &[f32], out: &mut [
         }
         *slot = top;
     }
-    layer_norm_into(w, layer, &best, out);
+    let gain = layer.gain.slice(w, 0, WIDTH);
+    let bias = layer.bias.slice(w, 0, WIDTH);
+    layer_norm_two_pass(&best, gain, bias, out);
 }
 
-fn layer_norm_into(w: &[f32], layer: &Maxout, best: &[f32; WIDTH], out: &mut [f32]) {
-    let mut mean = 0.0f32;
-    for &v in best {
-        mean += v;
+/// Windows of three rows, starting at `from`, into `windows` [count, WIDTH * 3].
+fn fill_windows(x: &[f32], total: usize, from: usize, count: usize, windows: &mut [f32]) {
+    let k = WIDTH * 3;
+    for i in 0..count {
+        let at = from + i;
+        let window = &mut windows[i * k..(i + 1) * k];
+        if at > 0 {
+            window[..WIDTH].copy_from_slice(&x[(at - 1) * WIDTH..at * WIDTH]);
+        } else {
+            window[..WIDTH].fill(0.0);
+        }
+        window[WIDTH..2 * WIDTH].copy_from_slice(&x[at * WIDTH..(at + 1) * WIDTH]);
+        if at + 1 < total {
+            window[2 * WIDTH..].copy_from_slice(&x[(at + 1) * WIDTH..(at + 2) * WIDTH]);
+        } else {
+            window[2 * WIDTH..].fill(0.0);
+        }
     }
-    mean /= WIDTH as f32;
-    let mut var = 0.0f32;
-    for &v in best {
-        let d = v - mean;
-        var += d * d;
+}
+
+fn pack_maxout(w: &[f32], layer: &mut Maxout) {
+    let n = WIDTH * PIECES;
+    let weight = layer.w.slice(w, 0, n * layer.inputs);
+    let bias = layer.b.slice(w, 0, n);
+    layer.product = Product::from_rows(weight, bias, n, layer.inputs);
+}
+
+/// spaCy's `word_shape` written into `buf`. The result borrows `buf`, or the static `"LONG"`.
+fn shape_of<'a>(text: &str, buf: &'a mut [u8; 400]) -> &'a str {
+    if text.chars().count() >= 100 {
+        return "LONG";
     }
-    var = var / WIDTH as f32 + 1e-8;
-    let scale = 1.0 / var.sqrt();
-    let gain = layer.gain.slice(w, 0, WIDTH);
-    let lbias = layer.bias.slice(w, 0, WIDTH);
-    for o in 0..WIDTH {
-        out[o] = (best[o] - mean) * scale * gain[o] + lbias[o];
+    let mut len = 0usize;
+    let mut last: Option<char> = None;
+    let mut seq = 0usize;
+    for c in text.chars() {
+        let shape_char = if pyunicode::char_is_alpha(c) {
+            if pyunicode::char_is_upper(c) { 'X' } else { 'x' }
+        } else if pyunicode::char_is_digit(c) {
+            'd'
+        } else {
+            c
+        };
+        if Some(shape_char) == last {
+            seq += 1;
+        } else {
+            seq = 0;
+            last = Some(shape_char);
+        }
+        if seq < 4 {
+            len += shape_char.encode_utf8(&mut buf[len..]).len();
+        }
     }
+    std::str::from_utf8(&buf[..len]).unwrap()
 }
 
 fn fill_zero_out(w: &[f32], layer: &mut Maxout, zero_input: &[f32]) {
@@ -552,37 +632,16 @@ fn fill_zero_out(w: &[f32], layer: &mut Maxout, zero_input: &[f32]) {
         *slot = top;
     }
     let mut out = [0f32; WIDTH];
-    layer_norm_into(w, layer, &best, &mut out);
+    let gain = layer.gain.slice(w, 0, WIDTH);
+    let lbias = layer.bias.slice(w, 0, WIDTH);
+    layer_norm_two_pass(&best, gain, lbias, &mut out);
     layer.zero_out = out;
 }
 
 /// spaCy's `word_shape`: letters as `X`/`x`, digits as `d`, at most 4 of a kind in a row.
 pub fn word_shape(text: &str) -> String {
-    if text.chars().count() >= 100 {
-        return "LONG".into();
-    }
-    let mut shape = String::new();
-    let mut last: Option<char> = None;
-    let mut seq = 0;
-    for c in text.chars() {
-        let shape_char = if pyunicode::char_is_alpha(c) {
-            if pyunicode::char_is_upper(c) { 'X' } else { 'x' }
-        } else if pyunicode::char_is_digit(c) {
-            'd'
-        } else {
-            c
-        };
-        if Some(shape_char) == last {
-            seq += 1;
-        } else {
-            seq = 0;
-            last = Some(shape_char);
-        }
-        if seq < 4 {
-            shape.push(shape_char);
-        }
-    }
-    shape
+    let mut buf = [0u8; 400];
+    shape_of(text, &mut buf).to_string()
 }
 
 /// MurmurHash64A, as spaCy's `hash_string` (seed 1).
@@ -590,18 +649,15 @@ pub fn murmur64a(data: &[u8], seed: u64) -> u64 {
     const M: u64 = 0xc6a4_a793_5bd1_e995;
     const R: u32 = 47;
     let mut h = seed ^ (data.len() as u64).wrapping_mul(M);
-    let mut chunks = data.chunks_exact(8);
-    for chunk in &mut chunks {
-        let mut k = u64::from_le_bytes([
-            chunk[0], chunk[1], chunk[2], chunk[3], chunk[4], chunk[5], chunk[6], chunk[7],
-        ]);
+    let (chunks, tail) = data.as_chunks::<8>();
+    for chunk in chunks {
+        let mut k = u64::from_le_bytes(*chunk);
         k = k.wrapping_mul(M);
         k ^= k >> R;
         k = k.wrapping_mul(M);
         h ^= k;
         h = h.wrapping_mul(M);
     }
-    let tail = chunks.remainder();
     if !tail.is_empty() {
         for (i, &b) in tail.iter().enumerate().rev() {
             h ^= u64::from(b) << (8 * i);
@@ -667,15 +723,20 @@ mod tests {
             .unwrap()
     }
 
+    fn one(text: &str) -> TagInput<'_> {
+        TagInput { text, norm: text, whitespace: true }
+    }
+
     /// Tags of 5000 gold words stay fixed (hash from the pre-speedup float64 build).
     #[test]
     fn gold_word_tags_match_baseline_hash() {
         let tagger = tagger();
         let words = gold_words(5000);
         assert_eq!(words.len(), 5000);
+        let mut scratch = TaggerScratch::with_tokens(8);
         let mut hash: u64 = 0;
         for w in &words {
-            let tags = tagger.tag(&[TagInput { text: w, norm: w, whitespace: true }]);
+            let tags = tagger.tag(&[one(w)], &mut scratch);
             assert_eq!(tags.len(), 1);
             for b in tags[0].bytes() {
                 hash = hash.wrapping_mul(16_777_619).wrapping_add(u64::from(b));
@@ -685,35 +746,118 @@ mod tests {
         assert_eq!(hash, 6_963_404_285_292_389_599);
     }
 
-    /// A batch of documents yields the same tags as one `tag` call per document.
+    /// Tag strings, not only the hash: every gold word, and documents of length 2, 3, 9, and 40.
+    /// The scalar path is the old four-sum dot.
     #[test]
-    fn tag_documents_match_one_tag_each() {
+    fn gemm_tags_match_four_sum_dot() {
         let tagger = tagger();
-        let words = gold_words(40);
-        let docs: Vec<Vec<TagInput>> = vec![
-            words[..1].iter().map(|w| TagInput { text: w, norm: w, whitespace: true }).collect(),
-            words[..2].iter().map(|w| TagInput { text: w, norm: w, whitespace: true }).collect(),
-            words[..3].iter().map(|w| TagInput { text: w, norm: w, whitespace: true }).collect(),
-            words[..9].iter().map(|w| TagInput { text: w, norm: w, whitespace: true }).collect(),
-            words[..40].iter().map(|w| TagInput { text: w, norm: w, whitespace: true }).collect(),
-            Vec::new(),
-        ];
-        let refs: Vec<&[TagInput]> = docs.iter().map(|d| d.as_slice()).collect();
-        let batched = tagger.tag_documents(&refs);
-        for (doc, got) in docs.iter().zip(batched.iter()) {
-            assert_eq!(got, &tagger.tag(doc));
+        let words = gold_words(5000);
+        let mut scratch = TaggerScratch::with_tokens(64);
+        for w in &words {
+            let got = tagger.tag(&[one(w)], &mut scratch).to_vec();
+            let old = scalar_tags(&tagger, &[one(w)]);
+            assert_eq!(got, old, "{w}");
         }
-        // Many one-word documents in one call.
-        let ones: Vec<[TagInput; 1]> = words
-            .iter()
-            .take(32)
-            .map(|w| [TagInput { text: w, norm: w, whitespace: true }])
-            .collect();
-        let one_refs: Vec<&[TagInput]> = ones.iter().map(|d| d.as_slice()).collect();
-        let many = tagger.tag_documents(&one_refs);
-        for (doc, got) in ones.iter().zip(many.iter()) {
-            assert_eq!(got, &tagger.tag(doc));
+        for n in [2usize, 3, 9, 40] {
+            let doc: Vec<TagInput> = words.iter().take(n).map(|w| one(w)).collect();
+            let got = tagger.tag(&doc, &mut scratch).to_vec();
+            let old = scalar_tags(&tagger, &doc);
+            assert_eq!(got, old, "length {n}");
         }
+    }
+
+    /// The old four-sum dot, kept so the packed product can be checked tag by tag.
+    fn scalar_tags(tagger: &Tagger, tokens: &[TagInput]) -> Vec<&'static str> {
+        fn dot(a: &[f32], b: &[f32]) -> f32 {
+            let mut s = [0.0f32; 4];
+            let mut i = 0;
+            while i + 4 <= a.len() {
+                s[0] += a[i] * b[i];
+                s[1] += a[i + 1] * b[i + 1];
+                s[2] += a[i + 2] * b[i + 2];
+                s[3] += a[i + 3] * b[i + 3];
+                i += 4;
+            }
+            let mut sum = (s[0] + s[1]) + (s[2] + s[3]);
+            while i < a.len() {
+                sum += a[i] * b[i];
+                i += 1;
+            }
+            sum
+        }
+        fn maxout(w: &[f32], layer: &Maxout, input: &[f32], out: &mut [f32]) {
+            let inputs = layer.inputs;
+            let weight = layer.w.slice(w, 0, WIDTH * PIECES * inputs);
+            let bias = layer.b.slice(w, 0, WIDTH * PIECES);
+            let mut best = [0.0f32; WIDTH];
+            for (o, slot) in best.iter_mut().enumerate() {
+                let base = o * PIECES;
+                let mut top = f32::NEG_INFINITY;
+                for p in 0..PIECES {
+                    let row = (base + p) * inputs;
+                    let value = dot(&weight[row..row + inputs], input) + bias[base + p];
+                    if value > top {
+                        top = value;
+                    }
+                }
+                *slot = top;
+            }
+            let gain = layer.gain.slice(w, 0, WIDTH);
+            let lbias = layer.bias.slice(w, 0, WIDTH);
+            layer_norm_two_pass(&best, gain, lbias, out);
+        }
+        let w = tagger.weights.as_slice();
+        let n = tokens.len();
+        let total = n + 2 * PAD;
+        let mut x = vec![0.0f32; total * WIDTH];
+        let mut concat = [0.0f32; WIDTH * 6];
+        for (i, token) in tokens.iter().enumerate() {
+            tagger.embed_token(token, w, &mut concat);
+            maxout(w, &tagger.reduce, &concat, &mut x[(PAD + i) * WIDTH..(PAD + i + 1) * WIDTH]);
+        }
+        let mut window = [0.0f32; WIDTH * 3];
+        let mut delta = vec![0.0f32; total * WIDTH];
+        for (layer_i, layer) in tagger.layers.iter().enumerate() {
+            for i in 0..total {
+                if layer_i == 0 {
+                    let first = PAD.saturating_sub(1);
+                    let last = PAD + n;
+                    if i < first || i > last {
+                        delta[i * WIDTH..(i + 1) * WIDTH].copy_from_slice(&layer.zero_out);
+                        continue;
+                    }
+                }
+                if i > 0 {
+                    window[..WIDTH].copy_from_slice(&x[(i - 1) * WIDTH..i * WIDTH]);
+                } else {
+                    window[..WIDTH].fill(0.0);
+                }
+                window[WIDTH..2 * WIDTH].copy_from_slice(&x[i * WIDTH..(i + 1) * WIDTH]);
+                if i + 1 < total {
+                    window[2 * WIDTH..].copy_from_slice(&x[(i + 1) * WIDTH..(i + 2) * WIDTH]);
+                } else {
+                    window[2 * WIDTH..].fill(0.0);
+                }
+                maxout(w, layer, &window, &mut delta[i * WIDTH..(i + 1) * WIDTH]);
+            }
+            for (a, d) in x.iter_mut().zip(delta.iter()) {
+                *a += *d;
+            }
+        }
+        let mut tags = Vec::with_capacity(n);
+        for i in 0..n {
+            let row = &x[(PAD + i) * WIDTH..(PAD + i + 1) * WIDTH];
+            let mut best = (f32::NEG_INFINITY, 0usize);
+            for label in 0..LABELS.len() {
+                let weights = tagger.out_w.slice(w, label * WIDTH, WIDTH);
+                let score = dot(weights, row) + tagger.out_b.get(w, label);
+                if score > best.0 {
+                    best = (score, label);
+                }
+            }
+            tags.push(LABELS[best.1]);
+        }
+        tags
     }
 
     /// Release timing of 2000 one-word documents (print for before/after in the PR).
@@ -724,12 +868,13 @@ mod tests {
     fn tagger_timing_smoke() {
         let tagger = tagger();
         let words = gold_words(2000);
+        let mut scratch = TaggerScratch::with_tokens(8);
         for w in words.iter().take(20) {
-            let _ = tagger.tag(&[TagInput { text: w, norm: w, whitespace: true }]);
+            let _ = tagger.tag(&[one(w)], &mut scratch);
         }
         let start = std::time::Instant::now();
         for w in &words {
-            let _ = tagger.tag(&[TagInput { text: w, norm: w, whitespace: true }]);
+            let _ = tagger.tag(&[one(w)], &mut scratch);
         }
         let ms = start.elapsed().as_secs_f64() * 1000.0;
         eprintln!("tagger_timing_smoke words={} time_ms={ms:.3}", words.len());

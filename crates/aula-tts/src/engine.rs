@@ -83,10 +83,11 @@ impl Engine {
     /// header, the names and shapes of its tensors, its size and its values.
     pub fn new(weight_file: &[u8]) -> Result<Engine, Error> {
         let weights = Weights::read(weight_file)?;
-        Ok(Engine {
-            model: Model::new(weights, cfg!(feature = "parity")),
-            scratch: Scratch::default(),
-        })
+        let mut scratch = Scratch::default();
+        // The duration path is sized for the longest token list. The matrix product is sized
+        // for the longest frame list, because attention scores have one column per frame.
+        scratch.prepare(MAX_TOKENS, MAX_FRAMES);
+        Ok(Engine { model: Model::new(weights, cfg!(feature = "parity")), scratch })
     }
 
     /// Samples a frame: 300.
@@ -154,20 +155,34 @@ impl Engine {
         Ok(Call { voice, given: o.durations })
     }
 
-    /// The frames of each token, without the audio.
-    pub fn durations(&mut self, ids: &[u32], o: &Options) -> Result<Vec<u32>, Error> {
+    /// The frames of each token, without the audio. The slice is the engine's buffer, or the
+    /// durations the caller passed in. The compute does not allocate.
+    pub fn durations<'a>(&'a mut self, ids: &[u32], o: &Options<'a>) -> Result<&'a [u32], Error> {
         let call = self.check(ids, o)?;
         self.model.encode(ids, call.voice, &mut self.scratch);
-        Ok(match call.given {
-            Some(d) => d.to_vec(),
-            None => self.model.durations(&self.scratch.logits[..ids.len()]),
-        })
+        if let Some(given) = call.given {
+            return Ok(given);
+        }
+        let n = ids.len();
+        let model = &self.model;
+        let scratch = &mut self.scratch;
+        model.durations(&scratch.logits[..n], &mut scratch.duration_out[..n]);
+        Ok(&scratch.duration_out[..n])
     }
 
     /// The audio and the frames of each token.
     pub fn speak(&mut self, ids: &[u32], o: &Options) -> Result<Speech, Error> {
-        let durations = self.durations(ids, o)?;
         let call = self.check(ids, o)?;
+        self.model.encode(ids, call.voice, &mut self.scratch);
+        let n = ids.len();
+        let durations = if let Some(given) = call.given {
+            given.to_vec()
+        } else {
+            let model = &self.model;
+            let scratch = &mut self.scratch;
+            model.durations(&scratch.logits[..n], &mut scratch.duration_out[..n]);
+            scratch.duration_out[..n].to_vec()
+        };
         let frames = frame_count(&durations)?;
         if frames == 0 {
             return Err(Error::new("the utterance has no frames"));

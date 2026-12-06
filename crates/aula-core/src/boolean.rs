@@ -745,7 +745,7 @@ fn skia_path(shapes: &[Vec<P>]) -> Raw {
         for w in starts.windows(2) {
             let sub = &points[w[0]..w[1]];
             path.move_to(sk(sub[0]));
-            for c in sub.chunks_exact(4) {
+            for c in sub.as_chunks::<4>().0 {
                 path.cubic_to(sk(c[1]), sk(c[2]), sk(c[3]));
             }
             if manim_equal(sub[0], sub[sub.len() - 1]) {

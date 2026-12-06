@@ -16,5 +16,13 @@ aula-kernels.workspace = true
 # musl's sinf and cosf (the workspace already has libm 0.2.16).
 libm = "=0.2.16"
 
+[dev-dependencies]
+aula-bench.workspace = true
+
+[[test]]
+name = "zero_alloc"
+path = "tests/zero_alloc.rs"
+harness = false
+
 [lints]
 workspace = true
