@@ -204,6 +204,8 @@ An old project may have `show` rows with no timing. Each `show` needs one. Add `
 
 ## Updaters in a move
 
+Give an updater `dt` only for motion that goes on in a hold (a flow, a spin). An object that follows other objects gets an updater without `dt`.
+
 A move runs one time. aula knows the length of each part only when the move ends, so it records each part on a tape at the longest length that the part can get, then compresses the part to its final length. An updater has one of two clocks:
 
 - **The clock of the move.** An updater with no `dt` (`alwaysRedraw`, `always`, `f(m) => …`) runs on the tape, between the frames of the animations, so it follows them exactly. An updater with `dt` runs there only with `{ clock: "move" }`: `mob.addUpdater((m, dt) => …, { clock: "move" })`. Its `dt` is then Manim seconds: in each part, it moves as far as in Manim (the Manim length of the part), so its speed on screen changes with the length of the part. `TracedPath`, `AnimatedBoundary` and `ChangeSpeed.addUpdater` follow other objects, so they use this clock.
@@ -211,10 +213,11 @@ A move runs one time. aula knows the length of each part only when the move ends
 
 The object of an updater on the real clock, and its members, are closed in a move from its first part (the first `s.play`, `s.wait()` or `s.fadeAll`). Before the first part, the move can read and change it: the move starts then on both clocks.
 
-- A read or a change of it from the move code, after the first part, is an error at its line: `getCenter: this object runs on the real clock, so a move cannot read or change it after its first part`, with the fix `read or change it before the first play of the move, or give its dt updater { clock: "move" }`.
-- An animation of it (`m.FadeOut(stream)`, or of a group that holds it) and an `s.fadeAll` that fades it are errors at the play: `s.play: this changes an object on the real clock in a move`. Stop its updater first (`clearUpdaters`) before the first play of the move, or keep it with `s.fadeAll({ keep })`.
+- A read or a change of it from the move code, after the first part, is an error at its line: `getCenter: this object runs on the real clock, so a move cannot read or change it after its first part`.
+- An animation of it (`m.FadeOut(stream)`, or of a group that holds it) and an `s.fadeAll` that fades it are errors at the play: `s.play: this changes an object on the real clock in a move`. Keep it with `s.fadeAll({ keep })` when a fade of the canvas must leave it.
+- Both errors share the same fix: animate a `ValueTracker` that its updater reads (for example a rate or an opacity), then `s.remove` the object. If the object does not move by itself in a hold, give it an updater without `dt`.
 - `s.add` and `s.remove` of it work at each place in a move: it starts or stops on the next whole frame.
-- A read of it from a group, from `s.canvas()` or from another updater is not checked: it gives its state at the start of the move. An updater on the real clock that reads another mobject gets the state of that mobject at the end of the move. A `ValueTracker` (or `ComplexValueTracker`) that the move changes is replayed frame by frame while real-clock updaters run, so a real-clock updater reads the value of the tracker at each output frame of the move, and keeps its own trackers (such as a phase that only the real-clock updater changes).
+- A read of it from a group, from `s.canvas()` or from another updater is not checked: it gives its state at the start of the move. An updater on the real clock that reads another mobject gets the state of that mobject at the end of the move. A `ValueTracker` (or `ComplexValueTracker`) that the move changes is replayed frame by frame while real-clock updaters run, in every part of the move, also when the move animates other objects. A real-clock updater reads the value of the tracker at each output frame, and keeps its own trackers (such as a phase that only the real-clock updater changes).
 
 For continuous ambient motion (for example a flowing stream of dots), drive the phase from a real-clock `dt` updater on a `VGroup` of pooled dots, and animate `ValueTracker`s in moves for rate, density, or opacity:
 
@@ -237,7 +240,25 @@ const stream = m.VGroup(...dots).addUpdater(
 );
 ```
 
-Because the updater runs on the real clock, the stream keeps flowing through the hold after a `25%` move and through a `say` with no `show`, with no need to set the move timing to `100%`. Mutating a fixed pool of dots keeps one Lottie layer per dot (calling `become` inside a real-clock updater also works, but creates new layers on each frame). When the stream is done, animate `opacity` (or a drain tracker) to `0` and call `s.remove(stream)`, or stop the updater with `clearUpdaters()` before the first play and play `m.FadeOut(stream)`, so no dots remain mid-transit.
+Because the updater runs on the real clock, the stream keeps flowing through the hold after a `25%` move and through a `say` with no `show`, with no need to set the move timing to `100%`. Mutating a fixed pool of dots keeps one Lottie layer per dot (calling `become` inside a real-clock updater also works, but creates new layers on each frame).
+
+To stop or fade the stream in a move that also animates something else, animate the trackers and remove the stream. Do not call `clearUpdaters` or `FadeOut` on it:
+
+```ts
+s.play(m.Create(valve));
+s.play(rate.animate.setValue(0), opacity.animate.setValue(0));
+s.remove(stream);
+```
+
+A line that follows two dots does not move by itself in a hold, so it needs no real clock. Give it an updater without `dt`, or `alwaysRedraw`:
+
+```ts
+const rope = m.alwaysRedraw(() => m.Line(a.getCenter(), b.getCenter()));
+// later, in any part of a move:
+s.play(m.FadeOut(rope));
+```
+
+A kit helper for ambient motion gives its `rate` and `opacity` trackers to the chapter. It has no `stop()` or `hide()` methods that change the object.
 
 ## Rules
 

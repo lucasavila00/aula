@@ -1,5 +1,24 @@
 # @beff/aula-method
 
+## 0.9.0
+
+### Minor Changes
+
+- 4fe4f85: Publish only the authoring API. `@beff/aula` has one entry, `.`: `m`, `defineProject`, `defineChapter`, `paragraph`, `say`, `show`, `pronounce`, `embed`, and the types of their arguments. Remove `./run`, `./text` and `./errors`. `@beff/aula-method` exports only `paragraph` and its argument types.
+
+  Delete any engine setup file (`loadEngine` / `initG2p` / `loadTex`). Kit tests use `aula check --json`. The CLI inlines the engine so it no longer depends on the project's `@beff/aula` version. Test a lexicon reading with `aula check --json` (its notes), not `phonemize`.
+
+### Patch Changes
+
+- 0851224: The narrator uses aula-voice 0.2.4. It is the same model as 0.2.2, trained to step 250,000 instead of 150,000. The spectrum of the speech is cleaner: the mel loss goes from 0.2046 to 0.1921, and the STFT loss goes from 0.6538 to 0.6308. The first narration downloads the new model (approximately 21 MB). The word times change: the speech is a little faster.
+- c31673b: The narrator weight file uses a content-hashed name (`aula-voice-<hash>.avw`) in `aula site`, `aula web` and the page's early fetch, so the browser's HTTP cache cannot keep an old model after a deploy (#623).
+- e6f7286: Docs and the `show: the move has no timing` fix say that each `show` must give its timing, with no default; they drop "usual `25%`", point to one guide in chapters, and give an upgrade search-and-replace (#636).
+- Updated dependencies [0851224]
+- Updated dependencies [79979e9]
+- Updated dependencies [4fe4f85]
+- Updated dependencies [e6f7286]
+  - @beff/aula@0.9.0
+
 ## 0.8.2
 
 ### Patch Changes
