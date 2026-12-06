@@ -218,10 +218,10 @@ fn sparse_picture_holds(
     let mut ends: Vec<(usize, usize)> = Vec::new();
     for i in 0..p.says.len() {
         if has_picture(i) {
-            if let Some(from) = hold_from {
-                if i > from {
-                    ends.push((from, i - 1));
-                }
+            if let Some(from) = hold_from
+                && i > from
+            {
+                ends.push((from, i - 1));
             }
             hold_from = Some(i);
             bare = 0;
