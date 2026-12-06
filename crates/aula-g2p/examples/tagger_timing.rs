@@ -46,6 +46,21 @@ fn main() {
         alone.as_secs_f64() * 1000.0
     );
 
+    let docs: Vec<[TagInput; 1]> = words
+        .iter()
+        .map(|w| [TagInput { text: w, norm: w, whitespace: true }])
+        .collect();
+    let refs: Vec<&[TagInput]> = docs.iter().map(|d| d.as_slice()).collect();
+    let start = Instant::now();
+    let batched_tags: usize = tagger.tag_documents(&refs).iter().map(|t| t.len()).sum();
+    let batched = start.elapsed();
+    eprintln!(
+        "batch_words {} tags {} time_ms {:.3}",
+        words.len(),
+        batched_tags,
+        batched.as_secs_f64() * 1000.0
+    );
+
     let cue: Vec<TagInput> =
         words.iter().take(40).map(|w| TagInput { text: w, norm: w, whitespace: true }).collect();
     let start = Instant::now();

@@ -26,8 +26,11 @@ export interface Speech {
   words: WordTime[];
 }
 
-/** Phonemes of English text, as Kokoro's British voices read it. */
-export type Phonemize = (text: string) => Promise<string>;
+/** Phonemes of English text, as Kokoro's British voices read it. `many` batches independent
+ * texts so the tagger can run one matrix product across them. */
+export type Phonemize = ((text: string) => Promise<string>) & {
+  many?: (texts: readonly string[]) => Promise<string[]>;
+};
 
 const escape = (marks: string): string => marks.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const BOUNDARIES = [
@@ -189,14 +192,17 @@ const STRESS = "ˈˌ";
 export const isSound = (phoneme: string): boolean => /\p{L}/u.test(phoneme) && !STRESS.includes(phoneme);
 
 /** The time of each of `words`, from the times of its phonemes: each word is phonemized alone,
- * and its sounds are aligned to the spoken sounds (`alignWords`). */
+ * and its sounds are aligned to the spoken sounds (`alignWords`). When `phonemize.many` is set,
+ * all words share one batched tagger call. */
 export async function timesOfWords(
   phonemize: Phonemize,
   words: readonly string[],
   timings: readonly PhonemeTime[],
 ): Promise<WordTime[]> {
-  const read: string[][] = [];
-  for (const word of words) read.push(Array.from(await phonemize(word)).filter(isSound));
+  const readings = phonemize.many
+    ? await phonemize.many(words)
+    : await Promise.all(words.map((word) => phonemize(word)));
+  const read = readings.map((phonemes) => Array.from(phonemes).filter(isSound));
   const spoken = timings.filter((timing) => isSound(timing.phoneme));
   if (!spoken.length) {
     const text = JSON.stringify(words.join(" "));
