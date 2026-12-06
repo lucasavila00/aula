@@ -354,7 +354,8 @@
     font-variant-numeric: tabular-nums;
     min-width: 3rem;
   }
-  /* Build tag: aula and aula-voice versions. Outside `.player`, so fullscreen hides it. */
+  /* Build tag: aula and aula-voice versions, and an optional Pages commit link. Outside
+   * `.player`, so fullscreen hides it. */
   .build-tag {
     margin: 1.25rem 0 0;
     max-width: calc(72vh * 16 / 9);
@@ -362,6 +363,11 @@
     line-height: 1.2;
     color: #8e8e93;
     font-variant-numeric: tabular-nums;
+  }
+  .build-tag a {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 0.12em;
   }
 }
 

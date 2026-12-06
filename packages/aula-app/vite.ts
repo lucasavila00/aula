@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import { join } from "node:path";
+import process from "node:process";
 import { fileURLToPath } from "node:url";
 
 import { AULA_VOICE_RELEASE, AULA_VOICE_WEIGHTS, SERVER_WEIGHTS_PATH } from "@beff/aula-narration";
@@ -23,6 +24,13 @@ function aulaPackageVersion(): string {
   const version: unknown = Reflect.get(raw, "version");
   if (typeof version !== "string") throw new Error("packages/aula/package.json has no string version");
   return version;
+}
+
+/** The git commit SHA for the footer, only when the Pages workflow sets `AULA_COMMIT_SHA`.
+ * npm and local builds leave it unset, so the footer shows no hash. */
+function commitSha(): string {
+  const value = process.env["AULA_COMMIT_SHA"];
+  return typeof value === "string" ? value : "";
 }
 
 /** The name of the build's folder in `assets/` while Rollup writes the chunks. The
@@ -112,9 +120,11 @@ export function appBuild(options: { root: string; outDir: string; base: string; 
   return {
     root: options.root,
     base: options.base,
-    // The footer build tag: aula from packages/aula/package.json, aula-voice from the pinned release.
+    // The footer build tag: aula from packages/aula/package.json, aula-voice from the pinned
+    // release, and an optional commit SHA (Pages sets `AULA_COMMIT_SHA`; empty otherwise).
     define: {
       "import.meta.env.AULA_BUILD_TAG": JSON.stringify(buildTag(aulaPackageVersion(), AULA_VOICE_RELEASE)),
+      "import.meta.env.AULA_COMMIT_SHA": JSON.stringify(commitSha()),
     },
     plugins: [tailwindcss(), splash(options.weights), buildFolder()],
     worker: { format: "es" },
