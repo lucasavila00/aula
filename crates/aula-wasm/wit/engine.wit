@@ -685,6 +685,21 @@ interface engine {
   check: func(text: chapter-text) -> list<diagnostic>;
   /// Each say and move of a chapter with its line and its second.
   timeline: func(narration: narration, text: chapter-text) -> list<string>;
+  /// A spoken line or an embed in the review script (`aula script`).
+  enum script-beat-kind { say, embed }
+  /// One beat of `aula script`: its time on the engine clock, its kind, and its text.
+  record script-beat {
+    /// Seconds from the chapter start, on the frame grid of the picture.
+    seconds: f64,
+    kind: script-beat-kind,
+    /// The spoken words, or the embed note.
+    text: string,
+    /// Show/open notes of the moves of this say (empty for an embed).
+    on-screen: list<string>,
+  }
+  /// The review beats of a chapter: each say and each embed, with the notes of its moves.
+  /// Times use the same engine clock as `timeline`.
+  script-beats: func(narration: narration, text: chapter-text) -> list<script-beat>;
   /// Where a paragraph starts (its cue start, the lead-in included) and where each of its moves
   /// starts: Lottie frames from the chapter start, on the engine's frame grid.
   record paragraph-frames { start: u32, moves: list<u32> }

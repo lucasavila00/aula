@@ -7,8 +7,8 @@ use aula_project::storyboard;
 
 use crate::bindings::aula::engine::types::{ChapterText, Diagnostic};
 use crate::bindings::exports::aula::engine::engine::{
-    CueKind, LexiconEntry, Narration, ParagraphFrames, SayPart, ScriptCue, SpokenCue, UnclearKind,
-    UnclearWord,
+    CueKind, LexiconEntry, Narration, ParagraphFrames, SayPart, ScriptBeat, ScriptBeatKind,
+    ScriptCue, SpokenCue, UnclearKind, UnclearWord,
 };
 use crate::convert::{chapter_text, diagnostic, narration_record};
 fn texts(t: Vec<ChapterText>) -> Vec<aula_engine::ChapterText> {
@@ -199,6 +199,21 @@ pub(crate) fn check(t: ChapterText) -> Vec<Diagnostic> {
 
 pub(crate) fn timeline(n: Narration, t: ChapterText) -> Vec<String> {
     storyboard::timeline(&crate::convert::narration(n), &chapter_text(t))
+}
+
+pub(crate) fn script_beats(n: Narration, t: ChapterText) -> Vec<ScriptBeat> {
+    storyboard::script_beats(&crate::convert::narration(n), &chapter_text(t))
+        .into_iter()
+        .map(|b| ScriptBeat {
+            seconds: b.seconds,
+            kind: match b.kind {
+                storyboard::ScriptBeatKind::Say => ScriptBeatKind::Say,
+                storyboard::ScriptBeatKind::Embed => ScriptBeatKind::Embed,
+            },
+            text: b.text,
+            on_screen: b.on_screen,
+        })
+        .collect()
 }
 
 pub(crate) fn move_frames(n: Narration, t: ChapterText) -> Vec<ParagraphFrames> {
