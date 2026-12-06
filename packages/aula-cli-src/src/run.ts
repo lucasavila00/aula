@@ -20,8 +20,8 @@ import * as commands from "./commands.ts";
 export const USAGE = `\
 aula: storyboard-first narrated aula videos.
 
-<folder> is a project folder (index.ts with defineProject) or, for check,
-web and site, a playlist folder of such projects. <chapter> is a chapter name
+<folder> is a project folder (index.ts with defineProject). For check, web
+and site, <folder> may also be a playlist folder. <chapter> is a chapter name
 such as 01-double-the-side (its number and the slug of its heading), or title
 (the title card). Each chapter module holds its script, storyboard notes and
 animations; messages name its lines (file:line:col).
@@ -29,10 +29,10 @@ animations; messages name its lines (file:line:col).
 aula check [<folder>] [<chapter> ...] [--json] [--include-drafts]
                                           every check, with no narration and no frames, and
                                           a note for each word whose reading is not clear;
-                                          default folder is cwd; resolves a project or
-                                          playlist to a list, skips draft: true unless
-                                          --include-drafts; --json prints each result as
-                                          one JSON object
+                                          default folder is the current working directory;
+                                          finds the projects in the folder; skips draft:
+                                          true unless --include-drafts; --json prints each
+                                          result as one JSON object
 aula preview <folder> <out> [<chapter>[:<line>] ...]
                                           PNG pictures for review: per chapter, stills,
                                           motion stills, contact sheets and moves.md
@@ -40,22 +40,24 @@ aula export <folder> <file.mp4>      the video to send: narrated in this run, H.
                                           AAC at 1280x720 and 60 fps; needs ffmpeg
 aula web [<folder>] [--port N] [--host H] [--include-drafts]
                                           the web app for a project folder (index.ts) or a
-                                          playlist folder of such projects (default: cwd);
-                                          not a monorepo root that also holds kits; skips
-                                          draft: true unless --include-drafts; the page
-                                          narrates in the browser; --host defaults to 127.0.0.1
-                                          (use 0.0.0.0 to listen on all interfaces)
+                                          playlist folder (default: the current working
+                                          directory); do not point it at a monorepo root
+                                          that also holds kits; skips draft: true unless
+                                          --include-drafts; the page narrates in the
+                                          browser; --host defaults to 127.0.0.1 (use
+                                          0.0.0.0 to listen on all interfaces)
 aula bundle <folder> <file.zip>       the project zip: the project folder, and the
                                           packages it imports, to share or host
 aula site <folder> <out> [--title <text>] [--base <path>] [--include-drafts]
                                           a website of a project or playlist folder (same as
-                                          aula web; not a monorepo root that also holds kits;
-                                          skips draft: true unless --include-drafts): the
-                                          folder's files with the packages they import, and
-                                          the web app, as plain files in <out> for any static
-                                          host; --title is the site's title (default: the
-                                          folder's name); --base pins the site to a base path
-                                          such as /aula/ (default: it works at any path)
+                                          aula web; do not point it at a monorepo root that
+                                          also holds kits; skips draft: true unless
+                                          --include-drafts): the folder's files with the
+                                          packages they import, and the web app, as plain
+                                          files in <out> for any static host; --title is the
+                                          site's title (default: the folder's name); --base
+                                          pins the site to a base path such as /aula/
+                                          (default: it works at any path)
 aula script <folder> [<chapter> ...]  the review script: each chapter with its length,
                                           each spoken beat and what is on screen
 aula timeline <folder> [<chapter> ...]
@@ -143,7 +145,7 @@ export function folderArgs(cwd: string, command: string, args: Args): { folder: 
 }
 
 /** The options of `check`: the folder whose projects it checks (absolute; default `cwd`), the
- * chapter names (only when the list is a singleton), `--json`, and `--include-drafts`. */
+ * chapter names (only when the folder gives one project), `--json`, and `--include-drafts`. */
 export function checkOptions(
   cwd: string,
   args: Args,

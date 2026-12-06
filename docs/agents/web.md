@@ -4,7 +4,7 @@ This page is the technical reference. For how the person watches the video, refe
 
 The web app builds and plays the video of a project in the browser: the projects of a folder (the folder itself if it has `index.ts`, else each subfolder with `index.ts` and each [section](#the-order-of-the-videos)). It has two builds of the same app:
 
-- **`aula web [<folder>]`** serves it for a folder on your computer. The folder is the project root: cwd by default, or the path you pass. That folder must be a project (`index.ts`) or a playlist of project folders — not a monorepo root that also holds kit packages. The server bundles the projects in Node and serves media files, file-change events, and the narrator model file. The page narrates in the browser.
+- **`aula web [<folder>]`** serves it for a folder on your computer. The folder is the project root. The default is the current working directory. You can pass a path. That folder must be a project (`index.ts`) or a playlist of project folders. Do not point it at a monorepo root that also holds kit packages. The server bundles the projects in Node and serves media files, file-change events, and the narrator model file. The page narrates in the browser.
 - **A site** (`aula site`, [a website of a playlist folder](#a-site-of-a-playlist-folder)) runs fully in the browser, on any static host. It serves the files that `aula site` wrote, without loading `esbuild-wasm` on cold load. MathJax is loaded with a memoized dynamic `import()` (`loadTex`) before chapter script/walk runs, so a cold visit does not download it. The public website (https://lucasavila00.github.io/aula/) is the site of the real videos of this repository.
 
 Both builds open a [project zip](#project-zips), the file that `aula bundle` makes.
@@ -79,7 +79,7 @@ course/
 
 ## Draft projects
 
-A draft is a work-in-progress video: `defineProject({ draft: true, … })`. `aula check`, `aula web` and `aula site` resolve the root to a project list (a project folder is a singleton list; a playlist folder is its subprojects), then skip each draft unless you pass `--include-drafts`. Each skipped draft prints one line: `skipping <folder> because it is a draft (pass --include-drafts to check it)`. Examples named `*-draft` (animatics in the docs) are finished fixtures, not drafts: they have no `draft: true`.
+A draft is a video that is not complete: `defineProject({ draft: true, … })`. `aula check`, `aula web` and `aula site` find the projects in the root folder. A project folder gives one project. A playlist folder gives the projects in its subfolders. These commands skip each draft unless you pass `--include-drafts`. For each draft that they skip, they print one line: `skipping <folder> because it is a draft (pass --include-drafts to check it)`. Examples named `*-draft` (animatics in the docs) are finished fixtures. They are not drafts. They have no `draft: true`.
 
 The page accepts some TypeScript that Node does not run. `aula check` and CI are the authority on what a chapter can contain.
 

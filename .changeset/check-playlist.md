@@ -4,4 +4,4 @@
 "@beff/aula-method": patch
 ---
 
-`aula check`, `aula web` and `aula site` resolve the root to a project list (a project folder is a singleton; a playlist folder is its subprojects), then skip `draft: true` unless `--include-drafts`. Each skip prints `skipping <folder> because it is a draft (pass --include-drafts to check it)`. `aula check` on a playlist folder replaces a manual loop; only-drafts exits 0.
+`aula check`, `aula web` and `aula site` find the projects in the root folder. A project folder gives one project. A playlist folder gives the projects in its subfolders. These commands do not check a project with `draft: true` unless you pass `--include-drafts`. For each draft that they skip, they print `skipping <folder> because it is a draft (pass --include-drafts to check it)`. You can run `aula check` on a playlist folder. You do not need a shell loop. If every project is a draft, `aula check` exits with code 0.

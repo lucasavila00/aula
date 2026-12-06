@@ -3646,8 +3646,8 @@ export interface ProjectFields {
    * the word with a capital first letter. `pronounce` comes first, and aula's own lexicon and
    * misaki come after it. The default is no word. */
   lexicon?: Lexicon;
-  /** A work-in-progress project. `aula check`, `aula web` and `aula site` skip it unless
-   * `--include-drafts`. The default is false. */
+  /** A project that is not complete. `aula check`, `aula web` and `aula site` skip it unless
+   * you pass `--include-drafts`. The default is false. */
   draft?: boolean;
 }
 
