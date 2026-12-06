@@ -184,6 +184,7 @@ A rewrite uses the same steps. The size of the change selects the first step.
 | --- | --- | --- |
 | A text change during step 5 | the writer sends the new rows to the animator of the chapter. The animator inserts them word for word, with no function | step 2 for that paragraph only; then the animator animates it (step 5) |
 | The words of a sentence | the `say` text | step 2 for the paragraph; `preview <chapter>:<line>`, because the timing moved |
+| Many spoken lines after the pictures exist | the `say` texts | step 2 for each changed paragraph; then step 6 for the chapter. A clean `aula check` is not enough |
 | The narrator reads one word wrong in its context | wrap the word in `pronounce` in its `say`, or make the title or the heading a `say` with `pronounce` (refer to Pronunciation above) | `preview <chapter>:<line>`, because the timing moved |
 | One animation | the function of one `show` | `preview <chapter>:<line>`; step 6 for the chapter |
 | The picture of one move | delete the function, write a new note | step 2 for the note; steps 5 and 6 for the chapter |
