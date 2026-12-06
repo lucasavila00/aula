@@ -18,48 +18,121 @@ pub fn arange(start: f64, stop: f64, step: f64) -> Vec<f64> {
     (0..n).map(|i| start + i as f64 * step).collect()
 }
 
+/// True when the last point is the first point, within Manim's tolerance for a closed
+/// list of anchors (`is_closed`).
+fn anchors_closed(a: &[P]) -> bool {
+    match (a.first(), a.last()) {
+        (Some(start), Some(end)) => {
+            (0..2).all(|i| (end[i] - start[i]).abs() <= 1e-8 + 1e-5 * start[i].abs())
+        }
+        _ => false,
+    }
+}
+
+/// The smooth handles of a closed cubic spline through `a` (Manim
+/// `get_smooth_closed_cubic_bezier_handle_points`). `n` is `a.len() - 1`.
+fn smooth_closed_handles(a: &[P], n: usize) -> (Vec<P>, Vec<P>) {
+    let mut cp = vec![1.0 / 3.0; n.saturating_sub(1)];
+    let mut up = vec![1.0 / 3.0; n.saturating_sub(1)];
+    for i in 1..n - 1 {
+        cp[i] = 1.0 / (4.0 - cp[i - 1]);
+        up[i] = -cp[i] * up[i - 1];
+    }
+    let cp_last = 1.0 / (3.0 - cp[n - 2]);
+    let up_last = cp_last * (1.0 - up[n - 2]);
+    let mut q = vec![0.0; n];
+    q[n - 1] = up_last;
+    for i in (0..n - 1).rev() {
+        q[i] = up[i] - cp[i] * q[i + 1];
+    }
+    let aux: Vec<P> = (0..n).map(|i| a[i].mul(4.0).add(a[i + 1].mul(2.0))).collect();
+    let mut dp = vec![[0.0, 0.0]; n];
+    dp[0] = aux[0].mul(1.0 / 3.0);
+    for i in 1..n - 1 {
+        dp[i] = aux[i].sub(dp[i - 1]).mul(cp[i]);
+    }
+    dp[n - 1] = aux[n - 1].sub(dp[n - 2]).mul(cp_last);
+    let mut y = dp.clone();
+    for i in (0..n - 1).rev() {
+        y[i] = dp[i].sub(y[i + 1].mul(cp[i]));
+    }
+    let k = 1.0 / (1.0 + q[0] + q[n - 1]);
+    let ends = y[0].add(y[n - 1]);
+    let h1: Vec<P> = y.iter().enumerate().map(|(i, yi)| yi.sub(ends.mul(k * q[i]))).collect();
+    let h2: Vec<P> = (0..n)
+        .map(|i| {
+            let next = if i + 1 == n { 0 } else { i + 1 };
+            a[i + 1].mul(2.0).sub(h1[next])
+        })
+        .collect();
+    (h1, h2)
+}
+
+/// The smooth handles of an open cubic spline through `a` (Manim
+/// `get_smooth_open_cubic_bezier_handle_points`). `n` is `a.len() - 1`.
+fn smooth_open_handles(a: &[P], n: usize) -> (Vec<P>, Vec<P>) {
+    let mut cp = vec![0.5; n - 1];
+    for i in 1..n - 1 {
+        cp[i] = 1.0 / (4.0 - cp[i - 1]);
+    }
+    let mut dp = vec![[0.0, 0.0]; n];
+    dp[0] = a[0].mul(0.5).add(a[1]);
+    for i in 1..n - 1 {
+        let aux = a[i].mul(4.0).add(a[i + 1].mul(2.0));
+        dp[i] = aux.sub(dp[i - 1]).mul(cp[i]);
+    }
+    dp[n - 1] = a[n - 1]
+        .mul(8.0)
+        .add(a[n])
+        .sub(dp[n - 2].mul(2.0))
+        .mul(1.0 / (7.0 - 2.0 * cp[n - 2]));
+    let mut h1 = dp.clone();
+    for i in (0..n - 1).rev() {
+        h1[i] = dp[i].sub(h1[i + 1].mul(cp[i]));
+    }
+    let h2: Vec<P> = (0..n)
+        .map(|i| {
+            if i < n - 1 {
+                a[i + 1].mul(2.0).sub(h1[i + 1])
+            } else {
+                a[n].add(h1[n - 1]).mul(0.5)
+            }
+        })
+        .collect();
+    (h1, h2)
+}
+
+/// The handles of a smooth cubic spline through `anchors`: `[first, second]`, one of each
+/// for each curve (Manim `get_smooth_cubic_bezier_handle_points`). A closed list of anchors
+/// gives a closed spline.
+pub(crate) fn smooth_handles(anchors: &[P]) -> (Vec<P>, Vec<P>) {
+    let n = anchors.len().saturating_sub(1);
+    match (anchors.first(), n) {
+        (None, _) | (_, 0) => (vec![], vec![]),
+        (Some(&first), 1) => {
+            let b = anchors.get(1).copied().unwrap_or(first);
+            (vec![first.lerp(b, 1.0 / 3.0)], vec![first.lerp(b, 2.0 / 3.0)])
+        }
+        (_, _) if anchors_closed(anchors) => smooth_closed_handles(anchors, n),
+        (_, _) => smooth_open_handles(anchors, n),
+    }
+}
+
 /// The subpath through `points` with smooth handles (Manim `set_points_smoothly`: the
-/// handles of an open cubic spline, `get_smooth_open_cubic_bezier_handle_points`).
+/// handles of a cubic spline, open or closed).
 pub(crate) fn smooth_subpath(points: &[P]) -> Subpath {
     let a = points;
     let n = a.len().saturating_sub(1);
+    let closed = anchors_closed(a);
     let curves: Vec<[P; 3]> = match n {
         0 => vec![],
-        1 => vec![[a[0].lerp(a[1], 1.0 / 3.0), a[0].lerp(a[1], 2.0 / 3.0), a[1]]],
         _ => {
-            let mut cp = vec![0.5; n - 1];
-            for i in 1..n - 1 {
-                cp[i] = 1.0 / (4.0 - cp[i - 1]);
-            }
-            let mut dp = vec![[0.0, 0.0]; n];
-            dp[0] = a[0].mul(0.5).add(a[1]);
-            for i in 1..n - 1 {
-                let aux = a[i].mul(4.0).add(a[i + 1].mul(2.0));
-                dp[i] = aux.sub(dp[i - 1]).mul(cp[i]);
-            }
-            dp[n - 1] = a[n - 1]
-                .mul(8.0)
-                .add(a[n])
-                .sub(dp[n - 2].mul(2.0))
-                .mul(1.0 / (7.0 - 2.0 * cp[n - 2]));
-            let mut h1 = dp.clone();
-            for i in (0..n - 1).rev() {
-                h1[i] = dp[i].sub(h1[i + 1].mul(cp[i]));
-            }
-            (0..n)
-                .map(|i| {
-                    let h2 = if i < n - 1 {
-                        a[i + 1].mul(2.0).sub(h1[i + 1])
-                    } else {
-                        a[n].add(h1[n - 1]).mul(0.5)
-                    };
-                    [h1[i], h2, a[i + 1]]
-                })
-                .collect()
+            let (h1, h2) = smooth_handles(a);
+            (0..n).map(|i| [h1[i], h2[i], a[i + 1]]).collect()
         }
     };
     let start = a.first().copied().unwrap_or_default();
-    Subpath { start, curves, closed: false }
+    Subpath { start, curves, closed }
 }
 
 impl Mob {
@@ -366,5 +439,22 @@ mod tests {
         for (i, t) in tuples.iter().enumerate() {
             assert_eq!(t[3], pts[i + 1]);
         }
+    }
+
+    #[test]
+    fn closed_smooth_curve_keeps_the_loop() {
+        let pts: Vec<P> = vec![[0.0, 0.0], [1.0, 1.0], [2.0, 0.0], [0.0, 0.0]];
+        let c = line([0.0, 0.0], [1.0, 0.0]).set_points_smoothly(&pts);
+        let tuples = c.bezier_tuples();
+        assert_eq!(tuples.len(), 3);
+        assert!(c.is_closed());
+        assert_eq!(tuples[0][0], pts[0]);
+        assert_eq!(tuples[2][3], pts[0]);
+        let (h1, h2) = smooth_handles(&pts);
+        assert_eq!(h1.len(), 3);
+        assert_eq!(h2.len(), 3);
+        // Closed handles differ from the open rule on the same first three points.
+        let open = smooth_handles(&pts[..3]);
+        assert_ne!(h1[0], open.0[0]);
     }
 }
