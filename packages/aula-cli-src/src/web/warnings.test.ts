@@ -7,6 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import type { AulaVoice } from "@beff/aula-narration/node";
 import { Capabilities } from "@beff/diy";
 import { describe, expect, test } from "vitest";
 
@@ -55,11 +56,11 @@ function fakeTiming(words: readonly string[]) {
   };
 }
 
-function fakeClock() {
+function fakeClock(): AulaVoice {
   return {
     speak: () => Promise.reject(new Error("does not speak")),
-    time: (words: readonly string[]) => Promise.resolve(fakeTiming(words)),
-    tryTime: async (words: readonly string[]) => ({ _tag: "Right" as const, right: fakeTiming(words) }),
+    time: (words) => Promise.resolve(fakeTiming(words)),
+    tryTime: async (_capabilities, words) => ({ _tag: "Right" as const, right: fakeTiming(words) }),
   };
 }
 

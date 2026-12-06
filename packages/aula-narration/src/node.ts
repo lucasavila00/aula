@@ -31,6 +31,7 @@ import {
   tryTimeAulaVoice,
   type Timing,
 } from "./aula-voice.ts";
+import type { RunStorageCapability } from "./run-storage.ts";
 import { studentWeightFile } from "./avw.ts";
 import { britishPhonemizer } from "./phonemize.ts";
 import { type Speech, type TokenBatch, tokenBatches } from "./tokens.ts";
@@ -158,8 +159,12 @@ export interface AulaVoice {
   /** The word times and the length of `words`, with no audio: the clock of `speak`. */
   time(words: readonly string[]): Promise<Timing>;
   /** Like `time`, as an Either: `Left` when the cue has no phonemes or no spoken sound. `aula
-   * check` branches on this so it can report `cue-no-spoken` without a catch. */
-  tryTime(words: readonly string[]): Promise<Either<NoSpokenKind, Timing>>;
+   * check` branches on this so it can report `cue-no-spoken` without a catch. Pass diy
+   * `runStorage` from one check so G2P can reuse values inside that run. */
+  tryTime(
+    capabilities: Capabilities<RunStorageCapability>,
+    words: readonly string[],
+  ): Promise<Either<NoSpokenKind, Timing>>;
 }
 
 /** aula-voice on aula-tts, with its files in `models/aula-voice/<release>/` (`aulaVoiceWeightFile`).
@@ -175,6 +180,6 @@ export function aulaVoice(capabilities: Capabilities<FsCapability>, options: Aul
   return {
     speak: async (words) => speakAulaVoice(await parts(), words),
     time: async (words) => timeAulaVoice(await parts(), words),
-    tryTime: async (words) => tryTimeAulaVoice(await parts(), words),
+    tryTime: async (capabilities, words) => tryTimeAulaVoice(capabilities, await parts(), words),
   };
 }

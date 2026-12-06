@@ -4,4 +4,4 @@
 "@beff/aula-method": patch
 ---
 
-`aula check` builds each cue's phonemes once in `tryTime`. The duration model and the notes reuse that G2P. The check text stays the same.
+`aula check` adds a diy `runStorage` capability (`InMemoryRunStorage`) for one run. Its typed maps hold cue G2P so the duration model and the notes share one pass. The store is cleared at the end of the run. The check text stays the same.
