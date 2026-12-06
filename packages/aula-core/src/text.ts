@@ -1,5 +1,5 @@
 // The engine's pure text rules (crates/aula-project): script, narration script, check,
-// timeline, narration estimate, and the one diagnostic text format.
+// timeline, script beats, narration estimate, and the one diagnostic text format.
 import { engine } from "./load.ts";
 import { type Lexicon, lexiconEntries } from "./lexicon.ts";
 import type { Diagnostic, Location, ChapterText } from "./generated/interfaces/aula-engine-types.js";
@@ -7,6 +7,7 @@ import type {
   Narration,
   ParagraphFrames,
   SayPart,
+  ScriptBeat,
   ScriptCue,
   SpokenCue,
   UnclearWord,
@@ -33,6 +34,8 @@ export type {
   ParagraphFrames,
   PlayedEmbed,
   SayPart,
+  ScriptBeat,
+  ScriptBeatKind,
   ScriptCue,
   SpokenCue,
   UnclearKind,
@@ -82,6 +85,12 @@ export function check(text: ChapterText): Diagnostic[] {
  * the clock of the picture (`ChapterRun.narration`), so the waits are in it. */
 export function timeline(narration: Narration, text: ChapterText): string[] {
   return engine.timeline(narration, text);
+}
+
+/** The review beats of a chapter: each say and each embed, with the notes of its moves.
+ * Times use the same engine clock as `timeline`. */
+export function scriptBeats(narration: Narration, text: ChapterText): ScriptBeat[] {
+  return engine.scriptBeats(narration, text);
 }
 
 /** The frames of each paragraph of a chapter, in order, up to the last narrated one: where it
