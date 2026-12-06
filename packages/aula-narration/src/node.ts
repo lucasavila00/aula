@@ -180,6 +180,6 @@ export function aulaVoice(capabilities: Capabilities<FsCapability>, options: Aul
   return {
     speak: async (words) => speakAulaVoice(await parts(), words),
     time: async (words) => timeAulaVoice(await parts(), words),
-    tryTime: async (capabilities, words) => tryTimeAulaVoice(capabilities, await parts(), words),
+    tryTime: async (runStorage, words) => tryTimeAulaVoice(runStorage, await parts(), words),
   };
 }
