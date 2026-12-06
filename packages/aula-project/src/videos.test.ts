@@ -72,6 +72,7 @@ function setup(
     name,
     folder: section === undefined ? `01-${name}` : `${section}/${name}`,
     title: name,
+    draft: false,
     ...(section === undefined ? {} : { section }),
     chapters: cues().length,
     titles: cues().map((c) => (c[0]?.text ?? "").slice(0, -1)),

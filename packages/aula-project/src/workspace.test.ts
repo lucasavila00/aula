@@ -3,7 +3,14 @@ import { describe, expect, test } from "vitest";
 import { defineProject } from "@beff/aula-core";
 import { PROVIDED_IMPORTS, type WorkspaceBundle } from "@beff/aula-bundle";
 
-import { loadBuiltProjects, loadProjects, workspaceHost, type WorkspaceFiles } from "./workspace.ts";
+import {
+  listedProjects,
+  loadBuiltProjects,
+  loadProjects,
+  type LocalProject,
+  workspaceHost,
+  type WorkspaceFiles,
+} from "./workspace.ts";
 
 /** A workspace in memory: an `index.ts` in each folder of `projects`. */
 const workspace = (projects: string[]): WorkspaceFiles => {
@@ -95,5 +102,54 @@ describe("loadBuiltProjects", () => {
     expect(loaded.right.map((p) => ({ name: p.name, section: p.section, title: p.title }))).toEqual([
       { name: "intro", section: "Basics", title: "Intro" },
     ]);
+    expect(loaded.right[0]?.draft).toBe(false);
+  });
+
+  test("draft: true on defineProject is kept on the loaded project", async () => {
+    const bundle: WorkspaceBundle = {
+      name: "course",
+      projects: [{ name: "wip", module: "03-wip/index.ts" }],
+      code: `import { defineProject } from ${JSON.stringify(PROVIDED_IMPORTS["@beff/aula"])};\nexport default [defineProject({ title: "WIP", draft: true, chapters: [] })];\n`,
+      map: '{"version":3,"sources":[],"mappings":""}',
+    };
+    const loaded = await loadBuiltProjects(
+      bundle,
+      workspaceHost(() => []),
+      {
+        load: () =>
+          Promise.resolve({
+            url: "blob:test",
+            exports: { default: [defineProject({ title: "WIP", draft: true, chapters: [] })] },
+          }),
+      },
+      PROVIDED_IMPORTS,
+    );
+    expect(loaded._tag).toBe("Right");
+    if (loaded._tag !== "Right") return;
+    expect(loaded.right[0]?.draft).toBe(true);
+  });
+});
+
+/** A local project stub for `listedProjects` tests. */
+const listed = (name: string, folder: string, draft: boolean): LocalProject => ({
+  name,
+  folder,
+  title: name,
+  draft,
+  chapters: 1,
+  titles: [name],
+  script: () => ({ _tag: "Right", right: { script: [] } }),
+  render: () => ({ _tag: "Left", left: [] }),
+});
+
+describe("listedProjects", () => {
+  test("a playlist omits draft projects", () => {
+    expect(
+      listedProjects([listed("done", "01-done", false), listed("wip", "03-wip", true)]).map((p) => p.name),
+    ).toEqual(["done"]);
+  });
+
+  test("opening a draft project folder on its own still lists it", () => {
+    expect(listedProjects([listed("wip", "", true)]).map((p) => p.name)).toEqual(["wip"]);
   });
 });

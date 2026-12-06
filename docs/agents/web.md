@@ -77,6 +77,10 @@ course/
 
 `@beff/aula-bundle` (`projectModules`) finds the projects in this order inside the folder you opened. There is no config file and no separate project list: the folder argument (or cwd) is the root. Point `aula web` and `aula site` at that project or playlist folder; do not point them at a parent that also contains kits (`packages/<kit>/index.ts` would look like a project). A folder rename shows without a restart, as other edits do.
 
+## Draft projects
+
+A draft is a work-in-progress video in a playlist folder: `defineProject({ draft: true, … })`. The page and `aula site` leave it out of the project list. A check over every project of a folder skips it. Commands that name the draft folder still run on it (`aula check <draft-folder>`, `aula web <draft-folder>`, and the others). Examples named `*-draft` (animatics in the docs) are finished fixtures, not drafts: they have no `draft: true`.
+
 The page accepts some TypeScript that Node does not run. `aula check` and CI are the authority on what a chapter can contain.
 
 ## Edits

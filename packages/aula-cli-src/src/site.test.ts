@@ -49,12 +49,12 @@ async function bundleJson(out: string): Promise<SiteBundleJson> {
 const project = (lib: string, title: string): string =>
   `import { defineProject } from "@beff/aula";\nimport { twice } from "${lib}";\nexport default defineProject({ title: "${title} " + String(twice(1)), chapters: [] });\n`;
 
-const emptyProject = (title: string): string =>
-  `import { defineProject } from "@beff/aula";\nexport default defineProject({ title: ${JSON.stringify(title)}, chapters: [] });\n`;
+const emptyProject = (title: string, draft = false): string =>
+  `import { defineProject } from "@beff/aula";\nexport default defineProject({ title: ${JSON.stringify(title)},${draft ? " draft: true," : ""} chapters: [] });\n`;
 
 const site0 = { folder: PLAYLIST, title: "Playlist videos", base: null };
 
-test("the site of examples/playlist: prebuilt bundle.json, no tree/ or tree.json, same projects as `aula web`", async () => {
+test("the site of examples/playlist: prebuilt bundle.json, no tree/ or tree.json, drafts omitted", async () => {
   const out = await temp();
   const lines: string[] = [];
   expect(await site(capabilities(lines), { ...site0, out })).toBe(true);
@@ -78,16 +78,21 @@ test("the site of examples/playlist: prebuilt bundle.json, no tree/ or tree.json
   expect(existsSync(path.join(out, "videos"))).toBe(false);
   expect(lines).toEqual([expect.stringMatching(/^.+: 2 projects, \d+ files, \d+ kB$/)]);
 
-  // `aula web` lists the folder from the disk with `projectModules`: the site lists the same.
+  // `projectModules` finds every folder with index.ts; the site drops drafts from the bundle.
   const web = await projectModules(diskTree(capabilities([]), PLAYLIST), "playlist");
   expect(web).toEqual({
     _tag: "Right",
     right: [
       { module: "01-start-here/index.ts", name: "start-here" },
       { module: "02-next-steps/index.ts", name: "next-steps" },
+      { module: "03-wip/index.ts", name: "wip" },
     ],
   });
-  expect(projects).toEqual(web._tag === "Right" ? web.right : []);
+  expect(projects).toEqual([
+    { module: "01-start-here/index.ts", name: "start-here" },
+    { module: "02-next-steps/index.ts", name: "next-steps" },
+  ]);
+  expect(map).not.toContain('"tree:03-wip/index.ts"');
   await fs.rm(out, { recursive: true });
 });
 
@@ -128,6 +133,22 @@ test("sections, order, nested package overrides, and static media are preserved 
   expect(existsSync(path.join(out, "tree"))).toBe(false);
   expect(existsSync(path.join(out, "tree.json"))).toBe(false);
   expect(await fs.readFile(path.join(out, "index.html"), "utf8")).toContain('<base href="/aula/" />');
+  await fs.rm(root, { recursive: true });
+  await fs.rm(out, { recursive: true });
+});
+
+test("draft: true projects stay out of the site list and the prebuilt bundle", async () => {
+  const root = await temp();
+  const out = await temp();
+  await write(root, {
+    "01-done/index.ts": emptyProject("Done"),
+    "02-wip/index.ts": emptyProject("WIP", true),
+  });
+  await site(capabilities([]), { folder: root, out, title: "T", base: null });
+  const { projects, videos, map } = await bundleJson(out);
+  expect(videos).toEqual([{ name: "done", title: "Done" }]);
+  expect(projects).toEqual([{ module: "01-done/index.ts", name: "done" }]);
+  expect(map).not.toContain('"tree:02-wip/index.ts"');
   await fs.rm(root, { recursive: true });
   await fs.rm(out, { recursive: true });
 });

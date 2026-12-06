@@ -419,17 +419,14 @@ export async function projectModules(tree: Tree, root: string): Promise<Either<D
 export const NO_PROJECT_MESSAGE =
   "no project here: run from a project or playlist folder, or pass it (for example: aula web examples)";
 
-/** Bundles every project of `tree` (rooted at `root`) into one canonical `WorkspaceBundle` using
- * the host-provided `bundler`. Used by `aula site`, `aula web`, and (for `.zip` files) the browser.
- * Throws when the tree has no project (`index.ts`). */
-export async function bundleWorkspace(
+/** Bundles the given `projects` of `tree` (rooted at `root`) into one canonical `WorkspaceBundle`
+ * using the host-provided `bundler`. Throws when `projects` is empty. */
+export async function bundleProjects(
   bundler: Bundler,
   tree: Tree,
   root: string,
+  projects: readonly ProjectModule[],
 ): Promise<Either<Diagnostic[], BundledWorkspace>> {
-  const listed = await projectModules(tree, root);
-  if (listed._tag === "Left") return listed;
-  const projects = listed.right;
   if (projects.length === 0) {
     throw new Error(NO_PROJECT_MESSAGE);
   }
@@ -446,8 +443,21 @@ export async function bundleWorkspace(
   return {
     _tag: "Right",
     right: {
-      bundle: { name: root, projects, code: bundled.right.code, map: bundled.right.map },
+      bundle: { name: root, projects: [...projects], code: bundled.right.code, map: bundled.right.map },
       inputs: bundled.right.inputs,
     },
   };
+}
+
+/** Bundles every project of `tree` (rooted at `root`) into one canonical `WorkspaceBundle` using
+ * the host-provided `bundler`. Used by `aula site`, `aula web`, and (for `.zip` files) the browser.
+ * Throws when the tree has no project (`index.ts`). */
+export async function bundleWorkspace(
+  bundler: Bundler,
+  tree: Tree,
+  root: string,
+): Promise<Either<Diagnostic[], BundledWorkspace>> {
+  const listed = await projectModules(tree, root);
+  if (listed._tag === "Left") return listed;
+  return bundleProjects(bundler, tree, root, listed.right);
 }

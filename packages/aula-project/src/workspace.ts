@@ -49,6 +49,8 @@ export interface LocalProject {
   /** The heading of its section, when it is in one. */
   section?: string;
   title: string;
+  /** True when `defineProject({ draft: true })`: a WIP project. Playlist listings omit it. */
+  draft: boolean;
   /** Chapter count, the title card included. */
   chapters: number;
   /** The title of each chapter: the project title (the title card), then each heading. */
@@ -161,6 +163,13 @@ export async function loadProjects(
 /** The folder of a project module (a path from the root of the workspace): "" for `index.ts`. */
 const folderOfModule = (module: string): string => module.slice(0, Math.max(0, module.lastIndexOf("/")));
 
+/** The projects a playlist lists: drafts stay out. Opening a draft project folder on its own
+ * (one project at the workspace root) still lists it, so `aula web <draft-folder>` works. */
+export function listedProjects(projects: readonly LocalProject[]): LocalProject[] {
+  if (projects.length === 1 && projects[0]?.folder === "") return [...projects];
+  return projects.filter((project) => !project.draft);
+}
+
 /** One project, run on the engine. */
 function localProject(
   name: string,
@@ -175,6 +184,7 @@ function localProject(
     folder,
     ...(section === undefined ? {} : { section }),
     title: definition.title,
+    draft: definition.draft,
     chapters: count,
     titles: [definition.title, ...definition.chapters.map((c) => c.heading)],
     script: () => {

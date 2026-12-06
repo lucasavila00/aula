@@ -3646,6 +3646,10 @@ export interface ProjectFields {
    * the word with a capital first letter. `pronounce` comes first, and aula's own lexicon and
    * misaki come after it. The default is no word. */
   lexicon?: Lexicon;
+  /** A work-in-progress project in a playlist folder. `aula web` and `aula site` leave it out of
+   * the project list, and a check over every project of a folder skips it. A command that names
+   * the draft folder still runs on it. The default is false. */
+  draft?: boolean;
 }
 
 /** What `defineProject` returns. */
@@ -3666,8 +3670,8 @@ export interface ProjectDefinition extends Required<Omit<ProjectFields, "card" |
   readonly call: Error;
 }
 
-/** `export default defineProject({ title, storyboard, theme, lexicon, chapters })`: one project,
- * in the `index.ts` of its folder. Makes no engine call. */
+/** `export default defineProject({ title, storyboard, theme, lexicon, draft, chapters })`: one
+ * project, in the `index.ts` of its folder. Makes no engine call. */
 export function defineProject(fields: ProjectFields): ProjectDefinition {
   const call = new Error("defineProject");
   const title = spokenField("defineProject", "title", fields.title, call);
@@ -3675,6 +3679,7 @@ export function defineProject(fields: ProjectFields): ProjectDefinition {
     [PROJECT]: true,
     storyboard: "",
     lexicon: {},
+    draft: false,
     ...fields,
     title: title.text,
     titleParts: title.parts,
