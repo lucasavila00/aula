@@ -108,7 +108,7 @@ Before the animators start, the coordinator makes one kit function for each recu
 
 **Role**: a new reviewer for each chapter, as soon as its animator finishes. Run `aula preview <project> <folder> <chapter>`. **Reads**: the contact sheets first, with no narration, then `moves.md` (the line, second, words and note of each move), RULES.md and REVIEW.md. **Edits**: nothing.
 
-Follow [The picture review](REVIEW.md#the-picture-review). **Exit**: no blocking finding. Each finding is blocking or polish. A finding that adds an object or changes what a move shows is blocking, also when it is small. With blocking findings, go to step 7. Then go to step 8 for that chapter.
+Follow [The picture review](REVIEW.md#the-picture-review). **Exit**: the written sound-off sentences and no blocking finding (`PASS`). Each finding is blocking or polish. A finding that adds an object or changes what a move shows is blocking, also when it is small. A report that only says that the reviewer looked at the sheets is not a pass. With blocking findings, go to step 7. Then go to step 8 for that chapter.
 
 When each chapter passed this step, one more new reviewer reviews the whole video, only for what crosses chapters (refer to [The picture review](REVIEW.md#the-picture-review)). It reads the last preview folder of each chapter. Do not make a new preview of the whole project. Polish does not wait for it. A blocking finding goes to step 7 for its chapter, and a polish finding to step 8 for its chapter.
 
@@ -146,9 +146,9 @@ Copy the brief of the role. Put the names in place of `<project>`, `<chapter>`, 
 
 **Picture reviewer** (step 6):
 
-> You review the pictures of chapter `<chapter>` of the aula video `<project>`. You edit nothing. Read REVIEW.md and RULES.md. Run `aula preview <project> <folder> <chapter>`. Look at its contact sheets first, with no narration. Then read `moves.md`. Do not open the chapter modules. Follow "The picture review" of REVIEW.md. Give no blocking finding, or the findings, each blocking or polish. List each polish defect that is cheap to fix, as a polish finding.
+> You review the pictures of chapter `<chapter>` of the aula video `<project>`. You edit nothing. Read REVIEW.md and RULES.md. Run `aula preview <project> <folder> <chapter>`. Look at its contact sheets first, with no narration. Write three sentences or fewer about what the chapter shows with the sound off. Then read `moves.md`. Do not open the chapter modules. Follow "The picture review" of REVIEW.md. Give `PASS` with the sound-off sentences, or `FAIL` with the sound-off sentences and the findings, each blocking or polish. List each polish defect that is cheap to fix, as a polish finding. A report that only says that you looked at the sheets is not a pass.
 
-**Picture reviewer, later round** (step 6 again): the same brief, and add: "The blocking findings of the earlier round are: `<findings>`. Say for each if it is fixed."
+**Picture reviewer, later round** (step 6 again): the same brief, and add: "The blocking findings of the earlier round are: `<findings>`. Write the sound-off sentences again. Say for each earlier finding if it is fixed."
 
 For the review of the whole video, use the same brief with "the whole video" in place of the chapter, and `aula timeline <project>`. In place of `aula preview`, give the last preview folder of each chapter: `<folders>`. It follows "The whole video" in REVIEW.md.
 
@@ -174,7 +174,7 @@ For the review of the whole video, use the same brief with "the whole video" in 
 ## Loop limits
 
 - **Step 2**: the first round reads the full video. A later round reviews only the paragraphs that step 3 changed (refer to [The text review](REVIEW.md#the-text-review)). A round fails when a finding repeats a finding of an earlier round. After three rounds that fail, stop. Report the open findings to the person who asked for the video. Do not animate a text that is not approved.
-- **Step 6**: when the same blocking finding stays after two rounds of step 7, open the move again: delete its function, write a new note, and go to step 2 for that paragraph. Do not try a third time. After three rounds of step 6 on a chapter, the coordinator stops and gives the open findings to the person who asked for the video. A round that only checks the fixes and finds no new blocking finding is a pass.
+- **Step 6**: when the same blocking finding stays after two rounds of step 7, open the move again: delete its function, write a new note, and go to step 2 for that paragraph. Do not try a third time. After three rounds of step 6 on a chapter, the coordinator stops and gives the open findings to the person who asked for the video. A round that writes the sound-off sentences, checks the fixes and finds no new blocking finding is a pass.
 
 ## Rewrites
 
