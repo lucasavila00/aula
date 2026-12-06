@@ -278,8 +278,9 @@ test("the phonemizer cache returns the same string for the same text", async () 
 });
 
 test("two lexicons keep separate cache entries for the same text", async () => {
-  const plain = britishPhonemizer(VOCAB);
-  const withLexicon = britishPhonemizer(VOCAB, { aula: { phonemes: "ˈWlə" } });
+  const vocab = new Set(KOKORO_VOCAB.keys());
+  const plain = britishPhonemizer(vocab);
+  const withLexicon = britishPhonemizer(vocab, { aula: { phonemes: "ˈWlə" } });
   const text = "I like aula.";
   expect(await withLexicon(text)).not.toBe(await plain(text));
   expect(await withLexicon(text)).toBe(await withLexicon(text));
