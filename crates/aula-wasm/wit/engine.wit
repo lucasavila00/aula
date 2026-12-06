@@ -343,6 +343,15 @@ interface engine {
   /// for each cubic). The result is the points, 4 for each cubic.
   path-boolean: func(op: boolean-op, shapes: list<list<list<point>>>) -> result<list<point>, diagnostic>;
   enum boolean-op { union, intersection, difference, exclusion }
+  /// Smooth cubic handles through the anchors (Manim `get_smooth_cubic_bezier_handle_points`):
+  /// first handles and second handles, one of each for each curve. A closed list of anchors
+  /// gives a closed spline.
+  smooth-handles: func(anchors: list<point>) -> result<tuple<list<point>, list<point>>, diagnostic>;
+  /// The part of a cubic between `t0` and `t1` (de Casteljau). `curve` is four control points.
+  cubic-partial: func(curve: list<point>, t0: f64, t1: f64) -> result<list<point>, diagnostic>;
+  /// Control points with `n` more curves (Manim `insert_n_curves_to_point_list`). Four points
+  /// for each curve.
+  insert-curves: func(points: list<point>, n: u32) -> result<list<point>, diagnostic>;
   /// A point cloud (Manim `PMobject`): a square of side `side` on each point. The frame draws
   /// each square as Manim's camera draws a point: a block of whole pixels.
   point-squares: func(points: list<point>, side: f64) -> result<mobject, diagnostic>;

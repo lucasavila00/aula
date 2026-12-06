@@ -436,6 +436,38 @@ impl Guest for Component {
         })?;
         Ok(points.into_iter().map(|p| (p[0], p[1])).collect())
     }
+    fn smooth_handles(
+        anchors: Vec<(f64, f64)>,
+    ) -> Result<(Vec<(f64, f64)>, Vec<(f64, f64)>), Diagnostic> {
+        let a = pts("getSmoothCubicBezierHandlePoints", "anchors", &anchors)?;
+        let (h1, h2) = aula_core::graphing::smooth_handles(&a);
+        let to = |p: P| (p[0], p[1]);
+        Ok((h1.into_iter().map(to).collect(), h2.into_iter().map(to).collect()))
+    }
+    fn cubic_partial(
+        curve: Vec<(f64, f64)>,
+        t0: f64,
+        t1: f64,
+    ) -> Result<Vec<(f64, f64)>, Diagnostic> {
+        let l = "cubicPartial";
+        let c = pts(l, "curve", &curve)?;
+        if c.len() != 4 {
+            return Err(crate::convert::err_code(
+                format!("{l}: curve must have four control points; got {}", c.len()),
+                Some("each cubic is [anchor, handle, handle, anchor]"),
+                "cubic-partial-bad-curve",
+            ));
+        }
+        let part = aula_core::path::cubic_partial(&[c[0], c[1], c[2], c[3]], t0, t1);
+        Ok(part.into_iter().map(|p| (p[0], p[1])).collect())
+    }
+    fn insert_curves(points: Vec<(f64, f64)>, n: u32) -> Result<Vec<(f64, f64)>, Diagnostic> {
+        let ps = pts("insertNCurves", "points", &points)?;
+        Ok(aula_core::path::insert_n_curves(&ps, n as usize)
+            .into_iter()
+            .map(|p| (p[0], p[1]))
+            .collect())
+    }
     fn point_squares(points: Vec<(f64, f64)>, side: f64) -> Result<mobject::Handle, Diagnostic> {
         let l = "PMobject";
         let side = num(l, "strokeWidth", side)?;
