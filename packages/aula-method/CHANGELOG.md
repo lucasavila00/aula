@@ -1,5 +1,13 @@
 # @beff/aula-method
 
+## 0.14.3
+
+### Patch Changes
+
+- 0e6c2b0: The narrator uses aula-voice 0.2.6. Its sound head uses a window of 600 samples (25 ms), not 1,200. The shorter window removes the click where a stop meets a vowel (for example, "Rust engine" and "about eight"). The model is a little smaller (about 8.5 million parameters). The first narration downloads the new model (approximately 21 MB). The word times change a little.
+- Updated dependencies [0e6c2b0]
+  - @beff/aula@0.14.3
+
 ## 0.14.2
 
 ### Patch Changes
