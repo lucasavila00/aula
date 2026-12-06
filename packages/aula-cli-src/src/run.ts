@@ -37,7 +37,8 @@ aula check <folder> [<chapter> ...] [--json] [--include-drafts]
                                           finds the projects in the folder; skips draft:
                                           true unless --include-drafts; a playlist prints
                                           progress and a short summary on stderr, and checks
-                                          projects at the same time up to the CPU count;
+                                          projects at the same time up to the CPU count with
+                                          a pool of long-lived check workers;
                                           --json prints each result as one JSON object
 aula preview <folder> <out> [<chapter>[:<line>] ...] [--include-drafts]
                                           PNG pictures for review: per chapter, stills,
