@@ -1,5 +1,14 @@
 # @beff/aula-cli
 
+## 0.13.4
+
+### Patch Changes
+
+- 6242c83: Use a pool of long-lived check workers for playlist `aula check`, so each worker loads the engine and weights once.
+- 6c90ed0: Drop the jco `"use components"` line from the generated engine glue. The line is only for browser telemetry and has no effect at run time. Bundlers no longer print a warning about that line when they build `@beff/aula`.
+- 4513640: Stop the dts bundler warning about renamed type names. Turn off `--export-referenced-types` in the `@beff/aula` build. The public names on `m` and the types in the package entry stay the same.
+- 8fd75ed: `aula check` adds a diy `runStorage` capability (`InMemoryRunStorage`) with typed maps of pure cue-text → G2P values. The duration model and the notes share one pass. The store stays in memory for the process (no clear, no disk). The check text stays the same.
+
 ## 0.13.3
 
 ### Patch Changes
