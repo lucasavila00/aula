@@ -177,9 +177,42 @@ pub fn gemm<A: Allocator>(
     let xa = &mut scratch.xa;
     let acc = &mut scratch.acc;
     match order {
-        SumOrder::Block => block_rows(x, rows, k, w, n, sizes, bias, add, y, xa, acc, strips),
+        SumOrder::Block => {
+            if crate::gemm_shapes::try_block_specialized(
+                x, rows, k, w, n, sizes, bias, add, y, xa, acc, strips,
+            ) {
+                return;
+            }
+            block_rows(x, rows, k, w, n, sizes, bias, add, y, xa, acc, strips);
+        }
         SumOrder::Four => four_rows(x, rows, k, w, n, bias, add, y, acc, strips),
     }
+}
+
+/// Block gemm with the generic path only. Tests use this to check shape-specialized bits.
+pub(crate) fn gemm_block_generic<A: Allocator>(
+    x: &[f32],
+    rows: usize,
+    k: usize,
+    w: &[f32],
+    n: usize,
+    sizes: &[usize],
+    bias: Option<&[f32]>,
+    add: bool,
+    y: &mut [f32],
+    scratch: &mut GemmScratch<A>,
+) {
+    if rows == 0 || n == 0 {
+        return;
+    }
+    let strips = n.div_ceil(L);
+    assert!(strips <= scratch.strips, "gemm scratch has too few column strips");
+    let max_block = sizes.iter().copied().max().unwrap_or(0);
+    assert!(max_block <= scratch.block, "gemm scratch K tile is too short");
+    let x = &x[..rows * k];
+    let y = &mut y[..rows * n];
+    let w = &w[..packed_len(k, n)];
+    block_rows(x, rows, k, w, n, sizes, bias, add, y, &mut scratch.xa, &mut scratch.acc, strips);
 }
 
 fn block_rows(
@@ -370,7 +403,14 @@ fn four_group<const COUNT: usize>(
     }
 }
 
-fn store_lane(lo: &V4, hi: &V4, bias: Option<&[f32]>, add: bool, j0: usize, out: &mut [f32]) {
+pub(crate) fn store_lane(
+    lo: &V4,
+    hi: &V4,
+    bias: Option<&[f32]>,
+    add: bool,
+    j0: usize,
+    out: &mut [f32],
+) {
     let (lo, hi) = (lo.array(), hi.array());
     for (l, slot) in out.iter_mut().enumerate() {
         let mut v = if l < 4 { lo[l] } else { hi[l - 4] };

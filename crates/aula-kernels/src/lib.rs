@@ -15,6 +15,7 @@ mod arena;
 mod decode;
 mod gelu;
 mod gemm;
+mod gemm_shapes;
 mod norm;
 mod simd;
 
