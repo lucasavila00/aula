@@ -12,7 +12,14 @@ import { expect, test } from "vitest";
 
 import { NO_PROJECT_MESSAGE } from "@beff/aula-bundle";
 import { draftSkipMessage } from "@beff/aula-project";
-import type { ClockCapability, FsCapability, LogCapability, NarratorCapability } from "./capabilities.ts";
+import type {
+  ClockCapability,
+  EnvCapability,
+  FsCapability,
+  LogCapability,
+  NarratorCapability,
+  SpawnCapability,
+} from "./capabilities.ts";
 import { checkRoot } from "./commands.ts";
 import { checkOptions, optionsOf, parse } from "./run.ts";
 import { resolveRootProjects } from "./workspace-load.ts";
@@ -22,23 +29,31 @@ const PLAYLIST = path.join(ROOT, "examples/playlist");
 const DRAFT = path.join(PLAYLIST, "03-wip");
 const FAILING = path.join(ROOT, "packages/aula-cli-src/src/fixtures/check-playlist");
 
-type Caps = Capabilities<ClockCapability | FsCapability | LogCapability | NarratorCapability>;
+type Caps = Capabilities<
+  ClockCapability | EnvCapability | FsCapability | LogCapability | NarratorCapability | SpawnCapability
+>;
 
 async function withCaps<T>(
   run: (capabilities: Caps, out: string[], err: string[]) => Promise<T>,
   now = () => 0,
+  parallelism = 4,
 ): Promise<{ ok: T; out: string[]; err: string[] }> {
   const out: string[] = [];
   const err: string[] = [];
   const work = await fs.mkdtemp(path.join(os.tmpdir(), "aula-check-playlist-"));
   try {
-    const base = Capabilities.create<ClockCapability | FsCapability | LogCapability>({
+    const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability>({
       clock: { now, timeout: () => new AbortController().signal },
+      env: { variables: {}, temp: work, parallelism },
       fs: { ...fs, existsSync, statSync, readFileSync },
       log: {
         out: (line) => void out.push(line),
         write: (text) => void out.push(text),
         err: (line) => void err.push(line),
+      },
+      // Unit tests omit `node`, so checkRoot stays in-process and does not call spawn.
+      spawn: () => {
+        throw new Error("check-playlist tests do not spawn");
       },
     });
     const capabilities = Capabilities.extend(
