@@ -113,6 +113,12 @@ test.skipIf(!media && process.env["CI"] === undefined)(
     const line = out.find((l) => l.startsWith("video "));
     const [video, narration] = (line?.match(/[0-9.]+/g) ?? []).map(Number);
     expect(Math.abs((video ?? 0) - (narration ?? 1))).toBeLessThanOrEqual(1 / 60);
+    const srt = path.join(temp, "export.srt");
+    expect(out).toContain(srt);
+    const text = await fs.readFile(srt, "utf8");
+    expect(text.charCodeAt(0)).not.toBe(0xfeff);
+    expect(text).toMatch(/^\d+\n\d{2}:\d{2}:\d{2},\d{3} --> \d{2}:\d{2}:\d{2},\d{3}\n/m);
+    expect(text).toContain("A square comes in from the left");
     await fs.rm(temp, { recursive: true, force: true });
   },
 );

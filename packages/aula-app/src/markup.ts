@@ -22,7 +22,10 @@ export const MARKUP = `
     </nav>
     <main data-build="idle" data-playback="idle">
       <div class="player">
-        <div class="stage"><p class="hint">Choose a video.</p></div>
+        <div class="stage">
+          <p class="hint">Choose a video.</p>
+          <p class="caption" hidden aria-live="polite"></p>
+        </div>
         <div class="controls">
           <button class="play" aria-label="Play" disabled>
             <svg class="icon-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
@@ -37,6 +40,12 @@ export const MARKUP = `
             <svg viewBox="0 0 24 24">
               <path d="M4 9v6h4l5 5V4L8 9z" />
               <path class="waves" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" />
+            </svg>
+          </button>
+          <button class="captions" aria-label="Captions" aria-pressed="true">
+            <svg viewBox="0 0 24 24">
+              <path d="M4 6h16v12H4z" fill="none" stroke="currentColor" stroke-width="2" />
+              <path d="M7 10h4M13 10h4M7 14h10" fill="none" stroke="currentColor" stroke-width="2" />
             </svg>
           </button>
           <input class="volume" type="range" aria-label="Volume" min="0" max="1" step="0.05" value="1" />

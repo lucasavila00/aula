@@ -45,7 +45,8 @@ aula preview <folder> <out> [<chapter>[:<line>] ...] [--include-drafts]
                                           motion stills, contact sheets and moves.md
 aula export <folder> <file.mp4> [--include-drafts]
                                           the video to send: narrated in this run, H.264 and
-                                          AAC at 1280x720 and 60 fps; needs ffmpeg
+                                          AAC at 1280x720 and 60 fps, and <file>.srt beside
+                                          it; needs ffmpeg
 aula web <folder> [--port N] [--host H] [--include-drafts]
                                           the web app for a project folder (index.ts) or a
                                           playlist folder; do not point it at a monorepo root

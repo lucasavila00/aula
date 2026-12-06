@@ -110,8 +110,9 @@ pnpm aula export first-video out/first-video.mp4
 2. It narrates the script with aula-voice (the voice `bf_emma`), as `aula web` does. The narration is the clock of the video: each move starts on its spoken word, as in `aula web`. It prints one line for each cue. It keeps no narration on disk.
 3. It draws each chapter on the narration, in parallel, and encodes it with `ffmpeg`. The engine records the Lottie file at 60 fps, and the renderer draws it at 60 fps. For a project with [clips](./chapters.md#clips-between-says), `ffmpeg` also lays each video, or the picture of each sound, over the chapter at the second of its `embed`, fitted to 1280 × 720 on the background of the theme, and mixes its sound into the silence of the narration (the audio stays 24 kHz mono). A project with no clip is encoded as before.
 4. It puts the narration waits into the audio as silence, and joins the chapters with the audio. It prints the length of the narration, and stops when the video and the narration differ by more than one frame.
+5. It writes `<file>.srt` next to the MP4 (same stem, `.srt` ending): the spoken words as subtitles, on the same clock as the picture and the audio (narration waits included). It prints that path after the MP4 path. There is no flag: every successful export writes the sidecar.
 
-The video has the title card and each chapter in order, with no subtitles.
+The video has the title card and each chapter in order. Soft subtitles are in the `.srt` file; they are not burned into the frames.
 
 Requirements: `ffmpeg` on the `PATH` (aula does not install it), and the [narration requirements](./narration.md#requirements). When ffmpeg is not on the `PATH`, `export` stops before the narration, with the error `ffmpeg is not on the PATH`.
 

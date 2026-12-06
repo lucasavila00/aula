@@ -5,9 +5,11 @@ import type { Capability } from "@beff/diy";
 
 import type { Either } from "@beff/aula-core/errors";
 import type { Diagnostic } from "@beff/aula-core/text";
-import type { Speech } from "@beff/aula-narration";
+import type { Speech, Subtitle } from "@beff/aula-narration";
 
 import type { Clock } from "./check.ts";
+
+export type { Subtitle };
 
 /** The part of a chapter's Lottie file that the player reads; lottie-web reads the rest. */
 export interface LottieAnimation {
@@ -71,6 +73,8 @@ export interface BuiltChapter {
   length: number;
   cues: Cue[];
   embeds: BuiltEmbed[];
+  /** Caption blocks for this chapter, on the picture clock (waits included). */
+  captions: Subtitle[];
 }
 
 /** The state of a video's build. */

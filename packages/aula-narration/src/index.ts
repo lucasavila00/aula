@@ -7,6 +7,7 @@ export * from "./avw.ts";
 export * from "./run-storage.ts";
 export * from "./phonemize.ts";
 export * from "./script.ts";
+export * from "./srt.ts";
 export * from "./tokens.ts";
 export * from "./vocab.ts";
 export * from "./wav.ts";
