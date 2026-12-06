@@ -7,9 +7,10 @@
 // another app that takes the sound. Then its state is "suspended" or "interrupted", and its clock
 // stops. `resume` starts it again and waits until it runs. While the context is interrupted, call
 // `context.resume()` inside the click: WebKit keeps that call pending until the clock can run
-// (Safari), and Chromium rejects it. The interruption can end with the context suspended. So
-// `resume` races each attempt with the next change of state and tries again. Only a failure that
-// is not an interruption rejects.
+// (Safari), and Chromium rejects it. That first call must stay the one we await: a later
+// `resume()` after an `await` is outside the gesture, so Safari stays silent. Concurrent
+// `resume()` calls (play and the document click unlock) share one in-flight wait. Only a failure
+// that is not an interruption rejects.
 
 import type { AudioLike } from "./capabilities.ts";
 
@@ -29,10 +30,14 @@ const changed = (context: AudioContext): Promise<"changed"> =>
     context.addEventListener("statechange", () => resolve("changed"), { once: true });
   });
 
+type Attempt = { failed: false } | { failed: true; error: unknown };
+
 export function webAudio(create: () => AudioContext): AudioLike {
   let level = 1;
   let made: { context: AudioContext; gain: GainNode } | null = null;
   const listeners: (() => void)[] = [];
+  /** One shared wait so play and the document unlock do not start two resume loops. */
+  let gate: Promise<void> | null = null;
   const get = (): { context: AudioContext; gain: GainNode } => {
     if (made) return made;
     const context = create();
@@ -45,54 +50,75 @@ export function webAudio(create: () => AudioContext): AudioLike {
     made = { context, gain };
     return made;
   };
-  return {
-    resume: async () => {
-      const { context, gain } = get();
-      // Safari starts the sound only in a context that a click started: one silent sample.
-      const unlock = context.createBufferSource();
-      unlock.buffer = context.createBuffer(1, 1, context.sampleRate);
-      unlock.connect(gain);
-      unlock.start();
-      for (;;) {
-        // The DOM types do not have "interrupted" yet.
-        const state: string = context.state;
-        if (state === "running") return;
-        if (state === "closed") throw new Error("The sound stopped: the browser closed the audio. Reload the page.");
-        const change = changed(context);
-        // Call resume also while interrupted: Safari (WebKit) keeps that call pending until the
-        // interruption ends, and the call must sit inside the click. Waiting for statechange
-        // first and then calling resume after an await leaves the gesture, so Safari stays silent.
-        // Chromium rejects while interrupted; the next turn waits for the new state.
-        const attempt = context.resume().then(
+  const run = async (): Promise<void> => {
+    const { context, gain } = get();
+    // Safari starts the sound only in a context that a click started: one silent sample.
+    const unlock = context.createBufferSource();
+    unlock.buffer = context.createBuffer(1, 1, context.sampleRate);
+    unlock.connect(gain);
+    unlock.start();
+    // One browser resume tied to this click. Keep awaiting it until it settles. A new call after
+    // an await is outside the gesture and does not start Safari's clock.
+    let attempt: Promise<Attempt> | null = null;
+    const start = (): Promise<Attempt> => {
+      if (!attempt) {
+        attempt = context.resume().then(
           () => ({ failed: false as const }),
           (error: unknown) => ({ failed: true as const, error }),
         );
-        // A change of state can come first: the interruption ended, or the context runs. The
-        // next turn looks at the new state. A pending attempt gives way to the next one.
-        const result = await Promise.race([attempt, change]);
-        if (result === "changed") continue;
-        const now: string = context.state;
-        if (now === "running") return;
-        if (now === "interrupted") {
-          // A reject while interrupted must not spin: wait for the interruption to end.
-          await change;
-          continue;
-        }
-        if (result.failed) {
-          const reason = result.error instanceof Error ? result.error.message : String(result.error);
-          // Chromium's reject can settle after the interruption ended; try again on the new state.
-          if (/interrupted/i.test(reason)) {
-            await change;
-            continue;
-          }
-          throw new Error(
-            `The sound could not start: ${reason}. Check the sound output of the computer, then reload the page.`,
-            { cause: result.error },
-          );
-        }
-        // Resolved, but the state is not "running" yet: wait for its change.
-        await change;
       }
+      return attempt;
+    };
+    // Start in the click; the loop awaits the same promise.
+    if (context.state !== "running" && context.state !== "closed") void start();
+    for (;;) {
+      // The DOM types do not have "interrupted" yet.
+      const state: string = context.state;
+      if (state === "running") return;
+      if (state === "closed") throw new Error("The sound stopped: the browser closed the audio. Reload the page.");
+      const change = changed(context);
+      const current = start();
+      // A change of state can come first: the interruption ended, or the context runs. Keep the
+      // same pending attempt from the click; do not call resume again until that attempt settles.
+      const result = await Promise.race([
+        current.then((value) => ({ kind: "attempt" as const, value })),
+        change.then(() => ({ kind: "changed" as const })),
+      ]);
+      if (context.state === "running") return;
+      if (result.kind === "changed") continue;
+      // This attempt settled. A later turn may call resume again on the new state.
+      attempt = null;
+      const now: string = context.state;
+      if (now === "running") return;
+      if (
+        now === "interrupted" ||
+        (result.value.failed &&
+          /interrupted/i.test(
+            result.value.error instanceof Error ? result.value.error.message : String(result.value.error),
+          ))
+      ) {
+        // Wait for the interruption to end, then try again (often as suspended).
+        await changed(context);
+        continue;
+      }
+      if (result.value.failed) {
+        const reason = result.value.error instanceof Error ? result.value.error.message : String(result.value.error);
+        throw new Error(
+          `The sound could not start: ${reason}. Check the sound output of the computer, then reload the page.`,
+          { cause: result.value.error },
+        );
+      }
+      // Resolved, but the state is not "running" yet: wait for its change.
+      await changed(context);
+    }
+  };
+  return {
+    resume: () => {
+      if (!gate)
+        gate = run().finally(() => {
+          gate = null;
+        });
+      return gate;
     },
     changed: (listener) => {
       listeners.push(listener);
