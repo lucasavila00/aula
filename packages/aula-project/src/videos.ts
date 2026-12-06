@@ -57,8 +57,7 @@ import type { LocalProject } from "./workspace.ts";
 export const NOT_IN_PLAYLIST_CODE = "not-in-playlist";
 
 /** The message of {@link NOT_IN_PLAYLIST_CODE}. */
-export const notInPlaylistMessage = (name: string): string =>
-  `This video is not in the playlist (${name}).`;
+export const notInPlaylistMessage = (name: string): string => `This video is not in the playlist (${name}).`;
 
 /** The workspace's projects, loaded from the files now on each call; a Left has the diagnostics of
  * the workspace's code. */

@@ -52,6 +52,7 @@ One click builds and plays the video in the page:
 - When a video ends and the list has a next video, the player shows a button: "Next: 2. From Chapter Module to Video". A click chooses that video. The next video does not start alone: a build costs narration time.
 - The browser or the system can stop the sound: a page in the background, a call, another app. Then the audio clock stops, and the position stays. A click on play, on the picture, on a chapter or on the seek bar starts the clock again, and playback continues when the clock runs. During an interruption, the page waits for its end. A sound that the browser does not start is an error: the page shows it.
 - When the build fails, the page shows the diagnostic with the `file:line:col` of the file, as the CLI does.
+- When the chosen project name is not in the playlist (a draft that the list skipped, a rename, a removal, or an empty playlist), the page shows "This video is not in the playlist" and keeps running. It does not crash. Choose another video in the list, or pass `--include-drafts` when the video is a draft. An empty playlist shows "No videos yet."
 - Any other error stops the app: an error of the page, of a build step or of a narrator worker. The page stops playback and the builds, and shows an error screen in place of the whole page: the message, the `file:line:col` where it is known, the stack and a **Reload** button. Refer to [Errors](./development.md#errors).
 
 ## The order of the videos
@@ -79,7 +80,7 @@ course/
 
 ## Draft projects
 
-A draft is a video that is not complete: `defineProject({ draft: true, … })`. `aula check`, `aula web` and `aula site` find the projects in the root folder. A project folder gives one project. A playlist folder gives the projects in its subfolders. These commands skip each draft unless you pass `--include-drafts`. For each draft that they skip, they print one line: `skipping <folder> because it is a draft (pass --include-drafts to check it)`. Examples named `*-draft` (animatics in the docs) are finished fixtures. They are not drafts. They have no `draft: true`.
+A draft is a video that is not complete: `defineProject({ draft: true, … })`. `aula check`, `aula web` and `aula site` find the projects in the root folder. A project folder gives one project. A playlist folder gives the projects in its subfolders. These commands skip each draft unless you pass `--include-drafts`. For each draft that they skip, they print one line: `skipping <folder> because it is a draft (pass --include-drafts to check it)`. If the page still has a draft's name selected (a stale tab or an old choice), it shows "This video is not in the playlist" and keeps running. Examples named `*-draft` (animatics in the docs) are finished fixtures. They are not drafts. They have no `draft: true`.
 
 The page accepts some TypeScript that Node does not run. `aula check` and CI are the authority on what a chapter can contain.
 
@@ -91,10 +92,10 @@ When you save a file, the page builds the projects again, without a reload, and 
 
 The page has one narrator: [aula-voice](https://github.com/lucasavila00/aula-voice), Kokoro's British English female voice `bf_emma`, distilled into a small model (refer to [Narration](./narration.md)). Both builds run it in a worker of the page. Only the place of its weight file is different:
 
-| Build | Where it runs |
-| --- | --- |
-| `aula web` | WebAssembly, in a worker of the page. The page downloads the weight file from the server (from the first byte of its HTML). Refer to [The model file](#the-model-file). |
-| A site (`aula site`) | WebAssembly, in a worker of the page. The page downloads the weight file (34 MB) from the site, beside its page (from the first byte of its HTML). |
+| Build                | Where it runs                                                                                                                                                           |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `aula web`           | WebAssembly, in a worker of the page. The page downloads the weight file from the server (from the first byte of its HTML). Refer to [The model file](#the-model-file). |
+| A site (`aula site`) | WebAssembly, in a worker of the page. The page downloads the weight file (34 MB) from the site, beside its page (from the first byte of its HTML).                      |
 
 In both builds, aula's engine runs the weight file, and misaki in the engine gives the phonemes.
 

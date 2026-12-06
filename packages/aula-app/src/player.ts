@@ -58,6 +58,7 @@ import type {
   Place,
   TimelineChapter,
 } from "@beff/aula-project";
+import { NOT_IN_PLAYLIST_CODE } from "@beff/aula-project";
 import type { AudioCapability, Sound, Voice } from "./capabilities.ts";
 import { chapterAt, placeAt } from "./timeline.ts";
 
@@ -445,7 +446,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     }
     if (playing && !running) schedule();
     if (state.errors.length > 0) {
-      const missing = state.errors.find((d) => d.code === "not-in-playlist");
+      const missing = state.errors.find((d) => d.code === NOT_IN_PLAYLIST_CODE);
       view.fail(missing ? "This video is not in the playlist." : "The video could not be built.", state.errors);
     } else if (current.failed) view.recover();
     current.failed = state.errors.length > 0;
