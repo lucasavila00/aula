@@ -17,6 +17,6 @@ mod simd;
 
 pub use decode::decode_f32_le;
 pub use gelu::gelu;
-pub use gemm::{blocks, gemm, pack, packed_len, strides};
+pub use gemm::{STRIP, blocks, gemm, pack, packed_len, strides};
 pub use norm::layer_norm_welford;
 pub use simd::V4;

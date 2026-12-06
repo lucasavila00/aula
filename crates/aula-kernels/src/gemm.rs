@@ -27,7 +27,9 @@ pub fn blocks(k: usize, size: usize) -> Vec<usize> {
 }
 
 const R: usize = 4;
-const L: usize = 8;
+/// Columns in one packed strip. Attention in `aula-tts` uses this same width.
+pub const STRIP: usize = 8;
+const L: usize = STRIP;
 
 /// The floats of `pack(k, n)`.
 pub fn packed_len(k: usize, n: usize) -> usize {
@@ -153,7 +155,7 @@ mod tests {
     #[test]
     fn gemm_output_bits_stay() {
         let x: Vec<f32> = (0..6).map(|i| (i as f32) * 0.5 - 1.0).collect();
-        let raw: Vec<f32> = (0..12).map(|i| (i as i32 - 5) as f32 * 0.25).collect();
+        let raw: Vec<f32> = (0..12).map(|i| (i - 5) as f32 * 0.25).collect();
         let w = pack(&raw, 3, 4);
         let mut y = [0.0f32; 8];
         gemm(&x, 2, 3, &w, 4, &[2, 1], Some(&[0.5, -0.25, 0.0, 1.0]), false, &mut y);

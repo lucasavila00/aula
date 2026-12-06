@@ -2,6 +2,13 @@
 //! makes SSE of them on x86_64; its intrinsics need unsafe code there).
 //! Each lane is one IEEE float32 operation (no fused multiply-add), so every target gives the same
 //! bytes. The compiler does not vectorize the matrix product's loop by itself, so it uses this.
+//!
+//! This is the one `V4` for the voice model and the tagger. Do not copy it into another crate.
+//!
+//! The lane methods are named `add` and `mul` on purpose. They are not the `std::ops` traits.
+//! A trait impl would not change the separate multiply and add, and the call sites stay on methods.
+
+#![allow(clippy::should_implement_trait)]
 
 #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
 mod imp {
@@ -13,26 +20,32 @@ mod imp {
 
     impl V4 {
         #[inline(always)]
+        /// Load four lanes from an array.
         pub fn load(a: &[f32; 4]) -> V4 {
             V4(f32x4(a[0], a[1], a[2], a[3]))
         }
         #[inline(always)]
+        /// The same value in every lane.
         pub fn splat(x: f32) -> V4 {
             V4(f32x4_splat(x))
         }
         #[inline(always)]
+        /// Lane-wise add. The multiply stays a separate call.
         pub fn add(self, b: V4) -> V4 {
             V4(f32x4_add(self.0, b.0))
         }
         #[inline(always)]
+        /// Lane-wise multiply.
         pub fn mul(self, b: V4) -> V4 {
             V4(f32x4_mul(self.0, b.0))
         }
         #[inline(always)]
+        /// Lane-wise subtract.
         pub fn sub(self, b: V4) -> V4 {
             V4(f32x4_sub(self.0, b.0))
         }
         #[inline(always)]
+        /// Lane-wise divide.
         pub fn div(self, b: V4) -> V4 {
             V4(f32x4_div(self.0, b.0))
         }
@@ -47,10 +60,12 @@ mod imp {
             V4(f32x4_pmax(self.0, b.0))
         }
         #[inline(always)]
+        /// Lane-wise absolute value.
         pub fn abs(self) -> V4 {
             V4(f32x4_abs(self.0))
         }
         #[inline(always)]
+        /// Lane-wise negation.
         pub fn neg(self) -> V4 {
             V4(f32x4_neg(self.0))
         }
@@ -76,6 +91,7 @@ mod imp {
             V4(f32x4_mul(e, f32x4_splat(0.25)))
         }
         #[inline(always)]
+        /// The four lanes as an array.
         pub fn array(self) -> [f32; 4] {
             [
                 f32x4_extract_lane::<0>(self.0),
@@ -95,18 +111,22 @@ mod imp {
 
     impl V4 {
         #[inline(always)]
+        /// Load four lanes from an array.
         pub fn load(a: &[f32; 4]) -> V4 {
             V4(*a)
         }
         #[inline(always)]
+        /// The same value in every lane.
         pub fn splat(x: f32) -> V4 {
             V4([x; 4])
         }
         #[inline(always)]
+        /// Lane-wise add. The multiply stays a separate call.
         pub fn add(self, b: V4) -> V4 {
             V4(core::array::from_fn(|i| self.0[i] + b.0[i]))
         }
         #[inline(always)]
+        /// Lane-wise multiply.
         pub fn mul(self, b: V4) -> V4 {
             V4(core::array::from_fn(|i| self.0[i] * b.0[i]))
         }
@@ -115,10 +135,12 @@ mod imp {
             V4(core::array::from_fn(|i| f(self.0[i], b.0[i])))
         }
         #[inline(always)]
+        /// Lane-wise subtract.
         pub fn sub(self, b: V4) -> V4 {
             self.map(b, |x, y| x - y)
         }
         #[inline(always)]
+        /// Lane-wise divide.
         pub fn div(self, b: V4) -> V4 {
             self.map(b, |x, y| x / y)
         }
@@ -133,10 +155,12 @@ mod imp {
             self.map(b, |x, y| if x < y { y } else { x })
         }
         #[inline(always)]
+        /// Lane-wise absolute value.
         pub fn abs(self) -> V4 {
             self.map(self, |x, _| x.abs())
         }
         #[inline(always)]
+        /// Lane-wise negation.
         pub fn neg(self) -> V4 {
             self.map(self, |x, _| -x)
         }
@@ -165,6 +189,7 @@ mod imp {
             self.map(self, |q, _| f32::from_bits((((q as i32) + 129) as u32) << 23) * 0.25)
         }
         #[inline(always)]
+        /// The four lanes as an array.
         pub fn array(self) -> [f32; 4] {
             self.0
         }
