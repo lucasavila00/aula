@@ -5,7 +5,7 @@
 
 import { checkChapter, checkLexicon, checkTitle, readChapter, type ProjectDefinition } from "@beff/aula-core";
 import { chapterNames, type Host } from "@beff/aula-core/run";
-import { check as rules, phonemize } from "@beff/aula-core/text";
+import { check as rules } from "@beff/aula-core/text";
 import type { ChapterText, Location, Narration, ScriptCue } from "@beff/aula-core/text";
 import { type Timing, timeChapter } from "@beff/aula-narration";
 import { chapterIndex, openCount } from "./chapters.ts";
@@ -16,9 +16,11 @@ export interface Clock {
   time(words: readonly string[]): Promise<Timing>;
 }
 
-/** True when `spoken` has a sound (`aula-narration`'s `isSound`). */
-const hasSpokenSound = (spoken: string): boolean =>
-  Array.from(phonemize(spoken)).some((c) => /\p{L}/u.test(c) && c !== "ˈ" && c !== "ˌ");
+/** True when the narrator rejected the cue because it has no spoken sound. */
+const isNoSpoken = (err: unknown): boolean => {
+  const message = err instanceof Error ? err.message : String(err);
+  return /has no (spoken sounds|phonemes)/.test(message);
+};
 
 /** The location of a script cue's `place` (`file:line`), when it has one. */
 function cueLocation(place: string | undefined): Location | undefined {
@@ -28,9 +30,23 @@ function cueLocation(place: string | undefined): Location | undefined {
   return colon > 0 && Number.isInteger(line) ? { file: place.slice(0, colon), line, col: 0 } : undefined;
 }
 
+/** A cue-no-spoken finding for `cue` in chapter `index`. */
+function cueNoSpoken(cue: ScriptCue, index: number, names: readonly string[]): Problems {
+  const chapter = names[index] ?? `chapter ${String(index)}`;
+  const location = cueLocation(cue.place);
+  return new Problems([
+    error(`cannot narrate ${cue.kind} in ${chapter}: ${JSON.stringify(cue.text)} has no spoken words`, {
+      code: "cue-no-spoken",
+      ...(location === undefined ? {} : { location }),
+      hint: `give the ${cue.kind} words that the narrator can say`,
+    }),
+  ]);
+}
+
 /** The narration of chapters `only` (all when null) of `chapters` (the narration script) on the
  * clock of the narrator, with no audio. Throws Problems at the cue's line when a cue has no
- * spoken words. */
+ * spoken words. Does not phonemize the cue before `narrator.time`: that call already rejects a
+ * cue with no spoken sound, and a second pass would run the tagger again on the same words. */
 export async function clock(
   narrator: Clock,
   chapters: readonly ScriptCue[][],
@@ -42,19 +58,13 @@ export async function clock(
     if (only !== null && !only.includes(index)) continue;
     const timings: Timing[] = [];
     for (const cue of cues) {
-      const spoken = cue.words.join(" ");
-      if (!cue.words.length || !hasSpokenSound(spoken)) {
-        const chapter = names[index] ?? `chapter ${String(index)}`;
-        const location = cueLocation(cue.place);
-        throw new Problems([
-          error(`cannot narrate ${cue.kind} in ${chapter}: ${JSON.stringify(cue.text)} has no spoken words`, {
-            code: "cue-no-spoken",
-            ...(location === undefined ? {} : { location }),
-            hint: `give the ${cue.kind} words that the narrator can say`,
-          }),
-        ]);
+      if (!cue.words.length) throw cueNoSpoken(cue, index, names);
+      try {
+        timings.push(await narrator.time(cue.words));
+      } catch (err) {
+        if (isNoSpoken(err)) throw cueNoSpoken(cue, index, names);
+        throw err;
       }
-      timings.push(await narrator.time(cue.words));
     }
     narrations.set(index, timeChapter(cues, timings));
   }

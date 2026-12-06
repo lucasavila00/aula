@@ -24,7 +24,9 @@ export interface WordNote {
  * use, in the order of the script. A word with a capital first letter (the start of a sentence)
  * and the same word in lower case are one word, and the note has the form in lower case: that
  * key of the project lexicon matches the two. The script has what the narrator speaks, so the
- * notes are the same in each place that reads the project. */
+ * notes are the same in each place that reads the project. When `aula check` has already timed
+ * the same script, `unclearWords` reuses those phoneme results and does not tag the same strings
+ * again. */
 export function wordNotes(script: readonly ScriptCue[][], only: readonly number[] | null): WordNote[] {
   const notes = new Map<string, WordNote>();
   script.forEach((cues, index) => {

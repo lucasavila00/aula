@@ -187,18 +187,20 @@ function printCounts(capabilities: Capabilities<LogCapability>, project: Project
 }
 
 /** The timing warnings of chapters `only` (all when null) on the narrator's clock, with no
- * frames (`lint: true`). Same path as `preview`'s clock phase: `time` then `renderChapter`. */
+ * frames (`lint: true`). Same path as `preview`'s clock phase: `time` then `renderChapter`.
+ * `script` is the narration script of the project (shared with `wordNotes`). The clock fills the
+ * engine phoneme cache; the notes then reuse it. */
 async function timeChapters(
   capabilities: Capabilities<FsCapability | NarratorCapability>,
   root: string,
   project: ProjectDefinition,
-  texts: Checked["texts"],
+  script: ReturnType<typeof narrationScript>,
   only: readonly number[] | null,
 ): Promise<Diagnostic[]> {
   const names = chapterNames(project);
   const indexes = (only ?? names.map((_, i) => i)).filter((i) => i > 0);
   if (indexes.length === 0) return [];
-  const n = await clock(capabilities.narrator, narrationScript(project, texts), only, names);
+  const n = await clock(capabilities.narrator, script, only, names);
   const h = host(capabilities, root);
   const warnings: Diagnostic[] = [];
   for (const index of indexes) {
@@ -228,10 +230,13 @@ export async function check(
 ): Promise<boolean> {
   const chapters = chapterIndexes(project, only);
   const checked = checkProject(project, host(capabilities, root), chapters);
-  const timing = checked.errors === 0 ? await timeChapters(capabilities, root, project, checked.texts, chapters) : [];
+  const script = narrationScript(project, checked.texts);
+  const timing = checked.errors === 0 ? await timeChapters(capabilities, root, project, script, chapters) : [];
   const findings = [...checked.findings, ...timing];
   const warnings = checked.warnings + timing.length;
-  const notes = wordNotes(narrationScript(project, checked.texts), chapters);
+  // After a successful clock, `unclearWords` reads the cue and word phonemes the clock already
+  // stored; the notes stay the same and do not run the tagger again on those strings.
+  const notes = wordNotes(script, chapters);
   if (json) {
     const { others, errors, open } = checked;
     const result = { name: nameOf(project), errors, warnings, openMoves: open, others, findings, notes };
