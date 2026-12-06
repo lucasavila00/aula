@@ -18,7 +18,7 @@ import { chapterNames } from "@beff/aula-core/run";
 import { narrationScript, type Narration, type NarrationWait, type PlayedEmbed } from "@beff/aula-core/text";
 import { NO_PROJECT_MESSAGE, projectModules } from "@beff/aula-bundle";
 import { zipBytes } from "@beff/aula-bundle/zip";
-import { scriptAudio, type TokenBatch, wav } from "@beff/aula-narration";
+import { scriptAudio, srtText, type TokenBatch, wav } from "@beff/aula-narration";
 import {
   chapterIndexes,
   checkProject,
@@ -33,6 +33,7 @@ import {
   movesMarkdown,
   narrationAt,
   noteLine,
+  scriptSubtitles,
   notesLine,
   type Overlay,
   type ScriptUnclear,
@@ -509,10 +510,13 @@ export async function preview(
   });
 }
 
+/** The SRT path next to an MP4 export path: same stem, `.srt` ending. */
+const srtPath = (file: string): string => (file.endsWith(".mp4") ? `${file.slice(0, -4)}.srt` : `${file}.srt`);
+
 /** `aula export`: checks (it stops on an error or an open move), narrates the script with
  * the narrator, draws every chapter on the narration, in parallel, at 1280×720 and 60 fps, puts the
- * waits of the narration into its audio, and writes `file`: one H.264 and AAC MP4 file. It keeps
- * no narration. */
+ * waits of the narration into its audio, and writes `file`: one H.264 and AAC MP4 file, and
+ * `<file>.srt` beside it. It keeps no narration. */
 export async function exportVideo(
   capabilities: Capabilities<Draw | NarratorCapability | SpawnCapability>,
   root: string,
@@ -588,6 +592,9 @@ export async function exportVideo(
     const background = (project.theme ?? m.theme).background;
     await assemble(capabilities, { work, clips, audio, seconds: plan.seconds, out: file, placed, background });
     capabilities.log.out(file);
+    const srt = srtPath(file);
+    await capabilities.fs.writeFile(srt, srtText(scriptSubtitles(drawn.map((d) => d.narration))), "utf8");
+    capabilities.log.out(srt);
     return true;
   });
 }

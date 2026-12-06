@@ -46,7 +46,16 @@ import type { Capabilities, Capability } from "@beff/diy";
 import type { Either } from "@beff/aula-core/errors";
 import { FPS } from "@beff/aula-core/run";
 import { type Diagnostic, estimateNarration, type Narration, type ScriptCue } from "@beff/aula-core/text";
-import { type CuePlace, cueSamples, placeCues, type Speech, timeChapter, type Timing } from "@beff/aula-narration";
+import {
+  type CuePlace,
+  cueSamples,
+  delayNarration,
+  placeCues,
+  type Speech,
+  subtitlesOf,
+  timeChapter,
+  type Timing,
+} from "@beff/aula-narration";
 
 import { error } from "./diagnostics.ts";
 import type { BuildLike, BuildState, BuildWatcher, BuiltChapter, Place, VoiceCapability } from "./video-types.ts";
@@ -294,7 +303,9 @@ class Build {
     if (drawn._tag === "Left") return drawn;
     const { lottie, waits, embeds, background, warnings } = drawn.right;
     this.drawn[index] = true;
-    const length = narration.endFrame + waits.reduce((sum, wait) => sum + wait.samples, 0);
+    // Same delay rule as the engine's `Chapter::narration()` / export's `Drawn.narration`.
+    const delayed = delayNarration(narration, waits);
+    const length = delayed.endFrame;
     this.knownRate = narration.sampleRate;
     this.lengths[index] = length;
     this.warnings[index] = warnings;
@@ -318,6 +329,7 @@ class Build {
         at: start,
         seconds: frames / FPS,
       })),
+      captions: subtitlesOf(delayed),
     };
     this.drawings[index] = { made, chapter, keys, places };
     this.changed();

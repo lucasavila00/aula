@@ -24,7 +24,7 @@ export default defineConfig({
   projects: [
     {
       name: "node",
-      testMatch: ["node.spec.ts", "zip.spec.ts"],
+      testMatch: ["node.spec.ts", "zip.spec.ts", "captions.spec.ts"],
       use: { ...devices["Desktop Chrome"], baseURL: `http://127.0.0.1:${String(node)}` },
     },
     {

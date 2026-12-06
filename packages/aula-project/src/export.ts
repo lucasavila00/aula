@@ -4,9 +4,12 @@
 import type { ProjectDefinition } from "@beff/aula-core";
 import { FPS, type Host } from "@beff/aula-core/run";
 import type { EmbedKind, Narration, PlayedEmbed } from "@beff/aula-core/text";
+import { subtitlesOf, type Subtitle } from "@beff/aula-narration";
 import { openMoves } from "./chapters.ts";
 import { checkProject, type Checked } from "./check.ts";
 import { error } from "./diagnostics.ts";
+
+export type { Subtitle };
 
 /** `check` of every chapter for `export`: an open move is an error too, because a video has no
  * hold for a move that is not written. */
@@ -44,6 +47,20 @@ export function clipPlan(narrations: readonly Narration[], fps: number): { clips
     return { from: first / fps - (starts[index] ?? 0), frames: (firsts[index + 1] ?? first) - first };
   });
   return { clips, seconds: starts.at(-1) ?? 0 };
+}
+
+/** Subtitle blocks of the whole video: chapter `i` starts where the chapters before it end
+ * (same starts as `clipPlan`). */
+export function scriptSubtitles(narrations: readonly Narration[]): Subtitle[] {
+  let offset = 0;
+  const out: Subtitle[] = [];
+  for (const narration of narrations) {
+    for (const sub of subtitlesOf(narration)) {
+      out.push({ start: offset + sub.start, end: offset + sub.end, text: sub.text });
+    }
+    offset += narration.endFrame / narration.sampleRate;
+  }
+  return out;
 }
 
 /** One clip of an `embed` in the whole video. */

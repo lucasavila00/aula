@@ -42,11 +42,15 @@ export class Page implements View {
   readonly ticks: HTMLElement;
   readonly time: HTMLElement;
   readonly mute: HTMLButtonElement;
+  readonly captions: HTMLButtonElement;
+  readonly captionLine: HTMLElement;
   readonly volume: HTMLInputElement;
   readonly fullscreen: HTMLButtonElement;
   readonly alert: HTMLElement;
   readonly chapterList: HTMLElement;
   readonly nextButton: HTMLButtonElement;
+  /** The latest caption text from the player; shown when captions are on. */
+  private captionText: string | null = null;
   /** Each loaded chapter's picture, by index. */
   private pictures = new Map<number, { element: HTMLElement; animation: AnimationItem }>();
   private shown: number | null = null;
@@ -86,6 +90,8 @@ export class Page implements View {
     this.ticks = find(this.box, ".ticks", HTMLElement);
     this.time = find(this.box, ".time", HTMLElement);
     this.mute = find(this.box, ".mute", HTMLButtonElement);
+    this.captions = find(this.box, ".captions", HTMLButtonElement);
+    this.captionLine = find(this.box, ".caption", HTMLElement);
     this.volume = find(this.box, ".volume", HTMLInputElement);
     this.fullscreen = find(this.box, ".fullscreen", HTMLButtonElement);
     this.alert = find(this.main, ".error", HTMLElement);
@@ -226,7 +232,9 @@ export class Page implements View {
     for (const picture of this.pictures.values()) picture.animation.destroy();
     this.pictures.clear();
     this.shown = null;
-    this.stage.replaceChildren();
+    this.captionText = null;
+    this.stage.replaceChildren(this.captionLine);
+    this.paintCaption();
     this.chapterList.replaceChildren();
     this.ticks.replaceChildren();
     this.alert.hidden = true;
@@ -279,6 +287,25 @@ export class Page implements View {
     if (state === "failed") this.onSettled();
   }
 
+  /** Shows or hides the caption line from the latest text and the captions button. */
+  private paintCaption(): void {
+    const on = this.captions.ariaPressed !== "false";
+    const text = on ? this.captionText : null;
+    if (text === null || text === "") {
+      this.captionLine.hidden = true;
+      this.captionLine.textContent = "";
+      return;
+    }
+    this.captionLine.hidden = false;
+    this.captionLine.textContent = text;
+  }
+
+  /** The active caption text for this frame, or null. */
+  caption(text: string | null): void {
+    this.captionText = text;
+    this.paintCaption();
+  }
+
   /** The controls at one animation frame. */
   render(moment: Moment): void {
     this.seekBar.max = String(moment.duration);
@@ -287,6 +314,7 @@ export class Page implements View {
     this.time.textContent = `${clock(moment.now)} / ${clock(moment.duration)}`;
     this.main.dataset["playback"] = moment.playback;
     this.nextButton.hidden = moment.playback !== "ended" || this.nextButton.dataset["name"] === undefined;
+    this.caption(moment.caption);
   }
 
   /** Names the video after the chosen one on the "Next" button; none: the button stays hidden. */
@@ -419,6 +447,10 @@ export class Page implements View {
     this.mute.addEventListener("click", () => {
       this.mute.ariaPressed = this.mute.ariaPressed === "true" ? "false" : "true";
       loudness();
+    });
+    this.captions.addEventListener("click", () => {
+      this.captions.ariaPressed = this.captions.ariaPressed === "true" ? "false" : "true";
+      this.paintCaption();
     });
     this.volume.addEventListener("input", () => {
       this.mute.ariaPressed = "false";

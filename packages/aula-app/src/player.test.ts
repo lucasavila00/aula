@@ -107,6 +107,7 @@ function setup() {
         at: Math.round(10 * at),
         seconds,
       })),
+      captions: [],
     };
     built.set(key, chapter);
     return chapter;
@@ -223,6 +224,7 @@ function setup() {
       errors.length = 0;
     },
     build: () => undefined,
+    caption: () => undefined,
   };
   const player = createPlayer(capabilities, view);
   /** The build's next state. */

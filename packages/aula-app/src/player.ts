@@ -99,6 +99,8 @@ export interface View {
   /** Hides the error. */
   recover(): void;
   build(state: "running" | "failed" | "done"): void;
+  /** Shows the active caption text, or hides it (null). */
+  caption(text: string | null): void;
 }
 
 /** The clip of an `embed` row that the page shows at one animation frame. */
@@ -122,6 +124,8 @@ export interface Moment {
   duration: number;
   /** `starting`: the viewer wants playback, and the chosen video has played no sound yet. */
   playback: "starting" | "playing" | "paused" | "ended";
+  /** The active caption text for the current second, or null. */
+  caption: string | null;
 }
 
 /** A drawn chapter that the player holds. */
@@ -133,6 +137,12 @@ interface Loaded {
   /** The sound of each cue that is spoken. */
   sounds: (Sound | undefined)[];
 }
+
+/** The caption text of chapter-local second `seconds`, or null. */
+const captionAt = (chapter: Loaded, seconds: number): string | null => {
+  const hit = chapter.source.captions.find((c) => c.start <= seconds && seconds < c.end);
+  return hit?.text ?? null;
+};
 
 /** The video being watched: its name, the build's timeline and, per drawn chapter (by index), its
  * picture and its sounds. */
@@ -360,13 +370,14 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
   };
 
   /** Shows the frame of video second `now`, or nothing while its chapter is not drawn. */
-  const draw = (current: Video, now: number): void => {
+  const draw = (current: Video, now: number): string | null => {
     const index = chapterAt(current.chapters, now);
     const chapter = current.loaded[index];
     if (!chapter) {
       view.show(null, 0);
       view.embed(null);
-      return;
+      view.caption(null);
+      return null;
     }
     const seconds = now - (current.chapters[index]?.start ?? 0);
     const { rate, embeds } = chapter.source;
@@ -386,6 +397,9 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     );
     const frame = seconds * chapter.fps;
     view.show(index, Math.min(Math.max(frame, 0), chapter.frames - 1));
+    const text = captionAt(chapter, seconds);
+    view.caption(text);
+    return text;
   };
 
   /** Takes chapter `index` of the build (undefined: none): a new drawing loads its picture, and
@@ -515,11 +529,12 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
         ended = true;
       }
       follow(current, now);
-      draw(current, now);
+      const caption = draw(current, now);
       return {
         now,
         duration: current.duration,
         playback: ended ? "ended" : playing ? (current.sounded ? "playing" : "starting") : "paused",
+        caption,
       };
     },
   };
