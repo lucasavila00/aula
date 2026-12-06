@@ -1,5 +1,11 @@
 # @beff/aula
 
+## 0.11.0
+
+### Minor Changes
+
+- 7a194eb: Export `loadEngine` and ship `@beff/aula/vitest` (a Vitest `setupFiles` entry that awaits it) so kit tests can construct Mobjects. Kits.md documents the setup, why it is needed (async wasm load, sync Mobject constructors, no teardown), and the manual `loadEngine` fallback. Paragraph-check tests still use `aula check --json` (the CLI loads the engine).
+
 ## 0.10.0
 
 ### Minor Changes
