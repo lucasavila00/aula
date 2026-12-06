@@ -102,7 +102,10 @@ pub fn timeline(narration: &Narration, text: &ChapterText) -> Vec<String> {
         let Some(cue) = narration.cues.get(n + 1) else { break };
         let at = |word: usize| seconds_at(narration, sample_at(cue, word));
         let line = p.place.as_ref().map_or(0, |p| p.line);
-        out.push(format!("{line:>5} {:6.1}s paragraph", seconds_at(narration, cue.speech_start_frame)));
+        out.push(format!(
+            "{line:>5} {:6.1}s paragraph",
+            seconds_at(narration, cue.speech_start_frame)
+        ));
         for (key, values) in &p.notes {
             out.push(format!("        {key}: {}", values.join(", ")));
         }

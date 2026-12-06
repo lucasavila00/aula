@@ -7,8 +7,8 @@ use aula_project::storyboard;
 
 use crate::bindings::aula::engine::types::{ChapterText, Diagnostic};
 use crate::bindings::exports::aula::engine::engine::{
-    CueKind, LexiconEntry, Narration, ParagraphFrames, SayPart, ScriptBeat, ScriptBeatKind, ScriptCue,
-    SpokenCue, UnclearKind, UnclearWord,
+    CueKind, LexiconEntry, Narration, ParagraphFrames, SayPart, ScriptBeat, ScriptBeatKind,
+    ScriptCue, SpokenCue, UnclearKind, UnclearWord,
 };
 use crate::convert::{chapter_text, diagnostic, narration_record};
 fn texts(t: Vec<ChapterText>) -> Vec<aula_engine::ChapterText> {
