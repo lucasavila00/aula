@@ -1,9 +1,8 @@
 // The projects of a tree of files, as the web app runs them, in the order of the playlist
-// (`projectModules`): its `index.ts` (a project folder or a project zip), or each subfolder /
-// section whose `index.ts` has a default export (`export default defineProject(...)`). Kits with
-// only named exports are not projects. Each load bundles the project modules afresh from the
-// files (@beff/aula-bundle), imports the bundle with the caller's `ModulesLike`, and runs the
-// chapters on the engine with the same functions as the CLI.
+// (`projectModules`): its `index.ts` (a project folder or a project zip), or the `index.ts` of
+// each subfolder and of each section. Each load bundles the project modules
+// afresh from the files (@beff/aula-bundle), imports the bundle with the caller's `ModulesLike`,
+// and runs the chapters on the engine with the same functions as the CLI.
 
 import * as Engine from "@beff/aula-core";
 import type { Either } from "@beff/aula-core/errors";

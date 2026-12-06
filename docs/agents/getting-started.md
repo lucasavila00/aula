@@ -116,7 +116,7 @@ pnpm aula timeline first-video-draft
 pnpm aula web
 ```
 
-`web` prints the address of a local page. The page lists the projects of the current folder: each subfolder whose `index.ts` default-exports `defineProject`, in the order of the folder names. For a set of videos, start each folder name with an order prefix (`01-first-video`): the page lists the videos in that order and numbers them. The prefix is not part of the name. Run it on the playlist folder (or one project), not on a monorepo root that also holds kit packages. An open move holds the picture. Refer to [The order of the videos](./web.md#the-order-of-the-videos).
+`web` prints the address of a local page. Pass the project or playlist folder (or `cd` there): that path is the root, overridable with the folder argument; there is no project list file. The page lists each subfolder with `index.ts`, in the order of the folder names. For a set of videos, start each folder name with an order prefix (`01-first-video`): the page lists the videos in that order and numbers them. The prefix is not part of the name. Do not run it on a monorepo root that also holds kit packages. An open move holds the picture. Refer to [The order of the videos](./web.md#the-order-of-the-videos).
 
 ## Animate the moves
 

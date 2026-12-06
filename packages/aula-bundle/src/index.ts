@@ -8,9 +8,7 @@
 //
 // `projectModules` finds the projects of a tree, in the order of the playlist: its `index.ts`,
 // or the `index.ts` of each subfolder and of each section (a subfolder of project folders). The
-// order prefix of a folder name (`01-`) sets the order, and it is not part of the name. An
-// `index.ts` counts as a project only when it has a default export — the contract of
-// `export default defineProject(...)`. A kit with only named exports is not a project.
+// order prefix of a folder name (`01-`) sets the order, and it is not part of the name.
 //
 // esbuild strips types a little more permissively than Node's type stripping (it accepts
 // enums and parameter properties, for example). The CLI under Node, and CI, stay the
@@ -381,41 +379,23 @@ async function subfolders(tree: Tree, folder: string): Promise<string[]> {
 
 const exists = async (tree: Tree, path: string): Promise<boolean> => (await tree.read(path)) !== null;
 
-/** Whether TypeScript/JavaScript `source` has a default export (`export default …` or
- * `export { … as default }`). That is the project-module contract: `export default defineProject(...)`.
- * Named-only modules (kits: `export { theme }`, `export * as kit`) are not projects. */
-export function hasDefaultExport(source: string): boolean {
-  return /\bexport\s+default\b/.test(source) || /\bexport\s*\{[^}]*\bas\s+default\b/.test(source);
-}
-
-/** Whether `module` (a path from the root) is an aula project module: it exists and has a default
- * export. Used by playlist discovery so kits and other named-export packages are not listed. */
-async function isProjectModule(tree: Tree, module: string): Promise<boolean> {
-  const source = await tree.read(module);
-  return source !== null && hasDefaultExport(source);
-}
-
 /** The projects of `tree`, whose root folder is named `root`, in the order of the playlist.
- * When the root has `index.ts` (a project folder, or a project zip), it is the one project: the
- * folder was opened on purpose, and a missing default export is diagnosed at bundle time.
- * Else each subfolder whose `index.ts` has a default export is a project, and a subfolder
- * without a project `index.ts`, whose own subfolders have one, is a section: its projects come
- * together, at its place. The search goes no deeper. An `index.ts` with only named exports is
- * not a project. A Left names two projects with the same name. */
+ * When the root has `index.ts` (a project folder, or a project zip), it is the one project.
+ * Else each subfolder with `index.ts` is a project, and a subfolder without one, whose own
+ * subfolders have `index.ts`, is a section: its projects come together, at its place. The
+ * search goes no deeper. A Left names two projects with the same name. */
 export async function projectModules(tree: Tree, root: string): Promise<Either<Diagnostic[], ProjectModule[]>> {
   if (await exists(tree, "index.ts"))
     return { _tag: "Right", right: [{ module: "index.ts", name: projectName(root) }] };
   const found: ProjectModule[] = [];
   for (const folder of await subfolders(tree, "")) {
-    const module = `${folder}/index.ts`;
-    if (await exists(tree, module)) {
-      if (await isProjectModule(tree, module)) found.push({ module, name: projectName(folder) });
+    if (await exists(tree, `${folder}/index.ts`)) {
+      found.push({ module: `${folder}/index.ts`, name: projectName(folder) });
       continue;
     }
     for (const inner of await subfolders(tree, folder)) {
-      const nested = `${folder}/${inner}/index.ts`;
-      if (!(await isProjectModule(tree, nested))) continue;
-      found.push({ module: nested, name: projectName(inner), section: sectionHeading(folder) });
+      const module = `${folder}/${inner}/index.ts`;
+      if (await exists(tree, module)) found.push({ module, name: projectName(inner), section: sectionHeading(folder) });
     }
   }
   const errors: Diagnostic[] = [];
@@ -435,22 +415,9 @@ export async function projectModules(tree: Tree, root: string): Promise<Either<D
   return errors.length > 0 ? { _tag: "Left", left: errors } : { _tag: "Right", right: found };
 }
 
-/** Diagnostic when the opened root (or a listed module) has no default export. */
-function notAProject(module: string): Diagnostic {
-  return {
-    severity: "error",
-    code: "not-a-project",
-    message: `${module} is not an aula project (expected \`export default defineProject(...)\`)`,
-    hint: "a project module default-exports defineProject; a kit with only named exports is not a project — open the playlist folder of project folders, or a single project folder",
-    location: { file: module, line: 1, col: 1 },
-    stack: [],
-    related: [],
-  };
-}
-
 /** Bundles every project of `tree` (rooted at `root`) into one canonical `WorkspaceBundle` using
  * the host-provided `bundler`. Used by `aula site`, `aula web`, and (for `.zip` files) the browser.
- * Throws when the tree has no project. */
+ * Throws when the tree has no project (`index.ts`). */
 export async function bundleWorkspace(
   bundler: Bundler,
   tree: Tree,
@@ -460,16 +427,7 @@ export async function bundleWorkspace(
   if (listed._tag === "Left") return listed;
   const projects = listed.right;
   if (projects.length === 0) {
-    throw new Error(
-      "no project here: open a project folder whose index.ts default-exports defineProject, or a playlist of such folders",
-    );
-  }
-  // Root was opened on purpose: diagnose a missing default export before synthesizing LIST_MODULE.
-  if (projects.length === 1 && projects[0]?.module === "index.ts") {
-    const source = await tree.read("index.ts");
-    if (source !== null && !hasDefaultExport(source)) {
-      return { _tag: "Left", left: [notAProject("index.ts")] };
-    }
+    throw new Error("no project here: open a folder that has index.ts, or whose subfolders have index.ts");
   }
   const list = [
     ...projects.map((project, i) => `import p${String(i)} from ${JSON.stringify(`./${project.module}`)};`),
