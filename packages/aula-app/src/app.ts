@@ -55,6 +55,11 @@ export function runApp(services: Services, files: FilesModule): void {
   // The splash (src/splash/) is in the page's HTML and stays: the app's markup goes beside it.
   const splash = new Splash(document);
   document.body.insertAdjacentHTML("afterbegin", MARKUP);
+  const buildTag = document.querySelector(".build-tag");
+  if (!(buildTag instanceof HTMLElement)) throw new Error("the page has no .build-tag");
+  // Vite's `appBuild` inlines `import.meta.env.AULA_BUILD_TAG` (aula + aula-voice versions).
+  const tag = import.meta.env.AULA_BUILD_TAG;
+  buildTag.textContent = typeof tag === "string" ? tag : "";
   splash.start();
   // The weight file has been downloading since the first byte of the HTML, in parallel with this
   // script, esbuild and the engine. The narrator worker, which starts after the engine, takes it.

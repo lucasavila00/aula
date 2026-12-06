@@ -1,7 +1,8 @@
 // The page's markup, the same in both builds. The sidebar has two parts: the videos (an ordered
 // list, each one time; a files module's question about a link goes above them), and "Your own video" (the files
 // module's folder picker, the button that opens a project zip, and one short line). Then the
-// player (with the "Next" button at the end of a video), the errors and the chapters.
+// player (with the "Next" button at the end of a video), the errors, the chapters and the build
+// tag footer (aula and aula-voice versions; filled in by the app, outside the fullscreen player).
 
 export const MARKUP = `
     <nav>
@@ -49,5 +50,6 @@ export const MARKUP = `
       </div>
       <div class="error" role="alert" hidden></div>
       <ol class="chapters" aria-label="Chapters"></ol>
+      <footer class="build-tag"></footer>
     </main>
 `;
