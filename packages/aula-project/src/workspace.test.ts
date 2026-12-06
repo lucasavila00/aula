@@ -130,25 +130,26 @@ describe("loadBuiltProjects", () => {
   });
 });
 
-describe("listedProjects", () => {
-  const project = (name: string, folder: string, draft: boolean): LocalProject => ({
-    name,
-    folder,
-    title: name,
-    draft,
-    chapters: 1,
-    titles: [name],
-    script: () => ({ _tag: "Right", right: { script: [] } }),
-    render: () => ({ _tag: "Left", left: [] }),
-  });
+/** A local project stub for `listedProjects` tests. */
+const listed = (name: string, folder: string, draft: boolean): LocalProject => ({
+  name,
+  folder,
+  title: name,
+  draft,
+  chapters: 1,
+  titles: [name],
+  script: () => ({ _tag: "Right", right: { script: [] } }),
+  render: () => ({ _tag: "Left", left: [] }),
+});
 
+describe("listedProjects", () => {
   test("a playlist omits draft projects", () => {
     expect(
-      listedProjects([project("done", "01-done", false), project("wip", "03-wip", true)]).map((p) => p.name),
+      listedProjects([listed("done", "01-done", false), listed("wip", "03-wip", true)]).map((p) => p.name),
     ).toEqual(["done"]);
   });
 
   test("opening a draft project folder on its own still lists it", () => {
-    expect(listedProjects([project("wip", "", true)]).map((p) => p.name)).toEqual(["wip"]);
+    expect(listedProjects([listed("wip", "", true)]).map((p) => p.name)).toEqual(["wip"]);
   });
 });
