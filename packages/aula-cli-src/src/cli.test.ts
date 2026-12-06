@@ -31,6 +31,7 @@ const placeAt = (line: number) => ({ file: "c.ts", line, col: 1 });
 
 const options = (argv: string[]) => siteOptions("/work", parse(argv, optionsOf("site")));
 const web = (argv: string[]) => webOptions("/work", parse(argv, optionsOf("web")));
+const check = (argv: string[]) => checkOptions("/work", parse(argv, optionsOf("check")));
 
 describe("aula CLI", () => {
   test("USAGE uses <chapter> only and requires <folder> except tokens", () => {
@@ -189,7 +190,6 @@ describe("aula CLI", () => {
   });
 
   test(". works as the folder for check and web", () => {
-    const check = (argv: string[]) => checkOptions("/work", parse(argv, optionsOf("check")));
     expect(check(["."])).toEqual({ root: "/work", only: [], json: false, includeDrafts: false });
     expect(web(["."])).toEqual({ root: "/work", port: 0, host: "127.0.0.1", includeDrafts: false });
     expect(check([".", "01-a"])).toEqual({
