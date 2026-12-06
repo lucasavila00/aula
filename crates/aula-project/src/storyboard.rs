@@ -141,8 +141,26 @@ pub fn timeline(narration: &Narration, text: &ChapterText) -> Vec<String> {
     out
 }
 
+/// More than this many spoken lines for each picture change is a warning. Measured on the
+/// chapters in `projects/` and `examples/`: their ratios sit near 1.0 (p90 about 1.3; one
+/// clip example reaches 3.5). A good chapter is about one spoken line for each picture.
+const MAX_SAYS_PER_PICTURE: f64 = 2.0;
+
+/// Two or more spoken lines in a row with no new picture is a warning. Measured chapters
+/// keep at most one bare `say` between picture changes.
+const MAX_BARE_SAYS: usize = 1;
+
+/// When one picture covers two or more spoken lines, more than this many seconds of speech
+/// (from a word count at 2.5 words a second) is a warning. Measured multi-say holds stay at
+/// or under 12.8 s. A quiet hold with no speech is not speech, so it does not warn.
+const MAX_HELD_SPEECH_SECS: f64 = 14.0;
+
+/// Spoken words per second for the held-speech estimate (no narrator clock in this pass).
+const WORDS_PER_SECOND: f64 = 2.5;
+
 /// The findings of the engine's rules on the text of a chapter, each at its chapter line. They
-/// need no narration.
+/// need no narration. Sparse-picture warnings use the row counts and a word-count estimate of
+/// speech, so they run in `aula check` with the other text rules (not only in `preview`).
 pub fn check(text: &ChapterText) -> Vec<Diagnostic> {
     let mut problems = Vec::new();
     let mut push = |at: &Option<Place>, code: &str, message: String, hint: &str| {
@@ -157,6 +175,8 @@ pub fn check(text: &ChapterText) -> Vec<Diagnostic> {
             "name the one recurring picture of the chapter",
         );
     }
+    let mut says = 0usize;
+    let mut pictures = 0usize;
     for p in &text.paragraphs {
         if p.moves.is_empty() && p.embeds.is_empty() {
             push(
@@ -166,8 +186,81 @@ pub fn check(text: &ChapterText) -> Vec<Diagnostic> {
                 "add a show`…` with what changes on screen",
             );
         }
+        says += p.says.len();
+        pictures += p.moves.len() + p.embeds.len();
+        sparse_picture_holds(p, &mut push);
+    }
+    if pictures > 0 {
+        let ratio = says as f64 / pictures as f64;
+        if ratio > MAX_SAYS_PER_PICTURE {
+            push(
+                &text.place,
+                "sparse-pictures",
+                format!(
+                    "this chapter has {says} spoken lines for {pictures} picture changes ({ratio:.1} lines each)"
+                ),
+                "write about one spoken line for each picture change; split long holds into new shows",
+            );
+        }
     }
     problems
+}
+
+/// Warns when several spoken lines share one picture, or when that hold is long in speech.
+fn sparse_picture_holds(
+    p: &aula_engine::ParagraphText,
+    push: &mut impl FnMut(&Option<Place>, &str, String, &str),
+) {
+    let has_picture =
+        |say: usize| p.moves.iter().any(|m| m.say == say) || p.embeds.iter().any(|e| e.say == say);
+    let mut bare = 0usize;
+    let mut hold_from: Option<usize> = None;
+    let mut ends: Vec<(usize, usize)> = Vec::new();
+    for i in 0..p.says.len() {
+        if has_picture(i) {
+            if let Some(from) = hold_from
+                && i > from
+            {
+                ends.push((from, i - 1));
+            }
+            hold_from = Some(i);
+            bare = 0;
+            continue;
+        }
+        bare += 1;
+        if bare == MAX_BARE_SAYS + 1 {
+            let at = Some(p.says[i].place.clone());
+            push(
+                &at,
+                "held-picture-says",
+                format!("{bare} spoken lines in a row have no new picture"),
+                "add a show under a spoken line, or join lines that share one still picture",
+            );
+        }
+    }
+    if let (Some(from), Some(last)) = (hold_from, p.says.len().checked_sub(1)) {
+        ends.push((from, last));
+    }
+    for (from, until) in ends {
+        let count = until - from + 1;
+        if count < 2 {
+            continue;
+        }
+        let words: usize =
+            p.says[from..=until].iter().map(|s| aula_engine::words(&s.text).len()).sum();
+        let seconds = words as f64 / WORDS_PER_SECOND;
+        if seconds > MAX_HELD_SPEECH_SECS {
+            let at = Some(p.says[until].place.clone());
+            push(
+                &at,
+                "held-picture-speech",
+                format!(
+                    "this picture holds for about {seconds:.0} s of speech across {count} spoken lines"
+                ),
+                "add a show for a later spoken line, or shorten the words on this still picture",
+            );
+        }
+    }
 }
 
 #[cfg(test)]
@@ -236,8 +329,64 @@ mod tests {
             paragraph(&["So."], &[]),
         ]);
         let problems = check(&text);
-        let messages: Vec<&str> = problems.iter().map(|p| p.message.as_str()).collect();
-        assert_eq!(messages, ["the paragraph has no move"]);
+        // The empty second paragraph warns first; the chapter ratio (3 says, 1 picture) warns after.
+        assert_eq!(
+            problems.iter().map(|p| p.code.as_deref()).collect::<Vec<_>>(),
+            [Some("paragraph-no-move"), Some("sparse-pictures")]
+        );
+        assert_eq!(problems[0].message, "the paragraph has no move");
+    }
+
+    #[test]
+    fn too_many_spoken_lines_per_picture_warns() {
+        let text = chapter(vec![paragraph(
+            &[
+                "One line names the square.",
+                "Two keeps the same picture.",
+                "Three still has no change.",
+                "Four is still the first picture.",
+            ],
+            &[(0, "a square appears")],
+        )]);
+        let problems = check(&text);
+        let codes: Vec<_> = problems.iter().map(|p| p.code.as_deref()).collect();
+        assert!(codes.contains(&Some("sparse-pictures")), "{problems:?}");
+        assert!(codes.contains(&Some("held-picture-says")), "{problems:?}");
+    }
+
+    #[test]
+    fn two_bare_says_in_a_row_warn() {
+        let text = chapter(vec![paragraph(
+            &[
+                "A square appears on the left.",
+                "Then the narrator keeps talking.",
+                "And still no new picture shows.",
+            ],
+            &[(0, "a square appears")],
+        )]);
+        let problems = check(&text);
+        assert_eq!(
+            problems.iter().map(|p| p.code.as_deref()).collect::<Vec<_>>(),
+            [Some("held-picture-says"), Some("sparse-pictures")]
+        );
+    }
+
+    #[test]
+    fn one_bare_say_is_allowed() {
+        let text = chapter(vec![paragraph(
+            &["A square appears on the left of the screen.", "It stays while we name it."],
+            &[(0, "a square appears")],
+        )]);
+        assert_eq!(check(&text), Vec::<Diagnostic>::new());
+    }
+
+    #[test]
+    fn a_long_multi_say_hold_warns_on_speech() {
+        let long = "The same still picture stays on screen while the narrator reads this long line and then the next long line with no new change.";
+        let text = chapter(vec![paragraph(&[long, long], &[(0, "a square appears")])]);
+        let problems = check(&text);
+        let codes: Vec<_> = problems.iter().map(|p| p.code.as_deref()).collect();
+        assert!(codes.contains(&Some("held-picture-speech")), "{problems:?}");
     }
 
     #[test]

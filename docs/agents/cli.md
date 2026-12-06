@@ -59,6 +59,7 @@ The text rules:
 - The project title, each chapter heading and each paragraph have words that the narrator can say.
 - Each chapter has a metaphor.
 - Each paragraph has a minimum of one move.
+- **Sparse pictures**: when a chapter has more than two spoken lines for each picture change (`show` or `embed`), `check` warns (`sparse-pictures`). When two or more spoken lines in a row have no new picture, it warns (`held-picture-says`). When one picture covers two or more spoken lines for more than about 14 seconds of speech (from a word-count estimate), it warns (`held-picture-speech`). A short quiet hold with no speech does not warn. These warnings need no narrator clock: they run with the other text rules.
 
 Style rules belong to the kit. A kit reports them from a paragraph check or with `s.warn`, and `check` prints them. Refer to [Kits](./kits.md#editorial-rules).
 

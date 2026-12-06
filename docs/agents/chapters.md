@@ -180,6 +180,8 @@ A wait of 1 second or more is a warning at the move: `the narration waits 2.1 s 
 
 To show two changes on two words, split the `say` at the second word and give each part its `show`. A second `show` under one `say` is an error: `show: the say above already has a move`.
 
+Write about one spoken line for each picture change. `aula check` warns when a chapter has more than two spoken lines for each `show` or `embed`, when two or more spoken lines in a row have no new picture, or when one picture covers two or more spoken lines for more than about 14 seconds of speech. A short quiet hold with no speech does not warn. Refer to [CLI](./cli.md#check).
+
 ```ts
 say`Now double the length of each side, and look at what happens to the area of the square.`,
 show`three more unit squares grow beside it``40%`((s) => { // a say of 7 s: the move takes 2.8 s
