@@ -8,17 +8,7 @@
 // `loadEngine` is for kit Vitest setup only: await it once before tests construct Mobjects.
 // Other engine helpers (`checkChapter`, `Host`, `./text`, `./errors`, `./run`) live in private
 // `@beff/aula-core` only.
-export {
-  m,
-  defineChapter,
-  defineProject,
-  embed,
-  loadEngine,
-  paragraph,
-  pronounce,
-  say,
-  show,
-} from "@beff/aula-core";
+export { m, defineChapter, defineProject, embed, loadEngine, paragraph, pronounce, say, show } from "@beff/aula-core";
 export type {
   Card,
   ChapterDefinition,
