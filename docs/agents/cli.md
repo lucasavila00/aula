@@ -22,7 +22,7 @@ Each command reads the project's modules. A result goes to the path that the com
 | [`check <folder> [<chapter> ...] [--json]`](#check) | Every check that draws no frames, and a note for each word whose reading is not clear. CI runs it. |
 | [`preview <folder> <out> [<chapter>[:<line>] ...]`](#preview) | PNG pictures for review: stills, motion stills and contact sheets. |
 | [`export <folder> <file.mp4>`](#export) | The video file to send: narrated in this run, H.264 and AAC at 1280 × 720 and 60 fps. It plays in browsers, chat apps and video players. |
-| [`web [<folder>] [--port N]`](./web.md) | The web app: watch the video of the folder (when it has `index.ts`), or the videos of its subfolders and sections in order, in a browser, built and narrated in the browser while they play. |
+| [`web [<folder>] [--port N] [--host H]`](./web.md) | The web app: watch the video of the folder (when it has `index.ts`), or the videos of its subfolders and sections in order, in a browser, built and narrated in the browser while they play. `--host` defaults to `127.0.0.1`; use `0.0.0.0` to listen on all interfaces. |
 | [`bundle <folder> <file.zip>`](#bundle) | The project zip: the project folder, and the packages that it imports. Send it when the receiver must edit the video. |
 | [`script <folder> [<chapter> ...]`](#script-and-timeline) | The review script: each chapter with its length, each spoken beat and what is on screen. |
 | [`timeline <folder> [<chapter> ...]`](#script-and-timeline) | Prints each paragraph with its notes, each `say` and each move, with its line, its second and its note. |

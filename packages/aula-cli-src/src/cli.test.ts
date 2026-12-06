@@ -9,7 +9,7 @@ import { nameOf } from "@beff/aula-project/node";
 import { describe, expect, test } from "vitest";
 
 import { theme } from "./fixtures/errors/theme.ts";
-import { optionsOf, parse, siteOptions } from "./run.ts";
+import { optionsOf, parse, siteOptions, webOptions } from "./run.ts";
 
 // A wrong argument throws Problems: the snapshot is its diagnostics.
 expect.addSnapshotSerializer({
@@ -22,6 +22,7 @@ expect.addSnapshotSerializer({
 const placeAt = (line: number) => ({ file: "c.ts", line, col: 1 });
 
 const options = (argv: string[]) => siteOptions("/work", parse(argv, optionsOf("site")));
+const web = (argv: string[]) => webOptions("/work", parse(argv, optionsOf("web")));
 
 describe("aula CLI", () => {
   test("a chapter is its name, and the title card is title", () => {
@@ -117,6 +118,18 @@ describe("aula CLI", () => {
     expect(() => options(["a", "b", "c"])).toThrow("aula site takes a playlist folder and an output folder");
     expect(() => options(["a", "b", "--base", "aula"])).toThrow("--base aula must start and end with /");
     expect(() => options(["a", "b", "--port", "1"])).toThrow("unknown option --port");
+  });
+
+  test("aula web: the folder, the port and the host (127.0.0.1 by default)", () => {
+    expect(web([])).toEqual({ root: "/work", port: 0, host: "127.0.0.1" });
+    expect(web(["examples", "--port", "8080"])).toEqual({ root: "/work/examples", port: 8080, host: "127.0.0.1" });
+    expect(web(["examples", "--host", "0.0.0.0", "--port", "4173"])).toEqual({
+      root: "/work/examples",
+      port: 4173,
+      host: "0.0.0.0",
+    });
+    expect(() => web(["a", "b"])).toThrow("aula web takes one folder");
+    expect(() => web(["examples", "--title", "x"])).toThrow("unknown option --title");
   });
 
   test("options: valued options and unknown ones", () => {
