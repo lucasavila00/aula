@@ -100,10 +100,16 @@ export function checkProject(project: ProjectDefinition, host: Host, only: reado
     if (r.value === undefined) unloaded.set(i + 1, r.diagnostics);
   });
   const all = reads.map((r) => r.value ?? EMPTY);
-  // The diagnostics of each chapter that loaded: its read, then the text rules.
+  // The diagnostics of each chapter that loaded: its read, then the text rules. Call
+  // `rules` once per chapter: the order pass keeps that list and does not call it again.
   const own = new Map<number, Diagnostic[]>();
+  const textRules = new Map<number, Diagnostic[]>();
   reads.forEach((r, i) => {
-    if (r.value !== undefined) own.set(i + 1, [...r.diagnostics, ...rules(r.value)]);
+    if (r.value !== undefined) {
+      const checked = rules(r.value);
+      textRules.set(i + 1, checked);
+      own.set(i + 1, [...r.diagnostics, ...checked]);
+    }
   });
   const targets = (only ?? chapterNames(project).map((_, i) => i)).filter((i) => !unloaded.has(i));
   const inScope = (index: number): boolean => only === null || only.includes(index);
@@ -112,7 +118,10 @@ export function checkProject(project: ProjectDefinition, host: Host, only: reado
       // The check runs the rows again: its diagnostics take the place of the read's.
       const run = checkChapter(project, index, { host });
       const text = all[index - 1];
-      own.set(index, [...run.diagnostics, ...(index === 0 || text === undefined ? [] : rules(text))]);
+      own.set(index, [
+        ...run.diagnostics,
+        ...(index === 0 || text === undefined ? [] : (textRules.get(index) ?? [])),
+      ]);
     }
   }
   const byChapter = [...unloaded, ...[...own].toSorted(([a], [b]) => a - b)];
