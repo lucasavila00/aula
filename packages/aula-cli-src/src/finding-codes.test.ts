@@ -23,22 +23,19 @@ import { createLocks } from "./locks.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
-interface CheckJson {
-  findings: { code?: string | null; message: string }[];
-}
-
-/** True when `value` looks like the JSON of `aula check --json`. */
-function isCheckJson(value: unknown): value is CheckJson {
-  if (value === null || typeof value !== "object") return false;
-  if (!("findings" in value) || !Array.isArray(value.findings)) return false;
-  return value.findings.every((f: unknown) => {
-    if (f === null || typeof f !== "object" || !("message" in f)) return false;
-    return typeof f.message === "string";
+/** The findings of one `aula check --json` result. */
+function findingsOf(result: unknown): readonly { code: unknown; message: unknown }[] {
+  if (typeof result !== "object" || result === null) throw new Error("check --json is not an object");
+  const findings = Reflect.get(result, "findings");
+  if (!Array.isArray(findings)) throw new Error("check --json has no findings array");
+  return findings.map((finding) => {
+    if (typeof finding !== "object" || finding === null) throw new Error("a finding is not an object");
+    return { code: Reflect.get(finding, "code"), message: Reflect.get(finding, "message") };
   });
 }
 
 /** `aula check --json` on `project`: its parsed JSON. */
-async function checkJson(project: Parameters<typeof check>[2], only: readonly string[] = []): Promise<CheckJson> {
+async function checkJson(project: Parameters<typeof check>[2], only: readonly string[] = []): Promise<unknown> {
   const out: string[] = [];
   const work = await fs.mkdtemp(path.join(os.tmpdir(), "aula-finding-codes-"));
   try {
@@ -66,17 +63,17 @@ async function checkJson(project: Parameters<typeof check>[2], only: readonly st
     await fs.rm(work, { recursive: true, force: true });
   }
   expect(out).toHaveLength(1);
-  const parsed: unknown = JSON.parse(out[0] ?? "");
-  if (!isCheckJson(parsed)) throw new Error("aula check --json: unexpected JSON");
-  return parsed;
+  return JSON.parse(out[0] ?? "");
 }
 
 test("every finding of aula check --json has a code", async () => {
   const results = await Promise.all([checkJson(errors), checkJson(unloaded), checkJson(notes)]);
-  const findings = results.flatMap((r) => r.findings);
+  const findings = results.flatMap(findingsOf);
   expect(findings.length).toBeGreaterThan(0);
   for (const finding of findings) {
-    expect(typeof finding.code).toBe("string");
-    expect(finding.code).not.toBe("");
+    expect(finding).toEqual({
+      code: expect.stringMatching(/./),
+      message: expect.any(String),
+    });
   }
 });
