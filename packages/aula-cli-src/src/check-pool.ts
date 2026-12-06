@@ -26,6 +26,18 @@ export interface CheckPoolResult {
   readonly lines: readonly string[];
 }
 
+/** The pool API: run checks on warm workers, then stop them. */
+export interface CheckPool {
+  check(job: {
+    cwd: string;
+    projectFolder: string;
+    json: boolean;
+    includeDrafts: boolean;
+    label: string;
+  }): Promise<CheckPoolResult>;
+  close(): Promise<void>;
+}
+
 /** One running worker and its pending reply. */
 interface Slot {
   child: ChildProcess;
@@ -42,79 +54,54 @@ interface Slot {
 }
 
 /** Starts `size` workers, runs jobs on free workers, and recycles a worker when RSS is high. */
-export class CheckPool {
-  readonly #capabilities: Capabilities<LogCapability | SpawnCapability>;
-  readonly #node: string;
-  readonly #slots: Slot[] = [];
-  readonly #waiters: Array<() => void> = [];
-  #closed = false;
+export function createCheckPool(
+  capabilities: Capabilities<LogCapability | SpawnCapability>,
+  node: string,
+  size: number,
+): CheckPool {
+  const slots: Slot[] = [];
+  const waiters: Array<() => void> = [];
+  let closed = false;
 
-  constructor(capabilities: Capabilities<LogCapability | SpawnCapability>, node: string, size: number) {
-    this.#capabilities = capabilities;
-    this.#node = node;
-    for (let i = 0; i < Math.max(1, size); i++) this.#slots.push(this.#spawn());
-  }
+  const release = (): void => {
+    const next = waiters.shift();
+    next?.();
+  };
 
-  /** Runs one project check on a free worker. Never throws: a crash becomes `ok: false`. */
-  async check(job: {
-    cwd: string;
-    projectFolder: string;
-    json: boolean;
-    includeDrafts: boolean;
-    label: string;
-  }): Promise<CheckPoolResult> {
-    const slot = await this.#acquire();
-    const id = slot.nextId++;
-    const request: CheckJob = {
-      kind: "check",
-      id,
-      cwd: job.cwd,
-      projectFolder: job.projectFolder,
-      json: job.json,
-      includeDrafts: job.includeDrafts,
-    };
-    const ran = await new Promise<CheckPoolResult & { rss: number }>((resolve) => {
-      slot.pending = { id, resolve };
-      const stdin = slot.child.stdin;
-      if (stdin === null) {
-        slot.pending = undefined;
-        resolve({
-          ok: false,
-          lines: [`error: check of ${job.label} failed (check worker has no stdin)`],
-          rss: 0,
-        });
+  const onMessage = (slot: Slot, message: Exclude<WorkerMessage, { kind: "ready" }>): void => {
+    const pending = slot.pending;
+    if (pending === undefined || pending.id !== message.id) {
+      capabilities.log.err(`check worker: unexpected ${message.kind} message`);
+      return;
+    }
+    slot.pending = undefined;
+    if (message.kind === "result") {
+      pending.resolve({ ok: message.ok, lines: message.lines, rss: message.rss });
+      return;
+    }
+    pending.resolve({ ok: false, lines: message.message.split("\n"), rss: message.rss });
+  };
+
+  const stop = (slot: Slot): Promise<void> =>
+    new Promise((resolve) => {
+      if (slot.child.exitCode !== null || slot.child.signalCode !== null) {
+        resolve();
         return;
       }
-      stdin.write(encodeMessage(request), (error) => {
-        if (error !== null && error !== undefined) {
-          slot.pending = undefined;
-          resolve({
-            ok: false,
-            lines: [`error: check of ${job.label} failed (cannot write to check worker: ${error.message})`],
-            rss: 0,
-          });
-        }
-      });
+      slot.child.once("close", () => resolve());
+      const stdin = slot.child.stdin;
+      if (stdin !== null && !stdin.destroyed && slot.pending === undefined) {
+        stdin.end(encodeMessage({ kind: "shutdown", id: slot.nextId++ }));
+      } else {
+        slot.child.kill("SIGTERM");
+      }
+      setTimeout(() => {
+        if (slot.child.exitCode === null && slot.child.signalCode === null) slot.child.kill("SIGKILL");
+      }, 5_000).unref();
     });
-    if (ran.rss >= CHECK_WORKER_RSS_CAP) {
-      this.#replace(slot);
-      return { ok: ran.ok, lines: ran.lines };
-    }
-    slot.busy = false;
-    this.#release();
-    return { ok: ran.ok, lines: ran.lines };
-  }
 
-  /** Stops every worker. */
-  async close(): Promise<void> {
-    this.#closed = true;
-    await Promise.all(this.#slots.map((slot) => this.#stop(slot)));
-    this.#slots.length = 0;
-  }
-
-  /** Starts one worker and waits until it sends `ready`. */
-  #spawn(): Slot {
-    const child = this.#capabilities.spawn(this.#node, [CHECK_WORKER], {
+  const spawnSlot = (): Slot => {
+    const child = capabilities.spawn(node, [CHECK_WORKER], {
       stdio: ["pipe", "pipe", "pipe"],
     });
     const stdout = createInterface({ input: child.stdout, crlfDelay: Infinity });
@@ -123,7 +110,7 @@ export class CheckPool {
     child.stderr.setEncoding("utf8");
     child.stderr.on("data", (chunk: string) => {
       for (const part of chunk.split("\n")) {
-        if (part !== "") this.#capabilities.log.err(part);
+        if (part !== "") capabilities.log.err(part);
       }
     });
 
@@ -148,99 +135,108 @@ export class CheckPool {
           lines: [`error: check worker crashed (${why})`],
           rss: 0,
         });
-        this.#replace(slot);
+        replace(slot);
         return;
       }
-      if (!this.#closed && this.#slots.includes(slot)) this.#replace(slot);
+      if (!closed && slots.includes(slot)) replace(slot);
     });
 
     let ready = false;
     stdout.on("line", (text) => {
       const message = parseWorkerMessage(text);
       if (message === undefined) {
-        this.#capabilities.log.err(`check worker: bad message: ${text}`);
+        capabilities.log.err(`check worker: bad message: ${text}`);
         return;
       }
       if (message.kind === "ready") {
         if (ready) return;
         ready = true;
         slot.busy = false;
-        this.#release();
+        release();
         return;
       }
-      this.#onMessage(slot, message);
+      onMessage(slot, message);
     });
 
     return slot;
-  }
+  };
 
-  /** Handles one protocol message for an in-flight job. */
-  #onMessage(slot: Slot, message: Exclude<WorkerMessage, { kind: "ready" }>): void {
-    const pending = slot.pending;
-    if (pending === undefined || pending.id !== message.id) {
-      this.#capabilities.log.err(`check worker: unexpected ${message.kind} message`);
-      return;
-    }
-    slot.pending = undefined;
-    if (message.kind === "result") {
-      pending.resolve({ ok: message.ok, lines: message.lines, rss: message.rss });
-      return;
-    }
-    pending.resolve({ ok: false, lines: message.message.split("\n"), rss: message.rss });
-  }
+  const replace = (slot: Slot): void => {
+    const index = slots.indexOf(slot);
+    if (index < 0) return;
+    const fresh = spawnSlot();
+    slots[index] = fresh;
+    void stop(slot);
+  };
 
-  /** Waits for a free slot. */
-  #acquire(): Promise<Slot> {
-    return new Promise((resolve, reject) => {
+  const acquire = (): Promise<Slot> =>
+    new Promise((resolve, reject) => {
       const tryTake = (): void => {
-        if (this.#closed) {
+        if (closed) {
           reject(new Error("check worker pool is closed"));
           return;
         }
-        const free = this.#slots.find((entry) => !entry.busy && entry.pending === undefined);
+        const free = slots.find((entry) => !entry.busy && entry.pending === undefined);
         if (free !== undefined) {
           free.busy = true;
           resolve(free);
           return;
         }
-        this.#waiters.push(tryTake);
+        waiters.push(tryTake);
       };
       tryTake();
     });
-  }
 
-  /** Wakes one waiter after a slot becomes free. */
-  #release(): void {
-    const next = this.#waiters.shift();
-    next?.();
-  }
+  for (let i = 0; i < Math.max(1, size); i++) slots.push(spawnSlot());
 
-  /** Stops `slot` and starts a fresh worker in its place. */
-  #replace(slot: Slot): void {
-    const index = this.#slots.indexOf(slot);
-    if (index < 0) return;
-    const fresh = this.#spawn();
-    this.#slots[index] = fresh;
-    void this.#stop(slot);
-  }
-
-  /** Asks `slot` to exit, or kills it. */
-  #stop(slot: Slot): Promise<void> {
-    return new Promise((resolve) => {
-      if (slot.child.exitCode !== null || slot.child.signalCode !== null) {
-        resolve();
-        return;
+  return {
+    async check(job) {
+      const slot = await acquire();
+      const id = slot.nextId++;
+      const request: CheckJob = {
+        kind: "check",
+        id,
+        cwd: job.cwd,
+        projectFolder: job.projectFolder,
+        json: job.json,
+        includeDrafts: job.includeDrafts,
+      };
+      const ran = await new Promise<CheckPoolResult & { rss: number }>((resolve) => {
+        slot.pending = { id, resolve };
+        const stdin = slot.child.stdin;
+        if (stdin === null) {
+          slot.pending = undefined;
+          resolve({
+            ok: false,
+            lines: [`error: check of ${job.label} failed (check worker has no stdin)`],
+            rss: 0,
+          });
+          return;
+        }
+        stdin.write(encodeMessage(request), (error) => {
+          if (error !== null && error !== undefined) {
+            slot.pending = undefined;
+            resolve({
+              ok: false,
+              lines: [`error: check of ${job.label} failed (cannot write to check worker: ${error.message})`],
+              rss: 0,
+            });
+          }
+        });
+      });
+      if (ran.rss >= CHECK_WORKER_RSS_CAP) {
+        replace(slot);
+        return { ok: ran.ok, lines: ran.lines };
       }
-      slot.child.once("close", () => resolve());
-      const stdin = slot.child.stdin;
-      if (stdin !== null && !stdin.destroyed && slot.pending === undefined) {
-        stdin.end(encodeMessage({ kind: "shutdown", id: slot.nextId++ }));
-      } else {
-        slot.child.kill("SIGTERM");
-      }
-      setTimeout(() => {
-        if (slot.child.exitCode === null && slot.child.signalCode === null) slot.child.kill("SIGKILL");
-      }, 5_000).unref();
-    });
-  }
+      slot.busy = false;
+      release();
+      return { ok: ran.ok, lines: ran.lines };
+    },
+
+    async close() {
+      closed = true;
+      await Promise.all(slots.map((slot) => stop(slot)));
+      slots.length = 0;
+    },
+  };
 }

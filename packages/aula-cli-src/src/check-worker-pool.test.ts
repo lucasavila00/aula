@@ -10,7 +10,7 @@ import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
 import type { EnvCapability, FsCapability, LogCapability, SpawnCapability } from "./capabilities.ts";
-import { CheckPool } from "./check-pool.ts";
+import { createCheckPool } from "./check-pool.ts";
 import { run as runProcess } from "./process.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
@@ -45,7 +45,7 @@ async function withPoolCaps<T>(
 
 /** Stdout lines of a fresh one-shot `aula check` process. */
 async function freshCheck(
-  capabilities: Capabilities<LogCapability | SpawnCapability>,
+  capabilities: Capabilities<SpawnCapability>,
   folder: string,
   json: boolean,
 ): Promise<string[]> {
@@ -63,7 +63,7 @@ test("one worker: two projects match two fresh check processes (text and --json)
       const freshFirst = await freshCheck(capabilities, FIRST, json);
       const freshSecond = await freshCheck(capabilities, SECOND, json);
 
-      const pool = new CheckPool(capabilities, process.execPath, 1);
+      const pool = createCheckPool(capabilities, process.execPath, 1);
       try {
         const first = await pool.check({
           cwd: ROOT,

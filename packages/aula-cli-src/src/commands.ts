@@ -65,7 +65,7 @@ import { assemble, ffmpeg, hasAudio, type Placed, VIDEO } from "./media.ts";
 import { narrate } from "./narrate.ts";
 import { Parsers } from "./parsers.ts";
 import { printDiagnostics } from "./problems.ts";
-import { CheckPool } from "./check-pool.ts";
+import { createCheckPool } from "./check-pool.ts";
 import { projectFiles } from "./project-zip.ts";
 import { host, loadProject } from "./project.ts";
 
@@ -388,7 +388,7 @@ export async function checkRoot(
   // with more workers uses a pool of long-lived check processes so each core can work.
   const limit = progress ? Math.max(1, capabilities.env.parallelism) : 1;
   const usePool = progress && node !== undefined && limit > 1;
-  const pool = usePool && node !== undefined ? new CheckPool(capabilities, node, limit) : undefined;
+  const pool = usePool && node !== undefined ? createCheckPool(capabilities, node, limit) : undefined;
   try {
     await parallel(jobs, limit, async ({ entry, index }) => {
       // Print progress before the await so start order stays playlist order on one thread.
