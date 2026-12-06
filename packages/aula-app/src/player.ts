@@ -444,8 +444,10 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
       } else fill(current);
     }
     if (playing && !running) schedule();
-    if (state.errors.length > 0) view.fail("The video could not be built.", state.errors);
-    else if (current.failed) view.recover();
+    if (state.errors.length > 0) {
+      const missing = state.errors.find((d) => d.code === "not-in-playlist");
+      view.fail(missing ? "This video is not in the playlist." : "The video could not be built.", state.errors);
+    } else if (current.failed) view.recover();
     current.failed = state.errors.length > 0;
     view.build(state.errors.length > 0 ? "failed" : state.building ? "running" : "done");
   };
