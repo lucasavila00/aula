@@ -32,11 +32,6 @@ export function britishPhonemizer(vocab: ReadonlySet<string>, lexicon: Lexicon =
         .trim();
     })();
     cache.set(key, pending);
-    try {
-      return await pending;
-    } catch (error) {
-      cache.delete(key);
-      throw error;
-    }
+    return pending;
   };
 }
