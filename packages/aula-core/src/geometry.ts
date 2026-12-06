@@ -91,23 +91,11 @@ function cubicAt(c: Cubic, t: number): Point {
     u * u * u * a[1] + 3 * u * u * t * b[1] + 3 * u * t * t * d[1] + t * t * t * e[1],
   ];
 }
-/** The part of `c` from `a` to `b` (Manim `partial_bezier_points`). */
+/** The part of `c` from `a` to `b` (Manim `partial_bezier_points`). Uses the engine's one
+ * cubic split. */
 function cubicPart(c: Cubic, a: number, b: number): Cubic {
-  const halves = (k: Cubic, t: number): [Cubic, Cubic] => {
-    const [p0, p1, p2, p3] = k;
-    const q0 = lerp(p0, p1, t);
-    const q1 = lerp(p1, p2, t);
-    const q2 = lerp(p2, p3, t);
-    const r0 = lerp(q0, q1, t);
-    const r1 = lerp(q1, q2, t);
-    const s = lerp(r0, r1, t);
-    return [
-      [p0, q0, r0, s],
-      [s, r1, q2, p3],
-    ];
-  };
-  const right = halves(c, a)[1];
-  return halves(right, a === 1 ? 0 : (b - a) / (1 - a))[0];
+  const part = engine.cubicPartial([...c], a, b);
+  return [part[0] ?? c[0], part[1] ?? c[1], part[2] ?? c[2], part[3] ?? c[3]];
 }
 function isStraight(c: Cubic): boolean {
   const [a, b, d, e] = c;

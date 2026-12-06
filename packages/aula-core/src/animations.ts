@@ -73,30 +73,11 @@ function withPoints(m: Mobject): Mobject[] {
 /** One cubic curve: `[anchor, handle, handle, anchor]`. */
 type Cubic = [Point, Point, Point, Point];
 
-function lerpPoint(p: Point, r: Point, t: number): Point {
-  return [p[0] + (r[0] - p[0]) * t, p[1] + (r[1] - p[1]) * t];
-}
-
-/** De Casteljau: cubic `c` split at `t`. */
-function splitCubic(c: Cubic, t: number): [Cubic, Cubic] {
-  const [p0, p1, p2, p3] = c;
-  const p01 = lerpPoint(p0, p1, t);
-  const p12 = lerpPoint(p1, p2, t);
-  const p23 = lerpPoint(p2, p3, t);
-  const p012 = lerpPoint(p01, p12, t);
-  const p123 = lerpPoint(p12, p23, t);
-  const mid = lerpPoint(p012, p123, t);
-  return [
-    [p0, p01, p012, mid],
-    [mid, p123, p23, p3],
-  ];
-}
-
-/** The part of cubic `q` from `a` to `b` (Manim `partial_bezier_points`). */
+/** The part of cubic `q` from `a` to `b`. Uses the engine's one cubic split. Keeps the
+ * old curve count with point-curve padding (do not swap for `path.partial`). */
 function partialCubic(q: Cubic, a: number, b: number): Cubic {
-  if (a >= 1) return [q[3], q[3], q[3], q[3]];
-  const right = splitCubic(q, a)[1];
-  return splitCubic(right, Math.min(1, Math.max(0, (b - a) / (1 - a))))[0];
+  const part = engine.cubicPartial([...q], a, b);
+  return [part[0] ?? q[0], part[1] ?? q[1], part[2] ?? q[2], part[3] ?? q[3]];
 }
 
 /** Sets the own points of `mob` to the part of the points of `start` from proportion `a` to

@@ -1,7 +1,8 @@
 // Cubic Bézier helpers of the mobject modules: SVG path data, a part of a path, and more
 // curves on a path (Manim's `insert_n_curves`). Control points come four for each curve, as
-// `Mobject.getPoints` gives them.
+// `Mobject.getPoints` gives them. Curve insert and the cubic split live in the Rust engine.
 import type { Point } from "./engine.ts";
+import { engine } from "./load.ts";
 
 /** The control points of SVG path data with `M`, `L`, `H`, `V`, `C`, `S` and `Z` (absolute or
  * relative), four for each curve, in the SVG's own coordinates (y down). */
@@ -77,33 +78,8 @@ export function svgPathPoints(d: string): Point[] {
   return out;
 }
 
-function lerp(a: Point, b: Point, t: number): Point {
-  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-}
-
-function splitCubic(q: readonly Point[], t: number): [Point[], Point[]] {
-  const z: Point = [0, 0];
-  const [p0, p1, p2, p3] = [q[0] ?? z, q[1] ?? z, q[2] ?? z, q[3] ?? z];
-  const a = lerp(p0, p1, t);
-  const b = lerp(p1, p2, t);
-  const d = lerp(p2, p3, t);
-  const e = lerp(a, b, t);
-  const f = lerp(b, d, t);
-  const g = lerp(e, f, t);
-  return [
-    [p0, a, e, g],
-    [g, f, d, p3],
-  ];
-}
-
-/** The part of the cubic `[a, h1, h2, b]` from `t0` to `t1` (de Casteljau). */
-function cubicPart(c: readonly Point[], t0: number, t1: number): Point[] {
-  const right = splitCubic(c, t0)[1];
-  return t0 >= 1 ? [...right] : splitCubic(right, (t1 - t0) / (1 - t0))[0];
-}
-
 /** The part of a path from proportion `a` to `b` of its curves (Manim's
- * `pointwise_become_partial`). */
+ * `pointwise_become_partial`). Uses the engine's one cubic split. */
 export function partialPoints(points: readonly Point[], a: number, b: number): Point[] {
   const n = Math.floor(points.length / 4);
   if (n === 0 || b <= a) return [];
@@ -111,24 +87,15 @@ export function partialPoints(points: readonly Point[], a: number, b: number): P
   const out: Point[] = [];
   for (let i = 0; i < n; i++) {
     if (i + 1 <= lo || i >= hi) continue;
-    out.push(...cubicPart(points.slice(4 * i, 4 * i + 4), Math.max(0, lo - i), Math.min(1, hi - i)));
+    out.push(...engine.cubicPartial(points.slice(4 * i, 4 * i + 4), Math.max(0, lo - i), Math.min(1, hi - i)));
   }
   return out;
 }
 
 /** Splits the curves so that the path has `n` more (Manim `insert_n_curves`): the curves are
- * split evenly, each into equal pieces of its parameter. */
+ * split evenly, each into equal pieces of its parameter. The Rust engine owns the insert. */
 export function insertCurves(points: readonly Point[], n: number): Point[] {
   const count = Math.floor(points.length / 4);
   if (count === 0 || n <= 0) return [...points];
-  const target = count + n;
-  const pieces = Array.from({ length: count }, () => 0);
-  for (let k = 0; k < target; k++) {
-    const i = Math.floor((k * count) / target);
-    pieces[i] = (pieces[i] ?? 0) + 1;
-  }
-  return pieces.flatMap((sf, i) => {
-    const curve = points.slice(4 * i, 4 * i + 4);
-    return Array.from({ length: sf }, (_, j) => cubicPart(curve, j / sf, (j + 1) / sf)).flat();
-  });
+  return engine.insertCurves([...points], n);
 }
