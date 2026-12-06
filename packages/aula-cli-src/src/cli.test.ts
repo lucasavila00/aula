@@ -200,4 +200,27 @@ describe("aula CLI", () => {
       expect(code).toBe(0);
     },
   );
+
+  test("bare aula prints USAGE on stdout and exits 0, like aula help", async () => {
+    const cli = fileURLToPath(new URL("cli.ts", import.meta.url));
+    const cwd = fileURLToPath(new URL("../../..", import.meta.url));
+    const run = (args: string[]) =>
+      new Promise<{ code: number | null; stdout: string; stderr: string }>((resolve) => {
+        const child = spawn("node", [cli, ...args], { cwd, stdio: ["ignore", "pipe", "pipe"] });
+        let stdout = "";
+        let stderr = "";
+        child.stdout.on("data", (chunk: Buffer) => (stdout += chunk.toString()));
+        child.stderr.on("data", (chunk: Buffer) => (stderr += chunk.toString()));
+        child.on("close", (code) => resolve({ code, stdout, stderr }));
+      });
+    const bare = await run([]);
+    const help = await run(["help"]);
+    expect(bare.code).toBe(0);
+    expect(help.code).toBe(0);
+    expect(bare.stdout).toContain("aula: storyboard-first narrated aula videos.");
+    expect(bare.stdout).toBe(help.stdout);
+    // Before the fix, bare `aula` threw USAGE: stderr got `error: <USAGE>` and a stack.
+    expect(bare.stderr).not.toMatch(/^error:/m);
+    expect(bare.stderr).not.toContain("Error: aula:");
+  });
 });
