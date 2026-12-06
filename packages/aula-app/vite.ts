@@ -114,7 +114,7 @@ export function appBuild(options: { root: string; outDir: string; base: string; 
     base: options.base,
     // The footer build tag: aula from packages/aula/package.json, aula-voice from the pinned release.
     define: {
-      __AULA_BUILD_TAG__: JSON.stringify(buildTag(aulaPackageVersion(), AULA_VOICE_RELEASE)),
+      "import.meta.env.AULA_BUILD_TAG": JSON.stringify(buildTag(aulaPackageVersion(), AULA_VOICE_RELEASE)),
     },
     plugins: [tailwindcss(), splash(options.weights), buildFolder()],
     worker: { format: "es" },

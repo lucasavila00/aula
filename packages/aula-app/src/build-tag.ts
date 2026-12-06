@@ -8,8 +8,6 @@ export function buildTag(aulaVersion: string, voiceRelease: string): string {
   return `aula v${aulaVersion} · aula-voice v${voice}`;
 }
 
-/** Inlined by Vite (`define` in `appBuild`). Absent in unit tests that do not run a Vite build. */
-declare const __AULA_BUILD_TAG__: string;
-
-/** The build tag shown in the page footer. */
-export const BUILD_TAG: string = typeof __AULA_BUILD_TAG__ === "string" ? __AULA_BUILD_TAG__ : "";
+/** The build tag shown in the page footer. Vite sets `import.meta.env.AULA_BUILD_TAG` in `appBuild`. */
+export const BUILD_TAG: string =
+  typeof import.meta.env.AULA_BUILD_TAG === "string" ? import.meta.env.AULA_BUILD_TAG : "";
