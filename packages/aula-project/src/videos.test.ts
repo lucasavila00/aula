@@ -454,6 +454,46 @@ describe("the app's build", () => {
     expect(done.errors).toEqual([broke(1)]);
   });
 
+  test("an unknown project name is a build error, not a crash", async () => {
+    const { built, watch, state } = setup();
+    watch("gone");
+    await expect(Promise.all([built.idle(), settle()])).resolves.toEqual([undefined, undefined]);
+    const done = state("gone");
+    expect(done.building).toBe(false);
+    expect(done.chapters).toEqual([]);
+    expect(done.errors).toMatchObject([
+      {
+        code: "not-in-playlist",
+        message: "This video is not in the playlist (gone).",
+      },
+    ]);
+  });
+
+  test("an empty playlist is a build error for any chosen name", async () => {
+    const states = new Map<string, BuildState>();
+    const empty = localVideos(
+      Capabilities.create<VoiceCapability | WorkspaceCapability>({
+        workspace: {
+          projects: () => Promise.resolve({ _tag: "Right", right: [] }),
+        },
+        voice: {
+          time: () => Promise.reject(new Error("no voice")),
+          speak: () => Promise.reject(new Error("no voice")),
+        },
+      }),
+    );
+    empty.build.watch("any", { changed: (state) => states.set("any", state) });
+    await expect(Promise.all([empty.idle(), settle()])).resolves.toEqual([undefined, undefined]);
+    const done = states.get("any");
+    expect(done?.building).toBe(false);
+    expect(done?.errors).toMatchObject([
+      {
+        code: "not-in-playlist",
+        message: "This video is not in the playlist (any).",
+      },
+    ]);
+  });
+
   test.each([
     ["its length", { text: "A one.", samples: 21 }, "21 samples, and the clock has 20"],
     ["a word start", { text: "A one.", start: 0.05 }, "word 1 starts at 0.05 s, and at 0 s on the clock"],

@@ -10,6 +10,7 @@ import type {
   LottieAnimation,
   Place,
 } from "@beff/aula-project";
+import { NOT_IN_PLAYLIST_CODE } from "@beff/aula-project";
 import type { AudioCapability } from "./capabilities.ts";
 import { type Clip, createPlayer, type View } from "./player.ts";
 
@@ -141,6 +142,8 @@ function setup() {
   const loads: number[] = [];
   const removed: number[] = [];
   const errors: string[] = [];
+  /** The title of the last fail call (above the diagnostics). */
+  const fails: string[] = [];
   let time = 0;
   /** The clock's state: the browser can stop it. */
   let clock: "running" | "suspended" = "running";
@@ -212,9 +215,11 @@ function setup() {
     chapters: () => undefined,
     fail: (message, diagnostics) => {
       if (diagnostics === undefined) throw new Error(message);
+      fails.push(message);
       errors.push(...diagnostics.map((d) => d.message));
     },
     recover: () => {
+      fails.length = 0;
       errors.length = 0;
     },
     build: () => undefined,
@@ -241,6 +246,7 @@ function setup() {
     loads,
     removed,
     errors,
+    fails,
     clips,
   };
 }
@@ -506,6 +512,17 @@ describe("the player", () => {
     expect(errors).toEqual(["the import failed"]);
     publish(timeline([2], [done(2)]));
     expect(errors).toEqual([]);
+  });
+
+  test("a not-in-playlist error shows a clear message and does not look like a build crash", () => {
+    const { player, publish, timeline, errors, fails } = setup();
+    player.choose("gone", false);
+    publish({
+      ...timeline([], [], false),
+      errors: [{ ...failure("This video is not in the playlist (gone)."), code: NOT_IN_PLAYLIST_CODE }],
+    });
+    expect(fails).toEqual(["This video is not in the playlist."]);
+    expect(errors).toEqual(["This video is not in the playlist (gone)."]);
   });
 });
 

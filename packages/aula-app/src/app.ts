@@ -160,8 +160,17 @@ export function runApp(services: Services, files: FilesModule): void {
         player.choose(name, playing);
       });
       const [only, ...more] = own;
+      if (own.length === 0) {
+        // Empty playlist: clear the old choice. Do not watch a name that is gone.
+        wanted = null;
+        return;
+      }
       if (play && only !== undefined && more.length === 0) page.pick(only.name, true);
       else if (wanted === null && only !== undefined) page.pick(only.name, false);
+      else if (wanted !== null && !own.some((video) => video.name === wanted)) {
+        // Stale choice (draft skipped, rename, or removal): show the not-in-playlist message.
+        player.choose(wanted, false);
+      }
     };
     const fast = await now?.videos?.();
     if (at !== changes) return;
