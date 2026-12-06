@@ -67,8 +67,7 @@ const cwd = process.cwd();
 
 async function main(argv: readonly string[]): Promise<number> {
   const [command, ...rest] = argv;
-  if (command === undefined) throw new Error(USAGE);
-  if (isHelp(command)) {
+  if (command === undefined || isHelp(command)) {
     capabilities.log.out(USAGE);
     return 0;
   }

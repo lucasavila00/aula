@@ -2,8 +2,11 @@
 
 import { expect, test } from "vitest";
 
+import { defineChapter, defineProject } from "@beff/aula-core";
 import { chapterNarration, narrationScript, timeline, type ChapterText, type Narration } from "@beff/aula-core/text";
-import { formatDuration, formatScript, movesMarkdown, scriptBeats, timedChapter } from "./rows.ts";
+import type { Host } from "@beff/aula-core/run";
+import type { Clock } from "./check.ts";
+import { formatDuration, formatScript, loadTimed, movesMarkdown, scriptBeats, timedChapter } from "./rows.ts";
 
 const place = (line: number) => ({ file: "chapter.ts", line, col: 1 });
 
@@ -127,6 +130,21 @@ test("moves.md is the full chapter view and includes the words of each move", ()
 test("formatDuration uses seconds under a minute and min s above", () => {
   expect(formatDuration(12.4)).toBe("12.4 s");
   expect(formatDuration(252)).toBe("4 min 12 s");
+});
+
+test("script and timeline reject title: the title card has no timeline", async () => {
+  const project = defineProject({
+    title: "T",
+    chapters: [defineChapter({ heading: "A", metaphor: "m", rows: () => [] })],
+  });
+  // Unused: loadTimed rejects title before it reads the host or the clock.
+  const host: Host = { frames: () => [], name: () => undefined, exists: () => false };
+  const narrator: Clock = {
+    time: () => Promise.reject(new Error("the title card has no timeline")),
+  };
+  await expect(loadTimed(project, host, narrator, ["title"])).rejects.toThrow(
+    "the title card has no timeline. script and timeline do not accept title. give a chapter name",
+  );
 });
 
 test("an embed is a script beat with its note", () => {

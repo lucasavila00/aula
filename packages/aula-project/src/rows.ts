@@ -128,7 +128,9 @@ export async function loadTimed(
   const names = chapterNames(project);
   const indexes =
     only.length === 0 ? project.chapters.map((_, i) => i + 1) : only.map((name) => chapterIndex(names, name));
-  if (indexes.includes(0)) throw wrongArgument("the title card has no timeline: give a chapter name");
+  if (indexes.includes(0)) {
+    throw wrongArgument("the title card has no timeline. script and timeline do not accept title. give a chapter name");
+  }
   const loaded = new Map<number, ChapterText>();
   for (const index of indexes) loaded.set(index, chapterText(project, host, index));
   const all = project.chapters.map((_, i) => {
