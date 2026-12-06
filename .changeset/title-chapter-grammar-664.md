@@ -3,4 +3,4 @@
 "@beff/aula-method": patch
 ---
 
-Document two chapter grammars: `<chapter|title>` for `check` and `preview`, `<chapter>` for `script` and `timeline`, and make the script/timeline error for `title` say the same thing.
+Say that check and preview accept a chapter name or title. Say that script and timeline accept only a chapter name. Make the error for title with script and timeline say the same rule.
