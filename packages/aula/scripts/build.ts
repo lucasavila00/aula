@@ -1,5 +1,6 @@
-// Bundles the one public entry of @beff/aula with @beff/aula-core inlined (Rolldown), and emits
-// rolled-up types that do not import the private package. Copies the engine wasm and G2P data.
+// Bundles the public entries of @beff/aula (`.` and `./vitest`) with @beff/aula-core inlined
+// (Rolldown), and emits rolled-up types that do not import the private package. Copies the
+// engine wasm and G2P data.
 import { execFileSync } from "node:child_process";
 import process from "node:process";
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -32,6 +33,7 @@ cpSync(join(CORE, "src/generated"), join(CORE, "dist/generated"), { recursive: t
 
 const entries = {
   index: join(PACKAGE, "src/index.ts"),
+  vitest: join(PACKAGE, "src/vitest.ts"),
 };
 
 const bundle = await rolldown({
@@ -103,6 +105,7 @@ const published = {
   files: ["dist", "README.md"],
   exports: {
     ".": { types: "./dist/index.d.ts", default: "./dist/index.js" },
+    "./vitest": { types: "./dist/vitest.d.ts", default: "./dist/vitest.js" },
   },
   engines: pkg.engines,
   dependencies: {

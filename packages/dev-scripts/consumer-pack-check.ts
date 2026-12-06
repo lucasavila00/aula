@@ -4,7 +4,8 @@
 // - the export list of `@beff/aula` and of `@beff/aula-method` equals a fixed allowlist
 // - the packed @beff/aula (package.json, JS and .d.ts) has no `@beff/aula-core`
 // - `tsc` passes on a chapter that uses the authoring API
-// - `await loadEngine()` then `m.Rectangle(...)` works from the packed package (kit Vitest)
+// - `await loadEngine()` then `m.Rectangle(...)` works from the packed package
+// - `import("@beff/aula/vitest")` then `m.Rectangle(...)` works (same engine singleton)
 // - `npx aula check --json` on that chapter gives findings, also with an older @beff/aula version
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -94,6 +95,7 @@ try {
   for (const bad of ['"./run"', '"./check"', '"./text"', '"./errors"']) {
     if (manifest.includes(bad)) throw new Error(`packed package.json still exports ${bad}`);
   }
+  if (!manifest.includes('"./vitest"')) throw new Error(`packed package.json missing "./vitest" export`);
 
   const install = join(temp, "app");
   mkdirSync(install);
@@ -185,6 +187,17 @@ if (typeof box.width !== "number") {
 }
 `,
   );
+  writeFileSync(
+    join(install, "assert-vitest-setup.mjs"),
+    `import "@beff/aula/vitest";
+import { m } from "@beff/aula";
+const box = m.Rectangle({ width: 1.0, height: 1.0 });
+if (typeof box.width !== "number") {
+  console.error("m.Rectangle after @beff/aula/vitest did not give a Mobject");
+  process.exit(1);
+}
+`,
+  );
 
   run("npm", ["install", aulaTgz, cliTgz, methodTgz, "typescript@5.9.3"], install);
   run("npx", ["tsc", "-p", "."], install);
@@ -193,6 +206,7 @@ if (typeof box.width !== "number") {
   }
   run("node", ["assert-exports.mjs"], install);
   run("node", ["assert-load-engine.mjs"], install);
+  run("node", ["assert-vitest-setup.mjs"], install);
 
   const check = spawnSync("npx", ["aula", "check", ".", "--json"], {
     cwd: install,
