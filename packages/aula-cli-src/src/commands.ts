@@ -50,6 +50,7 @@ import {
 } from "@beff/aula-project";
 import { folderOf, nameOf } from "@beff/aula-project/node";
 import type {
+  ClockCapability,
   EnvCapability,
   FsCapability,
   LogCapability,
@@ -244,11 +245,31 @@ export async function check(
   return checked.errors === 0;
 }
 
+/** The total time of a playlist check, for the summary line on stderr. */
+function checkElapsed(ms: number): string {
+  const seconds = Math.max(0, ms) / 1000;
+  if (seconds < 60) return `${seconds.toFixed(1)}s`;
+  const minutes = Math.floor(seconds / 60);
+  const rest = Math.round(seconds - minutes * 60);
+  return `${minutes}m ${rest}s`;
+}
+
+/** One progress line before a project of a playlist check (stderr). */
+function checkProgressLine(index: number, total: number, label: string): string {
+  return `checking ${String(index)}/${String(total)} ${label}`;
+}
+
+/** The short summary after a playlist check (stderr). */
+function checkSummaryLine(passed: number, failed: number, skipped: number, ms: number): string {
+  return `${String(passed)} passed, ${String(failed)} failed, ${String(skipped)} skipped, ${checkElapsed(ms)}`;
+}
+
 /** `aula check <folder>`: finds the projects in `folder` the same way as `aula web` /
  * `aula site`, skips drafts unless `includeDrafts`, loads each project with `loadProject`,
- * prints each result, and is false when any fail. Chapters need a list of one project. */
+ * prints each result, and is false when any fail. Chapters need a list of one project.
+ * A playlist (more than one listed project) prints progress and a short summary on stderr. */
 export async function checkRoot(
-  capabilities: Capabilities<FsCapability | LogCapability | NarratorCapability>,
+  capabilities: Capabilities<ClockCapability | FsCapability | LogCapability | NarratorCapability>,
   cwd: string,
   folder: string,
   only: readonly string[],
@@ -273,28 +294,49 @@ export async function checkRoot(
 
   const projects: Entry[] = [];
   for (const entry of loaded) {
-    if (entry.project.draft && !includeDrafts) {
-      capabilities.log.out(draftSkipMessage(entry.label));
-    } else {
-      projects.push(entry);
+    if (!(entry.project.draft && !includeDrafts)) projects.push(entry);
+  }
+  // No project left after drafts: skip the chapter rules and still print progress for a playlist.
+  if (projects.length > 0) {
+    if (projects.length !== 1 && only.length > 0) {
+      throw wrongArgument(
+        "aula check takes chapters only when the folder gives one project",
+        "pass a project folder, or omit the chapters to check every listed project",
+      );
+    }
+    if (listed.right.length !== 1 && projects.length === 1 && only.length > 0) {
+      const entry = projects[0];
+      if (entry === undefined) throw new Error("checkRoot: missing project after draft filter");
+      entry.project = await loadProject(capabilities, cwd, entry.projectFolder, only);
     }
   }
-  if (projects.length === 0) return true;
-  if (projects.length !== 1 && only.length > 0) {
-    throw wrongArgument(
-      "aula check takes chapters only when the folder gives one project",
-      "pass a project folder, or omit the chapters to check every listed project",
-    );
-  }
-  if (listed.right.length !== 1 && projects.length === 1 && only.length > 0) {
-    const entry = projects[0];
-    if (entry === undefined) throw new Error("checkRoot: missing project after draft filter");
-    entry.project = await loadProject(capabilities, cwd, entry.projectFolder, only);
-  }
 
+  // Progress lines only when the root lists more than one project, so a single-project run
+  // keeps the same stdout and stderr as before.
+  const progress = loaded.length > 1;
+  const started = capabilities.clock.now();
+  let passed = 0;
+  let failed = 0;
+  let skipped = 0;
   let ok = true;
-  for (const entry of projects) {
-    ok = (await check(capabilities, cwd, entry.project, only, json)) && ok;
+  let index = 0;
+  for (const entry of loaded) {
+    index += 1;
+    if (progress) capabilities.log.err(checkProgressLine(index, loaded.length, entry.label));
+    if (entry.project.draft && !includeDrafts) {
+      capabilities.log.out(draftSkipMessage(entry.label));
+      skipped += 1;
+      continue;
+    }
+    const good = await check(capabilities, cwd, entry.project, only, json);
+    if (good) passed += 1;
+    else {
+      failed += 1;
+      ok = false;
+    }
+  }
+  if (progress) {
+    capabilities.log.err(checkSummaryLine(passed, failed, skipped, capabilities.clock.now() - started));
   }
   return ok;
 }
