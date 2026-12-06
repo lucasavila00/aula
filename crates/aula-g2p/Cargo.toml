@@ -9,6 +9,7 @@ license.workspace = true
 
 [dependencies]
 aula-kernels.workspace = true
+bumpalo = { version = "3.20", features = ["collections"] }
 fancy-regex = "0.16"
 serde_json.workspace = true
 

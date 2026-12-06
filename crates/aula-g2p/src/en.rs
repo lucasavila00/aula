@@ -9,6 +9,8 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::OnceLock;
 
+use bumpalo::Bump;
+use bumpalo::collections::Vec as BVec;
 use fancy_regex::Regex;
 use serde_json::Value;
 
@@ -324,11 +326,13 @@ struct Ctx {
 }
 
 /// misaki's `MToken` (the parts that change the phonemes).
+/// `tag` and `whitespace` are static: the tagger labels are `'static`, and whitespace is
+/// only `""` or `" "`.
 #[derive(Debug, Clone)]
 struct Tok {
     text: String,
-    tag: String,
-    whitespace: String,
+    tag: &'static str,
+    whitespace: &'static str,
     phonemes: Option<String>,
     is_head: bool,
     alias: Option<String>,
@@ -339,11 +343,11 @@ struct Tok {
 }
 
 impl Tok {
-    fn new(text: &str, tag: &str, whitespace: &str) -> Tok {
+    fn new(text: &str, tag: &'static str, whitespace: &'static str) -> Tok {
         Tok {
             text: text.to_string(),
-            tag: tag.to_string(),
-            whitespace: whitespace.to_string(),
+            tag,
+            whitespace,
             phonemes: None,
             is_head: true,
             alias: None,
@@ -387,7 +391,7 @@ fn merge_tokens(tokens: &[Tok], unk: Option<&str>) -> Res<Tok> {
     let mut text = String::new();
     for tk in &tokens[..tokens.len() - 1] {
         text.push_str(&tk.text);
-        text.push_str(&tk.whitespace);
+        text.push_str(tk.whitespace);
     }
     let last = &tokens[tokens.len() - 1];
     text.push_str(&last.text);
@@ -415,13 +419,13 @@ fn merge_tokens(tokens: &[Tok], unk: Option<&str>) -> Res<Tok> {
     }
     Ok(Tok {
         text,
-        tag: best.tag.clone(),
-        whitespace: last.whitespace.clone(),
+        tag: best.tag,
+        whitespace: last.whitespace,
         phonemes,
         is_head: tokens[0].is_head,
         alias: None,
         stress: if stresses.len() == 1 { Some(stresses[0]) } else { None },
-        currency: currencies.iter().next_back().map(|s| s.to_string()),
+        currency: currencies.iter().next_back().map(|s| (*s).to_string()),
         num_flags: flags.into_iter().collect(),
         prespace: tokens[0].prespace,
     })
@@ -1079,7 +1083,7 @@ impl Lexicon {
         } else {
             Some(0.5)
         };
-        if let Some(ps) = self.get_word(&word, &tk.tag, stress, ctx)? {
+        if let Some(ps) = self.get_word(&word, tk.tag, stress, ctx)? {
             let ps = self.append_currency(ps, tk.currency.as_deref())?;
             return apply_stress(Some(ps), tk.stress);
         }
@@ -1188,6 +1192,10 @@ pub struct G2p {
     tokenizer: crate::tokenizer::Tokenizer,
     tagger: crate::tagger::Tagger,
     tag_scratch: RefCell<crate::tagger::TaggerScratch>,
+    /// Temporary vecs for one [`G2p::call`]. Reset at the start of each call.
+    bump: RefCell<Bump>,
+    /// Reused buffer for the final phoneme string of one text.
+    phoneme_out: RefCell<String>,
     link: &'static Regex,
     subtoken: &'static Regex,
 }
@@ -1237,6 +1245,8 @@ impl G2p {
                 crate::tagger::SCRATCH_DOCS,
                 crate::tagger::SCRATCH_TOKENS,
             )),
+            bump: RefCell::new(Bump::with_capacity(8 * 1024)),
+            phoneme_out: RefCell::new(String::with_capacity(256)),
             link: link_regex(),
             subtoken: subtoken_regex(),
         }
@@ -1296,24 +1306,24 @@ impl G2p {
 
     fn tokenize(
         &self,
+        bump: &Bump,
         text: &str,
         words: &[String],
         features: &BTreeMap<usize, Feature>,
     ) -> Res<Vec<Tok>> {
         let spacy = self.tokenizer.tokenize(text);
-        let inputs: Vec<crate::tagger::TagInput> = spacy
-            .iter()
-            .map(|t| crate::tagger::TagInput {
+        let mut inputs = BVec::with_capacity_in(spacy.len(), bump);
+        for t in &spacy {
+            inputs.push(crate::tagger::TagInput {
                 text: &t.text,
                 norm: &t.norm,
                 whitespace: t.whitespace,
-            })
-            .collect();
-        let tags = {
-            let mut scratch = self.tag_scratch.borrow_mut();
-            self.tagger.tag(&inputs, &mut scratch).to_vec()
-        };
-        self.tokens_from_spacy(&spacy, &tags, words, features)
+            });
+        }
+        let mut scratch = self.tag_scratch.borrow_mut();
+        // Tags are `'static`. Copy each pointer into `Tok` while scratch is borrowed.
+        let tags = self.tagger.tag(&inputs, &mut scratch);
+        self.tokens_from_spacy(&spacy, tags, words, features)
     }
 
     /// Build misaki tokens from spaCy tokens and their tags (from a lone `tag` or a batch).
@@ -1325,11 +1335,10 @@ impl G2p {
         features: &BTreeMap<usize, Feature>,
     ) -> Res<Vec<Tok>> {
         debug_assert_eq!(spacy.len(), tags.len());
-        let mut tokens: Vec<Tok> = spacy
-            .iter()
-            .zip(tags.iter())
-            .map(|(t, tag)| Tok::new(&t.text, tag, if t.whitespace { " " } else { "" }))
-            .collect();
+        let mut tokens: Vec<Tok> = Vec::with_capacity(spacy.len());
+        for (t, &tag) in spacy.iter().zip(tags.iter()) {
+            tokens.push(Tok::new(&t.text, tag, if t.whitespace { " " } else { "" }));
+        }
         if features.is_empty() {
             return Ok(tokens);
         }
@@ -1394,21 +1403,22 @@ impl G2p {
                     .into_iter()
                     .map(|t| Tok {
                         text: t,
-                        whitespace: String::new(),
+                        tag: token.tag,
+                        whitespace: "",
+                        phonemes: None,
                         is_head: true,
                         alias: None,
                         stress: token.stress,
                         currency: None,
                         num_flags: token.num_flags.clone(),
                         prespace: false,
-                        ..token.clone()
                     })
                     .collect()
             } else {
                 vec![token.clone()]
             };
             let Some(last) = tks.last_mut() else { return err("retokenize: no subtokens") };
-            last.whitespace = token.whitespace.clone();
+            last.whitespace = token.whitespace;
             let count = tks.len();
             for j in 0..count {
                 let next_first = tks.get(j + 1).and_then(|t| t.text.chars().next());
@@ -1420,8 +1430,8 @@ impl G2p {
                     tk.phonemes = Some(String::new());
                 } else if tk.tag == ":" && (tk.text == "-" || tk.text == "–") {
                     tk.phonemes = Some("—".into());
-                } else if PUNCT_TAGS.contains(&tk.tag.as_str()) && !all_ascii_letters(&tk.text)? {
-                    tk.phonemes = Some(match tk.tag.as_str() {
+                } else if PUNCT_TAGS.contains(&tk.tag) && !all_ascii_letters(&tk.text)? {
+                    tk.phonemes = Some(match tk.tag {
                         "-LRB-" => "(".into(),
                         "-RRB-" => ")".into(),
                         "``" => "“".into(),
@@ -1443,7 +1453,9 @@ impl G2p {
                 {
                     tk.alias = Some("to".into());
                 }
-                let tk = tks[j].clone();
+            }
+            // Move each subtoken once. Do not clone after the mutations above.
+            for tk in tks {
                 if tk.alias.is_some() || tk.phonemes.is_some() {
                     words.push(Word::One(tk));
                 } else if let Some(Word::Many(list)) = words.last_mut()
@@ -1489,7 +1501,7 @@ impl G2p {
         let mut text = String::new();
         for tk in &tokens[..tokens.len() - 1] {
             text.push_str(&tk.text);
-            text.push_str(&tk.whitespace);
+            text.push_str(tk.whitespace);
         }
         text.push_str(&tokens[tokens.len() - 1].text);
         let mut kinds = BTreeSet::new();
@@ -1550,8 +1562,10 @@ impl G2p {
     /// words that the lexicon cannot read; when it has no answer for one, its phonemes are
     /// empty, and the caller gives them and calls again ([`G2p::phonemize`] does this).
     pub fn call(&self, text: &str, fallback: &mut dyn Fallback) -> Res<String> {
+        let mut bump = self.bump.borrow_mut();
+        bump.reset();
         let (text, words_of_text, features) = self.preprocess(text)?;
-        let tokens = self.tokenize(&text, &words_of_text, &features)?;
+        let tokens = self.tokenize(&bump, &text, &words_of_text, &features)?;
         self.phonemes_from_tokens(tokens, fallback)
     }
 
@@ -1666,17 +1680,25 @@ impl G2p {
                 }
             }
         }
-        let mut out = String::new();
+        let mut out = self.phoneme_out.borrow_mut();
+        out.clear();
         for w in &words {
-            let tk = match w {
-                Word::One(tk) => tk.clone(),
-                Word::Many(list) => merge_tokens(list, Some(""))?,
-            };
-            let ps = tk.phonemes.unwrap_or_default().replace('ɾ', "T").replace('ʔ', "t");
-            out.push_str(&ps);
-            out.push_str(&tk.whitespace);
+            match w {
+                Word::One(tk) => {
+                    let ps = tk.phonemes.as_deref().unwrap_or("").replace('ɾ', "T").replace('ʔ', "t");
+                    out.push_str(&ps);
+                    out.push_str(tk.whitespace);
+                }
+                Word::Many(list) => {
+                    let tk = merge_tokens(list, Some(""))?;
+                    let ps = tk.phonemes.unwrap_or_default().replace('ɾ', "T").replace('ʔ', "t");
+                    out.push_str(&ps);
+                    out.push_str(tk.whitespace);
+                }
+            }
         }
-        Ok(out)
+        // One owned string at the API edge.
+        Ok(out.clone())
     }
 }
 
