@@ -7,13 +7,7 @@ import { splitPhonemes, timesOfWords, tokenize } from "./tokens.ts";
 import { britishPhonemizer } from "./phonemize.ts";
 import { KOKORO_VOCAB } from "./vocab.ts";
 
-/** The phonemes of Kokoro v1.0's vocabulary (its tokenizer.json). */
-const VOCAB = new Set(
-  Array.from(
-    '$;:,.!?—…"()“” ̃ʣʥʦʨᵝꭧAIOQSTWYᵊabcdefhijklmnopqrstuvwxyzɑɐɒæβɔɕçɖðʤəɚɛɜɟɡɥɨɪʝɯɰŋɳɲɴøɸθœɹɾɻʁɽʂʃʈʧʊʋʌɣɤχʎʒʔˈˌːʰʲ↓→↗↘ᵻ',
-  ),
-);
-const phonemize = britishPhonemizer(VOCAB);
+const phonemize = britishPhonemizer(new Set(KOKORO_VOCAB.keys()));
 
 test("British English phonemes keep the punctuation and the stress marks", async () => {
   expect(await phonemize("A bank lends the deposits of savers to borrowers, plus interest.")).toMatchInlineSnapshot(
