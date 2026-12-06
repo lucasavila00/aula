@@ -18,7 +18,7 @@ const FFT: usize = 600;
 const BINS: usize = FFT / 2 + 1;
 /// The hops in a window: each output sample is the sum of this many frames.
 const PARTS: usize = FFT / HOP;
-const _: () = assert!(FFT % HOP == 0 && PARTS >= 2);
+const _: () = assert!(FFT.is_multiple_of(HOP) && PARTS >= 2);
 const BINS3: usize = 3 * BINS;
 const HEAD: usize = 256;
 const INNER: usize = 768;

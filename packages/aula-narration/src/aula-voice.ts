@@ -115,10 +115,10 @@ export const AULA_VOICE_FILES = {
  * `config.json`. Each tensor keeps its own dtype. The public name carries the first 12 hex digits
  * of that SHA-256 (`aula site`, `aula web` and the page's early fetch), so a browser that still
  * holds an old copy for up to `max-age` never mixes it with a new app (#623). */
-const AULA_VOICE_WEIGHTS_SHA256 = "aec149e146b62fc3091f4310aeb596ee88c87c583258d35a023b8bbc5c42b0e1";
+const AULA_VOICE_WEIGHTS_SHA256 = "58eeece1bd8e115ed1a4022129bca90769396d0faea630f53b4f47790003f741";
 export const AULA_VOICE_WEIGHTS: ModelFile = {
   path: `aula-voice-${AULA_VOICE_WEIGHTS_SHA256.slice(0, 12)}.avw`,
-  bytes: 21_474_688,
+  bytes: 20_551_280,
   sha256: AULA_VOICE_WEIGHTS_SHA256,
 };
 
