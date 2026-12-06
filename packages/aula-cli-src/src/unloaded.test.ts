@@ -9,6 +9,7 @@ import { defineChapter, defineProject, m, paragraph, say, show } from "@beff/aul
 import { importUserModule } from "@beff/aula-core/run";
 import type { Theme } from "@beff/aula-core/text";
 import { britishPhonemizer, KOKORO_VOCAB, speakAulaVoice, timeAulaVoice, tryTimeAulaVoice } from "@beff/aula-narration";
+import type { AulaVoice } from "@beff/aula-narration/node";
 import { diagnosticsOf } from "@beff/aula-project";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
@@ -40,7 +41,7 @@ async function checkUnloaded(only: readonly string[]): Promise<{ ok: boolean; ou
     narrator: {
       speak: () => Promise.reject(new Error("check does not speak")),
       time: (words) => Promise.resolve({ samples: words.join(" ").length * 6, sampleRate: 100, words: null }),
-      tryTime: async (words) => ({
+      tryTime: async (_capabilities, words) => ({
         _tag: "Right" as const,
         right: { samples: words.join(" ").length * 6, sampleRate: 100, words: null },
       }),
@@ -75,7 +76,7 @@ const durations = (ids: readonly number[]): number[] => ids.map((token) => (toke
 
 /** A narrator that runs the real `timeAulaVoice` and `timesOfWords` pipeline on a deterministic
  * duration table, recording every cue that it timed. */
-function realPipelineNarrator(timed: string[]) {
+function realPipelineNarrator(timed: string[]): AulaVoice {
   const model = {
     speak: (ids: readonly number[]) => ({
       audio: new Float32Array(durations(ids).length * 600),
@@ -84,14 +85,14 @@ function realPipelineNarrator(timed: string[]) {
     durations: (ids: readonly number[]) => durations(ids),
   };
   return {
-    speak: (words: readonly string[]) => speakAulaVoice({ model, phonemize }, words),
-    time: (words: readonly string[]) => {
+    speak: (words) => speakAulaVoice({ model, phonemize }, words),
+    time: (words) => {
       timed.push(words.join(" "));
       return timeAulaVoice({ model, phonemize }, words);
     },
-    tryTime: (words: readonly string[]) => {
+    tryTime: (capabilities, words) => {
       timed.push(words.join(" "));
-      return tryTimeAulaVoice({ model, phonemize }, words);
+      return tryTimeAulaVoice(capabilities, { model, phonemize }, words);
     },
   };
 }

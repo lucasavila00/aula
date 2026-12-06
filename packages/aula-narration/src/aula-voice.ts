@@ -29,24 +29,44 @@
 // This module is pure: the caller passes in the model and the phonemizer (node.ts in Node, the
 // narrator worker of the web app in the browser).
 
+import type { Capabilities } from "@beff/diy";
 import type { Either } from "@beff/aula-core/errors";
 import { phonemizeMany, phonemizeWithUnknowns } from "@beff/aula-core/text";
 
 import type { PhonemeTime, WordTime } from "./align.ts";
-import { batchesOf, isSound, pauseAfter, type Phonemize, type Speech, timesOfWords, tokenize } from "./tokens.ts";
+import { keepVocab } from "./phonemize.ts";
+import {
+  type CuePhonemes,
+  type FilteredCuePhonemes,
+  getOrCompute,
+  processRunStorage,
+  type RunStorageCapability,
+  runStorageCapabilities,
+} from "./run-storage.ts";
+import {
+  batchesFromPhonemes,
+  batchesOf,
+  isSound,
+  pauseAfter,
+  type Phonemize,
+  type Speech,
+  timesOfWords,
+  timesOfWordsFrom,
+  tokenize,
+} from "./tokens.ts";
 import { KOKORO_VOCAB } from "./vocab.ts";
 
-/** The G2P result of one cue, kept as a value and passed to the notes of `aula check`. No
- * process-wide store. */
-export interface CuePhonemes {
-  /** The cue words joined with one space. */
-  spoken: string;
-  /** The phonemes of the whole cue. */
-  phonemes: string;
-  /** The texts that went to eSpeak NG, in the order of the cue. */
-  unknowns: string[];
-  /** The phonemes of each word alone, same order as the cue words. */
-  alonePhonemes: string[];
+export type { CuePhonemes, FilteredCuePhonemes } from "./run-storage.ts";
+
+/** The Kokoro token symbols, for filtering cue phonemes the same way as `britishPhonemizer`. */
+const KOKORO_SYMBOLS = new Set(KOKORO_VOCAB.keys());
+
+/** Diy bag for per-run storage. Top-level alias for the diy analyzer. */
+type RunStorageCaps = Capabilities<RunStorageCapability>;
+
+/** Diy bag for paths that do not collect cue phonemes (still the process store; they write nothing). */
+function unusedRunStorage(): RunStorageCaps {
+  return runStorageCapabilities(processRunStorage);
 }
 
 /** The clock of one cue with no audio: the length of its speech, in samples at `sampleRate`,
@@ -163,12 +183,28 @@ interface Piece {
 }
 
 /** The G2P of `words` as one value for the notes of `aula check`: one pass for the cue, one alone
- * pass per word. The model path still uses `parts.phonemize`, so `time` and `speak` keep the same
- * clock when the host phonemizer matches the engine. */
+ * pass per word. */
 function cuePhonemesOf(words: readonly string[]): CuePhonemes {
   const spoken = words.join(" ");
   const { phonemes, unknowns } = phonemizeWithUnknowns(spoken);
   return { spoken, phonemes, unknowns, alonePhonemes: phonemizeMany(words) };
+}
+
+function filteredCuePhonemes(cue: CuePhonemes): FilteredCuePhonemes {
+  return {
+    cue: keepVocab(cue.phonemes, KOKORO_SYMBOLS),
+    alone: cue.alonePhonemes.map((phonemes) => keepVocab(phonemes, KOKORO_SYMBOLS)),
+  };
+}
+
+/** Cue G2P for `words` through diy `runStorage`. Key is the cue spoken text (pure input). */
+function cuePhonemesFor(capabilities: RunStorageCaps, words: readonly string[]): CuePhonemes {
+  return getOrCompute(capabilities.runStorage.cuePhonemes, words.join(" "), () => cuePhonemesOf(words));
+}
+
+/** Filtered cue and alone phonemes for `words` through diy `runStorage`. Same spoken-text key. */
+function filteredCueFor(capabilities: RunStorageCaps, words: readonly string[], cue: CuePhonemes): FilteredCuePhonemes {
+  return getOrCompute(capabilities.runStorage.filteredCue, words.join(" "), () => filteredCuePhonemes(cue));
 }
 
 /** The successful layout of a cue. */
@@ -187,18 +223,23 @@ function throwNoSpoken(kind: NoSpokenKind, text: string): never {
 
 /** The batches of `words` (joined with one space), spoken and laid out end to end: the pieces,
  * the length of all of them, and the time of each word. Without `audio`, the model gives the
- * token lengths only. When `collectCue` is set, the layout also builds the cue phonemes for the
- * notes of `aula check` (a separate value: the model path still uses `parts.phonemize`). A cue
- * with no phonemes or no spoken sound is a `Left`; a batch whose phonemes are not in the token
- * table still throws. */
+ * token lengths only. When `collectCue` is set, the layout asks diy `runStorage` for cue phonemes
+ * and reuses those strings for the model batches and the word times. A cue with no phonemes or no
+ * spoken sound is a `Left`; a batch whose phonemes are not in the token table still throws. */
 async function layout(
+  capabilities: RunStorageCaps,
   parts: AulaVoiceParts,
   words: readonly string[],
   audio: boolean,
   collectCue: boolean,
 ): Promise<Either<NoSpokenKind, LaidOut>> {
   const text = words.join(" ");
-  const batches = await batchesOf(parts.phonemize, text, MAX_TOKENS);
+  const cue = collectCue ? cuePhonemesFor(capabilities, words) : undefined;
+  const filtered = cue === undefined ? undefined : filteredCueFor(capabilities, words, cue);
+  const batches =
+    filtered === undefined
+      ? await batchesOf(parts.phonemize, text, MAX_TOKENS)
+      : batchesFromPhonemes(filtered.cue, MAX_TOKENS);
   if (!batches.length) return { _tag: "Left", left: "no-phonemes" };
   const tokenized = batches.map((batch) => {
     const { ids, known } = tokenize(KOKORO_VOCAB, batch);
@@ -239,13 +280,17 @@ async function layout(
     pieces.push({ audio: spoken.audio?.subarray(head, tail) ?? null, length: tail - head, pause });
     offset += tail - head + pause;
   }
+  const wordTimes =
+    filtered === undefined
+      ? await timesOfWords(parts.phonemize, words, timings)
+      : timesOfWordsFrom(words, timings, filtered.alone);
   return {
     _tag: "Right",
     right: {
       pieces,
       total: offset,
-      words: await timesOfWords(parts.phonemize, words, timings),
-      ...(collectCue ? { cue: cuePhonemesOf(words) } : {}),
+      words: wordTimes,
+      ...(cue === undefined ? {} : { cue }),
     },
   };
 }
@@ -253,7 +298,7 @@ async function layout(
 /** Speaks `words` (the words of a cue), and times each of them. */
 export async function speakAulaVoice(parts: AulaVoiceParts, given: readonly string[]): Promise<Speech> {
   const text = given.join(" ");
-  const laid = await layout(parts, given, true, false);
+  const laid = await layout(unusedRunStorage(), parts, given, true, false);
   if (laid._tag === "Left") throwNoSpoken(laid.left, text);
   const { pieces, total, words } = laid.right;
   const samples = new Float32Array(total);
@@ -266,13 +311,15 @@ export async function speakAulaVoice(parts: AulaVoiceParts, given: readonly stri
 }
 
 /** The clock of `words` as an Either: `Left` when the cue has no phonemes or no spoken sound.
- * Builds the cue phonemes once when successful so `aula check` notes can take that value. The
- * playback clock (`timeAulaVoice`) does not collect them: seeks must stay on the model path only. */
+ * Builds the cue phonemes once when successful so `aula check` notes can take that value. Pass
+ * diy `runStorage` so the same cue text can reuse pure G2P. The playback clock
+ * (`timeAulaVoice`) does not collect them: seeks must stay on the model path only. */
 export async function tryTimeAulaVoice(
+  capabilities: RunStorageCaps,
   parts: AulaVoiceParts,
   given: readonly string[],
 ): Promise<Either<NoSpokenKind, Timing>> {
-  const laid = await layout(parts, given, false, true);
+  const laid = await layout(capabilities, parts, given, false, true);
   if (laid._tag === "Left") return laid;
   const { total, words, cue } = laid.right;
   return {
@@ -286,7 +333,7 @@ export async function tryTimeAulaVoice(
  * takes them from `tryTimeAulaVoice` instead. */
 export async function timeAulaVoice(parts: AulaVoiceParts, given: readonly string[]): Promise<Timing> {
   const text = given.join(" ");
-  const laid = await layout(parts, given, false, false);
+  const laid = await layout(unusedRunStorage(), parts, given, false, false);
   if (laid._tag === "Left") throwNoSpoken(laid.left, text);
   return { samples: laid.right.total, sampleRate: SAMPLE_RATE, words: laid.right.words };
 }

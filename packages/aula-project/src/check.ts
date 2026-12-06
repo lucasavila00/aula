@@ -8,7 +8,14 @@ import type { Either } from "@beff/aula-core/errors";
 import { chapterNames, type Host } from "@beff/aula-core/run";
 import { check as rules, unclearWords, unclearWordsFrom } from "@beff/aula-core/text";
 import type { ChapterText, Location, Narration, ScriptCue, UnclearWord } from "@beff/aula-core/text";
-import { type Timing, timeChapter } from "@beff/aula-narration";
+import type { Capabilities } from "@beff/diy";
+import {
+  processRunStorage,
+  type RunStorageCapability,
+  runStorageCapabilities,
+  type Timing,
+  timeChapter,
+} from "@beff/aula-narration";
 import { chapterIndex, openCount } from "./chapters.ts";
 import { error, isError, Problems, type Diagnostic } from "./diagnostics.ts";
 import { type ScriptUnclear } from "./notes.ts";
@@ -18,9 +25,13 @@ export interface Clock {
   time(words: readonly string[]): Promise<Timing>;
 }
 
-/** The check clock: `Left` when the cue has no phonemes or no spoken sound (no catch). */
+/** The check clock: `Left` when the cue has no phonemes or no spoken sound (no catch). Pass diy
+ * `runStorage` so G2P of the same cue text can reuse a pure in-memory value. */
 export interface CheckClock {
-  tryTime(words: readonly string[]): Promise<Either<"no-phonemes" | "no-spoken", Timing>>;
+  tryTime(
+    capabilities: Capabilities<RunStorageCapability>,
+    words: readonly string[],
+  ): Promise<Either<"no-phonemes" | "no-spoken", Timing>>;
 }
 
 /** The location of a script cue's `place` (`file:line`), when it has one. */
@@ -54,13 +65,14 @@ export async function clock(
   only: readonly number[] | null = null,
   names: readonly string[] = [],
 ): Promise<ReadonlyMap<number, Narration>> {
+  const storage = runStorageCapabilities(processRunStorage);
   const narrations = new Map<number, Narration>();
   for (const [index, cues] of chapters.entries()) {
     if (only !== null && !only.includes(index)) continue;
     const timings: Timing[] = [];
     for (const cue of cues) {
       if (!cue.words.length) throw cueNoSpoken(cue, index, names);
-      const timed = await narrator.tryTime(cue.words);
+      const timed = await narrator.tryTime(storage, cue.words);
       if (timed._tag === "Left") throw cueNoSpoken(cue, index, names);
       timings.push(timed.right);
     }
@@ -87,13 +99,14 @@ function unclearFromTiming(words: readonly string[], timing: Timing): UnclearWor
 
 /** Like `clock`, and also the unclear words of each cue of `chapters` (for chapters `only`).
  * Each `narrator.tryTime` builds the cue phonemes once; this turns that value into the note lists.
- * No process-wide G2P store. */
+ * Diy `runStorage` is the process `InMemoryRunStorage` (pure cue-text keys; no end-of-run clear). */
 export async function clockWithUnclear(
   narrator: CheckClock,
   chapters: readonly ScriptCue[][],
   only: readonly number[] | null = null,
   names: readonly string[] = [],
 ): Promise<Clocked> {
+  const storage = runStorageCapabilities(processRunStorage);
   const narrations = new Map<number, Narration>();
   const unclear: UnclearWord[][][] = chapters.map((cues) => cues.map(() => []));
   for (const [index, cues] of chapters.entries()) {
@@ -102,7 +115,7 @@ export async function clockWithUnclear(
     const chapterUnclear: UnclearWord[][] = [];
     for (const cue of cues) {
       if (!cue.words.length) throw cueNoSpoken(cue, index, names);
-      const timed = await narrator.tryTime(cue.words);
+      const timed = await narrator.tryTime(storage, cue.words);
       if (timed._tag === "Left") throw cueNoSpoken(cue, index, names);
       timings.push(timed.right);
       chapterUnclear.push(unclearFromTiming(cue.words, timed.right));

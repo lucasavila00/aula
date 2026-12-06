@@ -38,7 +38,7 @@ async function checkJson(project: Parameters<typeof check>[2], only: readonly st
     narrator: {
       speak: () => Promise.reject(new Error("check does not speak")),
       time: (words) => Promise.resolve({ samples: words.join(" ").length * 6, sampleRate: 100, words: null }),
-      tryTime: async (words) => ({
+      tryTime: async (_capabilities, words) => ({
         _tag: "Right" as const,
         right: { samples: words.join(" ").length * 6, sampleRate: 100, words: null },
       }),

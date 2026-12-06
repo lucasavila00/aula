@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import { type AulaVoiceModel, MAX_TOKENS, speakAulaVoice, timeAulaVoice, tryTimeAulaVoice } from "./aula-voice.ts";
 import { britishPhonemizer } from "./phonemize.ts";
+import { processRunStorage, runStorageCapabilities } from "./run-storage.ts";
 import { timesOfWords } from "./tokens.ts";
 import { KOKORO_VOCAB } from "./vocab.ts";
 
@@ -95,6 +96,7 @@ describe("aula-voice", () => {
     );
     expect(timing).toEqual({ samples: speech.samples.length, sampleRate: speech.sampleRate, words: speech.words });
     const checked = await tryTimeAulaVoice(
+      runStorageCapabilities(processRunStorage),
       { model: { ...fakeModel(), speak: () => expect.unreachable() }, phonemize },
       split(text),
     );
