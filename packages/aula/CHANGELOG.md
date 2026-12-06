@@ -1,5 +1,11 @@
 # @beff/aula
 
+## 0.13.2
+
+### Patch Changes
+
+- da35e1a: The playback clock does not build cue phonemes. Only `tryTime` builds them for the notes of `aula check`. A seek in the web app no longer waits on that extra G2P work.
+
 ## 0.13.1
 
 ### Patch Changes
