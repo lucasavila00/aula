@@ -1,17 +1,32 @@
 // The chapters of a project: their names, their text (readChapter of @beff/aula) and the review
-// views made from it. A command names a chapter by its name. The title card (`title`) has no
-// chapter: its heading is the project title.
+// views made from it. A command names a chapter by its chapter id. The title card is the first
+// scene of the video. It is not a chapter and it has no chapter id.
 
 import { readChapter, type ProjectDefinition } from "@beff/aula-core";
-import type { Host } from "@beff/aula-core/run";
+import { TITLE, type Host } from "@beff/aula-core/run";
 import { paragraphAt, type ChapterText } from "@beff/aula-core/text";
 import { Problems, wrongArgument } from "./diagnostics.ts";
 
-/** The chapter index of `name`: a chapter name such as `02-the-run`, or `title`. */
+/** Rejects the CLI value `title`: the title card is not a chapter and has no chapter id. */
+export function rejectTitleChapter(name: string): void {
+  if (name !== TITLE) return;
+  throw wrongArgument(
+    "title is not a chapter: give a chapter id such as 01-double-the-side",
+    "omit <chapter> to check or preview the whole project, including the title card",
+  );
+}
+
+/** Chapter ids for a "use one of […]" hint: the internal title-card name stays out. */
+function chapterHintNames(names: readonly string[]): string {
+  return names.filter((name) => name !== TITLE).join(", ");
+}
+
+/** The chapter index of `name`: a chapter id such as `02-the-run`. Rejects `title`. */
 export function chapterIndex(names: readonly string[], name: string): number {
+  rejectTitleChapter(name);
   const at = names.indexOf(name);
   if (at >= 0) return at;
-  throw wrongArgument(`No chapter '${name}': use one of [${names.join(", ")}]`);
+  throw wrongArgument(`No chapter '${name}': use one of [${chapterHintNames(names)}]`);
 }
 
 /** The storyboard header: `# <title>`, then the project's storyboard. */

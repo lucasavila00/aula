@@ -13,7 +13,7 @@ import {
 } from "@beff/aula-core/text";
 import { chapterIndex, chapterText } from "./chapters.ts";
 import { type Clock, clock, narrationAt } from "./check.ts";
-import { Problems, wrongArgument } from "./diagnostics.ts";
+import { Problems } from "./diagnostics.ts";
 
 /** Silence after an embed clip, in frames (`EMBED_TAIL` in the engine). */
 const EMBED_TAIL = 15;
@@ -128,9 +128,6 @@ export async function loadTimed(
   const names = chapterNames(project);
   const indexes =
     only.length === 0 ? project.chapters.map((_, i) => i + 1) : only.map((name) => chapterIndex(names, name));
-  if (indexes.includes(0)) {
-    throw wrongArgument("the title card has no timeline. script and timeline do not accept title. give a chapter name");
-  }
   const loaded = new Map<number, ChapterText>();
   for (const index of indexes) loaded.set(index, chapterText(project, host, index));
   const all = project.chapters.map((_, i) => {

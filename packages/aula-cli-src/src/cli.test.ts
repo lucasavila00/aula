@@ -4,12 +4,20 @@ import { fileURLToPath } from "node:url";
 import { defineProject, defineChapter } from "@beff/aula";
 import { chapterNames } from "@beff/aula-core/run";
 import type { ChapterText } from "@beff/aula-core/text";
-import { chapterIndex, header, openCount, paragraphCue, Problems } from "@beff/aula-project";
+import {
+  chapterIndex,
+  chapterIndexes,
+  header,
+  openCount,
+  paragraphCue,
+  previewTargets,
+  Problems,
+} from "@beff/aula-project";
 import { nameOf } from "@beff/aula-project/node";
 import { describe, expect, test } from "vitest";
 
 import { theme } from "./fixtures/errors/theme.ts";
-import { fileArgument, optionsOf, parse, siteOptions, USAGE, webOptions } from "./run.ts";
+import { checkOptions, fileArgument, optionsOf, parse, siteOptions, USAGE, webOptions } from "./run.ts";
 
 // A wrong argument throws Problems: the snapshot is its diagnostics.
 expect.addSnapshotSerializer({
@@ -23,38 +31,66 @@ const placeAt = (line: number) => ({ file: "c.ts", line, col: 1 });
 
 const options = (argv: string[]) => siteOptions("/work", parse(argv, optionsOf("site")));
 const web = (argv: string[]) => webOptions("/work", parse(argv, optionsOf("web")));
+const check = (argv: string[]) => checkOptions("/work", parse(argv, optionsOf("check")));
 
 describe("aula CLI", () => {
-  test("USAGE says check and preview accept title, and script and timeline do not", () => {
-    expect(USAGE).toContain("aula check [<folder>] [<chapter> | title ...] [--json] [--include-drafts]");
-    expect(USAGE).toContain("aula preview <folder> <out> [[<chapter> | title][:<line>] ...]");
-    expect(USAGE).toContain("aula script <folder> [<chapter> ...]");
-    expect(USAGE).toContain("aula timeline <folder> [<chapter> ...]");
-    expect(USAGE).toContain(
-      "check and\npreview accept a chapter name or title. title is the title card. script and\ntimeline accept only a chapter name",
-    );
-    expect(USAGE).not.toMatch(/script <folder> \[<chapter> \| title/);
-    expect(USAGE).not.toMatch(/timeline <folder> \[<chapter> \| title/);
+  test("USAGE uses <chapter> only and requires <folder> except tokens", () => {
+    expect(USAGE).toContain("aula check <folder> [<chapter> ...] [--json] [--include-drafts]");
+    expect(USAGE).toContain("aula preview <folder> <out> [<chapter>[:<line>] ...] [--include-drafts]");
+    expect(USAGE).toContain("aula export <folder> <file.mp4> [--include-drafts]");
+    expect(USAGE).toContain("aula web <folder> [--port N] [--host H] [--include-drafts]");
+    expect(USAGE).toContain("aula bundle <folder> <file.zip> [--include-drafts]");
+    expect(USAGE).toContain("aula site <folder> <out> [--title <text>] [--base <path>] [--include-drafts]");
+    expect(USAGE).toContain("aula script <folder> [<chapter> ...] [--include-drafts]");
+    expect(USAGE).toContain("aula timeline <folder> [<chapter> ...] [--include-drafts]");
+    expect(USAGE).toContain("aula tokens");
+    expect(USAGE).toContain(". means the current folder");
+    expect(USAGE).toContain("title is not a\nchapter argument");
+    expect(USAGE).not.toMatch(/\[<folder>\]/);
+    expect(USAGE).not.toMatch(/\| title/);
+    expect(USAGE).not.toContain("cwd when omitted");
+    expect(USAGE).not.toContain("default folder is the current working directory");
   });
 
-  test("a chapter is its name, and the title card is title", () => {
+  test("a chapter id resolves; title is not a chapter argument", () => {
     const names = ["title", "01-a", "02-b"];
     expect(chapterIndex(names, "02-b")).toBe(2);
-    expect(chapterIndex(names, "title")).toBe(0);
-  });
-
-  test("a wrong chapter name is the message and the hint, with no location or frames", () => {
-    expect(() => chapterIndex(["title", "01-a", "02-b"], "02-nope")).toThrowErrorMatchingInlineSnapshot(`
+    expect(() => chapterIndex(names, "title")).toThrowErrorMatchingInlineSnapshot(`
       [
         {
           "code": "wrong-argument",
-          "message": "No chapter '02-nope': use one of [title, 01-a, 02-b]",
+          "hint": "omit <chapter> to check or preview the whole project, including the title card",
+          "message": "title is not a chapter: give a chapter id such as 01-double-the-side",
           "related": [],
           "severity": "error",
           "stack": [],
         },
       ]
     `);
+  });
+
+  test("a wrong chapter id is the message and the hint, without title in the list", () => {
+    expect(() => chapterIndex(["title", "01-a", "02-b"], "02-nope")).toThrowErrorMatchingInlineSnapshot(`
+      [
+        {
+          "code": "wrong-argument",
+          "message": "No chapter '02-nope': use one of [01-a, 02-b]",
+          "related": [],
+          "severity": "error",
+          "stack": [],
+        },
+      ]
+    `);
+  });
+
+  test("chapterIndexes and previewTargets reject title; a full project still includes the title card", () => {
+    const chapter = defineChapter({ heading: "A", metaphor: "m", rows: () => [] });
+    const project = defineProject({ title: "T", theme, chapters: [chapter] });
+    expect(chapterIndexes(project, [])).toBeNull();
+    expect(previewTargets(project, []).map((t) => t.index)).toEqual([0, 1]);
+    expect(() => chapterIndexes(project, ["title"])).toThrow("title is not a chapter");
+    expect(() => previewTargets(project, ["title"])).toThrow("title is not a chapter");
+    expect(() => previewTargets(project, ["title:1"])).toThrow("title is not a chapter");
   });
 
   test("check counts the open moves of the given chapters only", () => {
@@ -128,14 +164,15 @@ describe("aula CLI", () => {
       base: "/aula/",
       includeDrafts: true,
     });
-    expect(() => options(["videos"])).toThrow("aula site takes a playlist folder and an output folder");
-    expect(() => options(["a", "b", "c"])).toThrow("aula site takes a playlist folder and an output folder");
+    expect(() => options(["videos"])).toThrow("aula site takes a folder and an output folder");
+    expect(() => options(["a", "b", "c"])).toThrow("aula site takes a folder and an output folder");
     expect(() => options(["a", "b", "--base", "aula"])).toThrow("--base aula must start and end with /");
     expect(() => options(["a", "b", "--port", "1"])).toThrow("unknown option --port");
   });
 
-  test("aula web: the folder, the port and the host (127.0.0.1 by default)", () => {
-    expect(web([])).toEqual({ root: "/work", port: 0, host: "127.0.0.1", includeDrafts: false });
+  test("aula web: required folder, port and host (127.0.0.1 by default); . is the current folder", () => {
+    expect(() => web([])).toThrow("missing <folder>: the project folder, which has index.ts");
+    expect(web(["."])).toEqual({ root: "/work", port: 0, host: "127.0.0.1", includeDrafts: false });
     expect(web(["examples", "--port", "8080"])).toEqual({
       root: "/work/examples",
       port: 8080,
@@ -150,6 +187,17 @@ describe("aula CLI", () => {
     });
     expect(() => web(["a", "b"])).toThrow("aula web takes one folder");
     expect(() => web(["examples", "--title", "x"])).toThrow("unknown option --title");
+  });
+
+  test(". works as the folder for check and web", () => {
+    expect(check(["."])).toEqual({ root: "/work", only: [], json: false, includeDrafts: false });
+    expect(web(["."])).toEqual({ root: "/work", port: 0, host: "127.0.0.1", includeDrafts: false });
+    expect(check([".", "01-a"])).toEqual({
+      root: "/work",
+      only: ["01-a"],
+      json: false,
+      includeDrafts: false,
+    });
   });
 
   test("export and bundle file paths accept good endings and reject bad endings", () => {

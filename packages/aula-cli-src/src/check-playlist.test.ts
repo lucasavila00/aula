@@ -11,15 +11,8 @@ import { expect, test } from "vitest";
 
 import { NO_PROJECT_MESSAGE } from "@beff/aula-bundle";
 import { draftSkipMessage } from "@beff/aula-project";
-import type {
-  ClockCapability,
-  FsCapability,
-  LocksCapability,
-  LogCapability,
-  NarratorCapability,
-} from "./capabilities.ts";
+import type { ClockCapability, FsCapability, LogCapability, NarratorCapability } from "./capabilities.ts";
 import { checkRoot } from "./commands.ts";
-import { createLocks } from "./locks.ts";
 import { checkOptions, optionsOf, parse } from "./run.ts";
 import { resolveRootProjects } from "./workspace-load.ts";
 
@@ -28,7 +21,7 @@ const PLAYLIST = path.join(ROOT, "examples/playlist");
 const DRAFT = path.join(PLAYLIST, "03-wip");
 const FAILING = path.join(ROOT, "packages/aula-cli-src/src/fixtures/check-playlist");
 
-type Caps = Capabilities<FsCapability | LogCapability | LocksCapability | NarratorCapability>;
+type Caps = Capabilities<FsCapability | LogCapability | NarratorCapability>;
 
 async function withCaps<T>(run: (capabilities: Caps, out: string[]) => Promise<T>): Promise<{ ok: T; out: string[] }> {
   const out: string[] = [];
@@ -45,8 +38,7 @@ async function withCaps<T>(run: (capabilities: Caps, out: string[]) => Promise<T
     });
     const capabilities = Capabilities.extend(
       base,
-      Capabilities.create<LocksCapability | NarratorCapability>({
-        locks: createLocks(base, path.join(work, "heavy.lock")),
+      Capabilities.create<NarratorCapability>({
         narrator: {
           speak: () => Promise.reject(new Error("check does not speak")),
           time: (words) => Promise.resolve({ samples: words.join(" ").length * 6, sampleRate: 100, words: null }),
@@ -76,8 +68,9 @@ function jsonResults(out: string[]): { name: string; errors: number }[] {
 
 const checkArgs = (argv: string[]) => checkOptions("/work", parse(argv, optionsOf("check")));
 
-test("check options: cwd by default, folder override, chapters, --json, --include-drafts", () => {
-  expect(checkArgs([])).toEqual({ root: "/work", only: [], json: false, includeDrafts: false });
+test("check options: required folder, chapters, --json, --include-drafts; . is the current folder", () => {
+  expect(() => checkArgs([])).toThrow("missing <folder>: the project folder, which has index.ts");
+  expect(checkArgs(["."])).toEqual({ root: "/work", only: [], json: false, includeDrafts: false });
   expect(checkArgs(["examples", "--json", "--include-drafts"])).toEqual({
     root: "/work/examples",
     only: [],

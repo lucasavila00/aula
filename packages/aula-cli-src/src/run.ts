@@ -19,34 +19,39 @@ import * as commands from "./commands.ts";
 export const USAGE = `\
 aula: storyboard-first narrated aula videos.
 
-<folder> is a project folder (index.ts with defineProject). For check, web
-and site, <folder> may also be a playlist folder. <chapter> is a chapter name
-such as 01-double-the-side (its number and the slug of its heading). check and
-preview accept a chapter name or title. title is the title card. script and
-timeline accept only a chapter name. Each chapter module holds its script,
-storyboard notes and animations; messages name its lines (file:line:col).
+<folder> is the root: the path you pass. . means the current folder.
+A project folder (index.ts / defineProject) is a list of one; a playlist
+folder is its subprojects. Drafts are skipped unless --include-drafts.
+check, web and site run on that list; preview, export, bundle, script and
+timeline need exactly one project after filtering; tokens takes no folder.
+<chapter> is a chapter id such as 01-double-the-side. title is not a
+chapter argument. The title card is the first scene of the video. It shows
+the project title from defineProject({ title }). A check or preview of the
+whole project includes the title card.
+Each chapter module holds its script, storyboard notes and animations;
+messages name its lines (file:line:col).
 
-aula check [<folder>] [<chapter> | title ...] [--json] [--include-drafts]
+aula check <folder> [<chapter> ...] [--json] [--include-drafts]
                                           every check, with no narration and no frames, and
                                           a note for each word whose reading is not clear;
-                                          default folder is the current working directory;
                                           finds the projects in the folder; skips draft:
                                           true unless --include-drafts; --json prints each
                                           result as one JSON object
-aula preview <folder> <out> [[<chapter> | title][:<line>] ...]
+aula preview <folder> <out> [<chapter>[:<line>] ...] [--include-drafts]
                                           PNG pictures for review: per chapter, stills,
                                           motion stills, contact sheets and moves.md
-aula export <folder> <file.mp4>      the video to send: narrated in this run, H.264 and
+aula export <folder> <file.mp4> [--include-drafts]
+                                          the video to send: narrated in this run, H.264 and
                                           AAC at 1280x720 and 60 fps; needs ffmpeg
-aula web [<folder>] [--port N] [--host H] [--include-drafts]
+aula web <folder> [--port N] [--host H] [--include-drafts]
                                           the web app for a project folder (index.ts) or a
-                                          playlist folder (default: the current working
-                                          directory); do not point it at a monorepo root
+                                          playlist folder; do not point it at a monorepo root
                                           that also holds kits; skips draft: true unless
                                           --include-drafts; the page narrates in the
                                           browser; --host defaults to 127.0.0.1 (use
                                           0.0.0.0 to listen on all interfaces)
-aula bundle <folder> <file.zip>       the project zip: the project folder, and the
+aula bundle <folder> <file.zip> [--include-drafts]
+                                          the project zip: the project folder, and the
                                           packages it imports, to share or host
 aula site <folder> <out> [--title <text>] [--base <path>] [--include-drafts]
                                           a website of a project or playlist folder (same as
@@ -58,9 +63,10 @@ aula site <folder> <out> [--title <text>] [--base <path>] [--include-drafts]
                                           site's title (default: the folder's name); --base
                                           pins the site to a base path such as /aula/
                                           (default: it works at any path)
-aula script <folder> [<chapter> ...]  the review script: each chapter with its length,
+aula script <folder> [<chapter> ...] [--include-drafts]
+                                          the review script: each chapter with its length,
                                           each spoken beat and what is on screen
-aula timeline <folder> [<chapter> ...]
+aula timeline <folder> [<chapter> ...] [--include-drafts]
                                           print each say and move with its line, second
                                           and note (agent view)
 aula tokens                           Kokoro v1.0's token ids of texts, for training
@@ -117,11 +123,21 @@ const OPTIONS: Readonly<Record<string, readonly string[]>> = {
   check: ["--json", "--include-drafts"],
   web: ["--port", "--host", "--include-drafts"],
   site: ["--title", "--base", "--include-drafts"],
+  preview: ["--include-drafts"],
+  export: ["--include-drafts"],
+  bundle: ["--include-drafts"],
+  script: ["--include-drafts"],
+  timeline: ["--include-drafts"],
 };
 
 /** True for the help command. */
 export const isHelp = (command: string | undefined): boolean =>
   command === undefined || command === "help" || command === "-h" || command === "--help";
+
+/** Shared missing-folder error: every command that takes a folder uses this path. */
+function missingFolder(): never {
+  throw wrongArgument("missing <folder>: the project folder, which has index.ts");
+}
 
 /** The number of arguments after the project folder of each project command: `[min, max]`. */
 const ARITY: Readonly<Record<string, readonly [number, number]>> = {
@@ -138,21 +154,23 @@ export function folderArgs(cwd: string, command: string, args: Args): { folder: 
   const arity = ARITY[command];
   if (arity === undefined) throw wrongArgument(`unknown command ${command}`, "run `aula help` for the commands");
   const [folder, ...rest] = args.positional;
-  if (folder === undefined) throw wrongArgument("missing <folder>: the project folder, which has index.ts");
+  if (folder === undefined) missingFolder();
   if (rest.length < arity[0] || rest.length > arity[1])
     throw wrongArgument("wrong number of arguments", "run `aula help` for the usage");
   return { folder: path.resolve(cwd, folder), rest };
 }
 
-/** The options of `check`: the folder whose projects it checks (absolute; default `cwd`), the
- * chapter names (only when the folder gives one project), `--json`, and `--include-drafts`. */
+/** The options of `check`: the required folder whose projects it checks (absolute), the
+ * chapter ids (only when the folder gives one project), `--json`, and `--include-drafts`. */
 export function checkOptions(
   cwd: string,
   args: Args,
 ): { root: string; only: string[]; json: boolean; includeDrafts: boolean } {
+  const [folder, ...only] = args.positional;
+  if (folder === undefined) missingFolder();
   return {
-    root: path.resolve(cwd, args.positional[0] ?? "."),
-    only: args.positional.slice(1),
+    root: path.resolve(cwd, folder),
+    only,
     json: args.flags.has("--json"),
     includeDrafts: args.flags.has("--include-drafts"),
   };
@@ -224,24 +242,26 @@ export async function run(
   }
 }
 
-/** The options of `web`: the folder whose projects it shows (absolute; default `cwd`), the
+/** The options of `web`: the required folder whose projects it shows (absolute), the
  * port, the listen host (default `127.0.0.1`), and `--include-drafts`. */
 export function webOptions(
   cwd: string,
   args: Args,
 ): { root: string; port: number; host: string; includeDrafts: boolean } {
-  if (args.positional.length > 1) throw wrongArgument("aula web takes one folder", "run `aula help` for the usage");
+  const [folder, ...more] = args.positional;
+  if (folder === undefined) missingFolder();
+  if (more.length > 0) throw wrongArgument("aula web takes one folder", "run `aula help` for the usage");
   const port = args.values.get("--port");
   const host = args.values.get("--host");
   return {
-    root: path.resolve(cwd, args.positional[0] ?? "."),
+    root: path.resolve(cwd, folder),
     port: typeof port === "number" ? port : 0,
     host: typeof host === "string" ? host : "127.0.0.1",
     includeDrafts: args.flags.has("--include-drafts"),
   };
 }
 
-/** The options of `site`: the playlist folder and the output folder (absolute), the title
+/** The options of `site`: the folder and the output folder (absolute), the title
  * (default: the name of the folder), the base path (null: the site works at any path), and
  * `--include-drafts`. */
 export function siteOptions(
@@ -250,7 +270,7 @@ export function siteOptions(
 ): { folder: string; out: string; title: string; base: string | null; includeDrafts: boolean } {
   const [folder, out, ...more] = args.positional;
   if (folder === undefined || out === undefined || more.length > 0)
-    throw wrongArgument("aula site takes a playlist folder and an output folder", "run `aula help` for the usage");
+    throw wrongArgument("aula site takes a folder and an output folder", "run `aula help` for the usage");
   const title = args.values.get("--title");
   const base = args.values.get("--base");
   if (typeof base === "string" && !(base.startsWith("/") && base.endsWith("/")))

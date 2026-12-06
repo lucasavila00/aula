@@ -35,7 +35,7 @@ aula runs these tools. It does not install them:
 
 ## Make the project
 
-A project is a folder with `index.ts`. Each command takes the path of the project folder. No file lists the projects, and `package.json` has no aula configuration. A simple layout keeps the projects next to `package.json`:
+A project is a folder with `index.ts`. The CLI root is the folder argument — nothing else. Pass `.` for the current folder. No file lists the projects, and `package.json` has no aula configuration. A simple layout keeps the projects next to `package.json`:
 
 ```text
 package.json                    the dependencies: aula and the kit
@@ -48,7 +48,7 @@ first-video-draft/
   double-the-side.ts
 ```
 
-Run each command in that folder as `pnpm aula <command> <folder>`, such as `pnpm aula check first-video`. In this repository, the folder [`examples`](../../examples) has this layout: run the commands of this page from the repository root, with `examples/` before the folder name (`pnpm aula check examples/first-video`, `pnpm aula web examples`). aula keeps no narration on disk. A command that makes a result, such as a video, takes the path of the result. Refer to [CLI](./cli.md#files).
+Run each command as `pnpm aula <command> <folder>`, such as `pnpm aula check first-video` or `pnpm aula check .` from inside the project folder. In this repository, the folder [`examples`](../../examples) has this layout: run the commands of this page from the repository root, with `examples/` before the folder name (`pnpm aula check examples/first-video`, `pnpm aula web examples`). aula keeps no narration on disk. A command that makes a result, such as a video, takes the path of the result. Refer to [CLI](./cli.md#files).
 
 ## Make a first project
 

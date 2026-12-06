@@ -25,6 +25,7 @@ import {
   type ModulesLike,
   Problems,
   workspaceHost,
+  wrongArgument,
 } from "@beff/aula-project";
 
 import { createNodeBundler, nodeTree } from "./bundler.ts";
@@ -120,4 +121,31 @@ export async function resolveRootProjects(
   } finally {
     await bundler.stop();
   }
+}
+
+/** Absolute folder of one listed project under `root`. */
+function projectFolderOf(root: string, project: LocalProject): string {
+  return project.folder === "" ? root : path.join(root, project.folder);
+}
+
+/** Resolves `root` for a singleton command: after draft filtering there must be exactly one
+ * project. Prints the shared skip lines. */
+export async function resolveOneProject(
+  capabilities: Capabilities<FsCapability | LogCapability>,
+  root: string,
+  includeDrafts: boolean,
+  command: string,
+): Promise<{ folder: string; project: LocalProject }> {
+  const { projects } = await resolveRootProjects(capabilities, root, includeDrafts);
+  if (projects.length === 1) {
+    const project = projects[0];
+    if (project === undefined) throw new Error("resolveOneProject: missing project");
+    return { folder: projectFolderOf(root, project), project };
+  }
+  throw wrongArgument(
+    `aula ${command} needs exactly one project after filtering`,
+    projects.length === 0
+      ? "pass a project folder, or pass --include-drafts when the project is a draft"
+      : "pass a project folder, not a playlist folder with more than one project",
+  );
 }

@@ -132,7 +132,7 @@ test("formatDuration uses seconds under a minute and min s above", () => {
   expect(formatDuration(252)).toBe("4 min 12 s");
 });
 
-test("script and timeline reject title: the title card has no timeline", async () => {
+test("script and timeline reject title with the shared chapter error", async () => {
   const project = defineProject({
     title: "T",
     chapters: [defineChapter({ heading: "A", metaphor: "m", rows: () => [] })],
@@ -140,10 +140,10 @@ test("script and timeline reject title: the title card has no timeline", async (
   // Unused: loadTimed rejects title before it reads the host or the clock.
   const host: Host = { frames: () => [], name: () => undefined, exists: () => false };
   const narrator: Clock = {
-    time: () => Promise.reject(new Error("the title card has no timeline")),
+    time: () => Promise.reject(new Error("title is not a chapter")),
   };
   await expect(loadTimed(project, host, narrator, ["title"])).rejects.toThrow(
-    "the title card has no timeline. script and timeline do not accept title. give a chapter name",
+    "title is not a chapter: give a chapter id such as 01-double-the-side",
   );
 });
 

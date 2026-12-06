@@ -6,7 +6,6 @@ import type { ProjectDefinition } from "@beff/aula-core";
 import { chapterNames, FPS } from "@beff/aula-core/run";
 import type { ChapterText, Narration, PlayedEmbed } from "@beff/aula-core/text";
 import { chapterIndex, paragraphCue } from "./chapters.ts";
-import { wrongArgument } from "./diagnostics.ts";
 import { paragraphWindow, type Still, stillsOf } from "./stills.ts";
 
 /** One chapter that `preview` draws: the whole chapter, or the paragraph of a line. */
@@ -24,7 +23,6 @@ export function previewTargets(project: ProjectDefinition, given: readonly strin
   return given.map((target) => {
     const m = /^(.*):([0-9]+)$/.exec(target);
     const index = chapterIndex(names, m?.[1] ?? target);
-    if (index === 0 && m !== null) throw wrongArgument("the title card has no lines: give a chapter name with :<line>");
     return { index, name: names[index] ?? target, line: m?.[2] === undefined ? null : Number(m[2]) };
   });
 }
