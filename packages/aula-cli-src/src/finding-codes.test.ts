@@ -23,12 +23,19 @@ import { createLocks } from "./locks.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
-interface CheckJson {
-  findings: { code?: string | null; message: string }[];
+/** The findings of one `aula check --json` result. */
+function findingsOf(result: unknown): readonly { code: unknown; message: unknown }[] {
+  if (typeof result !== "object" || result === null) throw new Error("check --json is not an object");
+  const findings = Reflect.get(result, "findings");
+  if (!Array.isArray(findings)) throw new Error("check --json has no findings array");
+  return findings.map((finding) => {
+    if (typeof finding !== "object" || finding === null) throw new Error("a finding is not an object");
+    return { code: Reflect.get(finding, "code"), message: Reflect.get(finding, "message") };
+  });
 }
 
 /** `aula check --json` on `project`: its parsed JSON. */
-async function checkJson(project: Parameters<typeof check>[2], only: readonly string[] = []): Promise<CheckJson> {
+async function checkJson(project: Parameters<typeof check>[2], only: readonly string[] = []): Promise<unknown> {
   const out: string[] = [];
   const work = await fs.mkdtemp(path.join(os.tmpdir(), "aula-finding-codes-"));
   try {
@@ -56,15 +63,17 @@ async function checkJson(project: Parameters<typeof check>[2], only: readonly st
     await fs.rm(work, { recursive: true, force: true });
   }
   expect(out).toHaveLength(1);
-  return JSON.parse(out[0] ?? "") as CheckJson;
+  return JSON.parse(out[0] ?? "");
 }
 
 test("every finding of aula check --json has a code", async () => {
   const results = await Promise.all([checkJson(errors), checkJson(unloaded), checkJson(notes)]);
-  const findings = results.flatMap((r) => r.findings);
+  const findings = results.flatMap(findingsOf);
   expect(findings.length).toBeGreaterThan(0);
   for (const finding of findings) {
-    expect(finding.code, finding.message).toEqual(expect.any(String));
-    expect(finding.code, finding.message).not.toEqual("");
+    expect(finding).toEqual({
+      code: expect.stringMatching(/./),
+      message: expect.any(String),
+    });
   }
 });
