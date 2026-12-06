@@ -5,9 +5,9 @@
 //! The paths only fix K, N, and the K block list so the compiler can specialize
 //! the loops. They do not change multiply or add order.
 
+use crate::STRIP;
 use crate::gemm::store_lane;
 use crate::simd::V4;
-use crate::STRIP;
 
 const R: usize = 4;
 const L: usize = STRIP;
@@ -44,7 +44,15 @@ pub(crate) fn try_block_specialized(
         }
         (640, 192) if sizes == [256, 256, 128] => {
             block_rows_sized::<640, 192, 24, 3>(
-                x, rows, w, &[256, 256, 128], bias, add, y, xa, acc,
+                x,
+                rows,
+                w,
+                &[256, 256, 128],
+                bias,
+                add,
+                y,
+                xa,
+                acc,
             );
             true
         }
@@ -98,10 +106,18 @@ fn block_rows_sized<const K: usize, const N: usize, const STRIPS: usize, const B
     while r0 < rows {
         let count = R.min(rows - r0);
         match count {
-            4 => block_group_sized::<4, K, N, STRIPS, BLOCKS>(x, r0, w, sizes, bias, add, y, xa, acc),
-            3 => block_group_sized::<3, K, N, STRIPS, BLOCKS>(x, r0, w, sizes, bias, add, y, xa, acc),
-            2 => block_group_sized::<2, K, N, STRIPS, BLOCKS>(x, r0, w, sizes, bias, add, y, xa, acc),
-            _ => block_group_sized::<1, K, N, STRIPS, BLOCKS>(x, r0, w, sizes, bias, add, y, xa, acc),
+            4 => {
+                block_group_sized::<4, K, N, STRIPS, BLOCKS>(x, r0, w, sizes, bias, add, y, xa, acc)
+            }
+            3 => {
+                block_group_sized::<3, K, N, STRIPS, BLOCKS>(x, r0, w, sizes, bias, add, y, xa, acc)
+            }
+            2 => {
+                block_group_sized::<2, K, N, STRIPS, BLOCKS>(x, r0, w, sizes, bias, add, y, xa, acc)
+            }
+            _ => {
+                block_group_sized::<1, K, N, STRIPS, BLOCKS>(x, r0, w, sizes, bias, add, y, xa, acc)
+            }
         }
         r0 += count;
     }
@@ -210,14 +226,7 @@ fn block_group_one<const COUNT: usize, const K: usize, const N: usize, const STR
         let j0 = s * L;
         let width = L.min(N - j0);
         for (r, row) in sum.iter().enumerate() {
-            store_lane(
-                &row[0],
-                &row[1],
-                bias,
-                add,
-                j0,
-                &mut y[(r0 + r) * N + j0..][..width],
-            );
+            store_lane(&row[0], &row[1], bias, add, j0, &mut y[(r0 + r) * N + j0..][..width]);
         }
     }
 }
@@ -326,14 +335,7 @@ fn block_group_one_var_n<const COUNT: usize, const K: usize>(
         let j0 = s * L;
         let width = L.min(n - j0);
         for (r, row) in sum.iter().enumerate() {
-            store_lane(
-                &row[0],
-                &row[1],
-                bias,
-                add,
-                j0,
-                &mut y[(r0 + r) * n + j0..][..width],
-            );
+            store_lane(&row[0], &row[1], bias, add, j0, &mut y[(r0 + r) * n + j0..][..width]);
         }
     }
 }
@@ -431,31 +433,8 @@ mod tests {
         let mut y_spec = vec![0.125f32; rows * n];
         let mut y_gen = y_spec.clone();
         let mut s = scratch(n, sizes.iter().copied().max().unwrap_or(1));
-        gemm(
-            &x,
-            rows,
-            k,
-            &w,
-            n,
-            sizes,
-            Some(&bias),
-            add,
-            &mut y_spec,
-            SumOrder::Block,
-            &mut s,
-        );
-        gemm_block_generic(
-            &x,
-            rows,
-            k,
-            &w,
-            n,
-            sizes,
-            Some(&bias),
-            add,
-            &mut y_gen,
-            &mut s,
-        );
+        gemm(&x, rows, k, &w, n, sizes, Some(&bias), add, &mut y_spec, SumOrder::Block, &mut s);
+        gemm_block_generic(&x, rows, k, &w, n, sizes, Some(&bias), add, &mut y_gen, &mut s);
         bits_eq(&y_spec, &y_gen);
     }
 
@@ -586,19 +565,7 @@ mod tests {
         let mut y = vec![0.0f32; 4 * 192];
         let mut s = scratch(192, 192);
         // Wrong block list for K = 192: specialized path must not run; generic still works.
-        gemm(
-            &x,
-            4,
-            192,
-            &w,
-            192,
-            &[128, 64],
-            None,
-            false,
-            &mut y,
-            SumOrder::Block,
-            &mut s,
-        );
+        gemm(&x, 4, 192, &w, 192, &[128, 64], None, false, &mut y, SumOrder::Block, &mut s);
         let mut y2 = vec![0.0f32; 4 * 192];
         gemm_block_generic(&x, 4, 192, &w, 192, &[128, 64], None, false, &mut y2, &mut s);
         bits_eq(&y, &y2);

@@ -190,6 +190,7 @@ pub fn gemm<A: Allocator>(
 }
 
 /// Block gemm with the generic path only. Tests use this to check shape-specialized bits.
+#[cfg(test)]
 pub(crate) fn gemm_block_generic<A: Allocator>(
     x: &[f32],
     rows: usize,
