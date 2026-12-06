@@ -27,6 +27,7 @@ import { AulaError, type Either } from "@beff/aula-core/errors";
 import type { Diagnostic } from "@beff/aula-core/text";
 import type { WorkspaceBundle } from "@beff/aula-bundle";
 import { SERVER_WEIGHTS_PATH } from "@beff/aula-narration";
+import { Problems } from "@beff/aula-project";
 
 import { nodeTree } from "../bundler.ts";
 import type {
@@ -153,12 +154,24 @@ export async function serve(
     const at = generation;
     const result = (async (): Promise<Either<Diagnostic[], WorkspaceBundle>> => {
       await watchWorkspaceFolders(capabilities, options.root, watching);
-      const resolved = await resolveRootProjects(capabilities, options.root, includeDrafts);
-      for (const input of resolved.inputs) {
-        const disk = tree.diskPath(input);
-        if (disk !== null) watching.served(disk);
+      try {
+        const resolved = await resolveRootProjects(capabilities, options.root, includeDrafts);
+        for (const input of resolved.inputs) {
+          const disk = tree.diskPath(input);
+          if (disk !== null) watching.served(disk);
+        }
+        return { _tag: "Right", right: resolved.bundle };
+      } catch (error) {
+        // Chapter/project diagnostics are a Left for the page (alert), not an HTTP 500.
+        if (!(error instanceof Problems)) throw error;
+        for (const diagnostic of error.diagnostics) {
+          const file = diagnostic.location?.file;
+          if (file === undefined) continue;
+          const disk = tree.diskPath(file);
+          if (disk !== null && exists(capabilities, disk)) watching.served(disk);
+        }
+        return { _tag: "Left", left: error.diagnostics };
       }
-      return { _tag: "Right", right: resolved.bundle };
     })();
     const entry = { generation: at, result };
     cached = entry;

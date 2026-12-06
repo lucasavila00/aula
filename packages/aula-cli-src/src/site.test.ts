@@ -165,9 +165,7 @@ test("only drafts: skip lines and no site files, --include-drafts keeps them", a
   expect(lines).toEqual([draftSkipMessage("01-wip")]);
   expect(existsSync(path.join(out, "bundle.json"))).toBe(false);
   const kept: string[] = [];
-  expect(await site(capabilities(kept), { folder: root, out, title: "T", base: null, includeDrafts: true })).toBe(
-    true,
-  );
+  expect(await site(capabilities(kept), { folder: root, out, title: "T", base: null, includeDrafts: true })).toBe(true);
   expect(kept.some((line) => line.includes("skipping"))).toBe(false);
   expect((await bundleJson(out)).videos).toEqual([{ name: "wip", title: "WIP" }]);
   await fs.rm(root, { recursive: true });

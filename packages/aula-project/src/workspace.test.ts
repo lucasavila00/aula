@@ -159,7 +159,5 @@ describe("listedProjects", () => {
 });
 
 test("draftSkipMessage names the folder and the flag", () => {
-  expect(draftSkipMessage("03-wip")).toBe(
-    "skipping 03-wip because it is a draft (pass --include-drafts to check it)",
-  );
+  expect(draftSkipMessage("03-wip")).toBe("skipping 03-wip because it is a draft (pass --include-drafts to check it)");
 });
