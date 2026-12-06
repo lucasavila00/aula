@@ -1,5 +1,15 @@
 # @beff/aula-cli
 
+## 0.14.0
+
+### Minor Changes
+
+- 2a8612c: `aula export` always writes `<file>.srt` beside the MP4, and the web player shows the same captions under the picture (on by default, with a captions control next to mute).
+
+### Patch Changes
+
+- 9a8c361: Web app: after a pause and a switch away (a tab or a diff), play starts the sound again on Safari. While the audio is interrupted, the click calls `AudioContext.resume()` so Safari can keep that call for the gesture.
+
 ## 0.13.5
 
 ### Patch Changes
