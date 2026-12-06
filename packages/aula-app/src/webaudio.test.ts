@@ -192,4 +192,24 @@ describe("webAudio", () => {
     await Promise.all([first, second]);
     expect(audio.running()).toBe(true);
   });
+
+  test("a later resume() starts a new browser resume after an out-of-gesture wait", async () => {
+    const fake = fakeContext();
+    fake.setState("suspended");
+    const audio = webAudio(() => fake.context);
+    // Drop / autoplay: resume without a gesture can hang.
+    const hung = audio.resume();
+    await flush();
+    expect(fake.resumes).toHaveLength(1);
+    // A later click must call context.resume() again inside that gesture.
+    const clicked = audio.resume();
+    await flush();
+    expect(fake.resumes).toHaveLength(2);
+    fake.setState("running");
+    fake.resumes[1]?.resolve();
+    await clicked;
+    expect(audio.running()).toBe(true);
+    // The hung wait is abandoned for playback; leave it unsettled.
+    void hung;
+  });
 });

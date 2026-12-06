@@ -269,8 +269,11 @@ test.beforeAll(async ({ browser }) => {
       end: () => {
         for (const context of contexts) {
           if (!context.interrupted) continue;
+          // Match Safari: ending the interruption lets the click's pending resume finish and
+          // the real context run. Only clearing the flag left the context suspended, so a
+          // pending resume that waits for "running" never settled.
           context.interrupted = false;
-          context.dispatchEvent(new Event("statechange"));
+          void context.resume();
         }
       },
       suspend: async () => {
