@@ -1233,7 +1233,8 @@ impl G2p {
             lexicon,
             tokenizer,
             tagger,
-            tag_scratch: RefCell::new(crate::tagger::TaggerScratch::with_tokens(
+            tag_scratch: RefCell::new(crate::tagger::TaggerScratch::with_limits(
+                crate::tagger::SCRATCH_DOCS,
                 crate::tagger::SCRATCH_TOKENS,
             )),
             link: link_regex(),
@@ -1315,7 +1316,7 @@ impl G2p {
         self.tokens_from_spacy(&spacy, &tags, words, features)
     }
 
-    /// Build misaki tokens from spaCy tokens and their tags.
+    /// Build misaki tokens from spaCy tokens and their tags (from a lone `tag` or a batch).
     fn tokens_from_spacy(
         &self,
         spacy: &[crate::tokenizer::Token],
@@ -1552,6 +1553,53 @@ impl G2p {
         let (text, words_of_text, features) = self.preprocess(text)?;
         let tokens = self.tokenize(&text, &words_of_text, &features)?;
         self.phonemes_from_tokens(tokens, fallback)
+    }
+
+    /// Phonemes of many independent texts. The tagger runs one batched matrix product across
+    /// the documents. Lexicon and eSpeak steps stay per text. Each result equals `call` of that
+    /// text alone.
+    pub fn call_many(&self, texts: &[&str], fallback: &mut dyn Fallback) -> Res<Vec<String>> {
+        if texts.is_empty() {
+            return Ok(Vec::new());
+        }
+        // Own the spaCy tokens so TagInput can borrow them for the batch.
+        let mut prepared: Vec<(
+            String,
+            Vec<String>,
+            BTreeMap<usize, Feature>,
+            Vec<crate::tokenizer::Token>,
+        )> = Vec::with_capacity(texts.len());
+        for text in texts {
+            let (text, words_of_text, features) = self.preprocess(text)?;
+            let spacy = self.tokenizer.tokenize(&text);
+            prepared.push((text, words_of_text, features, spacy));
+        }
+        let all_tags = {
+            let inputs: Vec<Vec<crate::tagger::TagInput>> = prepared
+                .iter()
+                .map(|(_, _, _, spacy)| {
+                    spacy
+                        .iter()
+                        .map(|t| crate::tagger::TagInput {
+                            text: &t.text,
+                            norm: &t.norm,
+                            whitespace: t.whitespace,
+                        })
+                        .collect()
+                })
+                .collect();
+            let refs: Vec<&[crate::tagger::TagInput]> =
+                inputs.iter().map(|d| d.as_slice()).collect();
+            let mut scratch = self.tag_scratch.borrow_mut();
+            let docs = self.tagger.tag_documents(&refs, &mut scratch);
+            (0..docs.len()).map(|i| docs.get(i).to_vec()).collect::<Vec<_>>()
+        };
+        let mut out = Vec::with_capacity(texts.len());
+        for ((_, words_of_text, features, spacy), tags) in prepared.into_iter().zip(all_tags) {
+            let tokens = self.tokens_from_spacy(&spacy, &tags, &words_of_text, &features)?;
+            out.push(self.phonemes_from_tokens(tokens, fallback)?);
+        }
+        Ok(out)
     }
 
     fn phonemes_from_tokens(&self, tokens: Vec<Tok>, fallback: &mut dyn Fallback) -> Res<String> {
