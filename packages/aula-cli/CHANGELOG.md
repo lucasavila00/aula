@@ -1,5 +1,15 @@
 # @beff/aula-cli
 
+## 0.11.0
+
+### Minor Changes
+
+- 7a194eb: Export `loadEngine` and ship `@beff/aula/vitest` (a Vitest `setupFiles` entry that awaits it) so kit tests can construct Mobjects. Kits.md documents the setup, why it is needed (async wasm load, sync Mobject constructors, no teardown), and the manual `loadEngine` fallback. Paragraph-check tests still use `aula check --json` (the CLI loads the engine).
+
+### Patch Changes
+
+- 5c17b85: Web app: show a small footer with the build's `aula` and `aula-voice` versions (`aula vX.Y.Z · aula-voice vA.B.C`), injected at build time (#647).
+
 ## 0.10.0
 
 ### Minor Changes
