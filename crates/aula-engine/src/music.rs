@@ -502,31 +502,34 @@ mod tests {
 
     #[test]
     fn speech_ducks_with_smooth_ramps() {
+        // After the crossfade in of the first 2 s.
         let out = flat(-10.0)
-            .chapter(&chapter(at(14.0), false, false, vec![speech(3.0, 4.0)]))
+            .chapter(&chapter(at(16.0), false, false, vec![speech(5.0, 6.0)]))
             .unwrap();
-        assert!(close(duck_at(&out, at(1.99) as usize), 0.0), "before the lead");
+        assert!(close(duck_at(&out, at(3.99) as usize), 0.0), "before the lead");
         // The lead is 1 s and ends at the speech start, on 3t² − 2t³: half way, half the duck.
-        assert!(close(duck_at(&out, at(2.5) as usize), -5.0));
-        assert!(close(duck_at(&out, at(2.25) as usize), -10.0 * smooth(0.25)));
-        assert!(close(duck_at(&out, at(3.0) as usize), -10.0), "full at the speech start");
-        assert!(close(duck_at(&out, at(4.0) as usize - 1), -10.0), "in the speech");
-        // The release is 5 s, after 0.5 s: half way at 4 + 0.5 + 2.5 s.
-        assert!((duck_at(&out, at(7.0) as usize) + 5.0).abs() < 0.01);
-        assert!(close(duck_at(&out, at(9.5) as usize), 0.0), "after the release");
+        assert!(close(duck_at(&out, at(4.5) as usize), -5.0));
+        assert!(close(duck_at(&out, at(4.25) as usize), -10.0 * smooth(0.25)));
+        assert!(close(duck_at(&out, at(5.0) as usize), -10.0), "full at the speech start");
+        assert!(close(duck_at(&out, at(6.0) as usize - 1), -10.0), "in the speech");
+        // The release is 5 s, after 0.5 s: half way at 6 + 0.5 + 2.5 s.
+        assert!((duck_at(&out, at(9.0) as usize) + 5.0).abs() < 0.01);
+        assert!(close(duck_at(&out, at(11.5) as usize), 0.0), "after the release");
     }
 
     #[test]
     fn the_rise_starts_half_a_second_after_the_speech() {
         let out = flat(-10.0)
-            .chapter(&chapter(at(14.0), false, false, vec![speech(3.0, 4.0)]))
+            .chapter(&chapter(at(16.0), false, false, vec![speech(5.0, 6.0)]))
             .unwrap();
-        let end = at(4.0) as usize;
+        let end = at(6.0) as usize;
         let delay = at(RELEASE_DELAY) as usize;
         for n in end..end + delay {
             assert!(close(duck_at(&out, n), -10.0), "{n}");
         }
-        assert!(duck_at(&out, end + delay + 1) > -10.0);
+        // 0.1 s into the rise, on the curve: 10 dB × smooth(0.02).
+        let rise = duck_at(&out, end + delay + at(0.1) as usize) + 10.0;
+        assert!((rise - 10.0 * smooth(0.02)).abs() < 1e-3, "{rise}");
     }
 
     #[test]
@@ -572,11 +575,11 @@ mod tests {
     #[test]
     fn a_heading_and_its_paragraph_keep_the_duck() {
         // The heading, a pause of 2.5 s, its paragraph: one span with the speech duck, and no
-        // swell in the pause.
+        // swell in the pause. (After the crossfade in of the first 2 s.)
         let out = flat(-12.0)
-            .chapter(&chapter(at(12.0), false, false, vec![card(0.0, 1.5), speech(4.0, 8.0)]))
+            .chapter(&chapter(at(14.0), false, false, vec![card(2.0, 3.5), speech(6.0, 10.0)]))
             .unwrap();
-        for n in 0..at(8.0) {
+        for n in at(2.0)..at(10.0) {
             assert!(close(duck_at(&out, n as usize), -12.0), "{n}");
         }
     }
@@ -657,7 +660,7 @@ mod tests {
         let hash = bits(&a).iter().fold(0xcbf2_9ce4_8422_2325u64, |h, &x| {
             (h ^ u64::from(x)).wrapping_mul(0x0000_0100_0000_01b3)
         });
-        assert_eq!(hash, 0, "{hash:#x}");
+        assert_eq!(hash, 0xa6fa_bf16_ac28_9c22, "{hash:#x}");
     }
 
     #[test]
