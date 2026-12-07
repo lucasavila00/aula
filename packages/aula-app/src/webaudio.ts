@@ -218,8 +218,9 @@ export function webAudio(create: (options: AudioContextOptions) => AudioContext,
                 source.stop(cut);
                 return;
               }
-              // A stop with a fall after the cut: the voice stops at the cut, and the next block
-              // falls.
+              // A stop with a fall from the cut on: the voice stops at the cut, and the next block
+              // falls. A fall before the cut: this voice falls to its end, past the cut, and the
+              // next block plays nothing (its start is after the fall's start).
               if (cut !== null && at >= cut) return;
               stopped = true;
               // A stop before the start: it plays nothing.
@@ -233,9 +234,8 @@ export function webAudio(create: (options: AudioContextOptions) => AudioContext,
               const from = Math.max(at, when + fade, soon(context));
               voice.gain.setValueAtTime(1, from);
               voice.gain.linearRampToValueAtTime(0, from + out);
-              // A later stop replaces the stop before it. The voice still stops at its cut, where
-              // the next block falls on the same ramp.
-              source.stop(Math.min(from + out, cut ?? Infinity));
+              // A later stop replaces the stop before it (the cut).
+              source.stop(from + out);
             },
           };
         },

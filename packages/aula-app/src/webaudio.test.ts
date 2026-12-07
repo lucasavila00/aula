@@ -215,7 +215,7 @@ describe("webAudio", () => {
     ]);
   });
 
-  test("a pause before the cut of a block: the voice falls at the pause and still stops at its cut", () => {
+  test("a pause before the cut of a block: the voice falls at the pause, past its cut", () => {
     const rate = 24_000;
     const fake = fakeContext(10, rate);
     const audio = webAudio(
@@ -230,11 +230,16 @@ describe("webAudio", () => {
       { kind: "set", value: 1, at: 11 },
       { kind: "ramp", value: 0, at: 11.01 },
     ]);
+    // A cut inside the fall: the voice falls to its end, past the cut.
+    const near = audio.sound(new Float32Array(rate * 4), rate).start(10.2, 0, 0.01);
+    near.stop(11.005, 0);
+    near.stop(11, 0.01);
+    expect(fake.sources[1]?.stopped).toBeCloseTo(11.01, 9);
     // A stop after the cut changes nothing.
     const other = audio.sound(new Float32Array(rate * 4), rate).start(10.2, 0, 0.01);
     other.stop(11, 0);
     other.stop(11.5, 0.01);
-    expect(fake.sources[1]?.stopped).toBe(11);
+    expect(fake.sources[2]?.stopped).toBe(11);
   });
 
   test("the heard time is the audio time at the speaker: from the output timestamp, never back", () => {
