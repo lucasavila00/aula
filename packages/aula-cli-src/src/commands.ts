@@ -464,9 +464,7 @@ export async function timeline(
   only: readonly string[],
   json = false,
 ): Promise<boolean> {
-  capabilities.log.write(
-    await timelineView(project, host(capabilities, root), capabilities.narrator, only, json),
-  );
+  capabilities.log.write(await timelineView(project, host(capabilities, root), capabilities.narrator, only, json));
   return true;
 }
 
