@@ -18,7 +18,7 @@ import { webAudio } from "./webaudio.ts";
 export interface Platform {
   document: Document;
   requestAnimationFrame(callback: (time: number) => void): number;
-  AudioContext: new () => AudioContext;
+  AudioContext: new (options?: AudioContextOptions) => AudioContext;
   Worker: new (url: URL, options: WorkerOptions) => Worker;
   addEventListener: Window["addEventListener"];
   location: { reload(): void };
@@ -47,7 +47,10 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL): v
   const services: Services = {
     document: platform.document,
     frame: (callback) => platform.requestAnimationFrame(callback),
-    audio: webAudio(() => new AudioContext()),
+    audio: webAudio(
+      (options) => new AudioContext(options),
+      () => platform.performance.now(),
+    ),
     build: (): BuildWorker => new platform.Worker(worker, { type: "module", name: "build" }),
     renderer: () =>
       new Worker(new URL("./render/render-worker.ts", import.meta.url), { type: "module", name: "render" }),

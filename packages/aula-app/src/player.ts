@@ -44,17 +44,26 @@
 // A video with music does not play before the stems of its music are loaded: the build says it
 // (`assets`), and the state is `loading` until then. The page then says "Loading music…".
 //
-// While it plays, the player schedules a voice for the audio of each chapter of the ready part,
-// at the audio time of the chapter's start on one audio clock. When a cue is spoken, the build
-// gives a new audio of its chapter: the same samples, and the new speech in the place of the
-// silence of the cue. The player changes the voice of that chapter for a voice of the new audio,
-// with a short cross-fade (`CROSS`) at the next audio time it can (`LEAD` ahead), and the clock
-// does not move: the two audios are the same there, so the change has no sound. When the timeline
-// moves (a chapter before the position is drawn, or an edit), the position keeps its place in its
-// chapter. If a scheduled audio is then a new drawing, has a new time or has no audio, the player
-// schedules again from the position: the old sound fades out while the new one fades in (`CROSS`).
-// A new picture alone never touches the sound. The audio of a chapter before the position (its
-// last second, under the next chapter) plays to its end when the build drops that chapter.
+// The sound is the clock of the video (#838). While it plays, the player schedules the audio of
+// each chapter of the ready part at the audio time of the chapter's start, on one audio clock. A
+// chapter plays as a chain of blocks: the first block plays from the position (a seek or a start
+// plays at once with the audio that is ready), and each later block starts at the sample where the
+// block before it stops, so the chain is one timeline of the chapter's samples, with no cross-fade.
+// When a cue is spoken, the build gives a new audio of its chapter: the same samples up to the new
+// speech (the mix is the same function of the same sounds). The block that plays stops at the first
+// new sample, and a block of the new audio starts there. Nothing that plays changes, and the clock
+// does not move. Only when that sample is less than `LEAD` seconds ahead (the narrator was late)
+// the new audio takes the place of the old one with a short cross-fade (`CROSS`). The audio is on
+// the audio thread ahead of its time, so a page thread that is busy for seconds does not stop it.
+// The picture, the caption and the time read the audio time at the speaker on each animation frame
+// (`heard`): a late frame skips to the sound, and the sound never waits for a frame.
+//
+// When the timeline moves (a chapter before the position is drawn, or an edit), the position keeps
+// its place in its chapter. If a scheduled audio is then a new drawing, has a new time or has no
+// audio, the player schedules again from the position: the old sound fades out while the new one
+// fades in (`CROSS`). A new picture alone never touches the sound. The audio of a chapter before
+// the position (its last second, under the next chapter) plays to its end when the build drops
+// that chapter.
 //
 // No sound starts or stops at full level: that is an audible click. Each voice rises from 0 when
 // it starts and falls to 0 before it stops (`FADE`, the `Voice` of capabilities.ts). A voice that
@@ -167,8 +176,6 @@ interface Loaded {
   source: BuiltChapter;
   frames: number;
   fps: number;
-  /** The audio of the chapter, when it has one. */
-  sound: Sound | undefined;
 }
 
 /** The caption text of chapter-local second `seconds`, or null. */
@@ -191,24 +198,32 @@ interface Video {
   assets: boolean;
 }
 
-/** The audio of one chapter in the ready part: its samples and sound, its start and end in video
- * seconds, and its chapter. */
+/** The audio of one chapter in the ready part: its samples, its start and end in video seconds,
+ * and its chapter. */
 interface Part {
   samples: Float32Array<ArrayBuffer>;
-  sound: Sound;
   start: number;
   end: number;
   chapter: number;
   source: BuiltChapter;
 }
 
-/** A voice that plays or will play: the audio of chapter `chapter` (from `source`), the audio time
- * of its first sample and of its end. */
-interface Scheduled {
+/** A voice of the audio of a chapter that starts at audio time `when`. */
+interface Block {
+  voice: Voice;
+  when: number;
+}
+
+/** The audio of chapter `chapter` on the audio clock: the audio of `source` (`samples`), with its
+ * first sample at audio time `at` and its end at `end`. It plays as blocks, one after the other:
+ * each block starts at the sample where the block before it stops, so together they play the
+ * samples of the chapter with no cross-fade. A new spoken cue changes only the samples from its
+ * place on: the block that plays stops there, and a block of the new audio starts there. */
+interface Chain {
   samples: Float32Array<ArrayBuffer>;
   at: number;
   end: number;
-  voice: Voice;
+  blocks: Block[];
   chapter: number;
   source: BuiltChapter;
 }
@@ -222,6 +237,15 @@ const continues = (old: BuiltChapter, now: BuiltChapter): boolean =>
     const after = now.cues[i];
     return after !== undefined && after.at === cue.at && after.length === cue.length && (!cue.spoken || after.spoken);
   });
+
+/** The first sample where `now` differs from `old`, or null when they are the same samples. The
+ * mix of the engine does not change the samples before the first new sound of a chapter, so a new
+ * spoken cue changes the samples from its place on. */
+const firstChange = (old: Float32Array, now: Float32Array): number | null => {
+  const length = Math.min(old.length, now.length);
+  for (let i = 0; i < length; i++) if (old[i] !== now[i]) return i;
+  return old.length === now.length ? null : length;
+};
 
 /** The controls of the player. */
 export interface Player {
@@ -253,7 +277,7 @@ function readyEnd(current: Video, from: number): number {
   for (let index = chapterAt(current.chapters, from); index < current.chapters.length; index++) {
     const loaded = current.loaded[index];
     const start = current.chapters[index]?.start ?? 0;
-    if (!loaded?.sound) return start;
+    if (!loaded?.source.sound) return start;
     const { rate, cues } = loaded.source;
     for (const cue of cues) {
       if (start + (cue.at + cue.length) / rate <= from) continue;
@@ -274,10 +298,10 @@ function readyParts(current: Video, from: number): Part[] {
     if (start >= end && start > from) break;
     const loaded = current.loaded[index];
     const samples = loaded?.source.sound;
-    if (!loaded?.sound || !samples) continue;
+    if (!loaded || !samples) continue;
     const stop = start + samples.length / loaded.source.rate;
     if (stop <= from) continue;
-    parts.push({ samples, sound: loaded.sound, start, end: stop, chapter: index, source: loaded.source });
+    parts.push({ samples, start, end: stop, chapter: index, source: loaded.source });
   }
   return parts;
 }
@@ -289,10 +313,9 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
   let video: Video | null = null;
   /** The state of the player: only `dispatch` changes it. */
   let state: State = IDLE;
-  let voices: Scheduled[] = [];
-  /** The sound of each audio of a chapter: an audio that did not change keeps its sound. */
-  const sounds = new WeakMap<Float32Array<ArrayBuffer>, Sound>();
+  let chains: Chain[] = [];
 
+  /** The position now, in video seconds: on the clock of the scheduled sound. */
   const position = (): number => positionOf(state, capabilities.audio.now());
 
   /** The audio time of video second `seconds` on the clock that runs. */
@@ -315,8 +338,26 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
 
   /** Fades out every voice from audio time `at` in `fade` seconds. */
   const silence = (at = capabilities.audio.now(), fade = FADE): void => {
-    for (const { voice } of voices) voice.stop(at, fade);
-    voices = [];
+    for (const chain of chains) for (const { voice } of chain.blocks) voice.stop(at, fade);
+    chains = [];
+  };
+
+  /** The sound of the samples of `part`. */
+  const soundOf = (part: Part): Sound => capabilities.audio.sound(part.samples, part.source.rate);
+
+  /** A new chain of `part`, with its first sample at audio time `at`: it plays from audio time
+   * `when` (a chapter that started before the position plays from the position), and rises in
+   * `fade` seconds. */
+  const chainOf = (part: Part, at: number, when: number, fade: number): Chain => {
+    const voice = soundOf(part).start(when, when - at, fade);
+    return {
+      samples: part.samples,
+      at,
+      end: audioAt(part.end),
+      blocks: [{ voice, when }],
+      chapter: part.chapter,
+      source: part.source,
+    };
   };
 
   /** True when a scheduled voice that has not ended is not a part of the ready part from the
@@ -328,46 +369,61 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     const from = position();
     const parts = readyParts(current, from);
     const here = chapterAt(current.chapters, from);
-    return voices.some(
-      (voice) =>
-        voice.end > now + SAME &&
+    return chains.some(
+      (chain) =>
+        chain.end > now + SAME &&
         !parts.some(
           (part) =>
-            Math.abs(audioAt(part.start) - voice.at) < SAME &&
-            (part.samples === voice.samples ||
-              (part.chapter === voice.chapter && continues(voice.source, part.source))),
+            Math.abs(audioAt(part.start) - chain.at) < SAME &&
+            (part.samples === chain.samples ||
+              (part.chapter === chain.chapter && continues(chain.source, part.source))),
         ) &&
-        !(voice.chapter < here && !current.loaded[voice.chapter]),
+        !(chain.chapter < here && !current.loaded[chain.chapter]),
     );
   };
 
   /** Schedules the audio of each chapter of the ready part from the position that is not
-   * scheduled; each new voice rises in `fade` seconds. A new audio of a chapter that plays (a cue
-   * was spoken) takes the place of its old voice: the old one falls while the new one rises
-   * (`CROSS`), `LEAD` seconds from now, and an old voice that has not started plays nothing. */
+   * scheduled; each new chain rises in `fade` seconds. A new audio of a chapter that plays (a cue
+   * was spoken) continues its chain: the block that plays stops at the first new sample, and a
+   * block of the new audio starts there, sample for sample. The samples before it are the same, so
+   * nothing that plays changes. Only when that sample is less than `LEAD` seconds from now (the
+   * narrator was late) the new audio takes the place of the old one with a cross-fade (`CROSS`). */
   const fill = (current: Video, fade = FADE): void => {
     const from = position();
     const now = capabilities.audio.now();
-    voices = voices.filter((voice) => voice.end > now);
+    chains = chains.filter((chain) => chain.end > now);
     for (const part of readyParts(current, from)) {
       const at = audioAt(part.start);
-      if (voices.some((voice) => voice.samples === part.samples && Math.abs(voice.at - at) < SAME)) continue;
-      const end = audioAt(part.end);
-      const old = voices.find((voice) => voice.chapter === part.chapter && Math.abs(voice.at - at) < SAME);
-      if (old) voices = voices.filter((voice) => voice !== old);
+      const old = chains.find((chain) => chain.chapter === part.chapter && Math.abs(chain.at - at) < SAME);
+      if (old?.samples === part.samples) continue;
+      const first = old && continues(old.source, part.source) ? firstChange(old.samples, part.samples) : undefined;
+      if (old && first !== undefined) {
+        old.samples = part.samples;
+        old.source = part.source;
+        old.end = audioAt(part.end);
+        // The same cues are spoken: the same samples.
+        if (first === null) continue;
+        const cut = at + first / part.source.rate;
+        if (cut >= now + LEAD) {
+          // The blocks after the cut have not started: they play nothing.
+          for (const block of old.blocks.filter((b) => b.when >= cut - SAME)) block.voice.stop(now, 0);
+          old.blocks = old.blocks.filter((b) => b.when < cut - SAME);
+          old.blocks.at(-1)?.voice.stop(cut, 0);
+          old.blocks.push({ voice: soundOf(part).start(cut, cut - at, 0), when: cut });
+          continue;
+        }
+      }
+      if (old) chains = chains.filter((chain) => chain !== old);
       if (old && at < now + LEAD) {
+        // The new audio is different at a sample that plays soon: a cross-fade.
         const when = now + LEAD;
-        old.voice.stop(when, CROSS);
-        const voice = part.sound.start(when, when - at, CROSS);
-        voices.push({ samples: part.samples, at, end, voice, chapter: part.chapter, source: part.source });
+        for (const block of old.blocks) block.voice.stop(when, CROSS);
+        chains.push(chainOf(part, at, when, CROSS));
         continue;
       }
-      // Not started yet: the old voice plays nothing.
-      old?.voice.stop(now, FADE);
-      // A chapter that started before the position plays from the position.
-      const when = Math.max(at, audioAt(from));
-      const voice = part.sound.start(when, when - at, fade);
-      voices.push({ samples: part.samples, at, end, voice, chapter: part.chapter, source: part.source });
+      // Not started yet: the old chain plays nothing.
+      for (const block of old?.blocks ?? []) block.voice.stop(now, FADE);
+      chains.push(chainOf(part, at, Math.max(at, audioAt(from)), fade));
     }
   };
 
@@ -468,13 +524,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     }
     const old = current.loaded[index];
     const frames = old?.source.scene === chapter.scene ? old.frames : view.add(index, chapter.scene);
-    const { sound: samples } = chapter;
-    let sound = samples ? sounds.get(samples) : undefined;
-    if (samples && !sound) {
-      sound = capabilities.audio.sound(samples, chapter.rate);
-      sounds.set(samples, sound);
-    }
-    current.loaded[index] = { source: chapter, frames, fps: FPS, sound };
+    current.loaded[index] = { source: chapter, frames, fps: FPS };
   };
 
   /** Takes the build's new state: the timeline, the chapters and errors. */
@@ -542,7 +592,9 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
       if (!video) return null;
       const current = video;
       dispatch(current, { type: "frame", facts: facts(current) });
-      const now = position();
+      // The picture, the caption and the time follow the sound that the viewer hears: the audio
+      // time at the speaker. They read it at each frame, so a late frame skips to it.
+      const now = positionOf(state, capabilities.audio.heard());
       const show = shown(state, capabilities.audio.now());
       const caption = draw(current, now, show.running);
       return {
