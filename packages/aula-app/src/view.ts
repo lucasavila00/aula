@@ -1,12 +1,16 @@
 // The page: the list of videos (each one time, numbered, under the heading of its section, the
-// chosen one highlighted), the player's controls and pictures (lottie-web's light SVG build), the
-// "Next" button at the end of a video, the chapters and errors. markup.ts holds
-// the markup.
+// chosen one highlighted), the player's controls and pictures, the "Next" button at the end of a
+// video, the chapters and errors. markup.ts holds the markup.
+//
+// The pictures are on one canvas on the stage, which the render worker (src/render/) controls: the
+// page gives it the scene of each chapter and, on each animation frame, the frame to show. The
+// worker samples and paints it off the page's thread.
 
-import lottie, { type AnimationItem } from "lottie-web/build/player/lottie_light";
+import { sceneInfo } from "@beff/aula-core/sampler";
 import type { Diagnostic } from "@beff/aula-core/text";
 
-import type { LottieAnimation, TimelineChapter, Video } from "@beff/aula-project";
+import type { TimelineChapter, Video } from "@beff/aula-project";
+import type { ToRender } from "./render/protocol.ts";
 import type { Clip, Moment, Player, View } from "./player.ts";
 import { bar, clock } from "./timeline.ts";
 import { diagnosticText } from "./build/protocol.ts";
@@ -33,6 +37,33 @@ const find = <T extends Element>(root: ParentNode, selector: string, kind: new (
   return found;
 };
 
+/** The part of the render worker that the page uses. */
+export interface RenderWorker {
+  postMessage(message: ToRender, transfer: Transferable[]): void;
+  addEventListener(type: "error", listener: (event: ErrorEvent) => void): void;
+}
+
+/** Decodes the pictures of `scene` on the page's thread (a worker cannot decode an SVG file): an
+ * ImageBitmap for each, or null for a file that does not decode. */
+async function decodePictures(document: Document, scene: Uint8Array): Promise<(ImageBitmap | null)[]> {
+  return Promise.all(
+    sceneInfo(scene).pictures.map(async (picture) => {
+      const url = URL.createObjectURL(new Blob([new Uint8Array(picture.bytes)], { type: picture.mime }));
+      try {
+        const image = document.createElement("img");
+        image.src = url;
+        await image.decode();
+        return await createImageBitmap(image);
+        // oxlint-disable-next-line aula/no-catch, aula/no-swallow -- a picture that the browser cannot decode does not show; the export reports the bad file
+      } catch {
+        return null;
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    }),
+  );
+}
+
 export class Page implements View {
   readonly main: HTMLElement;
   readonly box: HTMLElement;
@@ -55,9 +86,18 @@ export class Page implements View {
   private chapterButtons: HTMLButtonElement[] = [];
   /** The latest caption text from the player; shown when captions are on. */
   private captionText: string | null = null;
-  /** Each loaded chapter's picture, by index. */
-  private pictures = new Map<number, { element: HTMLElement; animation: AnimationItem }>();
+  /** The canvas of the pictures, which the render worker paints. */
+  readonly canvas: HTMLCanvasElement;
+  /** The render worker, once the canvas is its own. */
+  private renderer: RenderWorker | null = null;
+  /** The id of the last scene given to the render worker. */
+  private scenes = 0;
+  /** The loaded chapters. */
+  private loaded = new Set<number>();
+  /** The chapter and the frame shown last. */
   private shown: number | null = null;
+  private frame = -1;
+
   /** The name of the video chosen last: it stays highlighted when the list changes. */
   private selected: string | null = null;
   /** The list of videos, in order. */
@@ -84,7 +124,7 @@ export class Page implements View {
 
   readonly document: Document;
 
-  constructor(document: Document) {
+  constructor(document: Document, renderer?: () => RenderWorker) {
     this.document = document;
     this.main = find(document, "main", HTMLElement);
     this.box = find(this.main, ".player", HTMLElement);
@@ -102,59 +142,74 @@ export class Page implements View {
     this.alert = find(this.main, ".error", HTMLElement);
     this.chapterList = find(this.main, ".chapters", HTMLElement);
     this.nextButton = find(this.box, ".next", HTMLButtonElement);
+    this.canvas = document.createElement("canvas");
+    this.canvas.className = "frame";
+    this.canvas.hidden = true;
+    this.stage.prepend(this.canvas);
+    if (renderer) this.startRenderer(renderer());
     this.nextButton.addEventListener("click", () => {
       const name = this.nextButton.dataset["name"];
       if (name !== undefined) this.pick(name, true);
     });
   }
 
-  add(index: number, animation: LottieAnimation): number {
-    const element = this.document.createElement("div");
-    element.hidden = true;
-    element.dataset["index"] = String(index);
-    this.stage.append(element);
-    const item = lottie.loadAnimation({
-      container: element,
-      renderer: "svg",
-      loop: false,
-      autoplay: false,
-      animationData: animation,
-      // lottie-web makes the elements of a layer when the layer first shows, not all of them
-      // (hundreds) at the load: the load holds the page's thread for less than a millisecond.
-      // A picture fills the box that its layer says, as the preview and the export draw it.
-      rendererSettings: {
-        preserveAspectRatio: "xMidYMid meet",
-        imagePreserveAspectRatio: "none",
-        progressiveLoad: true,
-      },
+  /** Gives the canvas to `worker`, and keeps its size in pixels the size of the stage. */
+  private startRenderer(worker: RenderWorker): void {
+    worker.addEventListener("error", (event) => {
+      throw new Error(`the render worker stopped: ${event.message}`);
     });
-    const old = this.pictures.get(index);
-    old?.animation.destroy();
-    old?.element.remove();
-    if (this.shown === index) this.shown = null;
-    this.pictures.set(index, { element, animation: item });
-    return item.totalFrames;
+
+    const size = (): { width: number; height: number } => {
+      const ratio = this.document.defaultView?.devicePixelRatio ?? 1;
+      const { width, height } = this.stage.getBoundingClientRect();
+      return { width: Math.max(1, Math.round(width * ratio)), height: Math.max(1, Math.round(height * ratio)) };
+    };
+    const offscreen = this.canvas.transferControlToOffscreen();
+    worker.postMessage({ kind: "canvas", canvas: offscreen, ...size() }, [offscreen]);
+    new ResizeObserver(() => {
+      worker.postMessage({ kind: "size", ...size() }, []);
+    }).observe(this.stage);
+    this.renderer = worker;
+  }
+
+  /** Posts `message` to the render worker, if there is one. */
+  private post(message: ToRender, transfer: Transferable[] = []): void {
+    this.renderer?.postMessage(message, transfer);
+  }
+
+  add(index: number, scene: Uint8Array): number {
+    const id = ++this.scenes;
+    const copy = new Uint8Array(scene);
+    this.post({ kind: "add", index, id, scene: copy }, [copy.buffer]);
+    this.loaded.add(index);
+    if (this.shown === index) this.frame = -1;
+    void decodePictures(this.document, scene).then((pictures) => {
+      const bitmaps = pictures.filter((p) => p !== null);
+      if (bitmaps.length > 0) this.post({ kind: "pictures", index, id, pictures }, bitmaps);
+    });
+    return sceneInfo(scene).frames;
   }
 
   remove(index: number): void {
-    const old = this.pictures.get(index);
-    if (!old) return;
-    old.animation.destroy();
-    old.element.remove();
-    this.pictures.delete(index);
+    if (!this.loaded.delete(index)) return;
+    this.post({ kind: "remove", index });
     if (this.shown === index) this.shown = null;
   }
 
   show(index: number | null, frame: number): void {
-    const picture = index === null ? undefined : this.pictures.get(index);
-    const shown = picture ? index : null;
-    if (shown !== this.shown) {
-      for (const [at, other] of this.pictures) other.element.hidden = at !== shown;
+    const shown = index !== null && this.loaded.has(index) ? index : null;
+    // The frame of the scene (60 a second) nearest to the clock, as the export draws it.
+    const whole = shown === null ? 0 : Math.round(frame);
+    if (shown !== this.shown || whole !== this.frame) {
+      this.canvas.hidden = shown === null;
+      this.post({ kind: "show", index: shown, frame: whole });
       this.shown = shown;
+      this.frame = whole;
     }
-    picture?.animation.goToAndStop(frame, true);
-    if (picture) this.onSettled();
+    if (shown !== null) this.onSettled();
   }
+
+
 
   /** Gives the page the bytes of the workspace's files (for the clips). */
   reads(bytes: (path: string) => Promise<Uint8Array | null>): void {
@@ -234,11 +289,13 @@ export class Page implements View {
 
   clear(): void {
     this.clip = null;
-    for (const picture of this.pictures.values()) picture.animation.destroy();
-    this.pictures.clear();
+    this.post({ kind: "clear" });
+    this.loaded.clear();
     this.shown = null;
+    this.frame = -1;
+    this.canvas.hidden = true;
     this.captionText = null;
-    this.stage.replaceChildren(this.captionLine, this.busy);
+    this.stage.replaceChildren(this.canvas, this.captionLine, this.busy);
     this.paintCaption();
     this.loading(null);
     this.chapterList.replaceChildren();

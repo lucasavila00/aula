@@ -6,7 +6,7 @@
 // @beff/aula-project and print their results. `check` first runs the order pass (no clock), then
 // times the moves on the narrator's clock (`time`, no audio) with `lint: true` so it prints the
 // same timing warnings as `aula preview`. `timeline` and `preview` also draw on that clock;
-// `export` draws on the narration. Work files (the Lottie files) go to a temporary folder that the
+// `export` draws on the narration. Work files (the scene files) go to a temporary folder that the
 // command removes. A result goes to the path that the command takes.
 
 import path from "node:path";
@@ -112,7 +112,7 @@ interface Drawn {
   ok: boolean;
   /** The problems that stopped it, or the timing warnings: the narration waits, the slow moves, the long paragraphs and the fast chapters. */
   findings: Diagnostic[];
-  /** The number of Lottie frames of the chapter. */
+  /** The number of frames of the scene of the chapter. */
   frames: number;
   /** The waits of the narration. */
   waits: NarrationWait[];
@@ -124,7 +124,7 @@ interface Drawn {
   narration: Narration;
 }
 
-/** Draws chapter `index` against its `narration`, and writes its Lottie file to `lottie`. An
+/** Draws chapter `index` against its `narration`, and writes its scene file to `scene`. An
  * open move runs as a hold. The callers report the problems that stopped it, and go on. */
 async function drawChapter(
   capabilities: Capabilities<FsCapability>,
@@ -132,13 +132,13 @@ async function drawChapter(
   project: ProjectDefinition,
   index: number,
   narration: Narration,
-  lottie: string,
+  scene: string,
 ): Promise<Drawn> {
   const built = renderChapter(project, index, { host: host(capabilities, root), narration });
   if (!built.ok || built.value === undefined) {
     return { ok: false, findings: built.diagnostics, frames: 0, waits: [], embeds: [], moves: [], narration };
   }
-  await capabilities.fs.writeFile(lottie, built.value.lottie, "utf8");
+  await capabilities.fs.writeFile(scene, built.value.scene);
   const { frames, waits, embeds, moves } = built.value;
   return { ok: true, findings: built.diagnostics, frames, waits, embeds, moves, narration: built.value.narration };
 }
@@ -471,7 +471,7 @@ export async function timeline(
 /** `aula preview`: checks the chapters (all, or the given ones), then draws them on the
  * narrator's clock into `<folder>/<chapter>/` (or `<chapter>-L<line>/`, the frames of that
  * paragraph): one still for each move with `moves.md`, motion stills every 0.5 seconds, and
- * contact sheets. The pictures are the Lottie frames that the engine gives. It prints the
+ * contact sheets. The pictures are the frames of the scene that the engine gives. It prints the
  * timing warnings (the narration waits, the slow moves, the long paragraphs and the fast
  * chapters), and the paths it wrote. */
 export async function preview(
@@ -499,8 +499,8 @@ export async function preview(
     const n = await clock(capabilities.narrator, narrationScript(project, all), only, chapterNames(project));
     for (const job of jobs) await capabilities.fs.rm(job.out, { recursive: true, force: true });
     await parallel(jobs, capabilities.env.parallelism, async (job) => {
-      const lottie = path.join(work, `${job.base}.json`);
-      const drawn = await drawChapter(capabilities, root, project, job.index, narrationAt(n, job.index), lottie);
+      const scene = path.join(work, `${job.base}.scene`);
+      const drawn = await drawChapter(capabilities, root, project, job.index, narrationAt(n, job.index), scene);
       if (!drawn.ok) {
         stopped.push(...drawn.findings);
         return;
@@ -510,7 +510,7 @@ export async function preview(
       // The narration with its waits: the frames of the moves and paragraphs.
       const { window, stills } = pictureStills(drawn.narration, job, drawn.frames, drawn.moves, drawn.embeds);
       const groups = inFolder(folderOf(project), pictureGroups(window, stills));
-      const sheets = await capabilities.render.pictures({ lottie, out, groups });
+      const sheets = await capabilities.render.pictures({ scene, out, groups });
       await capabilities.fs.mkdir(out, { recursive: true });
       const moves =
         job.text === null
@@ -556,7 +556,7 @@ export async function exportVideo(
     const audio = path.join(work, "narration.wav");
     const cues = narrationScript(project, checked.texts);
     const narrated = await narrate(capabilities, cues);
-    const lotties = names.map((name) => path.join(work, `${name}.json`));
+    const scenes = names.map((name) => path.join(work, `${name}.scene`));
     const drawn: Drawn[] = [];
     const problems: Diagnostic[] = [];
     let done = 0;
@@ -566,7 +566,7 @@ export async function exportVideo(
       async (index) => {
         const narration = narrated[index]?.narration;
         if (narration === undefined) throw new Error(`no narration of chapter ${String(index)}`);
-        const chapter = await drawChapter(capabilities, root, project, index, narration, lotties[index] ?? "");
+        const chapter = await drawChapter(capabilities, root, project, index, narration, scenes[index] ?? "");
         drawn[index] = chapter;
         if (!chapter.ok) problems.push(...chapter.findings);
         done += 1;
@@ -593,7 +593,7 @@ export async function exportVideo(
       capabilities.env.parallelism,
       async (index) => {
         const clip = plan.clips[index] ?? { from: 0, frames: 0 };
-        await capabilities.render.clip({ lottie: lotties[index] ?? "", out: clips[index] ?? "", ...clip });
+        await capabilities.render.clip({ scene: scenes[index] ?? "", out: clips[index] ?? "", ...clip });
       },
     );
     await capabilities.fs.mkdir(path.dirname(file), { recursive: true });

@@ -1,4 +1,4 @@
-// The renderer (crates/aula-render, a WebAssembly component): Lottie frames as PNG files, contact
+// The renderer (crates/aula-render, a WebAssembly component): the frames of a scene as PNG files, contact
 // sheets, and the chapter videos of `aula export`. Each chapter job runs in its own
 // `node render-child.ts` process, so that chapters render in parallel.
 
@@ -17,9 +17,9 @@ const CHILD = fileURLToPath(
 /** The renderer, run by the Node binary `node`. */
 export function createRender(capabilities: Capabilities<SpawnCapability>, node: string): RenderLike {
   // Runs one job to completion: its stdout, or its one-line error.
-  const job = async (kind: string, value: { lottie: string }): Promise<string> => {
+  const job = async (kind: string, value: { scene: string }): Promise<string> => {
     const ran = await run(capabilities, node, [CHILD, kind, JSON.stringify(value)]);
-    if (ran.code !== 0) throw new Error(ran.stderr.trim() || `render ${value.lottie} failed (${status(ran)})`);
+    if (ran.code !== 0) throw new Error(ran.stderr.trim() || `render ${value.scene} failed (${status(ran)})`);
     return ran.stdout;
   };
   return {

@@ -1,7 +1,7 @@
 // The render process that `render.ts` starts, one for each chapter, so that chapters render in
-// parallel. It runs the renderer component (crates/aula-render, in ./generated): velato on
-// vello_cpu draws the Lottie frames and encodes them as PNG files, or `ffmpeg` encodes them as a
-// video.
+// parallel. It runs the renderer component (crates/aula-render, in ./generated): it samples the
+// frames of the scene of a chapter (crates/aula-scene), vello_cpu draws them, and they are encoded
+// as PNG files, or `ffmpeg` encodes them as a video.
 //
 //   node render-child.ts pictures <job>
 //       <job>: the JSON of a `Pictures` job (capabilities.ts)
@@ -30,7 +30,7 @@ function payload(e: unknown): string {
  * sheets `<out>/<folder>/sheet-NN.png` that tile them `cols`×`rows` with their names. Returns the
  * sheet paths. */
 async function pictures(job: Pictures): Promise<string[]> {
-  const player = render.Player.parse(await readFile(job.lottie));
+  const player = render.Player.load(await readFile(job.scene));
   const sheets: string[] = [];
   for (const group of job.groups) {
     const folder = path.join(job.out, group.folder);
@@ -99,10 +99,10 @@ async function write(stdin: Writable, chunk: Uint8Array): Promise<boolean> {
 }
 
 /** Writes the frames of one chapter as an H.264 MP4 file at the size and the rate of `VIDEO`.
- * Frame `k` is at second `from + k / fps` of the chapter: the player draws the Lottie file
- * between its frames, up to its last frame. */
+ * Frame `k` is at second `from + k / fps` of the chapter, on the nearest frame of the scene, up to
+ * its last frame. */
 async function clip(job: Clip): Promise<void> {
-  const player = render.Player.parse(await readFile(job.lottie));
+  const player = render.Player.load(await readFile(job.scene));
   await mkdir(path.dirname(job.out), { recursive: true });
   const { width, height, fps } = VIDEO;
   const last = player.frames() - 1;
@@ -110,7 +110,7 @@ async function clip(job: Clip): Promise<void> {
   const output = ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "20", job.out];
   await ffmpeg([...input, "-i", "-", ...output], async (stdin) => {
     for (let k = 0; k < job.frames; k++) {
-      const frame = Math.min(Math.max((job.from + k / fps) * player.fps(), 0), last);
+      const frame = Math.min(Math.max(Math.round((job.from + k / fps) * player.fps()), 0), last);
       if (!(await write(stdin, player.rgba(frame, width, height)))) return;
     }
   });

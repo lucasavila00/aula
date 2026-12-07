@@ -78,8 +78,8 @@ export interface LocalProject {
 
 /** A chapter drawn against its narration. */
 interface DrawnChapter {
-  /** The Lottie JSON. */
-  lottie: string;
+  /** The bytes of the scene. */
+  scene: Uint8Array<ArrayBuffer>;
   /** The waits of the narration, while a move that is longer than its say ends: the audio
    * gets them (`withWaits`). */
   waits: NarrationWait[];
@@ -215,11 +215,11 @@ export function localProject(
     render: (index, narration) => {
       const run = Engine.renderChapter(definition, index, { host, narration });
       if (!run.ok || run.value === undefined) return { _tag: "Left", left: run.diagnostics };
-      const { lottie, waits, embeds, diagnostics } = run.value;
+      const { scene, waits, embeds, diagnostics } = run.value;
       return {
         _tag: "Right",
         right: {
-          lottie,
+          scene: new Uint8Array(scene),
           waits,
           embeds,
           background: (definition.theme ?? Engine.m.theme).background,

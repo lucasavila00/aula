@@ -4,6 +4,7 @@
 import { expect, test } from "vitest";
 
 import { defineProject, m, renderChapter } from "./index.ts";
+import { LAYER, SLOT, sceneInfo, sceneLayers } from "./sampler.ts";
 import { estimateNarration, narrationScript } from "./text.ts";
 
 const theme: m.Theme = {
@@ -17,14 +18,14 @@ const theme: m.Theme = {
   numberSize: 16,
 };
 
-/** Draws a chapter with `move` as its one move, and gives its Lottie document. */
-function runMove(move: (s: m.Scene) => void): string {
+/** Draws a chapter with `move` as its one move, and gives its scene. */
+function runMove(move: (s: m.Scene) => void): Uint8Array {
   // The card is a scene outside a chapter: Manim's run times hold there.
   const project = defineProject({ music: false, title: "Methods", theme, chapters: [], card: move });
   const narration = estimateNarration(narrationScript(project, [])[0] ?? []);
   const render = renderChapter(project, 0, { narration });
   if (!render.ok || render.value === undefined) throw new Error(render.diagnostics.map((d) => d.message).join("\n"));
-  return render.value.lottie;
+  return render.value.scene;
 }
 
 const round = (p: readonly number[]) => p.map((x) => Number(x.toFixed(3)));
@@ -442,34 +443,28 @@ test("become with matchHeight and matchCenter, matchPoints, and set", () => {
   `);
 });
 
-/** The pure red or blue fills of the Lottie layers, top first. */
-function layerFills(lottie: string): string[] {
-  const fills = (v: unknown): number[][] => {
-    if (Array.isArray(v)) return v.flatMap(fills);
-    if (typeof v !== "object" || v === null) return [];
-    const c: unknown = Reflect.get(v, "c");
-    const k: unknown = typeof c === "object" && c !== null ? Reflect.get(c, "k") : undefined;
-    const own = Reflect.get(v, "ty") === "fl" && Array.isArray(k) ? [k.map(Number)] : [];
-    return [...own, ...Object.values(v).flatMap(fills)];
-  };
-  const doc: unknown = JSON.parse(lottie);
-  const layers: unknown = typeof doc === "object" && doc !== null ? Reflect.get(doc, "layers") : undefined;
-  return (Array.isArray(layers) ? layers : []).flatMap((l) =>
-    fills(l)
-      .map((c) => (c.join() === "1,0,0,1" ? "red" : c.join() === "0,0,1,1" ? "blue" : ""))
-      .filter((c) => c !== "")
-      .slice(0, 1),
-  );
+/** The pure red or blue fills of the layers of the scene, top first. */
+function layerFills(scene: Uint8Array): string[] {
+  const { floats } = sceneInfo(scene);
+  return sceneLayers(scene)
+    .filter((l) => (l.flags & LAYER.FILL) !== 0)
+    .map((l) => {
+      const at = l.tracks[SLOT.FILL_COLOR]?.[0]?.value ?? 0;
+      return [floats[at], floats[at + 1], floats[at + 2]].join();
+    })
+    .map((c) => (c === "1,0,0" ? "red" : c === "0,0,1" ? "blue" : ""))
+    .filter((c) => c !== "")
+    .toReversed();
 }
 
 test("setZIndex draws a higher index on top, also when it was added first", () => {
-  const lottie = runMove((s) => {
+  const scene = runMove((s) => {
     const red = m.Square({ fillColor: "#FF0000", fillOpacity: 1, strokeWidth: 0 }).setZIndex(1);
     const blue = m.Circle({ fillColor: "#0000FF", fillOpacity: 1, strokeWidth: 0 });
     s.add(red, blue);
     s.wait(0.2);
   });
-  expect(layerFills(lottie)).toMatchInlineSnapshot(`
+  expect(layerFills(scene)).toMatchInlineSnapshot(`
     [
       "red",
       "blue",

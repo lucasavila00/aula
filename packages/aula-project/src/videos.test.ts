@@ -102,16 +102,17 @@ function setup(
       if (name === "demo") events.push(`render ${String(index)}`);
       if (index === options.fail) return { _tag: "Left", left: [broke(index)] };
       if (name === "demo") rendered.push([index, narration.cues.length]);
-      const lottie = JSON.stringify({ fr: 60, layers: [], nm: pictures[index] ?? "" });
+      // A stand-in for the bytes of a scene: they change when the picture changes.
+      const scene = new TextEncoder().encode(`scene ${pictures[index] ?? ""}`);
       // With `wait`, the narration of the title waits `wait` samples at its start for a move.
       if (options.wait === undefined || index !== 0)
-        return { _tag: "Right", right: { lottie, waits: [], embeds: [], background: "#000000", warnings: [] } };
+        return { _tag: "Right", right: { scene, waits: [], embeds: [], background: "#000000", warnings: [] } };
       const warning: Diagnostic = { ...broke(index), severity: "warning", message: "the narration waits" };
       const embeds: PlayedEmbed[] = [
         { path: "clips/a.mp4", image: "clips/a.png", kind: "sound", start: 0, frames: 120 },
       ];
       const waits = [{ sample: 0, samples: options.wait }];
-      return { _tag: "Right", right: { lottie, waits, embeds, background: "#000000", warnings: [warning] } };
+      return { _tag: "Right", right: { scene, waits, embeds, background: "#000000", warnings: [warning] } };
     },
   });
   const projects = [project("demo", () => script), project("other", () => [[cue("Other.", "title")]], "Extras")];
@@ -256,7 +257,7 @@ describe("the app's build", () => {
     expect(spoken).toEqual([]);
     const title = state("demo").chapters[0];
     expect(title).toMatchObject({ rate: 10, length: 20, cues: [{ at: 0, length: 20, spoken: false }] });
-    expect(title?.animation.fr).toBe(60);
+    expect(new TextDecoder().decode(title?.scene)).toBe("scene ");
   });
 
   test("the sound of a cue comes after its drawing, at its place", async () => {

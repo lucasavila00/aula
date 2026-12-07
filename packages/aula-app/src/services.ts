@@ -1,6 +1,6 @@
 // The app's browser services, made from the globals that the entry file passes in (`window`):
 // time, Web Audio, the build worker (src/build/build-worker.ts: the bundles, the engine, the
-// narration, off the page's thread) and the aula-voice worker, which narrates for the build
+// narration, off the page's thread), the render worker (src/render/: the frames) and the aula-voice worker, which narrates for the build
 // (src/narrator/). `startApp` is the whole app.
 
 import { bundleFrames } from "@beff/aula-project";
@@ -48,10 +48,8 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL): v
     frame: (callback) => platform.requestAnimationFrame(callback),
     audio: webAudio(() => new AudioContext()),
     build: (): BuildWorker => new platform.Worker(worker, { type: "module", name: "build" }),
-    pause: () =>
-      new Promise((resolve) => {
-        platform.setTimeout(resolve, 0);
-      }),
+    renderer: () =>
+      new Worker(new URL("./render/render-worker.ts", import.meta.url), { type: "module", name: "render" }),
     // The weight file (34 MB) downloads from the first byte of the HTML, in parallel with esbuild
     // and the engine: the page reads that request here and gives the bytes to the narrator worker.
     weights: async (progress) => {

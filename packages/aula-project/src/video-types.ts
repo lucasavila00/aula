@@ -11,13 +11,6 @@ import type { Clock } from "./check.ts";
 
 export type { Subtitle };
 
-/** The part of a chapter's Lottie file that the player reads; lottie-web reads the rest. */
-export interface LottieAnimation {
-  /** Frames per second. */
-  fr: number;
-  layers: unknown[];
-}
-
 /** One video the page lists: a project. */
 export interface Video {
   name: string;
@@ -64,11 +57,13 @@ export interface BuiltEmbed {
   seconds: number;
 }
 
-/** One drawn chapter: its Lottie animation, drawn on the narrator's clock, its cues and its
- * audio. The Lottie can be longer than the narration: a move that starts before the narrated end
+/** One drawn chapter: its scene (crates/aula-scene), drawn on the narrator's clock, its cues and
+ * its audio. The scene can be longer than the narration: a move that starts before the narrated end
  * runs to its end. The build replaces these objects and never changes one. */
 export interface BuiltChapter {
-  animation: LottieAnimation;
+  /** The bytes of the scene, which the sampler reads (@beff/aula-core/sampler). 60 frames a
+   * second. */
+  scene: Uint8Array<ArrayBuffer>;
   rate: number;
   /** The samples of the chapter, with its waits. */
   length: number;

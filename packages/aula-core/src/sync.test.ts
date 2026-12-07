@@ -15,6 +15,7 @@ import {
 } from "./index.ts";
 import type { Row } from "./index.ts";
 import { FPS } from "./run.ts";
+import { LAYER, SLOT, sceneLayers } from "./sampler.ts";
 import { chapterNarration, narrationScript, type ScriptCue } from "./text.ts";
 
 const theme: m.Theme = {
@@ -51,24 +52,15 @@ function draw(rows: () => Row[]) {
   return { project, narration, run: renderChapter(project, 1, { narration }) };
 }
 
-interface Key {
-  t: number;
-}
-interface Layer {
-  ip: number;
-  ks: { s: { a: number; k: Key[] } };
-}
-
-/** The ends of the two parts of the move of `twoPlays`, in seconds, from its Lottie: the
- * circle appears when the first part ends, and its growth (scale keyframes) ends with the
- * second part. */
-function partEnds(lottie: string): number[] {
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- aula wrote this Lottie in this run
-  const { layers } = JSON.parse(lottie) as { layers: Layer[] };
-  const circle = layers.find((l) => l.ks.s.a === 1);
+/** The ends of the two parts of the move of `twoPlays`, in seconds, from its scene: the circle
+ * appears when the first part ends, and its growth (keys of its scale) ends with the second
+ * part. */
+function partEnds(scene: Uint8Array): number[] {
+  // The top layer whose scale has keys (the layers are from the bottom).
+  const circle = sceneLayers(scene).findLast((l) => (l.tracks[SLOT.SCALE]?.length ?? 0) > 1);
   if (circle === undefined) throw new Error("no layer grows");
-  const last = circle.ks.s.k.at(-1)?.t ?? 0;
-  return [circle.ip / FPS, (last + 1) / FPS];
+  const last = circle.tracks[SLOT.SCALE]?.at(-1)?.time ?? 0;
+  return [circle.start / FPS, (last + 1) / FPS];
 }
 
 /** The ends of the parts of a move with two plays on its say (20 words, 6 s on the fake
@@ -86,7 +78,7 @@ function twoPlays(row: (move: (s: m.Scene) => void) => Row, runTime?: number) {
     row(move),
     say`They stay.`,
   ]);
-  const ends = partEnds(drawn.run.value?.lottie ?? "{}");
+  const ends = partEnds(drawn.run.value?.scene ?? new Uint8Array());
   return { ...drawn, ends, start, say: 6 };
 }
 
@@ -489,14 +481,8 @@ test("real-clock updater replacing children via become records dynamic layers du
   ]);
 
   expect(run.diagnostics).toEqual([]);
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- aula wrote this Lottie in this run
-  const lottie = JSON.parse(run.value?.lottie ?? "{}") as {
-    layers: { ip: number; op: number; nm: string; shapes?: { it: { ty: string }[] }[] }[];
-  };
-  const dotLayers = lottie.layers.filter(
-    (l) => l.nm !== "background" && l.shapes?.[0]?.it.some((it) => it.ty === "fl") === true,
-  );
+  const dotLayers = sceneLayers(run.value?.scene ?? new Uint8Array()).filter((l) => (l.flags & LAYER.FILL) !== 0);
   // Many single-frame dot spans recorded during both the move and the hold (not frozen for the move).
-  const singleFrameSpans = dotLayers.filter((l) => l.op - l.ip === 1);
+  const singleFrameSpans = dotLayers.filter((l) => l.stop - l.start === 1);
   expect(singleFrameSpans.length).toBeGreaterThan(20);
 });

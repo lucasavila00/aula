@@ -135,15 +135,15 @@ test("a still has the pixels of the Lottie frame of its move", { timeout: 60_000
   const drawn = renderChapter(project, 1, { narration });
   if (drawn.value === undefined) throw new Error("the chapter did not draw");
   const out = await fs.mkdtemp(path.join(os.tmpdir(), "aula-stills-"));
-  const lottie = path.join(out, "chapter.json");
-  await fs.writeFile(lottie, drawn.value.lottie);
+  const scene = path.join(out, "chapter.scene");
+  await fs.writeFile(scene, drawn.value.scene);
   const stills = stillsOf(drawn.value.narration, text, drawn.value.frames, drawn.value.moves);
   await createRender(capabilities, "node").pictures({
-    lottie,
+    scene,
     out,
     groups: pictureGroups([0, drawn.value.frames], stills),
   });
-  const player = render.Player.parse(await fs.readFile(lottie));
+  const player = render.Player.load(await fs.readFile(scene));
   expect(stills.map((s) => s.note)).toEqual(["a square fades in", "a circle fades in"]);
   for (const still of stills) {
     const png = new Uint8Array(await fs.readFile(path.join(out, "stills", `${still.name}.png`)));

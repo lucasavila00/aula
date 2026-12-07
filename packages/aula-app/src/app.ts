@@ -12,7 +12,8 @@
 // a video goes to the player at once. The page lists the projects each time the set of files
 // changes, and the build keeps that load until an edit.
 //
-// The page's thread keeps only the DOM, lottie-web's drawing and the scheduling of the sound: the
+// The page's thread keeps only the DOM, the frame clock and the scheduling of the sound (the render
+// worker, src/render/, samples and paints the frames): the
 // build worker bundles, asks the narrator worker for the clock of each cue, draws the chapters on
 // it with the engine, asks for the speech of each cue, and gives each drawing and each cue sound
 // to the page (src/build/).
@@ -28,7 +29,7 @@ import { MARKUP } from "./markup.ts";
 import type { NarratorProgress } from "./narrator/protocol.ts";
 import { createPlayer } from "./player.ts";
 import { Splash } from "./splash/splash.ts";
-import { Page } from "./view.ts";
+import { Page, type RenderWorker } from "./view.ts";
 import { type List, next, type Source, start, type Chosen, type Workspace, type WorkspaceEvent } from "./workspace.ts";
 import { zipFiles, zipName } from "./zip.ts";
 
@@ -40,8 +41,8 @@ export interface Services {
   audio: Capabilities<AudioCapability>["audio"];
   /** Starts the build worker. */
   build(): BuildWorker;
-  /** Resolves in a later task: the page draws and plays between two parts of a long work. */
-  pause(): Promise<void>;
+  /** Starts the render worker (src/render/render-worker.ts). */
+  renderer(): RenderWorker;
   /** The download of aula-voice's weight file, which the page's HTML started before this script
    * ran. `progress` gets the bytes that arrived and the length (null when unknown). */
   weights(progress: (received: number, total: number | null) => void): Promise<Uint8Array<ArrayBuffer>>;
@@ -88,7 +89,6 @@ export function runApp(services: Services, files: FilesModule): void {
   const built = buildClient(
     services.build(),
     current,
-    () => services.pause(),
     () => {
       if (state.kind === "crashed" || narrated) return;
       narrated = true;
@@ -102,7 +102,7 @@ export function runApp(services: Services, files: FilesModule): void {
       splash.engine(stage === "engine" ? "project" : "done");
     },
   );
-  const page = new Page(document);
+  const page = new Page(document, () => services.renderer());
   // The first video is drawn, or the load failed and the page shows why: the splash ends.
   page.onSettled = () => {
     splash.end();

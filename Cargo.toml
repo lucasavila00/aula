@@ -1,7 +1,7 @@
 # The Rust engine of aula: one workspace, one crate per responsibility.
 # Crates: aula-core (shapes, text, animations), aula-engine (narration clock,
 # audits, house theme), aula-diagnostic (the one error format), aula-scene (a chapter run -> the scene, and frame k ->
-# draw commands; the Lottie writer until #826 ends),
+# draw commands), aula-sampler (the sampler as a small core wasm module for the web app),
 # aula-render (the renderer component: the frames of a scene with vello_cpu, contact sheets).
 # aula-highlight (syntax highlighting of m.Code), aula-kernels (the shared float kernels of the
 # narrator and the tagger), aula-tts (the narrator's inference engine: tokens -> audio),

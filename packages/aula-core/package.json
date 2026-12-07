@@ -13,7 +13,8 @@
     ".": "./src/index.ts",
     "./text": "./src/text.ts",
     "./errors": "./src/errors.ts",
-    "./run": "./src/run.ts"
+    "./run": "./src/run.ts",
+    "./sampler": "./src/sampler.ts"
   },
   "engines": {
     "node": ">=24"

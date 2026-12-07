@@ -48,7 +48,7 @@ export interface Host {
   media?(path: string): MediaSource | undefined;
 }
 
-/** Frames per second of the Lottie files: the engine's rate (`engine.fps()`, which
+/** Frames per second of the scenes: the engine's rate (`engine.fps()`, which
  * `constants.test.ts` checks), as a value here: an import does not load the engine. */
 export const FPS = 60;
 
@@ -405,12 +405,12 @@ export interface RenderOptions extends ReadOptions {
   /** Draw no frames: only the clock (the waits and the narration on the clock of the
    * picture). */
   lint?: boolean | undefined;
-  /** Leave out the linear keyframes of the Lottie that a player interpolates to within a small
+  /** Leave out the linear keys of the scene that the sampler interpolates to within a small
    * error (default `true`). Only the test of that rule turns it off. */
   prune?: boolean | undefined;
 }
 
-/** Draws chapter `index` (0 is the title card) of `project` on its narration: its Lottie, its
+/** Draws chapter `index` (0 is the title card) of `project` on its narration: its scene, its
  * length in frames, the waits of the narration and the warnings at the moves that the
  * narration waits for. */
 export function renderChapter(
@@ -421,7 +421,6 @@ export function renderChapter(
   const host = options.host ?? NODE;
   const drawing = {
     narration: options.narration,
-    name: chapterNames(project)[index] ?? "",
     lint: options.lint ?? false,
     prune: options.prune ?? true,
     count: project.chapters.length + 1,

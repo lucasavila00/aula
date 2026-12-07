@@ -12,7 +12,7 @@
 //
 // 1. The drawing. It gets the clock of each cue of the chapter (`time`), makes the narration of
 //    the chapter from the clocks (`timeChapter`), and draws the chapter on it. The drawing gives
-//    the Lottie, the waits (a move that is longer than its `say`) and the warnings, and the place
+//    the scene, the waits (a move that is longer than its `say`) and the warnings, and the place
 //    of each cue sound in the chapter (`placeCues`). No audio is necessary.
 // 2. The sound of each cue. It speaks one cue (`speak`), compares the speech with the clock of the
 //    cue, and keeps its samples with the waits inside it (`cueSamples`). A speech that is not on
@@ -34,7 +34,7 @@
 //
 // The build keeps only the current chapter and the next chapter drawn (`[c, c + 1]`). When the
 // player moves to another chapter or seeks, drawings outside that window are dropped so the page
-// does not hold every chapter's Lottie in memory; seeking back to a dropped chapter draws it again
+// does not hold every chapter's scene in memory; seeking back to a dropped chapter draws it again
 // on its kept narration clocks and sounds.
 //
 // The state of the loop is one value (`Build.loop`), and `next` of build-loop.ts is the only
@@ -121,14 +121,14 @@ export type BuildCapabilities = Capabilities<MusicCapability | VoiceCapability |
 /** The key of a cue: its words. */
 const keyOf = (cue: ScriptCue): string => JSON.stringify(cue.words);
 
-/** A 64-bit hash over `parts`, mixing each part's length at its boundary so large Lottie JSON
- * strings are fingerprinted without copying or retaining them in `Drawing.made`. */
-function hashParts(parts: readonly string[]): string {
+/** A 64-bit hash over `parts`, mixing each part's length at its boundary so a large scene is
+ * fingerprinted without copying or retaining it in `Drawing.made`. */
+function hashParts(parts: readonly (string | Uint8Array)[]): string {
   let h1 = 0xdeadbeef;
   let h2 = 0x41c6ce57;
   for (const part of parts) {
     for (let i = 0; i < part.length; i++) {
-      const ch = part.charCodeAt(i);
+      const ch = typeof part === "string" ? part.charCodeAt(i) : (part[i] ?? 0);
       h1 = Math.imul(h1 ^ ch, 2654435761);
       h2 = Math.imul(h2 ^ ch, 1597334677);
     }
@@ -152,7 +152,7 @@ interface Kept {
 
 /** One drawing of a chapter. */
 interface Drawing {
-  /** Hash of what it was made from: the keys of its cues, the narration, the Lottie, the waits,
+  /** Hash of what it was made from: the keys of its cues, the narration, the scene, the waits,
    * the embeds, the background and the music. */
   made: string;
   /** What its audio is made from: the keys of its cues, the narration, the waits, the clips, the
@@ -393,7 +393,7 @@ class Build {
     const narration = timeChapter(cues, timings);
     const drawn = project.render(index, narration);
     if (drawn._tag === "Left") return drawn;
-    const { lottie, waits, embeds, background, warnings } = drawn.right;
+    const { scene, waits, embeds, background, warnings } = drawn.right;
     this.drawn[index] = true;
     // Same delay rule as the engine's `Chapter::narration()` / export's `Drawn.narration`.
     const delayed = delayNarration(narration, waits);
@@ -401,12 +401,12 @@ class Build {
     this.knownRate = narration.sampleRate;
     this.lengths[index] = length;
     this.warnings[index] = warnings;
-    const made = hashParts([JSON.stringify([keys, narration, waits, embeds, background, this.music()]), lottie]);
+    const made = hashParts([JSON.stringify([keys, narration, waits, embeds, background, this.music()]), scene]);
     if (this.drawings[index]?.made === made) return { _tag: "Right", right: undefined };
     const places = placeCues(narration, waits);
     const timeline = chapterTimeline(narration, waits, embeds);
     const chapter: BuiltChapter = {
-      animation: JSON.parse(lottie),
+      scene,
       rate: narration.sampleRate,
       length,
       cues: [],

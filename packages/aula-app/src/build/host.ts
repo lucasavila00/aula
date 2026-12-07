@@ -9,8 +9,8 @@
 //
 // The page gets a state after each change of the build, with only what changed: the animation of
 // a chapter goes to the page one time, and each audio of a chapter (the engine's mix) one time.
-// The samples of an audio are copied and transferred, so the page does not copy them on its
-// thread, and a Lottie goes in parts (lottie-parts.ts).
+// The samples of an audio and the bytes of a scene are copied and transferred, so the page does not
+// copy them on its thread.
 
 import { Capabilities } from "@beff/diy";
 import type { Either } from "@beff/aula-core/errors";
@@ -35,7 +35,6 @@ import {
 
 import { portNarrator } from "../narrator/port.ts";
 import { frames } from "./frames.ts";
-import { lottieParts } from "./lottie-parts.ts";
 import {
   type ChapterMessage,
   type FilesAnswer,
@@ -204,17 +203,20 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
         changed.push([index, undefined]);
         return;
       }
-      const { animation, sound, ...rest } = chapter;
-      // The build parses each Lottie that it draws: a chapter with only a new audio has the same
-      // animation.
-      const lottie = old && animation === old.animation ? null : lottieParts(animation);
+      const { scene, sound, ...rest } = chapter;
+      // A chapter with only a new audio has the same scene.
+      let bytes: ChapterMessage["scene"] = null;
+      if (!old || scene !== old.scene) {
+        bytes = scene.slice();
+        transfer.push(bytes.buffer);
+      }
       let samples: ChapterMessage["sound"] = undefined;
       if (sound && old && sound === old.sound) samples = "kept";
       else if (sound) {
         samples = sound.slice();
         transfer.push(samples.buffer);
       }
-      changed.push([index, { ...rest, lottie, sound: samples }]);
+      changed.push([index, { ...rest, scene: bytes, sound: samples }]);
     });
     sent = chapters;
     // `state` is already without `chapters` (destructured above). Omit `warnings` too: the page

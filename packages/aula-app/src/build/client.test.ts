@@ -3,7 +3,6 @@ import { describe, expect, test } from "vitest";
 import type { BuildState } from "@beff/aula-project";
 
 import { type BuildWorker, buildClient } from "./client.ts";
-import { lottieParts } from "./lottie-parts.ts";
 import type { ChapterMessage, FromBuild } from "./protocol.ts";
 
 /** True for the page's listener of the messages: a function that takes a message. */
@@ -24,7 +23,6 @@ function setup() {
   const client = buildClient(
     worker,
     () => null,
-    () => Promise.resolve(),
     () => undefined,
     () => undefined,
   );
@@ -42,8 +40,8 @@ function setup() {
 }
 
 /** A chapter as the worker posts it. */
-const message = (lottie: string[] | null, sound: ChapterMessage["sound"]): ChapterMessage => ({
-  lottie,
+const message = (scene: Uint8Array<ArrayBuffer> | null, sound: ChapterMessage["sound"]): ChapterMessage => ({
+  scene,
   sound,
   rate: 10,
   length: 2,
@@ -53,21 +51,20 @@ const message = (lottie: string[] | null, sound: ChapterMessage["sound"]): Chapt
 });
 
 describe("the page's side of the build", () => {
-  test("a chapter keeps its animation and its audio until the worker sends new ones", async () => {
+  test("a chapter keeps its scene and its audio until the worker sends new ones", async () => {
     const { send } = setup();
-    const parts = lottieParts({ fr: 60, layers: [] });
-    const first = await send([[0, message(parts, undefined)]]);
-    const animation = first?.chapters[0]?.animation;
-    expect(animation).toMatchObject({ fr: 60 });
+    const first = await send([[0, message(new Uint8Array([1]), undefined)]]);
+    const scene = first?.chapters[0]?.scene;
+    expect(scene).toEqual(new Uint8Array([1]));
     expect(first?.chapters[0]?.sound).toBeUndefined();
-    // The audio of the chapter comes: the same animation.
+    // The audio of the chapter comes: the same scene.
     const audio = new Float32Array([0.5, 0.5]);
     const second = await send([[0, message(null, audio)]]);
-    expect(second?.chapters[0]?.animation).toBe(animation);
+    expect(second?.chapters[0]?.scene).toBe(scene);
     expect(second?.chapters[0]?.sound).toBe(audio);
     // A new picture with the same audio: the page keeps the samples that it has.
-    const third = await send([[0, message(lottieParts({ fr: 30, layers: [] }), "kept")]]);
-    expect(third?.chapters[0]?.animation).toMatchObject({ fr: 30 });
+    const third = await send([[0, message(new Uint8Array([2]), "kept")]]);
+    expect(third?.chapters[0]?.scene).toEqual(new Uint8Array([2]));
     expect(third?.chapters[0]?.sound).toBe(audio);
   });
 });

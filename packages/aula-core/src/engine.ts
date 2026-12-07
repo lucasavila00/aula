@@ -4396,8 +4396,6 @@ export function checkTitleCard(title: string, theme: Theme, card: Card, count: n
 export interface Drawing {
   /** The narration. */
   narration: Narration;
-  /** The name of the Lottie animation. */
-  name: string;
   /** Draw no frames: only the clock, the waits and the narration on the clock of the picture. */
   lint: boolean;
   /** The number of chapters with the title card. */
@@ -4406,12 +4404,13 @@ export interface Drawing {
   prune: boolean;
 }
 
-/** A drawn chapter: its problems and its Lottie, on the narration clock. */
+/** A drawn chapter: its problems and its scene, on the narration clock. */
 export interface ChapterRun {
   /** Text problems that did not stop the chapter, and a warning at each move that the
    * narration waits for 1 second or more. The checks of the picture are `checkChapter`'s. */
   diagnostics: Diagnostic[];
-  lottie: string;
+  /** The scene (crates/aula-scene): the bytes that the sampler reads. */
+  scene: Uint8Array;
   frames: number;
   chapterSeconds: number;
   /** Each wait of the narration: `samples` of silence before audio sample `sample`, while a
@@ -4437,7 +4436,7 @@ function finished(handle: RawChapter): ChapterRun {
   handle.finish();
   return {
     diagnostics: [...handle.problems(), ...handle.report()],
-    lottie: handle.lottie(),
+    scene: handle.sceneBytes(),
     frames: handle.frames(),
     chapterSeconds: handle.chapterSeconds(),
     waits: handle.waits(),
@@ -4466,7 +4465,6 @@ export function drawRows(
     theme.background,
     slot.number,
     drawing.count,
-    drawing.name,
     drawing.lint,
     drawing.prune,
   );
@@ -4486,7 +4484,6 @@ export function drawTitle(title: string, theme: Theme, card: Card, drawing: Draw
     theme.background,
     0,
     drawing.count,
-    drawing.name,
     drawing.lint,
     drawing.prune,
   );
@@ -4523,9 +4520,9 @@ export interface Leaf {
   closed: boolean;
 }
 
-/** A drawn scene: its Lottie, its frame count and the leaves of each frame. */
+/** A drawn scene: its bytes, its frame count and the leaves of each frame. */
 export interface SceneRun {
-  lottie: string;
+  scene: Uint8Array;
   frames: number;
   trace: Leaf[][];
 }
@@ -4550,5 +4547,5 @@ export function renderScene(draw: (s: Scene) => void): SceneRun {
   if (!Array.isArray(trace)) fault("renderScene: the trace is not a list of frames");
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- aula wrote this trace in this run
   const leaves = trace as Leaf[][];
-  return { lottie: handle.lottie(), frames: handle.frames(), trace: leaves };
+  return { scene: handle.sceneBytes(), frames: handle.frames(), trace: leaves };
 }

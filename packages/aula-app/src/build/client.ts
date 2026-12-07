@@ -3,19 +3,18 @@
 // questions about the workspace's files.
 //
 // The worker posts the state of the build after each change, with only the chapters that changed,
-// and in them only a new animation and a new audio: the page keeps the rest, so a chapter that did
+// and in them only a new scene and a new audio: the page keeps the rest, so a chapter that did
 // not change is the same object, and an audio that did not change is the same samples (the player
 // loads only what changed). An error in the worker stops the app: the listener throws it to the
 // page's error handler (crash.ts), with its stack.
 
-import type { BuildLike, BuildWatcher, BuiltChapter, LottieAnimation, Place, Video } from "@beff/aula-project";
+import type { BuildLike, BuildWatcher, BuiltChapter, Place, Video } from "@beff/aula-project";
 import type { Either } from "@beff/aula-core/errors";
 import type { Diagnostic } from "@beff/aula-core/text";
 
 import type { FilesLike } from "../capabilities.ts";
 import { ForeignError, placeStack } from "../crash.ts";
-import { lottieOf } from "./lottie-parts.ts";
-import type { ChapterMessage, FilesAnswer, FilesQuestion, FromBuild, LoadStage, ToBuild } from "./protocol.ts";
+import type { FilesAnswer, FilesQuestion, FromBuild, LoadStage, ToBuild } from "./protocol.ts";
 
 /** The part of the build worker that the page uses. */
 export interface BuildWorker {
@@ -41,13 +40,11 @@ export interface BuildClient {
 }
 
 /** The build in `worker`, over the workspace's files that `files` gives now (null: none).
- * `pause` resolves in a later task of the page: the page can draw and play between two parts of
- * work. `onNarrator` runs once the worker finishes its first project load and is ready for the
+ * `onNarrator` runs once the worker finishes its first project load and is ready for the
  * narrator port. `onStage` gets each step of a project load (esbuild, the engine, the project). */
 export function buildClient(
   worker: BuildWorker,
   files: () => FilesLike | null,
-  pause: () => Promise<void>,
   onNarrator: () => void,
   onStage: (stage: LoadStage) => void,
 ): BuildClient {
@@ -82,44 +79,29 @@ export function buildClient(
     return { kind: "list", names: source ? await source.list(question.folder) : [] };
   };
 
-  /** Takes a state of the build: it parses the Lottie of each new animation, a part in each task
-   * (lottie-parts.ts), then gives the state to the watcher. */
-  const take = async (message: Extract<FromBuild, { kind: "state" }>): Promise<void> => {
-    const parsed: [number, ChapterMessage | undefined, LottieAnimation | null][] = [];
-    for (const [index, chapter] of message.chapters) {
-      // A state of a watch before the current one: the page does not parse it. So a click on
-      // another video does not wait for the drawings of the video before it.
-      if (message.watch !== watch) return;
-      if (!chapter?.lottie) {
-        parsed.push([index, chapter, null]);
-        continue;
-      }
-      parsed.push([index, chapter, await lottieOf(chapter.lottie, pause)]);
-      // The player loads the chapter in a task of its own.
-      await pause();
-    }
+  /** Takes a state of the build, then gives it to the watcher. A state of a watch before the
+   * current one is dropped: a click on another video does not wait for the video before it. */
+  const take = (message: Extract<FromBuild, { kind: "state" }>): void => {
     if (message.watch !== watch || !watcher) return;
     chapters.length = message.count;
-    for (const [index, chapter, animation] of parsed) {
+    for (const [index, chapter] of message.chapters) {
       if (!chapter) {
         chapters[index] = undefined;
         continue;
       }
       const old = chapters[index];
-      const { lottie: _, sound, ...rest } = chapter;
-      const shown = animation ?? old?.animation;
-      if (!shown) throw new Error(`the build kept the animation of chapter ${String(index)}, and the page has none`);
+      const { scene, sound, ...rest } = chapter;
+      const shown = scene ?? old?.scene;
+      if (!shown) throw new Error(`the build kept the scene of chapter ${String(index)}, and the page has none`);
       chapters[index] = {
         ...rest,
-        animation: shown,
+        scene: shown,
         sound: sound === "kept" ? old?.sound : sound,
       };
     }
     // Timing warnings are not on the page: `aula check` and `aula preview` print them.
     watcher.changed({ ...message.state, warnings: [], chapters: [...chapters] });
   };
-  /** The states that the page took, in order. */
-  let taken = Promise.resolve();
 
   worker.addEventListener("message", (event) => {
     const message = event.data;
@@ -131,9 +113,7 @@ export function buildClient(
         return;
       }
       case "state":
-        // In the order of the states: a state waits until the Lottie of the states before it is
-        // parsed.
-        taken = taken.then(() => take(message));
+        take(message);
         return;
       case "files":
         void answer(message.tree, message.question).then((reply) => {

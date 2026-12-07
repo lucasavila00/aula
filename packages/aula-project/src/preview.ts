@@ -53,7 +53,7 @@ export function previewJobs(targets: readonly Target[], chapters: readonly Chapt
   });
 }
 
-/** The pictures of a drawn job with `frames` Lottie frames: the frames `[from, to)` of its motion
+/** The pictures of a drawn job with `frames` frames of its scene: the frames `[from, to)` of its motion
  * stills, and its move stills (`starts`: the frame where each move started, `ChapterRun.moves`)
  * and the stills of its `embed` rows (`embeds`: the clips that play, `ChapterRun.embeds`). */
 export function pictureStills(
