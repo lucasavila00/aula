@@ -47,6 +47,11 @@ const release = (): void => {
   gate?.release();
   gate = null;
 };
+/** Answers the speeches that the narrator holds now, and holds the next ones. */
+const answerHeld = (): void => {
+  gate?.release();
+  hold();
+};
 
 /** While set, the narrator fails each speech with this error. */
 let failure: string | null = null;
@@ -79,13 +84,16 @@ test.afterAll(async () => {
 });
 
 test.afterEach(() => {
-  // A failed step must not leave the narrator held for the next one.
+  const info = test.info();
+  // A failed step must not leave the narrator held for the next one. (The click on a new chapter
+  // leaves it busy for the next step on purpose.)
+  if (info.status === info.expectedStatus) return;
   release();
   failure = null;
 });
 
 const main = () => page.locator("main");
-const indicator = () => page.locator("main .stage").getByRole("status");
+const indicator = () => page.locator("main .player .busy");
 const rings = () => page.locator('main .chapters button[aria-busy="true"]');
 const chapters = () => page.getByRole("list", { name: "Chapters" }).getByRole("button");
 /** The icon that the play button shows: "pause" while the viewer wants playback. */
@@ -161,8 +169,9 @@ const noLoading = async (): Promise<void> => {
 
 /** Does `act` with the narrator held: the indicator and the ring on chapter `chapter` show, and the
  * play button shows "pause". Then the narrator answers: when the sound starts, the indicator and
- * the ring are gone. */
-const waitsThenPlays = async (chapter: number, act: () => Promise<void>): Promise<void> => {
+ * the ring are gone. With `busy`, the narrator answers only the speeches that the chapter waits
+ * for, and holds the next ones: it stays busy. */
+const waitsThenPlays = async (chapter: number, act: () => Promise<void>, busy = false): Promise<void> => {
   if (!gate) hold();
   const before = await sounds();
   await act();
@@ -170,7 +179,17 @@ const waitsThenPlays = async (chapter: number, act: () => Promise<void>): Promis
   await expect(rings()).toHaveCount(1);
   await expect(chapters().nth(chapter)).toHaveAttribute("aria-busy", "true");
   await expect(pauseIcon()).toBeVisible();
-  release();
+  if (busy) {
+    await expect
+      .poll(
+        async () => {
+          answerHeld();
+          return (await sounds()) > before;
+        },
+        { timeout: 30_000 },
+      )
+      .toBe(true);
+  } else release();
   await soundPlays(before);
   await noLoading();
   await expect(main()).toHaveAttribute("data-playback", "playing");
@@ -188,7 +207,7 @@ const playsAtOnce = async (act: () => Promise<void>): Promise<void> => {
   expect(await sawLoading(), "the indicator showed with no wait").toBe(false);
 };
 
-test("1. the first play from the start: no indicator while paused; it shows while the build waits, and goes when the sound starts", async () => {
+test("the first play from the start: no indicator while paused; it shows while the build waits, and goes when the sound starts", async () => {
   // The narrator holds every speech from the start: the first cue has no sound.
   hold();
   await expect(page.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO })).toBeVisible({
@@ -203,7 +222,7 @@ test("1. the first play from the start: no indicator while paused; it shows whil
   await expect(page.getByRole("alert")).toBeHidden();
 });
 
-test("2. a click on a ready chapter (the next one) plays at once, with no indicator", async () => {
+test("a click on a ready chapter (the next one) plays at once, with no indicator", async () => {
   await built();
   await playsAtOnce(async () => {
     await chapters().nth(1).click();
@@ -211,67 +230,64 @@ test("2. a click on a ready chapter (the next one) plays at once, with no indica
   expect(await position()).toBeGreaterThanOrEqual(await start(1));
 });
 
-test("7, 8. a seek inside a chapter plays at once; at the end of the chapter the next one starts, with no indicator", async () => {
+test("a click on a new chapter: the indicator shows while it is made, a pause hides it, and it goes when the sound starts", async () => {
   await built();
-  const next = await start(2);
-  // 1 s before the end of chapter 1: its last cue is ready, and so is chapter 2.
-  await playsAtOnce(async () => {
-    await seek(next - 1);
-  });
-  const before = await sounds();
-  await expect.poll(position, { timeout: 10_000 }).toBeGreaterThan(next + 0.3);
-  // The sound of chapter 2 started, and the indicator never showed.
-  expect(await sounds()).toBeGreaterThan(before);
-  expect(await sawLoading(), "the indicator showed at the end of a chapter").toBe(false);
-  await expect(main()).toHaveAttribute("data-playback", "playing");
-});
-
-test("3. a click on a chapter seen before draws it again, speaks nothing, and the indicator goes when the sound starts", async () => {
-  await built();
-  const before = spoken.length;
-  const count = await sounds();
-  // Chapter 0 is outside the chapters that the build keeps: its drawing is made again. The wait
-  // can be short or not: the indicator may show, but it must go when the sound starts.
-  await chapters().nth(0).click();
-  await soundPlays(count);
-  await noLoading();
-  await expect(main()).toHaveAttribute("data-playback", "playing");
-  expect(spoken.length, "a chapter seen before is not spoken again").toBe(before);
-});
-
-test("4. a click on a new chapter: the indicator shows while it is made, and goes when the sound starts", async () => {
-  await built();
-  await waitsThenPlays(2, async () => {
-    await chapters().nth(2).click();
-  });
-});
-
-test("5. a click while the narrator is busy with another chapter: the indicator shows, a pause hides it, and it goes when the sound starts", async () => {
-  // The narrator holds the next speech of the build: a cue of chapter 2 or 3.
+  // Chapter 3 is outside the chapters that the build made: its clocks, its drawing and its sound
+  // must be made. The narrator holds its speech.
   hold();
-  await expect.poll(() => gate?.waiting, { timeout: 30_000 }).toBeGreaterThan(0);
-  const last = (await chapters().count()) - 1;
-  const before = await sounds();
-  await chapters().nth(last).click();
+  await chapters().nth(3).click();
   await expect(indicator()).toHaveText("Loading…");
-  await expect(chapters().nth(last)).toHaveAttribute("aria-busy", "true");
-  // 6. A pause during the wait: the indicator and the ring go at once.
+  await expect(chapters().nth(3)).toHaveAttribute("aria-busy", "true");
+  // A pause during the wait: the indicator and the ring go at once, and the button shows "play".
   await page.locator("main .play").click();
   await expect(main()).toHaveAttribute("data-playback", "paused");
   await noLoading();
   await expect(playIcon()).toBeVisible();
-  release();
-  await built();
-  await expect(indicator()).toBeEmpty();
-  // A play after the wait: the chapter is ready, so it plays at once.
-  await playsAtOnce(async () => {
-    await page.locator("main .play").click();
-  });
-  expect(await sounds()).toBeGreaterThan(before);
-  expect(await position()).toBeGreaterThanOrEqual(await start(last));
+  // A play: the wait goes on, and the indicator shows again. Then the narrator answers, and stays
+  // busy after the sound starts: it holds the next speech of the build.
+  await waitsThenPlays(
+    3,
+    async () => {
+      await page.locator("main .play").click();
+    },
+    true,
+  );
 });
 
-test("6. pause and resume: no indicator while paused, and none when the sound starts again", async () => {
+test("a click on a chapter seen before while the narrator is busy: it plays without the narrator, speaks nothing again, and the indicator goes when the sound starts", async () => {
+  // The narrator holds a speech of chapter 3 or 4.
+  await expect.poll(() => gate?.waiting, { timeout: 30_000 }).toBeGreaterThan(0);
+  const before = spoken.length;
+  const count = await sounds();
+  // Chapter 0 is outside the chapters that the build keeps: its drawing is made again, on its
+  // kept clocks and sounds. The wait can be short or not: the indicator may show, but it must go
+  // when the sound starts. The narrator still holds its speech.
+  await chapters().nth(0).click();
+  await soundPlays(count);
+  await noLoading();
+  await expect(main()).toHaveAttribute("data-playback", "playing");
+  release();
+  // The build may speak the cues of other chapters, but no cue a second time.
+  await built();
+  const again = spoken.slice(before).filter((text) => spoken.slice(0, before).includes(text));
+  expect(again, "a chapter seen before is not spoken again").toEqual([]);
+});
+
+test("a seek inside a chapter plays at once; at the end of the chapter the next one starts, with no indicator", async () => {
+  await built();
+  const next = await start(1);
+  // 1 s before the end of chapter 0: its last cue is ready, and so is chapter 1.
+  await playsAtOnce(async () => {
+    await seek(next - 1);
+  });
+  await expect.poll(position, { timeout: 10_000 }).toBeGreaterThan(next + 0.3);
+  // Chapter 1 shows and plays, and the indicator never showed.
+  await expect(page.locator(".stage > div[data-index]:not([hidden])")).toHaveAttribute("data-index", "1");
+  expect(await sawLoading(), "the indicator showed at the end of a chapter").toBe(false);
+  await expect(main()).toHaveAttribute("data-playback", "playing");
+});
+
+test("pause and resume: no indicator while paused, and none when the sound starts again", async () => {
   await built();
   await watch();
   await page.locator("main .play").click();
@@ -292,7 +308,13 @@ test("6. pause and resume: no indicator while paused, and none when the sound st
   });
 });
 
-test("8. the end of the video: playback ends, and no indicator shows", async () => {
+test("the end of the video: playback ends, and no indicator shows", async () => {
+  // The last chapter plays and is ready (the click may wait: its sound can be missing).
+  const last = (await chapters().count()) - 1;
+  const count = await sounds();
+  await chapters().nth(last).click();
+  await soundPlays(count);
+  await noLoading();
   await built();
   const end = Number(await page.getByRole("slider", { name: "Seek" }).getAttribute("max"));
   await watch();
@@ -304,13 +326,14 @@ test("8. the end of the video: playback ends, and no indicator shows", async () 
 });
 
 test("a reload: the page opens paused with no indicator, and plays again", async () => {
+  // The narrator holds each speech of the new page.
+  hold();
   await page.reload();
   await expect(page.locator("#splash")).toBeHidden({ timeout: 60_000 });
-  await expect(main()).toHaveAttribute("data-playback", /paused|idle/);
+  await expect(main()).not.toHaveAttribute("data-playback", /playing|starting/);
   await expect(indicator()).toBeEmpty();
   await expect(rings()).toHaveCount(0);
   await waitsThenPlays(0, async () => {
-    hold();
     await page.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO }).click();
   });
 });
@@ -356,7 +379,7 @@ test("a slow network: every file comes 300 ms late; the video plays, and the ind
     },
   );
   await expect(slow.locator("main")).toHaveAttribute("data-playback", "playing");
-  await expect(slow.locator("main .stage").getByRole("status")).toBeEmpty({ timeout: 2_000 });
+  await expect(slow.locator("main .player .busy")).toBeEmpty({ timeout: 2_000 });
   await expect(slow.locator('main .chapters button[aria-busy="true"]')).toHaveCount(0);
   await slow.unrouteAll({ behavior: "ignoreErrors" });
   await slow.close();

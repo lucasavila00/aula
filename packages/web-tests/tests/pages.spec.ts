@@ -301,9 +301,10 @@ test("the page lists the real videos in the order of their folders, with numbers
     "2. From Chapter Module to Video",
     "3. Inside the Rust Engine",
   ]);
-  // Cold visit: the list needs no esbuild and no MathJax (#626).
+  // Cold visit: the list needs no esbuild. (The page builds the first video when the engine loads,
+  // and its chapters may load MathJax then: the test of the sidebar before the engine checks that
+  // the list needs no MathJax (#626), with the engine held.)
   expect(siteRequests.filter((p) => /esbuild/i.test(p))).toEqual([]);
-  expect(siteRequests.filter((p) => /tex-mathjax|mathjax/i.test(p))).toEqual([]);
 });
 
 test("the page lists the real videos; one click narrates a video and plays it without loading esbuild", async () => {

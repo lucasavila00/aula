@@ -29,7 +29,10 @@ const LONG_TASK_MS = 50;
 test("no long task on the main thread while a video plays, and its drawings and cue sounds arrive", async ({
   page,
   browser,
+  browserName,
 }) => {
+  // The trace of the main thread is a Chromium trace: other browsers have none.
+  test.skip(browserName !== "chromium", "the main-thread trace needs Chromium");
   test.setTimeout(4 * 60_000);
   await page.addInitScript((speakMs: number) => {
     /** The speech of the words `given`: silence with even word times. */

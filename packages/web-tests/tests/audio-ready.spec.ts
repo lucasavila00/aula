@@ -50,10 +50,10 @@ test("a video does not play before the stems of its music are loaded; the indica
   );
   expect(await page.evaluate(() => window.sounds.length), "a sound started before the stems loaded").toBe(0);
   await expect(page.locator("main")).not.toHaveAttribute("data-playback", "playing");
-  await expect(page.locator("main .stage").getByRole("status")).toHaveText("Loading…");
+  await expect(page.locator("main .player .busy")).toHaveText("Loading…");
   stems.resolve();
   await page.waitForFunction(() => window.sounds.length > 0, null, { timeout: 60_000, polling: 50 });
   await expect(page.locator("main")).toHaveAttribute("data-playback", "playing");
-  await expect(page.locator("main .stage").getByRole("status")).toBeEmpty({ timeout: 2_000 });
+  await expect(page.locator("main .player .busy")).toBeEmpty({ timeout: 2_000 });
   await page.unrouteAll({ behavior: "ignoreErrors" });
 });
