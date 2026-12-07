@@ -452,4 +452,30 @@ mod tests {
             .count();
         assert_eq!(lines, 16);
     }
+
+    /// A review still (#775) is the frame with the edge of the safe area drawn on it: the pixels
+    /// on its edge change, and the pixels away from it do not.
+    #[test]
+    fn a_review_still_draws_the_edge_of_the_safe_area() {
+        let file = camera_file(&[]);
+        let mut player = super::Player::parse(&file).unwrap();
+        let png =
+            |bytes: Vec<u8>| vello_cpu::Pixmap::from_png(std::io::Cursor::new(bytes)).unwrap();
+        let frame = png(player.png(10.0));
+        let still = png(player.still(10.0));
+        let (w, h) = (frame.width() as usize, frame.height() as usize);
+        let at = |p: &vello_cpu::Pixmap, x: usize, y: usize| {
+            p.data_as_u8_slice()[(y * w + x) * 4..(y * w + x) * 4 + 3].to_vec()
+        };
+        // The left edge of the safe area, in pixels, at the first dash of the top edge.
+        let [hx, hy] = aula_engine::camera::safe_area().half();
+        let per_unit = w as f64 / aula_core::FRAME_WIDTH;
+        let left = (w as f64 / 2.0 - hx * per_unit).floor() as usize;
+        let top = (h as f64 / 2.0 - hy * per_unit).floor() as usize;
+        assert_ne!(at(&still, left + 2, top), at(&frame, left + 2, top));
+        assert_ne!(at(&still, left, top + 2), at(&frame, left, top + 2));
+        // Away from the edge: the same pixels (the centre, and a corner of the frame).
+        assert_eq!(at(&still, w / 2, h / 2), at(&frame, w / 2, h / 2));
+        assert_eq!(at(&still, 1, 1), at(&frame, 1, 1));
+    }
 }
