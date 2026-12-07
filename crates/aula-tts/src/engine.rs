@@ -100,9 +100,10 @@ struct Call<'a> {
 }
 
 impl Engine {
-    /// An engine from the bytes of a weight file ("AVW1", written by aula_voice.engine_weights). The
-    /// file is checked: its
-    /// header, the names and shapes of its tensors, its size and its values.
+    /// An engine from the bytes of a weight file ("AVW1", written by aula-narration's avw.ts). The
+    /// file is checked: its header, the model's settings against the engine's constants (each key
+    /// that the engine relies on must be in the header's `student_config` with the engine's value),
+    /// the names and shapes of its tensors, its size and its values.
     pub fn new(weight_file: &[u8]) -> Result<Engine, Error> {
         let weights = Weights::read(weight_file)?;
         let mut scratch = Scratch::default();

@@ -202,3 +202,17 @@ fn bad_weight_files_give_errors() {
     nan[at..at + 4].copy_from_slice(&f32::NAN.to_le_bytes());
     assert!(Engine::new(&nan).is_err(), "a NaN weight");
 }
+
+#[test]
+fn a_model_with_other_settings_does_not_load() {
+    use crate::weights::{STUDENT_CONFIG, synthetic_weight_file_with};
+    let other = STUDENT_CONFIG.replace("\"harmonic_limit\": 0.1042", "\"harmonic_limit\": 0.2083");
+    let error = Engine::new(&synthetic_weight_file_with(&other, |_, _| {})).err().unwrap();
+    assert_eq!(
+        error.message(),
+        "the model's config.json has harmonic_limit 0.2083; the engine has 0.1042"
+    );
+    let missing = STUDENT_CONFIG.replace(", \"source_fade\": 0", "");
+    let error = Engine::new(&synthetic_weight_file_with(&missing, |_, _| {})).err().unwrap();
+    assert_eq!(error.message(), "the model's config.json has no source_fade; the engine has 0");
+}

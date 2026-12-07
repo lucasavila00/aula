@@ -5,9 +5,9 @@
 // the student's settings, `student_config`, and the token table's facts, `tokens`, with the vowel
 // ids). The engine (aula-tts) reads its own format, the weight file "AVW1"
 // (crates/aula-tts/src/weights.rs). This module makes that file. It is a port of aula-voice's
-// `aula_voice/engine_weights.py` for the student, but it reads the raw tensors, not the ONNX
-// export: it gives the same bytes as that script on the ONNX export of the same model when every
-// tensor is F32.
+// `aula_voice/engine_weights.py` for the student (no longer in aula-voice), but it reads the raw
+// tensors, not the ONNX export. The header also keeps config.json's `student_config`: the engine
+// checks it against its constants when it loads the file (aula issue #792).
 //
 // The file: "AVW1", a u32 header length, a JSON header, zeros to a multiple of 16 bytes, then the
 // tensors in the engine's order, each padded with zeros to 16 bytes. Each tensor keeps its own
@@ -17,39 +17,6 @@
 // The callers check the SHA-256 of the raw files before, and of the result after (`AULA_VOICE_*`),
 // so the input is the pinned release and the output is the pinned weight file. This module is
 // pure.
-
-/** The settings of config.json's `student_config` that the engine has as constants. */
-const FIXED: Readonly<Record<string, number>> = {
-  sample_rate: 24_000,
-  hop: 300,
-  // The labels and the mel features: not the head's window.
-  n_fft: 1200,
-  // The window of the head's STFT and inverse STFT: `FFT` of crates/aula-tts/src/model.rs (#746).
-  head_fft: 600,
-  channels: 192,
-  heads: 4,
-  feedforward: 640,
-  kernel: 7,
-  encoder_layers: 4,
-  prosody_layers: 2,
-  acoustic_layers: 5,
-  predictor_channels: 128,
-  head_channels: 256,
-  head_inner: 768,
-  head_kernel: 7,
-  f0_min: 50,
-  f0_max: 600,
-  pitch_reference_hz: 200,
-  // The band limit of the harmonic source: `HARMONIC_LIMIT` of crates/aula-tts/src/model.rs.
-  harmonic_limit: 0.1042,
-};
-
-/** The head of the v0.2.0 student: seeded source, aperiodic part, ConvNeXt trunk. */
-const HEAD = {
-  head: "convnext-src",
-  source_phase: "seeded",
-  source_aperiodic: true,
-} as const;
 
 /** The names of a transformer stack's tensors. */
 function stack(prefix: string, layers: number): string[] {
@@ -220,20 +187,11 @@ export function studentWeightFile(model: Uint8Array, config: Uint8Array): Uint8A
   if (field(json, "format") !== "aula-voice-raw" || field(json, "format_version") !== 1) {
     throw new Error('config.json is not of the format "aula-voice-raw", version 1');
   }
+  // The engine checks these settings against its constants when it loads the file
+  // (crates/aula-tts/src/config.rs), so the file keeps them in its header.
   const settings = field(json, "student_config");
-  for (const [key, value] of Object.entries(FIXED)) {
-    if (field(settings, key) !== value) {
-      throw new Error(
-        `config.json has ${key} ${JSON.stringify(field(settings, key))}; the engine needs ${String(value)}`,
-      );
-    }
-  }
-  for (const [key, value] of Object.entries(HEAD)) {
-    if (field(settings, key) !== value) {
-      throw new Error(
-        `config.json has ${key} ${JSON.stringify(field(settings, key))}; the engine needs ${JSON.stringify(value)}`,
-      );
-    }
+  if (typeof settings !== "object" || settings === null || Array.isArray(settings)) {
+    throw new Error("config.json has no student_config object");
   }
   const tensors = readSafetensors(model);
   const tokens = tensors.get("tokens.weight");
@@ -265,12 +223,14 @@ export function studentWeightFile(model: Uint8Array, config: Uint8Array): Uint8A
     if (!raw) throw new Error(`model.safetensors has no tensor "${name}"`);
     return [`model.${name}`, engineLayout(name, raw)];
   });
-  // The header as Python's json.dumps writes it (", " and ": "), so the bytes are the script's.
+  // The header as Python's json.dumps writes it (", " and ": "); `student_config` as JSON.stringify
+  // writes it. The bytes are the same on every machine.
   // Each tensor entry is [name, shape, dtype]: the file can mix f16 and f32 (issue #433).
   const list = laid.map(([name, raw]) => `["${name}", [${raw.shape.join(", ")}], "${raw.dtype}"]`).join(", ");
   const header = new TextEncoder().encode(
     `{"kind": "student", "config": {"vocab": ${String(vocab)}, "voices": ${String(voices.shape[0] ?? 0)}, ` +
-      `"channels": ${String(channels)}, "head_blocks": ${String(headBlocks)}}, "tensors": [${list}]}`,
+      `"channels": ${String(channels)}, "head_blocks": ${String(headBlocks)}}, ` +
+      `"student_config": ${JSON.stringify(settings)}, "tensors": [${list}]}`,
   );
   const size = laid.reduce((total, [, raw]) => total + pad(raw.bytes.length), pad(8 + header.length));
   const file = new Uint8Array(size);

@@ -60,6 +60,8 @@ export interface WeightOptions {
   voices?: number;
   /** The `config` of the header, if it must differ from the tensors (a header that lies). */
   config?: Record<string, unknown>;
+  /** The `student_config` of the header (config.json's), if it must differ from `STUDENT_CONFIG`. */
+  studentConfig?: Record<string, unknown>;
   /** Changes the shapes of the header (not the data). */
   shapes?: (name: string, shape: number[]) => number[];
   /** Sets one value of a named tensor (for example NaN). */
@@ -68,7 +70,48 @@ export interface WeightOptions {
   durationBias?: number;
 }
 
-/** A weight file with random weights (fp32), in the format of aula_voice.engine_weights. */
+/** The `student_config` of a model that fits the engine: that of aula-voice v0.2.8's config.json,
+ * with the keys that it lacks (`src_features`, `source_fade`) at the engine's values
+ * (`STUDENT_CONFIG` of crates/aula-tts/src/weights.rs). */
+export const STUDENT_CONFIG: Readonly<Record<string, unknown>> = {
+  acoustic_layers: 5,
+  channels: 192,
+  dropout: 0.1,
+  duration_labels: "own-sound",
+  encoder_layers: 4,
+  energy_mean: -4.0,
+  energy_scale: 2.0,
+  f0_max: 600.0,
+  f0_min: 50.0,
+  feedforward: 640,
+  harmonic_limit: 0.1042,
+  head: "convnext-src",
+  head_blocks: 8,
+  head_channels: 256,
+  head_fft: 600,
+  head_inner: 768,
+  head_kernel: 7,
+  heads: 4,
+  hop: 300,
+  kernel: 7,
+  max_frames: 6000,
+  max_tokens: 512,
+  n_fft: 1200,
+  n_mels: 80,
+  pitch_reference_hz: 200.0,
+  predictor_channels: 128,
+  prosody_layers: 2,
+  sample_rate: 24000,
+  source_aperiodic: true,
+  source_phase: "seeded",
+  speakers: ["bf_emma"],
+  vocab_size: 178,
+  voiced_vowels: false,
+  src_features: "phase",
+  source_fade: 0,
+};
+
+/** A weight file with random weights (fp32), in the format of avw.ts. */
 export function randomWeights(options: WeightOptions = {}): ArrayBuffer {
   const vocab = options.vocab ?? 178;
   const voices = options.voices ?? 2;
@@ -80,7 +123,8 @@ export function randomWeights(options: WeightOptions = {}): ArrayBuffer {
     options.shapes ? options.shapes(name, shape) : shape,
     "f32",
   ]);
-  const header = new TextEncoder().encode(JSON.stringify({ kind: "student", config, tensors: declared }));
+  const student_config = options.studentConfig ?? STUDENT_CONFIG;
+  const header = new TextEncoder().encode(JSON.stringify({ kind: "student", config, student_config, tensors: declared }));
   const start = Math.ceil((8 + header.length) / 16) * 16;
   const sizes = declared.map(([, s]) => s.reduce((a, b) => a * b, 1));
   const total = start + sizes.reduce((a, n) => a + Math.ceil(n / 4) * 16, 0);

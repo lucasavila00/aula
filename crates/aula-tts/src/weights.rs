@@ -1,4 +1,4 @@
-//! The weight file (format "AVW1", written by aula_voice.engine_weights / aula-narration's avw.ts):
+//! The weight file (format "AVW1", written by aula-narration's avw.ts):
 //!
 //! ```text
 //! "AVW1"  u32 header length (little endian)  JSON header  zero bytes to a multiple of 16
@@ -7,12 +7,14 @@
 //! ```
 //!
 //! The header is `{"kind": "student", "config": {"vocab", "voices", "channels", "head_blocks"},
-//! "tensors": [[name, shape, dtype], ...]}` with `dtype` `"f32"` or `"f16"` on each tensor (a file
-//! may mix both). The tensors must be those of the model, in order, with the shapes that the config
+//! "student_config": {...}, "tensors": [[name, shape, dtype], ...]}`. `student_config` is that of
+//! the model's config.json: the engine checks it against its constants (config.rs). Each tensor
+//! has the `dtype` `"f32"` or `"f16"` (a file may mix both). The tensors must be those of the model, in order, with the shapes that the config
 //! gives. Layouts: linear [in, out], convolution [kernel, in, out], depthwise convolution
 //! [kernel, channels]. Values are stored as written and converted to float32 for the math.
 
 use crate::Error;
+use crate::config;
 use crate::json::{self, Value};
 
 /// The kind in the header of a weight file: the aula-voice student (a ConvNeXt head and an
@@ -21,12 +23,19 @@ pub const KIND: &str = "student";
 
 /// The channels of the body.
 pub const CHANNELS: usize = 192;
-const FEEDFORWARD: usize = 640;
-const PREDICTOR: usize = 128;
-const HEAD: usize = 256;
-const HEAD_INNER: usize = 768;
-/// Three values for each of 301 bins (a window of 600): log magnitude, phase, aperiodic log magnitude.
-const BINS3: usize = 903;
+pub(crate) const FEEDFORWARD: usize = 640;
+/// The kernel of the depthwise convolution of a transformer block.
+pub(crate) const KERNEL: usize = 7;
+pub(crate) const ENCODER_LAYERS: usize = 4;
+pub(crate) const PROSODY_LAYERS: usize = 2;
+pub(crate) const ACOUSTIC_LAYERS: usize = 5;
+pub(crate) const PREDICTOR: usize = 128;
+/// The channels of the head's ConvNeXt trunk, its inner channels and its kernel.
+pub(crate) const HEAD: usize = 256;
+pub(crate) const HEAD_INNER: usize = 768;
+pub(crate) const HEAD_KERNEL: usize = 7;
+/// Three values for each bin of the head's window: log magnitude, phase, aperiodic log magnitude.
+const BINS3: usize = 3 * (crate::model::FFT / 2 + 1);
 const MAX_HEAD_BLOCKS: usize = 64;
 const MAX_VOCAB: usize = 1 << 16;
 const MAX_VOICES: usize = 1 << 12;
@@ -55,7 +64,7 @@ pub fn tensor_list(vocab: usize, voices: usize, head_blocks: usize) -> Vec<(Stri
             add(format!("{p}.attention.out.bias"), &[c]);
             add(format!("{p}.norm2.weight"), &[c]);
             add(format!("{p}.norm2.bias"), &[c]);
-            add(format!("{p}.depthwise.weight"), &[7, c]);
+            add(format!("{p}.depthwise.weight"), &[KERNEL, c]);
             add(format!("{p}.depthwise.bias"), &[c]);
             add(format!("{p}.expand.weight"), &[c, FEEDFORWARD]);
             add(format!("{p}.expand.bias"), &[FEEDFORWARD]);
@@ -68,7 +77,7 @@ pub fn tensor_list(vocab: usize, voices: usize, head_blocks: usize) -> Vec<(Stri
     let s = |x: &str| x.to_string();
     add(s("model.tokens.weight"), &[vocab, c]);
     add(s("model.voices.weight"), &[voices, c]);
-    stack(&mut add, "model.encoder", 4);
+    stack(&mut add, "model.encoder", ENCODER_LAYERS);
     let p = PREDICTOR;
     for (name, shape) in [
         ("conv1.weight", vec![3, c, p]),
@@ -87,19 +96,19 @@ pub fn tensor_list(vocab: usize, voices: usize, head_blocks: usize) -> Vec<(Stri
     add(s("model.frame_voices.weight"), &[voices, c]);
     add(s("model.frame_position.weight"), &[3, c]);
     add(s("model.frame_position.bias"), &[c]);
-    stack(&mut add, "model.prosody_stack", 2);
+    stack(&mut add, "model.prosody_stack", PROSODY_LAYERS);
     add(s("model.prosody_head.weight"), &[c, 3]);
     add(s("model.prosody_head.bias"), &[3]);
     add(s("model.prosody_projection.weight"), &[3, c]);
     add(s("model.prosody_projection.bias"), &[c]);
-    stack(&mut add, "model.acoustic_stack", 5);
-    add(s("model.head.embed.weight"), &[7, c + 3, HEAD]);
+    stack(&mut add, "model.acoustic_stack", ACOUSTIC_LAYERS);
+    add(s("model.head.embed.weight"), &[HEAD_KERNEL, c + 3, HEAD]);
     add(s("model.head.embed.bias"), &[HEAD]);
     add(s("model.head.norm_in.weight"), &[HEAD]);
     add(s("model.head.norm_in.bias"), &[HEAD]);
     for b in 0..head_blocks {
         let p = format!("model.head.blocks.{b}");
-        add(format!("{p}.depthwise.weight"), &[7, HEAD]);
+        add(format!("{p}.depthwise.weight"), &[HEAD_KERNEL, HEAD]);
         add(format!("{p}.depthwise.bias"), &[HEAD]);
         add(format!("{p}.norm.weight"), &[HEAD]);
         add(format!("{p}.norm.bias"), &[HEAD]);
@@ -186,6 +195,10 @@ impl Weights {
             )));
         }
         let head_blocks = count("head_blocks", MAX_HEAD_BLOCKS)?;
+        let settings = header.get("student_config").ok_or_else(|| {
+            bad("the header has no student_config (the settings of the model's config.json)")
+        })?;
+        config::check(settings, vocab, head_blocks)?;
         let listed = header
             .get("tensors")
             .and_then(Value::as_array)
@@ -252,10 +265,34 @@ impl Weights {
     }
 }
 
-/// A weight file of deterministic values, for tests. `edit` changes one declared name or shape
-/// before the header is written. The tensor bytes stay those of the unedited list.
+/// `student_config` of a model that fits the engine, for tests: that of aula-voice v0.2.8's
+/// config.json, with the keys that it lacks (`src_features`, `source_fade`) at the engine's values.
+#[doc(hidden)]
+pub const STUDENT_CONFIG: &str = r#"{"acoustic_layers": 5, "channels": 192, "dropout": 0.1,
+    "duration_labels": "own-sound", "encoder_layers": 4, "energy_mean": -4.0,
+    "energy_scale": 2.0, "f0_max": 600.0, "f0_min": 50.0, "feedforward": 640,
+    "harmonic_limit": 0.1042, "head": "convnext-src", "head_blocks": 8, "head_channels": 256,
+    "head_fft": 600, "head_inner": 768, "head_kernel": 7, "heads": 4, "hop": 300, "kernel": 7,
+    "max_frames": 6000, "max_tokens": 512, "n_fft": 1200, "n_mels": 80,
+    "pitch_reference_hz": 200.0, "predictor_channels": 128, "prosody_layers": 2,
+    "sample_rate": 24000, "source_aperiodic": true, "source_phase": "seeded",
+    "speakers": ["bf_emma"], "vocab_size": 178, "voiced_vowels": false,
+    "src_features": "phase", "source_fade": 0}"#;
+
+/// A weight file of deterministic values, for tests, with [`STUDENT_CONFIG`]. `edit` changes one
+/// declared name or shape before the header is written. The tensor bytes stay those of the unedited
+/// list.
 #[doc(hidden)]
 pub fn synthetic_weight_file(edit: impl Fn(&mut String, &mut Vec<usize>)) -> Vec<u8> {
+    synthetic_weight_file_with(STUDENT_CONFIG, edit)
+}
+
+/// [`synthetic_weight_file`] with the `student_config` JSON `settings` in its header.
+#[doc(hidden)]
+pub fn synthetic_weight_file_with(
+    settings: &str,
+    edit: impl Fn(&mut String, &mut Vec<usize>),
+) -> Vec<u8> {
     let (vocab, voices) = (178, 2);
     let mut s: u32 = 2;
     let mut next = move || {
@@ -270,7 +307,7 @@ pub fn synthetic_weight_file(edit: impl Fn(&mut String, &mut Vec<usize>)) -> Vec
     let list: Vec<String> =
         declared.iter().map(|(n, s)| format!("[\"{n}\",{s:?},\"f32\"]").replace(' ', "")).collect();
     let header = format!(
-        "{{\"kind\":\"{KIND}\",\"config\":{{\"vocab\":{vocab},\"voices\":{voices},\"channels\":192,\"head_blocks\":8}},\"tensors\":[{}]}}",
+        "{{\"kind\":\"{KIND}\",\"config\":{{\"vocab\":{vocab},\"voices\":{voices},\"channels\":192,\"head_blocks\":8}},\"student_config\":{settings},\"tensors\":[{}]}}",
         list.join(",")
     );
     let mut file = b"AVW1".to_vec();
