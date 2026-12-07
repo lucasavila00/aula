@@ -81,7 +81,7 @@ export default defineChapter({
       addLineNumbers: false,
       paragraphConfig: { fontSize: 20 },
     });
-    panel.moveTo([-3.4, -0.4]);
+    panel.moveTo([-3.2, -0.4]);
     const panelDone = m.Code({
       codeString: EXCERPT_DONE,
       language: "typescript",
@@ -222,7 +222,7 @@ export default defineChapter({
       say`The rows function returns the rows, in time order.`,
       show`the code panel moves to the left; at the right, the row column builds from the top: a grey paragraph bar, then teal say tiles and amber show tiles in the order of the code lines``25%`(
         (s) => {
-          s.play(m.VGroup(panel, fileLine).animate.shift([-3.4 - panel.getCenter()[0], 0]));
+          s.play(m.VGroup(panel, fileLine).animate.shift([-3.2 - panel.getCenter()[0], 0]));
           s.play(
             m.LaggedStart(
               ...column.tiles.map((t, i) => {

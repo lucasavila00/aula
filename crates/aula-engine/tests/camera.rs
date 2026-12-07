@@ -1,5 +1,5 @@
-//! The camera mode of a chapter (#762): the header requires one, and the checks of the order pass
-//! use the last picture of the chapter, with the camera at its most.
+//! The camera mode of a chapter (#762): the header requires one, and the layout checks use the
+//! safe area (#775), so the mode never changes them.
 
 use aula_core::Mob;
 use aula_core::anim::fade_in;
@@ -40,68 +40,73 @@ fn findings(camera: &str, shown: &[Mob]) -> Vec<String> {
     findings_in(1, camera, shown)
 }
 
-/// A label whose right edge is at x = 7.0: in the frame of the checks (7.05), and out of it
-/// when the content is 4 % larger.
-fn at_the_edge() -> Mob {
-    let edge = label("edge");
-    let width = edge.width();
-    edge.move_to([7.0 - width / 2.0, 0.0])
+/// The edge of the safe area on the right (x) and at the top (y).
+fn safe() -> [f64; 2] {
+    aula_engine::camera::safe_area().half()
 }
 
-/// A label just below the docked heading: clear of it, and under it when the content is 4 %
-/// larger (the content grows from the centre of the frame, so a label at the top goes up).
-fn under_the_heading() -> Mob {
+/// A label whose right edge is 0.02 units past the right edge of the safe area: in the frame,
+/// out of the safe area.
+fn past_the_edge() -> Mob {
+    let edge = label("edge");
+    let width = edge.width();
+    edge.move_to([safe()[0] + 0.02 - width / 2.0, 0.0])
+}
+
+/// A label whose right edge is on the right edge of the safe area.
+fn on_the_edge() -> Mob {
+    let edge = label("edge");
+    let width = edge.width();
+    edge.move_to([safe()[0] - width / 2.0, 0.0])
+}
+
+/// A label below the docked heading, `gap` units under it.
+fn under_the_heading(gap: f64) -> Mob {
     let heading = label("A heading").move_to([-5.0, 3.5]);
     let bottom = heading.get_bottom()[1];
     let below = label("below");
     let height = below.height();
-    below.move_to([-5.0, bottom - 0.08 - height / 2.0])
+    below.move_to([-5.0, bottom - gap - height / 2.0])
 }
 
 #[test]
-fn push_in_finds_content_that_it_pushes_out_of_the_frame_or_under_the_heading() {
-    let codes = findings("push-in", &[at_the_edge(), under_the_heading()]);
-    assert!(codes.contains(&"layout-camera-frame".to_string()), "{codes:?}");
-    assert!(codes.contains(&"layout-camera-chrome".to_string()), "{codes:?}");
-    // With no camera, the same picture has no finding.
-    let codes = findings("off", &[at_the_edge(), under_the_heading()]);
-    assert!(codes.is_empty(), "{codes:?}");
-}
-
-#[test]
-fn content_in_the_middle_is_no_finding() {
-    let middle = label("middle");
+fn content_out_of_the_safe_area_is_a_finding_with_every_mode() {
+    let margin = aula_engine::camera::safe_area().margin[1];
     for camera in ["push-in", "drift", "breathe", "off"] {
-        assert!(findings(camera, std::slice::from_ref(&middle)).is_empty(), "{camera}");
+        // In the frame, but past the edge of the safe area: `off` too.
+        let codes = findings(camera, &[past_the_edge()]);
+        assert_eq!(codes, vec!["layout-frame".to_string()], "{camera}");
+        // Nearer to the docked heading than the margin.
+        let codes = findings(camera, &[under_the_heading(margin - 0.02)]);
+        assert_eq!(codes, vec!["layout-frame".to_string()], "{camera}");
+        // In the safe area: no finding.
+        let codes = findings(camera, &[on_the_edge(), under_the_heading(margin + 0.02)]);
+        assert!(codes.is_empty(), "{camera}: {codes:?}");
     }
 }
 
 #[test]
-fn drift_checks_the_side_of_its_chapter() {
-    let edge = label("edge");
-    let width = edge.width();
-    // The left edge at x = -7.0: chapter 1 drifts to the right, chapter 2 to the left.
-    let left = edge.move_to([-7.0 + width / 2.0, 0.0]);
-    assert!(findings_in(1, "drift", std::slice::from_ref(&left)).is_empty());
-    assert!(findings_in(2, "drift", &[left]).contains(&"layout-camera-frame".to_string()));
+fn a_shape_out_of_the_safe_area_is_a_finding() {
+    use aula_core::shapes::rectangle;
+    let x = safe()[0];
+    // A box whose right edge is past the safe area, in the frame.
+    let past = rectangle(1.0, 1.0).move_to([x - 0.4, 0.0]);
+    assert_eq!(findings("off", &[past]), vec!["layout-frame".to_string()]);
+    // A box out of the frame is not seen: no finding.
+    let gone = rectangle(1.0, 1.0).move_to([9.0, 0.0]);
+    assert!(findings("off", &[gone]).is_empty());
 }
 
 #[test]
-fn the_check_uses_the_last_picture_of_the_chapter() {
-    // A label at the edge that a later move takes away is not on the last picture.
-    let mut s = Chapter::order_pass(1, 2);
-    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", camera: "push-in" });
-    s.paragraph(&here!(), vec![]).unwrap();
-    s.say(&here!(), "A line ends there.").unwrap();
-    s.show(&here!(), "a label fades in", Some("25%")).unwrap();
-    let edge = at_the_edge();
-    s.play(&here!(), fade_in(&edge)).unwrap();
-    s.say(&here!(), "It goes.").unwrap();
-    s.show(&here!(), "it goes", Some("25%")).unwrap();
-    s.play(&here!(), aula_core::anim::fade_out(&edge)).unwrap();
-    s.finish().unwrap();
-    let codes: Vec<_> = s.report().iter().filter_map(|d| d.code.clone()).collect();
-    assert!(!codes.contains(&"layout-camera-frame".to_string()), "{codes:?}");
+fn the_choice_of_mode_never_changes_the_findings() {
+    let middle = label("middle");
+    let shown = [middle, past_the_edge(), on_the_edge(), under_the_heading(0.05)];
+    for chapter in [1, 2] {
+        let off = findings_in(chapter, "off", &shown);
+        for camera in ["push-in", "drift", "breathe"] {
+            assert_eq!(findings_in(chapter, camera, &shown), off, "{camera} in chapter {chapter}");
+        }
+    }
 }
 
 /// The problems of the text pass of a chapter with camera mode `camera`.

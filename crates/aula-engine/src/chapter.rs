@@ -1667,9 +1667,6 @@ impl Chapter {
         match self.pass {
             Pass::Text => {}
             Pass::Order => {
-                // The camera is at its most on the last frame of the chapter (`breathe`: at its
-                // middle; the order pass has no clock, so the last picture stands for it).
-                self.audit_camera();
                 self.report.extend(self.layout.diagnostics());
             }
             Pass::Render => {

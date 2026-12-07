@@ -14,6 +14,9 @@ interface render {
     frames: func() -> u32;
     /// Frame `frame` as a PNG file.
     png: func(frame: f64) -> list<u8>;
+    /// Frame `frame` as a review still (a PNG file): the frame of `png`, with the edge of the
+    /// safe area of the camera modes drawn as a thin dashed line.
+    still: func(frame: f64) -> list<u8>;
     /// The RGBA pixels of frame `frame` at `width`×`height` (`width * height * 4` bytes, opaque):
     /// the picture is scaled to `height` from the top left corner, and cut at the right edge.
     rgba: func(frame: f64, width: u32, height: u32) -> list<u8>;

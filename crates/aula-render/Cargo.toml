@@ -12,6 +12,7 @@ crate-type = ["rlib"]
 
 [dependencies]
 aula-core.workspace = true
+aula-engine.workspace = true
 jpeg-decoder = { version = "0.3", default-features = false }
 i_overlay = { version = "9.2", default-features = false }
 velato = { version = "0.12", default-features = false }
@@ -23,7 +24,6 @@ resvg = { version = "0.50", default-features = false }
 base64 = { version = "0.23", default-features = false, features = ["alloc"] }
 
 [dev-dependencies]
-aula-engine.workspace = true
 aula-lottie.workspace = true
 serde_json.workspace = true
 

@@ -16,10 +16,18 @@
 //!   most of the mode. Only the speed changes.
 //! - **No jumps.** Each segment is one eased curve ([`EASE`]). The next chapter starts at rest:
 //!   its card covers the cut.
-//! - **Bounded.** The camera never goes past the most of its mode ([`CameraMode::most`]). The
-//!   checks of `aula check` use that view.
+//! - **Bounded.** The camera never goes past the most of its mode ([`CameraMode::most`]).
 //!
 //! [`MODES`] has the values of each mode: tune them there.
+//!
+//! ## The safe area
+//!
+//! The checks of `aula check` do not look at the camera. The content of every chapter, with each
+//! mode (`off` too), must stay in the **safe area** ([`safe_area`]): the frame less a margin on
+//! each side, and clear of the chrome (the docked heading) by the same margin. The margin is
+//! computed from [`MODES`]: it is the smallest margin for which no mode, at any frame, moves a
+//! point of the safe area out of the frame or onto the chrome. So the choice of a mode never
+//! changes the result of `check`, and a change to [`MODES`] changes only the margin.
 
 /// How the camera of a mode moves over a chapter.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -31,6 +39,8 @@ pub enum Shape {
     /// From rest to the most at the middle of the chapter, and back to rest at its end.
     Breath,
 }
+
+use aula_core::{FRAME_HEIGHT, FRAME_WIDTH};
 
 /// A camera mode: a named motion of the camera over a chapter.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -201,6 +211,62 @@ pub fn view_at(keys: &[Key], frame: f64) -> View {
     keys[keys.len() - 1].view
 }
 
+/// The safe area of every chapter ([the module](self)): the frame less [`SafeArea::margin`] on
+/// each side, and clear of the chrome by the same margin.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SafeArea {
+    /// The margin on the left and on the right (x), and at the top and at the bottom (y), in
+    /// scene units.
+    pub margin: [f64; 2],
+}
+
+impl SafeArea {
+    /// Half the width and half the height of the safe area, about the centre of the frame.
+    pub fn half(&self) -> [f64; 2] {
+        [FRAME_WIDTH / 2.0 - self.margin[0], FRAME_HEIGHT / 2.0 - self.margin[1]]
+    }
+}
+
+/// The views to which a mode moves the camera: the view of each key and of each frame of a long
+/// chapter, in an odd and in an even chapter (so both sides of a shift that turns). Any curve
+/// shape of a mode is in it.
+fn reach(mode: &CameraMode) -> Vec<View> {
+    let end = 120 * 60;
+    let mut views = vec![View::default()];
+    for chapter in [1, 2] {
+        let keys = keys(mode, chapter, end);
+        views.extend(keys.iter().map(|k| k.view));
+        views.extend((0..=end).map(|f| view_at(&keys, f as f64)));
+    }
+    views
+}
+
+/// The margin on one axis for view `v`, with half the frame `half` on that axis and the zoom and
+/// the shift of `v` on it (`zoom`, `shift`).
+///
+/// The view moves a point `p` by `zoom × p + shift`. A point of the safe area has `|p| ≤ half −
+/// m`, so it moves by at most `|zoom| (half − m) + |shift|`. That is at most `m` when `m ≥
+/// (|zoom| × half + |shift|) / (1 + |zoom|)`. Then a point at `m` or more from the edge of the
+/// frame stays in the frame, and a point at `m` or more from the chrome (which does not move)
+/// stays off it.
+fn axis_margin(zoom: f64, shift: f64, half: f64) -> f64 {
+    (zoom.abs() * half + shift.abs()) / (1.0 + zoom.abs())
+}
+
+/// The safe area ([`SafeArea`]), computed once from [`MODES`]: the largest margin of any view of
+/// any mode.
+pub fn safe_area() -> &'static SafeArea {
+    static AREA: std::sync::OnceLock<SafeArea> = std::sync::OnceLock::new();
+    AREA.get_or_init(|| {
+        let mut margin = [0.0_f64; 2];
+        for v in MODES.iter().flat_map(reach) {
+            margin[0] = margin[0].max(axis_margin(v.zoom, v.shift[0], FRAME_WIDTH / 2.0));
+            margin[1] = margin[1].max(axis_margin(v.zoom, v.shift[1], FRAME_HEIGHT / 2.0));
+        }
+        SafeArea { margin }
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -290,5 +356,81 @@ mod tests {
         for m in &MODES {
             assert_eq!(keys(m, 3, 1234), keys(m, 3, 1234));
         }
+    }
+
+    /// Each point that the views of each mode reach, at each quarter of a frame of a chapter of
+    /// 20 s and of 90 s, odd and even.
+    fn every_view(m: &CameraMode) -> Vec<View> {
+        let mut all = vec![];
+        for seconds in [20.0, 90.0] {
+            let end = (seconds * FPS) as i64;
+            for chapter in [1, 2, 3] {
+                all.extend(views(&keys(m, chapter, end), end));
+            }
+        }
+        all
+    }
+
+    #[test]
+    fn no_mode_moves_the_safe_area_out_of_the_frame() {
+        let [w, h] = safe_area().half();
+        let (fw, fh) = (FRAME_WIDTH / 2.0, FRAME_HEIGHT / 2.0);
+        for m in &MODES {
+            for v in every_view(m) {
+                for corner in [[w, h], [-w, h], [w, -h], [-w, -h]] {
+                    let [x, y] = v.apply(corner);
+                    let tol = 1e-9;
+                    assert!(x.abs() <= fw + tol && y.abs() <= fh + tol, "{}: {v:?}", m.name);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn no_mode_moves_the_safe_area_onto_the_chrome() {
+        let [mx, my] = safe_area().margin;
+        let [w, h] = safe_area().half();
+        // Chrome boxes (left, bottom, right, top): a docked heading in the top left, a long one,
+        // and a box in the middle of the frame.
+        let chrome = [[-6.76, 3.3, -2.0, 3.65], [-6.76, 3.3, 5.0, 3.65], [-1.0, -1.0, 1.0, 1.0]];
+        for [l, b, r, t] in chrome {
+            // The points of the safe area at the margin from the box: its border grown by the
+            // margin, cut to the safe area.
+            let mut border = vec![];
+            for k in 0..=200 {
+                let a = k as f64 / 200.0;
+                let x = (l - mx) + a * (r - l + 2.0 * mx);
+                let y = (b - my) + a * (t - b + 2.0 * my);
+                border.extend([[x, b - my], [x, t + my], [l - mx, y], [r + mx, y]]);
+            }
+            border.retain(|p| p[0].abs() <= w && p[1].abs() <= h);
+            assert!(!border.is_empty());
+            for m in &MODES {
+                for v in every_view(m) {
+                    for p in &border {
+                        let [x, y] = v.apply(*p);
+                        let tol = 1e-9;
+                        let inside = x > l + tol && x < r - tol && y > b + tol && y < t - tol;
+                        assert!(!inside, "{}: {v:?} moves {p:?} onto the chrome", m.name);
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_margin_is_the_smallest_that_is_safe() {
+        // A smaller margin lets the mode that sets it move a corner of the frame out.
+        let [mx, my] = safe_area().margin;
+        assert!(mx > 0.0 && my > 0.0);
+        let (fw, fh) = (FRAME_WIDTH / 2.0, FRAME_HEIGHT / 2.0);
+        let out = |w: f64, h: f64| {
+            MODES.iter().flat_map(every_view).any(|v| {
+                let [x, y] = v.apply([w, h]);
+                x.abs() > fw + 1e-9 || y.abs() > fh + 1e-9
+            })
+        };
+        assert!(out(fw - mx + 0.01, 0.0));
+        assert!(out(0.0, fh - my + 0.01));
     }
 }
