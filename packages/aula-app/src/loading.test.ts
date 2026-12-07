@@ -12,7 +12,13 @@ const run = (frames: [number, boolean][]): boolean[] => {
 };
 
 test("a chapter that is ready: no wait, no indicator", () => {
-  expect(run([[0, false], [16, false], [500, false]])).toEqual([false, false, false]);
+  expect(
+    run([
+      [0, false],
+      [16, false],
+      [500, false],
+    ]),
+  ).toEqual([false, false, false]);
 });
 
 test("a chapter that is not ready: the indicator shows after the delay, and goes at once when it plays", () => {
