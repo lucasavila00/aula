@@ -31,5 +31,5 @@ export function options(c: Call = {}): Parameters<Model["speak"]>[1] {
  * crates/aula-tts has the same hashes (its native build gives the same bytes). */
 export const GOLDEN: Readonly<{ durations: string; audio: string }> = {
   durations: "36adfec4f5d3dc52f8356928c2d2aa60d5043f79a92c86199853dfd0ba8684ed",
-  audio: "67e2c24cf9bb221f40b652b1f79998cbd7951368b86ad2e6f70d6a458d1231ab",
+  audio: "c623086c208a98005894b2c0b4a6ae443e7a4e6e340b7dd5888dc82b5641b476",
 };

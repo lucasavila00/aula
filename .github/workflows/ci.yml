@@ -26,7 +26,7 @@ jobs:
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.cache/aula/models/aula-voice
-          key: aula-voice-v0.2.7-f16-text-fp32-8bbd4604ee1f
+          key: aula-voice-v0.2.8-f16-text-fp32-514bd12607a3
       # The music-level test downloads the stems of one bed from the pinned release of aula-ost.
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
@@ -163,7 +163,7 @@ jobs:
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.cache/aula/models/aula-voice
-          key: aula-voice-v0.2.7-f16-text-fp32-8bbd4604ee1f
+          key: aula-voice-v0.2.8-f16-text-fp32-514bd12607a3
       - name: Read the Playwright version
         id: playwright
         run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
