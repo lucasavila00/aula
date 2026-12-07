@@ -146,16 +146,20 @@ test("the mix of a chapter is its music with each sound at its place", () => {
   const sound = new Float32Array(RATE).fill(0.25);
   const out = mixer.mix([{ at: RATE, samples: sound }]);
   mixer.dispose();
-  expect(out.length).toBe(music.length);
-  expect([...out.subarray(0, RATE)]).toEqual([...music.subarray(0, RATE)]);
-  expect([...out.subarray(RATE, 2 * RATE)]).toEqual(
-    [...music.subarray(RATE, 2 * RATE)].map((x) => Math.fround(x + 0.25)),
-  );
-  expect([...out.subarray(2 * RATE)]).toEqual([...music.subarray(2 * RATE)]);
-  // With no music: the sounds in silence, and no tail.
-  const silent = chapterMixer(null, timeline, 1, 3).mix([{ at: 1, samples: new Float32Array([0.5, 0.5]) }]);
+  // With no music: the sounds in silence, at the gain of the mix, and no tail.
+  const silent = chapterMixer(null, timeline, 1, 3).mix([{ at: 1, samples: new Float32Array([0.5, 1]) }]);
   expect(silent.length).toBe(narration.endFrame);
-  expect([...silent.subarray(0, 4)]).toEqual([0, 0.5, 0.5, 0]);
+  const gain = silent[2] ?? 0;
+  // The gain of the mix is -2 dB (crates/aula-engine/src/mix.rs).
+  expect(gain).toBeCloseTo(10 ** (-2 / 20), 6);
+  expect([...silent.subarray(0, 4)]).toEqual([0, Math.fround(0.5 * gain), gain, 0]);
+  // The music and the sounds at the gain of the mix.
+  const atGain = (xs: Float32Array, add?: number): number[] =>
+    [...xs].map((x) => Math.fround((add === undefined ? x : Math.fround(x + add)) * gain));
+  expect(out.length).toBe(music.length);
+  expect([...out.subarray(0, RATE)]).toEqual(atGain(music.subarray(0, RATE)));
+  expect([...out.subarray(RATE, 2 * RATE)]).toEqual(atGain(music.subarray(RATE, 2 * RATE), 0.25));
+  expect([...out.subarray(2 * RATE)]).toEqual(atGain(music.subarray(2 * RATE)));
 });
 
 test("a video is its chapters one after the other, each tail on the next chapter", () => {

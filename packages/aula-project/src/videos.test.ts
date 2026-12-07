@@ -1,5 +1,6 @@
 import { Capabilities } from "@beff/diy";
 import type { Either } from "@beff/aula-core/errors";
+import { music } from "@beff/aula-core/run";
 import { MUSIC_LIBRARY, type ScriptCue } from "@beff/aula-narration";
 import { type Diagnostic, estimateNarration, type PlayedEmbed } from "@beff/aula-core/text";
 import { describe, expect, test } from "vitest";
@@ -196,15 +197,27 @@ const settle = async (): Promise<void> => {
 const places = (state: BuildState, index: number): [number, number][] =>
   state.chapters[index]?.cues.map((c) => [c.at, c.length]) ?? [];
 
+/** A sample of 0.1 in the engine's mix: at the gain of the mix. */
+const mixed = (): number => {
+  const mixer = music.ChapterMix.silent(1);
+  try {
+    return mixer.mix([{ at: 0, samples: new Float32Array([0.1]) }])[0] ?? 0;
+  } finally {
+    mixer[Symbol.dispose]();
+  }
+};
+
 /** For each cue of chapter `index` of `state`: true when its place in the audio of the chapter
- * has its speech (the fake narrator speaks 0.1 in each sample), false when it is silence. */
+ * has its speech (the fake narrator speaks 0.1 in each sample, in the mix at its gain), false when
+ * it is silence. */
 const heard = (state: BuildState, index: number): boolean[] => {
   const chapter = state.chapters[index];
   if (!chapter?.sound) return [];
   const { sound } = chapter;
+  const speech = mixed();
   return chapter.cues.map((one) => {
     const part = sound.subarray(one.at, one.at + one.length);
-    if (part.every((x) => x === Math.fround(0.1))) return true;
+    if (part.every((x) => x === speech)) return true;
     if (part.every((x) => x === 0)) return false;
     throw new Error(`cue at ${String(one.at)} is not its speech nor silence`);
   });
