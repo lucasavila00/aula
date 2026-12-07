@@ -281,7 +281,7 @@ export default defineChapter({
     const moves = MOVES.map(([t, w]) => moveBlock(TICKS[t] ?? 0, w));
 
     return [
-      paragraph`the page of aula web narrates a chapter one cue at a time and adds the chapter when all its cues are narrated; the narrator is much faster than playback, so playback does not wait.`(
+      paragraph`the page of aula web builds the video on the same engine: it narrates a chapter one cue at a time and draws the chapter when all its cues are narrated.`(
         {
           sources: [
             "packages/aula-method/SKILL.md",
@@ -300,11 +300,23 @@ export default defineChapter({
           m.LaggedStart(...win.blocks.map((b) => m.FadeIn(b, { shift: m.mul(m.UP, 0.2) })), { lagRatio: 0.25 }),
         );
       }),
-      say`The page builds the video itself, on the same engine. It narrates one heading or paragraph at a time, and draws a chapter when all of it is narrated.`,
+      say`The page builds the video itself, on the same engine. It narrates one heading or paragraph at a time. It draws a chapter when all of it is narrated.`,
       show`green fills the first block in three short steps, one for each narrated cue``35%`((s) => {
         s.play(m.Succession(fill(0, 0), m.Wait(0.4), fill(0, 1), m.Wait(0.4), fill(0, 2)));
       }),
-      say`Playback starts when the first chapter is ready. The narrator is much faster than playback, so the next chapters are ready before the playhead gets there.`,
+
+      paragraph`playback starts when the first chapter is ready; the narrator is much faster than playback, so playback does not wait.`(
+        {
+          sources: [
+            "packages/aula-method/SKILL.md",
+            "docs/agents/web.md",
+            "packages/aula-project/src/videos.ts",
+            "packages/aula-app/src/player.ts",
+            "docs/agents/narration.md",
+          ],
+        },
+      ),
+      say`Playback starts when the first chapter is ready. The narrator is much faster than playback. So the next chapters are ready before the playhead gets there.`,
       show`a playhead appears at the start of the full first block and runs along it, while the second block fills green in three quick steps, far ahead of the playhead``100%`(
         (s) => {
           // The playhead runs the whole first block at the playback speed; the second block fills in
@@ -316,6 +328,16 @@ export default defineChapter({
           );
         },
       ),
+
+      paragraph`a jump ahead makes that chapter the next one to narrate.`({
+        sources: [
+          "packages/aula-method/SKILL.md",
+          "docs/agents/web.md",
+          "packages/aula-project/src/videos.ts",
+          "packages/aula-app/src/player.ts",
+          "docs/agents/narration.md",
+        ],
+      }),
       say`Jump ahead, and that chapter is the next one to narrate.`,
       show`the playhead jumps to the fourth block; the fourth and the fifth blocks fill green, then the third``85%`(
         (s) => {
@@ -324,11 +346,9 @@ export default defineChapter({
         },
       ),
 
-      paragraph`the page keeps no speech: an edit narrates the video again from the viewer's place, and only a chapter whose sound or picture changed is replaced, so playback keeps its place.`(
-        {
-          sources: ["packages/aula-project/src/videos.ts", "docs/agents/web.md", "docs/agents/narration.md"],
-        },
-      ),
+      paragraph`the page keeps no speech: an edit narrates the video again from the viewer's place.`({
+        sources: ["packages/aula-project/src/videos.ts", "docs/agents/web.md", "docs/agents/narration.md"],
+      }),
       say`The page keeps no speech. Save an edit, and it narrates the video again, from your place.`,
       show`a second row of green steps fills just above the play bar, from the fourth block to the end and then over the first three blocks, while the play bar under it stays green``60%`(
         (s) => {
@@ -344,7 +364,11 @@ export default defineChapter({
           );
         },
       ),
-      say`Only a chapter whose sound or picture changed is replaced, and the playhead keeps its place.`,
+
+      paragraph`the page replaces only a chapter whose sound or picture changed, so playback keeps its place.`({
+        sources: ["packages/aula-project/src/videos.ts", "docs/agents/web.md", "docs/agents/narration.md"],
+      }),
+      say`The page replaces only a chapter whose sound or picture changed. The playhead keeps its place.`,
       show`the new steps over the third block drop into the bar and take the place of its old green steps; the other new steps fade out, and the playhead stays on the fourth block``40%`(
         (s) => {
           const fresh = again[EDITED] ?? [];
@@ -365,7 +389,7 @@ export default defineChapter({
           "packages/aula-bundle/src/zip.ts",
         ],
       }),
-      say`To share the video, aula bundle packs the project folder, with its kit, into one zip file.`,
+      say`aula bundle packs the project folder, with its kit, into one zip file to share.`,
       show`a grey project folder with a stack of source pages and a small kit box appears under the window, and the pages and the kit go into a small zip box``65%`(
         (s) => {
           s.play(m.FadeIn(projectFolder), m.FadeIn(folderName), m.FadeIn(zip), m.FadeIn(zipName));
@@ -407,7 +431,7 @@ export default defineChapter({
           sources: [],
         },
       ),
-      say`So, three layers: the core runs the video, the framework says how to make it, and the project holds the subject.`,
+      say`Three layers: the core runs the video, the framework says how, and the project holds the subject.`,
       show`the window moves left, and the layer stack comes back beside it at a readable size; its three slabs stack again``25%`(
         (s) => {
           s.play(
@@ -420,7 +444,7 @@ export default defineChapter({
           s.play(m.LaggedStart(...slabs.map((sl) => m.FadeIn(sl, { shift: m.mul(m.DOWN, 0.8) })), { lagRatio: 0.45 }));
         },
       ),
-      say`The text comes first, and a new reviewer checks it before any code.`,
+      say`The text comes first. A new reviewer checks it before any code.`,
       show`a small row column comes in on the right, and a red finding mark travels from a reviewer figure along the left side of the column to a teal tile, and leaves``100%`(
         (s) => {
           s.play(m.LaggedStart(...columnParts(column).map((x) => m.FadeIn(x)), { lagRatio: 0.1 }), m.FadeIn(reviewer));
@@ -434,7 +458,7 @@ export default defineChapter({
           s.play(m.FadeOut(mark));
         },
       ),
-      say`And the words are the clock: each move starts on its word, in the browser where the person watches.`,
+      say`The words are the clock. Each move starts on its word, in the person's browser.`,
       show`a short time line with white ticks comes in under the window, and amber move blocks drop onto their ticks``45%`(
         (s) => {
           s.play(m.Create(line), m.FadeIn(seg));

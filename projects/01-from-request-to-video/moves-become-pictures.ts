@@ -125,10 +125,10 @@ export default defineChapter({
     const marked = frames[MARKED] ?? frames[0];
 
     return [
-      paragraph`after the text passes, one animator for each chapter writes the function of each open move.`({
+      paragraph`after the text passes, one animator for each chapter gives each open move a function, drawn with m.`({
         sources: ["packages/aula-method/SKILL.md", "README.md", "examples/first-video/double-the-side.ts"],
       }),
-      say`Now the animators start. Each chapter gets its own animator, and they work at the same time.`,
+      say`Now the animators start. Each chapter gets its own animator. They all work at the same time.`,
       show`three row columns with empty sockets stand side by side, each with an animator figure under it``25%`((s) => {
         s.play(
           ...parts.map((p) => m.FadeIn(p.whole, { shift: m.mul(m.DOWN, 0.2) })),
@@ -144,7 +144,11 @@ export default defineChapter({
           ),
         );
       }),
-      say`For example, this function makes three squares grow. It draws only what its note says, and it changes no words.`,
+
+      paragraph`a move function draws only what its note says, and changes no words.`({
+        sources: ["packages/aula-method/SKILL.md", "README.md", "examples/first-video/double-the-side.ts"],
+      }),
+      say`This function makes three squares grow. It draws only what its note says. It changes no words.`,
       show`the columns move aside, and a code panel opens with one finished show row of the first example: its note and its function``25%`(
         (s) => {
           s.play(
@@ -159,23 +163,30 @@ export default defineChapter({
         },
       ),
 
-      paragraph`the Rust engine, built as WebAssembly, runs each move on its word and records each chapter as one Lottie file.`(
-        {
-          sources: [
-            "docs/agents/development.md",
-            "crates/aula-wasm/wit/engine.wit",
-            "packages/aula-core/src/run.ts",
-            "projects/03-inside-the-rust-engine/index.ts",
-          ],
-        },
-      ),
-      say`The engine is written in Rust and built as WebAssembly. So the same engine runs in Node and in the browser.`,
+      paragraph`the engine is Rust built as WebAssembly, so the same engine runs in Node and in the browser.`({
+        sources: [
+          "docs/agents/development.md",
+          "crates/aula-wasm/wit/engine.wit",
+          "packages/aula-core/src/run.ts",
+          "projects/03-inside-the-rust-engine/index.ts",
+        ],
+      }),
+      say`The engine is Rust, built as WebAssembly. So the same engine runs in Node and in the browser.`,
       show`the code panel leaves; a violet engine box sits on two blue boxes, Node and browser``25%`((s) => {
         s.play(m.FadeOut(panel), m.FadeOut(panelName));
         s.play(...hosts.map((h) => m.FadeIn(h, { shift: m.mul(m.UP, 0.2) })));
         s.play(m.FadeIn(engine.group, { shift: m.mul(m.DOWN, 0.3) }));
       }),
-      say`It runs each move on its word, and records the chapter as one Lottie file, an animation that a player draws.`,
+
+      paragraph`the engine runs each move on its word and records each chapter as one Lottie file.`({
+        sources: [
+          "docs/agents/development.md",
+          "crates/aula-wasm/wit/engine.wit",
+          "packages/aula-core/src/run.ts",
+          "projects/03-inside-the-rust-engine/index.ts",
+        ],
+      }),
+      say`It runs each move on its word. It records the chapter as one Lottie file: an animation that a player draws.`,
       show`a plugged row column slides into the engine box, and a strip of three frames, one for each show tile, comes out of its right side; in the second frame one square sits out of place``35%`(
         (s) => {
           const last = m.VGroup(parts[2]?.whole ?? m.VGroup(), ...(plugs[2] ?? []));
@@ -191,15 +202,13 @@ export default defineChapter({
       ),
       say`The video Inside the Rust Engine shows how the engine works.`,
 
-      paragraph`preview draws a still for each move, and a new reviewer judges the stills with no sound before one polish round.`(
-        {
-          sources: [
-            "packages/aula-method/SKILL.md",
-            "packages/aula-method/REVIEW.md",
-            "packages/aula-cli-src/src/commands.ts",
-          ],
-        },
-      ),
+      paragraph`preview draws a still for each move, and a new reviewer judges the stills with no sound.`({
+        sources: [
+          "packages/aula-method/SKILL.md",
+          "packages/aula-method/REVIEW.md",
+          "packages/aula-cli-src/src/commands.ts",
+        ],
+      }),
       say`aula preview draws one still for each move, and contact sheets.`,
       show`the engine and the blue boxes leave, and the three frames grow into a row of three stills, a contact sheet``25%`(
         (s) => {
@@ -223,7 +232,17 @@ export default defineChapter({
           s.play(marked?.outline.animate.setStroke(ERROR, { width: 3 }) ?? m.Wait(0.1));
         },
       ),
-      say`A blocking finding goes back to the animator. Then one polish round fixes small defects, and it does not block.`,
+
+      paragraph`a blocking finding goes back to the animator; then one polish round fixes small defects, and it does not block.`(
+        {
+          sources: [
+            "packages/aula-method/SKILL.md",
+            "packages/aula-method/REVIEW.md",
+            "packages/aula-cli-src/src/commands.ts",
+          ],
+        },
+      ),
+      say`A blocking finding goes back to the animator. Then one polish round fixes small defects. It does not block.`,
       show`the red mark travels back to the animator figure, and the marked still is drawn again with its squares in place``25%`(
         (s) => {
           const animator = animators[2] ?? reviewer;
