@@ -35,6 +35,10 @@
 // outside the active window. The build adds the lengths of the chapters as whole samples, and
 // divides by the rate one time for each start.
 //
+// A seek does not wait for a speech in progress that it made useless: the loop goes on at once
+// (the drawing of the new chapter runs while the narrator ends that speech), and the build keeps
+// the speech when it comes (#764).
+//
 // The build keeps the clock and the speech of each cue of the chosen video by the key of the cue:
 // its words (with the readings of `pronounce` and of the lexicons). After an edit
 // (`refresh`), it loads the workspace again and runs the loop again from the player's position.
@@ -169,6 +173,10 @@ class Build {
   kept = new Map<string, Kept>();
   /** The position: the place of the last seek, or of the player at the last edit. */
   place: Place = { chapter: 0, seconds: 0 };
+  /** The speeches in progress, by the key of their cue. */
+  speaking = new Map<string, Promise<void>>();
+  /** Resolves at the next seek: the loop stops its wait for a speech in progress. */
+  seeked = Promise.withResolvers<void>();
   /** True when an edit came during a pass: the loop starts again after the request in progress. */
   stale = false;
   /** True when the viewer chose another video: the loop stops after the request in progress. */
@@ -261,6 +269,12 @@ class Build {
     return [...current.slice(first), ...next, ...current.slice(0, first)];
   }
 
+  /** True when cue `cue` has a speech, or one in progress. */
+  said(cue: ScriptCue): boolean {
+    const key = keyOf(cue);
+    return this.kept.get(key)?.speech !== undefined || this.speaking.has(key);
+  }
+
   /** The next thing to make, in the order of the loop; null when the pass is done. */
   next(): Step | null {
     for (const [chapter, index] of this.order()) {
@@ -270,9 +284,14 @@ class Build {
         return missing ? { kind: "time", cue: missing } : { kind: "draw", chapter };
       }
       const cue = cues[index];
-      if (cue && !this.kept.get(keyOf(cue))?.speech) return { kind: "speak", cue };
+      if (cue && !this.said(cue)) return { kind: "speak", cue };
     }
     return null;
+  }
+
+  /** Waits for the speeches in progress. */
+  async settled(): Promise<void> {
+    while (this.speaking.size > 0) await Promise.all(this.speaking.values());
   }
 
   /** The sound of the cue `key` at `place`, or undefined when it is not spoken. */
@@ -454,13 +473,19 @@ export function localVideos(capabilities: BuildCapabilities): {
         build.kept.set(key, { timing, sounds: new Map() });
         continue;
       }
-      const speech = await capabilities.voice.speak(cue.words);
-      const kept = build.kept.get(key);
-      if (!kept) throw new Error(`no clock of the cue ${key}`);
-      onClock(cue, speech, kept.timing);
-      kept.speech = speech;
-      build.spoken(key);
+      const speaking = capabilities.voice.speak(cue.words).then((speech) => {
+        build.speaking.delete(key);
+        const kept = build.kept.get(key);
+        if (!kept) throw new Error(`no clock of the cue ${key}`);
+        onClock(cue, speech, kept.timing);
+        kept.speech = speech;
+        build.spoken(key);
+      });
+      build.speaking.set(key, speaking);
+      // A seek during the speech: the loop goes on at once, and the speech is kept when it comes.
+      await Promise.race([speaking, build.seeked.promise]);
     }
+    await build.settled();
     if (!build.stale && !build.halted) build.forget();
     return { _tag: "Right", right: undefined };
   };
@@ -471,7 +496,13 @@ export function localVideos(capabilities: BuildCapabilities): {
       try {
         for (;;) {
           build.stale = false;
-          const passed = await pass(build);
+          let passed: Either<Diagnostic[], void>;
+          try {
+            passed = await pass(build);
+          } finally {
+            // A pass that stops early (an error of the code) still waits for its speeches.
+            await build.settled();
+          }
           build.errors = passed._tag === "Left" ? passed.left : [];
           if (!build.stale || build.halted) break;
         }
@@ -538,6 +569,8 @@ export function localVideos(capabilities: BuildCapabilities): {
       seek: (name, place) => {
         if (current?.name !== name) return;
         current.place = place;
+        current.seeked.resolve();
+        current.seeked = Promise.withResolvers();
         const dropped = current.prune();
         if (dropped) current.changed();
         if (!stopped && !current.running && current.project && current.errors.length === 0 && current.next() !== null) {
