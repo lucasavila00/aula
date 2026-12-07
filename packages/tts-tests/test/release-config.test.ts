@@ -30,6 +30,8 @@ async function pinnedConfig(): Promise<Uint8Array> {
 }
 
 test("the engine's constants are the settings of the pinned release's config.json", async () => {
-  const json = JSON.parse(new TextDecoder().decode(await pinnedConfig())) as { student_config: Record<string, unknown> };
+  const json = JSON.parse(new TextDecoder().decode(await pinnedConfig())) as {
+    student_config: Record<string, unknown>;
+  };
   expect(() => load(new Uint8Array(randomWeights({ studentConfig: json.student_config })))).not.toThrow();
 });

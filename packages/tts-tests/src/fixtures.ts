@@ -130,7 +130,9 @@ export function randomWeights(options: WeightOptions = {}): ArrayBuffer {
     "f32",
   ]);
   const student_config = options.studentConfig ?? STUDENT_CONFIG;
-  const header = new TextEncoder().encode(JSON.stringify({ kind: "student", config, student_config, tensors: declared }));
+  const header = new TextEncoder().encode(
+    JSON.stringify({ kind: "student", config, student_config, tensors: declared }),
+  );
   const start = Math.ceil((8 + header.length) / 16) * 16;
   const sizes = declared.map(([, s]) => s.reduce((a, b) => a * b, 1));
   const total = start + sizes.reduce((a, n) => a + Math.ceil(n / 4) * 16, 0);
