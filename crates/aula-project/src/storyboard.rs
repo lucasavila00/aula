@@ -403,6 +403,7 @@ mod tests {
             .iter()
             .map(|l| Spoken {
                 samples: 10_000,
+                words: None,
                 starts: Some((0..l.words.len()).map(|i| i as f64).collect()),
             })
             .collect();
@@ -460,6 +461,7 @@ mod tests {
             .iter()
             .map(|l| Spoken {
                 samples: 10_000,
+                words: None,
                 starts: Some((0..l.words.len()).map(|i| i as f64).collect()),
             })
             .collect();
@@ -525,6 +527,7 @@ mod tests {
             .iter()
             .map(|l| Spoken {
                 samples: 10_000,
+                words: None,
                 starts: Some((0..l.words.len()).map(|i| i as f64).collect()),
             })
             .collect();

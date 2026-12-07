@@ -23,6 +23,12 @@
 // does not hold every chapter's Lottie in memory; seeking back to a dropped chapter draws it again
 // on its kept narration clocks and sounds.
 //
+// The state of the loop is one value (`Build.loop`), and `next` of build-loop.ts is the only
+// function that changes it: each seek, edit, halt, and the end of each load, step and speech is an
+// event. The loop runs while the build is building (`loading`, `working`, `settling`), and starts
+// when the state comes into one of them. A seek while the loop waits for its speeches gives it new
+// steps (#805).
+//
 // The build has one loop over the active window `[c, c + 1]`: from the cue at the position to the
 // end of `c`, then all cues of `c + 1`, then the earlier cues of `c`. For each cue, it draws its
 // chapter if this pass did not draw it, then speaks the cue if it has no sound. The loop looks at
@@ -66,6 +72,7 @@ import {
   type Timing,
 } from "@beff/aula-narration";
 
+import { building, errorsOf, type Facts, IDLE, type Loop, type LoopEvent, next } from "./build-loop.ts";
 import { error } from "./diagnostics.ts";
 import type {
   BuildLike,
@@ -171,7 +178,9 @@ class Build {
   constructor(name: string) {
     this.name = name;
   }
-  /** The loaded project of this build: null before the first load and after `refresh`. */
+  /** The state of the loop: `send` changes it. */
+  loop: Loop = IDLE;
+  /** The loaded project of this build: null before the first load. */
   project: LocalProject | null = null;
   titles: string[] = [];
   script: ScriptCue[][] = [];
@@ -193,15 +202,9 @@ class Build {
   speaking = new Map<string, Promise<void>>();
   /** Resolves at the next seek: the loop stops its wait for a speech in progress. */
   seeked = Promise.withResolvers<void>();
-  /** True when an edit came during a pass: the loop starts again after the request in progress. */
-  stale = false;
-  /** True when the viewer chose another video: the loop stops after the request in progress. */
-  halted = false;
-  running = false;
-  errors: Diagnostic[] = [];
   /** The player that watches this build, if any. */
   watcher: BuildWatcher | null = null;
-  /** The loop in progress: it rejects with an error that stopped it. */
+  /** The last loop: it rejects with an error that stopped it. */
   done: Promise<void> = Promise.resolve();
   /** The music bed of the project's seed, once its stems are loaded. */
   bed: { seed: string; bed: LoadedBed } | null = null;
@@ -284,11 +287,11 @@ class Build {
     }
     const current = cues.map((_, index): [number, number] => [chapter, index]);
     const nextChapter = chapters[1];
-    const next =
+    const after =
       nextChapter === undefined
         ? []
         : (this.script[nextChapter] ?? []).map((_, index): [number, number] => [nextChapter, index]);
-    return [...current.slice(first), ...next, ...current.slice(0, first)];
+    return [...current.slice(first), ...after, ...current.slice(0, first)];
   }
 
   /** True when cue `cue` has a speech, or one in progress. */
@@ -311,9 +314,9 @@ class Build {
     return null;
   }
 
-  /** Waits for the speeches in progress. */
-  async settled(): Promise<void> {
-    while (this.speaking.size > 0) await Promise.all(this.speaking.values());
+  /** What the events of the loop know of this build. */
+  facts(): Facts {
+    return { step: this.next() !== null, speaking: this.speaking.size > 0 };
   }
 
   /** The sound of the cue `key` at `place`, or undefined when it is not spoken. */
@@ -445,10 +448,10 @@ class Build {
     const starts = this.seconds();
     const duration = starts.pop() ?? 0;
     return {
-      building: this.running,
+      building: building(this.loop),
       timeline: this.script.map((_, i) => ({ title: this.titles[i] ?? "", start: starts[i] ?? 0 })),
       duration,
-      errors: this.musicError ? [...this.errors, this.musicError] : this.errors,
+      errors: this.musicError ? [...errorsOf(this.loop), this.musicError] : errorsOf(this.loop),
       warnings: this.warnings.flat(),
       chapters: this.drawings.map((drawing) => drawing?.chapter),
     };
@@ -476,84 +479,148 @@ export function localVideos(capabilities: BuildCapabilities): {
   let stopped = false;
   /** The projects of the last load: `list` loads them again, `refresh` drops them. */
   let loaded: Promise<Either<Diagnostic[], LocalProject[]>> | null = null;
-  const load = (): Promise<Either<Diagnostic[], LocalProject[]>> => {
+  const loadProjects = (): Promise<Either<Diagnostic[], LocalProject[]>> => {
     loaded = capabilities.workspace.projects();
     return loaded;
   };
 
-  /** One pass of the loop. A Left has the diagnostics of the workspace's code that stopped it:
-   * the player shows them until an edit. Other errors go up to the app's listener. */
-  const pass = async (build: Build): Promise<Either<Diagnostic[], void>> => {
-    if (!build.project) {
-      const projects = await (loaded ?? load());
-      if (build.stale || build.halted) return { _tag: "Right", right: undefined };
-      if (projects._tag === "Left") return projects;
-      const project = projects.right.find((p) => p.name === build.name);
-      // A bad route alone must not crash the app: a draft that the playlist skipped, a rename, a
-      // removal, or an empty list. The player shows the diagnostic and keeps running.
-      if (!project) {
-        return {
-          _tag: "Left",
-          left: [
-            error(notInPlaylistMessage(build.name), {
-              code: NOT_IN_PLAYLIST_CODE,
-              hint:
-                projects.right.length === 0
-                  ? "The playlist has no video. Pass --include-drafts when every project is a draft."
-                  : "Choose a video in the list, or pass --include-drafts when the video is a draft.",
-            }),
-          ],
-        };
+  /** Gives `event` to the loop of `build`, and runs the effects of the change: the loop starts
+   * when the build starts building, the build drops the cues that the script no longer has at the
+   * end of a pass, and the watcher gets the new state. */
+  const send = (build: Build, event: LoopEvent): void => {
+    const before = build.loop;
+    const after = next(before, event);
+    build.loop = after;
+    if (after.kind === "idle" && before.kind !== "idle") build.forget();
+    if (building(before) !== building(after) || errorsOf(before) !== errorsOf(after)) build.changed();
+    if (building(after) && !building(before)) build.done = drive(build);
+  };
+
+  /** The loop of `build`: it runs the effect of each state while the build is building, and sends
+   * its end. Only this loop leaves these states for `idle` or `failed`, so one loop runs at most.
+   * An error that stops it goes up: the app's listener gets it as a rejection that no code
+   * handles. */
+  const drive = async (build: Build): Promise<void> => {
+    try {
+      for (let loop = build.loop; building(loop); loop = build.loop) {
+        if (loop.kind === "loading") await load(build);
+        else if (loop.kind === "working") await step(build);
+        else await wait(build);
       }
-      const read = await (project.readScript?.() ?? project.script());
-      if (build.stale || build.halted) return { _tag: "Right", right: undefined };
-      if (read._tag === "Left") return read;
-      const { script } = read.right;
-      build.project = project;
-      build.titles = project.titles;
-      build.script = script;
-      build.estimates = script.map((cues) => estimateNarration(cues));
-      if (build.drawings.length !== script.length) {
-        build.drawings = Array.from({ length: script.length }, () => undefined);
-        build.lengths = Array.from({ length: script.length }, () => undefined);
-      }
-      build.warnings = Array.from({ length: script.length }, () => []);
-      build.drawn = Array.from({ length: script.length }, () => false);
-      build.prune();
-      build.changed();
+    } finally {
+      // The loop stopped while the build was building: an error stopped it.
+      if (building(build.loop)) send(build, { type: "crashed" });
     }
-    const project = build.project;
+  };
+
+  /** The effect of `settling`: waits for a speech, or a seek. */
+  const wait = async (build: Build): Promise<void> => {
+    await Promise.race([...build.speaking.values(), build.seeked.promise]);
+    send(build, { type: "spoken", facts: build.facts() });
+  };
+
+  /** The project and the script of `build`, from the files now. A Left has the diagnostics of the
+   * workspace's code: the player shows them until an edit. Null when an edit or a halt came during
+   * the load. */
+  const read = async (build: Build): Promise<Either<Diagnostic[], [LocalProject, ScriptCue[][]]> | null> => {
+    const fresh = (): boolean => build.loop.kind === "loading" && !build.loop.stale;
+    const projects = await (loaded ?? loadProjects());
+    if (!fresh()) return null;
+    if (projects._tag === "Left") return projects;
+    const project = projects.right.find((p) => p.name === build.name);
+    // A bad route alone must not crash the app: a draft that the playlist skipped, a rename, a
+    // removal, or an empty list. The player shows the diagnostic and keeps running.
+    if (!project) {
+      return {
+        _tag: "Left",
+        left: [
+          error(notInPlaylistMessage(build.name), {
+            code: NOT_IN_PLAYLIST_CODE,
+            hint:
+              projects.right.length === 0
+                ? "The playlist has no video. Pass --include-drafts when every project is a draft."
+                : "Choose a video in the list, or pass --include-drafts when the video is a draft.",
+          }),
+        ],
+      };
+    }
+    const script = await (project.readScript?.() ?? project.script());
+    if (!fresh()) return null;
+    if (script._tag === "Left") return script;
+    return { _tag: "Right", right: [project, script.right.script] };
+  };
+
+  /** The effect of `loading`: loads the project and the script, and keeps them. */
+  const load = async (build: Build): Promise<void> => {
+    const result = await read(build);
+    if (result === null) {
+      // The load is dropped: the loop loads again after an edit, and stops after a halt.
+      send(build, { type: "loaded" });
+      return;
+    }
+    if (result._tag === "Left") {
+      send(build, { type: "failed", errors: result.left });
+      return;
+    }
+    const [project, script] = result.right;
+    build.project = project;
+    build.titles = project.titles;
+    build.script = script;
+    build.estimates = script.map((cues) => estimateNarration(cues));
+    if (build.drawings.length !== script.length) {
+      build.drawings = Array.from({ length: script.length }, () => undefined);
+      build.lengths = Array.from({ length: script.length }, () => undefined);
+    }
+    build.warnings = Array.from({ length: script.length }, () => []);
+    build.drawn = Array.from({ length: script.length }, () => false);
+    build.prune();
     if (project.music !== false) score(build, project.music.seed);
-    for (let step = build.next(); step && !build.stale && !build.halted; step = build.next()) {
-      if (step.kind === "draw") {
-        await project.readChapter?.(step.chapter);
-        if (build.stale || build.halted) break;
-        const drawn = build.draw(project, step.chapter);
-        if (drawn._tag === "Left") return drawn;
-        continue;
-      }
-      const { cue } = step;
-      const key = keyOf(cue);
-      if (step.kind === "time") {
-        const timing = await capabilities.voice.time(cue.words);
-        build.kept.set(key, { timing, sounds: new Map() });
-        continue;
-      }
-      const speaking = capabilities.voice.speak(cue.words).then((speech) => {
-        build.speaking.delete(key);
-        const kept = build.kept.get(key);
-        if (!kept) throw new Error(`no clock of the cue ${key}`);
-        onClock(cue, speech, kept.timing);
-        kept.speech = speech;
-        build.spoken(key);
-      });
-      build.speaking.set(key, speaking);
-      // A seek during the speech: the loop goes on at once, and the speech is kept when it comes.
-      await Promise.race([speaking, build.seeked.promise]);
+    send(build, { type: "loaded" });
+    build.changed();
+  };
+
+  /** The effect of `working`: makes the next step of the loop (a clock, a drawing, or the start of
+   * a speech), or tells the loop that no step is left. */
+  const step = async (build: Build): Promise<void> => {
+    const project = build.project;
+    const made = build.next();
+    if (!project || !made) {
+      send(build, { type: "stepped", facts: build.facts() });
+      return;
     }
-    await build.settled();
-    if (!build.stale && !build.halted) build.forget();
-    return { _tag: "Right", right: undefined };
+    if (made.kind === "draw") {
+      await project.readChapter?.(made.chapter);
+      // An edit or a halt during the read: the drawing is not made.
+      if (build.loop.kind === "working") {
+        const drawn = build.draw(project, made.chapter);
+        if (drawn._tag === "Left") {
+          send(build, { type: "failed", errors: drawn.left });
+          return;
+        }
+      }
+      send(build, { type: "stepped", facts: build.facts() });
+      return;
+    }
+    const { cue } = made;
+    const key = keyOf(cue);
+    if (made.kind === "time") {
+      const timing = await capabilities.voice.time(cue.words);
+      build.kept.set(key, { timing, sounds: new Map() });
+      send(build, { type: "stepped", facts: build.facts() });
+      return;
+    }
+    const speaking = capabilities.voice.speak(cue.words).then((speech) => {
+      build.speaking.delete(key);
+      const kept = build.kept.get(key);
+      if (!kept) throw new Error(`no clock of the cue ${key}`);
+      onClock(cue, speech, kept.timing);
+      kept.speech = speech;
+      build.spoken(key);
+    });
+    build.speaking.set(key, speaking);
+    // A seek during the speech: the loop goes on at once, and the speech is kept when it comes.
+    await Promise.race([speaking, build.seeked.promise]);
+    send(build, { type: "stepped", facts: build.facts() });
   };
 
   /** Loads the stems of the bed of `seed` for `build`, once, while the narration runs: playback
@@ -575,59 +642,33 @@ export function localVideos(capabilities: BuildCapabilities): {
     });
   };
 
-  const run = (build: Build): void => {
-    build.running = true;
-    build.done = (async () => {
-      try {
-        for (;;) {
-          build.stale = false;
-          let passed: Either<Diagnostic[], void>;
-          try {
-            passed = await pass(build);
-          } finally {
-            // A pass that stops early (an error of the code) still waits for its speeches.
-            await build.settled();
-          }
-          build.errors = passed._tag === "Left" ? passed.left : [];
-          if (!build.stale || build.halted) break;
-        }
-      } finally {
-        // Also after an error that goes up: an edit starts the build again.
-        build.running = false;
-        build.changed();
-      }
-    })();
-  };
-
   return {
     refresh: (place) => {
       loaded = null;
       const build = current;
       if (stopped || !build) return;
       build.place = place;
-      build.project = null;
       // An edit tries the stems again.
       build.musicError = null;
-      if (build.running) build.stale = true;
-      else run(build);
+      send(build, { type: "refresh" });
     },
     halt: () => {
       loaded = null;
       if (!current) return;
-      current.halted = true;
       current.watcher = null;
+      send(current, { type: "halt" });
       current = null;
     },
     stop: () => {
       stopped = true;
       if (!current) return;
-      current.halted = true;
       current.watcher = null;
+      send(current, { type: "halt" });
     },
     idle: () => current?.done ?? Promise.resolve(),
     build: {
       list: async () => {
-        const projects = await load();
+        const projects = await loadProjects();
         if (projects._tag === "Left") return projects;
         return {
           _tag: "Right",
@@ -644,11 +685,11 @@ export function localVideos(capabilities: BuildCapabilities): {
           // Another video: the build of the old one stops after its request in progress, and its
           // drawings and sounds go.
           if (current) {
-            current.halted = true;
             current.watcher = null;
+            send(current, { type: "halt" });
           }
           current = new Build(name);
-          run(current);
+          send(current, { type: "refresh" });
         }
         current.watcher = watcher;
         current.changed();
@@ -660,9 +701,7 @@ export function localVideos(capabilities: BuildCapabilities): {
         current.seeked = Promise.withResolvers();
         const dropped = current.prune();
         if (dropped) current.changed();
-        if (!stopped && !current.running && current.project && current.errors.length === 0 && current.next() !== null) {
-          run(current);
-        }
+        send(current, { type: "seek", facts: current.facts() });
       },
     },
   };

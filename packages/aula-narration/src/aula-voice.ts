@@ -45,11 +45,11 @@ import {
 } from "./run-storage.ts";
 import {
   batchesFromPhonemes,
-  batchesOf,
   isSound,
   pauseAfter,
   type Phonemize,
   type Speech,
+  spokenWords,
   timesOfWords,
   timesOfWordsFrom,
   tokenize,
@@ -75,6 +75,9 @@ export interface Timing {
   samples: number;
   sampleRate: number;
   words: WordTime[] | null;
+  /** The number of words that the narrator speaks (`spokenWords` of the phonemes of the cue):
+   * a number is its words. None for an estimate. */
+  spoken?: number;
   /** The G2P of this cue when `tryTime` built it: the notes of `aula check` take this value. */
   cue?: CuePhonemes;
 }
@@ -212,6 +215,8 @@ interface LaidOut {
   pieces: Piece[];
   total: number;
   words: WordTime[];
+  /** The number of words of the phonemes that the model speaks (`spokenWords`). */
+  spoken: number;
   cue?: CuePhonemes;
 }
 
@@ -236,10 +241,8 @@ async function layout(
   const text = words.join(" ");
   const cue = collectCue ? cuePhonemesFor(capabilities, words) : undefined;
   const filtered = cue === undefined ? undefined : filteredCueFor(capabilities, words, cue);
-  const batches =
-    filtered === undefined
-      ? await batchesOf(parts.phonemize, text, MAX_TOKENS)
-      : batchesFromPhonemes(filtered.cue, MAX_TOKENS);
+  const phonemes = filtered === undefined ? await parts.phonemize(text) : filtered.cue;
+  const batches = batchesFromPhonemes(phonemes, MAX_TOKENS);
   if (!batches.length) return { _tag: "Left", left: "no-phonemes" };
   const tokenized = batches.map((batch) => {
     const { ids, known } = tokenize(KOKORO_VOCAB, batch);
@@ -290,6 +293,7 @@ async function layout(
       pieces,
       total: offset,
       words: wordTimes,
+      spoken: spokenWords(phonemes),
       ...(cue === undefined ? {} : { cue }),
     },
   };
@@ -300,14 +304,14 @@ export async function speakAulaVoice(parts: AulaVoiceParts, given: readonly stri
   const text = given.join(" ");
   const laid = await layout(unusedRunStorage(), parts, given, true, false);
   if (laid._tag === "Left") throwNoSpoken(laid.left, text);
-  const { pieces, total, words } = laid.right;
+  const { pieces, total, words, spoken } = laid.right;
   const samples = new Float32Array(total);
   let offset = 0;
   for (const piece of pieces) {
     if (piece.audio) samples.set(piece.audio, offset);
     offset += piece.length + piece.pause;
   }
-  return { samples: limited(samples), sampleRate: SAMPLE_RATE, words };
+  return { samples: limited(samples), sampleRate: SAMPLE_RATE, words, spoken };
 }
 
 /** The clock of `words` as an Either: `Left` when the cue has no phonemes or no spoken sound.
@@ -321,10 +325,10 @@ export async function tryTimeAulaVoice(
 ): Promise<Either<NoSpokenKind, Timing>> {
   const laid = await layout(capabilities, parts, given, false, true);
   if (laid._tag === "Left") return laid;
-  const { total, words, cue } = laid.right;
+  const { total, words, spoken, cue } = laid.right;
   return {
     _tag: "Right",
-    right: { samples: total, sampleRate: SAMPLE_RATE, words, ...(cue === undefined ? {} : { cue }) },
+    right: { samples: total, sampleRate: SAMPLE_RATE, words, spoken, ...(cue === undefined ? {} : { cue }) },
   };
 }
 
@@ -335,5 +339,6 @@ export async function timeAulaVoice(parts: AulaVoiceParts, given: readonly strin
   const text = given.join(" ");
   const laid = await layout(unusedRunStorage(), parts, given, false, false);
   if (laid._tag === "Left") throwNoSpoken(laid.left, text);
-  return { samples: laid.right.total, sampleRate: SAMPLE_RATE, words: laid.right.words };
+  const { total, words, spoken } = laid.right;
+  return { samples: total, sampleRate: SAMPLE_RATE, words, spoken };
 }

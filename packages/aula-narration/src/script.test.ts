@@ -98,6 +98,10 @@ test("the narrator speaks the words of the cue, and the word times are on the wr
       w.startFrame,
     ]),
   ).toEqual(words);
+  // The words that the narrator spoke go to the cue: the engine counts them.
+  expect(timeChapter([cue], [{ samples: samples.length, sampleRate, words: times, spoken: 7 }]).cues[0]?.spoken).toBe(
+    7,
+  );
   // A clock with no word times (an estimate) gives none.
   expect(timeChapter([cue], [{ samples: 8, sampleRate, words: null }]).cues[0]?.words).toEqual([]);
 });
