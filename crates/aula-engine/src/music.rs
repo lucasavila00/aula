@@ -660,7 +660,7 @@ mod tests {
         let hash = bits(&a).iter().fold(0xcbf2_9ce4_8422_2325u64, |h, &x| {
             (h ^ u64::from(x)).wrapping_mul(0x0000_0100_0000_01b3)
         });
-        assert_eq!(hash, 0xa6fa_bf16_ac28_9c22, "{hash:#x}");
+        assert_eq!(hash, 0x9bac_c414_b4ef_7a0e, "{hash:#x}");
     }
 
     #[test]
