@@ -134,4 +134,3 @@ jobs:
           key: playwright-chromium-headless-shell-${{ steps.playwright.outputs.version }}
       - run: pnpm exec playwright install --only-shell chromium
       - run: pnpm test:web --shard=${{ matrix.shard }}/2
-
