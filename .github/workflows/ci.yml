@@ -29,7 +29,7 @@ jobs:
           key: aula-voice-v0.2.6-f16-text-fp32-16a09acc30b9
       - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
-          tool: cargo-shear@1.14.1
+          tool: cargo-shear@1.14.1,cargo-rdme@2.2.3
 
       - name: Formatting and lint
         run: |
@@ -41,6 +41,9 @@ jobs:
           pnpm lint
           pnpm diy:check
           pnpm knip
+      # Each crate's README.md is made from its crate doc (`cargo rdme` in the crate folder).
+      - name: Crate READMEs match the crate docs
+        run: for crate in crates/*/; do (cd "$crate" && cargo rdme --check) || exit 1; done
       # The export test runs ffmpeg and ffprobe, as `aula export` does. They are the static Linux
       # x86-64 builds of ffmpeg 7.0.2 (johnvansickle.com) from the release b6.1.1 of
       # github.com/eugeneware/ffmpeg-static, pinned by SHA-256

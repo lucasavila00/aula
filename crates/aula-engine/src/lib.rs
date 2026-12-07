@@ -1,15 +1,10 @@
-//! The engine of the aula videos.
+//! The engine of a chapter. It plays the chapter's rows on the narration clock, so that each
+//! animation starts and ends on the words that it shows, and it checks the layout while the chapter
+//! plays.
 //!
-//! - [`chapter`]: [`Chapter`], the narration clock with frame-exact timing, written in rows:
-//!   `chapter`, `paragraph`, `say`, `open`, `show` and `play`.
-//! - [`text`]: [`ChapterText`], the script and storyboard a chapter writes (its text pass).
-//! - [`audit`]: the layout checks of the order pass.
-//! - [`screen`]: the texts and dashed shapes on screen while each paragraph plays.
-//! - [`narration`]: the narration ([`Narration`]) and the word clock.
-//!
-//! The engine does no I/O: the CLI reads the narration and passes a [`FrameSink`]
-//! that rasterizes and encodes frames. In lint mode there is no sink: animations jump
-//! to their end state and every check still runs.
+//! It is a separate crate because it is the one place where a chapter meets time. The object model
+//! below it knows no time, and the parts above it only read what it records. It does no I/O: the
+//! caller gives the narration and takes the frames.
 
 pub mod audit;
 pub mod chapter;

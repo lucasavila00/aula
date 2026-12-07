@@ -157,7 +157,8 @@ pub struct Header<'a> {
     pub metaphor: &'a str,
 }
 
-/// Receives each drawn frame (the CLI rasterizes and encodes it).
+/// Receives each drawn frame (the CLI rasterizes and encodes it). In lint mode there is no sink:
+/// animations jump to their end state and every check still runs.
 pub trait FrameSink {
     /// Called once for each frame with the stage's top-level objects: at output frame `at`,
     /// or on the tape of a move (`None`), whose time [`FrameSink::retime`] gives when the move

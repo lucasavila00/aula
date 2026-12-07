@@ -1,15 +1,9 @@
-//! Shared float kernels for the voice duration model (`aula-tts`) and the part-of-speech tagger
-//! (`aula-g2p`).
+//! The float kernels that the narrator's model and the part-of-speech tagger share: the matrix
+//! product and the other small operations that set the bits of their output.
 //!
-//! This crate is the only home of the dense matrix product, the voice layer norm, GELU, the
-//! four-lane float type, and the little-endian `f32` load. `aula-tts` and `aula-g2p` call these
-//! functions. Do not copy them back into either crate.
-//!
-//! `gemm` keeps two add orders. The duration model sums each K block from zero, then
-//! C = S0, then C = Sj + C. The tagger can use that order, or four partial sums
-//! (s0 + s1) + (s2 + s3). Multiply and add stay separate `f32` operations, so every target
-//! gives the same bits. The crate starts no thread and reads no files. The only `unsafe`
-//! code is the bump allocator in `arena` (the `Allocator` trait requires it).
+//! It is a separate crate so that these kernels have one home. aula must give the same bits on
+//! every run and on every target, and two copies of a kernel would drift apart. `aula-tts` and
+//! `aula-g2p` call this crate. Do not copy its functions back into either one.
 
 mod arena;
 mod decode;

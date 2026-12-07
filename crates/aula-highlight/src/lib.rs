@@ -1,9 +1,8 @@
-//! Syntax highlighting of source code for `m.Code`: syntect with the syntaxes and themes of
-//! bat, from the `two-face` crate, and syntect's pure-Rust regex engine (fancy-regex), so that
-//! it compiles to wasm32.
+//! Syntax highlighting of the source code that `m.Code` shows. It uses syntect with the syntaxes
+//! and themes of bat, and a regex engine in pure Rust, so that it builds for WebAssembly.
 //!
-//! The two [`Style`]s are bat's One Half Dark and One Half Light. Code that does not parse
-//! is not an error: the highlighter colours what it parses and gives the rest as plain text.
+//! It is a separate crate to keep a large dependency and its data apart from the engine. The
+//! engine component calls it, and no other crate needs it.
 
 use std::sync::OnceLock;
 

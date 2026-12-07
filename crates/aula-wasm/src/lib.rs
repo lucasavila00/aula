@@ -1,15 +1,10 @@
-//! The aula engine as a WebAssembly component: `wit/engine.wit` is the interface.
+//! The aula engine as one WebAssembly component. It puts the Rust crates of aula behind one
+//! interface, which the CLI and the browser both load.
 //!
-//! The TypeScript layer in `packages/aula/engine/` imports the jco output of this
-//! crate and gives it Manim's names, defaults and option objects. Here every argument is
-//! required and checked (finite numbers, points, colours), and every rule a chapter breaks
-//! is a `result` error with its [`Diagnostic`](aula_diagnostic::Diagnostic).
-//!
-//! JS callbacks (updaters, checks, `always-redraw`, `update-from-alpha`,
-//! `apply-points`) are host calls by id. A callback that throws makes the host call
-//! return a failure; the engine finishes its step with a neutral value, and the export
-//! that ran it returns an error, and the JS side rethrows the original error. A
-//! Rust panic is an engine bug: the hook reports it to the host, then the instance traps.
+//! It is a separate crate because it is the boundary between Rust and TypeScript. The TypeScript
+//! layer gives the engine Manim's names, defaults and options. Here every argument is required and
+//! checked, and every rule that a chapter breaks is an error with its diagnostic. The crates below
+//! know nothing of WebAssembly or of JavaScript.
 
 mod chapter;
 mod convert;
@@ -55,6 +50,12 @@ thread_local! {
 
 /// Runs an export: installs the panic hook, and turns a JS callback that threw during the
 /// outermost call into an error (the JS side rethrows its own error).
+///
+/// JS callbacks (updaters, checks, `always-redraw`, `update-from-alpha`, `apply-points`) are
+/// host calls by id. A callback that throws makes the host call return a failure; the engine
+/// finishes its step with a neutral value, the export that ran it returns an error, and the JS
+/// side rethrows the original error. A Rust panic is an engine bug: the hook reports it to the
+/// host, then the instance traps.
 pub(crate) fn run<T>(f: impl FnOnce() -> Result<T, Diagnostic>) -> Result<T, Diagnostic> {
     let depth = DEPTH.with(|d| {
         let n = d.get();

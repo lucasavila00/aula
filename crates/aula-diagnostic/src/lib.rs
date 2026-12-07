@@ -1,19 +1,8 @@
-//! The one diagnostic format of the aula tools.
+//! The one format in which the aula tools report a problem: the severity, what is wrong, the place,
+//! the source line and a hint for the fix.
 //!
-//! Every problem that a tool reports is a [`Diagnostic`]: JS errors in chapters and kit
-//! files, engine rule violations, `check`, and render and web
-//! failures. Agents read them, so each one is plain text: the severity, what is wrong,
-//! the place, the source line with a caret, and the fix:
-//!
-//! ```text
-//! error: shape.part: no part "lbel"; parts are: label, outline
-//!   --> videos/shapes/a-chapter.ts:58:9
-//!    |
-//! 58 |   s.play(m.FadeIn(shape.part("lbel")));
-//!    |                         ^
-//!    = in part (kit/shape.ts:21:13)
-//!    = hint: the parts are label and outline
-//! ```
+//! It is a separate crate so that every part of aula reports a problem in the same shape. Agents
+//! read these reports and act on them, so the format has one home.
 
 use std::fmt;
 
@@ -79,7 +68,19 @@ pub struct Frame {
     pub location: Location,
 }
 
-/// One problem. See the crate documentation.
+/// One problem: JS errors in chapters and kit files, engine rule violations, `check`, and render
+/// and web failures. It prints as plain text: the severity, what is wrong, the place, the source
+/// line with a caret, and the fix:
+///
+/// ```text
+/// error: shape.part: no part "lbel"; parts are: label, outline
+///   --> videos/shapes/a-chapter.ts:58:9
+///    |
+/// 58 |   s.play(m.FadeIn(shape.part("lbel")));
+///    |                         ^
+///    = in part (kit/shape.ts:21:13)
+///    = hint: the parts are label and outline
+/// ```
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Diagnostic {
     /// Error or warning.

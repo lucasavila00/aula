@@ -1,8 +1,9 @@
-//! The renderer of aula as a WebAssembly component: `wit/render.wit` is the interface.
+//! The renderer of aula, as a WebAssembly component. It draws the frames of a Lottie document: the
+//! pictures for a review, the contact sheets and the frames of a video.
 //!
-//! The CLI (`packages/aula-cli-src/src/render.ts`) runs the jco output of this crate: it
-//! reads the Lottie files and writes the PNG files that it returns, or sends the raw frames of a
-//! video to ffmpeg.
+//! It is a separate component, apart from the engine, because only the CLI draws frames. The web
+//! app plays Lottie in the browser and does not load the renderer, so the browser does not
+//! download it.
 
 mod embed;
 mod picture;
