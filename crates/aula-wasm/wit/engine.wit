@@ -850,7 +850,7 @@ interface music {
 
 world aula {
   import host;
-  /// eSpeak NG (crates/aula-g2p/espeak): packages/aula/scripts/engine-build.ts plugs the
+  /// eSpeak NG (crates/aula-g2p/espeak): packages/aula-core/scripts/engine-build.ts plugs the
   /// eSpeak NG component in, so the built engine does not import it.
   import aula:espeak/espeak;
   export engine;
