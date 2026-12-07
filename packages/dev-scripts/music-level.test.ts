@@ -58,6 +58,12 @@ function inside(samples: Float32Array, spans: readonly { start: number; end: num
   return out;
 }
 
+/** Each of `xs` with one decimal. */
+const dB = (xs: number[]): string => xs.map((x) => x.toFixed(1)).join(" ");
+
+/** The root mean square of `x`. */
+const rms = (x: Float32Array): number => Math.sqrt(x.reduce((sum, v) => sum + v * v, 0) / x.length);
+
 test.skipIf(!existsSync(weights) && !ci)(
   "the bed is under the narration in loudness, in the voice band, after the heading and in true peak",
   { timeout: 1_200_000 },
@@ -97,11 +103,11 @@ test.skipIf(!existsSync(weights) && !ci)(
     const upBands = bandLevels(up, rate, centers);
     const gapsUnder = voiceBands.map((v, i) => v - (underBands[i] ?? 0));
     const gapsUp = voiceBands.map((v, i) => v - (upBands[i] ?? 0));
-    const dB = (xs: number[]): string => xs.map((x) => x.toFixed(1)).join(" ");
-    console.log(`music-level: bands ${centers.join(" ")} Hz: gap under speech ${dB(gapsUnder)}, with no duck ${dB(gapsUp)}`);
+    console.log(
+      `music-level: bands ${centers.join(" ")} Hz: gap under speech ${dB(gapsUnder)}, with no duck ${dB(gapsUp)}`,
+    );
 
     // The duck in each pause between two spans: the bed there over the bed with no duck, in dB.
-    const rms = (x: Float32Array): number => Math.sqrt(x.reduce((sum, v) => sum + v * v, 0) / x.length);
     const ducks = spans.slice(1).map((span, i) => {
       const from = spans[i]?.end ?? 0;
       return 20 * Math.log10(rms(music.subarray(from, span.start)) / rms(full.subarray(from, span.start)));

@@ -477,8 +477,10 @@ mod tests {
             let out = bed.chapter(&chapter(at(4.0), false, false, vec![])).unwrap();
             let rms = |x: &[f64]| (x.iter().map(|v| v * v).sum::<f64>() / x.len() as f64).sqrt();
             let input: Vec<f64> = values.iter().map(|&v| f64::from(v) / 32768.0).collect();
-            let output: Vec<f64> =
-                out[at(3.0) as usize..at(3.0) as usize + 240].iter().map(|&v| f64::from(v)).collect();
+            let output: Vec<f64> = out[at(3.0) as usize..at(3.0) as usize + 240]
+                .iter()
+                .map(|&v| f64::from(v))
+                .collect();
             20.0 * (rms(&output) / rms(&input)).log10()
         };
         assert!((gain(500.0) + 3.0).abs() < 0.01, "500 Hz: {}", gain(500.0));
@@ -503,9 +505,8 @@ mod tests {
     #[test]
     fn speech_ducks_with_smooth_ramps() {
         // After the crossfade in of the first 2 s.
-        let out = flat(-10.0)
-            .chapter(&chapter(at(16.0), false, false, vec![speech(5.0, 6.0)]))
-            .unwrap();
+        let out =
+            flat(-10.0).chapter(&chapter(at(16.0), false, false, vec![speech(5.0, 6.0)])).unwrap();
         assert!(close(duck_at(&out, at(3.99) as usize), 0.0), "before the lead");
         // The lead is 1 s and ends at the speech start, on 3t² − 2t³: half way, half the duck.
         assert!(close(duck_at(&out, at(4.5) as usize), -5.0));
@@ -519,9 +520,8 @@ mod tests {
 
     #[test]
     fn the_rise_starts_half_a_second_after_the_speech() {
-        let out = flat(-10.0)
-            .chapter(&chapter(at(16.0), false, false, vec![speech(5.0, 6.0)]))
-            .unwrap();
+        let out =
+            flat(-10.0).chapter(&chapter(at(16.0), false, false, vec![speech(5.0, 6.0)])).unwrap();
         let end = at(6.0) as usize;
         let delay = at(RELEASE_DELAY) as usize;
         for n in end..end + delay {
@@ -649,8 +649,8 @@ mod tests {
     #[test]
     fn same_input_same_bits() {
         let values: Vec<i16> = (0..997).map(|i| ((i * 7919) % 65536 - 32768) as i16).collect();
-        let bed = Bed::new(vec![stem(&values, -6.0, -14.0), stem(&values, -9.0, -6.0)], RATE)
-            .unwrap();
+        let bed =
+            Bed::new(vec![stem(&values, -6.0, -14.0), stem(&values, -9.0, -6.0)], RATE).unwrap();
         let spans = vec![card(0.1, 0.5), speech(1.0, 3.0), speech(9.0, 9.5)];
         let a = bed.chapter(&chapter(at(12.0), true, false, spans.clone())).unwrap();
         let b = bed.chapter(&chapter(at(12.0), true, false, spans)).unwrap();
