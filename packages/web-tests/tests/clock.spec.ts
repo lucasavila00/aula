@@ -215,8 +215,11 @@ test("the sound plays on while the page's thread is busy for 2 s, and the pictur
   await recorded(page);
   await play(page);
   const from = await page.evaluate(() => window.audioClock());
-  // Into the chapter after the title, while its cues arrive.
-  await page.waitForTimeout(8_000);
+  // Into the chapter after the title. The test waits until the build has made the chapters at the
+  // position: then the sound of the next seconds is scheduled, and a gap can come only from the
+  // page.
+  await page.waitForTimeout(6_000);
+  await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 120_000 });
   const { before, after, busy } = await page.evaluate(async () => {
     const seek = document.querySelector<HTMLInputElement>(".seek");
     const position = (): number => Number(seek?.value ?? NaN);
