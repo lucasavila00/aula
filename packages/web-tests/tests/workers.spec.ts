@@ -44,9 +44,10 @@ for (const worker of ["aula-voice-worker"]) {
       async (url) =>
         new Promise((resolve) => {
           const made = new Worker(url, { type: "module" });
-          // Only the error of the listener.
+          // Only the error of the listener: it reads the null message. (Each browser words the
+          // error in its own way.)
           made.addEventListener("error", (event) => {
-            if (event.message.includes("destructure")) resolve(event.message);
+            if (event.message.includes("null")) resolve(event.message);
           });
           // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a worker's postMessage has no target origin
           made.postMessage(null);
@@ -57,7 +58,7 @@ for (const worker of ["aula-voice-worker"]) {
       asset(worker),
     );
     // The listener destructures the page's message (`const { port } = event.data`).
-    expect(answer).toMatch(/destructure.*null/);
+    expect(answer).toMatch(/null/);
   });
 }
 
@@ -79,8 +80,9 @@ test("the build worker reads a message posted when it starts", async ({ page }) 
       }),
     buildWorker(),
   );
-  // The listener reads the kind of the message.
-  expect(answer).toMatch(/null.*kind/);
+  // The listener reads the kind of the message. (Each browser words the error in its own way.)
+  expect(answer).toContain("null");
+  expect(answer).toContain("kind");
 });
 
 // A page cannot fetch a GitHub release (no CORS header), so `aula site` writes its own copy of

@@ -6,12 +6,43 @@ const node = 8765;
 const pages = 8766;
 const site = 8767;
 
-// The web app in Chromium, in both of its builds:
+// The web app in Chromium, Firefox and WebKit (the engine of Safari), in both of its builds:
 // - "node": packages/aula-web-node, served by `aula web examples` (the example projects). The
 //   page narrates with the real aula-voice worker, with the weight file from the server.
 //   zip.spec.ts runs in both builds, with a fake narrator (click-browser.ts).
 // - "pages": packages/aula-web-pages, the GitHub Pages build, served as static files. Its tests put a fake narrator
 //   in place of the narrator worker (aula-voice), so CI downloads no model.
+// - "site": the site of the examples, made by `aula site examples`. playback.spec.ts plays one
+//   example on it through each path of the player, with a fake narrator that the test controls.
+//
+// Each group runs in each browser: a project is `<group>-<browser>`, for example `pages-firefox`.
+// `--project '*-firefox'` runs all the tests in one browser. CI has one job for each browser.
+// Chromium's headless shell, like Safari, refuses unmuted play() without a user gesture, so the
+// autoplay test means something there too.
+const BROWSERS = {
+  chromium: devices["Desktop Chrome"],
+  firefox: devices["Desktop Firefox"],
+  webkit: devices["Desktop Safari"],
+};
+
+const GROUPS = [
+  { name: "node", port: node, testMatch: ["node.spec.ts", "zip.spec.ts", "captions.spec.ts"] },
+  {
+    name: "pages",
+    port: pages,
+    testMatch: [
+      "pages.spec.ts",
+      "workers.spec.ts",
+      "smooth.spec.ts",
+      "sound.spec.ts",
+      "players.spec.ts",
+      "zip.spec.ts",
+      "audio-ready.spec.ts",
+    ],
+  },
+  { name: "site", port: site, testMatch: ["site.spec.ts", "playback.spec.ts"] },
+];
+
 export default defineConfig({
   testDir: "tests",
   // One build from scratch: the narration takes a while.
@@ -19,32 +50,13 @@ export default defineConfig({
   workers: 1,
   reporter: [["list"]],
   use: { trace: "retain-on-failure" },
-  // Chromium's headless shell installs much faster than WebKit and, like Safari, refuses
-  // unmuted play() without a user gesture, so the autoplay test still means something.
-  projects: [
-    {
-      name: "node",
-      testMatch: ["node.spec.ts", "zip.spec.ts", "captions.spec.ts"],
-      use: { ...devices["Desktop Chrome"], baseURL: `http://127.0.0.1:${String(node)}` },
-    },
-    {
-      name: "pages",
-      testMatch: [
-        "pages.spec.ts",
-        "workers.spec.ts",
-        "smooth.spec.ts",
-        "sound.spec.ts",
-        "players.spec.ts",
-        "zip.spec.ts",
-      ],
-      use: { ...devices["Desktop Chrome"], baseURL: `http://127.0.0.1:${String(pages)}` },
-    },
-    {
-      name: "site",
-      testMatch: ["site.spec.ts"],
-      use: { ...devices["Desktop Chrome"], baseURL: `http://127.0.0.1:${String(site)}` },
-    },
-  ],
+  projects: Object.entries(BROWSERS).flatMap(([browser, device]) =>
+    GROUPS.map(({ name, port, testMatch }) => ({
+      name: `${name}-${browser}`,
+      testMatch,
+      use: { ...device, baseURL: `http://127.0.0.1:${String(port)}` },
+    })),
+  ),
   webServer: [
     {
       command: `pnpm aula web examples --port ${String(node)}`,
