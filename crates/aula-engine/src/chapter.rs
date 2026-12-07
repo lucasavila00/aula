@@ -51,6 +51,9 @@
 //! narration waits, and the next `say` starts when the move ends. [`Chapter::waits`] gives
 //! these waits, and a wait of [`LONG_WAIT`] seconds or more is a warning at its move. A move
 //! with plays that runs [`SLOW_MOVE`] times its Manim length or more is a warning at the move.
+//! A paragraph of more than [`LONG_PARAGRAPH`] spoken words is a warning at the paragraph, and
+//! a chapter that speaks more than [`FAST_CHAPTER`] words a minute is a warning at the chapter
+//! (the render pass, at the end of the chapter).
 //!
 //! **A move runs once, on a tape.** The number of parts of a move is known only when the move
 //! ends. So the render pass records each part on a tape that is never shorter than its final
@@ -95,7 +98,7 @@ use crate::narration::{Cue, Narration, frame_at, sample_at};
 use crate::screen::Screen;
 use crate::text::{
     ChapterText, EMBED_TAIL, Embed, EmbedKind, Move, ParagraphText, Place, Say, SayPart,
-    has_inline_form,
+    has_inline_form, words,
 };
 
 /// The least seconds of one part of a move: below it, the narration waits.
@@ -105,6 +108,12 @@ pub const LONG_WAIT: f64 = 1.0;
 /// A move with plays that runs this many times its Manim length, or more, is a warning at the
 /// move (when a play is above [`MIN_PART`]).
 pub const SLOW_MOVE: f64 = 3.0;
+/// A paragraph that speaks more than this many words (about 13 seconds) is a warning at the
+/// paragraph: the narrator speaks it as one cue, with no pause (#798).
+pub const LONG_PARAGRAPH: usize = 45;
+/// A chapter that speaks more than this many words a minute, over its length on the narrator's
+/// clock with its pauses, is a warning at the chapter (#798).
+pub const FAST_CHAPTER: f64 = 185.0;
 /// The Manim length of a fade of the canvas in a move, and of a wait with no seconds.
 const PART_SECONDS: f64 = 1.0;
 /// The fix of a change of an object on the real clock in a move.
@@ -1526,6 +1535,51 @@ impl Chapter {
         );
     }
 
+    /// The render pass, at the end of the chapter: a warning at each paragraph that speaks more
+    /// than [`LONG_PARAGRAPH`] words, and at the chapter when it speaks more than
+    /// [`FAST_CHAPTER`] words a minute. The words are the words that the narrator speaks (each
+    /// `pronounce` word and each lexicon word is one word). The rate is over the length of the
+    /// chapter on its clock: its heading, its paragraphs, its pauses and its waits.
+    fn density(&mut self) {
+        if self.chapter == 0 {
+            return;
+        }
+        let rate = self.narration.sample_rate;
+        let mut spoken = words(&self.written.heading_spoken).len();
+        for (i, p) in self.written.paragraphs.iter().enumerate() {
+            let count = p.spoken_words().len();
+            spoken += count;
+            if count <= LONG_PARAGRAPH {
+                continue;
+            }
+            let seconds = self
+                .cues
+                .get(i + 1)
+                .map_or(0.0, |c| (c.end_frame - c.speech_start_frame) as f64 / rate);
+            self.report.push(
+                Diagnostic::warning(format!(
+                    "this paragraph speaks {count} words ({seconds:.0} s) with no pause"
+                ))
+                .code("long-paragraph")
+                .at_opt(p.place.clone())
+                .hint(format!("split it: 2 to 4 sentences, one idea, then a pause (a new paragraph); at most {LONG_PARAGRAPH} words")),
+            );
+        }
+        let minutes = self.chapter_seconds() / 60.0;
+        let pace = spoken as f64 / minutes;
+        if minutes > 0.0 && pace.round() > FAST_CHAPTER {
+            self.report.push(
+                Diagnostic::warning(format!(
+                    "this chapter speaks {pace:.0} words a minute ({spoken} words in {:.0} s)",
+                    minutes * 60.0
+                ))
+                .code("fast-chapter")
+                .at_opt(self.written.place.clone())
+                .hint(format!("cut words, not pauses: remove words, or split a long paragraph; at most {FAST_CHAPTER:.0} words a minute")),
+            );
+        }
+    }
+
     /// The order pass, after a play: what left the stage, and the audit of the picture.
     fn after_play(&mut self, before: Vec<Mob>) {
         let start = self.moment();
@@ -1676,6 +1730,7 @@ impl Chapter {
                     self.narration_waits(self.narration.end_frame, self.frame - end);
                 }
                 self.wait_frames(self.chapter_frames + self.delay - self.frame);
+                self.density();
                 let keys = crate::camera::keys(self.camera, self.frame, self.fps);
                 if !self.lint
                     && !keys.is_empty()
