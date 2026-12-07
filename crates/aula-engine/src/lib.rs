@@ -9,6 +9,7 @@
 pub mod audit;
 pub mod camera;
 pub mod chapter;
+pub mod mix;
 pub mod music;
 pub mod narration;
 pub mod screen;
