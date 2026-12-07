@@ -58,7 +58,7 @@ export default defineChapter({
           s.play(word.animate.moveTo([grid.x(4), -0.92]));
         },
       ),
-      say`The engine records and checks the frames as Lottie layers. The renderer always draws the same pixels.`,
+      say`The engine records and checks the frames as one scene. The renderer always draws the same pixels.`,
       show`at the right, a lane with keyframe dots comes back, and a pixel grid builds beside it``25%`((s) => {
         s.play(m.Create(lane));
         s.play(m.LaggedStart(...dots.map((d) => m.FadeIn(d)), { lagRatio: 0.4 }));

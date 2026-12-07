@@ -14,6 +14,7 @@ const WORKSPACE = "packages/aula-project/src/workspace.ts";
 const VIDEOS = "packages/aula-project/src/videos.ts";
 const WORKER = "packages/aula-app/src/narrator/aula-voice-worker.ts";
 const PLAYER = "packages/aula-app/src/player.ts";
+const RENDER_WORKER = "packages/aula-app/src/render/render-worker.ts";
 const PAGES = "packages/aula-web-pages/src/main.ts";
 const PAGES_BUNDLE = "packages/aula-app/src/site-bundle.ts";
 
@@ -129,7 +130,7 @@ export default defineChapter({
     );
     const segs = segX.map((x) => segment(x, x + segW, lineY));
     const head = m.Line([-1.0, lineY - 0.15], [-1.0, lineY + 0.5]).setStroke(HOST, { width: 4 });
-    const lottie = label("lottie-web", INK, 20).moveTo([-0.2, lineY + 0.8]);
+    const canvas = label("Canvas 2D", INK, 20).moveTo([-0.2, lineY + 0.8]);
 
     // Paragraph 4: the save label and the new word lines of the changed say tile.
     const changed = column.tiles[1];
@@ -244,13 +245,13 @@ export default defineChapter({
         },
       ),
 
-      paragraph`lottie-web plays each built chapter's Lottie file in time with its audio.`({
-        sources: [VIDEOS, WORKER, PLAYER, WEB, "packages/aula-app/src/view.ts"],
+      paragraph`a render worker paints the scene of each built chapter with Canvas 2D, in time with its audio.`({
+        sources: [VIDEOS, RENDER_WORKER, PLAYER, WEB, "packages/aula-app/src/view.ts"],
       }),
-      say`lottie-web plays each built chapter's Lottie file in time with its audio.`,
+      say`A render worker paints each built chapter with Canvas 2D, in time with its audio.`,
       show`a white play head moves along the green segments and stops at the edge of the first segment that is not yet green``25%`(
         (s) => {
-          s.play(m.FadeIn(head), m.FadeIn(lottie));
+          s.play(m.FadeIn(head), m.FadeIn(canvas));
           s.play(head.animate({ rateFunc: m.linear }).shift([4 * (segW + 0.1) - 0.1, 0]));
         },
       ),
@@ -263,7 +264,7 @@ export default defineChapter({
         (s) => {
           const seg = segs[1];
           if (changed?.words === undefined || seg === undefined) return;
-          s.play(m.FadeIn(saveName), m.FadeOut(lottie), m.Transform(changed.words, newWords));
+          s.play(m.FadeIn(saveName), m.FadeOut(canvas), m.Transform(changed.words, newWords));
           s.play(m.FadeOut(seg));
           s.wait();
           s.play(m.FadeIn(seg));
