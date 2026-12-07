@@ -1,0 +1,14 @@
+# The Python environment of the music-bed research scripts (#758): Magenta RealTime 2
+# (JAX backend, CPU) to make the stems, and numpy/soundfile to make the loops and the mix.
+[project]
+name = "aula-music-bed-research"
+version = "0.0.0"
+requires-python = "==3.12.*"
+dependencies = [
+    "magenta-rt==2.0.3",
+    "numpy",
+    "soundfile",
+]
+
+[tool.uv]
+package = false
