@@ -42,6 +42,10 @@
 // plays to its end has no fall: a cue sound ends in the silence of the model's pad. The player
 // schedules each start `LEAD` seconds ahead, so the audio thread has it before its time.
 //
+// While the viewer wants playback and the clock waits for the ready part (a click on a chapter
+// that is not built, or a late cue), the moment says that the player waits (`waiting`): the page
+// shows a loading indicator.
+//
 // The browser can stop the audio clock (a page in the background, a call). The player schedules
 // sound only on a clock that runs. Each play, and each click on the controls while it plays,
 // starts the clock again, and the player schedules when the clock runs. A clock that does not
@@ -126,6 +130,12 @@ export interface Moment {
   playback: "starting" | "playing" | "paused" | "ended";
   /** The active caption text for the current second, or null. */
   caption: string | null;
+  /** True while the viewer wants playback, the sound clock runs, and the player waits for the
+   * build: the ready part after the position is too short to start (a chapter with no drawing,
+   * or a cue with no sound). The page shows that it loads (loading.ts). */
+  waiting: boolean;
+  /** The index of the chapter at the position: the chapter that loads while `waiting`. */
+  chapter: number;
 }
 
 /** A drawn chapter that the player holds. */
@@ -535,6 +545,8 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
         duration: current.duration,
         playback: ended ? "ended" : playing ? (current.sounded ? "playing" : "starting") : "paused",
         caption,
+        waiting: playing && !running && !current.failed && capabilities.audio.running(),
+        chapter: chapterAt(current.chapters, now),
       };
     },
   };
