@@ -168,7 +168,7 @@ export default defineChapter({
       ),
 
       paragraph`a move or a scale becomes keyframes of the layer's transform; any other change keyframes the path itself.`(
-        { sources: [LOTTIE] },
+        { sources: [RECORDER] },
       ),
       say`When a change only moves or scales the outline, the path stays fixed. The layer gets position and scale keyframes.`,
       show`the box slides right in the strip; its lane keeps one path icon, and an amber position keyframe dot appears on each frame of the slide``25%`(

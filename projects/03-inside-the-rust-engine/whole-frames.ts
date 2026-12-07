@@ -6,7 +6,7 @@ import { AUDIO, GREY, PIC, VALUE, frameGrid, label, wordTick } from "./parts.ts"
 
 const CHAPTER = "crates/aula-engine/src/chapter.rs";
 const NARRATION = "crates/aula-engine/src/narration.rs";
-const LOTTIE = "crates/aula-scene/src/record.rs";
+const RECORDER = "crates/aula-scene/src/record.rs";
 
 export default defineChapter({
   heading: "Whole frames",
@@ -144,7 +144,7 @@ export default defineChapter({
 
     return [
       paragraph`the clock counts whole frames, and each word time from the narration snaps to the nearest frame.`({
-        sources: [CHAPTER, NARRATION, LOTTIE],
+        sources: [CHAPTER, NARRATION, RECORDER],
       }),
       say`The engine's clock does not count seconds. It counts whole frames, fifteen each second.`,
       show`a frame grid of grey ticks grows from left to right across the frame``25%`((s) => {
