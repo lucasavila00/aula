@@ -16,7 +16,7 @@ const site = 8767;
 //   example on it through each path of the player, with a fake narrator that the test controls.
 //
 // Each group runs in each browser: a project is `<group>-<browser>`, for example `pages-firefox`.
-// `--project '*-firefox'` runs all the tests in one browser. CI runs every project.
+// `--project '*-firefox'` runs all the tests in one browser. CI has one job for each browser.
 // Chromium's headless shell, like Safari, refuses unmuted play() without a user gesture, so the
 // autoplay test means something there too.
 const BROWSERS = {
