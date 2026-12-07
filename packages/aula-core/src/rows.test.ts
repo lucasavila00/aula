@@ -126,15 +126,15 @@ test("timeline prints the chapter file and the notes under each paragraph", () =
   expect(timeline(estimateNarration(narrationScript({ title: "Rows" }, [text])[1] ?? []), text, []))
     .toMatchInlineSnapshot(`
     [
-      "Rows (4.8 s)  rows.test.ts",
+      "Rows (5.5 s)  rows.test.ts",
       "  118    1.3s paragraph",
       "        mechanism: a square tiles the plane.",
       "        sources: notes/a.md, notes/b.md",
       "  119    1.3s   say  A square with sides of one unit has an area of one.",
       "  120    1.3s   show a unit square fades in (25%)",
-      "  121    4.6s paragraph",
-      "  122    4.6s   say  So.",
-      "  123    4.6s   open it holds (25%)",
+      "  121    5.3s paragraph",
+      "  122    5.3s   say  So.",
+      "  123    5.3s   open it holds (25%)",
     ]
   `);
 });

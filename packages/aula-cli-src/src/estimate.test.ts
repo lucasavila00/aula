@@ -46,7 +46,7 @@ test("the estimated narration pauses after each cue as the narration does", () =
       [
         "0-42 A bank.",
         "142-250 A bank owns loans.",
-        "275-377 It owes deposits.",
+        "350-452 It owes deposits.",
       ],
     ]
   `);
