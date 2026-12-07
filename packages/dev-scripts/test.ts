@@ -10,6 +10,7 @@ const NARRATION = [
   "packages/aula-cli-src/src/reproducibility.test.ts",
   "packages/dev-scripts/same-times.test.ts",
   "packages/dev-scripts/clock-is-speech.test.ts",
+  "packages/dev-scripts/music-level.test.ts",
 ];
 // `cargo test --workspace` runs every crate's parallel suite and aula-bench's serial
 // alloc-peak target (`tests/alloc_peak.rs`, harness = false; #616). Do not move peak

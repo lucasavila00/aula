@@ -179,15 +179,16 @@ The music is not a setting of the project. aula has one library of music, and th
 
 `aula check` gives a warning when two projects that it checks have the same seed (`music-same-seed`) or get the same bed from two seeds (`music-same-bed`). The warning names the projects and their seeds. To fix it, change the seed of one project (for example, add "-2"). It skips projects with `music: false`.
 
-The music follows the narration. A pure function of the timeline of each chapter gives its level:
+The music is quiet, and its volume changes slowly. A pure function of the timeline of each chapter gives its level:
 
-- In the pauses, the music is at its full level.
-- In the title card and in each chapter card, it is 6 dB lower while the title or the heading is spoken.
-- Under the speech of a paragraph, and under a clip, it is 12 to 15 dB lower (each instrument has its level in the library). It goes down 0.3 seconds before the speech, and up again in 0.8 seconds after it.
+- Under the speech of a paragraph, and under a clip, the music is about 25 LU under the narration (EBU R128 loudness). That is 10 dB under its full level.
+- A pause shorter than 3 seconds between two speeches keeps the music down. So the music does not go up and down between sentences or between paragraphs.
+- In a pause of 3 seconds or more, the music goes up to its full level: about 15 LU under the narration. On the title card and on each chapter card, it is at its full level, and 6 dB lower while the title or the heading is spoken.
+- The music goes down over 1 second, and is fully down when the speech starts. It goes up over 2.5 seconds after the speech.
 - The bed is a loop of 35.84 seconds that joins with no gap. It starts again at the start of each chapter, and two chapters join with a crossfade of 1 second.
 - It comes in over 1 second at the start of the video, and fades out over the last 3 seconds.
 
-The engine mixes the music (`crates/aula-engine/src/music.rs`), so the CLI and the browser run the same code and give the same samples. The mix uses only addition, multiplication, division and square roots, with no random numbers: the same project gives the same bytes on each run. `aula export` puts the music into the AAC audio of the MP4. The web app plays the same music: the video plays while the stems load, and the music joins when they are there. The narration samples do not change. A project with `music: false` has the same audio as before.
+These values are constants of the engine, the same for every bed: a project cannot change them. `packages/dev-scripts/music-level.test.ts` measures the levels on a chapter of a real video. The engine mixes the music (`crates/aula-engine/src/music.rs`), so the CLI and the browser run the same code and give the same samples. The mix uses only addition, multiplication, division and square roots, with no random numbers: the same project gives the same bytes on each run. `aula export` puts the music into the AAC audio of the MP4. The web app plays the same music: the video plays while the stems load, and the music joins when they are there. The narration samples do not change. A project with `music: false` has the same audio as before.
 
 The library is the release [v0.1.0 of aula-ost](https://github.com/lucasavila00/aula-ost/releases/tag/v0.1.0): 16 stems (4 takes of 4 instruments), each a WAV file (mono, 16-bit PCM, 24 kHz) of 1.7 MB, 27.5 MB in all. One bed is 4 stems, 6.9 MB. aula pins the release by its URL and the SHA-256 of each file (`MUSIC_RELEASE` and `MUSIC_LIBRARY` of `packages/aula-narration/src/music.ts`), downloads only the stems of the bed, and checks them. The music was made with Magenta RealTime 2 (Google), whose weights are under CC BY 4.0. The aula-ost repository has the generator, the licenses and the credit.
 

@@ -29,7 +29,7 @@ impl GuestMusicBed for MusicBedRes {
         run(|| {
             let stems = stems
                 .into_iter()
-                .map(|s| Stem { samples: s.samples, gain_db: s.gain_db, duck_db: s.duck_db })
+                .map(|s| Stem { samples: s.samples, gain_db: s.gain_db })
                 .collect();
             let bed = Bed::new(stems, sample_rate).map_err(fail)?;
             Ok(MusicBed::new(MusicBedRes(bed)))
