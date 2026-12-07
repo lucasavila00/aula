@@ -320,6 +320,29 @@ describe("the player", () => {
     expect(player.tick()).toMatchObject({ now: 8, playback: "ended" });
   });
 
+  test("while playing, when the browser stops the clock and starts it again, playback continues", () => {
+    const { player, publish, timeline, started, audio } = setup();
+    player.choose("a", true);
+    publish(timeline([20], [done(20)], false));
+    expect(started).toHaveLength(1);
+    audio.advance(2.1);
+    expect(player.tick()?.playback).toBe("playing");
+    expect(player.tick()?.now).toBeCloseTo(2);
+    // The tab goes to the background while it plays: the browser stops the clock.
+    audio.set("suspended");
+    // The player freezes at the position and asks the browser to start again.
+    expect(audio.resumes.length).toBeGreaterThan(0);
+    expect(player.tick()?.now).toBeCloseTo(2);
+    expect(player.tick()?.playback).toBe("playing");
+    // The tab comes back: the clock runs again, and playback continues with no click.
+    audio.set("running");
+    expect(started.length).toBeGreaterThan(1);
+    expect(started.at(-1)?.[1]).toBeCloseTo(2);
+    audio.advance(1.1);
+    expect(player.tick()?.playback).toBe("playing");
+    expect(player.tick()?.now).toBeCloseTo(3);
+  });
+
   test("after the browser stops the clock, a click starts it, and the player plays when it runs", () => {
     const { player, publish, timeline, started, audio } = setup();
     player.choose("a", true);
