@@ -1016,6 +1016,12 @@ impl Guest for Component {
     ) -> Vec<bindings::exports::aula::engine::engine::ScriptBeat> {
         text::script_beats(narration, t)
     }
+    fn video_pace(
+        chapters: Vec<bindings::exports::aula::engine::engine::Pace>,
+    ) -> bindings::exports::aula::engine::engine::Pace {
+        let paces: Vec<aula_engine::Pace> = chapters.iter().map(convert::engine_pace).collect();
+        convert::pace_record(&aula_engine::Pace::video(&paces))
+    }
     fn paragraph_frames(
         narration: bindings::exports::aula::engine::engine::Narration,
         t: bindings::aula::engine::types::ChapterText,

@@ -71,9 +71,11 @@ aula site <folder> <out> [--title <text>] [--base <path>] [--include-drafts]
 aula script <folder> [<chapter> ...] [--include-drafts]
                                           the review script: each chapter with its length,
                                           each spoken beat and what is on screen
-aula timeline <folder> [<chapter> ...] [--include-drafts]
+aula timeline <folder> [<chapter> ...] [--json] [--include-drafts]
                                           print each say and move with its line, second
-                                          and note (agent view)
+                                          and note (agent view), and the pace of each
+                                          chapter and of the video; --json prints only
+                                          the pace, as one JSON object
 aula tokens                           Kokoro v1.0's token ids of texts, for training
                                           data: reads JSON lines {"id"?, "text"} on
                                           stdin, writes {"id"?, "batches": [{"phonemes",
@@ -132,7 +134,7 @@ const OPTIONS: Readonly<Record<string, readonly string[]>> = {
   export: ["--include-drafts"],
   bundle: ["--include-drafts"],
   script: ["--include-drafts"],
-  timeline: ["--include-drafts"],
+  timeline: ["--json", "--include-drafts"],
 };
 
 /** True for the help command. */
@@ -229,7 +231,7 @@ export async function run(
   command: string,
   project: ProjectDefinition,
   rest: readonly string[],
-  _flags: ReadonlySet<string> = new Set(),
+  flags: ReadonlySet<string> = new Set(),
 ): Promise<boolean> {
   const [first = "", ...more] = rest;
   switch (command) {
@@ -247,7 +249,7 @@ export async function run(
     case "script":
       return commands.script(capabilities, cwd, project, rest);
     case "timeline":
-      return commands.timeline(capabilities, cwd, project, rest);
+      return commands.timeline(capabilities, cwd, project, rest, flags.has("--json"));
     default:
       throw wrongArgument(`unknown command ${command}`, "run `aula help` for the commands");
   }

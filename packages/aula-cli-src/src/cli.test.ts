@@ -45,7 +45,7 @@ describe("aula CLI", () => {
     expect(USAGE).toContain("aula bundle <folder> <file.zip> [--include-drafts]");
     expect(USAGE).toContain("aula site <folder> <out> [--title <text>] [--base <path>] [--include-drafts]");
     expect(USAGE).toContain("aula script <folder> [<chapter> ...] [--include-drafts]");
-    expect(USAGE).toContain("aula timeline <folder> [<chapter> ...] [--include-drafts]");
+    expect(USAGE).toContain("aula timeline <folder> [<chapter> ...] [--json] [--include-drafts]");
     expect(USAGE).toContain("aula tokens");
     expect(USAGE).toContain(". means the current folder");
     expect(USAGE).toContain("title is not a\nchapter argument");

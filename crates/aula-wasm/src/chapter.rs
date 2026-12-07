@@ -407,6 +407,10 @@ impl GuestChapter for ChapterRes {
         self.inner.borrow().move_starts().iter().map(|&f| f as u32).collect()
     }
 
+    fn pace(&self) -> Option<crate::bindings::exports::aula::engine::engine::Pace> {
+        self.inner.borrow().pace().map(crate::convert::pace_record)
+    }
+
     fn narration(&self) -> Narration {
         narration_record(self.inner.borrow().narration())
     }

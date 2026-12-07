@@ -13,7 +13,16 @@ import {
 } from "@beff/aula-core/text";
 import type { Host } from "@beff/aula-core/run";
 import type { CheckClock } from "./check.ts";
-import { formatDuration, formatScript, loadTimed, movesMarkdown, timedChapter } from "./rows.ts";
+import {
+  formatDuration,
+  formatScript,
+  formatTimeline,
+  loadTimed,
+  movesMarkdown,
+  timedChapter,
+  timelineJson,
+} from "./rows.ts";
+import type { Pace } from "@beff/aula-core/text";
 
 const place = (line: number) => ({ file: "chapter.ts", line, col: 1 });
 
@@ -196,4 +205,74 @@ test("an embed is a script beat with its note", () => {
     chapters: [timedChapter(1, "01-clip", text, narration, [])],
   });
   expect(script).toContain("embed: the demo plays");
+});
+
+/** The pace of a chapter of 12 words in 12 s, as the engine gives it (crates/aula-engine/tests/pace.rs). */
+function chapterPace(file: string, words: number): Pace {
+  return {
+    seconds: 12,
+    words,
+    wordsAMinute: words * 5,
+    silence: 7,
+    silenceShare: 7 / 12,
+    longestParagraph: { words: 7, seconds: 3, place: { file, line: 7, col: 1 } },
+    longestSilence: { seconds: 4, at: 8, place: { file, line: 13, col: 1 } },
+    longestStill: { seconds: 5, at: 7, place: { file, line: 15, col: 1 } },
+    shots: 2,
+    shotSeconds: 5,
+    meanShot: 2.5,
+    waits: 1,
+    waitSeconds: 1,
+  };
+}
+
+test("timeline prints the pace of each chapter and of the video, and --json gives the same numbers", () => {
+  const text = sampleText();
+  const narration = narrate("How speech is made", text);
+  const project = {
+    title: "How speech is made",
+    storyboard: "",
+    chapters: [
+      timedChapter(1, "01-a", text, narration, [], chapterPace("a.ts", 12)),
+      timedChapter(2, "02-b", text, narration, [], chapterPace("b.ts", 18)),
+    ],
+  };
+  const out = formatTimeline(project);
+  expect(out).toContain(
+    [
+      "Pace: 60 words a minute (12 words in 12.0 s)",
+      "  Longest paragraph: 7 words, 3.0 s  a.ts:7",
+      "  Silence: 58% (7.0 s)",
+      "  Longest silence: 4.0 s at 8.0 s  a.ts:13",
+      "  Longest still picture: 5.0 s at 7.0 s  a.ts:15",
+      "  Mean shot length: 2.5 s (2 shots)",
+      "  Waits: 1 (1.0 s)",
+    ].join("\n"),
+  );
+  // The video: the engine adds the chapters, and keeps the first of equal stretches.
+  expect(out).toContain(
+    [
+      "## Pace of the video",
+      "Pace: 75 words a minute (30 words in 24.0 s)",
+      "  Longest paragraph: 7 words, 3.0 s  a.ts:7",
+      "  Silence: 58% (14.0 s)",
+      "  Longest silence: 4.0 s at 8.0 s  a.ts:13",
+      "  Longest still picture: 5.0 s at 7.0 s  a.ts:15",
+      "  Mean shot length: 2.5 s (4 shots)",
+      "  Waits: 2 (2.0 s)",
+    ].join("\n"),
+  );
+  const json: unknown = JSON.parse(timelineJson(project));
+  expect(json).toMatchObject({
+    title: "How speech is made",
+    chapters: [
+      { name: "01-a", pace: chapterPace("a.ts", 12) },
+      { name: "02-b", pace: chapterPace("b.ts", 18) },
+    ],
+    video: { words: 30, wordsAMinute: 75, longestStill: chapterPace("a.ts", 12).longestStill },
+  });
+  // A chapter that the narrator did not count has no pace.
+  expect(formatTimeline({ ...project, chapters: [timedChapter(1, "01-a", text, narration, [])] })).toContain(
+    "Pace: none (the narrator did not count the words)",
+  );
 });

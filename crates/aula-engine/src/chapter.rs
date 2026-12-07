@@ -95,6 +95,7 @@ use aula_core::{Anim, Clock, Color, Mob, Stage};
 use crate::audit::Layout;
 use crate::camera::CameraMode;
 use crate::narration::{Cue, Narration, frame_at, sample_at};
+use crate::pace::Pace;
 use crate::screen::Screen;
 use crate::text::{
     ChapterText, EMBED_TAIL, Embed, EmbedKind, Move, ParagraphText, Place, Say, SayPart,
@@ -423,14 +424,24 @@ fn compress(start: i64, tapes: &[i64], finals: &[i64]) -> Result<Vec<f64>, (i64,
     Ok(times)
 }
 
+/// A wait of the narration (the render pass): the audio sample where it waits, its frames,
+/// and its row: the move that it waits for, or the `embed` whose clip plays in it (`clip`).
+#[derive(Clone, Debug)]
+pub(crate) struct Wait {
+    pub(crate) at: i64,
+    pub(crate) frames: i64,
+    pub(crate) clip: bool,
+    pub(crate) place: Option<Place>,
+}
+
 /// One narration chapter being built. See the module documentation.
 pub struct Chapter {
     /// The objects on screen.
     pub(crate) stage: Stage,
     pub(crate) cues: Vec<Cue>,
-    rate: f64,
+    pub(crate) rate: f64,
     pub(crate) fps: f64,
-    chapter_frames: i64,
+    pub(crate) chapter_frames: i64,
     /// Index of this chapter in the project.
     pub(crate) chapter: usize,
     chapter_count: usize,
@@ -456,7 +467,7 @@ pub struct Chapter {
     /// The text written so far in this pass.
     pub(crate) written: ChapterText,
     /// The narration of the chapter on the audio clock (the render pass).
-    narration: Narration,
+    pub(crate) narration: Narration,
     /// The moves (`show` and `open`) written so far.
     moves: usize,
     /// The move that runs now, until the next row.
@@ -470,11 +481,16 @@ pub struct Chapter {
     /// word of their `say` (the render pass).
     lead: i64,
     /// The frame where each move started, in order (the render pass).
-    starts: Vec<i64>,
+    pub(crate) starts: Vec<i64>,
     /// The frames that the narration waited so far: the picture is this far after the audio.
-    delay: i64,
-    /// Each wait of the narration: the audio sample where it waits, and its frames.
-    waits: Vec<(i64, i64)>,
+    pub(crate) delay: i64,
+    /// Each wait of the narration: the audio sample where it waits, its frames, and what it
+    /// waits for.
+    pub(crate) waits: Vec<Wait>,
+    /// The chapter line of each move of [`Chapter::starts`], in order (the render pass).
+    pub(crate) start_places: Vec<Place>,
+    /// The pace of the chapter, after [`Chapter::finish`] (the render pass).
+    pace: Option<Pace>,
     /// The clips that played, in order.
     played: Vec<Played>,
     /// The scene's own updaters (Manim `Scene.add_updater`), each with its key: they run on
@@ -560,6 +576,8 @@ impl Chapter {
             starts: vec![],
             delay: 0,
             waits: vec![],
+            start_places: vec![],
+            pace: None,
             played: vec![],
             scene: false,
             camera: CameraMode::off(),
@@ -631,7 +649,7 @@ impl Chapter {
     /// waits for a move, and the samples that it waits.
     pub fn waits(&self) -> Vec<(i64, i64)> {
         let samples = |frames: i64| (frames as f64 * self.rate / self.fps).round() as i64;
-        self.waits.iter().map(|&(at, frames)| (at, samples(frames))).collect()
+        self.waits.iter().map(|w| (w.at, samples(w.frames))).collect()
     }
 
     /// The clips that played (the render pass), in order.
@@ -887,7 +905,7 @@ impl Chapter {
     /// runs on, and the audio after it comes later.
     fn narration_waits(&mut self, sample: i64, frames: i64) {
         self.delay += frames;
-        self.waits.push((sample, frames));
+        self.waits.push(Wait { at: sample, frames, clip: false, place: self.last_move.clone() });
         let seconds = frames as f64 / self.fps;
         if seconds >= LONG_WAIT
             && let Some(at) = self.last_move.clone()
@@ -1026,7 +1044,7 @@ impl Chapter {
         let start = next + self.waits().iter().map(|&(_, samples)| samples).sum::<i64>();
         let held = frames + EMBED_TAIL;
         self.delay += held;
-        self.waits.push((next, held));
+        self.waits.push(Wait { at: next, frames: held, clip: true, place: Some(place.clone()) });
         self.played.push(Played {
             path: path.to_string(),
             image: image.map(str::to_string),
@@ -1084,6 +1102,7 @@ impl Chapter {
         self.last_move = Some(place.clone());
         if self.pass == Pass::Render {
             self.starts.push(self.frame);
+            self.start_places.push(place.clone());
         }
         self.moving = Some(Moving {
             place,
@@ -1201,7 +1220,7 @@ impl Chapter {
 
     // --- frames ---------------------------------------------------------------
 
-    fn frame_of(&self, sample: i64) -> i64 {
+    pub(crate) fn frame_of(&self, sample: i64) -> i64 {
         frame_at(sample, self.rate, self.fps)
     }
 
@@ -1537,44 +1556,49 @@ impl Chapter {
 
     /// The render pass, at the end of the chapter: a warning at each paragraph that speaks more
     /// than [`LONG_PARAGRAPH`] words, and at the chapter when it speaks more than
-    /// [`FAST_CHAPTER`] words a minute. The words are the words that the narrator spoke for each
-    /// cue ([`Cue::spoken`]: a number is its words). The rate is over the length of the chapter
-    /// on the narrator's clock: its heading, its paragraphs, its pauses and its waits. A cue that
-    /// the narrator did not count (an estimate) has no warning, and its chapter has no rate.
+    /// [`FAST_CHAPTER`] words a minute. The numbers are the ones of the pace of the chapter
+    /// ([`Chapter::pace`]): the words that the narrator spoke for each cue ([`Cue::spoken`]: a
+    /// number is its words), over the length of the chapter on the narrator's clock: its
+    /// heading, its paragraphs, its pauses and its waits. A cue that the narrator did not count
+    /// (an estimate) has no warning, and its chapter has no rate.
     fn density(&mut self) {
         if self.chapter == 0 {
             return;
         }
-        let rate = self.narration.sample_rate;
-        for (i, p) in self.written.paragraphs.iter().enumerate() {
-            let Some(cue) = self.cues.get(i + 1) else { continue };
-            let Some(count) = cue.spoken.filter(|&n| n > LONG_PARAGRAPH) else { continue };
-            let seconds = (cue.end_frame - cue.speech_start_frame) as f64 / rate;
+        for (words, seconds, place) in self.paragraph_words() {
+            if words <= LONG_PARAGRAPH {
+                continue;
+            }
             self.report.push(
                 Diagnostic::warning(format!(
-                    "this paragraph speaks {count} words ({seconds:.0} s) with no pause"
+                    "this paragraph speaks {words} words ({seconds:.0} s) with no pause"
                 ))
                 .code("long-paragraph")
-                .at_opt(p.place.clone())
+                .at_opt(place)
                 .hint(format!("split it: 2 to 4 sentences, one idea, then a pause (a new paragraph); at most {LONG_PARAGRAPH} words")),
             );
         }
-        let Some(spoken) = self.cues.iter().map(|c| c.spoken).sum::<Option<usize>>() else {
-            return;
-        };
-        let minutes = self.chapter_seconds() / 60.0;
-        let pace = spoken as f64 / minutes;
-        if minutes > 0.0 && pace.round() > FAST_CHAPTER {
+        self.pace = self.measure_pace();
+        let Some(pace) = &self.pace else { return };
+        let rate = pace.words_a_minute();
+        if pace.seconds > 0.0 && rate.round() > FAST_CHAPTER {
             self.report.push(
                 Diagnostic::warning(format!(
-                    "this chapter speaks {pace:.0} words a minute ({spoken} words in {:.0} s)",
-                    minutes * 60.0
+                    "this chapter speaks {rate:.0} words a minute ({} words in {:.0} s)",
+                    pace.words, pace.seconds
                 ))
                 .code("fast-chapter")
                 .at_opt(self.written.place.clone())
                 .hint(format!("cut words, not pauses: remove words, or split a long paragraph; at most {FAST_CHAPTER:.0} words a minute")),
             );
         }
+    }
+
+    /// The pace of the chapter on the narrator's clock (the render pass, after
+    /// [`Chapter::finish`]): none for the title card, and for a narration that the narrator
+    /// did not count (an estimate).
+    pub fn pace(&self) -> Option<&Pace> {
+        self.pace.as_ref()
     }
 
     /// The order pass, after a play: what left the stage, and the audit of the picture.

@@ -36,7 +36,8 @@ async function withCaps<T>(run: (capabilities: Caps, out: string[]) => Promise<T
 
 test("singleton options: --include-drafts is allowed; missing folder uses the shared error", () => {
   for (const command of ["preview", "export", "bundle", "script", "timeline"] as const) {
-    expect(optionsOf(command)).toEqual(["--include-drafts"]);
+    // timeline also prints its pace report as JSON.
+    expect(optionsOf(command)).toEqual(command === "timeline" ? ["--json", "--include-drafts"] : ["--include-drafts"]);
     expect(() => folderArgs("/work", command, parse([], optionsOf(command)))).toThrow(
       "missing <folder>: the project folder, which has index.ts",
     );
