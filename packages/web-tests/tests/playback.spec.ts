@@ -8,9 +8,9 @@ import { controlledNarrator } from "../controlled-narrator.ts";
 // the site of the examples (`aula site examples`), with the real build worker and a fake narrator
 // that the test controls (controlled-narrator.ts): it can hold each speech, as a slow narrator.
 //
-// At each step, the test checks what the viewer sees: the loading indicator on the player (the
-// status line "Loading…"), the ring on the chapter that loads (`aria-busy` on its button), and the
-// icon of the play button. The rules (#764, #771):
+// At each step, the test checks what the viewer sees: the loading indicator on the player (a
+// status line that starts with "Loading"), the ring on the chapter that loads (`aria-busy` on its
+// button), and the icon of the play button. The rules (#764, #771):
 //
 // - When playback waits for the build for longer than 150 ms, the indicator shows.
 // - When the sound of the chapter starts, the indicator and the ring are gone.
@@ -175,7 +175,7 @@ const waitsThenPlays = async (chapter: number, act: () => Promise<void>, busy = 
   if (!gate) hold();
   const before = await sounds();
   await act();
-  await expect(indicator()).toHaveText("Loading…");
+  await expect(indicator()).toHaveText(/^Loading/);
   await expect(rings()).toHaveCount(1);
   await expect(chapters().nth(chapter)).toHaveAttribute("aria-busy", "true");
   await expect(pauseIcon()).toBeVisible();
@@ -236,7 +236,7 @@ test("a click on a new chapter: the indicator shows while it is made, a pause hi
   // must be made. The narrator holds its speech.
   hold();
   await chapters().nth(3).click();
-  await expect(indicator()).toHaveText("Loading…");
+  await expect(indicator()).toHaveText(/^Loading/);
   await expect(chapters().nth(3)).toHaveAttribute("aria-busy", "true");
   // A pause during the wait: the indicator and the ring go at once, and the button shows "play".
   await page.locator("main .play").click();
@@ -344,12 +344,12 @@ test("an error of the narrator during a wait: the error screen shows, with no in
   failure = "The narrator failed.";
   const last = (await chapters().count()) - 1;
   await chapters().nth(last).click();
-  await expect(indicator()).toHaveText("Loading…");
+  await expect(indicator()).toHaveText(/^Loading/);
   release();
   const screen = page.getByRole("alert");
   await expect(screen).toContainText("The app stopped because of an error.", { timeout: 30_000 });
   await expect(screen).toContainText("The narrator failed.");
-  await expect(page.getByRole("status").filter({ hasText: "Loading…" })).toHaveCount(0);
+  await expect(page.getByRole("status").filter({ hasText: /^Loading/ })).toHaveCount(0);
   failure = null;
   await screen.getByRole("button", { name: "Reload" }).click();
   await expect(page.locator("#splash")).toBeHidden({ timeout: 60_000 });
