@@ -2,14 +2,7 @@ import { Capabilities } from "@beff/diy";
 import type { Diagnostic } from "@beff/aula-core/text";
 import { describe, expect, test } from "vitest";
 
-import type {
-  BuildCapability,
-  BuildState,
-  BuildWatcher,
-  BuiltChapter,
-  LottieAnimation,
-  Place,
-} from "@beff/aula-project";
+import type { BuildCapability, BuildState, BuildWatcher, BuiltChapter, Place } from "@beff/aula-project";
 import { NOT_IN_PLAYLIST_CODE } from "@beff/aula-project";
 import type { AudioCapability } from "./capabilities.ts";
 import { type Clip, createPlayer, type View } from "./player.ts";
@@ -77,18 +70,19 @@ const failure = (message: string): Diagnostic => ({ severity: "error", message, 
 function setup() {
   let watcher: BuildWatcher | null = null;
   /** The build's chapter objects: a chapter that did not change is the same object, and so are
-   * its samples and its animation. */
+   * its samples and its scene. */
   const built = new Map<string, BuiltChapter>();
   const sounds = new Map<string, Float32Array<ArrayBuffer>>();
-  const animations = new Map<string, LottieAnimation>();
+  const scenes = new Map<string, Uint8Array<ArrayBuffer>>();
   const chapterOf = (index: number, part: Part | null): BuiltChapter | undefined => {
     if (part === null) return undefined;
     const key = JSON.stringify([index, part]);
     const old = built.get(key);
     if (old) return old;
     const picture = `${String(index)}:${String(part.picture ?? 0)}`;
-    const animation = animations.get(picture) ?? { fr: 10, layers: [] };
-    animations.set(picture, animation);
+    // A stand-in for the bytes of a scene: the player only compares and passes them.
+    const scene = scenes.get(picture) ?? new Uint8Array(1);
+    scenes.set(picture, scene);
     const cues = part.cues.map((cue) => ({
       at: Math.round(10 * cue.at),
       length: Math.round(10 * cue.length),
@@ -99,7 +93,7 @@ function setup() {
     const sound = sounds.get(heard) ?? new Float32Array(Math.round(10 * (part.length + (part.tail ?? 0))));
     sounds.set(heard, sound);
     const chapter: BuiltChapter = {
-      animation,
+      scene,
       rate: 10,
       length: Math.round(10 * part.length),
       cues,
@@ -204,9 +198,9 @@ function setup() {
     },
   });
   const view: View = {
-    add: (index, animation) => {
+    add: (index) => {
       loads.push(index);
-      return 10 * animation.fr;
+      return 600;
     },
     remove: (index) => {
       removed.push(index);

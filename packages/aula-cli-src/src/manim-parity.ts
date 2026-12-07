@@ -727,7 +727,7 @@ export function aulaPixels(): Record<string, Uint8Array> {
       s.add(make());
       s.wait(1 / FPS);
     });
-    out[name] = framePng(run.lottie, 0);
+    out[name] = framePng(run.scene, 0);
   }
   return out;
 }

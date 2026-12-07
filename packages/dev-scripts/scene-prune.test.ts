@@ -1,0 +1,183 @@
+// The engine leaves out the linear keys of the scene that the sampler interpolates to within a
+// small error (`prune` of crates/aula-scene/src/keys.rs). This test draws each chapter of each real
+// video of projects/ twice, with the pruned scene and with every key (`prune: false`), and checks
+// that the sampler draws the same picture from both: every track of the pruned scene is within the
+// error of the same track of the full scene, at every key time of the full scene. A track is linear
+// between its keys, so these times hold the largest difference. It also prints the size and the
+// keys of each video, before and after.
+
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import * as fs from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { gzipSync } from "node:zlib";
+
+import { Capabilities } from "@beff/diy";
+import { renderChapter } from "@beff/aula-core";
+import { LAYER, type SceneKey, sceneInfo, sceneLayers } from "@beff/aula-core/sampler";
+import { estimateNarration, narrationScript } from "@beff/aula-core/text";
+import { expect, test } from "vitest";
+
+import type { FsCapability } from "../aula-narration/src/node.ts";
+import { texts } from "../aula-project/src/chapters.ts";
+import { host, loadProject } from "../aula-project/src/node.ts";
+
+const ROOT = fileURLToPath(new URL("../..", import.meta.url));
+const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, readFileSync, statSync } });
+
+/** The tracks of a shape layer: their names, their error and their count of numbers (0: an
+ * outline). The errors are those of the crate (`POINT_ERROR` and the others): pixels, a scale
+ * factor, a colour channel (0 to 1) and an opacity (0 to 1). */
+const SHAPE = [
+  { name: "outline", error: 0.01, count: 0 },
+  { name: "position", error: 0.01, count: 2 },
+  { name: "scale", error: 0.00001, count: 2 },
+  { name: "fill colour", error: 0.001, count: 3 },
+  { name: "fill opacity", error: 0.001, count: 1 },
+  { name: "stroke colour", error: 0.001, count: 3 },
+  { name: "stroke opacity", error: 0.001, count: 1 },
+  { name: "stroke width", error: 0.01, count: 1 },
+];
+/** The tracks of a picture layer. */
+const PICTURE = [
+  { name: "unused", error: 0, count: 0 },
+  { name: "position", error: 0.01, count: 2 },
+  { name: "scale", error: 0.00001, count: 2 },
+  { name: "rotation", error: 0.01, count: 1 },
+  { name: "opacity", error: 0.001, count: 1 },
+];
+
+/** The numbers of the value at word `at`: `count` numbers, or the points of an outline. */
+function numbers(words: Uint32Array, floats: Float32Array, at: number, count: number): number[] {
+  if (count > 0) return Array.from(floats.subarray(at, at + count));
+  const out: number[] = [];
+  let i = at + 1;
+  for (let p = 0; p < (words[at] ?? 0); p++) {
+    const points = words[i] ?? 0;
+    out.push(...floats.subarray(i + 2, i + 2 + 2 * points));
+    i += 2 + 2 * points;
+  }
+  return out;
+}
+
+/** What the sampler reads from `keys` at time `t`: a hold holds, any other key interpolates
+ * linearly to the next. */
+function valueAt(keys: SceneKey[], t: number, value: (key: SceneKey) => number[]): number[] {
+  let at = 0;
+  while (at + 1 < keys.length && (keys[at + 1]?.time ?? Infinity) <= t) at++;
+  const key = keys[at];
+  const next = keys[at + 1];
+  if (key === undefined) throw new Error("a track with no key");
+  const from = value(key);
+  if (next === undefined || key.hold || t <= key.time) return from;
+  const to = value(next);
+  if (to.length !== from.length) return from;
+  const w = (t - key.time) / (next.time - key.time);
+  return from.map((x, i) => x + w * ((to[i] ?? x) - x));
+}
+
+/** The holds of `keys`. */
+const holds = (keys: SceneKey[]): number => keys.filter((k) => k.hold).length;
+
+interface Stats {
+  keys: number;
+  worst: number;
+  problems: string[];
+}
+
+/** Compares the tracks of the scene `pruned` with those of `full` at each key time of `full`, and
+ * adds each difference to `stats.problems`. */
+function compare(full: Uint8Array, pruned: Uint8Array, place: string, stats: Stats): void {
+  const [a, b] = [sceneInfo(full), sceneInfo(pruned)];
+  const [layersA, layersB] = [sceneLayers(full), sceneLayers(pruned)];
+  if (layersA.length !== layersB.length) {
+    stats.problems.push(`${place}: another number of layers`);
+    return;
+  }
+  for (const [i, layer] of layersA.entries()) {
+    const other = layersB[i];
+    if (other === undefined) continue;
+    if (other.start !== layer.start || other.stop !== layer.stop || other.flags !== layer.flags) {
+      stats.problems.push(`${place}/layer ${String(i)}: another span or kind`);
+      continue;
+    }
+    const tracks = (layer.flags & LAYER.PICTURE) === 0 ? SHAPE : PICTURE;
+    for (const [slot, track] of tracks.entries()) {
+      const [keysA, keysB] = [layer.tracks[slot] ?? [], other.tracks[slot] ?? []];
+      stats.keys += keysB.length;
+      if (keysA.length === 0) continue;
+      const where = `${place}/layer ${String(i)}/${track.name}`;
+      if (keysB[0]?.time !== keysA[0]?.time || keysB.at(-1)?.time !== keysA.at(-1)?.time) {
+        stats.problems.push(`${where}: the first or the last key is gone`);
+      }
+      if (holds(keysB) !== holds(keysA)) stats.problems.push(`${where}: a hold is gone`);
+      for (const { time } of keysA) {
+        const x = valueAt(keysA, time, (k) => numbers(a.words, a.floats, k.value, track.count));
+        const y = valueAt(keysB, time, (k) => numbers(b.words, b.floats, k.value, track.count));
+        if (x.length !== y.length) {
+          stats.problems.push(`${where} at frame ${String(time)}: another number of values`);
+          continue;
+        }
+        const miss = x.reduce((m, v, k) => Math.max(m, Math.abs(v - (y[k] ?? v))), 0);
+        stats.worst = Math.max(stats.worst, miss / track.error);
+        // An f32 number of the scene is within 1e-7 of its own size.
+        const limit = track.error + 1e-6 * Math.max(1, ...x.map(Math.abs));
+        if (miss > limit)
+          stats.problems.push(`${where} at frame ${String(time)}: ${String(miss)} is more than ${String(track.error)}`);
+      }
+    }
+  }
+}
+
+/** The number of keys of the scene. */
+const countKeys = (scene: Uint8Array): number =>
+  sceneLayers(scene).reduce((n, l) => n + l.tracks.reduce((m, t) => m + t.length, 0), 0);
+
+const folders = readdirSync(path.join(ROOT, "projects"), { withFileTypes: true })
+  .filter((entry) => entry.isDirectory() && existsSync(path.join(ROOT, "projects", entry.name, "index.ts")))
+  .map((entry) => path.join(ROOT, "projects", entry.name));
+
+const mb = (bytes: number): string => (bytes / 1e6).toFixed(2);
+
+test("the real videos play the same from the pruned scene as from the full one", { timeout: 900_000 }, async () => {
+  expect(folders.length).toBeGreaterThan(2);
+  const rows: string[] = [];
+  for (const folder of folders) {
+    const project = await loadProject(capabilities, (url) => import(url), ROOT, folder);
+    const h = host(capabilities, ROOT);
+    const script = narrationScript(project, texts(project, h));
+    const total = { full: 0, pruned: 0, fullGzip: 0, prunedGzip: 0, fullKeys: 0, prunedKeys: 0, worst: 0 };
+    for (const [index, cues] of script.entries()) {
+      const narration = estimateNarration(cues);
+      const full = renderChapter(project, index, { host: h, narration, prune: false });
+      const pruned = renderChapter(project, index, { host: h, narration });
+      expect(full.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+      const [a, b] = [full.value?.scene, pruned.value?.scene];
+      if (a === undefined || b === undefined) throw new Error(`${folder} chapter ${String(index)} did not draw`);
+      expect(pruned.value?.frames).toBe(full.value?.frames);
+      const stats: Stats = { keys: 0, worst: 0, problems: [] };
+      const place = `${path.basename(folder)} chapter ${String(index)}`;
+      compare(a, b, place, stats);
+      expect(stats.problems.slice(0, 5)).toEqual([]);
+      total.full += a.length;
+      total.pruned += b.length;
+      total.fullGzip += gzipSync(a).length;
+      total.prunedGzip += gzipSync(b).length;
+      total.fullKeys += countKeys(a);
+      total.prunedKeys += stats.keys;
+      total.worst = Math.max(total.worst, stats.worst);
+    }
+    expect(total.prunedKeys).toBeLessThan(total.fullKeys);
+    rows.push(
+      `| ${path.basename(folder)} | ${mb(total.full)} / ${mb(total.pruned)} | ${mb(total.fullGzip)} / ${mb(total.prunedGzip)} | ` +
+        `${String(total.fullKeys)} / ${String(total.prunedKeys)} | ${total.worst.toFixed(2)} |`,
+    );
+  }
+  console.log(
+    [
+      "| Project | Raw MB (full / pruned) | Gzip MB | Keys | Worst error / limit |",
+      "| --- | --- | --- | --- | --- |",
+      ...rows,
+    ].join("\n"),
+  );
+});

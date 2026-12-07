@@ -68,10 +68,10 @@ fn mismatch(ours: &[u8], golden: &[u8]) -> Option<String> {
 fn text_glyphs_match_the_golden_picture() {
     let mut player = player(&frame());
     if std::env::var_os("UPDATE_SNAPSHOTS").is_some() {
-        std::fs::write(GOLDEN, player.png(0.0)).expect("the golden picture is written");
+        std::fs::write(GOLDEN, player.png(0)).expect("the golden picture is written");
         return;
     }
-    let ours = player.frame(0.0).to_vec();
+    let ours = player.frame(0).to_vec();
     let png = std::fs::read(GOLDEN).unwrap_or_else(|e| {
         panic!(
             "{GOLDEN}: {e}\nMake it with: UPDATE_SNAPSHOTS=1 cargo test -p aula-render text_glyphs"
@@ -80,7 +80,7 @@ fn text_glyphs_match_the_golden_picture() {
     let golden = Pixmap::from_png(std::io::Cursor::new(png)).expect("the golden picture is a PNG");
     if let Some(difference) = mismatch(&ours, golden.data_as_u8_slice()) {
         let actual = std::env::temp_dir().join("aula-text-glyphs-actual.png");
-        std::fs::write(&actual, player.png(0.0)).expect("the new picture is written");
+        std::fs::write(&actual, player.png(0)).expect("the new picture is written");
         panic!(
             "the text frame differs from {GOLDEN}: {difference}\nThe new picture is {}.\nIf the change is on purpose, run UPDATE_SNAPSHOTS=1 cargo test -p aula-render text_glyphs, look at {GOLDEN} and commit it.",
             actual.display()

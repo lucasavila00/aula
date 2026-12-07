@@ -487,8 +487,8 @@ test("the loading indicator: none for a ready chapter; for a wait it shows, then
   }
 });
 
-/** The picture on the stage, if any. */
-const picture = () => page.locator(".stage > div[data-index]:not([hidden])");
+/** The picture on the stage, if any: the canvas, when it shows a chapter. */
+const picture = () => page.locator(".stage > canvas[data-index]:not([hidden])");
 
 test("the page opens with the first video chosen and paused at 0:00, and builds it", async () => {
   await page.reload();
@@ -569,7 +569,7 @@ test("a zip made by aula bundle opens with the file button, lazily loads esbuild
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });
   await expect(page.locator("main")).toHaveAttribute("data-playback", "ended", { timeout: 60_000 });
   await expect(page.getByRole("alert")).toBeHidden();
-  await expect(page.locator(".stage svg path").first()).toBeAttached();
+  await expect(page.locator(".stage > canvas[data-index]")).toBeAttached();
   expect(siteRequests.some((p) => /esbuild.*\.wasm$/i.test(p))).toBe(true);
   expect(siteRequests.some((p) => /tex-mathjax/i.test(p))).toBe(true);
 });
@@ -584,7 +584,7 @@ test("one click plays a video in the page while it narrates, stops where the nar
   const main = page.locator("main");
   const position = () => page.getByRole("slider", { name: "Seek" }).inputValue().then(Number);
   // Playback starts before chapter 1 is narrated.
-  await expect(page.locator(".stage > div[data-index]")).not.toHaveCount(0);
+  await expect(page.locator(".stage > canvas[data-index]")).toHaveCount(1);
   await expect.poll(position, { timeout: 60_000 }).toBeGreaterThan(1);
   // It stops at the start of the late cue, with no special state.
   await expect

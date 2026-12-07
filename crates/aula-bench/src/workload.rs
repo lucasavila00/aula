@@ -17,7 +17,7 @@ use aula_core::text::text;
 use aula_core::{Color, Mob};
 use aula_engine::narration::{Cue, Word};
 use aula_engine::{Chapter, FrameSink, Header, Narration, Options};
-use aula_lottie::{Recorder, Recording};
+use aula_scene::{Recorder, Recording};
 
 /// Audio samples a second of the workload's narration.
 const RATE: f64 = 24000.0;
@@ -165,12 +165,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_chapter_records_frames_and_writes_a_lottie_file() {
+    fn the_chapter_records_frames_and_makes_a_scene() {
         let r = recorded(1, 1.0);
         assert!(r.frames() > 100);
-        let file = r.lottie("test", [0.0, 0.0, 0.0]);
-        assert!(file.starts_with(r#"{"assets":[],"#));
-        assert!(file.contains(r#""ty":"sh""#));
+        let scene = r.scene([0.0, 0.0, 0.0]);
+        assert_eq!(scene.frames as usize, r.frames());
+        assert!(scene.layers.len() > 10);
     }
 
     #[test]

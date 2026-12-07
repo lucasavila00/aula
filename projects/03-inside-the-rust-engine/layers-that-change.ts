@@ -4,8 +4,8 @@ import { paragraph } from "@beff/aula-method";
 
 import { FAINT, GREY, INK, PIC, VALUE, label } from "./parts.ts";
 
-const LOTTIE = "crates/aula-lottie/src/lottie.rs";
-const LOTTIE_LIB = "crates/aula-lottie/src/lib.rs";
+const RECORDER = "crates/aula-scene/src/record.rs";
+const SCENE_LIB = "crates/aula-scene/src/lib.rs";
 const TEXT = "crates/aula-core/src/text.rs";
 
 /** The x of frame `i` of the film strip, and of its column in the lanes. */
@@ -127,7 +127,7 @@ export default defineChapter({
     return [
       paragraph`the recorder is the frame sink: on every frame it reads each leaf and keeps its look only when it changes.`(
         {
-          sources: [LOTTIE, LOTTIE_LIB],
+          sources: [RECORDER, SCENE_LIB],
         },
       ),
       say`The engine hands each frame to a recorder.`,
@@ -153,7 +153,7 @@ export default defineChapter({
       ),
 
       paragraph`each stretch of frames that a leaf is on screen becomes one Lottie shape layer.`({
-        sources: [LOTTIE],
+        sources: [RECORDER],
       }),
       say`Each stretch of frames that a leaf is on screen becomes one shape layer of a Lottie file.`,
       show`each lane becomes a solid bar from the frame where the leaf appears to the frame where it leaves``40%`(
@@ -168,7 +168,7 @@ export default defineChapter({
       ),
 
       paragraph`a move or a scale becomes keyframes of the layer's transform; any other change keyframes the path itself.`(
-        { sources: [LOTTIE] },
+        { sources: [RECORDER] },
       ),
       say`When a change only moves or scales the outline, the path stays fixed. The layer gets position and scale keyframes.`,
       show`the box slides right in the strip; its lane keeps one path icon, and an amber position keyframe dot appears on each frame of the slide``25%`(
@@ -199,7 +199,7 @@ export default defineChapter({
 
       paragraph`text is already glyph outlines, so the Lottie file has no fonts and no text layers: a letter is a path and a fill colour.`(
         {
-          sources: [LOTTIE, TEXT],
+          sources: [RECORDER, TEXT],
         },
       ),
       say`Text is already letter outlines, so the file has no fonts and no text layers. A letter is only a path and a fill colour.`,

@@ -166,7 +166,7 @@ test("draftSkipMessage names the folder and the flag", () => {
   expect(draftSkipMessage("03-wip")).toBe("skipping 03-wip because it is a draft (pass --include-drafts to check it)");
 });
 
-test("measure gives the waits of render, with no Lottie", () => {
+test("measure gives the waits of render, with no scene", () => {
   // A move of 6 s on a say of 0.9 s: the narration waits for it.
   const definition = defineProject({
     music: false,

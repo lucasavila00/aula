@@ -26,32 +26,32 @@ export type WatchCapability = Capability<"watch", WatchLike>;
 /** Child processes: `node:child_process` `spawn`. */
 export type SpawnCapability = Capability<"spawn", typeof spawn>;
 
-/** One chapter job of the renderer: its Lottie file, the folder of its pictures, and the picture
+/** One chapter job of the renderer: its scene file, the folder of its pictures, and the picture
  * folders in it (`pictureGroups` of @beff/aula-project). */
 export interface Pictures {
-  lottie: string;
+  scene: string;
   out: string;
   groups: readonly TileGroup[];
 }
 
-/** One chapter video of `aula export`: its Lottie file, the MP4 file to write, the second of the
+/** One chapter video of `aula export`: its scene file, the MP4 file to write, the second of the
  * chapter of its first frame, and its number of frames. */
 export interface Clip {
-  lottie: string;
+  scene: string;
   out: string;
   from: number;
   frames: number;
 }
 
-/** The renderer (crates/aula-render, a WebAssembly component): Lottie frames as PNG files, or as
- * a video. */
+/** The renderer (crates/aula-render, a WebAssembly component): the frames of a scene as PNG
+ * files, or as a video. */
 export interface RenderLike {
-  /** Writes the review pictures of one chapter from its Lottie file, which it reads one time:
+  /** Writes the review pictures of one chapter from its scene file, which it reads one time:
    * `<out>/<folder>/<name>.png` at the frame of each tile of each group, and the contact sheets
    * `sheet-NN.png` of each folder. Returns the sheet paths. */
   pictures(job: Pictures): Promise<string[]>;
   /** Writes the frames of one chapter as an H.264 MP4 file with no audio, at 1280×720 and 60 fps
-   * (`ffmpeg`). The player draws the Lottie file between its frames. */
+   * (`ffmpeg`). */
   clip(job: Clip): Promise<void>;
 }
 export type RenderCapability = Capability<"render", RenderLike>;

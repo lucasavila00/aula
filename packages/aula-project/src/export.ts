@@ -68,7 +68,7 @@ export function exportAudio(
   return { chapters: parts.map((p) => p.samples), samples: joinChapters(parts), sampleRate };
 }
 
-/** The video frames of one chapter: `frames` frames from second `from` of its Lottie. */
+/** The video frames of one chapter: `frames` frames from second `from` of its scene. */
 export interface Clip {
   from: number;
   frames: number;

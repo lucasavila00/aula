@@ -1,6 +1,6 @@
 [package]
 name = "aula-bench"
-description = "The benchmark of the Rust engine: time and allocations of the moves, the recording and the Lottie output."
+description = "The benchmark of the Rust engine: time and allocations of the moves, the recording, the scene, the sampler and the draw."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -23,7 +23,8 @@ harness = false
 [dependencies]
 aula-core.workspace = true
 aula-engine.workspace = true
-aula-lottie.workspace = true
+aula-render.workspace = true
+aula-scene.workspace = true
 
 [lints]
 workspace = true

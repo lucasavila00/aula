@@ -135,10 +135,8 @@ test("a bundle zip with pictures plays: each picture of m.Image is in the scene"
   await (await chooser).setFiles(PICTURES_ZIP);
   await expect(page.locator("nav ol button.on")).toContainText("Image Scene", { timeout: 60_000 });
   await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
-  // The files come from the zip, and lottie-web draws each one as an image element of the scene.
-  const pictures = page.locator("main svg image");
-  await expect(pictures.first()).toBeAttached({ timeout: 60_000 });
-  await expect(pictures.first()).toHaveAttribute("href", /^data:image\//);
+  // The files come from the zip: the page decodes each picture of the scene for the render worker.
+  await expect(page.locator(".stage > canvas[data-pictures]")).toBeAttached({ timeout: 60_000 });
   await expect(page.getByRole("alert")).toBeHidden();
 });
 
@@ -163,7 +161,7 @@ test("a zip of two videos opened again builds the chosen video from the new file
   // The last chapter is not drawn yet: the build draws it, and it plays.
   await chapters.last().click();
   await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
-  await expect(page.locator(".stage > div:not([hidden])")).toHaveAttribute("data-index", "5");
+  await expect(page.locator(".stage > canvas:not([hidden])")).toHaveAttribute("data-index", "5");
   const from = await position(page);
   await expect.poll(() => position(page), { timeout: 60_000 }).toBeGreaterThan(from + 1);
   await expect(page.getByRole("alert")).toBeHidden();

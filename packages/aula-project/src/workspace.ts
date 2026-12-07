@@ -75,15 +75,15 @@ export interface LocalProject {
   /** Chapter `index` drawn against its narration; a Left has the diagnostics. */
   render(index: number, narration: Narration): Either<Diagnostic[], DrawnChapter>;
   /** The waits of chapter `index` on its narration, from the engine's pass with no frames (the
-   * pass of `aula check` and `aula timeline`): the same waits as `render`, with no Lottie. A Left
+   * pass of `aula check` and `aula timeline`): the same waits as `render`, with no scene. A Left
    * has the diagnostics. */
   measure(index: number, narration: Narration): Either<Diagnostic[], NarrationWait[]>;
 }
 
 /** A chapter drawn against its narration. */
 interface DrawnChapter {
-  /** The Lottie JSON. */
-  lottie: string;
+  /** The bytes of the scene. */
+  scene: Uint8Array<ArrayBuffer>;
   /** The waits of the narration, while a move that is longer than its say ends: the audio
    * gets them (`withWaits`). */
   waits: NarrationWait[];
@@ -219,11 +219,11 @@ export function localProject(
     render: (index, narration) => {
       const run = Engine.renderChapter(definition, index, { host, narration });
       if (!run.ok || run.value === undefined) return { _tag: "Left", left: run.diagnostics };
-      const { lottie, waits, embeds, diagnostics } = run.value;
+      const { scene, waits, embeds, diagnostics } = run.value;
       return {
         _tag: "Right",
         right: {
-          lottie,
+          scene: new Uint8Array(scene),
           waits,
           embeds,
           background: (definition.theme ?? Engine.m.theme).background,

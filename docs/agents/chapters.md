@@ -314,7 +314,7 @@ const stream = m.VGroup(...dots).addUpdater(
 );
 ```
 
-Because the updater runs on the real clock, the stream keeps flowing through the hold after a `25%` move and through a `say` with no `show`, with no need to set the move timing to `100%`. Mutating a fixed pool of dots keeps one Lottie layer per dot (calling `become` inside a real-clock updater also works, but creates new layers on each frame).
+Because the updater runs on the real clock, the stream keeps flowing through the hold after a `25%` move and through a `say` with no `show`, with no need to set the move timing to `100%`. Mutating a fixed pool of dots keeps one layer of the scene per dot (calling `become` inside a real-clock updater also works, but creates new layers on each frame).
 
 To stop or fade the stream in a move that also animates something else, animate the trackers and remove the stream. Do not call `clearUpdaters` or `FadeOut` on it:
 

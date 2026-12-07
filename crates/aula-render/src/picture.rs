@@ -1,15 +1,12 @@
-//! The pictures of a Lottie file (image layers, `ty: 2`): each asset is a data URL that holds a
-//! PNG, JPEG, WebP or GIF file (its first frame) or an SVG file. The player decodes them when
-//! it parses the file, and draws them through [`Pictures::draw`]. The browser draws the same
-//! assets with its own decoders, so the host (`aula-project`) has already refused the files
-//! whose pixels depend on the viewer.
+//! The pictures of a scene: each one is a PNG, JPEG, WebP or GIF file (its first frame) or an
+//! SVG file. The player decodes them when it loads the scene, and draws them through
+//! [`Pictures::draw`]. The browser draws the same files with its own decoders, so the host
+//! (`aula-project`) has already refused the files whose pixels depend on the viewer.
 
-use std::collections::HashMap;
 use std::io::Cursor;
 use std::sync::Arc;
 
-use base64::Engine as _;
-use velato::model::ImageAsset;
+use aula_scene::SceneView;
 use vello_cpu::kurbo::{Affine, Rect};
 use vello_cpu::peniko::{Extend, ImageQuality, ImageSampler};
 use vello_cpu::{Image, ImageSource, Pixmap, RenderContext};
@@ -25,76 +22,85 @@ enum Source {
     Svg(Box<resvg::usvg::Tree>),
 }
 
-/// The decoded pictures of a file, by asset id, and the pixels made from them for the sizes that
-/// they were drawn at.
+/// A decoded picture: its source, the size it shows at in its own pixels, the pixels of a raster
+/// picture reduced by a whole factor (for the last factor that it was drawn at), and the pixels of
+/// an SVG picture (for the last size that it was drawn at).
+struct Decoded {
+    source: Source,
+    size: (f64, f64),
+    reduced: Option<(u32, Arc<Pixmap>)>,
+    drawn: Option<((u16, u16), Arc<Pixmap>)>,
+}
+
+/// The decoded pictures of a scene, by their place in it.
 #[derive(Default)]
 pub(crate) struct Pictures {
-    sources: HashMap<String, Source>,
-    /// A raster picture reduced by a whole factor, for the last factor that it was drawn at.
-    reduced: HashMap<String, (u32, Arc<Pixmap>)>,
-    /// An SVG picture rasterized, for the last size that it was drawn at.
-    drawn: HashMap<String, ((u16, u16), Arc<Pixmap>)>,
+    pictures: Vec<Decoded>,
 }
 
 impl Pictures {
-    /// Decodes the image assets of a composition; the error names the asset and the problem.
-    pub(crate) fn load(images: &HashMap<String, ImageAsset>) -> Result<Pictures, String> {
-        let mut pictures = Pictures::default();
-        for (id, asset) in images {
-            let source = decode_asset(asset).map_err(|e| format!("image {id}: {e}"))?;
-            pictures.sources.insert(id.clone(), source);
+    /// Decodes the pictures of a scene; the error names the picture and the problem.
+    pub(crate) fn load(scene: &SceneView) -> Result<Pictures, String> {
+        let mut pictures = Vec::with_capacity(scene.pictures());
+        for i in 0..scene.pictures() {
+            let p = scene.picture(i);
+            let source = decode(p.bytes).map_err(|e| format!("picture {i}: {e}"))?;
+            pictures.push(Decoded {
+                source,
+                size: (f64::from(p.width), f64::from(p.height)),
+                reduced: None,
+                drawn: None,
+            });
         }
-        Ok(pictures)
+        Ok(Pictures { pictures })
     }
 
-    /// Draws asset `asset` with `transform` (its pixels to the output's) and `alpha`.
+    /// Draws picture `index` with `transform` (its pixels to the output's) and `alpha`.
     pub(crate) fn draw(
         &mut self,
         context: &mut RenderContext,
-        asset: &ImageAsset,
+        index: usize,
         transform: Affine,
         alpha: f64,
     ) {
-        let Some(source) = self.sources.get(&asset.id) else { return };
+        let Some(picture) = self.pictures.get_mut(index) else { return };
+        let authored = picture.size;
         let [a, b, c, d, ..] = transform.as_coeffs();
         let (across, down) = (a.hypot(b), c.hypot(d));
-        let pixmap = match source {
+        let pixmap = match &picture.source {
             Source::Raster(pixmap) => {
-                let (w, h) = authored(asset, pixmap.width(), pixmap.height());
+                let (w, h) = authored;
                 let k = (across * w / f64::from(pixmap.width()))
                     .max(down * h / f64::from(pixmap.height()));
                 let factor = if k < 0.5 { (1.0 / k).floor().min(64.0) as u32 } else { 1 };
                 if factor < 2 {
                     pixmap.clone()
                 } else {
-                    let kept = self.reduced.get(&asset.id).filter(|(f, _)| *f == factor);
-                    match kept {
-                        Some((_, p)) => p.clone(),
-                        None => {
+                    match &picture.reduced {
+                        Some((f, p)) if *f == factor => p.clone(),
+                        _ => {
                             let p = Arc::new(reduce(pixmap, factor));
-                            self.reduced.insert(asset.id.clone(), (factor, p.clone()));
+                            picture.reduced = Some((factor, p.clone()));
                             p
                         }
                     }
                 }
             }
             Source::Svg(tree) => {
-                let size = tree.size();
-                let (w, h) =
-                    authored(asset, size.width().ceil() as u16, size.height().ceil() as u16);
+                let (w, h) = authored;
                 let side = |x: f64| x.ceil().clamp(1.0, MAX_SIDE) as u16;
                 let wanted = (side(w * across), side(h * down));
-                match self.drawn.get(&asset.id).filter(|(s, _)| *s == wanted) {
-                    Some((_, p)) => p.clone(),
-                    None => {
+                match &picture.drawn {
+                    Some((s, p)) if *s == wanted => p.clone(),
+                    _ => {
                         let p = Arc::new(rasterize(tree, wanted));
-                        self.drawn.insert(asset.id.clone(), (wanted, p.clone()));
+                        picture.drawn = Some((wanted, p.clone()));
                         p
                     }
                 }
             }
         };
-        let (w, h) = authored(asset, pixmap.width(), pixmap.height());
+        let (w, h) = authored;
         let (pw, ph) = (f64::from(pixmap.width()), f64::from(pixmap.height()));
         let fitted = transform * Affine::scale_non_uniform(w / pw, h / ph);
         let alpha = if alpha.is_finite() { alpha.clamp(0.0, 1.0) as f32 } else { 0.0 };
@@ -110,29 +116,6 @@ impl Pictures {
         });
         context.fill_rect(&Rect::new(0.0, 0.0, pw, ph));
     }
-}
-
-/// The size that the asset shows at in its own pixels: the one it says, else the file's.
-fn authored(asset: &ImageAsset, width: impl Into<f64>, height: impl Into<f64>) -> (f64, f64) {
-    match (asset.width, asset.height) {
-        (Some(w), Some(h)) if w > 0.0 && h > 0.0 => (w, h),
-        _ => (width.into(), height.into()),
-    }
-}
-
-/// The file of an asset, from its data URL.
-fn decode_asset(asset: &ImageAsset) -> Result<Source, String> {
-    let location = asset.location();
-    let Some(rest) = location.strip_prefix("data:") else {
-        return Err("it is not a data URL: the file embeds its pictures".into());
-    };
-    let (head, body) = rest.split_once(',').ok_or("the data URL has no data")?;
-    if !head.ends_with(";base64") {
-        return Err("the data URL is not base64".into());
-    }
-    let bytes =
-        base64::engine::general_purpose::STANDARD.decode(body).map_err(|e| e.to_string())?;
-    decode(&bytes)
 }
 
 /// Decodes a picture file, by what it starts with.
@@ -271,7 +254,9 @@ fn reduce(source: &Pixmap, factor: u32) -> Pixmap {
 
 #[cfg(test)]
 mod tests {
-    use base64::Engine as _;
+    use std::rc::Rc;
+
+    use aula_scene::scene::{Content, Key, Layer, Picture, PictureKind, PictureLayer, Scene};
     use vello_cpu::Pixmap;
 
     use crate::player::Player;
@@ -287,17 +272,53 @@ mod tests {
         p.into_png().expect("encodes")
     }
 
-    /// A Lottie file of `size`×`size` pixels with a black background and one image layer.
-    fn lottie(size: u32, asset: &[u8], mime: &str, w: u32, h: u32, ks: &str) -> Vec<u8> {
-        let b64 = base64::engine::general_purpose::STANDARD.encode(asset);
-        format!(
-            r##"{{"assets":[{{"e":1,"h":{h},"id":"image_0","p":"data:{mime};base64,{b64}","u":"","w":{w}}}],
-"ddd":0,"fr":10,"ip":0,"op":10,"w":{size},"h":{size},"layers":[
-{{"ddd":0,"ind":1,"ip":0,"op":10,"ks":{ks},"nm":"image","refId":"image_0","sr":1,"st":0,"ty":2}},
-{{"ddd":0,"ind":2,"ip":0,"op":10,"ks":{{"a":{{"a":0,"k":[0,0]}},"o":{{"a":0,"k":100}},"p":{{"a":0,"k":[0,0]}},"r":{{"a":0,"k":0}},"s":{{"a":0,"k":[100,100]}}}},"nm":"background","shapes":[{{"ty":"rc","p":{{"a":0,"k":[{c},{c}]}},"s":{{"a":0,"k":[{size},{size}]}},"r":{{"a":0,"k":0}}}},{{"ty":"fl","c":{{"a":0,"k":[0,0,0,1]}},"o":{{"a":0,"k":100}}}}],"sr":1,"st":0,"ty":4}}]}}"##,
-            c = size / 2
-        )
-        .into_bytes()
+    fn one<T>(value: T) -> Vec<Key<T>> {
+        vec![Key { time: 0.0, hold: true, value }]
+    }
+
+    /// A scene of `size`×`size` pixels, black, with one picture of `bytes` (`w`×`h` pixels) at
+    /// `position`, scaled by `scale` with `opacity`.
+    fn scene(
+        size: u32,
+        bytes: &[u8],
+        mime: &str,
+        position: [f32; 2],
+        scale: f32,
+        opacity: f32,
+    ) -> Vec<u8> {
+        let file = aula_core::ImageFile {
+            path: "p".into(),
+            mime: mime.into(),
+            width: 2,
+            height: 2,
+            bytes: bytes.to_vec(),
+        };
+        Scene {
+            width: size,
+            height: size,
+            frames: 10,
+            background: [0.0; 3],
+            camera: vec![],
+            pictures: vec![Picture {
+                kind: PictureKind::of(mime),
+                width: 2,
+                height: 2,
+                bytes: Rc::new(file),
+            }],
+            layers: vec![Layer {
+                start: 0,
+                stop: 10,
+                chrome: false,
+                content: Content::Picture(PictureLayer {
+                    picture: 0,
+                    opacity: one(opacity),
+                    position: one(position),
+                    rotation: one(0.0),
+                    scale: one([scale, scale]),
+                }),
+            }],
+        }
+        .to_bytes()
     }
 
     fn pixel(frame: &[u8], size: usize, x: usize, y: usize) -> [u8; 4] {
@@ -305,13 +326,11 @@ mod tests {
         [frame[i], frame[i + 1], frame[i + 2], frame[i + 3]]
     }
 
-    const PLACE: &str = r#"{"a":{"a":0,"k":[0,0]},"o":{"a":0,"k":100},"p":{"a":0,"k":[0,0]},"r":{"a":0,"k":0},"s":{"a":0,"k":[400,400]}}"#;
-
     #[test]
     fn a_png_is_drawn_at_its_place() {
         let mut player =
-            Player::parse(&lottie(8, &png(), "image/png", 2, 2, PLACE)).expect("parses");
-        let frame = player.frame(0.0).to_vec();
+            Player::load(scene(8, &png(), "image/png", [0.0, 0.0], 4.0, 1.0)).expect("loads");
+        let frame = player.frame(0).to_vec();
         assert_eq!(pixel(&frame, 8, 1, 1), [255, 0, 0, 255]);
         assert_eq!(pixel(&frame, 8, 6, 1), [0, 255, 0, 255]);
         assert_eq!(pixel(&frame, 8, 1, 6), [0, 0, 255, 255]);
@@ -322,9 +341,9 @@ mod tests {
 
     #[test]
     fn a_picture_moves_and_fades() {
-        let ks = r#"{"a":{"a":0,"k":[0,0]},"o":{"a":0,"k":50},"p":{"a":0,"k":[4,4]},"r":{"a":0,"k":0},"s":{"a":0,"k":[400,400]}}"#;
-        let mut player = Player::parse(&lottie(16, &png(), "image/png", 2, 2, ks)).expect("parses");
-        let frame = player.frame(0.0).to_vec();
+        let mut player =
+            Player::load(scene(16, &png(), "image/png", [4.0, 4.0], 4.0, 0.5)).expect("loads");
+        let frame = player.frame(0).to_vec();
         assert_eq!(pixel(&frame, 16, 1, 1), [0, 0, 0, 255]);
         assert_eq!(pixel(&frame, 16, 14, 14), [0, 0, 0, 255]);
         let [r, g, b, _] = pixel(&frame, 16, 5, 5);
@@ -333,18 +352,18 @@ mod tests {
 
     #[test]
     fn a_picture_that_cannot_be_decoded_is_an_error() {
-        let error = Player::parse(&lottie(8, b"not a picture", "image/png", 2, 2, PLACE))
+        let error = Player::load(scene(8, b"not a picture", "image/png", [0.0, 0.0], 4.0, 1.0))
             .err()
             .expect("fails");
-        assert!(error.starts_with("image image_0:"), "{error}");
+        assert!(error.starts_with("picture 0:"), "{error}");
     }
 
     #[test]
     fn an_svg_is_drawn_at_the_size_it_shows() {
         let svg = br##"<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2" viewBox="0 0 2 2"><rect width="1" height="2" fill="#ff0000"/></svg>"##;
         let mut player =
-            Player::parse(&lottie(8, svg, "image/svg+xml", 2, 2, PLACE)).expect("parses");
-        let frame = player.frame(0.0).to_vec();
+            Player::load(scene(8, svg, "image/svg+xml", [0.0, 0.0], 4.0, 1.0)).expect("loads");
+        let frame = player.frame(0).to_vec();
         assert_eq!(pixel(&frame, 8, 1, 4), [255, 0, 0, 255]);
         assert_eq!(pixel(&frame, 8, 6, 4), [0, 0, 0, 255]);
     }
@@ -365,9 +384,6 @@ mod tests {
     }
 
     fn recorded(rotate: bool) -> Player {
-        use std::cell::RefCell;
-        use std::rc::Rc;
-
         let pic = aula_core::shapes::image(aula_core::ImageFile {
             path: "a.png".into(),
             mime: "image/png".into(),
@@ -378,15 +394,14 @@ mod tests {
         if rotate {
             pic.rotate(std::f64::consts::FRAC_PI_2);
         }
-        let recording = Rc::new(RefCell::new(aula_lottie::Recording::default()));
-        recording.borrow_mut().frame(std::slice::from_ref(&pic));
-        let lottie = recording.borrow().lottie("picture", [0.0, 0.0, 0.0]);
-        Player::parse(lottie.as_bytes()).expect("parses")
+        let mut recording = aula_scene::Recording::default();
+        recording.frame(std::slice::from_ref(&pic));
+        Player::load(recording.scene([0.0, 0.0, 0.0]).to_bytes()).expect("loads")
     }
 
     #[test]
     fn a_recorded_picture_keeps_its_orientation() {
-        let frame = recorded(false).frame(0.0).to_vec();
+        let frame = recorded(false).frame(0).to_vec();
         let [tl, tr, bl, br] = quarters(&frame);
         near(tl, [255, 0, 0]);
         near(tr, [0, 255, 0]);
@@ -396,7 +411,7 @@ mod tests {
 
     #[test]
     fn a_rotated_recorded_picture_turns_counterclockwise() {
-        let frame = recorded(true).frame(0.0).to_vec();
+        let frame = recorded(true).frame(0).to_vec();
         let [tl, tr, bl, _] = quarters(&frame);
         near(tl, [0, 255, 0]);
         near(tr, [128, 128, 128]);

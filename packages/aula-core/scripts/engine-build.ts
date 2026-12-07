@@ -6,6 +6,9 @@
 //   host (src/host.ts) on the first `loadEngine()`. eSpeak NG (crates/aula-g2p/espeak/espeak.wasm,
 //   built by its own build.sh and committed) is plugged in;
 // - the renderer: crates/aula-render -> packages/aula-cli-src/src/generated.
+// It also builds the sampler of the scene (crates/aula-sampler) as a plain core module, with no
+// component: packages/aula-core/src/generated/sampler.wasm. The render worker of the web app
+// loads it (src/sampler.ts).
 // `pnpm build:engine` and the package's `prepare` run it. A published package ships the built
 // components.
 import { spawnSync } from "node:child_process";
@@ -117,4 +120,23 @@ async function build(component: Component): Promise<void> {
   }
 }
 
+/** Builds the sampler's core module into the engine's folder (after the engine, which clears
+ * that folder). */
+function buildSampler(): void {
+  const args = [
+    "build",
+    "--release",
+    "--locked",
+    "--quiet",
+    "--target",
+    "wasm32-unknown-unknown",
+    "-p",
+    "aula-sampler",
+  ];
+  cargo(args, "build crates/aula-sampler");
+  const wasm = join(ROOT, "target/wasm32-unknown-unknown/release/aula_sampler.wasm");
+  copyFileSync(wasm, join(ROOT, COMPONENT_OUTPUTS.engine, "sampler.wasm"));
+}
+
 for (const component of COMPONENTS) await build(component);
+buildSampler();

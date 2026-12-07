@@ -1,25 +1,26 @@
 // The renderer of aula as a WebAssembly component. The CLI (packages/aula-cli-src/src/render.ts)
-// reads the files and writes the PNG files that it returns, or sends the raw frames of a video to
-// ffmpeg.
+// reads the scene files of the engine and writes the PNG files that it returns, or sends the raw
+// frames of a video to ffmpeg.
 package aula:render;
 
 interface render {
-  /// A parsed Lottie file.
+  /// A loaded scene (crates/aula-scene).
   resource player {
-    /// Parses Lottie JSON; the error is the parser's message.
-    parse: static func(json: list<u8>) -> result<player, string>;
+    /// Loads the bytes of a scene (`scene` of the engine's chapter); the error says why they are
+    /// not a scene of this build, or which picture does not decode.
+    load: static func(scene: list<u8>) -> result<player, string>;
     /// Frames per second.
     fps: func() -> f64;
     /// The number of frames.
     frames: func() -> u32;
     /// Frame `frame` as a PNG file.
-    png: func(frame: f64) -> list<u8>;
+    png: func(frame: u32) -> list<u8>;
     /// Frame `frame` as a review still (a PNG file): the frame of `png`, with the edge of the
     /// safe area of the camera modes drawn as a thin dashed line.
-    still: func(frame: f64) -> list<u8>;
+    still: func(frame: u32) -> list<u8>;
     /// The RGBA pixels of frame `frame` at `width`×`height` (`width * height * 4` bytes, opaque):
     /// the picture is scaled to `height` from the top left corner, and cut at the right edge.
-    rgba: func(frame: f64, width: u32, height: u32) -> list<u8>;
+    rgba: func(frame: u32, width: u32, height: u32) -> list<u8>;
   }
 
   /// A review still and its name.

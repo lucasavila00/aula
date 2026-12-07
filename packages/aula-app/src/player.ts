@@ -30,7 +30,7 @@
 // to that offset.
 //
 // The picture of a drawn chapter shows at once, also when it is paused or when no sound is ready.
-// On every animation frame the view shows the Lottie frame of the chapter at the clock's time.
+// On every animation frame the view shows the frame of the scene of the chapter at the clock's time.
 //
 // The ready part from a position goes to the start of the first cue with no sound at or after the
 // position (a cue that contains the position counts), or to the start of the first chapter with
@@ -73,16 +73,10 @@
 // not start is an error: it goes up to the page's error handler.
 
 import type { Capabilities } from "@beff/diy";
+import { FPS } from "@beff/aula-core/run";
 import type { Diagnostic } from "@beff/aula-core/text";
 
-import type {
-  BuildCapability,
-  BuildState,
-  BuiltChapter,
-  LottieAnimation,
-  Place,
-  TimelineChapter,
-} from "@beff/aula-project";
+import type { BuildCapability, BuildState, BuiltChapter, Place, TimelineChapter } from "@beff/aula-project";
 import { NOT_IN_PLAYLIST_CODE } from "@beff/aula-project";
 import type { AudioCapability, Sound, Voice } from "./capabilities.ts";
 import {
@@ -111,9 +105,10 @@ export type PlayerCapabilities = Capabilities<AudioCapability | BuildCapability>
 
 /** What the player shows: the pictures, the chapters and errors. */
 export interface View {
-  /** Adds chapter `index`'s animation, hidden; its frame count. */
-  add(index: number, animation: LottieAnimation): number;
-  /** Removes chapter `index`'s animation, if loaded. */
+  /** Adds chapter `index`'s scene (the bytes of @beff/aula-core/sampler), hidden; its frame
+   * count. */
+  add(index: number, scene: Uint8Array): number;
+  /** Removes chapter `index`'s scene, if loaded. */
   remove(index: number): void;
   /** Shows frame `frame` of chapter `index`, or no picture (null). */
   show(index: number | null, frame: number): void;
@@ -472,14 +467,14 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
       return;
     }
     const old = current.loaded[index];
-    const frames = old?.source.animation === chapter.animation ? old.frames : view.add(index, chapter.animation);
+    const frames = old?.source.scene === chapter.scene ? old.frames : view.add(index, chapter.scene);
     const { sound: samples } = chapter;
     let sound = samples ? sounds.get(samples) : undefined;
     if (samples && !sound) {
       sound = capabilities.audio.sound(samples, chapter.rate);
       sounds.set(samples, sound);
     }
-    current.loaded[index] = { source: chapter, frames, fps: chapter.animation.fr, sound };
+    current.loaded[index] = { source: chapter, frames, fps: FPS, sound };
   };
 
   /** Takes the build's new state: the timeline, the chapters and errors. */

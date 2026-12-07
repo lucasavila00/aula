@@ -1,0 +1,267 @@
+// The scene of a chapter (crates/aula-scene) in TypeScript: its header and pictures, read from
+// its bytes, and the sampler of frame k, which runs in a small core wasm module
+// (crates/aula-sampler, built to generated/sampler.wasm by scripts/engine-build.ts). The render
+// worker of the web app paints its commands with Canvas 2D; the export draws the same commands
+// with vello_cpu.
+//
+// The commands are `u32` words; a number is the bits of an `f32`:
+// - CLEAR (0): red, green, blue;
+// - FILL (1): path id, path word, the transform a b c d e f, red, green, blue, opacity;
+// - STROKE (2): as FILL, then the width and `cap | join << 8`;
+// - PICTURE (3): the picture, the transform, the opacity.
+// A path id that is not 0 is a key of the scene: its outline is at that word of the words of the
+// scene (`SceneInfo.words`). Id 0 is an outline between keys, at that word of the frame's
+// geometry. An outline is the number of paths, then for each path the number of points, 1 when it
+// is closed, and the points (x, y): the start, then the two handles and the end of each cubic.
+
+import { fault } from "./errors.ts";
+
+/** The ops of the commands. */
+export const OP = { CLEAR: 0, FILL: 1, STROKE: 2, PICTURE: 3 } as const;
+
+/** One picture of a scene: its file, by MIME type, and its size in pixels. */
+export interface ScenePicture {
+  mime: string;
+  width: number;
+  height: number;
+  bytes: Uint8Array;
+}
+
+/** What a painter needs of a scene, read from its bytes. */
+export interface SceneInfo {
+  width: number;
+  height: number;
+  /** Output frames: one more than the last. */
+  frames: number;
+  /** The colour behind everything: red, green, blue, each 0..=1. */
+  background: [number, number, number];
+  /** The words of the scene: the outlines of its keys. */
+  words: Uint32Array;
+  /** The same words, as numbers. */
+  floats: Float32Array;
+  pictures: ScenePicture[];
+}
+
+const MAGIC = 0x534c5541; // "AULS", little-endian
+const MIMES = ["image/png", "image/png", "image/jpeg", "image/webp", "image/gif", "image/svg+xml"];
+
+/** The header and the pictures of the scene `bytes`. The words are views of `bytes` (no copy)
+ * when their offset in its buffer is a multiple of 4. */
+export function sceneInfo(bytes: Uint8Array): SceneInfo {
+  if (bytes.byteLength < 80) fault("the scene is shorter than its header");
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const head = (k: number) => view.getUint32(4 * k, true);
+  if (head(0) !== MAGIC) fault("the bytes are not an aula scene");
+  const at = (k: number) => head(14 + k);
+  const count = head(12);
+  const aligned = (bytes.byteOffset + at(4)) % 4 === 0 ? bytes : bytes.slice();
+  const offset = aligned === bytes ? bytes.byteOffset + at(4) : at(4);
+  const words = new Uint32Array(aligned.buffer, offset, count);
+  const floats = new Float32Array(aligned.buffer, offset, count);
+  const pictures: ScenePicture[] = [];
+  for (let i = 0; i < head(10); i++) {
+    const p = at(2) + 24 * i;
+    const start = at(5) + view.getUint32(p + 12, true);
+    pictures.push({
+      mime: MIMES[view.getUint32(p, true)] ?? "image/png",
+      width: view.getUint32(p + 4, true),
+      height: view.getUint32(p + 8, true),
+      bytes: bytes.subarray(start, start + view.getUint32(p + 16, true)),
+    });
+  }
+  return {
+    width: head(2),
+    height: head(3),
+    frames: head(4),
+    background: [view.getFloat32(20, true), view.getFloat32(24, true), view.getFloat32(28, true)],
+    words,
+    floats,
+    pictures,
+  };
+}
+
+/** The exports of crates/aula-sampler. */
+interface SamplerExports {
+  memory: { buffer: ArrayBuffer };
+  stage(len: number): number;
+  load(): number;
+  error_ptr(): number;
+  error_len(): number;
+  release(handle: number): void;
+  frame(handle: number, k: number): number;
+  commands_ptr(handle: number): number;
+  geometry_ptr(handle: number): number;
+  geometry_len(handle: number): number;
+}
+
+/** The part of the WebAssembly API that the load uses (the lib of this package has no
+ * WebAssembly types, and it runs in Node and in the browser). */
+declare const WebAssembly: {
+  instantiate(bytes: Uint8Array | ArrayBuffer): Promise<{ instance: { exports: unknown } }>;
+};
+
+/** The core module of the sampler. A bundler finds the file by this URL. */
+const SAMPLER_URL = new URL("./generated/sampler.wasm", import.meta.url);
+
+/** The commands of one frame, in the memory of the sampler. `words` and `floats` are views of all
+ * of its memory; the commands and the geometry are word offsets in them. The object and its views
+ * are the same from frame to frame (no allocation in play) and valid until the next call. */
+export interface FrameCommands {
+  words: Uint32Array;
+  floats: Float32Array;
+  /** The word where the commands start, and their number of words. */
+  commands: number;
+  length: number;
+  /** The word where the outlines between keys start, and their number of words. */
+  geometry: number;
+  geometryLength: number;
+}
+
+/** The sampler module: it holds the samplers of several scenes. */
+export class SamplerModule {
+  readonly #exports: SamplerExports;
+
+  private constructor(exports: SamplerExports) {
+    this.#exports = exports;
+  }
+
+  /** The module from its bytes (`SAMPLER_URL`). */
+  static async instantiate(bytes: Uint8Array | ArrayBuffer): Promise<SamplerModule> {
+    const { instance } = await WebAssembly.instantiate(bytes);
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the exports of crates/aula-sampler
+    return new SamplerModule(instance.exports as SamplerExports);
+  }
+
+  /** The sampler of the scene `bytes`, or an error: the scene is not of this build. */
+  load(bytes: Uint8Array): SceneSampler {
+    const e = this.#exports;
+    const at = e.stage(bytes.byteLength);
+    new Uint8Array(e.memory.buffer, at, bytes.byteLength).set(bytes);
+    const handle = e.load();
+    if (handle < 0) {
+      const message = new TextDecoder().decode(new Uint8Array(e.memory.buffer, e.error_ptr(), e.error_len()));
+      fault(message);
+    }
+    return new SceneSampler(e, handle);
+  }
+}
+
+/** The sampler of one scene. */
+export class SceneSampler {
+  readonly #exports: SamplerExports;
+  readonly #handle: number;
+  readonly #frame: FrameCommands = {
+    words: new Uint32Array(0),
+    floats: new Float32Array(0),
+    commands: 0,
+    length: 0,
+    geometry: 0,
+    geometryLength: 0,
+  };
+
+  /** @internal Made by `SamplerModule.load`. */
+  constructor(exports: SamplerExports, handle: number) {
+    this.#exports = exports;
+    this.#handle = handle;
+  }
+
+  /** The commands of output frame `k` (60 a second). */
+  frame(k: number): FrameCommands {
+    const e = this.#exports;
+    const f = this.#frame;
+    f.length = e.frame(this.#handle, k);
+    const buffer = e.memory.buffer;
+    if (f.words.buffer !== buffer) {
+      f.words = new Uint32Array(buffer);
+      f.floats = new Float32Array(buffer);
+    }
+    f.commands = e.commands_ptr(this.#handle) >>> 2;
+    f.geometry = e.geometry_ptr(this.#handle) >>> 2;
+    f.geometryLength = e.geometry_len(this.#handle);
+    return f;
+  }
+
+  /** Frees the sampler. */
+  release(): void {
+    this.#exports.release(this.#handle);
+  }
+}
+
+/** The bytes of the sampler module: a file in Node, else a download. */
+async function samplerBytes(url: URL = SAMPLER_URL): Promise<Uint8Array> {
+  if (url.protocol === "file:") {
+    const { readFile } = await import("node:fs/promises");
+    return readFile(url);
+  }
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`${url.href}: HTTP ${String(response.status)}`);
+  return new Uint8Array(await response.arrayBuffer());
+}
+
+/** The sampler module, loaded from `SAMPLER_URL`. */
+export async function loadSampler(): Promise<SamplerModule> {
+  return SamplerModule.instantiate(await samplerBytes());
+}
+
+/** The tracks of a layer, by their place in its record. */
+export const SLOT = {
+  OUTLINE: 0,
+  POSITION: 1,
+  SCALE: 2,
+  FILL_COLOR: 3,
+  ROTATION: 3,
+  FILL_OPACITY: 4,
+  OPACITY: 4,
+  STROKE_COLOR: 5,
+  STROKE_OPACITY: 6,
+  STROKE_WIDTH: 7,
+} as const;
+
+/** The flags of a layer. */
+export const LAYER = { CHROME: 1, PICTURE: 2, FILL: 4, STROKE: 8 } as const;
+
+/** One key of a track: its time in output frames, a hold to the next key, and the word where its
+ * value starts in the words of the scene. */
+export interface SceneKey {
+  time: number;
+  hold: boolean;
+  value: number;
+}
+
+/** One layer of a scene, from the bottom: the frames where it shows (`start` to before `stop`), its
+ * flags (`LAYER`) and the keys of each of its 8 tracks (`SLOT`). */
+export interface SceneLayer {
+  start: number;
+  stop: number;
+  flags: number;
+  /** `cap | join << 8` of a shape, or the picture of a picture layer. */
+  extra: number;
+  tracks: SceneKey[][];
+}
+
+/** The layers of the scene `bytes`, with their keys: for checks and tests, not for play (it
+ * allocates). */
+export function sceneLayers(bytes: Uint8Array): SceneLayer[] {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const head = (k: number) => view.getUint32(4 * k, true);
+  const key = (i: number): SceneKey => {
+    const at = head(17) + 16 * i;
+    return {
+      time: view.getFloat64(at, true),
+      value: view.getUint32(at + 8, true),
+      hold: view.getUint32(at + 12, true) !== 0,
+    };
+  };
+  const layers: SceneLayer[] = [];
+  for (let i = 0; i < head(8); i++) {
+    const at = head(14) + 80 * i;
+    const w = (k: number) => view.getUint32(at + 4 * k, true);
+    const tracks: SceneKey[][] = [];
+    for (let t = 0; t < 8; t++) {
+      const first = w(4 + 2 * t);
+      tracks.push(Array.from({ length: w(5 + 2 * t) }, (_, k) => key(first + k)));
+    }
+    layers.push({ start: w(0), stop: w(1), flags: w(2), extra: w(3), tracks });
+  }
+  return layers;
+}

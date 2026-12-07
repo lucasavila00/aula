@@ -7,6 +7,7 @@ import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
 import { readChapter, renderChapter } from "@beff/aula-core";
+import { sceneInfo, sceneLayers } from "@beff/aula-core/sampler";
 import type { ChapterText, Narration } from "@beff/aula-core/text";
 import type { FsCapability } from "./capabilities.ts";
 import { host, loadProject } from "./project.ts";
@@ -34,7 +35,7 @@ function narrate(text: ChapterText): Narration {
 }
 
 // The two-columns example chapter runs in Node on the WebAssembly engine, as `aula web` builds it.
-test("the two-columns chapter compiles to Lottie against a fake narration", async () => {
+test("the two-columns chapter compiles to a scene against a fake narration", async () => {
   const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
   const project = await loadProject(capabilities, ROOT, path.join(ROOT, "examples/two-columns"));
   const h = host(capabilities, ROOT);
@@ -61,7 +62,7 @@ test("the two-columns chapter compiles to Lottie against a fake narration", asyn
   // The video covers the fake narration: 22 words at a quarter second.
   expect(frames).toBeGreaterThanOrEqual(Math.ceil(5.5 * 60));
 
-  const lottie: unknown = JSON.parse(built.value?.lottie ?? "null");
-  expect(lottie).toMatchObject({ fr: 60, ip: 0, op: frames, w: expect.any(Number), h: expect.any(Number) });
-  expect(lottie).toHaveProperty("layers.0");
+  const scene = sceneInfo(built.value?.scene ?? new Uint8Array());
+  expect(scene).toMatchObject({ frames, width: 854, height: 480 });
+  expect(sceneLayers(built.value?.scene ?? new Uint8Array()).length).toBeGreaterThan(0);
 });

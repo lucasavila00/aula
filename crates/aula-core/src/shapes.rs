@@ -26,7 +26,7 @@ pub fn polyline(points: &[P]) -> Mob {
 /// A point cloud (Manim `PMobject`): a square of side `side` centred on each point, four
 /// straight curves each, with the handles at a third and two thirds. The control points of
 /// square `i` are 16 to 16 + 15 (Manim `points`). The frame draws each square as Manim's
-/// camera draws a point (`aula-lottie`).
+/// camera draws a point (`aula-scene`).
 pub fn point_squares(points: &[P], side: f64) -> Mob {
     let h = side / 2.0;
     let mut control = Vec::with_capacity(points.len() * 16);

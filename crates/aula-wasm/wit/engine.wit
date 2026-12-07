@@ -1,5 +1,5 @@
 // The aula engine as a WebAssembly component: shapes, animations, the narration clock
-// (`chapter`), the Lottie recording and the pure text rules. The TypeScript layer
+// (`chapter`), the scene recording and the pure text rules. The TypeScript layer
 // (packages/aula/engine/) gives these Manim CE's names, defaults and option objects;
 // here every argument is required. Every call that can fail returns `result<_, diagnostic>`.
 package aula:engine;
@@ -602,15 +602,15 @@ interface engine {
     /// The order pass of chapter `chapter` of `count` (`aula check`): the moves with no clock
     /// and no frames, and the checks of the picture after each animation.
     order-pass: static func(chapter: u32, count: u32) -> result<chapter, diagnostic>;
-    /// The render pass of chapter `chapter` of `count` (`name` names the Lottie) against the
-    /// narration of this chapter, on frames of colour `background`. The narration has a cue for
-    /// the heading (or the title) and for each paragraph. Each move runs once. The Lottie
-    /// leaves out the linear keyframes that a player interpolates to within a small error
-    /// (`prune`); only a test of that rule turns it off.
-    render: static func(narration: narration, background: color, chapter: u32, count: u32, name: string, lint: bool, prune: bool) -> result<chapter, diagnostic>;
+    /// The render pass of chapter `chapter` of `count` against the narration of this chapter, on
+    /// frames of colour `background`. The narration has a cue for the heading (or the title) and
+    /// for each paragraph. Each move runs once. The scene leaves out the linear keys that the
+    /// sampler interpolates to within a small error (`prune`); only a test of that rule turns it
+    /// off.
+    render: static func(narration: narration, background: color, chapter: u32, count: u32, lint: bool, prune: bool) -> result<chapter, diagnostic>;
     /// A Manim construct: no narration, no heading, no docked label. The background is
     /// black. `play` and `wait` run from t = 0 at 60 frames a second. `trace` is the
-    /// leaves of each frame. The Lottie keeps every keyframe.
+    /// leaves of each frame. The scene keeps every key.
     scene: static func() -> result<chapter, diagnostic>;
     /// The chapter header: its heading, metaphor and camera mode, before the body. The heading is
     /// the parts of a `say` (a plain string is one part), with the rules of `say`: its problems
@@ -694,8 +694,9 @@ interface engine {
     /// The narration on the clock of the picture: each cue and word after a wait comes later
     /// by the wait (render pass, after `finish`).
     narration: func() -> narration;
-    /// The Lottie document (JSON text) of the render pass.
-    lottie: func() -> string;
+    /// The scene of the render pass (crates/aula-scene): one little-endian buffer that the
+    /// sampler reads in place, in the web app and in the renderer.
+    scene-bytes: func() -> list<u8>;
     /// The leaves of each frame (JSON text): one list per frame, in family order, of
     /// points, fill, stroke and whether the path is closed. Empty unless this chapter
     /// came from `scene`.
@@ -760,7 +761,7 @@ interface engine {
   /// Times use the same engine clock as `timeline`.
   script-beats: func(narration: narration, text: chapter-text) -> list<script-beat>;
   /// The frame where each paragraph of a chapter starts (its cue start), in order, up to the
-  /// last narrated one: Lottie frames from the chapter start, on the engine's frame grid. The
+  /// last narrated one: scene frames from the chapter start, on the engine's frame grid. The
   /// frame where each move starts is the drawing's (`move-starts` of the chapter).
   paragraph-frames: func(narration: narration, text: chapter-text) -> list<u32>;
   /// The pace of a video from the pace of its chapters: the sums, and the longest stretch of
@@ -774,7 +775,7 @@ interface engine {
   words: func(text: string) -> list<string>;
   paragraph-at: func(text: chapter-text, line: u32) -> option<u32>;
   render-diagnostic: func(d: diagnostic) -> string;
-  /// Frames per second of a chapter run and of its Lottie file.
+  /// Frames per second of a chapter run and of its scene.
   fps: func() -> f64;
   /// The phonemes of English text as Kokoro's British voices read it: the project lexicon
   /// `lexicon` (an entry that `check-lexicon` refuses is left out), then aula's pronunciation

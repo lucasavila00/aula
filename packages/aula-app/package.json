@@ -20,7 +20,6 @@
     "@tailwindcss/vite": "^4.3.5",
     "esbuild-wasm": "^0.28.2",
     "fflate": "^0.8.3",
-    "lottie-web": "^5.13.0",
     "tailwindcss": "^4.3.5",
     "vite": "^8.4.0",
     "@beff/aula-core": "workspace:*"

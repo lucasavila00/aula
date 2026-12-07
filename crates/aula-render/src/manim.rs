@@ -22,13 +22,10 @@
 //! `CubicBezier(ORIGIN, [1, 1, 0], [2, -1, 0], [3, 0, 0])`, all white. The PNG files are
 //! `scene.renderer.get_frame()` after `render()`, as RGB.
 
-use std::cell::RefCell;
-use std::rc::Rc;
-
 use aula_core::color::WHITE;
 use aula_core::shapes::{cubic_bezier, point_squares, rectangle, regular_polygon, square};
 use aula_core::{Mob, SCALE};
-use aula_lottie::Recording;
+use aula_scene::Recording;
 use vello_cpu::Pixmap;
 
 use crate::Player;
@@ -44,15 +41,14 @@ const CURVE_LIMIT: u8 = 14;
 
 /// A player for one frame of `mobs` alone on black.
 pub(crate) fn player(mobs: &[Mob]) -> Player {
-    let recording = Rc::new(RefCell::new(Recording::default()));
-    recording.borrow_mut().frame(mobs);
-    let json = recording.borrow().lottie("still", [0.0, 0.0, 0.0]);
-    Player::parse(json.as_bytes()).unwrap()
+    let mut recording = Recording::default();
+    recording.frame(mobs);
+    Player::load(recording.scene([0.0, 0.0, 0.0]).to_bytes()).unwrap()
 }
 
 /// Frame 0 of `mob` alone on black, as RGBA.
 fn still(mob: &Mob) -> Vec<u8> {
-    player(std::slice::from_ref(mob)).frame(0.0).to_vec()
+    player(std::slice::from_ref(mob)).frame(0).to_vec()
 }
 
 #[test]

@@ -1,8 +1,8 @@
 // The messages between the page and the build worker (build-worker.ts). The build worker bundles
 // the projects, runs the engine, asks the narrator for the clock and the speech of each cue, and
 // keeps them. The page has
-// the files of the workspace (a folder, a zip, the server's routes), the DOM, lottie-web and Web
-// Audio. Both sides are aula's code, in the same run: the messages are read as their types.
+// the files of the workspace (a folder, a zip, the server's routes), the DOM, the render worker and
+// Web Audio. Both sides are aula's code, in the same run: the messages are read as their types.
 
 import type { Either } from "@beff/aula-core/errors";
 import { type Diagnostic, renderDiagnostic } from "@beff/aula-core/text";
@@ -65,11 +65,11 @@ export type ToBuild =
  * its timing warnings (`aula check` and `aula preview` print those; the player does not show them). */
 type StateMessage = Omit<BuildState, "chapters" | "warnings">;
 
-/** A new state of a chapter as it goes to the page: its Lottie animation in parts
- * (lottie-parts.ts) when it is new, and its audio when it is new. The page keeps the rest. */
-export interface ChapterMessage extends Omit<BuiltChapter, "animation" | "sound"> {
-  /** The parts of a new animation; null: the page keeps the animation that it has. */
-  lottie: string[] | null;
+/** A new state of a chapter as it goes to the page: its scene when it is new, and its audio when it
+ * is new. The page keeps the rest. */
+export interface ChapterMessage extends Omit<BuiltChapter, "scene" | "sound"> {
+  /** The bytes of a new scene (transferred); null: the page keeps the scene that it has. */
+  scene: Uint8Array<ArrayBuffer> | null;
   /** The new audio of the chapter (transferred); "kept": the page keeps the audio that it has;
    * undefined: no audio yet. */
   sound: Float32Array<ArrayBuffer> | "kept" | undefined;

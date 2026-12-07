@@ -1,11 +1,11 @@
-//! The `chapter` resource: one chapter on the narration clock, recorded as Lottie.
+//! The `chapter` resource: one chapter on the narration clock, recorded as a scene.
 
 use std::cell::{RefCell, RefMut};
 use std::rc::Rc;
 
 use aula_core::Mob;
 use aula_engine::{Chapter, Options, Play, Trace};
-use aula_lottie::{Recorder, Recording};
+use aula_scene::{Recorder, Recording};
 use serde_json::{Value as Json, json};
 
 use crate::bindings::aula::engine::types::{ChapterText, Diagnostic, Location, Note};
@@ -25,12 +25,11 @@ pub(crate) struct ChapterRes {
     inner: RefCell<Chapter>,
     recording: Rc<RefCell<Recording>>,
     trace: Rc<RefCell<Trace>>,
-    name: String,
     /// The project lexicon (`defineProject({ lexicon })`).
     lexicon: RefCell<crate::lexicon::Project>,
 }
 
-/// Writes the Lottie recording and the scene trace from the same frames.
+/// Writes the recording and the scene trace from the same frames.
 struct Sinks {
     recording: Rc<RefCell<Recording>>,
     trace: Rc<RefCell<Trace>>,
@@ -125,7 +124,6 @@ impl GuestChapter for ChapterRes {
             inner: RefCell::new(Chapter::text_pass(chapter as usize, count as usize)),
             recording: Rc::default(),
             trace: Rc::default(),
-            name: String::new(),
             lexicon: RefCell::default(),
         }))
     }
@@ -138,7 +136,6 @@ impl GuestChapter for ChapterRes {
             inner: RefCell::new(Chapter::order_pass(chapter as usize, count as usize)),
             recording: Rc::default(),
             trace: Rc::default(),
-            name: String::new(),
             lexicon: RefCell::default(),
         }))
     }
@@ -148,7 +145,6 @@ impl GuestChapter for ChapterRes {
         background: crate::bindings::aula::engine::types::Color,
         chapter: u32,
         count: u32,
-        name: String,
         lint: bool,
         prune: bool,
     ) -> Result<crate::bindings::exports::aula::engine::engine::Chapter, Diagnostic> {
@@ -168,7 +164,6 @@ impl GuestChapter for ChapterRes {
             inner: RefCell::new(chapter),
             recording,
             trace: Rc::default(),
-            name,
             lexicon: RefCell::default(),
         }))
     }
@@ -181,7 +176,6 @@ impl GuestChapter for ChapterRes {
             inner: RefCell::new(Chapter::scene(Some(sink))),
             recording,
             trace,
-            name: "scene".into(),
             lexicon: RefCell::default(),
         }))
     }
@@ -415,9 +409,9 @@ impl GuestChapter for ChapterRes {
         narration_record(self.inner.borrow().narration())
     }
 
-    fn lottie(&self) -> String {
+    fn scene_bytes(&self) -> Vec<u8> {
         let bg = self.inner.borrow().background();
-        self.recording.borrow().lottie(&self.name, [bg.r, bg.g, bg.b])
+        self.recording.borrow().scene([bg.r, bg.g, bg.b]).to_bytes()
     }
 
     fn trace(&self) -> String {

@@ -20,7 +20,7 @@ export interface Still {
   /** The move's `show` line. */
   place: Location | null;
   note: string;
-  /** The chapter's Lottie frame (0 the chapter's first) of the still. */
+  /** The frame of the chapter's scene (0 the chapter's first) of the still. */
   frame: number;
   /** For the still of an `embed` row: the clip that plays, and its length. The picture is the
    * held frame, with the image of the sound over it, or a card for a video. */
@@ -31,7 +31,7 @@ export interface Still {
 export const clipLength = (frames: number): string => `${(frames / FPS).toFixed(1)} s`;
 
 /** The stills of a chapter with narration `narration`, text `text` (null for the title card)
- * and `frames` Lottie frames. `starts` is the frame where each move started in the drawing
+ * and `frames` frames of its scene. `starts` is the frame where each move started in the drawing
  * (`ChapterRun.moves`). A move's still is its end state: the last frame before the next move of
  * the chapter starts, or the last frame of the chapter. The title card gets one at 60 % of its
  * frames, while the title is big. Each `embed` row, in `embeds` (`ChapterRun.embeds`: the clips
@@ -71,7 +71,7 @@ export function stillsOf(
   return [...ofMoves, ...ofEmbeds].toSorted((a, b) => a.frame - b.frame);
 }
 
-/** The Lottie frames `[from, to)` of paragraph `cue` (1 is the first) of a chapter: from its
+/** The frames `[from, to)` of the scene of paragraph `cue` (1 is the first) of a chapter: from its
  * start to the start of the next paragraph, or to the end of the chapter (`frames`). A paragraph
  * starts at its cue, or at its first move when the lead of the move starts it earlier (`starts`:
  * the frame where each move started, `ChapterRun.moves`). */

@@ -1,0 +1,20 @@
+[package]
+name = "aula-sampler"
+description = "The sampler of aula's scene as a small core WebAssembly module: the render worker of the web app gets the draw commands of a frame from it."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+aula-scene.workspace = true
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+aula-core.workspace = true

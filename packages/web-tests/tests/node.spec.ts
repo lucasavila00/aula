@@ -104,8 +104,14 @@ test.afterAll(async () => {
 // The player's clock: the seek bar's value, in video seconds.
 const position = () => page.getByRole("slider", { name: "Seek" }).inputValue().then(Number);
 const playing = () => expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 3 * 60_000 });
-// The Lottie picture on show: one container per loaded chapter.
-const shownIndex = () => page.locator(".stage > div:not([hidden])").getAttribute("data-index").then(Number);
+// The chapter on show: the canvas of the stage names it.
+const shownIndex = () => page.locator(".stage > canvas:not([hidden])").getAttribute("data-index").then(Number);
+// The loaded chapters, with the id of the scene of each ("0:1 1:4"), as the canvas marks them.
+const scenes = () =>
+  page
+    .locator(".stage > canvas")
+    .getAttribute("data-scenes")
+    .then((s) => (s ?? "").split(" ").filter(Boolean));
 const chapters = () => page.getByRole("list", { name: "Chapters" }).getByRole("button");
 
 /** The name of a video's button: its number, then its title. */
@@ -197,7 +203,7 @@ test("one click plays; a seek into an unbuilt chapter builds and plays it", asyn
   expect(target).toBeGreaterThan(0);
   await chapters().nth(target).click();
   await playing();
-  expect(await shownIndex()).toBe((await chapters().count()) - 1);
+  await expect.poll(shownIndex).toBe(target);
   await expect(page.getByRole("button", { name: "Mute" })).toHaveAttribute("aria-pressed", "false");
   const before = await position();
   await expect.poll(position, { timeout: 10_000 }).toBeGreaterThan(before + 1);
@@ -236,7 +242,7 @@ const edit = async (file: URL, from: string, to: string): Promise<string> => {
 test("an edit: the page builds the changed chapter again and shows it without a reload", async () => {
   // A reload of the page would lose this mark.
   await page.evaluate("document.body.dataset.mark = 'same page'");
-  const pictures = await page.locator(".stage > div").count();
+  const pictures = (await scenes()).length;
   expect(await spoken()).not.toEqual([]);
   const source = await edit(CHAPTER, 'heading: "A bank in two columns"', 'heading: "A bank in two columns, edited"');
   try {
@@ -246,8 +252,8 @@ test("an edit: the page builds the changed chapter again and shows it without a 
     const again = await spoken();
     expect(again.some((text) => text.includes("A bank in two columns, edited"))).toBe(true);
     expect(again.some((text) => text.startsWith(title))).toBe(false);
-    // One picture per chapter: the old picture of chapter 1 is gone.
-    await expect(page.locator(".stage > div")).toHaveCount(pictures);
+    // One scene per loaded chapter: the old scene of chapter 1 is gone.
+    expect(await scenes()).toHaveLength(pictures);
     await expect(page.locator("body")).toHaveAttribute("data-mark", "same page");
     await expect(page.getByRole("alert")).toBeHidden();
   } finally {
@@ -258,14 +264,16 @@ test("an edit: the page builds the changed chapter again and shows it without a 
 });
 
 test("an edit of the kit: the chapter gets the new picture, and the narrator speaks nothing", async () => {
-  await page.evaluate("document.querySelector('.stage > div[data-index=\"1\"]').dataset.old = 'yes'");
-  const pictures = await page.locator(".stage > div").count();
+  const before = await scenes();
+  const old = before.find((s) => s.startsWith("1:"));
+  expect(old).toBeDefined();
   await spoken();
   const source = await edit(PALETTE, 'ASSET = "#52B69C"', 'ASSET = "#2E8B57"');
   try {
-    await expect(page.locator(".stage > div[data-old]")).toHaveCount(0, { timeout: 60_000 });
+    // Chapter 1 gets a new scene.
+    await expect.poll(async () => (await scenes()).includes(old ?? ""), { timeout: 60_000 }).toBe(false);
     await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
-    await expect(page.locator(".stage > div")).toHaveCount(pictures);
+    expect(await scenes()).toHaveLength(before.length);
     expect(await spoken()).toEqual([]);
     await expect(page.locator("body")).toHaveAttribute("data-mark", "same page");
   } finally {

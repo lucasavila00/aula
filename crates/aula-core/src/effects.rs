@@ -1,6 +1,6 @@
 //! Manim CE's drawing and emphasis animations that `anim` does not have: `Write`,
 //! `DrawBorderThenFill`, `Circumscribe`, `Flash` and `Wiggle`. Like every animation
-//! they only change the objects frame by frame; the Lottie builder samples the result.
+//! they only change the objects frame by frame; the scene recorder samples the result.
 
 use std::f64::consts::{PI, TAU};
 use std::rc::Rc;
