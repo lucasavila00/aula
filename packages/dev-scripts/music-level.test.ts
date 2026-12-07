@@ -1,8 +1,8 @@
 // The level of the music bed under the narration (#785), measured as loudness (EBU R128,
 // loudness.ts) on a chapter of a real video: the narration of aula-voice, and the bed of the
 // pinned library (the release of aula-ost) with the levels of crates/aula-engine/src/music.rs.
-// - Under speech, the bed is 24 to 26 LU under the narration.
-// - With no duck (a long pause, the cards), it is 14 to 16 LU under the narration.
+// - Under speech, the bed is 30 to 32 LU under the narration.
+// - With no duck (a long pause, the cards), it is 20 to 22 LU under the narration.
 // The weight file and the stems download on first use, and the workflow caches them. Outside CI
 // it skips when the weight file is missing. It runs the model. `pnpm test` runs it with the
 // narration tests.
@@ -54,7 +54,7 @@ function inside(samples: Float32Array, spans: readonly { start: number; end: num
 }
 
 test.skipIf(!existsSync(weights) && !ci)(
-  "the bed is 24 to 26 LU under the narration in its speech, and 14 to 16 LU under it with no duck",
+  "the bed is 30 to 32 LU under the narration in its speech, and 20 to 22 LU under it with no duck",
   { timeout: 1_200_000 },
   async () => {
     await loadEngine();
@@ -83,9 +83,9 @@ test.skipIf(!existsSync(weights) && !ci)(
     console.log(
       `music-level: narration ${voice.toFixed(1)} LUFS, bed ${under.toFixed(1)} LU under in speech, ${pause.toFixed(1)} LU under with no duck`,
     );
-    expect(under).toBeGreaterThanOrEqual(24);
-    expect(under).toBeLessThanOrEqual(26);
-    expect(pause).toBeGreaterThanOrEqual(14);
-    expect(pause).toBeLessThanOrEqual(16);
+    expect(under).toBeGreaterThanOrEqual(30);
+    expect(under).toBeLessThanOrEqual(32);
+    expect(pause).toBeGreaterThanOrEqual(20);
+    expect(pause).toBeLessThanOrEqual(22);
   },
 );

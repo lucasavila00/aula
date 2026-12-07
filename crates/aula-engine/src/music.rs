@@ -22,8 +22,8 @@
 //!   after it, on straight lines in decibels;
 //! - in a long pause, no duck.
 //!
-//! With the library v0.1.0 of aula-ost and the narration of aula-voice, the bed is about 15 LU
-//! under the narration with no duck, and about 25 LU under it while the narrator speaks (EBU
+//! With the library v0.1.0 of aula-ost and the narration of aula-voice, the bed is about 21 LU
+//! under the narration with no duck, and about 31 LU under it while the narrator speaks (EBU
 //! R128, `packages/dev-scripts/music-level.test.ts`).
 //!
 //! The first chapter fades in over [`FADE_IN`] seconds, and the last fades out over its last
@@ -34,7 +34,7 @@
 //! own polynomial.
 
 /// The level of every stem, in decibels, added to the stem's gain.
-pub const LEVEL: f64 = -7.0;
+pub const LEVEL: f64 = -13.0;
 /// The duck of every stem under the speech of a paragraph and under a clip, in decibels.
 pub const SPEECH_DUCK: f64 = -10.0;
 /// Seconds of the shortest pause between two speeches in which the duck ends.
@@ -48,7 +48,7 @@ pub const CARD_DUCK: f64 = -6.0;
 /// Seconds of the crossfade between the music of two chapters.
 pub const TAIL: f64 = 1.0;
 /// Seconds of the fade in at the start of the first chapter.
-pub const FADE_IN: f64 = 1.0;
+pub const FADE_IN: f64 = 4.0;
 /// Seconds of the fade out at the end of the last chapter.
 pub const FADE_OUT: f64 = 3.0;
 
@@ -431,7 +431,7 @@ mod tests {
         let bed = Bed::new(vec![stem(&[16384], -LEVEL)], RATE).unwrap();
         let first = bed.chapter(&chapter(500, true, false, vec![])).unwrap();
         assert_eq!(first[0], 0.0);
-        assert!(close(f64::from(first[50]), 0.25), "half way up the fade in");
+        assert!(close(f64::from(first[200]), 0.25), "half way up the fade in");
         // The tail fades out with sqrt(1 - t), the next chapter fades in with sqrt(t): equal power.
         let next = bed.chapter(&chapter(500, false, true, vec![])).unwrap();
         for k in 0..100 {
