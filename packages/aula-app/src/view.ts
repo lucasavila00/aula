@@ -53,9 +53,6 @@ export class Page implements View {
   readonly nextButton: HTMLButtonElement;
   /** The buttons of the chapters, by index. */
   private chapterButtons: HTMLButtonElement[] = [];
-  /** The chapter that the page marks as loading; null when none. It is always what the page
-   * shows: only `loading` changes it, so a frame with no wait always hides the indicator. */
-  private loadingChapter: number | null = null;
   /** The latest caption text from the player; shown when captions are on. */
   private captionText: string | null = null;
   /** Each loaded chapter's picture, by index. */
@@ -243,7 +240,6 @@ export class Page implements View {
     this.captionText = null;
     this.stage.replaceChildren(this.captionLine, this.busy);
     this.paintCaption();
-    // The indicator goes with the video: hide it before its buttons go.
     this.loading(null);
     this.chapterList.replaceChildren();
     this.chapterButtons = [];
@@ -268,8 +264,6 @@ export class Page implements View {
     });
     this.chapterList.replaceChildren(...items.map(({ item }) => item));
     this.chapterButtons = items.map(({ button }) => button);
-    // The indicator stays as it is: the new button of the chapter that loads gets its mark.
-    if (this.loadingChapter !== null) this.chapterButtons[this.loadingChapter]?.setAttribute("aria-busy", "true");
     const marks = chapters.slice(1).map((chapter) => {
       const mark = this.document.createElement("span");
       mark.style.left = `${String((100 * chapter.start) / duration)}%`;
@@ -321,21 +315,22 @@ export class Page implements View {
   }
 
   /** Shows the loading indicator on the player, and marks chapter `chapter` as loading; null
-   * hides it. The status line says it to a screen reader. */
+   * hides it. The status line says it to a screen reader. The page keeps no flag of its own: each
+   * call sets every mark from `chapter`, and changes only what is different in the DOM. */
   private loading(chapter: number | null): void {
-    if (chapter === this.loadingChapter) return;
-    const old = this.loadingChapter === null ? undefined : this.chapterButtons[this.loadingChapter];
-    old?.removeAttribute("aria-busy");
-    const button = chapter === null ? undefined : this.chapterButtons[chapter];
-    button?.setAttribute("aria-busy", "true");
-    this.busy.textContent = chapter === null ? "" : "Loading…";
-    this.loadingChapter = chapter;
+    for (const [index, button] of this.chapterButtons.entries()) {
+      if (index === chapter) {
+        if (button.getAttribute("aria-busy") !== "true") button.setAttribute("aria-busy", "true");
+      } else if (button.hasAttribute("aria-busy")) button.removeAttribute("aria-busy");
+    }
+    const text = chapter === null ? "" : "Loading…";
+    if (this.busy.textContent !== text) this.busy.textContent = text;
   }
 
-  /** The controls at one animation frame. With `loading`, the page shows that the chapter at the
-   * position loads (loading.ts). */
-  render(moment: Moment, loading = false): void {
-    this.loading(loading ? moment.chapter : null);
+  /** The controls at one animation frame, only from `moment`. While `moment.loading`, the page
+   * shows that the chapter at the position loads (playback.ts). */
+  render(moment: Moment): void {
+    this.loading(moment.loading ? moment.chapter : null);
     this.seekBar.max = String(moment.duration);
     if (!this.dragging) this.seekBar.value = String(moment.now);
     this.seekBar.style.background = bar(moment.now, moment.duration);
