@@ -39,15 +39,15 @@ test("the estimated narration pauses after each cue as the narration does", () =
   const chapters = narrationScript({ title: "Banks" }, [text]).map((cues) => estimateNarration(cues).cues);
   expect(chapters.map((cues) => cues.map((c) => `${String(c.startFrame)}-${String(c.endFrame)} ${c.text}`)))
     .toMatchInlineSnapshot(`
-    [
       [
-        "0-36 Banks.",
-      ],
-      [
-        "0-42 A bank.",
-        "142-250 A bank owns loans.",
-        "350-452 It owes deposits.",
-      ],
-    ]
-  `);
+        [
+          "0-34 Banks.",
+        ],
+        [
+          "0-40 A bank.",
+          "140-242 A bank owns loans.",
+          "342-439 It owes deposits.",
+        ],
+      ]
+    `);
 });
