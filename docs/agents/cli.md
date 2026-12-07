@@ -172,12 +172,12 @@ The public website is made in this way: the Pages workflow runs `aula site proje
 `timeline` prints the pace of each chapter after its lines, and the pace of the video (the chapters that it prints) at the end. `timeline --json` prints only these numbers, as one JSON object: `{ "title", "chapters": [{ "name", "heading", "pace" }], "video" }`. `check` does not print the report: it keeps only its [density warnings](./chapters.md), which use the same numbers.
 
 ```text
-Pace: 170 words a minute (214 words in 1 min 16 s)
-  Longest paragraph: 41 words, 12.3 s  words-set-the-clock.ts:257
-  Silence: 24% (17.9 s)
-  Longest silence: 1.5 s at 74.6 s  words-set-the-clock.ts:305
-  Longest still picture: 8.1 s at 30.2 s  words-set-the-clock.ts:231
-  Mean shot length: 5.4 s (13 shots)
+Pace: 186 words a minute (190 words in 1 min 1 s)
+  Longest paragraph: 51 words, 16.2 s  projects/01-from-request-to-video/words-set-the-clock.ts:158
+  Silence: 11% (6.5 s)
+  Longest silence: 1.5 s at 59.7 s  projects/01-from-request-to-video/words-set-the-clock.ts:280
+  Longest still picture: 9.7 s at 9.9 s  projects/01-from-request-to-video/words-set-the-clock.ts:178
+  Mean shot length: 6.5 s (8 shots)
   Waits: 0 (0.0 s)
 ```
 
