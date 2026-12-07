@@ -10,7 +10,7 @@
 //! - a change that only moves or scales the outline becomes keyframes of the layer
 //!   transform (position, scale), so moving text keeps one path per glyph;
 //! - any other change keyframes the path itself. Consecutive frames interpolate
-//!   linearly only when both use the same encoding ([`Encoding::joins`]); else the
+//!   linearly only when both use the same encoding (`Encoding::joins`); else the
 //!   earlier one holds until the next frame.
 //!
 //! Layers keep the engine's drawing order. Text is already glyph outlines, so the
@@ -27,7 +27,7 @@
 //! hold keyframe when no keyframe follows it before that frame: an instant change stays on the
 //! grid. A property keeps one keyframe for each output frame at most, and a second one only
 //! where a hold needs it. A linear keyframe that lies within a small error of the line between
-//! its kept neighbours is left out ([`Writer::property`]). The leaves of an
+//! its kept neighbours is left out (`Writer::property`). The leaves of an
 //! object on the real clock ([`aula_core::Clock::Real`]) keep their place and their look on the
 //! tape; the engine gives their looks at whole frames after the move ([`FrameSink::real`]).
 
@@ -255,7 +255,7 @@ impl Span {
 #[derive(Default)]
 pub struct Recording {
     /// Whether the document keeps every keyframe, with none left out as one that the player can
-    /// interpolate ([`Writer::property`]). Only a test of that rule and the scene turn it on.
+    /// interpolate (`Writer::property`). Only a test of that rule and the scene turn it on.
     full: bool,
     /// The output time of each recorded frame, in frames (NaN on the tape of a move until
     /// its retime).
@@ -940,7 +940,7 @@ struct Row {
     frame: usize,
     /// The recorded frame before it where the leaf was seen (none for the first).
     before: Option<usize>,
-    /// Whether it joins the change before it ([`Encoding::joins`]).
+    /// Whether it joins the change before it (`Encoding::joins`).
     joined: bool,
     /// Scale and offset of the base path.
     moved: [f64; 4],

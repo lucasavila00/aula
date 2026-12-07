@@ -1,8 +1,8 @@
 //! Paths made of cubic Bézier curves, Manim's point model: a path is a list of
 //! subpaths, each a start point and a run of `[handle, handle, anchor]` curves.
 //!
-//! Alignment ([`Path::align`]) gives two paths the same number of subpaths and curves,
-//! so that [`Path::lerp`] can morph one into the other (Manim's `align_points`).
+//! Alignment (`Path::align`) gives two paths the same number of subpaths and curves,
+//! so that `Path::lerp` can morph one into the other (Manim's `align_points`).
 
 use crate::geometry::{P, Vec2Ext};
 

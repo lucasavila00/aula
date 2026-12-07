@@ -8,7 +8,7 @@
 //! to the x-height of the font. [`missing_glyphs`] lists the characters that no face has.
 //!
 //! [`text`] makes a [`Kind::Text`] node whose children are one filled shape per glyph,
-//! centred on the origin. Sizes match Manim's `Text(font_size=...)`: [`EM_PER_SIZE`] is
+//! centred on the origin. Sizes match Manim's `Text(font_size=...)`: `EM_PER_SIZE` is
 //! calibrated so that a capital H at size 21 is as tall as in Manim.
 
 use std::sync::OnceLock;

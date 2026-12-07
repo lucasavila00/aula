@@ -188,7 +188,7 @@ pub fn line_with(start: P, end: P, buff: f64, path_arc: f64) -> Mob {
 }
 
 /// A cubic Bézier curve from `start` to `end` with handles `h1` and `h2` (Manim
-/// `CubicBezier`). Extend it with more points with [`curve_through`].
+/// `CubicBezier`).
 pub fn cubic_bezier(start: P, h1: P, h2: P, end: P) -> Mob {
     shape(Path::single(Subpath { start, curves: vec![[h1, h2, end]], closed: false }))
         .named("CubicBezier")

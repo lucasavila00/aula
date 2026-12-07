@@ -156,7 +156,7 @@ pub(crate) const CHARS_PER_SECOND: f64 = 16.7;
 pub(crate) const ESTIMATE_RATE: f64 = 100.0;
 
 /// The narration of a chapter estimated from its script `lines`, without running the narrator:
-/// each cue speaks [`CHARS_PER_SECOND`], with no word times. The web app uses it for
+/// each cue speaks `CHARS_PER_SECOND`, with no word times. The web app uses it for
 /// the length of a chapter until the chapter is narrated; the tests use it as a fixed clock.
 pub fn estimate(lines: &[Line]) -> Narration {
     let spoken: Vec<Spoken> = lines

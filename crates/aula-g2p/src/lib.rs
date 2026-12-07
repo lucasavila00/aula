@@ -52,7 +52,7 @@ impl G2p {
         Ok(G2p { inner: en::G2p::new(lexicon, tokenizer, tagger) })
     }
 
-    /// The G2P from the prebuilt binary tables of [`from_bin`] and the tagger weights of the
+    /// The G2P from the prebuilt binary tables of [`en::Lexicon::from_bin`] and the tagger weights of the
     /// static data: each slice borrows the caller's memory for the life of the G2P.
     pub fn from_static_parts(
         gold: &'static [u8],
