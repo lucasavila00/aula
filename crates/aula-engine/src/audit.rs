@@ -378,8 +378,10 @@ impl Chapter {
     /// or a shape out of the frame, or onto the chrome (the docked heading). A text or a shape
     /// that is already out of the frame, or already on the chrome, is not a finding here.
     pub(crate) fn audit_camera(&mut self) {
-        let (chapter, _) = self.position();
-        let Some(view) = self.camera_mode().most(chapter) else { return };
+        let views = self.camera_mode().most();
+        if views.is_empty() {
+            return;
+        }
         let name = self.camera_mode().name;
         let chrome_ids: Vec<usize> =
             self.chrome.iter().flat_map(|m| m.family()).map(|m| m.id()).collect();
@@ -414,14 +416,14 @@ impl Chapter {
         for (m, b) in content {
             let what = if m.is_text() { debug(&m.text()) } else { format!("a {}", m.class_name()) };
             let key = if m.is_text() { m.text() } else { m.id().to_string() };
-            if b.in_frame() && !b.seen(&view).in_frame() {
+            if b.in_frame() && views.iter().any(|v| !b.seen(v).in_frame()) {
                 self.layout.keep_first(
                     format!("camera-frame|{key}"),
                     format!("the camera mode {name:?} pushes {what} out of the frame"),
                 );
             }
             let on = |b: &Bx| chrome.iter().any(|c| overlap(b, c));
-            if !on(&b) && on(&b.seen(&view)) {
+            if !on(&b) && views.iter().any(|v| on(&b.seen(v))) {
                 self.layout.keep_first(
                     format!("camera-chrome|{key}"),
                     format!("the camera mode {name:?} pushes {what} under the docked heading"),
