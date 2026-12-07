@@ -248,7 +248,7 @@ function step(state: State, event: Event): State {
 }
 
 /** What the page shows of the player at one animation frame. */
-export interface Shown {
+export interface Look {
   /** `starting`: the viewer wants playback, and the chosen video has played no sound yet. */
   playback: "starting" | "playing" | "paused" | "ended";
   /** True while the player waits for the build or for the files of the video (the states
@@ -261,7 +261,7 @@ export interface Shown {
 }
 
 /** What the page shows of `state` at audio time `now`. */
-export function shown(state: State, now: number): Shown {
+export function shown(state: State, now: number): Look {
   const running = state.kind === "playing";
   if (state.kind === "idle" || state.kind === "paused")
     return { playback: "paused", waiting: false, loading: false, running };
