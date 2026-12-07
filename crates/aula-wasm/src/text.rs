@@ -33,7 +33,6 @@ fn line(c: ScriptCue) -> narration::Line {
             CueKind::Paragraph => narration::Kind::Paragraph,
         },
         place: c.place,
-        lead_in: c.lead_in,
         pause: c.pause,
     }
 }
@@ -131,7 +130,6 @@ pub(crate) fn narration_script(
                         narration::Kind::Paragraph => CueKind::Paragraph,
                     },
                     place: line.place,
-                    lead_in: line.lead_in,
                     pause: line.pause,
                 })
                 .collect()

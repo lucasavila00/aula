@@ -11,7 +11,6 @@ const cue = (text: string, kind: ScriptCue["kind"]): ScriptCue => ({
   text,
   words: text.split(" "),
   kind,
-  leadIn: 0,
   pause: 0,
 });
 

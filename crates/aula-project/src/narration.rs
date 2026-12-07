@@ -28,22 +28,36 @@ pub struct Line {
     pub kind: Kind,
     /// The chapter line of its `header` or `paragraph` row (`file:line`), none for the title.
     pub place: Option<String>,
-    /// Seconds of silence before it: 0.8 before the title, 1.4 before a heading.
-    pub lead_in: f64,
-    /// Seconds of silence after it: 1.7 after the title, 1.1 after a heading, 0.25 after a
-    /// paragraph, none after the last cue of the video. The chapter card docks in the pause
-    /// after its heading, before the first word.
+    /// Seconds of silence after it ([`TITLE_PAUSE`], [`HEADING_PAUSE`], [`PARAGRAPH_PAUSE`]).
+    /// The last cue of a chapter has at least [`CHAPTER_GAP`], and the last cue of the video
+    /// has none. No cue has silence before it: a chapter starts with its first word.
     pub pause: f64,
 }
 
+/// The `m.card` of `@beff/aula-core` docks the heading 1.0 second after the heading cue ends
+/// (it holds 0.3 s, then docks in 0.7 s). The first word of the chapter must not come before
+/// that: if it does, the narration waits for the card. So the pause after a heading, and after
+/// the title, is at least this.
+const CARD_DOCKED: f64 = 1.0;
+/// Seconds of silence after the title: the card docks, then the docked title holds 0.2 s.
+pub const TITLE_PAUSE: f64 = CARD_DOCKED + 0.2;
+/// Seconds of silence after a heading: the first word comes when the card is docked.
+pub const HEADING_PAUSE: f64 = CARD_DOCKED;
+/// Seconds of silence after a paragraph in a chapter.
+pub const PARAGRAPH_PAUSE: f64 = 0.25;
+/// Seconds of silence at the end of a chapter, before the next chapter: the pause of the last
+/// cue of a chapter is at least this. It is at the end of the chapter, so a chapter starts at
+/// once when the viewer picks it.
+pub const CHAPTER_GAP: f64 = 1.0;
+
 impl Line {
     fn new(text: String, words: Vec<String>, kind: Kind, place: Option<String>) -> Line {
-        let (lead_in, pause) = match kind {
-            Kind::Title => (0.8, 1.7),
-            Kind::Heading => (1.4, 1.1),
-            Kind::Paragraph => (0.0, 0.25),
+        let pause = match kind {
+            Kind::Title => TITLE_PAUSE,
+            Kind::Heading => HEADING_PAUSE,
+            Kind::Paragraph => PARAGRAPH_PAUSE,
         };
-        Line { text, words, kind, place, lead_in, pause }
+        Line { text, words, kind, place, pause }
     }
 
     /// A cue that is spoken as it is written.
@@ -88,6 +102,9 @@ pub fn script(title: &str, title_spoken: &str, texts: &[ChapterText]) -> Vec<Vec
         }
         chapters.push(lines);
     }
+    for last in chapters.iter_mut().filter_map(|c| c.last_mut()) {
+        last.pause = last.pause.max(CHAPTER_GAP);
+    }
     if let Some(last) = chapters.last_mut().and_then(|c| c.last_mut()) {
         last.pause = 0.0;
     }
@@ -106,15 +123,15 @@ pub struct Spoken {
 
 /// The narration of a chapter from its script `lines` and the speech of each line (`spoken[i]`
 /// speaks the words of `lines[i]`; the caller gives as many). Start i is the start of written
-/// word i ([`aula_engine::words`] of the text). Each cue is its lead-in, its speech and its
-/// pause, one after the other from sample 0; the audio ends after the pause of the last cue.
+/// word i ([`aula_engine::words`] of the text). Each cue is its speech and its pause, one
+/// after the other from sample 0; the audio ends after the pause of the last cue.
 /// The caller puts the samples of each speech at its `speech_start_frame`. A speech with
 /// another number of starts than its words is an error.
 pub fn narration(lines: &[Line], spoken: &[Spoken], sample_rate: f64) -> Result<Narration, String> {
     let mut at = 0i64;
     let mut cues = Vec::new();
     for (line, speech) in lines.iter().zip(spoken) {
-        let speech_start = at + (line.lead_in * sample_rate).round() as i64;
+        let speech_start = at;
         let end = speech_start + speech.samples;
         let mut words = Vec::new();
         if let Some(starts) = &speech.starts {
@@ -206,28 +223,68 @@ mod tests {
         assert_eq!(chapters[1][1].kind, Kind::Paragraph);
         assert_eq!(chapters[1][0].place.as_deref(), Some("a.ts:4"));
         assert_eq!(chapters[0][0].place, None);
-        assert_eq!(chapters[0][0].pause, 1.7);
+        assert_eq!(chapters[0][0].pause, 1.2);
         assert_eq!(chapters[1][1].pause, 0.0);
     }
 
+    /// The pauses of each cue of a script of `chapters` (the paragraph count of each chapter).
+    fn pauses(chapters: &[usize]) -> Vec<Vec<f64>> {
+        use aula_engine::{ParagraphText, Place, Say};
+        let at = Place::new("a.ts", 4, 3);
+        let paragraph = || ParagraphText {
+            place: Some(at.clone()),
+            notes: vec![],
+            says: vec![Say::plain(at.clone(), "Some words.")],
+            moves: vec![],
+            embeds: vec![],
+        };
+        let texts: Vec<ChapterText> = chapters
+            .iter()
+            .map(|&n| ChapterText {
+                place: Some(at.clone()),
+                heading: "A heading".into(),
+                heading_spoken: "A heading".into(),
+                metaphor: String::new(),
+                paragraphs: (0..n).map(|_| paragraph()).collect(),
+            })
+            .collect();
+        script("Title", "Title", &texts)
+            .iter()
+            .map(|c| c.iter().map(|l| l.pause).collect())
+            .collect()
+    }
+
     #[test]
-    fn the_estimate_follows_the_lead_ins_and_one_speed() {
+    fn the_pause_between_chapters_is_at_the_end_of_a_chapter() {
+        // The title card, a chapter of two paragraphs, a chapter of only a heading, and a last
+        // chapter of one paragraph: the last cue of each chapter has the gap between chapters,
+        // and the last cue of the video has none.
+        assert_eq!(
+            pauses(&[2, 0, 1]),
+            [vec![1.2], vec![1.0, 0.25, 1.0], vec![1.0], vec![1.0, 0.0]]
+        );
+        // A video whose last chapter is only a heading.
+        assert_eq!(pauses(&[1, 0]), [vec![1.2], vec![1.0, 1.0], vec![0.0]]);
+    }
+
+    #[test]
+    fn the_estimate_starts_at_once_and_has_one_speed() {
         let n = estimate(&[line("Next.", Kind::Heading), line("A line.", Kind::Paragraph)]);
-        // 1.4 s lead-in, then 5 characters at 16.7 per second (a heading has the speed of a
-        // paragraph), then a 1.1 s pause.
+        // The heading at once: 5 characters at 16.7 per second (a heading has the speed of a
+        // paragraph), then a 1.0 s pause.
         assert_eq!(n.cues[0].start_frame, 0);
-        assert_eq!(n.cues[0].speech_start_frame, 140);
-        assert_eq!(n.cues[0].end_frame, 140 + (5.0 / 16.7 * 100.0f64).round() as i64);
+        assert_eq!(n.cues[0].speech_start_frame, 0);
+        assert_eq!(n.cues[0].end_frame, (5.0 / 16.7 * 100.0f64).round() as i64);
         assert_eq!(
             n.cues[1].end_frame - n.cues[1].speech_start_frame,
             (7.0 / 16.7 * 100.0f64).round() as i64
         );
-        assert_eq!(n.cues[1].start_frame, n.cues[0].end_frame + 110);
+        assert_eq!(n.cues[1].start_frame, n.cues[0].end_frame + 100);
         assert_eq!(n.end_frame, n.cues[1].end_frame + 25);
     }
 
     #[test]
-    fn a_narration_puts_each_speech_after_its_lead_in() {
+    fn a_narration_puts_each_speech_after_the_pause_of_the_cue_before() {
         let lines = [line("Next.", Kind::Heading), line("A line.", Kind::Paragraph)];
         let spoken = [
             Spoken { samples: 1000, starts: Some(vec![0.0]) },
@@ -236,13 +293,13 @@ mod tests {
         let n = narration(&lines, &spoken, 1000.0).unwrap();
         let starts: Vec<(i64, i64, i64)> =
             n.cues.iter().map(|c| (c.start_frame, c.speech_start_frame, c.end_frame)).collect();
-        assert_eq!(starts, [(0, 1400, 2400), (3500, 3500, 5500)]);
-        assert_eq!(n.cues[1].words[1].start_frame, 4000);
-        assert_eq!(n.end_frame, 5750);
+        assert_eq!(starts, [(0, 0, 1000), (2000, 2000, 4000)]);
+        assert_eq!(n.cues[1].words[1].start_frame, 2500);
+        assert_eq!(n.end_frame, 4250);
         // A prefix is the start of the whole narration.
         let prefix = narration(&lines, &spoken[..1], 1000.0).unwrap();
         assert_eq!(prefix.cues.len(), 1);
-        assert_eq!(prefix.end_frame, 3500);
+        assert_eq!(prefix.end_frame, 2000);
     }
 
     #[test]
@@ -385,7 +442,7 @@ mod tests {
         .unwrap();
         let words: Vec<(&str, i64)> =
             n.cues[0].words.iter().map(|w| (w.text.as_str(), w.start_frame)).collect();
-        assert_eq!(words, [("The", 800), ("GB", 1800), ("story.", 2800)]);
+        assert_eq!(words, [("The", 0), ("GB", 1000), ("story.", 2000)]);
     }
 
     #[test]

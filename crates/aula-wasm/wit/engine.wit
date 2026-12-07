@@ -512,8 +512,8 @@ interface engine {
   /// of its text (`words`).
   record narration-word { text: string, start-frame: u32 }
   /// One cue of a narration (the title, a chapter heading or a paragraph), in audio samples:
-  /// where its lead-in starts, where its speech starts and ends, and its words (none in an
-  /// estimate).
+  /// where it starts (any silence before its speech included), where its speech starts and
+  /// ends, and its words (none in an estimate).
   record narration-cue {
     text: string,
     start-frame: u32,
@@ -670,10 +670,11 @@ interface engine {
   /// One cue of the narration script: its text as written, the words that the narrator speaks
   /// (`words`: one for each word of the written text, with each `pronounce` word and each word
   /// of the project lexicon in misaki's inline form), its kind, the chapter line (`file:line`)
-  /// of its heading or paragraph (none for the title), the seconds of silence before it
-  /// (`lead-in`) and after it (`pause`, none after the video's last cue). The narrator speaks
-  /// every cue at one speed.
-  record script-cue { text: string, words: list<string>, kind: cue-kind, place: option<string>, lead-in: f64, pause: f64 }
+  /// of its heading or paragraph (none for the title), and the seconds of silence after it
+  /// (`pause`: the last cue of a chapter has the gap between chapters, the video's last cue has
+  /// none). No cue has silence before it: a chapter starts with its first word. The narrator
+  /// speaks every cue at one speed.
+  record script-cue { text: string, words: list<string>, kind: cue-kind, place: option<string>, pause: f64 }
   /// The narration script, one list of cues for each chapter: the title card (the title), then
   /// each chapter (its heading and paragraphs). The title is the parts of a `say` (a plain
   /// string is one part). Its words have each `pronounce` word and each word of the project
@@ -688,7 +689,7 @@ interface engine {
   record spoken-cue { samples: u32, starts: option<list<f64>> }
   /// The narration of a chapter from its script cues and the speech of its first cues
   /// (`spoken[i]` speaks `cues[i]`; fewer make a prefix), at `sample-rate`: each cue is its
-  /// lead-in, its speech and its pause. The caller puts the samples of each speech at its
+  /// speech and its pause. The caller puts the samples of each speech at its
   /// `speech-start-frame`. A speech with another number of starts than the words of its cue is
   /// an error.
   chapter-narration: func(cues: list<script-cue>, spoken: list<spoken-cue>, sample-rate: f64) -> result<narration, diagnostic>;
@@ -711,7 +712,7 @@ interface engine {
   /// The review beats of a chapter: each say and each embed, with the notes of its moves.
   /// Times use the same engine clock as `timeline`.
   script-beats: func(narration: narration, text: chapter-text) -> list<script-beat>;
-  /// Where a paragraph starts (its cue start, the lead-in included) and where each of its moves
+  /// Where a paragraph starts (its cue start) and where each of its moves
   /// starts: Lottie frames from the chapter start, on the engine's frame grid.
   record paragraph-frames { start: u32, moves: list<u32> }
   /// The frames of each paragraph of a chapter, in order, up to the last narrated one.

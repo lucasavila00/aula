@@ -4,9 +4,9 @@ import type { Speech } from "./tokens.ts";
 import { cueSamples, joinChapter, narrateScript, placeCues, type ScriptCue, timeChapter, withWaits } from "./script.ts";
 
 const CUES: ScriptCue[] = [
-  { text: "One heading.", words: ["One", "heading."], kind: "heading", leadIn: 1.4, pause: 1.1 },
-  { text: "First words.", words: ["First", "words."], kind: "paragraph", leadIn: 0, pause: 0.25 },
-  { text: "Second words.", words: ["Second", "words."], kind: "paragraph", leadIn: 0, pause: 0 },
+  { text: "One heading.", words: ["One", "heading."], kind: "heading", pause: 1 },
+  { text: "First words.", words: ["First", "words."], kind: "paragraph", pause: 0.25 },
+  { text: "Second words.", words: ["Second", "words."], kind: "paragraph", pause: 0 },
 ];
 
 /** Speech of 0.1 s per word, at 10 samples a second, each word one sample long, of value 0.5. */
@@ -20,7 +20,7 @@ const speak = (words: readonly string[]): Promise<Speech> =>
 /** The speech of each cue. */
 const speeches = (): Promise<Speech[]> => Promise.all(CUES.map((c) => speak(c.words)));
 
-test("each cue has its lead-in, speech, word times and pause, from sample 0", async () => {
+test("each cue has its speech, word times and pause, from sample 0", async () => {
   const narrated = joinChapter(CUES, await speeches());
   expect({
     sampleRate: narrated.narration.sampleRate,
@@ -32,17 +32,17 @@ test("each cue has its lead-in, speech, word times and pause, from sample 0", as
     })),
   }).toEqual({
     sampleRate: 10,
-    samples: 33,
-    endFrame: 33,
+    samples: 18,
+    endFrame: 18,
     cues: [
-      { frames: [0, 14, 16], words: ["One 14", "heading. 15"] },
-      { frames: [27, 27, 29], words: ["First 27", "words. 28"] },
-      { frames: [31, 31, 33], words: ["Second 31", "words. 32"] },
+      { frames: [0, 0, 2], words: ["One 0", "heading. 1"] },
+      { frames: [12, 12, 14], words: ["First 12", "words. 13"] },
+      { frames: [16, 16, 18], words: ["Second 16", "words. 17"] },
     ],
   });
-  // Each speech is at its place.
-  expect(narrated.samples[14]).toBe(0.5);
-  expect(narrated.samples[13]).toBe(0);
+  // Each speech is at its place: the heading at once, then silence.
+  expect(narrated.samples[0]).toBe(0.5);
+  expect(narrated.samples[2]).toBe(0);
 });
 
 /** A speech with no audio. */
@@ -69,7 +69,6 @@ test("the narrator speaks the words of the cue, and the word times are on the wr
     text: "🙂 The file is 4 GB, not 3.",
     words: ["🙂", "The", "file", "is", "4", "[GB](/ɡˈɪɡə bˌIts/),", "not", "3."],
     kind: "paragraph",
-    leadIn: 0,
     pause: 0,
   };
   const heard: (readonly string[])[] = [];
@@ -117,7 +116,7 @@ test("a narrator that gives another number of word starts is an error", async ()
 });
 
 /** Speeches of 3 samples, each sample with its own value: 1, 2, 3, then 4, 5, 6, and so on. At 10
- * samples a second the cues are at [14, 17), [28, 31) and [33, 36), and the chapter is 36
+ * samples a second the cues are at [0, 3), [13, 16) and [18, 21), and the chapter is 21
  * samples. */
 const spoken = (): Speech[] =>
   CUES.map((cue, i) => ({
@@ -148,20 +147,21 @@ const joined = (waits: { sample: number; samples: number }[]): number[] => [
 describe("each cue sound at its place gives the samples of the joined chapter with its waits", () => {
   test.each([
     ["no wait", []],
-    ["a wait before a cue, in the silence between two cues", [{ sample: 20, samples: 3 }]],
-    ["a wait inside a cue", [{ sample: 15, samples: 2 }]],
-    ["a wait at the first sample of a speech: before the cue", [{ sample: 28, samples: 2 }]],
-    ["a wait at the last sample of a speech: inside the cue", [{ sample: 16, samples: 2 }]],
-    ["a wait at the end of a speech: after the cue", [{ sample: 17, samples: 2 }]],
-    ["a wait after the last cue", [{ sample: 36, samples: 4 }]],
+    ["a wait before a cue, in the silence between two cues", [{ sample: 8, samples: 3 }]],
+    ["a wait inside a cue", [{ sample: 1, samples: 2 }]],
+    ["a wait at the first sample of a speech: before the cue", [{ sample: 13, samples: 2 }]],
+    ["a wait at the last sample of a speech: inside the cue", [{ sample: 2, samples: 2 }]],
+    ["a wait at the end of a speech: after the cue", [{ sample: 3, samples: 2 }]],
+    ["a wait after the last cue", [{ sample: 21, samples: 4 }]],
     [
       "waits in each place, not in order",
       [
-        { sample: 36, samples: 1 },
-        { sample: 15, samples: 2 },
+        { sample: 21, samples: 1 },
+        { sample: 1, samples: 2 },
+        { sample: 8, samples: 3 },
         { sample: 0, samples: 3 },
-        { sample: 33, samples: 1 },
-        { sample: 28, samples: 2 },
+        { sample: 18, samples: 1 },
+        { sample: 13, samples: 2 },
       ],
     ],
   ])("%s", (_, waits) => {
@@ -171,13 +171,13 @@ describe("each cue sound at its place gives the samples of the joined chapter wi
   test("a wait inside a cue makes its sound longer, and a wait before it moves it", () => {
     const { narration } = joinChapter(CUES, spoken());
     const places = placeCues(narration, [
-      { sample: 15, samples: 2 },
-      { sample: 28, samples: 4 },
+      { sample: 1, samples: 2 },
+      { sample: 13, samples: 4 },
     ]);
     expect(places.map(({ at, length }) => [at, length])).toEqual([
-      [14, 5],
-      [34, 3],
-      [39, 3],
+      [0, 5],
+      [19, 3],
+      [24, 3],
     ]);
     expect(places[0]?.waits).toEqual([{ sample: 1, samples: 2 }]);
   });
