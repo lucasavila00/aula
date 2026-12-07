@@ -6,7 +6,7 @@ import { kit } from "example-kit";
 
 const { CODE, ENGINE, ERROR, GREY, HOST, INK, arrow, box, code, label, rowColumn, tag } = kit.aula;
 
-const BUILD = "packages/aula/scripts/engine-build.ts";
+const BUILD = "packages/aula-core/scripts/engine-build.ts";
 const WIT = "crates/aula-wasm/wit/engine.wit";
 const ENGINE_TS = "packages/aula-core/src/engine.ts";
 const GEOMETRY_TS = "packages/aula-core/src/geometry.ts";

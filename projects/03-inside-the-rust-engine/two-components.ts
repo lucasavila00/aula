@@ -9,7 +9,7 @@ const RENDER_WIT = "crates/aula-render/wit/render.wit";
 const WASM = "crates/aula-wasm/src/lib.rs";
 const DEVELOPMENT = "docs/agents/development.md";
 const COMPOSE = "crates/aula-compose/src/main.rs";
-const ENGINE_BUILD = "packages/aula/scripts/engine-build.ts";
+const ENGINE_BUILD = "packages/aula-core/scripts/engine-build.ts";
 
 /** The world of crates/aula-wasm/wit/engine.wit. */
 const ENGINE_WORLD = [

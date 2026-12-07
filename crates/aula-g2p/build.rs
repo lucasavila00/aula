@@ -438,7 +438,7 @@ fn main() {
     build_front_dict(&data_dir.join("gb_silver.json"), &out_dir.join("gb_silver.bin"));
     build_spacy_bin(&data_dir.join("spacy_en.json"), &out_dir.join("spacy_en.bin"));
     build_symbols_bin(&data_dir.join("symbols.txt"), &out_dir.join("symbols.bin"));
-    // The engine build (`packages/aula/scripts/engine-build.ts`) places a copy of the data
+    // The engine build (`packages/aula-core/scripts/engine-build.ts`) places a copy of the data
     // files in `generated/` for the host to download (#600): the data is not compiled into
     // `aula.core5.wasm` any more.
     if let Ok(dir) = env::var("AULA_G2P_DATA_OUT") {
