@@ -846,6 +846,10 @@ interface music {
   /// The take of each instrument for `seed` (`takes[i]` takes of instrument i): a fixed hash,
   /// lowbias32 over the UTF-8 bytes of the seed.
   pick: func(seed: string, takes: list<u32>) -> list<u32>;
+
+  /// Seconds of the fade in of the music at the start of the first chapter (`FADE_IN`). The web
+  /// app's player raises a music voice from silence over the same time.
+  fade-in: func() -> f64;
 }
 
 world aula {

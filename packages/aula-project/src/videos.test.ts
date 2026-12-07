@@ -1,6 +1,6 @@
 import { Capabilities } from "@beff/diy";
 import type { Either } from "@beff/aula-core/errors";
-import type { ScriptCue } from "@beff/aula-narration";
+import { musicFadeIn, type ScriptCue } from "@beff/aula-narration";
 import { type Diagnostic, estimateNarration, type PlayedEmbed } from "@beff/aula-core/text";
 import { describe, expect, test } from "vitest";
 
@@ -498,6 +498,8 @@ describe("the app's build", () => {
       expect(music.map((c) => [c.at, c.length, c.samples])).toEqual([
         [0, chapter.length + (i === count - 1 ? 0 : 10), undefined],
       ]);
+      // The player raises it over the engine's fade in.
+      expect(music.map((c) => c.music)).toEqual([{ fadeIn: musicFadeIn() }]);
     });
   });
 

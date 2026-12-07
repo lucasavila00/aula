@@ -4,7 +4,16 @@ import { loadEngine } from "@beff/aula-core/run";
 import { beforeAll, expect, test } from "vitest";
 
 import type { Timing } from "./aula-voice.ts";
-import { bedName, loadMusicBed, mixMusic, MUSIC_LIBRARY, musicSpans, pickBed, stemSamples } from "./music.ts";
+import {
+  bedName,
+  loadMusicBed,
+  mixMusic,
+  musicFadeIn,
+  MUSIC_LIBRARY,
+  musicSpans,
+  pickBed,
+  stemSamples,
+} from "./music.ts";
 import { type ScriptCue, timeChapter } from "./script.ts";
 
 beforeAll(async () => {
@@ -112,6 +121,23 @@ test("the music of a chapter is the same bytes on each run, and the last chapter
   if (!speech) throw new Error("no second cue");
   // The pause after the card: 2 s, up from 0.8 s after the card to 0.3 s before the speech.
   expect(level(speech.speechStartFrame, speech.endFrame)).toBeLessThan(level(1.9 * RATE, 2.6 * RATE) / 2);
+});
+
+test("the first chapter rises from silence over `musicFadeIn()` seconds", () => {
+  const stems = MUSIC_LIBRARY.instruments.map((_, i) => stem(i * 1000));
+  const timeline = { narration, waits: [], clips: [] };
+  const bed = loadMusicBed(stems);
+  // The same timeline as the first chapter and as a middle chapter: only the fade in differs.
+  const first = bed.chapter(timeline, 0, 3);
+  const middle = bed.chapter(timeline, 1, 3);
+  const fade = Math.round(musicFadeIn() * RATE);
+  expect(fade).toBeGreaterThan(RATE);
+  expect(fade).toBeLessThan(narration.endFrame);
+  expect(first[0]).toBe(0);
+  // Half way, the music is at half its level; from the end of the fade on, at its full level.
+  expect(first[fade / 2]).toBe(Math.fround((middle[fade / 2] ?? 0) / 2));
+  expect(middle[fade / 2]).not.toBe(0);
+  expect(first.subarray(fade, narration.endFrame)).toEqual(middle.subarray(fade, narration.endFrame));
 });
 
 test("the music adds to the narration at the start of each chapter, and stops at its end", () => {

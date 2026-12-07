@@ -32,8 +32,8 @@
 // The music bed of a chapter (a cue with `music`, at sample 0) does not hold playback: the video
 // plays while its stems load, and the music joins at its place when it comes. It is 1 second longer
 // than its chapter, and crossfades into the music of the next chapter. A music voice always rises
-// from 0 over `MUSIC_FADE` seconds (the engine's first-chapter fade), also when it joins late: the
-// short `FADE` of speech would start the bed at full level.
+// from 0 over the `fadeIn` seconds of its cue (the engine's first-chapter fade), also when it joins
+// late: the short `FADE` of speech would start the bed at full level.
 //
 // While it plays, the player schedules a voice for each cue sound of the ready part, at the audio
 // time of its start on one audio clock. A new sound that continues the ready part is scheduled,
@@ -79,8 +79,6 @@ import { chapterAt, placeAt } from "./timeline.ts";
 const LEAD = 0.1;
 /** Seconds of the rise of a voice at its start and of its fall at its stop: no click. */
 const FADE = 0.01;
-/** Seconds of the rise of a music bed voice: from silence to its level (FADE_IN of the engine). */
-const MUSIC_FADE = 4;
 /** Seconds of the cross-fade when an edit replaces or moves a sound that plays. */
 const CROSS = 0.05;
 /** Playback starts, or starts again after a seek, when this many seconds are ready after the
@@ -186,8 +184,8 @@ interface Part {
   sound: Sound;
   start: number;
   end: number;
-  /** True for the music bed of a chapter. */
-  music: boolean;
+  /** For the music bed of a chapter: the seconds of its rise from silence. */
+  music: { fadeIn: number } | undefined;
 }
 
 /** A voice that plays or will play: its samples, the audio time of its first sample and of its
@@ -232,7 +230,7 @@ function* cuesFrom(
   sound: Sound | undefined;
   start: number;
   end: number;
-  music: boolean;
+  music: { fadeIn: number } | undefined;
 }> {
   for (let index = chapterAt(current.chapters, from); index < current.chapters.length; index++) {
     const loaded = current.loaded[index];
@@ -247,7 +245,7 @@ function* cuesFrom(
         sound: loaded.sounds[i],
         start: start + cue.at / rate,
         end,
-        music: cue.music === true,
+        music: cue.music,
       };
     }
   }
@@ -321,7 +319,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
   };
 
   /** Schedules each cue sound of the ready part from the position that is not scheduled; each
-   * new voice rises in `fade` seconds (music uses `MUSIC_FADE`). */
+   * new voice rises in `fade` seconds (music in the `fadeIn` of its cue). */
   const fill = (current: Video, fade = FADE): void => {
     const from = position();
     const now = capabilities.audio.now();
@@ -331,7 +329,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
       if (voices.some((voice) => voice.samples === part.samples && Math.abs(voice.at - at) < SAME)) continue;
       // A cue that started before the position plays from the position.
       const when = Math.max(at, audioAt(from));
-      const rise = part.music ? MUSIC_FADE : fade;
+      const rise = part.music?.fadeIn ?? fade;
       const voice = part.sound.start(when, when - at, rise);
       voices.push({ samples: part.samples, at, end: audioAt(part.end), voice });
     }

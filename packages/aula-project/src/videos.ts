@@ -57,6 +57,7 @@ import {
   delayNarration,
   loadMusicBed,
   type LoadedBed,
+  musicFadeIn,
   musicLength,
   pickBed,
   placeCues,
@@ -401,7 +402,7 @@ class Build {
       at: 0,
       length: musicLength(length, timeline.narration.sampleRate, index === count - 1),
       samples: bed?.chapter(timeline, index, count),
-      music: true,
+      music: { fadeIn: musicFadeIn() },
     };
   }
 

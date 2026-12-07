@@ -22,6 +22,10 @@ impl Guest for Component {
     fn pick(seed: String, takes: Vec<u32>) -> Vec<u32> {
         aula_engine::music::pick(&seed, &takes)
     }
+
+    fn fade_in() -> f64 {
+        aula_engine::music::FADE_IN
+    }
 }
 
 impl GuestMusicBed for MusicBedRes {

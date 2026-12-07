@@ -21,8 +21,8 @@ interface CueSpec {
   length: number;
   spoken: boolean;
   version?: number;
-  /** True for the music bed of the chapter. */
-  music?: boolean;
+  /** For the music bed of the chapter: the seconds of its rise from silence. */
+  music?: number;
 }
 /** A drawn chapter: its length in seconds, its cues, and the version of its picture. */
 interface Part {
@@ -95,7 +95,7 @@ function setup() {
         at: Math.round(10 * cue.at),
         length: Math.round(10 * cue.length),
         samples: cue.spoken ? own : undefined,
-        ...(cue.music ? { music: true as const } : {}),
+        ...(cue.music === undefined ? {} : { music: { fadeIn: cue.music } }),
       };
     });
     const chapter: BuiltChapter = {
@@ -634,7 +634,7 @@ describe("the player with cues", () => {
             length: 4,
             cues: [
               { at: 0, length: 4, spoken: true },
-              { at: 0, length: 5, spoken: false, music: true },
+              { at: 0, length: 5, spoken: false, music: 4 },
             ],
           },
         ],
@@ -652,7 +652,7 @@ describe("the player with cues", () => {
             length: 4,
             cues: [
               { at: 0, length: 4, spoken: true },
-              { at: 0, length: 5, spoken: true, music: true },
+              { at: 0, length: 5, spoken: true, music: 4 },
             ],
           },
         ],
@@ -664,7 +664,7 @@ describe("the player with cues", () => {
     expect(rises).toEqual([0.01, 4]);
   });
 
-  test("music that is ready at the start also rises from silence over 4 s (#788)", () => {
+  test("music that is ready at the start also rises from silence over the fade in of its cue (#788)", () => {
     const { player, publish, timeline, started, rises } = setup();
     player.choose("a", true);
     publish(
@@ -675,7 +675,7 @@ describe("the player with cues", () => {
             length: 4,
             cues: [
               { at: 0, length: 4, spoken: true },
-              { at: 0, length: 5, spoken: true, music: true },
+              { at: 0, length: 5, spoken: true, music: 3 },
             ],
           },
         ],
@@ -685,13 +685,13 @@ describe("the player with cues", () => {
       [0.1, 0],
       [0.1, 0],
     ]);
-    expect(rises).toEqual([0.01, 4]);
+    expect(rises).toEqual([0.01, 3]);
   });
 
   test("the music of a chapter plays from its start, also when a later cue has no sound yet", () => {
     const { player, publish, timeline, started } = setup();
     player.choose("a", true);
-    const music = { at: 0, length: 4, spoken: true, music: true };
+    const music = { at: 0, length: 4, spoken: true, music: 4 };
     publish(
       timeline(
         [4],

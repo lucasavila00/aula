@@ -227,6 +227,11 @@ export function musicLength(length: number, rate: number, last: boolean): number
   return last ? length : length + Math.round(rate);
 }
 
+/** Seconds of the fade in of the music at the start of the video (`FADE_IN` of
+ * crates/aula-engine/src/music.rs). A player raises a music voice from silence over the same
+ * time. Load the engine first. */
+export const musicFadeIn = (): number => music.fadeIn();
+
 /** A bed, loaded in the engine: the music of each chapter. */
 export interface LoadedBed {
   /** The music of chapter `index` of `count` (0 is the title card): `chapterLength` samples, and

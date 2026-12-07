@@ -47,10 +47,11 @@ export interface Cue {
   length: number;
   /** Mono samples at the rate of the chapter; undefined until the cue is spoken. */
   samples: Float32Array<ArrayBuffer> | undefined;
-  /** True for the music bed of the chapter: playback does not wait for it. It starts at sample 0
+  /** Set for the music bed of the chapter: playback does not wait for it. It starts at sample 0
    * and is 1 second longer than the chapter (the crossfade into the next chapter), except in the
-   * last chapter. */
-  music?: true;
+   * last chapter. `fadeIn`: the seconds over which a player raises it from silence, the engine's
+   * fade in (`musicFadeIn`). */
+  music?: { fadeIn: number };
 }
 
 /** A clip of an `embed` row in a drawn chapter: it plays from sample `at` of the chapter (the
