@@ -8,6 +8,7 @@
 
 pub mod audit;
 pub mod chapter;
+pub mod music;
 pub mod narration;
 pub mod screen;
 pub mod text;
