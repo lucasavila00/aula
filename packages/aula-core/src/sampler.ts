@@ -18,8 +18,6 @@ import { fault } from "./errors.ts";
 
 /** The ops of the commands. */
 export const OP = { CLEAR: 0, FILL: 1, STROKE: 2, PICTURE: 3 } as const;
-/** The words of each command, with its op. */
-export const COMMAND_WORDS = { [OP.CLEAR]: 4, [OP.FILL]: 13, [OP.STROKE]: 15, [OP.PICTURE]: 9 } as const;
 
 /** One picture of a scene: its file, by MIME type, and its size in pixels. */
 export interface ScenePicture {
@@ -103,7 +101,7 @@ declare const WebAssembly: {
 };
 
 /** The core module of the sampler. A bundler finds the file by this URL. */
-export const SAMPLER_URL = new URL("./generated/sampler.wasm", import.meta.url);
+const SAMPLER_URL = new URL("./generated/sampler.wasm", import.meta.url);
 
 /** The commands of one frame, in the memory of the sampler. `words` and `floats` are views of all
  * of its memory; the commands and the geometry are word offsets in them. The object and its views
@@ -190,7 +188,7 @@ export class SceneSampler {
 }
 
 /** The bytes of the sampler module: a file in Node, else a download. */
-export async function samplerBytes(url: URL = SAMPLER_URL): Promise<Uint8Array> {
+async function samplerBytes(url: URL = SAMPLER_URL): Promise<Uint8Array> {
   if (url.protocol === "file:") {
     const { readFile } = await import("node:fs/promises");
     return readFile(url);

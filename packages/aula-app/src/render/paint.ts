@@ -90,7 +90,7 @@ function color(r: number, g: number, b: number): string {
 /** Adds the outline at word `at` of `words`/`floats` to `path`. An outline is the number of paths,
  * then for each path the number of points, 1 when it is closed, and the points (x, y): the start,
  * then the two handles and the end of each cubic. */
-export function outline(words: Uint32Array, floats: Float32Array, at: number, path: PathLike): void {
+function outline(words: Uint32Array, floats: Float32Array, at: number, path: PathLike): void {
   const paths = words[at] ?? 0;
   let i = at + 1;
   for (let p = 0; p < paths; p++) {
@@ -167,15 +167,15 @@ export function paint<P extends PathLike, I>(
     } else if (op === OP.FILL || op === OP.STROKE) {
       const path = pathAt(i);
       transform(i + 3);
-      const paint = color(floats[i + 9] ?? 0, floats[i + 10] ?? 0, floats[i + 11] ?? 0);
+      const style = color(floats[i + 9] ?? 0, floats[i + 10] ?? 0, floats[i + 11] ?? 0);
       context.globalAlpha = floats[i + 12] ?? 1;
       if (op === OP.FILL) {
-        context.fillStyle = paint;
+        context.fillStyle = style;
         context.fill(path, "nonzero");
         i += 13;
       } else {
         const ends = words[i + 14] ?? 0;
-        context.strokeStyle = paint;
+        context.strokeStyle = style;
         context.lineWidth = floats[i + 13] ?? 0;
         context.lineCap = CAPS[(ends & 0xff) - 1] ?? "butt";
         context.lineJoin = JOINS[(ends >> 8) - 1] ?? "miter";

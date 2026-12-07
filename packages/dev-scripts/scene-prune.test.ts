@@ -14,7 +14,7 @@ import { gzipSync } from "node:zlib";
 
 import { Capabilities } from "@beff/diy";
 import { renderChapter } from "@beff/aula-core";
-import { LAYER, SLOT, type SceneKey, sceneInfo, sceneLayers } from "@beff/aula-core/sampler";
+import { LAYER, type SceneKey, sceneInfo, sceneLayers } from "@beff/aula-core/sampler";
 import { estimateNarration, narrationScript } from "@beff/aula-core/text";
 import { expect, test } from "vitest";
 
@@ -76,6 +76,9 @@ function valueAt(keys: SceneKey[], t: number, value: (key: SceneKey) => number[]
   return from.map((x, i) => x + w * ((to[i] ?? x) - x));
 }
 
+/** The holds of `keys`. */
+const holds = (keys: SceneKey[]): number => keys.filter((k) => k.hold).length;
+
 interface Stats {
   keys: number;
   worst: number;
@@ -107,7 +110,6 @@ function compare(full: Uint8Array, pruned: Uint8Array, place: string, stats: Sta
       if (keysB[0]?.time !== keysA[0]?.time || keysB.at(-1)?.time !== keysA.at(-1)?.time) {
         stats.problems.push(`${where}: the first or the last key is gone`);
       }
-      const holds = (keys: SceneKey[]) => keys.filter((k) => k.hold).length;
       if (holds(keysB) !== holds(keysA)) stats.problems.push(`${where}: a hold is gone`);
       for (const { time } of keysA) {
         const x = valueAt(keysA, time, (k) => numbers(a.words, a.floats, k.value, track.count));

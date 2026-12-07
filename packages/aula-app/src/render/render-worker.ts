@@ -103,7 +103,7 @@ function take(message: ToRender, module: SamplerModule): void {
       draw();
       return;
     case "clear":
-      for (const index of [...chapters.keys()]) drop(index);
+      for (const index of chapters.keys()) drop(index);
       wanted = { index: null, frame: 0 };
       break;
   }

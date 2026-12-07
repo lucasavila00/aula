@@ -46,7 +46,7 @@ test("the browser and Node sample the same command buffers from the scenes of th
   test.setTimeout(15 * 60_000);
   const out = mkdtempSync(path.join(tmpdir(), "aula-scenes-"));
   try {
-    const run = spawnSync(process.execPath, [HASHES, out], { stdio: ["ignore", "inherit", "inherit"] });
+    const run = spawnSync("node", [HASHES, out], { stdio: ["ignore", "inherit", "inherit"] });
     expect(run.status).toBe(0);
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- scene-hashes.ts wrote this file in this run
     const node = JSON.parse(readFileSync(path.join(out, "hashes.json"), "utf8")) as Record<

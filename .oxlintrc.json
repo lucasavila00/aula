@@ -241,7 +241,8 @@
         "packages/aula-web-pages/src/**/*.ts",
         "packages/aula-app/vite.ts",
         "packages/aula-app/src/narrator/aula-voice-worker.ts",
-        "packages/aula-app/src/build/build-worker.ts"
+        "packages/aula-app/src/build/build-worker.ts",
+        "packages/aula-app/src/render/render-worker.ts"
       ],
       "rules": {
         "no-restricted-globals": "off"
