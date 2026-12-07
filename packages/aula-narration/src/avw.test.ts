@@ -27,7 +27,7 @@ const SETTINGS = {
   f0_min: 50,
   f0_max: 600,
   pitch_reference_hz: 200,
-  harmonic_limit: 0.2083,
+  harmonic_limit: 0.1042,
   head: "convnext-src",
   source_phase: "seeded",
   source_aperiodic: true,
@@ -57,6 +57,9 @@ const SMALL = safetensors({ "tokens.weight": [2, 192], "voices.weight": [1, 192]
 test("a config of another format or with other settings is an error", () => {
   expect(() => studentWeightFile(SMALL, config(SETTINGS, "other"))).toThrow('"aula-voice-raw", version 1');
   expect(() => studentWeightFile(SMALL, config({ ...SETTINGS, hop: 256 }))).toThrow("hop 256; the engine needs 300");
+  expect(() => studentWeightFile(SMALL, config({ ...SETTINGS, harmonic_limit: 0.2083 }))).toThrow(
+    "harmonic_limit 0.2083; the engine needs 0.1042",
+  );
 });
 
 test("a model whose head window is not the engine's is an error", () => {
