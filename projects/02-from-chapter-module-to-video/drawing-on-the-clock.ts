@@ -152,7 +152,7 @@ export default defineChapter({
       paragraph`the render pass runs each move from the first word of the say above it.`({
         sources: [RUN, ENGINE, CHAPTERS, CLOCK],
       }),
-      say`To make the picture, aula reads the rows again, with the word times.`,
+      say`aula reads the rows again, with the word times, to make the picture.`,
       show`the row column stands above the time line of one chapter, with its word ticks``50%`((s) => {
         s.play(
           m.LaggedStart(...tileGroups.map((g) => m.FadeIn(g)), { lagRatio: 0.15 }),
@@ -170,12 +170,12 @@ export default defineChapter({
         );
       }),
 
-      paragraph`a move takes a share of its say, usually a quarter: its plays share that time in proportion to their run times, the picture holds until the next say, and the engine records the chapter as one Lottie file.`(
+      paragraph`a move takes a share of its say, usually a quarter: its plays share that time in proportion to their run times, and the picture holds until the next say.`(
         {
           sources: [ENGINE, CLOCK, "docs/agents/development.md"],
         },
       ),
-      say`A move takes a share of its say, usually a quarter. Each call to play in it is one part, and the parts share that time in proportion to their run times. Then the picture holds until the next say.`,
+      say`A move takes a share of its say, usually a quarter. Each call to play in it is one part. The parts share that time in proportion to their run times. Then the picture holds until the next say.`,
       show`from the first dropped plug, an amber bar grows along the time line in two equal parts, one for each play, a quarter of the way to the next say; then a thin grey hold line runs on to the tick of the next say``25%`(
         (s) => {
           s.play(m.GrowFromEdge(parts[0], m.LEFT, { rateFunc: m.linear }));
@@ -183,6 +183,10 @@ export default defineChapter({
           s.play(m.Create(holds[0]));
         },
       ),
+
+      paragraph`the engine records the whole chapter as one Lottie file.`({
+        sources: [ENGINE, CLOCK, "docs/agents/development.md"],
+      }),
       say`The engine records the whole chapter as one Lottie file.`,
       show`one file block labelled Lottie grows out of the time line, from left to right, as the line is played, while the second move's bar grows a quarter of its say and its grey hold line runs to the end of the audio``50%`(
         (s) => {
@@ -200,9 +204,9 @@ export default defineChapter({
         },
       ),
 
-      paragraph`check runs the moves in order with every rule and no clock; a move can give its length in seconds, and when it is longer than its say, the narration waits.`(
-        { sources: [COMMANDS, RUN, ENGINE, CLOCK] },
-      ),
+      paragraph`check runs the moves in order with every rule, with no clock and no frames.`({
+        sources: [COMMANDS, RUN, ENGINE, CLOCK],
+      }),
       say`aula check runs the moves in order with every rule, and draws no frames. It needs no word times.`,
       show`the Lottie block shrinks to a thin outline; no frames come out of it``25%`((s) => {
         const outline = m
@@ -213,6 +217,10 @@ export default defineChapter({
         checkName.nextTo(outline, m.DOWN, { buff: 0.1 }).alignTo(outline, m.RIGHT);
         s.play(m.Transform(lottie, outline), m.FadeIn(checkName));
       }),
+
+      paragraph`a move can give its length in seconds; when it is longer than its say, the narration waits, and preview warns at a wait of one second or more.`(
+        { sources: [COMMANDS, RUN, ENGINE, CLOCK] },
+      ),
       say`A move can also give its length in seconds. If it is longer than its say, the narration waits for it.`,
       show`the first move's grey hold line leaves and its two amber parts stretch, in two equal parts, past the tick of the second say; the second say, with its green audio, its ticks, its plug, its bar and its hold line, slides right to the end of the bar, a gap with no audio opens, and the check outline stretches with the line``25%`(
         (s) => {
@@ -240,7 +248,7 @@ export default defineChapter({
         s.play(m.GrowFromEdge(bracket, m.LEFT), m.FadeIn(waitName));
       }),
 
-      paragraph`a second WebAssembly component draws the Lottie frames as PNG files, one Node child process for each chapter that preview draws.`(
+      paragraph`a second WebAssembly component, the renderer, draws the Lottie frames as PNG files, in one Node child process for each chapter.`(
         { sources: [RENDER, CHILD, COMMANDS, "packages/aula-project/src/stills.ts"] },
       ),
       say`Preview draws the frames with a second WebAssembly component, the renderer.`,
@@ -272,7 +280,11 @@ export default defineChapter({
           s.play(...outlines.map((o) => m.Create(o)));
         },
       ),
-      say`It draws only the frames that a review needs: one at each move, and one each half second.`,
+
+      paragraph`preview draws only the frames that a review needs: one at each move, and one each half second.`({
+        sources: [RENDER, CHILD, COMMANDS, "packages/aula-project/src/stills.ts"],
+      }),
+      say`Preview draws only the frames that a review needs: one at each move, and one each half second.`,
       show`in each lane only the frame at a move and the frames each half second fill white; the other outlines fade, never drawn``50%`(
         (s) => {
           s.play(

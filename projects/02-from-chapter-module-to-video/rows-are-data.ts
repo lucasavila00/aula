@@ -134,20 +134,20 @@ export default defineChapter({
       paragraph`a chapter module goes in and a narrated video comes out.`({
         sources: [CHAPTERS, ENGINE, "projects/03-inside-the-rust-engine/index.ts"],
       }),
-      say`A chapter of an aula video is one TypeScript module.`,
+      say`An aula chapter is one TypeScript module.`,
       show`a code panel fades in at the left: a short defineChapter excerpt with a heading, a metaphor and a rows function``25%`(
         (s) => {
           s.play(m.FadeIn(panel, { shift: m.mul(m.RIGHT, 0.3) }), m.FadeIn(panelName));
         },
       ),
-      say`How does this file become a narrated video, with pictures that move on the right words?`,
+      say`How does this file become a narrated video, with pictures that move on their words?`,
       show`a blank video frame with a play bar appears at the right, and a long grey arrow grows from the code panel to it``25%`(
         (s) => {
           s.play(m.FadeIn(video), m.FadeIn(videoName));
           s.play(m.GrowArrow(toVideo));
         },
       ),
-      say`This video follows the Node.js side. The Rust engine under that side has its own video, Inside the Rust Engine.`,
+      say`This video follows the Node.js side. The Rust engine under it has its own video, Inside the Rust Engine.`,
       show`a small violet engine box appears under the video frame``25%`((s) => {
         s.play(m.FadeIn(rust.group, { shift: m.mul(m.UP, 0.2) }));
       }),
@@ -183,12 +183,12 @@ export default defineChapter({
           );
         },
       ),
-      say`A project is one folder, and the file index dot t s of that folder is the project module.`,
+      say`A project is one folder. Its file index dot t s is the project module.`,
       show`a small index.ts tile appears at the upper right and points an arrow at the project box``25%`((s) => {
         s.play(m.FadeIn(pkg, { shift: m.mul(m.DOWN, 0.2) }));
         s.play(m.GrowArrow(pkgArrow));
       }),
-      say`Each command takes the path of that folder. It imports the project module, and with it every module that it imports.`,
+      say`Each command takes the path of that folder. It imports the project module, and every module that it imports.`,
       show`a blue Node box at the left sends an arrow into the project box; the project box, then each chapter tile, turns from outline to solid in import order``25%`(
         (s) => {
           s.play(m.FadeIn(node.group));
@@ -241,7 +241,7 @@ export default defineChapter({
         s.play(m.LaggedStart(...words.map((w) => m.Create(w)), { lagRatio: 0.3 }));
       }),
       say`A show row holds a note, and can hold a function that changes the picture.`,
-      show`each amber show tile gets an empty socket at its right; an amber plug slides into the first socket, and the first show line of the code panel gets a function``25%`(
+      show`each amber show tile gets an empty socket at its right; an amber plug slides into the first socket, and the first show line of the code panel gets a function``40%`(
         (s) => {
           const sockets = column.tiles.flatMap((t) => (t.socket === undefined ? [] : [t.socket]));
           const plugs = column.tiles.flatMap((t) => (t.plug === undefined ? [] : [t.plug]));
@@ -252,11 +252,16 @@ export default defineChapter({
             m.FadeOut(panel),
             m.FadeIn(panelDone),
           );
-          s.wait();
-          s.play(m.FadeIn(openName));
         },
       ),
+
+      paragraph`a show with no function is an open move, and the picture holds still until someone writes it.`({
+        sources: [CHAPTERS, ENGINE, "examples/first-video/double-the-side.ts"],
+      }),
       say`A show with no function is an open move. Until someone writes it, the picture holds still.`,
+      show`the name open move appears beside the last show tile, whose socket is empty``25%`((s) => {
+        s.play(m.FadeIn(openName));
+      }),
     ];
   },
 });
