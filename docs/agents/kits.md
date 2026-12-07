@@ -323,7 +323,7 @@ The `Heading` has:
 - `chapter`: the number of the chapter, from 1, or 0 for the title card. `count`: the number of chapters.
 - `theme`: the `theme` of the project.
 - `start` and `end`: the seconds where the speech of the heading starts and ends.
-- `chrome(...mobjects)`: makes the objects the chrome. `s.fadeAll`, `s.clear`, `s.canvas()` and `s.getTopLevelMobjects()` leave them, and the reading checks skip them. The overlap checks (text–text and text–shape) see them. Each call replaces the list. Call it before the first play that shows them.
+- `chrome(...mobjects)`: makes the objects the chrome. `s.fadeAll`, `s.clear`, `s.canvas()` and `s.getTopLevelMobjects()` leave them, and the reading checks skip them. The camera of the [hold mode](./chapters.md#hold-modes) does not move them. The overlap checks (text–text and text–shape) see them. Each call replaces the list. Call it before the first play that shows them.
 
 aula calls the card after the header of each chapter, and on the title card, only when it draws the chapter. The card must end before the first word of the first paragraph: a later end makes the narration wait. `m.chapterCard(title, kicker, theme)` and `m.dockedHeading(title, number, theme)` are the two pictures of the default card, for a card that keeps one of them.
 

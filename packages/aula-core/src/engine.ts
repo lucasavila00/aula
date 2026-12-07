@@ -3888,7 +3888,8 @@ export interface Heading {
   readonly end: number;
   /** Makes `mobjects` the chrome of the chapter: the card and the docked heading. `s.fadeAll`,
    * `s.clear`, `s.canvas()` and `s.getTopLevelMobjects()` leave the chrome, and the reading
-   * checks skip it. The overlap checks see it as ordinary text. Each call replaces the list. */
+   * checks skip it. The overlap checks see it as ordinary text. The camera of the hold mode does
+   * not move it. Each call replaces the list. */
   chrome(...mobjects: Mobject[]): void;
 }
 
