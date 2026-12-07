@@ -9,7 +9,7 @@
 // each instrument with a fixed hash (`pickBed`, in the engine). The seed has no other meaning.
 //
 // The engine makes the music of each chapter from the chapter's timeline: it knows where the
-// narration speaks, so the music is low under the speech and up in the pauses and on the cards.
+// narration speaks, so the music is low under the speech and up in the long pauses.
 //
 // The engine also mixes (crates/aula-engine/src/mix.rs): `chapterMixer` keeps the music of a
 // chapter (or silence, with no music), and its `mix` adds the sound of each cue. `joinChapters`
@@ -28,12 +28,15 @@ export interface StemFile {
   sha256: string;
 }
 
-/** One instrument of the library: its takes, and its level in decibels (`gainDb` of the
- * manifest). The engine adds the same level and the same duck to every stem
- * (crates/aula-engine/src/music.rs); aula does not use `duckDb` of the manifest. */
+/** One instrument of the library: its takes, its level in decibels (`gainDb`), and its duck
+ * under speech and clips in decibels (`duckDb`). These are aula's values, not the values of the
+ * release's manifest. The engine adds the same `LEVEL` to every stem, and makes the ramps
+ * (crates/aula-engine/src/music.rs). The instruments in the voice band (pulse, piano) are lower
+ * and go down more than the bass. */
 export interface Instrument {
   name: string;
   gainDb: number;
+  duckDb: number;
   takes: readonly StemFile[];
 }
 
@@ -53,7 +56,8 @@ export const MUSIC_LIBRARY: {
   instruments: [
     {
       name: "pulse",
-      gainDb: -10,
+      gainDb: -14,
+      duckDb: -14,
       takes: [
         {
           path: "pulse-0.wav",
@@ -79,7 +83,8 @@ export const MUSIC_LIBRARY: {
     },
     {
       name: "piano",
-      gainDb: -7,
+      gainDb: -9,
+      duckDb: -12,
       takes: [
         {
           path: "piano-0.wav",
@@ -106,6 +111,7 @@ export const MUSIC_LIBRARY: {
     {
       name: "pad",
       gainDb: -12,
+      duckDb: -10,
       takes: [
         {
           path: "pad-0.wav",
@@ -132,6 +138,7 @@ export const MUSIC_LIBRARY: {
     {
       name: "bass",
       gainDb: -12,
+      duckDb: -6,
       takes: [
         {
           path: "bass-0.wav",
@@ -226,7 +233,7 @@ export function stemSamples(bytes: Uint8Array, name: string): Int16Array {
 /** A bed, loaded in the engine: the music of each chapter. */
 export interface LoadedBed {
   /** The music of chapter `index` of `count` (0 is the title card): the samples of the chapter,
-   * and 1 second more (the crossfade into the next chapter) when it is not the last. */
+   * and 2 seconds more (the crossfade into the next chapter) when it is not the last. */
   chapter(timeline: ChapterTimeline, index: number, count: number): Float32Array<ArrayBuffer>;
   /** The mixer of chapter `index` of `count`, with its music. */
   mixer(timeline: ChapterTimeline, index: number, count: number): ChapterMixer;
@@ -237,7 +244,7 @@ export type { MixSound };
 /** The mixer of one chapter, in the engine: it keeps the music of the chapter. */
 export interface ChapterMixer {
   /** The audio of the chapter: its music (or silence) with each of `sounds` added at its place.
-   * It has the samples of the chapter, and 1 second more when its music has a tail. */
+   * It has the samples of the chapter, and 2 seconds more when its music has a tail. */
   mix(sounds: readonly MixSound[]): Float32Array<ArrayBuffer>;
   /** Frees the music in the engine. The mixer does not mix after this. */
   dispose(): void;
@@ -319,6 +326,7 @@ export function loadMusicBed(stems: readonly Int16Array[]): LoadedBed {
     stems.map((samples, i) => ({
       samples,
       gainDb: instruments[i]?.gainDb ?? 0,
+      duckDb: instruments[i]?.duckDb ?? 0,
     })),
     sampleRate,
   );

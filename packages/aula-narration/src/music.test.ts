@@ -112,15 +112,29 @@ test("the music of a chapter is the same bytes on each run, and the last chapter
   const a = loadMusicBed(stems).chapter(timeline, 1, 3);
   const b = loadMusicBed(stems).chapter(timeline, 1, 3);
   expect(hash(a)).toBe(hash(b));
-  expect(a.length).toBe(narration.endFrame + RATE);
+  expect(a.length).toBe(narration.endFrame + 2 * RATE);
   expect(loadMusicBed(stems).chapter(timeline, 2, 3).length).toBe(narration.endFrame);
-  // Under the speech the music is lower than in the pause after it.
+});
+
+test("the heading joins its paragraph, and the music goes up only in a long pause", () => {
+  const stems = MUSIC_LIBRARY.instruments.map((_, i) => stem(i * 1000));
+  // A pause of 8 s after the second cue: the music is at its full level 6 to 7 s after it.
+  const long = timeChapter(
+    CUES.map((cue, i) => (i === 1 ? { ...cue, pause: 8 } : cue)),
+    timings,
+  );
+  const a = loadMusicBed(stems).chapter({ narration: long, waits: [], clips: [] }, 1, 3);
   const level = (from: number, to: number): number =>
     Math.sqrt(a.subarray(from, to).reduce((sum, x) => sum + x * x, 0) / (to - from));
-  const speech = narration.cues[1];
-  if (!speech) throw new Error("no second cue");
-  // The pause after the card: 2 s, up from 0.8 s after the card to 0.3 s before the speech.
-  expect(level(speech.speechStartFrame, speech.endFrame)).toBeLessThan(level(1.9 * RATE, 2.6 * RATE) / 2);
+  const heading = long.cues[0];
+  const first = long.cues[1];
+  if (!heading || !first) throw new Error("no cues");
+  const full = level(first.endFrame + 6 * RATE, first.endFrame + 7 * RATE);
+  const speech = level(first.speechStartFrame, first.endFrame);
+  expect(speech).toBeLessThan(full / 2);
+  // The pause of 2 s after the heading keeps the speech duck: no swell.
+  const pause = level(heading.endFrame, first.speechStartFrame);
+  expect(pause).toBeLessThan(full / 2);
 });
 
 test("the mix of a chapter is its music with each sound at its place", () => {

@@ -74,3 +74,89 @@ export function loudness(samples: Float32Array, rate: number): number {
   const gate = lufs(mean(loud)) - 10;
   return lufs(mean(loud.filter((z) => lufs(z) > gate)));
 }
+
+/** The true peak of mono `samples` in dBTP (ITU-R BS.1770-4, Annex 2): the largest absolute value
+ * after 4× oversampling. The interpolation filter is a windowed sinc (Blackman) of 32 samples on
+ * each side. */
+export function truePeak(samples: Float32Array): number {
+  const side = 32;
+  const phases = [1, 2, 3].map((p) => {
+    const taps: number[] = [];
+    for (let k = -side + 1; k <= side; k++) {
+      // The value at n + p/4 from the samples n + k.
+      const x = k - p / 4;
+      const sinc = Math.sin(Math.PI * x) / (Math.PI * x);
+      const w = (x + side) / (2 * side);
+      taps.push(sinc * (0.42 - 0.5 * Math.cos(2 * Math.PI * w) + 0.08 * Math.cos(4 * Math.PI * w)));
+    }
+    return taps;
+  });
+  let peak = 0;
+  for (let n = 0; n < samples.length; n++) {
+    peak = Math.max(peak, Math.abs(samples[n] ?? 0));
+    for (const taps of phases) {
+      let y = 0;
+      for (let i = 0; i < taps.length; i++) y += (taps[i] ?? 0) * (samples[n - side + 1 + i] ?? 0);
+      peak = Math.max(peak, Math.abs(y));
+    }
+  }
+  return 20 * Math.log10(peak);
+}
+
+/** A radix-2 FFT of `re` and `im` (length a power of two), in place. */
+function fft(re: Float64Array, im: Float64Array): void {
+  const n = re.length;
+  for (let i = 1, j = 0; i < n; i++) {
+    let bit = n >> 1;
+    for (; j & bit; bit >>= 1) j ^= bit;
+    j ^= bit;
+    if (i < j) {
+      [re[i], re[j]] = [re[j] ?? 0, re[i] ?? 0];
+      [im[i], im[j]] = [im[j] ?? 0, im[i] ?? 0];
+    }
+  }
+  for (let size = 2; size <= n; size <<= 1) {
+    const angle = (-2 * Math.PI) / size;
+    for (let start = 0; start < n; start += size) {
+      for (let k = 0; k < size / 2; k++) {
+        const wr = Math.cos(angle * k);
+        const wi = Math.sin(angle * k);
+        const a = start + k;
+        const b = a + size / 2;
+        const tr = (re[b] ?? 0) * wr - (im[b] ?? 0) * wi;
+        const ti = (re[b] ?? 0) * wi + (im[b] ?? 0) * wr;
+        re[b] = (re[a] ?? 0) - tr;
+        im[b] = (im[a] ?? 0) - ti;
+        re[a] = (re[a] ?? 0) + tr;
+        im[a] = (im[a] ?? 0) + ti;
+      }
+    }
+  }
+}
+
+/** The mean power of mono `samples` at `rate` in each 1/3-octave band with a center in
+ * `centers` (Hz; the band is center × 2^(±1/6)), in dB: Welch's method, Hann frames of 8192
+ * samples with half overlap. */
+export function bandLevels(samples: Float32Array, rate: number, centers: readonly number[]): number[] {
+  const size = 8192;
+  const power = new Float64Array(size / 2);
+  let frames = 0;
+  for (let start = 0; start + size <= samples.length; start += size / 2) {
+    const re = new Float64Array(size);
+    const im = new Float64Array(size);
+    for (let i = 0; i < size; i++) re[i] = (samples[start + i] ?? 0) * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / size));
+    fft(re, im);
+    for (let k = 0; k < size / 2; k++) power[k] = (power[k] ?? 0) + (re[k] ?? 0) ** 2 + (im[k] ?? 0) ** 2;
+    frames += 1;
+  }
+  return centers.map((center) => {
+    const low = center * 2 ** (-1 / 6);
+    const high = center * 2 ** (1 / 6);
+    let sum = 0;
+    for (let k = 0; k < size / 2; k++) {
+      const hz = (k * rate) / size;
+      if (hz >= low && hz < high) sum += power[k] ?? 0;
+    }
+    return 10 * Math.log10(sum / Math.max(frames, 1));
+  });
+}

@@ -825,8 +825,8 @@ interface music {
   use types.{diagnostic};
 
   /// One stem: one take of one instrument. `samples` is the loop, mono 16-bit, at the rate of
-  /// the bed. `gain-db` is its level in the library.
-  record music-stem { samples: list<s16>, gain-db: f64 }
+  /// the bed. `gain-db` is its level in the library, and `duck-db` its duck under speech.
+  record music-stem { samples: list<s16>, gain-db: f64, duck-db: f64 }
   /// What a span of a chapter is: the speech of the title or of a heading (`card`), or the
   /// speech of a paragraph or a clip (`speech`).
   enum music-span-kind { card, speech }

@@ -75,7 +75,7 @@ export interface BuiltChapter {
   cues: Cue[];
   /** The audio of the chapter, mixed by the engine (`chapterMixer` of @beff/aula-narration): the
    * speech of each spoken cue and the music, with every fade and duck. Mono samples at `rate`. It
-   * starts at sample 0 of the chapter, and it is 1 second longer than the chapter when the music
+   * starts at sample 0 of the chapter, and it is 2 seconds longer than the chapter when the music
    * crossfades into the next chapter. A new spoken cue gives a new mix. Undefined while the stems
    * of the music load. */
   sound: Float32Array<ArrayBuffer> | undefined;
