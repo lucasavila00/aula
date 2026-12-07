@@ -166,8 +166,9 @@ impl Chapter {
                 _ => self.written.paragraphs.get(k - 1).and_then(|p| p.place.clone()),
             }
         };
-        let speech_start =
-            |k: usize| self.cues[k].words.first().map_or(self.cues[k].speech_start_frame, |w| w.start_frame);
+        let speech_start = |k: usize| {
+            self.cues[k].words.first().map_or(self.cues[k].speech_start_frame, |w| w.start_frame)
+        };
         // The silences between the speech of the cues, in audio samples, with their rows.
         let mut gaps: Vec<(i64, i64, Option<Place>)> = vec![];
         if !self.cues.is_empty() {
@@ -175,7 +176,11 @@ impl Chapter {
         }
         for k in 0..self.cues.len() {
             let end = self.cues[k].end_frame;
-            let next = if k + 1 < self.cues.len() { speech_start(k + 1) } else { self.narration.end_frame };
+            let next = if k + 1 < self.cues.len() {
+                speech_start(k + 1)
+            } else {
+                self.narration.end_frame
+            };
             gaps.push((end, next.max(end), row(k)));
         }
         let mut silence = 0;
@@ -212,7 +217,11 @@ impl Chapter {
             let end = changes.get(i + 1).map_or(total, |c| c.0);
             still = longer(
                 still,
-                Stretch { seconds: seconds(end - start), at: seconds(*start), place: place.clone() },
+                Stretch {
+                    seconds: seconds(end - start),
+                    at: seconds(*start),
+                    place: place.clone(),
+                },
             );
         }
         let moves = self.starts.len();
@@ -221,12 +230,13 @@ impl Chapter {
             seconds: seconds(total),
             words,
             silence: seconds(silence),
-            longest_paragraph: self.paragraph_words().into_iter().fold(None, |best, (words, s, place)| {
-                match best {
+            longest_paragraph: self.paragraph_words().into_iter().fold(
+                None,
+                |best, (words, s, place)| match best {
                     Some(Paragraph { words: w, .. }) if w >= words => best,
                     _ => Some(Paragraph { words, seconds: s, place }),
-                }
-            }),
+                },
+            ),
             longest_silence: longest,
             longest_still: still,
             shots: moves.saturating_sub(1),

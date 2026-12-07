@@ -261,7 +261,9 @@ pub(crate) fn narration_record(x: n::Narration) -> Narration {
 }
 
 /// The WIT form of the pace of a chapter or of a video, with its derived numbers.
-pub(crate) fn pace_record(x: &aula_engine::Pace) -> crate::bindings::exports::aula::engine::engine::Pace {
+pub(crate) fn pace_record(
+    x: &aula_engine::Pace,
+) -> crate::bindings::exports::aula::engine::engine::Pace {
     use crate::bindings::exports::aula::engine::engine::{Pace, PaceParagraph, PaceStretch};
     let stretch = |s: &aula_engine::pace::Stretch| PaceStretch {
         seconds: s.seconds,
@@ -290,7 +292,9 @@ pub(crate) fn pace_record(x: &aula_engine::Pace) -> crate::bindings::exports::au
 }
 
 /// The engine's pace from its WIT form (the derived numbers are computed again).
-pub(crate) fn engine_pace(x: &crate::bindings::exports::aula::engine::engine::Pace) -> aula_engine::Pace {
+pub(crate) fn engine_pace(
+    x: &crate::bindings::exports::aula::engine::engine::Pace,
+) -> aula_engine::Pace {
     use aula_engine::pace::{Paragraph, Stretch};
     let stretch = |s: &crate::bindings::exports::aula::engine::engine::PaceStretch| Stretch {
         seconds: s.seconds,

@@ -65,12 +65,15 @@ fn draw(chapter: usize, narration: &Narration) -> Chapter {
     s.header(&line(3), Header { heading: "A heading", metaphor: "a sheet", camera: "off" });
     s.paragraph(&line(7), vec![]).unwrap();
     s.say(&line(8), "A line ends there.").unwrap();
-    s.open(&line(9), "a line appears", Some("3s")).unwrap();
+    s.show(&line(9), "a line appears", Some("3s")).unwrap();
+    s.hold(&line(10), None).unwrap();
     s.say(&line(10), "It then restarts.").unwrap();
-    s.open(&line(11), "the line rises", Some("25%")).unwrap();
+    s.show(&line(11), "the line rises", Some("25%")).unwrap();
+    s.hold(&line(12), None).unwrap();
     s.paragraph(&line(13), vec![]).unwrap();
     s.say(&line(14), "The end comes.").unwrap();
-    s.open(&line(15), "the line fades", Some("25%")).unwrap();
+    s.show(&line(15), "the line fades", Some("25%")).unwrap();
+    s.hold(&line(16), None).unwrap();
     s.finish().unwrap();
     s
 }
@@ -99,7 +102,10 @@ fn the_pace_of_a_chapter_has_every_number() {
     assert!(close(pace.silence, 7.0));
     assert!(close(pace.silence_share(), 7.0 / 12.0));
     // The longest: the 4 s after paragraph 2, from 8 s (7 s of audio, after the wait).
-    assert_eq!(pace.longest_silence, Some(Stretch { seconds: 4.0, at: 8.0, place: Some(line(13)) }));
+    assert_eq!(
+        pace.longest_silence,
+        Some(Stretch { seconds: 4.0, at: 8.0, place: Some(line(13)) })
+    );
     // The longest still picture: from the last move (7 s) to the end (12 s).
     assert_eq!(pace.longest_still, Some(Stretch { seconds: 5.0, at: 7.0, place: Some(line(15)) }));
     // Two shots: 2 s to 5 s, and 5 s to 7 s. The mean is 2.5 s.
@@ -109,8 +115,9 @@ fn the_pace_of_a_chapter_has_every_number() {
     // One wait of 1 s.
     assert_eq!(pace.waits, 1);
     assert!(close(pace.wait_seconds, 1.0));
-    // 60 words a minute and 7 words: no density warning.
-    assert_eq!(s.report(), []);
+    // 60 words a minute and 7 words: no density warning, only the warning of the wait.
+    let codes: Vec<_> = s.report().iter().filter_map(|d| d.code.as_deref()).collect();
+    assert_eq!(codes, ["narration-waits"]);
 }
 
 #[test]
