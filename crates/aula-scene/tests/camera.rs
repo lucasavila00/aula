@@ -10,7 +10,7 @@ use aula_core::color::{BLACK, WHITE};
 use aula_core::shapes::rectangle;
 use aula_engine::narration::{Cue, Word};
 use aula_engine::{Chapter, Header, Narration, Options};
-use aula_lottie::{Recorder, Recording};
+use aula_scene::{Recorder, Recording};
 
 /// The place of the call: this test file and line.
 macro_rules! here {

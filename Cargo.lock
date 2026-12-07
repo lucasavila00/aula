@@ -53,7 +53,7 @@ version = "0.1.0"
 dependencies = [
  "aula-core",
  "aula-engine",
- "aula-lottie",
+ "aula-scene",
 ]
 
 [[package]]
@@ -106,16 +106,6 @@ name = "aula-kernels"
 version = "0.1.0"
 
 [[package]]
-name = "aula-lottie"
-version = "0.1.0"
-dependencies = [
- "aula-core",
- "aula-engine",
- "base64",
- "serde_json",
-]
-
-[[package]]
 name = "aula-project"
 version = "0.1.0"
 dependencies = [
@@ -128,7 +118,7 @@ version = "0.1.0"
 dependencies = [
  "aula-core",
  "aula-engine",
- "aula-lottie",
+ "aula-scene",
  "base64",
  "gif",
  "i_overlay",
@@ -139,6 +129,16 @@ dependencies = [
  "velato",
  "vello_cpu",
  "wit-bindgen",
+]
+
+[[package]]
+name = "aula-scene"
+version = "0.1.0"
+dependencies = [
+ "aula-core",
+ "aula-engine",
+ "base64",
+ "serde_json",
 ]
 
 [[package]]
@@ -159,8 +159,8 @@ dependencies = [
  "aula-engine",
  "aula-g2p",
  "aula-highlight",
- "aula-lottie",
  "aula-project",
+ "aula-scene",
  "aula-tts",
  "serde_json",
  "wit-bindgen",

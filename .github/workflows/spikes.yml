@@ -2,7 +2,7 @@ name: Spikes
 
 # By hand only: `gh workflow run spikes.yml [-f project=<folder>]`. Refer to docs/agents/development.md.
 # It is too slow for each push: one project of projects/ takes about 30 minutes. The engine test of
-# #338 in crates/aula-lottie guards the known cause on each push.
+# #338 in crates/aula-scene guards the known cause on each push.
 on:
   workflow_dispatch:
     inputs:

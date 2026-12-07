@@ -378,7 +378,7 @@ mod tests {
         if rotate {
             pic.rotate(std::f64::consts::FRAC_PI_2);
         }
-        let recording = Rc::new(RefCell::new(aula_lottie::Recording::default()));
+        let recording = Rc::new(RefCell::new(aula_scene::Recording::default()));
         recording.borrow_mut().frame(std::slice::from_ref(&pic));
         let lottie = recording.borrow().lottie("picture", [0.0, 0.0, 0.0]);
         Player::parse(lottie.as_bytes()).expect("parses")

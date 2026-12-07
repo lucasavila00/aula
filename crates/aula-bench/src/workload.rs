@@ -17,7 +17,7 @@ use aula_core::text::text;
 use aula_core::{Color, Mob};
 use aula_engine::narration::{Cue, Word};
 use aula_engine::{Chapter, FrameSink, Header, Narration, Options};
-use aula_lottie::{Recorder, Recording};
+use aula_scene::{Recorder, Recording};
 
 /// Audio samples a second of the workload's narration.
 const RATE: f64 = 24000.0;

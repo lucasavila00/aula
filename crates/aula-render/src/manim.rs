@@ -28,7 +28,7 @@ use std::rc::Rc;
 use aula_core::color::WHITE;
 use aula_core::shapes::{cubic_bezier, point_squares, rectangle, regular_polygon, square};
 use aula_core::{Mob, SCALE};
-use aula_lottie::Recording;
+use aula_scene::Recording;
 use vello_cpu::Pixmap;
 
 use crate::Player;

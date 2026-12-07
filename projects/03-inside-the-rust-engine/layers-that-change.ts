@@ -4,8 +4,8 @@ import { paragraph } from "@beff/aula-method";
 
 import { FAINT, GREY, INK, PIC, VALUE, label } from "./parts.ts";
 
-const LOTTIE = "crates/aula-lottie/src/lottie.rs";
-const LOTTIE_LIB = "crates/aula-lottie/src/lib.rs";
+const LOTTIE = "crates/aula-scene/src/record.rs";
+const LOTTIE_LIB = "crates/aula-scene/src/lib.rs";
 const TEXT = "crates/aula-core/src/text.rs";
 
 /** The x of frame `i` of the film strip, and of its column in the lanes. */

@@ -6,7 +6,7 @@ import { AUDIO, GREY, PIC, VALUE, frameGrid, label, wordTick } from "./parts.ts"
 
 const CHAPTER = "crates/aula-engine/src/chapter.rs";
 const NARRATION = "crates/aula-engine/src/narration.rs";
-const LOTTIE = "crates/aula-lottie/src/lottie.rs";
+const LOTTIE = "crates/aula-scene/src/record.rs";
 
 export default defineChapter({
   heading: "Whole frames",

@@ -1,6 +1,6 @@
 [package]
-name = "aula-lottie"
-description = "A chapter run to Lottie JSON, with the layout checks."
+name = "aula-scene"
+description = "A chapter run as aula's own scene: the recorder, the binary form, and the sampler of frame k to draw commands."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

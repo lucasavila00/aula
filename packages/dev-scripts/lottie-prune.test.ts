@@ -1,5 +1,5 @@
 // The engine leaves out the linear Lottie keyframes that a player interpolates to within a small
-// error (`prune` of crates/aula-lottie/src/lottie.rs). This test draws each chapter of each real
+// error (`prune` of crates/aula-scene/src/keys.rs). This test draws each chapter of each real
 // video of projects/ twice, with the pruned file and with every keyframe (`prune: false`), and
 // checks that a player draws the same picture from both: every property of the pruned file is
 // within the error of the same property of the full file, at every keyframe time of the full

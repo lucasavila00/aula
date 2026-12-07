@@ -1,6 +1,7 @@
 # The Rust engine of aula: one workspace, one crate per responsibility.
 # Crates: aula-core (shapes, text, animations), aula-engine (narration clock,
-# audits, house theme), aula-diagnostic (the one error format), aula-lottie (a chapter run -> Lottie),
+# audits, house theme), aula-diagnostic (the one error format), aula-scene (a chapter run -> the scene, and frame k ->
+# draw commands; the Lottie writer until #826 ends),
 # aula-render (the renderer component: Lottie -> frames with velato + vello_cpu, contact
 # sheets).
 # aula-highlight (syntax highlighting of m.Code), aula-kernels (the shared float kernels of the
@@ -26,7 +27,7 @@ aula-g2p = { path = "crates/aula-g2p" }
 aula-highlight = { path = "crates/aula-highlight" }
 aula-kernels = { path = "crates/aula-kernels" }
 aula-project = { path = "crates/aula-project" }
-aula-lottie = { path = "crates/aula-lottie" }
+aula-scene = { path = "crates/aula-scene" }
 aula-tts = { path = "crates/aula-tts" }
 rustybuzz = "0.20"
 serde_json = "1"

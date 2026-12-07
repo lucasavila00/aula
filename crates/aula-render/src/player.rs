@@ -344,7 +344,7 @@ mod tests {
     use std::rc::Rc;
 
     use aula_core::shapes::arc;
-    use aula_lottie::Recording;
+    use aula_scene::Recording;
     use serde_json::Value as Json;
     use vello_cpu::kurbo::{Affine, BezPath, PathEl, Point};
 
@@ -378,7 +378,7 @@ mod tests {
         use aula_core::shapes::rectangle;
         use aula_engine::FrameSink;
         let recording = Rc::new(RefCell::new(Recording::default()));
-        let mut sink = aula_lottie::Recorder(recording.clone());
+        let mut sink = aula_scene::Recorder(recording.clone());
         let bar = rectangle(3.0, 0.4).set_fill(Color::hex("#FFFFFF"), 1.0).shift([-5.0, 3.4]);
         let box_ = rectangle(2.0, 1.0).set_fill(Color::hex("#FF0000"), 1.0);
         let ids: Vec<usize> = bar.family().iter().map(|m| m.id()).collect();

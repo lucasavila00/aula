@@ -23,7 +23,7 @@ harness = false
 [dependencies]
 aula-core.workspace = true
 aula-engine.workspace = true
-aula-lottie.workspace = true
+aula-scene.workspace = true
 
 [lints]
 workspace = true

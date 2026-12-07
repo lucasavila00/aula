@@ -1,515 +1,29 @@
-//! Recording a chapter frame by frame and writing it as Lottie JSON.
+//! A recording written as Lottie JSON, for lottie-web and velato. It goes when the web app and
+//! the export draw the scene ([`crate::scene`]) (lucasavila00/aula#826).
 //!
-//! The [`Recorder`] is the engine's frame sink: on every frame it reads each drawn
-//! family member (a "leaf": a node with points) and keeps its look (outline in pixels,
-//! fill, stroke) only when it changes. [`Recording::lottie`] then writes one shape
-//! layer per stretch of frames a leaf is on screen:
+//! [`Recording::lottie`] writes one shape layer per span: the outline as bezier paths (`sh`),
+//! the fill (`fl`) and stroke (`st`) colours and opacities, and the layer transform (position,
+//! scale). A picture is an image layer with the file embedded as a data URL in the document's
+//! assets.
 //!
-//! - the outline as bezier paths (`sh`), the fill (`fl`) and stroke (`st`) colours and
-//!   opacities;
-//! - a change that only moves or scales the outline becomes keyframes of the layer
-//!   transform (position, scale), so moving text keeps one path per glyph;
-//! - any other change keyframes the path itself. Consecutive frames interpolate
-//!   linearly only when both use the same encoding (`Encoding::joins`); else the
-//!   earlier one holds until the next frame.
-//!
-//! Layers keep the engine's drawing order. Text is already glyph outlines, so the
-//! file has no text layers or fonts. A picture ([`aula_core::Kind::Image`]) is an image layer
-//! with the file embedded as a data URL in the document's assets; its position, rotation,
-//! scale and opacity are keyframed from the four corners of its path.
-//!
-//! **Times.** Each recorded frame has its time on the output frame grid. Outside a move, it is
-//! a whole frame. A move runs once and records each of its parts on a tape that is never
-//! shorter than the part. When the move ends, the engine compresses each part to its final
-//! length ([`FrameSink::retime`]): the frames of the tape get times between whole frames, and
-//! the last frame of each part lands on the last whole frame of the part. A keyframe keeps the
-//! time of its frame. Layer in and out points round up to the next whole frame, and so does a
-//! hold keyframe when no keyframe follows it before that frame: an instant change stays on the
-//! grid. A property keeps one keyframe for each output frame at most, and a second one only
-//! where a hold needs it. A linear keyframe that lies within a small error of the line between
-//! its kept neighbours is left out (`Writer::property`). The leaves of an
-//! object on the real clock ([`aula_core::Clock::Real`]) keep their place and their look on the
-//! tape; the engine gives their looks at whole frames after the move ([`FrameSink::real`]).
-//!
-//! **The camera.** The camera mode of a chapter ([`aula_engine::camera`]) moves the content over
-//! the chapter. When the engine gives keys of the camera ([`FrameSink::camera`]), the first layer of
-//! the file is a null layer (`ty` 3) with its anchor at the centre of the frame: its position and
-//! scale follow the keys, each eased to the next with the ease of its key. Each layer that is not chrome
-//! ([`FrameSink::chrome`]) has it as its `parent`, so velato and lottie-web draw the same camera.
-//! With no keys (the mode `off`), the file has no camera layer and no `parent`.
+//! **The camera.** With keys of the camera, the first layer of the file is a null layer (`ty` 3)
+//! with its anchor at the centre of the frame: its position and scale follow the keys, each
+//! eased to the next with the ease of its key. Each layer that is not chrome has it as its
+//! `parent`, so velato and lottie-web draw the same camera. With no keys (the mode `off`), the
+//! file has no camera layer and no `parent`.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::rc::Rc;
 
-use aula_core::{ImageFile, Mob, PIXEL_HEIGHT, PIXEL_WIDTH, SCALE};
-use aula_engine::FrameSink;
+use aula_core::{ImageFile, PIXEL_HEIGHT, PIXEL_WIDTH, SCALE};
 use aula_engine::camera::Key;
 use aula_engine::chapter::FPS;
 use base64::Engine as _;
 
-type Pt = [f64; 2];
-
-/// One closed or open bezier path, in Lottie form (pixels, y down; tangents relative to
-/// their vertex).
-#[derive(Clone, Debug, Default, PartialEq)]
-struct Bez {
-    v: Vec<Pt>,
-    i: Vec<Pt>,
-    o: Vec<Pt>,
-    closed: bool,
-}
-
-/// What a leaf looks like on one frame.
-#[derive(Clone, Debug, PartialEq)]
-struct Look {
-    paths: Vec<Bez>,
-    /// r, g, b, opacity.
-    fill: [f64; 4],
-    /// r, g, b, opacity, width in pixels.
-    stroke: [f64; 5],
-    /// Lottie's line cap and line join (`lc`, `lj`).
-    ends: [u8; 2],
-    /// The file of a picture: its path has the four corners that place it.
-    image: Option<Rc<ImageFile>>,
-}
-
-fn px(p: Pt) -> Pt {
-    [PIXEL_WIDTH as f64 / 2.0 + p[0] * SCALE, PIXEL_HEIGHT as f64 / 2.0 - p[1] * SCALE]
-}
-
-fn sub(a: Pt, b: Pt) -> Pt {
-    [a[0] - b[0], a[1] - b[1]]
-}
-
-fn near(a: Pt, b: Pt) -> bool {
-    (a[0] - b[0]).abs() < 1e-6 && (a[1] - b[1]).abs() < 1e-6
-}
-
-fn look(m: &Mob, pool: &mut Pool) -> Option<Look> {
-    look_of(m, false, pool)
-}
-
-/// The look of a leaf on the real clock: as [`look`], but a leaf that draws nothing now keeps
-/// its paths, with no fill and no stroke. Its layer stays, so the looks after its move
-/// continue it.
-fn held_look(m: &Mob, pool: &mut Pool) -> Look {
-    look_of(m, true, pool).unwrap_or_else(|| Look {
-        paths: vec![],
-        fill: [0.0; 4],
-        stroke: [0.0; 5],
-        ends: [cap(m.node().style.cap), join(m.node().style.joint)],
-        image: m.image_file(),
-    })
-}
-
-/// The look of `m`; with `hidden`, also when it draws nothing (with no fill and no stroke).
-fn look_of(m: &Mob, hidden: bool, pool: &mut Pool) -> Option<Look> {
-    let n = m.node();
-    if n.path.is_empty() && !hidden {
-        return None;
-    }
-    let s = n.style;
-    let image = m.image_file();
-    let fill = s.fill_opacity > 0.0;
-    let stroke = image.is_none() && s.stroke_width > 0.0 && s.stroke_opacity > 0.0;
-    if !fill && !stroke && !hidden {
-        return None;
-    }
-    let mut paths = pool.paths();
-    let subpaths = if m.is_points() {
-        point_blocks(&m.points(), pool, &mut paths);
-        &[][..]
-    } else {
-        &n.path.subpaths[..]
-    };
-    for sp in subpaths {
-        if sp.curves.is_empty() {
-            continue;
-        }
-        let mut b = pool.bez();
-        b.v.push(px(sp.start));
-        b.i.push([0.0, 0.0]);
-        for c in &sp.curves {
-            let last = *b.v.last().unwrap();
-            b.o.push(sub(px(c[0]), last));
-            let end = px(c[2]);
-            b.v.push(end);
-            b.i.push(sub(px(c[1]), end));
-        }
-        b.o.push([0.0, 0.0]);
-        if sp.closed && b.v.len() > 1 && near(b.v[0], *b.v.last().unwrap()) {
-            // The closing curve ends on the start vertex: fold it into vertex 0.
-            b.v.pop();
-            let closing = b.i.pop().unwrap();
-            b.i[0] = closing;
-            b.o.pop();
-        }
-        b.closed = sp.closed;
-        paths.push(b);
-    }
-    // A picture needs the three corners that place it.
-    if paths.is_empty() || (image.is_some() && paths[0].v.len() < 3) {
-        pool.paths.push(paths);
-        return None;
-    }
-    let c = |c: aula_core::Color| [c.r, c.g, c.b];
-    let [fr, fg, fb] = c(s.fill);
-    let [sr, sg, sb] = c(s.stroke);
-    Some(Look {
-        paths,
-        fill: [fr, fg, fb, if fill { s.fill_opacity.min(1.0) } else { 0.0 }],
-        stroke: [
-            sr,
-            sg,
-            sb,
-            if stroke { s.stroke_opacity.min(1.0) } else { 0.0 },
-            s.stroke_width * 0.01 * SCALE,
-        ],
-        ends: [cap(s.cap), join(s.joint)],
-        image,
-    })
-}
-
-/// The squares of a point cloud (16 control points each, [`aula_core::shapes::point_squares`])
-/// as Manim's camera draws its points (`Camera.display_point_cloud`): it truncates the centre
-/// to its pixel `p` (`points_to_pixel_coords`, `astype(int64)`), and fills the pixels from
-/// `p - 1` to `p + 2` for a width of 4 (`get_thickening_nudges`: `range(-w // 2 + 1, w // 2 + 1)`,
-/// with `w` the width truncated to a whole number of pixels). So the block has whole-pixel
-/// edges and no antialiasing.
-fn point_blocks(points: &[Pt], pool: &mut Pool, out: &mut Vec<Bez>) {
-    for sq in points.as_chunks::<16>().0 {
-        let (a, b, c) = (sq[0], sq[4], sq[8]);
-        let [x, y] = px([(a[0] + c[0]) / 2.0, (a[1] + c[1]) / 2.0]);
-        let side = (b[0] - a[0]).hypot(b[1] - a[1]) * SCALE;
-        // `int(thickness)`; the side is the width in frame units, so allow for rounding.
-        let w = (side + 1e-6).trunc();
-        if w < 1.0 {
-            continue;
-        }
-        let lo = (-w / 2.0).floor() + 1.0;
-        let hi = (w / 2.0).floor() + 1.0;
-        let (x0, y0) = (x.trunc() + lo, y.trunc() + lo);
-        let (x1, y1) = (x.trunc() + hi, y.trunc() + hi);
-        let mut b = pool.bez();
-        b.v.extend([[x0, y0], [x1, y0], [x1, y1], [x0, y1]]);
-        b.i.resize(4, [0.0, 0.0]);
-        b.o.resize(4, [0.0, 0.0]);
-        b.closed = true;
-        out.push(b);
-    }
-}
-
-/// The vectors of looks that did not change. A frame takes them from here instead of
-/// allocating, so only a look that is new allocates, and only until the pool has enough.
-#[derive(Default)]
-struct Pool {
-    bezs: Vec<Bez>,
-    paths: Vec<Vec<Bez>>,
-}
-
-impl Pool {
-    fn bez(&mut self) -> Bez {
-        self.bezs.pop().unwrap_or_default()
-    }
-
-    fn paths(&mut self) -> Vec<Bez> {
-        self.paths.pop().unwrap_or_default()
-    }
-
-    fn give(&mut self, mut look: Look) {
-        for mut b in look.paths.drain(..) {
-            b.v.clear();
-            b.i.clear();
-            b.o.clear();
-            self.bezs.push(b);
-        }
-        self.paths.push(look.paths);
-    }
-}
-
-/// One change of the look of a leaf: the recorded frame, the recorded frame before it where
-/// the leaf was seen (none for the first), and the look.
-struct Change {
-    frame: usize,
-    before: Option<usize>,
-    look: Rc<Look>,
-}
-
-/// A stretch of recorded frames `[start, end)` during which a leaf is on screen, with its look
-/// at each frame where it changed.
-struct Span {
-    start: usize,
-    end: usize,
-    /// The leaf's `z_index`: a new value starts a new span, in its new place.
-    z: f64,
-    changes: Vec<Change>,
-    /// The last recorded frame where the leaf was seen.
-    seen: usize,
-}
-
-impl Span {
-    /// The leaf is seen at recorded frame `f` with look `l`.
-    fn see(&mut self, f: usize, l: Look, pool: &mut Pool) {
-        if *self.changes.last().unwrap().look == l {
-            pool.give(l);
-        } else {
-            self.changes.push(Change { frame: f, before: Some(self.seen), look: Rc::new(l) });
-        }
-        self.seen = f;
-    }
-}
-
-/// Everything recorded about one chapter.
-#[derive(Default)]
-pub struct Recording {
-    /// Whether the document keeps every keyframe, with none left out as one that the player can
-    /// interpolate (`Writer::property`). Only a test of that rule and the scene turn it on.
-    full: bool,
-    /// The output time of each recorded frame, in frames (NaN on the tape of a move until
-    /// its retime).
-    times: Vec<f64>,
-    /// The output frames: one more than the last.
-    end: usize,
-    /// Kept alive so that node ids stay unique.
-    mobs: HashMap<usize, Mob>,
-    spans: Vec<Span>,
-    /// Open span of each leaf on screen at the last frame.
-    open: HashMap<usize, usize>,
-    /// The spans of each leaf, in order.
-    of_leaf: HashMap<usize, Vec<usize>>,
-    /// Spans from bottom to top.
-    order: Vec<usize>,
-    /// The place of each span in `order`; valid unless `rank_valid` is false.
-    rank: Vec<usize>,
-    rank_valid: bool,
-    /// Leaves held on the real clock on the current move's tape, or opened by [`Self::real`].
-    move_held: HashSet<usize>,
-    /// The leaves of the chrome (the card and the docked heading): the camera does not move
-    /// them.
-    chrome: HashSet<usize>,
-    /// The keys of the camera of the camera mode ([`aula_engine::camera`]): with keys, the file
-    /// has a camera layer, and it is the parent of each layer that is not chrome.
-    camera: Vec<Key>,
-    pool: Pool,
-    scratch: Scratch,
-}
-
-/// The buffers of one frame, kept for the next one.
-#[derive(Default)]
-struct Scratch {
-    drawn: Vec<(usize, Look, f64)>,
-    /// The `z_index` and the cap and join of each leaf drawn.
-    present: HashMap<usize, (f64, [u8; 2])>,
-    staying: Vec<usize>,
-    ranks: Vec<usize>,
-}
+use crate::keys::*;
+use crate::record::*;
 
 impl Recording {
-    /// A recording whose document leaves out the linear keyframes that a player interpolates
-    /// to within a small error (`prune`), or has every keyframe.
-    pub fn new(prune: bool) -> Self {
-        Recording { full: !prune, ..Recording::default() }
-    }
-
-    /// Records a frame of the stage at the next whole output frame.
-    pub fn frame(&mut self, mobjects: &[Mob]) {
-        self.record(mobjects, Some(self.end), &HashSet::new());
-    }
-
-    /// The output frame where recorded frame `f` shows first: its time rounded up.
-    fn shown(&self, f: usize) -> usize {
-        self.times[f].ceil() as usize
-    }
-
-    /// Records a frame of the stage at output frame `at`, or on the tape of a move (`None`).
-    /// The leaves in `held` (on the real clock) keep their place, and their look does not
-    /// change.
-    fn record(&mut self, mobjects: &[Mob], at: Option<usize>, held: &HashSet<usize>) {
-        let f = self.times.len();
-        self.times.push(at.map_or(f64::NAN, |at| at as f64));
-        if let Some(at) = at {
-            self.end = self.end.max(at + 1);
-            self.move_held.clear();
-        } else {
-            self.move_held.extend(held.iter().copied());
-        }
-        let mut drawn = std::mem::take(&mut self.scratch.drawn);
-        for top in mobjects {
-            for m in top.family() {
-                let l = if held.contains(&m.id()) {
-                    Some(held_look(&m, &mut self.pool))
-                } else {
-                    look(&m, &mut self.pool)
-                };
-                if let Some(l) = l {
-                    self.mobs.entry(m.id()).or_insert_with(|| m.clone());
-                    drawn.push((m.id(), l, m.z_index()));
-                }
-            }
-        }
-        // Manim draws the members sorted by `z_index` (a stable sort). A layer has one cap and
-        // one join: a change of them starts a new span, as a change of `z_index` does.
-        drawn.sort_by(|a, b| a.2.total_cmp(&b.2));
-        // Close the spans of leaves that left or changed their `z_index`.
-        let present = &mut self.scratch.present;
-        present.clear();
-        present.extend(drawn.iter().map(|d| (d.0, (d.2, d.1.ends))));
-        self.open.retain(|id, span| {
-            let s = &self.spans[*span];
-            let keep = present
-                .get(id)
-                .is_some_and(|(z, ends)| *z == s.z && *ends == s.changes[0].look.ends);
-            if !keep {
-                self.spans[*span].end = f;
-            }
-            keep
-        });
-        // Leaves that stay but changed their drawing order (`bring_to_back`) get new spans
-        // in the new order: all but the longest run that kept its order. One leaf, or none,
-        // cannot change its order.
-        let staying = &mut self.scratch.staying;
-        staying.clear();
-        staying.extend(drawn.iter().map(|d| d.0).filter(|id| self.open.contains_key(id)));
-        if staying.len() > 1 {
-            if !self.rank_valid {
-                self.rank.resize(self.spans.len(), 0);
-                for (i, &span) in self.order.iter().enumerate() {
-                    self.rank[span] = i;
-                }
-                self.rank_valid = true;
-            }
-            let ranks = &mut self.scratch.ranks;
-            ranks.clear();
-            ranks.extend(staying.iter().map(|id| self.rank[self.open[id]]));
-            if !ranks.is_sorted_by(|a, b| a < b) {
-                let kept = longest_increasing(ranks);
-                for (k, id) in staying.iter().enumerate() {
-                    if !kept[k]
-                        && let Some(span) = self.open.remove(id)
-                    {
-                        self.spans[span].end = f;
-                    }
-                }
-            }
-        }
-        let mut previous: Option<usize> = None;
-        for (id, l, z) in drawn.drain(..) {
-            let span = match self.open.get(&id) {
-                Some(&s) if held.contains(&id) => {
-                    self.pool.give(l);
-                    s
-                }
-                Some(&s) => {
-                    self.spans[s].see(f, l, &mut self.pool);
-                    s
-                }
-                None => {
-                    let s = self.spans.len();
-                    let change = Change { frame: f, before: None, look: Rc::new(l) };
-                    self.spans.push(Span { start: f, end: 0, z, changes: vec![change], seen: f });
-                    self.open.insert(id, s);
-                    self.of_leaf.entry(id).or_default().push(s);
-                    // Above the leaf drawn just before it on this frame.
-                    let at = previous
-                        .and_then(|p| self.order.iter().position(|&o| o == p))
-                        .map_or(0, |i| i + 1);
-                    self.order.insert(at, s);
-                    self.rank_valid = false;
-                    s
-                }
-            };
-            previous = Some(span);
-        }
-        self.scratch.drawn = drawn;
-    }
-
-    /// The tape of a move ends: its last `times.len()` recorded frames get their output times.
-    fn retime(&mut self, times: &[f64]) {
-        let from = self.times.len() - times.len();
-        self.times[from..].copy_from_slice(times);
-        if let Some(last) = times.last() {
-            self.end = self.end.max(last.floor() as usize + 1);
-        }
-    }
-
-    /// The looks of `leaves` (on the real clock) at whole output frame `at`, after the retime
-    /// of their move. A leaf that is not on screen at `at` is skipped, and children added or
-    /// replaced by a real-clock updater during the move open and close their spans at `at`.
-    fn real(&mut self, at: usize, leaves: &[Mob]) {
-        let f = self.times.len();
-        self.times.push(at as f64);
-        self.end = self.end.max(at + 1);
-        let present: HashSet<usize> = leaves.iter().map(Mob::id).collect();
-        for &id in &self.move_held {
-            if present.contains(&id) {
-                continue;
-            }
-            let Some(spans) = self.of_leaf.get(&id) else { continue };
-            let open_id = self.open.get(&id).copied();
-            let covers = |s: usize| {
-                let span = &self.spans[s];
-                let open = open_id == Some(s);
-                self.shown(span.start) <= at && (open || self.shown(span.end) > at)
-            };
-            if let Some(s) = spans.iter().copied().rev().find(|&s| covers(s)) {
-                self.spans[s].end = f;
-                if open_id == Some(s) {
-                    self.open.remove(&id);
-                }
-            }
-        }
-        let mut previous: Option<usize> = None;
-        for m in leaves {
-            let id = m.id();
-            let open_id = self.open.get(&id).copied();
-            let existing = self.of_leaf.get(&id).and_then(|spans| {
-                spans.iter().copied().rev().find(|&s| {
-                    let span = &self.spans[s];
-                    let open = open_id == Some(s);
-                    self.shown(span.start) <= at && (open || self.shown(span.end) > at)
-                })
-            });
-            if let Some(s) = existing {
-                let held = held_look(m, &mut self.pool);
-                if m.z_index() == self.spans[s].z && held.ends == self.spans[s].changes[0].look.ends
-                {
-                    self.spans[s].see(f, held, &mut self.pool);
-                    previous = Some(s);
-                    continue;
-                }
-                self.spans[s].end = f;
-                if open_id == Some(s) {
-                    self.open.remove(&id);
-                }
-                self.pool.give(held);
-            }
-            let Some(l) = look(m, &mut self.pool) else { continue };
-            let z = m.z_index();
-            let s = self.spans.len();
-            let change = Change { frame: f, before: None, look: Rc::new(l) };
-            self.spans.push(Span { start: f, end: 0, z, changes: vec![change], seen: f });
-            self.mobs.entry(id).or_insert_with(|| m.clone());
-            self.open.insert(id, s);
-            self.of_leaf.entry(id).or_default().push(s);
-            self.move_held.insert(id);
-            let pos = previous
-                .filter(|&p| self.spans[p].z == z)
-                .and_then(|p| self.order.iter().position(|&o| o == p))
-                .map(|i| i + 1)
-                .unwrap_or_else(|| {
-                    self.order.iter().rposition(|&o| self.spans[o].z <= z).map_or(0, |i| i + 1)
-                });
-            self.order.insert(pos, s);
-            self.rank_valid = false;
-            previous = Some(s);
-        }
-    }
-
-    /// Output frames recorded.
-    pub fn frames(&self) -> usize {
-        self.end
-    }
-
     /// The Lottie document at the engine's [`FPS`], `background` behind everything, as JSON
     /// text. The text is written straight from the recording, with no tree of values in
     /// between: the keys are in the order of their bytes, and a number is written as
@@ -599,55 +113,6 @@ impl Recording {
     }
 }
 
-/// Marks the members of one longest strictly increasing subsequence of `xs`.
-fn longest_increasing(xs: &[usize]) -> Vec<bool> {
-    // `tails[k]`: the index of the smallest last element of an increasing run of length
-    // k + 1; `before[i]`: the element before `i` in its run.
-    let mut tails: Vec<usize> = Vec::new();
-    let mut before: Vec<Option<usize>> = vec![None; xs.len()];
-    for (i, &x) in xs.iter().enumerate() {
-        let k = tails.partition_point(|&t| xs[t] < x);
-        before[i] = k.checked_sub(1).map(|j| tails[j]);
-        if k == tails.len() {
-            tails.push(i);
-        } else {
-            tails[k] = i;
-        }
-    }
-    let mut kept = vec![false; xs.len()];
-    let mut at = tails.last().copied();
-    while let Some(i) = at {
-        kept[i] = true;
-        at = before[i];
-    }
-    kept
-}
-
-/// The engine's frame sink, sharing its recording.
-pub struct Recorder(pub Rc<std::cell::RefCell<Recording>>);
-
-impl FrameSink for Recorder {
-    fn frame(&mut self, mobjects: &[Mob], at: Option<i64>, held: &HashSet<usize>) {
-        self.0.borrow_mut().record(mobjects, at.map(|at| at as usize), held);
-    }
-
-    fn retime(&mut self, times: &[f64]) {
-        self.0.borrow_mut().retime(times);
-    }
-
-    fn real(&mut self, at: i64, leaves: &[Mob]) {
-        self.0.borrow_mut().real(at as usize, leaves);
-    }
-
-    fn chrome(&mut self, leaves: &[usize]) {
-        self.0.borrow_mut().chrome.extend(leaves.iter().copied());
-    }
-
-    fn camera(&mut self, keys: &[Key]) {
-        self.0.borrow_mut().camera = keys.to_vec();
-    }
-}
-
 /// Where a layer is in the file: its index, its first output frame and the frame after its last,
 /// and its parent (the camera layer), if any.
 #[derive(Clone, Copy)]
@@ -703,43 +168,6 @@ fn camera_layer(w: &mut Writer, index: usize, keys: &[Key], end: usize) {
     w.raw(r#","r":{"a":0,"k":0.0},"s":"#);
     property(w, &|k| [r4((1.0 + k.view.zoom) * 100.0); 2]);
     w.raw(&format!(r#"}},"nm":"camera","op":{end},"sr":1,"st":0,"ty":3}}"#));
-}
-
-/// Lottie's line cap: 1 butt, 2 round, 3 square.
-fn cap(c: aula_core::CapStyle) -> u8 {
-    match c {
-        aula_core::CapStyle::Auto | aula_core::CapStyle::Butt => 1,
-        aula_core::CapStyle::Round => 2,
-        aula_core::CapStyle::Square => 3,
-    }
-}
-
-/// Lottie's line join: 1 miter, 2 round, 3 bevel.
-fn join(j: aula_core::JointType) -> u8 {
-    match j {
-        aula_core::JointType::Auto | aula_core::JointType::Miter => 1,
-        aula_core::JointType::Round => 2,
-        aula_core::JointType::Bevel => 3,
-    }
-}
-
-/// To 0.001: the points of a path. The player halves a curve until its handles are within
-/// 0.1 px of the chord, as Cairo does, and some curves are near that limit: the handles of the
-/// halves of Manim's `Arc` are 0.0965 px from their chords. Points rounded to 0.01 px move them
-/// past 0.1, and the player draws more chords than Cairo (#470).
-fn r3(x: f64) -> f64 {
-    (x * 1000.0).round() / 1000.0 + 0.0
-}
-fn r2(x: f64) -> f64 {
-    (x * 100.0).round() / 100.0 + 0.0
-}
-fn r4(x: f64) -> f64 {
-    (x * 10000.0).round() / 10000.0 + 0.0
-}
-
-/// Two written numbers are the same: equal, or both not a number (`null`).
-fn same(a: f64, b: f64) -> bool {
-    a == b || (a.is_nan() && b.is_nan())
 }
 
 /// The path that a path property holds when it has no path: a point.
@@ -881,24 +309,10 @@ impl PartialEq for Value<'_> {
 #[derive(Default)]
 struct Writer {
     out: Vec<u8>,
-    /// The keyframes of the property that is written: the recorded frame, whether it holds,
-    /// and its sample.
-    keys: Vec<(usize, bool, usize)>,
-    /// The keyframes of the property as written: the time, whether it holds, and its sample.
-    written: Vec<(f64, bool, usize)>,
+    /// The keyframes of the property that is written.
+    keying: Keying,
     /// Whether a property leaves out the linear keyframes that a player interpolates.
     prune: bool,
-    pruning: Pruning,
-}
-
-/// The buffers of [`prune`], kept from one property to the next.
-#[derive(Default)]
-struct Pruning {
-    /// The numbers of every keyframe, one after another.
-    numbers: Vec<f64>,
-    /// Where the numbers of each keyframe start, and the end of the last.
-    starts: Vec<usize>,
-    keep: Vec<bool>,
 }
 
 impl Writer {
@@ -991,142 +405,21 @@ impl Writer {
     }
 }
 
-/// The start of the transform of a layer, up to its position.
-const TRANSFORM_START: &str = r#"{"a":{"a":0,"k":[0.0,0.0]},"o":{"a":0,"k":100.0},"p":"#;
-/// The part of the transform of a layer between its position and its scale.
-const TRANSFORM_MIDDLE: &str = r#","r":{"a":0,"k":0.0},"s":"#;
-
-/// How a layer writes one look: the path keyframe that it draws (`base`, the place of the
-/// look in the layer's paths) and whether the layer transform is the identity.
-#[derive(Clone, Copy)]
-struct Encoding {
-    base: usize,
-    identity: bool,
-}
-
-/// Whether two looks have the same number of vertices and the same closed flags, path by path.
-fn same_structure(a: &Look, b: &Look) -> bool {
-    a.paths.len() == b.paths.len()
-        && a.paths.iter().zip(&b.paths).all(|(p, q)| p.v.len() == q.v.len() && p.closed == q.closed)
-}
-
-impl Encoding {
-    /// Whether the frames from `self` to `next` may interpolate. A player interpolates each
-    /// property alone, so this holds only when the picture in between is also an interpolation
-    /// of the two pictures: the paths keep their structure, and only the transform (one base)
-    /// or only the path (identity transforms) changes. Else, for example from a scaled small
-    /// path to a full path at scale 1 (#338), the player draws a picture that neither frame
-    /// has. Every animated property of a layer obeys this one rule: each one holds where it
-    /// does not.
-    fn joins(&self, next: &Encoding, bases: &[(usize, Rc<Look>)]) -> bool {
-        same_structure(&bases[self.base].1, &bases[next.base].1)
-            && (self.base == next.base || (self.identity && next.identity))
-    }
-}
-
-/// One change of the look of a layer, as the layer writes it.
-struct Row {
-    /// The recorded frame.
-    frame: usize,
-    /// The recorded frame before it where the leaf was seen (none for the first).
-    before: Option<usize>,
-    /// Whether it joins the change before it (`Encoding::joins`).
-    joined: bool,
-    /// Scale and offset of the base path.
-    moved: [f64; 4],
-    fill: [f64; 4],
-    stroke: [f64; 5],
-}
-
-/// Where the samples of one layer are in time.
-struct Timing<'a> {
-    /// The output time of each recorded frame, in frames.
-    times: &'a [f64],
-    /// The changes of the layer, by recorded frame.
-    rows: &'a [Row],
-}
-
-impl Timing<'_> {
-    fn row(&self, frame: usize) -> Option<&Row> {
-        self.rows.binary_search_by_key(&frame, |r| r.frame).ok().map(|k| &self.rows[k])
-    }
-
-    /// The recorded frame before the change at `frame` where the leaf was seen.
-    fn before(&self, frame: usize) -> Option<usize> {
-        self.row(frame)?.before
-    }
-
-    fn joins(&self, frame: usize) -> bool {
-        self.row(frame).is_some_and(|r| r.joined)
-    }
-}
-
 impl Writer {
-    /// An animated property from `(frame, value)` samples (recorded frames), written as
-    /// JSON: equal neighbours are already merged, and a sample interpolates linearly to the
-    /// next one when `joins(next frame)`, else it holds until the frame before the next sample
-    /// where the leaf was seen. Each keyframe is at the output time of its frame. A hold
-    /// rounds up to the next whole frame when the next keyframe comes after that frame. A
-    /// linear keyframe between two linear segments of its neighbouring frames, when the
-    /// keyframe after it is in the same output frame (the interval `(n - 1, n]`), is left out
-    /// (a compressed part of a move has many samples in each output frame): its two segments
-    /// are joined, so the one segment in their place still changes only the path or only the
-    /// transform (#340). So a run of linear samples has one keyframe for each output frame,
-    /// the last one in it. A keyframe on a whole frame stays (the last sample of each part).
-    /// Then [`prune`] leaves out the linear keyframes that lie within `error` of the line
-    /// between their neighbours (`error` is in the unit of the property).
+    /// An animated property from `(frame, value)` samples (recorded frames), written as JSON: the
+    /// keyframes of [`Keying::place`], then, when the file is pruned, with the linear keyframes
+    /// within `error` of the line between their neighbours left out ([`Keying::prune`]).
     fn property(&mut self, samples: &[(usize, Value)], timing: &Timing, error: f64) {
         if let [(_, only)] = samples {
             return self.fixed(only);
         }
-        self.keys.clear();
-        for (k, (t, _)) in samples.iter().enumerate() {
-            match samples.get(k + 1) {
-                None => self.keys.push((*t, true, k)),
-                Some((next, _)) => {
-                    let last = timing.before(*next).unwrap_or(*t);
-                    if last != *t {
-                        self.keys.push((*t, true, k));
-                        if timing.joins(*next) {
-                            self.keys.push((last, false, k));
-                        }
-                    } else {
-                        self.keys.push((*t, !timing.joins(*next), k));
-                    }
-                }
-            }
-        }
-        let time = |f: usize| timing.times[f];
-        self.written.clear();
-        for i in 0..self.keys.len() {
-            let (f, hold, sample) = self.keys[i];
-            let t = time(f);
-            let thin = !hold
-                && t.fract() != 0.0
-                && i > 0
-                && !self.keys[i - 1].1
-                && timing.before(f) == Some(self.keys[i - 1].0)
-                && self
-                    .keys
-                    .get(i + 1)
-                    .is_some_and(|k| timing.before(k.0) == Some(f) && time(k.0).ceil() == t.ceil());
-            if thin {
-                continue;
-            }
-            let t = if hold {
-                let up = t.ceil();
-                if self.keys.get(i + 1).is_none_or(|k| time(k.0) > up) { up } else { t }
-            } else {
-                t
-            };
-            self.written.push((if t.fract() == 0.0 { t } else { r4(t) }, hold, sample));
-        }
+        self.keying.place(|k| samples[k].0, samples.len(), timing);
         if self.prune {
-            prune(&mut self.written, samples, error, &mut self.pruning);
+            self.keying.prune(|k, out| samples[k].1.numbers(out), error);
         }
         self.raw(r#"{"a":1,"k":["#);
-        for i in 0..self.written.len() {
-            let (t, hold, sample) = self.written[i];
+        for i in 0..self.keying.written.len() {
+            let (t, hold, sample) = self.keying.written[i];
             if i > 0 {
                 self.raw(",");
             }
@@ -1144,15 +437,10 @@ impl Writer {
     }
 }
 
-/// The error that [`prune`] allows, in the unit of each property. A path point, a position and a
-/// stroke width are in pixels.
-const POINT_ERROR: f64 = 0.01;
-/// A scale is in percent: 0.001 % of a 1280 px frame is 0.013 px.
-const SCALE_ERROR: f64 = 0.001;
-/// A colour channel is 0 to 1: a quarter of one level of an 8-bit channel.
-const COLOR_ERROR: f64 = 0.001;
-/// An opacity is in percent: 0.1 % is a quarter of one level of an 8-bit channel.
-const OPACITY_ERROR: f64 = 0.1;
+/// The start of the transform of a layer, up to its position.
+const TRANSFORM_START: &str = r#"{"a":{"a":0,"k":[0.0,0.0]},"o":{"a":0,"k":100.0},"p":"#;
+/// The part of the transform of a layer between its position and its scale.
+const TRANSFORM_MIDDLE: &str = r#","r":{"a":0,"k":0.0},"s":"#;
 
 impl Value<'_> {
     /// Every number that the value writes, in the order it writes them.
@@ -1172,130 +460,11 @@ impl Value<'_> {
     }
 }
 
-/// Marks in `keep` the keyframes of `lo..=hi` that stay, with `lo` and `hi` kept: the one
-/// that is farthest from the line between the two (more than `error`), then each side.
-fn simplify(times: &[f64], numbers: &Pruning, lo: usize, hi: usize, error: f64, keep: &mut [bool]) {
-    let at = |k: usize| &numbers.numbers[numbers.starts[k]..numbers.starts[k + 1]];
-    let mut worst = (error, None);
-    let span = times[hi] - times[lo];
-    for i in lo + 1..hi {
-        let w = (times[i] - times[lo]) / span;
-        let (a, b, v) = (at(lo), at(hi), at(i));
-        let miss =
-            (0..v.len()).map(|c| (v[c] - (a[c] + w * (b[c] - a[c]))).abs()).fold(0.0, f64::max);
-        if miss > worst.0 {
-            worst = (miss, Some(i));
-        }
-    }
-    if let Some(i) = worst.1 {
-        keep[i] = true;
-        simplify(times, numbers, lo, i, error, keep);
-        simplify(times, numbers, i, hi, error, keep);
-    }
-}
-
-/// Leaves out the linear keyframes of one property that a player interpolates to within
-/// `error` of the full file: a player draws the line between the two keyframes around them.
-/// Every keyframe where a linear stretch starts or ends stays: the first and the last
-/// keyframe, a hold keyframe, and the keyframe after it, where the encoding changes. Only the
-/// keyframes inside a stretch of linear keyframes go. Their values are the numbers that they
-/// write, so a path, a colour and a scale all follow one rule: no number is farther than
-/// `error` from its place on the line between the kept keyframes. The error never builds up
-/// from one drop to the next: each drop is measured against the keyframes that stay.
-fn prune(
-    written: &mut Vec<(f64, bool, usize)>,
-    samples: &[(usize, Value)],
-    error: f64,
-    buffers: &mut Pruning,
-) {
-    buffers.numbers.clear();
-    buffers.starts.clear();
-    for &(_, _, sample) in written.iter() {
-        buffers.starts.push(buffers.numbers.len());
-        samples[sample].1.numbers(&mut buffers.numbers);
-    }
-    buffers.starts.push(buffers.numbers.len());
-    let count = written.len();
-    let width = |k: usize| buffers.starts[k + 1] - buffers.starts[k];
-    let mut keep = std::mem::take(&mut buffers.keep);
-    keep.clear();
-    keep.resize(count, true);
-    let times: Vec<f64> = written.iter().map(|w| w.0).collect();
-    let mut start = 0;
-    while start < count {
-        let mut stop = start;
-        while stop + 1 < count && !written[stop].1 {
-            stop += 1;
-        }
-        let same = (start..=stop).all(|k| width(k) == width(start));
-        if stop > start + 1 && same && times[stop] > times[start] {
-            keep[start + 1..stop].fill(false);
-            simplify(&times, buffers, start, stop, error, &mut keep);
-        }
-        start = stop + 1;
-    }
-    let mut k = 0;
-    written.retain(|_| {
-        k += 1;
-        keep[k - 1]
-    });
-    buffers.keep = keep;
-}
-
 /// Appends a sample, unless it holds the value of the sample before it.
 fn sample<'a>(samples: &mut Vec<(usize, Value<'a>)>, frame: usize, value: Value<'a>) {
     if samples.last().is_none_or(|last| last.1 != value) {
         samples.push((frame, value));
     }
-}
-
-/// Per-axis scale and offset that map path `a` onto `b`, if `b` is `a` moved and
-/// scaled (positive scales).
-/// A base path narrower than this (pixels) on an axis is not scaled on that axis.
-const MIN_BASE: f64 = 4.0;
-/// The smallest scale of a base path a later look may be written as.
-const MIN_SCALE: f64 = 0.05;
-/// The largest scale of a base path a later look may be written as.
-const MAX_SCALE: f64 = 20.0;
-
-fn fit(a: &[Bez], b: &[Bez]) -> Option<[f64; 4]> {
-    if a.len() != b.len()
-        || a.iter().zip(b).any(|(p, q)| p.v.len() != q.v.len() || p.closed != q.closed)
-    {
-        return None;
-    }
-    let bounds = |paths: &[Bez], axis: usize| {
-        let values = paths.iter().flat_map(|p| p.v.iter().map(move |v| v[axis]));
-        values.fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), x| (lo.min(x), hi.max(x)))
-    };
-    let mut m = [1.0, 1.0, 0.0, 0.0];
-    for axis in 0..2 {
-        let (a0, a1) = bounds(a, axis);
-        let (b0, b1) = bounds(b, axis);
-        // A base only a few pixels across (a shape growing from a point) is rounded in
-        // the file; scaling it up would scale the rounding too and misplace the shape.
-        let scale = if a1 - a0 > MIN_BASE { (b1 - b0) / (a1 - a0) } else { 1.0 };
-        if !(MIN_SCALE..=MAX_SCALE).contains(&scale) {
-            return None;
-        }
-        m[axis] = scale;
-        m[2 + axis] = b0 - scale * a0;
-    }
-    let close = |x: f64, y: f64| (x - y).abs() < 0.01;
-    for (p, q) in a.iter().zip(b) {
-        for k in 0..p.v.len() {
-            for axis in 0..2 {
-                let (s, t) = (m[axis], m[2 + axis]);
-                if !close(s * p.v[k][axis] + t, q.v[k][axis])
-                    || !close(s * p.i[k][axis], q.i[k][axis])
-                    || !close(s * p.o[k][axis], q.o[k][axis])
-                {
-                    return None;
-                }
-            }
-        }
-    }
-    Some(m)
 }
 
 /// Writes the layer of `span` at `at` (shown from output frame `at.start` to `at.stop`); `times`
@@ -1388,27 +557,6 @@ fn layer(w: &mut Writer, at: Place, span: &Span, times: &[f64]) {
     w.raw(r#"],"nm":"leaf","ty":"gr"}],"sr":1,"st":0,"ty":4}"#);
 }
 
-/// The layer transform that places a picture of `size` pixels on the corners of `look`:
-/// position (its top left corner), rotation (degrees, continuing from `after`), scale
-/// (percent, negative for a flip) and opacity (percent). A shear is not drawn. `None` when the
-/// look has no corners.
-fn picture_place(
-    look: &Look,
-    size: [f64; 2],
-    after: f64,
-) -> Option<([f64; 2], f64, [f64; 2], f64)> {
-    let v = &look.paths.first()?.v;
-    let (top_right, top_left, bottom_left) = (*v.first()?, *v.get(1)?, *v.get(2)?);
-    let across = [(top_right[0] - top_left[0]) / size[0], (top_right[1] - top_left[1]) / size[0]];
-    let down = [(bottom_left[0] - top_left[0]) / size[1], (bottom_left[1] - top_left[1]) / size[1]];
-    let turn = across[1].atan2(across[0]);
-    let mut degrees = turn.to_degrees();
-    // The turn that is nearest to the one before it: a full turn is not a spin the other way.
-    degrees += ((after - degrees) / 360.0).round() * 360.0;
-    let scale = [across[0].hypot(across[1]), -down[0] * turn.sin() + down[1] * turn.cos()];
-    Some((top_left, degrees, scale, look.fill[3]))
-}
-
 /// Writes the image layer of `span` (a picture of asset `image_{asset}`) at `at`: the layer
 /// transform follows the corners of the picture's path.
 fn image_layer(w: &mut Writer, at: Place, asset: usize, span: &Span, times: &[f64]) {
@@ -1466,8 +614,8 @@ fn path_of(look: &Look, k: usize) -> &Bez {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use aula_core::Color;
     use aula_core::shapes::rectangle;
+    use aula_core::{Color, Mob};
     use serde_json::{Value as Json, json};
 
     /// The file of `r`, parsed.
@@ -1695,11 +843,9 @@ mod tests {
 
     /// The keyframes `(time, value, hold)` of a property of numbers, after [`prune`].
     fn pruned(keys: &[(f64, f64, bool)], error: f64) -> Vec<(f64, f64, bool)> {
-        let samples: Vec<(usize, Value)> =
-            keys.iter().enumerate().map(|(k, key)| (k, Value::One(key.1))).collect();
         let mut written: Vec<(f64, bool, usize)> =
             keys.iter().enumerate().map(|(k, key)| (key.0, key.2, k)).collect();
-        prune(&mut written, &samples, error, &mut Pruning::default());
+        prune(&mut written, |k, out| out.push(keys[k].1), error, &mut Pruning::default());
         written.iter().map(|&(t, hold, k)| (t, keys[k].1, hold)).collect()
     }
 

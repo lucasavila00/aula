@@ -5,7 +5,7 @@ use std::rc::Rc;
 
 use aula_core::Mob;
 use aula_engine::{Chapter, Options, Play, Trace};
-use aula_lottie::{Recorder, Recording};
+use aula_scene::{Recorder, Recording};
 use serde_json::{Value as Json, json};
 
 use crate::bindings::aula::engine::types::{ChapterText, Diagnostic, Location, Note};
