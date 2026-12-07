@@ -1,5 +1,5 @@
 // The aula-voice narrator (https://github.com/lucasavila00/aula-voice): Kokoro v1.0's British
-// voice bf_emma, distilled into a small model (about 8.5M parameters, v0.2.6, head convnext-src)
+// voice bf_emma, distilled into a small model (about 8.5M parameters, v0.2.7, head convnext-src)
 // that gives a duration for each token. It owns its whole pipeline:
 //
 // 1. misaki's British G2P (in the engine: phonemize.ts) gives the phonemes of the text, and Kokoro's
@@ -90,7 +90,7 @@ export interface ModelFile {
 }
 
 /** The release of aula-voice with the raw model (its model card is MODEL_CARD.md there). */
-export const AULA_VOICE_RELEASE = "v0.2.6";
+export const AULA_VOICE_RELEASE = "v0.2.7";
 const RELEASE_URL = `https://github.com/lucasavila00/aula-voice/releases/download/${AULA_VOICE_RELEASE}`;
 
 /** The raw model of the release: f16 weights with the text side (tokens, voices, encoder,
@@ -100,12 +100,12 @@ export const AULA_VOICE_FILES = {
   model: {
     path: "model.f16-text-fp32.safetensors",
     bytes: 20_561_048,
-    sha256: "16a09acc30b98917ed7e5e603a7e61fcc010c6d67fc98efe0429c69b9fdacf44",
+    sha256: "8bbd4604ee1f995cac5c54692346ec4cf2ae843688ce336ce8b36ac82672cf28",
   },
   config: {
     path: "config.json",
-    bytes: 2235,
-    sha256: "25611f0edc384a33caa7e77c9c51e8bb2d37e64c17e008a4ab73aa2de9f8e247",
+    bytes: 2236,
+    sha256: "53f6ab46ff82252d2a9a25d5a585537f67f5dc1bc47bc1fa4e4e26a20e43dddd",
   },
 } as const satisfies Record<string, ModelFile>;
 
@@ -115,7 +115,7 @@ export const AULA_VOICE_FILES = {
  * `config.json`. Each tensor keeps its own dtype. The public name carries the first 12 hex digits
  * of that SHA-256 (`aula site`, `aula web` and the page's early fetch), so a browser that still
  * holds an old copy for up to `max-age` never mixes it with a new app (#623). */
-const AULA_VOICE_WEIGHTS_SHA256 = "58eeece1bd8e115ed1a4022129bca90769396d0faea630f53b4f47790003f741";
+const AULA_VOICE_WEIGHTS_SHA256 = "f099ae25a6f1ff3a48f1098f151f89e5691b8027605a490e8779972d82831099";
 export const AULA_VOICE_WEIGHTS: ModelFile = {
   path: `aula-voice-${AULA_VOICE_WEIGHTS_SHA256.slice(0, 12)}.avw`,
   bytes: 20_551_280,
