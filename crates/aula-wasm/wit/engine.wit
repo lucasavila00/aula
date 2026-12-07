@@ -584,7 +584,10 @@ interface engine {
     /// `pronounce` word. `place` is the line of the heading's `say`, or of `defineChapter` for a
     /// plain string.
     header: func(place: location, heading: list<say-part>, metaphor: string) -> result<_, diagnostic>;
-    paragraph: func(place: location, notes: list<note>) -> result<_, diagnostic>;
+    /// Starts a paragraph with its notes and its lead: each of its moves starts `lead` seconds
+    /// (0 or more) before the first word of its `say`, but never before the end of the move
+    /// before it or before the frame that the chapter reached (the card). 0 is no lead.
+    paragraph: func(place: location, notes: list<note>, lead: f64) -> result<_, diagnostic>;
     /// A say: its parts in order. A written word that is not one word, or a phoneme that is not
     /// in Kokoro's token table, is a problem of the chapter.
     say: func(place: location, parts: list<say-part>) -> result<_, diagnostic>;
@@ -647,6 +650,9 @@ interface engine {
     waits: func() -> list<narration-wait>;
     /// Each clip that played, in order (render pass, after `finish`).
     played: func() -> list<played-embed>;
+    /// The frame where each move (each `show` and `open`) started, in order, from the chapter
+    /// start (render pass, after `finish`).
+    move-starts: func() -> list<u32>;
     /// The narration on the clock of the picture: each cue and word after a wait comes later
     /// by the wait (render pass, after `finish`).
     narration: func() -> narration;
@@ -695,8 +701,10 @@ interface engine {
   chapter-narration: func(cues: list<script-cue>, spoken: list<spoken-cue>, sample-rate: f64) -> result<narration, diagnostic>;
   /// The engine's rules on the text of a chapter.
   check: func(text: chapter-text) -> list<diagnostic>;
-  /// Each say and move of a chapter with its line and its second.
-  timeline: func(narration: narration, text: chapter-text) -> list<string>;
+  /// Each say and move of a chapter with its line and its second. `starts` is the frame where
+  /// each move started in the drawing (`move-starts` of the chapter), in order; a move that is
+  /// not in it gets the second of its say.
+  timeline: func(narration: narration, text: chapter-text, starts: list<u32>) -> list<string>;
   /// A spoken line or an embed in the review script (`aula script`).
   enum script-beat-kind { say, embed }
   /// One beat of `aula script`: its time on the engine clock, its kind, and its text.
@@ -712,11 +720,10 @@ interface engine {
   /// The review beats of a chapter: each say and each embed, with the notes of its moves.
   /// Times use the same engine clock as `timeline`.
   script-beats: func(narration: narration, text: chapter-text) -> list<script-beat>;
-  /// Where a paragraph starts (its cue start) and where each of its moves
-  /// starts: Lottie frames from the chapter start, on the engine's frame grid.
-  record paragraph-frames { start: u32, moves: list<u32> }
-  /// The frames of each paragraph of a chapter, in order, up to the last narrated one.
-  move-frames: func(narration: narration, text: chapter-text) -> list<paragraph-frames>;
+  /// The frame where each paragraph of a chapter starts (its cue start), in order, up to the
+  /// last narrated one: Lottie frames from the chapter start, on the engine's frame grid. The
+  /// frame where each move starts is the drawing's (`move-starts` of the chapter).
+  paragraph-frames: func(narration: narration, text: chapter-text) -> list<u32>;
   /// The narration of a chapter estimated from its script cues.
   estimate-narration: func(cues: list<script-cue>) -> narration;
   /// The words of a narration text: its runs with no space, with misaki's inline form as a part

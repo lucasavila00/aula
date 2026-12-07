@@ -100,7 +100,7 @@ test("script beats list each say once with On screen notes, and skip mechanism a
   const script = formatScript({
     title: "How speech is made",
     storyboard: "bars for phonemes",
-    chapters: [timedChapter(1, "01-the-teacher", text, narration)],
+    chapters: [timedChapter(1, "01-the-teacher", text, narration, [])],
   });
   expect(script).toContain("On screen: the sentence, then its phonemes under it");
   expect(script).toContain("On screen: a bar for each phoneme, its width the length");
@@ -115,8 +115,8 @@ test("script beats list each say once with On screen notes, and skip mechanism a
 test("chapter length and full lines match the engine timeline", () => {
   const text = sampleText();
   const narration = narrate("How speech is made", text);
-  const chapter = timedChapter(1, "01-the-teacher", text, narration);
-  const engine = timeline(narration, text);
+  const chapter = timedChapter(1, "01-the-teacher", text, narration, []);
+  const engine = timeline(narration, text, []);
   expect(chapter.fullLines).toEqual(engine);
   expect(chapter.seconds).toBe(narration.endFrame / narration.sampleRate);
   expect(engine[0]).toContain(`(${chapter.seconds.toFixed(1)} s)`);
@@ -125,13 +125,13 @@ test("chapter length and full lines match the engine timeline", () => {
 test("moves.md is the full chapter view and includes the words of each move", () => {
   const text = sampleText();
   const narration = narrate("How speech is made", text);
-  const chapter = timedChapter(1, "01-the-teacher", text, narration);
+  const chapter = timedChapter(1, "01-the-teacher", text, narration, []);
   const moves = movesMarkdown(chapter);
   expect(moves).toContain("## 01-the-teacher");
   expect(moves).toContain("Metaphor: a sentence of bars");
   expect(moves).toContain("say  The narrator reads a sentence as a list of sounds.");
   expect(moves).toContain("show the sentence, then its phonemes under it");
-  expect(moves).toBe(`## 01-the-teacher\nMetaphor: a sentence of bars\n${timeline(narration, text).join("\n")}\n`);
+  expect(moves).toBe(`## 01-the-teacher\nMetaphor: a sentence of bars\n${timeline(narration, text, []).join("\n")}\n`);
 });
 
 test("formatDuration uses seconds under a minute and min s above", () => {
@@ -192,7 +192,7 @@ test("an embed is a script beat with its note", () => {
   const script = formatScript({
     title: "Clip",
     storyboard: "",
-    chapters: [timedChapter(1, "01-clip", text, narration)],
+    chapters: [timedChapter(1, "01-clip", text, narration, [])],
   });
   expect(script).toContain("embed: the demo plays");
 });

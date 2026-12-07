@@ -1,6 +1,19 @@
 import { expect, test } from "vitest";
-import { checkChapter, defineChapter, defineProject, m, say, show, type OpenMove, type Row } from "@beff/aula-core";
+import {
+  checkChapter,
+  defineChapter,
+  defineProject,
+  m,
+  paragraph as row,
+  readChapter,
+  renderChapter,
+  say,
+  show,
+  type OpenMove,
+  type Row,
+} from "@beff/aula-core";
 import { v8Frames } from "@beff/aula-core/run";
+import { estimateNarration, narrationScript } from "@beff/aula-core/text";
 
 import { paragraph, type ParagraphNotes } from "./index.ts";
 
@@ -51,7 +64,7 @@ test("a paragraph with no mechanism is a warning", () => {
   );
   expect(diagnostics(broken)).toMatchInlineSnapshot(`
     [
-      "warning line 48: the paragraph has no mechanism: name the one mechanism that the viewer must understand",
+      "warning line 61: the paragraph has no mechanism: name the one mechanism that the viewer must understand",
     ]
   `);
 });
@@ -74,7 +87,7 @@ test("a kit adds its own findings", () => {
   );
   expect(diagnostics(chapter(wrapped, say`The square grows.`, show`the square grows``25%`))).toMatchInlineSnapshot(`
     [
-      "warning line 75: name the unit",
+      "warning line 88: name the unit",
     ]
   `);
 });
@@ -114,7 +127,48 @@ test("a path in sources that is not a file is a warning at the paragraph's line;
   );
   expect(diagnostics(sourced, (path) => files.has(path))).toMatchInlineSnapshot(`
     [
-      "warning line 109: "notes/squares.md": this path is not a file: correct the path or add the file",
+      "warning line 122: "notes/squares.md": this path is not a file: correct the path or add the file",
     ]
   `);
+});
+
+/** The frame where each move of a one-paragraph chapter starts, drawn on a fixed clock:
+ * `first` starts the paragraph, then two says, each with a move. */
+function moveStarts(first: Row): number[] {
+  const project = defineProject({
+    title: "A project",
+    theme,
+    chapters: [
+      defineChapter({
+        heading: "Two squares",
+        metaphor: "a square tiled with unit squares",
+        rows: () => [
+          first,
+          say`A square with sides of one unit has an area of one.`,
+          show`a square fades in``25%`((s) => {
+            s.play(m.FadeIn(m.Square({ sideLength: 2 })));
+          }),
+          say`Double the side, and the area is four.`,
+          show`three more squares fade in``25%`((s) => {
+            s.play(m.FadeIn(m.Square({ sideLength: 1 })));
+          }),
+        ],
+      }),
+    ],
+  });
+  const host = { frames: v8Frames, name: (file: string) => file, exists: () => true };
+  const text = readChapter(project, 1, { host }).value;
+  if (text === undefined) throw new Error("the chapter did not read");
+  const narration = estimateNarration(narrationScript(project, [text])[1] ?? []);
+  const drawn = renderChapter(project, 1, { host, narration, lint: true }).value;
+  if (drawn === undefined) throw new Error("the chapter did not draw");
+  return drawn.moves;
+}
+
+test("the method starts each move 0.1 s before its words", () => {
+  const core = moveStarts(row());
+  const method = moveStarts(paragraph`a square doubles its area`({ sources: [] }));
+  // The first move starts when the card is docked, on its word, so it has no lead. The second
+  // move starts 6 frames (0.1 s at 60 frames a second) before its word.
+  expect(method).toEqual([core[0], (core[1] ?? 0) - 6]);
 });
