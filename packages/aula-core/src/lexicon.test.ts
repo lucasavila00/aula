@@ -1,4 +1,4 @@
-// The project lexicon (#483): `defineProject({ music: false, lexicon })` gives each word one reading in all of
+// The project lexicon (#483): `defineProject({ lexicon })` gives each word one reading in all of
 // the video. A word of it is spoken as a `pronounce` word that aula writes at each use.
 import path from "node:path";
 

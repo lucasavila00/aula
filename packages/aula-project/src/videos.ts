@@ -56,7 +56,7 @@ import {
   cueSamples,
   delayNarration,
   loadMusicBed,
-  type MusicBed,
+  type LoadedBed,
   musicLength,
   pickBed,
   placeCues,
@@ -204,7 +204,7 @@ class Build {
   /** The loop in progress: it rejects with an error that stopped it. */
   done: Promise<void> = Promise.resolve();
   /** The music bed of the project's seed, once its stems are loaded. */
-  bed: { seed: string; bed: MusicBed } | null = null;
+  bed: { seed: string; bed: LoadedBed } | null = null;
   /** The seed whose stems are loading. */
   loading: string | null = null;
   /** The stems did not load: an error that each pass keeps, until an edit loads them again. */

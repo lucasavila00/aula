@@ -176,7 +176,7 @@ export async function loadProject(
     throw new Problems([
       error(`the default export of ${rel} is not made by defineProject`, {
         location: { file: rel, line: 1, col: 0 },
-        hint: "write `export default defineProject({ music: false, title, theme, chapters: [ … ] })`",
+        hint: 'write `export default defineProject({ title, music: { seed: "my-video" }, chapters: [ … ] })`',
       }),
     ]);
   }

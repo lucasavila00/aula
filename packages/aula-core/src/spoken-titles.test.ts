@@ -174,7 +174,7 @@ test("aula check: a bad pronounce of the title is an error at the line of its sa
     title: say`The ${pronounce("lead pipes", { say: "led pipes" })} ${pronounce("GB", { phonemes: "ɡ/b" })} ${pronounce("x", { say: "" })}`,
     chapters: [],
   });
-  const line = 171;
+  const line = 174;
   expect(checkTitle(project, { host }).map((d) => [d.message, d.location?.file, d.location?.line])).toEqual(
     [
       'pronounce: the written part must be one word: "lead pipes"',
@@ -193,7 +193,7 @@ test("aula check: a bad pronounce of a heading is an error at the line of its sa
     metaphor: "a pipe",
     rows,
   });
-  const line = 189;
+  const line = 192;
   const project = defineProject({ music: false, title: "Pipes", theme, chapters: [chapter] });
   const read = readChapter(project, 1, { host });
   expect(read.diagnostics.map((d) => [d.message, d.location?.file, d.location?.line])).toEqual(
@@ -206,7 +206,7 @@ test("aula check: a bad pronounce of a heading is an error at the line of its sa
 
 test("aula check: an empty or unpronounceable title, heading or paragraph is an error at its line", () => {
   const emptyTitle = defineProject({ music: false, title: "", chapters: [] });
-  const emptyTitleLine = 205;
+  const emptyTitleLine = 208;
   expect(checkTitle(emptyTitle, { host }).map((d) => [d.message, d.location?.file, d.location?.line])).toEqual([
     ["defineProject: empty title", "spoken-titles.test.ts", emptyTitleLine],
   ]);

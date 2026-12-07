@@ -2,7 +2,7 @@ import type { Lexicon } from "@beff/aula";
 
 /** The Manim names that the example projects use, as a teacher says them. misaki reads
  * `Mobject` as "mob-JECT" and `addUpdater` as one word. A project spreads this object into
- * its own: `defineProject({ music: false, lexicon: { ...lexicon, aula: { phonemes: "ˈWlə" } } })`. */
+ * its own: `defineProject({ lexicon: { ...lexicon, aula: { phonemes: "ˈWlə" } } })`. */
 export const lexicon: Lexicon = {
   Mobject: { say: "M object" },
   Mobjects: { say: "M objects" },

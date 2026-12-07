@@ -118,7 +118,7 @@ export function paragraphAt(text: ChapterText, line: number): number | undefined
 }
 
 /** The phonemes of English text as Kokoro's British voices read it: the project lexicon
- * `lexicon` (`defineProject({ music: false, lexicon })`), aula's pronunciation lexicon, then misaki 0.9.4's
+ * `lexicon` (`defineProject({ lexicon })`), aula's pronunciation lexicon, then misaki 0.9.4's
  * British G2P (crates/aula-g2p), with eSpeak NG for the words that its dictionaries do not
  * have. The same on every run, in Node and in the browser. Test a reading of the project
  * lexicon with it before the narration. An entry with a problem (`checkLexicon`) is left out.

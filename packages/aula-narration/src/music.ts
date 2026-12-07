@@ -232,7 +232,7 @@ export function musicLength(length: number, rate: number, last: boolean): number
 }
 
 /** A bed, loaded in the engine: the music of each chapter. */
-export interface MusicBed {
+export interface LoadedBed {
   /** The music of chapter `index` of `count` (0 is the title card): `chapterLength` samples, and
    * 1 second more (the crossfade into the next chapter) when it is not the last. */
   chapter(timeline: ChapterTimeline, index: number, count: number): Float32Array<ArrayBuffer>;
@@ -249,7 +249,7 @@ export interface ChapterTimeline {
 
 /** The bed of the stems `stems` (one take of each instrument, in the order of the library), in
  * the engine. Load the engine first. */
-export function loadMusicBed(stems: readonly Int16Array[]): MusicBed {
+export function loadMusicBed(stems: readonly Int16Array[]): LoadedBed {
   const { instruments, sampleRate } = MUSIC_LIBRARY;
   if (stems.length !== instruments.length) throw new Error("a music bed has one stem for each instrument");
   const bed = music.MusicBed.load(
