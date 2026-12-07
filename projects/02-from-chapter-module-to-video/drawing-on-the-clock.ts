@@ -14,6 +14,7 @@ const COMMANDS = "packages/aula-project/src/check.ts";
 const RENDER = "packages/aula-cli-src/src/render.ts";
 const CHILD = "packages/aula-cli-src/src/render-child.ts";
 const CLOCK = "crates/aula-engine/src/chapter.rs";
+const SCENE = "crates/aula-scene/src/lib.rs";
 
 /** The height of the time line. */
 const LINE_Y = -1.8;
@@ -71,7 +72,7 @@ const frame = (x: number, y: number): m.Mobject =>
 const lane = (y: number): { renderer: ReturnType<typeof box>; png: ReturnType<typeof box>; frames: m.Mobject[] } => ({
   renderer: placed("renderer", [-3.3, y], 2.0),
   png: placed("PNG files", [3.5, y], 1.6),
-  // One faint outline for each frame of one second of the Lottie file: none is drawn yet.
+  // One faint outline for each frame of one second of the scene: none is drawn yet.
   frames: Array.from({ length: 15 }, (_, i) => frame(-1.99 + i * 0.3, y).setFill(INK, { opacity: 0 })),
 });
 
@@ -82,7 +83,7 @@ const LANE_GAP = 1.75;
 export default defineChapter({
   heading: "Drawing on the clock",
   metaphor:
-    "the time line with its word ticks: move plugs drop onto the ticks, their play bars run along the line, and the engine writes one Lottie file block from it.",
+    "the time line with its word ticks: move plugs drop onto the ticks, their play bars run along the line, and the engine writes one scene file block from it.",
   camera: "breathe",
   rows: () => {
     const column = rowColumn(["paragraph", "say", "show", "say", "show"], {
@@ -106,8 +107,8 @@ export default defineChapter({
     ];
     const [plug0, plug1] = plugs;
     if (plug0 === undefined || plug1 === undefined) throw new Error("two show tiles");
-    const lottie = fileBlock(-6.0, -5.95, -3.0, 0.6);
-    const lottieName = label("Lottie").moveTo([-0.5, -3.0]);
+    const scene = fileBlock(-6.0, -5.95, -3.0, 0.6);
+    const sceneName = label("scene").moveTo([-0.5, -3.0]);
     const checkName = label("check");
     // Above the gap in the green audio, where no plug and no tick stands.
     const gap = m.Line([SAYS[1].x0, LINE_Y + 0.4], [SAYS[1].x0 + LONGER - 0.05, LINE_Y + 0.4]);
@@ -184,22 +185,22 @@ export default defineChapter({
         },
       ),
 
-      paragraph`the engine records the whole chapter as one Lottie file.`({
-        sources: [ENGINE, CLOCK, "docs/agents/development.md"],
+      paragraph`the engine records the whole chapter as one scene: its layers and their keys, in one binary file.`({
+        sources: [ENGINE, CLOCK, SCENE, "docs/agents/development.md"],
       }),
-      say`The engine records the whole chapter as one Lottie file.`,
-      show`one file block labelled Lottie grows out of the time line, from left to right, as the line is played, while the second move's bar grows a quarter of its say and its grey hold line runs to the end of the audio``50%`(
+      say`The engine records the whole chapter as one scene, in one binary file.`,
+      show`one file block labelled scene grows out of the time line, from left to right, as the line is played, while the second move's bar grows a quarter of its say and its grey hold line runs to the end of the audio``50%`(
         (s) => {
-          s.add(lottie);
-          s.play(m.Transform(lottie, fileBlock(-6.0, SAYS[1].x0, -3.0, 0.6), { rateFunc: m.linear }));
+          s.add(scene);
+          s.play(m.Transform(scene, fileBlock(-6.0, SAYS[1].x0, -3.0, 0.6), { rateFunc: m.linear }));
           s.play(
-            m.Transform(lottie, fileBlock(-6.0, LAST_END, -3.0, 0.6), { rateFunc: m.linear }),
+            m.Transform(scene, fileBlock(-6.0, LAST_END, -3.0, 0.6), { rateFunc: m.linear }),
             m.GrowFromEdge(last, m.LEFT, { rateFunc: m.linear }),
           );
           s.play(
-            m.Transform(lottie, fileBlock(-6.0, AUDIO_END, -3.0, 0.6), { rateFunc: m.linear }),
+            m.Transform(scene, fileBlock(-6.0, AUDIO_END, -3.0, 0.6), { rateFunc: m.linear }),
             m.Create(holds[1]),
-            m.FadeIn(lottieName),
+            m.FadeIn(sceneName),
           );
         },
       ),
@@ -208,14 +209,14 @@ export default defineChapter({
         sources: [COMMANDS, RUN, ENGINE, CLOCK],
       }),
       say`aula check runs the moves in order with every rule, and draws no frames. It needs no word times.`,
-      show`the Lottie block shrinks to a thin outline; no frames come out of it``25%`((s) => {
+      show`the scene block shrinks to a thin outline; no frames come out of it``25%`((s) => {
         const outline = m
           .Rectangle({ width: AUDIO_END + 6.0, height: 0.4 })
           .setStroke(GREY, { width: 1.5 })
           .setFill(INK, { opacity: 0 })
           .moveTo([(AUDIO_END - 6.0) / 2, -3.0]);
         checkName.nextTo(outline, m.DOWN, { buff: 0.1 }).alignTo(outline, m.RIGHT);
-        s.play(m.Transform(lottie, outline), m.FadeIn(checkName));
+        s.play(m.Transform(scene, outline), m.FadeIn(checkName));
       }),
 
       paragraph`a move can give its length in seconds; when it is longer than its say, the narration waits, and preview warns at a wait of one second or more.`(
@@ -240,7 +241,7 @@ export default defineChapter({
             .setStroke(GREY, { width: 1.5 })
             .setFill(INK, { opacity: 0 })
             .moveTo([(AUDIO_END + LONGER - 6.0) / 2, -3.0]);
-          s.play(...later.map((x) => x.animate.shift([LONGER, 0])), m.Transform(lottie, longer));
+          s.play(...later.map((x) => x.animate.shift([LONGER, 0])), m.Transform(scene, longer));
         },
       ),
       say`Preview warns when the narration waits for one second or more.`,
@@ -248,21 +249,19 @@ export default defineChapter({
         s.play(m.GrowFromEdge(bracket, m.LEFT), m.FadeIn(waitName));
       }),
 
-      paragraph`a second WebAssembly component, the renderer, draws the Lottie frames as PNG files, in one Node child process for each chapter.`(
-        { sources: [RENDER, CHILD, COMMANDS, "packages/aula-project/src/stills.ts"] },
+      paragraph`a second WebAssembly component, the renderer, draws the frames of the scene as PNG files, in one Node child process for each chapter.`(
+        { sources: [RENDER, CHILD, SCENE, COMMANDS, "packages/aula-project/src/stills.ts"] },
       ),
       say`Preview draws the frames with a second WebAssembly component, the renderer.`,
-      show`the red marks, the rows and the time line leave; the Lottie file block enters a grey renderer box, and a row of faint frame outlines, one for each frame of the Lottie file, appears beside it toward a grey PNG files box``25%`(
+      show`the red marks, the rows and the time line leave; the scene file block enters a grey renderer box, and a row of faint frame outlines, one for each frame of the scene, appears beside it toward a grey PNG files box``25%`(
         (s) => {
           s.play(m.FadeOut(m.VGroup(bracket, waitName)));
           s.play(
             m.FadeOut(m.VGroup(...tileGroups, line, ...audio, ...ticks, ...plugs, ...parts, last, holds[1], checkName)),
           );
-          s.play(m.Transform(lottie, fileBlock(-6.3, -5.0, LANE_Y, 0.7)), lottieName.animate.moveTo([-5.65, LANE_Y]));
+          s.play(m.Transform(scene, fileBlock(-6.3, -5.0, LANE_Y, 0.7)), sceneName.animate.moveTo([-5.65, LANE_Y]));
           s.play(m.FadeIn(mid.renderer.group), m.FadeIn(mid.png.group));
-          s.play(
-            m.FadeOut(m.VGroup(lottie, lottieName), { targetPosition: mid.renderer.frame.getCenter(), scale: 0.3 }),
-          );
+          s.play(m.FadeOut(m.VGroup(scene, sceneName), { targetPosition: mid.renderer.frame.getCenter(), scale: 0.3 }));
           s.play(
             m.LaggedStart(...mid.frames.map((f) => m.FadeIn(f)), {
               lagRatio: 0.12,

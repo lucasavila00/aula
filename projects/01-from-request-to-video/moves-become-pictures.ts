@@ -178,15 +178,18 @@ export default defineChapter({
         s.play(m.FadeIn(engine.group, { shift: m.mul(m.DOWN, 0.3) }));
       }),
 
-      paragraph`the engine runs each move on its word and records each chapter as one Lottie file.`({
-        sources: [
-          "docs/agents/development.md",
-          "crates/aula-wasm/wit/engine.wit",
-          "packages/aula-core/src/run.ts",
-          "projects/03-inside-the-rust-engine/index.ts",
-        ],
-      }),
-      say`It runs each move on its word. It records the chapter as one Lottie file: an animation that a player draws.`,
+      paragraph`the engine runs each move on its word and records each chapter as one scene: layers and keys in one binary file.`(
+        {
+          sources: [
+            "docs/agents/development.md",
+            "crates/aula-wasm/wit/engine.wit",
+            "crates/aula-scene/src/lib.rs",
+            "packages/aula-core/src/run.ts",
+            "projects/03-inside-the-rust-engine/index.ts",
+          ],
+        },
+      ),
+      say`It runs each move on its word. It records the chapter as one scene: its layers and their keys, in one binary file.`,
       show`a plugged row column slides into the engine box, and a strip of three frames, one for each show tile, comes out of its right side; in the second frame one square sits out of place``35%`(
         (s) => {
           const last = m.VGroup(parts[2]?.whole ?? m.VGroup(), ...(plugs[2] ?? []));

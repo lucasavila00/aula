@@ -18,6 +18,7 @@ const ENGINE_WORLD = [
   "  import aula:espeak/espeak;",
   "  export engine;",
   "  export tts;",
+  "  export music;",
   "}",
 ].join("\n");
 /** The world of crates/aula-render/wit/render.wit. */
@@ -90,7 +91,7 @@ export default defineChapter({
         .setStroke(GREY, { width: 4 }),
       arrow([host.getCenter()[0] - 0.2, under - 0.35], [host.getCenter()[0] - 0.2, host.bottom()], GREY),
     );
-    const enginePanel = code(ENGINE_WORLD, { size: 16 });
+    const enginePanel = code(ENGINE_WORLD, { size: 14 });
     enginePanel.moveTo([1.4, 2.55]);
     // eSpeak NG: a small violet box that the build plugs into the engine box, where it stays.
     const espeak = m.VGroup(frameBox(1.3, 0.46, ENGINE, 0.35), label("eSpeak NG", INK, 16)).moveTo([-0.15, -1.4]);
@@ -159,11 +160,11 @@ export default defineChapter({
         );
       }),
 
-      paragraph`the engine world imports the host and eSpeak NG, and exports the engine and tts.`({
+      paragraph`the engine world imports the host and eSpeak NG, and exports the engine, tts and music.`({
         sources: [ENGINE_WIT, RENDER_WIT, COMPOSE, ENGINE_BUILD],
       }),
-      say`The engine's world imports two interfaces, the host and eSpeak N G. It exports two: the engine, and T T S, the narrator's inference.`,
-      show`a code panel with the six lines of the engine world appears above the boxes; a grey host box at the left sends a call arrow into the engine's door, and a return arrow comes back to the host``25%`(
+      say`The engine's world imports two interfaces, the host and eSpeak N G. It exports three: the engine, the music bed, and T T S, the narrator's inference.`,
+      show`a code panel with the seven lines of the engine world appears above the boxes; a grey host box at the left sends a call arrow into the engine's door, and a return arrow comes back to the host``25%`(
         (s) => {
           s.play(m.FadeIn(enginePanel));
           s.play(m.FadeIn(host), m.FadeIn(hostName));

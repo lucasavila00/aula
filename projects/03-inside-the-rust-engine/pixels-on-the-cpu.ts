@@ -8,6 +8,7 @@ const RENDER = "crates/aula-render/src/lib.rs";
 const PLAYER = "crates/aula-render/src/player.rs";
 const SHEET = "crates/aula-render/src/sheet.rs";
 const RENDER_WIT = "crates/aula-render/wit/render.wit";
+const SAMPLER = "crates/aula-scene/src/sample.rs";
 
 /** The colour of a background pixel. */
 const BACK = "#232B35";
@@ -40,16 +41,16 @@ function frameTag(n: number): m.Mobject {
 export default defineChapter({
   heading: "Pixels on the CPU",
   metaphor:
-    "the renderer as a press: Lottie layers go into the blue renderer box, and a grid of pixels comes out for the frame that you ask for.",
+    "the renderer as a press: the layers of a scene go into the blue renderer box, and a grid of pixels comes out for the frame that you ask for.",
   camera: "drift",
   rows: () => {
     const BOX: m.Point = [-0.8, -0.3];
     const box = frameBox(2.6, 1.8, BLUE, 0.16).moveTo(BOX);
     const boxName = label("renderer", BLUE).nextTo(box, m.UP, { buff: 0.12 });
-    const velato = label("velato", INK, 20).moveTo([BOX[0], BOX[1] + 0.35]);
+    const sampler = label("sampler", INK, 20).moveTo([BOX[0], BOX[1] + 0.35]);
     const vello = label("vello_cpu", INK, 20).moveTo([BOX[0], BOX[1] - 0.35]);
 
-    // Paragraph 1: the layer bars of a Lottie file at the left.
+    // Paragraph 1: the layer bars of a scene at the left.
     const bars = [0, 1, 2, 3].map((i) =>
       m
         .RoundedRectangle({ width: 1.8, height: 0.24, cornerRadius: 0.05 })
@@ -58,7 +59,7 @@ export default defineChapter({
         .moveTo([-5.0, 0.15 - i * 0.36]),
     );
     const layers = m.VGroup(...bars);
-    const layersName = label("Lottie layers", GREY).nextTo(layers, m.UP, { buff: 0.15 });
+    const layersName = label("scene", GREY).nextTo(layers, m.UP, { buff: 0.15 });
 
     // The frame tag under the box, and the pixel grids at the right.
     let tag = frameTag(12).moveTo([-5.0, -2.5]);
@@ -86,28 +87,30 @@ export default defineChapter({
     const sheet = m.Rectangle({ width: 5.1, height: 3.1 }).setStroke(GREY, { width: 2 }).moveTo([3.7, -0.38]);
 
     return [
-      paragraph`the renderer parses the Lottie file with velato, and vello_cpu draws a frame as pixels.`({
-        sources: [PLAYER, RENDER_WIT],
-      }),
-      say`The renderer reads the Lottie file`,
-      show`a blue renderer box appears at the left, and a stack of grey layer bars, Lottie layers, beside it``25%`(
-        (s) => {
-          s.play(m.FadeIn(box), m.FadeIn(boxName));
-          s.play(m.FadeIn(layers), m.FadeIn(layersName));
+      paragraph`the renderer loads the scene, the sampler gives the draw commands of a frame, and vello_cpu draws them as pixels.`(
+        {
+          sources: [PLAYER, RENDER_WIT, SAMPLER],
         },
       ),
-      say`with a library called velato.`,
-      show`the stack of layer bars and its name slide into the renderer box, and velato appears in it``25%`((s) => {
-        s.play(
-          m.FadeOut(layersName, { targetPosition: [BOX[0], BOX[1] + 0.35], scale: 0.3 }),
-          layers.animate
-            .scale(0.55)
-            .moveTo([BOX[0], BOX[1] + 0.35])
-            .setOpacity(0),
-          m.FadeIn(velato),
-        );
+      say`The renderer loads the scene of a chapter,`,
+      show`a blue renderer box appears at the left, and a stack of grey layer bars, the scene, beside it``25%`((s) => {
+        s.play(m.FadeIn(box), m.FadeIn(boxName));
+        s.play(m.FadeIn(layers), m.FadeIn(layersName));
       }),
-      say`Ask for a frame number, and vello C P U draws that frame as a grid of pixels, on the processor.`,
+      say`and a sampler reads it in place.`,
+      show`the stack of layer bars and its name slide into the renderer box, and the sampler appears in it``25%`(
+        (s) => {
+          s.play(
+            m.FadeOut(layersName, { targetPosition: [BOX[0], BOX[1] + 0.35], scale: 0.3 }),
+            layers.animate
+              .scale(0.55)
+              .moveTo([BOX[0], BOX[1] + 0.35])
+              .setOpacity(0),
+            m.FadeIn(sampler),
+          );
+        },
+      ),
+      say`Ask for a frame number. The sampler gives the draw commands of that frame, and vello C P U draws them as a grid of pixels, on the processor.`,
       show`a frame number tag goes into the box, and a pixel grid builds at the right, row by row, into the teal box and its label``50%`(
         (s) => {
           s.play(m.FadeIn(tag), m.FadeIn(vello));
@@ -118,7 +121,7 @@ export default defineChapter({
         },
       ),
 
-      paragraph`any frame can be drawn directly, without playing the frames before it.`({ sources: [PLAYER] }),
+      paragraph`any frame can be drawn directly, without playing the frames before it.`({ sources: [PLAYER, SAMPLER] }),
       say`It can draw any frame directly. It does not play the frames before it.`,
       show`the frame number tag jumps to a later number, and the pixel grid redraws at once into the later picture, with the box moved right``25%`(
         (s) => {
@@ -129,17 +132,17 @@ export default defineChapter({
         },
       ),
 
-      paragraph`the CPU drawing is the reference: the same file gives the same pixels, and a test draws one frame twice.`(
+      paragraph`the CPU drawing is the reference: the same scene gives the same pixels, and a test draws the same frames twice.`(
         {
           sources: [PLAYER, RENDER],
         },
       ),
-      say`Drawing on the processor is the reference. The same file gives the same pixels on every run.`,
+      say`Drawing on the processor is the reference. The same scene gives the same pixels on every run.`,
       show`a second pixel grid draws below the first from the same tag``25%`((s) => {
         s.play(m.GrowArrow(out2));
         s.play(m.LaggedStart(...second.rows.map((r) => m.FadeIn(r)), { lagRatio: 0.35 }));
       }),
-      say`A test draws one frame of an example video two times, and compares every pixel.`,
+      say`A test draws the same frames two times, and compares every pixel.`,
       show`the two grids slide together and overlap exactly; no pixel differs``45%`((s) => {
         s.play(m.Uncreate(out2));
         s.play(second.group.animate.shift(m.sub(TOP, LOW)));
@@ -153,7 +156,7 @@ export default defineChapter({
       show`the grids and the library names leave; six small stills fly into a three by two grid, with a short name under each``25%`(
         (s) => {
           // The library names leave with the grids, so the six still names are the labels on screen.
-          s.play(...[first.group, second.group, out, differ, feed, tag, velato, vello].map((x) => m.FadeOut(x)));
+          s.play(...[first.group, second.group, out, differ, feed, tag, sampler, vello].map((x) => m.FadeOut(x)));
           s.play(m.Create(sheet));
           s.play(
             m.LaggedStart(
