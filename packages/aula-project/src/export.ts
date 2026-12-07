@@ -3,8 +3,18 @@
 
 import type { ProjectDefinition } from "@beff/aula-core";
 import { FPS, type Host } from "@beff/aula-core/run";
-import type { EmbedKind, Narration, PlayedEmbed } from "@beff/aula-core/text";
-import { subtitlesOf, type Subtitle } from "@beff/aula-narration";
+import type { EmbedKind, Narration, NarrationWait, PlayedEmbed } from "@beff/aula-core/text";
+import {
+  chapterLength,
+  chapterMixer,
+  chapterTimeline,
+  joinChapters,
+  type LoadedBed,
+  type NarratedChapter,
+  subtitlesOf,
+  type Subtitle,
+  withWaits,
+} from "@beff/aula-narration";
 import { openMoves } from "./chapters.ts";
 import { checkProject, type Checked } from "./check.ts";
 import { error } from "./diagnostics.ts";
@@ -25,6 +35,37 @@ export function exportCheck(project: ProjectDefinition, host: Host): Checked {
     ),
   );
   return { ...checked, findings: [...checked.findings, ...open], errors: checked.errors + open.length };
+}
+
+/** One chapter of `export` for its audio: its narration, and the waits and the clips of its
+ * drawing. */
+export interface ExportedChapter {
+  narrated: NarratedChapter;
+  waits: readonly NarrationWait[];
+  embeds: readonly PlayedEmbed[];
+}
+
+/** The audio of `export`: the audio of each chapter, mixed by the engine (the music of `bed`, or
+ * none when it is null, and the narration of the chapter with its waits), and the chapters
+ * joined. The web app mixes each chapter with the same mixer on the same timeline. */
+export function exportAudio(
+  bed: LoadedBed | null,
+  chapters: readonly ExportedChapter[],
+): { chapters: Float32Array<ArrayBuffer>[]; samples: Float32Array<ArrayBuffer>; sampleRate: number } {
+  const parts = chapters.map(({ narrated, waits, embeds }, index) => {
+    const timeline = chapterTimeline(narrated.narration, waits, embeds);
+    const mixer = chapterMixer(bed, timeline, index, chapters.length);
+    try {
+      return {
+        samples: mixer.mix([{ at: 0, samples: withWaits(narrated.samples, waits) }]),
+        length: chapterLength(timeline),
+      };
+    } finally {
+      mixer.dispose();
+    }
+  });
+  const sampleRate = chapters.find((c) => c.narrated.narration.sampleRate > 0)?.narrated.narration.sampleRate ?? 0;
+  return { chapters: parts.map((p) => p.samples), samples: joinChapters(parts), sampleRate };
 }
 
 /** The video frames of one chapter: `frames` frames from second `from` of its Lottie. */

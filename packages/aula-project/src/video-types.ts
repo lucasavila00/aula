@@ -39,18 +39,15 @@ export interface Place {
   seconds: number;
 }
 
-/** One cue of a drawn chapter: its place, and its sound when it is spoken. */
+/** One cue of a drawn chapter: its place, and whether its speech is in the audio of the chapter. */
 export interface Cue {
   /** The sample of the chapter where its sound starts. */
   at: number;
   /** The samples of its sound, with the waits inside it. */
   length: number;
-  /** Mono samples at the rate of the chapter; undefined until the cue is spoken. */
-  samples: Float32Array<ArrayBuffer> | undefined;
-  /** True for the music bed of the chapter: playback does not wait for it. It starts at sample 0
-   * and is 1 second longer than the chapter (the crossfade into the next chapter), except in the
-   * last chapter. */
-  music?: true;
+  /** True when the narrator spoke it: its speech is in `BuiltChapter.sound`. Until then, the
+   * audio of the chapter has silence in its place. */
+  spoken: boolean;
 }
 
 /** A clip of an `embed` row in a drawn chapter: it plays from sample `at` of the chapter (the
@@ -67,15 +64,21 @@ export interface BuiltEmbed {
   seconds: number;
 }
 
-/** One drawn chapter: its Lottie animation, drawn on the narrator's clock, and its cues. The
- * Lottie can be longer than the narration: a move that starts before the narrated end runs to its
- * end. The build replaces these objects and never changes one. */
+/** One drawn chapter: its Lottie animation, drawn on the narrator's clock, its cues and its
+ * audio. The Lottie can be longer than the narration: a move that starts before the narrated end
+ * runs to its end. The build replaces these objects and never changes one. */
 export interface BuiltChapter {
   animation: LottieAnimation;
   rate: number;
   /** The samples of the chapter, with its waits. */
   length: number;
   cues: Cue[];
+  /** The audio of the chapter, mixed by the engine (`chapterMixer` of @beff/aula-narration): the
+   * speech of each spoken cue and the music, with every fade and duck. Mono samples at `rate`. It
+   * starts at sample 0 of the chapter, and it is 1 second longer than the chapter when the music
+   * crossfades into the next chapter. A new spoken cue gives a new mix. Undefined while the stems
+   * of the music load. */
+  sound: Float32Array<ArrayBuffer> | undefined;
   embeds: BuiltEmbed[];
   /** Caption blocks for this chapter, on the picture clock (waits included). */
   captions: Subtitle[];
@@ -91,6 +94,9 @@ export interface BuildState {
   duration: number;
   /** The diagnostics of the workspace's code that stopped the build; empty when none did. */
   errors: Diagnostic[];
+  /** True when every file that the video needs before its first sound is loaded: the stems of its
+   * music (always true for a video with no music). The player does not start before. */
+  assets: boolean;
   /** The warnings of the built chapters: a warning at each move that the narration waits for
    * 1 second or more. */
   warnings: Diagnostic[];

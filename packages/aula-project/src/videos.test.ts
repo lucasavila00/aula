@@ -1,6 +1,6 @@
 import { Capabilities } from "@beff/diy";
 import type { Either } from "@beff/aula-core/errors";
-import type { ScriptCue } from "@beff/aula-narration";
+import { MUSIC_LIBRARY, type ScriptCue } from "@beff/aula-narration";
 import { type Diagnostic, estimateNarration, type PlayedEmbed } from "@beff/aula-core/text";
 import { describe, expect, test } from "vitest";
 
@@ -46,10 +46,11 @@ const broke = (index: number): Diagnostic => ({
   related: [],
 });
 
-/** The clock of `words`: its samples, and word i at i tenths of a second. */
-const clockOf = (words: readonly string[]) => ({
-  samples: CLOCK[words.join(" ")] ?? 10,
-  sampleRate: 10,
+/** The clock of `words` at `rate` samples a second: its samples, and word i at i tenths of a
+ * second. */
+const clockOf = (words: readonly string[], rate = 10) => ({
+  samples: ((CLOCK[words.join(" ")] ?? 10) * rate) / 10,
+  sampleRate: rate,
   words: words.map((text, i) => ({ text, start: i / 10, end: (i + 1) / 10 })),
 });
 
@@ -64,6 +65,8 @@ function setup(
     lie?: { text: string; samples?: number; start?: number };
     /** The seed of the music of "demo", and the stems that the music capability gives. */
     music?: { seed: string; stems: Promise<Either<string, Int16Array[]>> };
+    /** The rate of the narrator: 10 samples a second, or the rate of the music library. */
+    rate?: number;
   } = {},
 ) {
   const rendered: [number, number][] = [];
@@ -133,19 +136,19 @@ function setup(
       time: (words) => {
         events.push(`time ${words.join(" ")}`);
         timed.push(words.join(" "));
-        return Promise.resolve(clockOf(words));
+        return Promise.resolve(clockOf(words, options.rate));
       },
       speak: async (words) => {
         const text = words.join(" ");
         await held.get(text);
         spoken.push(text);
-        const clock = clockOf(words);
+        const clock = clockOf(words, options.rate);
         const lie = options.lie?.text === text ? options.lie : undefined;
         const length = lie?.samples ?? clock.samples;
         const times = clock.words.map((word, i) =>
           i === 0 && lie?.start !== undefined ? { ...word, start: lie.start } : word,
         );
-        return { samples: new Float32Array(length).fill(0.1), sampleRate: 10, words: times };
+        return { samples: new Float32Array(length).fill(0.1), sampleRate: clock.sampleRate, words: times };
       },
     },
   });
@@ -193,6 +196,20 @@ const settle = async (): Promise<void> => {
 const places = (state: BuildState, index: number): [number, number][] =>
   state.chapters[index]?.cues.map((c) => [c.at, c.length]) ?? [];
 
+/** For each cue of chapter `index` of `state`: true when its place in the audio of the chapter
+ * has its speech (the fake narrator speaks 0.1 in each sample), false when it is silence. */
+const heard = (state: BuildState, index: number): boolean[] => {
+  const chapter = state.chapters[index];
+  if (!chapter?.sound) return [];
+  const { sound } = chapter;
+  return chapter.cues.map((cue) => {
+    const part = sound.subarray(cue.at, cue.at + cue.length);
+    if (part.every((x) => x === Math.fround(0.1))) return true;
+    if (part.every((x) => x === 0)) return false;
+    throw new Error(`cue at ${String(cue.at)} is not its speech nor silence`);
+  });
+};
+
 /** The engine's estimate of chapter `i`, in samples at 10 a second. */
 const estimate = (i: number): number => {
   const e = estimateNarration(SCRIPT[i] ?? []);
@@ -238,7 +255,7 @@ describe("the app's build", () => {
     expect(timed).toEqual(["Title."]);
     expect(spoken).toEqual([]);
     const title = state("demo").chapters[0];
-    expect(title).toMatchObject({ rate: 10, length: 20, cues: [{ at: 0, length: 20, samples: undefined }] });
+    expect(title).toMatchObject({ rate: 10, length: 20, cues: [{ at: 0, length: 20, spoken: false }] });
     expect(title?.animation.fr).toBe(60);
   });
 
@@ -252,7 +269,10 @@ describe("the app's build", () => {
       [10, 20],
       [30, 30],
     ]);
-    expect(done.chapters[1]?.cues.map((c) => c.samples?.length)).toEqual([10, 20, 30]);
+    expect(done.chapters[1]?.cues.map((c) => c.spoken)).toEqual([true, true, true]);
+    // One audio for the chapter, mixed by the engine: each speech at its place.
+    expect(done.chapters[1]?.sound?.length).toBe(60);
+    expect(heard(done, 1)).toEqual([true, true, true]);
     expect(done.building).toBe(false);
   });
 
@@ -351,8 +371,8 @@ describe("the app's build", () => {
     expect(timed).toEqual([]);
     expect(spoken).toEqual([]);
     expect(after.chapters.map((c, i) => c === before[i])).toEqual([true, false, true, true]);
-    // Its sound is the same.
-    expect(after.chapters[1]?.cues[0]?.samples).toBe(before[1]?.cues[0]?.samples);
+    // Its audio is the same.
+    expect(after.chapters[1]?.sound).toEqual(before[1]?.sound);
   });
 
   test("an edit of one cue: one clock and one speech, and the other cues keep their samples", async () => {
@@ -369,11 +389,14 @@ describe("the app's build", () => {
     expect(timed).toEqual(["A three."]);
     expect(spoken).toEqual(["A three."]);
     expect(after.chapters.map((c, i) => c === before[i])).toEqual([true, false, true, true]);
-    expect(after.chapters[1]?.cues.map((c, i) => c.samples === before[1]?.cues[i]?.samples)).toEqual([
-      true,
-      true,
-      false,
+    // The audio of the chapter is mixed again: the speech of the new cue is at its place.
+    expect(after.chapters[1]?.cues.map((c) => [c.at, c.length])).toEqual([
+      [0, 10],
+      [10, 20],
+      [30, 10],
     ]);
+    expect(heard(after, 1)).toEqual([true, true, true]);
+    expect(after.chapters[1]?.sound?.subarray(0, 30)).toEqual(before[1]?.sound?.subarray(0, 30));
   });
 
   test("an edit that changes nothing publishes nothing and asks the narrator nothing", async () => {
@@ -482,22 +505,31 @@ describe("the app's build", () => {
     ]);
   });
 
-  test("a project with music has a music cue in each chapter, and the build does not wait for its stems", async () => {
-    const { built, watch, state, events } = setup({ music: { seed: "my-video", stems: new Promise(() => {}) } });
+  test("a project with music: the chapters have no audio and the assets are not loaded until its stems load", async () => {
+    const stems = Promise.withResolvers<Either<string, Int16Array[]>>();
+    const rate = MUSIC_LIBRARY.sampleRate;
+    const { built, watch, state, events } = setup({ music: { seed: "my-video", stems: stems.promise }, rate });
     watch("demo");
     await Promise.all([built.idle(), settle()]);
-    const done = state("demo");
-    expect(done.building).toBe(false);
+    const before = state("demo");
+    expect(before.building).toBe(false);
+    expect(before.assets).toBe(false);
     expect(events.filter((e) => e.startsWith("music"))).toHaveLength(1);
-    const count = done.chapters.length;
-    expect(done.chapters.filter(Boolean).length).toBeGreaterThan(1);
-    done.chapters.forEach((chapter, i) => {
-      if (!chapter) return;
-      const music = chapter.cues.filter((c) => c.music);
-      // 1 second (10 samples) more than the chapter, for the crossfade, except in the last one.
-      expect(music.map((c) => [c.at, c.length, c.samples])).toEqual([
-        [0, chapter.length + (i === count - 1 ? 0 : 10), undefined],
-      ]);
+    expect(before.chapters.filter(Boolean).length).toBeGreaterThan(1);
+    expect(before.chapters.map((c) => c?.sound)).toEqual(before.chapters.map(() => undefined));
+    // The stems come: each drawn chapter gets its audio, the speech and the music mixed.
+    const loop = Int16Array.from({ length: 1000 }, (_, i) => ((i * 37) % 2000) - 1000);
+    stems.resolve({ _tag: "Right", right: MUSIC_LIBRARY.instruments.map(() => loop) });
+    await settle();
+    const after = state("demo");
+    expect(after.assets).toBe(true);
+    const count = after.chapters.length;
+    after.chapters.forEach((chapter, i) => {
+      if (!chapter?.sound) return;
+      // 1 second more than the chapter, for the crossfade, except in the last one.
+      expect(chapter.sound.length).toBe(chapter.length + (i === count - 1 ? 0 : rate));
+      // Music in the pauses: the audio is not only the speech.
+      expect(chapter.sound.some((x) => x !== 0 && x !== Math.fround(0.1))).toBe(true);
     });
   });
 
@@ -510,11 +542,31 @@ describe("the app's build", () => {
     expect(state("demo").errors).toMatchObject([{ code: "music-load", message: "The music could not load: HTTP 404" }]);
   });
 
-  test("a project with no music has no music cue", async () => {
-    const { built, watch, state } = setup();
+  test("a project with no music: its assets are loaded, and its audio is the speech alone, with no tail", async () => {
+    const { built, watch, state, events } = setup();
     watch("demo");
     await Promise.all([built.idle(), settle()]);
-    expect(state("demo").chapters.flatMap((c) => c?.cues.filter((one) => one.music) ?? [])).toEqual([]);
+    expect(state("demo").assets).toBe(true);
+    expect(events.filter((e) => e.startsWith("music"))).toEqual([]);
+    for (const chapter of state("demo").chapters) {
+      if (!chapter) continue;
+      expect(chapter.sound?.length).toBe(chapter.length);
+    }
+  });
+
+  test("a chapter is mixed again when a cue is spoken: the audio before the new cue does not change", async () => {
+    const { watch, state, hold, release } = setup();
+    hold("A two.");
+    watch("demo");
+    await settle();
+    const before = state("demo");
+    expect(heard(before, 1)).toEqual([true, true, false]);
+    release("A two.");
+    await settle();
+    const after = state("demo");
+    expect(heard(after, 1)).toEqual([true, true, true]);
+    expect(after.chapters[1]?.sound).not.toBe(before.chapters[1]?.sound);
+    expect(after.chapters[1]?.sound?.subarray(0, 30)).toEqual(before.chapters[1]?.sound?.subarray(0, 30));
   });
 
   test("an empty playlist is a build error for any chosen name", async () => {
@@ -662,8 +714,8 @@ describe("the app's build", () => {
     expect(timed).toEqual([]);
     expect(spoken).toEqual([]);
     expect(state("demo").chapters.map((c) => c !== undefined)).toEqual([true, true, false, false]);
-    expect(state("demo").chapters[0]?.cues[0]?.samples?.length).toBe(20);
-    expect(state("demo").chapters[1]?.cues.map((c) => c.samples?.length)).toEqual([10, 20, 30]);
+    expect(heard(state("demo"), 0)).toEqual([true]);
+    expect(heard(state("demo"), 1)).toEqual([true, true, true]);
   });
   test("a seek during a speech does not wait for it: the new chapter is drawn at once, and the speech is kept", async () => {
     const { watch, seek, state, spoken, rendered, hold, release } = setup();
@@ -675,7 +727,7 @@ describe("the app's build", () => {
     seek("demo", { chapter: 3, seconds: 0 });
     await settle();
     expect(rendered.map(([index]) => index)).toEqual([0, 1, 3]);
-    expect(state("demo").chapters[3]?.cues[0]?.samples?.length).toBe(20);
+    expect(heard(state("demo"), 3)[0]).toBe(true);
     expect(state("demo").building).toBe(true);
     release("A one.");
     await settle();
@@ -684,7 +736,7 @@ describe("the app's build", () => {
     seek("demo", { chapter: 1, seconds: 0 });
     await settle();
     expect(spoken.filter((text) => text === "A one.")).toEqual(["A one."]);
-    expect(state("demo").chapters[1]?.cues[1]?.samples?.length).toBe(20);
+    expect(heard(state("demo"), 1)[1]).toBe(true);
   });
 });
 
