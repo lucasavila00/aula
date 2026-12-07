@@ -31,6 +31,10 @@ declare global {
     soundStarts: { scheduled: number; plays: number }[];
     /** Worker script URLs constructed by a test page. */
     workerUrls?: string[];
+    /** Each text that the loading indicator showed. */
+    busyShown?: string[];
+    /** The animation frames that a test holds: while `paused`, the page draws no frame. */
+    heldFrames?: { paused: boolean; queue: FrameRequestCallback[]; real: (callback: FrameRequestCallback) => number };
   }
 }
 
@@ -389,6 +393,97 @@ test("a seek into a chapter that is not drawn: its sound starts in less than 3 s
     gate = null;
     allowance?.release();
     allowance = null;
+  }
+});
+
+test("the loading indicator: none for a ready chapter; for a wait it shows, then goes when the sound starts", async () => {
+  const main = page.locator("main");
+  const busy = page.locator(".player .busy");
+  const marked = main.locator('.chapters button[aria-busy="true"]');
+  const chapters = main.locator(".chapters button");
+  /** The start of chapter `index`, in seconds, from the clock on its button. */
+  const start = async (index: number): Promise<number> => {
+    const [minutes = 0, seconds = 0] = ((await chapters.nth(index).locator(".at").textContent()) ?? "")
+      .split(":")
+      .map(Number);
+    return minutes * 60 + seconds;
+  };
+  try {
+    await videos().filter({ hasText: VIDEO.title }).click();
+    await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
+    await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
+    // Each text that the indicator shows, from now on.
+    await page.evaluate(() => {
+      const shown: string[] = [];
+      window.busyShown = shown;
+      const line = document.querySelector(".player .busy");
+      if (!line) throw new Error("no loading indicator");
+      new MutationObserver(() => {
+        if (line.textContent !== "") shown.push(line.textContent ?? "");
+      }).observe(line, { childList: true, characterData: true, subtree: true });
+    });
+    const shown = (): Promise<string[]> => page.evaluate(() => window.busyShown ?? []);
+    // A chapter in the window is ready: it plays at once, and the indicator does not show.
+    await chapters.nth(1).click();
+    await page.waitForTimeout(1000);
+    await expect(main).toHaveAttribute("data-playback", "playing");
+    expect(await shown()).toEqual([]);
+    // A pause and a play: no wait.
+    await page.locator(".play").click();
+    await page.locator(".play").click();
+    await page.waitForTimeout(500);
+    expect(await shown()).toEqual([]);
+
+    // A seek to 0.5 s before the end of chapter 4, which is not drawn: playback needs the last cue
+    // of chapter 4, then the drawing of chapter 5 and its first cue. The narrator holds every
+    // speech, so the indicator shows.
+    gate = holding();
+    const at = (await start(5)) - 0.5;
+    await page.evaluate((to) => {
+      const seek = document.querySelector<HTMLInputElement>(".seek");
+      if (!seek) throw new Error("no seek bar");
+      seek.value = String(to);
+      seek.dispatchEvent(new Event("change", { bubbles: true }));
+    }, at);
+    await expect(busy).toHaveText("Loading…");
+    await expect(marked).toHaveCount(1);
+    // The page draws no frame until the sound starts: the drawing of chapter 5 (it changes the
+    // timeline) and the sound come between two frames, as with a fast narrator.
+    await page.evaluate(() => {
+      const frames = { paused: true, queue: [] as FrameRequestCallback[], real: window.requestAnimationFrame };
+      window.heldFrames = frames;
+      window.requestAnimationFrame = (callback) => {
+        if (!frames.paused) return frames.real.call(window, callback);
+        frames.queue.push(callback);
+        return 0;
+      };
+      window.soundStarts.length = 0;
+    });
+    gate.release();
+    gate = null;
+    // Poll on a timer: the frames are paused.
+    await page.waitForFunction(() => window.soundStarts.length > 0, null, { timeout: 30_000, polling: 50 });
+    await page.evaluate(() => {
+      const frames = window.heldFrames;
+      if (!frames) throw new Error("the frames are not held");
+      frames.paused = false;
+      window.requestAnimationFrame = frames.real;
+      for (const callback of frames.queue.splice(0)) window.requestAnimationFrame(callback);
+    });
+    // The sound plays: the indicator and the mark of the chapter go.
+    await expect(busy).toBeEmpty();
+    await expect(marked).toHaveCount(0);
+    await expect(main).toHaveAttribute("data-playback", "playing");
+  } finally {
+    gate?.release();
+    gate = null;
+    await page.evaluate(() => {
+      const frames = window.heldFrames;
+      if (!frames?.paused) return;
+      frames.paused = false;
+      window.requestAnimationFrame = frames.real;
+      for (const callback of frames.queue.splice(0)) window.requestAnimationFrame(callback);
+    });
   }
 });
 
