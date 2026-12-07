@@ -31,11 +31,11 @@ export MAGENTA_HOME=/some/scratch/magenta_home JAX_PLATFORMS=cpu
 uv run --frozen mrt models init
 uv run --frozen mrt checkpoints download mrt2_small
 mkdir -p out
-uv run --frozen python -I stems.py out 40        # about 20 min on a 16-thread CPU
+uv run --frozen python -I stems.py out 40        # about 25 min on a 16-thread CPU
 uv run --frozen python -I mix.py out out         # needs ffmpeg with libopus
 ```
 
-On CPU, MRT2 small makes audio at 0.10 to 0.16 times real time. The same seed on
+On CPU, MRT2 small makes audio at 0.08 to 0.16 times real time (a 40 s stem takes 7 to 9 min). The same seed on
 the same machine gives the same bytes (tested twice). Across machines or GPUs, the
 bytes can change, so aula must ship the rendered stems, not the model.
 
