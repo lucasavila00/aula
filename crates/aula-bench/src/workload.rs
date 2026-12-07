@@ -132,7 +132,7 @@ fn run(paragraphs: usize, stretch: f64, sink: Box<dyn FrameSink>) {
     );
     s.header(
         &here!(),
-        Header { heading: "A request reaches the server.", metaphor: "a letter", hold: "off" },
+        Header { heading: "A request reaches the server.", metaphor: "a letter", camera: "off" },
     );
     for _ in 0..paragraphs {
         paragraph(&mut s);

@@ -16,7 +16,7 @@ pub mod trace;
 
 pub use aula_core::Anim;
 pub use aula_diagnostic::{Diagnostic, Location, Severity};
-pub use camera::{HoldMode, MODES};
+pub use camera::{CameraMode, MODES};
 pub use chapter::{
     Chapter, ClipFile, FrameSink, Header, IntoAnims, LONG_WAIT, Length, MIN_PART, Options, Play,
     Played, SLOW_MOVE, Timed,

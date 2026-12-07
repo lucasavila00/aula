@@ -34,7 +34,7 @@ test("the still of a move is just before the next move", () => {
   const chapter = defineChapter({
     heading: "Tiles",
     metaphor: "the floor",
-    hold: "off",
+    camera: "off",
     rows: () => [
       paragraph(),
       say`The tiles arrive one by one, while we count them from the left wall to the right wall of the room.`,
@@ -72,7 +72,7 @@ test("the still of a move is the frame before the next move starts in the drawin
   const chapter = defineChapter({
     heading: "Grid",
     metaphor: "the floor",
-    hold: "off",
+    camera: "off",
     rows: () => [paragraph(), say`First.`, show`a square``25%`, say`Then.`, show`a circle``25%`],
   });
   const { value: text } = readChapter(defineProject({ title: "Grid", theme, chapters: [chapter] }), 1);
@@ -117,7 +117,7 @@ test("a still has the pixels of the Lottie frame of its move", { timeout: 60_000
       defineChapter({
         heading: "Pixels",
         metaphor: "a square",
-        hold: "off",
+        camera: "off",
         rows: () => [
           paragraph(),
           say`A square comes in.`,

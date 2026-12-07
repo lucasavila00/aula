@@ -578,13 +578,13 @@ interface engine {
     /// black. `play` and `wait` run from t = 0 at 60 frames a second. `trace` is the
     /// leaves of each frame. The Lottie keeps every keyframe.
     scene: static func() -> result<chapter, diagnostic>;
-    /// The chapter header: its heading, metaphor and hold mode, before the body. The heading is
+    /// The chapter header: its heading, metaphor and camera mode, before the body. The heading is
     /// the parts of a `say` (a plain string is one part), with the rules of `say`: its problems
     /// are problems of the chapter at `place`, and each word of the project lexicon is a
     /// `pronounce` word. `place` is the line of the heading's `say`, or of `defineChapter` for a
-    /// plain string. `hold` is the name of the hold mode: none, or a name that is not a mode, is
+    /// plain string. `camera` is the name of the camera mode: none, or a name that is not a mode, is
     /// a problem of the chapter.
-    header: func(place: location, heading: list<say-part>, metaphor: string, hold: option<string>) -> result<_, diagnostic>;
+    header: func(place: location, heading: list<say-part>, metaphor: string, camera: option<string>) -> result<_, diagnostic>;
     /// Starts a paragraph with its notes and its lead: each of its moves starts `lead` seconds
     /// (0 or more) before the first word of its `say`, but never before the end of the move
     /// before it or before the frame that the chapter reached (the card). 0 is no lead.

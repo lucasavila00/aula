@@ -3,7 +3,7 @@ import { m, defineChapter, paragraph, pronounce, say, show } from "@beff/aula";
 export default defineChapter({
   heading: say`How a Mobject is ${pronounce("read", { say: "red" })}`,
   metaphor: "a label that keeps its name.",
-  hold: "push-in",
+  camera: "push-in",
   rows: () => {
     const label = m.Text("Mobject", { fontSize: 48 });
     const box = m.SurroundingRectangle(label, { buff: 0.3 });

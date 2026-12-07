@@ -130,7 +130,7 @@ export default defineChapter({
   heading: "Text first",
   metaphor:
     "the row column: a chapter's rows as a stack of tiles, grey paragraph bars, teal say tiles and amber show tiles whose sockets stay empty while only the text exists.",
-  hold: "breathe",
+  camera: "breathe",
   rows: () => {
     // Paragraph 1: the code panel and the row column.
     const panel = kit.aula.code(EXCERPT, 16);

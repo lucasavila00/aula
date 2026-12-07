@@ -31,8 +31,8 @@
 //! object on the real clock ([`aula_core::Clock::Real`]) keep their place and their look on the
 //! tape; the engine gives their looks at whole frames after the move ([`FrameSink::real`]).
 //!
-//! **The camera.** The hold mode of a chapter ([`aula_engine::camera`]) moves the content during
-//! the holds. When the engine gives keys of the camera ([`FrameSink::camera`]), the first layer of
+//! **The camera.** The camera mode of a chapter ([`aula_engine::camera`]) moves the content over
+//! the chapter. When the engine gives keys of the camera ([`FrameSink::camera`]), the first layer of
 //! the file is a null layer (`ty` 3) with its anchor at the centre of the frame: its position and
 //! scale follow the keys, each eased to the next. Each layer that is not chrome
 //! ([`FrameSink::chrome`]) has it as its `parent`, so velato and lottie-web draw the same camera.
@@ -287,7 +287,7 @@ pub struct Recording {
     /// The leaves of the chrome (the card and the docked heading): the camera does not move
     /// them.
     chrome: HashSet<usize>,
-    /// The keys of the camera of the hold mode ([`aula_engine::camera`]): with keys, the file
+    /// The keys of the camera of the camera mode ([`aula_engine::camera`]): with keys, the file
     /// has a camera layer, and it is the parent of each layer that is not chrome.
     camera: Vec<Key>,
     pool: Pool,

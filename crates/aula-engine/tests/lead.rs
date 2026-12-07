@@ -53,7 +53,7 @@ struct Drawn {
 /// part: a wait) under the first say and a move of `25%` under the second.
 fn draw(lead: f64, card: f64, first: &str) -> Result<Drawn, Diagnostic> {
     let mut s = Chapter::new(&narration(), 1, 2, BLACK, Options { lint: true }, None);
-    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", hold: "off" });
+    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", camera: "off" });
     s.hold(&here!(), Some(card))?;
     s.paragraph_with_lead(&here!(), vec![], lead)?;
     s.say(&here!(), "A line ends there.")?;

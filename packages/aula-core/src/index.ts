@@ -30,7 +30,7 @@ export type {
   Check,
   Finding,
   Heading,
-  HoldMode,
+  CameraMode,
   Notes,
   ParagraphOptions,
   OpenMove,

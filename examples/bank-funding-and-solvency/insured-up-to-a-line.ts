@@ -23,7 +23,7 @@ export default defineChapter({
   heading: "Insured up to a line",
   metaphor:
     "insurance as capped slots — each depositor, at each bank, in each ownership category, gets one slot with the same gold cap line; money below the line is insured (teal), money above it is uninsured (red).",
-  hold: "breathe",
+  camera: "breathe",
   rows: () => {
     const schematic = kit.note("schematic units");
     const date = kit.dateTag("March 2023");

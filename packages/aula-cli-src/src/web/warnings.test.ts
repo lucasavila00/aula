@@ -36,7 +36,7 @@ function slowProject() {
       defineChapter({
         heading: "Slow",
         metaphor: "a clock",
-        hold: "off",
+        camera: "off",
         rows: () => [
           paragraph(),
           say`A square fades in on the left, and then a circle grows beside it on the right of the screen.`,

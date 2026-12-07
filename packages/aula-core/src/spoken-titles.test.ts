@@ -49,7 +49,7 @@ test("a title and a heading with pronounce show the written text and speak the r
   const chapter = defineChapter({
     heading: say`Why ${pronounce("lead", { say: "led" })} pipes failed`,
     metaphor: "a pipe under a street",
-    hold: "off",
+    camera: "off",
     rows,
   });
   const { project, text, cues } = script(chapter, say`The ${pronounce("GB", { phonemes: "ɡɹˈAt bɹˈɪtᵊn" })} story`);
@@ -75,7 +75,7 @@ test("the title card and the chapter card draw the written text", () => {
   const chapter = defineChapter({
     heading: say`Why ${pronounce("lead", { say: "led" })} pipes failed`,
     metaphor: "a pipe",
-    hold: "off",
+    camera: "off",
     rows,
   });
   const project = defineProject({
@@ -94,7 +94,7 @@ test("pronounce comes before the project lexicon in the title and in a heading",
   const chapter = defineChapter({
     heading: say`${pronounce("GB", { say: "Great Britain" })} and GB`,
     metaphor: "a map",
-    hold: "off",
+    camera: "off",
     rows,
   });
   const { cues } = script(chapter, say`${pronounce("GB", { say: "Great Britain" })} and GB`, lexicon);
@@ -107,7 +107,7 @@ test("a heading has the same spoken text and phonemes as the same words in a say
   const chapter = defineChapter({
     heading: say`Why ${pronounce("lead", { say: "led" })} pipes failed.`,
     metaphor: "a pipe",
-    hold: "off",
+    camera: "off",
     rows: () => [paragraph(), say`Why ${pronounce("lead", { say: "led" })} pipes failed.`, show`a hold``25%`],
   });
   const { cues } = script(chapter, "Pipes");
@@ -119,7 +119,7 @@ test("a heading has the same spoken text and phonemes as the same words in a say
 });
 
 test("a plain string is one part with no reading, and its script does not change", () => {
-  const chapter = defineChapter({ heading: "Summary", metaphor: "a sheet", hold: "off", rows });
+  const chapter = defineChapter({ heading: "Summary", metaphor: "a sheet", camera: "off", rows });
   const { project, text, cues } = script(chapter, "Pipes");
   expect(project.titleParts).toEqual([{ text: "Pipes" }]);
   expect(chapter.headingParts).toEqual([{ text: "Summary" }]);
@@ -136,7 +136,7 @@ test("the word time of a pronounce word of a title and of a heading is on its wr
   const chapter = defineChapter({
     heading: say`Why ${pronounce("lead", { say: "led" })} pipes failed`,
     metaphor: "a pipe",
-    hold: "off",
+    camera: "off",
     rows,
   });
   const { cues } = script(chapter, say`The ${pronounce("GB", { say: "Great Britain" })} story`);
@@ -165,7 +165,7 @@ test("a title or a heading that is not a string or a say does not compile, and i
       // @ts-expect-error A paragraph is not a heading.
       heading: paragraph(),
       metaphor: "a sheet",
-      hold: "off",
+      camera: "off",
       rows,
     }),
   ).toThrow("defineChapter: the heading must be a string or a say");
@@ -194,7 +194,7 @@ test("aula check: a bad pronounce of a heading is an error at the line of its sa
     // The say of the heading is on the next line.
     heading: say`The ${pronounce("lead pipes", { say: "led pipes" })} ${pronounce("GB", { phonemes: "ɡ/b" })}`,
     metaphor: "a pipe",
-    hold: "off",
+    camera: "off",
     rows,
   });
   const line = 195;
@@ -224,7 +224,7 @@ test("aula check: an empty or unpronounceable title, heading or paragraph is an 
   const badChapter = defineChapter({
     heading: "...",
     metaphor: "a pipe",
-    hold: "off",
+    camera: "off",
     rows: () => [paragraph(), say`...`, show`hold``25%`],
   });
   const headingLine = 224;

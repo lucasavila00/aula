@@ -52,14 +52,14 @@ When the folder lists more than one project, `check` prints progress on stderr: 
 - **Narration waits and slow moves**: when the order pass has no error, `check` times the moves and prints them. Refer to [Chapters](./chapters.md#how-long-a-move-takes).
 - **Clips**: `check` reads the header of the file of each [`embed`](./chapters.md#clips-between-says) (its format, its codec and its length), and reports at the line of the `embed` a file that is missing, outside the project folder, in a format that aula does not play, above 50 MB or with no length. It warns when the `say` above an `embed` does not end a sentence.
 - **Pictures**: `check` reads each file of an [`m.Image`](./api.md#images) and reports at the line of the call a file that is missing, outside the project folder, in a format that aula does not draw, a picture that depends on the viewer (an animated WebP, an EXIF rotation, an SVG with text or a script), above 10 MB or above 36 million pixels.
-- **Hold modes**: after each move, `check` puts the camera of the hold mode of the chapter at its most, and warns when it pushes a text or a shape out of the frame (`layout-hold-frame`) or under the docked heading (`layout-hold-chrome`). Refer to [Chapters](./chapters.md#hold-modes).
+- **Camera modes**: on the last picture of each chapter, `check` puts the camera of the chapter at the most of its mode, and warns when it pushes a text or a shape out of the frame (`layout-camera-frame`) or under the docked heading (`layout-camera-chrome`). Refer to [Chapters](./chapters.md#camera-modes).
 - **Open moves**: a ``` show`note``25%` ``` with no move function runs as a hold. It is not a finding. `check` counts the open moves. With chapters, it counts only the open moves of those chapters.
 
 The text rules:
 
 - The project title, each chapter heading and each paragraph have words that the narrator can say.
 - Each chapter has a metaphor.
-- Each chapter has a hold mode (`hold`), and it is one of the modes. Refer to [Chapters](./chapters.md#hold-modes).
+- Each chapter has a camera mode (`camera`), and it is one of the modes. Refer to [Chapters](./chapters.md#camera-modes).
 - Each paragraph has a minimum of one move.
 - **Sparse pictures**: when a chapter has more than two spoken lines for each picture change (`show` or `embed`), `check` warns (`sparse-pictures`). When two or more spoken lines in a row have no new picture, it warns (`held-picture-says`). When one picture covers two or more spoken lines for more than about 14 seconds of speech (from a word-count estimate), it warns (`held-picture-speech`). A short quiet hold with no speech does not warn. These warnings need no narrator clock: they run with the other text rules.
 
@@ -195,7 +195,7 @@ import { defineChapter, say } from "@beff/aula";
 export default defineChapter({
   heading: "Say first",
   metaphor: "a sheet",
-  hold: "off",
+  camera: "off",
   rows: () => [say`Words before the paragraph.`],
 });
 ```

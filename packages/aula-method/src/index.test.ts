@@ -47,7 +47,7 @@ const chapter = (first: Row, line: Row, note: OpenMove) =>
   defineChapter({
     heading: "Two squares",
     metaphor: "a square tiled with unit squares",
-    hold: "off",
+    camera: "off",
     rows: () => [
       first,
       line,
@@ -98,7 +98,7 @@ const onScreen = (move: (s: m.Scene) => void) =>
   defineChapter({
     heading: "Two squares",
     metaphor: "a square tiled with unit squares",
-    hold: "off",
+    camera: "off",
     rows: () => [
       paragraph`the area grows four times.`({ sources: [] }),
       say`So the square with sides of two holds four unit squares.`,
@@ -144,7 +144,7 @@ function moveStarts(first: Row): number[] {
       defineChapter({
         heading: "Two squares",
         metaphor: "a square tiled with unit squares",
-        hold: "off",
+        camera: "off",
         rows: () => [
           first,
           say`A square with sides of one unit has an area of one.`,

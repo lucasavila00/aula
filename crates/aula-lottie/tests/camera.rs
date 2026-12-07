@@ -1,4 +1,4 @@
-//! The hold modes in the Lottie file: `off` gives the file of a chapter with no camera, byte for
+//! The camera modes in the Lottie file: `off` gives the file of a chapter with no camera, byte for
 //! byte, and a mode puts the content (not the chrome) under one camera layer.
 
 use std::cell::RefCell;
@@ -45,19 +45,19 @@ fn narration() -> Narration {
     }
 }
 
-/// The Lottie file of the chapter, with the hold mode `hold`: a docked heading (the chrome, a
+/// The Lottie file of the chapter, with the camera mode `camera`: a docked heading (the chrome, a
 /// bar), a box and a label (a smaller bar) that fade in, and a move that shifts the box.
-pub fn chapter_file(hold: &str) -> String {
-    chapter_with(hold, false)
+pub fn chapter_file(camera: &str) -> String {
+    chapter_with(camera, false)
 }
 
 /// [`chapter_file`]; with `late`, the docked heading is a group, and the card adds a member to it
 /// after it named the chrome (as the default card does with `become`).
-fn chapter_with(hold: &str, late: bool) -> String {
+fn chapter_with(camera: &str, late: bool) -> String {
     let recording = Rc::new(RefCell::new(Recording::new(true)));
     let sink = Box::new(Recorder(recording.clone()));
     let mut s = Chapter::new(&narration(), 1, 2, BLACK, Options { lint: false }, Some(sink));
-    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", hold });
+    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", camera });
     let heading = rectangle(3.0, 0.4).set_fill(WHITE, 1.0).shift([-5.0, 3.4]);
     let heading = if late { aula_core::Mob::group([heading]) } else { heading };
     s.set_chrome(vec![heading.clone()]);
@@ -81,17 +81,17 @@ fn chapter_with(hold: &str, late: bool) -> String {
     )
     .unwrap();
     s.finish().unwrap();
-    recording.borrow().lottie("hold", [0.0, 0.0, 0.0])
+    recording.borrow().lottie("camera", [0.0, 0.0, 0.0])
 }
 
 #[test]
 fn off_gives_the_file_of_a_chapter_with_no_camera() {
     let file = chapter_file("off");
     if std::env::var_os("UPDATE_SNAPSHOTS").is_some() {
-        std::fs::write(concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/hold-off.json"), &file)
+        std::fs::write(concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/camera-off.json"), &file)
             .unwrap();
     }
-    assert_eq!(file, include_str!("../fixtures/hold-off.json"));
+    assert_eq!(file, include_str!("../fixtures/camera-off.json"));
 }
 
 #[test]

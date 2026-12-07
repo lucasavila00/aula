@@ -24,7 +24,7 @@ const host = { frames: v8Frames, name: (file: string) => path.basename(file), ex
 /** The unclear words of each cue of a one-chapter project with these rows: the title, the
  * heading and the first paragraph. */
 const ofProject = (rows: () => Row[], lexicon: Lexicon, title = "Words", heading = "Words") => {
-  const chapter = defineChapter({ heading, metaphor: "a sheet", hold: "off", rows });
+  const chapter = defineChapter({ heading, metaphor: "a sheet", camera: "off", rows });
   const project = defineProject({ title, theme, lexicon, chapters: [chapter] });
   const read = readChapter(project, 1, { host });
   expect(read.diagnostics).toEqual([]);

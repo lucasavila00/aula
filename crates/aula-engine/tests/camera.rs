@@ -1,5 +1,5 @@
-//! The hold mode of a chapter (#762): the header requires one, and the checks of the order pass
-//! use the most zoomed frame of the mode.
+//! The camera mode of a chapter (#762): the header requires one, and the checks of the order pass
+//! use the last picture of the chapter, with the camera at its most.
 
 use aula_core::Mob;
 use aula_core::anim::fade_in;
@@ -18,11 +18,11 @@ fn label(content: &str) -> Mob {
     text(content, 24.0, WHITE, false)
 }
 
-/// The codes of the findings of the order pass of a chapter in mode `hold`, with a docked
-/// heading at the top left and the objects `shown` in one move.
-fn findings(hold: &str, shown: &[Mob]) -> Vec<String> {
-    let mut s = Chapter::order_pass(1, 2);
-    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", hold });
+/// The codes of the findings of the order pass of chapter `chapter` in mode `camera`, with a
+/// docked heading at the top left and the objects `shown` in one move.
+fn findings_in(chapter: usize, camera: &str, shown: &[Mob]) -> Vec<String> {
+    let mut s = Chapter::order_pass(chapter, 3);
+    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", camera });
     let heading = label("A heading").move_to([-5.0, 3.5]);
     s.set_chrome(vec![heading.clone()]);
     s.play(&here!(), fade_in(&heading)).unwrap();
@@ -33,6 +33,11 @@ fn findings(hold: &str, shown: &[Mob]) -> Vec<String> {
     s.play(&here!(), fades).unwrap();
     s.finish().unwrap();
     s.report().iter().filter_map(|d| d.code.clone()).collect()
+}
+
+/// [`findings_in`] chapter 1.
+fn findings(camera: &str, shown: &[Mob]) -> Vec<String> {
+    findings_in(1, camera, shown)
 }
 
 /// A label whose right edge is at x = 7.0: in the frame of the checks (7.05), and out of it
@@ -56,8 +61,8 @@ fn under_the_heading() -> Mob {
 #[test]
 fn push_in_finds_content_that_it_pushes_out_of_the_frame_or_under_the_heading() {
     let codes = findings("push-in", &[at_the_edge(), under_the_heading()]);
-    assert!(codes.contains(&"layout-hold-frame".to_string()), "{codes:?}");
-    assert!(codes.contains(&"layout-hold-chrome".to_string()), "{codes:?}");
+    assert!(codes.contains(&"layout-camera-frame".to_string()), "{codes:?}");
+    assert!(codes.contains(&"layout-camera-chrome".to_string()), "{codes:?}");
     // With no camera, the same picture has no finding.
     let codes = findings("off", &[at_the_edge(), under_the_heading()]);
     assert!(codes.is_empty(), "{codes:?}");
@@ -66,24 +71,43 @@ fn push_in_finds_content_that_it_pushes_out_of_the_frame_or_under_the_heading() 
 #[test]
 fn content_in_the_middle_is_no_finding() {
     let middle = label("middle");
-    for hold in ["push-in", "drift", "breathe", "off"] {
-        assert!(findings(hold, std::slice::from_ref(&middle)).is_empty(), "{hold}");
+    for camera in ["push-in", "drift", "breathe", "off"] {
+        assert!(findings(camera, std::slice::from_ref(&middle)).is_empty(), "{camera}");
     }
 }
 
 #[test]
-fn drift_checks_both_sides() {
+fn drift_checks_the_side_of_its_chapter() {
     let edge = label("edge");
     let width = edge.width();
-    // The left edge at x = -7.0: the drift to the left pushes it out.
+    // The left edge at x = -7.0: chapter 1 drifts to the right, chapter 2 to the left.
     let left = edge.move_to([-7.0 + width / 2.0, 0.0]);
-    assert!(findings("drift", &[left]).contains(&"layout-hold-frame".to_string()));
+    assert!(findings_in(1, "drift", std::slice::from_ref(&left)).is_empty());
+    assert!(findings_in(2, "drift", &[left]).contains(&"layout-camera-frame".to_string()));
 }
 
-/// The problems of the text pass of a chapter with hold mode `hold`.
-fn problems(hold: Option<&str>) -> Vec<(String, String)> {
+#[test]
+fn the_check_uses_the_last_picture_of_the_chapter() {
+    // A label at the edge that a later move takes away is not on the last picture.
+    let mut s = Chapter::order_pass(1, 2);
+    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", camera: "push-in" });
+    s.paragraph(&here!(), vec![]).unwrap();
+    s.say(&here!(), "A line ends there.").unwrap();
+    s.show(&here!(), "a label fades in", Some("25%")).unwrap();
+    let edge = at_the_edge();
+    s.play(&here!(), fade_in(&edge)).unwrap();
+    s.say(&here!(), "It goes.").unwrap();
+    s.show(&here!(), "it goes", Some("25%")).unwrap();
+    s.play(&here!(), aula_core::anim::fade_out(&edge)).unwrap();
+    s.finish().unwrap();
+    let codes: Vec<_> = s.report().iter().filter_map(|d| d.code.clone()).collect();
+    assert!(!codes.contains(&"layout-camera-frame".to_string()), "{codes:?}");
+}
+
+/// The problems of the text pass of a chapter with camera mode `camera`.
+fn problems(camera: Option<&str>) -> Vec<(String, String)> {
     let mut s = Chapter::text_pass(1, 2);
-    s.header_parts(&here!(), &[SayPart::Text("A heading".into())], "a sheet", hold);
+    s.header_parts(&here!(), &[SayPart::Text("A heading".into())], "a sheet", camera);
     s.paragraph(&here!(), vec![]).unwrap();
     s.say(&here!(), "A line ends there.").unwrap();
     s.open(&here!(), "a line", Some("25%")).unwrap();
@@ -95,15 +119,15 @@ fn problems(hold: Option<&str>) -> Vec<(String, String)> {
 }
 
 #[test]
-fn a_chapter_needs_a_hold_mode_and_the_error_lists_the_modes() {
+fn a_chapter_needs_a_camera_mode_and_the_error_lists_the_modes() {
     let none = problems(None);
     assert_eq!(none.len(), 1);
-    assert_eq!(none[0].0, "chapter-no-hold");
+    assert_eq!(none[0].0, "chapter-no-camera");
     for name in ["push-in", "drift", "breathe", "off"] {
         assert!(none[0].1.contains(name), "{}", none[0].1);
     }
     let bad = problems(Some("zoom"));
-    assert_eq!(bad[0].0, "chapter-bad-hold");
+    assert_eq!(bad[0].0, "chapter-bad-camera");
     assert!(problems(Some("breathe")).is_empty());
 }
 
@@ -144,13 +168,15 @@ fn narration() -> aula_engine::Narration {
     }
 }
 
-#[test]
-fn a_hold_ends_where_the_next_move_really_starts_with_its_lead() {
+/// The keys of the camera of chapter `chapter` in mode `camera`, with two moves (the render
+/// pass), and the number of frames of the chapter.
+fn render(chapter: usize, camera: &str) -> (Vec<aula_engine::camera::Key>, i64) {
     let keys = std::rc::Rc::new(std::cell::RefCell::new(vec![]));
     let sink = Box::new(Keys(keys.clone()));
     let options = aula_engine::Options { lint: false };
-    let mut s = Chapter::new(&narration(), 1, 2, aula_core::color::BLACK, options, Some(sink));
-    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", hold: "push-in" });
+    let mut s =
+        Chapter::new(&narration(), chapter, 3, aula_core::color::BLACK, options, Some(sink));
+    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", camera });
     s.paragraph_with_lead(&here!(), vec![], 0.5).unwrap();
     s.say(&here!(), "A line ends there.").unwrap();
     s.show(&here!(), "a label fades in", Some("25%")).unwrap();
@@ -159,13 +185,38 @@ fn a_hold_ends_where_the_next_move_really_starts_with_its_lead() {
     s.show(&here!(), "a second label fades in", Some("25%")).unwrap();
     s.play(&here!(), fade_in(&label("two"))).unwrap();
     s.finish().unwrap();
-    let second = s.move_starts()[1];
-    // The second move starts 30 frames (the lead) before its words.
-    assert_eq!(second, 355 - 30);
-    let keys = keys.borrow();
-    // The camera pushes in up to the led start of the second move, and goes back from there.
-    let at = keys.iter().position(|k| k.frame == second).expect("a key at the led start");
-    assert!(keys[at].view.zoom > 0.0);
-    assert_eq!(keys[at - 1].view.zoom, 0.0);
-    assert_eq!(keys[at + 1].view.zoom, 0.0);
+    let frames = (s.chapter_seconds() * 60.0).round() as i64;
+    (keys.take(), frames)
+}
+
+#[test]
+fn the_camera_makes_one_motion_from_the_first_frame_to_the_last() {
+    use aula_engine::camera::View;
+    let (keys, frames) = render(1, "push-in");
+    // Two keys: rest at the first frame, the most at the last. The moves add no key.
+    assert_eq!(keys.len(), 2, "{keys:?}");
+    assert_eq!((keys[0].frame, keys[0].view), (0, View::default()));
+    assert_eq!(keys[1].frame, frames);
+    assert_eq!(keys[1].view.zoom, 0.04);
+    // Breathe: at its most at the middle, at rest at the end.
+    let (keys, frames) = render(1, "breathe");
+    let frames_of: Vec<i64> = keys.iter().map(|k| k.frame).collect();
+    assert_eq!(frames_of, [0, frames / 2, frames]);
+    assert_eq!(keys[2].view, View::default());
+    // Off: no camera.
+    assert!(render(1, "off").0.is_empty());
+}
+
+#[test]
+fn each_chapter_starts_at_rest_and_drift_turns_from_chapter_to_chapter() {
+    use aula_engine::camera::View;
+    let (one, _) = render(1, "drift");
+    let (two, _) = render(2, "drift");
+    for keys in [&one, &two] {
+        assert_eq!((keys[0].frame, keys[0].view), (0, View::default()));
+    }
+    assert_eq!(one[1].view.shift[0], 0.25);
+    assert_eq!(two[1].view.shift[0], -0.25);
+    // The same chapter gives the same keys on each run.
+    assert_eq!(render(2, "drift").0, two);
 }

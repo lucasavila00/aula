@@ -61,7 +61,7 @@ test("lottie-web plays keyframes between whole frames", async ({ page }) => {
   }
 });
 
-// The player test of the hold modes (#762): the camera of a hold mode is a null layer that is the
+// The player test of the camera modes (#762): the camera of a camera mode is a null layer that is the
 // parent of the content. lottie-web must draw it as velato does
 // (`the_camera_moves_the_content_and_not_the_chrome` in crates/aula-render/src/player.rs, which
 // writes this file). On 854×480 pixels, a white bar (the chrome, not under the camera) is at the
@@ -92,7 +92,7 @@ window.edges = async (frame, y, red) => {
   return [first, last];
 };`;
 
-test("lottie-web draws the camera of a hold mode as velato does", async ({ page }) => {
+test("lottie-web draws the camera of a camera mode as velato does", async ({ page }) => {
   await page.setContent(`<body style="margin:0"><div id="c" style="width:854px;height:480px"></div></body>`);
   await page.addScriptTag({ path: lottieWeb });
   await page.addScriptTag({ content: EDGES });

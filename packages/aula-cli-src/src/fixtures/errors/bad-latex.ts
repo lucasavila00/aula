@@ -3,7 +3,7 @@ import { m, defineChapter, paragraph, say, show } from "@beff/aula";
 export default defineChapter({
   heading: "Bad LaTeX",
   metaphor: "a formula",
-  hold: "off",
+  camera: "off",
   rows: () => [
     paragraph(),
     say`Words.`,

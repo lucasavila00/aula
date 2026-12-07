@@ -44,8 +44,8 @@ fn layout_code(key: &str) -> &'static str {
         "arrow" => "layout-arrow",
         "overlap" => "layout-overlap",
         "shape" => "layout-shape",
-        "hold-frame" => "layout-hold-frame",
-        "hold-chrome" => "layout-hold-chrome",
+        "camera-frame" => "layout-camera-frame",
+        "camera-chrome" => "layout-camera-chrome",
         _ => unreachable!("no code for the layout key {key}"),
     }
 }
@@ -60,11 +60,11 @@ fn fix(key: &str) -> &'static str {
         "arrow" => "move the arrow or the text",
         "overlap" => "move one of the texts",
         "shape" => "move the text clear of the box, or fade the box before the caption",
-        "hold-frame" => {
-            "move it further into the frame, or give the chapter a hold mode that moves less (`breathe`, `drift` or `off`)"
+        "camera-frame" => {
+            "move it further into the frame, or give the chapter a camera mode that moves less (`breathe`, `drift` or `off`)"
         }
-        "hold-chrome" => {
-            "move it away from the docked heading, or give the chapter a hold mode that moves less (`breathe`, `drift` or `off`)"
+        "camera-chrome" => {
+            "move it away from the docked heading, or give the chapter a camera mode that moves less (`breathe`, `drift` or `off`)"
         }
         _ => unreachable!("no fix for the layout key {key}"),
     }
@@ -373,16 +373,14 @@ impl Chapter {
 }
 
 impl Chapter {
-    /// The check of the hold mode, on the picture that a move leaves (the order pass): the
-    /// camera at the most of the mode ([`crate::camera::HoldMode::most`]) must not push a text
+    /// The check of the camera mode, on the last picture of the chapter (the order pass): the
+    /// camera at the most of the mode ([`crate::camera::CameraMode::most`]) must not push a text
     /// or a shape out of the frame, or onto the chrome (the docked heading). A text or a shape
     /// that is already out of the frame, or already on the chrome, is not a finding here.
-    pub(crate) fn audit_hold(&mut self) {
-        let views = self.hold_mode().most();
-        if views.is_empty() {
-            return;
-        }
-        let name = self.hold_mode().name;
+    pub(crate) fn audit_camera(&mut self) {
+        let (chapter, _) = self.position();
+        let Some(view) = self.camera_mode().most(chapter) else { return };
+        let name = self.camera_mode().name;
         let chrome_ids: Vec<usize> =
             self.chrome.iter().flat_map(|m| m.family()).map(|m| m.id()).collect();
         let members = self.family_members();
@@ -416,18 +414,17 @@ impl Chapter {
         for (m, b) in content {
             let what = if m.is_text() { debug(&m.text()) } else { format!("a {}", m.class_name()) };
             let key = if m.is_text() { m.text() } else { m.id().to_string() };
-            let out = views.iter().any(|v| !b.seen(v).in_frame());
-            if b.in_frame() && out {
+            if b.in_frame() && !b.seen(&view).in_frame() {
                 self.layout.keep_first(
-                    format!("hold-frame|{key}"),
-                    format!("the hold mode {name:?} pushes {what} out of the frame"),
+                    format!("camera-frame|{key}"),
+                    format!("the camera mode {name:?} pushes {what} out of the frame"),
                 );
             }
             let on = |b: &Bx| chrome.iter().any(|c| overlap(b, c));
-            if !on(&b) && views.iter().any(|v| on(&b.seen(v))) {
+            if !on(&b) && on(&b.seen(&view)) {
                 self.layout.keep_first(
-                    format!("hold-chrome|{key}"),
-                    format!("the hold mode {name:?} pushes {what} under the docked heading"),
+                    format!("camera-chrome|{key}"),
+                    format!("the camera mode {name:?} pushes {what} under the docked heading"),
                 );
             }
         }

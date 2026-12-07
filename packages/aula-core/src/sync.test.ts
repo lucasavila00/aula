@@ -42,7 +42,7 @@ function draw(rows: () => Row[]) {
   const project = defineProject({
     title: "Sync",
     theme,
-    chapters: [defineChapter({ heading: "Sync", metaphor: "a clock", hold: "off", rows })],
+    chapters: [defineChapter({ heading: "Sync", metaphor: "a clock", camera: "off", rows })],
   });
   const read = readChapter(project, 1);
   if (read.value === undefined) throw new Error("the chapter did not read");
@@ -123,7 +123,7 @@ function readRows(rows: () => Row[]) {
   const project = defineProject({
     title: "Sync",
     theme,
-    chapters: [defineChapter({ heading: "Sync", metaphor: "a clock", hold: "off", rows })],
+    chapters: [defineChapter({ heading: "Sync", metaphor: "a clock", camera: "off", rows })],
   });
   return readChapter(project, 1).diagnostics;
 }
@@ -199,7 +199,7 @@ function first(move: (s: m.Scene) => void): string | undefined {
       defineChapter({
         heading: "Sync",
         metaphor: "a clock",
-        hold: "off",
+        camera: "off",
         rows: () => [paragraph(), say`A square.`, show`a square``25%`(move)],
       }),
     ],
@@ -227,7 +227,7 @@ test("a move does not read an object on the real clock after its first part", ()
       defineChapter({
         heading: "Sync",
         metaphor: "a clock",
-        hold: "off",
+        camera: "off",
         rows: () => {
           const dot = runner();
           return [
@@ -269,7 +269,7 @@ test("a move does not read an object on the real clock after its first part", ()
       defineChapter({
         heading: "Sync",
         metaphor: "a clock",
-        hold: "off",
+        camera: "off",
         rows: () => {
           const dot = runner();
           return [
@@ -307,7 +307,7 @@ test("a runTime of a play and the seconds of a wait in a move are numbers above 
       defineChapter({
         heading: "Sync",
         metaphor: "a clock",
-        hold: "off",
+        camera: "off",
         rows: () => [
           paragraph(),
           say`A square.`,

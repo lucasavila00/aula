@@ -4,7 +4,7 @@ import { kit } from "example-kit";
 export default defineChapter({
   heading: "A bank in two columns",
   metaphor: "the bank as a two-column balance sheet.",
-  hold: "drift",
+  camera: "drift",
   rows: () => {
     const LOANS = [kit.row("loans", 60, kit.ASSET)];
     const DEPOSITS = [kit.row("deposits", 45, kit.LIAB)];

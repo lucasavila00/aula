@@ -334,7 +334,7 @@ mod tests {
         file.into_bytes()
     }
 
-    /// The hold modes (#762): velato draws the camera layer of the file. At rest, the frame is
+    /// The camera modes (#762): velato draws the camera layer of the file. At rest, the frame is
     /// the frame with no camera. Away from rest, the content is larger and the chrome stays.
     #[test]
     fn the_camera_moves_the_content_and_not_the_chrome() {

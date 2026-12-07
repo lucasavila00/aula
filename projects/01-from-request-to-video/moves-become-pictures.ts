@@ -78,7 +78,7 @@ export default defineChapter({
   heading: "Moves become pictures",
   metaphor:
     "the socket and the plug: each empty socket of the row column gets an amber plug, a move function, and the violet engine turns the plugged column into a strip of frames.",
-  hold: "push-in",
+  camera: "push-in",
   rows: () => {
     // Paragraph 1: three row columns, their animators and their plugs, then the code panel.
     const columns = XS.map((x) => rowColumn(ROWS, { width: 1.8, top: [x, TOP] }));

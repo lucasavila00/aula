@@ -38,7 +38,7 @@ export default defineChapter({
   heading: "A tree of shared nodes",
   metaphor:
     "the scene tree: a group node with leaf nodes under it, joined by grey lines, next to the teal box and label that it draws.",
-  hold: "push-in",
+  camera: "push-in",
   rows: () => {
     const pic = picture([3.6, 0.7]);
     const group = treeNode("group", [-3.6, 1.7]);

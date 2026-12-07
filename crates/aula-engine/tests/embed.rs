@@ -61,7 +61,7 @@ fn written(
     first: &str,
     body: &dyn Fn(&mut Chapter) -> Result<(), Diagnostic>,
 ) -> Result<(), Diagnostic> {
-    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", hold: "off" });
+    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", camera: "off" });
     s.paragraph(&here!(), vec![]).unwrap();
     s.say(&here!(), first).unwrap();
     body(s)?;
@@ -158,7 +158,7 @@ fn the_text_pass_has_the_embeds_with_their_say() {
 #[test]
 fn an_embed_before_a_say_is_an_error() {
     let mut s = Chapter::order_pass(1, 2);
-    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", hold: "off" });
+    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", camera: "off" });
     s.paragraph(&here!(), vec![]).unwrap();
     let error = s.embed(&here!(), "a clip", "a.mp4", None, clip(1.0)).unwrap_err();
     assert_eq!(error.message, "embed: called before the first say of its paragraph");
@@ -215,7 +215,7 @@ fn a_say_that_does_not_end_a_sentence_is_a_warning() {
 #[test]
 fn an_embed_after_the_last_say_waits_at_the_end_of_the_speech() {
     let mut s = Chapter::new(&narration(), 1, 2, BLACK, Options { lint: true }, None);
-    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", hold: "off" });
+    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", camera: "off" });
     s.paragraph(&here!(), vec![]).unwrap();
     s.say(&here!(), "A line ends there.").unwrap();
     s.say(&here!(), "It then restarts.").unwrap();

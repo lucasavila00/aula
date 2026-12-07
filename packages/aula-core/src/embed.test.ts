@@ -50,7 +50,7 @@ const clipRows = (given: string, options?: { image: string }) => () => [
 
 /** Reads a one-chapter project with these rows: its diagnostics as `severity line: message`. */
 function diagnostics(rows: () => Row[]): string[] {
-  const chapter = defineChapter({ heading: "Rows", metaphor: "a sheet", hold: "off", rows });
+  const chapter = defineChapter({ heading: "Rows", metaphor: "a sheet", camera: "off", rows });
   const project = defineProject({ title: "Rows", theme, chapters: [chapter] });
   const result = readChapter(project, 1, { host });
   return result.diagnostics.map((d) => `${d.severity} ${String(d.location?.line)}: ${d.message}`);

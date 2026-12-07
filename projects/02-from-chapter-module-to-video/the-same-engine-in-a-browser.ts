@@ -82,7 +82,7 @@ export default defineChapter({
   heading: "The same engine in a browser",
   metaphor:
     "a browser window that holds the same row column, engine box and time line as before; a blue server box at its left hands it the files and the model file.",
-  hold: "breathe",
+  camera: "breathe",
   rows: () => {
     // Paragraph 1: the server at the left, the browser window at the right, three arrows between them.
     const server = box("server", HOST, { width: 1.4, height: 3.0 });

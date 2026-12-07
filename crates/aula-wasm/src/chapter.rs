@@ -191,11 +191,11 @@ impl GuestChapter for ChapterRes {
         at: Location,
         heading: Vec<SayPart>,
         metaphor: String,
-        hold: Option<String>,
+        camera: Option<String>,
     ) -> Result<(), Diagnostic> {
         let all = say_parts(heading, &self.lexicon.borrow())?;
         self.row("header", |s| {
-            s.header_parts(&place(&at), &all, &metaphor, hold.as_deref());
+            s.header_parts(&place(&at), &all, &metaphor, camera.as_deref());
             Ok(())
         })
     }
