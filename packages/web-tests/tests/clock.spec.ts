@@ -8,7 +8,8 @@ import { expect, type Page, test } from "@playwright/test";
 // tone. An audio worklet records what the page plays (before the output of the page's audio
 // context). In the middle of a chapter the test keeps the page's thread busy for 2 s. Then it looks
 // at the recording: no gap (a run of silence where the music plays), and no step between two
-// samples larger than the steps of the tone and the music. The time of the page jumps by the 2 s
+// samples larger than the steps of the tone and the music. A cue that is spoken while its chapter
+// plays never replaces the sound that plays (a cross-fade): its block follows the blocks before. The time of the page jumps by the 2 s
 // after the block: the picture skipped the frames that it could not draw.
 //
 // A second test seeks while the video plays, and measures the time from the click to the first
@@ -23,6 +24,9 @@ declare global {
     playedRate: number;
     /** The audio time of each start of a sound that the page scheduled. */
     starts: number[];
+    /** Each sound that the page scheduled: the length of its samples, and the audio times of its
+     * start and of its stop. */
+    voices: { length: number; start: number; stop: number }[];
   }
 }
 
@@ -43,6 +47,7 @@ async function recorded(page: Page): Promise<void> {
   await page.addInitScript((tone: typeof TONE) => {
     window.played = [];
     window.starts = [];
+    window.voices = [];
     /** The speech of the words `given`: a tone for each word, 0.25 s that rises and falls in 20
      * ms, then 0.05 s of silence. */
     // oxlint-disable-next-line unicorn/consistent-function-scoping -- an init script runs in the page, with only its own scope
@@ -138,9 +143,17 @@ async function recorded(page: Page): Promise<void> {
       override createBufferSource(): AudioBufferSourceNode {
         const source = super.createBufferSource();
         const start = source.start.bind(source);
+        const stop = source.stop.bind(source);
+        const voice = { length: 0, start: 0, stop: Infinity };
         source.start = (when?: number, offset?: number, duration?: number) => {
           window.starts.push(Math.max(when ?? 0, this.currentTime));
+          Object.assign(voice, { length: source.buffer?.length ?? 0, start: Math.max(when ?? 0, this.currentTime) });
+          window.voices.push(voice);
           start(when, offset, duration);
+        };
+        source.stop = (when?: number) => {
+          voice.stop = Math.max(when ?? 0, this.currentTime);
+          stop(when);
         };
         return source;
       }
@@ -221,7 +234,24 @@ test("the sound plays on while the page's thread is busy for 2 s, and the pictur
   await page.waitForTimeout(3_000);
   const to = await page.evaluate(() => window.audioClock());
   const found = await faults(page, from + 0.5, to);
-  const summary = `the audio clock ran ${busy.toFixed(2)} s while the page was busy; the time moved from ${before.toFixed(2)} s to ${after.toFixed(2)} s; ${String(found.steps.length)} steps, ${String(found.gaps.length)} gaps, ${String(found.holes)} holes in the recording; loudest ${found.loudest.toFixed(3)}; steps ${JSON.stringify(found.steps.slice(0, 10))}; gaps ${JSON.stringify(found.gaps.slice(0, 10))}`;
+  // A sound that starts while another audio of the same chapter (the same length) plays: a
+  // cross-fade over the sound that plays. The blocks of a chapter follow each other.
+  const replaced = await page.evaluate(
+    () =>
+      window.voices.filter(
+        (voice) =>
+          voice.length > 1 &&
+          voice.stop > voice.start &&
+          window.voices.some(
+            (other) =>
+              other !== voice &&
+              other.length === voice.length &&
+              other.start < voice.start - 1e-6 &&
+              other.stop > voice.start + 1e-6,
+          ),
+      ).length,
+  );
+  const summary = `the audio clock ran ${busy.toFixed(2)} s while the page was busy; the time moved from ${before.toFixed(2)} s to ${after.toFixed(2)} s; ${String(found.steps.length)} steps, ${String(found.gaps.length)} gaps, ${String(found.holes)} holes in the recording; ${String(replaced)} sounds replaced while they played; loudest ${found.loudest.toFixed(3)}; steps ${JSON.stringify(found.steps.slice(0, 10))}; gaps ${JSON.stringify(found.gaps.slice(0, 10))}`;
   console.log(summary);
   test.info().annotations.push({ type: "busy page", description: summary });
   // The sound played: the tone of the narrator.
@@ -230,6 +260,7 @@ test("the sound plays on while the page's thread is busy for 2 s, and the pictur
   expect(busy).toBeGreaterThan(1.9);
   // The picture skipped to the sound: the time moved by the 2 s of the block.
   expect(after - before).toBeGreaterThan(1.8);
+  expect(replaced).toBe(0);
   expect(found.gaps).toEqual([]);
   expect(found.steps).toEqual([]);
 });
