@@ -260,10 +260,7 @@ mod tests {
         // The title card, a chapter of two paragraphs, a chapter of only a heading, and a last
         // chapter of one paragraph: the last cue of each chapter has the gap between chapters,
         // and the last cue of the video has none.
-        assert_eq!(
-            pauses(&[2, 0, 1]),
-            [vec![1.5], vec![1.0, 1.0, 1.5], vec![1.5], vec![1.0, 0.0]]
-        );
+        assert_eq!(pauses(&[2, 0, 1]), [vec![1.5], vec![1.0, 1.0, 1.5], vec![1.5], vec![1.0, 0.0]]);
         // A video whose last chapter is only a heading.
         assert_eq!(pauses(&[1, 0]), [vec![1.5], vec![1.0, 1.5], vec![0.0]]);
     }
