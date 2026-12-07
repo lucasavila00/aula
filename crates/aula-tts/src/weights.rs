@@ -265,19 +265,20 @@ impl Weights {
     }
 }
 
-/// `student_config` of a model that fits the engine, for tests: that of aula-voice v0.2.8's
-/// config.json, with the keys that it lacks (`src_features`, `source_fade`) at the engine's values.
+/// `student_config` of a model that fits the engine, for tests: that of aula-voice v0.2.9's
+/// config.json.
 #[doc(hidden)]
-pub const STUDENT_CONFIG: &str = r#"{"acoustic_layers": 5, "channels": 192, "dropout": 0.1,
-    "duration_labels": "own-sound", "encoder_layers": 4, "energy_mean": -4.0,
-    "energy_scale": 2.0, "f0_max": 600.0, "f0_min": 50.0, "feedforward": 640,
+pub const STUDENT_CONFIG: &str = r#"{"acoustic_layers": 5, "aperiodic_bias": -3.0,
+    "aperiodic_cap": 0.0, "cep_anti": 16, "cep_causal": 80, "channels": 192, "dropout": 0.1,
+    "duration_labels": "own-sound", "encoder_layers": 4, "energy_mean": -4.0, "energy_scale": 2.0,
+    "f0_max": 600.0, "f0_min": 50.0, "feedforward": 640, "harmonic_gain_bias": -2.5,
     "harmonic_limit": 0.1042, "head": "convnext-src", "head_blocks": 8, "head_channels": 256,
     "head_fft": 600, "head_inner": 768, "head_kernel": 7, "heads": 4, "hop": 300, "kernel": 7,
-    "max_frames": 6000, "max_tokens": 512, "n_fft": 1200, "n_mels": 80,
-    "pitch_reference_hz": 200.0, "predictor_channels": 128, "prosody_layers": 2,
+    "max_frames": 6000, "max_tokens": 512, "n_fft": 1200, "n_mels": 80, "noise_cep": 32,
+    "noise_hop": 75, "pitch_reference_hz": 200.0, "predictor_channels": 128, "prosody_layers": 2,
     "sample_rate": 24000, "source_aperiodic": true, "source_phase": "seeded",
-    "speakers": ["bf_emma"], "vocab_size": 178, "voiced_vowels": false,
-    "src_features": "phase", "source_fade": 0}"#;
+    "speakers": ["bf_emma"], "src_features": "phase", "synth_hop": 150, "vocab_size": 178,
+    "voiced_vowels": false}"#;
 
 /// A weight file of deterministic values, for tests, with [`STUDENT_CONFIG`]. `edit` changes one
 /// declared name or shape before the header is written. The tensor bytes stay those of the unedited

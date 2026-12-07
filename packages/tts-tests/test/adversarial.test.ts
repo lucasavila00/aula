@@ -136,6 +136,6 @@ test("a model whose config.json settings differ from the engine's constants fail
     refusal(/^the model's config\.json has no src_features; the engine has "phase"$/),
   );
   expect(file({ studentConfig: { ...STUDENT_CONFIG, source_fade: 1 } })).toThrow(
-    refusal(/^the model's config\.json has source_fade 1; the engine has 0$/),
+    refusal(/^the model's config\.json has source_fade 1, a setting that the engine does not know$/),
   );
 });

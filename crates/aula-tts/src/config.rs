@@ -6,7 +6,9 @@
 //! relies on against its constant. A model of another release with other settings would run with the
 //! wrong values and give wrong sound, so a difference is an error that names the key, the value of
 //! config.json and the value of the engine. Every checked key must be in config.json: a missing key
-//! is an error too, because the engine does not guess a default.
+//! is an error too, because the engine does not guess a default. A key that the engine does not know
+//! is an error too: a new setting of aula-voice (for example `source_fade`, aula-voice PR #139) can
+//! change the sound, so the engine must learn it before it loads such a model.
 
 use crate::Error;
 use crate::json::Value;
@@ -73,17 +75,50 @@ pub(crate) const SETTINGS: &[(&str, Setting)] = &[
     ("src_features", Setting::Text("phase")),
     ("source_aperiodic", Setting::Flag(true)),
     ("harmonic_limit", Setting::Number(HARMONIC_LIMIT)),
-    // The soft edge of the source above the harmonic limit (aula-voice PR #139): the engine has none.
-    ("source_fade", Setting::Number(0.0)),
+    // The cap of the aperiodic part of the head "harmonic": the engine has none.
+    ("aperiodic_cap", Setting::Number(0.0)),
+];
+
+/// The keys of `student_config` that do not change the engine's output: training settings, the
+/// settings of the other heads, and settings that the weight file has in another form
+/// (`voiced_vowels` is the vowel table, `n_fft` is the window of the labels, not of the head).
+pub(crate) const NOT_USED: &[&str] = &[
+    "aperiodic_bias",
+    "cep_anti",
+    "cep_causal",
+    "dropout",
+    "duration_labels",
+    "energy_mean",
+    "energy_scale",
+    "harmonic_gain_bias",
+    "max_frames",
+    "max_tokens",
+    "n_fft",
+    "n_mels",
+    "noise_cep",
+    "noise_hop",
+    "speakers",
+    "synth_hop",
+    "voiced_vowels",
 ];
 
 /// Checks the model's settings (`student_config` of its config.json) against the engine's
 /// constants, and its `vocab_size` and `head_blocks` against the weight file's header.
 pub(crate) fn check(settings: &Value, vocab: usize, head_blocks: usize) -> Result<(), Error> {
-    if !matches!(settings, Value::Object(_)) {
+    let Value::Object(fields) = settings else {
         return Err(Error::new("the model's config.json: student_config is not an object"));
-    }
+    };
     let header = [("vocab_size", vocab), ("head_blocks", head_blocks)];
+    let known = |key: &str| {
+        SETTINGS.iter().any(|&(k, _)| k == key)
+            || header.iter().any(|&(k, _)| k == key)
+            || NOT_USED.contains(&key)
+    };
+    if let Some((key, value)) = fields.iter().find(|(key, _)| !known(key)) {
+        return Err(Error::new(format!(
+            "the model's config.json has {key} {value}, a setting that the engine does not know"
+        )));
+    }
     let all = SETTINGS
         .iter()
         .copied()
@@ -157,6 +192,14 @@ mod tests {
     }
 
     #[test]
+    fn the_keys_that_the_engine_does_not_use_may_have_any_value() {
+        for key in NOT_USED {
+            check(&with(key, Some("\"any\"")), 178, 8).unwrap();
+            check(&with(key, None), 178, 8).unwrap();
+        }
+    }
+
+    #[test]
     fn the_messages_name_the_key_and_both_values() {
         assert_eq!(
             message(&with("harmonic_limit", Some("0.2083"))),
@@ -168,7 +211,11 @@ mod tests {
         );
         assert_eq!(
             message(&with("source_fade", Some("1"))),
-            "the model's config.json has source_fade 1; the engine has 0"
+            "the model's config.json has source_fade 1, a setting that the engine does not know"
+        );
+        assert_eq!(
+            message(&with("aperiodic_cap", Some("0.5"))),
+            "the model's config.json has aperiodic_cap 0.5; the engine has 0"
         );
         assert_eq!(
             message(&with("head", Some("\"convnext\""))),

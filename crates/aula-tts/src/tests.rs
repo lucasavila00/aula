@@ -212,7 +212,16 @@ fn a_model_with_other_settings_does_not_load() {
         error.message(),
         "the model's config.json has harmonic_limit 0.2083; the engine has 0.1042"
     );
-    let missing = STUDENT_CONFIG.replace(", \"source_fade\": 0", "");
+    let missing = STUDENT_CONFIG.replace("\"src_features\": \"phase\", ", "");
     let error = Engine::new(&synthetic_weight_file_with(&missing, |_, _| {})).err().unwrap();
-    assert_eq!(error.message(), "the model's config.json has no source_fade; the engine has 0");
+    assert_eq!(
+        error.message(),
+        "the model's config.json has no src_features; the engine has \"phase\""
+    );
+    let new = STUDENT_CONFIG.replace("\"voiced_vowels\"", "\"source_fade\": 1, \"voiced_vowels\"");
+    let error = Engine::new(&synthetic_weight_file_with(&new, |_, _| {})).err().unwrap();
+    assert_eq!(
+        error.message(),
+        "the model's config.json has source_fade 1, a setting that the engine does not know"
+    );
 }

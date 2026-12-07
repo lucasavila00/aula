@@ -70,11 +70,14 @@ export interface WeightOptions {
   durationBias?: number;
 }
 
-/** The `student_config` of a model that fits the engine: that of aula-voice v0.2.8's config.json,
- * with the keys that it lacks (`src_features`, `source_fade`) at the engine's values
+/** The `student_config` of a model that fits the engine: that of aula-voice v0.2.9's config.json
  * (`STUDENT_CONFIG` of crates/aula-tts/src/weights.rs). */
 export const STUDENT_CONFIG: Readonly<Record<string, unknown>> = {
   acoustic_layers: 5,
+  aperiodic_bias: -3.0,
+  aperiodic_cap: 0.0,
+  cep_anti: 16,
+  cep_causal: 80,
   channels: 192,
   dropout: 0.1,
   duration_labels: "own-sound",
@@ -84,6 +87,7 @@ export const STUDENT_CONFIG: Readonly<Record<string, unknown>> = {
   f0_max: 600.0,
   f0_min: 50.0,
   feedforward: 640,
+  harmonic_gain_bias: -2.5,
   harmonic_limit: 0.1042,
   head: "convnext-src",
   head_blocks: 8,
@@ -98,6 +102,8 @@ export const STUDENT_CONFIG: Readonly<Record<string, unknown>> = {
   max_tokens: 512,
   n_fft: 1200,
   n_mels: 80,
+  noise_cep: 32,
+  noise_hop: 75,
   pitch_reference_hz: 200.0,
   predictor_channels: 128,
   prosody_layers: 2,
@@ -105,10 +111,10 @@ export const STUDENT_CONFIG: Readonly<Record<string, unknown>> = {
   source_aperiodic: true,
   source_phase: "seeded",
   speakers: ["bf_emma"],
+  src_features: "phase",
+  synth_hop: 150,
   vocab_size: 178,
   voiced_vowels: false,
-  src_features: "phase",
-  source_fade: 0,
 };
 
 /** A weight file with random weights (fp32), in the format of avw.ts. */
