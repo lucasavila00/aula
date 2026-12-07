@@ -111,7 +111,7 @@ export const MUSIC_LIBRARY: {
     {
       name: "pad",
       gainDb: -12,
-      duckDb: -10,
+      duckDb: -11,
       takes: [
         {
           path: "pad-0.wav",

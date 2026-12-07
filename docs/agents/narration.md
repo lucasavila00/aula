@@ -181,11 +181,11 @@ The music is not a setting of the project. aula has one library of music, and th
 
 The music is quiet, and its volume changes slowly. A pure function of the timeline of each chapter gives its level:
 
-- Under the speech of a paragraph or of a heading, and under a clip, the music is about 34 LU under the narration (EBU R128 loudness). Each instrument goes down by its own duck: the pulse 14 dB, the piano 12 dB, the pad 10 dB and the bass 6 dB. The instruments in the voice band go down most, and the bass keeps the bed a bed.
+- Under the speech of a paragraph or of a heading, and under a clip, the music is about 34 LU under the narration (EBU R128 loudness). Each instrument goes down by its own duck: the pulse 14 dB, the piano 12 dB, the pad 11 dB and the bass 6 dB. The instruments in the voice band go down most, and the bass keeps the bed a bed.
 - A pause shorter than 4 seconds between two speeches keeps the music down. So the music does not go up and down between sentences or between paragraphs. A heading and the paragraph after it are joined in the same way, so the music does not swell after a heading.
 - In a longer pause, the music goes up to its full level: about 23 LU under the narration. The title card, with no speech near it, is at its full level, and 6 dB lower while the title is spoken.
 - The music goes down over 1 second, and is fully down at the first word. It stays down for 0.5 seconds after the speech, then goes up over 5 seconds. Both ramps follow the curve 3t² − 2t³ in decibels, so they start and end with no corner. A pause shorter than 6.5 seconds does not reach the full level.
-- The bed always has a dip in the voice band: a peaking filter of −3 dB at 500 Hz (Q 0.7). In each 1/3-octave band of 250 Hz to 1 kHz, the voice is at least 28 dB over the music under speech, and at least 17 dB over it at full level.
+- The bed always has a dip in the voice band: a peaking filter of −3 dB at 400 Hz (Q 0.7). In each 1/3-octave band of 250 Hz to 1 kHz, the voice is at least 28 dB over the music under speech, and at least 17 dB over it at full level.
 - The bed is a loop of 35.84 seconds that joins with no gap. It starts again at the start of each chapter, and two chapters join with a crossfade of 2 seconds (equal power).
 - It comes in over 4 seconds at the start of the video. It fades out over the last 5 seconds, and the fade starts after the last word.
 - The true peak of the mix (the narration and the music) is −1 dBTP or lower.

@@ -27,7 +27,7 @@
 //!   with no corner. A pause shorter than 6.5 seconds (0.5 + 5 + 1) does not reach the full level;
 //! - in a long pause, no duck.
 //!
-//! The sum of the stems has a fixed dip in the voice band: a peaking filter of −3 dB at 500 Hz,
+//! The sum of the stems has a fixed dip in the voice band: a peaking filter of −3 dB at 400 Hz,
 //! Q 0.7 ([`DIP`]), at all times. The filter is linear and the loop is periodic, so the bed
 //! filters each loop one time, when it loads (in its steady state, with no start transient). That
 //! is the same as the filter on the sum, and the ducks stay exact curves.
@@ -77,11 +77,11 @@ pub struct Biquad {
 }
 
 /// The dip in the voice band on the sum of the stems: a peaking filter (RBJ Audio EQ Cookbook) of
-/// −3 dB at 500 Hz, Q 0.7, at [`RATE`]. The coefficients are literal, so every machine has the
+/// −3 dB at 400 Hz, Q 0.7, at [`RATE`]. The coefficients are literal, so every machine has the
 /// same bits.
 pub const DIP: Biquad = Biquad {
-    b: [0.970_866_392_728_657_4, -1.785_088_330_553_735_3, 0.829_625_394_661_516_6],
-    a: [-1.785_088_330_553_735_3, 0.800_491_787_390_174],
+    b: [0.976_196_167_739_527_8, -1.826_927_093_829_484_4, 0.860_794_151_264_932_1],
+    a: [-1.826_927_093_829_484_4, 0.836_990_319_004_46],
 };
 
 /// One stem of a bed: one take of one instrument.
@@ -445,9 +445,9 @@ mod tests {
 
     #[test]
     fn the_dip_is_the_peaking_filter_of_its_values() {
-        // The RBJ cookbook peaking filter: −3 dB at 500 Hz, Q 0.7, at 24 kHz.
+        // The RBJ cookbook peaking filter: −3 dB at 400 Hz, Q 0.7, at 24 kHz.
         let a = 10f64.powf(-3.0 / 40.0);
-        let w = 2.0 * std::f64::consts::PI * 500.0 / RATE;
+        let w = 2.0 * std::f64::consts::PI * 400.0 / RATE;
         let alpha = w.sin() / (2.0 * 0.7);
         let a0 = 1.0 + alpha / a;
         let want = [
@@ -483,9 +483,9 @@ mod tests {
                 .collect();
             20.0 * (rms(&output) / rms(&input)).log10()
         };
-        assert!((gain(500.0) + 3.0).abs() < 0.01, "500 Hz: {}", gain(500.0));
-        assert!((gain(1000.0) + 1.42).abs() < 0.01, "1 kHz: {}", gain(1000.0));
-        assert!(gain(100.0) > -0.3, "100 Hz: {}", gain(100.0));
+        assert!((gain(400.0) + 3.0).abs() < 0.01, "400 Hz: {}", gain(400.0));
+        assert!((gain(1000.0) + 0.95).abs() < 0.01, "1 kHz: {}", gain(1000.0));
+        assert!(gain(100.0) > -0.4, "100 Hz: {}", gain(100.0));
         assert!(gain(4000.0) > -0.1, "4 kHz: {}", gain(4000.0));
     }
 
@@ -597,7 +597,7 @@ mod tests {
 
     #[test]
     fn each_instrument_has_its_own_duck() {
-        let ducks = [-14.0, -12.0, -10.0, -6.0];
+        let ducks = [-14.0, -12.0, -11.0, -6.0];
         for duck in ducks {
             let out = flat(duck)
                 .chapter(&chapter(at(8.0), false, false, vec![speech(3.0, 5.0)]))
