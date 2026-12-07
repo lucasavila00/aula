@@ -111,7 +111,7 @@ async function parallel<T>(items: readonly T[], limit: number, task: (item: T) =
 /** What a chapter draw reports: `ok` is false when errors stopped it. */
 interface Drawn {
   ok: boolean;
-  /** The problems that stopped it, or the timing warnings: the narration waits and the slow moves. */
+  /** The problems that stopped it, or the timing warnings: the narration waits, the slow moves, the long paragraphs and the fast chapters. */
   findings: Diagnostic[];
   /** The number of Lottie frames of the chapter. */
   frames: number;
@@ -234,7 +234,7 @@ async function timeChapters(
 
 /** `aula check`: every check, with no frames, on `project` (on its chapters `only`, when given).
  * After the order-pass findings, when there is no error it times the moves on the narrator's
- * clock (`time`, no audio) and prints the timing warnings (narration waits and slow moves), the
+ * clock (`time`, no audio) and prints the timing warnings (narration waits, slow moves, long paragraphs and fast chapters), the
  * same texts as `aula preview`. After the findings, it prints a note
  * for each word of the narration of those chapters whose reading is not clear: a note does not
  * change the result. With `json`, it prints one JSON object in place of the text: the counts, the
@@ -471,7 +471,8 @@ export async function timeline(
  * narrator's clock into `<folder>/<chapter>/` (or `<chapter>-L<line>/`, the frames of that
  * paragraph): one still for each move with `moves.md`, motion stills every 0.5 seconds, and
  * contact sheets. The pictures are the Lottie frames that the engine gives. It prints the
- * timing warnings (the narration waits and the slow moves), and the paths it wrote. */
+ * timing warnings (the narration waits, the slow moves, the long paragraphs and the fast
+ * chapters), and the paths it wrote. */
 export async function preview(
   capabilities: Capabilities<Draw>,
   root: string,
