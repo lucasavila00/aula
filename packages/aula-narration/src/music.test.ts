@@ -4,7 +4,16 @@ import { loadEngine } from "@beff/aula-core/run";
 import { beforeAll, expect, test } from "vitest";
 
 import type { Timing } from "./aula-voice.ts";
-import { bedName, loadMusicBed, mixMusic, MUSIC_LIBRARY, musicSpans, pickBed, stemSamples } from "./music.ts";
+import {
+  bedName,
+  chapterMixer,
+  joinChapters,
+  loadMusicBed,
+  MUSIC_LIBRARY,
+  musicSpans,
+  pickBed,
+  stemSamples,
+} from "./music.ts";
 import { type ScriptCue, timeChapter } from "./script.ts";
 
 beforeAll(async () => {
@@ -114,13 +123,31 @@ test("the music of a chapter is the same bytes on each run, and the last chapter
   expect(level(speech.speechStartFrame, speech.endFrame)).toBeLessThan(level(1.9 * RATE, 2.6 * RATE) / 2);
 });
 
-test("the music adds to the narration at the start of each chapter, and stops at its end", () => {
-  const narrationSamples = new Float32Array([1, 1, 1, 1, 1]);
-  const out = mixMusic(
-    narrationSamples,
-    [new Float32Array([0.5, 0.5, 0.5]), new Float32Array([0.25, 0.25, 0.25])],
-    [0, 3],
+test("the mix of a chapter is its music with each sound at its place", () => {
+  const stems = MUSIC_LIBRARY.instruments.map((_, i) => stem(i * 1000));
+  const timeline = { narration, waits: [], clips: [] };
+  const bed = loadMusicBed(stems);
+  const music = bed.chapter(timeline, 1, 3);
+  const mixer = chapterMixer(bed, timeline, 1, 3);
+  const sound = new Float32Array(RATE).fill(0.25);
+  const out = mixer.mix([{ at: RATE, samples: sound }]);
+  mixer.dispose();
+  expect(out.length).toBe(music.length);
+  expect([...out.subarray(0, RATE)]).toEqual([...music.subarray(0, RATE)]);
+  expect([...out.subarray(RATE, 2 * RATE)]).toEqual(
+    [...music.subarray(RATE, 2 * RATE)].map((x) => Math.fround(x + 0.25)),
   );
-  expect([...out]).toEqual([1.5, 1.5, 1.5, 1.25, 1.25]);
-  expect([...narrationSamples]).toEqual([1, 1, 1, 1, 1]);
+  expect([...out.subarray(2 * RATE)]).toEqual([...music.subarray(2 * RATE)]);
+  // With no music: the sounds in silence, and no tail.
+  const silent = chapterMixer(null, timeline, 1, 3).mix([{ at: 1, samples: new Float32Array([0.5, 0.5]) }]);
+  expect(silent.length).toBe(narration.endFrame);
+  expect([...silent.subarray(0, 4)]).toEqual([0, 0.5, 0.5, 0]);
+});
+
+test("a video is its chapters one after the other, each tail on the next chapter", () => {
+  const out = joinChapters([
+    { samples: new Float32Array([1, 1, 1, 0.5]), length: 3 },
+    { samples: new Float32Array([0.25, 0.25]), length: 2 },
+  ]);
+  expect([...out]).toEqual([1, 1, 1, 0.75, 0.25]);
 });

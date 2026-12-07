@@ -844,7 +844,29 @@ interface music {
     /// The music of one chapter: its length in samples, and 1 second more (the crossfade into
     /// the next chapter) when it is not the last chapter.
     chapter: func(chapter: music-chapter) -> result<list<f32>, diagnostic>;
+    /// The mixer of one chapter with the music of this bed (crates/aula-engine/src/mix.rs).
+    mixer: func(chapter: music-chapter) -> result<chapter-mix, diagnostic>;
   }
+
+  /// The sound of one cue: its first sample in the chapter, and its samples.
+  record mix-sound { at: u32, samples: list<f32> }
+  /// One chapter of a video: its audio (with its tail) and its length without the tail.
+  record mix-part { samples: list<f32>, length: u32 }
+
+  /// The mixer of one chapter (crates/aula-engine/src/mix.rs): it keeps the music of the chapter,
+  /// and adds the sounds of the cues to it. The CLI and the web app mix with it.
+  resource chapter-mix {
+    /// The mixer of a chapter of `length` samples with no music.
+    silent: static func(length: u32) -> chapter-mix;
+    /// The audio of the chapter: its music (or silence), with each sound added at its place. It
+    /// is 1 second longer than the chapter when the music has a tail. An error when a sound ends
+    /// after the chapter.
+    mix: func(sounds: list<mix-sound>) -> result<list<f32>, diagnostic>;
+  }
+
+  /// The audio of a video: each chapter after the one before it, with the tail of each chapter
+  /// added to the start of the next. It has the sum of the lengths.
+  join: func(parts: list<mix-part>) -> list<f32>;
 
   /// The take of each instrument for `seed` (`takes[i]` takes of instrument i): a fixed hash,
   /// lowbias32 over the UTF-8 bytes of the seed.

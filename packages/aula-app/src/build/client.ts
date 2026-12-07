@@ -2,9 +2,10 @@
 // sees it (`BuildLike`), the port to the narrator worker, and the answers to the worker's
 // questions about the workspace's files.
 //
-// The worker posts the state of the build after each change, with only the new drawings and the
-// new cue sounds: the page keeps the rest, so a chapter that did not change is the same object,
-// and a cue sound that did not change is the same samples (the player loads only what changed). An error in the worker stops the app: the listener throws it to the
+// The worker posts the state of the build after each change, with only the chapters that changed,
+// and in them only a new animation and a new audio: the page keeps the rest, so a chapter that did
+// not change is the same object, and an audio that did not change is the same samples (the player
+// loads only what changed). An error in the worker stops the app: the listener throws it to the
 // page's error handler (crash.ts), with its stack.
 
 import type { BuildLike, BuildWatcher, BuiltChapter, LottieAnimation, Place, Video } from "@beff/aula-project";
@@ -14,7 +15,7 @@ import type { Diagnostic } from "@beff/aula-core/text";
 import type { FilesLike } from "../capabilities.ts";
 import { ForeignError, placeStack } from "../crash.ts";
 import { lottieOf } from "./lottie-parts.ts";
-import type { DrawingMessage, FilesAnswer, FilesQuestion, FromBuild, LoadStage, ToBuild } from "./protocol.ts";
+import type { ChapterMessage, FilesAnswer, FilesQuestion, FromBuild, LoadStage, ToBuild } from "./protocol.ts";
 
 /** The part of the build worker that the page uses. */
 export interface BuildWorker {
@@ -81,47 +82,38 @@ export function buildClient(
     return { kind: "list", names: source ? await source.list(question.folder) : [] };
   };
 
-  /** Takes a state of the build: it parses the Lottie of each new drawing, a part in each task
+  /** Takes a state of the build: it parses the Lottie of each new animation, a part in each task
    * (lottie-parts.ts), then gives the state to the watcher. */
   const take = async (message: Extract<FromBuild, { kind: "state" }>): Promise<void> => {
-    const drawn: [number, DrawingMessage | undefined, LottieAnimation | undefined][] = [];
-    for (const [index, drawing] of message.drawings) {
+    const parsed: [number, ChapterMessage | undefined, LottieAnimation | null][] = [];
+    for (const [index, chapter] of message.chapters) {
       // A state of a watch before the current one: the page does not parse it. So a click on
       // another video does not wait for the drawings of the video before it.
       if (message.watch !== watch) return;
-      if (!drawing) {
-        drawn.push([index, undefined, undefined]);
+      if (!chapter?.lottie) {
+        parsed.push([index, chapter, null]);
         continue;
       }
-      drawn.push([index, drawing, await lottieOf(drawing.lottie, pause)]);
+      parsed.push([index, chapter, await lottieOf(chapter.lottie, pause)]);
       // The player loads the chapter in a task of its own.
       await pause();
     }
     if (message.watch !== watch || !watcher) return;
     chapters.length = message.count;
-    for (const [index, drawing, animation] of drawn) {
-      if (!drawing || !animation) {
+    for (const [index, chapter, animation] of parsed) {
+      if (!chapter) {
         chapters[index] = undefined;
         continue;
       }
       const old = chapters[index];
-      const { lottie: _, cues, ...rest } = drawing;
+      const { lottie: _, sound, ...rest } = chapter;
+      const shown = animation ?? old?.animation;
+      if (!shown) throw new Error(`the build kept the animation of chapter ${String(index)}, and the page has none`);
       chapters[index] = {
         ...rest,
-        animation,
-        cues: cues.map(({ at, length, keep, music }) => ({
-          at,
-          length,
-          samples: keep === null ? undefined : old?.cues[keep]?.samples,
-          ...(music ? { music } : {}),
-        })),
+        animation: shown,
+        sound: sound === "kept" ? old?.sound : sound,
       };
-    }
-    for (const sound of message.sounds) {
-      const chapter = chapters[sound.chapter];
-      if (!chapter) continue;
-      const cues = chapter.cues.map((cue, i) => (i === sound.cue ? { ...cue, samples: sound.samples } : cue));
-      chapters[sound.chapter] = { ...chapter, cues };
     }
     // Timing warnings are not on the page: `aula check` and `aula preview` print them.
     watcher.changed({ ...message.state, warnings: [], chapters: [...chapters] });

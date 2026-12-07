@@ -1,0 +1,132 @@
+// The web app and `aula export` give the same samples for each chapter (#796). Both mix with the
+// engine's mixer (crates/aula-engine/src/mix.rs), on two different paths:
+//
+// - The web app (`localVideos`) draws a chapter on the clocks of its cues, and mixes the chapter
+//   again each time the narrator speaks one cue (`placeCues` and `cueSamples`).
+// - `aula export` (`exportAudio`) joins the speeches of a chapter (`joinChapter`), draws on that
+//   narration, and mixes the whole narration of the chapter with its waits (`withWaits`).
+//
+// The test runs both on examples of this repository, with the music on, a fake narrator and fake
+// stems, and compares the audio of each chapter, bit for bit.
+
+import { existsSync, readFileSync, statSync } from "node:fs";
+import * as fs from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { Capabilities } from "@beff/diy";
+import { renderChapter } from "@beff/aula-core";
+import { narrationScript } from "@beff/aula-core/text";
+import { joinChapter, loadMusicBed, MUSIC_LIBRARY, type Speech } from "@beff/aula-narration";
+import { expect, test } from "vitest";
+
+import { texts } from "./chapters.ts";
+import { exportAudio } from "./export.ts";
+import { type FsCapability, host, loadProject } from "./node.ts";
+import type { BuildState, MusicCapability, VoiceCapability } from "./video-types.ts";
+import { localVideos, type WorkspaceCapability } from "./videos.ts";
+import { localProject } from "./workspace.ts";
+
+const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
+const RATE = MUSIC_LIBRARY.sampleRate;
+const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
+
+/** A number from 0 to 1 from `text` and `n`: the same on each call. */
+const noise = (text: string, n: number): number => {
+  let h = 2166136261 ^ n;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  return ((h >>> 0) % 10_000) / 10_000;
+};
+
+/** The fake narrator: 0.3 s for each word, and samples from the words. */
+const speak = (words: readonly string[]): Speech => {
+  const text = words.join(" ");
+  const each = Math.round(0.3 * RATE);
+  return {
+    samples: Float32Array.from({ length: each * words.length }, (_, n) => noise(text, n) - 0.5),
+    sampleRate: RATE,
+    words: words.map((word, i) => ({ text: word, start: (i * each) / RATE, end: ((i + 1) * each) / RATE })),
+  };
+};
+
+/** Fake stems: one loop of 1 s for each instrument of the library. */
+const stems = MUSIC_LIBRARY.instruments.map((_, i) =>
+  Int16Array.from({ length: RATE }, (__, n) => Math.round((noise(String(i), n) - 0.5) * 20_000)),
+);
+
+/** The audio of each chapter in the web app: the build of the video, with a seek to each chapter,
+ * until every cue of the chapter is spoken. */
+async function webAudio(project: Parameters<typeof localProject>[3]): Promise<Float32Array[]> {
+  const local = localProject("parity", "", undefined, project, host(capabilities, ROOT));
+  const built = localVideos(
+    Capabilities.create<MusicCapability | VoiceCapability | WorkspaceCapability>({
+      music: { stems: () => Promise.resolve({ _tag: "Right", right: stems }) },
+      voice: {
+        time: (words) => {
+          const { samples, sampleRate, words: times } = speak(words);
+          return Promise.resolve({ samples: samples.length, sampleRate, words: times });
+        },
+        speak: (words) => Promise.resolve(speak(words)),
+      },
+      workspace: { projects: () => Promise.resolve({ _tag: "Right", right: [local] }) },
+    }),
+  );
+  const audio: Float32Array[] = [];
+  let last: BuildState | null = null;
+  built.build.watch("parity", {
+    changed: (state) => {
+      last = state;
+      state.chapters.forEach((chapter, i) => {
+        if (chapter?.sound && chapter.cues.every((cue) => cue.spoken)) audio[i] = chapter.sound;
+      });
+    },
+  });
+  /** Waits for the build and for the stems. */
+  const idle = async (): Promise<void> => {
+    await built.idle();
+    for (let i = 0; i < 100; i++) await Promise.resolve();
+  };
+  await idle();
+  const count = (last as BuildState | null)?.timeline.length ?? 0;
+  for (let chapter = 0; chapter < count; chapter++) {
+    built.build.seek("parity", { chapter, seconds: 0 });
+    await idle();
+  }
+  expect(audio.filter(Boolean)).toHaveLength(count);
+  return audio;
+}
+
+/** The audio of each chapter of `aula export`. */
+function exportedAudio(project: Parameters<typeof localProject>[3]): Float32Array[] {
+  const hosted = host(capabilities, ROOT);
+  const script = narrationScript(project, texts(project, hosted));
+  const chapters = script.map((cues, index) => {
+    const narrated = joinChapter(
+      cues,
+      cues.map((cue) => speak(cue.words)),
+    );
+    const drawn = renderChapter(project, index, { host: hosted, narration: narrated.narration });
+    if (!drawn.ok || !drawn.value) throw new Error(`chapter ${String(index)} did not draw`);
+    return { narrated, waits: drawn.value.waits, embeds: drawn.value.embeds };
+  });
+  return exportAudio(loadMusicBed(stems), chapters).chapters;
+}
+
+test.each(["examples/two-columns", "examples/embed-clip", "examples/bank-funding-and-solvency"])(
+  "%s: the web app and aula export give the same samples for each chapter",
+  { timeout: 120_000 },
+  async (folder) => {
+    const loaded = await loadProject(capabilities, (url) => import(url), ROOT, path.join(ROOT, folder));
+    const project = { ...loaded, music: { seed: "parity" } };
+    const web = await webAudio(project);
+    const exported = exportedAudio(project);
+    expect(web).toHaveLength(exported.length);
+    exported.forEach((samples, i) => {
+      const other = web[i];
+      expect(other?.length, `chapter ${String(i)}`).toBe(samples.length);
+      // The same bits: no sample differs.
+      const differs = samples.findIndex((x, n) => !Object.is(x, other?.[n]));
+      expect(differs, `chapter ${String(i)}`).toBe(-1);
+    });
+  },
+);
