@@ -107,9 +107,9 @@ test("the still of a move is the frame before the next move starts in the drawin
   expect(paragraphWindow(narration, text, 1, 300, [54, 120])).toEqual([54, 300]);
 });
 
-// The preview writes each still from the Lottie file at the frame of its move: the same PNG file
+// The preview writes each still from the scene at the frame of its move: the same PNG file
 // as the renderer's review still there (the frame with the guide of the safe area).
-test("a still has the pixels of the Lottie frame of its move", { timeout: 60_000 }, async () => {
+test("a still has the pixels of the frame of the scene at its move", { timeout: 60_000 }, async () => {
   const project = defineProject({
     music: false,
     title: "Pixels",

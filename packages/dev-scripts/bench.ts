@@ -1,12 +1,12 @@
 // `pnpm bench [<folder>]`: one measurement of each, on one project folder (default: the largest
 // example in examples/):
 // - `aula check`;
-// - the Lottie build of the watch path (`aula web`): the app's project load (the esbuild bundle of
+// - the scene build of the watch path (`aula web`): the app's project load (the esbuild bundle of
 //   the project module), the script, and `renderChapter` for every chapter, in this
 //   process, with a CPU profile. The chapters are narrated first, as the app narrates them,
 //   outside the timing;
 // - `aula preview` of one chapter and of one line (`<chapter>:<line>`): the steps of the command
-//   and a CPU profile of the CLI (the Lottie build) and of each render child (the PNG files);
+//   and a CPU profile of the CLI (the scene build) and of each render child (the PNG files);
 // - the narration of one chapter with aula-voice on WebAssembly.
 // It writes a Markdown table to $GITHUB_STEP_SUMMARY (stdout when it is not set), the numbers to
 // `.cache/bench/bench.json` and the profiles to `.cache/bench/profiles/`. The workflow
@@ -122,7 +122,7 @@ function cpuOf(profile: Profiler.Profile): Cpu {
 
 type Roles = Record<string, Cpu & { processes: number }>;
 
-/** The CPU of the profiles in `folder`, by role: the CLI (the Lottie build on the engine) and the
+/** The CPU of the profiles in `folder`, by role: the CLI (the scene build on the engine) and the
  * render children (the PNG files of the stills, the motion stills and the contact sheets). */
 async function rolesOf(folder: string, pid: number): Promise<Roles> {
   const roles: Roles = {};
@@ -131,7 +131,7 @@ async function rolesOf(folder: string, pid: number): Promise<Roles> {
     const profile: unknown = JSON.parse(await fs.readFile(path.join(folder, name), "utf8"));
     if (!isProfile(profile)) throw new Error(`${name} is not a CPU profile`);
     // Node names a profile CPU.<date>.<time>.<pid>.<thread>.<sequence>.cpuprofile.
-    const role = name.split(".")[3] === String(pid) ? "CLI: Lottie build" : "children: PNG files";
+    const role = name.split(".")[3] === String(pid) ? "CLI: scene build" : "children: PNG files";
     const cpu = cpuOf(profile);
     const sum = (roles[role] ??= { busy: 0, wasm: 0, processes: 0 });
     sum.busy += cpu.busy;
@@ -142,16 +142,16 @@ async function rolesOf(folder: string, pid: number): Promise<Roles> {
 }
 
 /** The wall time of the steps of `aula preview`, from the lines it prints: the check (it runs
- * the chapter code), then the draw (the Lottie build and the PNG files). */
+ * the chapter code), then the draw (the scene build and the PNG files). */
 function previewSteps(run: { seconds: number; lines: [string, number][] }): Record<string, number> {
   const checked = run.lines.find(([line]) => / errors, \d+ warnings/.test(line))?.[1] ?? run.seconds;
-  return { "start and check": checked, "Lottie build and PNG files": run.seconds - checked };
+  return { "start and check": checked, "scene build and PNG files": run.seconds - checked };
 }
 
-/** The Lottie build of the watch path, in this process as the page of `aula web <parent folder>`
+/** The scene build of the watch path, in this process as the page of `aula web <parent folder>`
  * runs it, with the one project `folder` in the listing: the project load (esbuild bundles), the script, then `renderChapter` for every chapter on its narration (made
  * first, outside the timing), with a CPU profile of the renders. Also the script's cues. */
-async function lottieBuild(
+async function sceneBuild(
   folder: string,
 ): Promise<{ chapters: number; steps: Record<string, number>; cpu: Cpu; script: ScriptCue[][] }> {
   const esbuild = await import("esbuild-wasm");
@@ -181,7 +181,7 @@ async function lottieBuild(
     "@beff/aula": source("packages/aula/src/index.ts"),
     "@beff/aula-method": source("packages/aula-method/src/index.ts"),
   };
-  log.out("\n== Lottie build of the watch path");
+  log.out("\n== Scene build of the watch path");
   let start = performance.now();
   const loaded = await loadProjects(files, workspaceHost(bundleFrames), loader, esbuild, player);
   await loadTex();
@@ -216,7 +216,7 @@ async function lottieBuild(
   const render = since(start);
   const { profile } = await session.post("Profiler.stop");
   session.disconnect();
-  await fs.writeFile(path.join(profiles, "lottie-build.cpuprofile"), JSON.stringify(profile));
+  await fs.writeFile(path.join(profiles, "scene-build.cpuprofile"), JSON.stringify(profile));
   await esbuild.stop();
   return {
     chapters: project.chapters,
@@ -255,8 +255,8 @@ await fs.rm(out, { recursive: true, force: true });
 await fs.mkdir(profiles, { recursive: true });
 
 const check = await aula(["check", project]);
-const lottie = await lottieBuild(project);
-const chapter = firstChapter(lottie.script);
+const built = await sceneBuild(project);
+const chapter = firstChapter(built.script);
 const previews: { target: string; seconds: number; steps: Record<string, number>; cpu: Roles }[] = [];
 for (const [what, target] of [
   ["chapter", chapter.name],
@@ -285,7 +285,7 @@ const numbers = {
   },
   node: process.version,
   check: { seconds: check.seconds },
-  lottie: { chapters: lottie.chapters, steps: lottie.steps, cpu: lottie.cpu },
+  scene: { chapters: built.chapters, steps: built.steps, cpu: built.cpu },
   preview: previews,
   narration: { chapter: chapter.name, ...narrations },
 };
@@ -295,9 +295,9 @@ const s = (x: number): string => `${x.toFixed(1)} s`;
 const cpuText = (cpu: Cpu): string => `CPU ${s(cpu.busy)}, WebAssembly ${s(cpu.wasm)}`;
 const rows: [string, string][] = [
   ["`aula check`", s(check.seconds)],
-  [`Lottie build of the watch path (${String(lottie.chapters)} chapters)`, ""],
-  ...Object.entries(lottie.steps).map(([step, t]): [string, string] => [`- ${step}`, s(t)]),
-  ["- CPU of renderChapter", cpuText(lottie.cpu)],
+  [`Scene build of the watch path (${String(built.chapters)} chapters)`, ""],
+  ...Object.entries(built.steps).map(([step, t]): [string, string] => [`- ${step}`, s(t)]),
+  ["- CPU of renderChapter", cpuText(built.cpu)],
   ...previews.flatMap((p): [string, string][] => [
     [`\`aula preview\` ${p.target}`, s(p.seconds)],
     ...Object.entries(p.steps).map(([step, t]): [string, string] => [`- ${step}`, s(t)]),

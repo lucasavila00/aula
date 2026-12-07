@@ -92,8 +92,10 @@ export class Page implements View {
   private renderer: RenderWorker | null = null;
   /** The id of the last scene given to the render worker. */
   private scenes = 0;
-  /** The loaded chapters. */
-  private loaded = new Set<number>();
+  /** The loaded chapters, and the id of the scene of each. */
+  private loaded = new Map<number, number>();
+  /** The pictures that the page decoded for the render worker. */
+  private decoded = 0;
   /** The chapter and the frame shown last. */
   private shown: number | null = null;
   private frame = -1;
@@ -172,6 +174,12 @@ export class Page implements View {
     this.renderer = worker;
   }
 
+  /** Marks the canvas with the loaded chapters and the id of each scene ("0:1 1:4"): the canvas
+   * shows the chapter of its `data-index`. The web tests read these marks. */
+  private mark(): void {
+    this.canvas.dataset["scenes"] = [...this.loaded].map(([index, id]) => `${String(index)}:${String(id)}`).join(" ");
+  }
+
   /** Posts `message` to the render worker, if there is one. */
   private post(message: ToRender, transfer: Transferable[] = []): void {
     this.renderer?.postMessage(message, transfer);
@@ -181,17 +189,22 @@ export class Page implements View {
     const id = ++this.scenes;
     const copy = new Uint8Array(scene);
     this.post({ kind: "add", index, id, scene: copy }, [copy.buffer]);
-    this.loaded.add(index);
+    this.loaded.set(index, id);
+    this.mark();
     if (this.shown === index) this.frame = -1;
     void decodePictures(this.document, scene).then((pictures) => {
       const bitmaps = pictures.filter((p) => p !== null);
-      if (bitmaps.length > 0) this.post({ kind: "pictures", index, id, pictures }, bitmaps);
+      if (bitmaps.length === 0) return;
+      this.post({ kind: "pictures", index, id, pictures }, bitmaps);
+      this.decoded += bitmaps.length;
+      this.canvas.dataset["pictures"] = String(this.decoded);
     });
     return sceneInfo(scene).frames;
   }
 
   remove(index: number): void {
     if (!this.loaded.delete(index)) return;
+    this.mark();
     this.post({ kind: "remove", index });
     if (this.shown === index) this.shown = null;
   }
@@ -200,16 +213,18 @@ export class Page implements View {
     const shown = index !== null && this.loaded.has(index) ? index : null;
     // The frame of the scene (60 a second) nearest to the clock, as the export draws it.
     const whole = shown === null ? 0 : Math.round(frame);
-    if (shown !== this.shown || whole !== this.frame) {
+    if (shown !== this.shown) {
       this.canvas.hidden = shown === null;
+      if (shown === null) delete this.canvas.dataset["index"];
+      else this.canvas.dataset["index"] = String(shown);
+    }
+    if (shown !== this.shown || whole !== this.frame) {
       this.post({ kind: "show", index: shown, frame: whole });
       this.shown = shown;
       this.frame = whole;
     }
     if (shown !== null) this.onSettled();
   }
-
-
 
   /** Gives the page the bytes of the workspace's files (for the clips). */
   reads(bytes: (path: string) => Promise<Uint8Array | null>): void {
@@ -291,9 +306,11 @@ export class Page implements View {
     this.clip = null;
     this.post({ kind: "clear" });
     this.loaded.clear();
+    this.mark();
     this.shown = null;
     this.frame = -1;
     this.canvas.hidden = true;
+    delete this.canvas.dataset["index"];
     this.captionText = null;
     this.stage.replaceChildren(this.canvas, this.captionLine, this.busy);
     this.paintCaption();

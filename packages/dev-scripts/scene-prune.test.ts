@@ -120,7 +120,8 @@ function compare(full: Uint8Array, pruned: Uint8Array, place: string, stats: Sta
         stats.worst = Math.max(stats.worst, miss / track.error);
         // An f32 number of the scene is within 1e-7 of its own size.
         const limit = track.error + 1e-6 * Math.max(1, ...x.map(Math.abs));
-        if (miss > limit) stats.problems.push(`${where} at frame ${String(time)}: ${String(miss)} is more than ${String(track.error)}`);
+        if (miss > limit)
+          stats.problems.push(`${where} at frame ${String(time)}: ${String(miss)} is more than ${String(track.error)}`);
       }
     }
   }

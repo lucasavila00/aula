@@ -282,7 +282,7 @@ test("a seek inside a chapter plays at once; at the end of the chapter the next 
   });
   await expect.poll(position, { timeout: 10_000 }).toBeGreaterThan(next + 0.3);
   // Chapter 1 shows and plays, and the indicator never showed.
-  await expect(page.locator(".stage > div[data-index]:not([hidden])")).toHaveAttribute("data-index", "1");
+  await expect(page.locator(".stage > canvas[data-index]:not([hidden])")).toHaveAttribute("data-index", "1");
   expect(await sawLoading(), "the indicator showed at the end of a chapter").toBe(false);
   await expect(main()).toHaveAttribute("data-playback", "playing");
 });

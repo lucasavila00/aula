@@ -76,13 +76,7 @@ import type { Capabilities } from "@beff/diy";
 import { FPS } from "@beff/aula-core/run";
 import type { Diagnostic } from "@beff/aula-core/text";
 
-import type {
-  BuildCapability,
-  BuildState,
-  BuiltChapter,
-  Place,
-  TimelineChapter,
-} from "@beff/aula-project";
+import type { BuildCapability, BuildState, BuiltChapter, Place, TimelineChapter } from "@beff/aula-project";
 import { NOT_IN_PLAYLIST_CODE } from "@beff/aula-project";
 import type { AudioCapability, Sound, Voice } from "./capabilities.ts";
 import {

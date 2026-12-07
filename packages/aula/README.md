@@ -1,6 +1,6 @@
 # @beff/aula
 
-The engine of [aula](https://github.com/lucasavila00/aula): narrated explainer videos from chapter modules. Chapters and kits import it: `import { m, defineChapter } from "@beff/aula"`. Everything Manim is `m.<ManimName>` (`m.Circle`, `m.FadeIn`, `m.UP`, the type `m.Mobject`), over a Rust WebAssembly component that records each chapter as Lottie.
+The engine of [aula](https://github.com/lucasavila00/aula): narrated explainer videos from chapter modules. Chapters and kits import it: `import { m, defineChapter } from "@beff/aula"`. Everything Manim is `m.<ManimName>` (`m.Circle`, `m.FadeIn`, `m.UP`, the type `m.Mobject`), over a Rust WebAssembly component that records each chapter as a scene of its own.
 
 Kit Vitest setups load that component with `setupFiles: ["@beff/aula/vitest"]` before constructing Mobjects. See [Kit tests](https://github.com/lucasavila00/aula/blob/main/docs/agents/kits.md#tests).
 

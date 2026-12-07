@@ -2,13 +2,7 @@ import { Capabilities } from "@beff/diy";
 import type { Diagnostic } from "@beff/aula-core/text";
 import { describe, expect, test } from "vitest";
 
-import type {
-  BuildCapability,
-  BuildState,
-  BuildWatcher,
-  BuiltChapter,
-  Place,
-} from "@beff/aula-project";
+import type { BuildCapability, BuildState, BuildWatcher, BuiltChapter, Place } from "@beff/aula-project";
 import { NOT_IN_PLAYLIST_CODE } from "@beff/aula-project";
 import type { AudioCapability } from "./capabilities.ts";
 import { type Clip, createPlayer, type View } from "./player.ts";

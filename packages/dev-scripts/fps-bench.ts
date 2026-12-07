@@ -2,16 +2,18 @@
 // (default: every project of projects/). The rate is the one in the built engine (`FPS` in
 // crates/aula-engine/src/chapter.rs and packages/aula-core/src/run.ts). To measure another rate, change
 // both, run `pnpm build:engine`, and run this command again. It measures:
-// - in Node, for each project: the size of the Lottie file of each chapter (raw and gzip), its
-//   keyframes and its hold keyframes, and the time of `renderChapter` for every chapter (the
-//   median of 3 passes). The chapters are narrated first with aula-voice, outside the timing;
-// - in headless Chromium, with no GPU, on the Pages build (`aula site` of the folders): for each
-//   project, the time from the click on the video to `data-build="done"`, then the playback of its
-//   busiest chapter (the largest Lottie file) for 15 seconds: the mean and p95 time between two
-//   animation frames, the frames that a 60 Hz display drops, the CPU time of the main thread for
-//   each second, and the JS heap of the page after a garbage collection; after the build, the JS
-//   heap and the resident memory of all the processes of the browser. The narrator is a fake
-//   (silence, at once), as in the web tests, so the build time is the engine and the page only.
+// - in Node, for each project: the size of the scene of each chapter (raw and gzip), its keys and
+//   its holds, and the time of `renderChapter` for every chapter (the median of 3 passes). The
+//   chapters are narrated first with aula-voice, outside the timing;
+// - in headless Chromium, with the GPU and with `--disable-gpu`, on the Pages build (`aula site`
+//   of the folders), with the stage at 1280×720 pixels: for each project, the time from the click
+//   on the video to `data-build="done"`, then the playback of each chapter for `WINDOW` seconds:
+//   the p95 time of a paint in the render worker, the mean and p95 time between two animation
+//   frames of the page, the frames that a 60 Hz display drops, the CPU time of the main thread for
+//   each second, and at the end the JS heap of the page after a garbage collection; after the
+//   build, the JS heap and the resident memory of all the processes of the browser. The narrator
+//   is a fake (silence, at once), as in the web tests, so the build time is the engine and the page
+//   only.
 // It writes a Markdown table to stdout and the numbers to `.cache/fps-bench/fps-<rate>.json`.
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, readFileSync, statSync } from "node:fs";
@@ -25,6 +27,7 @@ import { gzipSync } from "node:zlib";
 import { chromium } from "@playwright/test";
 
 import { loadTex } from "../aula-core/src/run.ts";
+import { sceneLayers } from "../aula-core/src/sampler.ts";
 import { type Diagnostic, type Narration, renderDiagnostic } from "../aula-core/src/text.ts";
 import { frames as bundleFrames } from "../aula-app/src/build/frames.ts";
 import { loadProjects, workspaceHost } from "../aula-project/src/workspace.ts";
@@ -41,8 +44,8 @@ const effects = {
   spawn,
 };
 const narrator = createAulaVoice(effects, fetch, path.join(os.homedir(), ".cache/aula/models"));
-/** The seconds of playback that the browser measures. */
-const WINDOW = 15;
+/** The seconds of playback of each chapter that the browser measures. */
+const WINDOW = 6;
 /** The time of one frame of a 60 Hz display, in milliseconds. */
 const DISPLAY_MS = 1000 / 60;
 
@@ -51,32 +54,27 @@ const failure = (diagnostics: readonly Diagnostic[]): Error =>
 const since = (start: number): number => (performance.now() - start) / 1000;
 const median = (xs: readonly number[]): number => xs.toSorted((a, b) => a - b)[Math.floor(xs.length / 2)] ?? 0;
 
-/** The keyframes in a Lottie value, and those that hold (`h: 1`). */
-function keyframes(value: unknown): { all: number; holds: number } {
+/** The keys of a scene, and those that hold. */
+function keysOf(scene: Uint8Array): { all: number; holds: number } {
   const count = { all: 0, holds: 0 };
-  const walk = (x: unknown): void => {
-    if (Array.isArray(x)) return x.forEach(walk);
-    if (typeof x !== "object" || x === null) return;
-    const k: unknown = Reflect.get(x, "k");
-    if (Reflect.get(x, "a") === 1 && Array.isArray(k)) {
-      count.all += k.length;
-      count.holds += k.filter((f: unknown) => typeof f === "object" && f !== null && Reflect.get(f, "h") === 1).length;
+  for (const layer of sceneLayers(scene)) {
+    for (const track of layer.tracks) {
+      count.all += track.length;
+      count.holds += track.filter((k) => k.hold).length;
     }
-    Object.values(x).forEach(walk);
-  };
-  walk(value);
+  }
   return count;
 }
 
 interface BenchChapter {
   raw: number;
   gzip: number;
-  keyframes: number;
+  keys: number;
   holds: number;
 }
 
-/** The Lottie build of `folder` in Node, as the watch path of `aula web` runs it. */
-async function nodeBuild(folder: string): Promise<{ seconds: number[]; fps: number; chapters: BenchChapter[] }> {
+/** The scene build of `folder` in Node, as the watch path of `aula web` runs it. */
+async function nodeBuild(folder: string): Promise<{ seconds: number[]; chapters: BenchChapter[] }> {
   const esbuild = await import("esbuild-wasm");
   const parent = path.dirname(path.resolve(root, folder));
   const at = (file: string): string => path.join(parent, file);
@@ -124,24 +122,21 @@ async function nodeBuild(folder: string): Promise<{ seconds: number[]; fps: numb
     narrations.push(joinChapter(chapter, speeches).narration);
   }
   const seconds: number[] = [];
-  let lotties: string[] = [];
+  let scenes: Uint8Array[] = [];
   for (let pass = 0; pass < 3; pass++) {
     const start = performance.now();
-    lotties = narrations.map((narration, index) => {
+    scenes = narrations.map((narration, index) => {
       const drawn = project.render(index, narration);
       if (drawn._tag === "Left") throw failure(drawn.left);
-      return drawn.right.lottie;
+      return drawn.right.scene;
     });
     seconds.push(since(start));
   }
-  let fps = 0;
-  const chapters = lotties.map((text): BenchChapter => {
-    const json: unknown = JSON.parse(text);
-    fps = typeof json === "object" && json !== null ? Number(Reflect.get(json, "fr")) : 0;
-    const { all, holds } = keyframes(json);
-    return { raw: Buffer.byteLength(text), gzip: gzipSync(text).length, keyframes: all, holds };
+  const chapters = scenes.map((scene): BenchChapter => {
+    const { all, holds } = keysOf(scene);
+    return { raw: scene.byteLength, gzip: gzipSync(scene).length, keys: all, holds };
   });
-  return { seconds, fps, chapters };
+  return { seconds, chapters };
 }
 
 /** Serves the files of `folder` on a free port of 127.0.0.1. */
@@ -206,18 +201,34 @@ const FRAMES = (ms: number): string => `new Promise((resolve) => {
   requestAnimationFrame(tick);
 })`;
 
+/** The playback of one chapter. */
+interface Played {
+  chapter: number;
+  /** The p95 time of a paint in the render worker, in milliseconds. */
+  paint: number;
+  mean: number;
+  p95: number;
+  dropped: number;
+  frames: number;
+  mainCpu: number;
+}
+
 interface Browser {
+  gpu: boolean;
   build: number;
   /** After the build, after a garbage collection: the JS heap of the page and the resident
    * memory of all the processes of the browser (the tab, its workers, the GPU process), in MB. */
   builtHeap: number;
   builtMemory: number;
-  mean: number;
-  p95: number;
-  dropped: number;
-  mainCpu: number;
+  played: Played[];
   heap: number;
 }
+
+/** The stage at 1280×720 pixels (at a device pixel ratio of 1). */
+const STAGE =
+  ".player { max-width: none !important; width: 1280px !important; } .stage { width: 1280px; height: 720px; aspect-ratio: auto !important; }";
+
+const p95 = (xs: readonly number[]): number => xs.toSorted((a, b) => a - b)[Math.floor(xs.length * 0.95)] ?? 0;
 
 /** The resident memory of the child processes of this process and of their descendants, in MB
  * (`ps`, Linux and macOS): the browser, while it is the only child. */
@@ -243,17 +254,18 @@ function residentMemory(): number {
   return size / 1024;
 }
 
-/** The build and playback of video `title` of the site at `url`, chapter `busiest` played. */
-async function browserRun(url: string, title: string, busiest: number): Promise<Browser> {
-  const browser = await chromium.launch({ args: ["--disable-gpu"] });
+/** The build of video `title` of the site at `url`, and the playback of each of its `chapters`. */
+async function browserRun(url: string, title: string, chapters: number, gpu: boolean): Promise<Browser> {
+  const browser = await chromium.launch({ args: gpu ? ["--enable-gpu", "--use-angle=default"] : ["--disable-gpu"] });
   try {
-    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    const page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 1 });
     await page.addInitScript({ content: FAKE_NARRATOR });
     const cdp = await page.context().newCDPSession(page);
     await cdp.send("Performance.enable");
     const metric = async (name: string): Promise<number> =>
       (await cdp.send("Performance.getMetrics")).metrics.find((m) => m.name === name)?.value ?? 0;
     await page.goto(url);
+    await page.addStyleTag({ content: STAGE });
     const start = performance.now();
     await page.getByRole("list", { name: "Videos" }).getByRole("button", { name: title }).click();
     await page.waitForSelector('main[data-build="done"]', { timeout: 10 * 60_000 });
@@ -261,29 +273,41 @@ async function browserRun(url: string, title: string, busiest: number): Promise<
     await cdp.send("HeapProfiler.collectGarbage");
     const builtHeap = (await metric("JSHeapUsedSize")) / 1e6;
     const builtMemory = residentMemory();
-    await page.locator("main .chapters button").nth(busiest).click();
-    await page.waitForSelector(`.stage > div[data-index="${String(busiest)}"]`, { timeout: 10 * 60_000 });
-    await page.waitForSelector('main[data-build="done"]', { timeout: 10 * 60_000 });
-    await page.waitForSelector('main[data-playback="playing"]', { timeout: 60_000 });
-    await page.waitForTimeout(1000);
-    const cpu = await metric("TaskDuration");
-    const times: unknown = await page.evaluate(FRAMES(WINDOW * 1000));
-    const mainCpu = ((await metric("TaskDuration")) - cpu) / WINDOW;
+    const renderer = page.workers().find((w) => /render-worker/.test(w.url()));
+    if (!renderer)
+      throw new Error(
+        `no render worker in ${page
+          .workers()
+          .map((w) => w.url())
+          .join(", ")}`,
+      );
+    const played: Played[] = [];
+    for (let chapter = 0; chapter < chapters; chapter++) {
+      await page.locator("main .chapters button").nth(chapter).click();
+      await page.waitForSelector('main[data-playback="playing"]', { timeout: 60_000 });
+      await page.waitForTimeout(500);
+      await renderer.evaluate("self.aulaPaintTimes.splice(0)");
+      const cpu = await metric("TaskDuration");
+      const times: unknown = await page.evaluate(FRAMES(WINDOW * 1000));
+      const mainCpu = ((await metric("TaskDuration")) - cpu) / WINDOW;
+      const paints: unknown = await renderer.evaluate("self.aulaPaintTimes.splice(0)");
+      if (!Array.isArray(times) || !Array.isArray(paints)) throw new Error("the page gave no frame times");
+      const t = times.map(Number);
+      const gaps = t.slice(1).map((x, i) => x - (t[i] ?? x));
+      played.push({
+        chapter,
+        paint: p95(paints.map(Number)),
+        mean: gaps.reduce((s, g) => s + g, 0) / gaps.length,
+        p95: p95(gaps),
+        dropped: gaps.reduce((s, g) => s + Math.max(0, Math.round(g / DISPLAY_MS) - 1), 0),
+        frames: Math.round((t.at(-1) ?? 0) - (t[0] ?? 0)) / DISPLAY_MS,
+        mainCpu,
+      });
+      log.out(`  chapter ${String(chapter)}: ${JSON.stringify(played.at(-1))}`);
+    }
     await cdp.send("HeapProfiler.collectGarbage");
     const heap = (await metric("JSHeapUsedSize")) / 1e6;
-    if (!Array.isArray(times)) throw new Error("the page gave no frame times");
-    const t = times.map(Number);
-    const gaps = t.slice(1).map((x, i) => x - (t[i] ?? x));
-    return {
-      build,
-      builtHeap,
-      builtMemory,
-      mean: gaps.reduce((s, g) => s + g, 0) / gaps.length,
-      p95: gaps.toSorted((a, b) => a - b)[Math.floor(gaps.length * 0.95)] ?? 0,
-      dropped: gaps.reduce((s, g) => s + Math.max(0, Math.round(g / DISPLAY_MS) - 1), 0),
-      mainCpu,
-      heap,
-    };
+    return { gpu, build, builtHeap, builtMemory, played, heap };
   } finally {
     await browser.close();
   }
@@ -307,7 +331,7 @@ const folders =
 
 const results = [];
 for (const folder of folders) {
-  log.out(`== Lottie build of ${folder}`);
+  log.out(`== Scene build of ${folder}`);
   results.push({ folder, node: await nodeBuild(folder) });
 }
 
@@ -326,20 +350,20 @@ const server = await serve(site);
 const rows = [];
 try {
   for (const { folder, node } of results) {
-    const busiest = node.chapters.reduce((best, c, i, all) => (c.raw > (all[best]?.raw ?? 0) ? i : best), 0);
-    log.out(`== Browser: ${folder}, chapter ${String(busiest)} played`);
-    const browser = await browserRun(server.url, await titleOf(folder), busiest);
+    const browsers: Browser[] = [];
+    for (const gpu of [true, false]) {
+      log.out(`== Browser (${gpu ? "GPU" : "--disable-gpu"}): ${folder}`);
+      browsers.push(await browserRun(server.url, await titleOf(folder), node.chapters.length, gpu));
+    }
     const sum = (f: (c: BenchChapter) => number): number => node.chapters.reduce((s, c) => s + f(c), 0);
     rows.push({
       folder,
-      fps: node.fps,
       raw: sum((c) => c.raw),
       gzip: sum((c) => c.gzip),
-      keyframes: sum((c) => c.keyframes),
+      keys: sum((c) => c.keys),
       holds: sum((c) => c.holds),
       engine: median(node.seconds),
-      busiest,
-      browser,
+      browsers,
       node,
     });
   }
@@ -347,21 +371,24 @@ try {
   server.close();
 }
 
-const fps = rows[0]?.fps ?? 0;
-await fs.writeFile(path.join(out, `fps-${String(fps)}.json`), `${JSON.stringify(rows, null, 2)}\n`);
+await fs.writeFile(path.join(out, "fps-60.json"), `${JSON.stringify(rows, null, 2)}\n`);
 const mb = (bytes: number): string => (bytes / 1e6).toFixed(1);
+const most = (xs: readonly number[]): number => Math.max(0, ...xs);
 const table = [
-  `## aula bench:fps at ${String(fps)} fps`,
+  "## aula bench:fps",
   "",
   `${os.cpus()[0]?.model ?? "?"}, ${String(os.availableParallelism())} CPUs, Node ${process.version}`,
   "",
-  "| Project | Lottie MB raw / gzip | Keyframes (holds) | Engine s | Browser build s | Built: heap / all processes MB | Played chapter: frame ms mean / p95, dropped, main CPU s/s | Heap MB |",
-  "| --- | --- | --- | --- | --- | --- | --- | --- |",
-  ...rows.map(
-    (r) =>
-      `| ${r.folder} | ${mb(r.raw)} / ${mb(r.gzip)} | ${String(r.keyframes)} (${String(r.holds)}) | ${r.engine.toFixed(2)} | ${r.browser.build.toFixed(1)} | ${r.browser.builtHeap.toFixed(0)} / ${r.browser.builtMemory.toFixed(0)} | ${String(r.busiest)}: ${r.browser.mean.toFixed(1)} / ${r.browser.p95.toFixed(1)}, ${String(r.browser.dropped)}, ${r.browser.mainCpu.toFixed(2)} | ${r.browser.heap.toFixed(0)} |`,
+  "| Project | GPU | Scene MB raw / gzip | Keys (holds) | Engine s | Browser build s | Built: heap / all processes MB | Paint p95 ms (worst chapter) | Frame ms p95 (worst) | Dropped frames | Main CPU s/s (worst) | Heap MB |",
+  "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+  ...rows.flatMap((r) =>
+    r.browsers.map((b) => {
+      const dropped = b.played.reduce((s, p) => s + p.dropped, 0);
+      const frames = b.played.reduce((s, p) => s + p.frames, 0);
+      return `| ${r.folder} | ${b.gpu ? "yes" : "no"} | ${mb(r.raw)} / ${mb(r.gzip)} | ${String(r.keys)} (${String(r.holds)}) | ${r.engine.toFixed(2)} | ${b.build.toFixed(1)} | ${b.builtHeap.toFixed(0)} / ${b.builtMemory.toFixed(0)} | ${most(b.played.map((p) => p.paint)).toFixed(2)} | ${most(b.played.map((p) => p.p95)).toFixed(1)} | ${String(dropped)} of ${frames.toFixed(0)} (${((100 * dropped) / Math.max(1, frames)).toFixed(2)}%) | ${most(b.played.map((p) => p.mainCpu)).toFixed(3)} | ${b.heap.toFixed(0)} |`;
+    }),
   ),
   "",
 ].join("\n");
 log.out(`\n${table}`);
-log.out(`Numbers: ${path.join(out, `fps-${String(fps)}.json`)}`);
+log.out(`Numbers: ${path.join(out, "fps-60.json")}`);

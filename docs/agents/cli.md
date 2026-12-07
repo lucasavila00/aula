@@ -81,7 +81,7 @@ note: "Lottie": no dictionary has it, and eSpeak NG says /lˈɒti/ (2 uses, the 
 
 `preview` runs `check` on its chapters and prints the findings. When there is no error, it draws the chapters on the predicted clock, with the narration waits. It does not narrate. An open move is drawn as a hold. Then it prints the narration-wait warnings: one for each move that the narration waits for 1 second or more, and the slow-move warnings: one for each move that runs 3 times its Manim length, or more. Refer to [Chapters](./chapters.md#how-long-a-move-takes).
 
-The pictures are PNG files of the frames of the Lottie file, at the frames that the engine gives. aula needs no video tool.
+The pictures are PNG files of the frames of the scene, at the frames that the engine gives. aula needs no video tool.
 
 - With chapters, it prints only the findings of those chapters, as `check` does, and times only those chapters. An error in another chapter, also a chapter whose `rows` does not load, does not stop it. When a syntax or import error in another chapter module stops Node from loading `index.ts`, the diagnostic says `stopped by an error in <chapter>: …`.
 - With no chapter, it draws all the chapters of the project.
@@ -113,7 +113,7 @@ pnpm aula export first-video out/first-video.mp4
 
 1. It runs `check` on the whole project and prints the findings. An error or an open move stops it, so an unfinished video is never exported.
 2. It narrates the script with aula-voice (the voice `bf_emma`), as `aula web` does. The narration is the clock of the video: each move starts on its spoken word, as in `aula web`. It prints one line for each cue. It keeps no narration on disk.
-3. It draws each chapter on the narration, in parallel, and encodes it with `ffmpeg`. The engine records the Lottie file at 60 fps, and the renderer draws it at 60 fps. For a project with [clips](./chapters.md#clips-between-says), `ffmpeg` also lays each video, or the picture of each sound, over the chapter at the second of its `embed`, fitted to 1280 × 720 on the background of the theme, and mixes its sound into the silence of the narration (the audio stays 24 kHz mono). A project with no clip is encoded as before.
+3. It draws each chapter on the narration, in parallel, and encodes it with `ffmpeg`. The engine records the scene at 60 fps, and the renderer samples and draws it at 60 fps. For a project with [clips](./chapters.md#clips-between-says), `ffmpeg` also lays each video, or the picture of each sound, over the chapter at the second of its `embed`, fitted to 1280 × 720 on the background of the theme, and mixes its sound into the silence of the narration (the audio stays 24 kHz mono). A project with no clip is encoded as before.
 4. It puts the narration waits into the audio as silence. The engine mixes the audio of each chapter (the narration, and for a project with `music: { seed }` the [music bed](./narration.md#the-music-bed) under it) and joins the chapters. With music it prints `Music: <bed> (seed "<seed>")`. It prints the length of the narration, and stops when the video and the narration differ by more than one frame.
 5. It writes `<file>.srt` next to the MP4 (same stem, `.srt` ending): the spoken words as subtitles, on the same clock as the picture and the audio (narration waits included). It prints that path after the MP4 path. There is no flag: every successful export writes the sidecar.
 
@@ -212,7 +212,7 @@ echo '{"id": "a", "text": "It costs $5."}' | pnpm aula tokens
 
 ## Files
 
-- Work files (the Lottie files, and for `export` the narration audio and the chapter videos) go to a new folder in the system's temporary folder. The command deletes it when it ends.
+- Work files (the scene files, and for `export` the narration audio and the chapter videos) go to a new folder in the system's temporary folder. The command deletes it when it ends.
 - The first command that narrates or times the video downloads the narrator's model (about 21 MB) and makes the weight file. Those commands are `check`, `script`, `timeline`, `preview`, `export` and `aula web`. The command checks the SHA-256 of each file of the release and of the weight file. The npm package has no model file. `aula web` narrates in the browser and serves the weight file to its page. The license and the attribution of the model are in its [model card](https://github.com/lucasavila00/aula-voice/releases/download/v0.2.10/MODEL_CARD.md). When the narrator cannot load, the command stops with the error. It has no other clock.
 - The first command that needs the music of a project downloads the stems of its bed (4 files of 1.7 MB) from the pinned release of aula-ost, checks the SHA-256 of each, and keeps them in `~/.cache/aula/models/aula-ost/<release>/`. Those commands are `export`, `aula web` (when the page asks for them) and `aula site`. Refer to [Narration](./narration.md#the-music-bed).
 - Results go to the paths that the commands take: `preview` writes to `<out>`, `export` writes `<file.mp4>`, and `bundle` writes `<file.zip>`.

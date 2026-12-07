@@ -18,9 +18,7 @@
     },
     "packages/dev-scripts": {
       // The root package.json and .oxlintrc.json run these files by their paths.
-      "entry": ["*.ts"],
-      // spikes.ts loads it into the page by its file path (require.resolve).
-      "ignoreDependencies": ["lottie-web"]
+      "entry": ["*.ts"]
     },
     "packages/tts-tests": {
       // Scripts that a person runs by their paths, on the model files.

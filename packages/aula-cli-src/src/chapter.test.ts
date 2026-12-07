@@ -35,7 +35,7 @@ function narrate(text: ChapterText): Narration {
 }
 
 // The two-columns example chapter runs in Node on the WebAssembly engine, as `aula web` builds it.
-test("the two-columns chapter compiles to Lottie against a fake narration", async () => {
+test("the two-columns chapter compiles to a scene against a fake narration", async () => {
   const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
   const project = await loadProject(capabilities, ROOT, path.join(ROOT, "examples/two-columns"));
   const h = host(capabilities, ROOT);

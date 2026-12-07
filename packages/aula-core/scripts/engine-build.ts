@@ -123,7 +123,16 @@ async function build(component: Component): Promise<void> {
 /** Builds the sampler's core module into the engine's folder (after the engine, which clears
  * that folder). */
 function buildSampler(): void {
-  const args = ["build", "--release", "--locked", "--quiet", "--target", "wasm32-unknown-unknown", "-p", "aula-sampler"];
+  const args = [
+    "build",
+    "--release",
+    "--locked",
+    "--quiet",
+    "--target",
+    "wasm32-unknown-unknown",
+    "-p",
+    "aula-sampler",
+  ];
   cargo(args, "build crates/aula-sampler");
   const wasm = join(ROOT, "target/wasm32-unknown-unknown/release/aula_sampler.wasm");
   copyFileSync(wasm, join(ROOT, COMPONENT_OUTPUTS.engine, "sampler.wasm"));
