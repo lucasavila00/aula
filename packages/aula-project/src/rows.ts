@@ -40,15 +40,22 @@ export interface TimedProject {
   chapters: readonly TimedChapter[];
 }
 
-/** One timed chapter from its narration on the picture clock and its text. */
-export function timedChapter(index: number, name: string, text: ChapterText, narration: Narration): TimedChapter {
+/** One timed chapter from its narration on the picture clock, its text and the frame where each
+ * move started in the drawing (`moves`, `ChapterRun.moves`). */
+export function timedChapter(
+  index: number,
+  name: string,
+  text: ChapterText,
+  narration: Narration,
+  moves: readonly number[],
+): TimedChapter {
   return {
     index,
     name,
     heading: text.heading,
     metaphor: text.metaphor,
     seconds: narration.endFrame / narration.sampleRate,
-    fullLines: timelineOf(narration, text),
+    fullLines: timelineOf(narration, text, moves),
     beats: scriptBeats(narration, text),
   };
 }
@@ -75,7 +82,7 @@ export async function loadTimed(
     const text = loaded.get(index) ?? chapterText(project, host, index);
     const run = renderChapter(project, index, { host, narration: narrationAt(n, index), lint: true });
     if (!run.ok || run.value === undefined) throw new Problems(run.diagnostics);
-    chapters.push(timedChapter(index, names[index] ?? "", text, run.value.narration));
+    chapters.push(timedChapter(index, names[index] ?? "", text, run.value.narration, run.value.moves));
   }
   return { title: project.title, storyboard: project.storyboard, chapters };
 }

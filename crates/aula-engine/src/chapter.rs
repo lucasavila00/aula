@@ -15,7 +15,7 @@
 //! ```
 //!
 //! `say` gives the next words of the narration: the move after it starts on its first
-//! word. A paragraph's `say` texts are joined with one space. `open` is an open move (a
+//! word, or a lead before it ([`Chapter::paragraph_with_lead`]). A paragraph's `say` texts are joined with one space. `open` is an open move (a
 //! `show` with no animation yet); `show` is a move with its calls after it. A chapter is
 //! written in passes:
 //!
@@ -26,6 +26,15 @@
 //!    is `aula check`.
 //! 3. **Render** ([`Chapter::new`] with the text in [`Options`]): the rows and the calls of the
 //!    moves, on the narration word times. Each move runs once.
+//!
+//! **A move starts a lead before its say.** A paragraph can give a lead in seconds
+//! ([`Chapter::paragraph_with_lead`], 0 by default): each of its moves starts that much before
+//! the first word of its `say`, as an editor cuts the picture a little before the sound (a
+//! J-cut). A move never starts before the end of the move before it, or before the frame that
+//! the chapter reached (the card that docks, the chapter start): there it starts as early as
+//! it can. Only the start moves: the length of the move, the word times and the narration stay
+//! the same, and the narration waits only for a move that ends after the first word of the
+//! next `say`. [`Chapter::move_starts`] gives the frame where each move started.
 //!
 //! **A move takes a share of its say.** A move starts on the first word of its `say`. Each
 //! move states its timing ([`Length::parse`]): a share of its `say` (`"25%"`), which scales
@@ -439,6 +448,11 @@ pub struct Chapter {
     say_frames: i64,
     /// The last move: the narration waits for it.
     last_move: Option<Place>,
+    /// The lead of the current paragraph, in frames: its moves start this far before the first
+    /// word of their `say` (the render pass).
+    lead: i64,
+    /// The frame where each move started, in order (the render pass).
+    starts: Vec<i64>,
     /// The frames that the narration waited so far: the picture is this far after the audio.
     delay: i64,
     /// Each wait of the narration: the audio sample where it waits, and its frames.
@@ -522,6 +536,8 @@ impl Chapter {
             moving: None,
             say_frames: 0,
             last_move: None,
+            lead: 0,
+            starts: vec![],
             delay: 0,
             waits: vec![],
             played: vec![],
@@ -602,6 +618,13 @@ impl Chapter {
         &self.played
     }
 
+    /// The frame where each move (each `show` and `open`) started, in order, from the chapter
+    /// start (the render pass): the first word of its `say`, less the lead of its paragraph,
+    /// or later when the move before it, or the card, ends later.
+    pub fn move_starts(&self) -> &[i64] {
+        &self.starts
+    }
+
     /// The narration on the clock of the picture (the render pass): each cue and word after a
     /// wait comes later by the wait.
     pub fn narration(&self) -> Narration {
@@ -676,14 +699,35 @@ impl Chapter {
         self.written.metaphor = metaphor.to_string();
     }
 
-    /// Starts a paragraph (one narration cue) with its notes.
+    /// Starts a paragraph (one narration cue) with its notes, and no lead: each of its moves
+    /// starts on the first word of its `say`.
     pub fn paragraph(
         &mut self,
         place: &Place,
         notes: Vec<(String, Vec<String>)>,
     ) -> Result<(), Diagnostic> {
+        self.paragraph_with_lead(place, notes, 0.0)
+    }
+
+    /// Starts a paragraph (one narration cue) with its notes and its lead: each of its moves
+    /// starts `lead` seconds (0 or more, rounded to whole frames) before the first word of its
+    /// `say`, but never before the end of the move before it or before the frame that the
+    /// chapter reached. See the module documentation.
+    pub fn paragraph_with_lead(
+        &mut self,
+        place: &Place,
+        notes: Vec<(String, Vec<String>)>,
+        lead: f64,
+    ) -> Result<(), Diagnostic> {
         self.end_move()?;
         let place = self.here(place);
+        if !lead.is_finite() || lead < 0.0 {
+            return Err(Diagnostic::error("paragraph: lead must be a number of 0 or more")
+                .code("paragraph-bad-lead")
+                .at(place)
+                .hint("give the seconds that each move starts before its words, as 0.1, or 0 for no lead"));
+        }
+        self.lead = round(lead * self.fps);
         if let Some(before) = self.written.paragraphs.last().filter(|p| p.says.is_empty()) {
             let at = before.place.clone().unwrap_or_default();
             return Err(Diagnostic::error("the paragraph before has no say")
@@ -708,7 +752,8 @@ impl Chapter {
                 .code("paragraph-no-cue")
                 .at(self.layout.place.clone()));
             };
-            let at = self.frame_of(item.speech_start_frame) + self.delay;
+            // The first say starts on the first word of the speech: its move can lead it.
+            let at = self.frame_of(item.speech_start_frame) + self.delay - self.lead;
             self.wait_frames(at - self.frame);
         }
         Ok(())
@@ -781,10 +826,12 @@ impl Chapter {
         let (first, next) = (sample_at(cue, start), sample_at(cue, end));
         self.say_frames = self.frame_of(next) - self.frame_of(first);
         let at = self.frame_of(first) + self.delay;
+        // The narration waits only for a move that ends after the first word. A move that ends
+        // in the lead before it only takes the start of the lead.
         if self.frame > at {
             self.narration_waits(first, self.frame - at);
         }
-        self.wait_frames(at - self.frame);
+        self.wait_frames(at - self.lead - self.frame);
         Ok(())
     }
 
@@ -987,6 +1034,9 @@ impl Chapter {
             _ => 0,
         };
         self.last_move = Some(place.clone());
+        if self.pass == Pass::Render {
+            self.starts.push(self.frame);
+        }
         self.moving = Some(Moving {
             place,
             frames,

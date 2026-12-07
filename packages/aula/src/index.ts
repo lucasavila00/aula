@@ -19,6 +19,7 @@ export type {
   Finding,
   Heading,
   Notes,
+  ParagraphOptions,
   OpenMove,
   Pronounce,
   Reading,

@@ -123,7 +123,7 @@ test("timeline prints the chapter file and the notes under each paragraph", () =
     show`it holds``25%`,
   ]).value;
   if (text === undefined) throw new Error("the chapter did not read");
-  expect(timeline(estimateNarration(narrationScript({ title: "Rows" }, [text])[1] ?? []), text)).toMatchInlineSnapshot(`
+  expect(timeline(estimateNarration(narrationScript({ title: "Rows" }, [text])[1] ?? []), text, [])).toMatchInlineSnapshot(`
     [
       "Rows (4.8 s)  rows.test.ts",
       "  118    1.3s paragraph",

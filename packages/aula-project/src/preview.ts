@@ -54,18 +54,19 @@ export function previewJobs(targets: readonly Target[], chapters: readonly Chapt
 }
 
 /** The pictures of a drawn job with `frames` Lottie frames: the frames `[from, to)` of its motion
- * stills, and its move stills and the stills of its `embed` rows (`embeds`: the clips that play,
- * `ChapterRun.embeds`). */
+ * stills, and its move stills (`starts`: the frame where each move started, `ChapterRun.moves`)
+ * and the stills of its `embed` rows (`embeds`: the clips that play, `ChapterRun.embeds`). */
 export function pictureStills(
   narration: Narration,
   job: Job,
   frames: number,
+  starts: readonly number[],
   embeds: readonly PlayedEmbed[] = [],
 ): { window: [number, number]; stills: Still[] } {
   const { text, cue } = job;
   const window: [number, number] =
     text === null || cue === null ? [0, frames] : paragraphWindow(narration, text, cue, frames);
-  const stills = stillsOf(narration, text, frames, embeds).filter((s) => cue === null || s.cue === cue);
+  const stills = stillsOf(narration, text, frames, starts, embeds).filter((s) => cue === null || s.cue === cue);
   return { window, stills };
 }
 

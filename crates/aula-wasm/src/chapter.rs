@@ -199,9 +199,9 @@ impl GuestChapter for ChapterRes {
         })
     }
 
-    fn paragraph(&self, at: Location, notes: Vec<Note>) -> Result<(), Diagnostic> {
+    fn paragraph(&self, at: Location, notes: Vec<Note>, lead: f64) -> Result<(), Diagnostic> {
         let notes = notes.into_iter().map(|n| (n.key, n.values)).collect();
-        self.row("paragraph", |c| c.paragraph(&place(&at), notes))
+        self.row("paragraph", |c| c.paragraph_with_lead(&place(&at), notes, lead))
     }
 
     fn say(&self, at: Location, parts: Vec<SayPart>) -> Result<(), Diagnostic> {
@@ -400,6 +400,10 @@ impl GuestChapter for ChapterRes {
                 frames: p.frames as u32,
             })
             .collect()
+    }
+
+    fn move_starts(&self) -> Vec<u32> {
+        self.inner.borrow().move_starts().iter().map(|&f| f as u32).collect()
     }
 
     fn narration(&self) -> Narration {

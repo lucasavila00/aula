@@ -107,6 +107,8 @@ interface Drawn {
   waits: NarrationWait[];
   /** The clips of the `embed` rows that play, in order. */
   embeds: PlayedEmbed[];
+  /** The frame where each move started, in order. */
+  moves: number[];
   /** The narration on the clock of the picture: with the waits. */
   narration: Narration;
 }
@@ -123,11 +125,11 @@ async function drawChapter(
 ): Promise<Drawn> {
   const built = renderChapter(project, index, { host: host(capabilities, root), narration });
   if (!built.ok || built.value === undefined) {
-    return { ok: false, findings: built.diagnostics, frames: 0, waits: [], embeds: [], narration };
+    return { ok: false, findings: built.diagnostics, frames: 0, waits: [], embeds: [], moves: [], narration };
   }
   await capabilities.fs.writeFile(lottie, built.value.lottie, "utf8");
-  const { frames, waits, embeds } = built.value;
-  return { ok: true, findings: built.diagnostics, frames, waits, embeds, narration: built.value.narration };
+  const { frames, waits, embeds, moves } = built.value;
+  return { ok: true, findings: built.diagnostics, frames, waits, embeds, moves, narration: built.value.narration };
 }
 
 /** The clips of `overlays` with their files in the project `folder` (an absolute path), and what
@@ -489,14 +491,14 @@ export async function preview(
       waits.push(...drawn.findings.filter((d) => !isError(d)));
       const { out } = job;
       // The narration with its waits: the frames of the moves and paragraphs.
-      const { window, stills } = pictureStills(drawn.narration, job, drawn.frames, drawn.embeds);
+      const { window, stills } = pictureStills(drawn.narration, job, drawn.frames, drawn.moves, drawn.embeds);
       const groups = inFolder(folderOf(project), pictureGroups(window, stills));
       const sheets = await capabilities.render.pictures({ lottie, out, groups });
       await capabilities.fs.mkdir(out, { recursive: true });
       const moves =
         job.text === null
           ? "title card\n"
-          : movesMarkdown(timedChapter(job.index, job.name, job.text, drawn.narration));
+          : movesMarkdown(timedChapter(job.index, job.name, job.text, drawn.narration, drawn.moves));
       await capabilities.fs.writeFile(path.join(out, "moves.md"), moves);
       job.written.push(path.join(out, "moves.md"), ...sheets);
     });

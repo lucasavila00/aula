@@ -3,7 +3,7 @@
 
 import { FPS } from "@beff/aula-core/run";
 import {
-  moveFrames,
+  paragraphFrames,
   type ChapterText,
   type Embed,
   type Location,
@@ -31,7 +31,8 @@ export interface Still {
 export const clipLength = (frames: number): string => `${(frames / FPS).toFixed(1)} s`;
 
 /** The stills of a chapter with narration `narration`, text `text` (null for the title card)
- * and `frames` Lottie frames. A move's still is its end state: the last frame before the next move of
+ * and `frames` Lottie frames. `starts` is the frame where each move started in the drawing
+ * (`ChapterRun.moves`). A move's still is its end state: the last frame before the next move of
  * the chapter starts, or the last frame of the chapter. The title card gets one at 60 % of its
  * frames, while the title is big. Each `embed` row, in `embeds` (`ChapterRun.embeds`: the clips
  * that play, in the order of the rows), gets one too, at the first frame of its clip. */
@@ -39,23 +40,27 @@ export function stillsOf(
   narration: Narration,
   text: ChapterText | null,
   frames: number,
+  starts: readonly number[],
   embeds: readonly PlayedEmbed[] = [],
 ): Still[] {
   if (text === null) {
     return [{ name: "title", cue: 0, place: null, note: "title card", frame: Math.floor(0.6 * frames) }];
   }
-  const paragraphs = moveFrames(narration, text);
-  const moves = paragraphs.flatMap((p, k) =>
-    Array.from(p.moves, (start, i) => ({ start, cue: k + 1, move: text.paragraphs[k]?.moves[i] })),
-  );
+  const narrated = paragraphFrames(narration, text).length;
+  const rows = text.paragraphs
+    .slice(0, narrated)
+    .flatMap((p, k) => p.moves.map((move) => ({ cue: k + 1, move })));
+  const moves = rows.flatMap((row, i) => {
+    const start = starts[i];
+    return start === undefined ? [] : [{ ...row, start }];
+  });
   const ofMoves = moves.flatMap(({ start, cue, move }, i): Still[] => {
-    if (move === undefined) return [];
     const next = moves[i + 1]?.start ?? frames;
     const name = `L${String(move.place.line).padStart(4, "0")}`;
     return [{ name, cue, place: move.place, note: move.note, frame: Math.max(start, next - 1) }];
   });
-  const rows = text.paragraphs.flatMap((p, k) => p.embeds.map((embed) => ({ embed, cue: k + 1 })));
-  const ofEmbeds = rows.flatMap(({ embed, cue }, i): Still[] => {
+  const clips = text.paragraphs.flatMap((p, k) => p.embeds.map((embed) => ({ embed, cue: k + 1 })));
+  const ofEmbeds = clips.flatMap(({ embed, cue }, i): Still[] => {
     const played = embeds[i];
     if (played === undefined) return [];
     const frame = Math.min(Math.round((played.start / narration.sampleRate) * FPS), Math.max(frames - 1, 0));
@@ -76,8 +81,8 @@ export function paragraphWindow(
   cue: number,
   frames: number,
 ): [number, number] {
-  const paragraphs = moveFrames(narration, text);
-  const start = paragraphs[cue - 1]?.start;
+  const paragraphs = paragraphFrames(narration, text);
+  const start = paragraphs[cue - 1];
   if (start === undefined) throw new Error(`paragraph ${String(cue)} is not narrated`);
-  return [start, paragraphs[cue]?.start ?? frames];
+  return [start, paragraphs[cue] ?? frames];
 }
