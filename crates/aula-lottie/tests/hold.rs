@@ -48,12 +48,22 @@ fn narration() -> Narration {
 /// The Lottie file of the chapter, with the hold mode `hold`: a docked heading (the chrome, a
 /// bar), a box and a label (a smaller bar) that fade in, and a move that shifts the box.
 pub fn chapter_file(hold: &str) -> String {
+    chapter_with(hold, false)
+}
+
+/// [`chapter_file`]; with `late`, the docked heading is a group, and the card adds a member to it
+/// after it named the chrome (as the default card does with `become`).
+fn chapter_with(hold: &str, late: bool) -> String {
     let recording = Rc::new(RefCell::new(Recording::new(true)));
     let sink = Box::new(Recorder(recording.clone()));
     let mut s = Chapter::new(&narration(), 1, 2, BLACK, Options { lint: false }, Some(sink));
     s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", hold });
     let heading = rectangle(3.0, 0.4).set_fill(WHITE, 1.0).shift([-5.0, 3.4]);
+    let heading = if late { aula_core::Mob::group([heading]) } else { heading };
     s.set_chrome(vec![heading.clone()]);
+    if late {
+        heading.add(&rectangle(0.6, 0.3).set_fill(WHITE, 1.0).shift([-2.8, 3.4]));
+    }
     s.play(&here!(), fade_in(&heading)).unwrap();
     let box_ = rectangle(2.0, 1.0).set_fill(Color::hex("#FF0000"), 1.0);
     let label = rectangle(1.0, 0.3).set_fill(WHITE, 1.0).shift([0.0, -1.0]);
@@ -100,4 +110,13 @@ fn a_mode_puts_the_content_under_a_camera_layer_and_not_the_chrome() {
     assert!(parents.iter().flatten().all(|&p| p == 1));
     // The background is under all and does not move.
     assert!(layers[layers.len() - 1]["parent"].is_null());
+}
+
+#[test]
+fn a_member_that_the_card_adds_to_its_chrome_late_does_not_move() {
+    let file: serde_json::Value = serde_json::from_str(&chapter_with("push-in", true)).unwrap();
+    let layers = file["layers"].as_array().unwrap();
+    // The camera, the two bars of the chrome, the box, the label and the background.
+    let free = layers.iter().filter(|l| l["ty"] == 4 && l["parent"].is_null()).count();
+    assert_eq!(free, 3, "the two bars of the chrome and the background");
 }

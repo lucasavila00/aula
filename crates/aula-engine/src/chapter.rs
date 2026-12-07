@@ -1643,6 +1643,12 @@ impl Chapter {
                     && !keys.is_empty()
                     && let Some(sink) = self.sink.as_mut()
                 {
+                    // The chrome as it is now: a card can make new leaves after it named its
+                    // chrome (`become` in an updater). The camera is at rest while the card
+                    // plays, so only the leaves of its end matter.
+                    let chrome: Vec<usize> =
+                        self.chrome.iter().flat_map(Mob::family).map(|m| m.id()).collect();
+                    sink.chrome(&chrome);
                     sink.camera(&keys);
                 }
             }
