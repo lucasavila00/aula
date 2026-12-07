@@ -181,12 +181,12 @@ The music is not a setting of the project. aula has one library of music, and th
 
 The music is quiet, and its volume changes slowly. A pure function of the timeline of each chapter gives its level:
 
-- Under the speech of a paragraph, and under a clip, the music is about 25 LU under the narration (EBU R128 loudness). That is 10 dB under its full level.
+- Under the speech of a paragraph, and under a clip, the music is about 31 LU under the narration (EBU R128 loudness). That is 10 dB under its full level.
 - A pause shorter than 3 seconds between two speeches keeps the music down. So the music does not go up and down between sentences or between paragraphs.
-- In a pause of 3 seconds or more, the music goes up to its full level: about 15 LU under the narration. On the title card and on each chapter card, it is at its full level, and 6 dB lower while the title or the heading is spoken.
+- In a pause of 3 seconds or more, the music goes up to its full level: about 21 LU under the narration. On the title card and on each chapter card, it is at its full level, and 6 dB lower while the title or the heading is spoken.
 - The music goes down over 1 second, and is fully down when the speech starts. It goes up over 2.5 seconds after the speech.
 - The bed is a loop of 35.84 seconds that joins with no gap. It starts again at the start of each chapter, and two chapters join with a crossfade of 1 second.
-- It comes in over 1 second at the start of the video, and fades out over the last 3 seconds.
+- It comes in over 4 seconds at the start of the video, and fades out over the last 3 seconds.
 
 These values are constants of the engine, the same for every bed: a project cannot change them. `packages/dev-scripts/music-level.test.ts` measures the levels on a chapter of a real video. The engine mixes the music (`crates/aula-engine/src/music.rs`), so the CLI and the browser run the same code and give the same samples. The mix uses only addition, multiplication, division and square roots, with no random numbers: the same project gives the same bytes on each run. `aula export` puts the music into the AAC audio of the MP4. The web app plays the same music: the video plays while the stems load, and the music joins when they are there. The narration samples do not change. A project with `music: false` has the same audio as before.
 

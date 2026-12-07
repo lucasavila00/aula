@@ -80,7 +80,7 @@ const LEAD = 0.1;
 /** Seconds of the rise of a voice at its start and of its fall at its stop: no click. */
 const FADE = 0.01;
 /** Seconds of the rise of a music bed voice: from silence to its level (FADE_IN of the engine). */
-const MUSIC_FADE = 1;
+const MUSIC_FADE = 4;
 /** Seconds of the cross-fade when an edit replaces or moves a sound that plays. */
 const CROSS = 0.05;
 /** Playback starts, or starts again after a seek, when this many seconds are ready after the

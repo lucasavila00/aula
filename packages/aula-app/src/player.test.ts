@@ -660,11 +660,11 @@ describe("the player with cues", () => {
     );
     expect(started).toHaveLength(2);
     expect(started[1]?.[1]).toBeCloseTo(1);
-    // Music rises from silence over 1 s, not the short click fade of speech (#788).
-    expect(rises).toEqual([0.01, 1]);
+    // Music rises from silence over 4 s, not the short click fade of speech (#788).
+    expect(rises).toEqual([0.01, 4]);
   });
 
-  test("music that is ready at the start also rises from silence over 1 s (#788)", () => {
+  test("music that is ready at the start also rises from silence over 4 s (#788)", () => {
     const { player, publish, timeline, started, rises } = setup();
     player.choose("a", true);
     publish(
@@ -685,7 +685,7 @@ describe("the player with cues", () => {
       [0.1, 0],
       [0.1, 0],
     ]);
-    expect(rises).toEqual([0.01, 1]);
+    expect(rises).toEqual([0.01, 4]);
   });
 
   test("the music of a chapter plays from its start, also when a later cue has no sound yet", () => {
