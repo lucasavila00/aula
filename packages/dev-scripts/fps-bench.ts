@@ -177,6 +177,8 @@ const speech = (given) => {
 };
 class FakeNarrator extends EventTarget {
   postMessage({ port }) {
+    // The page's second message is the weight file: the fake needs no model.
+    if (!port) return;
     port.addEventListener("message", ({ data: { id, kind, words: given } }) => {
       const { words, samples } = speech(given);
       if (kind === "time") port.postMessage({ kind: "timing", id, samples: samples.length, sampleRate: 24000, words });
@@ -266,8 +268,10 @@ async function browserRun(url: string, title: string, chapters: number, gpu: boo
       (await cdp.send("Performance.getMetrics")).metrics.find((m) => m.name === name)?.value ?? 0;
     await page.goto(url);
     await page.addStyleTag({ content: STAGE });
+    // The splash covers the page until the engine and the voice are ready.
+    await page.locator("#splash").waitFor({ state: "hidden", timeout: 10 * 60_000 });
     const start = performance.now();
-    await page.getByRole("list", { name: "Videos" }).getByRole("button", { name: title }).click();
+    await page.locator("nav ol button", { hasText: title }).first().click();
     await page.waitForSelector('main[data-build="done"]', { timeout: 10 * 60_000 });
     const build = since(start);
     await cdp.send("HeapProfiler.collectGarbage");
