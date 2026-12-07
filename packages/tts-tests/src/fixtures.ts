@@ -70,7 +70,7 @@ export interface WeightOptions {
   durationBias?: number;
 }
 
-/** The `student_config` of a model that fits the engine: that of aula-voice v0.2.9's config.json
+/** The `student_config` of a model that fits the engine: that of aula-voice v0.2.10's config.json
  * (`STUDENT_CONFIG` of crates/aula-tts/src/weights.rs). */
 export const STUDENT_CONFIG: Readonly<Record<string, unknown>> = {
   acoustic_layers: 5,

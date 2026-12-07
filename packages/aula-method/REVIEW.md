@@ -39,8 +39,15 @@ A finding that is a matter of taste, with no rule, is not a finding.
 
 Read the output of `aula timeline <project>` and the sources. Do not open the chapter modules: the text must work as the commands print it. In a later round, the coordinator names the paragraphs that changed and gives the findings of the earlier round. Review only the changed paragraphs, and say for each earlier finding if it is fixed. A new finding on a paragraph that did not change does not block: report it as a note.
 
-1. **Script against the sources.** For each paragraph, read its sources. Is each claim, number, date and name in a source, with nothing added? Is the attribution kept (Scripts 3)? Do open questions stay open (Scripts 4)? Is it written for the ear (Scripts 5)?
-2. **Each paragraph:**
+1. **Script against the sources.** For each paragraph, read its sources. Is each claim, number, date and name in a source, with nothing added? Is the attribution kept (Scripts 3)? Do open questions stay open (Scripts 4)?
+2. **Read each paragraph aloud,** at the pace of the narrator, one time. The listener hears it one time too (Scripts 5 and 8). Mark:
+   1. a passive sentence ("The file is read by the renderer");
+   2. a sentence that starts with a frame, not with the main word ("It is important to note that", "In this case");
+   3. a sentence with two ideas;
+   4. a paragraph with two mechanisms, or with two new terms, or with a new term that its first sentence does not name.
+
+   Give the rewrite with each finding: the new sentence, or where to split the paragraph. For example: "`text-first.ts:42`: Scripts 5, passive: write 'The renderer reads the file.'"
+3. **Each paragraph:**
    1. Is the mechanism correct and faithful to the narration?
    2. Does the picture of the notes show the mechanism with no text (Storyboards 4)?
    3. Does it use the metaphor of the chapter?
@@ -48,8 +55,8 @@ Read the output of `aula timeline <project>` and the sources. Do not open the ch
    5. Is a note a slide (Storyboards 3, Pictures 10)?
    6. Can the kit or `m` build it, and can a viewer read it at 480p?
    7. Does the `camera` of the chapter fit its metaphor (Storyboards 8)? Code or a table to read gets `"off"`. One mode on every chapter of the video is a finding. Do not choose `"off"` because the content is near the edges: move the content into the safe area (Pictures 11).
-3. **The video:** Does the project module set `music` to a seed of its own, or to `false` only when the request asks for no music (Scripts 13)? The coordinator gives the `music` line of the project module. Is the frame correct (Scripts 9)? Does the recap only repeat (Scripts 10)? Does each symbol, word and colour keep one meaning (Storyboards 5)?
-4. **Verdict:** `PASS`, or the list of findings.
+4. **The video:** Does the project module set `music` to a seed of its own, or to `false` only when the request asks for no music (Scripts 13)? The coordinator gives the `music` line of the project module. Is the frame correct (Scripts 9)? Does the recap only repeat (Scripts 10)? Does each symbol, word and colour keep one meaning (Storyboards 5)?
+5. **Verdict:** `PASS`, or the list of findings.
 
 ## The picture review
 

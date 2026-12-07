@@ -265,7 +265,7 @@ impl Weights {
     }
 }
 
-/// `student_config` of a model that fits the engine, for tests: that of aula-voice v0.2.9's
+/// `student_config` of a model that fits the engine, for tests: that of aula-voice v0.2.10's
 /// config.json.
 #[doc(hidden)]
 pub const STUDENT_CONFIG: &str = r#"{"acoustic_layers": 5, "aperiodic_bias": -3.0,
