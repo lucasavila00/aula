@@ -10,8 +10,9 @@
 //! - **A function of the time only.** The view of the camera is a function of the time since
 //!   the chapter starts ([`pulse`]). The length of the chapter, the moves, the holds and the
 //!   clips do not change it. A short chapter and a long chapter move the same at the same time.
-//! - **Smooth.** A pulse is a raised cosine (rest, most, rest) and a sway is a sine. Each
-//!   chapter starts at rest; the card of the next chapter covers the cut.
+//! - **Smooth.** A pulse is a raised cosine (rest, most, rest) and a sway is a cosine about
+//!   the rest. Each chapter starts at rest, with no speed: a sway goes to its first side on a
+//!   half cosine ([`CameraMode::start`]). The card of the next chapter covers the cut.
 //! - **Bounded.** The camera never goes past the most of its mode ([`CameraMode::most`]). The
 //!   checks of `aula check` use these views.
 //!
@@ -106,6 +107,13 @@ impl CameraMode {
         }
     }
 
+    /// The time, in seconds, that a sway takes from rest to its first side: a half cosine with
+    /// no speed at rest. Its speed and its acceleration at the side are those of the sway that
+    /// follows. 0 for the other shapes, which start at rest by themselves.
+    pub fn start(&self) -> f64 {
+        if self.shape == Shape::Sway { self.period / (2.0 * 2.0_f64.sqrt()) } else { 0.0 }
+    }
+
     /// The view at `amount` of the most (-1 to 1).
     fn at(&self, amount: f64) -> View {
         View { zoom: amount * self.zoom, shift: [amount * self.shift[0], amount * self.shift[1]] }
@@ -116,10 +124,12 @@ impl CameraMode {
 /// the keys of [`keys`] follow.
 pub fn pulse(mode: &CameraMode, seconds: f64) -> View {
     let phase = 2.0 * PI * seconds / mode.period;
+    let start = mode.start();
     match mode.shape {
         Shape::Still => View::default(),
         Shape::Pulse => mode.at((1.0 - phase.cos()) / 2.0),
-        Shape::Sway => mode.at(phase.sin()),
+        Shape::Sway if seconds < start => mode.at((1.0 - (PI * seconds / start).cos()) / 2.0),
+        Shape::Sway => mode.at((2.0 * PI * (seconds - start) / mode.period).cos()),
     }
 }
 
@@ -183,14 +193,17 @@ pub fn keys(mode: &CameraMode, end: i64, fps: f64) -> Vec<Key> {
             }
         }
         Shape::Sway => {
-            // A key at each quarter: rest, one side, rest, the other side.
+            // From rest to the first side on a half cosine, then a key at each quarter: the
+            // side, rest, the other side, rest.
+            let start = frame(mode.start() * fps);
+            keys.push(Key { frame: 0, view: View::default(), ease: EASE });
             for k in 0.. {
-                let at = frame(k as f64 * half / 2.0);
+                let at = start + frame(k as f64 * half / 2.0);
                 let (amount, ease) = match k % 4 {
-                    0 => (0.0, EASE_OUT),
-                    1 => (1.0, EASE_IN),
-                    2 => (0.0, EASE_OUT),
-                    _ => (-1.0, EASE_IN),
+                    0 => (1.0, EASE_IN),
+                    1 => (0.0, EASE_OUT),
+                    2 => (-1.0, EASE_IN),
+                    _ => (0.0, EASE_OUT),
                 };
                 keys.push(Key { frame: at, view: mode.at(amount), ease });
                 if at >= end {
@@ -331,11 +344,26 @@ mod tests {
         for m in moving() {
             let keys = keys(m, end, FPS);
             let period = m.period * FPS;
-            for q in 0..(end - period as i64) * 4 {
+            // A sway repeats after its start.
+            let start = (m.start() * FPS).round() as i64;
+            for q in start * 4..(end - period as i64) * 4 {
                 let t = q as f64 / 4.0;
                 let (a, b) = (view_at(&keys, t), view_at(&keys, t + period));
                 assert!(gap(a, b) < 1e-12, "{} at {t}", m.name);
             }
+        }
+    }
+
+    #[test]
+    fn each_mode_starts_at_rest_with_no_speed() {
+        for m in moving() {
+            let keys = keys(m, 600, FPS);
+            assert_eq!(view_at(&keys, 0.0), View::default(), "{}", m.name);
+            // A quarter of a frame after the start, the camera has moved by almost nothing.
+            let moved = gap(view_at(&keys, 0.25), View::default());
+            assert!(moved <= 1e-5 * range(m), "{}: {moved}", m.name);
+            let exact = gap(pulse(m, 0.25 / FPS), View::default());
+            assert!(exact <= 1e-5 * range(m), "{}: {exact}", m.name);
         }
     }
 
@@ -357,8 +385,9 @@ mod tests {
         assert!((at("push-in", 6.0).zoom - 0.04).abs() < 1e-12);
         assert!(at("push-in", 12.0).zoom.abs() < 1e-12);
         assert!((at("breathe", 3.0).zoom - 0.02).abs() < 1e-12);
-        assert!((at("drift", 4.0).shift[0] - 0.25).abs() < 1e-12);
-        assert!((at("drift", 12.0).shift[0] + 0.25).abs() < 1e-12);
+        let start = mode("drift").start();
+        assert!((at("drift", start).shift[0] - 0.25).abs() < 1e-12);
+        assert!((at("drift", start + 8.0).shift[0] + 0.25).abs() < 1e-12);
         assert_eq!(mode("drift").most().len(), 2);
     }
 

@@ -145,7 +145,7 @@ The rules of every mode:
 
 - **A camera on the content.** The mode moves the content of the chapter: everything except the chrome. The chrome (the chapter card and the docked heading) does not move.
 - **A function of the time.** The camera depends only on the time since the start of the chapter. The length of the chapter, the moves, the holds and the clips do not change it. A short chapter and a long chapter move at the same speed.
-- **No jumps.** A pulse is a raised cosine (rest, most, rest), and `drift` is a sine. The speed changes smoothly, and the motion never stops suddenly. The next chapter starts at rest again: its card covers the cut.
+- **No jumps.** A pulse is a raised cosine (rest, most, rest). `drift` goes from rest to its right side on a half cosine (5.7 seconds), and then sways from side to side on a cosine. Each mode starts with no speed, the speed changes smoothly, and the motion never stops suddenly. The next chapter starts at rest again: its card covers the cut.
 - **The check uses the most.** The camera comes to the most of its mode many times. `aula check` looks at the last picture of the chapter, with the camera at the most of the mode (both sides for `"drift"`). A text or a shape that the camera pushes out of the frame is a warning (`layout-camera-frame`). A text or a shape that the camera pushes under the docked heading is a warning (`layout-camera-chrome`). The fix is to move the object, or to choose a mode that moves less.
 
 A chapter with no `camera`, or a `camera` that is not a mode, is an error of `aula check` at the `defineChapter` line: `defineChapter: the chapter has no camera mode`. The message lists the modes.
