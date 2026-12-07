@@ -41,3 +41,18 @@ jobs:
             .cache/bench/bench.json
             .cache/bench/profiles/
           if-no-files-found: ignore
+
+  # The Rust benchmark (crates/aula-bench) at 15 and 60 fps. The tables go to the job summary. Its
+  # numbers do not fail the job: compare the summaries of two runs.
+  engine:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Benchmark the Rust engine
+        run: |
+          for fps in 15 60; do
+            echo "### aula-bench at $fps fps" >> "$GITHUB_STEP_SUMMARY"
+            cargo run --release --locked -p aula-bench -- --fps "$fps" | tee -a "$GITHUB_STEP_SUMMARY"
+          done

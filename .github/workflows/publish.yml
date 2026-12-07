@@ -38,10 +38,14 @@ jobs:
             npm --version
           fi
       - run: pnpm install --frozen-lockfile
+      # The three npm packages, and the CLI from its tarball in an empty folder: an example with
+      # its kit runs `aula check` there, without the workspace, and `aula timeline`, which times
+      # it with aula-voice on aula-tts (the CLI downloads the model on first use).
       # @beff/aula-cli (packages/aula-cli) is one bundle: the private package aula-cli-src
       # (packages/aula-cli-src/scripts/bundle.ts) bundles its sources, the private packages
       # (@beff/aula-narration, @beff/aula-bundle, @beff/aula-project) and the web app into it.
-      - name: Build and pack
+      # These checks run here only, not in CI: a defect in a package stops the publish.
+      - name: Pack the npm packages and check an example from the install
         run: |
           pnpm --filter @beff/aula build
           pnpm --filter aula-cli-src build
@@ -50,6 +54,54 @@ jobs:
             pnpm --dir "packages/$package" pack --out "$RUNNER_TEMP/$package.tgz"
           done
           ls -l "$RUNNER_TEMP"/*.tgz
+          # The published CLI manifest has no development dependencies and names no private package.
+          manifest=$(tar -xOzf "$RUNNER_TEMP/aula-cli.tgz" package/package.json)
+          echo "$manifest"
+          ! grep -E 'devDependencies|aula-narration|aula-bundle|aula-project|aula-cli-src' <<<"$manifest"
+          install="$RUNNER_TEMP/install"
+          mkdir "$install"
+          cp -r examples/first-video packages/example-kit "$install/"
+          cd "$install"
+          echo '{ "private": true, "type": "module" }' > package.json
+          # The kit is a plain folder here: its workspace dependency comes from the install.
+          (cd example-kit && npm pkg delete dependencies)
+          npm install "$RUNNER_TEMP/aula.tgz" "$RUNNER_TEMP/aula-cli.tgz" "$RUNNER_TEMP/aula-method.tgz" ./example-kit
+          npx aula check first-video
+          npx aula timeline first-video
+      - name: Consumer pack check (authoring API only, no aula-core, no version skew)
+        run: AULA_TGZ="$RUNNER_TEMP/aula.tgz" CLI_TGZ="$RUNNER_TEMP/aula-cli.tgz" METHOD_TGZ="$RUNNER_TEMP/aula-method.tgz" node packages/dev-scripts/consumer-pack-check.ts
+      # The files of each tarball, and the CLI alone from its tarball in a new folder outside the
+      # checkout. @beff/aula is not on npm before the first release, so its tarball comes too.
+      - name: Check the tarballs and run the CLI from a clean folder
+        run: |
+          for package in aula aula-cli aula-method; do
+            echo "== $package: $(tar -tzf "$RUNNER_TEMP/$package.tgz" | wc -l) files"
+            tar -tvzf "$RUNNER_TEMP/$package.tgz"
+            # No tests and no TypeScript sources (only declarations). (`set -e` does not stop on a
+            # failed `! command`, so the checks use `if`.)
+            if tar -tzf "$RUNNER_TEMP/$package.tgz" | grep -P '\.test\.|(?<!\.d)\.ts$'; then exit 1; fi
+            # No model file: the CLI downloads aula-voice into the model cache on first use, and
+            # `aula web` serves its weight file from there.
+            if tar -tzf "$RUNNER_TEMP/$package.tgz" | grep -E '\.(avw|safetensors|onnx)$'; then exit 1; fi
+          done
+          # The engine component has eSpeak NG (GPL-3.0-or-later), so the packages that ship it
+          # have its license file and the license field "MIT AND GPL-3.0-or-later".
+          license() { tar -xOzf "$RUNNER_TEMP/$1.tgz" package/package.json | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).license'; }
+          for package in aula aula-cli; do
+            tar -tzf "$RUNNER_TEMP/$package.tgz" | grep -q '^package/dist/licenses/espeak-ng-COPYING.txt$'
+            [ "$(license "$package")" = "MIT AND GPL-3.0-or-later" ]
+          done
+          [ "$(license aula-method)" = "MIT" ]
+          # Public @beff/aula must not leak the private core or the removed ./run entry.
+          aula_manifest=$(tar -xOzf "$RUNNER_TEMP/aula.tgz" package/package.json)
+          ! grep -E 'aula-core|"\./run"' <<<"$aula_manifest"
+          if tar -xOzf "$RUNNER_TEMP/aula.tgz" package/package.json | grep -q aula-core; then exit 1; fi
+          clean=$(mktemp -d)
+          cd "$clean"
+          npm init --yes > /dev/null
+          npm install "$RUNNER_TEMP/aula.tgz" "$RUNNER_TEMP/aula-cli.tgz"
+          npx aula --help
+
       - name: Publish with OIDC
         run: |
           for package in aula aula-cli aula-method; do

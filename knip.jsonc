@@ -37,8 +37,9 @@
       "ignoreDependencies": ["mathjax-full"]
     },
     "packages/aula-core": {
-      // The generated engine component imports it for the WIT interface `aula:engine/host`.
-      "entry": ["src/host.ts"]
+      // The generated engine component imports it for the WIT interface `aula:engine/host`. The
+      // setup action of CI runs scripts/components-cache.ts by its path.
+      "entry": ["src/host.ts", "scripts/components-cache.ts"]
     },
     "packages/aula-bundle": {
       // The generated Beff validators (generated/, ignored by Git) import it.

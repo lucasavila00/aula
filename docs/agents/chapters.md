@@ -205,7 +205,7 @@ The narration is the clock. You do not write times.
 - A move takes the share of its `say`, or the seconds, that its timing gives. Refer to [How long a move takes](#how-long-a-move-takes).
 - Each paragraph changes the picture: it has a minimum of one `show`.
 - A chapter starts at once: the heading is spoken from the first frame, and the heading card fades in while the heading is spoken. The card is docked 1.0 second after the heading ends. The first word of the first paragraph comes 1.0 second after the heading ends, so the first move starts when the card is docked. If the first word comes before the card is docked (a project's own `card` that docks later), the narration waits until the card is docked.
-- After its order pass, `aula check` times the moves on the narrator's clock (`time`, no audio), as `aula preview` and `aula timeline` do. The clock adds the same pauses as the narration: 1.2 seconds after the title, 1.0 second after a heading and 0.25 second after a paragraph. The last cue of a chapter has a pause of at least 1.0 second (the pause between chapters), and the last cue of the video has none. No cue has a pause before it. `aula web` narrates and draws on the real word times. The narrator's clock (aula-voice) is the clock of its audio. Refer to [Narration](./narration.md#word-timings).
+- After its order pass, `aula check` times the moves on the narrator's clock (`time`, no audio), as `aula preview` and `aula timeline` do. The clock adds the same pauses as the narration: 1.0 second after a heading and 1.0 second after a paragraph. The last cue of a chapter has a pause of at least 1.5 seconds (the pause between chapters), and the last cue of the video has none. The title card is a chapter, so the pause after the title is 1.5 seconds. No cue has a pause before it. `aula web` narrates and draws on the real word times. The narrator's clock (aula-voice) is the clock of its audio. Refer to [Narration](./narration.md#word-timings).
 
 ## How long a move takes
 
@@ -233,6 +233,11 @@ Write the function of a move as Manim code. The engine multiplies all its times 
 - **The longer one wins.** When the `say` is longer than the move, the picture holds until the `say` ends. When the move is longer (its seconds, or its parts at 0.5 seconds each), the narration waits: the audio gets silence before the next `say`, and the next `say` starts when the move ends. A wait at the end of the chapter makes the chapter longer.
 
 A wait of 1 second or more is a warning at the move: `the narration waits 2.1 s for this move`, with the hint `give its say more words, or give the move fewer parts or a smaller share`. A move with plays that runs 3 times its Manim length, or more, is a warning at the move: `this move runs 4.5 s, 4.5 times its 1.0 s in Manim: it moves slowly`. Give the move a smaller share. For a slow motion on purpose, write its run times as in Manim, as `s.play(m.Rotate(square, m.TAU), { runTime: 4 })`. `aula check` and `aula preview` print these warnings. The player does not show them.
+
+The same clock also gives two warnings on the density of the narration. They count the words that the narrator speaks: each word of the spoken text, where a `pronounce` word or a word of the project lexicon is one word.
+
+- A paragraph of more than 45 spoken words (about 13 seconds) is a warning at the paragraph: `this paragraph speaks 66 words (19 s) with no pause`, with the hint `split it: 2 to 4 sentences, one idea, then a pause (a new paragraph); at most 45 words`. The narrator speaks a paragraph as one cue: the only pause in it is the pause after it.
+- A chapter that speaks more than 185 words a minute is a warning at the chapter: `this chapter speaks 196 words a minute (204 words in 62 s)`, with the hint `cut words, not pauses: remove words, or split a long paragraph; at most 185 words a minute`. The rate is the words of the heading and of the paragraphs over the length of the chapter on the clock: the speech, the pauses after the cues (the pause between chapters too) and the narration waits. So it changes with the pauses of the engine.
 
 ### A move starts a little before its words
 

@@ -14,6 +14,8 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { COMPONENT_OUTPUTS } from "./components.ts";
+
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
 interface Component {
@@ -31,14 +33,14 @@ interface Component {
 const COMPONENTS: Component[] = [
   {
     crate: "aula-wasm",
-    out: join(ROOT, "packages/aula-core/src/generated"),
+    out: join(ROOT, COMPONENT_OUTPUTS.engine),
     name: "aula",
     lazy: true,
     plugs: [join(ROOT, "crates/aula-g2p/espeak/espeak.wasm")],
   },
   {
     crate: "aula-render",
-    out: join(ROOT, "packages/aula-cli-src/src/generated"),
+    out: join(ROOT, COMPONENT_OUTPUTS.renderer),
     name: "aula-render",
   },
 ];
