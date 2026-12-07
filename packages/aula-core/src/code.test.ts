@@ -69,6 +69,7 @@ test("a language with no grammar is an error at the Code call", () => {
   const chapter = defineChapter({
     heading: "Code",
     metaphor: "a listing",
+    camera: "off",
     rows: () => {
       call = new Error("the line before the Code call");
       const listing = m.Code({ codeString: "PRINT 1", language: "klingon" });

@@ -127,6 +127,7 @@ name = "aula-render"
 version = "0.1.0"
 dependencies = [
  "aula-core",
+ "aula-engine",
  "aula-lottie",
  "base64",
  "gif",

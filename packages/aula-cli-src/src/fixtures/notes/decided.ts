@@ -3,6 +3,7 @@ import { m, defineChapter, paragraph, pronounce, say, show } from "@beff/aula";
 export default defineChapter({
   heading: "Decided",
   metaphor: "a circle",
+  camera: "off",
   rows: () => [
     paragraph(),
     // `pronounce` decides the two words, so they have no note here. `vello` has one.

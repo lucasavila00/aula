@@ -50,6 +50,7 @@ const narrator: AulaVoice = {
 const chapter = defineChapter({
   heading: "One square",
   metaphor: "a tile",
+  camera: "off",
   rows: () => [
     paragraph(),
     say`A square comes in from the left, and it stays in the middle of the frame.`,
@@ -207,6 +208,7 @@ test("export stops at check on an open move", async () => {
   const open = defineChapter({
     heading: "Open",
     metaphor: "a gap",
+    camera: "off",
     rows: () => [
       paragraph(),
       say`Nothing moves here yet, and the frame waits for its move.`,

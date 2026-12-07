@@ -32,7 +32,7 @@ A project can add rules in its own guide. When a project rule replaces a rule of
 
 ## Storyboards
 
-The storyboard is the `metaphor` of each chapter, the `storyboard` header of the project and the note of each `show`.
+The storyboard is the `metaphor` and the `camera` of each chapter, the `storyboard` header of the project and the note of each `show`.
 
 1. **One metaphor for each chapter.** Choose a concrete picture: a reservoir, a stack of blocks, a pipe, a time line, a fence, a grid of tiles. Keep it while the idea develops, so that each sentence changes something that the viewer already understands. Use a new picture only for a new idea. [core: each chapter has a metaphor]
 2. **One move for each change.** A note says what changes on screen: which object, and how. When a note adds an object, it says where the object comes from (Storyboards 6). A move is a change of state. A `say` has a maximum of one `show`: for two changes, split the `say`. To keep the picture still while a `say` is spoken, write no `show` under it. Write ``` show`note``25%` ``` with no function until the text review passes. Each `show` has a timing after its note; there is no default. Pick the timing for each move: `` `25%` `` for a quick change and then a hold, `` `100%` `` for a motion that fills the `say`, `` `Ns` `` for a fixed length. Do not copy `` `25%` `` onto every move.
@@ -41,6 +41,7 @@ The storyboard is the `metaphor` of each chapter, the `storyboard` header of the
 5. **One symbol, one meaning. One word, one object.** The `storyboard` header defines the recurring objects, symbols and colours one time. A recurring device (a dashed outline, a cap line, a thread) has the same meaning each time, and other things look different. Do not use one narration word for two objects. Each colour keeps one meaning in the full video. [project: its colour meanings]
 6. **New objects grow from objects that are on screen.** When a chapter needs a new view (a time axis, a ladder), derive it visibly from the recurring object. For example, lift one block out of the stack onto the time axis.
 7. **It can be built.** The kit or `m` can draw it, and you can read it at the preview size (480p).
+8. **A camera mode for each chapter.** The `camera` of the chapter says how its picture moves: one slow motion over the chapter, from rest on its first frame to the most of the mode on its last frame. Choose it from the picture of the metaphor: `"push-in"` for one picture in the centre with room at its edges (the usual choice), `"drift"` for a wide picture or one that reads from left to right, `"breathe"` for a picture that fills more of the frame at its end, `"off"` for a dense diagram near the edges, a picture to read in detail (code, a table) or a chapter whose own motion runs all the time. Mix the modes from chapter to chapter: do not copy one mode onto every chapter. Refer to [Camera modes](https://github.com/lucasavila00/aula/blob/main/docs/agents/chapters.md#camera-modes). [core: each chapter has a camera mode; a text or a shape that the mode pushes out of the frame or under the docked heading]
 
 ## Pictures
 

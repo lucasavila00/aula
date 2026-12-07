@@ -1,5 +1,5 @@
 error: the updater broke
-  --> packages/aula-cli-src/src/fixtures/errors/updater-throws.ts:13:17
+  --> packages/aula-cli-src/src/fixtures/errors/updater-throws.ts:14:17
    |
-13 |           throw new Error("the updater broke");
+14 |           throw new Error("the updater broke");
    |                 ^

@@ -3,6 +3,7 @@ import { m, defineChapter, paragraph, say, show } from "@beff/aula";
 export default defineChapter({
   heading: "Pictures in a scene",
   metaphor: "a photo that moves like a shape.",
+  camera: "drift",
   rows: () => {
     const photo = m.Image("pictures/photo.png", { height: 2.4 }).shift(m.mul(m.LEFT, 3.2));
     const jpeg = m.Image("pictures/photo.jpg", { height: 1.8 }).shift(m.mul(m.UP, 1.2));

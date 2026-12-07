@@ -36,7 +36,7 @@ const host = { frames: v8Frames, name: (file: string) => path.basename(file), ex
 /** Reads a one-chapter project with these rows. The snapshots below have the line numbers of
  * this file. */
 const read = (rows: () => Row[]) => {
-  const chapter = defineChapter({ heading: "Rows", metaphor: "a sheet", rows });
+  const chapter = defineChapter({ heading: "Rows", metaphor: "a sheet", camera: "off", rows });
   const project = defineProject({ title: "Rows", theme, chapters: [chapter] });
   const options = { host };
   // The chapter reads here.
@@ -224,4 +224,24 @@ test("a lead below 0 or not a number is an error at its paragraph", () => {
     const first = () => failure(() => [paragraph({}, undefined, { lead }), say`A square.`, show`it holds``25%`]);
     expect(first()).toMatch(/^rows\.test\.ts:\d+: paragraph: lead must be a number of 0 or more$/);
   }
+});
+
+/** One paragraph with one open move. */
+const oneMove = (): Row[] => [paragraph(), say`A square.`, show`a square``25%`];
+
+/** The code and the hint of each diagnostic of reading a chapter with these extra fields. */
+const cameraCodes = (fields: Record<string, unknown>) => {
+  // @ts-expect-error a chapter of plain JavaScript can leave out `camera` or give another value
+  const chapter = defineChapter({ heading: "Rows", metaphor: "a sheet", rows: oneMove, ...fields });
+  const project = defineProject({ title: "Rows", theme, chapters: [chapter] });
+  return readChapter(project, 1, { host }).diagnostics.map((d) => [d.code, d.hint ?? ""]);
+};
+
+test("a chapter needs a camera mode, and the error lists the modes", () => {
+  const [none] = cameraCodes({});
+  expect(none?.[0]).toBe("chapter-no-camera");
+  for (const mode of ["push-in", "drift", "breathe", "off"]) expect(none?.[1]).toContain(mode);
+  expect(cameraCodes({ camera: "zoom" }).map((c) => c[0])).toEqual(["chapter-bad-camera"]);
+  expect(cameraCodes({ camera: 3 }).map((c) => c[0])).toEqual(["chapter-bad-camera"]);
+  expect(cameraCodes({ camera: "drift" })).toEqual([]);
 });

@@ -73,6 +73,7 @@ export default defineChapter({
   heading: "Read without running",
   metaphor:
     "the row column slides into the violet engine box: the strings go in, the function plugs stay outside, and the chapter text comes out as a stack of teal blocks.",
+  camera: "push-in",
   rows: () => {
     const column = rowColumn(["paragraph", "say", "show", "paragraph", "say", "show"], {
       width: 2.0,

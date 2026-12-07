@@ -31,7 +31,7 @@ const LEXICON: Lexicon = {
 
 /** The cue of the first paragraph of a one-chapter project with these rows and this lexicon. */
 const cue = (rows: () => Row[], lexicon: Lexicon = LEXICON) => {
-  const chapter = defineChapter({ heading: "Words", metaphor: "a sheet", rows });
+  const chapter = defineChapter({ heading: "Words", metaphor: "a sheet", camera: "off", rows });
   const project = defineProject({ title: "Words", theme, lexicon, chapters: [chapter] });
   const read = readChapter(project, 1, { host });
   expect(read.diagnostics).toEqual([]);
@@ -136,7 +136,7 @@ test("aula check: a key that is not one word, an empty say and a phoneme not in 
 
 test("the title and a heading are spoken with the lexicon, and the screen shows them as written (#491)", () => {
   const rows = one`In aula, a Mobject is a thing.`;
-  const chapter = defineChapter({ heading: "What aula's Mobject draws", metaphor: "a sheet", rows });
+  const chapter = defineChapter({ heading: "What aula's Mobject draws", metaphor: "a sheet", camera: "off", rows });
   const project = defineProject({ title: "Aula and GB", theme, lexicon: LEXICON, chapters: [chapter] });
   const read = readChapter(project, 1, { host });
   expect(read.diagnostics).toEqual([]);

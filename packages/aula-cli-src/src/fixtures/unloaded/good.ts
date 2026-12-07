@@ -3,6 +3,7 @@ import { m, defineChapter, paragraph, say, show } from "@beff/aula";
 export default defineChapter({
   heading: "Good",
   metaphor: "a square",
+  camera: "off",
   rows: () => [
     paragraph(),
     say`A square appears.`,
