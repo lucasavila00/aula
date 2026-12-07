@@ -15,7 +15,7 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# Four jobs in parallel: the unit tests, the lint and the package checks, and the web player in
+# Four jobs in parallel: the unit tests, the lint and `aula check`, and the web player in
 # Chromium in 2 shards. Each job sets up the checkout with .github/actions/setup. The narrator here
 # is aula-voice on aula's engine (aula-tts, WebAssembly), the one narrator of the CLI.
 jobs:
@@ -69,15 +69,16 @@ jobs:
       # cargo test, Vitest, then the narration tests (aula-voice): the command agents run.
       - run: pnpm test
 
-  # The lint, the benchmark, `aula check`, and the npm packages from their tarballs.
-  lint-and-pack:
+  # The formatting, the lint, the crate READMEs, and `aula check`. The npm packages are packed
+  # and checked in publish.yml, before they are published. The benchmark is bench.yml.
+  lint:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/setup
         with:
           rust: "true"
-      # The narration from the install below downloads aula-voice's weight file on first use.
+      # `aula check` can narrate, and narration downloads aula-voice's weight file on first use.
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.cache/aula/models/aula-voice
@@ -100,77 +101,11 @@ jobs:
       # Each crate's README.md is made from its crate doc (`cargo rdme` in the crate folder).
       - name: Crate READMEs match the crate docs
         run: for crate in crates/*/; do (cd "$crate" && cargo rdme --check) || exit 1; done
-      # The Rust benchmark: the tables go to the job summary. Its numbers do not fail the job.
-      - name: Benchmark the Rust engine
-        run: |
-          for fps in 15 60; do
-            echo "### aula-bench at $fps fps" >> "$GITHUB_STEP_SUMMARY"
-            cargo run --release --locked -p aula-bench -- --fps "$fps" | tee -a "$GITHUB_STEP_SUMMARY"
-          done
       # Every chapter of every published project and example runs, with every check and no frames.
       # `aula check` on a playlist folder skips draft: true; check a draft by its own path.
       - run: |
           pnpm aula check projects
           pnpm aula check examples
-      # The three npm packages, and the CLI from its tarball in an empty folder: an example with
-      # its kit runs `aula check` there, without the workspace, and `aula timeline`, which times
-      # it with aula-voice on aula-tts (the CLI downloads the model on first use).
-      - name: Pack the npm packages and check an example from the install
-        run: |
-          pnpm --filter @beff/aula build
-          pnpm --filter aula-cli-src build
-          pnpm --filter @beff/aula-method build
-          for package in aula aula-cli aula-method; do
-            pnpm --dir "packages/$package" pack --out "$RUNNER_TEMP/$package.tgz"
-          done
-          ls -l "$RUNNER_TEMP"/*.tgz
-          # The published CLI manifest has no development dependencies and names no private package.
-          manifest=$(tar -xOzf "$RUNNER_TEMP/aula-cli.tgz" package/package.json)
-          echo "$manifest"
-          ! grep -E 'devDependencies|aula-narration|aula-bundle|aula-project|aula-cli-src' <<<"$manifest"
-          install="$RUNNER_TEMP/install"
-          mkdir "$install"
-          cp -r examples/first-video packages/example-kit "$install/"
-          cd "$install"
-          echo '{ "private": true, "type": "module" }' > package.json
-          # The kit is a plain folder here: its workspace dependency comes from the install.
-          (cd example-kit && npm pkg delete dependencies)
-          npm install "$RUNNER_TEMP/aula.tgz" "$RUNNER_TEMP/aula-cli.tgz" "$RUNNER_TEMP/aula-method.tgz" ./example-kit
-          npx aula check first-video
-          npx aula timeline first-video
-      - name: Consumer pack check (authoring API only, no aula-core, no version skew)
-        run: AULA_TGZ="$RUNNER_TEMP/aula.tgz" CLI_TGZ="$RUNNER_TEMP/aula-cli.tgz" METHOD_TGZ="$RUNNER_TEMP/aula-method.tgz" node packages/dev-scripts/consumer-pack-check.ts
-      # The files of each tarball, and the CLI alone from its tarball in a new folder outside the
-      # checkout. @beff/aula is not on npm before the first release, so its tarball comes too.
-      - name: Check the tarballs and run the CLI from a clean folder
-        run: |
-          for package in aula aula-cli aula-method; do
-            echo "== $package: $(tar -tzf "$RUNNER_TEMP/$package.tgz" | wc -l) files"
-            tar -tvzf "$RUNNER_TEMP/$package.tgz"
-            # No tests and no TypeScript sources (only declarations). (`set -e` does not stop on a
-            # failed `! command`, so the checks use `if`.)
-            if tar -tzf "$RUNNER_TEMP/$package.tgz" | grep -P '\.test\.|(?<!\.d)\.ts$'; then exit 1; fi
-            # No model file: the CLI downloads aula-voice into the model cache on first use, and
-            # `aula web` serves its weight file from there.
-            if tar -tzf "$RUNNER_TEMP/$package.tgz" | grep -E '\.(avw|safetensors|onnx)$'; then exit 1; fi
-          done
-          # The engine component has eSpeak NG (GPL-3.0-or-later), so the packages that ship it
-          # have its license file and the license field "MIT AND GPL-3.0-or-later".
-          license() { tar -xOzf "$RUNNER_TEMP/$1.tgz" package/package.json | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).license'; }
-          for package in aula aula-cli; do
-            tar -tzf "$RUNNER_TEMP/$package.tgz" | grep -q '^package/dist/licenses/espeak-ng-COPYING.txt$'
-            [ "$(license "$package")" = "MIT AND GPL-3.0-or-later" ]
-          done
-          [ "$(license aula-method)" = "MIT" ]
-          # Public @beff/aula must not leak the private core or the removed ./run entry.
-          aula_manifest=$(tar -xOzf "$RUNNER_TEMP/aula.tgz" package/package.json)
-          ! grep -E 'aula-core|"\./run"' <<<"$aula_manifest"
-          if tar -xOzf "$RUNNER_TEMP/aula.tgz" package/package.json | grep -q aula-core; then exit 1; fi
-          clean=$(mktemp -d)
-          cd "$clean"
-          npm init --yes > /dev/null
-          npm install "$RUNNER_TEMP/aula.tgz" "$RUNNER_TEMP/aula-cli.tgz"
-          npx aula --help
 
   # The web player in Chromium, against the Node server: one build of an example. Playwright runs
   # one test at a time, so the tests are in 2 shards, each on its own runner with its own servers.
