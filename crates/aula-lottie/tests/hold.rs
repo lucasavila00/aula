@@ -81,8 +81,7 @@ fn chapter_with(hold: &str, late: bool) -> String {
     )
     .unwrap();
     s.finish().unwrap();
-    let file = recording.borrow().lottie("hold", [0.0, 0.0, 0.0]);
-    file
+    recording.borrow().lottie("hold", [0.0, 0.0, 0.0])
 }
 
 #[test]
