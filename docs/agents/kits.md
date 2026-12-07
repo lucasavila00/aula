@@ -314,7 +314,7 @@ const card: m.Card = (s, heading) => {
   s.play(big.animate.scale(0.45).toCorner(m.UL, { buff: 0.35 }), { runTime: 0.7 });
 };
 
-export default defineProject({ title, theme, card, chapters: [chapter] });
+export default defineProject({ title, music: false, theme, card, chapters: [chapter] });
 ```
 
 The `Heading` has:

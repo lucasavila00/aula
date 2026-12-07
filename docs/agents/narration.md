@@ -99,6 +99,7 @@ const pipes = defineChapter({
 
 export default defineProject({
   title: say`The ${pronounce("GB", { say: "Great Britain" })} story`,
+  music: { seed: "the-gb-story" },
   chapters: [pipes],
 });
 ```
@@ -121,6 +122,7 @@ import { lexicon, theme } from "example-kit";
 
 export default defineProject({
   title: "Inside the Rust Engine",
+  music: { seed: "inside-the-rust-engine" },
   theme,
   lexicon: {
     ...lexicon, // the kit's words, for example the Manim API names
@@ -162,6 +164,31 @@ A word that `pronounce` or the project lexicon decides has no note. So to remove
 - With `pronounce` at that use, when the reading changes with the context (`sin`, `3:00`, `*`).
 
 The notes come from the narration script (`wordNotes` of `@beff/aula-project`). The engine reads the words of each cue (`words` of a script cue) as the narrator does, and lists the words that go to eSpeak NG (`unknown_words` of `crates/aula-g2p`). The phonemes do not change. The CLI and the browser read the same script, so they give the same notes (`packages/dev-scripts/same-lexicon.test.ts`).
+
+## The music bed
+
+A video can have a music bed under the narration. `music` is a required field of `defineProject`, with two forms:
+
+```ts
+defineProject({ title, music: { seed: "my-video" }, chapters }); // aula's music bed
+defineProject({ title, music: false, chapters }); // no music
+```
+
+The music is not a setting of the project. aula has one library of music, and the seed only picks a bed from it. A bed is one take of each instrument of the library: a pulse, a piano, a pad and a bass, in one key and at one tempo. The seed has no other meaning, so a change of the seed is safe: it gives another bed, and nothing else changes. Within one version of aula, the same seed gives the same bed. A new version of aula, or a new library, can give another bed for the same seed. Give each video its own seed, for example the name of its folder, and set it when you make the project. A project has no levels, instruments or other settings of the music.
+
+`aula check` gives a warning when two projects that it checks have the same seed (`music-same-seed`) or get the same bed from two seeds (`music-same-bed`). The warning names the projects and their seeds. To fix it, change the seed of one project (for example, add "-2"). It skips projects with `music: false`.
+
+The music follows the narration. A pure function of the timeline of each chapter gives its level:
+
+- In the pauses, the music is at its full level.
+- In the title card and in each chapter card, it is 6 dB lower while the title or the heading is spoken.
+- Under the speech of a paragraph, and under a clip, it is 12 to 15 dB lower (each instrument has its level in the library). It goes down 0.3 seconds before the speech, and up again in 0.8 seconds after it.
+- The bed is a loop of 35.84 seconds that joins with no gap. It starts again at the start of each chapter, and two chapters join with a crossfade of 1 second.
+- It comes in over 1 second at the start of the video, and fades out over the last 3 seconds.
+
+The engine mixes the music (`crates/aula-engine/src/music.rs`), so the CLI and the browser run the same code and give the same samples. The mix uses only addition, multiplication, division and square roots, with no random numbers: the same project gives the same bytes on each run. `aula export` puts the music into the AAC audio of the MP4. The web app plays the same music: the video plays while the stems load, and the music joins when they are there. The narration samples do not change. A project with `music: false` has the same audio as before.
+
+The library is the release [v0.1.0 of aula-ost](https://github.com/lucasavila00/aula-ost/releases/tag/v0.1.0): 16 stems (4 takes of 4 instruments), each a WAV file (mono, 16-bit PCM, 24 kHz) of 1.7 MB, 27.5 MB in all. One bed is 4 stems, 6.9 MB. aula pins the release by its URL and the SHA-256 of each file (`MUSIC_RELEASE` and `MUSIC_LIBRARY` of `packages/aula-narration/src/music.ts`), downloads only the stems of the bed, and checks them. The music was made with Magenta RealTime 2 (Google), whose weights are under CC BY 4.0. The aula-ost repository has the generator, the licenses and the credit.
 
 ## Reproducibility
 
