@@ -203,7 +203,7 @@ test("one click plays; a seek into an unbuilt chapter builds and plays it", asyn
   expect(target).toBeGreaterThan(0);
   await chapters().nth(target).click();
   await playing();
-  expect(await shownIndex()).toBe((await chapters().count()) - 1);
+  await expect.poll(shownIndex).toBe(target);
   await expect(page.getByRole("button", { name: "Mute" })).toHaveAttribute("aria-pressed", "false");
   const before = await position();
   await expect.poll(position, { timeout: 10_000 }).toBeGreaterThan(before + 1);

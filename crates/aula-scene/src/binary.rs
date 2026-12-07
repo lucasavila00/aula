@@ -6,7 +6,7 @@
 //! | Section | Record |
 //! | --- | --- |
 //! | header | 20 `u32`: the magic `AULS`, [`FORMAT`], the width, height and frames, the background (3 `f32`), the counts of layers, camera keys, pictures, keys, words and bytes, then the offset of each section |
-//! | layers | 20 `u32` each: `start`, `stop`, the flags ([`CHROME`], [`PICTURE`], [`FILL`], [`STROKE`]), the cap and join (`cap | join << 8`) or the picture, then 8 tracks as (first key, key count) |
+//! | layers | 20 `u32` each: `start`, `stop`, the flags ([`CHROME`], [`PICTURE`], [`FILL`], [`STROKE`]), the cap and join (`cap + (join << 8)`) or the picture, then 8 tracks as (first key, key count) |
 //! | camera | 8 `f64` each: the frame, the position (x, y), the scale, the ease (`x1`, `y1`, `x2`, `y2`) |
 //! | pictures | 6 `u32` each: the kind ([`PictureKind`]), the width, the height, the offset and the length of the file in the bytes section, and 0 |
 //! | keys | 16 bytes each: the time (`f64`), the word where the value starts, and 1 for a hold |

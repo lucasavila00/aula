@@ -9,7 +9,7 @@
 //! | --- | --- |
 //! | [`op::CLEAR`] | the colour of the frame: red, green, blue |
 //! | [`op::FILL`] | the path (see below), the transform `a b c d e f`, red, green, blue, opacity |
-//! | [`op::STROKE`] | the path, the transform, red, green, blue, opacity, the width, `cap | join << 8` |
+//! | [`op::STROKE`] | the path, the transform, red, green, blue, opacity, the width, `cap + (join << 8)` |
 //! | [`op::PICTURE`] | the picture, the transform, the opacity |
 //!
 //! A path is two words: its id and the word where its outline starts (the form of

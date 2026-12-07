@@ -15,7 +15,7 @@
 //! Each property is a track of keys. A key has a time in output frames (not always whole), and a
 //! value. A key holds its value until the next key, or goes in a straight line to it (`hold`
 //! false). Before the first key a track has the first value, and after the last key the last
-//! value. The keys follow the rules of [`crate::keys`]: the retime of a move, one key for each
+//! value. The keys follow the rules of `keys.rs`: the retime of a move, one key for each
 //! output frame at most (#565), and no linear key that the line between its neighbours gives
 //! within a small error (#560).
 

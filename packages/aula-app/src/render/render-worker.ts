@@ -9,19 +9,19 @@ import { fitOf, type Fit, paint, type PaintedScene } from "./paint.ts";
 import type { ToRender } from "./protocol.ts";
 
 /** A loaded chapter: its sampler and what the painter keeps. */
-interface Chapter extends PaintedScene<Path2D, ImageBitmap> {
+interface Loaded extends PaintedScene<Path2D, ImageBitmap> {
   id: number;
   sampler: SceneSampler;
   /** The last frame of the scene. */
   last: number;
 }
 
-const chapters = new Map<number, Chapter>();
+const chapters = new Map<number, Loaded>();
 let canvas: OffscreenCanvas | null = null;
 let context: OffscreenCanvasRenderingContext2D | null = null;
 /** What shows now, and what was painted last (so a frame is not painted two times). */
 let wanted: { index: number | null; frame: number } = { index: null, frame: 0 };
-let painted: { index: number | null; frame: number; chapter: Chapter | null } | null = null;
+let painted: { index: number | null; frame: number; chapter: Loaded | null } | null = null;
 /** The milliseconds of each paint (the last 100 000). A benchmark reads them in the worker
  * (`pnpm bench:fps`, as `aulaPaintTimes`). */
 const times: number[] = [];
