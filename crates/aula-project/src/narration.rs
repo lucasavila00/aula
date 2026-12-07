@@ -44,11 +44,11 @@ pub const TITLE_PAUSE: f64 = CARD_DOCKED + 0.2;
 /// Seconds of silence after a heading: the first word comes when the card is docked.
 pub const HEADING_PAUSE: f64 = CARD_DOCKED;
 /// Seconds of silence after a paragraph in a chapter.
-pub const PARAGRAPH_PAUSE: f64 = 0.25;
+pub const PARAGRAPH_PAUSE: f64 = 1.0;
 /// Seconds of silence at the end of a chapter, before the next chapter: the pause of the last
 /// cue of a chapter is at least this. It is at the end of the chapter, so a chapter starts at
 /// once when the viewer picks it.
-pub const CHAPTER_GAP: f64 = 1.0;
+pub const CHAPTER_GAP: f64 = 1.5;
 
 impl Line {
     fn new(text: String, words: Vec<String>, kind: Kind, place: Option<String>) -> Line {
@@ -223,7 +223,8 @@ mod tests {
         assert_eq!(chapters[1][1].kind, Kind::Paragraph);
         assert_eq!(chapters[1][0].place.as_deref(), Some("a.ts:4"));
         assert_eq!(chapters[0][0].place, None);
-        assert_eq!(chapters[0][0].pause, 1.2);
+        // The title card is a chapter of its own: its pause is the gap between chapters.
+        assert_eq!(chapters[0][0].pause, 1.5);
         assert_eq!(chapters[1][1].pause, 0.0);
     }
 
@@ -261,10 +262,10 @@ mod tests {
         // and the last cue of the video has none.
         assert_eq!(
             pauses(&[2, 0, 1]),
-            [vec![1.2], vec![1.0, 0.25, 1.0], vec![1.0], vec![1.0, 0.0]]
+            [vec![1.5], vec![1.0, 1.0, 1.5], vec![1.5], vec![1.0, 0.0]]
         );
         // A video whose last chapter is only a heading.
-        assert_eq!(pauses(&[1, 0]), [vec![1.2], vec![1.0, 1.0], vec![0.0]]);
+        assert_eq!(pauses(&[1, 0]), [vec![1.5], vec![1.0, 1.5], vec![0.0]]);
     }
 
     #[test]
@@ -280,7 +281,7 @@ mod tests {
             (7.0 / 16.7 * 100.0f64).round() as i64
         );
         assert_eq!(n.cues[1].start_frame, n.cues[0].end_frame + 100);
-        assert_eq!(n.end_frame, n.cues[1].end_frame + 25);
+        assert_eq!(n.end_frame, n.cues[1].end_frame + 100);
     }
 
     #[test]
@@ -295,7 +296,7 @@ mod tests {
             n.cues.iter().map(|c| (c.start_frame, c.speech_start_frame, c.end_frame)).collect();
         assert_eq!(starts, [(0, 0, 1000), (2000, 2000, 4000)]);
         assert_eq!(n.cues[1].words[1].start_frame, 2500);
-        assert_eq!(n.end_frame, 4250);
+        assert_eq!(n.end_frame, 5000);
         // A prefix is the start of the whole narration.
         let prefix = narration(&lines, &spoken[..1], 1000.0).unwrap();
         assert_eq!(prefix.cues.len(), 1);

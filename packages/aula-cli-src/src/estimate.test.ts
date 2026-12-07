@@ -15,8 +15,9 @@ const theme: Theme = {
 };
 
 // The estimate keeps the narration's silences: a chapter starts with its first word, then a
-// pause after the title (1.2 s), a heading (1.0 s) and a paragraph (0.25 s), at least 1.0 s at
-// the end of a chapter, none after the last cue. Frames are hundredths of a second.
+// pause after a heading (1.0 s) and a paragraph (1.0 s), at least 1.5 s at the end of a chapter
+// (the title card is a chapter, so 1.5 s after the title), none after the last cue. Frames are
+// hundredths of a second.
 test("the estimated narration pauses after each cue as the narration does", () => {
   const chapter = defineChapter({
     heading: "A bank",
