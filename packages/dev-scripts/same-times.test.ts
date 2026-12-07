@@ -72,7 +72,8 @@ test.skipIf(!existsSync(weights) && !ci)(
         samples: spoken.samples.length,
         sampleRate: spoken.sampleRate,
         words: spoken.words,
-      }).toEqual({ samples: a.samples, sampleRate: a.sampleRate, words: a.words });
+        spoken: spoken.spoken,
+      }).toEqual({ samples: a.samples, sampleRate: a.sampleRate, words: a.words, spoken: a.spoken });
       // Each word is inside the speech, and the words are in order.
       let last = 0;
       for (const word of a.words ?? []) {

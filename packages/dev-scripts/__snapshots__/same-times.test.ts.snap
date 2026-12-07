@@ -6,6 +6,7 @@ exports[`aula-voice gives the same word times in the CLI and in the browser 1`] 
     "clock": {
       "sampleRate": 24000,
       "samples": 37800,
+      "spoken": 4,
       "words": [
         {
           "end": 0.4,
@@ -35,6 +36,7 @@ exports[`aula-voice gives the same word times in the CLI and in the browser 1`] 
     "clock": {
       "sampleRate": 24000,
       "samples": 33300,
+      "spoken": 4,
       "words": [
         {
           "end": 0.525,
@@ -64,6 +66,7 @@ exports[`aula-voice gives the same word times in the CLI and in the browser 1`] 
     "clock": {
       "sampleRate": 24000,
       "samples": 90000,
+      "spoken": 11,
       "words": [
         {
           "end": 0.25,
@@ -128,6 +131,7 @@ exports[`aula-voice gives the same word times in the CLI and in the browser 1`] 
     "clock": {
       "sampleRate": 24000,
       "samples": 166500,
+      "spoken": 21,
       "words": [
         {
           "end": 0.3,
@@ -227,6 +231,7 @@ exports[`aula-voice gives the same word times in the CLI and in the browser 1`] 
     "clock": {
       "sampleRate": 24000,
       "samples": 104100,
+      "spoken": 17,
       "words": [
         {
           "end": 0.35,
@@ -321,6 +326,7 @@ exports[`aula-voice gives the same word times in the CLI and in the browser 1`] 
     "clock": {
       "sampleRate": 24000,
       "samples": 299700,
+      "spoken": 47,
       "words": [
         {
           "end": 0.388,
@@ -565,6 +571,7 @@ exports[`aula-voice gives the same word times in the CLI and in the browser 1`] 
     "clock": {
       "sampleRate": 24000,
       "samples": 505200,
+      "spoken": 66,
       "words": [
         {
           "end": 0.25,
