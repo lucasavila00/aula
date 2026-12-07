@@ -83,7 +83,7 @@ export default defineChapter({
   heading: "Drawing on the clock",
   metaphor:
     "the time line with its word ticks: move plugs drop onto the ticks, their play bars run along the line, and the engine writes one Lottie file block from it.",
-  camera: "off",
+  camera: "breathe",
   rows: () => {
     const column = rowColumn(["paragraph", "say", "show", "say", "show"], {
       width: 1.8,
