@@ -132,20 +132,21 @@ A picture that does not move for more than about 3 seconds looks dead. With a `2
 
 Each chapter chooses its **camera mode**, in the `camera` of `defineChapter`. There is no default: `"off"` is a choice too, so no chapter gets a still picture by accident.
 
-Each mode is a **slow pulse with a fixed period**. It starts at rest on the first frame of the chapter, and it repeats until the chapter ends.
+Each mode is a **slow pulse with a fixed period**. It starts at rest on the first frame of the chapter, and it repeats until the chapter ends. Each half of a period is one slow move of 16 seconds or more, at the speed of a documentary push-in: the viewer feels the picture live, but does not watch the camera.
 
-| Mode | One period | Most | Period |
-| --- | --- | --- | --- |
-| `"push-in"` | The content grows slowly from the centre of the frame, and goes back. | 4% larger (scale 1.00 → 1.04 → 1.00) | 12 seconds |
-| `"drift"` | The content moves slowly to the right, back, to the left, and back. | 0.25 units to each side (about 2% of the width) | 16 seconds |
-| `"breathe"` | A smaller, quicker push-in: the content grows and goes back. | 2% larger (scale 1.00 → 1.02 → 1.00) | 6 seconds |
-| `"off"` | Nothing moves. The frames are the frames of a chapter with no camera. | — | — |
+| Mode | One period | Most | Period | Most speed (at 1080p) |
+| --- | --- | --- | --- | --- |
+| `"push-in"` | The content grows slowly from the centre of the frame, and goes back. | 4% larger (scale 1.00 → 1.04 → 1.00) | 48 seconds (24 in, 24 out) | 0.26% a second (2.5 px a second at the left and right edges) |
+| `"drift"` | The content moves slowly to the right, back, to the left, and back. | 0.25 units to each side (about 2% of the width) | 64 seconds | 0.025 units a second (3.3 px a second) |
+| `"breathe"` | A smaller push-in: the content grows and goes back. | 2% larger (scale 1.00 → 1.02 → 1.00) | 32 seconds (16 in, 16 out) | 0.2% a second (1.9 px a second at the left and right edges) |
+| `"off"` | Nothing moves. The frames are the frames of a chapter with no camera. | — | — | — |
 
 The rules of every mode:
 
 - **A camera on the content.** The mode moves the content of the chapter: everything except the chrome. The chrome (the chapter card and the docked heading) does not move.
 - **A function of the time.** The camera depends only on the time since the start of the chapter. The length of the chapter, the moves, the holds and the clips do not change it. A short chapter and a long chapter move at the same speed.
-- **No jumps.** A pulse is a raised cosine (rest, most, rest). `drift` goes from rest to its right side on a half cosine (5.7 seconds), and then sways from side to side on a cosine. Each mode starts with no speed, the speed changes smoothly, and the motion never stops suddenly. The next chapter starts at rest again: its card covers the cut.
+- **No jumps.** A pulse is a raised cosine (rest, most, rest). `drift` goes from rest to its right side on a half cosine (22.6 seconds), and then sways from side to side on a cosine. Each mode starts with no speed, the speed changes smoothly, and the motion never stops suddenly. The next chapter starts at rest again: its card covers the cut.
+- **Slow and calm.** The camera turns back at most once in 16 seconds, with no speed at the turn. The periods are 32 seconds or more: far from the 0.2 to 0.4 Hz where an oscillating zoom makes viewers sick. The camera does not stop for a move: it is about 100 times slower than a move, so the eye follows the move.
 - **The mode does not change the checks.** The content stays in the [safe area](#safe-area), so no mode can move it out of the frame or onto the docked heading. `aula check` does not look at the camera.
 
 A chapter with no `camera`, or a `camera` that is not a mode, is an error of `aula check` at the `defineChapter` line: `defineChapter: the chapter has no camera mode`. The message lists the modes.

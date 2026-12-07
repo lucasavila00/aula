@@ -61,20 +61,34 @@ pub struct CameraMode {
 }
 
 /// The camera modes. Tune the values here: each command draws and checks with them.
+///
+/// The speeds are those of a slow documentary push-in (#782): at most about 0.25 % of scale a
+/// second, or about 3 px a second at 1080p. Each half of a period is one slow move of 16 s or
+/// more, so the camera turns back at most once in 16 s, with no speed at the turn. The periods
+/// (32 s or more, 0.03 Hz or less) are far below the 0.2 to 0.4 Hz where an oscillating zoom
+/// makes viewers sick. The amplitudes set the safe area ([`safe_area`]).
 pub const MODES: [CameraMode; 4] = [
-    // A slow push-in and back: 1.00, 1.04, 1.00 in 12 s.
+    // A slow push-in and back: 1.00, 1.04, 1.00 in 48 s (24 s in, 24 s out). At most 0.26 % a
+    // second: 2.5 px a second at the left and right edges of a 1080p frame.
     CameraMode {
         name: "push-in",
         shape: Shape::Pulse,
         zoom: 0.04,
         shift: [0.0, 0.0],
-        period: 12.0,
+        period: 48.0,
     },
-    // A slow move from side to side: 0, +0.25, 0, -0.25, 0 units in 16 s (0.25 units is about 2 %
-    // of the width of the frame).
-    CameraMode { name: "drift", shape: Shape::Sway, zoom: 0.0, shift: [0.25, 0.0], period: 16.0 },
-    // A smaller, quicker pulse than push-in: 1.00, 1.02, 1.00 in 6 s.
-    CameraMode { name: "breathe", shape: Shape::Pulse, zoom: 0.02, shift: [0.0, 0.0], period: 6.0 },
+    // A slow move from side to side: 0, +0.25, 0, -0.25, 0 units in 64 s (0.25 units is about 2 %
+    // of the width of the frame). At most 0.025 units a second: 3.3 px a second at 1080p.
+    CameraMode { name: "drift", shape: Shape::Sway, zoom: 0.0, shift: [0.25, 0.0], period: 64.0 },
+    // A smaller push-in: 1.00, 1.02, 1.00 in 32 s (16 s in, 16 s out). At most 0.2 % a second:
+    // 1.9 px a second at the left and right edges of a 1080p frame.
+    CameraMode {
+        name: "breathe",
+        shape: Shape::Pulse,
+        zoom: 0.02,
+        shift: [0.0, 0.0],
+        period: 32.0,
+    },
     // No motion: the frames of a chapter with no camera.
     CameraMode { name: "off", shape: Shape::Still, zoom: 0.0, shift: [0.0, 0.0], period: 1.0 },
 ];
@@ -376,7 +390,7 @@ mod tests {
 
     #[test]
     fn the_keys_follow_the_exact_curve_and_stay_in_its_bounds() {
-        let end = (40.0 * FPS) as i64;
+        let end = (150.0 * FPS) as i64;
         for m in moving() {
             let keys = keys(m, end, FPS);
             assert_eq!((keys[0].frame, keys[0].view), (0, View::default()), "{}", m.name);
@@ -394,7 +408,7 @@ mod tests {
 
     #[test]
     fn the_camera_never_jumps() {
-        let end = (40.0 * FPS) as i64;
+        let end = (150.0 * FPS) as i64;
         for m in moving() {
             let keys = keys(m, end, FPS);
             // The most speed of the exact curve for a quarter of a frame, with room for the
@@ -411,7 +425,7 @@ mod tests {
 
     #[test]
     fn the_camera_repeats_each_period() {
-        let end = (60.0 * FPS) as i64;
+        let end = (200.0 * FPS) as i64;
         for m in moving() {
             let keys = keys(m, end, FPS);
             let period = m.period * FPS;
@@ -453,13 +467,37 @@ mod tests {
     #[test]
     fn the_values_of_the_modes() {
         let at = |name: &str, seconds: f64| pulse(mode(name), seconds);
-        assert!((at("push-in", 6.0).zoom - 0.04).abs() < 1e-12);
-        assert!(at("push-in", 12.0).zoom.abs() < 1e-12);
-        assert!((at("breathe", 3.0).zoom - 0.02).abs() < 1e-12);
+        assert!((at("push-in", 24.0).zoom - 0.04).abs() < 1e-12);
+        assert!(at("push-in", 48.0).zoom.abs() < 1e-12);
+        assert!((at("breathe", 16.0).zoom - 0.02).abs() < 1e-12);
+        assert!(at("breathe", 32.0).zoom.abs() < 1e-12);
         let start = mode("drift").start();
         assert!((at("drift", start).shift[0] - 0.25).abs() < 1e-12);
-        assert!((at("drift", start + 8.0).shift[0] + 0.25).abs() < 1e-12);
+        assert!((at("drift", start + 32.0).shift[0] + 0.25).abs() < 1e-12);
         assert_eq!(mode("drift").most().len(), 2);
+    }
+
+    /// The speeds of a slow documentary move (#782): the drawn camera grows by at most 0.27 % a
+    /// second and moves by at most 0.026 units (3.5 px at 1080p) a second, and it turns back at
+    /// most once in 16 s.
+    #[test]
+    fn the_camera_moves_slowly() {
+        let end = (200.0 * FPS) as i64;
+        for m in moving() {
+            let keys = keys(m, end, FPS);
+            let (mut zoom, mut shift) = (0.0_f64, 0.0_f64);
+            let mut last = view_at(&keys, 0.0);
+            for q in 1..=end * 4 {
+                let now = view_at(&keys, q as f64 / 4.0);
+                let per_second = 4.0 * FPS;
+                zoom = zoom.max((now.zoom - last.zoom).abs() * per_second);
+                shift = shift.max((now.shift[0] - last.shift[0]).abs() * per_second);
+                last = now;
+            }
+            assert!(zoom <= 0.0027, "{}: {zoom} a second", m.name);
+            assert!(shift <= 0.026, "{}: {shift} units a second", m.name);
+            assert!(m.period / 2.0 >= 16.0, "{}", m.name);
+        }
     }
 
     #[test]

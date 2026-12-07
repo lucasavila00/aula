@@ -3546,10 +3546,10 @@ export interface Untimed {
  * time since the start of the chapter, not on its length, its moves or its holds. It moves the
  * content; the chrome (the card and the docked heading) does not move.
  *
- * - `"push-in"`: the content grows from 1.00 to 1.04 and back, in 12 seconds.
- * - `"drift"`: the content moves 0.25 units to the right, back, to the left and back, in 16
+ * - `"push-in"`: the content grows from 1.00 to 1.04 and back, in 48 seconds.
+ * - `"drift"`: the content moves 0.25 units to the right, back, to the left and back, in 64
  *   seconds.
- * - `"breathe"`: the content grows from 1.00 to 1.02 and back, in 6 seconds.
+ * - `"breathe"`: the content grows from 1.00 to 1.02 and back, in 32 seconds.
  * - `"off"`: no motion. */
 export type CameraMode = "push-in" | "drift" | "breathe" | "off";
 
