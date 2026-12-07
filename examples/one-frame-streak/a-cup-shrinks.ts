@@ -11,6 +11,8 @@ const cup = (w: number, h = 1.1): m.Mobject =>
 export default defineChapter({
   heading: "A cup shrinks",
   metaphor: "a cup",
+  // Off: the spike detector finds a frame that differs from both neighbours while they agree. A
+  // moving camera makes each frame differ, so it would hide the spike of #338.
   camera: "off",
   rows: () => [
     paragraph(),
