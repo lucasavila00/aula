@@ -37,7 +37,7 @@ const host = { frames: v8Frames, name: (file: string) => path.basename(file), ex
  * this file. */
 const read = (rows: () => Row[]) => {
   const chapter = defineChapter({ heading: "Rows", metaphor: "a sheet", camera: "off", rows });
-  const project = defineProject({ title: "Rows", theme, chapters: [chapter] });
+  const project = defineProject({ music: false, title: "Rows", theme, chapters: [chapter] });
   const options = { host };
   // The chapter reads here.
   const result = readChapter(project, 1, options);
@@ -233,7 +233,7 @@ const oneMove = (): Row[] => [paragraph(), say`A square.`, show`a square``25%`];
 const cameraCodes = (fields: Record<string, unknown>) => {
   // @ts-expect-error a chapter of plain JavaScript can leave out `camera` or give another value
   const chapter = defineChapter({ heading: "Rows", metaphor: "a sheet", rows: oneMove, ...fields });
-  const project = defineProject({ title: "Rows", theme, chapters: [chapter] });
+  const project = defineProject({ music: false, title: "Rows", theme, chapters: [chapter] });
   return readChapter(project, 1, { host }).diagnostics.map((d) => [d.code, d.hint ?? ""]);
 };
 

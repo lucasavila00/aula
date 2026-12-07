@@ -26,6 +26,8 @@ export type {
   Reading,
   ProjectDefinition,
   ProjectFields,
+  ProjectFieldsOf,
+  Music,
   EmbedOptions,
   Row,
   SayRow,

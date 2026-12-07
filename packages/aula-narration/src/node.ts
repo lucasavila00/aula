@@ -31,6 +31,7 @@ import {
   tryTimeAulaVoice,
   type Timing,
 } from "./aula-voice.ts";
+import { MUSIC_RELEASE, musicUrl, type StemFile, stemSamples } from "./music.ts";
 import type { RunStorageCapability } from "./run-storage.ts";
 import { studentWeightFile } from "./avw.ts";
 import { britishPhonemizer } from "./phonemize.ts";
@@ -150,6 +151,41 @@ export async function aulaVoiceWeightFile(
   }
   await writeAtomic(capabilities, destination, avw);
   return avw;
+}
+
+/** The folder of the models folder that keeps the stems of the pinned music release. */
+export const musicFolder = (models: string): string => path.join(models, "aula-ost", MUSIC_RELEASE);
+
+/** The bytes of the stem files `files` of the pinned release of aula-ost, kept in
+ * `models/aula-ost/<release>/`: downloaded on first use, and each one checked by its SHA-256. */
+export async function musicStemFiles(
+  capabilities: Capabilities<FsCapability>,
+  options: AulaVoiceOptions,
+  files: readonly StemFile[],
+): Promise<Uint8Array[]> {
+  const folder = musicFolder(options.models);
+  return Promise.all(
+    files.map((file) =>
+      download(
+        capabilities,
+        options.fetch,
+        options.downloading,
+        path.join(folder, file.path),
+        musicUrl(file),
+        file.sha256,
+      ),
+    ),
+  );
+}
+
+/** The samples of the stem files `files` (`musicStemFiles`), checked as stems of the library. */
+export async function musicStems(
+  capabilities: Capabilities<FsCapability>,
+  options: AulaVoiceOptions,
+  files: readonly StemFile[],
+): Promise<Int16Array[]> {
+  const bytes = await musicStemFiles(capabilities, options, files);
+  return bytes.map((b, i) => stemSamples(b, files[i]?.path ?? ""));
 }
 
 /** aula-voice in Node: the speech of a text, and its clock with no audio. */

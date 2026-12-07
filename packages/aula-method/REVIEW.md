@@ -48,7 +48,7 @@ Read the output of `aula timeline <project>` and the sources. Do not open the ch
    5. Is a note a slide (Storyboards 3, Pictures 10)?
    6. Can the kit or `m` build it, and can a viewer read it at 480p?
    7. Does the `camera` of the chapter fit its metaphor (Storyboards 8)? Code or a table to read gets `"off"`. One mode on every chapter of the video is a finding. Do not choose `"off"` because the content is near the edges: move the content into the safe area (Pictures 11).
-3. **The video:** Is the frame correct (Scripts 9)? Does the recap only repeat (Scripts 10)? Does each symbol, word and colour keep one meaning (Storyboards 5)?
+3. **The video:** Does the project module set `music` to a seed of its own, or to `false` only when the request asks for no music (Scripts 13)? The coordinator gives the `music` line of the project module. Is the frame correct (Scripts 9)? Does the recap only repeat (Scripts 10)? Does each symbol, word and colour keep one meaning (Storyboards 5)?
 4. **Verdict:** `PASS`, or the list of findings.
 
 ## The picture review

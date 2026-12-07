@@ -25,7 +25,7 @@ const host = { frames: v8Frames, name: (file: string) => path.basename(file), ex
  * heading and the first paragraph. */
 const ofProject = (rows: () => Row[], lexicon: Lexicon, title = "Words", heading = "Words") => {
   const chapter = defineChapter({ heading, metaphor: "a sheet", camera: "off", rows });
-  const project = defineProject({ title, theme, lexicon, chapters: [chapter] });
+  const project = defineProject({ music: false, title, theme, lexicon, chapters: [chapter] });
   const read = readChapter(project, 1, { host });
   expect(read.diagnostics).toEqual([]);
   const script = narrationScript(project, read.value === undefined ? [] : [read.value]);

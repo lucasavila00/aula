@@ -109,10 +109,11 @@ export function buildClient(
       chapters[index] = {
         ...rest,
         animation,
-        cues: cues.map(({ at, length, keep }) => ({
+        cues: cues.map(({ at, length, keep, music }) => ({
           at,
           length,
           samples: keep === null ? undefined : old?.cues[keep]?.samples,
+          ...(music ? { music } : {}),
         })),
       };
     }

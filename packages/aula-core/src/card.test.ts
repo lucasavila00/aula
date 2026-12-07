@@ -70,7 +70,7 @@ function frames(played: Card): Seen[] {
     }),
   );
   // The default theme: the project gives none.
-  const project = defineProject({ title: "Gaps", card: watched, chapters });
+  const project = defineProject({ music: false, title: "Gaps", card: watched, chapters });
   const texts = [1, 2, 3, 4].map((i) => {
     const read = readChapter(project, i);
     if (read.value === undefined) throw new Error(`chapter ${i} did not read`);

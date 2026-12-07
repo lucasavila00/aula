@@ -7,6 +7,7 @@ import movesBecomePictures from "./moves-become-pictures.ts";
 import watchInTheBrowser from "./watch-in-the-browser.ts";
 
 export default defineProject({
+  music: { seed: "from-request-to-video" },
   title: "From Request to Video",
   theme,
   lexicon,

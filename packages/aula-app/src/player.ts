@@ -29,6 +29,10 @@
 // the ready part and the picture holds, with no special state. Playback starts again by the same
 // rule.
 //
+// The music bed of a chapter (a cue with `music`, at sample 0) does not hold playback: the video
+// plays while its stems load, and the music joins at its place when it comes. It is 1 second longer
+// than its chapter, and crossfades into the music of the next chapter.
+//
 // While it plays, the player schedules a voice for each cue sound of the ready part, at the audio
 // time of its start on one audio clock. A new sound that continues the ready part is scheduled,
 // and the voices that play do not change. When the timeline moves (a chapter before the position
@@ -215,7 +219,13 @@ export interface Player {
 function* cuesFrom(
   current: Video,
   from: number,
-): Generator<{ samples: Float32Array<ArrayBuffer> | undefined; sound: Sound | undefined; start: number; end: number }> {
+): Generator<{
+  samples: Float32Array<ArrayBuffer> | undefined;
+  sound: Sound | undefined;
+  start: number;
+  end: number;
+  music: boolean;
+}> {
   for (let index = chapterAt(current.chapters, from); index < current.chapters.length; index++) {
     const loaded = current.loaded[index];
     const start = current.chapters[index]?.start ?? 0;
@@ -224,7 +234,13 @@ function* cuesFrom(
     for (const [i, cue] of cues.entries()) {
       const end = start + (cue.at + cue.length) / rate;
       if (end <= from) continue;
-      yield { samples: cue.samples, sound: loaded.sounds[i], start: start + cue.at / rate, end };
+      yield {
+        samples: cue.samples,
+        sound: loaded.sounds[i],
+        start: start + cue.at / rate,
+        end,
+        music: cue.music === true,
+      };
     }
   }
 }
@@ -233,19 +249,28 @@ function* cuesFrom(
  * that ends after it, or the start of the first chapter with no drawing, or the end of the
  * video. */
 function readyEnd(current: Video, from: number): number {
-  for (const cue of cuesFrom(current, from)) if (!cue.sound) return cue.start;
+  // The music bed does not hold playback: the video plays while its stems load.
+  for (const cue of cuesFrom(current, from)) if (!cue.sound && !cue.music) return cue.start;
   for (let index = chapterAt(current.chapters, from); index < current.chapters.length; index++) {
     if (!current.loaded[index]) return current.chapters[index]?.start ?? 0;
   }
   return current.duration;
 }
 
-/** The cue sounds of the ready part from video second `from`. */
+/** The cue sounds of the ready part from video second `from`, and the music of each chapter that
+ * starts in it. The music of a chapter is its last cue and starts at the chapter's start, so a
+ * speech cue with no sound does not hold the music of its own chapter. */
 function readyParts(current: Video, from: number): Part[] {
   const parts: Part[] = [];
-  for (const { samples, sound, start, end } of cuesFrom(current, from)) {
-    if (!samples || !sound) break;
-    parts.push({ samples, sound, start, end });
+  /** The start of the first speech cue with no sound. */
+  let blocked: number | undefined;
+  for (const { samples, sound, start, end, music } of cuesFrom(current, from)) {
+    if (blocked !== undefined) {
+      if (!music) continue;
+      if (start >= blocked) break;
+    }
+    if (samples && sound) parts.push({ samples, sound, start, end });
+    else if (!music) blocked = start;
   }
   return parts;
 }

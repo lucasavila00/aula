@@ -40,6 +40,7 @@ function narrate(cues: readonly ScriptCue[]) {
 /** A one-chapter project with these rows, drawn on a fake narration. */
 function draw(rows: () => Row[]) {
   const project = defineProject({
+    music: false,
     title: "Sync",
     theme,
     chapters: [defineChapter({ heading: "Sync", metaphor: "a clock", camera: "off", rows })],
@@ -121,6 +122,7 @@ test("the parts of a move split it by their Manim lengths (#398)", () => {
 /** The diagnostics of reading a chapter with `rows`. */
 function readRows(rows: () => Row[]) {
   const project = defineProject({
+    music: false,
     title: "Sync",
     theme,
     chapters: [defineChapter({ heading: "Sync", metaphor: "a clock", camera: "off", rows })],
@@ -193,6 +195,7 @@ test("a move much slower than its Manim length is a warning", () => {
 /** The first finding of `check` on a chapter with `move` as its one move. */
 function first(move: (s: m.Scene) => void): string | undefined {
   const project = defineProject({
+    music: false,
     title: "Sync",
     theme,
     chapters: [
@@ -221,6 +224,7 @@ test("a move does not read an object on the real clock after its first part", ()
     }),
   ).toBeUndefined();
   const project = defineProject({
+    music: false,
     title: "Sync",
     theme,
     chapters: [
@@ -263,6 +267,7 @@ test("a move does not read an object on the real clock after its first part", ()
   ).toBeUndefined();
   // An animation of it in a move is an error of the engine, with the same fix.
   const fadeProject = defineProject({
+    music: false,
     title: "Sync",
     theme,
     chapters: [
@@ -301,6 +306,7 @@ test("a runTime of a play and the seconds of a wait in a move are numbers above 
   expect(first((s) => s.wait(0))).toBe("s.wait: duration must be a number above 0");
   // The error is at the line of the call.
   const project = defineProject({
+    music: false,
     title: "Sync",
     theme,
     chapters: [

@@ -141,6 +141,7 @@ test("formatDuration uses seconds under a minute and min s above", () => {
 
 test("script and timeline reject title with the shared chapter error", async () => {
   const project = defineProject({
+    music: false,
     title: "T",
     chapters: [defineChapter({ heading: "A", metaphor: "m", camera: "off", rows: () => [] })],
   });

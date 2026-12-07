@@ -9,7 +9,7 @@ import type { FilesAnswer, FromBuild, ToBuild } from "./protocol.ts";
 const BUNDLE: WorkspaceBundle = {
   name: "site",
   projects: [{ name: "demo", module: "01-demo/index.ts" }],
-  code: `import { defineProject } from ${JSON.stringify(PROVIDED_IMPORTS["@beff/aula"])};\nexport default [defineProject({ title: "Demo", chapters: [] })];\n`,
+  code: `import { defineProject } from ${JSON.stringify(PROVIDED_IMPORTS["@beff/aula"])};\nexport default [defineProject({ music: false, title: "Demo", chapters: [] })];\n`,
   map: '{"version":3,"sources":[],"mappings":""}',
 };
 
@@ -41,10 +41,11 @@ describe("buildHost", () => {
         load: () =>
           Promise.resolve({
             url: "blob:prebuilt",
-            exports: { default: [defineProject({ title: "Demo", chapters: [] })] },
+            exports: { default: [defineProject({ music: false, title: "Demo", chapters: [] })] },
           }),
       },
       player: { "@beff/aula": "https://site.test/assets/abc/aula.js" },
+      music: { stems: () => Promise.reject(new Error("no music in this test")) },
     });
 
     send({ kind: "list", id: 1 });
@@ -111,10 +112,11 @@ describe("buildHost", () => {
         load: () =>
           Promise.resolve({
             url: "blob:zip",
-            exports: { default: [defineProject({ title: "Demo", chapters: [] })] },
+            exports: { default: [defineProject({ music: false, title: "Demo", chapters: [] })] },
           }),
       },
       player: { "@beff/aula": "https://site.test/assets/abc/aula.js" },
+      music: { stems: () => Promise.reject(new Error("no music in this test")) },
     });
 
     send({ kind: "list", id: 2 });
@@ -147,10 +149,11 @@ describe("buildHost", () => {
         load: () =>
           Promise.resolve({
             url: "blob:prebuilt",
-            exports: { default: [defineProject({ title: "Demo", chapters: [] })] },
+            exports: { default: [defineProject({ music: false, title: "Demo", chapters: [] })] },
           }),
       },
       player: { "@beff/aula": "https://site.test/assets/abc/aula.js" },
+      music: { stems: () => Promise.reject(new Error("no music in this test")) },
     });
 
     send({ kind: "watch", watch: 1, name: "demo" });

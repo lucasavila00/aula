@@ -21,6 +21,8 @@ interface CueSpec {
   length: number;
   spoken: boolean;
   version?: number;
+  /** True for the music bed of the chapter. */
+  music?: boolean;
 }
 /** A drawn chapter: its length in seconds, its cues, and the version of its picture. */
 interface Part {
@@ -93,6 +95,7 @@ function setup() {
         at: Math.round(10 * cue.at),
         length: Math.round(10 * cue.length),
         samples: cue.spoken ? own : undefined,
+        ...(cue.music ? { music: true as const } : {}),
       };
     });
     const chapter: BuiltChapter = {
@@ -593,6 +596,63 @@ describe("the player with cues", () => {
     expect(started).toEqual([
       [0.1, 0],
       [0.6, 0],
+    ]);
+  });
+
+  test("the music of a chapter does not hold playback while its stems load", () => {
+    const { player, publish, timeline, started, audio } = setup();
+    player.choose("a", true);
+    // A chapter of 4 s with its music (1 s longer, for the crossfade) still loading.
+    publish(
+      timeline(
+        [4, 4],
+        [
+          {
+            length: 4,
+            cues: [
+              { at: 0, length: 4, spoken: true },
+              { at: 0, length: 5, spoken: false, music: true },
+            ],
+          },
+        ],
+      ),
+    );
+    expect(started).toEqual([[0.1, 0]]);
+    audio.advance(1.1);
+    expect(player.tick()).toMatchObject({ now: 1, playback: "playing" });
+    // The music comes: it joins at the position.
+    publish(
+      timeline(
+        [4, 4],
+        [
+          {
+            length: 4,
+            cues: [
+              { at: 0, length: 4, spoken: true },
+              { at: 0, length: 5, spoken: true, music: true },
+            ],
+          },
+        ],
+      ),
+    );
+    expect(started).toHaveLength(2);
+    expect(started[1]?.[1]).toBeCloseTo(1);
+  });
+
+  test("the music of a chapter plays from its start, also when a later cue has no sound yet", () => {
+    const { player, publish, timeline, started } = setup();
+    player.choose("a", true);
+    const music = { at: 0, length: 4, spoken: true, music: true };
+    publish(
+      timeline(
+        [4],
+        [{ length: 4, cues: [{ at: 0, length: 2, spoken: true }, { at: 2, length: 2, spoken: false }, music] }],
+      ),
+    );
+    // The speech of the first 2 s and the music of the chapter.
+    expect(started).toEqual([
+      [0.1, 0],
+      [0.1, 0],
     ]);
   });
 

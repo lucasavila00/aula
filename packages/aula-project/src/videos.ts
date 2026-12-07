@@ -51,9 +51,14 @@ import type { Either } from "@beff/aula-core/errors";
 import { FPS } from "@beff/aula-core/run";
 import { type Diagnostic, estimateNarration, type Narration, type ScriptCue } from "@beff/aula-core/text";
 import {
+  type ChapterTimeline,
   type CuePlace,
   cueSamples,
   delayNarration,
+  loadMusicBed,
+  type LoadedBed,
+  musicLength,
+  pickBed,
   placeCues,
   type Speech,
   subtitlesOf,
@@ -62,7 +67,16 @@ import {
 } from "@beff/aula-narration";
 
 import { error } from "./diagnostics.ts";
-import type { BuildLike, BuildState, BuildWatcher, BuiltChapter, Place, VoiceCapability } from "./video-types.ts";
+import type {
+  BuildLike,
+  BuildState,
+  BuildWatcher,
+  BuiltChapter,
+  Cue,
+  MusicCapability,
+  Place,
+  VoiceCapability,
+} from "./video-types.ts";
 import type { LocalProject } from "./workspace.ts";
 
 /** The build error when the chosen name is not in the playlist (a draft that was skipped, a
@@ -79,7 +93,7 @@ interface WorkspaceLike {
 }
 export type WorkspaceCapability = Capability<"workspace", WorkspaceLike>;
 
-export type BuildCapabilities = Capabilities<VoiceCapability | WorkspaceCapability>;
+export type BuildCapabilities = Capabilities<MusicCapability | VoiceCapability | WorkspaceCapability>;
 
 /** The key of a cue: its words. */
 const keyOf = (cue: ScriptCue): string => JSON.stringify(cue.words);
@@ -121,6 +135,8 @@ interface Drawing {
   chapter: BuiltChapter;
   keys: string[];
   places: CuePlace[];
+  /** What the music of the chapter is made from, when the project has music. */
+  timeline?: ChapterTimeline;
 }
 
 /** The next thing that the loop makes. */
@@ -187,6 +203,12 @@ class Build {
   watcher: BuildWatcher | null = null;
   /** The loop in progress: it rejects with an error that stopped it. */
   done: Promise<void> = Promise.resolve();
+  /** The music bed of the project's seed, once its stems are loaded. */
+  bed: { seed: string; bed: LoadedBed } | null = null;
+  /** The seed whose stems are loading. */
+  loading: string | null = null;
+  /** The stems did not load: an error that each pass keeps, until an edit loads them again. */
+  musicError: Diagnostic | null = null;
 
   /** Gives the new state to the watcher. */
   changed(): void {
@@ -331,15 +353,29 @@ class Build {
     const made = hashParts([JSON.stringify([keys, narration, waits, embeds, background]), lottie]);
     if (this.drawings[index]?.made === made) return { _tag: "Right", right: undefined };
     const places = placeCues(narration, waits);
+    const timeline: ChapterTimeline | undefined =
+      project.music === false
+        ? undefined
+        : {
+            narration,
+            waits,
+            clips: embeds.map(({ start, frames }) => ({
+              at: start,
+              samples: Math.round((frames * narration.sampleRate) / FPS),
+            })),
+          };
     const chapter: BuiltChapter = {
       animation: JSON.parse(lottie),
       rate: narration.sampleRate,
       length,
-      cues: places.map((place, i) => ({
-        at: place.at,
-        length: place.length,
-        samples: this.sound(keys[i] ?? "", place),
-      })),
+      cues: [
+        ...places.map((place, i) => ({
+          at: place.at,
+          length: place.length,
+          samples: this.sound(keys[i] ?? "", place),
+        })),
+        ...(timeline ? [this.music(index, length, timeline)] : []),
+      ],
       embeds: embeds.map(({ path, image, kind, start, frames }) => ({
         path: fromRoot(project.folder, path),
         ...(image === undefined ? {} : { image: fromRoot(project.folder, image) }),
@@ -350,9 +386,38 @@ class Build {
       })),
       captions: subtitlesOf(delayed),
     };
-    this.drawings[index] = { made, chapter, keys, places };
+    this.drawings[index] = { made, chapter, keys, places, ...(timeline ? { timeline } : {}) };
     this.changed();
     return { _tag: "Right", right: undefined };
+  }
+
+  /** The music cue of chapter `index` (`length` samples with its waits) on `timeline`: its
+   * samples when the bed of the project's seed is loaded. */
+  music(index: number, length: number, timeline: ChapterTimeline): Cue {
+    const count = this.script.length;
+    const seed = this.project?.music === false ? undefined : this.project?.music.seed;
+    const bed = this.bed && this.bed.seed === seed ? this.bed.bed : undefined;
+    return {
+      at: 0,
+      length: musicLength(length, timeline.narration.sampleRate, index === count - 1),
+      samples: bed?.chapter(timeline, index, count),
+      music: true,
+    };
+  }
+
+  /** Puts the music of the loaded bed into each drawing that has music. */
+  scored(): void {
+    let updated = false;
+    this.drawings.forEach((drawing, index) => {
+      const { timeline } = drawing ?? {};
+      if (!drawing || !timeline) return;
+      const cues = drawing.chapter.cues.map((cue) =>
+        cue.music ? this.music(index, drawing.chapter.length, timeline) : cue,
+      );
+      this.drawings[index] = { ...drawing, chapter: { ...drawing.chapter, cues } };
+      updated = true;
+    });
+    if (updated) this.changed();
   }
 
   /** Publishes the sound of the cue `key` in each drawing that has it. */
@@ -383,7 +448,7 @@ class Build {
       building: this.running,
       timeline: this.script.map((_, i) => ({ title: this.titles[i] ?? "", start: starts[i] ?? 0 })),
       duration,
-      errors: this.errors,
+      errors: this.musicError ? [...this.errors, this.musicError] : this.errors,
       warnings: this.warnings.flat(),
       chapters: this.drawings.map((drawing) => drawing?.chapter),
     };
@@ -458,6 +523,7 @@ export function localVideos(capabilities: BuildCapabilities): {
       build.changed();
     }
     const project = build.project;
+    if (project.music !== false) score(build, project.music.seed);
     for (let step = build.next(); step && !build.stale && !build.halted; step = build.next()) {
       if (step.kind === "draw") {
         await project.readChapter?.(step.chapter);
@@ -488,6 +554,25 @@ export function localVideos(capabilities: BuildCapabilities): {
     await build.settled();
     if (!build.stale && !build.halted) build.forget();
     return { _tag: "Right", right: undefined };
+  };
+
+  /** Loads the stems of the bed of `seed` for `build`, once, while the narration runs: playback
+   * does not wait for the music. When they are loaded, each drawing gets its music. */
+  const score = (build: Build, seed: string): void => {
+    if (build.bed?.seed === seed || build.loading === seed || build.musicError) return;
+    build.loading = seed;
+    const files = pickBed(seed);
+    void capabilities.music.stems(files).then((stems) => {
+      if (build.loading !== seed) return;
+      build.loading = null;
+      if (stems._tag === "Left") {
+        build.musicError = error(`The music could not load: ${stems.left}`, { code: "music-load" });
+        build.changed();
+        return;
+      }
+      build.bed = { seed, bed: loadMusicBed(stems.right) };
+      build.scored();
+    });
   };
 
   const run = (build: Build): void => {
@@ -521,6 +606,8 @@ export function localVideos(capabilities: BuildCapabilities): {
       if (stopped || !build) return;
       build.place = place;
       build.project = null;
+      // An edit tries the stems again.
+      build.musicError = null;
       if (build.running) build.stale = true;
       else run(build);
     },

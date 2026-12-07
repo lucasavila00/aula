@@ -5,7 +5,7 @@ import type { Capability } from "@beff/diy";
 
 import type { Either } from "@beff/aula-core/errors";
 import type { Diagnostic } from "@beff/aula-core/text";
-import type { Speech, Subtitle } from "@beff/aula-narration";
+import type { Speech, StemFile, Subtitle } from "@beff/aula-narration";
 
 import type { Clock } from "./check.ts";
 
@@ -47,6 +47,10 @@ export interface Cue {
   length: number;
   /** Mono samples at the rate of the chapter; undefined until the cue is spoken. */
   samples: Float32Array<ArrayBuffer> | undefined;
+  /** True for the music bed of the chapter: playback does not wait for it. It starts at sample 0
+   * and is 1 second longer than the chapter (the crossfade into the next chapter), except in the
+   * last chapter. */
+  music?: true;
 }
 
 /** A clip of an `embed` row in a drawn chapter: it plays from sample `at` of the chapter (the
@@ -124,3 +128,11 @@ export interface VoiceLike extends Clock {
   speak(words: readonly string[]): Promise<Speech>;
 }
 export type VoiceCapability = Capability<"voice", VoiceLike>;
+
+/** The stems of the music library for the build: the samples of each file (`stemSamples` of
+ * @beff/aula-narration), fetched from the server or the site. A Left is why a file is not there
+ * (for example an HTTP status): the build shows it as an error. */
+export interface MusicLike {
+  stems(files: readonly StemFile[]): Promise<Either<string, Int16Array[]>>;
+}
+export type MusicCapability = Capability<"music", MusicLike>;

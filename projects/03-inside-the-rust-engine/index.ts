@@ -10,6 +10,7 @@ import pixelsOnTheCpu from "./pixels-on-the-cpu.ts";
 import fromATreeToPixels from "./from-a-tree-to-pixels.ts";
 
 export default defineProject({
+  music: { seed: "inside-the-rust-engine" },
   title: "Inside the Rust Engine",
   theme,
   lexicon,

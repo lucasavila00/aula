@@ -1,0 +1,126 @@
+import { createHash } from "node:crypto";
+
+import { loadEngine } from "@beff/aula-core/run";
+import { beforeAll, expect, test } from "vitest";
+
+import type { Timing } from "./aula-voice.ts";
+import { bedName, loadMusicBed, mixMusic, MUSIC_LIBRARY, musicSpans, pickBed, stemSamples } from "./music.ts";
+import { type ScriptCue, timeChapter } from "./script.ts";
+
+beforeAll(async () => {
+  await loadEngine();
+});
+
+const RATE = MUSIC_LIBRARY.sampleRate;
+
+/** The SHA-256 of the bytes of `x`. */
+const hash = (x: Float32Array): string => createHash("sha256").update(new Uint8Array(x.buffer)).digest("hex");
+
+const CUES: ScriptCue[] = [
+  { text: "One heading.", words: ["One", "heading."], kind: "heading", pause: 2 },
+  { text: "First words.", words: ["First", "words."], kind: "paragraph", pause: 0.5 },
+  { text: "Second words.", words: ["Second", "words."], kind: "paragraph", pause: 0 },
+];
+
+/** One second of speech for each cue, at the rate of the library. */
+const timings: Timing[] = CUES.map(() => ({
+  samples: RATE,
+  sampleRate: RATE,
+  words: [
+    { text: "a", start: 0, end: 0.5 },
+    { text: "b", start: 0.5, end: 1 },
+  ],
+}));
+const narration = timeChapter(CUES, timings);
+
+/** A WAV file of `samples` (mono, 16-bit) at `rate`. */
+function wavFile(samples: Int16Array, rate = RATE, channels = 1): Uint8Array {
+  const bytes = new Uint8Array(44 + samples.length * 2);
+  const view = new DataView(bytes.buffer);
+  const text = (at: number, value: string): void => {
+    for (let i = 0; i < 4; i++) view.setUint8(at + i, value.charCodeAt(i));
+  };
+  text(0, "RIFF");
+  view.setUint32(4, 36 + samples.length * 2, true);
+  text(8, "WAVE");
+  text(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, channels, true);
+  view.setUint32(24, rate, true);
+  view.setUint32(28, rate * 2 * channels, true);
+  view.setUint16(32, 2 * channels, true);
+  view.setUint16(34, 16, true);
+  text(36, "data");
+  view.setUint32(40, samples.length * 2, true);
+  samples.forEach((s, i) => view.setInt16(44 + i * 2, s, true));
+  return bytes;
+}
+
+/** A stem of the library's length: a slow ramp, so that each sample is different. */
+const stem = (offset: number): Int16Array =>
+  Int16Array.from({ length: MUSIC_LIBRARY.loopSamples }, (_, i) => ((i * 7 + offset) % 20_000) - 10_000);
+
+test("the stems of a bed load from their WAV files", () => {
+  const samples = stem(0);
+  expect(stemSamples(wavFile(samples), "x.wav")).toEqual(samples);
+  expect(() => stemSamples(wavFile(samples, 48_000), "x.wav")).toThrow("not 24000 samples a second");
+  expect(() => stemSamples(wavFile(samples.subarray(1)), "x.wav")).toThrow("860159 samples");
+  expect(() => stemSamples(new Uint8Array(10), "x.wav")).toThrow("not a WAV file");
+});
+
+test("a seed picks one take of each instrument, the same each time", () => {
+  const files = pickBed("my-video");
+  expect(files).toHaveLength(MUSIC_LIBRARY.instruments.length);
+  files.forEach((file, i) => expect(MUSIC_LIBRARY.instruments[i]?.takes).toContain(file));
+  expect(pickBed("my-video")).toEqual(files);
+  expect(bedName(files)).toMatch(/^pulse-\d piano-\d pad-\d bass-\d$/);
+});
+
+test("the speech of each cue is a span, the first cue is a card, and a wait cuts a span", () => {
+  // A wait of 0.5 s in the middle of the second cue, and a clip after the last cue.
+  const second = narration.cues[1];
+  if (!second) throw new Error("no second cue");
+  const at = second.speechStartFrame + RATE / 2;
+  const waits = [{ sample: at, samples: RATE / 2 }];
+  const clips = [{ at: 10 * RATE, samples: RATE }];
+  expect(musicSpans({ narration, waits, clips })).toEqual([
+    { start: 0, end: RATE, kind: "card" },
+    { start: second.speechStartFrame, end: at, kind: "speech" },
+    { start: at + RATE / 2, end: second.speechStartFrame + RATE + RATE / 2, kind: "speech" },
+    {
+      start: (narration.cues[2]?.speechStartFrame ?? 0) + RATE / 2,
+      end: (narration.cues[2]?.endFrame ?? 0) + RATE / 2,
+      kind: "speech",
+    },
+    { start: 10 * RATE, end: 11 * RATE, kind: "speech" },
+  ]);
+});
+
+test("the music of a chapter is the same bytes on each run, and the last chapter has no tail", () => {
+  const stems = MUSIC_LIBRARY.instruments.map((_, i) => stem(i * 1000));
+  const timeline = { narration, waits: [], clips: [] };
+  const a = loadMusicBed(stems).chapter(timeline, 1, 3);
+  const b = loadMusicBed(stems).chapter(timeline, 1, 3);
+  expect(hash(a)).toBe(hash(b));
+  expect(a.length).toBe(narration.endFrame + RATE);
+  expect(loadMusicBed(stems).chapter(timeline, 2, 3).length).toBe(narration.endFrame);
+  // Under the speech the music is lower than in the pause after it.
+  const level = (from: number, to: number): number =>
+    Math.sqrt(a.subarray(from, to).reduce((sum, x) => sum + x * x, 0) / (to - from));
+  const speech = narration.cues[1];
+  if (!speech) throw new Error("no second cue");
+  // The pause after the card: 2 s, up from 0.8 s after the card to 0.3 s before the speech.
+  expect(level(speech.speechStartFrame, speech.endFrame)).toBeLessThan(level(1.9 * RATE, 2.6 * RATE) / 2);
+});
+
+test("the music adds to the narration at the start of each chapter, and stops at its end", () => {
+  const narrationSamples = new Float32Array([1, 1, 1, 1, 1]);
+  const out = mixMusic(
+    narrationSamples,
+    [new Float32Array([0.5, 0.5, 0.5]), new Float32Array([0.25, 0.25, 0.25])],
+    [0, 3],
+  );
+  expect([...out]).toEqual([1.5, 1.5, 1.5, 1.25, 1.25]);
+  expect([...narrationSamples]).toEqual([1, 1, 1, 1, 1]);
+});

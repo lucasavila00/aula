@@ -52,6 +52,8 @@ export interface LocalProject {
   /** True when `defineProject({ draft: true })`: a WIP project. Listings omit it unless
    * `--include-drafts`. */
   draft: boolean;
+  /** The music of `defineProject({ music })`: false, or the seed of its bed. */
+  music: Engine.Music;
   /** Chapter count, the title card included. */
   chapters: number;
   /** The title of each chapter: the project title (the title card), then each heading. */
@@ -124,7 +126,7 @@ export async function loadBuiltProjects(
     const project = bundled.projects[i];
     if (!Engine.isProjectDefinition(definition)) {
       throw new Error(
-        `the default export of ${project?.module ?? ""} is not made by defineProject: write \`export default defineProject({ title, theme, chapters: [ … ] })\``,
+        `the default export of ${project?.module ?? ""} is not made by defineProject: write \`export default defineProject({ music: false, title, theme, chapters: [ … ] })\``,
       );
     }
     return localProject(
@@ -194,6 +196,7 @@ function localProject(
     ...(section === undefined ? {} : { section }),
     title: definition.title,
     draft: definition.draft,
+    music: definition.music,
     chapters: count,
     titles: [definition.title, ...definition.chapters.map((c) => c.heading)],
     script: () => {

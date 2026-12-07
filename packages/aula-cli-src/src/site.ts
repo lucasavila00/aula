@@ -13,6 +13,8 @@
 //   sources or `node_modules/`.
 // - `aula-voice-<hash>.avw`: the narrator's weight file, from the model cache (hash = first 12
 //   hex digits of its SHA-256).
+// - `music/<release>/`: the stem files of the music beds of the projects (`musicPath`), from the
+//   model cache. Only the stems that the seeds of the projects pick.
 
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,10 +23,10 @@ import type { Capabilities } from "@beff/diy";
 
 import { fault } from "@beff/aula-core/errors";
 import { type ProjectModule } from "@beff/aula-bundle";
-import { AULA_VOICE_WEIGHTS } from "@beff/aula-narration";
+import { AULA_VOICE_WEIGHTS, musicPath, pickBed, type StemFile } from "@beff/aula-narration";
 import { type LocalProject, type Video, wrongArgument } from "@beff/aula-project";
 
-import type { FsCapability, LogCapability, WeightsCapability } from "./capabilities.ts";
+import type { FsCapability, LogCapability, MusicFilesCapability, WeightsCapability } from "./capabilities.ts";
 import { PACKAGE } from "./package.ts";
 import { resolveRootProjects } from "./workspace-load.ts";
 
@@ -45,7 +47,17 @@ const PAGE_FOLDER = fileURLToPath(PAGE);
 /** What the command writes in the output folder (plus legacy `tree` / `tree.json` from older
  * builds): it removes them before writing the new site. Weight files use a content-hashed name
  * (`aula-voice-<hash>.avw`); older fixed or hashed names are removed too. */
-const WRITTEN = ["index.html", "assets", "bundle.json", "media", "tree", "tree.json"];
+const WRITTEN = ["index.html", "assets", "bundle.json", "media", "music", "tree", "tree.json"];
+
+/** The stem files of the beds of `projects`, each one time. */
+function musicFiles(projects: readonly LocalProject[]): StemFile[] {
+  const files = new Map<string, StemFile>();
+  for (const { music } of projects) {
+    if (music === false) continue;
+    for (const file of pickBed(music.seed)) files.set(file.path, file);
+  }
+  return [...files.values()].toSorted((a, b) => a.path.localeCompare(b.path));
+}
 const WEIGHT_FILE = /^aula-voice(-[0-9a-f]+)?\.avw$/;
 
 /** Static media file extensions that `embed` clips and `m.Image` pictures accept. */
@@ -110,7 +122,7 @@ const inside = (outer: string, inner: string): boolean => {
 /** `aula site`: writes the static site of the folder into `out`, with a single prebuilt
  * `bundle.json` and any static media files in `media/`. */
 export async function site(
-  capabilities: Capabilities<FsCapability | LogCapability | WeightsCapability>,
+  capabilities: Capabilities<FsCapability | LogCapability | MusicFilesCapability | WeightsCapability>,
   options: SiteOptions,
 ): Promise<boolean> {
   const { folder, out, title, base, includeDrafts = false } = options;
@@ -129,6 +141,8 @@ export async function site(
   const media = await mediaFiles(capabilities, folder, workspaceBundle.projects);
   const bundleJson = JSON.stringify({ ...workspaceBundle, videos, media });
   const weights = await capabilities.weights();
+  const stems = musicFiles(projects);
+  const stemBytes = await capabilities.musicFiles(stems);
   const page = await pageFiles(capabilities);
   const html = pageHtml(await capabilities.fs.readFile(path.join(PAGE_FOLDER, "index.html"), "utf8"), title, base);
 
@@ -151,8 +165,15 @@ export async function site(
   await capabilities.fs.writeFile(path.join(out, "index.html"), html);
   await capabilities.fs.writeFile(path.join(out, "bundle.json"), bundleJson);
   await capabilities.fs.writeFile(path.join(out, AULA_VOICE_WEIGHTS.path), weights);
+  for (const [i, file] of stems.entries()) {
+    const data = stemBytes[i] ?? new Uint8Array();
+    const to = path.join(out, musicPath(file));
+    bytes += data.length;
+    await capabilities.fs.mkdir(path.dirname(to), { recursive: true });
+    await capabilities.fs.writeFile(to, data);
+  }
   capabilities.log.out(
-    `${out}: ${String(workspaceBundle.projects.length)} projects, ${String(1 + media.length)} files, ${String(Math.ceil(bytes / 1024))} kB`,
+    `${out}: ${String(workspaceBundle.projects.length)} projects, ${String(1 + media.length + stems.length)} files, ${String(Math.ceil(bytes / 1024))} kB`,
   );
   return true;
 }

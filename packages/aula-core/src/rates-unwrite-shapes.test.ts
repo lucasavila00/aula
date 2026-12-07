@@ -29,7 +29,7 @@ function frames(move: (s: m.Scene) => void, look: () => string) {
     move(s);
     s.remove(camera);
   };
-  const project = defineProject({ title: "Frames", theme, chapters: [], card });
+  const project = defineProject({ music: false, title: "Frames", theme, chapters: [], card });
   const narration = estimateNarration(narrationScript(project, [])[0] ?? []);
   const drawn = renderChapter(project, 0, { narration });
   const errors = drawn.diagnostics.filter((d) => d.severity === "error").map((d) => d.message);

@@ -456,6 +456,7 @@ The `index.ts` of a project folder has `export default defineProject({ … })` (
 
 | Field | What it gives |
 | --- | --- |
+| `music` | Required. The music bed under the narration: `{ seed: "…" }` for aula's music, or `false` for no music. Refer to [Narration](./narration.md#the-music-bed). |
 | `title` | The title card (chapter 0): a plain string (the usual form), or a ``say`…` `` when a word needs `pronounce`. The title card shows the written text, and the narrator speaks the reading. Refer to [Narration](./narration.md#a-reading-that-depends-on-the-context). |
 | `storyboard` | The storyboard header: recurring objects, symbols and colour rules. Optional. |
 | `theme` | The colours and text sizes of the chrome. The default is `m.theme`. Refer to [Kits](./kits.md#themes). |
@@ -467,17 +468,31 @@ The `index.ts` of a project folder has `export default defineProject({ … })` (
 ```ts
 export default defineProject({
   title: "Inside the Rust Engine",
+  music: { seed: "inside-the-rust-engine" },
   theme,
   lexicon: { ...lexicon, aula: { phonemes: "ˈWlə" }, Mobject: { say: "M object" } },
   chapters,
 });
 ```
 
+`music` has two forms, and no other:
+
+```ts
+// aula's music bed: the seed picks one bed of the library.
+export default defineProject({ title: "Inside the Rust Engine", music: { seed: "inside-the-rust-engine" }, chapters });
+
+// No music: the audio is the narration only.
+export default defineProject({ title: "Inside the Rust Engine", music: false, chapters });
+```
+
+A project with no `music`, with `music: {}` or with an empty seed does not compile, and `defineProject` gives the same error at run time.
+
 A word of the title whose reading changes with the context takes `pronounce` in a `say`. The title card shows "The GB story", and the narrator says "The Great Britain story":
 
 ```ts
 export default defineProject({
   title: say`The ${pronounce("GB", { say: "Great Britain" })} story`,
+  music: { seed: "the-gb-story" },
   chapters,
 });
 ```
