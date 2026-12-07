@@ -386,7 +386,7 @@ export class Page implements View {
   }
 
   build(state: "running" | "failed" | "done"): void {
-    this.main.dataset["build"] = state;
+    this.writes.attribute(this.main, "data-build", state);
     if (state === "failed") this.onSettled();
   }
 
