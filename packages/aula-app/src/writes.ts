@@ -1,0 +1,54 @@
+// The one way that the page writes the DOM of the player on each animation frame (#837). A write
+// costs work after the frame, even when the value is the same: the browser does the style, the
+// layout and the paint of the page again, and its compositor draws the window again. So the page
+// keeps the last value of each element and property that it wrote, and writes only a new value.
+// On a frame where nothing that shows changes, the page does not touch the DOM.
+//
+// A property that this module writes must have no other writer: a write from other code makes the
+// kept value wrong, and the next write of the same value does not occur.
+
+export class Writes {
+  /** The last value written to each element, by its property. */
+  private readonly last = new WeakMap<Element, Map<string, string | boolean | null>>();
+
+  /** True, and the new value is kept, when `value` is not the last value of `key` on `element`. */
+  private changed(element: Element, key: string, value: string | boolean | null): boolean {
+    let values = this.last.get(element);
+    if (!values) {
+      values = new Map();
+      this.last.set(element, values);
+    }
+    if (values.has(key) && values.get(key) === value) return false;
+    values.set(key, value);
+    return true;
+  }
+
+  /** The text of `element`. */
+  text(element: HTMLElement, text: string): void {
+    if (this.changed(element, "text", text) && element.textContent !== text) element.textContent = text;
+  }
+
+  /** The `hidden` of `element`. */
+  hidden(element: HTMLElement, hidden: boolean): void {
+    if (this.changed(element, "hidden", hidden) && element.hidden !== hidden) element.hidden = hidden;
+  }
+
+  /** The attribute `name` of `element`; null removes it. */
+  attribute(element: Element, name: string, value: string | null): void {
+    if (!this.changed(element, `@${name}`, value) || element.getAttribute(name) === value) return;
+    if (value === null) element.removeAttribute(name);
+    else element.setAttribute(name, value);
+  }
+
+  /** The inline style property `name` of `element` (for example "transform"). */
+  style(element: HTMLElement, name: string, value: string): void {
+    if (this.changed(element, `style:${name}`, value) && element.style.getPropertyValue(name) !== value)
+      element.style.setProperty(name, value);
+  }
+
+  /** The value of the input `element`. The viewer changes it too, so the page compares it with the
+   * value that the input has now, not with the last value that it wrote. */
+  value(element: HTMLInputElement, value: string): void {
+    if (element.value !== value) element.value = value;
+  }
+}

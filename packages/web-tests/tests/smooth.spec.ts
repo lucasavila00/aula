@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { fastNarrators } from "../fast-narrator.ts";
 import { mainThreadTasks, TRACE_CATEGORIES } from "../main-thread.ts";
 
 // The main thread of the page stays free while a video plays and builds (#393). The page plays a
@@ -34,50 +35,7 @@ test("no long task on the main thread while a video plays, and its drawings and 
   // The trace of the main thread is a Chromium trace: other browsers have none.
   test.skip(browserName !== "chromium", "the main-thread trace needs Chromium");
   test.setTimeout(4 * 60_000);
-  await page.addInitScript((speakMs: number) => {
-    /** The speech of the words `given`: silence with even word times. */
-    // oxlint-disable-next-line unicorn/consistent-function-scoping -- an init script runs in the page, with only its own scope
-    const speech = (given: string[]) => {
-      const words = given.map((text, i) => ({ text, start: i * 0.3, end: i * 0.3 + 0.25 }));
-      return { words, samples: new Float32Array(Math.round(24_000 * 0.3 * Math.max(1, words.length))) };
-    };
-    // The narrator workers (Vite's assets/worker-<hash>.js and assets/aula-voice-worker-<hash>.js)
-    // are a fake. The page gives it a port to the build: the requests come on that port, and the
-    // fake answers on it.
-    class FakeNarrator extends EventTarget {
-      postMessage({ port }: { port?: MessagePort }): void {
-        // The page's second message is the weight file: the fake needs no model.
-        if (!port) return;
-        port.addEventListener(
-          "message",
-          ({ data: { id, kind, words: given } }: MessageEvent<{ id: number; kind: string; words: string[] }>) => {
-            // The clock of a cue: the length and the word times of its speech, at once.
-            if (kind === "time") {
-              const { words, samples } = speech(given);
-              port.postMessage({ kind: "timing", id, samples: samples.length, sampleRate: 24_000, words });
-              return;
-            }
-            setTimeout(() => {
-              const { words, samples } = speech(given);
-              port.postMessage({ kind: "speech", id, samples, sampleRate: 24_000, words }, [samples.buffer]);
-            }, speakMs);
-          },
-        );
-        port.start();
-      }
-      terminate(): void {
-        // Nothing to stop.
-      }
-    }
-    Object.defineProperty(window, "Worker", {
-      value: new Proxy(Worker, {
-        construct: (real, args: [URL | string, WorkerOptions?]) =>
-          /\/assets\/(?:aula-voice-)?worker-[^/]*\.js$/.test(String(args[0]))
-            ? new FakeNarrator()
-            : Reflect.construct(real, args),
-      }),
-    });
-  }, SPEAK_MS);
+  await page.addInitScript(fastNarrators, SPEAK_MS);
   await page.goto("/");
   await page.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO }).click();
   // During playback the test reads the page only with CSS selectors: a query by role reads the

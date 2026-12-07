@@ -13,6 +13,7 @@
   "dependencies": {
     "@beff/aula": "workspace:*",
     "@beff/aula-bundle": "workspace:*",
+    "@beff/aula-core": "workspace:*",
     "@beff/aula-narration": "workspace:*",
     "@beff/aula-project": "workspace:*",
     "@beff/diy": "^0.0.36",
@@ -21,7 +22,6 @@
     "esbuild-wasm": "^0.28.2",
     "fflate": "^0.8.3",
     "tailwindcss": "^4.3.5",
-    "vite": "^8.4.0",
-    "@beff/aula-core": "workspace:*"
+    "vite": "^8.4.0"
   }
 }

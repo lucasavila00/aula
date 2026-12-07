@@ -264,25 +264,62 @@
     cursor: pointer;
     accent-color: #fff;
   }
+  /* The seek bar is an input that shows nothing: it takes the clicks, the drags and the keys, and
+     it gives the position to a screen reader. The bar and the head under it show the position.
+     The page moves them with a transform only, so a move needs no layout (view.ts). */
   .seek {
     height: 4px;
     appearance: none;
-    border-radius: 2px;
-    background: #ffffff26;
+    background: transparent;
   }
   .seek::-webkit-slider-thumb {
     appearance: none;
     width: 12px;
     height: 12px;
-    border-radius: 50%;
-    background: #fff;
+    background: transparent;
   }
   .seek::-moz-range-thumb {
     width: 12px;
     height: 12px;
     border: 0;
+    background: transparent;
+  }
+  .seek::-moz-range-track {
+    background: transparent;
+  }
+  .bar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: 4px;
+    margin-top: -2px;
+    overflow: hidden;
+    border-radius: 2px;
+    background: #ffffff26;
+    pointer-events: none;
+    contain: strict;
+  }
+  .played {
+    position: absolute;
+    inset: 0;
+    background: #fff;
+    transform: scaleX(0);
+    transform-origin: left;
+    will-change: transform;
+  }
+  .head {
+    position: absolute;
+    left: 0;
+    top: 50%;
+    width: 12px;
+    height: 12px;
+    margin-top: -6px;
+    pointer-events: none;
     border-radius: 50%;
     background: #fff;
+    contain: strict;
+    will-change: transform;
   }
   .volume {
     width: 5rem;
