@@ -513,13 +513,15 @@ interface engine {
   record narration-word { text: string, start-frame: u32 }
   /// One cue of a narration (the title, a chapter heading or a paragraph), in audio samples:
   /// where it starts (any silence before its speech included), where its speech starts and
-  /// ends, and its words (none in an estimate).
+  /// ends, its words (none in an estimate), and `spoken`, the number of words that the narrator
+  /// spoke after its text normalization (none in an estimate).
   record narration-cue {
     text: string,
     start-frame: u32,
     speech-start-frame: u32,
     end-frame: u32,
     words: list<narration-word>,
+    spoken: option<u32>,
   }
   /// The narration of one chapter (`chapter-narration`), or its estimate from the script
   /// (`estimate-narration`): its cues in audio samples from the chapter start, and the length of
@@ -692,8 +694,9 @@ interface engine {
   narration-script: func(title: list<say-part>, lexicon: list<lexicon-entry>, texts: list<chapter-text>) -> list<list<script-cue>>;
   /// What the narrator spoke for one cue: the samples of the speech, and the start of each word
   /// of the cue's `words` in seconds from the start of the speech, as many as the words (none
-  /// for a clock with no word times: an estimate).
-  record spoken-cue { samples: u32, starts: option<list<f64>> }
+  /// for a clock with no word times: an estimate), and the number of words that the narrator
+  /// spoke after its text normalization ("1,024" is four words; none in an estimate).
+  record spoken-cue { samples: u32, starts: option<list<f64>>, words: option<u32> }
   /// The narration of a chapter from its script cues and the speech of its first cues
   /// (`spoken[i]` speaks `cues[i]`; fewer make a prefix), at `sample-rate`: each cue is its
   /// speech and its pause. The caller puts the samples of each speech at its

@@ -50,11 +50,12 @@ function projects(): string[] {
   );
 }
 
-/** The clock of a speech: its length, its rate and its word times. */
+/** The clock of a speech: its length, its rate, its word times and its spoken words. */
 const clockOf = (speech: Speech): Timing => ({
   samples: speech.samples.length,
   sampleRate: speech.sampleRate,
   words: speech.words,
+  ...(speech.spoken === undefined ? {} : { spoken: speech.spoken }),
 });
 
 test.skipIf(!existsSync(weights) && !ci)(
