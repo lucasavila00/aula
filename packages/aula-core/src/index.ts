@@ -32,6 +32,7 @@ export type {
   Heading,
   HoldMode,
   Notes,
+  ParagraphOptions,
   OpenMove,
   Leaf,
   Pronounce,

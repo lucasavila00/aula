@@ -44,11 +44,17 @@ export class Page implements View {
   readonly mute: HTMLButtonElement;
   readonly captions: HTMLButtonElement;
   readonly captionLine: HTMLElement;
+  /** The loading indicator on the stage: a status line, empty when nothing loads. */
+  readonly busy: HTMLElement;
   readonly volume: HTMLInputElement;
   readonly fullscreen: HTMLButtonElement;
   readonly alert: HTMLElement;
   readonly chapterList: HTMLElement;
   readonly nextButton: HTMLButtonElement;
+  /** The buttons of the chapters, by index. */
+  private chapterButtons: HTMLButtonElement[] = [];
+  /** The chapter that the page marks as loading; null when none. */
+  private loadingChapter: number | null = null;
   /** The latest caption text from the player; shown when captions are on. */
   private captionText: string | null = null;
   /** Each loaded chapter's picture, by index. */
@@ -92,6 +98,7 @@ export class Page implements View {
     this.mute = find(this.box, ".mute", HTMLButtonElement);
     this.captions = find(this.box, ".captions", HTMLButtonElement);
     this.captionLine = find(this.box, ".caption", HTMLElement);
+    this.busy = find(this.box, ".busy", HTMLElement);
     this.volume = find(this.box, ".volume", HTMLInputElement);
     this.fullscreen = find(this.box, ".fullscreen", HTMLButtonElement);
     this.alert = find(this.main, ".error", HTMLElement);
@@ -233,9 +240,11 @@ export class Page implements View {
     this.pictures.clear();
     this.shown = null;
     this.captionText = null;
-    this.stage.replaceChildren(this.captionLine);
+    this.stage.replaceChildren(this.captionLine, this.busy);
     this.paintCaption();
     this.chapterList.replaceChildren();
+    this.chapterButtons = [];
+    this.loadingChapter = null;
     this.ticks.replaceChildren();
     this.alert.hidden = true;
   }
@@ -253,9 +262,12 @@ export class Page implements View {
       });
       const item = this.document.createElement("li");
       item.append(button);
-      return item;
+      return { item, button };
     });
-    this.chapterList.replaceChildren(...items);
+    this.chapterList.replaceChildren(...items.map(({ item }) => item));
+    this.chapterButtons = items.map(({ button }) => button);
+    // The next frame marks the chapter that loads on the new buttons.
+    this.loadingChapter = null;
     const marks = chapters.slice(1).map((chapter) => {
       const mark = this.document.createElement("span");
       mark.style.left = `${String((100 * chapter.start) / duration)}%`;
@@ -306,8 +318,22 @@ export class Page implements View {
     this.paintCaption();
   }
 
-  /** The controls at one animation frame. */
-  render(moment: Moment): void {
+  /** Shows the loading indicator on the player, and marks chapter `chapter` as loading; null
+   * hides it. The status line says it to a screen reader. */
+  private loading(chapter: number | null): void {
+    if (chapter === this.loadingChapter) return;
+    const old = this.loadingChapter === null ? undefined : this.chapterButtons[this.loadingChapter];
+    old?.removeAttribute("aria-busy");
+    const button = chapter === null ? undefined : this.chapterButtons[chapter];
+    button?.setAttribute("aria-busy", "true");
+    this.busy.textContent = chapter === null ? "" : "Loading…";
+    this.loadingChapter = chapter;
+  }
+
+  /** The controls at one animation frame. With `loading`, the page shows that the chapter at the
+   * position loads (loading.ts). */
+  render(moment: Moment, loading = false): void {
+    this.loading(loading ? moment.chapter : null);
     this.seekBar.max = String(moment.duration);
     if (!this.dragging) this.seekBar.value = String(moment.now);
     this.seekBar.style.background = bar(moment.now, moment.duration);

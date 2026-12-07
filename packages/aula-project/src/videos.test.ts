@@ -615,6 +615,27 @@ describe("the app's build", () => {
     expect(state("demo").chapters[0]?.cues[0]?.samples?.length).toBe(20);
     expect(state("demo").chapters[1]?.cues.map((c) => c.samples?.length)).toEqual([10, 20, 30]);
   });
+  test("a seek during a speech does not wait for it: the new chapter is drawn at once, and the speech is kept", async () => {
+    const { watch, seek, state, spoken, rendered, hold, release } = setup();
+    hold("A one.");
+    watch("demo");
+    await settle();
+    expect(spoken).toEqual(["Title.", "One."]);
+    // "A one." is in progress. A click on chapter 3: it is drawn before that speech ends.
+    seek("demo", { chapter: 3, seconds: 0 });
+    await settle();
+    expect(rendered.map(([index]) => index)).toEqual([0, 1, 3]);
+    expect(state("demo").chapters[3]?.cues[0]?.samples?.length).toBe(20);
+    expect(state("demo").building).toBe(true);
+    release("A one.");
+    await settle();
+    expect(state("demo").building).toBe(false);
+    // Back to chapter 1: the speech of "A one." was kept, so the narrator speaks it no more.
+    seek("demo", { chapter: 1, seconds: 0 });
+    await settle();
+    expect(spoken.filter((text) => text === "A one.")).toEqual(["A one."]);
+    expect(state("demo").chapters[1]?.cues[1]?.samples?.length).toBe(20);
+  });
 });
 
 test("a narration wait of a drawing moves the cue after it, makes the chapter longer, and is a warning", async () => {

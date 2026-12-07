@@ -5,7 +5,6 @@ import { type Lexicon, lexiconEntries } from "./lexicon.ts";
 import type { Diagnostic, Location, ChapterText } from "./generated/interfaces/aula-engine-types.js";
 import type {
   Narration,
-  ParagraphFrames,
   SayPart,
   ScriptBeat,
   ScriptCue,
@@ -31,7 +30,6 @@ export type {
   NarrationCue,
   NarrationWait,
   NarrationWord,
-  ParagraphFrames,
   PlayedEmbed,
   SayPart,
   ScriptBeat,
@@ -82,9 +80,11 @@ export function check(text: ChapterText): Diagnostic[] {
 }
 
 /** Each say and move of a chapter with its line and second, on `narration`: the narration on
- * the clock of the picture (`ChapterRun.narration`), so the waits are in it. */
-export function timeline(narration: Narration, text: ChapterText): string[] {
-  return engine.timeline(narration, text);
+ * the clock of the picture (`ChapterRun.narration`), so the waits are in it. `moves` is the
+ * frame where each move started in the drawing (`ChapterRun.moves`); a move that is not in it
+ * gets the second of its say. */
+export function timeline(narration: Narration, text: ChapterText, moves: readonly number[]): string[] {
+  return engine.timeline(narration, text, new Uint32Array(moves));
 }
 
 /** The review beats of a chapter: each say and each embed, with the notes of its moves.
@@ -93,11 +93,11 @@ export function scriptBeats(narration: Narration, text: ChapterText): ScriptBeat
   return engine.scriptBeats(narration, text);
 }
 
-/** The frames of each paragraph of a chapter, in order, up to the last narrated one: where it
- * starts (its cue start) and where each of its moves starts, on the
- * engine's frame grid. */
-export function moveFrames(narration: Narration, text: ChapterText): ParagraphFrames[] {
-  return engine.moveFrames(narration, text);
+/** The frame where each paragraph of a chapter starts (its cue start), in order, up to the
+ * last narrated one, on the engine's frame grid. The frame where each move starts is the
+ * drawing's (`ChapterRun.moves`). */
+export function paragraphFrames(narration: Narration, text: ChapterText): number[] {
+  return [...engine.paragraphFrames(narration, text)];
 }
 
 /** The narration of a chapter estimated from its script cues. */

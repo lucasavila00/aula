@@ -49,24 +49,26 @@ test("the still of a move is just before the next move", () => {
       show`the floor dims``25%`,
     ],
   });
-  const { value: text } = readChapter(defineProject({ title: "Floors", theme, chapters: [chapter] }), 1);
+  const project = defineProject({ title: "Floors", theme, chapters: [chapter] });
+  const { value: text } = readChapter(project, 1);
   if (text === undefined) throw new Error("the chapter did not read");
-  const narration = estimateNarration(narrationScript({ title: "Floors" }, [text])[1] ?? []);
-  const stills = stillsOf(narration, text, 640);
+  const estimate = estimateNarration(narrationScript({ title: "Floors" }, [text])[1] ?? []);
+  const drawn = renderChapter(project, 1, { narration: estimate }).value;
+  if (drawn === undefined) throw new Error("the chapter did not draw");
+  const stills = stillsOf(drawn.narration, text, drawn.frames, drawn.moves);
   expect(stills.map((s) => `${s.name} frame ${String(s.frame)}: ${s.note}`)).toMatchInlineSnapshot(`
     [
-      "L0041 frame 424: the tiles arrive one by one",
-      "L0046 frame 534: the floor flashes",
-      "L0049 frame 639: the floor dims",
+      "L0041 frame 569: the tiles arrive one by one",
+      "L0046 frame 679: the floor flashes",
+      "L0049 frame 712: the floor dims",
     ]
   `);
 });
 
-// The engine starts a move at the Lottie frame nearest to its word. Here the word of the second
-// move is at 2.026 s of the chapter: frame 121.56, which rounds to 122 (and 2.006 s is frame
-// 120.36, which rounds down to 120).
-// The still of the first move is frame 119, not frame 120, where the second move starts.
-test("the still of a move is on the frame grid, before a next move that rounds down", () => {
+// The stills take the frame where each move started from the drawing (`ChapterRun.moves`): the
+// engine puts it on the frame grid, and a lead puts it before the word. Here the second move
+// starts at frame 120. The still of the first move is frame 119, the last frame before it.
+test("the still of a move is the frame before the next move starts in the drawing", () => {
   const chapter = defineChapter({
     heading: "Grid",
     metaphor: "the floor",
@@ -92,7 +94,7 @@ test("the still of a move is on the frame grid, before a next move that rounds d
       },
     ],
   };
-  const stills = stillsOf(narration, text, 300);
+  const stills = stillsOf(narration, text, 300, [60, 120]);
   expect(stills.map((s) => `${s.note}: frame ${String(s.frame)}`)).toMatchInlineSnapshot(`
     [
       "a square: frame 119",
@@ -100,7 +102,9 @@ test("the still of a move is on the frame grid, before a next move that rounds d
     ]
   `);
   // The paragraph starts at its cue, 1 s after the chapter start, and runs to the chapter end.
-  expect(paragraphWindow(narration, text, 1, 300)).toEqual([60, 300]);
+  expect(paragraphWindow(narration, text, 1, 300, [60, 120])).toEqual([60, 300]);
+  // A first move that starts before its cue (a lead) starts the window.
+  expect(paragraphWindow(narration, text, 1, 300, [54, 120])).toEqual([54, 300]);
 });
 
 // The preview writes each still from the Lottie file at the frame of its move: the same PNG file
@@ -132,7 +136,7 @@ test("a still has the pixels of the Lottie frame of its move", { timeout: 60_000
   const out = await fs.mkdtemp(path.join(os.tmpdir(), "aula-stills-"));
   const lottie = path.join(out, "chapter.json");
   await fs.writeFile(lottie, drawn.value.lottie);
-  const stills = stillsOf(narration, text, drawn.value.frames);
+  const stills = stillsOf(drawn.value.narration, text, drawn.value.frames, drawn.value.moves);
   await createRender(capabilities, "node").pictures({
     lottie,
     out,

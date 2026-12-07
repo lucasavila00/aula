@@ -20,6 +20,7 @@ import { type BuildWorker, buildClient } from "./build/client.ts";
 import { fillBuildTag } from "./build-tag.ts";
 import type { AudioCapability, FilesLike, FilesModule } from "./capabilities.ts";
 import { type Crash, showCrash } from "./crash.ts";
+import { IDLE, type Loading, loading } from "./loading.ts";
 import { MARKUP } from "./markup.ts";
 import type { NarratorProgress } from "./narrator/protocol.ts";
 import { createPlayer } from "./player.ts";
@@ -30,8 +31,8 @@ import { zipFiles, zipName } from "./zip.ts";
 /** The browser's services (src/services.ts). */
 export interface Services {
   document: Document;
-  /** `requestAnimationFrame`. */
-  frame(callback: () => void): void;
+  /** `requestAnimationFrame`: the callback gets the time of the frame, in milliseconds. */
+  frame(callback: (time: number) => void): void;
   audio: Capabilities<AudioCapability>["audio"];
   /** Starts the build worker. */
   build(): BuildWorker;
@@ -140,11 +141,15 @@ export function runApp(services: Services, files: FilesModule): void {
   document.addEventListener("click", () => {
     player.unlock();
   });
-  const tick = (): void => {
+  /** The loading indicator: it shows when a wait for the build lasts more than its delay. */
+  let wait: Loading = IDLE;
+  const tick = (time: number): void => {
     if (crashed) return;
     services.frame(tick);
     const moment = player.tick();
-    if (moment) page.render(moment);
+    if (!moment) return;
+    wait = loading(wait, moment.waiting, time);
+    page.render(moment, wait.shown);
   };
   services.frame(tick);
   /** Lists the projects of the files. Call it each time the set of files changes: the build

@@ -20,6 +20,7 @@ export type {
   Heading,
   HoldMode,
   Notes,
+  ParagraphOptions,
   OpenMove,
   Pronounce,
   Reading,

@@ -220,7 +220,7 @@ export function paragraph(
 ): (notes: Omit<ParagraphNotes, "mechanism">, check?: Check) => Row;
 ```
 
-A chapter writes ``paragraph`mechanism`({ sources })`` in place of the core `paragraph()`. The default check, `findings`, gives these warnings (assert on `code` in tests):
+A chapter writes ``paragraph`mechanism`({ sources })`` in place of the core `paragraph()`. It gives the core row a lead of 0.1 seconds: each move of the paragraph starts that much before the first word of its `say` (refer to [A move starts a little before its words](./chapters.md#a-move-starts-a-little-before-its-words)). The default check, `findings`, gives these warnings (assert on `code` in tests):
 
 - `method-no-mechanism`: the paragraph has no mechanism.
 - `method-missing-source`: a path in `sources` is not a file (refer to [Check the sources](#check-the-sources)).
