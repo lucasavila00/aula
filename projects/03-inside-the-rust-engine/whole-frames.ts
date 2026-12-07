@@ -198,7 +198,7 @@ export default defineChapter({
         },
       ),
 
-      paragraph`a move gets the whole frames of its share of the say, split among its plays in proportion to their Manim run times; in a play the longest animation fills the part, and a hold draws still frames until the next say.`(
+      paragraph`a move gets the whole frames of its share of the say, split among its plays in proportion to their Manim run times.`(
         {
           sources: [CHAPTER],
         },
@@ -226,7 +226,11 @@ export default defineChapter({
           s.play(...shares.map((o) => m.GrowFromEdge(o, m.LEFT)));
         },
       ),
-      say`In a play, the longest animation fills the part. A shorter one keeps its length in proportion and holds its end state, and finish runs for all of them on the last frame.`,
+
+      paragraph`the longest animation of a play fills the part; a shorter one holds its end state, and finish runs for all on the last frame.`(
+        { sources: [CHAPTER] },
+      ),
+      say`The longest animation of a play fills the part. A shorter one keeps its length in proportion and holds its end state. Finish runs for all of them on the last frame.`,
       show`in the first outline, a short and a long amber bar grow at one speed; the short bar stops and stays full, the long bar fills the part, and a finish tick marks its last frame; then the second play fills the second outline``25%`(
         (s) => {
           // The fills run at one speed: the short bar is full after 2 frames, the long one after 5.
@@ -239,6 +243,10 @@ export default defineChapter({
           s.play(m.Create(finish));
           s.play(m.GrowFromEdge(secondBar, m.LEFT, { rateFunc: m.linear }));
         },
+      ),
+
+      paragraph`after the move, the engine draws still frames until the next say; a move with no animation is such a hold.`(
+        { sources: [CHAPTER] },
       ),
       say`After the move, the engine draws still frames until the next say. A move with no animation is such a hold.`,
       show`an amber clock marker on the grid steps from the end tick of the move to the word tick of the next say, under a short green narration piece, one still frame at a time, and a teal film-strip frame drops under each tick that the marker passes``25%`(

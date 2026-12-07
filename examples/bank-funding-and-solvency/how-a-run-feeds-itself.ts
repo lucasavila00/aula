@@ -378,7 +378,7 @@ export default defineChapter({
         s.remove(names);
       }),
 
-      paragraph`emergency liquidity refills cash and stops forced sales, but leaves the loss and does not stop funders leaving; the host doubted it would be enough for Credit Suisse.`(
+      paragraph`emergency liquidity refills cash and stops forced sales, but leaves the loss and does not stop funders leaving.`(
         { sources: [NOTES] },
       ),
       say`Emergency money can refill a bank's cash slice and`,
@@ -415,7 +415,7 @@ export default defineChapter({
           .moveTo([right, ey1 + 3 * UNIT]);
         s.play(m.FadeOut(market), m.FadeIn(full), m.Create(missing));
       }),
-      say`make customers and lenders stay. For Credit Suisse, the host doubted that`,
+      say`make customers and lenders stay.`,
       show`depositor figures keep walking off with their slabs while the pipe runs``25%`((s) => {
         walker = need(people, "_d1");
         const [blocks, withdrawAnims] = sheet.withdraw(
@@ -436,7 +436,11 @@ export default defineChapter({
         s.remove(blocks);
         s.remove(walkerRope);
       }),
-      say`about fifty-four billion dollars of emergency liquidity could overcome the collapse in confidence.`,
+
+      paragraph`the host doubted that about $54 billion of emergency liquidity would be enough for Credit Suisse.`({
+        sources: [NOTES],
+      }),
+      say`For Credit Suisse, the host doubted that about fifty-four billion dollars of emergency liquidity could overcome the collapse in confidence.`,
       show`the Credit Suisse tag returns; the emergency pipe is tagged with the amount; a "Host's view" tag sits beside the leaving figures``25%`(
         (s) => {
           const feedStart = feed.getStart();
@@ -448,7 +452,7 @@ export default defineChapter({
       ),
 
       paragraph`a capital ratio measures the cushion, not the cash today or tomorrow's funding.`({ sources: [NOTES] }),
-      say`A strong capital figure does not settle this either. In July twenty twenty-two, Credit Suisse reported a core capital ratio of`,
+      say`A strong capital figure does not settle this. In July twenty twenty-two, Credit Suisse reported a core capital ratio of`,
       show`a visible rewind: slabs, figures and cash fly back and the sheet returns to its starting shape; the rival boxes return without their names; the cushion is thick``25%`(
         (s) => {
           flow.hide();
@@ -511,7 +515,7 @@ export default defineChapter({
         s.play(m.FadeIn(measure));
         tagged = m.VGroup(measure, ratio);
       }),
-      say`the cash on hand today, or`,
+      say`today's cash, or`,
       show`depositor figures pull slabs and the cash slice drains toward zero; the cushion and its ruler do not move``25%`(
         (s) => {
           [anims, leaving] = depart(sheet, ropes, gone, SLABS, withCash(8), liab(["_r1", "_r2", "_f1", "_f2"], []));

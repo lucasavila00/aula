@@ -148,6 +148,8 @@ export default defineChapter({
           s.play(m.LaggedStart(...pairs.map((p) => m.Create(p)), { lagRatio: 0.15 }));
         },
       ),
+
+      paragraph`a fade in is a morph from a transparent copy to the node as it is.`({ sources: [ANIM] }),
       say`A fade in starts from a transparent copy and ends on the node as it is.`,
       show`the pairing lines, the dots and the faint start copy leave; the target box empties to transparent, then the progress bar fills, and the box turns from transparent to solid at the target's place as the bar fills``55%`(
         (s) => {
