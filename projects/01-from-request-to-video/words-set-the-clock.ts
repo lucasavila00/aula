@@ -111,6 +111,7 @@ export default defineChapter({
   heading: "Words set the clock",
   metaphor:
     "the time line: green narration audio with a white tick at the start of each word, and amber move blocks that hang from the ticks of their words.",
+  hold: "drift",
   rows: () => {
     const line = timeLine(LINE_X0, LINE_X1, LINE_Y);
     const tile = paragraphTile([-4.4, 1.7]);

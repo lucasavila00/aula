@@ -6,6 +6,7 @@ import { paragraph } from "../../src/index.ts";
 export default defineChapter({
   heading: "A square",
   metaphor: "a yellow square",
+  hold: "off",
   rows: () => [
     paragraph``({ sources: [] }),
     say`A square fades in.`,

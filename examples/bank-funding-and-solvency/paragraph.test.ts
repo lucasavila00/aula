@@ -10,6 +10,7 @@ function findings(...moves: OpenMove[]): string[] {
   const chapter = defineChapter({
     heading: "A run",
     metaphor: "the balance sheet",
+    hold: "off",
     rows: () => [
       paragraph`a run drains cash.`({ sources: [] }),
       ...moves.flatMap((move) => [say`Savers take their money out of the bank, one after the other.`, move]),

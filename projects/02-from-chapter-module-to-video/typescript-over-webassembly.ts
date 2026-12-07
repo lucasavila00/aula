@@ -48,6 +48,7 @@ export default defineChapter({
   heading: "TypeScript over WebAssembly",
   metaphor:
     "a wall between two sides: TypeScript at the left in blue, the violet engine at the right; calls cross the wall as arrows, and handles and numbers come back.",
+  hold: "push-in",
   rows: () => {
     const wall = m
       .Rectangle({ width: 0.16, height: SIDE_H + 0.4 })

@@ -80,7 +80,7 @@ impl FrameSink for Tape {
 /// rows. `between` runs after the first `say` ("A line ends there.").
 /// Returns what `finish` returned.
 fn written(s: &mut Chapter, between: &dyn Fn(&mut Chapter)) -> Result<(), Diagnostic> {
-    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet" });
+    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", hold: "off" });
     s.paragraph(&here!(), vec![]).unwrap();
     s.say(&here!(), "A line ends there.").unwrap();
     s.show(&here!(), "something appears", Some("25%")).unwrap();
@@ -152,7 +152,7 @@ fn two_passes(body: &dyn Fn(&mut Chapter)) -> Chapter {
 fn code_below_a_say_starts_on_its_first_word() {
     let start = std::cell::Cell::new(0.0);
     two_passes(&|s| {
-        s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet" });
+        s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", hold: "off" });
         s.paragraph(&here!(), vec![]).unwrap();
         s.say(&here!(), "A line ends there.").unwrap();
         s.say(&here!(), "It then restarts.").unwrap();
@@ -171,7 +171,7 @@ fn a_move_after_an_emoji_and_a_maths_letter_starts_on_its_word() {
     let options = Options { lint: true };
     let narration = meta_of("🙂 𝑥 ends there. It then restarts.");
     let mut s = Chapter::new(&narration, 1, 2, BLACK, options, None);
-    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet" });
+    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", hold: "off" });
     s.paragraph(&here!(), vec![]).unwrap();
     s.say(&here!(), "🙂 𝑥 ends there.").unwrap();
     s.say(&here!(), "It then restarts.").unwrap();
@@ -186,7 +186,7 @@ fn a_move_after_an_emoji_and_a_maths_letter_starts_on_its_word() {
 fn a_say_with_misakis_inline_form_is_an_error() {
     let problems = |says: &[&str]| -> Vec<(String, Option<String>)> {
         let s = &mut Chapter::text_pass(1, 2);
-        s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet" });
+        s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", hold: "off" });
         s.paragraph(&here!(), vec![]).unwrap();
         for say in says {
             s.say(&here!(), say).unwrap();
@@ -229,7 +229,7 @@ fn tape_of(timing: &str, plays: usize) -> (Vec<f64>, Chapter) {
     let tapes = Rc::new(RefCell::new(vec![]));
     let s = drawn(
         &|s| {
-            s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet" });
+            s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", hold: "off" });
             s.paragraph(&here!(), vec![]).unwrap();
             s.say(&here!(), "A line ends there.").unwrap();
             s.show(&here!(), "labels appear", Some(timing)).unwrap();
@@ -325,7 +325,7 @@ fn the_move_clock_counts_manim_seconds() {
     let t = times.clone();
     two_passes(&move |s| {
         t.borrow_mut().clear();
-        s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet" });
+        s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", hold: "off" });
         s.paragraph(&here!(), vec![]).unwrap();
         s.say(&here!(), "A line ends there.").unwrap();
         s.show(&here!(), "a label fades in", Some("25%")).unwrap();
@@ -363,7 +363,7 @@ fn a_timing_is_a_share_of_the_say_or_seconds() {
 #[test]
 fn a_move_with_no_timing_or_a_wrong_one_is_an_error_at_its_line() {
     let s = &mut Chapter::text_pass(1, 2);
-    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet" });
+    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", hold: "off" });
     s.paragraph(&here!(), vec![]).unwrap();
     s.say(&here!(), "A line ends there.").unwrap();
     let line = line!() + 1;
@@ -386,7 +386,7 @@ fn a_pronounce_word_is_written_on_the_screen_and_spoken_in_the_inline_form() {
     let text = |t: &str| SayPart::Text(t.into());
     let word = |w: &str, p: &str| SayPart::Pronounce { written: w.into(), phonemes: p.into() };
     let s = &mut Chapter::text_pass(1, 2);
-    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet" });
+    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", hold: "off" });
     s.paragraph(&here!(), vec![]).unwrap();
     s.say_parts(&here!(), &[text("The file is 4 "), word("GB", "ɡˈɪɡə bˌIts"), text(".")]).unwrap();
     assert!(s.problems().is_empty(), "{:?}", s.problems());
@@ -412,7 +412,7 @@ fn a_pronounce_word_that_is_not_one_word_or_has_unknown_phonemes_is_an_error() {
     let word = |w: &str, p: &str| SayPart::Pronounce { written: w.into(), phonemes: p.into() };
     let problems = |parts: &[SayPart]| -> Vec<(String, Option<String>)> {
         let s = &mut Chapter::text_pass(1, 2);
-        s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet" });
+        s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", hold: "off" });
         s.paragraph(&here!(), vec![]).unwrap();
         s.say_parts(&here!(), parts).unwrap();
         s.problems().iter().map(|d| (d.message.clone(), d.hint.clone())).collect()
@@ -465,7 +465,7 @@ fn a_move_much_slower_than_its_manim_length_is_a_warning() {
     let line = line!() + 6;
     let run = |timing: &str, run_time: f64| {
         two_passes(&|s| {
-            s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet" });
+            s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", hold: "off" });
             s.paragraph(&here!(), vec![]).unwrap();
             s.say(&here!(), "A line ends there.").unwrap();
             s.show(&here!(), "a label fades in", Some(timing)).unwrap();
@@ -492,7 +492,7 @@ fn a_long_move_makes_the_narration_wait() {
     let line = line!() + 6;
     let run = |timing: &str, plays: usize| {
         two_passes(&|s| {
-            s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet" });
+            s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", hold: "off" });
             s.paragraph(&here!(), vec![]).unwrap();
             s.say(&here!(), "A line ends there.").unwrap();
             s.show(&here!(), "it grows slowly", Some(timing)).unwrap();
@@ -529,7 +529,7 @@ fn ends_of(timing: &str, sizes: &[usize], body: &dyn Fn(&mut Chapter)) -> Vec<i6
     let tapes = Rc::new(RefCell::new(vec![]));
     drawn(
         &|s| {
-            s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet" });
+            s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", hold: "off" });
             s.paragraph(&here!(), vec![]).unwrap();
             s.say(&here!(), "A line ends there.").unwrap();
             s.show(&here!(), "labels appear", Some(timing)).unwrap();
@@ -568,7 +568,7 @@ fn the_parts_of_a_move_split_it_by_their_manim_lengths() {
 #[test]
 fn a_run_time_or_seconds_that_are_not_above_0_are_errors_at_the_call() {
     let s = &mut Chapter::order_pass(1, 2);
-    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet" });
+    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", hold: "off" });
     s.paragraph(&here!(), vec![]).unwrap();
     s.say(&here!(), "A line ends there.").unwrap();
     s.show(&here!(), "a label", Some("25%")).unwrap();
@@ -914,7 +914,7 @@ fn an_updater_on_the_real_clock_keeps_its_speed_in_the_move_and_the_hold() {
     let dot = aula_core::shapes::dot([0.0, 0.0], 0.1, WHITE);
     let track = Rc::new(RefCell::new(vec![]));
     let body = |s: &mut Chapter| {
-        s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet" });
+        s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", hold: "off" });
         s.paragraph(&here!(), vec![]).unwrap();
         s.say(&here!(), "A line ends there.").unwrap();
         s.show(&here!(), "labels appear while the dot runs", Some("100%")).unwrap();
@@ -951,7 +951,7 @@ fn a_move_does_not_animate_an_object_on_the_real_clock() {
     dot.add_keyed_updater(1, false, Clock::Real, |m, dt| {
         m.shift([dt, 0.0]);
     });
-    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet" });
+    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", hold: "off" });
     s.paragraph(&here!(), vec![]).unwrap();
     s.say(&here!(), "A line ends there.").unwrap();
     s.add(&dot);
@@ -994,7 +994,7 @@ fn real_clock_updater_reads_animated_value_tracker_at_each_frame_of_a_move() {
         m.shift([r * dt, 0.0]);
     });
     s.add(&dot);
-    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet" });
+    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", hold: "off" });
     s.paragraph(&here!(), vec![]).unwrap();
     s.say(&here!(), "A line ends there.").unwrap();
     s.show(&here!(), "rate ramps up", Some("25%")).unwrap();
@@ -1048,7 +1048,7 @@ fn real_clock_updater_tracks_multi_part_compressed_move_and_manual_sets() {
         m.move_to([phase_rw.get_value(), 0.0]);
     });
     s.add(&dot);
-    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet" });
+    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", hold: "off" });
     s.paragraph(&here!(), vec![]).unwrap();
     s.say(&here!(), "A line ends there.").unwrap();
     // 100% move: 225 frames (130..355) split across 3 equal parts (75, 75, 75 frames),
@@ -1104,7 +1104,7 @@ fn real_clock_updater_reads_tracker_ramped_in_later_part_after_other_animation()
         let _ = op;
     });
     s.add(&dot);
-    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet" });
+    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", hold: "off" });
     s.paragraph(&here!(), vec![]).unwrap();
     s.say(&here!(), "A line ends there.").unwrap();
     // Stream already at rate 4 / opacity 1. This move creates a circle, then fades opacity.

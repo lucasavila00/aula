@@ -180,6 +180,7 @@ export default defineChapter({
   heading: "Words become times",
   metaphor:
     "the time line: a horizontal line where each cue is a green segment of audio with gaps of silence, and each word gets a white tick where it starts.",
+  hold: "drift",
   rows: () => {
     const line = timeLine(LINE_X0, LINE_X1, LINE_Y);
     const cues = CUES.map((w, i) => cueBlock(PACKED[i] ?? 0, (PACKED[i] ?? 0) + w));

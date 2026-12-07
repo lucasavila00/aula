@@ -71,7 +71,7 @@ The `theme` styles the title card, the chapter cards and the docked heading. A p
 
 A project imports only the files of its own folder and packages (aula, its kit, other npm packages). Then the folder is complete: `aula bundle` zips it with its packages, and the web app plays the zip. Put the parts that two projects use in a kit.
 
-Write the script and the storyboard notes first, with no animation code. Each ``` show`note``25%` ``` with no function is an open move: it has no animation yet. The `` `25%` `` after the note is the timing of the move: a quarter of its `say`. Each `show` has a timing:
+Write the script and the storyboard notes first, with no animation code. Each ``` show`note``25%` ``` with no function is an open move: it has no animation yet. The `` `25%` `` after the note is the timing of the move: a quarter of its `say`. Each `show` has a timing. The `hold` of the chapter is how the picture moves while it holds, after each move ([Hold modes](./chapters.md#hold-modes)):
 
 ```ts
 import { defineChapter, paragraph, say, show } from "@beff/aula";
@@ -79,6 +79,7 @@ import { defineChapter, paragraph, say, show } from "@beff/aula";
 export default defineChapter({
   heading: "Double the side",
   metaphor: "a square tiled with unit squares.",
+  hold: "push-in",
   rows: () => [
     paragraph(),
     say`A square with sides of one unit has an area of one.`,

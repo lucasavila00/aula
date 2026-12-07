@@ -11,6 +11,7 @@ const cup = (w: number, h = 1.1): m.Mobject =>
 export default defineChapter({
   heading: "A cup shrinks",
   metaphor: "a cup",
+  hold: "off",
   rows: () => [
     paragraph(),
     say`A cup is drawn on the screen, and it waits, and then it shrinks into a small cup at the upper right of the screen.`,

@@ -87,6 +87,7 @@ export default defineChapter({
   heading: "One request, three layers",
   metaphor:
     "the layer stack: three grey slabs, core at the bottom, framework in the middle, project on top, with the person on the left and the browser window on the right.",
+  hold: "push-in",
   rows: () => {
     // Paragraph 1: the person, the agent, the browser window and the path between them.
     const person = kit.figure({ color: INK, scale: 1.5 }).moveTo([-6.2, ROW]);

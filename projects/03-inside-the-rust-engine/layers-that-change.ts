@@ -67,6 +67,7 @@ export default defineChapter({
   heading: "Layers that change",
   metaphor:
     "the recording: a film strip of frames above, and under it one horizontal lane for each leaf node, with amber keyframe dots only where its look changes.",
+  hold: "breathe",
   rows: () => {
     const outlines = Array.from({ length: 8 }, (_, i) =>
       m

@@ -7,6 +7,7 @@ use std::collections::HashMap;
 use aula_core::text::missing_glyphs;
 use aula_core::{Mob, P, Vec2Ext};
 
+use crate::camera::View;
 use crate::chapter::Chapter;
 
 /// A text in a message: quoted, with escapes.
@@ -43,6 +44,8 @@ fn layout_code(key: &str) -> &'static str {
         "arrow" => "layout-arrow",
         "overlap" => "layout-overlap",
         "shape" => "layout-shape",
+        "hold-frame" => "layout-hold-frame",
+        "hold-chrome" => "layout-hold-chrome",
         _ => unreachable!("no code for the layout key {key}"),
     }
 }
@@ -57,6 +60,12 @@ fn fix(key: &str) -> &'static str {
         "arrow" => "move the arrow or the text",
         "overlap" => "move one of the texts",
         "shape" => "move the text clear of the box, or fade the box before the caption",
+        "hold-frame" => {
+            "move it further into the frame, or give the chapter a hold mode that moves less (`breathe`, `drift` or `off`)"
+        }
+        "hold-chrome" => {
+            "move it away from the docked heading, or give the chapter a hold mode that moves less (`breathe`, `drift` or `off`)"
+        }
         _ => unreachable!("no fix for the layout key {key}"),
     }
 }
@@ -113,6 +122,18 @@ pub(crate) struct Bx {
 }
 
 impl Bx {
+    /// The box where the camera `view` puts it.
+    fn seen(&self, view: &View) -> Bx {
+        let [x, y] = view.apply([self.x, self.y]);
+        let k = 1.0 + view.zoom;
+        Bx { x, y, width: self.width * k, height: self.height * k }
+    }
+
+    /// The box is inside the frame of the text checks ([`FRAME_X`], [`FRAME_Y`]).
+    fn in_frame(&self) -> bool {
+        self.x.abs() + self.width / 2.0 <= FRAME_X && self.y.abs() + self.height / 2.0 <= FRAME_Y
+    }
+
     fn from_corners(lo: P, hi: P) -> Bx {
         Bx {
             x: (lo[0] + hi[0]) / 2.0,
@@ -346,6 +367,68 @@ impl Chapter {
                         format!("text overlaps shape: {}", debug(&t.text())),
                     );
                 }
+            }
+        }
+    }
+}
+
+impl Chapter {
+    /// The check of the hold mode, on the picture that a move leaves (the order pass): the
+    /// camera at the most of the mode ([`crate::camera::HoldMode::most`]) must not push a text
+    /// or a shape out of the frame, or onto the chrome (the docked heading). A text or a shape
+    /// that is already out of the frame, or already on the chrome, is not a finding here.
+    pub(crate) fn audit_hold(&mut self) {
+        let views = self.hold_mode().most();
+        if views.is_empty() {
+            return;
+        }
+        let name = self.hold_mode().name;
+        let chrome_ids: Vec<usize> =
+            self.chrome.iter().flat_map(|m| m.family()).map(|m| m.id()).collect();
+        let members = self.family_members();
+        let texts: Vec<Mob> = members
+            .iter()
+            .filter(|p| p.is_text() && p.drawn_fill_opacity() > 0.2)
+            .filter(|p| Bx::of(p).width > 0.05)
+            .cloned()
+            .collect();
+        let regions: Vec<Mob> = members
+            .iter()
+            .filter(|m| is_region(m))
+            .filter(|m| !texts.iter().any(|t| t.contains(m)))
+            .filter(|m| {
+                let b = Bx::own(m);
+                b.width > 0.0 && b.height > 0.0
+            })
+            .cloned()
+            .collect();
+        let chrome: Vec<Bx> = texts
+            .iter()
+            .chain(&regions)
+            .filter(|m| chrome_ids.contains(&m.id()))
+            .map(|m| if m.is_text() { Bx::of(m) } else { Bx::own(m) })
+            .collect();
+        let content = texts
+            .iter()
+            .chain(&regions)
+            .filter(|m| !chrome_ids.contains(&m.id()))
+            .map(|m| (m, if m.is_text() { Bx::of(m) } else { Bx::own(m) }));
+        for (m, b) in content {
+            let what = if m.is_text() { debug(&m.text()) } else { format!("a {}", m.class_name()) };
+            let key = if m.is_text() { m.text() } else { m.id().to_string() };
+            let out = views.iter().any(|v| !b.seen(v).in_frame());
+            if b.in_frame() && out {
+                self.layout.keep_first(
+                    format!("hold-frame|{key}"),
+                    format!("the hold mode {name:?} pushes {what} out of the frame"),
+                );
+            }
+            let on = |b: &Bx| chrome.iter().any(|c| overlap(b, c));
+            if !on(&b) && views.iter().any(|v| on(&b.seen(v))) {
+                self.layout.keep_first(
+                    format!("hold-chrome|{key}"),
+                    format!("the hold mode {name:?} pushes {what} under the docked heading"),
+                );
             }
         }
     }

@@ -65,6 +65,7 @@ function frames(played: Card): Seen[] {
     defineChapter({
       heading: i === 3 ? LONG : `Chapter ${i}`,
       metaphor: "a sheet",
+      hold: "off",
       rows: () => [paragraph(), say`A line ends there, and it then restarts.`, show`nothing moves``25%`(() => {})],
     }),
   );

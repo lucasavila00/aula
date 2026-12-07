@@ -60,3 +60,65 @@ test("lottie-web plays keyframes between whole frames", async ({ page }) => {
     expect(Math.abs((width ?? 0) - ew), `frame ${String(frame)}: width`).toBeLessThan(0.2);
   }
 });
+
+// The player test of the hold modes (#762): the camera of a hold mode is a null layer that is the
+// parent of the content. lottie-web must draw it as velato does
+// (`the_camera_moves_the_content_and_not_the_chrome` in crates/aula-render/src/player.rs, which
+// writes this file). On 854×480 pixels, a white bar (the chrome, not under the camera) is at the
+// top left, and a red box 120 pixels wide is at the centre. From frame 30 to 60 the camera eases
+// to a scale of 1.5 and a shift of 60 pixels to the right; then it holds to frame 90.
+const camera = readFileSync(
+  fileURLToPath(new URL("../../../crates/aula-render/fixtures/camera.json", import.meta.url)),
+  "utf8",
+);
+
+// `edges(frame, y, red)`: the first and the last x of row `y` with a red (or a white) pixel.
+const EDGES = `
+let cam;
+window.loadCamera = (json) => {
+  cam = lottie.loadAnimation({ container: document.getElementById("c"), renderer: "svg", loop: false, autoplay: false, animationData: JSON.parse(json) });
+};
+window.edges = async (frame, y, red) => {
+  cam.goToAndStop(frame, true);
+  const img = new Image();
+  img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(document.querySelector("#c svg")));
+  await img.decode();
+  const g = new OffscreenCanvas(854, 480).getContext("2d");
+  g.drawImage(img, 0, 0, 854, 480);
+  const px = g.getImageData(0, y, 854, 1).data;
+  const hit = (x) => px[x * 4] > 128 && (red ? px[x * 4 + 1] < 128 : px[x * 4 + 1] > 128);
+  let first = -1, last = -1;
+  for (let x = 0; x < 854; x++) if (hit(x)) { if (first < 0) first = x; last = x; }
+  return [first, last];
+};`;
+
+test("lottie-web draws the camera of a hold mode as velato does", async ({ page }) => {
+  await page.setContent(`<body style="margin:0"><div id="c" style="width:854px;height:480px"></div></body>`);
+  await page.addScriptTag({ path: lottieWeb });
+  await page.addScriptTag({ content: EDGES });
+  await page.evaluate(`loadCamera(${JSON.stringify(camera)})`);
+  const edges = async (frame: number, y: number, red: boolean): Promise<number[]> => {
+    const found: unknown = await page.evaluate(`edges(${String(frame)}, ${String(y)}, ${String(red)})`);
+    if (!Array.isArray(found)) throw new Error("the page gave no edges");
+    return found.map(Number);
+  };
+  // The box at rest, then half way (frame 45: the ease is at half its way), then in the hold
+  // (frame 75). The edges that the page finds lose a pixel or two to antialiasing, so the test
+  // compares the width and the centre with the box at rest.
+  const box = async (frame: number): Promise<[number, number]> => {
+    const [first = 0, last = 0] = await edges(frame, 240, true);
+    return [last - first, (first + last) / 2];
+  };
+  const [restWidth, restCentre] = await box(10);
+  expect(Math.abs(restCentre - 427)).toBeLessThanOrEqual(1);
+  for (const [frame, scale, shift] of [
+    [45, 1.25, 30],
+    [75, 1.5, 60],
+  ] as const) {
+    const [width, centre] = await box(frame);
+    expect(Math.abs(width / restWidth - scale), `frame ${String(frame)}: scale`).toBeLessThan(0.02);
+    expect(Math.abs(centre - restCentre - shift), `frame ${String(frame)}: shift`).toBeLessThanOrEqual(1);
+  }
+  // The bar of the chrome does not move.
+  expect(await edges(75, 36, false)).toEqual(await edges(10, 36, false));
+});

@@ -19,6 +19,7 @@ export default defineChapter({
   heading: "A bank in two columns",
   metaphor:
     "the bank as a balance sheet — loans with a cash slice on top at the left, deposits and the gold equity cushion at the right — with a funding pipe into the deposits and payments leaving from the cash slice.",
+  hold: "off",
   rows: () => {
     const ASSETS0 = [kit.row("loans", 55, kit.ASSET), kit.row("cash", 12, kit.CASH)];
     const LIAB0 = [kit.row("deposits", 52, kit.LIAB)];

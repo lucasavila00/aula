@@ -23,6 +23,7 @@ resvg = { version = "0.50", default-features = false }
 base64 = { version = "0.23", default-features = false, features = ["alloc"] }
 
 [dev-dependencies]
+aula-engine.workspace = true
 aula-lottie.workspace = true
 serde_json.workspace = true
 

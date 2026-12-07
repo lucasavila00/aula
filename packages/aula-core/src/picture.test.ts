@@ -220,7 +220,7 @@ function check(given: string): string[] {
       s.play(m.FadeIn(m.Image(given)));
     }),
   ];
-  const chapter = defineChapter({ heading: "Pictures", metaphor: "a frame", rows });
+  const chapter = defineChapter({ heading: "Pictures", metaphor: "a frame", hold: "off", rows });
   const project = defineProject({ title: "Pictures", theme, chapters: [chapter] });
   return checkChapter(project, 1, { host }).diagnostics.map(
     (d) => `${d.severity} ${String(d.location?.line)}: ${d.message}`,

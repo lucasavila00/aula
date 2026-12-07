@@ -137,6 +137,7 @@ try {
 export default defineChapter({
   heading: "One",
   metaphor: "a test",
+  hold: "off",
   rows: () => [
     paragraph(),
     say\`A square appears.\`,

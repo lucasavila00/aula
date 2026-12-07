@@ -51,7 +51,7 @@ pub fn chapter_file(hold: &str) -> String {
     let recording = Rc::new(RefCell::new(Recording::new(true)));
     let sink = Box::new(Recorder(recording.clone()));
     let mut s = Chapter::new(&narration(), 1, 2, BLACK, Options { lint: false }, Some(sink));
-    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet" });
+    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", hold });
     let heading = rectangle(3.0, 0.4).set_fill(WHITE, 1.0).shift([-5.0, 3.4]);
     s.set_chrome(vec![heading.clone()]);
     s.play(&here!(), fade_in(&heading)).unwrap();
@@ -83,4 +83,21 @@ fn off_gives_the_file_of_a_chapter_with_no_camera() {
             .unwrap();
     }
     assert_eq!(file, include_str!("../fixtures/hold-off.json"));
+}
+
+#[test]
+fn a_mode_puts_the_content_under_a_camera_layer_and_not_the_chrome() {
+    let file: serde_json::Value = serde_json::from_str(&chapter_file("push-in")).unwrap();
+    let layers = file["layers"].as_array().unwrap();
+    // The first layer is the camera: a null layer whose scale has keys.
+    assert_eq!(layers[0]["ty"], 3);
+    assert_eq!(layers[0]["nm"], "camera");
+    assert_eq!(layers[0]["ks"]["s"]["a"], 1);
+    let parents: Vec<Option<i64>> =
+        layers[1..layers.len() - 1].iter().map(|l| l["parent"].as_i64()).collect();
+    // The bar of the chrome, the box and the label, from the top. Only the bar has no parent.
+    assert_eq!(parents.iter().filter(|p| p.is_none()).count(), 1, "{parents:?}");
+    assert!(parents.iter().flatten().all(|&p| p == 1));
+    // The background is under all and does not move.
+    assert!(layers[layers.len() - 1]["parent"].is_null());
 }

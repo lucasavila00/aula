@@ -94,6 +94,7 @@ import { defineChapter, defineProject, paragraph, pronounce, say } from "@beff/a
 const pipes = defineChapter({
   heading: say`Why ${pronounce("lead", { say: "led" })} pipes failed`,
   metaphor: "a pipe under a street",
+  hold: "push-in",
   rows: () => [paragraph(), say`The ${pronounce("lead", { say: "led" })} pipes are old.`],
 });
 

@@ -34,6 +34,7 @@ const chapter = (first: Row, line: Row, note: OpenMove) =>
   defineChapter({
     heading: "Two squares",
     metaphor: "a square tiled with unit squares",
+    hold: "off",
     rows: () => [
       first,
       line,
@@ -51,7 +52,7 @@ test("a paragraph with no mechanism is a warning", () => {
   );
   expect(diagnostics(broken)).toMatchInlineSnapshot(`
     [
-      "warning line 48: the paragraph has no mechanism: name the one mechanism that the viewer must understand",
+      "warning line 49: the paragraph has no mechanism: name the one mechanism that the viewer must understand",
     ]
   `);
 });
@@ -74,7 +75,7 @@ test("a kit adds its own findings", () => {
   );
   expect(diagnostics(chapter(wrapped, say`The square grows.`, show`the square grows``25%`))).toMatchInlineSnapshot(`
     [
-      "warning line 75: name the unit",
+      "warning line 76: name the unit",
     ]
   `);
 });
@@ -84,6 +85,7 @@ const onScreen = (move: (s: m.Scene) => void) =>
   defineChapter({
     heading: "Two squares",
     metaphor: "a square tiled with unit squares",
+    hold: "off",
     rows: () => [
       paragraph`the area grows four times.`({ sources: [] }),
       say`So the square with sides of two holds four unit squares.`,
@@ -114,7 +116,7 @@ test("a path in sources that is not a file is a warning at the paragraph's line;
   );
   expect(diagnostics(sourced, (path) => files.has(path))).toMatchInlineSnapshot(`
     [
-      "warning line 109: "notes/squares.md": this path is not a file: correct the path or add the file",
+      "warning line 111: "notes/squares.md": this path is not a file: correct the path or add the file",
     ]
   `);
 });

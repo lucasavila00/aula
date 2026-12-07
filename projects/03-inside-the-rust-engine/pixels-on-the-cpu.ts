@@ -41,6 +41,7 @@ export default defineChapter({
   heading: "Pixels on the CPU",
   metaphor:
     "the renderer as a press: Lottie layers go into the blue renderer box, and a grid of pixels comes out for the frame that you ask for.",
+  hold: "drift",
   rows: () => {
     const BOX: m.Point = [-0.8, -0.3];
     const box = frameBox(2.6, 1.8, BLUE, 0.16).moveTo(BOX);

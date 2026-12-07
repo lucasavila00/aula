@@ -30,6 +30,7 @@ export type {
   Check,
   Finding,
   Heading,
+  HoldMode,
   Notes,
   OpenMove,
   Leaf,

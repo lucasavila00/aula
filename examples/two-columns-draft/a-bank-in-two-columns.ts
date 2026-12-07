@@ -3,6 +3,7 @@ import { defineChapter, paragraph, say, show } from "@beff/aula";
 export default defineChapter({
   heading: "A bank in two columns",
   metaphor: "the bank as a two-column balance sheet.",
+  hold: "drift",
   rows: () => [
     paragraph(),
     say`A bank owns loans. On the other side,`,

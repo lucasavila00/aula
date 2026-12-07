@@ -312,6 +312,69 @@ mod tests {
         }
     }
 
+    /// The file of 120 frames of a white bar (the chrome) and a red box (the content), with the
+    /// camera `keys` (none: no camera).
+    fn camera_file(keys: &[aula_engine::camera::Key]) -> Vec<u8> {
+        use aula_core::Color;
+        use aula_core::shapes::rectangle;
+        use aula_engine::FrameSink;
+        let recording = Rc::new(RefCell::new(Recording::default()));
+        let mut sink = aula_lottie::Recorder(recording.clone());
+        let bar = rectangle(3.0, 0.4).set_fill(Color::hex("#FFFFFF"), 1.0).shift([-5.0, 3.4]);
+        let box_ = rectangle(2.0, 1.0).set_fill(Color::hex("#FF0000"), 1.0);
+        let ids: Vec<usize> = bar.family().iter().map(|m| m.id()).collect();
+        sink.chrome(&ids);
+        for at in 0..120 {
+            sink.frame(&[bar.clone(), box_.clone()], Some(at), &Default::default());
+        }
+        if !keys.is_empty() {
+            sink.camera(keys);
+        }
+        let file = recording.borrow().lottie("camera", [0.0, 0.0, 0.0]);
+        file.into_bytes()
+    }
+
+    /// The hold modes (#762): velato draws the camera layer of the file. At rest, the frame is
+    /// the frame with no camera. Away from rest, the content is larger and the chrome stays.
+    #[test]
+    fn the_camera_moves_the_content_and_not_the_chrome() {
+        use aula_engine::camera::{Key, View};
+        let rest = View::default();
+        let away = View { zoom: 0.5, shift: [1.0, 0.0] };
+        let keys = [
+            Key { frame: 30, view: rest },
+            Key { frame: 60, view: away },
+            Key { frame: 90, view: away },
+        ];
+        let file = camera_file(&keys);
+        // The same file is the fixture of the test of lottie-web
+        // (`packages/web-tests/tests/players.spec.ts`).
+        let fixture = concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/camera.json");
+        if std::env::var_os("UPDATE_SNAPSHOTS").is_some() {
+            std::fs::write(fixture, &file).unwrap();
+        }
+        assert_eq!(
+            String::from_utf8(file.clone()).unwrap(),
+            include_str!("../fixtures/camera.json")
+        );
+        let mut still = super::Player::parse(&camera_file(&[])).unwrap();
+        let mut moved = super::Player::parse(&file).unwrap();
+        assert_eq!(still.frame(10.0).to_vec(), moved.frame(10.0).to_vec());
+        let (a, b) = (still.frame(75.0).to_vec(), moved.frame(75.0).to_vec());
+        let pixel =
+            |p: &[u8], x: usize, y: usize| p[(y * 854 + x) * 4..(y * 854 + x) * 4 + 3].to_vec();
+        // The bar of the chrome is at the top left: its pixels do not change.
+        for y in 0..60 {
+            for x in 0..300 {
+                assert_eq!(pixel(&a, x, y), pixel(&b, x, y), "chrome pixel {x}, {y}");
+            }
+        }
+        // The box is 120 px wide at the centre (427, 240). With the camera it is 1.5 times as
+        // wide, and 60 px to the right: its right edge goes from 487 px to 577 px.
+        assert_eq!(pixel(&a, 540, 240), [0, 0, 0]);
+        assert_eq!(pixel(&b, 540, 240), [255, 0, 0]);
+    }
+
     /// Manim's `Arc(radius=1, angle=PI / 2)` has 8 cubics. Cairo draws each one as 2 chords: the
     /// handles of each half are 0.0965 px from its chord, within its tolerance of 0.1 px. With
     /// the points of the Lottie file rounded to 0.01 px, 2 halves went past 0.1 and the player

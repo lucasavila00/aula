@@ -4,7 +4,7 @@
 //! gives it the rows of a chapter module and, after each `show`, the calls of its move:
 //!
 //! ```ignore
-//! c.header(Header { heading: "A square and a circle", metaphor: "…" });
+//! c.header(Header { heading: "A square and a circle", metaphor: "…", hold: "push-in" });
 //! c.paragraph(vec![]);
 //! c.say("Picture a square. Next to it,");
 //! c.show("a square appears on the left", Some("25%"));
@@ -81,6 +81,7 @@ use aula_core::motion::TrackerTape;
 use aula_core::{Anim, Clock, Color, Mob, Stage};
 
 use crate::audit::Layout;
+use crate::camera::{Busy, HoldMode};
 use crate::narration::{Cue, Narration, frame_at, sample_at};
 use crate::screen::Screen;
 use crate::text::{
@@ -149,12 +150,14 @@ fn length(timing: Option<&str>, place: &Place) -> Result<Length, Diagnostic> {
     })
 }
 
-/// The chapter header: `c.header(Header { heading, metaphor })`.
+/// The chapter header: `c.header(Header { heading, metaphor, hold })`.
 pub struct Header<'a> {
     /// The `##` heading, spoken first.
     pub heading: &'a str,
     /// The one recurring picture this chapter is built on.
     pub metaphor: &'a str,
+    /// The name of the hold mode of the chapter ([`crate::camera::MODES`]).
+    pub hold: &'a str,
 }
 
 /// Receives each drawn frame (the CLI rasterizes and encodes it). In lint mode there is no sink:
@@ -171,6 +174,12 @@ pub trait FrameSink {
     /// After [`FrameSink::retime`], the leaves on the real clock at whole output frame `at` of
     /// the move.
     fn real(&mut self, _at: i64, _leaves: &[Mob]) {}
+    /// The leaves (by id) of the chrome: the card and the docked heading. The camera of the hold
+    /// mode does not move them. Each call adds to the leaves before.
+    fn chrome(&mut self, _leaves: &[usize]) {}
+    /// When the chapter ends: the keys of the camera of its hold mode, which moves every leaf
+    /// that is not chrome ([`crate::camera::keys`]). No keys: no camera.
+    fn camera(&mut self, _keys: &[crate::camera::Key]) {}
 }
 
 /// A clip that the render pass played: where its sound starts, and what it is.
@@ -302,6 +311,8 @@ struct TapePart {
     manim: f64,
     /// True for a play (the slow-move warning).
     play: bool,
+    /// True for a wait: it does not change the picture.
+    wait: bool,
 }
 
 /// One part of a move, or a call outside a move (the card).
@@ -450,6 +461,11 @@ pub struct Chapter {
     updaters: Vec<(u32, SceneUpdater)>,
     /// A Manim `construct`: no narration, no chrome. [`Chapter::finish`] does not pad.
     scene: bool,
+    /// The hold mode of the chapter (`off` until the header gives one).
+    hold: &'static HoldMode,
+    /// The moves that change the picture and the clips, in output frames (the render pass):
+    /// the holds of the camera are the times between them.
+    busy: Vec<Busy>,
 }
 
 /// A function of the seconds since the last frame (Manim's scene updater).
@@ -526,6 +542,8 @@ impl Chapter {
             waits: vec![],
             played: vec![],
             scene: false,
+            hold: HoldMode::off(),
+            busy: vec![],
         }
     }
 
@@ -650,14 +668,41 @@ impl Chapter {
     /// once, before the chapter body. The engine draws no card: in the render pass, the runner
     /// draws it after this row, with [`Chapter::heading_cue`] and [`Chapter::set_chrome`].
     pub fn header(&mut self, place: &Place, header: Header) {
-        self.header_parts(place, &[SayPart::Text(header.heading.to_string())], header.metaphor);
+        let heading = [SayPart::Text(header.heading.to_string())];
+        self.header_parts(place, &heading, header.metaphor, Some(header.hold));
     }
 
     /// [`Chapter::header`] with a heading that is a `say`: its parts, with the rules of a
     /// `say` row ([`crate::say_texts`]). The cards show the written text, and the narrator
-    /// speaks the spoken text.
-    pub fn header_parts(&mut self, place: &Place, heading: &[SayPart], metaphor: &str) {
+    /// speaks the spoken text. `hold` is the name of the hold mode: none, or a name that is not
+    /// a mode, is a problem, and the chapter has no camera.
+    pub fn header_parts(
+        &mut self,
+        place: &Place,
+        heading: &[SayPart],
+        metaphor: &str,
+        hold: Option<&str>,
+    ) {
         let place = self.here(place);
+        let hint = format!(
+            "give the chapter a hold mode, one of {}: defineChapter({{ heading, metaphor, hold: \"push-in\", rows }}); see Hold modes in the Chapters page",
+            HoldMode::names()
+        );
+        match hold.map(|name| (name, HoldMode::named(name))) {
+            None => self.problem(
+                "chapter-no-hold",
+                "defineChapter: the chapter has no hold mode".into(),
+                &place,
+                &hint,
+            ),
+            Some((name, None)) => self.problem(
+                "chapter-bad-hold",
+                format!("defineChapter: {name:?} is not a hold mode"),
+                &place,
+                &hint,
+            ),
+            Some((_, Some(mode))) => self.hold = mode,
+        }
         let texts = crate::text::say_texts(heading);
         for (code, message, hint) in texts.problems {
             self.problem(code, message, &place, hint);
@@ -932,6 +977,7 @@ impl Chapter {
         let held = frames + EMBED_TAIL;
         self.delay += held;
         self.waits.push((next, held));
+        self.busy.push(Busy::Clip(self.frame, self.frame + held));
         self.played.push(Played {
             path: path.to_string(),
             image: image.map(str::to_string),
@@ -1004,7 +1050,7 @@ impl Chapter {
     /// The next part of the move that runs, of `manim` Manim seconds (`play`: true for a
     /// play), or [`Part::Free`] outside a move. In the render pass, the part gets its frames on
     /// the tape: the most that the split can give it (`tape`).
-    fn next_part(&mut self, manim: f64, play: bool) -> Part {
+    fn next_part(&mut self, manim: f64, play: bool, wait: bool) -> Part {
         let least = round(MIN_PART * self.fps);
         let render = self.pass == Pass::Render;
         let Some(moving) = self.moving.as_mut() else { return Part::Free };
@@ -1015,7 +1061,7 @@ impl Chapter {
         }
         moving.manim += manim;
         let tape = if render { tape(moving.frames, manim, moving.manim, least) } else { 0 };
-        moving.parts.push(TapePart { tape, manim, play });
+        moving.parts.push(TapePart { tape, manim, play, wait });
         Part::Of(tape)
     }
 
@@ -1024,6 +1070,10 @@ impl Chapter {
     /// clock run on these frames. An engine bug when a part is longer than its tape.
     fn end_move(&mut self) -> Result<(), Diagnostic> {
         let Some(mut moving) = self.moving.take() else { return Ok(()) };
+        if self.pass == Pass::Order {
+            // The picture that the move leaves is held: the camera of the hold mode moves it.
+            self.audit_hold();
+        }
         if self.pass != Pass::Render {
             return Ok(());
         }
@@ -1045,6 +1095,9 @@ impl Chapter {
             self.slow_move(finals.iter().sum(), moving.manim, &moving.place);
         }
         let at = moving.start + finals.iter().sum::<i64>();
+        if at > moving.start && moving.parts.iter().any(|p| !p.wait) {
+            self.busy.push(Busy::Move(moving.start, at));
+        }
         let drawing = !self.lint && self.sink.is_some();
         if drawing && let Some(sink) = self.sink.as_mut() {
             sink.retime(&times);
@@ -1187,7 +1240,7 @@ impl Chapter {
                 "write the seconds of the wait in Manim, as s.wait(0.5), or s.wait() for 1 second",
             ));
         }
-        match self.next_part(seconds.unwrap_or(PART_SECONDS), false) {
+        match self.next_part(seconds.unwrap_or(PART_SECONDS), false, true) {
             Part::Of(tape) => {
                 self.tape_frames(tape);
                 Ok(())
@@ -1306,7 +1359,7 @@ impl Chapter {
         // The Manim length of the play: its run time, or the longest run time of its animations.
         let natural = play.anims.iter().map(|a| a.length()).fold(0.0, f64::max);
         let longest = if natural > 0.0 { natural } else { aula_core::anim::RUN_TIME };
-        let part = self.next_part(play.run_time.unwrap_or(longest), true);
+        let part = self.next_part(play.run_time.unwrap_or(longest), true, false);
         if self.pass == Pass::Order
             && let Some((first, second)) = shared_object(&play.anims)
         {
@@ -1473,7 +1526,7 @@ impl Chapter {
         let leaving: Vec<Mob> =
             self.stage.mobjects.iter().filter(|m| !kept.contains(&m.id())).cloned().collect();
         self.closed_check("s.fadeAll", &place, &leaving)?;
-        let part = self.next_part(PART_SECONDS, false);
+        let part = self.next_part(PART_SECONDS, false, false);
         self.fade_canvas(keep, part);
         Ok(())
     }
@@ -1539,7 +1592,19 @@ impl Chapter {
     /// the docked heading). `clear`, `canvas` and `mobjects` leave the chrome, and the reading
     /// checks skip it. The overlap checks see it as ordinary text. Each call replaces the list.
     pub fn set_chrome(&mut self, mobs: Vec<Mob>) {
+        if self.pass == Pass::Render
+            && !self.lint
+            && let Some(sink) = self.sink.as_mut()
+        {
+            let leaves: Vec<usize> = mobs.iter().flat_map(Mob::family).map(|m| m.id()).collect();
+            sink.chrome(&leaves);
+        }
         self.chrome = mobs;
+    }
+
+    /// The hold mode of the chapter.
+    pub fn hold_mode(&self) -> &'static HoldMode {
+        self.hold
     }
 
     /// Pads to the chapter end and runs the final checks. An error when the chapter
@@ -1573,6 +1638,13 @@ impl Chapter {
                     self.narration_waits(self.narration.end_frame, self.frame - end);
                 }
                 self.wait_frames(self.chapter_frames + self.delay - self.frame);
+                let keys = crate::camera::keys(self.hold, &self.busy, self.frame, self.fps);
+                if !self.lint
+                    && !keys.is_empty()
+                    && let Some(sink) = self.sink.as_mut()
+                {
+                    sink.camera(&keys);
+                }
             }
         }
         self.finished = true;

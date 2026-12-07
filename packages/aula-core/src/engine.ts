@@ -3540,6 +3540,17 @@ export interface Untimed {
   (timing: TemplateStringsArray): OpenMove;
 }
 
+/** A hold mode: how the picture of a chapter moves during its holds (the time after a move ends
+ * and before the next move starts). The mode moves the content with a camera; the chrome (the
+ * card and the docked heading) does not move.
+ *
+ * - `"push-in"`: a slow push-in during each hold, back during the next move.
+ * - `"drift"`: a slow move to one side during each hold (right, then left), back during the next
+ *   move.
+ * - `"breathe"`: a very slow push-in and back, in each hold.
+ * - `"off"`: no motion. */
+export type HoldMode = "push-in" | "drift" | "breathe" | "off";
+
 /** The fields of `defineChapter`: one chapter of a project. */
 export interface ChapterFields {
   /** The `##` heading, spoken first: a plain string (the usual form), or a ``say`…` `` when a word
@@ -3547,6 +3558,9 @@ export interface ChapterFields {
   heading: string | SayRow;
   /** The one recurring picture that the chapter is built on. */
   metaphor: string;
+  /** How the picture moves during the holds of the chapter. Each chapter chooses one: `"off"` is
+   * a choice too. Refer to [Hold modes](https://github.com/lucasavila00/aula/blob/main/docs/agents/chapters.md#hold-modes). */
+  hold: HoldMode;
   /** Makes the objects of the chapter and returns its rows in time order. aula calls it for
    * each run, and it must return the same rows each time. */
   rows: () => Row[];
@@ -3565,7 +3579,7 @@ export interface ChapterDefinition extends Readonly<Omit<ChapterFields, "heading
   readonly call: Error;
 }
 
-/** `export default defineChapter({ heading, metaphor, rows: () => [ … ] })`: one chapter.
+/** `export default defineChapter({ heading, metaphor, hold, rows: () => [ … ] })`: one chapter.
  * Makes no engine call. */
 export function defineChapter(fields: ChapterFields): ChapterDefinition {
   const call = new Error("defineChapter");
@@ -4155,7 +4169,15 @@ function writeRows(
   card?: () => void,
 ): void {
   handle.lexicon([...slot.lexicon]);
-  handle.header(placeIn(chapter.headingCall, slot), [...chapter.headingParts], chapter.metaphor);
+  // A chapter of plain JavaScript can leave out `hold`, or give another value: the engine says
+  // so, with the list of the modes.
+  const hold: unknown = chapter.hold;
+  handle.header(
+    placeIn(chapter.headingCall, slot),
+    [...chapter.headingParts],
+    chapter.metaphor,
+    hold === undefined || typeof hold === "string" ? hold : JSON.stringify(hold),
+  );
   card?.();
   for (const r of rows) {
     const at = placeIn(r.call, slot);
