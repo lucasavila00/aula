@@ -14,7 +14,7 @@ import path from "node:path";
 import { Capabilities } from "@beff/diy";
 
 import { m, renderChapter, type ProjectDefinition } from "@beff/aula-core";
-import { chapterNames, FPS } from "@beff/aula-core/run";
+import { chapterNames } from "@beff/aula-core/run";
 import { narrationScript, type Narration, type NarrationWait, type PlayedEmbed } from "@beff/aula-core/text";
 import { NO_PROJECT_MESSAGE, projectModules } from "@beff/aula-bundle";
 import { zipBytes } from "@beff/aula-bundle/zip";

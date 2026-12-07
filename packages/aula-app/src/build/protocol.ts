@@ -65,19 +65,14 @@ export type ToBuild =
  * its timing warnings (`aula check` and `aula preview` print those; the player does not show them). */
 type StateMessage = Omit<BuildState, "chapters" | "warnings">;
 
-/** A drawing of a chapter as it goes to the page: its Lottie animation in parts (lottie-parts.ts),
- * and the place of each cue. A cue whose `keep` is a number keeps the sound of that cue of the
- * chapter that the page has: its sound does not come again. */
-export interface DrawingMessage extends Omit<BuiltChapter, "animation" | "cues"> {
-  lottie: string[];
-  cues: { at: number; length: number; keep: number | null; music?: true }[];
-}
-
-/** The sound of cue `cue` of chapter `chapter`. */
-export interface SoundMessage {
-  chapter: number;
-  cue: number;
-  samples: Float32Array<ArrayBuffer>;
+/** A new state of a chapter as it goes to the page: its Lottie animation in parts
+ * (lottie-parts.ts) when it is new, and its audio when it is new. The page keeps the rest. */
+export interface ChapterMessage extends Omit<BuiltChapter, "animation" | "sound"> {
+  /** The parts of a new animation; null: the page keeps the animation that it has. */
+  lottie: string[] | null;
+  /** The new audio of the chapter (transferred); "kept": the page keeps the audio that it has;
+   * undefined: no audio yet. */
+  sound: Float32Array<ArrayBuffer> | "kept" | undefined;
 }
 
 /** The steps of a project load that the worker tells the page. */
@@ -86,16 +81,15 @@ export type LoadStage = "engine" | "project";
 /** Build worker to page. */
 export type FromBuild =
   | { kind: "listed"; id: number; videos: Either<Diagnostic[], Video[]> }
-  /** The new state of the build of watch `watch`: its `count` chapters, each new drawing of a
-   * chapter by its index (undefined: not drawn), then each new sound of a cue. The build posts
-   * each drawing one time and each sound one time, and transfers the samples. */
+  /** The new state of the build of watch `watch`: its `count` chapters, and each chapter that
+   * changed by its index (undefined: not drawn). The build posts each animation one time and each
+   * audio one time, and transfers the samples. */
   | {
       kind: "state";
       watch: number;
       state: StateMessage;
       count: number;
-      drawings: [number, DrawingMessage | undefined][];
-      sounds: SoundMessage[];
+      chapters: [number, ChapterMessage | undefined][];
     }
   | { kind: "files"; id: number; tree: number; question: FilesQuestion }
   /** The first project load (and `loadEngine`) finished: the page starts the narrator worker now

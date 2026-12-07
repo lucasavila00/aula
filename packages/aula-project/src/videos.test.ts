@@ -202,11 +202,11 @@ const heard = (state: BuildState, index: number): boolean[] => {
   const chapter = state.chapters[index];
   if (!chapter?.sound) return [];
   const { sound } = chapter;
-  return chapter.cues.map((cue) => {
-    const part = sound.subarray(cue.at, cue.at + cue.length);
+  return chapter.cues.map((one) => {
+    const part = sound.subarray(one.at, one.at + one.length);
     if (part.every((x) => x === Math.fround(0.1))) return true;
     if (part.every((x) => x === 0)) return false;
-    throw new Error(`cue at ${String(cue.at)} is not its speech nor silence`);
+    throw new Error(`cue at ${String(one.at)} is not its speech nor silence`);
   });
 };
 
@@ -371,8 +371,8 @@ describe("the app's build", () => {
     expect(timed).toEqual([]);
     expect(spoken).toEqual([]);
     expect(after.chapters.map((c, i) => c === before[i])).toEqual([true, false, true, true]);
-    // Its audio is the same.
-    expect(after.chapters[1]?.sound).toEqual(before[1]?.sound);
+    // Its audio is the same: the player does not touch the sound.
+    expect(after.chapters[1]?.sound).toBe(before[1]?.sound);
   });
 
   test("an edit of one cue: one clock and one speech, and the other cues keep their samples", async () => {

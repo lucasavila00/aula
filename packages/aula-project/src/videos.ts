@@ -146,8 +146,12 @@ interface Kept {
 /** One drawing of a chapter. */
 interface Drawing {
   /** Hash of what it was made from: the keys of its cues, the narration, the Lottie, the waits,
-   * the embeds and the background. */
+   * the embeds, the background and the music. */
   made: string;
+  /** What its audio is made from: the keys of its cues, the narration, the waits, the clips, the
+   * music and its place in the video. A new drawing with the same audio (a new picture alone)
+   * keeps the mixer and the audio. */
+  heard: string;
   chapter: BuiltChapter;
   keys: string[];
   places: CuePlace[];
@@ -414,17 +418,25 @@ class Build {
       })),
       captions: subtitlesOf(delayed),
     };
-    this.drop(index);
-    const drawing: Drawing = { made, chapter, keys, places, timeline };
-    const bed = this.musicBed();
-    if (bed !== undefined) drawing.mixer = chapterMixer(bed, timeline, index, this.script.length);
+    const count = this.script.length;
+    const heard = JSON.stringify([keys, narration, waits, timeline.clips, this.music(), index, count]);
+    const old = this.drawings[index];
+    const drawing: Drawing = { made, heard, chapter, keys, places, timeline };
+    if (old?.heard === heard && old.mixer) {
+      drawing.mixer = old.mixer;
+      drawing.chapter = { ...chapter, cues: old.chapter.cues, sound: old.chapter.sound };
+    } else {
+      this.drop(index);
+      const bed = this.musicBed();
+      if (bed !== undefined) drawing.mixer = chapterMixer(bed, timeline, index, count);
+    }
     this.drawings[index] = this.mixed(drawing);
     this.changed();
     return { _tag: "Right", right: undefined };
   }
 
   /** `drawing` with its cues and its audio now: the mix of the sound of each spoken cue, when it
-   * has a mixer. */
+   * has a mixer. The same cues spoken: the same audio. */
   mixed(drawing: Drawing): Drawing {
     const sounds = drawing.places.map((place, i) => ({
       at: place.at,
@@ -435,6 +447,9 @@ class Build {
       length: place.length,
       spoken: sounds[i]?.samples !== undefined,
     }));
+    const old = drawing.chapter;
+    if (old.sound && old.cues.length === cues.length && old.cues.every((cue, i) => cue.spoken === cues[i]?.spoken))
+      return drawing;
     const spoken = sounds.flatMap(({ at, samples }) => (samples ? [{ at, samples }] : []));
     const sound = drawing.mixer?.mix(spoken);
     return { ...drawing, chapter: { ...drawing.chapter, cues, sound } };
@@ -601,8 +616,8 @@ export function localVideos(capabilities: BuildCapabilities): {
       const stems = capabilities.music.stems(pickBed(seed));
       beds = {
         seed,
-        bed: stems.then((loaded) =>
-          loaded._tag === "Left" ? loaded : { _tag: "Right", right: loadMusicBed(loaded.right) },
+        bed: stems.then((files) =>
+          files._tag === "Left" ? files : { _tag: "Right", right: loadMusicBed(files.right) },
         ),
       };
     }

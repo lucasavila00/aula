@@ -22,14 +22,14 @@ import { expect, test } from "vitest";
 
 import { texts } from "./chapters.ts";
 import { exportAudio } from "./export.ts";
-import { host, loadProject } from "./node.ts";
+import { type FsCapability, host, loadProject } from "./node.ts";
 import type { BuildState, MusicCapability, VoiceCapability } from "./video-types.ts";
 import { localVideos, type WorkspaceCapability } from "./videos.ts";
 import { localProject } from "./workspace.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const RATE = MUSIC_LIBRARY.sampleRate;
-const capabilities = Capabilities.create({ fs: { ...fs, existsSync, statSync, readFileSync } });
+const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
 
 /** A number from 0 to 1 from `text` and `n`: the same on each call. */
 const noise = (text: string, n: number): number => {
@@ -51,7 +51,7 @@ const speak = (words: readonly string[]): Speech => {
 
 /** Fake stems: one loop of 1 s for each instrument of the library. */
 const stems = MUSIC_LIBRARY.instruments.map((_, i) =>
-  Int16Array.from({ length: RATE }, (_, n) => Math.round((noise(String(i), n) - 0.5) * 20_000)),
+  Int16Array.from({ length: RATE }, (__, n) => Math.round((noise(String(i), n) - 0.5) * 20_000)),
 );
 
 /** The audio of each chapter in the web app: the build of the video, with a seek to each chapter,
@@ -125,7 +125,7 @@ test.each(["examples/two-columns", "examples/embed-clip", "examples/bank-funding
       const other = web[i];
       expect(other?.length, `chapter ${String(i)}`).toBe(samples.length);
       // The same bits: no sample differs.
-      const differs = samples.findIndex((x, n) => Object.is(x, other?.[n]) === false);
+      const differs = samples.findIndex((x, n) => !Object.is(x, other?.[n]));
       expect(differs, `chapter ${String(i)}`).toBe(-1);
     });
   },

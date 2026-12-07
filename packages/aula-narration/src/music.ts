@@ -305,6 +305,19 @@ export function joinChapters(parts: readonly { samples: Float32Array; length: nu
   return new Float32Array(music.join(parts.map(({ samples, length }) => ({ samples, length }))));
 }
 
+/** The engine's timeline of chapter `index` of `count`. */
+const chapterOf = (
+  timeline: ChapterTimeline,
+  index: number,
+  count: number,
+): Parameters<typeof music.MusicBed.prototype.chapter>[0] => ({
+  sampleRate: timeline.narration.sampleRate,
+  length: chapterLength(timeline),
+  first: index === 0,
+  last: index === count - 1,
+  spans: musicSpans(timeline),
+});
+
 /** The bed of the stems `stems` (one take of each instrument, in the order of the library), in
  * the engine. Load the engine first. */
 export function loadMusicBed(stems: readonly Int16Array[]): LoadedBed {
@@ -317,16 +330,9 @@ export function loadMusicBed(stems: readonly Int16Array[]): LoadedBed {
     })),
     sampleRate,
   );
-  const chapter = (timeline: ChapterTimeline, index: number, count: number) => ({
-    sampleRate: timeline.narration.sampleRate,
-    length: chapterLength(timeline),
-    first: index === 0,
-    last: index === count - 1,
-    spans: musicSpans(timeline),
-  });
   return {
-    chapter: (timeline, index, count) => new Float32Array(bed.chapter(chapter(timeline, index, count))),
-    mixer: (timeline, index, count) => mixerOf(bed.mixer(chapter(timeline, index, count))),
+    chapter: (timeline, index, count) => new Float32Array(bed.chapter(chapterOf(timeline, index, count))),
+    mixer: (timeline, index, count) => mixerOf(bed.mixer(chapterOf(timeline, index, count))),
   };
 }
 
