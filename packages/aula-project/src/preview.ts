@@ -65,7 +65,7 @@ export function pictureStills(
 ): { window: [number, number]; stills: Still[] } {
   const { text, cue } = job;
   const window: [number, number] =
-    text === null || cue === null ? [0, frames] : paragraphWindow(narration, text, cue, frames);
+    text === null || cue === null ? [0, frames] : paragraphWindow(narration, text, cue, frames, starts);
   const stills = stillsOf(narration, text, frames, starts, embeds).filter((s) => cue === null || s.cue === cue);
   return { window, stills };
 }

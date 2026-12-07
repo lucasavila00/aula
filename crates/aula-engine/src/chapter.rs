@@ -15,9 +15,9 @@
 //! ```
 //!
 //! `say` gives the next words of the narration: the move after it starts on its first
-//! word, or a lead before it ([`Chapter::paragraph_with_lead`]). A paragraph's `say` texts are joined with one space. `open` is an open move (a
-//! `show` with no animation yet); `show` is a move with its calls after it. A chapter is
-//! written in passes:
+//! word, or a lead before it ([`Chapter::paragraph_with_lead`]). A paragraph's `say` texts are
+//! joined with one space. `open` is an open move (a `show` with no animation yet); `show` is a
+//! move with its calls after it. A chapter is written in passes:
 //!
 //! 1. **Text** ([`Chapter::text_pass`]): the rows only, with no move, no narration and no
 //!    timing. It collects the [`ChapterText`]: the chapter's narration script and storyboard.
@@ -827,7 +827,7 @@ impl Chapter {
         self.say_frames = self.frame_of(next) - self.frame_of(first);
         let at = self.frame_of(first) + self.delay;
         // The narration waits only for a move that ends after the first word. A move that ends
-        // in the lead before it only takes the start of the lead.
+        // in the lead only makes the next move start later.
         if self.frame > at {
             self.narration_waits(first, self.frame - at);
         }

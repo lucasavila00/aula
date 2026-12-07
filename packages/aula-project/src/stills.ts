@@ -72,15 +72,25 @@ export function stillsOf(
 }
 
 /** The Lottie frames `[from, to)` of paragraph `cue` (1 is the first) of a chapter: from its
- * start to the start of the next paragraph, or to the end of the chapter (`frames`). */
+ * start to the start of the next paragraph, or to the end of the chapter (`frames`). A paragraph
+ * starts at its cue, or at its first move when the lead of the move starts it earlier (`starts`:
+ * the frame where each move started, `ChapterRun.moves`). */
 export function paragraphWindow(
   narration: Narration,
   text: ChapterText,
   cue: number,
   frames: number,
+  starts: readonly number[],
 ): [number, number] {
-  const paragraphs = paragraphFrames(narration, text);
-  const start = paragraphs[cue - 1];
+  const cues = paragraphFrames(narration, text);
+  const startOf = (k: number): number | undefined => {
+    const at = cues[k];
+    if (at === undefined) return undefined;
+    const before = text.paragraphs.slice(0, k).reduce((n, p) => n + p.moves.length, 0);
+    const first = text.paragraphs[k]?.moves.length === 0 ? undefined : starts[before];
+    return Math.min(at, first ?? at);
+  };
+  const start = startOf(cue - 1);
   if (start === undefined) throw new Error(`paragraph ${String(cue)} is not narrated`);
-  return [start, paragraphs[cue] ?? frames];
+  return [start, startOf(cue) ?? frames];
 }

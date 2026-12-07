@@ -100,7 +100,9 @@ test("the still of a move is the frame before the next move starts in the drawin
     ]
   `);
   // The paragraph starts at its cue, 1 s after the chapter start, and runs to the chapter end.
-  expect(paragraphWindow(narration, text, 1, 300)).toEqual([60, 300]);
+  expect(paragraphWindow(narration, text, 1, 300, [60, 120])).toEqual([60, 300]);
+  // A first move that starts before its cue (a lead) starts the window.
+  expect(paragraphWindow(narration, text, 1, 300, [54, 120])).toEqual([54, 300]);
 });
 
 // The preview writes each still from the Lottie file at the frame of its move: the same PNG file
