@@ -25,12 +25,12 @@ export interface StemFile {
   sha256: string;
 }
 
-/** One instrument of the library: its takes, and its levels in decibels: `gainDb` in the pauses,
- * and `duckDb` more under the speech of a paragraph. */
+/** One instrument of the library: its takes, and its level in decibels (`gainDb` of the
+ * manifest). The engine adds the same level and the same duck to every stem
+ * (crates/aula-engine/src/music.rs); aula does not use `duckDb` of the manifest. */
 export interface Instrument {
   name: string;
   gainDb: number;
-  duckDb: number;
   takes: readonly StemFile[];
 }
 
@@ -51,7 +51,6 @@ export const MUSIC_LIBRARY: {
     {
       name: "pulse",
       gainDb: -10,
-      duckDb: -15,
       takes: [
         {
           path: "pulse-0.wav",
@@ -78,7 +77,6 @@ export const MUSIC_LIBRARY: {
     {
       name: "piano",
       gainDb: -7,
-      duckDb: -15,
       takes: [
         {
           path: "piano-0.wav",
@@ -105,7 +103,6 @@ export const MUSIC_LIBRARY: {
     {
       name: "pad",
       gainDb: -12,
-      duckDb: -12,
       takes: [
         {
           path: "pad-0.wav",
@@ -132,7 +129,6 @@ export const MUSIC_LIBRARY: {
     {
       name: "bass",
       gainDb: -12,
-      duckDb: -12,
       takes: [
         {
           path: "bass-0.wav",
@@ -256,7 +252,6 @@ export function loadMusicBed(stems: readonly Int16Array[]): LoadedBed {
     stems.map((samples, i) => ({
       samples,
       gainDb: instruments[i]?.gainDb ?? 0,
-      duckDb: instruments[i]?.duckDb ?? 0,
     })),
     sampleRate,
   );
