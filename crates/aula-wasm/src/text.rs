@@ -7,8 +7,8 @@ use aula_project::storyboard;
 
 use crate::bindings::aula::engine::types::{ChapterText, Diagnostic};
 use crate::bindings::exports::aula::engine::engine::{
-    CueKind, LexiconEntry, Narration, ParagraphFrames, SayPart, ScriptBeat, ScriptBeatKind,
-    ScriptCue, SpokenCue, UnclearKind, UnclearWord,
+    CueKind, LexiconEntry, Narration, SayPart, ScriptBeat, ScriptBeatKind, ScriptCue, SpokenCue,
+    UnclearKind, UnclearWord,
 };
 use crate::convert::{chapter_text, diagnostic, narration_record};
 fn texts(t: Vec<ChapterText>) -> Vec<aula_engine::ChapterText> {
@@ -193,8 +193,9 @@ pub(crate) fn check(t: ChapterText) -> Vec<Diagnostic> {
     out.iter().map(diagnostic).collect()
 }
 
-pub(crate) fn timeline(n: Narration, t: ChapterText) -> Vec<String> {
-    storyboard::timeline(&crate::convert::narration(n), &chapter_text(t))
+pub(crate) fn timeline(n: Narration, t: ChapterText, starts: Vec<u32>) -> Vec<String> {
+    let starts: Vec<i64> = starts.into_iter().map(i64::from).collect();
+    storyboard::timeline(&crate::convert::narration(n), &chapter_text(t), &starts)
 }
 
 pub(crate) fn script_beats(n: Narration, t: ChapterText) -> Vec<ScriptBeat> {
@@ -212,15 +213,11 @@ pub(crate) fn script_beats(n: Narration, t: ChapterText) -> Vec<ScriptBeat> {
         .collect()
 }
 
-pub(crate) fn move_frames(n: Narration, t: ChapterText) -> Vec<ParagraphFrames> {
+pub(crate) fn paragraph_frames(n: Narration, t: ChapterText) -> Vec<u32> {
     let n = crate::convert::narration(n);
-    let frame = |f: i64| f.max(0) as u32;
-    storyboard::move_frames(&n, &chapter_text(t))
+    storyboard::paragraph_frames(&n, &chapter_text(t))
         .into_iter()
-        .map(|p| ParagraphFrames {
-            start: frame(p.start),
-            moves: p.moves.into_iter().map(frame).collect(),
-        })
+        .map(|f| f.max(0) as u32)
         .collect()
 }
 

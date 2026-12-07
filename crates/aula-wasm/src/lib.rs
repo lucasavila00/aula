@@ -1006,8 +1006,9 @@ impl Guest for Component {
     fn timeline(
         narration: bindings::exports::aula::engine::engine::Narration,
         t: bindings::aula::engine::types::ChapterText,
+        starts: Vec<u32>,
     ) -> Vec<String> {
-        text::timeline(narration, t)
+        text::timeline(narration, t, starts)
     }
     fn script_beats(
         narration: bindings::exports::aula::engine::engine::Narration,
@@ -1015,11 +1016,11 @@ impl Guest for Component {
     ) -> Vec<bindings::exports::aula::engine::engine::ScriptBeat> {
         text::script_beats(narration, t)
     }
-    fn move_frames(
+    fn paragraph_frames(
         narration: bindings::exports::aula::engine::engine::Narration,
         t: bindings::aula::engine::types::ChapterText,
-    ) -> Vec<bindings::exports::aula::engine::engine::ParagraphFrames> {
-        text::move_frames(narration, t)
+    ) -> Vec<u32> {
+        text::paragraph_frames(narration, t)
     }
     fn estimate_narration(
         cues: Vec<bindings::exports::aula::engine::engine::ScriptCue>,

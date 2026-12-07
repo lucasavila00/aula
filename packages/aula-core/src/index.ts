@@ -31,6 +31,7 @@ export type {
   Finding,
   Heading,
   Notes,
+  ParagraphOptions,
   OpenMove,
   Leaf,
   Pronounce,

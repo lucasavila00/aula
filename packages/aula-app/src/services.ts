@@ -16,7 +16,7 @@ import { webAudio } from "./webaudio.ts";
 /** The browser globals the app uses: the entry file passes `window`. */
 export interface Platform {
   document: Document;
-  requestAnimationFrame(callback: () => void): number;
+  requestAnimationFrame(callback: (time: number) => void): number;
   AudioContext: new () => AudioContext;
   Worker: new (url: URL, options: WorkerOptions) => Worker;
   addEventListener: Window["addEventListener"];

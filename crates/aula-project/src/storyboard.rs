@@ -8,17 +8,6 @@ use aula_engine::chapter::FPS;
 use aula_engine::narration::{frame_at, sample_at};
 use aula_engine::{ChapterText, Diagnostic, Narration, Place};
 
-/// Where a paragraph starts and where each of its moves starts: frames from the
-/// chapter start, on the engine's frame grid.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ParagraphFrames {
-    /// The frame of the paragraph's cue start.
-    pub start: i64,
-    /// The frame where each move starts, in order: the frame nearest to the first word of
-    /// the say that it follows.
-    pub moves: Vec<i64>,
-}
-
 /// A spoken line or an embed in the review script.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ScriptBeatKind {
@@ -41,18 +30,13 @@ pub struct ScriptBeat {
     pub on_screen: Vec<String>,
 }
 
-/// The frames of each paragraph of a chapter (`text`, against its `narration`), in order, up
-/// to the last narrated one.
-pub fn move_frames(narration: &Narration, text: &ChapterText) -> Vec<ParagraphFrames> {
+/// The frame where each paragraph of a chapter (`text`, against its `narration`) starts: its
+/// cue start, from the chapter start on the engine's frame grid, in order, up to the last
+/// narrated one. The frame where each move starts is the drawing's (`Chapter::move_starts`).
+pub fn paragraph_frames(narration: &Narration, text: &ChapterText) -> Vec<i64> {
     let at = |sample: i64| frame_at(sample, narration.sample_rate, FPS);
-    text.paragraphs
-        .iter()
-        .enumerate()
-        .map_while(|(n, p)| {
-            let cue = narration.cues.get(n + 1)?;
-            let moves = p.moves.iter().map(|m| at(sample_at(cue, p.first_word(m.say))));
-            Some(ParagraphFrames { start: at(cue.start_frame), moves: moves.collect() })
-        })
+    (0..text.paragraphs.len())
+        .map_while(|n| narration.cues.get(n + 1).map(|cue| at(cue.start_frame)))
         .collect()
 }
 
@@ -94,13 +78,17 @@ pub fn script_beats(narration: &Narration, text: &ChapterText) -> Vec<ScriptBeat
 /// each paragraph with its notes, and each `say`, move and embed with its chapter line and its
 /// second after the chapter start, on the frame grid. The `narration` is the one on the clock
 /// of the picture (`Chapter::narration`), with the waits for the moves and for the clips: a
-/// clip starts before the words of the next `say` by its length and its tail.
-pub fn timeline(narration: &Narration, text: &ChapterText) -> Vec<String> {
+/// clip starts before the words of the next `say` by its length and its tail. `starts` is the
+/// frame where each move started in the drawing (`Chapter::move_starts`), in order: a move
+/// with a lead starts before its `say`. A move that is not in it (the drawing stopped before
+/// it) gets the second of its `say`.
+pub fn timeline(narration: &Narration, text: &ChapterText, starts: &[i64]) -> Vec<String> {
     let file = text.place.as_ref().map_or("", |p| p.file.as_str());
     // Rounded as JavaScript's `toFixed(1)` rounds (a tie goes up), so `aula script` and the
     // timeline give the same length: `{:.1}` sends a tie such as 18.25 to the even digit.
     let tenths = (narration.seconds() * 10.0).round() / 10.0;
     let mut out = vec![format!("{} ({tenths:.1} s)  {file}", text.heading)];
+    let mut starts = starts.iter();
     for (n, p) in text.paragraphs.iter().enumerate() {
         let Some(cue) = narration.cues.get(n + 1) else { break };
         let at = |word: usize| seconds_at(narration, sample_at(cue, word));
@@ -121,12 +109,10 @@ pub fn timeline(narration: &Narration, text: &ChapterText) -> Vec<String> {
             ));
             for m in p.moves.iter().filter(|m| m.say == k) {
                 let state = if m.done { "show" } else { "open" };
+                let start = starts.next().map_or(at(p.first_word(k)), |&f| f as f64 / FPS);
                 out.push(format!(
-                    "{:>5} {:6.1}s   {state} {} ({})",
-                    m.place.line,
-                    at(p.first_word(k)),
-                    m.note,
-                    m.timing
+                    "{:>5} {start:6.1}s   {state} {} ({})",
+                    m.place.line, m.note, m.timing
                 ));
             }
             for e in p.embeds.iter().filter(|e| e.say == k) {
@@ -423,11 +409,19 @@ mod tests {
         let n = narration(lines, &spoken, 1000.0).unwrap();
         let start = n.cues[1].speech_start_frame;
         // "Then" is word 4: 4 s after the start of the speech.
-        let frames = move_frames(&n, &text);
-        assert_eq!(frames[0].moves, [frame_at(start + 4000, 1000.0, FPS)]);
-        let lines = timeline(&n, &text);
+        assert_eq!(paragraph_frames(&n, &text), [frame_at(n.cues[1].start_frame, 1000.0, FPS)]);
+        let lines = timeline(&n, &text, &[]);
         let seconds = frame_at(start + 4000, 1000.0, FPS) as f64 / FPS;
         assert!(lines[3].contains(&format!("{seconds:6.1}s   say  Then it grows.")), "{lines:?}");
+    }
+
+    #[test]
+    fn timeline_prints_a_move_at_the_frame_where_it_started() {
+        let text =
+            chapter(vec![paragraph(&["A square joins the row."], &[(0, "a square appears")])]);
+        let lines = timeline(&estimate(&text), &text, &[126]);
+        let show = lines.iter().find(|l| l.contains("a square appears")).expect("a show line");
+        assert!(show.contains("    2.1s   open a square appears (25%)"), "{lines:?}");
     }
 
     #[test]
@@ -438,7 +432,7 @@ mod tests {
             ("labels".into(), vec!["row".into(), "$250,000".into()]),
         ];
         let text = chapter(vec![p]);
-        let lines = timeline(&estimate(&text), &text);
+        let lines = timeline(&estimate(&text), &text, &[]);
         assert!(lines[0].starts_with("Funding ("), "{lines:?}");
         assert!(lines[0].ends_with(")  chapter.js"), "{lines:?}");
         assert!(lines[1].ends_with("s paragraph"), "{lines:?}");
@@ -539,7 +533,7 @@ mod tests {
         let held = 135 * 1000 / 60;
         let next = sample_at(&before.cues[1], 5);
         let after = before.delayed(&[(next, held)]);
-        let lines = timeline(&after, &text);
+        let lines = timeline(&after, &text, &[]);
         let start = frame_at(next, 1000.0, FPS) as f64 / FPS;
         let embed = lines.iter().find(|l| l.contains("embed")).expect("an embed line");
         assert_eq!(

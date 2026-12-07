@@ -57,18 +57,25 @@ function findings(p: CheckedParagraph, chapter: CheckedChapter, notes: Paragraph
   return out;
 }
 
+/** The seconds that each move of a paragraph of the method starts before the first word of
+ * its `say`: the picture leads the sound by about 6 frames, as a film editor cuts it (a
+ * J-cut). The change then feels like the cause of the word, not a reply to it. */
+const LEAD = 0.1;
+
 /** ``paragraph`mechanism`({ sources })``: a paragraph with its notes, a core paragraph
  * row. The text of the tag is the mechanism: one line, with no `${…}`. `aula timeline` prints the
  * notes. Each finding is a warning at the paragraph's line. The default check is the method's
  * rules. A kit gives its own check to add findings:
- * ``paragraph`…`(notes, (p, chapter) => mine(p))``. */
+ * ``paragraph`…`(notes, (p, chapter) => mine(p))``. Each move of the paragraph starts
+ * 0.1 seconds before the first word of its `say`. */
 export function paragraph(
   strings: TemplateStringsArray,
 ): (notes: Omit<ParagraphNotes, "mechanism">, check?: Check) => Row {
   const mechanism = tagText("paragraph", strings);
   return ({ sources }, check) =>
-    row({ mechanism, sources }, (p, chapter) => [
-      ...findings(p, chapter, { mechanism, sources }),
-      ...(check?.(p, chapter) ?? []),
-    ]);
+    row(
+      { mechanism, sources },
+      (p, chapter) => [...findings(p, chapter, { mechanism, sources }), ...(check?.(p, chapter) ?? [])],
+      { lead: LEAD },
+    );
 }

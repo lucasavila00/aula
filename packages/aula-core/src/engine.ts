@@ -3503,6 +3503,7 @@ type RowData =
       readonly call: Call;
       readonly notes: Notes;
       readonly check: Check | undefined;
+      readonly lead: number;
     }
   | { readonly kind: "say"; readonly call: Call; readonly parts: readonly SayPart[] }
   | {
@@ -3714,11 +3715,23 @@ function row(name: string, data: (call: Call) => RowData): Row {
   return { [ROW]: data(new Error(name)) };
 }
 
+/** The options of a paragraph row. */
+export interface ParagraphOptions {
+  /** The seconds that each move of the paragraph starts before the first word of its `say` (a
+   * J-cut): 0 or more. A move never starts before the end of the move before it, or before
+   * the card docks: there it starts as early as it can. Only the start moves: the length of
+   * the move, the word times and the narration stay the same. The default is 0: each move
+   * starts on its first word. */
+  lead?: number;
+}
+
 /** Starts a paragraph: one narration cue. `notes` is plain data that `aula timeline` prints
  * under the paragraph. `check` is for kits: aula calls it one time, after the chapter is drawn,
- * and reports its findings. */
-export function paragraph(notes: Notes = {}, check?: Check): Row {
-  return row("paragraph", (call) => ({ kind: "paragraph", call, notes, check }));
+ * and reports its findings. `options.lead` starts each move of the paragraph a little before
+ * its words; a framework sets it (`@beff/aula-method` gives 0.1 s). */
+export function paragraph(notes: Notes = {}, check?: Check, options: ParagraphOptions = {}): Row {
+  const lead = options.lead ?? 0;
+  return row("paragraph", (call) => ({ kind: "paragraph", call, notes, check, lead }));
 }
 
 const PRONOUNCE = Symbol("aula.pronounce");
@@ -3830,7 +3843,7 @@ export function say(strings: TemplateStringsArray, ...words: readonly Pronounce[
  * share of the `say` above it (0 < N <= 100) and scales with the narration; ``3s`` is seconds
  * (N > 0). There is no default. ``show`note``25%` `` is an open move, ``show`note``25%`((s) =>
  * { … })`` a move, and ``show`note``25%`(() => {})`` a hold. The move starts on the first word
- * of its `say`, and its parts (each `s.play`, `s.fadeAll` and `s.wait`) split its length in
+ * of its `say`, or the lead of its paragraph before it, and its parts (each `s.play`, `s.fadeAll` and `s.wait`) split its length in
  * proportion to their Manim lengths, each at least 0.5 seconds. The longer one wins: the picture holds until the `say`
  * ends, or the narration waits until the move ends. */
 export function show(strings: TemplateStringsArray): Untimed {
@@ -4196,7 +4209,7 @@ function writeRows(
   for (const r of rows) {
     const at = placeIn(r.call, slot);
     if (r.kind === "paragraph") {
-      handle.paragraph(at, noteList(r.notes));
+      handle.paragraph(at, noteList(r.notes), r.lead);
     } else if (r.kind === "say") {
       handle.say(at, [...r.parts]);
     } else if (r.kind === "embed") {
@@ -4385,6 +4398,10 @@ export interface ChapterRun {
   /** Each clip of an `embed` that plays, in order: its file, and the audio sample where it
    * starts on the clock of the picture, in its wait (so inside the audio with the waits). */
   embeds: PlayedEmbed[];
+  /** The frame where each move (each `show` and `open`) starts, in row order, from the chapter
+   * start: the first word of its `say`, less the lead of its paragraph, or later when the
+   * move before it or the card ends later. */
+  moves: number[];
   /** The narration on the clock of the picture: each cue and word after a wait comes later by
    * the wait. */
   narration: Narration;
@@ -4399,6 +4416,7 @@ function finished(handle: RawChapter): ChapterRun {
     chapterSeconds: handle.chapterSeconds(),
     waits: handle.waits(),
     embeds: handle.played(),
+    moves: [...handle.moveStarts()],
     narration: handle.narration(),
   };
 }

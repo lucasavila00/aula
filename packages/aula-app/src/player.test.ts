@@ -406,6 +406,45 @@ describe("the player", () => {
     expect(player.tick()?.playback).toBe("starting");
   });
 
+  test("it waits while a wanted chapter is not ready, and not while it plays, pauses or holds no clock", () => {
+    const { player, publish, timeline, audio } = setup();
+    player.choose("a", false);
+    publish(timeline([4, 4, 4], [done(4), done(4), null]));
+    // Paused: no wait.
+    expect(player.tick()).toMatchObject({ waiting: false, chapter: 0 });
+    // A click on a chapter that is ready: it plays at once, with no wait.
+    player.chapter(4);
+    expect(player.tick()).toMatchObject({ waiting: false, chapter: 1, playback: "playing" });
+    // A click on a chapter that is not drawn: it waits until the build gives it.
+    player.chapter(8);
+    expect(player.tick()).toMatchObject({ waiting: true, chapter: 2 });
+    publish(timeline([4, 4, 4], [done(4), done(4), done(4)]));
+    expect(player.tick()).toMatchObject({ waiting: false, chapter: 2, playback: "playing" });
+    // A pause during a wait: no wait.
+    player.seek(0);
+    publish(timeline([4, 4, 4], [null, null, done(4)]));
+    expect(player.tick()?.waiting).toBe(true);
+    player.pause();
+    expect(player.tick()?.waiting).toBe(false);
+    // The browser holds the clock: the page waits for a click, not for the build.
+    audio.set("suspended");
+    player.play();
+    expect(player.tick()?.waiting).toBe(false);
+    audio.set("running");
+    publish(timeline([4, 4, 4], [null, null, done(4)]));
+    expect(player.tick()?.waiting).toBe(true);
+  });
+
+  test("a late cue is a wait", () => {
+    const { player, publish, timeline, audio } = setup();
+    player.choose("a", true);
+    publish(timeline([4], [halves(false)]));
+    audio.advance(3);
+    expect(player.tick()).toMatchObject({ now: 2, waiting: true });
+    publish(timeline([4], [halves(true)]));
+    expect(player.tick()?.waiting).toBe(false);
+  });
+
   test("the last 2 s of a video play at once", () => {
     const { player, publish, timeline, last } = setup();
     player.choose("a", true);
