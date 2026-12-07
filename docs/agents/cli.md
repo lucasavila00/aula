@@ -52,7 +52,7 @@ When the folder lists more than one project, `check` prints progress on stderr: 
 - **Narration waits and slow moves**: when the order pass has no error, `check` times the moves and prints them. Refer to [Chapters](./chapters.md#how-long-a-move-takes).
 - **Clips**: `check` reads the header of the file of each [`embed`](./chapters.md#clips-between-says) (its format, its codec and its length), and reports at the line of the `embed` a file that is missing, outside the project folder, in a format that aula does not play, above 50 MB or with no length. It warns when the `say` above an `embed` does not end a sentence.
 - **Pictures**: `check` reads each file of an [`m.Image`](./api.md#images) and reports at the line of the call a file that is missing, outside the project folder, in a format that aula does not draw, a picture that depends on the viewer (an animated WebP, an EXIF rotation, an SVG with text or a script), above 10 MB or above 36 million pixels.
-- **Camera modes**: on the last picture of each chapter, `check` puts the camera of the chapter at the most of its mode (both sides for `drift`), and warns when it pushes a text or a shape out of the frame (`layout-camera-frame`) or under the docked heading (`layout-camera-chrome`). Refer to [Chapters](./chapters.md#camera-modes).
+- **Safe area**: after each move, `check` warns when a text or a shape of the content is out of the safe area: the frame less the margin of the camera modes, and clear of the docked heading by the same margin (`layout-frame`). The rule is the same for every camera mode, so the mode never changes the findings. Refer to [Chapters](./chapters.md#safe-area).
 - **Open moves**: a ``` show`note``25%` ``` with no move function runs as a hold. It is not a finding. `check` counts the open moves. With chapters, it counts only the open moves of those chapters.
 
 The text rules:
@@ -98,6 +98,8 @@ For each chapter, it writes the folder `<out>/<chapter>/`, or `<out>/<chapter>-L
 | `stills/sheet-00.png` | Contact sheets (3 × 3) of the stills. |
 | `motion/t012.5s.png` | One frame every 0.5 seconds (frame `floor(k × 60 / 2)`). The name is the second of the chapter. Open one at full size when a sheet is too small to read. |
 | `motion/sheet-00.png` | Contact sheets (4 × 4) of these frames. |
+
+Each still and each motion still shows the edge of the [safe area](./chapters.md#safe-area) as a thin blue dashed line. Keep the content inside it. The guide is only in the pictures of `preview`: `export` and `aula web` do not draw it.
 
 Give the chapter folders to a reviewer, with the output of `script` and `timeline`. Refer to the picture review of [REVIEW.md](../../packages/aula-method/REVIEW.md#the-picture-review).
 

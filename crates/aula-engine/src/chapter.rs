@@ -1667,8 +1667,6 @@ impl Chapter {
         match self.pass {
             Pass::Text => {}
             Pass::Order => {
-                // The camera pulses to its most many times: the check uses the last picture.
-                self.audit_camera();
                 self.report.extend(self.layout.diagnostics());
             }
             Pass::Render => {

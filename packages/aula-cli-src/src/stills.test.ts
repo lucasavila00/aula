@@ -108,7 +108,7 @@ test("the still of a move is the frame before the next move starts in the drawin
 });
 
 // The preview writes each still from the Lottie file at the frame of its move: the same PNG file
-// as the renderer's frame there.
+// as the renderer's review still there (the frame with the guide of the safe area).
 test("a still has the pixels of the Lottie frame of its move", { timeout: 60_000 }, async () => {
   const project = defineProject({
     music: false,
@@ -147,7 +147,7 @@ test("a still has the pixels of the Lottie frame of its move", { timeout: 60_000
   expect(stills.map((s) => s.note)).toEqual(["a square fades in", "a circle fades in"]);
   for (const still of stills) {
     const png = new Uint8Array(await fs.readFile(path.join(out, "stills", `${still.name}.png`)));
-    expect(png).toEqual(player.png(still.frame));
+    expect(png).toEqual(player.still(still.frame));
   }
   await fs.rm(out, { recursive: true, force: true });
 });

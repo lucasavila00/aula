@@ -210,7 +210,7 @@ export default defineChapter({
           .setStroke(GREY, { width: 1.5 })
           .setFill(INK, { opacity: 0 })
           .moveTo([(AUDIO_END - 6.0) / 2, -3.0]);
-        checkName.nextTo(outline, m.RIGHT, { buff: 0.2 });
+        checkName.nextTo(outline, m.DOWN, { buff: 0.1 }).alignTo(outline, m.RIGHT);
         s.play(m.Transform(lottie, outline), m.FadeIn(checkName));
       }),
       say`A move can also give its length in seconds. If it is longer than its say, the narration waits for it.`,

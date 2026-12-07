@@ -146,7 +146,7 @@ The rules of every mode:
 - **A camera on the content.** The mode moves the content of the chapter: everything except the chrome. The chrome (the chapter card and the docked heading) does not move.
 - **A function of the time.** The camera depends only on the time since the start of the chapter. The length of the chapter, the moves, the holds and the clips do not change it. A short chapter and a long chapter move at the same speed.
 - **No jumps.** A pulse is a raised cosine (rest, most, rest). `drift` goes from rest to its right side on a half cosine (5.7 seconds), and then sways from side to side on a cosine. Each mode starts with no speed, the speed changes smoothly, and the motion never stops suddenly. The next chapter starts at rest again: its card covers the cut.
-- **The check uses the most.** The camera comes to the most of its mode many times. `aula check` looks at the last picture of the chapter, with the camera at the most of the mode (both sides for `"drift"`). A text or a shape that the camera pushes out of the frame is a warning (`layout-camera-frame`). A text or a shape that the camera pushes under the docked heading is a warning (`layout-camera-chrome`). The fix is to move the object, or to choose a mode that moves less.
+- **The mode does not change the checks.** The content stays in the [safe area](#safe-area), so no mode can move it out of the frame or onto the docked heading. `aula check` does not look at the camera.
 
 A chapter with no `camera`, or a `camera` that is not a mode, is an error of `aula check` at the `defineChapter` line: `defineChapter: the chapter has no camera mode`. The message lists the modes.
 
@@ -155,10 +155,27 @@ To choose a mode:
 - `"push-in"` for a chapter that builds one picture in the centre of the frame, with room at its edges. It is the usual choice.
 - `"drift"` for a wide picture that is low or high in the frame, or a picture that reads from left to right: the content does not grow.
 - `"breathe"` for a picture that fills more of the frame: it moves less than `"push-in"`.
-- `"off"` for a dense diagram near the edges of the frame, a picture that the viewer must read in detail (code, a table), or a chapter whose motion is its own (a flow that runs all the time).
+- `"off"` for a picture that the viewer must read in detail (code, a table), or a chapter whose motion is its own (a flow that runs all the time).
 - Mix the modes from chapter to chapter. A chapter can change its mode with no other change.
 
 The camera is a part of the engine, not of a move: a move cannot read or change it. The values of each mode are in the `MODES` table of `crates/aula-engine/src/camera.rs`.
+
+### Safe area
+
+**Keep the content in the safe area.** This is the one rule of the layout for the camera.
+
+The safe area is the frame less a margin on each side, and less the docked heading with the same margin around it:
+
+| | Margin on each side | Safe area |
+| --- | --- | --- |
+| Width | 0.27 units (1.9% of the width) | x from −6.83 to 6.83 |
+| Height | 0.15 units (1.9% of the height) | y from −3.84 to 3.84 |
+
+The engine computes the margin from the `MODES` table (`camera::safe_area`). It is the smallest margin for which no mode, at any frame, moves a point of the safe area out of the frame or onto the docked heading. Now `"push-in"` sets it: at 4% larger, a point at the edge of the safe area moves to the edge of the frame. A change to `MODES` changes the margin, and no other code.
+
+- `aula check` warns when a text or a shape of the content is out of the safe area, or nearer to the docked heading than the margin, after any move (`layout-frame`). The rule is the same for every chapter and every mode, `"off"` too. So a change of mode never changes the findings.
+- A shape that is fully out of the frame is not seen, and is no finding. The chrome (the card and the docked heading) does not move: it needs only to be in the frame.
+- `aula preview` draws the edge of the safe area on each still and motion still as a thin blue dashed line. The docked heading and its margin are not drawn: keep the content about 0.15 units below the heading.
 
 ## State across moves
 

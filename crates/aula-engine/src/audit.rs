@@ -7,7 +7,9 @@ use std::collections::HashMap;
 use aula_core::text::missing_glyphs;
 use aula_core::{Mob, P, Vec2Ext};
 
-use crate::camera::View;
+use aula_core::{FRAME_HEIGHT, FRAME_WIDTH};
+
+use crate::camera::safe_area;
 use crate::chapter::Chapter;
 
 /// A text in a message: quoted, with escapes.
@@ -16,10 +18,6 @@ fn debug(text: &str) -> String {
 }
 use crate::text::Place;
 
-/// Text must stay inside |x| ≤ FRAME_X and |y| ≤ FRAME_Y.
-pub(crate) const FRAME_X: f64 = 7.05;
-/// See [`FRAME_X`].
-pub(crate) const FRAME_Y: f64 = 3.95;
 /// Text nearer than this to other text is a collision.
 pub(crate) const TEXT_GAP: f64 = 0.06;
 /// Smallest font size.
@@ -44,8 +42,6 @@ fn layout_code(key: &str) -> &'static str {
         "arrow" => "layout-arrow",
         "overlap" => "layout-overlap",
         "shape" => "layout-shape",
-        "camera-frame" => "layout-camera-frame",
-        "camera-chrome" => "layout-camera-chrome",
         _ => unreachable!("no code for the layout key {key}"),
     }
 }
@@ -56,16 +52,12 @@ fn fix(key: &str) -> &'static str {
         "brief" => "keep the text on screen until a later move, or do not show it",
         "tiny" => "make the font size larger",
         "glyph" => "use characters that the font has, or draw the symbol as a shape",
-        "frame" => "move the text into the frame",
+        "frame" => {
+            "move it into the safe area: the frame less the margin of the camera modes on each side, and clear of the docked heading by the same margin (see Safe area in the Chapters page)"
+        }
         "arrow" => "move the arrow or the text",
         "overlap" => "move one of the texts",
         "shape" => "move the text clear of the box, or fade the box before the caption",
-        "camera-frame" => {
-            "move it further into the frame, or give the chapter a camera mode that moves less (`breathe`, `drift` or `off`)"
-        }
-        "camera-chrome" => {
-            "move it away from the docked heading, or give the chapter a camera mode that moves less (`breathe`, `drift` or `off`)"
-        }
         _ => unreachable!("no fix for the layout key {key}"),
     }
 }
@@ -122,16 +114,15 @@ pub(crate) struct Bx {
 }
 
 impl Bx {
-    /// The box where the camera `view` puts it.
-    fn seen(&self, view: &View) -> Bx {
-        let [x, y] = view.apply([self.x, self.y]);
-        let k = 1.0 + view.zoom;
-        Bx { x, y, width: self.width * k, height: self.height * k }
+    /// The box is inside the box of half width `half[0]` and half height `half[1]` about the
+    /// centre of the frame.
+    fn within(&self, half: [f64; 2]) -> bool {
+        self.x.abs() + self.width / 2.0 <= half[0] && self.y.abs() + self.height / 2.0 <= half[1]
     }
 
-    /// The box is inside the frame of the text checks ([`FRAME_X`], [`FRAME_Y`]).
-    fn in_frame(&self) -> bool {
-        self.x.abs() + self.width / 2.0 <= FRAME_X && self.y.abs() + self.height / 2.0 <= FRAME_Y
+    /// The box grown by `margin` on each side.
+    fn grown(&self, margin: [f64; 2]) -> Bx {
+        Bx { width: self.width + 2.0 * margin[0], height: self.height + 2.0 * margin[1], ..*self }
     }
 
     fn from_corners(lo: P, hi: P) -> Bx {
@@ -311,14 +302,8 @@ impl Chapter {
                     ),
                 );
             }
-            let b = boxes.get(t);
-            if b.x.abs() + b.width / 2.0 > FRAME_X || b.y.abs() + b.height / 2.0 > FRAME_Y {
-                self.layout.keep_first(
-                    format!("frame|{}", t.text()),
-                    format!("off-frame: {}", debug(&t.text())),
-                );
-            }
         }
+        self.audit_safe_area(&texts, &chrome);
         let arrows = self.arrows();
         for line in &arrows {
             let (start, end) = (line.start(), line.end());
@@ -373,62 +358,56 @@ impl Chapter {
 }
 
 impl Chapter {
-    /// The check of the camera mode, on the last picture of the chapter (the order pass): the
-    /// camera at the most of the mode ([`crate::camera::CameraMode::most`]) must not push a text
-    /// or a shape out of the frame, or onto the chrome (the docked heading). A text or a shape
-    /// that is already out of the frame, or already on the chrome, is not a finding here.
-    pub(crate) fn audit_camera(&mut self) {
-        let views = self.camera_mode().most();
-        if views.is_empty() {
-            return;
-        }
-        let name = self.camera_mode().name;
-        let chrome_ids: Vec<usize> =
-            self.chrome.iter().flat_map(|m| m.family()).map(|m| m.id()).collect();
-        let members = self.family_members();
-        let texts: Vec<Mob> = members
-            .iter()
-            .filter(|p| p.is_text() && p.drawn_fill_opacity() > 0.2)
-            .filter(|p| Bx::of(p).width > 0.05)
-            .cloned()
-            .collect();
-        let regions: Vec<Mob> = members
-            .iter()
-            .filter(|m| is_region(m))
+    /// The safe area ([`crate::camera::safe_area`]): each text and each painted region of the
+    /// content (not the chrome) must be in the frame less the margin of the camera modes, and
+    /// clear of the visible chrome by the same margin. So no camera mode can move it out of the
+    /// frame or onto the docked heading. The chrome does not move: it needs only the frame. A
+    /// region that is out of the frame, and so not seen, is no finding. `texts` are the visible
+    /// texts; `chrome` the ids of the chrome.
+    fn audit_safe_area(&mut self, texts: &[Mob], chrome: &[usize]) {
+        let area = safe_area();
+        let frame = [FRAME_WIDTH / 2.0, FRAME_HEIGHT / 2.0];
+        let regions: Vec<Mob> = self
+            .family_members()
+            .into_iter()
+            .filter(is_region)
             .filter(|m| !texts.iter().any(|t| t.contains(m)))
             .filter(|m| {
                 let b = Bx::own(m);
                 b.width > 0.0 && b.height > 0.0
             })
-            .cloned()
             .collect();
-        let chrome: Vec<Bx> = texts
-            .iter()
-            .chain(&regions)
-            .filter(|m| chrome_ids.contains(&m.id()))
-            .map(|m| if m.is_text() { Bx::of(m) } else { Bx::own(m) })
-            .collect();
-        let content = texts
-            .iter()
-            .chain(&regions)
-            .filter(|m| !chrome_ids.contains(&m.id()))
-            .map(|m| (m, if m.is_text() { Bx::of(m) } else { Bx::own(m) }));
-        for (m, b) in content {
-            let what = if m.is_text() { debug(&m.text()) } else { format!("a {}", m.class_name()) };
-            let key = if m.is_text() { m.text() } else { m.id().to_string() };
-            if b.in_frame() && views.iter().any(|v| !b.seen(v).in_frame()) {
+        let of = |m: &Mob| if m.is_text() { Bx::of(m) } else { Bx::own(m) };
+        let (heading, content): (Vec<&Mob>, Vec<&Mob>) =
+            texts.iter().chain(&regions).partition(|m| chrome.contains(&m.id()));
+        let keep_off: Vec<Bx> = heading.iter().map(|m| of(m).grown(area.margin)).collect();
+        for m in heading.iter().filter(|m| m.is_text()) {
+            if !of(m).within(frame) {
                 self.layout.keep_first(
-                    format!("camera-frame|{key}"),
-                    format!("the camera mode {name:?} pushes {what} out of the frame"),
+                    format!("frame|{}", m.text()),
+                    format!("off-frame: {}", debug(&m.text())),
                 );
             }
-            let on = |b: &Bx| chrome.iter().any(|c| overlap(b, c));
-            if !on(&b) && views.iter().any(|v| on(&b.seen(v))) {
-                self.layout.keep_first(
-                    format!("camera-chrome|{key}"),
-                    format!("the camera mode {name:?} pushes {what} under the docked heading"),
-                );
+        }
+        for m in content {
+            let b = of(m);
+            if !m.is_text()
+                && !overlap(
+                    &b,
+                    &Bx { x: 0.0, y: 0.0, width: 2.0 * frame[0], height: 2.0 * frame[1] },
+                )
+            {
+                continue;
             }
+            if b.within(area.half()) && !keep_off.iter().any(|c| overlap(&b, c)) {
+                continue;
+            }
+            let (key, what) = if m.is_text() {
+                (m.text(), debug(&m.text()))
+            } else {
+                (m.id().to_string(), format!("a {}", m.class_name()))
+            };
+            self.layout.keep_first(format!("frame|{key}"), format!("out of the safe area: {what}"));
         }
     }
 }
