@@ -9,40 +9,51 @@ use crate::kernels::{
 use crate::mlas::{exp, gelu};
 use crate::musl;
 use crate::tables::STUDENT_WINDOW;
-use crate::weights::{CHANNELS, Weights, tensor_list};
+use crate::weights::{
+    ACOUSTIC_LAYERS, CHANNELS, ENCODER_LAYERS, HEAD, HEAD_INNER as INNER, HEAD_KERNEL,
+    PROSODY_LAYERS, Weights, tensor_list,
+};
 
 // The head (aula-voice v0.2.0, head "convnext-src"; the window of 600 from v0.2.6; the source limit
-// of 2.5 kHz from v0.2.8).
+// of 2.5 kHz from v0.2.8). The values that config.json also has are checked against the model's
+// config.json when the engine loads it (config.rs, aula issue #792).
 pub const HOP: usize = 300;
 /// The window of the head's STFT and inverse STFT (`head_fft` of config.json, aula issue #746).
-const FFT: usize = 600;
+pub(crate) const FFT: usize = 600;
 const BINS: usize = FFT / 2 + 1;
 /// The hops in a window: each output sample is the sum of this many frames.
 const PARTS: usize = FFT / HOP;
 const _: () = assert!(FFT.is_multiple_of(HOP) && PARTS >= 2);
 const BINS3: usize = 3 * BINS;
-const HEAD: usize = 256;
-const INNER: usize = 768;
-const HEAD_KERNEL: usize = 7;
+/// The tensors of a block of the head.
 const HEAD_BLOCK: usize = 9;
 /// The K block of the DFT MatMul (two activations): MLAS's stride rule for n = 600, k = 602.
 const DFT_BLOCK: usize = 128;
-const SAMPLE_RATE: f64 = 24_000.0;
-const PITCH_REF: f32 = 200.0;
-const F0_MIN: f32 = 50.0;
-const F0_MAX: f32 = 600.0;
+pub(crate) const SAMPLE_RATE: f64 = crate::engine::SAMPLE_RATE as f64;
+pub(crate) const PITCH_REF: f32 = 200.0;
+pub(crate) const F0_MIN: f32 = 50.0;
+pub(crate) const F0_MAX: f32 = 600.0;
 /// The band limit of the harmonic source, as a part of the sample rate: 2.5 kHz (`harmonic_limit` of
 /// config.json; 0.2083, 5 kHz, before aula-voice v0.2.8).
-const HARMONIC_LIMIT: f64 = 0.1042;
+pub(crate) const HARMONIC_LIMIT: f64 = 0.1042;
 const SEED: u32 = 20_261_203;
 const NOISE_SEED: u32 = SEED.wrapping_add(1_000_003);
 const MAX_HARMONICS: usize = 256;
 const NOISE_FRAMES: usize = 256;
 /// Harmonics kept at the lowest F0: ceil(limit × sample_rate / f0_min).
 const TOP_HARMONICS: usize = 51;
+const _: () = {
+    let top = HARMONIC_LIMIT * SAMPLE_RATE / F0_MIN as f64;
+    assert!(((TOP_HARMONICS - 1) as f64) < top && top <= TOP_HARMONICS as f64);
+    assert!(TOP_HARMONICS <= MAX_HARMONICS);
+};
 /// First bin above the band limit plus the window's main lobe (model.source_band): the first k with
 /// k > HARMONIC_LIMIT × FFT + 2.
 const BAND_FROM: usize = 65;
+const _: () = {
+    let edge = HARMONIC_LIMIT * FFT as f64 + 2.0;
+    assert!(BAND_FROM as f64 > edge && (BAND_FROM - 1) as f64 <= edge);
+};
 
 /// The model's `speed` input: always 1: the durations as the model predicts them. The engine gives no
 /// other speed, because another speed adds a vowel at the end of a short input (aula issue #527).
@@ -69,10 +80,10 @@ struct Layout {
 
 fn layout() -> Layout {
     let encoder = 2;
-    let duration = encoder + stack_tensors(4);
+    let duration = encoder + stack_tensors(ENCODER_LAYERS);
     let frame_voices = duration + 10;
     let prosody = frame_voices + 3;
-    let prosody_head = prosody + stack_tensors(2);
+    let prosody_head = prosody + stack_tensors(PROSODY_LAYERS);
     let acoustic = prosody_head + 4;
     Layout {
         voices: 1,
@@ -82,7 +93,7 @@ fn layout() -> Layout {
         prosody,
         prosody_head,
         acoustic,
-        after: acoustic + stack_tensors(5),
+        after: acoustic + stack_tensors(ACOUSTIC_LAYERS),
     }
 }
 
@@ -396,7 +407,14 @@ impl Model {
             }
         }
         let hidden = take(&mut s.hidden, count * CHANNELS);
-        stack(&t[l.encoder..l.encoder + stack_tensors(4)], 4, x, count, hidden, &mut s.stack);
+        stack(
+            &t[l.encoder..l.encoder + stack_tensors(ENCODER_LAYERS)],
+            ENCODER_LAYERS,
+            x,
+            count,
+            hidden,
+            &mut s.stack,
+        );
         let logits = take(&mut s.logits, count);
         predictor(
             &t[l.duration..l.duration + 10],
@@ -468,8 +486,8 @@ impl Model {
         // Frame transformer A and the prosody head.
         let prosody_hidden = take(&mut s.prosody_hidden, total * CHANNELS);
         stack(
-            &t[l.prosody..l.prosody + stack_tensors(2)],
-            2,
+            &t[l.prosody..l.prosody + stack_tensors(PROSODY_LAYERS)],
+            PROSODY_LAYERS,
             x,
             total,
             prosody_hidden,
@@ -517,8 +535,8 @@ impl Model {
         );
         let acoustic = take(&mut s.acoustic, total * CHANNELS);
         stack(
-            &t[l.acoustic..l.acoustic + stack_tensors(5)],
-            5,
+            &t[l.acoustic..l.acoustic + stack_tensors(ACOUSTIC_LAYERS)],
+            ACOUSTIC_LAYERS,
             prosody_hidden,
             total,
             acoustic,

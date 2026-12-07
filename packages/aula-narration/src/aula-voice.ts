@@ -1,5 +1,5 @@
 // The aula-voice narrator (https://github.com/lucasavila00/aula-voice): Kokoro v1.0's British
-// voice bf_emma, distilled into a small model (about 8.5M parameters, v0.2.8, head convnext-src)
+// voice bf_emma, distilled into a small model (about 8.5M parameters, v0.2.9, head convnext-src)
 // that gives a duration for each token. It owns its whole pipeline:
 //
 // 1. misaki's British G2P (in the engine: phonemize.ts) gives the phonemes of the text, and Kokoro's
@@ -93,7 +93,7 @@ export interface ModelFile {
 }
 
 /** The release of aula-voice with the raw model (its model card is MODEL_CARD.md there). */
-export const AULA_VOICE_RELEASE = "v0.2.8";
+export const AULA_VOICE_RELEASE = "v0.2.9";
 const RELEASE_URL = `https://github.com/lucasavila00/aula-voice/releases/download/${AULA_VOICE_RELEASE}`;
 
 /** The raw model of the release: f16 weights with the text side (tokens, voices, encoder,
@@ -107,8 +107,8 @@ export const AULA_VOICE_FILES = {
   },
   config: {
     path: "config.json",
-    bytes: 2235,
-    sha256: "9965e24fa8285f83de88678a3d6a4cd1dc2322dc645789c9de77f6b8883e030a",
+    bytes: 2456,
+    sha256: "a0299d33acfe9b6aaf4cffd1c06a3409668e0767119952715af1e6507bf3dd77",
   },
 } as const satisfies Record<string, ModelFile>;
 
@@ -118,10 +118,10 @@ export const AULA_VOICE_FILES = {
  * `config.json`. Each tensor keeps its own dtype. The public name carries the first 12 hex digits
  * of that SHA-256 (`aula site`, `aula web` and the page's early fetch), so a browser that still
  * holds an old copy for up to `max-age` never mixes it with a new app (#623). */
-const AULA_VOICE_WEIGHTS_SHA256 = "ab0296c613e5d3084f104a280d17806c486b532b3cfd22f0b2cadf524cdc246a";
+const AULA_VOICE_WEIGHTS_SHA256 = "519e8ebdbf97beba3ea67bd02af7cc05841b3600942b6c4a66daf3abe0c28206";
 export const AULA_VOICE_WEIGHTS: ModelFile = {
   path: `aula-voice-${AULA_VOICE_WEIGHTS_SHA256.slice(0, 12)}.avw`,
-  bytes: 20_551_280,
+  bytes: 20_552_064,
   sha256: AULA_VOICE_WEIGHTS_SHA256,
 };
 

@@ -6,7 +6,7 @@
 import { expect, test } from "vitest";
 
 import { readHeader } from "../src/format.ts";
-import { integers, randomWeights, sha256, type WeightOptions } from "../src/fixtures.ts";
+import { integers, randomWeights, sha256, STUDENT_CONFIG, type WeightOptions } from "../src/fixtures.ts";
 import { GOLDEN, load, options, type Call, type Model } from "../src/narrator.ts";
 import { refusal } from "./refuses.ts";
 
@@ -124,5 +124,20 @@ test("a header whose shapes or config do not match the model fails with a clear 
   const qkv = "model.encoder.blocks.0.attention.qkv.weight";
   expect(file({ shapes: (name, shape) => (name === qkv ? [192, 192] : shape) })).toThrow(refusal(/shape/));
   expect(file({ config: { vocab: 178, voices: 2, channels: 256, head_blocks: 8 } })).toThrow(refusal(/channels|shape/));
-  expect(file({ config: { vocab: 178, voices: 2, channels: 192, head_blocks: 9 } })).toThrow(refusal(/tensors|shape/));
+  expect(file({ config: { vocab: 178, voices: 2, channels: 192, head_blocks: 9 } })).toThrow(
+    refusal(/tensors|shape|head_blocks/),
+  );
+});
+
+test("a model whose config.json settings differ from the engine's constants fails with a clear error", () => {
+  expect(file({ studentConfig: { ...STUDENT_CONFIG, harmonic_limit: 0.2083 } })).toThrow(
+    refusal(/^the model's config\.json has harmonic_limit 0\.2083; the engine has 0\.1042$/),
+  );
+  const { src_features: _, ...missing } = STUDENT_CONFIG;
+  expect(file({ studentConfig: missing })).toThrow(
+    refusal(/^the model's config\.json has no src_features; the engine has "phase"$/),
+  );
+  expect(file({ studentConfig: { ...STUDENT_CONFIG, source_fade: 1 } })).toThrow(
+    refusal(/^the model's config\.json has source_fade 1, a setting that the engine does not know$/),
+  );
 });
