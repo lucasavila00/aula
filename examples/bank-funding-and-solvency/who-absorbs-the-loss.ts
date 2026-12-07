@@ -307,9 +307,9 @@ export default defineChapter({
         s.add(service);
       }),
 
-      paragraph`the AT1 rung was erased to zero by FINMA acting on a clause in those bonds' own contract, while Tier 2 stayed whole; rank alone did not decide the loss.`(
-        { sources: [NOTES] },
-      ),
+      paragraph`the AT1 rung was erased to zero by FINMA acting on a clause in those bonds' own contract.`({
+        sources: [NOTES],
+      }),
       say`Then came the write-down. About sixteen billion francs of Credit Suisse's Additional Tier One bonds, known as AT1,`,
       show`the Credit Suisse part slides out of the merged block as a balance sheet; its right column separates into four rungs: deposits, Tier 2, AT1, and a grey shares rung; a contract sheet is clipped to AT1``25%`(
         (s) => {
@@ -399,6 +399,10 @@ export default defineChapter({
           s.play(m.FadeOut(amount), m.Transform(sheetDoc, opened), m.FadeIn(sheetZero));
         },
       ),
+
+      paragraph`Tier 2 stayed whole; rank alone did not decide the loss, the AT1 bonds' own contract did.`({
+        sources: [NOTES],
+      }),
       say`Tier Two bonds were excluded.`,
       show`the Tier 2 rung next to it stays solid and full; a ruler shows it whole``25%`((s) => {
         const t2 = spots[2];

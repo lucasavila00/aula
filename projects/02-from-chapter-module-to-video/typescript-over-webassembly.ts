@@ -95,7 +95,7 @@ export default defineChapter({
       paragraph`the Rust engine is a WebAssembly component that TypeScript imports through generated bindings.`({
         sources: [BUILD, WIT, DEVELOPMENT],
       }),
-      say`The engine is written in Rust, and built as a WebAssembly component.`,
+      say`The engine is Rust, built as a WebAssembly component.`,
       show`a vertical grey wall stands at the center; the violet engine box sits at its right, and a blue TypeScript box at its left``25%`(
         (s) => {
           s.play(m.GrowFromEdge(wall, m.DOWN));
@@ -137,7 +137,7 @@ export default defineChapter({
           s.play(m.Create(circle));
         },
       ),
-      say`What comes back is a handle to the circle, which stays in the engine.`,
+      say`The engine gives back a handle to the circle. The circle stays in the engine.`,
       show`a small violet handle tag crosses back to the TypeScript box, tied to the circle by a thin line through the wall``60%`(
         (s) => {
           handle = handleTag("handle");
@@ -179,7 +179,7 @@ export default defineChapter({
         s.play(m.GrowArrow(refusal));
       }),
 
-      paragraph`a JavaScript callback stays on the TypeScript side; the engine holds only its number and asks the host to run it.`(
+      paragraph`a JavaScript callback stays on the TypeScript side; the engine holds only its number and asks the host to run it on each frame.`(
         { sources: [HOST_TS, WIT, ENGINE_TS] },
       ),
       say`Some calls go the other way. An updater is a JavaScript function, so it stays on this side, in a table, under a number.`,
@@ -235,6 +235,10 @@ export default defineChapter({
           s.play(m.GrowArrow(back));
         },
       ),
+
+      paragraph`an error in the function stays on the TypeScript side, and aula reports it with its own stack.`({
+        sources: [HOST_TS, WIT, ENGINE_TS],
+      }),
       say`If the function throws, the error stays on this side, and aula reports it with its own stack.`,
       show`the function block turns red, a red arrow leads from it to the line of the chapter that made it, and the return arrow does not cross``25%`(
         (s) => {

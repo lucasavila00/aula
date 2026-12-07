@@ -183,7 +183,7 @@ export default defineChapter({
       show`a blue server box appears at the left, and a large blue browser window at the right``40%`((s) => {
         s.play(m.FadeIn(server.group), m.FadeIn(browser.group));
       }),
-      say`The server gives the page the files of the folder, tells it when a file changes, and sends it the narrator's model file.`,
+      say`The server gives the page the folder's files, tells it when a file changes, and sends the narrator's model file.`,
       show`three arrows run from the server to the browser, one after the other: files, changes and model``25%`((s) => {
         feeds.forEach((a, i) => {
           const name = feedNames[i];
@@ -193,10 +193,10 @@ export default defineChapter({
         });
       }),
 
-      paragraph`esbuild bundles the projects in the page, and the page runs the same read and render functions on the same engine.`(
-        { sources: [BUNDLE, WORKSPACE] },
-      ),
-      say`In the page, esbuild, built as WebAssembly, bundles the chapter modules from those files.`,
+      paragraph`esbuild, built as WebAssembly, bundles the chapter modules in the page.`({
+        sources: [BUNDLE, WORKSPACE],
+      }),
+      say`esbuild bundles the chapter modules in the page. It is built as WebAssembly.`,
       show`chapter tiles ride the files arrow into the browser, pass through a small grey esbuild box and merge into one grey bundle block``45%`(
         (s) => {
           // The names of the first paragraph leave; the arrows stay.
@@ -209,6 +209,10 @@ export default defineChapter({
           s.play(m.ReplacementTransform(m.VGroup(...modules), bundle), m.FadeIn(bundleName));
         },
       ),
+
+      paragraph`the page runs the same read and render functions as the command line tool, on the same engine.`({
+        sources: [BUNDLE, WORKSPACE],
+      }),
       say`Then the page runs the same read and render functions as the command line tool, on the same engine.`,
       show`the bundle block opens into the row column, and the violet engine box from the earlier chapters slides in beside it, inside the browser``25%`(
         (s) => {
@@ -224,7 +228,7 @@ export default defineChapter({
         },
       ),
 
-      paragraph`the page narrates one cue at a time in the browser, draws a chapter when all of its cues are narrated, and plays the built chapters with their audio.`(
+      paragraph`the page narrates one cue at a time in the browser, and draws a chapter when all of its cues are narrated.`(
         {
           sources: [VIDEOS, WORKER, PLAYER, WEB, "packages/aula-app/src/view.ts"],
         },
@@ -239,6 +243,10 @@ export default defineChapter({
           });
         },
       ),
+
+      paragraph`lottie-web plays each built chapter's Lottie file in time with its audio.`({
+        sources: [VIDEOS, WORKER, PLAYER, WEB, "packages/aula-app/src/view.ts"],
+      }),
       say`lottie-web plays each built chapter's Lottie file in time with its audio.`,
       show`a white play head moves along the green segments and stops at the edge of the first segment that is not yet green``25%`(
         (s) => {
@@ -250,7 +258,7 @@ export default defineChapter({
       paragraph`after a save the page builds again and keeps the position; a chapter that did not change is not replaced.`(
         { sources: [VIDEOS, WEB] },
       ),
-      say`When you save a file, the page builds again and keeps your place.`,
+      say`Save a file, and the page builds again. It keeps your place.`,
       show`one chapter tile in the row column changes; its segment on the time line empties and fills again, and the play head stays where it was``45%`(
         (s) => {
           const seg = segs[1];
@@ -261,7 +269,7 @@ export default defineChapter({
           s.play(m.FadeIn(seg));
         },
       ),
-      say`A chapter whose sound and picture did not change is not replaced.`,
+      say`The page does not replace a chapter whose sound and picture did not change.`,
 
       paragraph`the GitHub Pages build is the same app with no server: it lists the videos of this repository in order, plays the one that you choose, and opens a folder.`(
         {
@@ -284,7 +292,7 @@ export default defineChapter({
       paragraph`a chapter is text and functions: aula reads the text to narrate, then runs the functions on the word times, with one engine in Node and in the browser.`(
         { sources: [] },
       ),
-      say`So a chapter is text and functions. aula reads the text without running a single move,`,
+      say`A chapter is text and functions. aula reads the text without running a move,`,
       show`the browser leaves; the row column comes back at the left, and its plugs come off as the tiles slide into the engine box``25%`(
         (s) => {
           s.fadeAll();

@@ -159,11 +159,9 @@ export default defineChapter({
         );
       }),
 
-      paragraph`the engine world imports the host and eSpeak NG and exports the engine and tts; the build plugs eSpeak NG into the engine, so the host has the only calls out; the renderer imports nothing.`(
-        {
-          sources: [ENGINE_WIT, RENDER_WIT, COMPOSE, ENGINE_BUILD],
-        },
-      ),
+      paragraph`the engine world imports the host and eSpeak NG, and exports the engine and tts.`({
+        sources: [ENGINE_WIT, RENDER_WIT, COMPOSE, ENGINE_BUILD],
+      }),
       say`The engine's world imports two interfaces, the host and eSpeak N G. It exports two: the engine, and T T S, the narrator's inference.`,
       show`a code panel with the six lines of the engine world appears above the boxes; a grey host box at the left sends a call arrow into the engine's door, and a return arrow comes back to the host``25%`(
         (s) => {
@@ -173,6 +171,10 @@ export default defineChapter({
           s.play(m.GrowArrow(returnOut));
         },
       ),
+
+      paragraph`the build plugs eSpeak NG into the engine, so the host interface has the only calls out.`({
+        sources: [ENGINE_WIT, RENDER_WIT, COMPOSE, ENGINE_BUILD],
+      }),
       say`The build plugs the eSpeak N G component into the engine.`,
       show`a small violet box, eSpeak NG, rises from below the frame into the engine box, and stays in its lower right corner``25%`(
         (s) => {
@@ -182,6 +184,10 @@ export default defineChapter({
       say`So the host interface lists the only calls out: the JavaScript callbacks, and the panic report.`,
       show`a third arrow, a call that starts at the engine, runs from the engine to the host box``25%`((s) => {
         s.play(m.Create(callback), m.FadeIn(callbackName));
+      }),
+
+      paragraph`the renderer's world imports nothing: it cannot call anything outside itself.`({
+        sources: [ENGINE_WIT, RENDER_WIT, COMPOSE, ENGINE_BUILD],
       }),
       say`The renderer's world only exports. It cannot call anything outside itself.`,
       show`the code panel changes to the three lines of the renderer world; the host sends a call arrow into the renderer's door and a return arrow comes back, but no call starts from the renderer``50%`(
