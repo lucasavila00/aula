@@ -151,8 +151,6 @@ const LEAD = 16;
 const TRAIL = 16;
 /** Tokens with no sound of their own: the marks and the space. */
 const SILENT = new Set(';:,.!?—…"()“” ');
-/** The loudest sample. */
-const PEAK = 0.99;
 
 /** The model calls, for the token ids of one batch (with the pads): the length of each token in
  * frames, with or without the audio. The model always speaks at its normal speed (speed 1, in the
@@ -166,15 +164,6 @@ export interface AulaVoiceModel {
 export interface AulaVoiceParts {
   model: AulaVoiceModel;
   phonemize: Phonemize;
-}
-
-/** `audio` scaled down so that no sample is louder than `PEAK`. */
-function limited(audio: Float32Array): Float32Array {
-  let loudest = 0;
-  for (const sample of audio) loudest = Math.max(loudest, Math.abs(sample));
-  if (loudest <= PEAK) return audio;
-  const scale = PEAK / loudest;
-  return audio.map((sample) => sample * scale);
 }
 
 /** One batch, spoken: its audio without the pads (null for `time`), and the pause after it, in
@@ -311,7 +300,7 @@ export async function speakAulaVoice(parts: AulaVoiceParts, given: readonly stri
     if (piece.audio) samples.set(piece.audio, offset);
     offset += piece.length + piece.pause;
   }
-  return { samples: limited(samples), sampleRate: SAMPLE_RATE, words, spoken };
+  return { samples, sampleRate: SAMPLE_RATE, words, spoken };
 }
 
 /** The clock of `words` as an Either: `Left` when the cue has no phonemes or no spoken sound.
