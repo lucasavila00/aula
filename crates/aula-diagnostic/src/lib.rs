@@ -91,7 +91,7 @@ pub struct Diagnostic {
     pub message: String,
     /// The primary place: the chapter line for chapter problems.
     pub location: Option<Location>,
-    /// The source line at the location (filled by [`Diagnostic::with_source`]).
+    /// The source line at the location (filled by the host, which reads the file).
     pub source: Option<String>,
     /// Kit frames between the chapter line and the failure, innermost first.
     pub stack: Vec<Frame>,

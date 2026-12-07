@@ -4,7 +4,7 @@
 //! `begin` on each, then `interpolate` once per frame with the linear progress
 //! (0..=1, the animation applies its own rate function), then `finish`.
 //!
-//! Most animations are a [`Morph`]: every family member with points moves from a start
+//! Most animations are a `Morph`: every family member with points moves from a start
 //! state to a target state (Manim's `Transform`, after `align_data`). The constructors
 //! below set the two states:
 //!

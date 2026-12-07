@@ -49,7 +49,7 @@ impl core::fmt::Display for Error {
 impl std::error::Error for Error {}
 
 /// The options of a call. `Options::default()` gives the defaults. There is no speed: the model's
-/// speed is always 1 ([`crate::model::SPEED`]), because another speed adds a vowel at the end of a
+/// speed is always 1 (`model::SPEED`), because another speed adds a vowel at the end of a
 /// short input (aula issue #527).
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Options<'a> {

@@ -177,7 +177,7 @@ pub fn write(mob: &Mob, reverse: bool) -> Anim {
     Anim::new(Box::new(w))
 }
 
-/// Manim `Unwrite(m, reverse)`: [`write`] backwards (the rate function runs from 1 to 0),
+/// Manim `Unwrite(m, reverse)`: [`write()`] backwards (the rate function runs from 1 to 0),
 /// then `mob` is removed. With `reverse` the last member is erased first.
 pub fn unwrite(mob: &Mob, reverse: bool) -> Anim {
     Anim::new(Box::new(writing(mob, true, reverse)))

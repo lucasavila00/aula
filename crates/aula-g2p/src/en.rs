@@ -1548,7 +1548,7 @@ impl G2p {
 
     /// misaki's `G2P.__call__(text)`: the phonemes of `text`. The fallback is asked for the
     /// words that the lexicon cannot read; when it has no answer for one, its phonemes are
-    /// empty, and the caller gives them and calls again ([`G2p::phonemize`] does this).
+    /// empty, and the caller gives them and calls again ([`crate::G2p::phonemize`] does this).
     pub fn call(&self, text: &str, fallback: &mut dyn Fallback) -> Res<String> {
         let (text, words_of_text, features) = self.preprocess(text)?;
         let tokens = self.tokenize(&text, &words_of_text, &features)?;

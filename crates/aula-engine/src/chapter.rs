@@ -34,7 +34,7 @@
 //! **The function of a move is Manim code, on one scale** (#398). Each part (each `play`, each
 //! `wait` and each `fadeAll`) has its Manim length: the run time of a play (its `runTime`, or
 //! its longest animation), the seconds of a wait (1 with none), and 1 for a fade. The parts
-//! split the length of the move in proportion to their Manim lengths ([`split`]), so the engine
+//! split the length of the move in proportion to their Manim lengths (`split`), so the engine
 //! multiplies all the times of the move by one factor. Each part is at least [`MIN_PART`]
 //! seconds: a part below it takes [`MIN_PART`], and the others share the rest in proportion.
 //! The longer one wins: when the move is shorter than its `say`, the picture holds until the
@@ -45,7 +45,7 @@
 //!
 //! **A move runs once, on a tape.** The number of parts of a move is known only when the move
 //! ends. So the render pass records each part on a tape that is never shorter than its final
-//! length: part `i` gets `max(ceil(L × m_i / (m_1 + … + m_i)), MIN_PART)` frames ([`tape`]),
+//! length: part `i` gets `max(ceil(L × m_i / (m_1 + … + m_i)), MIN_PART)` frames (`tape`),
 //! where `L` is the length of the move and `m` the Manim length of each part. The parts after
 //! it, and a floor on another part, can only make the share of part `i` smaller. When the
 //! move ends, [`Chapter`] splits the move, and the sink compresses each part to its final
@@ -57,7 +57,7 @@
 //! (`m_i` over the tape frames of the part), and [`Chapter::time`] in a move is the start of
 //! the move plus the Manim seconds played. An updater on the real clock
 //! ([`aula_core::Clock::Real`]) does not run on the tape. When the move ends, it runs on the
-//! final frames of the move with real seconds ([`step`]), so its speed is the same in the move
+//! final frames of the move with real seconds (`step`), so its speed is the same in the move
 //! and in the hold after it; any `ValueTracker` written after the first part starts is replayed
 //! at each output frame along the compressed tape in every part of the move (also when the move
 //! animates other objects) and restored afterwards, and the sink records the looks of its object
@@ -67,7 +67,7 @@
 //!
 //! Every row takes its place in the chapter file (the JS binding passes the line and
 //! column of the call), so errors and warnings name it. A rule that the chapter breaks
-//! stops it with a [`Diagnostic`] ([`aula_diagnostic::fail`]); a text rule that
+//! stops it with a [`Diagnostic`]; a text rule that
 //! does not stop it is recorded in [`Chapter::problems`], so one run reports them all. Time is
 //! counted in whole frames from the chapter start: the narration of a chapter starts at
 //! sample 0.
@@ -320,7 +320,7 @@ fn tape(frames: i64, manim: f64, sum: f64, least: i64) -> i64 {
 }
 
 /// The frames of the parts of a move of `frames` frames, whose Manim lengths are `manims` and
-/// whose tapes are `tapes` ([`tape`]): whole frames that add up to it, in proportion to the
+/// whose tapes are `tapes` (`tape`): whole frames that add up to it, in proportion to the
 /// Manim lengths, each at least `least` frames.
 ///
 /// A part below `least` takes `least`, and the others share the rest in proportion; again
@@ -1003,7 +1003,7 @@ impl Chapter {
 
     /// The next part of the move that runs, of `manim` Manim seconds (`play`: true for a
     /// play), or [`Part::Free`] outside a move. In the render pass, the part gets its frames on
-    /// the tape: the most that the split can give it ([`tape`]).
+    /// the tape: the most that the split can give it (`tape`).
     fn next_part(&mut self, manim: f64, play: bool) -> Part {
         let least = round(MIN_PART * self.fps);
         let render = self.pass == Pass::Render;
