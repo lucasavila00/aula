@@ -232,6 +232,7 @@
         "packages/tts-tests/test/release.test.ts",
         "packages/aula-cli-src/src/manim-parity.test.ts",
         "packages/aula-core/scripts/engine-build.ts",
+        "packages/aula-core/scripts/components-cache.ts",
         "packages/aula/scripts/*.ts",
         "packages/dev-scripts/*.ts",
         "packages/tts-tests/scripts/*.ts",
