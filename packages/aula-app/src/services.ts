@@ -52,7 +52,7 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL): v
       new Promise((resolve) => {
         platform.setTimeout(resolve, 0);
       }),
-    // The weight file (33 MB) downloads from the first byte of the HTML, in parallel with esbuild
+    // The weight file (34 MB) downloads from the first byte of the HTML, in parallel with esbuild
     // and the engine: the page reads that request here and gives the bytes to the narrator worker.
     weights: async (progress) => {
       const request = platform.aulaVoice;

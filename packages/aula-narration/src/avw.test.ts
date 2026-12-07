@@ -68,10 +68,10 @@ test("a missing tensor, an unknown tensor or a cut file is an error", () => {
   expect(() => studentWeightFile(SMALL.subarray(0, 100), config())).toThrow("truncated");
 });
 
-test("an F16 tensor is accepted (missing later tensors still fail for the same reason)", () => {
+test("a tensor that is not F32 is an error", () => {
   const mixed = safetensors(
     { "tokens.weight": [2, 192], "voices.weight": [1, 192], "head.blocks.0.gamma": [256] },
     { "head.blocks.0.gamma": "F16" },
   );
-  expect(() => studentWeightFile(mixed, config())).toThrow('no tensor "encoder.blocks.0.norm1.weight"');
+  expect(() => studentWeightFile(mixed, config())).toThrow('the tensor "head.blocks.0.gamma" is not F32');
 });

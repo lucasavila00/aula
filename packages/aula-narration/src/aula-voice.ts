@@ -96,14 +96,14 @@ export interface ModelFile {
 export const AULA_VOICE_RELEASE = "v0.2.10";
 const RELEASE_URL = `https://github.com/lucasavila00/aula-voice/releases/download/${AULA_VOICE_RELEASE}`;
 
-/** The raw model of the release: f16 weights with the text side (tokens, voices, encoder,
- * duration) in float32 (`model.f16-text-fp32.safetensors`, aula-voice#103 / aula#433), and the
- * settings. */
+/** The raw model of the release: the float32 weights (`model.safetensors`), and the settings.
+ * The release also has an f16 file, but its audio is far from that of the float32 model (about
+ * 20 dB SNR median), so aula uses the float32 file. */
 export const AULA_VOICE_FILES = {
   model: {
-    path: "model.f16-text-fp32.safetensors",
-    bytes: 20_561_048,
-    sha256: "531b0a9c05ef56d31c9418105b485cd1f1b585282a3910b74859df12fd0d63c6",
+    path: "model.safetensors",
+    bytes: 34_108_276,
+    sha256: "d8b994fbc1108e98b37ab960a0e53e019ec222b11d87ef2f639019955aadad33",
   },
   config: {
     path: "config.json",
@@ -114,14 +114,14 @@ export const AULA_VOICE_FILES = {
 
 /** The engine's weight file that aula makes from the raw model (`studentWeightFile` of avw.ts).
  * The conversion gives the same bytes on every machine, so its SHA-256 is pinned too: it is the
- * file that `studentWeightFile` makes from the release's `model.f16-text-fp32.safetensors` and
- * `config.json`. Each tensor keeps its own dtype. The public name carries the first 12 hex digits
+ * file that `studentWeightFile` makes from the release's `model.safetensors` and
+ * `config.json`. All its tensors are float32. The public name carries the first 12 hex digits
  * of that SHA-256 (`aula site`, `aula web` and the page's early fetch), so a browser that still
  * holds an old copy for up to `max-age` never mixes it with a new app (#623). */
-const AULA_VOICE_WEIGHTS_SHA256 = "43725bec183615d16b91e7a2b3449297359678b41cd18ac7fcfc38db482bcc90";
+const AULA_VOICE_WEIGHTS_SHA256 = "8606a22ec0506d04bdcf63947c430b107362dbbe5e80066e27c931a888bfa528";
 export const AULA_VOICE_WEIGHTS: ModelFile = {
   path: `aula-voice-${AULA_VOICE_WEIGHTS_SHA256.slice(0, 12)}.avw`,
-  bytes: 20_552_064,
+  bytes: 34_099_216,
   sha256: AULA_VOICE_WEIGHTS_SHA256,
 };
 

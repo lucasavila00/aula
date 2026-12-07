@@ -1,6 +1,6 @@
 // The narrator's weight file from the pinned release of aula-voice, against ONNX Runtime Web on the
-// release's dequantized ONNX for the same weights (`model.f16-text-fp32-dequantized.onnx`). aula
-// makes the weight file from the raw model of the release (`model.f16-text-fp32.safetensors` and
+// release's ONNX export of the same float32 weights (`model.onnx`). aula
+// makes the weight file from the raw model of the release (`model.safetensors` and
 // `config.json`: `studentWeightFile` of @beff/aula-narration's avw.ts). This test checks that:
 // - the conversion gives the same bytes two times, and the pinned SHA-256;
 // - both builds give the durations of ONNX Runtime Web, and audio within the SNR limits below.
@@ -28,7 +28,7 @@
 //
 // The inputs are the token batches of real cues (misaki and Kokoro's token table, at most 250
 // tokens a call, as the narrator calls the model).
-// It downloads about 100 MB on first use (the workflow caches them), so it runs in CI; outside CI it
+// It downloads about 70 MB on first use (the workflow caches them), so it runs in CI; outside CI it
 // skips when the files are missing.
 
 import { createHash } from "node:crypto";
@@ -55,12 +55,12 @@ import { expect, test } from "vitest";
 import { difference, sha256 } from "../src/fixtures.ts";
 import { load, options } from "../src/narrator.ts";
 
-/** The release's dequantized ONNX for the f16-text-fp32 weights: the reference of the engine. */
+/** The release's ONNX export of the float32 weights: the reference of the engine. */
 const ONNX = {
-  url: "https://github.com/lucasavila00/aula-voice/releases/download/v0.2.10/model.f16-text-fp32-dequantized.onnx",
-  path: "model.f16-text-fp32-dequantized.onnx",
+  url: "https://github.com/lucasavila00/aula-voice/releases/download/v0.2.10/model.onnx",
+  path: "model.onnx",
   bytes: 35_158_771,
-  sha256: "88ad596191e009ec1d9e7a6e8b06e4abeabc799cf6afb078997ec958abe83ab3",
+  sha256: "4c526ec0072fb4eaf224ec0480ea253e3debdd5b96811363f0fe3d953d9c7f57",
 };
 
 /** Real cues: a heading, and paragraphs with numbers and a question; the last one is

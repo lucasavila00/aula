@@ -270,47 +270,18 @@ export interface Weights {
   vocab: number;
 }
 
-/** fp16 bits to a float (bit-exact), as crates/aula-tts/src/weights.rs. */
-function half(bits: number): number {
-  const sign = (bits & 0x8000) << 16;
-  const exponent = (bits >> 10) & 0x1f;
-  let fraction = bits & 0x3ff;
-  let bits32: number;
-  if (exponent === 0) {
-    if (fraction === 0) bits32 = sign;
-    else {
-      let e = 127 - 15 + 1;
-      while ((fraction & 0x400) === 0) {
-        fraction <<= 1;
-        e -= 1;
-      }
-      bits32 = sign | (e << 23) | ((fraction & 0x3ff) << 13);
-    }
-  } else if (exponent === 31) bits32 = sign | 0x7f80_0000 | (fraction << 13);
-  else bits32 = sign | ((exponent - 15 + 127) << 23) | (fraction << 13);
-  const buf = new ArrayBuffer(4);
-  new DataView(buf).setUint32(0, bits32 >>> 0, true);
-  return new DataView(buf).getFloat32(0, true);
-}
-
-/** The tensors of an engine weight file in memory (always float32; f16 entries are converted). */
+/** The float32 tensors of an engine weight file in memory. */
 export function weightsFrom(file: ArrayBuffer): Weights {
   const { header, data } = readHeader(file);
   const tensors = new Map<string, Float32Array>();
   let at = data;
-  for (const [name, shape, dtype] of header.tensors) {
+  for (const [name, shape] of header.tensors) {
     const n = shape.reduce((a, b) => a * b, 1);
-    const width = dtype === "f16" ? 2 : 4;
     const values = new Float32Array(n);
-    if (dtype === "f32") {
-      values.set(new Float32Array(file, at, n));
-    } else {
-      const view = new DataView(file, at, n * 2);
-      for (let i = 0; i < n; i++) values[i] = half(view.getUint16(i * 2, true));
-    }
+    values.set(new Float32Array(file, at, n));
     if (values.some((v) => !Number.isFinite(v))) throw new Error(`the tensor "${name}" has a value that is not finite`);
     tensors.set(name, values);
-    at += Math.ceil((n * width) / 16) * 16;
+    at += Math.ceil((n * 4) / 16) * 16;
   }
   return { vocab: header.config.vocab, get: (name) => tensors.get(name)! };
 }
