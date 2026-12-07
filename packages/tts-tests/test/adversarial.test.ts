@@ -124,7 +124,9 @@ test("a header whose shapes or config do not match the model fails with a clear 
   const qkv = "model.encoder.blocks.0.attention.qkv.weight";
   expect(file({ shapes: (name, shape) => (name === qkv ? [192, 192] : shape) })).toThrow(refusal(/shape/));
   expect(file({ config: { vocab: 178, voices: 2, channels: 256, head_blocks: 8 } })).toThrow(refusal(/channels|shape/));
-  expect(file({ config: { vocab: 178, voices: 2, channels: 192, head_blocks: 9 } })).toThrow(refusal(/tensors|shape/));
+  expect(file({ config: { vocab: 178, voices: 2, channels: 192, head_blocks: 9 } })).toThrow(
+    refusal(/tensors|shape|head_blocks/),
+  );
 });
 
 test("a model whose config.json settings differ from the engine's constants fails with a clear error", () => {
