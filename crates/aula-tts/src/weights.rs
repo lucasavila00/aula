@@ -2,16 +2,16 @@
 //!
 //! ```text
 //! "AVW1"  u32 header length (little endian)  JSON header  zero bytes to a multiple of 16
-//! tensor 0 (f32 or f16, little endian)  zero bytes to a multiple of 16
+//! tensor 0 (f32, little endian)  zero bytes to a multiple of 16
 //! tensor 1 ...
 //! ```
 //!
 //! The header is `{"kind": "student", "config": {"vocab", "voices", "channels", "head_blocks"},
 //! "student_config": {...}, "tensors": [[name, shape, dtype], ...]}`. `student_config` is that of
 //! the model's config.json: the engine checks it against its constants (config.rs). Each tensor
-//! has the `dtype` `"f32"` or `"f16"` (a file may mix both). The tensors must be those of the model, in order, with the shapes that the config
-//! gives. Layouts: linear [in, out], convolution [kernel, in, out], depthwise convolution
-//! [kernel, channels]. Values are stored as written and converted to float32 for the math.
+//! has the `dtype` `"f32"`. The tensors must be those of the model, in order, with the shapes that
+//! the config gives. Layouts: linear [in, out], convolution [kernel, in, out], depthwise
+//! convolution [kernel, channels].
 
 use crate::Error;
 use crate::config;
@@ -133,29 +133,6 @@ fn bad(message: impl Into<String>) -> Error {
     Error::new(format!("bad weight file: {}", message.into()))
 }
 
-/// fp16 bits to a float (bit-exact: every finite fp16 value is an exact float32).
-fn half(bits: u16) -> f32 {
-    let sign = (u32::from(bits) & 0x8000) << 16;
-    let exponent = (bits >> 10) & 0x1f;
-    let fraction = u32::from(bits & 0x3ff);
-    let bits32 = match exponent {
-        0 if fraction == 0 => sign,
-        0 => {
-            // Subnormal: rewrite as a normal float32.
-            let mut e: i32 = 127 - 15 + 1;
-            let mut f = fraction;
-            while f & 0x400 == 0 {
-                f <<= 1;
-                e -= 1;
-            }
-            sign | ((e as u32) << 23) | ((f & 0x3ff) << 13)
-        }
-        31 => sign | 0x7f80_0000 | (fraction << 13),
-        _ => sign | ((u32::from(exponent) - 15 + 127) << 23) | (fraction << 13),
-    };
-    f32::from_bits(bits32)
-}
-
 impl Weights {
     /// Reads and checks a weight file.
     pub fn read(file: &[u8]) -> Result<Weights, Error> {
@@ -207,7 +184,6 @@ impl Weights {
         if listed.len() != expected.len() {
             return Err(bad(format!("{} tensors; the model has {}", listed.len(), expected.len())));
         }
-        let mut dtypes = Vec::with_capacity(expected.len());
         for (item, (name, shape)) in listed.iter().zip(&expected) {
             let pair = item.as_array().unwrap_or(&[]);
             let got_name = pair.first().and_then(Value::as_str);
@@ -223,37 +199,29 @@ impl Weights {
                     "the shape of \"{name}\" is {got_shape:?}; the config gives {shape:?}"
                 )));
             }
-            let dtype = match pair.get(2).and_then(Value::as_str) {
-                Some("f32") => 4usize,
-                Some("f16") => 2,
+            match pair.get(2).and_then(Value::as_str) {
+                Some("f32") => {}
                 other => {
-                    return Err(bad(format!(
-                        "the dtype of \"{name}\" is {other:?}, not \"f32\" or \"f16\""
-                    )));
+                    return Err(bad(format!("the dtype of \"{name}\" is {other:?}, not \"f32\"")));
                 }
-            };
-            dtypes.push(dtype);
+            }
         }
         let mut at = (8 + length).div_ceil(16) * 16;
         let mut tensors = Vec::with_capacity(expected.len());
-        for ((name, shape), bytes_per) in expected.iter().zip(dtypes) {
+        for (name, shape) in &expected {
             let n: usize = shape.iter().product();
-            let bytes = file.get(at..at + n * bytes_per).ok_or_else(|| {
+            let bytes = file.get(at..at + n * 4).ok_or_else(|| {
                 bad(format!(
                     "the file is truncated in the tensor \"{name}\" ({} bytes)",
                     file.len()
                 ))
             })?;
-            let values: Vec<f32> = if bytes_per == 4 {
-                aula_kernels::decode_f32_le(bytes).map_err(bad)?
-            } else {
-                bytes.as_chunks::<2>().0.iter().map(|b| half(u16::from_le_bytes(*b))).collect()
-            };
+            let values = aula_kernels::decode_f32_le(bytes).map_err(bad)?;
             if values.iter().any(|v| !v.is_finite()) {
                 return Err(bad(format!("the tensor \"{name}\" has a value that is not finite")));
             }
             tensors.push(values);
-            at += (n * bytes_per).div_ceil(16) * 16;
+            at += (n * 4).div_ceil(16) * 16;
         }
         if at != file.len() {
             return Err(bad(format!(
@@ -335,18 +303,4 @@ pub fn synthetic_weight_file_with(
         file.resize(file.len().div_ceil(16) * 16, 0);
     }
     file
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn half_floats() {
-        assert_eq!(half(0x3c00), 1.0);
-        assert_eq!(half(0xc000), -2.0);
-        assert_eq!(half(0x0001), f32::from_bits(0x3380_0000));
-        assert_eq!(half(0x7bff), 65504.0);
-        assert!(half(0x7c01).is_nan());
-    }
 }

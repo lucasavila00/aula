@@ -128,7 +128,7 @@ export function textTokens(): (text: string) => Promise<TokenBatch[]> {
 export const aulaVoiceFolder = (models: string): string => path.join(models, "aula-voice", AULA_VOICE_RELEASE);
 
 /** The engine's weight file of aula-voice, kept in `models/aula-voice/<release>/`. On first use it
- * downloads the raw model of the release (`model.f16-text-fp32.safetensors` and `config.json`),
+ * downloads the raw model of the release (`model.safetensors` and `config.json`),
  * checks their SHA-256, makes the weight file (`studentWeightFile`), checks its SHA-256 and keeps
  * it. The CLI and the web app's build (aula-app's vite.ts) get it here. */
 export async function aulaVoiceWeightFile(

@@ -7,7 +7,7 @@ export interface Header {
   config: { vocab: number; voices: number; channels: number; head_blocks: number };
   /** The settings of the model's config.json, which the engine checks against its constants. */
   student_config: Record<string, unknown>;
-  tensors: [string, number[], "f32" | "f16"][];
+  tensors: [string, number[], "f32"][];
 }
 
 /** The tensor names of a transformer stack. */

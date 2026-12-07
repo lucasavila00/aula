@@ -1,5 +1,5 @@
 // The early request for aula-voice's weight file. The build writes this classic script into the
-// `<head>` of `index.html` (vite.ts), so the 33 MB download starts at the first byte of the HTML:
+// `<head>` of `index.html` (vite.ts), so the 34 MB download starts at the first byte of the HTML:
 // in parallel with the 3 MB entry script, esbuild and the engine, not after them. The app reads
 // the request from `window.aulaVoice` (src/services.ts) and gives the bytes to the narrator
 // worker, so the file is downloaded once, with the browser's normal cache rules (a plain `fetch`).

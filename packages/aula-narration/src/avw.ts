@@ -1,7 +1,7 @@
 // The engine's weight file of the aula-voice narrator, made from the raw files of its release.
 //
 // aula-voice releases the raw model: a safetensors file (tensors by their PyTorch names: the
-// student's state dict; each tensor is F32 or F16) and `config.json` (format "aula-voice-raw" 1:
+// student's state dict; each tensor is F32) and `config.json` (format "aula-voice-raw" 1:
 // the student's settings, `student_config`, and the token table's facts, `tokens`, with the vowel
 // ids). The engine (aula-tts) reads its own format, the weight file "AVW1"
 // (crates/aula-tts/src/weights.rs). This module makes that file. It is a port of aula-voice's
@@ -10,8 +10,7 @@
 // checks it against its constants when it loads the file (aula issue #792).
 //
 // The file: "AVW1", a u32 header length, a JSON header, zeros to a multiple of 16 bytes, then the
-// tensors in the engine's order, each padded with zeros to 16 bytes. Each tensor keeps its own
-// dtype (f32 or f16). Layouts: a linear weight [in, out], a convolution [kernel, in, out], a
+// tensors in the engine's order as float32, each padded with zeros to 16 bytes. Layouts: a linear weight [in, out], a convolution [kernel, in, out], a
 // depthwise convolution [kernel, channels].
 //
 // The callers check the SHA-256 of the raw files before, and of the result after (`AULA_VOICE_*`),
@@ -86,10 +85,9 @@ function order(headBlocks: number): string[] {
   ];
 }
 
-/** One raw tensor: its shape, its dtype, and its little-endian bytes. */
+/** One raw float32 tensor: its shape and its little-endian bytes. */
 interface Raw {
   shape: number[];
-  dtype: "f32" | "f16";
   bytes: Uint8Array;
 }
 
@@ -115,12 +113,7 @@ function field(value: unknown, key: string): unknown {
   return (Object.entries(value) as [string, unknown][]).find(([k]) => k === key)?.[1];
 }
 
-/** Bytes per element of a safetensors or engine dtype. */
-function width(dtype: "f32" | "f16"): number {
-  return dtype === "f32" ? 4 : 2;
-}
-
-/** The tensors of a safetensors file, by name. Each tensor may be F32 or F16. */
+/** The tensors of a safetensors file, by name. Each tensor must be F32. */
 function readSafetensors(file: Uint8Array): Map<string, Raw> {
   if (file.length < 8) throw new Error("model.safetensors is truncated in its header length");
   const view = new DataView(file.buffer, file.byteOffset, file.byteLength);
@@ -136,17 +129,14 @@ function readSafetensors(file: Uint8Array): Map<string, Raw> {
     if (name === "__metadata__") continue;
     const shape = counts(field(entry, "shape"));
     const offsets = counts(field(entry, "data_offsets"));
-    const rawDtype = field(entry, "dtype");
-    const dtype = rawDtype === "F32" ? "f32" : rawDtype === "F16" ? "f16" : null;
-    if (!dtype) throw new Error(`the tensor "${name}" is not F32 or F16`);
+    if (field(entry, "dtype") !== "F32") throw new Error(`the tensor "${name}" is not F32`);
     if (!shape || !offsets) throw new Error(`the tensor "${name}" has no shape or data offsets`);
     const [start = 0, end = 0] = offsets;
     const count = shape.reduce((a, b) => a * b, 1);
-    const bytesPer = width(dtype);
-    if (offsets.length !== 2 || end - start !== count * bytesPer || end > data.length) {
+    if (offsets.length !== 2 || end - start !== count * 4 || end > data.length) {
       throw new Error(`the data offsets of "${name}" do not fit its shape or the file`);
     }
-    tensors.set(name, { shape, dtype, bytes: data.subarray(start, end) });
+    tensors.set(name, { shape, bytes: data.subarray(start, end) });
   }
   return tensors;
 }
@@ -155,9 +145,9 @@ function readSafetensors(file: Uint8Array): Map<string, Raw> {
  * [out, in, kernel] becomes [kernel, in, out], and a depthwise convolution [channels, 1, kernel]
  * becomes [kernel, channels]. Embeddings and vectors stay. The values are moved as bytes. */
 function engineLayout(name: string, raw: Raw): Raw {
-  const { shape, dtype, bytes } = raw;
+  const { shape, bytes } = raw;
   const out = new Uint8Array(bytes.length);
-  const size = width(dtype);
+  const size = 4;
   const move = (to: number, from: number): void => {
     out.set(bytes.subarray(from * size, from * size + size), to * size);
   };
@@ -165,23 +155,23 @@ function engineLayout(name: string, raw: Raw): Raw {
   const [a = 0, b = 0, c = 0] = shape;
   if (shape.length === 3 && b === 1 && name.includes("depthwise")) {
     for (let ch = 0; ch < a; ch++) for (let k = 0; k < c; k++) move(k * a + ch, ch * c + k);
-    return { shape: [c, a], dtype, bytes: out };
+    return { shape: [c, a], bytes: out };
   }
   if (shape.length === 3) {
     for (let o = 0; o < a; o++) {
       for (let i = 0; i < b; i++) for (let k = 0; k < c; k++) move((k * b + i) * a + o, (o * b + i) * c + k);
     }
-    return { shape: [c, b, a], dtype, bytes: out };
+    return { shape: [c, b, a], bytes: out };
   }
   if (shape.length === 2 && !embedding) {
     for (let o = 0; o < a; o++) for (let i = 0; i < b; i++) move(i * a + o, o * b + i);
-    return { shape: [b, a], dtype, bytes: out };
+    return { shape: [b, a], bytes: out };
   }
   return raw;
 }
 
 /** The engine's weight file of the student, from its raw files: the safetensors model and
- * `config.json`. Each tensor keeps the dtype of the raw file (f32 or f16). */
+ * `config.json`. All tensors are float32. */
 export function studentWeightFile(model: Uint8Array, config: Uint8Array): Uint8Array<ArrayBuffer> {
   const json: unknown = JSON.parse(new TextDecoder().decode(config));
   if (field(json, "format") !== "aula-voice-raw" || field(json, "format_version") !== 1) {
@@ -206,7 +196,7 @@ export function studentWeightFile(model: Uint8Array, config: Uint8Array): Uint8A
   }
   // The vowel tokens: the model keeps their frames voiced. Their table is a buffer of the model, not
   // a parameter, so config.json has it, not model.safetensors. An empty list is valid (v0.2.0 turns
-  // the rule off). Always float32.
+  // the rule off).
   const vowelIds = counts(field(field(json, "tokens"), "vowel_ids"));
   if (!vowelIds || vowelIds.some((id) => id >= vocab)) {
     throw new Error(`config.json's tokens.vowel_ids must be token ids below ${String(vocab)}`);
@@ -218,15 +208,15 @@ export function studentWeightFile(model: Uint8Array, config: Uint8Array): Uint8A
   if (unused.length)
     throw new Error(`model.safetensors has tensors that the student does not use: ${unused.join(", ")}`);
   const laid = names.map((name): [string, Raw] => {
-    if (name === "vowel_tokens") return [name, { shape: [vocab], dtype: "f32", bytes: vowels }];
+    if (name === "vowel_tokens") return [name, { shape: [vocab], bytes: vowels }];
     const raw = tensors.get(name);
     if (!raw) throw new Error(`model.safetensors has no tensor "${name}"`);
     return [`model.${name}`, engineLayout(name, raw)];
   });
   // The header as Python's json.dumps writes it (", " and ": "); `student_config` as JSON.stringify
   // writes it. The bytes are the same on every machine.
-  // Each tensor entry is [name, shape, dtype]: the file can mix f16 and f32 (issue #433).
-  const list = laid.map(([name, raw]) => `["${name}", [${raw.shape.join(", ")}], "${raw.dtype}"]`).join(", ");
+  // Each tensor entry is [name, shape, dtype]; the dtype is always "f32".
+  const list = laid.map(([name, raw]) => `["${name}", [${raw.shape.join(", ")}], "f32"]`).join(", ");
   const header = new TextEncoder().encode(
     `{"kind": "student", "config": {"vocab": ${String(vocab)}, "voices": ${String(voices.shape[0] ?? 0)}, ` +
       `"channels": ${String(channels)}, "head_blocks": ${String(headBlocks)}}, ` +

@@ -32,7 +32,7 @@ jobs:
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.cache/aula/models/aula-voice
-          key: aula-voice-v0.2.10-f16-text-fp32-531b0a9c05ef
+          key: aula-voice-v0.2.10-fp32-d8b994fbc110
       # The music-level test downloads the stems of one bed from the pinned release of aula-ost.
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
@@ -82,7 +82,7 @@ jobs:
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.cache/aula/models/aula-voice
-          key: aula-voice-v0.2.10-f16-text-fp32-531b0a9c05ef
+          key: aula-voice-v0.2.10-fp32-d8b994fbc110
       - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
           tool: cargo-shear@1.14.1,cargo-rdme@2.2.3
@@ -124,7 +124,7 @@ jobs:
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.cache/aula/models/aula-voice
-          key: aula-voice-v0.2.10-f16-text-fp32-531b0a9c05ef
+          key: aula-voice-v0.2.10-fp32-d8b994fbc110
       - name: Read the Playwright version
         id: playwright
         run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
