@@ -1,8 +1,13 @@
-// The level of the music bed under the narration (#785), measured as loudness (EBU R128,
-// loudness.ts) on a chapter of a real video: the narration of aula-voice, and the bed of the
-// pinned library (the release of aula-ost) with the levels of crates/aula-engine/src/music.rs.
-// - Under speech, the bed is 30 to 32 LU under the narration.
-// - With no duck (a long pause, the cards), it is 20 to 22 LU under the narration.
+// The level of the music bed under the narration (#785, #818), measured on chapter 1 of project 01:
+// the narration of aula-voice, and the bed of the pinned library (the release of aula-ost) with the
+// levels of crates/aula-engine/src/music.rs and packages/aula-narration/src/music.ts.
+// - Loudness (EBU R128, loudness.ts): under speech, the bed is 33 to 35 LU under the narration;
+//   with no duck (a long pause), 22 to 24 LU.
+// - In each 1/3-octave band of 250 Hz to 1 kHz (the voice band), the voice is at least 28 dB over
+//   the bed under speech, and at least 17 dB over the bed with no duck.
+// - The duck in the pause after the heading is within 1.5 dB of the duck in the pauses between
+//   the paragraphs: the bed does not swell after a heading.
+// - The true peak of the mix (narration and bed) is -1 dBTP or lower.
 // The weight file and the stems download on first use, and the workflow caches them. Outside CI
 // it skips when the weight file is missing. It runs the model. `pnpm test` runs it with the
 // narration tests.
@@ -29,7 +34,7 @@ import {
 import { aulaVoice, aulaVoiceFolder, type FsCapability, musicStems } from "../aula-narration/src/node.ts";
 import { texts } from "../aula-project/src/chapters.ts";
 import { host, loadProject } from "../aula-project/src/node.ts";
-import { loudness } from "./loudness.ts";
+import { bandLevels, loudness, truePeak } from "./loudness.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const MODELS = path.join(os.homedir(), ".cache/aula/models");
@@ -53,8 +58,14 @@ function inside(samples: Float32Array, spans: readonly { start: number; end: num
   return out;
 }
 
+/** Each of `xs` with one decimal. */
+const dB = (xs: number[]): string => xs.map((x) => x.toFixed(1)).join(" ");
+
+/** The root mean square of `x`. */
+const rms = (x: Float32Array): number => Math.sqrt(x.reduce((sum, v) => sum + v * v, 0) / x.length);
+
 test.skipIf(!existsSync(weights) && !ci)(
-  "the bed is 30 to 32 LU under the narration in its speech, and 20 to 22 LU under it with no duck",
+  "the bed is under the narration in loudness, in the voice band, after the heading and in true peak",
   { timeout: 1_200_000 },
   async () => {
     await loadEngine();
@@ -73,19 +84,52 @@ test.skipIf(!existsSync(weights) && !ci)(
     const bed = loadMusicBed(await musicStems(capabilities, options, pickBed(project.music.seed)));
     const timeline = { narration, waits: [], clips: [] };
     const music = bed.chapter(timeline, 1, 3).subarray(0, samples.length);
-    // The same chapter with no speech: the bed with no duck. The first second is its crossfade in.
-    const up = bed.chapter({ ...timeline, narration: { ...narration, cues: [] } }, 1, 3).subarray(rate, samples.length);
+    // The same chapter with no speech: the bed with no duck. The first 2 seconds are its crossfade in.
+    const full = bed.chapter({ ...timeline, narration: { ...narration, cues: [] } }, 1, 3).subarray(0, samples.length);
+    const up = full.subarray(2 * rate);
 
-    const speech = musicSpans(timeline).filter((span) => span.kind === "speech");
+    const spans = musicSpans(timeline).toSorted((a, b) => a.start - b.start);
+    const speech = spans.filter((span) => span.kind === "speech");
     const voice = loudness(inside(samples, speech), rate);
     const under = voice - loudness(inside(music, speech), rate);
     const pause = voice - loudness(up, rate);
     console.log(
       `music-level: narration ${voice.toFixed(1)} LUFS, bed ${under.toFixed(1)} LU under in speech, ${pause.toFixed(1)} LU under with no duck`,
     );
-    expect(under).toBeGreaterThanOrEqual(30);
-    expect(under).toBeLessThanOrEqual(32);
-    expect(pause).toBeGreaterThanOrEqual(20);
-    expect(pause).toBeLessThanOrEqual(22);
+
+    const centers = [250, 315, 400, 500, 630, 800, 1000];
+    const voiceBands = bandLevels(inside(samples, speech), rate, centers);
+    const underBands = bandLevels(inside(music, speech), rate, centers);
+    const upBands = bandLevels(up, rate, centers);
+    const gapsUnder = voiceBands.map((v, i) => v - (underBands[i] ?? 0));
+    const gapsUp = voiceBands.map((v, i) => v - (upBands[i] ?? 0));
+    console.log(
+      `music-level: bands ${centers.join(" ")} Hz: gap under speech ${dB(gapsUnder)}, with no duck ${dB(gapsUp)}`,
+    );
+
+    // The duck in each pause between two spans: the bed there over the bed with no duck, in dB.
+    const ducks = spans.slice(1).map((span, i) => {
+      const from = spans[i]?.end ?? 0;
+      return 20 * Math.log10(rms(music.subarray(from, span.start)) / rms(full.subarray(from, span.start)));
+    });
+    const [afterHeading = 0, ...between] = ducks;
+    const median = between.toSorted((a, b) => a - b)[Math.floor(between.length / 2)] ?? 0;
+    const swell = afterHeading - median;
+    console.log(
+      `music-level: duck after the heading ${afterHeading.toFixed(1)} dB, in the pauses (median of ${String(between.length)}) ${median.toFixed(1)} dB`,
+    );
+
+    const peak = truePeak(Float32Array.from(samples, (x, n) => x + (music[n] ?? 0)));
+    console.log(`music-level: true peak ${peak.toFixed(2)} dBTP`);
+
+    expect(under).toBeGreaterThanOrEqual(33);
+    expect(under).toBeLessThanOrEqual(35);
+    expect(pause).toBeGreaterThanOrEqual(22);
+    expect(pause).toBeLessThanOrEqual(24);
+    for (const gap of gapsUnder) expect(gap).toBeGreaterThanOrEqual(28);
+    for (const gap of gapsUp) expect(gap).toBeGreaterThanOrEqual(17);
+    expect(between.length).toBeGreaterThan(0);
+    expect(Math.abs(swell)).toBeLessThanOrEqual(1.5);
+    expect(peak).toBeLessThanOrEqual(-1);
   },
 );

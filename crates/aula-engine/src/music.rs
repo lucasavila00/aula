@@ -10,56 +10,90 @@
 //! starts again at the start of each chapter, so a chapter that plays alone (a click on a chapter
 //! in the web app) has the same music as in the whole video. Two chapters join with a crossfade:
 //! the music of a chapter that is not the last is [`TAIL`] seconds longer than the chapter, and
-//! fades out while the music of the next chapter fades in.
+//! fades out while the music of the next chapter fades in (equal power).
 //!
-//! The level of each stem is its gain from the library, plus [`LEVEL`], plus a duck that the
-//! timeline gives:
-//! - under the speech of a paragraph (and while a clip plays), [`SPEECH_DUCK`];
-//! - a pause shorter than [`HOLD`] seconds between two speeches keeps the duck, so the music does
-//!   not go up and down between sentences and between paragraphs;
-//! - under the speech of the title or of a heading (the cards), [`CARD_DUCK`];
-//! - the duck starts [`DUCK_LEAD`] seconds before the speech and ends [`DUCK_RELEASE`] seconds
-//!   after it, on straight lines in decibels;
+//! The level of each stem is its gain from the library ([`Stem::gain_db`]), plus [`LEVEL`], plus
+//! a duck that the timeline gives:
+//! - under the speech of a paragraph or of a heading, and while a clip plays, the duck of the
+//!   stem's instrument ([`Stem::duck_db`]): the instruments in the voice band go down more than
+//!   the bass;
+//! - a pause shorter than [`HOLD`] seconds between two spans keeps the duck. This joins the
+//!   sentences and the paragraphs, and it joins a card (a heading) with the speech after it, so
+//!   the music does not go up after a heading;
+//! - a card with no speech near it (the title card) has [`CARD_DUCK`] while it is spoken;
+//! - the duck starts [`DUCK_LEAD`] seconds before the speech and is full at its first word. It
+//!   stays full for [`RELEASE_DELAY`] seconds after the speech, then ends over [`DUCK_RELEASE`]
+//!   seconds. Both ramps follow the curve 3t² − 2t³ in decibels ([`smooth`]): they start and end
+//!   with no corner. A pause shorter than 6.5 seconds (0.5 + 5 + 1) does not reach the full level;
 //! - in a long pause, no duck.
 //!
-//! With the library v0.1.0 of aula-ost and the narration of aula-voice, the bed is about 21 LU
-//! under the narration with no duck, and about 31 LU under it while the narrator speaks (EBU
+//! The sum of the stems has a fixed dip in the voice band: a peaking filter of −3 dB at 400 Hz,
+//! Q 0.7 ([`DIP`]), at all times. The filter is linear and the loop is periodic, so the bed
+//! filters each loop one time, when it loads (in its steady state, with no start transient). That
+//! is the same as the filter on the sum, and the ducks stay exact curves.
+//!
+//! With the library v0.1.0 of aula-ost and the narration of aula-voice, the bed is about 23 LU
+//! under the narration with no duck, and about 34 LU under it while the narrator speaks (EBU
 //! R128, `packages/dev-scripts/music-level.test.ts`).
 //!
-//! The first chapter fades in over [`FADE_IN`] seconds, and the last fades out over its last
-//! [`FADE_OUT`] seconds.
+//! The first chapter fades in over [`FADE_IN`] seconds. The last chapter fades out over
+//! [`FADE_OUT`] seconds, and the fade starts after the last word: when the chapter has less than
+//! [`FADE_OUT`] seconds after its last word, the fade is shorter.
 //!
 //! The code uses only additions, multiplications, divisions and square roots, which give the same
 //! bits on every machine. It calls no `exp`, `sin` or `pow` of the platform: [`decibels`] has its
-//! own polynomial.
+//! own polynomial, and the filter has literal coefficients.
 
+/// Samples per second of the bed: the rate of the stems and of the narration. The coefficients
+/// of [`DIP`] are for this rate.
+pub const RATE: f64 = 24_000.0;
 /// The level of every stem, in decibels, added to the stem's gain.
 pub const LEVEL: f64 = -13.0;
-/// The duck of every stem under the speech of a paragraph and under a clip, in decibels.
-pub const SPEECH_DUCK: f64 = -10.0;
-/// Seconds of the shortest pause between two speeches in which the duck ends.
-pub const HOLD: f64 = 3.0;
+/// Seconds of the shortest pause between two spans in which the duck ends.
+pub const HOLD: f64 = 4.0;
 /// Seconds that the duck starts before the speech: it is full at the speech start.
 pub const DUCK_LEAD: f64 = 1.0;
-/// Seconds that the duck takes to end after the speech.
-pub const DUCK_RELEASE: f64 = 2.5;
-/// The duck of every stem under the speech of the title or of a heading, in decibels.
+/// Seconds that the duck stays full after the speech, before it starts to end.
+pub const RELEASE_DELAY: f64 = 0.5;
+/// Seconds that the duck takes to end, after [`RELEASE_DELAY`].
+pub const DUCK_RELEASE: f64 = 5.0;
+/// The duck of every stem under the speech of a card with no speech near it (the title), in
+/// decibels.
 pub const CARD_DUCK: f64 = -6.0;
 /// Seconds of the crossfade between the music of two chapters.
-pub const TAIL: f64 = 1.0;
+pub const TAIL: f64 = 2.0;
 /// Seconds of the fade in at the start of the first chapter.
 pub const FADE_IN: f64 = 4.0;
-/// Seconds of the fade out at the end of the last chapter.
-pub const FADE_OUT: f64 = 3.0;
+/// Seconds of the fade out at the end of the last chapter, after its last word.
+pub const FADE_OUT: f64 = 5.0;
+
+/// A biquad filter: `y[n] = b0 x[n] + b1 x[n-1] + b2 x[n-2] - a1 y[n-1] - a2 y[n-2]`.
+#[derive(Clone, Copy, Debug)]
+pub struct Biquad {
+    /// `b0`, `b1`, `b2`.
+    pub b: [f64; 3],
+    /// `a1`, `a2` (`a0` is 1).
+    pub a: [f64; 2],
+}
+
+/// The dip in the voice band on the sum of the stems: a peaking filter (RBJ Audio EQ Cookbook) of
+/// −3 dB at 400 Hz, Q 0.7, at [`RATE`]. The coefficients are literal, so every machine has the
+/// same bits.
+pub const DIP: Biquad = Biquad {
+    b: [0.976_196_167_739_527_8, -1.826_927_093_829_484_4, 0.860_794_151_264_932_1],
+    a: [-1.826_927_093_829_484_4, 0.836_990_319_004_46],
+};
 
 /// One stem of a bed: one take of one instrument.
 #[derive(Clone, Debug)]
 pub struct Stem {
-    /// The loop: mono 16-bit samples at the bed's rate. Sample `n` of a chapter is sample
-    /// `n % len` of the loop.
+    /// The loop: mono 16-bit samples at [`RATE`]. Sample `n` of a chapter is sample `n % len` of
+    /// the loop.
     pub samples: Vec<i16>,
-    /// The level of the stem in the library, in decibels.
+    /// The level of the instrument in the library, in decibels.
     pub gain_db: f64,
+    /// The duck of the instrument under speech and clips, in decibels.
+    pub duck_db: f64,
 }
 
 /// What a span of the timeline is.
@@ -97,16 +131,23 @@ pub struct Chapter {
     pub spans: Vec<Span>,
 }
 
-/// The stems of one bed, checked: all have the same loop length.
+/// One stem of a loaded bed: its loop through [`DIP`], and its levels.
+#[derive(Clone, Debug)]
+struct Loop {
+    samples: Vec<f32>,
+    gain_db: f64,
+    duck_db: f64,
+}
+
+/// The stems of one bed, checked (all have the same loop length) and filtered.
 #[derive(Clone, Debug)]
 pub struct Bed {
-    stems: Vec<Stem>,
-    sample_rate: f64,
+    loops: Vec<Loop>,
 }
 
 impl Bed {
     /// A bed of `stems` at `sample_rate`. An error when there is no stem, when a stem is empty,
-    /// or when two stems have loops of different lengths.
+    /// when two stems have loops of different lengths, or when the rate is not [`RATE`].
     pub fn new(stems: Vec<Stem>, sample_rate: f64) -> Result<Bed, String> {
         let first = stems.first().ok_or("a music bed needs one stem or more")?;
         let len = first.samples.len();
@@ -116,45 +157,50 @@ impl Bed {
         if stems.iter().any(|s| s.samples.len() != len) {
             return Err("the stems of a music bed must have loops of the same length".into());
         }
-        if sample_rate.is_nan() || sample_rate <= 0.0 {
-            return Err("the music bed needs a sample rate".into());
+        if sample_rate != RATE {
+            return Err(format!("the music bed needs {RATE} samples a second, not {sample_rate}"));
         }
-        Ok(Bed { stems, sample_rate })
+        let loops = stems
+            .iter()
+            .map(|s| Loop { samples: dip(&s.samples), gain_db: s.gain_db, duck_db: s.duck_db })
+            .collect();
+        Ok(Bed { loops })
     }
 
     /// The music of `chapter`: `chapter.length` samples, and [`TAIL`] seconds more when it is
     /// not the last chapter. An error when the chapter's rate is not the rate of the stems.
     pub fn chapter(&self, chapter: &Chapter) -> Result<Vec<f32>, String> {
-        if chapter.sample_rate != self.sample_rate {
+        if chapter.sample_rate != RATE {
             return Err(format!(
-                "the narration has {} samples a second, and the music bed {}",
-                chapter.sample_rate, self.sample_rate
+                "the narration has {} samples a second, and the music bed {RATE}",
+                chapter.sample_rate
             ));
         }
-        let rate = self.sample_rate;
+        let rate = RATE;
         let length = chapter.length as usize;
         let tail = if chapter.last { 0 } else { samples(TAIL, rate) };
         let total = length + tail;
-        let speech = fractions(&chapter.spans, SpanKind::Speech, total, rate);
-        let card = fractions(&chapter.spans, SpanKind::Card, total, rate);
+        let (speech, card) = fractions(&chapter.spans, total, rate);
         let mut out = vec![0.0f32; total];
-        for stem in &self.stems {
+        for stem in &self.loops {
             let len = stem.samples.len();
             let mut last = (f64::NAN, f64::NAN);
             let mut gain = 0.0;
             for (n, value) in out.iter_mut().enumerate() {
                 let key = (speech[n], card[n]);
                 if key != last {
-                    let duck = (key.0 * SPEECH_DUCK).min(key.1 * CARD_DUCK);
+                    let duck = (key.0 * stem.duck_db).min(key.1 * CARD_DUCK);
                     gain = decibels(stem.gain_db + LEVEL + duck);
                     last = key;
                 }
-                let sample = f64::from(stem.samples[n % len]) / 32768.0;
-                *value += (sample * gain) as f32;
+                *value += (f64::from(stem.samples[n % len]) * gain) as f32;
             }
         }
         let fade_in = samples(FADE_IN, rate);
-        let fade_out = samples(FADE_OUT, rate).min(length);
+        // The fade out starts after the last word, and ends at the end of the chapter.
+        let words_end = chapter.spans.iter().map(|s| s.end as usize).max().unwrap_or(0);
+        let fade_from = length.saturating_sub(samples(FADE_OUT, rate)).max(words_end.min(length));
+        let fade_out = length - fade_from;
         let cross = samples(TAIL, rate);
         for (n, value) in out.iter_mut().enumerate() {
             let mut g = 1.0f64;
@@ -166,7 +212,7 @@ impl Bed {
                 g *= (n as f64 / cross as f64).sqrt();
             }
             if chapter.last {
-                if n + fade_out >= length {
+                if n >= fade_from {
                     g *= (length - n) as f64 / fade_out as f64;
                 }
             } else if n >= length {
@@ -180,59 +226,94 @@ impl Bed {
     }
 }
 
+/// The loop `samples` through [`DIP`], in its steady state: the filter first runs over whole
+/// loops for one second or more, so the first sample has the state that the end of the loop
+/// gives. Its impulse response is gone long before one second.
+fn dip(samples: &[i16]) -> Vec<f32> {
+    let len = samples.len();
+    // Whole loops, one second or more.
+    let warm = len * (RATE as usize).div_ceil(len);
+    let Biquad { b: [b0, b1, b2], a: [a1, a2] } = DIP;
+    let (mut x1, mut x2, mut y1, mut y2) = (0.0f64, 0.0f64, 0.0f64, 0.0f64);
+    let mut out = Vec::with_capacity(len);
+    for n in 0..warm + len {
+        let x = f64::from(samples[n % len]) / 32768.0;
+        let y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+        x2 = x1;
+        x1 = x;
+        y2 = y1;
+        y1 = y;
+        if n >= warm {
+            out.push(y as f32);
+        }
+    }
+    out
+}
+
 /// `seconds` at `rate`, rounded to a whole sample.
 fn samples(seconds: f64, rate: f64) -> usize {
     (seconds * rate).round() as usize
 }
 
-/// The spans of kind `kind`, in order, with each pause shorter than [`HOLD`] seconds between two
-/// speeches filled: one span from the start of the first to the end of the last. Cards are not
-/// joined.
-fn joined(spans: &[Span], kind: SpanKind, rate: f64) -> Vec<(usize, usize)> {
-    let mut parts: Vec<(usize, usize)> = spans
+/// The curve of the ramps: 3t² − 2t³ for t in 0..=1. It goes from 0 to 1 with a slope of 0 at
+/// both ends, and its steepest slope is 1.5 (at t = 0.5).
+pub fn smooth(t: f64) -> f64 {
+    t * t * (3.0 - 2.0 * t)
+}
+
+/// The spans, in order, with each pause shorter than [`HOLD`] seconds between two spans filled:
+/// one span from the start of the first to the end of the last. A joined span with speech in it
+/// is speech; a card with no speech near it stays a card.
+fn joined(spans: &[Span], rate: f64) -> Vec<(usize, usize, SpanKind)> {
+    let mut parts: Vec<(usize, usize, SpanKind)> = spans
         .iter()
-        .filter(|s| s.kind == kind)
-        .map(|s| (s.start as usize, (s.end as usize).max(s.start as usize)))
+        .map(|s| (s.start as usize, (s.end as usize).max(s.start as usize), s.kind))
         .collect();
-    parts.sort_unstable();
-    if kind != SpanKind::Speech {
-        return parts;
-    }
+    parts.sort_unstable_by_key(|&(start, end, _)| (start, end));
     let hold = samples(HOLD, rate);
-    let mut out: Vec<(usize, usize)> = Vec::with_capacity(parts.len());
-    for (start, end) in parts {
+    let mut out: Vec<(usize, usize, SpanKind)> = Vec::with_capacity(parts.len());
+    for (start, end, kind) in parts {
         match out.last_mut() {
-            Some(last) if start < last.1 + hold => last.1 = last.1.max(end),
-            _ => out.push((start, end)),
+            Some(last) if start < last.1 + hold => {
+                last.1 = last.1.max(end);
+                if kind == SpanKind::Speech {
+                    last.2 = SpanKind::Speech;
+                }
+            }
+            _ => out.push((start, end, kind)),
         }
     }
     out
 }
 
-/// For each of `total` samples, how much of the duck of the spans of kind `kind` applies: 1 in a
-/// span (and in a short pause between two speeches, [`joined`]), 0 far from every span, and
-/// straight lines over [`DUCK_LEAD`] before a span and [`DUCK_RELEASE`] after it. Where spans
-/// are near, the largest value.
-fn fractions(spans: &[Span], kind: SpanKind, total: usize, rate: f64) -> Vec<f64> {
-    let mut out = vec![0.0f64; total];
+/// For each of `total` samples, how much of the speech duck and of the card duck applies: 1 in a
+/// joined span ([`joined`]) and for [`RELEASE_DELAY`] after it, 0 far from every span, and the
+/// curve [`smooth`] over [`DUCK_LEAD`] before a span and over [`DUCK_RELEASE`] after the delay.
+/// Where spans are near, the largest value.
+fn fractions(spans: &[Span], total: usize, rate: f64) -> (Vec<f64>, Vec<f64>) {
+    let mut speech = vec![0.0f64; total];
+    let mut card = vec![0.0f64; total];
     let lead = samples(DUCK_LEAD, rate);
+    let delay = samples(RELEASE_DELAY, rate);
     let release = samples(DUCK_RELEASE, rate);
-    for (start, end) in joined(spans, kind, rate) {
+    for (start, end, kind) in joined(spans, rate) {
+        let out = if kind == SpanKind::Speech { &mut speech } else { &mut card };
         let start = start.min(total);
         let end = end.clamp(start, total);
         for (n, value) in out.iter_mut().enumerate().take(start).skip(start.saturating_sub(lead)) {
-            let f = 1.0 - (start - n) as f64 / lead as f64;
+            let f = smooth(1.0 - (start - n) as f64 / lead as f64);
             *value = value.max(f);
         }
-        for value in &mut out[start..end] {
+        let held = (end + delay).min(total);
+        for value in &mut out[start..held] {
             *value = 1.0;
         }
-        for (n, value) in out.iter_mut().enumerate().take((end + release).min(total)).skip(end) {
-            let f = 1.0 - (n - end + 1) as f64 / release as f64;
+        for (n, value) in out.iter_mut().enumerate().take((held + release).min(total)).skip(held) {
+            let f = 1.0 - smooth((n - held + 1) as f64 / release as f64);
             *value = value.max(f);
         }
     }
-    out
+    (speech, card)
 }
 
 /// The amplitude of `db` decibels: 10^(db / 20), as 2^x with a polynomial for the fraction, so
@@ -295,10 +376,19 @@ pub fn pick(seed: &str, takes: &[u32]) -> Vec<u32> {
 mod tests {
     use super::*;
 
-    const RATE: f64 = 100.0;
+    /// `seconds` as a sample of the bed.
+    fn at(seconds: f64) -> u32 {
+        (seconds * RATE).round() as u32
+    }
 
-    fn stem(values: &[i16], gain_db: f64) -> Stem {
-        Stem { samples: values.to_vec(), gain_db }
+    fn stem(values: &[i16], gain_db: f64, duck_db: f64) -> Stem {
+        Stem { samples: values.to_vec(), gain_db, duck_db }
+    }
+
+    /// A bed of one constant stem of 0.5 with the duck `duck_db`: the dip does not change a
+    /// constant.
+    fn flat(duck_db: f64) -> Bed {
+        Bed::new(vec![stem(&[16384], 0.0, duck_db)], RATE).unwrap()
     }
 
     /// The level of a constant stem of 0.5 at sample `n` of `out`, in decibels over its level in
@@ -312,8 +402,16 @@ mod tests {
         Chapter { sample_rate: RATE, length, first, last, spans }
     }
 
+    fn speech(from: f64, to: f64) -> Span {
+        Span { start: at(from), end: at(to), kind: SpanKind::Speech }
+    }
+
+    fn card(from: f64, to: f64) -> Span {
+        Span { start: at(from), end: at(to), kind: SpanKind::Card }
+    }
+
     fn close(a: f64, b: f64) -> bool {
-        (a - b).abs() < 1e-6
+        (a - b).abs() < 1e-5
     }
 
     #[test]
@@ -346,123 +444,233 @@ mod tests {
     }
 
     #[test]
+    fn the_dip_is_the_peaking_filter_of_its_values() {
+        // The RBJ cookbook peaking filter: −3 dB at 400 Hz, Q 0.7, at 24 kHz.
+        let a = 10f64.powf(-3.0 / 40.0);
+        let w = 2.0 * std::f64::consts::PI * 400.0 / RATE;
+        let alpha = w.sin() / (2.0 * 0.7);
+        let a0 = 1.0 + alpha / a;
+        let want = [
+            (1.0 + alpha * a) / a0,
+            -2.0 * w.cos() / a0,
+            (1.0 - alpha * a) / a0,
+            -2.0 * w.cos() / a0,
+            (1.0 - alpha / a) / a0,
+        ];
+        let got = [DIP.b[0], DIP.b[1], DIP.b[2], DIP.a[0], DIP.a[1]];
+        for (g, w) in got.iter().zip(want) {
+            assert!((g - w).abs() < 1e-14, "{g} {w}");
+        }
+    }
+
+    #[test]
+    fn the_dip_cuts_the_voice_band() {
+        // A loop of 240 samples holds a whole number of periods of each tone.
+        let gain = |hz: f64| {
+            let values: Vec<i16> = (0..240)
+                .map(|n| {
+                    let phase = 2.0 * std::f64::consts::PI * hz * f64::from(n) / RATE;
+                    (phase.sin() * 16384.0).round() as i16
+                })
+                .collect();
+            let bed = Bed::new(vec![stem(&values, -LEVEL, 0.0)], RATE).unwrap();
+            let out = bed.chapter(&chapter(at(4.0), false, false, vec![])).unwrap();
+            let rms = |x: &[f64]| (x.iter().map(|v| v * v).sum::<f64>() / x.len() as f64).sqrt();
+            let input: Vec<f64> = values.iter().map(|&v| f64::from(v) / 32768.0).collect();
+            let output: Vec<f64> = out[at(3.0) as usize..at(3.0) as usize + 240]
+                .iter()
+                .map(|&v| f64::from(v))
+                .collect();
+            20.0 * (rms(&output) / rms(&input)).log10()
+        };
+        assert!((gain(400.0) + 3.0).abs() < 0.01, "400 Hz: {}", gain(400.0));
+        assert!((gain(1000.0) + 0.95).abs() < 0.01, "1 kHz: {}", gain(1000.0));
+        assert!(gain(100.0) > -0.4, "100 Hz: {}", gain(100.0));
+        assert!(gain(4000.0) > -0.1, "4 kHz: {}", gain(4000.0));
+    }
+
+    #[test]
     fn the_loop_repeats_with_no_seam() {
-        let bed = Bed::new(vec![stem(&[1000, 2000, 3000, 4000], -LEVEL)], RATE).unwrap();
-        let out = bed.chapter(&chapter(300, false, false, vec![])).unwrap();
-        // After the crossfade in, sample n is loop sample n % 4.
-        for n in 100..300 {
-            let want = f64::from([1000, 2000, 3000, 4000][n % 4]) / 32768.0;
-            assert!(close(f64::from(out[n]), want), "{n}");
+        let values = [1000, 2000, 3000, 4000, -3000, 500, 0];
+        let bed = Bed::new(vec![stem(&values, -LEVEL, 0.0)], RATE).unwrap();
+        let out = bed.chapter(&chapter(at(5.0), false, false, vec![])).unwrap();
+        assert_eq!(out.len() as u32, at(5.0) + at(TAIL));
+        // After the crossfade in, the filtered loop repeats: sample n is sample n + 7, the seam
+        // of the loop too.
+        for n in at(TAIL) as usize..at(5.0) as usize - 7 {
+            assert_eq!(out[n].to_bits(), out[n + 7].to_bits(), "{n}");
         }
-        assert_eq!(out.len(), 300 + 100);
     }
 
     #[test]
-    fn speech_ducks_with_slow_ramps() {
-        let bed = Bed::new(vec![stem(&[16384], 0.0)], RATE).unwrap();
-        let span = Span { start: 300, end: 400, kind: SpanKind::Speech };
-        let out = bed.chapter(&chapter(1000, false, false, vec![span])).unwrap();
-        assert!(close(duck_at(&out, 199), 0.0), "before the lead");
-        assert!(close(duck_at(&out, 300), SPEECH_DUCK), "full at the speech start");
-        assert!(close(duck_at(&out, 399), SPEECH_DUCK), "in the speech");
-        // The lead is 1.0 s = 100 samples, and ends at the speech start: half way, half the duck.
-        assert!(close(duck_at(&out, 250), SPEECH_DUCK / 2.0));
-        // The release is 2.5 s = 250 samples: half way, half the duck.
-        assert!(close(duck_at(&out, 524), SPEECH_DUCK / 2.0));
-        assert!(close(duck_at(&out, 650), 0.0), "after the release");
+    fn speech_ducks_with_smooth_ramps() {
+        // After the crossfade in of the first 2 s.
+        let out =
+            flat(-10.0).chapter(&chapter(at(16.0), false, false, vec![speech(5.0, 6.0)])).unwrap();
+        assert!(close(duck_at(&out, at(3.99) as usize), 0.0), "before the lead");
+        // The lead is 1 s and ends at the speech start, on 3t² − 2t³: half way, half the duck.
+        assert!(close(duck_at(&out, at(4.5) as usize), -5.0));
+        assert!(close(duck_at(&out, at(4.25) as usize), -10.0 * smooth(0.25)));
+        assert!(close(duck_at(&out, at(5.0) as usize), -10.0), "full at the speech start");
+        assert!(close(duck_at(&out, at(6.0) as usize - 1), -10.0), "in the speech");
+        // The release is 5 s, after 0.5 s: half way at 6 + 0.5 + 2.5 s.
+        assert!((duck_at(&out, at(9.0) as usize) + 5.0).abs() < 0.01);
+        assert!(close(duck_at(&out, at(11.5) as usize), 0.0), "after the release");
     }
 
     #[test]
-    fn no_ramp_is_faster_than_its_length() {
-        // Many speeches and pauses of all lengths: the level never changes by more than the full
-        // duck over the lead (down) or over the release (up), in each sample.
+    fn the_rise_starts_half_a_second_after_the_speech() {
+        let out =
+            flat(-10.0).chapter(&chapter(at(16.0), false, false, vec![speech(5.0, 6.0)])).unwrap();
+        let end = at(6.0) as usize;
+        let delay = at(RELEASE_DELAY) as usize;
+        for n in end..end + delay {
+            assert!(close(duck_at(&out, n), -10.0), "{n}");
+        }
+        // 0.1 s into the rise, on the curve: 10 dB × smooth(0.02).
+        let rise = duck_at(&out, end + delay + at(0.1) as usize) + 10.0;
+        assert!((rise - 10.0 * smooth(0.02)).abs() < 1e-3, "{rise}");
+    }
+
+    #[test]
+    fn no_ramp_is_faster_than_its_curve() {
+        // Many speeches and pauses of all lengths: in each sample, the level changes by no more
+        // than the steepest slope of 3t² − 2t³ (1.5 / length) times the duck.
         let mut spans = Vec::new();
-        let mut at = 150u32;
-        for (len, gap) in [(40, 10), (120, 290), (30, 310), (200, 600), (50, 120)] {
-            spans.push(Span { start: at, end: at + len, kind: SpanKind::Speech });
-            at += len + gap;
+        let mut now = 1.5;
+        for (len, gap) in [(0.4, 0.1), (1.2, 4.5), (0.3, 6.0), (2.0, 9.0), (0.5, 1.2), (1.0, 7.0)] {
+            spans.push(speech(now, now + len));
+            now += len + gap;
         }
-        let bed = Bed::new(vec![stem(&[16384], 0.0)], RATE).unwrap();
-        let out = bed.chapter(&chapter(at, false, false, spans)).unwrap();
-        let down = -SPEECH_DUCK / (DUCK_LEAD * RATE) + 1e-6;
-        let up = -SPEECH_DUCK / (DUCK_RELEASE * RATE) + 1e-6;
-        for n in 101..at as usize {
+        let duck = -14.0;
+        let out = flat(duck).chapter(&chapter(at(now), false, false, spans)).unwrap();
+        let down = -duck * 1.5 / (DUCK_LEAD * RATE) + 1e-5;
+        let up = -duck * 1.5 / (DUCK_RELEASE * RATE) + 1e-5;
+        let mut rose = false;
+        for n in at(TAIL) as usize + 1..at(now) as usize {
             let step = duck_at(&out, n) - duck_at(&out, n - 1);
             assert!(step >= -down && step <= up, "{n}: {step}");
+            rose |= step > up * 0.9;
         }
+        assert!(rose, "the steepest rise is the slope of the curve");
     }
 
     #[test]
     fn a_short_pause_keeps_the_duck() {
-        let bed = Bed::new(vec![stem(&[16384], 0.0)], RATE).unwrap();
-        // A pause of 2.9 s between two speeches: the music stays down in all of it.
-        let short = vec![
-            Span { start: 200, end: 300, kind: SpanKind::Speech },
-            Span { start: 590, end: 700, kind: SpanKind::Speech },
-        ];
-        let out = bed.chapter(&chapter(1200, false, false, short)).unwrap();
-        for n in 200..700 {
-            assert!(close(duck_at(&out, n), SPEECH_DUCK), "{n}");
+        // A pause of 3.9 s between two speeches: the music stays down in all of it.
+        let out = flat(-10.0)
+            .chapter(&chapter(at(12.0), false, false, vec![speech(2.0, 3.0), speech(6.9, 8.0)]))
+            .unwrap();
+        for n in at(2.0)..at(8.0) {
+            assert!(close(duck_at(&out, n as usize), -10.0), "{n}");
         }
-        // A pause of 6 s: the music goes up, and is down again at the next speech.
-        let long = vec![
-            Span { start: 200, end: 300, kind: SpanKind::Speech },
-            Span { start: 900, end: 1000, kind: SpanKind::Speech },
-        ];
-        let out = bed.chapter(&chapter(1500, false, false, long)).unwrap();
-        assert!(close(duck_at(&out, 650), 0.0), "up in the long pause");
-        assert!(close(duck_at(&out, 900), SPEECH_DUCK), "down at the next speech");
+        // A pause of 8 s: the music goes all the way up, and is down again at the next speech.
+        let out = flat(-10.0)
+            .chapter(&chapter(at(16.0), false, false, vec![speech(2.0, 3.0), speech(11.0, 12.0)]))
+            .unwrap();
+        assert!(close(duck_at(&out, at(9.5) as usize), 0.0), "up in the long pause");
+        assert!(close(duck_at(&out, at(11.0) as usize), -10.0), "down at the next speech");
     }
 
     #[test]
-    fn cards_duck_less_than_speech() {
-        let bed = Bed::new(vec![stem(&[16384], 0.0)], RATE).unwrap();
-        let spans = vec![
-            Span { start: 200, end: 300, kind: SpanKind::Card },
-            Span { start: 700, end: 800, kind: SpanKind::Speech },
-        ];
-        let out = bed.chapter(&chapter(1200, false, false, spans)).unwrap();
-        assert!(close(duck_at(&out, 250), CARD_DUCK));
-        assert!(close(duck_at(&out, 750), SPEECH_DUCK));
+    fn a_heading_and_its_paragraph_keep_the_duck() {
+        // The heading, a pause of 2.5 s, its paragraph: one span with the speech duck, and no
+        // swell in the pause. (After the crossfade in of the first 2 s.)
+        let out = flat(-12.0)
+            .chapter(&chapter(at(14.0), false, false, vec![card(2.0, 3.5), speech(6.0, 10.0)]))
+            .unwrap();
+        for n in at(2.0)..at(10.0) {
+            assert!(close(duck_at(&out, n as usize), -12.0), "{n}");
+        }
+    }
+
+    #[test]
+    fn a_card_alone_has_the_card_duck() {
+        // The title: no speech near it.
+        let out = flat(-12.0)
+            .chapter(&chapter(at(20.0), true, false, vec![card(4.0, 6.0), speech(15.0, 17.0)]))
+            .unwrap();
+        assert!(close(duck_at(&out, at(5.0) as usize), CARD_DUCK));
+        assert!(close(duck_at(&out, at(12.5) as usize), 0.0), "up between the card and the speech");
+        assert!(close(duck_at(&out, at(16.0) as usize), -12.0));
+    }
+
+    #[test]
+    fn each_instrument_has_its_own_duck() {
+        let ducks = [-14.0, -12.0, -11.0, -6.0];
+        for duck in ducks {
+            let out = flat(duck)
+                .chapter(&chapter(at(8.0), false, false, vec![speech(3.0, 5.0)]))
+                .unwrap();
+            assert!(close(duck_at(&out, at(4.0) as usize), duck), "{duck}");
+            assert!(close(duck_at(&out, at(2.5) as usize), duck / 2.0), "{duck}");
+        }
+        // In one bed, each stem goes down by its own duck: the sum is the sum of the ducked stems.
+        let stems = ducks.iter().map(|&d| stem(&[8192], 0.0, d)).collect();
+        let bed = Bed::new(stems, RATE).unwrap();
+        let out = bed.chapter(&chapter(at(8.0), false, false, vec![speech(3.0, 5.0)])).unwrap();
+        let want: f64 = ducks.iter().map(|&d| 0.25 * decibels(LEVEL + d)).sum();
+        assert!((f64::from(out[at(4.0) as usize]) - want).abs() < 1e-7);
     }
 
     #[test]
     fn chapters_crossfade_and_the_video_fades() {
-        let bed = Bed::new(vec![stem(&[16384], -LEVEL)], RATE).unwrap();
-        let first = bed.chapter(&chapter(500, true, false, vec![])).unwrap();
+        let bed = Bed::new(vec![stem(&[16384], -LEVEL, -10.0)], RATE).unwrap();
+        let length = at(10.0);
+        let first = bed.chapter(&chapter(length, true, false, vec![])).unwrap();
         assert_eq!(first[0], 0.0);
-        assert!(close(f64::from(first[200]), 0.25), "half way up the fade in");
+        assert!(close(f64::from(first[at(2.0) as usize]), 0.25), "half way up the fade in");
         // The tail fades out with sqrt(1 - t), the next chapter fades in with sqrt(t): equal power.
-        let next = bed.chapter(&chapter(500, false, true, vec![])).unwrap();
-        for k in 0..100 {
-            let a = f64::from(first[500 + k]) / 0.5;
+        let next = bed.chapter(&chapter(length, false, true, vec![])).unwrap();
+        for k in 0..at(TAIL) as usize {
+            let a = f64::from(first[length as usize + k]) / 0.5;
             let b = f64::from(next[k]) / 0.5;
             assert!(close(a * a + b * b, 1.0), "{k}");
         }
-        assert_eq!(next.len(), 500, "the last chapter has no tail");
-        assert!(close(f64::from(next[499]) / 0.5, 1.0 / 300.0), "the end fades to silence");
+        assert_eq!(next.len() as u32, length, "the last chapter has no tail");
+        // With no words, the fade out is the last 5 s: half way at 7.5 s.
+        assert!(close(f64::from(next[at(7.5) as usize]) / 0.5, 0.5));
+        assert!(f64::from(next[length as usize - 1]) / 0.5 < 1e-4, "the end fades to silence");
+    }
+
+    #[test]
+    fn the_fade_out_starts_after_the_last_word() {
+        let bed = Bed::new(vec![stem(&[16384], -LEVEL, -10.0)], RATE).unwrap();
+        let length = at(10.0);
+        let spans = vec![speech(3.0, 8.0)];
+        let last = bed.chapter(&chapter(length, false, true, spans.clone())).unwrap();
+        let more = bed.chapter(&chapter(length, false, false, spans)).unwrap();
+        // The fade: the last chapter over the same chapter with a tail.
+        let fade = |n: u32| f64::from(last[n as usize]) / f64::from(more[n as usize]);
+        assert!(close(fade(at(7.99)), 1.0), "no fade under the words");
+        assert!(close(fade(at(9.0)), 0.5), "from the last word to the end: half way at 9 s");
     }
 
     #[test]
     fn same_input_same_bits() {
         let values: Vec<i16> = (0..997).map(|i| ((i * 7919) % 65536 - 32768) as i16).collect();
-        let bed = Bed::new(vec![stem(&values, -6.0), stem(&values, -9.0)], RATE).unwrap();
-        let spans = vec![Span { start: 40, end: 400, kind: SpanKind::Speech }];
-        let a = bed.chapter(&chapter(2000, true, false, spans.clone())).unwrap();
-        let b = bed.chapter(&chapter(2000, true, false, spans)).unwrap();
-        assert_eq!(
-            a.iter().map(|x| x.to_bits()).collect::<Vec<_>>(),
-            b.iter().map(|x| x.to_bits()).collect::<Vec<_>>()
-        );
+        let bed =
+            Bed::new(vec![stem(&values, -6.0, -14.0), stem(&values, -9.0, -6.0)], RATE).unwrap();
+        let spans = vec![card(0.1, 0.5), speech(1.0, 3.0), speech(9.0, 9.5)];
+        let a = bed.chapter(&chapter(at(12.0), true, false, spans.clone())).unwrap();
+        let b = bed.chapter(&chapter(at(12.0), true, false, spans)).unwrap();
+        let bits = |x: &[f32]| x.iter().map(|v| v.to_bits()).collect::<Vec<_>>();
+        assert_eq!(bits(&a), bits(&b));
+        // The same bits on every machine: a hash of all of them (FNV-1a), pinned.
+        let hash = bits(&a).iter().fold(0xcbf2_9ce4_8422_2325u64, |h, &x| {
+            (h ^ u64::from(x)).wrapping_mul(0x0000_0100_0000_01b3)
+        });
+        assert_eq!(hash, 0x9bac_c414_b4ef_7a0e, "{hash:#x}");
     }
 
     #[test]
     fn bad_beds_are_errors() {
         assert!(Bed::new(vec![], RATE).is_err());
-        assert!(Bed::new(vec![stem(&[1, 2], 0.0), stem(&[1], 0.0)], RATE).is_err());
-        let bed = Bed::new(vec![stem(&[1], 0.0)], RATE).unwrap();
+        assert!(Bed::new(vec![stem(&[1, 2], 0.0, 0.0), stem(&[1], 0.0, 0.0)], RATE).is_err());
+        assert!(Bed::new(vec![stem(&[1], 0.0, 0.0)], 48_000.0).is_err());
+        let bed = Bed::new(vec![stem(&[1], 0.0, 0.0)], RATE).unwrap();
         assert!(
-            bed.chapter(&Chapter { sample_rate: 24_000.0, ..chapter(10, true, true, vec![]) })
+            bed.chapter(&Chapter { sample_rate: 48_000.0, ..chapter(10, true, true, vec![]) })
                 .is_err()
         );
     }

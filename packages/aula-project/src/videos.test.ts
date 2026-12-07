@@ -526,8 +526,8 @@ describe("the app's build", () => {
     const count = after.chapters.length;
     after.chapters.forEach((chapter, i) => {
       if (!chapter?.sound) return;
-      // 1 second more than the chapter, for the crossfade, except in the last one.
-      expect(chapter.sound.length).toBe(chapter.length + (i === count - 1 ? 0 : rate));
+      // 2 seconds more than the chapter, for the crossfade, except in the last one.
+      expect(chapter.sound.length).toBe(chapter.length + (i === count - 1 ? 0 : 2 * rate));
       // Music in the pauses: the audio is not only the speech.
       expect(chapter.sound.some((x) => x !== 0 && x !== Math.fround(0.1))).toBe(true);
     });

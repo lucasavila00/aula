@@ -102,9 +102,7 @@ pub fn join(parts: &[Part]) -> Vec<f32> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::music::{Span, SpanKind, Stem, TAIL};
-
-    const RATE: f64 = 100.0;
+    use crate::music::{RATE, Span, SpanKind, Stem, TAIL};
 
     fn chapter(length: u32, first: bool, last: bool, spans: Vec<Span>) -> Chapter {
         Chapter { sample_rate: RATE, length, first, last, spans }
@@ -112,7 +110,7 @@ mod tests {
 
     fn bed() -> Bed {
         let values: Vec<i16> = (0..97).map(|i| ((i * 7919) % 65536 - 32768) as i16).collect();
-        Bed::new(vec![Stem { samples: values, gain_db: 0.0 }], RATE).unwrap()
+        Bed::new(vec![Stem { samples: values, gain_db: 0.0, duck_db: -10.0 }], RATE).unwrap()
     }
 
     #[test]
