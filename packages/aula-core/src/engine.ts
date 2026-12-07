@@ -3638,7 +3638,21 @@ export interface ProjectFields {
   /** A project that is not complete. `aula check`, `aula web` and `aula site` skip it unless
    * you pass `--include-drafts`. The default is false. */
   draft?: boolean;
+  /** The music bed under the narration: `false` for no music, or `{ seed: "…" }` for aula's bed.
+   * Required: there is no default. The seed picks one take of each instrument of aula's stem
+   * library, with a fixed hash; it has no other meaning, so a change of the seed is safe. In one
+   * version of aula, the same seed gives the same bed. A new stem library can give a seed
+   * another bed. */
+  music: Music;
 }
+
+/** The music of a project: `false` (none), or `{ seed }` (aula's bed, picked by the seed). */
+export type Music = false | { readonly seed: string };
+
+/** The fields of `defineProject` with a seed of type `S`: an empty seed is a type error. */
+export type ProjectFieldsOf<S extends string> = Omit<ProjectFields, "music"> & {
+  music: false | { readonly seed: S extends "" ? never : S };
+};
 
 /** What `defineProject` returns. */
 export interface ProjectDefinition extends Required<Omit<ProjectFields, "card" | "theme" | "title">> {
@@ -3660,9 +3674,10 @@ export interface ProjectDefinition extends Required<Omit<ProjectFields, "card" |
 
 /** `export default defineProject({ title, storyboard, theme, lexicon, draft, chapters })`: one
  * project, in the `index.ts` of its folder. Makes no engine call. */
-export function defineProject(fields: ProjectFields): ProjectDefinition {
+export function defineProject<S extends string>(fields: ProjectFieldsOf<S>): ProjectDefinition {
   const call = new Error("defineProject");
   const title = spokenField("defineProject", "title", fields.title, call);
+  checkMusic(fields.music);
   return {
     [PROJECT]: true,
     storyboard: "",
@@ -3674,6 +3689,25 @@ export function defineProject(fields: ProjectFields): ProjectDefinition {
     titleCall: title.call,
     call,
   };
+}
+
+/** Faults when `music` is not `false` or `{ seed }` with a seed that is not empty. A project in
+ * JavaScript, or a bundle, has no type check: this is the same rule at run time. */
+function checkMusic(music: unknown): void {
+  const usage = 'music: { seed: "my-video" } for aula\'s music bed, or music: false for no music';
+  if (music === false) return;
+  if (music === undefined) fault("defineProject: the music field is required", usage);
+  const text =
+    typeof music === "object" && music !== null && Object.keys(music).length === 1 && "seed" in music
+      ? music.seed
+      : undefined;
+  if (typeof text !== "string") fault("defineProject: music must be false or { seed: string }", usage);
+  if (text.trim() === "") {
+    fault(
+      "defineProject: the seed of music is empty",
+      'set a seed that is not empty, for example music: { seed: "my-video" }: it picks the bed',
+    );
+  }
 }
 
 /** True for a value that defineProject made. */

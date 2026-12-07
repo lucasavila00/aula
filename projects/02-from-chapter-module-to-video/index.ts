@@ -8,6 +8,7 @@ import typescriptOverWebassembly from "./typescript-over-webassembly.ts";
 import theSameEngineInABrowser from "./the-same-engine-in-a-browser.ts";
 
 export default defineProject({
+  music: { seed: "from-chapter-module-to-video" },
   title: "From Chapter Module to Video",
   theme,
   lexicon,

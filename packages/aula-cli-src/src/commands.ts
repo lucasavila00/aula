@@ -14,11 +14,21 @@ import path from "node:path";
 import { Capabilities } from "@beff/diy";
 
 import { m, renderChapter, type ProjectDefinition } from "@beff/aula-core";
-import { chapterNames } from "@beff/aula-core/run";
+import { chapterNames, FPS } from "@beff/aula-core/run";
 import { narrationScript, type Narration, type NarrationWait, type PlayedEmbed } from "@beff/aula-core/text";
 import { NO_PROJECT_MESSAGE, projectModules } from "@beff/aula-bundle";
 import { zipBytes } from "@beff/aula-bundle/zip";
-import { scriptAudio, srtText, type TokenBatch, wav } from "@beff/aula-narration";
+import {
+  bedName,
+  loadMusicBed,
+  mixMusic,
+  type NarratedChapter,
+  pickBed,
+  scriptAudio,
+  srtText,
+  type TokenBatch,
+  wav,
+} from "@beff/aula-narration";
 import {
   chapterIndexes,
   checkProject,
@@ -48,6 +58,7 @@ import {
   targetChapters,
   timedChapter,
   timelineView,
+  musicCollisions,
   wordNotes,
   wrongArgument,
 } from "@beff/aula-project";
@@ -57,6 +68,7 @@ import type {
   EnvCapability,
   FsCapability,
   LogCapability,
+  MusicCapability,
   NarratorCapability,
   RenderCapability,
   SpawnCapability,
@@ -421,6 +433,9 @@ export async function checkRoot(
     await pool?.close();
   }
 
+  // Two projects of the check with the same music bed: a warning, not an error.
+  const beds = musicCollisions(projects, host(capabilities, cwd));
+  if (beds.length > 0) await printDiagnostics(capabilities, cwd, beds);
   if (progress) {
     capabilities.log.err(checkSummaryLine(passed, failed, skipped, capabilities.clock.now() - started));
   }
@@ -520,7 +535,7 @@ const srtPath = (file: string): string => (file.endsWith(".mp4") ? `${file.slice
  * waits of the narration into its audio, and writes `file`: one H.264 and AAC MP4 file, and
  * `<file>.srt` beside it. It keeps no narration. */
 export async function exportVideo(
-  capabilities: Capabilities<Draw | NarratorCapability | SpawnCapability>,
+  capabilities: Capabilities<Draw | MusicCapability | NarratorCapability | SpawnCapability>,
   root: string,
   project: ProjectDefinition,
   file: string,
@@ -563,10 +578,12 @@ export async function exportVideo(
       return false;
     }
     // The audio, with the waits of the narration of each chapter.
-    const { samples, sampleRate } = scriptAudio(
+    const narration = scriptAudio(
       narrated,
       drawn.map((d) => d.waits),
     );
+    const { sampleRate } = narration;
+    const samples = await withMusic(capabilities, project, narrated, drawn, narration.samples);
     await capabilities.fs.writeFile(audio, wav(samples, sampleRate));
     capabilities.log.out(`Narrated ${(samples.length / sampleRate / 60).toFixed(1)} minutes`);
     const plan = clipPlan(
@@ -599,6 +616,34 @@ export async function exportVideo(
     capabilities.log.out(srt);
     return true;
   });
+}
+
+/** The audio of a video, `samples` (the narration with its waits), with the music bed of
+ * `project` under it: each chapter's music from its timeline, at the chapter's start. A project
+ * with `music: false` keeps its samples as they are. */
+async function withMusic(
+  capabilities: Capabilities<LogCapability | MusicCapability>,
+  project: ProjectDefinition,
+  narrated: readonly NarratedChapter[],
+  drawn: readonly Drawn[],
+  samples: Float32Array<ArrayBuffer>,
+): Promise<Float32Array<ArrayBuffer>> {
+  if (project.music === false) return samples;
+  const files = pickBed(project.music.seed);
+  const bed = loadMusicBed(await capabilities.music(files));
+  const chapters: Float32Array[] = [];
+  const starts: number[] = [];
+  let start = 0;
+  drawn.forEach((d, i) => {
+    const narration = narrated[i]?.narration;
+    if (!narration) throw new Error(`no narration of chapter ${String(i)}`);
+    const clips = d.embeds.map((e) => ({ at: e.start, samples: Math.round((e.frames * narration.sampleRate) / FPS) }));
+    chapters.push(bed.chapter({ narration, waits: d.waits, clips }, i, drawn.length));
+    starts.push(start);
+    start += narration.endFrame + d.waits.reduce((sum, w) => sum + w.samples, 0);
+  });
+  capabilities.log.out(`Music: ${bedName(files)} (seed ${JSON.stringify(project.music.seed)})`);
+  return mixMusic(samples, chapters, starts);
 }
 
 /** `aula bundle`: writes `file`, the project zip of `project`: its folder as it is, and

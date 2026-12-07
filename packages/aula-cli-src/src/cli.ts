@@ -18,6 +18,8 @@ import type {
   EnvCapability,
   FsCapability,
   LogCapability,
+  MusicCapability,
+  MusicFilesCapability,
   NarratorCapability,
   RenderCapability,
   SpawnCapability,
@@ -25,7 +27,7 @@ import type {
   WeightsCapability,
 } from "./capabilities.ts";
 import { createRender } from "./render.ts";
-import { aulaVoiceWeights, createAulaVoice } from "./aula-voice.ts";
+import { aulaVoiceWeights, createAulaVoice, musicStemBytes, musicStemSamples } from "./aula-voice.ts";
 import { createTokens } from "./tokens.ts";
 
 // A closed output pipe (`aula preview … | head -1`) does not stop the work: the command
@@ -58,9 +60,10 @@ const models = path.join(os.homedir(), ".cache/aula/models");
 const narrator = createAulaVoice(base, fetch, models);
 const capabilities = Capabilities.extend(
   base,
-  Capabilities.create<NarratorCapability | RenderCapability>({
+  Capabilities.create<MusicCapability | NarratorCapability | RenderCapability>({
     narrator,
     render,
+    music: musicStemSamples(base, fetch, models),
   }),
 );
 
@@ -81,8 +84,9 @@ async function main(argv: readonly string[]): Promise<number> {
     for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => stop.abort());
     // The server watches the folders of the files that the page reads, and serves aula-voice's
     // weight file from the model cache.
-    const web = Capabilities.create<WatchCapability | WeightsCapability>({
+    const web = Capabilities.create<MusicFilesCapability | WatchCapability | WeightsCapability>({
       weights: aulaVoiceWeights(base, fetch, models),
+      musicFiles: musicStemBytes(base, fetch, models),
       watch: (folder, changed) => {
         // A folder that is not there is not watched.
         if (!existsSync(folder)) return { close: () => undefined };
@@ -97,7 +101,10 @@ async function main(argv: readonly string[]): Promise<number> {
   }
   if (command === "site") {
     const { site } = await import("./site.ts");
-    const weights = Capabilities.create<WeightsCapability>({ weights: aulaVoiceWeights(base, fetch, models) });
+    const weights = Capabilities.create<MusicFilesCapability | WeightsCapability>({
+      weights: aulaVoiceWeights(base, fetch, models),
+      musicFiles: musicStemBytes(base, fetch, models),
+    });
     return (await site(Capabilities.extend(capabilities, weights), siteOptions(cwd, args))) ? 0 : 1;
   }
   if (command === "check") {

@@ -168,7 +168,7 @@ test("parallel previews of separate chapters on one project succeed while a thir
         throw new ReferenceError("halfEditedSymbol is not defined");
       },
     });
-    const project = defineProject({ title: "Parallel", theme, chapters: [alpha, beta, broken] });
+    const project = defineProject({ music: false, title: "Parallel", theme, chapters: [alpha, beta, broken] });
     const outDir = path.join(work, "out");
 
     const runPreview = async (chapter: string) => {
@@ -258,7 +258,7 @@ test("timeline on a chapter with an unpronounceable paragraph reports the chapte
     camera: "off",
     rows: () => [paragraph(), say`...`, show`box``25%`],
   });
-  const project = defineProject({ title: "Silent", theme, chapters: [silent] });
+  const project = defineProject({ music: false, title: "Silent", theme, chapters: [silent] });
   const capabilities = Capabilities.create<FsCapability | LogCapability | NarratorCapability>({
     fs: { ...fs, existsSync, statSync, readFileSync },
     narrator: realPipelineNarrator([]),

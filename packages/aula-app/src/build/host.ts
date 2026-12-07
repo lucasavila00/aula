@@ -26,6 +26,8 @@ import {
   loadProjects,
   localVideos,
   type ModulesLike,
+  type MusicCapability,
+  type MusicLike,
   type VoiceCapability,
   type WorkspaceCapability,
   workspaceHost,
@@ -54,6 +56,8 @@ export interface BuildHostEnv {
   modules: ModulesLike;
   /** The URLs of the packages that the page provides (`@beff/aula`, `@beff/aula-method`). */
   player: ImportMap;
+  /** The stems of the music beds: from the server (`aula web`) or the site's folder (`aula site`). */
+  music: MusicLike;
 }
 
 /** The build over the page's workspace: give it each message of the page. */
@@ -182,7 +186,8 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
   // The port to the narrator worker: the page gives it after the first project load finishes.
   const narrator = Promise.withResolvers<MessagePort>();
   const built = localVideos(
-    Capabilities.create<VoiceCapability | WorkspaceCapability>({
+    Capabilities.create<MusicCapability | VoiceCapability | WorkspaceCapability>({
+      music: env.music,
       voice: portNarrator(narrator.promise),
       workspace: { projects },
     }),
@@ -211,7 +216,12 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
           const kept = cue.samples ? had.indexOf(cue.samples) : -1;
           return kept === -1 ? null : kept;
         });
-        const places = cues.map(({ at, length }, i) => ({ at, length, keep: keeps[i] ?? null }));
+        const places = cues.map(({ at, length, music }, i) => ({
+          at,
+          length,
+          keep: keeps[i] ?? null,
+          ...(music ? { music } : {}),
+        }));
         drawings.push([index, { ...rest, lottie: lottieParts(animation), cues: places }]);
         had = keeps.map((kept) => (kept === null ? undefined : had[kept]));
       }

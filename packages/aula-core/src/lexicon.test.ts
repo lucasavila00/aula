@@ -32,7 +32,7 @@ const LEXICON: Lexicon = {
 /** The cue of the first paragraph of a one-chapter project with these rows and this lexicon. */
 const cue = (rows: () => Row[], lexicon: Lexicon = LEXICON) => {
   const chapter = defineChapter({ heading: "Words", metaphor: "a sheet", camera: "off", rows });
-  const project = defineProject({ title: "Words", theme, lexicon, chapters: [chapter] });
+  const project = defineProject({ music: false, title: "Words", theme, lexicon, chapters: [chapter] });
   const read = readChapter(project, 1, { host });
   expect(read.diagnostics).toEqual([]);
   const text = read.value;
@@ -106,6 +106,7 @@ const at = (d: { location?: { file: string; line: number } | undefined }) => [d.
 test("aula check: a key that is not one word, an empty say and a phoneme not in the token table are errors at defineProject", () => {
   // The defineProject call is on the next line.
   const project = defineProject({
+    music: false,
     title: "Words",
     chapters: [],
     lexicon: {
@@ -131,13 +132,13 @@ test("aula check: a key that is not one word, an empty say and a phoneme not in 
   // An entry with a problem is left out; the others apply.
   const lexicon = project.lexicon;
   expect(phonemize("aula Mobject GB", lexicon)).toBe(phonemize("owla Mobject GB"));
-  expect(checkLexicon(defineProject({ title: "Words", chapters: [], lexicon: LEXICON }))).toEqual([]);
+  expect(checkLexicon(defineProject({ music: false, title: "Words", chapters: [], lexicon: LEXICON }))).toEqual([]);
 });
 
 test("the title and a heading are spoken with the lexicon, and the screen shows them as written (#491)", () => {
   const rows = one`In aula, a Mobject is a thing.`;
   const chapter = defineChapter({ heading: "What aula's Mobject draws", metaphor: "a sheet", camera: "off", rows });
-  const project = defineProject({ title: "Aula and GB", theme, lexicon: LEXICON, chapters: [chapter] });
+  const project = defineProject({ music: false, title: "Aula and GB", theme, lexicon: LEXICON, chapters: [chapter] });
   const read = readChapter(project, 1, { host });
   expect(read.diagnostics).toEqual([]);
   const text = read.value;

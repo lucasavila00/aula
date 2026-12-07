@@ -12,6 +12,7 @@ import badHeading from "./bad-heading.ts";
 import { theme } from "./theme.ts";
 
 export default defineProject({
+  music: false,
   title: "Errors",
   theme,
   chapters: [sayFirst, notFinite, updaterThrows, kitError, emptyParagraph, badLatex, rowInMove, showFirst, badHeading],

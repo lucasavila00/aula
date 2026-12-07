@@ -152,7 +152,7 @@ export default defineChapter({
     join(install, "index.ts"),
     `import { defineProject } from "@beff/aula";
 import chapter from "./chapter.ts";
-export default defineProject({ title: "Consumer", chapters: [chapter] });
+export default defineProject({ music: false, title: "Consumer", chapters: [chapter] });
 `,
   );
   writeFileSync(

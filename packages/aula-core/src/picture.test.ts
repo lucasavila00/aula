@@ -221,7 +221,7 @@ function check(given: string): string[] {
     }),
   ];
   const chapter = defineChapter({ heading: "Pictures", metaphor: "a frame", camera: "off", rows });
-  const project = defineProject({ title: "Pictures", theme, chapters: [chapter] });
+  const project = defineProject({ music: false, title: "Pictures", theme, chapters: [chapter] });
   return checkChapter(project, 1, { host }).diagnostics.map(
     (d) => `${d.severity} ${String(d.location?.line)}: ${d.message}`,
   );

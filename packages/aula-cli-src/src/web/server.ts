@@ -14,6 +14,8 @@
 //   CLI's model cache (hash = first 12 hex digits of its SHA-256). The first request downloads the
 //   raw model, checks it and makes the file (`aulaVoiceWeightFile`), as the first narration does.
 //   The CLI's npm package has no copy of it.
+// - `GET /music/<release>/<file>` (`musicPath`): a stem file of the pinned music library, from the
+//   CLI's model cache. The first request downloads it and checks its SHA-256.
 // - `GET /changes`: server-sent events, one `changed` event each time watched files change. The
 //   server watches the workspace folders, the bundled input folders (including kits), and any
 //   served media folders, and waits until no file changed for 0.1 seconds (reload.ts).
@@ -26,7 +28,7 @@ import type { Capabilities } from "@beff/diy";
 import { AulaError, type Either } from "@beff/aula-core/errors";
 import type { Diagnostic } from "@beff/aula-core/text";
 import type { WorkspaceBundle } from "@beff/aula-bundle";
-import { SERVER_WEIGHTS_PATH } from "@beff/aula-narration";
+import { MUSIC_LIBRARY, musicPath, SERVER_WEIGHTS_PATH, type StemFile } from "@beff/aula-narration";
 import { Problems } from "@beff/aula-project";
 
 import { nodeTree } from "../bundler.ts";
@@ -34,6 +36,7 @@ import type {
   ClockCapability,
   FsCapability,
   LogCapability,
+  MusicFilesCapability,
   WatchCapability,
   WeightsCapability,
 } from "../capabilities.ts";
@@ -43,8 +46,12 @@ import { asset } from "./page.ts";
 import { watcher } from "./reload.ts";
 
 type WebCapabilities = Capabilities<
-  ClockCapability | FsCapability | LogCapability | WatchCapability | WeightsCapability
+  ClockCapability | FsCapability | LogCapability | MusicFilesCapability | WatchCapability | WeightsCapability
 >;
+
+/** The stem file of the pinned library at `path` from the server's root, if there is one. */
+const stemAt = (path: string): StemFile | undefined =>
+  MUSIC_LIBRARY.instruments.flatMap((i) => i.takes).find((file) => `/${musicPath(file)}` === path);
 
 /** The change events: the open `GET /changes` streams, and the folders watched on disk. */
 interface Changes {
@@ -261,7 +268,7 @@ async function mediaFile(
 }
 
 async function answer(
-  capabilities: Capabilities<FsCapability>,
+  capabilities: Capabilities<FsCapability | MusicFilesCapability>,
   root: string,
   watching: Changes,
   weights: () => Promise<Uint8Array>,
@@ -280,6 +287,12 @@ async function answer(
   }
   if (path === SERVER_WEIGHTS_PATH) {
     send(request, response, await weights(), "application/octet-stream", 200);
+    return;
+  }
+  const stem = stemAt(path);
+  if (stem) {
+    const [bytes] = await capabilities.musicFiles([stem]);
+    send(request, response, bytes ?? new Uint8Array(), "audio/wav", 200);
     return;
   }
   if (path === "/bundle.json") {

@@ -20,7 +20,7 @@ const theme: m.Theme = {
 /** Draws a chapter with `move` as its one move, and gives its Lottie document. */
 function runMove(move: (s: m.Scene) => void): string {
   // The card is a scene outside a chapter: Manim's run times hold there.
-  const project = defineProject({ title: "Methods", theme, chapters: [], card: move });
+  const project = defineProject({ music: false, title: "Methods", theme, chapters: [], card: move });
   const narration = estimateNarration(narrationScript(project, [])[0] ?? []);
   const render = renderChapter(project, 0, { narration });
   if (!render.ok || render.value === undefined) throw new Error(render.diagnostics.map((d) => d.message).join("\n"));

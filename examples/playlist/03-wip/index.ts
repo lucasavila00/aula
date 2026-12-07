@@ -3,6 +3,7 @@ import { theme } from "example-kit";
 import aDotAppears from "./a-dot-appears.ts";
 
 export default defineProject({
+  music: false,
   title: "WIP Draft",
   theme,
   draft: true,

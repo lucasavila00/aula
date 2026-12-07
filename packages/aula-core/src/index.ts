@@ -41,6 +41,8 @@ export type {
   Untimed,
   ProjectDefinition,
   ProjectFields,
+  ProjectFieldsOf,
+  Music,
   Instant,
   EmbedOptions,
   Row,

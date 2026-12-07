@@ -58,6 +58,7 @@ When the folder lists more than one project, `check` prints progress on stderr: 
 The text rules:
 
 - The project title, each chapter heading and each paragraph have words that the narrator can say.
+- **Music**: when the folder gives more than one project, `check` warns when two of them have the same music seed, or get the same music bed. Refer to [Narration](./narration.md#the-music-bed).
 - Each chapter has a metaphor.
 - Each chapter has a camera mode (`camera`), and it is one of the modes. Refer to [Chapters](./chapters.md#camera-modes).
 - Each paragraph has a minimum of one move.
@@ -113,7 +114,7 @@ pnpm aula export first-video out/first-video.mp4
 1. It runs `check` on the whole project and prints the findings. An error or an open move stops it, so an unfinished video is never exported.
 2. It narrates the script with aula-voice (the voice `bf_emma`), as `aula web` does. The narration is the clock of the video: each move starts on its spoken word, as in `aula web`. It prints one line for each cue. It keeps no narration on disk.
 3. It draws each chapter on the narration, in parallel, and encodes it with `ffmpeg`. The engine records the Lottie file at 60 fps, and the renderer draws it at 60 fps. For a project with [clips](./chapters.md#clips-between-says), `ffmpeg` also lays each video, or the picture of each sound, over the chapter at the second of its `embed`, fitted to 1280 × 720 on the background of the theme, and mixes its sound into the silence of the narration (the audio stays 24 kHz mono). A project with no clip is encoded as before.
-4. It puts the narration waits into the audio as silence, and joins the chapters with the audio. It prints the length of the narration, and stops when the video and the narration differ by more than one frame.
+4. It puts the narration waits into the audio as silence, and joins the chapters with the audio. For a project with `music: { seed }`, it mixes the [music bed](./narration.md#the-music-bed) under the narration, and prints `Music: <bed> (seed "<seed>")`. It prints the length of the narration, and stops when the video and the narration differ by more than one frame.
 5. It writes `<file>.srt` next to the MP4 (same stem, `.srt` ending): the spoken words as subtitles, on the same clock as the picture and the audio (narration waits included). It prints that path after the MP4 path. There is no flag: every successful export writes the sidecar.
 
 The video has the title card and each chapter in order. Soft subtitles are in the `.srt` file; they are not burned into the frames.
@@ -185,6 +186,7 @@ echo '{"id": "a", "text": "It costs $5."}' | pnpm aula tokens
 
 - Work files (the Lottie files, and for `export` the narration audio and the chapter videos) go to a new folder in the system's temporary folder. The command deletes it when it ends.
 - The first command that narrates or times the video downloads the narrator's model (about 21 MB) and makes the weight file. Those commands are `check`, `script`, `timeline`, `preview`, `export` and `aula web`. The command checks the SHA-256 of each file of the release and of the weight file. The npm package has no model file. `aula web` narrates in the browser and serves the weight file to its page. The license and the attribution of the model are in its [model card](https://github.com/lucasavila00/aula-voice/releases/download/v0.2.7/MODEL_CARD.md). When the narrator cannot load, the command stops with the error. It has no other clock.
+- The first command that needs the music of a project downloads the stems of its bed (4 files of 1.7 MB) from the pinned release of aula-ost, checks the SHA-256 of each, and keeps them in `~/.cache/aula/models/aula-ost/<release>/`. Those commands are `export`, `aula web` (when the page asks for them) and `aula site`. Refer to [Narration](./narration.md#the-music-bed).
 - Results go to the paths that the commands take: `preview` writes to `<out>`, `export` writes `<file.mp4>`, and `bundle` writes `<file.zip>`.
 
 ## Diagnostics

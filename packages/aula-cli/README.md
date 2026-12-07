@@ -11,6 +11,10 @@ The CLI checks the SHA-256 of each file, makes the engine's weight file from the
 `aula web` narrates in the browser and serves that file to its page.
 The [model card](https://github.com/lucasavila00/aula-voice/releases/download/v0.2.7/MODEL_CARD.md) has the license of the model, its sources and its training data, and their attribution.
 
+The package has no music file.
+The music beds come from the release [v0.1.0 of aula-ost](https://github.com/lucasavila00/aula-ost/releases/tag/v0.1.0): `export`, `aula web` and `aula site` download the 4 stems of a bed (1.7 MB each) and check the SHA-256 of each.
+Music made with Magenta RealTime 2 (Google); the weights of the model are under CC BY 4.0. The aula-ost repository has the licenses and the credit.
+
 ## Licenses
 
 aula's own code is MIT; the engine includes eSpeak NG, GPL-3.0-or-later, so the package as a whole is MIT AND GPL-3.0-or-later. The engine component also has third-party code and data, with their own licenses, in `dist/licenses/`: eSpeak NG (GPL-3.0-or-later), misaki (Apache-2.0), spaCy (MIT) and the fonts Nunito Sans, JetBrains Mono and Noto Sans (SIL Open Font License 1.1).

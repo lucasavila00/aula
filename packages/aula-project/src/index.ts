@@ -15,3 +15,4 @@ export * from "./timeline.ts";
 export * from "./video-types.ts";
 export * from "./videos.ts";
 export * from "./workspace.ts";
+export * from "./music.ts";

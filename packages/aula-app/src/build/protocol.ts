@@ -70,7 +70,7 @@ type StateMessage = Omit<BuildState, "chapters" | "warnings">;
  * chapter that the page has: its sound does not come again. */
 export interface DrawingMessage extends Omit<BuiltChapter, "animation" | "cues"> {
   lottie: string[];
-  cues: { at: number; length: number; keep: number | null }[];
+  cues: { at: number; length: number; keep: number | null; music?: true }[];
 }
 
 /** The sound of cue `cue` of chapter `chapter`. */

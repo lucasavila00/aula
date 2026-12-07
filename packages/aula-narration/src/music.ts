@@ -1,0 +1,314 @@
+// The music bed: one looped take of each instrument of aula's stem library, under the narration.
+//
+// The stems are a release of aula-ost (https://github.com/lucasavila00/aula-ost): WAV files, mono
+// 16-bit at the rate of the narration, all in one key, tempo and chord cycle, with loops of one
+// length. aula pins the release, and each file by name, size and SHA-256 (`MUSIC_LIBRARY`). To
+// change the library, change this one object.
+//
+// A project turns the bed on with `defineProject({ music: { seed } })`. The seed picks one take of
+// each instrument with a fixed hash (`pickBed`, in the engine). The seed has no other meaning.
+//
+// The engine makes the music of each chapter from the chapter's timeline (`chapterMusic`): it
+// knows where the narration speaks, so the music is low under the speech and up in the pauses and
+// on the cards. The music is a pure function of the stems and of the timeline, so the CLI and the
+// browser, which run the same engine, give the same samples.
+
+import { music } from "@beff/aula-core/run";
+import type { Narration, NarrationWait } from "@beff/aula-core/text";
+
+import { placeCues } from "./script.ts";
+
+/** A file of the stem library: its name in the release, its size and its SHA-256. */
+export interface StemFile {
+  path: string;
+  bytes: number;
+  sha256: string;
+}
+
+/** One instrument of the library: its takes, and its levels in decibels: `gainDb` in the pauses,
+ * and `duckDb` more under the speech of a paragraph. */
+export interface Instrument {
+  name: string;
+  gainDb: number;
+  duckDb: number;
+  takes: readonly StemFile[];
+}
+
+/** The release of aula-ost with the stems, and the stems. */
+export const MUSIC_RELEASE = "v0.1.0";
+const MUSIC_URL = `https://github.com/lucasavila00/aula-ost/releases/download/${MUSIC_RELEASE}`;
+
+/** The stem library. Each take is a WAV file: mono, 16-bit, `sampleRate`, `loopSamples`
+ * samples. */
+export const MUSIC_LIBRARY: {
+  sampleRate: number;
+  loopSamples: number;
+  instruments: readonly Instrument[];
+} = {
+  sampleRate: 24_000,
+  loopSamples: 860_160,
+  instruments: [
+    {
+      name: "pulse",
+      gainDb: -10,
+      duckDb: -15,
+      takes: [
+        {
+          path: "pulse-0.wav",
+          bytes: 1_720_364,
+          sha256: "8d89078f818d6fceff387af13521e3bee6b21d0681fdb93a04949a390e5c256e",
+        },
+        {
+          path: "pulse-1.wav",
+          bytes: 1_720_364,
+          sha256: "29cf9dffa8c4c15be170cd532ef7e402d40312dc69613b273dbb3be50cccf722",
+        },
+        {
+          path: "pulse-2.wav",
+          bytes: 1_720_364,
+          sha256: "73a8f0fd86332efb9e7eb91043d9e1494c71d09d2bb54169d36f2774ac26b0cd",
+        },
+        {
+          path: "pulse-3.wav",
+          bytes: 1_720_364,
+          sha256: "2644db092ec09764b4f6dc5359893ec71b8810140990cb1d3ceb0c3f039961e1",
+        },
+      ],
+    },
+    {
+      name: "piano",
+      gainDb: -7,
+      duckDb: -15,
+      takes: [
+        {
+          path: "piano-0.wav",
+          bytes: 1_720_364,
+          sha256: "6fff0708ef9506e3fcb1577228e28d811abc58369d161eafbd578c0d13e5c2a1",
+        },
+        {
+          path: "piano-1.wav",
+          bytes: 1_720_364,
+          sha256: "d1c28d17025b68555da9ef1ad06ed32557d78fb774434bdedb0367170206a825",
+        },
+        {
+          path: "piano-2.wav",
+          bytes: 1_720_364,
+          sha256: "344cd18b342eb740f15230eff83a3b29dd32c96f86c30959f0040c7bf0d7f9d9",
+        },
+        {
+          path: "piano-3.wav",
+          bytes: 1_720_364,
+          sha256: "8749f0f0366e37a4f0be288581f57fa6b935c5485dedad6aff1b0c8824412c0c",
+        },
+      ],
+    },
+    {
+      name: "pad",
+      gainDb: -12,
+      duckDb: -12,
+      takes: [
+        {
+          path: "pad-0.wav",
+          bytes: 1_720_364,
+          sha256: "1d37f97e907e11f40fc8bd67f5d891346dc9f838c309b44cc66dbf08877e8336",
+        },
+        {
+          path: "pad-1.wav",
+          bytes: 1_720_364,
+          sha256: "5d46a16bd15ca2de76ef2ad1f97e56017608061696b7aa72286d69295c4e6dec",
+        },
+        {
+          path: "pad-2.wav",
+          bytes: 1_720_364,
+          sha256: "d321cd5fc3b36c9b9121d18808b3212fa5289e78a16a6669aced59eb699a4e52",
+        },
+        {
+          path: "pad-3.wav",
+          bytes: 1_720_364,
+          sha256: "22b7d6d4ceb358eebc06de42590df4eaa321be88fa21d8488830723f77f569e2",
+        },
+      ],
+    },
+    {
+      name: "bass",
+      gainDb: -12,
+      duckDb: -12,
+      takes: [
+        {
+          path: "bass-0.wav",
+          bytes: 1_720_364,
+          sha256: "fdfb20623627955a7f20735539b8ef2a18c61a3fd43c573506b0180a0b605550",
+        },
+        {
+          path: "bass-1.wav",
+          bytes: 1_720_364,
+          sha256: "0ccd9cacf0ba0a76df09bd70d26809a028c4a354f28f7c45a7a831a66720db46",
+        },
+        {
+          path: "bass-2.wav",
+          bytes: 1_720_364,
+          sha256: "32183dde8272bde6ad6bd29b8494bdfff5539a11b537c3eaf1b9b35c846f690a",
+        },
+        {
+          path: "bass-3.wav",
+          bytes: 1_720_364,
+          sha256: "81de70d7db3eff4a2e1b8bdd4d1b908271cbea5276d703d7553970e1857c1fe0",
+        },
+      ],
+    },
+  ],
+};
+
+/** The URL of a stem file of the release. */
+export const musicUrl = (file: StemFile): string => `${MUSIC_URL}/${file.path}`;
+
+/** The path of a stem file for the web app, from the root of the page: `aula web` serves it there
+ * from the model cache, and `aula site` writes it there. The release is in the path, so a new
+ * library gets new URLs and the browser's HTTP cache cannot keep an old file. */
+export const musicPath = (file: StemFile): string => `music/${MUSIC_RELEASE}/${file.path}`;
+
+/** The take of each instrument of the library for `seed` (the engine's fixed hash), as files,
+ * in the order of `MUSIC_LIBRARY.instruments`. Load the engine first. */
+export function pickBed(seed: string): StemFile[] {
+  const { instruments } = MUSIC_LIBRARY;
+  const takes = music.pick(
+    seed,
+    Uint32Array.from(instruments, (i) => i.takes.length),
+  );
+  return instruments.map((instrument, i) => {
+    const file = instrument.takes[takes[i] ?? 0];
+    if (!file) throw new Error(`the music library has no take of ${instrument.name}`);
+    return file;
+  });
+}
+
+/** The name of a bed: the take of each instrument (`pulse-2 piano-0 …`). */
+export function bedName(files: readonly StemFile[]): string {
+  return files.map((f) => f.path.replace(/\.wav$/, "")).join(" ");
+}
+
+/** The samples of a stem file: a mono 16-bit PCM WAV at the library's rate with the library's
+ * loop length. Any other file is an error. */
+export function stemSamples(bytes: Uint8Array, name: string): Int16Array {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const text = (at: number): string => String.fromCharCode(...bytes.subarray(at, at + 4));
+  const fail = (why: string): never => {
+    throw new Error(`the stem ${name} is not a stem of the music library: ${why}`);
+  };
+  if (bytes.length < 44 || text(0) !== "RIFF" || text(8) !== "WAVE") fail("not a WAV file");
+  let at = 12;
+  let format: { channels: number; rate: number; bits: number; code: number } | undefined;
+  while (at + 8 <= bytes.length) {
+    const id = text(at);
+    const size = view.getUint32(at + 4, true);
+    const body = at + 8;
+    if (id === "fmt ") {
+      format = {
+        code: view.getUint16(body, true),
+        channels: view.getUint16(body + 2, true),
+        rate: view.getUint32(body + 4, true),
+        bits: view.getUint16(body + 14, true),
+      };
+    } else if (id === "data") {
+      if (!format || format.code !== 1 || format.channels !== 1 || format.bits !== 16) fail("not mono 16-bit PCM");
+      if (format?.rate !== MUSIC_LIBRARY.sampleRate) fail(`not ${String(MUSIC_LIBRARY.sampleRate)} samples a second`);
+      const count = Math.floor(Math.min(size, bytes.length - body) / 2);
+      if (count !== MUSIC_LIBRARY.loopSamples)
+        fail(`${String(count)} samples, not ${String(MUSIC_LIBRARY.loopSamples)}`);
+      const out = new Int16Array(count);
+      for (let i = 0; i < count; i++) out[i] = view.getInt16(body + i * 2, true);
+      return out;
+    }
+    at = body + size + (size % 2);
+  }
+  return fail("no data");
+}
+
+/** The samples of the music of a chapter of `length` samples at `rate`: 1 second more (the
+ * crossfade into the next chapter) when it is not the last chapter. The engine's music has this
+ * length (`TAIL` of crates/aula-engine/src/music.rs). */
+export function musicLength(length: number, rate: number, last: boolean): number {
+  return last ? length : length + Math.round(rate);
+}
+
+/** A bed, loaded in the engine: the music of each chapter. */
+export interface LoadedBed {
+  /** The music of chapter `index` of `count` (0 is the title card): `chapterLength` samples, and
+   * 1 second more (the crossfade into the next chapter) when it is not the last. */
+  chapter(timeline: ChapterTimeline, index: number, count: number): Float32Array<ArrayBuffer>;
+}
+
+/** The timeline of a chapter that the bed needs: the narration before the waits, the waits of
+ * its drawing, and its clips (`embed` rows) on the clock of the picture. */
+export interface ChapterTimeline {
+  narration: Narration;
+  waits: readonly NarrationWait[];
+  /** Each clip: its first sample and its length in samples, after the waits. */
+  clips: readonly { at: number; samples: number }[];
+}
+
+/** The bed of the stems `stems` (one take of each instrument, in the order of the library), in
+ * the engine. Load the engine first. */
+export function loadMusicBed(stems: readonly Int16Array[]): LoadedBed {
+  const { instruments, sampleRate } = MUSIC_LIBRARY;
+  if (stems.length !== instruments.length) throw new Error("a music bed has one stem for each instrument");
+  const bed = music.MusicBed.load(
+    stems.map((samples, i) => ({
+      samples,
+      gainDb: instruments[i]?.gainDb ?? 0,
+      duckDb: instruments[i]?.duckDb ?? 0,
+    })),
+    sampleRate,
+  );
+  return {
+    chapter: (timeline, index, count) => {
+      const length = timeline.narration.endFrame + timeline.waits.reduce((sum, w) => sum + w.samples, 0);
+      const out = bed.chapter({
+        sampleRate: timeline.narration.sampleRate,
+        length,
+        first: index === 0,
+        last: index === count - 1,
+        spans: musicSpans(timeline),
+      });
+      return new Float32Array(out);
+    },
+  };
+}
+
+/** The spans of a chapter for the bed, on the clock of the picture: the speech of each cue, with
+ * the waits inside it cut out (the first cue of a chapter, the title or the heading, is a card),
+ * and each clip. */
+export function musicSpans(timeline: ChapterTimeline): { start: number; end: number; kind: "card" | "speech" }[] {
+  const out: { start: number; end: number; kind: "card" | "speech" }[] = [];
+  placeCues(timeline.narration, timeline.waits).forEach((place, i) => {
+    const kind = i === 0 ? "card" : "speech";
+    // A wait's `sample` is on the clock of the speech alone: each wait before it moves it later.
+    let from = place.at;
+    let shift = 0;
+    for (const wait of place.waits) {
+      const at = place.at + wait.sample + shift;
+      if (at > from) out.push({ start: from, end: at, kind });
+      from = at + wait.samples;
+      shift += wait.samples;
+    }
+    if (place.at + place.length > from) out.push({ start: from, end: place.at + place.length, kind });
+  });
+  for (const clip of timeline.clips) out.push({ start: clip.at, end: clip.at + clip.samples, kind: "speech" });
+  return out;
+}
+
+/** `narration` (the samples of the whole video) with `chapters` added: chapter `i` starts at
+ * `starts[i]`. A chapter's music that is longer than the rest of the video is cut. */
+export function mixMusic(
+  narration: Float32Array<ArrayBuffer>,
+  chapters: readonly Float32Array[],
+  starts: readonly number[],
+): Float32Array<ArrayBuffer> {
+  const out = new Float32Array(narration);
+  chapters.forEach((samples, i) => {
+    const start = starts[i] ?? 0;
+    const end = Math.min(out.length, start + samples.length);
+    for (let n = start; n < end; n++) out[n] = (out[n] ?? 0) + (samples[n - start] ?? 0);
+  });
+  return out;
+}

@@ -7,10 +7,12 @@ import { Capabilities } from "@beff/diy";
 import { describe, expect, test } from "vitest";
 
 import { PROVIDED_IMPORTS } from "@beff/aula-bundle";
+import { MUSIC_LIBRARY, musicPath } from "@beff/aula-narration";
 import type {
   ClockCapability,
   FsCapability,
   LogCapability,
+  MusicFilesCapability,
   WatchCapability,
   WeightsCapability,
 } from "../capabilities.ts";
@@ -40,7 +42,7 @@ describe("aula web", () => {
     await fs.mkdir(path.join(root, "01-demo", "pictures"), { recursive: true });
     await fs.writeFile(
       path.join(root, "01-demo", "index.ts"),
-      'import { defineProject } from "@beff/aula";\nexport default defineProject({ title: "Demo", chapters: [] });\n',
+      'import { defineProject } from "@beff/aula";\nexport default defineProject({ music: false, title: "Demo", chapters: [] });\n',
     );
     await fs.writeFile(path.join(root, "01-demo", "pictures", "a.png"), "png-bytes");
 
@@ -48,7 +50,7 @@ describe("aula web", () => {
     const watched: string[] = [];
     const stop = new AbortController();
     const capabilities = Capabilities.create<
-      ClockCapability | FsCapability | LogCapability | WatchCapability | WeightsCapability
+      ClockCapability | FsCapability | LogCapability | MusicFilesCapability | WatchCapability | WeightsCapability
     >({
       clock: { now: () => 0, timeout: () => new AbortController().signal },
       fs: { ...fs, existsSync, statSync, readFileSync },
@@ -58,6 +60,7 @@ describe("aula web", () => {
         return { close: () => undefined };
       },
       weights: () => Promise.resolve(new Uint8Array([1, 2])),
+      musicFiles: (files) => Promise.resolve(files.map((f) => new TextEncoder().encode(`stem ${f.path}`))),
     });
 
     const running = serve(capabilities, { root, port: 0, stop: stop.signal });
@@ -85,6 +88,14 @@ describe("aula web", () => {
       expect((await fetch(`${url}/files/.git/config`)).status).toBe(404);
       expect((await fetch(`${url}/files/..%2Fsecret`)).status).toBe(404);
 
+      // A stem of the pinned music library, from the model cache; no other path under music/.
+      const stem = MUSIC_LIBRARY.instruments[0]?.takes[0];
+      if (!stem) throw new Error("no stem");
+      const stemRes = await fetch(`${url}/${musicPath(stem)}`);
+      expect(stemRes.status).toBe(200);
+      expect(await stemRes.text()).toBe(`stem ${stem.path}`);
+      expect((await fetch(`${url}/music/v0.0.0/${stem.path}`)).status).toBe(404);
+
       // Raw folder listing and /name routes are gone.
       expect((await fetch(`${url}/folders`)).status).toBe(404);
       expect((await fetch(`${url}/name`)).status).toBe(404);
@@ -102,19 +113,20 @@ describe("aula web", () => {
     await fs.mkdir(path.join(root, "01-demo"), { recursive: true });
     await fs.writeFile(
       path.join(root, "01-demo", "index.ts"),
-      'import { defineProject } from "@beff/aula";\nexport default defineProject({ title: "Demo", chapters: [] });\n',
+      'import { defineProject } from "@beff/aula";\nexport default defineProject({ music: false, title: "Demo", chapters: [] });\n',
     );
 
     const lines: string[] = [];
     const stop = new AbortController();
     const capabilities = Capabilities.create<
-      ClockCapability | FsCapability | LogCapability | WatchCapability | WeightsCapability
+      ClockCapability | FsCapability | LogCapability | MusicFilesCapability | WatchCapability | WeightsCapability
     >({
       clock: { now: () => 0, timeout: () => new AbortController().signal },
       fs: { ...fs, existsSync, statSync, readFileSync },
       log: { out: (line) => lines.push(line), write: () => undefined, err: () => undefined },
       watch: () => ({ close: () => undefined }),
       weights: () => Promise.resolve(new Uint8Array([1, 2])),
+      musicFiles: (files) => Promise.resolve(files.map((f) => new TextEncoder().encode(`stem ${f.path}`))),
     });
 
     const running = serve(capabilities, { root, port: 0, host: "0.0.0.0", stop: stop.signal });

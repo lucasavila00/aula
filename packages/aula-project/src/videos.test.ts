@@ -1,9 +1,10 @@
 import { Capabilities } from "@beff/diy";
+import type { Either } from "@beff/aula-core/errors";
 import type { ScriptCue } from "@beff/aula-narration";
 import { type Diagnostic, estimateNarration, type PlayedEmbed } from "@beff/aula-core/text";
 import { describe, expect, test } from "vitest";
 
-import type { BuildState, Place, VoiceCapability } from "./video-types.ts";
+import type { BuildState, MusicCapability, Place, VoiceCapability } from "./video-types.ts";
 import { localVideos, type WorkspaceCapability } from "./videos.ts";
 import type { LocalProject } from "./workspace.ts";
 
@@ -57,7 +58,13 @@ const clockOf = (words: readonly string[]) => ({
  * record the requests to the narrator. The speech of a cue is on its clock, unless `lie` names
  * its text; it waits on a held text until the test releases it. */
 function setup(
-  options: { fail?: number; wait?: number; lie?: { text: string; samples?: number; start?: number } } = {},
+  options: {
+    fail?: number;
+    wait?: number;
+    lie?: { text: string; samples?: number; start?: number };
+    /** The seed of the music of "demo", and the stems that the music capability gives. */
+    music?: { seed: string; stems: Promise<Either<string, Int16Array[]>> };
+  } = {},
 ) {
   const rendered: [number, number][] = [];
   /** The order of the reads of the files, the drawings and the requests for a clock. */
@@ -72,6 +79,7 @@ function setup(
     folder: section === undefined ? `01-${name}` : `${section}/${name}`,
     title: name,
     draft: false,
+    music: name === "demo" && options.music ? { seed: options.music.seed } : false,
     ...(section === undefined ? {} : { section }),
     chapters: cues().length,
     titles: cues().map((c) => (c[0]?.text ?? "").slice(0, -1)),
@@ -108,7 +116,13 @@ function setup(
   const releases = new Map<string, () => void>();
   /** The count of the loads of the workspace's projects. */
   const loads = { count: 0 };
-  const capabilities = Capabilities.create<VoiceCapability | WorkspaceCapability>({
+  const capabilities = Capabilities.create<MusicCapability | VoiceCapability | WorkspaceCapability>({
+    music: {
+      stems: (files) => {
+        events.push(`music ${files.map((f) => f.path).join(" ")}`);
+        return options.music?.stems ?? Promise.reject(new Error("this project has no music"));
+      },
+    },
     workspace: {
       projects: () => {
         loads.count++;
@@ -468,10 +482,46 @@ describe("the app's build", () => {
     ]);
   });
 
+  test("a project with music has a music cue in each chapter, and the build does not wait for its stems", async () => {
+    const { built, watch, state, events } = setup({ music: { seed: "my-video", stems: new Promise(() => {}) } });
+    watch("demo");
+    await Promise.all([built.idle(), settle()]);
+    const done = state("demo");
+    expect(done.building).toBe(false);
+    expect(events.filter((e) => e.startsWith("music"))).toHaveLength(1);
+    const count = done.chapters.length;
+    expect(done.chapters.filter(Boolean).length).toBeGreaterThan(1);
+    done.chapters.forEach((chapter, i) => {
+      if (!chapter) return;
+      const music = chapter.cues.filter((c) => c.music);
+      // 1 second (10 samples) more than the chapter, for the crossfade, except in the last one.
+      expect(music.map((c) => [c.at, c.length, c.samples])).toEqual([
+        [0, chapter.length + (i === count - 1 ? 0 : 10), undefined],
+      ]);
+    });
+  });
+
+  test("stems that do not load are an error of the build", async () => {
+    const { built, watch, state } = setup({
+      music: { seed: "my-video", stems: Promise.resolve({ _tag: "Left", left: "HTTP 404" }) },
+    });
+    watch("demo");
+    await Promise.all([built.idle(), settle()]);
+    expect(state("demo").errors).toMatchObject([{ code: "music-load", message: "The music could not load: HTTP 404" }]);
+  });
+
+  test("a project with no music has no music cue", async () => {
+    const { built, watch, state } = setup();
+    watch("demo");
+    await Promise.all([built.idle(), settle()]);
+    expect(state("demo").chapters.flatMap((c) => c?.cues.filter((one) => one.music) ?? [])).toEqual([]);
+  });
+
   test("an empty playlist is a build error for any chosen name", async () => {
     const states = new Map<string, BuildState>();
     const empty = localVideos(
-      Capabilities.create<VoiceCapability | WorkspaceCapability>({
+      Capabilities.create<MusicCapability | VoiceCapability | WorkspaceCapability>({
+        music: { stems: () => Promise.reject(new Error("no music")) },
         workspace: {
           projects: () => Promise.resolve({ _tag: "Right", right: [] }),
         },

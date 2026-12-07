@@ -11,3 +11,4 @@ export * from "./srt.ts";
 export * from "./tokens.ts";
 export * from "./vocab.ts";
 export * from "./wav.ts";
+export * from "./music.ts";
