@@ -53,7 +53,7 @@ export default defineChapter({
   rows: () => {
     // Paragraph 1: the trait and the bar that fills in frame steps.
     const panel = code(TRAIT, { size: 15 });
-    panel.moveTo([-3.2, 0.4]).alignTo([-6.85, 0.4], m.LEFT);
+    panel.moveTo([-3.2, 0.4]).alignTo([-6.8, 0.4], m.LEFT);
     const STEPS = 10;
     const bar = progressBar(1.6, 4.4, 0.4);
     const steps = Array.from({ length: STEPS }, (_, i) => fill(bar.outline, i / STEPS, (i + 1) / STEPS));

@@ -69,6 +69,10 @@ impl GuestPlayer for PlayerResource {
         self.0.borrow_mut().png(frame)
     }
 
+    fn still(&self, frame: f64) -> Vec<u8> {
+        self.0.borrow_mut().still(frame)
+    }
+
     fn rgba(&self, frame: f64, width: u32, height: u32) -> Vec<u8> {
         let size = |n: u32| u16::try_from(n).unwrap_or(u16::MAX);
         self.0.borrow_mut().rgba(frame, size(width), size(height)).to_vec()

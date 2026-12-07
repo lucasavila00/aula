@@ -1,8 +1,9 @@
 //! Lottie files to frames on the CPU, with velato (parsing and
 //! animation) drawing through a [`RenderSink`] into vello_cpu.
 //!
-//! [`Player::png`] renders any single frame directly, as a PNG file, and [`Player::rgba`] as raw
-//! pixels at another size, for a video. CPU rendering is the reference: the same file renders the
+//! [`Player::png`] renders any single frame directly, as a PNG file, [`Player::still`] as a review
+//! still with the guide of the safe area, and [`Player::rgba`] as raw pixels at another size, for a
+//! video. CPU rendering is the reference: the same file renders the
 //! same pixels on every run.
 
 use i_overlay::core::fill_rule::FillRule;
@@ -229,6 +230,7 @@ impl Player {
             frame,
             Affine::IDENTITY,
             target,
+            |_| {},
         )
     }
 
@@ -250,6 +252,7 @@ impl Player {
             frame,
             Affine::scale(scale),
             target,
+            |_| {},
         )
     }
 
@@ -258,9 +261,63 @@ impl Player {
         self.frame(frame);
         self.pixmap.clone().into_png().expect("a PNG file encodes into memory")
     }
+
+    /// Renders frame `frame` as a review still: the PNG file of [`Player::png`], with the safe
+    /// area ([`aula_engine::camera::safe_area`]) drawn over it as a thin dashed line.
+    pub(crate) fn still(&mut self, frame: f64) -> Vec<u8> {
+        let (w, h) = (f64::from(self.pixmap.width()), f64::from(self.pixmap.height()));
+        let target = (&mut self.context, &mut self.pixmap);
+        draw(
+            &self.composition,
+            &mut self.renderer,
+            &mut self.resources,
+            &mut self.pictures,
+            frame,
+            Affine::IDENTITY,
+            target,
+            |context| guide(context, w, h),
+        );
+        self.pixmap.clone().into_png().expect("a PNG file encodes into memory")
+    }
 }
 
-/// Draws frame `frame` of `composition` with `transform` into `target`; its RGBA pixels.
+/// The colour of the guide of the safe area: a light blue, half transparent.
+const GUIDE: [f32; 4] = [0.45, 0.7, 1.0, 0.55];
+
+/// Draws the edge of the safe area as a dashed line, 1 pixel wide, on a picture of `w`×`h`
+/// pixels of the whole frame.
+fn guide(context: &mut RenderContext, w: f64, h: f64) {
+    let [hx, hy] = aula_engine::camera::safe_area().half();
+    let per_unit = w / aula_core::FRAME_WIDTH;
+    let (left, right) = (w / 2.0 - hx * per_unit, w / 2.0 + hx * per_unit);
+    let (top, bottom) = (h / 2.0 - hy * per_unit, h / 2.0 + hy * per_unit);
+    let (dash, gap) = (6.0, 4.0);
+    let mut path = BezPath::new();
+    let mut segment = |x0: f64, y0: f64, x1: f64, y1: f64| {
+        path.extend(kurbo::Rect::new(x0, y0, x1, y1).path_elements(0.1));
+    };
+    let mut x = left;
+    while x < right {
+        let end = (x + dash).min(right);
+        segment(x, top - 0.5, end, top + 0.5);
+        segment(x, bottom - 0.5, end, bottom + 0.5);
+        x += dash + gap;
+    }
+    let mut y = top;
+    while y < bottom {
+        let end = (y + dash).min(bottom);
+        segment(left - 0.5, y, left + 0.5, end);
+        segment(right - 0.5, y, right + 0.5, end);
+        y += dash + gap;
+    }
+    context.set_transform(Affine::IDENTITY);
+    context.set_paint(vello_cpu::color::AlphaColor::<vello_cpu::color::Srgb>::new(GUIDE));
+    context.set_fill_rule(Fill::NonZero);
+    context.fill_path(&path);
+}
+
+/// Draws frame `frame` of `composition` with `transform` into `target`, then `over` on top; its
+/// RGBA pixels.
 fn draw<'a>(
     composition: &Composition,
     renderer: &mut Renderer,
@@ -269,10 +326,12 @@ fn draw<'a>(
     frame: f64,
     transform: Affine,
     (context, pixmap): (&mut RenderContext, &'a mut Pixmap),
+    over: impl FnOnce(&mut RenderContext),
 ) -> &'a [u8] {
     context.reset();
     let mut sink = Sink(context, pictures);
     renderer.append(composition, frame, transform, 1.0, &mut sink);
+    over(context);
     context.flush();
     context.render(&mut *pixmap, resources);
     pixmap.data_as_u8_slice()
@@ -392,5 +451,31 @@ mod tests {
             .filter(|el| matches!(el, PathEl::LineTo(_)))
             .count();
         assert_eq!(lines, 16);
+    }
+
+    /// A review still (#775) is the frame with the edge of the safe area drawn on it: the pixels
+    /// on its edge change, and the pixels away from it do not.
+    #[test]
+    fn a_review_still_draws_the_edge_of_the_safe_area() {
+        let file = camera_file(&[]);
+        let mut player = super::Player::parse(&file).unwrap();
+        let png =
+            |bytes: Vec<u8>| vello_cpu::Pixmap::from_png(std::io::Cursor::new(bytes)).unwrap();
+        let frame = png(player.png(10.0));
+        let still = png(player.still(10.0));
+        let (w, h) = (frame.width() as usize, frame.height() as usize);
+        let at = |p: &vello_cpu::Pixmap, x: usize, y: usize| {
+            p.data_as_u8_slice()[(y * w + x) * 4..(y * w + x) * 4 + 3].to_vec()
+        };
+        // The left edge of the safe area, in pixels, at the first dash of the top edge.
+        let [hx, hy] = aula_engine::camera::safe_area().half();
+        let per_unit = w as f64 / aula_core::FRAME_WIDTH;
+        let left = (w as f64 / 2.0 - hx * per_unit).floor() as usize;
+        let top = (h as f64 / 2.0 - hy * per_unit).floor() as usize;
+        assert_ne!(at(&still, left + 2, top), at(&frame, left + 2, top));
+        assert_ne!(at(&still, left, top + 2), at(&frame, left, top + 2));
+        // Away from the edge: the same pixels (the centre, and a corner of the frame).
+        assert_eq!(at(&still, w / 2, h / 2), at(&frame, w / 2, h / 2));
+        assert_eq!(at(&still, 1, 1), at(&frame, 1, 1));
     }
 }
