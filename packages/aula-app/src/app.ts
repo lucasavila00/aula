@@ -20,7 +20,6 @@ import { type BuildWorker, buildClient } from "./build/client.ts";
 import { fillBuildTag } from "./build-tag.ts";
 import type { AudioCapability, FilesLike, FilesModule } from "./capabilities.ts";
 import { type Crash, showCrash } from "./crash.ts";
-import { IDLE, type Loading, loading } from "./loading.ts";
 import { MARKUP } from "./markup.ts";
 import type { NarratorProgress } from "./narrator/protocol.ts";
 import { createPlayer } from "./player.ts";
@@ -141,15 +140,11 @@ export function runApp(services: Services, files: FilesModule): void {
   document.addEventListener("click", () => {
     player.unlock();
   });
-  /** The loading indicator: it shows when a wait for the build lasts more than its delay. */
-  let wait: Loading = IDLE;
-  const tick = (time: number): void => {
+  const tick = (): void => {
     if (crashed) return;
     services.frame(tick);
     const moment = player.tick();
-    if (!moment) return;
-    wait = loading(wait, moment.waiting, time);
-    page.render(moment, wait.shown);
+    if (moment) page.render(moment);
   };
   services.frame(tick);
   /** Lists the projects of the files. Call it each time the set of files changes: the build
