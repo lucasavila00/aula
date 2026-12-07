@@ -51,9 +51,11 @@
 // shows a loading indicator.
 //
 // The browser can stop the audio clock (a page in the background, a call). The player schedules
-// sound only on a clock that runs. Each play, and each click on the controls while it plays,
-// starts the clock again, and the player schedules when the clock runs. A clock that does not
-// start is an error: it goes up to the page's error handler.
+// sound only on a clock that runs. When the clock stops while playback is wanted, the player
+// freezes at the position and asks the browser to start again, and it schedules when the clock
+// runs (a return to the tab can continue with no click when the browser allows it). Each play,
+// and each click on the controls while it plays, also starts the clock again. A clock that does
+// not start is an error: it goes up to the page's error handler.
 
 import type { Capabilities } from "@beff/diy";
 import type { Diagnostic } from "@beff/aula-core/text";
@@ -354,9 +356,20 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     if (capabilities.audio.running()) return;
     void capabilities.audio.resume();
   };
-  // The clock runs again: play from the position.
+  // The browser can stop the clock while it plays (Safari: tab in the background → interrupted or
+  // suspended). Freeze at the position, ask the browser to start again, and schedule when it runs.
+  // A hung out-of-gesture resume is cleared by webaudio's gate, so a later click can unlock.
   capabilities.audio.changed(() => {
-    if (playing && !running && capabilities.audio.running()) schedule();
+    if (!playing) return;
+    if (!capabilities.audio.running()) {
+      if (running) {
+        anchor = position();
+        silence();
+      }
+      void capabilities.audio.resume();
+      return;
+    }
+    if (!running) schedule();
   });
 
   const play = (): void => {
@@ -558,6 +571,9 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
           now = anchor;
         }
       }
+      // After a stop at the end of the ready part (or after the clock stopped), start again when
+      // more of the ready part is there, same as a build update.
+      if (playing && !running) schedule();
       const last = current.chapters.length - 1;
       if (playing && !running && last >= 0 && current.loaded[last] && anchor >= current.duration) {
         playing = false;

@@ -655,6 +655,35 @@ test("after a pause and the background, play starts the sound again (resume() re
   await playAfterTheBackground("reject");
 });
 
+test("while playing, after the background, playback continues when the interruption ends (no click)", async () => {
+  await page.evaluate(() => {
+    window.fakeAudio.mode = "pending";
+    window.fakeAudio.resumesWhileInterrupted = 0;
+  });
+  await videos().first().click();
+  const main = page.locator("main");
+  const position = () => page.getByRole("slider", { name: "Seek" }).inputValue().then(Number);
+  await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
+  await expect.poll(position, { timeout: 10_000 }).toBeGreaterThan(1);
+  const at = await position();
+  // Tab away while it plays: the system interrupts the audio. No pause click.
+  await page.evaluate(() => {
+    window.fakeAudio.hide();
+  });
+  await page.evaluate(() => {
+    window.fakeAudio.show();
+  });
+  await expect(main).toHaveAttribute("data-playback", "playing");
+  // The player asked to resume while interrupted, and the position stays until the clock runs.
+  expect(await page.evaluate(() => window.fakeAudio.resumesWhileInterrupted)).toBeGreaterThan(0);
+  expect(await position()).toBe(at);
+  await page.evaluate(() => {
+    window.fakeAudio.end();
+  });
+  await expect.poll(position, { timeout: 10_000 }).toBeGreaterThan(at + 1);
+  await expect(page.getByRole("alert")).toBeHidden();
+});
+
 test("an error in the narrator worker stops the app with the error screen", async () => {
   failure = "the GPU device was lost";
   await page.reload();
