@@ -49,9 +49,11 @@ export interface LocalProject {
   /** The heading of its section, when it is in one. */
   section?: string;
   title: string;
-  /** True when `defineProject({ music: false, draft: true })`: a WIP project. Listings omit it unless
+  /** True when `defineProject({ draft: true })`: a WIP project. Listings omit it unless
    * `--include-drafts`. */
   draft: boolean;
+  /** The music of `defineProject({ music })`: false, or the seed of its bed. */
+  music: Engine.Music;
   /** Chapter count, the title card included. */
   chapters: number;
   /** The title of each chapter: the project title (the title card), then each heading. */
@@ -194,6 +196,7 @@ function localProject(
     ...(section === undefined ? {} : { section }),
     title: definition.title,
     draft: definition.draft,
+    music: definition.music,
     chapters: count,
     titles: [definition.title, ...definition.chapters.map((c) => c.heading)],
     script: () => {

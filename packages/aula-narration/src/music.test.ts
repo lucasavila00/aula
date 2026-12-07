@@ -13,6 +13,9 @@ beforeAll(async () => {
 
 const RATE = MUSIC_LIBRARY.sampleRate;
 
+/** The SHA-256 of the bytes of `x`. */
+const hash = (x: Float32Array): string => createHash("sha256").update(new Uint8Array(x.buffer)).digest("hex");
+
 const CUES: ScriptCue[] = [
   { text: "One heading.", words: ["One", "heading."], kind: "heading", pause: 2 },
   { text: "First words.", words: ["First", "words."], kind: "paragraph", pause: 0.5 },
@@ -97,7 +100,6 @@ test("the speech of each cue is a span, the first cue is a card, and a wait cuts
 test("the music of a chapter is the same bytes on each run, and the last chapter has no tail", () => {
   const stems = MUSIC_LIBRARY.instruments.map((_, i) => stem(i * 1000));
   const timeline = { narration, waits: [], clips: [] };
-  const hash = (x: Float32Array): string => createHash("sha256").update(new Uint8Array(x.buffer)).digest("hex");
   const a = loadMusicBed(stems).chapter(timeline, 1, 3);
   const b = loadMusicBed(stems).chapter(timeline, 1, 3);
   expect(hash(a)).toBe(hash(b));

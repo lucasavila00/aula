@@ -50,8 +50,8 @@ export const MUSIC_LIBRARY: {
   instruments: [
     {
       name: "pulse",
-      gainDb: -20,
-      duckDb: -18,
+      gainDb: -10,
+      duckDb: -15,
       takes: [
         {
           path: "pulse-0.wav",
@@ -77,8 +77,8 @@ export const MUSIC_LIBRARY: {
     },
     {
       name: "piano",
-      gainDb: -17,
-      duckDb: -18,
+      gainDb: -7,
+      duckDb: -15,
       takes: [
         {
           path: "piano-0.wav",
@@ -104,7 +104,7 @@ export const MUSIC_LIBRARY: {
     },
     {
       name: "pad",
-      gainDb: -20,
+      gainDb: -12,
       duckDb: -12,
       takes: [
         {
@@ -131,7 +131,7 @@ export const MUSIC_LIBRARY: {
     },
     {
       name: "bass",
-      gainDb: -22,
+      gainDb: -12,
       duckDb: -12,
       takes: [
         {
@@ -161,6 +161,11 @@ export const MUSIC_LIBRARY: {
 
 /** The URL of a stem file of the release. */
 export const musicUrl = (file: StemFile): string => `${MUSIC_URL}/${file.path}`;
+
+/** The path of a stem file for the web app, from the root of the page: `aula web` serves it there
+ * from the model cache, and `aula site` writes it there. The release is in the path, so a new
+ * library gets new URLs and the browser's HTTP cache cannot keep an old file. */
+export const musicPath = (file: StemFile): string => `music/${MUSIC_RELEASE}/${file.path}`;
 
 /** The take of each instrument of the library for `seed` (the engine's fixed hash), as files,
  * in the order of `MUSIC_LIBRARY.instruments`. Load the engine first. */
@@ -217,6 +222,13 @@ export function stemSamples(bytes: Uint8Array, name: string): Int16Array {
     at = body + size + (size % 2);
   }
   return fail("no data");
+}
+
+/** The samples of the music of a chapter of `length` samples at `rate`: 1 second more (the
+ * crossfade into the next chapter) when it is not the last chapter. The engine's music has this
+ * length (`TAIL` of crates/aula-engine/src/music.rs). */
+export function musicLength(length: number, rate: number, last: boolean): number {
+  return last ? length : length + Math.round(rate);
 }
 
 /** A bed, loaded in the engine: the music of each chapter. */

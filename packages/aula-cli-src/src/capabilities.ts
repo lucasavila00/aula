@@ -62,6 +62,9 @@ export type NarratorCapability = Capability<"narrator", AulaVoice>;
 /** The samples of stem files of the pinned music library (src/aula-voice.ts): from the model
  * cache. The first call downloads each file and checks its SHA-256. */
 export type MusicCapability = Capability<"music", (files: readonly StemFile[]) => Promise<Int16Array[]>>;
+/** The bytes of stem files of the music library, checked against their SHA-256: `aula web` and
+ * `aula site` give them to the page. */
+export type MusicFilesCapability = Capability<"musicFiles", (files: readonly StemFile[]) => Promise<Uint8Array[]>>;
 
 /** aula-voice's weight file (src/aula-voice.ts): from the model cache. The first call downloads
  * the raw model, checks it and makes the file. `aula web` serves it to the page. */

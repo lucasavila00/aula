@@ -135,6 +135,7 @@ describe("loadBuiltProjects", () => {
 const listed = (name: string, folder: string, draft: boolean): LocalProject => ({
   name,
   folder,
+  music: false,
   title: name,
   draft,
   chapters: 1,

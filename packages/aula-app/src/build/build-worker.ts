@@ -12,7 +12,8 @@
 // the app with it (crash.ts).
 
 import { type Bundler, SOURCE_PREFIX } from "@beff/aula-bundle";
-import type { ModulesLike } from "@beff/aula-project";
+import { musicPath, stemSamples } from "@beff/aula-narration";
+import type { ModulesLike, MusicLike } from "@beff/aula-project";
 
 import { crashOf } from "../crash.ts";
 import { frames, registerSourceMap } from "./frames.ts";
@@ -70,11 +71,28 @@ function loadBrowserBundler(): Promise<Bundler> {
   return bundlerPromise;
 }
 
+/** The stems of the music beds: files at `musicPath` from the page's root, two folders up from
+ * this file (`assets/<id>/build-worker.js`). `aula web` serves them from the model cache, and
+ * `aula site` writes them there. */
+const music: MusicLike = {
+  stems: async (files) => {
+    const stems: Int16Array[] = [];
+    for (const file of files) {
+      const url = new URL(/* @vite-ignore */ `../../${musicPath(file)}`, import.meta.url);
+      const response = await fetch(url);
+      if (!response.ok) return { _tag: "Left", left: `${url.pathname}: HTTP ${String(response.status)}` };
+      stems.push(stemSamples(new Uint8Array(await response.arrayBuffer()), file.path));
+    }
+    return { _tag: "Right", right: stems };
+  },
+};
+
 const host = buildHost({
   post,
   bundler: loadBrowserBundler,
   modules,
   player: PLAYER,
+  music,
 });
 
 self.addEventListener("message", (event: MessageEvent<ToBuild>) => {
