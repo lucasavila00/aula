@@ -12,7 +12,7 @@ use aula_engine::{ChapterText, Diagnostic, Narration, Place};
 /// chapter start, on the engine's frame grid.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ParagraphFrames {
-    /// The frame of the paragraph's cue start (its lead-in included).
+    /// The frame of the paragraph's cue start.
     pub start: i64,
     /// The frame where each move starts, in order: the frame nearest to the first word of
     /// the say that it follows.
@@ -97,7 +97,10 @@ pub fn script_beats(narration: &Narration, text: &ChapterText) -> Vec<ScriptBeat
 /// clip starts before the words of the next `say` by its length and its tail.
 pub fn timeline(narration: &Narration, text: &ChapterText) -> Vec<String> {
     let file = text.place.as_ref().map_or("", |p| p.file.as_str());
-    let mut out = vec![format!("{} ({:.1} s)  {file}", text.heading, narration.seconds())];
+    // Rounded as JavaScript's `toFixed(1)` rounds (a tie goes up), so `aula script` and the
+    // timeline give the same length: `{:.1}` sends a tie such as 18.25 to the even digit.
+    let tenths = (narration.seconds() * 10.0).round() / 10.0;
+    let mut out = vec![format!("{} ({tenths:.1} s)  {file}", text.heading)];
     for (n, p) in text.paragraphs.iter().enumerate() {
         let Some(cue) = narration.cues.get(n + 1) else { break };
         let at = |word: usize| seconds_at(narration, sample_at(cue, word));

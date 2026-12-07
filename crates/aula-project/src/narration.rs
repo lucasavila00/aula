@@ -442,7 +442,7 @@ mod tests {
         .unwrap();
         let words: Vec<(&str, i64)> =
             n.cues[0].words.iter().map(|w| (w.text.as_str(), w.start_frame)).collect();
-        assert_eq!(words, [("The", 800), ("GB", 1800), ("story.", 2800)]);
+        assert_eq!(words, [("The", 0), ("GB", 1000), ("story.", 2000)]);
     }
 
     #[test]

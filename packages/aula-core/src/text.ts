@@ -94,7 +94,7 @@ export function scriptBeats(narration: Narration, text: ChapterText): ScriptBeat
 }
 
 /** The frames of each paragraph of a chapter, in order, up to the last narrated one: where it
- * starts (its cue start, the lead-in included) and where each of its moves starts, on the
+ * starts (its cue start) and where each of its moves starts, on the
  * engine's frame grid. */
 export function moveFrames(narration: Narration, text: ChapterText): ParagraphFrames[] {
   return engine.moveFrames(narration, text);

@@ -228,8 +228,8 @@ export default defineChapter({
           s.play(...names.map((n) => m.FadeIn(n)));
         },
       ),
-      say`Each cue gets a lead-in before it and a pause after it.`,
-      show`small gaps open before and after each cue, pushing the cues apart along the line``40%`((s) => {
+      say`Each cue gets a pause of silence after it.`,
+      show`small gaps of silence open after each cue, pushing the cues apart along the line``40%`((s) => {
         s.play(
           ...cues.map((c, i) => {
             const dx = (SPREAD[i] ?? 0) - (PACKED[i] ?? 0);

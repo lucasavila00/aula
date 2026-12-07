@@ -17,7 +17,7 @@ pub struct Word {
 pub struct Cue {
     /// The spoken text.
     pub text: String,
-    /// First audio sample of the cue (with its lead-in pause).
+    /// First audio sample of the cue (any silence before its speech included).
     pub start_frame: i64,
     /// Where speech starts.
     pub speech_start_frame: i64,

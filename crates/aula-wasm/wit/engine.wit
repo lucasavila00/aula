@@ -512,8 +512,8 @@ interface engine {
   /// of its text (`words`).
   record narration-word { text: string, start-frame: u32 }
   /// One cue of a narration (the title, a chapter heading or a paragraph), in audio samples:
-  /// where its lead-in starts, where its speech starts and ends, and its words (none in an
-  /// estimate).
+  /// where it starts (any silence before its speech included), where its speech starts and
+  /// ends, and its words (none in an estimate).
   record narration-cue {
     text: string,
     start-frame: u32,
@@ -712,7 +712,7 @@ interface engine {
   /// The review beats of a chapter: each say and each embed, with the notes of its moves.
   /// Times use the same engine clock as `timeline`.
   script-beats: func(narration: narration, text: chapter-text) -> list<script-beat>;
-  /// Where a paragraph starts (its cue start, the lead-in included) and where each of its moves
+  /// Where a paragraph starts (its cue start) and where each of its moves
   /// starts: Lottie frames from the chapter start, on the engine's frame grid.
   record paragraph-frames { start: u32, moves: list<u32> }
   /// The frames of each paragraph of a chapter, in order, up to the last narrated one.
