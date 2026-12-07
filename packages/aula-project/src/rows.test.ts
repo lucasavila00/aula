@@ -262,15 +262,15 @@ test("timeline prints the pace of each chapter and of the video, and --json give
       "  Waits: 2 (2.0 s)",
     ].join("\n"),
   );
-  const json = JSON.parse(timelineJson(project)) as {
-    chapters: { name: string; pace: Pace }[];
-    video: Pace;
-  };
-  expect(json.chapters.map((c) => c.name)).toEqual(["01-a", "02-b"]);
-  expect(json.chapters[1]?.pace).toEqual(chapterPace("b.ts", 18));
-  expect(json.video.words).toBe(30);
-  expect(json.video.wordsAMinute).toBe(75);
-  expect(json.video.longestStill).toEqual(chapterPace("a.ts", 12).longestStill);
+  const json: unknown = JSON.parse(timelineJson(project));
+  expect(json).toMatchObject({
+    title: "How speech is made",
+    chapters: [
+      { name: "01-a", pace: chapterPace("a.ts", 12) },
+      { name: "02-b", pace: chapterPace("b.ts", 18) },
+    ],
+    video: { words: 30, wordsAMinute: 75, longestStill: chapterPace("a.ts", 12).longestStill },
+  });
   // A chapter that the narrator did not count has no pace.
   expect(formatTimeline({ ...project, chapters: [timedChapter(1, "01-a", text, narration, [])] })).toContain(
     "Pace: none (the narrator did not count the words)",
