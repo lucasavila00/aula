@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { bar, clock, chapterAt } from "./timeline.ts";
+import { barStep, clock, chapterAt } from "./timeline.ts";
 
 describe("timeline", () => {
   test("clock", () => {
@@ -17,8 +17,10 @@ describe("timeline", () => {
     expect(chapterAt([], 1)).toBe(0);
   });
 
-  test("the seek bar shows the played part", () => {
-    expect(bar(5, 10)).toBe("linear-gradient(to right, #fff 50%, #ffffff26 50%)");
-    expect(bar(0, 0)).toBe("linear-gradient(to right, #fff 0%, #ffffff26 0%)");
+  test("the seek bar shows the played part in whole pixels", () => {
+    expect(barStep(0.5, 600)).toBe(300);
+    expect(barStep(1 / 7, 600)).toBe(86);
+    expect(barStep(-1, 600)).toBe(0);
+    expect(barStep(2, 600)).toBe(600);
   });
 });
