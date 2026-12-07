@@ -1,5 +1,17 @@
 # @beff/aula-method
 
+## 0.15.1
+
+### Patch Changes
+
+- 67cd47e: The narrator uses aula-voice 0.2.8. Its harmonic source stops at 2.5 kHz (5 kHz before), to remove a metallic sound near /t/ and /s/, and it has a last fine-tune on Kokoro audio made at its own pitch. The engine's band limit of the source changes to match. The first narration downloads the new model (approximately 21 MB). The word times and the audio change a little.
+- 7a2d39d: Web app: when the music bed starts or joins, its voice rises from silence over 1 second, so it does not begin at full level.
+- db8b7b9: Web app: when Safari stops the audio clock while a video plays (tab in the background), the player freezes at the position, asks the browser to start the clock again, and continues when the clock runs, so a return to the tab can keep playing with no click.
+- Updated dependencies [67cd47e]
+- Updated dependencies [7a2d39d]
+- Updated dependencies [db8b7b9]
+  - @beff/aula@0.15.1
+
 ## 0.15.0
 
 ### Minor Changes
