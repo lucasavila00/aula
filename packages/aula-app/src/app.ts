@@ -44,8 +44,8 @@ export interface Services {
   /** Starts the render worker (src/render/render-worker.ts). */
   renderer(): RenderWorker;
   /** The download of aula-voice's weight file, which the page's HTML started before this script
-   * ran. `progress` gets the bytes that arrived and the length (null when unknown). */
-  weights(progress: (received: number, total: number | null) => void): Promise<Uint8Array<ArrayBuffer>>;
+   * ran. `progress` gets the bytes that arrived and the length of the pinned file. */
+  weights(progress: (received: number, total: number) => void): Promise<Uint8Array<ArrayBuffer>>;
   /** Starts the narrator worker with the downloaded `weights`: the port to give to the build
    * worker. `progress` gets each report of the worker's load. */
   narrator(weights: Promise<Uint8Array<ArrayBuffer>>, progress: (report: NarratorProgress) => void): MessagePort;

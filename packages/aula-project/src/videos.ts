@@ -50,10 +50,18 @@
 // chapters outside the new window: the request in progress ends, its result is kept, and the loop
 // continues in the new window (or starts again when idle).
 //
-// Until a chapter is drawn, its length on the timeline is the engine's estimate from its text
-// (`estimateNarration`). Once drawn, its exact length is kept even if its drawing is later dropped
-// outside the active window. The build adds the lengths of the chapters as whole samples, and
-// divides by the rate one time for each start.
+// The timeline has the real length of every chapter, not only of the window. After the cue at the
+// position, the loop measures each chapter outside the window that this pass did not measure: it
+// gets the clock of each of its cues (`time`: the duration predictor alone, no audio) and runs
+// the engine's pass with no frames (`measure`, the pass of `aula check`) for the waits of its moves.
+// It keeps only the length of the chapter (`lengths`) and the clocks of its cues (`kept`, which its
+// drawing uses later). It draws no picture and makes no audio for it. A drawn chapter keeps its
+// exact length too, even after its drawing is dropped outside the active window. The build adds
+// the lengths of the chapters as whole samples, and divides by the rate one time for each start.
+//
+// The engine's estimate from the text (`estimateNarration`) is the length of a chapter only until
+// it is measured or drawn: before the narrator loads, the page has no clock. A chapter whose
+// measure fails keeps the estimate; its drawing shows the error.
 //
 // A seek does not wait for a speech in progress that it made useless: the loop goes on at once
 // (the drawing of the new chapter runs while the narrator ends that speech), and the build keeps
@@ -169,7 +177,11 @@ interface Drawing {
 }
 
 /** The next thing that the loop makes. */
-type Step = { kind: "time"; cue: ScriptCue } | { kind: "draw"; chapter: number } | { kind: "speak"; cue: ScriptCue };
+type Step =
+  | { kind: "time"; cue: ScriptCue }
+  | { kind: "draw"; chapter: number }
+  | { kind: "measure"; chapter: number }
+  | { kind: "speak"; cue: ScriptCue };
 
 /** The path `path` of a project's file, from the workspace root. */
 const fromRoot = (folder: string, path: string): string => (folder === "" ? path : `${folder}/${path}`);
@@ -217,6 +229,8 @@ class Build {
   drawings: (Drawing | undefined)[] = [];
   /** The chapters that this pass drew (cleared when a chapter is dropped outside the window). */
   drawn: boolean[] = [];
+  /** The chapters that this pass measured or drew: their length is on the narrator's clock. */
+  measured: boolean[] = [];
   kept = new Map<string, Kept>();
   /** The position: the place of the last seek, or of the player at the last edit. */
   place: Place = { chapter: 0, seconds: 0 };
@@ -348,18 +362,37 @@ class Build {
     return this.kept.get(key)?.speech !== undefined || this.speaking.has(key);
   }
 
-  /** The next thing to make, in the order of the loop; null when the pass is done. */
+  /** The clock of the first cue of chapter `chapter` that has none, or undefined. */
+  untimed(chapter: number): Step | undefined {
+    const missing = (this.script[chapter] ?? []).find((cue) => !this.kept.has(keyOf(cue)));
+    return missing ? { kind: "time", cue: missing } : undefined;
+  }
+
+  /** The next step of the measure of the chapters outside the window: a clock, or the measure of
+   * a chapter whose cues all have their clocks; null when each one is measured. */
+  measuring(): Step | null {
+    const window = this.window();
+    for (const chapter of this.script.keys()) {
+      if (window.includes(chapter) || this.measured[chapter]) continue;
+      return this.untimed(chapter) ?? { kind: "measure", chapter };
+    }
+    return null;
+  }
+
+  /** The next thing to make, in the order of the loop, with the measure of the other chapters
+   * after the cue at the position; null when the pass is done. */
   next(): Step | null {
-    for (const [chapter, index] of this.order()) {
-      const cues = this.script[chapter] ?? [];
-      if (!this.drawn[chapter]) {
-        const missing = cues.find((cue) => !this.kept.has(keyOf(cue)));
-        return missing ? { kind: "time", cue: missing } : { kind: "draw", chapter };
+    for (const [n, [chapter, index]] of this.order().entries()) {
+      if (n === 1) {
+        const measure = this.measuring();
+        if (measure) return measure;
       }
+      const cues = this.script[chapter] ?? [];
+      if (!this.drawn[chapter]) return this.untimed(chapter) ?? { kind: "draw", chapter };
       const cue = cues[index];
       if (cue && !this.said(cue)) return { kind: "speak", cue };
     }
-    return null;
+    return this.measuring();
   }
 
   /** What the events of the loop know of this build. */
@@ -380,21 +413,40 @@ class Build {
     return samples;
   }
 
+  /** The narration of chapter `index` on the kept clocks of its cues. */
+  narration(index: number): Narration {
+    const cues = this.script[index] ?? [];
+    const timings = cues.map((cue) => {
+      const kept = this.kept.get(keyOf(cue));
+      if (!kept) throw new Error(`no clock of the cue ${keyOf(cue)}`);
+      return kept.timing;
+    });
+    return timeChapter(cues, timings);
+  }
+
+  /** Measures chapter `index` of `project` on the clocks of its cues, with no drawing and no
+   * audio: it keeps only its length. A chapter whose measure fails keeps its estimate. */
+  measure(project: LocalProject, index: number): void {
+    const narration = this.narration(index);
+    const waits = project.measure(index, narration);
+    this.measured[index] = true;
+    if (waits._tag === "Left") return;
+    this.knownRate = narration.sampleRate;
+    // Same delay rule as `draw`.
+    this.lengths[index] = delayNarration(narration, waits.right).endFrame;
+    this.changed();
+  }
+
   /** Draws chapter `index` of `project` on the clocks of its cues, and publishes the drawing when
    * it differs from the published one. A Left has the diagnostics of the drawing. */
   draw(project: LocalProject, index: number): Either<Diagnostic[], void> {
-    const cues = this.script[index] ?? [];
-    const keys = cues.map(keyOf);
-    const timings = keys.map((key) => {
-      const kept = this.kept.get(key);
-      if (!kept) throw new Error(`no clock of the cue ${key}`);
-      return kept.timing;
-    });
-    const narration = timeChapter(cues, timings);
+    const keys = (this.script[index] ?? []).map(keyOf);
+    const narration = this.narration(index);
     const drawn = project.render(index, narration);
     if (drawn._tag === "Left") return drawn;
     const { scene, waits, embeds, background, warnings } = drawn.right;
     this.drawn[index] = true;
+    this.measured[index] = true;
     // Same delay rule as the engine's `Chapter::narration()` / export's `Drawn.narration`.
     const delayed = delayNarration(narration, waits);
     const length = delayed.endFrame;
@@ -619,6 +671,7 @@ export function localVideos(capabilities: BuildCapabilities): {
     }
     build.warnings = Array.from({ length: script.length }, () => []);
     build.drawn = Array.from({ length: script.length }, () => false);
+    build.measured = Array.from({ length: script.length }, () => false);
     build.prune();
     // The stems of the music load with the project, in the effect of `loading`, and the loop goes
     // on while they load: the drawings and the speeches do not need them. Until they are loaded,
@@ -634,6 +687,13 @@ export function localVideos(capabilities: BuildCapabilities): {
     const project = build.project;
     const made = build.next();
     if (!project || !made) {
+      send(build, { type: "stepped", facts: build.facts() });
+      return;
+    }
+    if (made.kind === "measure") {
+      await project.readChapter?.(made.chapter);
+      // An edit or a halt during the read: the chapter is not measured.
+      if (build.loop.kind === "working") build.measure(project, made.chapter);
       send(build, { type: "stepped", facts: build.facts() });
       return;
     }

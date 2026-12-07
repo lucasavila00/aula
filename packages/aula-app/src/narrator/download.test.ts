@@ -13,11 +13,12 @@ function sent(chunks: number[][], headers: Record<string, string>): Response {
   return new Response(stream, { headers });
 }
 
-test("it gives the bytes and reports the bytes that arrived, of the length that the server said", async () => {
-  const reports: [number, number | null][] = [];
+test("it gives the bytes and reports the bytes that arrived, of the length of the pinned file", async () => {
+  const reports: [number, number][] = [];
   let clock = 0;
   const bytes = await readWithProgress(
-    sent([[1, 2], [3], [4, 5, 6]], { "content-length": "6" }),
+    sent([[1, 2], [3], [4, 5, 6]], {}),
+    6,
     (received, total) => reports.push([received, total]),
     () => (clock += 100),
   );
@@ -31,7 +32,8 @@ test("it gives the bytes and reports the bytes that arrived, of the length that 
 test("it reports at most once in the interval", async () => {
   const reports: number[] = [];
   const bytes = await readWithProgress(
-    sent([[1], [2], [3], [4]], { "content-length": "4" }),
+    sent([[1], [2], [3], [4]], {}),
+    4,
     (received) => reports.push(received),
     () => 0,
   );
@@ -39,19 +41,15 @@ test("it reports at most once in the interval", async () => {
   expect(reports).toEqual([0, 4]);
 });
 
-test("the length is unknown without a content length, and with a content encoding", async () => {
-  const none: (number | null)[] = [];
-  await readWithProgress(
-    sent([[1]], {}),
-    (_, total) => none.push(total),
-    () => 0,
-  );
-  expect(none.every((total) => total === null)).toBe(true);
-  const gzip: (number | null)[] = [];
-  await readWithProgress(
-    sent([[1]], { "content-length": "1", "content-encoding": "gzip" }),
-    (_, total) => gzip.push(total),
-    () => 0,
-  );
-  expect(gzip.every((total) => total === null)).toBe(true);
+test("the length is the pinned one, whatever the server says", async () => {
+  for (const headers of [{}, { "content-length": "1", "content-encoding": "gzip" }, { "content-length": "9" }]) {
+    const totals: number[] = [];
+    await readWithProgress(
+      sent([[1]], headers),
+      1,
+      (_, total) => totals.push(total),
+      () => 0,
+    );
+    expect(totals.every((total) => total === 1)).toBe(true);
+  }
 });
