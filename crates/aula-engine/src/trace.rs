@@ -1,4 +1,4 @@
-//! The leaves of each frame of a scene, in frame units. The Lottie file is not this
+//! The leaves of each frame of a scene, in frame units. The scene is not this
 //! record: its points are in pixels, y down, and a leaf that does not change is omitted.
 
 use std::collections::HashSet;

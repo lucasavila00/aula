@@ -15,8 +15,8 @@
 //!   half cosine ([`CameraMode::start`]). The card of the next chapter covers the cut.
 //! - **Bounded.** The camera never goes past the most of its mode ([`CameraMode::most`]).
 //!
-//! The Lottie file has a key at each rest and at each most ([`keys`]), with the Bézier ease of a
-//! sine between them ([`EASE`], [`EASE_OUT`], [`EASE_IN`]): velato and lottie-web draw the same curve.
+//! The scene has a key at each rest and at each most ([`keys`]), with the Bézier ease of a
+//! sine between them ([`EASE`], [`EASE_OUT`], [`EASE_IN`]): the export and the web app draw the same curve.
 //!
 //! [`MODES`] has the values of each mode: tune them there.
 //!
@@ -93,7 +93,7 @@ pub const MODES: [CameraMode; 4] = [
     CameraMode { name: "off", shape: Shape::Still, zoom: 0.0, shift: [0.0, 0.0], period: 1.0 },
 ];
 
-/// The ease from one extreme of a raised cosine to the next (from rest to the most, or back), as the cubic Bézier of a Lottie keyframe: the handle out of the first key
+/// The ease from one extreme of a raised cosine to the next (from rest to the most, or back), as the cubic Bézier of a key of the scene: the handle out of the first key
 /// (`x1`, `y1`) and the handle into the next (`x2`, `y2`). It has no speed at each key.
 pub const EASE: [f64; 4] = [0.37, 0.0, 0.63, 1.0];
 
@@ -240,7 +240,7 @@ pub fn keys(mode: &CameraMode, end: i64, fps: f64) -> Vec<Key> {
 }
 
 /// The ease `curve` at `t` (0 to 1): the cubic Bézier through (0, 0), (`x1`, `y1`), (`x2`,
-/// `y2`) and (1, 1), whose x is `t`, as a player draws a Lottie keyframe.
+/// `y2`) and (1, 1), whose x is `t`, as the sampler draws a key of the camera.
 pub fn ease(curve: [f64; 4], t: f64) -> f64 {
     let [x1, y1, x2, y2] = curve;
     let bezier = |a: f64, b: f64, s: f64| {

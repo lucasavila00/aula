@@ -1,6 +1,6 @@
 [package]
 name = "aula-render"
-description = "The renderer of aula as a WebAssembly component (WIT in wit/render.wit): Lottie frames as PNG files or raw video frames with velato on vello_cpu, and contact sheets."
+description = "The renderer of aula as a WebAssembly component (WIT in wit/render.wit): the frames of a scene as PNG files or raw video frames with vello_cpu, and contact sheets."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -13,19 +13,15 @@ crate-type = ["rlib"]
 [dependencies]
 aula-core.workspace = true
 aula-engine.workspace = true
+aula-scene.workspace = true
 jpeg-decoder = { version = "0.3", default-features = false }
 i_overlay = { version = "9.2", default-features = false }
-velato = { version = "0.12", default-features = false }
-vello_cpu = { version = "0.4", default-features = false, features = ["std", "png", "u8_pipeline"] }
+vello_cpu = { version = "0.5", default-features = false, features = ["std", "png", "u8_pipeline"] }
 wit-bindgen = "0.46"
 image-webp = "0.2"
 gif = { version = "0.14", default-features = false, features = ["std"] }
 resvg = { version = "0.50", default-features = false }
-base64 = { version = "0.23", default-features = false, features = ["alloc"] }
 
-[dev-dependencies]
-aula-scene.workspace = true
-serde_json.workspace = true
 
 [lints]
 workspace = true

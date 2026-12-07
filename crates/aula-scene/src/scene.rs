@@ -224,8 +224,8 @@ pub struct Scene {
     pub pictures: Vec<Picture>,
 }
 
-/// The outline of `look` in pixels, each point rounded to 0.001 px (as the Lottie file was:
-/// Cairo's chords of an arc are near their limit, #470).
+/// The outline of `look` in pixels, each point rounded to 0.001 px (Cairo's chords of an arc are
+/// near their limit, #470).
 fn outline_of(look: &Look) -> Outline {
     look.paths.iter().map(path_of).collect()
 }
@@ -513,5 +513,355 @@ fn picture_layer(
         position: numbers(&|p| [r2(p.0[0]), r2(p.0[1])], POINT_ERROR, 1.0),
         rotation: one(numbers(&|p| [r4(p.1), 0.0], SCALE_ERROR, 1.0)),
         scale: numbers(&|p| [r4(p.2[0] * 100.0), r4(p.2[1] * 100.0)], SCALE_ERROR, 100.0),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashSet;
+
+    use aula_core::shapes::rectangle;
+    use aula_core::{Color, Mob};
+
+    use super::*;
+
+    fn scene(r: &Recording) -> Scene {
+        r.scene([0.0, 0.0, 0.0])
+    }
+
+    fn shape(layer: &Layer) -> &Shape {
+        match &layer.content {
+            Content::Shape(s) => s,
+            Content::Picture(_) => panic!("a picture layer"),
+        }
+    }
+
+    /// The intervals of output time where `track` goes in a line between two other values.
+    fn segments<T: PartialEq>(track: &Track<T>) -> Vec<(f64, f64)> {
+        track
+            .windows(2)
+            .filter(|w| !w[0].hold && w[0].value != w[1].value)
+            .map(|w| (w[0].time, w[1].time))
+            .collect()
+    }
+
+    fn cup(w: f64) -> Mob {
+        aula_core::shapes::polyline(&[
+            [-w / 2.0, 1.1],
+            [-w / 2.0, 0.0],
+            [w / 2.0, 0.0],
+            [w / 2.0, 1.1],
+        ])
+        .set_stroke(Color::hex("#EBB24C"), 4.0, 1.0)
+    }
+
+    /// #338: `GrowFromCenter` is a pure scale, which the layer keeps as a transform of a small
+    /// path. A later morph into another shape goes back to keys of the path at scale 1. A segment
+    /// where both change draws a picture that neither frame has, so no segment of a layer may go
+    /// in a line in its path and its transform together.
+    #[test]
+    fn a_layer_never_interpolates_its_path_and_its_transform_together() {
+        use aula_core::anim::{Stage, grow_from_center, replacement_transform};
+        let big = cup(1.3).move_to([-1.0, 0.0]);
+        let small = cup(2.0).scale(0.25).move_to([2.0, 1.0]);
+        let mut stage = Stage { mobjects: vec![], foreground: vec![] };
+        let mut r = Recording::default();
+        let play = |mut anim: aula_core::anim::Anim, stage: &mut Stage, r: &mut Recording| {
+            anim.0.begin(stage);
+            for k in 1..=8 {
+                anim.0.interpolate(k as f64 / 8.0, stage);
+                r.frame(&stage.mobjects);
+            }
+            anim.0.finish(stage);
+            for _ in 0..4 {
+                r.frame(&stage.mobjects);
+            }
+        };
+        play(grow_from_center(&big, None), &mut stage, &mut r);
+        play(replacement_transform(&big, &small), &mut stage, &mut r);
+        assert_no_overlap(&scene(&r));
+    }
+
+    /// The layer whose scale has keys: no interval of its path overlaps one of its transform.
+    fn assert_no_overlap(scene: &Scene) {
+        let cup = scene.layers.iter().map(shape).find(|s| s.scale.len() > 1).unwrap();
+        let path = segments(&cup.outline);
+        let transform = [segments(&cup.position), segments(&cup.scale)].concat();
+        assert!(!path.is_empty() && !transform.is_empty());
+        for &(a, b) in &path {
+            for &(c, d) in &transform {
+                assert!(b.min(d) - a.max(c) <= 1e-9, "path {a}..{b} and transform {c}..{d}");
+            }
+        }
+    }
+
+    /// #340 on a compressed tape: the growth and the morph above, each frame at half an output
+    /// frame.
+    #[test]
+    fn a_compressed_layer_never_interpolates_its_path_and_its_transform_together() {
+        use aula_core::anim::{Stage, grow_from_center, replacement_transform};
+        let none = HashSet::new();
+        let big = cup(1.3).move_to([-1.0, 0.0]);
+        let small = cup(2.0).scale(0.25).move_to([2.0, 1.0]);
+        let mut stage = Stage { mobjects: vec![], foreground: vec![] };
+        let mut r = Recording::default();
+        let mut frames = 0;
+        let mut play = |mut anim: aula_core::anim::Anim, stage: &mut Stage, r: &mut Recording| {
+            anim.0.begin(stage);
+            for k in 1..=8 {
+                anim.0.interpolate(f64::from(k) / 8.0, stage);
+                r.record(&stage.mobjects, None, &none);
+                frames += 1;
+            }
+            anim.0.finish(stage);
+        };
+        play(grow_from_center(&big, None), &mut stage, &mut r);
+        play(replacement_transform(&big, &small), &mut stage, &mut r);
+        let times: Vec<f64> = (0..frames).map(|k| f64::from(k + 1) * 0.5).collect();
+        r.retime(&times);
+        for at in 9..12 {
+            r.record(&stage.mobjects, Some(at), &none);
+        }
+        assert_no_overlap(&scene(&r));
+    }
+
+    /// A part of a move: 17 frames on the tape, compressed to the output frames 2 to 6 after the
+    /// whole frames 0 and 1. A rectangle moves on each tape frame.
+    #[test]
+    fn a_compressed_part_keeps_its_keys_between_whole_frames() {
+        let none = HashSet::new();
+        let rect = rectangle(2.0, 1.0).set_fill(Color::hex("#FF0000"), 1.0);
+        let mut r = Recording::new(false);
+        r.record(std::slice::from_ref(&rect), Some(0), &none);
+        r.record(std::slice::from_ref(&rect), Some(1), &none);
+        for _ in 0..17 {
+            rect.shift([2.0 / 17.0, 0.0]);
+            r.record(std::slice::from_ref(&rect), None, &none);
+        }
+        let times: Vec<f64> = (0..17).map(|k| 1.0 + f64::from(k + 1) * 5.0 / 17.0).collect();
+        r.retime(&times);
+        r.record(std::slice::from_ref(&rect), Some(7), &none);
+        let s = scene(&r);
+        assert_eq!(s.frames, 8);
+        assert_eq!((s.layers[0].start, s.layers[0].stop), (0, 8));
+        let keys = &shape(&s.layers[0]).position;
+        let t: Vec<f64> = keys.iter().map(|k| k.time).collect();
+        // A hold at 0, the start of the motion at frame 1, the samples of the tape between whole
+        // frames, and the last sample of the part on frame 6.
+        assert_eq!(&t[..2], [0.0, 1.0]);
+        assert!(t.iter().any(|t| t.fract() != 0.0), "{t:?}");
+        assert!(t.windows(2).all(|w| w[0] < w[1]), "{t:?}");
+        assert_eq!(keys.last().unwrap().time, 6.0);
+        // Two units to the right (60 pixels a unit), on the last frame of the part.
+        let x = keys.last().unwrap().value[0];
+        assert!((x - 120.1).abs() < 0.02, "{x}");
+        // One key for each output frame, not four.
+        for frame in 1..6 {
+            let inside = t.iter().filter(|&&t| t > f64::from(frame) && t <= f64::from(frame + 1));
+            assert!(inside.count() <= 1, "frame {frame}: {t:?}");
+        }
+    }
+
+    #[test]
+    fn a_pruned_move_has_a_few_keys_and_the_full_one_has_each() {
+        let none = HashSet::new();
+        let rect = rectangle(2.0, 1.0).set_fill(Color::hex("#FF0000"), 1.0);
+        let make = |prune: bool| {
+            let mut r = Recording::new(prune);
+            r.record(std::slice::from_ref(&rect), Some(0), &none);
+            for _ in 0..20 {
+                rect.shift([0.1, 0.0]);
+                r.record(std::slice::from_ref(&rect), None, &none);
+            }
+            let times: Vec<f64> = (0..20).map(|k| f64::from(k + 1) * 5.0 / 20.0).collect();
+            r.retime(&times);
+            r.record(std::slice::from_ref(&rect), Some(6), &none);
+            shape(&scene(&r).layers[0]).position.clone()
+        };
+        let (full, pruned) = (make(false), make(true));
+        assert!(full.len() >= 5, "{}", full.len());
+        assert!(pruned.len() <= 3, "{}", pruned.len());
+        assert_eq!(full.last(), pruned.last());
+    }
+
+    /// #565: many layers move on a part whose tape frames are half an output frame apart. Each
+    /// property has one key for each output frame, so the scene grows with the frame count, not
+    /// with the tape.
+    #[test]
+    fn a_move_with_many_layers_has_one_key_for_each_output_frame() {
+        let none = HashSet::new();
+        let layers = 40;
+        let rects: Vec<Mob> = (0..layers)
+            .map(|k| {
+                rectangle(0.5, 0.5)
+                    .set_fill(Color::hex("#00FF00"), 1.0)
+                    .move_to([f64::from(k) * 0.1 - 2.0, 0.0])
+            })
+            .collect();
+        let frames = 30;
+        let keys = |step: f64| {
+            let mut r = Recording::new(false);
+            r.record(&rects, Some(0), &none);
+            let tape = (f64::from(frames) / step) as i64;
+            for _ in 0..tape {
+                for rect in &rects {
+                    rect.shift([0.01, 0.0]);
+                }
+                r.record(&rects, None, &none);
+            }
+            let times: Vec<f64> = (0..tape).map(|k| (k + 1) as f64 * step).collect();
+            r.retime(&times);
+            r.record(&rects, Some(frames as usize + 1), &none);
+            let mut counts = Vec::new();
+            for layer in &scene(&r).layers {
+                let position = &shape(layer).position;
+                let t: Vec<f64> = position.iter().map(|k| k.time).collect();
+                for frame in 0..frames {
+                    let inside =
+                        t.iter().filter(|&&t| t > f64::from(frame) && t <= f64::from(frame + 1));
+                    assert!(inside.count() <= 1, "step {step}, frame {frame}: {t:?}");
+                }
+                counts.push(position.len());
+            }
+            counts
+        };
+        let whole = keys(1.0);
+        assert_eq!(whole.len(), layers as usize);
+        assert_eq!(keys(0.5), whole);
+        assert_eq!(keys(0.25), whole);
+    }
+
+    fn picture(width: u32, height: u32) -> Mob {
+        aula_core::shapes::image(aula_core::ImageFile {
+            path: "a.png".into(),
+            mime: "image/png".into(),
+            width,
+            height,
+            bytes: vec![1, 2, 3],
+        })
+    }
+
+    #[test]
+    fn a_picture_is_a_picture_layer_with_its_file_and_a_picture_that_moves_is_keys() {
+        let mut r = Recording::default();
+        let pic = picture(200, 100);
+        for _ in 0..3 {
+            r.frame(std::slice::from_ref(&pic));
+        }
+        pic.shift([1.0, 0.0]);
+        r.frame(std::slice::from_ref(&pic));
+        let s = scene(&r);
+        assert_eq!(s.pictures.len(), 1);
+        assert_eq!((s.pictures[0].width, s.pictures[0].height), (200, 100));
+        assert_eq!(s.pictures[0].bytes.bytes, [1, 2, 3]);
+        let Content::Picture(p) = &s.layers[0].content else { panic!("a picture layer") };
+        assert_eq!(p.picture, 0);
+        assert_eq!(p.position.len(), 3);
+    }
+
+    #[test]
+    fn two_pictures_of_one_file_share_it() {
+        let mut r = Recording::default();
+        let (a, b) = (picture(2, 2), picture(2, 2));
+        b.shift([2.0, 0.0]);
+        r.frame(&[a, b]);
+        let s = scene(&r);
+        assert_eq!(s.pictures.len(), 1);
+        assert_eq!(s.layers.len(), 2);
+    }
+
+    /// The (start, stop) of each layer that fills.
+    fn fills(s: &Scene) -> Vec<(u32, u32)> {
+        s.layers
+            .iter()
+            .filter(|l| matches!(&l.content, Content::Shape(s) if s.fill.is_some()))
+            .map(|l| (l.start, l.stop))
+            .collect()
+    }
+
+    #[test]
+    fn real_clock_replaced_children_are_recorded_during_a_move() {
+        use aula_core::shapes::circle;
+        let holder = Mob::group([circle(0.2).set_fill(Color::hex("#FFFF00"), 1.0)]);
+        let mut r = Recording::default();
+        r.frame(std::slice::from_ref(&holder));
+        // Tape of a 2-frame move (frames 1 and 2) while `holder` is on the real clock.
+        let held: HashSet<usize> = holder.family().iter().map(Mob::id).collect();
+        r.record(std::slice::from_ref(&holder), None, &held);
+        r.record(std::slice::from_ref(&holder), None, &held);
+        r.retime(&[1.0, 2.0]);
+        // On each move frame, the real-clock updater replaces `holder`'s child via `become`.
+        for at in 1..=2 {
+            let fresh = Mob::group([circle(0.2)
+                .set_fill(Color::hex("#FFFF00"), 1.0)
+                .shift([at as f64, 0.0])]);
+            holder.become_copy_of(&fresh);
+            r.real(at, &holder.family());
+        }
+        r.frame(std::slice::from_ref(&holder));
+        // One layer for each dot: the first [0, 1), the child of frame 1 [1, 2), of frame 2 [2, 4).
+        let dots = fills(&scene(&r));
+        assert_eq!(dots.len(), 3, "{dots:?}");
+        for span in [(0, 1), (1, 2), (2, 4)] {
+            assert!(dots.contains(&span), "{span:?} in {dots:?}");
+        }
+    }
+
+    #[test]
+    fn real_clock_replaced_children_close_when_parent_leaves_mid_move() {
+        use aula_core::shapes::circle;
+        let holder = Mob::group([circle(0.2).set_fill(Color::hex("#FFFF00"), 1.0)]);
+        let mut r = Recording::default();
+        r.frame(std::slice::from_ref(&holder));
+        // Part 0 (frame 1): the holder is on stage. Part 1 (frame 2): it was removed.
+        let held: HashSet<usize> = holder.family().iter().map(Mob::id).collect();
+        r.record(std::slice::from_ref(&holder), None, &held);
+        r.record(&[], None, &HashSet::new());
+        r.retime(&[1.0, 2.0]);
+        let fresh =
+            Mob::group([circle(0.2).set_fill(Color::hex("#FFFF00"), 1.0).shift([1.0, 0.0])]);
+        holder.become_copy_of(&fresh);
+        r.real(1, &holder.family());
+        r.real(2, &[]);
+        r.frame(&[]);
+        let dots = fills(&scene(&r));
+        assert_eq!(dots.len(), 2, "{dots:?}");
+        assert!(dots.contains(&(0, 1)) && dots.contains(&(1, 2)), "{dots:?}");
+    }
+
+    /// The bytes of a scene: a moving, stroked and filled rectangle that morphs into a circle on a
+    /// compressed tape. A change of these bytes is a change of the format: change [`FORMAT`] too.
+    ///
+    /// [`FORMAT`]: crate::binary::FORMAT
+    #[test]
+    fn the_scene_has_these_exact_bytes() {
+        use aula_core::anim::{Stage, replacement_transform};
+        use aula_core::shapes::circle;
+        let none = HashSet::new();
+        let rect = rectangle(2.0, 1.0).set_fill(Color::hex("#FF0000"), 0.5).set_stroke(
+            Color::hex("#EBB24C"),
+            4.0,
+            1.0,
+        );
+        let round = circle(0.5).set_fill(Color::hex("#00FF00"), 1.0).shift([1.0, 0.5]);
+        let mut stage = Stage { mobjects: vec![rect.clone()], foreground: vec![] };
+        let mut r = Recording::default();
+        r.record(&stage.mobjects, Some(0), &none);
+        let mut anim = replacement_transform(&rect, &round);
+        anim.0.begin(&mut stage);
+        for k in 1..=4 {
+            anim.0.interpolate(f64::from(k) / 4.0, &mut stage);
+            r.record(&stage.mobjects, None, &none);
+        }
+        anim.0.finish(&mut stage);
+        let times: Vec<f64> = (1..=4).map(|k| 1.0 + f64::from(k) * 0.75).collect();
+        r.retime(&times);
+        r.record(&stage.mobjects, Some(4), &none);
+        let bytes = r.scene([0.1, 0.2, 0.3]).to_bytes();
+        let fixture = concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/morph.scene");
+        if std::env::var_os("UPDATE_SNAPSHOTS").is_some() {
+            std::fs::write(fixture, &bytes).unwrap();
+        }
+        assert!(bytes == include_bytes!("../fixtures/morph.scene"), "the bytes changed");
     }
 }

@@ -1,5 +1,5 @@
-//! The camera modes in the Lottie file: `off` gives the file of a chapter with no camera, byte for
-//! byte, and a mode puts the content (not the chrome) under one camera layer.
+//! The camera modes in the scene: `off` gives the scene of a chapter with no camera, and a mode
+//! moves the content (not the chrome) with the camera keys.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -10,6 +10,7 @@ use aula_core::color::{BLACK, WHITE};
 use aula_core::shapes::rectangle;
 use aula_engine::narration::{Cue, Word};
 use aula_engine::{Chapter, Header, Narration, Options};
+use aula_scene::scene::Scene;
 use aula_scene::{Recorder, Recording};
 
 /// The place of the call: this test file and line.
@@ -46,15 +47,15 @@ fn narration() -> Narration {
     }
 }
 
-/// The Lottie file of the chapter, with the camera mode `camera`: a docked heading (the chrome, a
-/// bar), a box and a label (a smaller bar) that fade in, and a move that shifts the box.
-pub fn chapter_file(camera: &str) -> String {
+/// The scene of the chapter, with the camera mode `camera`: a docked heading (the chrome, a bar), a
+/// box and a label (a smaller bar) that fade in, and a move that shifts the box.
+pub fn chapter_scene(camera: &str) -> Scene {
     chapter_with(camera, false)
 }
 
 /// [`chapter_file`]; with `late`, the docked heading is a group, and the card adds a member to it
 /// after it named the chrome (as the default card does with `become`).
-fn chapter_with(camera: &str, late: bool) -> String {
+fn chapter_with(camera: &str, late: bool) -> Scene {
     let recording = Rc::new(RefCell::new(Recording::new(true)));
     let sink = Box::new(Recorder(recording.clone()));
     let mut s = Chapter::new(&narration(), 1, 2, BLACK, Options { lint: false }, Some(sink));
@@ -82,41 +83,30 @@ fn chapter_with(camera: &str, late: bool) -> String {
     )
     .unwrap();
     s.finish().unwrap();
-    recording.borrow().lottie("camera", [0.0, 0.0, 0.0])
+    recording.borrow().scene([0.0, 0.0, 0.0])
 }
 
 #[test]
-fn off_gives_the_file_of_a_chapter_with_no_camera() {
-    let file = chapter_file("off");
-    if std::env::var_os("UPDATE_SNAPSHOTS").is_some() {
-        std::fs::write(concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/camera-off.json"), &file)
-            .unwrap();
-    }
-    assert_eq!(file, include_str!("../fixtures/camera-off.json"));
+fn off_gives_the_scene_of_a_chapter_with_no_camera() {
+    let off = chapter_scene("off");
+    assert!(off.camera.is_empty());
+    let moving = chapter_scene("push-in");
+    assert!(moving.camera.len() > 1);
+    assert_eq!(off.layers, moving.layers, "the camera changes no layer");
 }
 
 #[test]
-fn a_mode_puts_the_content_under_a_camera_layer_and_not_the_chrome() {
-    let file: serde_json::Value = serde_json::from_str(&chapter_file("push-in")).unwrap();
-    let layers = file["layers"].as_array().unwrap();
-    // The first layer is the camera: a null layer whose scale has keys.
-    assert_eq!(layers[0]["ty"], 3);
-    assert_eq!(layers[0]["nm"], "camera");
-    assert_eq!(layers[0]["ks"]["s"]["a"], 1);
-    let parents: Vec<Option<i64>> =
-        layers[1..layers.len() - 1].iter().map(|l| l["parent"].as_i64()).collect();
-    // The bar of the chrome, the box and the label, from the top. Only the bar has no parent.
-    assert_eq!(parents.iter().filter(|p| p.is_none()).count(), 1, "{parents:?}");
-    assert!(parents.iter().flatten().all(|&p| p == 1));
-    // The background is under all and does not move.
-    assert!(layers[layers.len() - 1]["parent"].is_null());
+fn a_mode_moves_the_content_and_not_the_chrome() {
+    let scene = chapter_scene("push-in");
+    let chrome: Vec<bool> = scene.layers.iter().map(|l| l.chrome).collect();
+    // The bar of the chrome, the box and the label: only the bar is chrome.
+    assert_eq!(chrome.iter().filter(|&&c| c).count(), 1, "{chrome:?}");
+    assert_eq!(chrome.len(), 3);
 }
 
 #[test]
 fn a_member_that_the_card_adds_to_its_chrome_late_does_not_move() {
-    let file: serde_json::Value = serde_json::from_str(&chapter_with("push-in", true)).unwrap();
-    let layers = file["layers"].as_array().unwrap();
-    // The camera, the two bars of the chrome, the box, the label and the background.
-    let free = layers.iter().filter(|l| l["ty"] == 4 && l["parent"].is_null()).count();
-    assert_eq!(free, 3, "the two bars of the chrome and the background");
+    let scene = chapter_with("push-in", true);
+    // The two bars of the chrome, the box and the label.
+    assert_eq!(scene.layers.iter().filter(|l| l.chrome).count(), 2);
 }

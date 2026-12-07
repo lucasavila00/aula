@@ -1,17 +1,26 @@
-//! Lottie files to frames on the CPU, with velato (parsing and
-//! animation) drawing through a [`RenderSink`] into vello_cpu.
+//! The frames of a scene on the CPU: the sampler of `aula-scene` gives the commands of a frame,
+//! and vello_cpu draws them.
 //!
 //! [`Player::png`] renders any single frame directly, as a PNG file, [`Player::still`] as a review
 //! still with the guide of the safe area, and [`Player::rgba`] as raw pixels at another size, for a
-//! video. CPU rendering is the reference: the same file renders the
-//! same pixels on every run.
+//! video. CPU rendering is the reference: the same scene renders the same pixels on every run.
+//!
+//! The curves are Cairo's chords (as Manim's camera draws them), and a stroke is its outline merged
+//! into one shape with the non-zero rule, as Cairo fills it. A path that is a key of the scene is the
+//! same on each frame that shows the key: its chords and its stroke outline are kept while the
+//! frames use them, so a frame that shows only keys that the frame before it showed does not
+//! allocate.
 
+use std::collections::HashMap;
+
+use aula_scene::sample::op;
+use aula_scene::{Sampler, SceneView};
 use i_overlay::core::fill_rule::FillRule;
 use i_overlay::float::simplify::SimplifyShape;
-use velato::model::fixed;
-use velato::{Composition, RenderSink, Renderer};
-use vello_cpu::kurbo::{self, Affine, BezPath, PathEl, Point, QuadBez, Shape, StrokeOpts};
-use vello_cpu::peniko::{BlendMode, Brush, Fill};
+use vello_cpu::kurbo::{
+    self, Affine, BezPath, Cap, Join, PathEl, Point, Shape, Stroke, StrokeOpts,
+};
+use vello_cpu::peniko::Fill;
 use vello_cpu::{Pixmap, RenderContext, Resources};
 
 use crate::picture::Pictures;
@@ -23,12 +32,19 @@ const CHORD: f64 = 0.1;
 /// How far the lines of round joins and caps may leave their arcs, in pixels.
 const ARC: f64 = 0.025;
 
-/// Draws velato's output into a vello_cpu context.
-struct Sink<'a>(&'a mut RenderContext, &'a mut Pictures);
+/// The steps of the scale of a kept path: 64 in each doubling. A path keeps its chords while the
+/// scale of its transform stays in one step (the camera changes it a little on each frame).
+const STEPS: f64 = 64.0;
 
 /// Pixels per unit of `transform`.
 fn scale(transform: Affine) -> f64 {
     transform.determinant().abs().sqrt().max(1e-9)
+}
+
+/// The step of `scale`, and the scale of that step.
+fn step(scale: f64) -> (i32, f64) {
+    let k = (scale.log2() * STEPS).round() as i32;
+    (k, (f64::from(k) / STEPS).exp2())
 }
 
 /// The largest distance (squared) of the handles `b` and `c` from the chord `a`–`d`
@@ -51,8 +67,7 @@ fn chord_error(a: Point, b: Point, c: Point, d: Point) -> f64 {
     off(b).max(off(c))
 }
 
-/// Cairo's decomposition of a cubic (`_cairo_spline_decompose`): halve it until both
-/// handles are within the tolerance of the chord, and add the chords to `out`.
+/// Appends the chords of the cubic `a b c d` that Cairo draws, within `tolerance2` (squared).
 fn split(a: Point, b: Point, c: Point, d: Point, tolerance2: f64, depth: u32, out: &mut BezPath) {
     let error = chord_error(a, b, c, d);
     if depth == 0 || error.is_nan() || error < tolerance2 {
@@ -66,49 +81,43 @@ fn split(a: Point, b: Point, c: Point, d: Point, tolerance2: f64, depth: u32, ou
     split(m, bcd, cd, d, tolerance2, depth - 1, out);
 }
 
-/// `shape` with its curves as the chords that Cairo draws in their place, within [`CHORD`]
-/// pixels once `transform` maps it. vello_cpu would flatten them at 0.25 px.
-fn chords(shape: &impl Shape, transform: Affine) -> BezPath {
-    let tolerance = CHORD / scale(transform);
+/// The outline that starts at word `at` (the form of `aula_scene::binary`), as chords within
+/// `tolerance` pixels of its curves, into `out`; `closed` gives each path its closing line.
+fn chords(word: &impl Fn(u32) -> u32, at: u32, tolerance: f64, out: &mut BezPath) {
+    out.truncate(0);
     let tolerance2 = tolerance * tolerance;
-    let mut out = BezPath::new();
-    let (mut start, mut last) = (Point::ZERO, Point::ZERO);
-    for el in shape.path_elements(tolerance) {
-        match el {
-            PathEl::MoveTo(p) => {
-                out.move_to(p);
-                (start, last) = (p, p);
+    let point = |k: u32| {
+        Point::new(f64::from(f32::from_bits(word(k))), f64::from(f32::from_bits(word(k + 1))))
+    };
+    let paths = word(at);
+    let mut i = at + 1;
+    for _ in 0..paths {
+        let (points, closed) = (word(i), word(i + 1) != 0);
+        i += 2;
+        if points > 0 {
+            let mut last = point(i);
+            out.move_to(last);
+            let mut k = 1;
+            while k + 2 < points {
+                let (b, c, d) = (point(i + 2 * k), point(i + 2 * k + 2), point(i + 2 * k + 4));
+                split(last, b, c, d, tolerance2, 24, out);
+                last = d;
+                k += 3;
             }
-            PathEl::LineTo(p) => {
-                out.line_to(p);
-                last = p;
-            }
-            PathEl::QuadTo(q, p) => {
-                let c = QuadBez::new(last, q, p).raise();
-                split(c.p0, c.p1, c.p2, c.p3, tolerance2, 24, &mut out);
-                last = p;
-            }
-            PathEl::CurveTo(b, c, p) => {
-                split(last, b, c, p, tolerance2, 24, &mut out);
-                last = p;
-            }
-            PathEl::ClosePath => {
+            if closed {
                 out.close_path();
-                last = start;
             }
         }
+        i += 2 * points;
     }
-    out
 }
 
-/// The outline of `shape` stroked with `stroke`, as straight lines that do not overlap.
+/// The outline of the chords `path` stroked with `stroke`, as straight lines that do not overlap.
 ///
-/// The stroke follows Cairo's chords. Where the outline crosses itself (the inner side of
-/// a join), vello_cpu would add the coverage of both layers and draw the pixels too bright,
-/// so the outline is first merged into one shape with the non-zero rule, as Cairo fills it.
-fn outline(shape: &impl Shape, stroke: &fixed::Stroke, transform: Affine) -> BezPath {
-    let tolerance = ARC / scale(transform);
-    let path = chords(shape, transform);
+/// Where the outline crosses itself (the inner side of a join), vello_cpu would add the coverage of
+/// both layers and draw the pixels too bright, so the outline is first merged into one shape with
+/// the non-zero rule, as Cairo fills it.
+fn outline(path: &BezPath, stroke: &Stroke, tolerance: f64) -> BezPath {
     let expanded = kurbo::stroke(path.iter(), stroke, &StrokeOpts::default(), tolerance);
     let mut contours: Vec<Vec<[f64; 2]>> = Vec::new();
     kurbo::flatten(expanded.iter(), tolerance, |el| match el {
@@ -133,58 +142,31 @@ fn outline(shape: &impl Shape, stroke: &fixed::Stroke, transform: Affine) -> Bez
     out
 }
 
-impl RenderSink for Sink<'_> {
-    fn push_layer(
-        &mut self,
-        blend: impl Into<BlendMode>,
-        alpha: f32,
-        transform: Affine,
-        shape: &impl Shape,
-    ) {
-        self.0.set_transform(transform);
-        let clip = chords(shape, transform);
-        self.0.push_layer(Some(&clip), Some(blend.into()), Some(alpha), None, None);
-    }
-
-    fn push_clip_layer(&mut self, transform: Affine, shape: &impl Shape) {
-        self.0.set_transform(transform);
-        self.0.push_clip_layer(&chords(shape, transform));
-    }
-
-    fn pop_layer(&mut self) {
-        self.0.pop_layer();
-    }
-
-    fn draw(
-        &mut self,
-        stroke: Option<&fixed::Stroke>,
-        transform: Affine,
-        brush: &fixed::Brush,
-        shape: &impl Shape,
-    ) {
-        // The builder writes solid colours only.
-        let Brush::Solid(color) = brush else { return };
-        self.0.set_transform(transform);
-        self.0.set_paint(*color);
-        self.0.set_fill_rule(Fill::NonZero);
-        let path = match stroke {
-            Some(stroke) => outline(shape, stroke, transform),
-            None => chords(shape, transform),
-        };
-        self.0.fill_path(&path);
-    }
-
-    fn draw_image(&mut self, asset: &velato::model::ImageAsset, transform: Affine, alpha: f64) {
-        self.1.draw(self.0, asset, transform, alpha);
-    }
+/// The paths kept for one key of the scene: its chords and its stroke outline, each for the
+/// step of scale (and the stroke) it was made for.
+#[derive(Default)]
+struct Kept {
+    /// The frame that used it last.
+    used: u64,
+    fill: Option<(i32, BezPath)>,
+    stroke: Option<([u32; 3], BezPath)>,
 }
 
-/// A parsed Lottie file, ready to render frames.
+/// The paths of a frame: the kept paths of the keys, and the buffers of the paths between keys.
+#[derive(Default)]
+struct Paths {
+    kept: HashMap<u32, Kept>,
+    /// The number of the frame that draws now.
+    frame: u64,
+    chords: BezPath,
+}
+
+/// A parsed scene, ready to render frames.
 pub struct Player {
-    composition: Composition,
-    renderer: Renderer,
-    resources: Resources,
+    sampler: Sampler,
     pictures: Pictures,
+    paths: Paths,
+    resources: Resources,
     context: RenderContext,
     pixmap: Pixmap,
     /// The context and the pixels of [`Player::rgba`], made for its first size.
@@ -192,16 +174,18 @@ pub struct Player {
 }
 
 impl Player {
-    /// Parses Lottie JSON.
-    pub(crate) fn parse(json: &[u8]) -> Result<Player, String> {
-        let composition = Composition::from_slice(json).map_err(|e| e.to_string())?;
-        let pictures = Pictures::load(&composition.images)?;
-        let (w, h) = (composition.width as u16, composition.height as u16);
+    /// The player of a scene buffer; the error says why it is not a scene, or which picture does
+    /// not decode.
+    pub fn load(bytes: Vec<u8>) -> Result<Player, String> {
+        let sampler = Sampler::new(bytes)?;
+        let scene = sampler.scene();
+        let pictures = Pictures::load(&scene)?;
+        let (w, h) = (scene.width() as u16, scene.height() as u16);
         Ok(Player {
-            composition,
-            renderer: Renderer::new(),
-            resources: Resources::new(),
+            sampler,
             pictures,
+            paths: Paths::default(),
+            resources: Resources::new(),
             context: RenderContext::new(w, h),
             pixmap: Pixmap::new(w, h),
             sized: None,
@@ -209,27 +193,26 @@ impl Player {
     }
 
     /// Frames per second.
-    pub(crate) fn fps(&self) -> f64 {
-        self.composition.frame_rate
+    pub fn fps(&self) -> f64 {
+        aula_engine::chapter::FPS
     }
 
     /// Number of frames.
-    pub(crate) fn frames(&self) -> usize {
-        (self.composition.frames.end - self.composition.frames.start).round() as usize
+    pub fn frames(&self) -> usize {
+        self.sampler.scene().frames() as usize
     }
 
-    /// Renders frame `frame` and returns its RGBA pixels (opaque: the files have a
-    /// background layer).
-    pub(crate) fn frame(&mut self, frame: f64) -> &[u8] {
-        let target = (&mut self.context, &mut self.pixmap);
+    /// Renders frame `frame` and returns its RGBA pixels (opaque: the scene clears the frame).
+    pub fn frame(&mut self, frame: u32) -> &[u8] {
+        let Player { sampler, pictures, paths, resources, context, pixmap, .. } = self;
         draw(
-            &self.composition,
-            &mut self.renderer,
-            &mut self.resources,
-            &mut self.pictures,
+            sampler,
+            pictures,
+            paths,
+            resources,
             frame,
             Affine::IDENTITY,
-            target,
+            (context, pixmap),
             |_| {},
         )
     }
@@ -237,45 +220,45 @@ impl Player {
     /// Renders frame `frame` at `width`×`height` pixels and returns its RGBA pixels: the
     /// picture is scaled to `height`, from the top left corner. A wider picture is cut at the
     /// right edge (854×480 at 720 pixels is 1281 pixels wide).
-    pub(crate) fn rgba(&mut self, frame: f64, width: u16, height: u16) -> &[u8] {
+    pub fn rgba(&mut self, frame: u32, width: u16, height: u16) -> &[u8] {
         if self.sized.as_ref().is_none_or(|(_, p)| p.width() != width || p.height() != height) {
             self.sized = Some((RenderContext::new(width, height), Pixmap::new(width, height)));
         }
-        let Some((context, pixmap)) = &mut self.sized else { unreachable!("made above") };
-        let scale = f64::from(height) / self.composition.height as f64;
-        let target = (context, pixmap);
+        let scale = f64::from(height) / f64::from(self.sampler.scene().height());
+        let Player { sampler, pictures, paths, resources, sized, .. } = self;
+        let Some((context, pixmap)) = sized else { unreachable!("made above") };
         draw(
-            &self.composition,
-            &mut self.renderer,
-            &mut self.resources,
-            &mut self.pictures,
+            sampler,
+            pictures,
+            paths,
+            resources,
             frame,
             Affine::scale(scale),
-            target,
+            (context, pixmap),
             |_| {},
         )
     }
 
     /// Renders frame `frame` as a PNG file.
-    pub(crate) fn png(&mut self, frame: f64) -> Vec<u8> {
+    pub fn png(&mut self, frame: u32) -> Vec<u8> {
         self.frame(frame);
         self.pixmap.clone().into_png().expect("a PNG file encodes into memory")
     }
 
     /// Renders frame `frame` as a review still: the PNG file of [`Player::png`], with the safe
     /// area ([`aula_engine::camera::safe_area`]) drawn over it as a thin dashed line.
-    pub(crate) fn still(&mut self, frame: f64) -> Vec<u8> {
+    pub fn still(&mut self, frame: u32) -> Vec<u8> {
         let (w, h) = (f64::from(self.pixmap.width()), f64::from(self.pixmap.height()));
-        let target = (&mut self.context, &mut self.pixmap);
+        let Player { sampler, pictures, paths, resources, context, pixmap, .. } = self;
         draw(
-            &self.composition,
-            &mut self.renderer,
-            &mut self.resources,
-            &mut self.pictures,
+            sampler,
+            pictures,
+            paths,
+            resources,
             frame,
             Affine::IDENTITY,
-            target,
-            |context| guide(context, w, h),
+            (context, pixmap),
+            |c| guide(c, w, h),
         );
         self.pixmap.clone().into_png().expect("a PNG file encodes into memory")
     }
@@ -316,21 +299,112 @@ fn guide(context: &mut RenderContext, w: f64, h: f64) {
     context.fill_path(&path);
 }
 
-/// Draws frame `frame` of `composition` with `transform` into `target`, then `over` on top; its
-/// RGBA pixels.
+/// The stroke of the words of a stroke command: its width, and `cap | join << 8`.
+fn stroke_of(width: f64, ends: u32) -> Stroke {
+    let cap = match ends & 0xFF {
+        2 => Cap::Round,
+        3 => Cap::Square,
+        _ => Cap::Butt,
+    };
+    let join = match ends >> 8 {
+        2 => Join::Round,
+        3 => Join::Bevel,
+        _ => Join::Miter,
+    };
+    Stroke::new(width).with_caps(cap).with_join(join).with_miter_limit(10.0)
+}
+
+/// Draws frame `frame` of the scene of `sampler` with `transform` into `target`, then `over` on
+/// top; its RGBA pixels.
 fn draw<'a>(
-    composition: &Composition,
-    renderer: &mut Renderer,
-    resources: &mut Resources,
+    sampler: &mut Sampler,
     pictures: &mut Pictures,
-    frame: f64,
+    paths: &mut Paths,
+    resources: &mut Resources,
+    frame: u32,
     transform: Affine,
     (context, pixmap): (&mut RenderContext, &'a mut Pixmap),
     over: impl FnOnce(&mut RenderContext),
 ) -> &'a [u8] {
+    sampler.frame(frame);
+    let scene: SceneView = sampler.scene();
+    let commands = sampler.last();
+    let (c, geometry) = (commands.commands, commands.geometry);
+    let f = |k: usize| f64::from(f32::from_bits(c[k]));
+    let affine = |k: usize| {
+        transform * Affine::new([f(k), f(k + 1), f(k + 2), f(k + 3), f(k + 4), f(k + 5)])
+    };
+    let color = |k: usize| {
+        vello_cpu::color::AlphaColor::<vello_cpu::color::Srgb>::new(
+            [f(k), f(k + 1), f(k + 2), f(k + 3)].map(|x| x as f32),
+        )
+    };
+    paths.frame += 1;
+    let now = paths.frame;
     context.reset();
-    let mut sink = Sink(context, pictures);
-    renderer.append(composition, frame, transform, 1.0, &mut sink);
+    context.set_fill_rule(Fill::NonZero);
+    let mut i = 0;
+    while i < c.len() {
+        match c[i] {
+            op::CLEAR => {
+                let (w, h) = (f64::from(scene.width()), f64::from(scene.height()));
+                context.set_transform(transform);
+                context.set_paint(vello_cpu::color::AlphaColor::<vello_cpu::color::Srgb>::new(
+                    [f(i + 1), f(i + 2), f(i + 3), 1.0].map(|x| x as f32),
+                ));
+                context.fill_rect(&kurbo::Rect::new(0.0, 0.0, w, h));
+                i += 4;
+            }
+            op::FILL | op::STROKE => {
+                let (id, at) = (c[i + 1], c[i + 2]);
+                let m = affine(i + 3);
+                let (key, s) = step(scale(m));
+                let stroke = (c[i] == op::STROKE).then(|| (f(i + 13), c[i + 14]));
+                let tolerance = CHORD / if id == 0 { scale(m) } else { s };
+                let path: &BezPath = if id == 0 {
+                    chords(&|k| geometry[k as usize], at, tolerance, &mut paths.chords);
+                    if let Some((width, ends)) = stroke {
+                        paths.chords =
+                            outline(&paths.chords, &stroke_of(width, ends), ARC / scale(m));
+                    }
+                    &paths.chords
+                } else {
+                    let kept = paths.kept.entry(id).or_default();
+                    kept.used = now;
+                    let word = |k: u32| scene.word(k);
+                    match stroke {
+                        None => {
+                            if kept.fill.as_ref().is_none_or(|(k, _)| *k != key) {
+                                let mut out = kept.fill.take().map(|(_, p)| p).unwrap_or_default();
+                                chords(&word, at, tolerance, &mut out);
+                                kept.fill = Some((key, out));
+                            }
+                            &kept.fill.as_ref().expect("made above").1
+                        }
+                        Some((width, ends)) => {
+                            let wanted = [key as u32, (width as f32).to_bits(), ends];
+                            if kept.stroke.as_ref().is_none_or(|(k, _)| *k != wanted) {
+                                chords(&word, at, tolerance, &mut paths.chords);
+                                let out = outline(&paths.chords, &stroke_of(width, ends), ARC / s);
+                                kept.stroke = Some((wanted, out));
+                            }
+                            &kept.stroke.as_ref().expect("made above").1
+                        }
+                    }
+                };
+                context.set_transform(m);
+                context.set_paint(color(i + 9));
+                context.fill_path(path);
+                i += if c[i] == op::FILL { 13 } else { 15 };
+            }
+            op::PICTURE => {
+                pictures.draw(context, c[i + 1] as usize, affine(i + 2), f(i + 8));
+                i += 9;
+            }
+            other => unreachable!("the sampler writes no op {other}"),
+        }
+    }
+    paths.kept.retain(|_, kept| kept.used == now);
     over(context);
     context.flush();
     context.render(&mut *pixmap, resources);
@@ -340,61 +414,43 @@ fn draw<'a>(
 #[cfg(test)]
 mod tests {
     use std::cell::RefCell;
+    use std::collections::HashSet;
     use std::f64::consts::FRAC_PI_2;
     use std::rc::Rc;
 
-    use aula_core::shapes::arc;
-    use aula_scene::Recording;
-    use serde_json::Value as Json;
-    use vello_cpu::kurbo::{Affine, BezPath, PathEl, Point};
+    use aula_core::Color;
+    use aula_core::shapes::{arc, rectangle};
+    use aula_engine::FrameSink;
+    use aula_scene::scene::{Content, Key, Layer, Paint, Scene, Shape};
+    use aula_scene::{Recorder, Recording};
+    use vello_cpu::kurbo::{BezPath, PathEl};
 
-    use super::chords;
+    use super::{Player, chords};
 
-    /// The first path (`sh`) of a Lottie document, as a kurbo path.
-    fn first_path(lottie: &Json) -> Option<BezPath> {
-        match lottie {
-            Json::Object(o) if o.get("ty").and_then(Json::as_str) == Some("sh") => {
-                let k = &o["ks"]["k"];
-                let p = |v: &Json| Point::new(v[0].as_f64().unwrap(), v[1].as_f64().unwrap());
-                let (v, i, out) = (k["v"].as_array()?, k["i"].as_array()?, k["o"].as_array()?);
-                let mut path = BezPath::new();
-                path.move_to(p(&v[0]));
-                for j in 1..v.len() {
-                    let (a, b) = (p(&v[j - 1]), p(&v[j]));
-                    path.curve_to(a + p(&out[j - 1]).to_vec2(), b + p(&i[j]).to_vec2(), b);
-                }
-                Some(path)
-            }
-            Json::Object(o) => o.values().find_map(first_path),
-            Json::Array(a) => a.iter().find_map(first_path),
-            _ => None,
-        }
+    fn load(recording: &Recording) -> Player {
+        Player::load(recording.scene([0.0, 0.0, 0.0]).to_bytes()).unwrap()
     }
 
-    /// The file of 120 frames of a white bar (the chrome) and a red box (the content), with the
-    /// camera `keys` (none: no camera).
-    fn camera_file(keys: &[aula_engine::camera::Key]) -> Vec<u8> {
-        use aula_core::Color;
-        use aula_core::shapes::rectangle;
-        use aula_engine::FrameSink;
+    /// 120 frames of a white bar (the chrome) and a red box (the content), with the camera `keys`
+    /// (none: no camera).
+    fn camera_scene(keys: &[aula_engine::camera::Key]) -> Player {
         let recording = Rc::new(RefCell::new(Recording::default()));
-        let mut sink = aula_scene::Recorder(recording.clone());
+        let mut sink = Recorder(recording.clone());
         let bar = rectangle(3.0, 0.4).set_fill(Color::hex("#FFFFFF"), 1.0).shift([-5.0, 3.4]);
         let box_ = rectangle(2.0, 1.0).set_fill(Color::hex("#FF0000"), 1.0);
         let ids: Vec<usize> = bar.family().iter().map(|m| m.id()).collect();
         sink.chrome(&ids);
         for at in 0..120 {
-            sink.frame(&[bar.clone(), box_.clone()], Some(at), &Default::default());
+            sink.frame(&[bar.clone(), box_.clone()], Some(at), &HashSet::new());
         }
         if !keys.is_empty() {
             sink.camera(keys);
         }
-        let file = recording.borrow().lottie("camera", [0.0, 0.0, 0.0]);
-        file.into_bytes()
+        load(&recording.borrow())
     }
 
-    /// The camera modes (#762): velato draws the camera layer of the file. At rest, the frame is
-    /// the frame with no camera. Away from rest, the content is larger and the chrome stays.
+    /// The camera modes (#762): at rest, the frame is the frame with no camera. Away from rest,
+    /// the content is larger and the chrome stays.
     #[test]
     fn the_camera_moves_the_content_and_not_the_chrome() {
         use aula_engine::camera::{EASE, Key, View};
@@ -405,24 +461,12 @@ mod tests {
             Key { frame: 60, view: away, ease: EASE },
             Key { frame: 90, view: away, ease: EASE },
         ];
-        let file = camera_file(&keys);
-        // The same file is the fixture of the test of lottie-web
-        // (`packages/web-tests/tests/players.spec.ts`).
-        let fixture = concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/camera.json");
-        if std::env::var_os("UPDATE_SNAPSHOTS").is_some() {
-            std::fs::write(fixture, &file).unwrap();
-        }
-        assert_eq!(
-            String::from_utf8(file.clone()).unwrap(),
-            include_str!("../fixtures/camera.json")
-        );
-        let mut still = super::Player::parse(&camera_file(&[])).unwrap();
-        let mut moved = super::Player::parse(&file).unwrap();
-        assert_eq!(still.frame(10.0).to_vec(), moved.frame(10.0).to_vec());
-        let (a, b) = (still.frame(75.0).to_vec(), moved.frame(75.0).to_vec());
+        let mut still = camera_scene(&[]);
+        let mut moved = camera_scene(&keys);
+        assert_eq!(still.frame(10).to_vec(), moved.frame(10).to_vec());
+        let (a, b) = (still.frame(75).to_vec(), moved.frame(75).to_vec());
         let pixel =
             |p: &[u8], x: usize, y: usize| p[(y * 854 + x) * 4..(y * 854 + x) * 4 + 3].to_vec();
-        // The bar of the chrome is at the top left: its pixels do not change.
         for y in 0..60 {
             for x in 0..300 {
                 assert_eq!(pixel(&a, x, y), pixel(&b, x, y), "chrome pixel {x}, {y}");
@@ -436,20 +480,17 @@ mod tests {
 
     /// Manim's `Arc(radius=1, angle=PI / 2)` has 8 cubics. Cairo draws each one as 2 chords: the
     /// handles of each half are 0.0965 px from its chord, within its tolerance of 0.1 px. With
-    /// the points of the Lottie file rounded to 0.01 px, 2 halves went past 0.1 and the player
-    /// drew 18 chords (#470).
+    /// points rounded to 0.01 px, 2 halves went past 0.1 and the renderer drew 18 chords (#470).
     #[test]
     fn the_chords_of_an_arc_are_cairos() {
-        let recording = Rc::new(RefCell::new(Recording::default()));
-        recording.borrow_mut().frame(&[arc(1.0, 0.0, FRAC_PI_2, 9)]);
-        let lottie = recording.borrow().lottie("arc", [0.0, 0.0, 0.0]);
-        let lottie: Json = serde_json::from_str(&lottie).unwrap();
-        let path = first_path(&lottie).unwrap();
-        let lines = chords(&path, Affine::IDENTITY)
-            .elements()
-            .iter()
-            .filter(|el| matches!(el, PathEl::LineTo(_)))
-            .count();
+        let mut recording = Recording::default();
+        recording.frame(&[arc(1.0, 0.0, FRAC_PI_2, 9)]);
+        let bytes = recording.scene([0.0; 3]).to_bytes();
+        let scene = aula_scene::SceneView::new(&bytes).unwrap();
+        let outline = scene.key(scene.layer(0).tracks[aula_scene::binary::slot::OUTLINE].first);
+        let mut path = BezPath::new();
+        chords(&|k| scene.word(k), outline.value, super::CHORD, &mut path);
+        let lines = path.elements().iter().filter(|el| matches!(el, PathEl::LineTo(_))).count();
         assert_eq!(lines, 16);
     }
 
@@ -457,25 +498,126 @@ mod tests {
     /// on its edge change, and the pixels away from it do not.
     #[test]
     fn a_review_still_draws_the_edge_of_the_safe_area() {
-        let file = camera_file(&[]);
-        let mut player = super::Player::parse(&file).unwrap();
+        let mut player = camera_scene(&[]);
         let png =
             |bytes: Vec<u8>| vello_cpu::Pixmap::from_png(std::io::Cursor::new(bytes)).unwrap();
-        let frame = png(player.png(10.0));
-        let still = png(player.still(10.0));
+        let frame = png(player.png(10));
+        let still = png(player.still(10));
         let (w, h) = (frame.width() as usize, frame.height() as usize);
         let at = |p: &vello_cpu::Pixmap, x: usize, y: usize| {
             p.data_as_u8_slice()[(y * w + x) * 4..(y * w + x) * 4 + 3].to_vec()
         };
-        // The left edge of the safe area, in pixels, at the first dash of the top edge.
         let [hx, hy] = aula_engine::camera::safe_area().half();
         let per_unit = w as f64 / aula_core::FRAME_WIDTH;
         let left = (w as f64 / 2.0 - hx * per_unit).floor() as usize;
         let top = (h as f64 / 2.0 - hy * per_unit).floor() as usize;
         assert_ne!(at(&still, left + 2, top), at(&frame, left + 2, top));
         assert_ne!(at(&still, left, top + 2), at(&frame, left, top + 2));
-        // Away from the edge: the same pixels (the centre, and a corner of the frame).
         assert_eq!(at(&still, w / 2, h / 2), at(&frame, w / 2, h / 2));
         assert_eq!(at(&still, 1, 1), at(&frame, 1, 1));
+    }
+
+    /// Text and shapes that move and change: the same frames drawn twice, and by two players, are
+    /// the same pixels.
+    #[test]
+    fn a_scene_draws_the_same_pixels_twice() {
+        use aula_core::anim::{Stage, transform};
+        let from = aula_core::text::text("same pixels", 30.0, Color::hex("#FFFFFF"), false);
+        let to = aula_core::shapes::circle(1.0).set_stroke(Color::hex("#00FF00"), 4.0, 1.0);
+        let mut stage = Stage { mobjects: vec![from.clone()], foreground: vec![] };
+        let mut r = Recording::default();
+        r.frame(&stage.mobjects);
+        let mut anim = transform(&from, &to);
+        anim.0.begin(&mut stage);
+        for k in 1..=30 {
+            anim.0.interpolate(k as f64 / 30.0, &mut stage);
+            r.frame(&stage.mobjects);
+        }
+        let frames = |p: &mut Player| (0..31).map(|k| p.frame(k).to_vec()).collect::<Vec<_>>();
+        let mut a = load(&r);
+        let first = frames(&mut a);
+        assert!(first == frames(&mut a), "the same player draws other pixels");
+        assert!(first == frames(&mut load(&r)), "another player draws other pixels");
+        assert!(first[0] != first[15], "the frames change");
+    }
+
+    /// Keys at times that are not whole frames (#403): on 120×40 pixels, a white 10×20 rectangle
+    /// moves from x 0 at frame 0.5 to x 55 at frame 3.25, and fades in from 0 at frame 0.5 to 1
+    /// at frame 2.5. Each one holds after its last key.
+    #[test]
+    fn keys_between_whole_frames_play_at_their_times() {
+        fn key<T>(time: f64, hold: bool, value: T) -> Key<T> {
+            Key { time, hold, value }
+        }
+        let rect = vec![aula_scene::scene::Path {
+            closed: true,
+            points: vec![
+                [0.0, 0.0],
+                [10.0, 0.0],
+                [10.0, 0.0],
+                [10.0, 0.0],
+                [10.0, 20.0],
+                [10.0, 20.0],
+                [10.0, 20.0],
+                [0.0, 20.0],
+                [0.0, 20.0],
+                [0.0, 20.0],
+                [0.0, 0.0],
+                [0.0, 0.0],
+                [0.0, 0.0],
+            ],
+        }];
+        let scene = Scene {
+            width: 120,
+            height: 40,
+            frames: 6,
+            background: [0.0; 3],
+            camera: vec![],
+            pictures: vec![],
+            layers: vec![Layer {
+                start: 0,
+                stop: 6,
+                chrome: false,
+                content: Content::Shape(Shape {
+                    outline: vec![key(0.0, true, rect)],
+                    position: vec![key(0.5, false, [0.0, 0.0]), key(3.25, true, [55.0, 0.0])],
+                    scale: vec![key(0.0, true, [1.0, 1.0])],
+                    fill: Some(Paint {
+                        color: vec![key(0.0, true, [1.0, 1.0, 1.0])],
+                        opacity: vec![key(0.5, false, 0.0), key(2.5, true, 1.0)],
+                    }),
+                    stroke: None,
+                    cap: 1,
+                    join: 1,
+                }),
+            }],
+        };
+        let mut player = Player::load(scene.to_bytes()).unwrap();
+        for frame in 1..6u32 {
+            let rgba = player.frame(frame).to_vec();
+            let grey = |x: usize, y: usize| f64::from(rgba[(y * 120 + x) * 4]) / 255.0;
+            let (mut sum, mut moment) = (0.0, 0.0);
+            for y in 0..20 {
+                for x in 0..120 {
+                    sum += grey(x, y);
+                    moment += grey(x, y) * (x as f64 + 0.5);
+                }
+            }
+            let t = |end: f64| ((f64::from(frame) - 0.5) / (end - 0.5)).clamp(0.0, 1.0);
+            let (x, opacity) = (moment / sum, sum / 200.0);
+            let (ex, eo) = (5.0 + 55.0 * t(3.25), t(2.5));
+            assert!((x - ex).abs() < 0.1, "frame {frame}: the rectangle is at {x}, not {ex}");
+            assert!((opacity - eo).abs() < 0.02, "frame {frame}: opacity {opacity}, not {eo}");
+        }
+    }
+
+    #[test]
+    fn a_video_frame_is_the_frame_scaled_to_its_height() {
+        let mut player = camera_scene(&[]);
+        let rgba = player.rgba(10, 1280, 720).to_vec();
+        assert_eq!(rgba.len(), 1280 * 720 * 4);
+        let at = |x: usize, y: usize| &rgba[(y * 1280 + x) * 4..(y * 1280 + x) * 4 + 3];
+        assert_eq!(at(1279, 719), &[0, 0, 0], "the background fills the frame");
+        assert_eq!(at(427 * 3 / 2, 240 * 3 / 2), &[255, 0, 0], "the box is drawn");
     }
 }

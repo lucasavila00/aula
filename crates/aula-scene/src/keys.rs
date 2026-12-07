@@ -1,4 +1,4 @@
-//! The rules of the keys of a layer, which the scene and the Lottie file share: how a look is a
+//! The rules of the keys of a layer: how a look is a
 //! base path and a transform of it (`fit`), when two looks may interpolate (`Encoding::joins`),
 //! where the keys of a property are in time (`Keying::place`), and which linear keys are left out
 //! (`prune`).
@@ -19,11 +19,6 @@ pub(crate) fn r2(x: f64) -> f64 {
 }
 pub(crate) fn r4(x: f64) -> f64 {
     (x * 10000.0).round() / 10000.0 + 0.0
-}
-
-/// Two written numbers are the same: equal, or both not a number (`null`).
-pub(crate) fn same(a: f64, b: f64) -> bool {
-    a == b || (a.is_nan() && b.is_nan())
 }
 
 /// How a layer writes one look: the path keyframe that it draws (`base`, the place of the
@@ -334,4 +329,80 @@ pub(crate) fn picture_place(
     degrees += ((after - degrees) / 360.0).round() * 360.0;
     let scale = [across[0].hypot(across[1]), -down[0] * turn.sin() + down[1] * turn.cos()];
     Some((top_left, degrees, scale, look.fill[3]))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The keyframes `(time, value, hold)` of a property of numbers, after [`prune`].
+    fn pruned(keys: &[(f64, f64, bool)], error: f64) -> Vec<(f64, f64, bool)> {
+        let mut written: Vec<(f64, bool, usize)> =
+            keys.iter().enumerate().map(|(k, key)| (key.0, key.2, k)).collect();
+        prune(&mut written, |k, out| out.push(keys[k].1), error, &mut Pruning::default());
+        written.iter().map(|&(t, hold, k)| (t, keys[k].1, hold)).collect()
+    }
+
+    fn times_of(keys: &[(f64, f64, bool)]) -> Vec<f64> {
+        keys.iter().map(|k| k.0).collect()
+    }
+
+    #[test]
+    fn prune_leaves_out_the_keyframes_on_the_line() {
+        let keys: Vec<_> = (0..10).map(|k| (f64::from(k), f64::from(k) * 3.0, k == 9)).collect();
+        let out = pruned(&keys, 0.01);
+        assert_eq!(times_of(&out), [0.0, 9.0]);
+        assert!(out[1].2);
+    }
+
+    #[test]
+    fn prune_follows_the_time_of_the_keyframes_not_their_count() {
+        // Even steps in value at uneven times are not a line.
+        let times = [0.0, 1.0, 2.0, 6.0, 7.0];
+        let keys: Vec<_> = times.iter().enumerate().map(|(k, &t)| (t, k as f64, k == 4)).collect();
+        // The keyframe at 1 is on the line of its neighbours at 0 and 2, but not of the end.
+        assert_eq!(times_of(&pruned(&keys, 0.01)), [0.0, 2.0, 6.0, 7.0]);
+    }
+
+    #[test]
+    fn prune_keeps_a_curve_and_its_corner() {
+        let xs = [0.0, 1.0, 4.0, 9.0, 16.0, 17.0, 18.0, 19.0, 20.0];
+        let keys: Vec<_> = xs.iter().enumerate().map(|(k, &x)| (k as f64, x, k == 8)).collect();
+        // The squares are a curve (no keyframe is on the line of its neighbours) and the
+        // corner at 16 stays. The straight stretch after it goes.
+        assert_eq!(times_of(&pruned(&keys, 0.01)), [0.0, 1.0, 2.0, 3.0, 4.0, 8.0]);
+    }
+
+    #[test]
+    fn prune_keeps_every_hold_and_the_keyframe_after_it() {
+        let keys = [
+            (0.0, 0.0, false),
+            (1.0, 1.0, false),
+            (2.0, 2.0, true),
+            (3.0, 2.0, false),
+            (4.0, 2.0, false),
+            (5.0, 2.0, true),
+            (6.0, 7.0, true),
+        ];
+        assert_eq!(times_of(&pruned(&keys, 0.01)), [0.0, 2.0, 3.0, 5.0, 6.0]);
+    }
+
+    #[test]
+    fn prune_does_not_add_the_error_of_each_drop() {
+        // A slow ramp: each keyframe is 0.004 from the line of its neighbours, but the
+        // keyframes of a long stretch drift 0.04 from the line of the ends.
+        let before: Vec<_> =
+            (0..21).map(|k| (f64::from(k), f64::from(k * k) * 0.0002, k == 20)).collect();
+        let out = pruned(&before, 0.01);
+        assert!(out.len() > 2);
+        let at = |keys: &[(f64, f64, bool)], t: f64| {
+            let k = keys.iter().rposition(|k| k.0 <= t).unwrap();
+            let next = (k + 1).min(keys.len() - 1);
+            let ((t0, x0, _), (t1, x1, _)) = (keys[k], keys[next]);
+            if t1 > t0 { x0 + (x1 - x0) * (t - t0) / (t1 - t0) } else { x0 }
+        };
+        for k in &before {
+            assert!((at(&out, k.0) - at(&before, k.0)).abs() <= 0.01 + 1e-9, "t={}", k.0);
+        }
+    }
 }

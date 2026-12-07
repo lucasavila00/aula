@@ -8,12 +8,10 @@
 //! and the export with vello_cpu.
 //!
 //! It is a separate crate so that this format stays apart from the engine. It knows no kit and
-//! no project: the engine component drives the chapter. The Lottie writer (`lottie`) stays
-//! until the web app and the export draw the scene (lucasavila00/aula#826).
+//! no project: the engine component drives the chapter.
 
 pub mod binary;
 mod keys;
-pub mod lottie;
 mod record;
 pub mod sample;
 pub mod scene;

@@ -201,6 +201,11 @@ impl Sampler {
         }
         Frame { commands, geometry }
     }
+
+    /// The commands of the last frame of [`Sampler::frame`].
+    pub fn last(&self) -> Frame<'_> {
+        Frame { commands: &self.commands, geometry: &self.geometry }
+    }
 }
 
 /// The transform of the camera at time `t`; the identity with no camera.

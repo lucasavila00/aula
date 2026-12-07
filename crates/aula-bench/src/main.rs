@@ -2,7 +2,8 @@
 //!
 //! It runs one chapter (`workload.rs`) and reports, for each part of the work, the median time
 //! of several runs and the allocations of one run: running the moves, recording the frames,
-//! and the Lottie output. See `docs/agents/development.md` (Benchmarks).
+//! the scene, the sampler of every frame and the draw of frames at 1280×720. See
+//! `docs/agents/development.md` (Benchmarks).
 
 use std::time::{Duration, Instant};
 
@@ -69,23 +70,41 @@ fn main() {
     let (paragraphs, stretch, runs) = (a.paragraphs, a.stretch, a.runs);
     let (moves_time, moves_used, ()) = timed(runs, || workload::moves(paragraphs, stretch));
     let (both_time, both_used, recording) = timed(runs, || workload::recorded(paragraphs, stretch));
-    let (lottie_time, lottie_used, lottie) =
-        timed(runs, || recording.lottie("bench", [0.0, 0.0, 0.0]));
-    println!(
-        "chapter of {paragraphs} paragraphs, {} frames, median of {runs} runs\n",
-        recording.frames()
-    );
+    let (scene_time, scene_used, scene) =
+        timed(runs, || recording.scene([0.0, 0.0, 0.0]).to_bytes());
+    let frames = recording.frames() as u32;
+    let mut sampler = aula_scene::Sampler::new(scene.clone()).expect("a scene");
+    sampler.frame(0);
+    let (sample_time, sample_used, ()) = timed(runs, || {
+        for k in 1..frames {
+            sampler.frame(k);
+        }
+    });
+    // The draw of every 10th frame at the size of a video.
+    let mut player = aula_render::Player::load(scene.clone()).expect("a scene");
+    player.rgba(0, 1280, 720);
+    let drawn: Vec<u32> = (1..frames).step_by(10).collect();
+    let (draw_time, draw_used, ()) = timed(runs.min(3), || {
+        for &k in &drawn {
+            player.rgba(k, 1280, 720);
+        }
+    });
+    println!("chapter of {paragraphs} paragraphs, {frames} frames, median of {runs} runs\n");
     println!("| Part | Time (ms) | Allocations | Allocated (MiB) | Peak (MiB) |");
     println!("| --- | ---: | ---: | ---: | ---: |");
     row("run the moves", moves_time, moves_used);
     row("run the moves and record the frames", both_time, both_used);
-    row("write the Lottie", lottie_time, lottie_used);
+    row("make the scene and its bytes", scene_time, scene_used);
+    row(&format!("sample frames 1 to {} (after frame 0)", frames - 1), sample_time, sample_used);
+    row(&format!("draw {} frames at 1280×720 (after frame 0)", drawn.len()), draw_time, draw_used);
+    let per = |t: Duration, n: usize| t.as_secs_f64() * 1000.0 / n.max(1) as f64;
     println!(
-        "\nLottie: {:.1} MiB, {} keyframes",
-        lottie.len() as f64 / 1048576.0,
-        lottie.matches("\"t\":").count()
+        "\nScene: {:.2} MiB. Sample: {:.3} ms a frame. Draw: {:.2} ms a frame.",
+        scene.len() as f64 / 1048576.0,
+        per(sample_time, frames as usize - 1),
+        per(draw_time, drawn.len())
     );
     if let Some(path) = a.out {
-        std::fs::write(&path, &lottie).expect("write the Lottie file");
+        std::fs::write(&path, &scene).expect("write the scene file");
     }
 }

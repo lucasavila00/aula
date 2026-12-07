@@ -165,12 +165,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_chapter_records_frames_and_writes_a_lottie_file() {
+    fn the_chapter_records_frames_and_makes_a_scene() {
         let r = recorded(1, 1.0);
         assert!(r.frames() > 100);
-        let file = r.lottie("test", [0.0, 0.0, 0.0]);
-        assert!(file.starts_with(r#"{"assets":[],"#));
-        assert!(file.contains(r#""ty":"sh""#));
+        let scene = r.scene([0.0, 0.0, 0.0]);
+        assert_eq!(scene.frames as usize, r.frames());
+        assert!(scene.layers.len() > 10);
     }
 
     #[test]

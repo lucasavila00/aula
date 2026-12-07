@@ -3,7 +3,7 @@
 //! The [`Recorder`] is the engine's frame sink: on every frame it reads each drawn
 //! family member (a "leaf": a node with points) and keeps its look (outline in pixels,
 //! fill, stroke) only when it changes. A leaf on screen for a stretch of frames is one span,
-//! and one layer of the scene ([`crate::scene`]) and of the Lottie file ([`crate::lottie`]):
+//! and one layer of the scene ([`crate::scene`]):
 //!
 //! - the outline as bezier paths, the fill and stroke colours and opacities;
 //! - a change that only moves or scales the outline becomes keys of the layer transform
@@ -43,7 +43,7 @@ use aula_engine::camera::Key;
 
 pub(crate) type Pt = [f64; 2];
 
-/// One closed or open bezier path, in Lottie form (pixels, y down; tangents relative to
+/// One closed or open bezier path (pixels, y down; tangents relative to
 /// their vertex).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct Bez {
@@ -61,7 +61,7 @@ pub(crate) struct Look {
     pub(crate) fill: [f64; 4],
     /// r, g, b, opacity, width in pixels.
     pub(crate) stroke: [f64; 5],
-    /// Lottie's line cap and line join (`lc`, `lj`).
+    /// The line cap and the line join (`cap` and `join`).
     pub(crate) ends: [u8; 2],
     /// The file of a picture: its path has the four corners that place it.
     pub(crate) image: Option<Rc<ImageFile>>,
@@ -554,7 +554,7 @@ impl FrameSink for Recorder {
     }
 }
 
-/// Lottie's line cap: 1 butt, 2 round, 3 square.
+/// The line cap: 1 butt, 2 round, 3 square.
 pub(crate) fn cap(c: aula_core::CapStyle) -> u8 {
     match c {
         aula_core::CapStyle::Auto | aula_core::CapStyle::Butt => 1,
@@ -563,11 +563,23 @@ pub(crate) fn cap(c: aula_core::CapStyle) -> u8 {
     }
 }
 
-/// Lottie's line join: 1 miter, 2 round, 3 bevel.
+/// The line join: 1 miter, 2 round, 3 bevel.
 pub(crate) fn join(j: aula_core::JointType) -> u8 {
     match j {
         aula_core::JointType::Auto | aula_core::JointType::Miter => 1,
         aula_core::JointType::Round => 2,
         aula_core::JointType::Bevel => 3,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn longest_increasing_keeps_the_most_in_order() {
+        assert_eq!(longest_increasing(&[1, 0, 2, 3]), vec![false, true, true, true]);
+        assert_eq!(longest_increasing(&[3, 0, 1, 2]), vec![false, true, true, true]);
+        assert_eq!(longest_increasing(&[]), Vec::<bool>::new());
     }
 }
