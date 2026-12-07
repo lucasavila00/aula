@@ -513,13 +513,15 @@ interface engine {
   record narration-word { text: string, start-frame: u32 }
   /// One cue of a narration (the title, a chapter heading or a paragraph), in audio samples:
   /// where it starts (any silence before its speech included), where its speech starts and
-  /// ends, and its words (none in an estimate).
+  /// ends, its words (none in an estimate), and `spoken`, the number of words that the narrator
+  /// spoke after its text normalization (none in an estimate).
   record narration-cue {
     text: string,
     start-frame: u32,
     speech-start-frame: u32,
     end-frame: u32,
     words: list<narration-word>,
+    spoken: option<u32>,
   }
   /// The narration of one chapter (`chapter-narration`), or its estimate from the script
   /// (`estimate-narration`): its cues in audio samples from the chapter start, and the length of
@@ -692,8 +694,9 @@ interface engine {
   narration-script: func(title: list<say-part>, lexicon: list<lexicon-entry>, texts: list<chapter-text>) -> list<list<script-cue>>;
   /// What the narrator spoke for one cue: the samples of the speech, and the start of each word
   /// of the cue's `words` in seconds from the start of the speech, as many as the words (none
-  /// for a clock with no word times: an estimate).
-  record spoken-cue { samples: u32, starts: option<list<f64>> }
+  /// for a clock with no word times: an estimate), and the number of words that the narrator
+  /// spoke after its text normalization ("1,024" is four words; none in an estimate).
+  record spoken-cue { samples: u32, starts: option<list<f64>>, words: option<u32> }
   /// The narration of a chapter from its script cues and the speech of its first cues
   /// (`spoken[i]` speaks `cues[i]`; fewer make a prefix), at `sample-rate`: each cue is its
   /// speech and its pause. The caller puts the samples of each speech at its
@@ -841,7 +844,29 @@ interface music {
     /// The music of one chapter: its length in samples, and 1 second more (the crossfade into
     /// the next chapter) when it is not the last chapter.
     chapter: func(chapter: music-chapter) -> result<list<f32>, diagnostic>;
+    /// The mixer of one chapter with the music of this bed (crates/aula-engine/src/mix.rs).
+    mixer: func(chapter: music-chapter) -> result<chapter-mix, diagnostic>;
   }
+
+  /// The sound of one cue: its first sample in the chapter, and its samples.
+  record mix-sound { at: u32, samples: list<f32> }
+  /// One chapter of a video: its audio (with its tail) and its length without the tail.
+  record mix-part { samples: list<f32>, length: u32 }
+
+  /// The mixer of one chapter (crates/aula-engine/src/mix.rs): it keeps the music of the chapter,
+  /// and adds the sounds of the cues to it. The CLI and the web app mix with it.
+  resource chapter-mix {
+    /// The mixer of a chapter of `length` samples with no music.
+    silent: static func(length: u32) -> chapter-mix;
+    /// The audio of the chapter: its music (or silence), with each sound added at its place. It
+    /// is 1 second longer than the chapter when the music has a tail. An error when a sound ends
+    /// after the chapter.
+    mix: func(sounds: list<mix-sound>) -> result<list<f32>, diagnostic>;
+  }
+
+  /// The audio of a video: each chapter after the one before it, with the tail of each chapter
+  /// added to the start of the next. It has the sum of the lengths.
+  join: func(parts: list<mix-part>) -> list<f32>;
 
   /// The take of each instrument for `seed` (`takes[i]` takes of instrument i): a fixed hash,
   /// lowbias32 over the UTF-8 bytes of the seed.

@@ -1,5 +1,5 @@
 // The aula-voice narrator (https://github.com/lucasavila00/aula-voice): Kokoro v1.0's British
-// voice bf_emma, distilled into a small model (about 8.5M parameters, v0.2.8, head convnext-src)
+// voice bf_emma, distilled into a small model (about 8.5M parameters, v0.2.9, head convnext-src)
 // that gives a duration for each token. It owns its whole pipeline:
 //
 // 1. misaki's British G2P (in the engine: phonemize.ts) gives the phonemes of the text, and Kokoro's
@@ -45,11 +45,11 @@ import {
 } from "./run-storage.ts";
 import {
   batchesFromPhonemes,
-  batchesOf,
   isSound,
   pauseAfter,
   type Phonemize,
   type Speech,
+  spokenWords,
   timesOfWords,
   timesOfWordsFrom,
   tokenize,
@@ -75,6 +75,9 @@ export interface Timing {
   samples: number;
   sampleRate: number;
   words: WordTime[] | null;
+  /** The number of words that the narrator speaks (`spokenWords` of the phonemes of the cue):
+   * a number is its words. None for an estimate. */
+  spoken?: number;
   /** The G2P of this cue when `tryTime` built it: the notes of `aula check` take this value. */
   cue?: CuePhonemes;
 }
@@ -90,7 +93,7 @@ export interface ModelFile {
 }
 
 /** The release of aula-voice with the raw model (its model card is MODEL_CARD.md there). */
-export const AULA_VOICE_RELEASE = "v0.2.8";
+export const AULA_VOICE_RELEASE = "v0.2.9";
 const RELEASE_URL = `https://github.com/lucasavila00/aula-voice/releases/download/${AULA_VOICE_RELEASE}`;
 
 /** The raw model of the release: f16 weights with the text side (tokens, voices, encoder,
@@ -104,8 +107,8 @@ export const AULA_VOICE_FILES = {
   },
   config: {
     path: "config.json",
-    bytes: 2235,
-    sha256: "9965e24fa8285f83de88678a3d6a4cd1dc2322dc645789c9de77f6b8883e030a",
+    bytes: 2456,
+    sha256: "a0299d33acfe9b6aaf4cffd1c06a3409668e0767119952715af1e6507bf3dd77",
   },
 } as const satisfies Record<string, ModelFile>;
 
@@ -115,10 +118,10 @@ export const AULA_VOICE_FILES = {
  * `config.json`. Each tensor keeps its own dtype. The public name carries the first 12 hex digits
  * of that SHA-256 (`aula site`, `aula web` and the page's early fetch), so a browser that still
  * holds an old copy for up to `max-age` never mixes it with a new app (#623). */
-const AULA_VOICE_WEIGHTS_SHA256 = "ab0296c613e5d3084f104a280d17806c486b532b3cfd22f0b2cadf524cdc246a";
+const AULA_VOICE_WEIGHTS_SHA256 = "519e8ebdbf97beba3ea67bd02af7cc05841b3600942b6c4a66daf3abe0c28206";
 export const AULA_VOICE_WEIGHTS: ModelFile = {
   path: `aula-voice-${AULA_VOICE_WEIGHTS_SHA256.slice(0, 12)}.avw`,
-  bytes: 20_551_280,
+  bytes: 20_552_064,
   sha256: AULA_VOICE_WEIGHTS_SHA256,
 };
 
@@ -212,6 +215,8 @@ interface LaidOut {
   pieces: Piece[];
   total: number;
   words: WordTime[];
+  /** The number of words of the phonemes that the model speaks (`spokenWords`). */
+  spoken: number;
   cue?: CuePhonemes;
 }
 
@@ -236,10 +241,8 @@ async function layout(
   const text = words.join(" ");
   const cue = collectCue ? cuePhonemesFor(capabilities, words) : undefined;
   const filtered = cue === undefined ? undefined : filteredCueFor(capabilities, words, cue);
-  const batches =
-    filtered === undefined
-      ? await batchesOf(parts.phonemize, text, MAX_TOKENS)
-      : batchesFromPhonemes(filtered.cue, MAX_TOKENS);
+  const phonemes = filtered === undefined ? await parts.phonemize(text) : filtered.cue;
+  const batches = batchesFromPhonemes(phonemes, MAX_TOKENS);
   if (!batches.length) return { _tag: "Left", left: "no-phonemes" };
   const tokenized = batches.map((batch) => {
     const { ids, known } = tokenize(KOKORO_VOCAB, batch);
@@ -290,6 +293,7 @@ async function layout(
       pieces,
       total: offset,
       words: wordTimes,
+      spoken: spokenWords(phonemes),
       ...(cue === undefined ? {} : { cue }),
     },
   };
@@ -300,14 +304,14 @@ export async function speakAulaVoice(parts: AulaVoiceParts, given: readonly stri
   const text = given.join(" ");
   const laid = await layout(unusedRunStorage(), parts, given, true, false);
   if (laid._tag === "Left") throwNoSpoken(laid.left, text);
-  const { pieces, total, words } = laid.right;
+  const { pieces, total, words, spoken } = laid.right;
   const samples = new Float32Array(total);
   let offset = 0;
   for (const piece of pieces) {
     if (piece.audio) samples.set(piece.audio, offset);
     offset += piece.length + piece.pause;
   }
-  return { samples: limited(samples), sampleRate: SAMPLE_RATE, words };
+  return { samples: limited(samples), sampleRate: SAMPLE_RATE, words, spoken };
 }
 
 /** The clock of `words` as an Either: `Left` when the cue has no phonemes or no spoken sound.
@@ -321,10 +325,10 @@ export async function tryTimeAulaVoice(
 ): Promise<Either<NoSpokenKind, Timing>> {
   const laid = await layout(capabilities, parts, given, false, true);
   if (laid._tag === "Left") return laid;
-  const { total, words, cue } = laid.right;
+  const { total, words, spoken, cue } = laid.right;
   return {
     _tag: "Right",
-    right: { samples: total, sampleRate: SAMPLE_RATE, words, ...(cue === undefined ? {} : { cue }) },
+    right: { samples: total, sampleRate: SAMPLE_RATE, words, spoken, ...(cue === undefined ? {} : { cue }) },
   };
 }
 
@@ -335,5 +339,6 @@ export async function timeAulaVoice(parts: AulaVoiceParts, given: readonly strin
   const text = given.join(" ");
   const laid = await layout(unusedRunStorage(), parts, given, false, false);
   if (laid._tag === "Left") throwNoSpoken(laid.left, text);
-  return { samples: laid.right.total, sampleRate: SAMPLE_RATE, words: laid.right.words };
+  const { total, words, spoken } = laid.right;
+  return { samples: total, sampleRate: SAMPLE_RATE, words, spoken };
 }

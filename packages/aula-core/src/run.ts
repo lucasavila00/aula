@@ -24,6 +24,8 @@ import { type PlacedPicture, probePicture } from "./picture.ts";
 export { importUserModule } from "./user-code.ts";
 export { renderScene } from "./engine.ts";
 export type { Leaf, SceneRun } from "./engine.ts";
+/** The mixer's types of the `music` interface: the sound of a cue, and the timeline of a chapter. */
+export type { MixSound, MusicChapter } from "./generated/interfaces/aula-engine-music.js";
 
 export type { StackFrame } from "./engine.ts";
 export { MAX_CLIP_BYTES, MEDIA_FORMATS, probeMedia } from "./media.ts";

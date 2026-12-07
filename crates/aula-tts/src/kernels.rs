@@ -20,17 +20,20 @@ use std::alloc::Allocator;
 use crate::mlas::{gelu, softmax_exp, softmax_exp4};
 use crate::simd::V4;
 use crate::tables::INVERSE_FREQUENCIES;
-use crate::weights::CHANNELS;
+use crate::weights::{CHANNELS, FEEDFORWARD, HEAD_KERNEL, KERNEL};
 
 pub use aula_kernels::layer_norm_welford as layer_norm;
 pub use aula_kernels::{
     Arena, GemmScratch, SumOrder, fill_blocks, gemm, pack, packed_len, strides,
 };
 
-const HEADS: usize = 4;
-const WIDTH: usize = 48;
+/// The attention heads of a transformer block (`heads` of config.json).
+pub(crate) const HEADS: usize = 4;
+const WIDTH: usize = CHANNELS / HEADS;
+const _: () = assert!(WIDTH == 48, "the rotary table (tables.rs) is for a head width of 48");
 const PAIRS: usize = WIDTH / 2;
-const FEEDFORWARD: usize = 640;
+// The depthwise convolution below adds 7 taps (`kernel` and `head_kernel` of config.json).
+const _: () = assert!(KERNEL == 7 && HEAD_KERNEL == 7);
 /// The K block of a matrix product with a constant (packed) weight.
 pub const PACKED_K: usize = 256;
 /// Columns in one packed strip. This is `aula_kernels::STRIP`.

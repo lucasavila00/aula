@@ -35,6 +35,7 @@ fn meta() -> Narration {
 fn meta_of(text: &str) -> Narration {
     let cue = |text: &str, start_frame, speech_start_frame, end_frame, words| Cue {
         text: text.into(),
+        spoken: None,
         start_frame,
         speech_start_frame,
         end_frame,

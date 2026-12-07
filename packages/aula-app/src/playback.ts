@@ -15,8 +15,8 @@
 // - `idle`: no video is chosen.
 // - `paused`: the viewer does not want playback.
 // - `loading`: the viewer wants playback, and the files that the video needs before its first
-//   sound are not all loaded (`Facts.assets`). The page shows the loading indicator after `DELAY`.
-//   (#796 loads every stem of the music here, before the first play.)
+//   sound are not all loaded (`Facts.assets`): the stems of its music. The page shows the loading
+//   indicator after `DELAY`, with "Loading music…".
 // - `waiting`: the viewer wants playback, the audio clock runs, and the ready part after the
 //   position is too short to start (a chapter with no drawing, or a cue with no sound). The page
 //   shows the loading indicator when the wait is longer than `DELAY`.
@@ -85,7 +85,8 @@ export interface Facts {
   last: boolean;
   /** True when the build has errors. */
   failed: boolean;
-  /** True when every file that the video needs before its first sound is loaded. */
+  /** True when every file that the video needs before its first sound is loaded: the stems of its
+   * music. */
   assets: boolean;
   /** Where the ready part from video second `from` ends (player.ts: `readyEnd`). */
   ready(from: number): number;
@@ -138,7 +139,8 @@ interface Stopped {
 
 /** The state of a wanted playback from a stop at `stop.at`. It ends at the end of a video that is
  * drawn. It waits for a click while the browser holds the clock, and for the files of the video
- * while they load. It starts when `BUFFER` seconds
+ * while they load (a build that failed does not load them: it fails). It starts when `BUFFER`
+ * seconds
  * are ready (only `resume`: when the rest of the ready part is not empty). Else it fails when the
  * build failed, or it waits. */
 const settle = (stop: Stopped, facts: Facts, resume = false, run = 0): State => {
@@ -146,7 +148,7 @@ const settle = (stop: Stopped, facts: Facts, resume = false, run = 0): State => 
   if (facts.last && at >= facts.duration) return { kind: "ended", at, asked };
   if (!facts.clock) return { kind: "held", at, asked, sounded };
   const since = stop.since ?? facts.now;
-  if (!facts.assets) return { kind: "loading", at, asked, sounded, since };
+  if (!facts.assets && !facts.failed) return { kind: "loading", at, asked, sounded, since };
   const end = facts.ready(at);
   const enough = resume ? end > at : at < end && end >= Math.min(at + BUFFER, facts.duration);
   if (enough) return { kind: "playing", at, asked, start: facts.now + LEAD, fade: resume ? CROSS : FADE, run };
@@ -256,6 +258,9 @@ export interface Look {
   waiting: boolean;
   /** True when the page shows the loading indicator: a wait longer than `DELAY`. */
   loading: boolean;
+  /** True while the wait is for the files of the video (the state `loading`): the stems of its
+   * music. The indicator says "Loading music…". */
+  music: boolean;
   /** True while the sound clock runs: a clip of an `embed` row plays. */
   running: boolean;
 }
@@ -263,11 +268,12 @@ export interface Look {
 /** What the page shows of `state` at audio time `now`. */
 export function shown(state: State, now: number): Look {
   const running = state.kind === "playing";
-  if (state.kind === "idle" || state.kind === "paused")
-    return { playback: "paused", waiting: false, loading: false, running };
-  if (state.kind === "ended") return { playback: "ended", waiting: false, loading: false, running };
-  if (state.kind === "playing") return { playback: "playing", waiting: false, loading: false, running };
+  const none = { waiting: false, loading: false, music: false, running };
+  if (state.kind === "idle" || state.kind === "paused") return { playback: "paused", ...none };
+  if (state.kind === "ended") return { playback: "ended", ...none };
+  if (state.kind === "playing") return { playback: "playing", ...none };
   const playback = state.sounded ? "playing" : "starting";
-  if (state.kind === "held" || state.kind === "failed") return { playback, waiting: false, loading: false, running };
-  return { playback, waiting: true, loading: now - state.since >= DELAY - 1e-9, running };
+  if (state.kind === "held" || state.kind === "failed") return { playback, ...none };
+  const loading = now - state.since >= DELAY - 1e-9;
+  return { playback, waiting: true, loading, music: state.kind === "loading", running };
 }

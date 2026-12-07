@@ -1,5 +1,6 @@
 // The checks of the conversion of the raw model. packages/tts-tests/test/release.test.ts checks its
-// output on the pinned release (in CI).
+// output on the pinned release (in CI). The engine checks the settings of config.json when it loads
+// the file (crates/aula-tts/src/config.rs; packages/tts-tests/test/release-config.test.ts).
 import { expect, test } from "vitest";
 
 import { studentWeightFile } from "./avw.ts";
@@ -54,20 +55,10 @@ function safetensors(shapes: Record<string, number[]>, dtypes: Record<string, "F
 
 const SMALL = safetensors({ "tokens.weight": [2, 192], "voices.weight": [1, 192], "head.blocks.0.gamma": [256] });
 
-test("a config of another format or with other settings is an error", () => {
+test("a config of another format or with no student_config is an error", () => {
   expect(() => studentWeightFile(SMALL, config(SETTINGS, "other"))).toThrow('"aula-voice-raw", version 1');
-  expect(() => studentWeightFile(SMALL, config({ ...SETTINGS, hop: 256 }))).toThrow("hop 256; the engine needs 300");
-  expect(() => studentWeightFile(SMALL, config({ ...SETTINGS, harmonic_limit: 0.2083 }))).toThrow(
-    "harmonic_limit 0.2083; the engine needs 0.1042",
-  );
-});
-
-test("a model whose head window is not the engine's is an error", () => {
-  const { head_fft: _, ...before } = SETTINGS;
-  expect(() => studentWeightFile(SMALL, config(before))).toThrow("head_fft undefined; the engine needs 600");
-  expect(() => studentWeightFile(SMALL, config({ ...SETTINGS, head_fft: 1200 }))).toThrow(
-    "head_fft 1200; the engine needs 600",
-  );
+  const none = encode({ format: "aula-voice-raw", format_version: 1, tokens: { vowel_ids: [1] } });
+  expect(() => studentWeightFile(SMALL, none)).toThrow("no student_config object");
 });
 
 test("a missing tensor, an unknown tensor or a cut file is an error", () => {

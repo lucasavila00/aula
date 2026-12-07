@@ -14,17 +14,15 @@ import path from "node:path";
 import { Capabilities } from "@beff/diy";
 
 import { m, renderChapter, type ProjectDefinition } from "@beff/aula-core";
-import { chapterNames, FPS } from "@beff/aula-core/run";
+import { chapterNames } from "@beff/aula-core/run";
 import { narrationScript, type Narration, type NarrationWait, type PlayedEmbed } from "@beff/aula-core/text";
 import { NO_PROJECT_MESSAGE, projectModules } from "@beff/aula-bundle";
 import { zipBytes } from "@beff/aula-bundle/zip";
 import {
   bedName,
   loadMusicBed,
-  mixMusic,
   type NarratedChapter,
   pickBed,
-  scriptAudio,
   srtText,
   type TokenBatch,
   wav,
@@ -38,6 +36,7 @@ import {
   clockWithUnclear,
   type Diagnostic,
   draftSkipMessage,
+  exportAudio,
   exportCheck,
   isError,
   movesMarkdown,
@@ -578,13 +577,8 @@ export async function exportVideo(
       await printDiagnostics(capabilities, root, problems);
       return false;
     }
-    // The audio, with the waits of the narration of each chapter.
-    const narration = scriptAudio(
-      narrated,
-      drawn.map((d) => d.waits),
-    );
-    const { sampleRate } = narration;
-    const samples = await withMusic(capabilities, project, narrated, drawn, narration.samples);
+    // The audio: each chapter mixed by the engine, with the waits of its narration and its music.
+    const { samples, sampleRate } = await videoAudio(capabilities, project, narrated, drawn);
     await capabilities.fs.writeFile(audio, wav(samples, sampleRate));
     capabilities.log.out(`Narrated ${(samples.length / sampleRate / 60).toFixed(1)} minutes`);
     const plan = clipPlan(
@@ -619,32 +613,24 @@ export async function exportVideo(
   });
 }
 
-/** The audio of a video, `samples` (the narration with its waits), with the music bed of
- * `project` under it: each chapter's music from its timeline, at the chapter's start. A project
- * with `music: false` keeps its samples as they are. */
-async function withMusic(
+/** The audio of a video (`exportAudio`): each chapter's narration with its waits and the music
+ * bed of `project`, mixed by the engine, and the chapters joined. */
+async function videoAudio(
   capabilities: Capabilities<LogCapability | MusicCapability>,
   project: ProjectDefinition,
   narrated: readonly NarratedChapter[],
   drawn: readonly Drawn[],
-  samples: Float32Array<ArrayBuffer>,
-): Promise<Float32Array<ArrayBuffer>> {
-  if (project.music === false) return samples;
+): Promise<{ samples: Float32Array<ArrayBuffer>; sampleRate: number }> {
+  const chapters = drawn.map((d, i) => {
+    const chapter = narrated[i];
+    if (!chapter) throw new Error(`no narration of chapter ${String(i)}`);
+    return { narrated: chapter, waits: d.waits, embeds: d.embeds };
+  });
+  if (project.music === false) return exportAudio(null, chapters);
   const files = pickBed(project.music.seed);
   const bed = loadMusicBed(await capabilities.music(files));
-  const chapters: Float32Array[] = [];
-  const starts: number[] = [];
-  let start = 0;
-  drawn.forEach((d, i) => {
-    const narration = narrated[i]?.narration;
-    if (!narration) throw new Error(`no narration of chapter ${String(i)}`);
-    const clips = d.embeds.map((e) => ({ at: e.start, samples: Math.round((e.frames * narration.sampleRate) / FPS) }));
-    chapters.push(bed.chapter({ narration, waits: d.waits, clips }, i, drawn.length));
-    starts.push(start);
-    start += narration.endFrame + d.waits.reduce((sum, w) => sum + w.samples, 0);
-  });
   capabilities.log.out(`Music: ${bedName(files)} (seed ${JSON.stringify(project.music.seed)})`);
-  return mixMusic(samples, chapters, starts);
+  return exportAudio(bed, chapters);
 }
 
 /** `aula bundle`: writes `file`, the project zip of `project`: its folder as it is, and

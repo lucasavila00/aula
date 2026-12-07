@@ -1,16 +1,21 @@
 //! The `music` interface: the music bed (crates/aula-engine/src/music.rs) as a resource. This file
 //! only converts types; the engine has all the logic.
 
+use aula_engine::mix::{self, ChapterMix, Part, Sound};
 use aula_engine::music::{Bed, Chapter, Span, SpanKind, Stem};
 
 use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::exports::aula::engine::music::{
-    Guest, GuestMusicBed, MusicBed, MusicChapter, MusicSpanKind, MusicStem,
+    ChapterMix as ChapterMixHandle, Guest, GuestChapterMix, GuestMusicBed, MixPart, MixSound,
+    MusicBed, MusicChapter, MusicSpanKind, MusicStem,
 };
 use crate::{Component, run};
 
 /// A loaded bed.
 pub(crate) struct MusicBedRes(Bed);
+
+/// The mixer of one chapter.
+pub(crate) struct ChapterMixRes(ChapterMix);
 
 fn fail(message: String) -> Diagnostic {
     crate::convert::err_code(message, None, "music-error")
@@ -18,9 +23,53 @@ fn fail(message: String) -> Diagnostic {
 
 impl Guest for Component {
     type MusicBed = MusicBedRes;
+    type ChapterMix = ChapterMixRes;
 
     fn pick(seed: String, takes: Vec<u32>) -> Vec<u32> {
         aula_engine::music::pick(&seed, &takes)
+    }
+
+    fn join(parts: Vec<MixPart>) -> Vec<f32> {
+        let parts: Vec<Part> =
+            parts.iter().map(|p| Part { samples: &p.samples, length: p.length }).collect();
+        mix::join(&parts)
+    }
+}
+
+/// The engine's timeline of a chapter.
+fn chapter_of(chapter: MusicChapter) -> Chapter {
+    let spans = chapter
+        .spans
+        .into_iter()
+        .map(|s| Span {
+            start: s.start,
+            end: s.end,
+            kind: match s.kind {
+                MusicSpanKind::Card => SpanKind::Card,
+                MusicSpanKind::Speech => SpanKind::Speech,
+            },
+        })
+        .collect();
+    Chapter {
+        sample_rate: chapter.sample_rate,
+        length: chapter.length,
+        first: chapter.first,
+        last: chapter.last,
+        spans,
+    }
+}
+
+impl GuestChapterMix for ChapterMixRes {
+    fn silent(length: u32) -> ChapterMixHandle {
+        ChapterMixHandle::new(ChapterMixRes(ChapterMix::silent(length)))
+    }
+
+    fn mix(&self, sounds: Vec<MixSound>) -> Result<Vec<f32>, Diagnostic> {
+        run(|| {
+            let sounds: Vec<Sound> =
+                sounds.iter().map(|s| Sound { at: s.at, samples: &s.samples }).collect();
+            self.0.mix(&sounds).map_err(fail)
+        })
     }
 }
 
@@ -37,27 +86,13 @@ impl GuestMusicBed for MusicBedRes {
     }
 
     fn chapter(&self, chapter: MusicChapter) -> Result<Vec<f32>, Diagnostic> {
+        run(|| self.0.chapter(&chapter_of(chapter)).map_err(fail))
+    }
+
+    fn mixer(&self, chapter: MusicChapter) -> Result<ChapterMixHandle, Diagnostic> {
         run(|| {
-            let spans = chapter
-                .spans
-                .into_iter()
-                .map(|s| Span {
-                    start: s.start,
-                    end: s.end,
-                    kind: match s.kind {
-                        MusicSpanKind::Card => SpanKind::Card,
-                        MusicSpanKind::Speech => SpanKind::Speech,
-                    },
-                })
-                .collect();
-            let chapter = Chapter {
-                sample_rate: chapter.sample_rate,
-                length: chapter.length,
-                first: chapter.first,
-                last: chapter.last,
-                spans,
-            };
-            self.0.chapter(&chapter).map_err(fail)
+            let mix = ChapterMix::new(&self.0, &chapter_of(chapter)).map_err(fail)?;
+            Ok(ChapterMixHandle::new(ChapterMixRes(mix)))
         })
     }
 }

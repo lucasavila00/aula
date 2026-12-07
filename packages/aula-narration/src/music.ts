@@ -8,12 +8,15 @@
 // A project turns the bed on with `defineProject({ music: { seed } })`. The seed picks one take of
 // each instrument with a fixed hash (`pickBed`, in the engine). The seed has no other meaning.
 //
-// The engine makes the music of each chapter from the chapter's timeline (`chapterMusic`): it
-// knows where the narration speaks, so the music is low under the speech and up in the pauses and
-// on the cards. The music is a pure function of the stems and of the timeline, so the CLI and the
-// browser, which run the same engine, give the same samples.
+// The engine makes the music of each chapter from the chapter's timeline: it knows where the
+// narration speaks, so the music is low under the speech and up in the pauses and on the cards.
+//
+// The engine also mixes (crates/aula-engine/src/mix.rs): `chapterMixer` keeps the music of a
+// chapter (or silence, with no music), and its `mix` adds the sound of each cue. `joinChapters`
+// puts the chapters one after the other, each tail on the next chapter. `aula export` and the web
+// app mix with these functions only, so they give the same samples.
 
-import { music } from "@beff/aula-core/run";
+import { FPS, type MixSound, music, type MusicChapter } from "@beff/aula-core/run";
 import type { Narration, NarrationWait } from "@beff/aula-core/text";
 
 import { placeCues } from "./script.ts";
@@ -220,18 +223,24 @@ export function stemSamples(bytes: Uint8Array, name: string): Int16Array {
   return fail("no data");
 }
 
-/** The samples of the music of a chapter of `length` samples at `rate`: 1 second more (the
- * crossfade into the next chapter) when it is not the last chapter. The engine's music has this
- * length (`TAIL` of crates/aula-engine/src/music.rs). */
-export function musicLength(length: number, rate: number, last: boolean): number {
-  return last ? length : length + Math.round(rate);
-}
-
 /** A bed, loaded in the engine: the music of each chapter. */
 export interface LoadedBed {
-  /** The music of chapter `index` of `count` (0 is the title card): `chapterLength` samples, and
-   * 1 second more (the crossfade into the next chapter) when it is not the last. */
+  /** The music of chapter `index` of `count` (0 is the title card): the samples of the chapter,
+   * and 1 second more (the crossfade into the next chapter) when it is not the last. */
   chapter(timeline: ChapterTimeline, index: number, count: number): Float32Array<ArrayBuffer>;
+  /** The mixer of chapter `index` of `count`, with its music. */
+  mixer(timeline: ChapterTimeline, index: number, count: number): ChapterMixer;
+}
+
+export type { MixSound };
+
+/** The mixer of one chapter, in the engine: it keeps the music of the chapter. */
+export interface ChapterMixer {
+  /** The audio of the chapter: its music (or silence) with each of `sounds` added at its place.
+   * It has the samples of the chapter, and 1 second more when its music has a tail. */
+  mix(sounds: readonly MixSound[]): Float32Array<ArrayBuffer>;
+  /** Frees the music in the engine. The mixer does not mix after this. */
+  dispose(): void;
 }
 
 /** The timeline of a chapter that the bed needs: the narration before the waits, the waits of
@@ -242,6 +251,64 @@ export interface ChapterTimeline {
   /** Each clip: its first sample and its length in samples, after the waits. */
   clips: readonly { at: number; samples: number }[];
 }
+
+/** The timeline of a chapter from its drawing: the narration before the waits, the waits, and
+ * the clips of its `embed` rows (`start` sample, `frames` at `FPS`). */
+export function chapterTimeline(
+  narration: Narration,
+  waits: readonly NarrationWait[],
+  embeds: readonly { start: number; frames: number }[],
+): ChapterTimeline {
+  return {
+    narration,
+    waits,
+    clips: embeds.map(({ start, frames }) => ({
+      at: start,
+      samples: Math.round((frames * narration.sampleRate) / FPS),
+    })),
+  };
+}
+
+/** The samples of a chapter, with its waits. */
+export const chapterLength = (timeline: ChapterTimeline): number =>
+  timeline.narration.endFrame + timeline.waits.reduce((sum, w) => sum + w.samples, 0);
+
+/** The engine's mixer as a `ChapterMixer`. */
+function mixerOf(mixer: ReturnType<typeof music.ChapterMix.silent>): ChapterMixer {
+  return {
+    mix: (sounds) => new Float32Array(mixer.mix([...sounds])),
+    dispose: () => {
+      mixer[Symbol.dispose]();
+    },
+  };
+}
+
+/** The mixer of chapter `index` of `count` on `timeline`: with the music of `bed`, or with no
+ * music when `bed` is null. Load the engine first. */
+export function chapterMixer(
+  bed: LoadedBed | null,
+  timeline: ChapterTimeline,
+  index: number,
+  count: number,
+): ChapterMixer {
+  return bed ? bed.mixer(timeline, index, count) : mixerOf(music.ChapterMix.silent(chapterLength(timeline)));
+}
+
+/** The audio of a video: the audio of each chapter (`mix` of its mixer) after the one before it,
+ * at the sum of the lengths before it (`length`: the samples of the chapter without its tail).
+ * The tail of a chapter adds to the start of the next. The engine joins them. */
+export function joinChapters(parts: readonly { samples: Float32Array; length: number }[]): Float32Array<ArrayBuffer> {
+  return new Float32Array(music.join(parts.map(({ samples, length }) => ({ samples, length }))));
+}
+
+/** The engine's timeline of chapter `index` of `count`. */
+const chapterOf = (timeline: ChapterTimeline, index: number, count: number): MusicChapter => ({
+  sampleRate: timeline.narration.sampleRate,
+  length: chapterLength(timeline),
+  first: index === 0,
+  last: index === count - 1,
+  spans: musicSpans(timeline),
+});
 
 /** The bed of the stems `stems` (one take of each instrument, in the order of the library), in
  * the engine. Load the engine first. */
@@ -256,17 +323,8 @@ export function loadMusicBed(stems: readonly Int16Array[]): LoadedBed {
     sampleRate,
   );
   return {
-    chapter: (timeline, index, count) => {
-      const length = timeline.narration.endFrame + timeline.waits.reduce((sum, w) => sum + w.samples, 0);
-      const out = bed.chapter({
-        sampleRate: timeline.narration.sampleRate,
-        length,
-        first: index === 0,
-        last: index === count - 1,
-        spans: musicSpans(timeline),
-      });
-      return new Float32Array(out);
-    },
+    chapter: (timeline, index, count) => new Float32Array(bed.chapter(chapterOf(timeline, index, count))),
+    mixer: (timeline, index, count) => mixerOf(bed.mixer(chapterOf(timeline, index, count))),
   };
 }
 
@@ -289,21 +347,5 @@ export function musicSpans(timeline: ChapterTimeline): { start: number; end: num
     if (place.at + place.length > from) out.push({ start: from, end: place.at + place.length, kind });
   });
   for (const clip of timeline.clips) out.push({ start: clip.at, end: clip.at + clip.samples, kind: "speech" });
-  return out;
-}
-
-/** `narration` (the samples of the whole video) with `chapters` added: chapter `i` starts at
- * `starts[i]`. A chapter's music that is longer than the rest of the video is cut. */
-export function mixMusic(
-  narration: Float32Array<ArrayBuffer>,
-  chapters: readonly Float32Array[],
-  starts: readonly number[],
-): Float32Array<ArrayBuffer> {
-  const out = new Float32Array(narration);
-  chapters.forEach((samples, i) => {
-    const start = starts[i] ?? 0;
-    const end = Math.min(out.length, start + samples.length);
-    for (let n = start; n < end; n++) out[n] = (out[n] ?? 0) + (samples[n - start] ?? 0);
-  });
   return out;
 }

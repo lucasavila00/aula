@@ -315,22 +315,23 @@ export class Page implements View {
   }
 
   /** Shows the loading indicator on the player, and marks chapter `chapter` as loading; null
-   * hides it. The status line says it to a screen reader. The page keeps no flag of its own: each
-   * call sets every mark from `chapter`, and changes only what is different in the DOM. */
-  private loading(chapter: number | null): void {
+   * hides it. With `music`, it says that the music loads. The status line says it to a screen
+   * reader. The page keeps no flag of its own: each call sets every mark from `chapter`, and
+   * changes only what is different in the DOM. */
+  private loading(chapter: number | null, music = false): void {
     for (const [index, button] of this.chapterButtons.entries()) {
       if (index === chapter) {
         if (button.getAttribute("aria-busy") !== "true") button.setAttribute("aria-busy", "true");
       } else if (button.hasAttribute("aria-busy")) button.removeAttribute("aria-busy");
     }
-    const text = chapter === null ? "" : "Loading…";
+    const text = chapter === null ? "" : music ? "Loading music…" : "Loading…";
     if (this.busy.textContent !== text) this.busy.textContent = text;
   }
 
   /** The controls at one animation frame, only from `moment`. While `moment.loading`, the page
    * shows that the chapter at the position loads (playback.ts). */
   render(moment: Moment): void {
-    this.loading(moment.loading ? moment.chapter : null);
+    this.loading(moment.loading ? moment.chapter : null, moment.music);
     this.seekBar.max = String(moment.duration);
     if (!this.dragging) this.seekBar.value = String(moment.now);
     this.seekBar.style.background = bar(moment.now, moment.duration);

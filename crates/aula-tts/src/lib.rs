@@ -5,6 +5,7 @@
 //! WebAssembly and native, and a general inference runtime does not promise that. So this engine is
 //! plain safe Rust on one thread, with its own math, and it does no I/O.
 
+mod config;
 mod engine;
 mod fft;
 mod json;
@@ -20,4 +21,4 @@ mod weights;
 
 pub use engine::{Encoding, Engine, Error, MAX_FRAMES, MAX_TOKENS, Options, SAMPLE_RATE, Speech};
 #[doc(hidden)]
-pub use weights::synthetic_weight_file;
+pub use weights::{STUDENT_CONFIG, synthetic_weight_file, synthetic_weight_file_with};

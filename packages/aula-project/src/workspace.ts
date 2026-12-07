@@ -181,8 +181,8 @@ export function draftSkipMessage(folder: string): string {
   return `skipping ${folder} because it is a draft (pass --include-drafts to check it)`;
 }
 
-/** One project, run on the engine. */
-function localProject(
+/** One project, run on the engine, on `host`: its files are at `folder` of the workspace. */
+export function localProject(
   name: string,
   folder: string,
   section: string | undefined,

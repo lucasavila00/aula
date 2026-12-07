@@ -6,8 +6,9 @@
 pub enum Value {
     Null,
     Bool(bool),
-    /// A number: its value if it is a whole number from 0 to 2^32 written in digits only, else None.
-    Number(Option<u64>),
+    /// A number: its value if it is a whole number from 0 to 2^32 written in digits only, else
+    /// None; then its value as the nearest float64.
+    Number(Option<u64>, f64),
     String(String),
     Array(Vec<Value>),
     Object(Vec<(String, Value)>),
@@ -32,8 +33,30 @@ impl Value {
     /// The number, if it is a whole number from 0 to 2^32.
     pub fn as_count(&self) -> Option<usize> {
         match self {
-            Value::Number(Some(n)) => Some(*n as usize),
+            Value::Number(Some(n), _) => Some(*n as usize),
             _ => None,
+        }
+    }
+    /// The number as the nearest float64, if this is a number.
+    pub fn as_f64(&self) -> Option<f64> {
+        if let Value::Number(_, value) = self { Some(*value) } else { None }
+    }
+    /// The value, if this is true or false.
+    pub fn as_bool(&self) -> Option<bool> {
+        if let Value::Bool(b) = self { Some(*b) } else { None }
+    }
+}
+
+/// The value as JSON text, short: for error messages.
+impl core::fmt::Display for Value {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Value::Null => f.write_str("null"),
+            Value::Bool(b) => write!(f, "{b}"),
+            Value::Number(_, value) => write!(f, "{value}"),
+            Value::String(s) => write!(f, "{s:?}"),
+            Value::Array(_) => f.write_str("an array"),
+            Value::Object(_) => f.write_str("an object"),
         }
     }
 }
@@ -185,7 +208,7 @@ impl Reader<'_> {
         {
             self.at += 1;
         }
-        // The syntax of a JSON number (RFC 8259); only whole numbers keep their value (no float parse).
+        // The syntax of a JSON number (RFC 8259). Whole numbers also keep their exact value.
         let text = &self.text[start..self.at];
         let digits = |t: &[u8]| !t.is_empty() && t.iter().all(u8::is_ascii_digit);
         let (int, rest) = text.strip_prefix(b"-").unwrap_or(text).split_at(
@@ -210,7 +233,12 @@ impl Reader<'_> {
         let whole = (text.len() == int.len() && int.len() <= 10)
             .then(|| int.iter().fold(0u64, |n, d| n * 10 + u64::from(d - b'0')))
             .filter(|&n| n <= 1 << 32);
-        Ok(Value::Number(whole))
+        // Rust's float parse rounds correctly, so the value is the same on every target.
+        let value = core::str::from_utf8(text)
+            .ok()
+            .and_then(|t| t.parse::<f64>().ok())
+            .ok_or_else(|| format!("unexpected text at byte {start}"))?;
+        Ok(Value::Number(whole, value))
     }
 }
 
@@ -230,6 +258,10 @@ mod tests {
         let x = v.get("config").and_then(|c| c.get("x")).and_then(Value::as_array).unwrap();
         assert_eq!(x[0].as_count(), Some(1));
         assert_eq!(x[1].as_count(), None);
+        assert_eq!(x[1].as_f64(), Some(-2500.0));
+        assert_eq!(x[2].as_bool(), Some(true));
+        assert_eq!(parse(b"0.1042").unwrap().as_f64(), Some(0.1042));
+        assert_eq!(parse(b"600.0").unwrap().as_f64(), Some(600.0));
         for (text, count) in [
             ("0", Some(0)),
             ("4294967296", Some(1 << 32)),

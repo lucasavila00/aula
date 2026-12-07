@@ -7,10 +7,10 @@
 // returns `null` from `bundle()`, triggering the lazy browser `Bundler` (`esbuild-wasm`) to
 // produce the exact same `WorkspaceBundle` format.
 //
-// The page gets a state after each change of the build, with only what changed: the drawing of a
-// chapter goes to the page one time, and the sound of a cue one time. A new drawing of a chapter
-// tells the page which cue sounds it keeps. The samples of a sound are copied and transferred, so
-// the page does not copy them on its thread, and a Lottie goes in parts (lottie-parts.ts).
+// The page gets a state after each change of the build, with only what changed: the animation of
+// a chapter goes to the page one time, and each audio of a chapter (the engine's mix) one time.
+// The samples of an audio are copied and transferred, so the page does not copy them on its
+// thread, and a Lottie goes in parts (lottie-parts.ts).
 
 import { Capabilities } from "@beff/diy";
 import type { Either } from "@beff/aula-core/errors";
@@ -37,12 +37,11 @@ import { portNarrator } from "../narrator/port.ts";
 import { frames } from "./frames.ts";
 import { lottieParts } from "./lottie-parts.ts";
 import {
-  type DrawingMessage,
+  type ChapterMessage,
   type FilesAnswer,
   type FilesQuestion,
   type FromBuild,
   shown,
-  type SoundMessage,
   type ToBuild,
 } from "./protocol.ts";
 
@@ -196,41 +195,26 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
   /** The chapters that the page has of the current watch. */
   let sent: (BuiltChapter | undefined)[] = [];
   const post = (watch: number, { chapters, ...state }: BuildState): void => {
-    const drawings: [number, DrawingMessage | undefined][] = [];
-    const sounds: SoundMessage[] = [];
+    const changed: [number, ChapterMessage | undefined][] = [];
     const transfer: Transferable[] = [];
     chapters.forEach((chapter, index) => {
       const old = sent[index];
       if (chapter === old) return;
       if (!chapter) {
-        drawings.push([index, undefined]);
+        changed.push([index, undefined]);
         return;
       }
-      /** The sound that the page has of each cue. */
-      let had = old?.cues.map((cue) => cue.samples) ?? [];
-      // A new drawing: the build parses each Lottie that it draws, so a chapter with only a new
-      // sound has the same animation.
-      if (chapter.animation !== old?.animation) {
-        const { animation, cues, ...rest } = chapter;
-        const keeps = cues.map((cue) => {
-          const kept = cue.samples ? had.indexOf(cue.samples) : -1;
-          return kept === -1 ? null : kept;
-        });
-        const places = cues.map(({ at, length, music }, i) => ({
-          at,
-          length,
-          keep: keeps[i] ?? null,
-          ...(music ? { music } : {}),
-        }));
-        drawings.push([index, { ...rest, lottie: lottieParts(animation), cues: places }]);
-        had = keeps.map((kept) => (kept === null ? undefined : had[kept]));
-      }
-      chapter.cues.forEach((cue, i) => {
-        if (!cue.samples || cue.samples === had[i]) return;
-        const samples = cue.samples.slice();
+      const { animation, sound, ...rest } = chapter;
+      // The build parses each Lottie that it draws: a chapter with only a new audio has the same
+      // animation.
+      const lottie = old && animation === old.animation ? null : lottieParts(animation);
+      let samples: ChapterMessage["sound"] = undefined;
+      if (sound && old && sound === old.sound) samples = "kept";
+      else if (sound) {
+        samples = sound.slice();
         transfer.push(samples.buffer);
-        sounds.push({ chapter: index, cue: i, samples });
-      });
+      }
+      changed.push([index, { ...rest, lottie, sound: samples }]);
     });
     sent = chapters;
     // `state` is already without `chapters` (destructured above). Omit `warnings` too: the page
@@ -240,8 +224,9 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       timeline: state.timeline,
       duration: state.duration,
       errors: shown(state.errors),
+      assets: state.assets,
     };
-    env.post({ kind: "state", watch, state: texts, count: chapters.length, drawings, sounds }, transfer);
+    env.post({ kind: "state", watch, state: texts, count: chapters.length, chapters: changed }, transfer);
   };
 
   return (message) => {
