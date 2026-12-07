@@ -677,7 +677,7 @@ fn text_rules() {
         label("tiny", 10.0).move_to([0.0, -1.0]),
         label("edge", 21.0).move_to([7.0, -1.5]),
     ]);
-    let want = ["tiny text (10): \"tiny\"", "off-frame: \"edge\""];
+    let want = ["tiny text (10): \"tiny\"", "out of the safe area: \"edge\""];
     for w in want {
         assert!(lines.iter().any(|l| l.ends_with(w)), "missing {w:?} in {lines:#?}");
     }

@@ -3541,15 +3541,15 @@ export interface Untimed {
   (timing: TemplateStringsArray): OpenMove;
 }
 
-/** A camera mode: how the picture of a chapter moves over the chapter. The camera makes one
- * slow motion for each chapter: it starts at rest on the first frame and ends at the most of its
- * mode on the last frame, whatever the length of the chapter. The moves and the holds do not
- * change it. It moves the content; the chrome (the card and the docked heading) does not move.
+/** A camera mode: how the picture of a chapter moves while the chapter plays. Each mode is a
+ * slow pulse with a fixed period, from rest at the start of the chapter. It depends only on the
+ * time since the start of the chapter, not on its length, its moves or its holds. It moves the
+ * content; the chrome (the card and the docked heading) does not move.
  *
- * - `"push-in"`: the content grows from 1.00 to 1.04 over the chapter.
- * - `"drift"`: the content moves slowly to one side over the chapter, to the right in odd
- *   chapters and to the left in even chapters.
- * - `"breathe"`: the content grows to 1.025 at the middle of the chapter, and goes back.
+ * - `"push-in"`: the content grows from 1.00 to 1.04 and back, in 12 seconds.
+ * - `"drift"`: the content moves 0.25 units to the right, back, to the left and back, in 16
+ *   seconds.
+ * - `"breathe"`: the content grows from 1.00 to 1.02 and back, in 6 seconds.
  * - `"off"`: no motion. */
 export type CameraMode = "push-in" | "drift" | "breathe" | "off";
 
@@ -3560,7 +3560,7 @@ export interface ChapterFields {
   heading: string | SayRow;
   /** The one recurring picture that the chapter is built on. */
   metaphor: string;
-  /** How the camera moves the picture over the chapter. Each chapter chooses one: `"off"` is a
+  /** How the camera moves the picture while the chapter plays. Each chapter chooses one: `"off"` is a
    * choice too. Refer to [Camera modes](https://github.com/lucasavila00/aula/blob/main/docs/agents/chapters.md#camera-modes). */
   camera: CameraMode;
   /** Makes the objects of the chapter and returns its rows in time order. aula calls it for

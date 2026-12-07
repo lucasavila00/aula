@@ -1676,7 +1676,7 @@ impl Chapter {
                     self.narration_waits(self.narration.end_frame, self.frame - end);
                 }
                 self.wait_frames(self.chapter_frames + self.delay - self.frame);
-                let keys = crate::camera::keys(self.camera, self.chapter, self.frame);
+                let keys = crate::camera::keys(self.camera, self.frame, self.fps);
                 if !self.lint
                     && !keys.is_empty()
                     && let Some(sink) = self.sink.as_mut()

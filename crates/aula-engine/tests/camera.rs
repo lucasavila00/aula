@@ -195,33 +195,16 @@ fn render(chapter: usize, camera: &str) -> (Vec<aula_engine::camera::Key>, i64) 
 }
 
 #[test]
-fn the_camera_makes_one_motion_from_the_first_frame_to_the_last() {
-    use aula_engine::camera::View;
-    let (keys, frames) = render(1, "push-in");
-    // Two keys: rest at the first frame, the most at the last. The moves add no key.
-    assert_eq!(keys.len(), 2, "{keys:?}");
-    assert_eq!((keys[0].frame, keys[0].view), (0, View::default()));
-    assert_eq!(keys[1].frame, frames);
-    assert_eq!(keys[1].view.zoom, 0.04);
-    // Breathe: at its most at the middle, at rest at the end.
-    let (keys, frames) = render(1, "breathe");
-    let frames_of: Vec<i64> = keys.iter().map(|k| k.frame).collect();
-    assert_eq!(frames_of, [0, frames / 2, frames]);
-    assert_eq!(keys[2].view, View::default());
-    // Off: no camera.
-    assert!(render(1, "off").0.is_empty());
-}
-
-#[test]
-fn each_chapter_starts_at_rest_and_drift_turns_from_chapter_to_chapter() {
-    use aula_engine::camera::View;
-    let (one, _) = render(1, "drift");
-    let (two, _) = render(2, "drift");
-    for keys in [&one, &two] {
-        assert_eq!((keys[0].frame, keys[0].view), (0, View::default()));
+fn the_camera_pulses_with_the_keys_of_its_mode_for_the_whole_chapter() {
+    use aula_engine::camera::{CameraMode, View, keys as mode_keys};
+    for name in ["push-in", "drift", "breathe"] {
+        let (keys, frames) = render(1, name);
+        // The keys of the mode for the length of the chapter: the moves add no key.
+        assert_eq!(keys, mode_keys(CameraMode::named(name).unwrap(), frames, 60.0), "{name}");
+        assert_eq!((keys[0].frame, keys[0].view), (0, View::default()), "{name}");
+        assert!(keys[keys.len() - 1].frame >= frames, "{name}");
     }
-    assert_eq!(one[1].view.shift[0], 0.25);
-    assert_eq!(two[1].view.shift[0], -0.25);
-    // The same chapter gives the same keys on each run.
-    assert_eq!(render(2, "drift").0, two);
+    // Each chapter starts at rest with the same keys, and on each run.
+    assert_eq!(render(1, "drift").0, render(2, "drift").0);
+    assert!(render(1, "off").0.is_empty());
 }

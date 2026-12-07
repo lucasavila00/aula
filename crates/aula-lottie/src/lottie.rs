@@ -34,7 +34,7 @@
 //! **The camera.** The camera mode of a chapter ([`aula_engine::camera`]) moves the content over
 //! the chapter. When the engine gives keys of the camera ([`FrameSink::camera`]), the first layer of
 //! the file is a null layer (`ty` 3) with its anchor at the centre of the frame: its position and
-//! scale follow the keys, each eased to the next. Each layer that is not chrome
+//! scale follow the keys, each eased to the next with the ease of its key. Each layer that is not chrome
 //! ([`FrameSink::chrome`]) has it as its `parent`, so velato and lottie-web draw the same camera.
 //! With no keys (the mode `off`), the file has no camera layer and no `parent`.
 
@@ -43,7 +43,7 @@ use std::rc::Rc;
 
 use aula_core::{ImageFile, Mob, PIXEL_HEIGHT, PIXEL_WIDTH, SCALE};
 use aula_engine::FrameSink;
-use aula_engine::camera::{EASE, Key};
+use aula_engine::camera::Key;
 use aula_engine::chapter::FPS;
 use base64::Engine as _;
 
@@ -667,7 +667,7 @@ impl Place {
 
 /// Writes the camera layer: a null layer (`ty` 3) with its anchor at the centre of the frame,
 /// whose position and scale follow `keys`, from output frame 0 to `end`. Each key eases to the
-/// next on the curve [`EASE`], and the last key holds.
+/// next on the ease of its key, and the last key holds.
 fn camera_layer(w: &mut Writer, index: usize, keys: &[Key], end: usize) {
     let (cx, cy) = (PIXEL_WIDTH as f64 / 2.0, PIXEL_HEIGHT as f64 / 2.0);
     let property = |w: &mut Writer, value: &dyn Fn(&Key) -> [f64; 2]| {
@@ -680,13 +680,13 @@ fn camera_layer(w: &mut Writer, index: usize, keys: &[Key], end: usize) {
                 w.raw(r#"{"h":1,"s":"#);
             } else {
                 w.raw(r#"{"i":{"x":"#);
-                w.num(EASE[2]);
+                w.num(key.ease[2]);
                 w.raw(r#","y":"#);
-                w.num(EASE[3]);
+                w.num(key.ease[3]);
                 w.raw(r#"},"o":{"x":"#);
-                w.num(EASE[0]);
+                w.num(key.ease[0]);
                 w.raw(r#","y":"#);
-                w.num(EASE[1]);
+                w.num(key.ease[1]);
                 w.raw(r#"},"s":"#);
             }
             w.floats(&value(key));
