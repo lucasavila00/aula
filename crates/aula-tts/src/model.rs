@@ -11,7 +11,8 @@ use crate::musl;
 use crate::tables::STUDENT_WINDOW;
 use crate::weights::{CHANNELS, Weights, tensor_list};
 
-// The head (aula-voice v0.2.0, head "convnext-src"; the window of 600 from v0.2.6).
+// The head (aula-voice v0.2.0, head "convnext-src"; the window of 600 from v0.2.6; the source limit
+// of 2.5 kHz from v0.2.8).
 pub const HOP: usize = 300;
 /// The window of the head's STFT and inverse STFT (`head_fft` of config.json, aula issue #746).
 const FFT: usize = 600;
@@ -30,16 +31,18 @@ const SAMPLE_RATE: f64 = 24_000.0;
 const PITCH_REF: f32 = 200.0;
 const F0_MIN: f32 = 50.0;
 const F0_MAX: f32 = 600.0;
-const HARMONIC_LIMIT: f64 = 0.2083;
+/// The band limit of the harmonic source, as a part of the sample rate: 2.5 kHz (`harmonic_limit` of
+/// config.json; 0.2083, 5 kHz, before aula-voice v0.2.8).
+const HARMONIC_LIMIT: f64 = 0.1042;
 const SEED: u32 = 20_261_203;
 const NOISE_SEED: u32 = SEED.wrapping_add(1_000_003);
 const MAX_HARMONICS: usize = 256;
 const NOISE_FRAMES: usize = 256;
 /// Harmonics kept at the lowest F0: ceil(limit × sample_rate / f0_min).
-const TOP_HARMONICS: usize = 100;
+const TOP_HARMONICS: usize = 51;
 /// First bin above the band limit plus the window's main lobe (model.source_band): the first k with
 /// k > HARMONIC_LIMIT × FFT + 2.
-const BAND_FROM: usize = 127;
+const BAND_FROM: usize = 65;
 
 /// The model's `speed` input: always 1: the durations as the model predicts them. The engine gives no
 /// other speed, because another speed adds a vowel at the end of a short input (aula issue #527).

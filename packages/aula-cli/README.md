@@ -5,11 +5,11 @@ The `aula` command of [aula](https://github.com/lucasavila00/aula): it runs chap
 It needs Node 24. Narration (aula-voice) needs only Node. `aula export` needs ffmpeg. Refer to [CLI](https://github.com/lucasavila00/aula/blob/main/docs/agents/cli.md) for the commands and [Getting started](https://github.com/lucasavila00/aula/blob/main/docs/agents/getting-started.md) for the setup.
 
 The package has no model file.
-The first command that narrates or times a video downloads the narrator's model of aula-voice's release [v0.2.7](https://github.com/lucasavila00/aula-voice/releases/tag/v0.2.7) (about 21 MB).
+The first command that narrates or times a video downloads the narrator's model of aula-voice's release [v0.2.8](https://github.com/lucasavila00/aula-voice/releases/tag/v0.2.8) (about 21 MB).
 Those commands are `check`, `script`, `timeline`, `preview`, `export` and `aula web`.
 The CLI checks the SHA-256 of each file, makes the engine's weight file from them, and checks its SHA-256 too.
 `aula web` narrates in the browser and serves that file to its page.
-The [model card](https://github.com/lucasavila00/aula-voice/releases/download/v0.2.7/MODEL_CARD.md) has the license of the model, its sources and its training data, and their attribution.
+The [model card](https://github.com/lucasavila00/aula-voice/releases/download/v0.2.8/MODEL_CARD.md) has the license of the model, its sources and its training data, and their attribution.
 
 The package has no music file.
 The music beds come from the release [v0.1.0 of aula-ost](https://github.com/lucasavila00/aula-ost/releases/tag/v0.1.0): `export`, `aula web` and `aula site` download the 4 stems of a bed (1.7 MB each) and check the SHA-256 of each.

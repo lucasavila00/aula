@@ -40,7 +40,8 @@ const FIXED: Readonly<Record<string, number>> = {
   f0_min: 50,
   f0_max: 600,
   pitch_reference_hz: 200,
-  harmonic_limit: 0.2083,
+  // The band limit of the harmonic source: `HARMONIC_LIMIT` of crates/aula-tts/src/model.rs.
+  harmonic_limit: 0.1042,
 };
 
 /** The head of the v0.2.0 student: seeded source, aperiodic part, ConvNeXt trunk. */
