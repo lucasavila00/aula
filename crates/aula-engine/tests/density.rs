@@ -1,9 +1,11 @@
-//! The density warnings of the render pass (#798): a long paragraph, and a fast chapter.
+//! The density warnings of the render pass (#798): a long paragraph, a fast chapter, and a
+//! picture held over a long speech.
 
 use aula_core::color::BLACK;
-use aula_engine::narration::Cue;
+use aula_engine::narration::{Cue, Word};
 use aula_engine::{
-    Chapter, Diagnostic, FAST_CHAPTER, Header, LONG_PARAGRAPH, Narration, Options, Place,
+    Chapter, Diagnostic, FAST_CHAPTER, HELD_SPEECH, Header, LONG_PARAGRAPH, Narration, Options,
+    Place,
 };
 
 /// A sentence of `n` words.
@@ -92,4 +94,73 @@ fn the_count_is_the_words_that_the_narrator_spoke() {
     assert!(spoken_warnings(46, Some(45), 14.0, 60.0).is_empty());
     // An estimate has no count: no warning, also for a long and fast paragraph.
     assert!(spoken_warnings(80, None, 9.0, 12.0).is_empty());
+}
+
+/// Draws a chapter (lint mode) with one paragraph of two says of two words each: a move under
+/// the first say, none under the second, so one picture holds over both. The paragraph speaks
+/// `speech` seconds; with `timed`, the narrator gives its word times (one word each quarter of
+/// the speech), else it is an estimate. It returns the warnings.
+fn held_warnings(speech: f64, timed: bool) -> Vec<Diagnostic> {
+    let rate = 100.0;
+    let at = |seconds: f64| (seconds * rate) as i64;
+    let text = "One square. It stays.";
+    let words = if timed {
+        text.split(' ')
+            .enumerate()
+            .map(|(i, w)| Word { text: w.into(), start_frame: at(2.0 + speech * i as f64 / 4.0) })
+            .collect()
+    } else {
+        vec![]
+    };
+    let narration = Narration {
+        sample_rate: rate,
+        end_frame: at(2.0 + speech + 1.0),
+        cues: vec![
+            Cue {
+                text: "A heading.".into(),
+                spoken: Some(2),
+                start_frame: 0,
+                speech_start_frame: 0,
+                end_frame: at(1.0),
+                words: vec![],
+            },
+            Cue {
+                text: text.into(),
+                spoken: Some(4),
+                start_frame: at(2.0),
+                speech_start_frame: at(2.0),
+                end_frame: at(2.0 + speech),
+                words,
+            },
+        ],
+    };
+    let mut s = Chapter::new(&narration, 1, 2, BLACK, Options { lint: true }, None);
+    s.header(
+        &Place::new("chapter.ts", 3, 1),
+        Header { heading: "A heading", metaphor: "a sheet", camera: "off" },
+    );
+    s.paragraph(&Place::new("chapter.ts", 7, 1), vec![]).unwrap();
+    s.say(&Place::new("chapter.ts", 8, 1), "One square.").unwrap();
+    s.open(&Place::new("chapter.ts", 9, 1), "a square appears", Some("25%")).unwrap();
+    s.say(&Place::new("chapter.ts", 10, 1), "It stays.").unwrap();
+    s.finish().unwrap();
+    s.report()
+        .iter()
+        .filter(|d| d.code.as_deref() == Some("held-picture-speech"))
+        .cloned()
+        .collect()
+}
+
+#[test]
+fn a_picture_held_over_a_long_speech_is_a_warning_on_the_narrator_clock() {
+    assert_eq!(HELD_SPEECH, 14.0);
+    // The two says speak 15 s on the narrator's clock: a warning at the last say of the hold.
+    let report = held_warnings(15.0, true);
+    assert_eq!(report.len(), 1);
+    assert_eq!(report[0].message, "this picture holds for 15 s of speech across 2 spoken lines");
+    assert_eq!(report[0].location.as_ref().map(|l| l.line), Some(10));
+    // 13 s: no warning.
+    assert!(held_warnings(13.0, true).is_empty());
+    // An estimate has no word times: no warning, also for a long speech.
+    assert!(held_warnings(30.0, false).is_empty());
 }
