@@ -12,8 +12,9 @@ import type { Diagnostic } from "@beff/aula-core/text";
 import type { TimelineChapter, Video } from "@beff/aula-project";
 import type { ToRender } from "./render/protocol.ts";
 import type { Clip, Moment, Player, View } from "./player.ts";
-import { bar, clock } from "./timeline.ts";
+import { barStep, clock } from "./timeline.ts";
 import { diagnosticText } from "./build/protocol.ts";
+import { Writes } from "./writes.ts";
 
 /** Seconds that a playing clip can differ from the player's clock before the page seeks it. */
 const DRIFT = 0.25;
@@ -70,6 +71,9 @@ export class Page implements View {
   readonly stage: HTMLElement;
   readonly playButton: HTMLButtonElement;
   readonly seekBar: HTMLInputElement;
+  /** The played part of the seek bar, and its head: the position that shows. */
+  readonly played: HTMLElement;
+  readonly head: HTMLElement;
   readonly ticks: HTMLElement;
   readonly time: HTMLElement;
   readonly mute: HTMLButtonElement;
@@ -86,6 +90,15 @@ export class Page implements View {
   private chapterButtons: HTMLButtonElement[] = [];
   /** The latest caption text from the player; shown when captions are on. */
   private captionText: string | null = null;
+  /** The writes of the DOM that change something: on each animation frame the page writes the DOM
+   * only through it. */
+  private readonly writes = new Writes();
+  /** The width of the seek bar, in CSS pixels and in device pixels. */
+  private track = { width: 0, pixels: 0 };
+  /** The share of the seek bar that shows as played, from 0 to 1. */
+  private share = 0;
+  /** The position and the playback state of the last frame, and the time text that shows. */
+  private last = { now: 0, playback: "", time: "" };
   /** The canvas of the pictures, which the render worker paints. */
   readonly canvas: HTMLCanvasElement;
   /** The render worker, once the canvas is its own. */
@@ -133,6 +146,8 @@ export class Page implements View {
     this.stage = find(this.box, ".stage", HTMLElement);
     this.playButton = find(this.box, ".play", HTMLButtonElement);
     this.seekBar = find(this.box, ".seek", HTMLInputElement);
+    this.played = find(this.box, ".played", HTMLElement);
+    this.head = find(this.box, ".head", HTMLElement);
     this.ticks = find(this.box, ".ticks", HTMLElement);
     this.time = find(this.box, ".time", HTMLElement);
     this.mute = find(this.box, ".mute", HTMLButtonElement);
@@ -149,6 +164,12 @@ export class Page implements View {
     this.canvas.hidden = true;
     this.stage.prepend(this.canvas);
     if (renderer) this.startRenderer(renderer());
+    new ResizeObserver(([entry]) => {
+      const width = entry?.contentRect.width ?? 0;
+      const ratio = this.document.defaultView?.devicePixelRatio ?? 1;
+      this.track = { width, pixels: Math.round(width * ratio) };
+      this.paintBar(this.share);
+    }).observe(this.seekBar);
     this.nextButton.addEventListener("click", () => {
       const name = this.nextButton.dataset["name"];
       if (name !== undefined) this.pick(name, true);
@@ -365,21 +386,16 @@ export class Page implements View {
   }
 
   build(state: "running" | "failed" | "done"): void {
-    this.main.dataset["build"] = state;
+    this.writes.attribute(this.main, "data-build", state);
     if (state === "failed") this.onSettled();
   }
 
   /** Shows or hides the caption line from the latest text and the captions button. */
   private paintCaption(): void {
     const on = this.captions.ariaPressed !== "false";
-    const text = on ? this.captionText : null;
-    if (text === null || text === "") {
-      this.captionLine.hidden = true;
-      this.captionLine.textContent = "";
-      return;
-    }
-    this.captionLine.hidden = false;
-    this.captionLine.textContent = text;
+    const text = on ? (this.captionText ?? "") : "";
+    this.writes.hidden(this.captionLine, text === "");
+    this.writes.text(this.captionLine, text);
   }
 
   /** The active caption text for this frame, or null. */
@@ -394,25 +410,44 @@ export class Page implements View {
    * changes only what is different in the DOM. */
   private loading(chapter: number | null, music = false): void {
     for (const [index, button] of this.chapterButtons.entries()) {
-      if (index === chapter) {
-        if (button.getAttribute("aria-busy") !== "true") button.setAttribute("aria-busy", "true");
-      } else if (button.hasAttribute("aria-busy")) button.removeAttribute("aria-busy");
+      this.writes.attribute(button, "aria-busy", index === chapter ? "true" : null);
     }
-    const text = chapter === null ? "" : music ? "Loading music…" : "Loading…";
-    if (this.busy.textContent !== text) this.busy.textContent = text;
+    this.writes.text(this.busy, chapter === null ? "" : music ? "Loading music…" : "Loading…");
   }
 
   /** The controls at one animation frame, only from `moment`. While `moment.loading`, the page
    * shows that the chapter at the position loads (playback.ts). */
   render(moment: Moment): void {
+    const { now, duration, playback } = moment;
     this.loading(moment.loading ? moment.chapter : null, moment.music);
-    this.seekBar.max = String(moment.duration);
-    if (!this.dragging) this.seekBar.value = String(moment.now);
-    this.seekBar.style.background = bar(moment.now, moment.duration);
-    this.time.textContent = `${clock(moment.now)} / ${clock(moment.duration)}`;
-    this.main.dataset["playback"] = moment.playback;
-    this.nextButton.hidden = moment.playback !== "ended" || this.nextButton.dataset["name"] === undefined;
+    this.writes.attribute(this.seekBar, "max", String(duration));
+    const time = `${clock(now)} / ${clock(duration)}`;
+    // The value of the seek bar is for a screen reader: it changes at most once a second while the
+    // video plays (with the time text), and at once on a jump or a change of the playback state.
+    const jump = Math.abs(now - this.last.now) > 0.25;
+    if (
+      !this.dragging &&
+      (time !== this.last.time || jump || playback !== this.last.playback || playback !== "playing")
+    )
+      this.writes.value(this.seekBar, String(now));
+    this.last = { now, playback, time };
+    if (!this.dragging) this.paintBar(duration > 0 ? now / duration : 0);
+    this.writes.text(this.time, time);
+    this.writes.attribute(this.main, "data-playback", playback);
+    this.writes.hidden(this.nextButton, playback !== "ended" || this.nextButton.dataset["name"] === undefined);
     this.caption(moment.caption);
+  }
+
+  /** Shows `share` of the seek bar as played, to the nearest device pixel: the played part and the
+   * head move with a transform, and only when they move by a pixel. */
+  private paintBar(share: number): void {
+    this.share = Math.min(Math.max(share, 0), 1);
+    const { width, pixels } = this.track;
+    const shown = pixels > 0 ? barStep(this.share, pixels) / pixels : this.share;
+    this.writes.style(this.played, "transform", `scaleX(${String(shown)})`);
+    // The head stays on the bar, as the thumb of a range input does: its left edge goes from 0 to
+    // the width less its own width (12 px, app.css).
+    this.writes.style(this.head, "transform", `translateX(${String(shown * Math.max(0, width - 12))}px)`);
   }
 
   /** Names the video after the chosen one on the "Next" button; none: the button stays hidden. */
@@ -421,7 +456,7 @@ export class Page implements View {
     const next = at < 0 ? undefined : this.listed[at + 1];
     if (next === undefined) {
       this.nextButton.removeAttribute("data-name");
-      this.nextButton.hidden = true;
+      this.writes.hidden(this.nextButton, true);
       return;
     }
     this.nextButton.dataset["name"] = next.name;
@@ -538,6 +573,11 @@ export class Page implements View {
     });
     this.document.addEventListener("pointerup", () => {
       this.dragging = false;
+    });
+    // The bar follows the viewer's drag or key, before the player seeks.
+    this.seekBar.addEventListener("input", () => {
+      const max = Number(this.seekBar.max);
+      this.paintBar(max > 0 ? Number(this.seekBar.value) / max : 0);
     });
     this.seekBar.addEventListener("change", () => {
       player.seek(Number(this.seekBar.value));

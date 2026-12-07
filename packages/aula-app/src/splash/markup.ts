@@ -44,7 +44,7 @@ export const SPLASH_STYLE = `
 #splash .splash-mark{flex:none;box-sizing:border-box;width:.9rem;height:.9rem;border:2px solid #c7c7cc;border-radius:50%}
 #splash li[data-mode="loading"] .splash-mark{border-color:#0b57d0 #0b57d0 #c7c7cc #c7c7cc;animation:splash-spin .9s linear infinite}
 #splash li[data-mode="done"] .splash-mark{border-color:#0b57d0;background:#0b57d0 radial-gradient(circle,#fff 28%,transparent 32%)}
-#splash[data-failed] .splash-mark{animation:none}
+#splash[data-failed] li .splash-mark,#splash[data-state="done"] li .splash-mark{animation:none}
 #splash .splash-label{flex:none;width:3.6rem;font-weight:600}
 #splash li[data-mode="waiting"] .splash-label,#splash li[data-mode="waiting"] .splash-detail{color:#8e8e93}
 #splash .splash-detail{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums;color:#6e6e73}

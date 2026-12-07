@@ -22,8 +22,7 @@ export function placeAt(chapters: readonly TimelineChapter[], t: number): Place 
   return { chapter, seconds: Math.max(0, t - (chapters[chapter]?.start ?? 0)) };
 }
 
-/** The seek bar's background: the played part, then the rest. */
-export function bar(now: number, duration: number): string {
-  const share = `${String(duration ? (100 * now) / duration : 0)}%`;
-  return `linear-gradient(to right, #fff ${share}, #ffffff26 ${share})`;
+/** The played part of a seek bar `pixels` wide at `share` (0 to 1), in whole pixels. */
+export function barStep(share: number, pixels: number): number {
+  return Math.round(Math.min(Math.max(share, 0), 1) * pixels);
 }

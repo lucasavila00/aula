@@ -35,6 +35,8 @@ export const MARKUP = `
           </button>
           <span class="track">
             <input class="seek" type="range" aria-label="Seek" min="0" max="0" step="any" value="0" disabled />
+            <span class="bar" aria-hidden="true"><span class="played"></span></span>
+            <span class="head" aria-hidden="true"></span>
             <span class="ticks"></span>
           </span>
           <span class="time">0:00 / 0:00</span>
