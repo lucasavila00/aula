@@ -1,0 +1,262 @@
+import { expect, type Page, test } from "@playwright/test";
+
+// The sound is the clock of the video (#838). The audio never stops and never starves: the page
+// schedules the sound on the audio thread ahead of its time, and the picture follows the sound.
+// When the page's thread is busy, the sound plays on, and the picture skips frames to catch up.
+//
+// The test plays a real video with music, with a fake narrator that speaks each cue as a smooth
+// tone. An audio worklet records what the page plays (before the output of the page's audio
+// context). In the middle of a chapter the test keeps the page's thread busy for 2 s. Then it looks
+// at the recording: no gap (a run of silence where the music plays), and no step between two
+// samples larger than the steps of the tone and the music. The time of the page jumps by the 2 s
+// after the block: the picture skipped the frames that it could not draw.
+//
+// A second test seeks while the video plays, and measures the time from the click to the first
+// sound of the new place, on the audio clock.
+declare global {
+  interface Window {
+    /** The samples that the page played, in blocks, each with its audio time. */
+    played: { time: number; samples: Float32Array }[];
+    /** The clock of the page's audio context, in seconds. */
+    audioClock(): number;
+    /** The sample rate of the page's audio context. */
+    playedRate: number;
+    /** The audio time of each start of a sound that the page scheduled. */
+    starts: number[];
+  }
+}
+
+/** A real video of projects/ with music and many chapters. */
+const VIDEO = "From Chapter Module to Video";
+
+/** The tone of the fake narrator: its frequency and its level. */
+const TONE = { hertz: 220, level: 0.3 };
+
+/** The largest step between two samples that the tone and the music make. */
+const STEP = 0.05;
+
+/** A run of silence longer than this, in seconds, while the music plays, is a gap. */
+const GAP = 0.005;
+
+/** Opens the page with the fake narrator and the recorder of the sound. */
+async function recorded(page: Page): Promise<void> {
+  await page.addInitScript((tone: typeof TONE) => {
+    window.played = [];
+    window.starts = [];
+    /** The speech of the words `given`: a tone for each word, 0.25 s that rises and falls in 20
+     * ms, then 0.05 s of silence. */
+    // oxlint-disable-next-line unicorn/consistent-function-scoping -- an init script runs in the page, with only its own scope
+    const speech = (given: string[]) => {
+      const words = given.map((text, i) => ({ text, start: i * 0.3, end: i * 0.3 + 0.25 }));
+      const rate = 24_000;
+      const samples = new Float32Array(Math.round(rate * 0.3 * Math.max(1, words.length)));
+      const edge = 0.02 * rate;
+      for (const word of words) {
+        const from = Math.round(word.start * rate);
+        const to = Math.round(word.end * rate);
+        for (let i = from; i < to; i++) {
+          const envelope = Math.min(1, (i - from) / edge, (to - 1 - i) / edge);
+          samples[i] = tone.level * envelope * Math.sin((2 * Math.PI * tone.hertz * (i - from)) / rate);
+        }
+      }
+      return { words, samples, rate };
+    };
+    // The narrator workers are a fake that speaks the tone on the port to the build worker, as a
+    // fast narrator: the cues arrive while the chapter plays.
+    class FakeNarrator extends EventTarget {
+      postMessage({ port }: { port?: MessagePort }): void {
+        if (!port) return;
+        port.addEventListener(
+          "message",
+          ({ data: { id, kind, words: given } }: MessageEvent<{ id: number; kind: string; words: string[] }>) => {
+            if (kind === "time") {
+              const { words, samples, rate } = speech(given);
+              port.postMessage({ kind: "timing", id, samples: samples.length, sampleRate: rate, words });
+              return;
+            }
+            setTimeout(() => {
+              const { words, samples, rate } = speech(given);
+              port.postMessage({ kind: "speech", id, samples, sampleRate: rate, words }, [samples.buffer]);
+            }, 300);
+          },
+        );
+        port.start();
+      }
+      terminate(): void {
+        // Nothing to stop.
+      }
+    }
+    Object.defineProperty(window, "Worker", {
+      value: new Proxy(Worker, {
+        construct: (real, args: [URL | string, WorkerOptions?]) =>
+          /\/assets\/(?:aula-voice-)?worker-[^/]*\.js$/.test(String(args[0]))
+            ? new FakeNarrator()
+            : Reflect.construct(real, args),
+      }),
+    });
+    // An audio worklet on the audio thread: it gets each block of 128 samples that the graph
+    // renders, with its frame, and posts them in batches.
+    const TAP = `registerProcessor("tap", class extends AudioWorkletProcessor {
+      constructor() { super(); this.batch = []; this.start = 0; }
+      process(inputs) {
+        if (this.batch.length === 0) this.start = currentFrame;
+        const channel = inputs[0]?.[0];
+        this.batch.push(channel ? channel.slice() : new Float32Array(128));
+        if (this.batch.length === 64) {
+          const samples = new Float32Array(this.batch.length * 128);
+          this.batch.forEach((block, i) => samples.set(block, i * 128));
+          this.port.postMessage({ frame: this.start, samples }, [samples.buffer]);
+          this.batch = [];
+        }
+        return true;
+      }
+    });`;
+    const module = URL.createObjectURL(new Blob([TAP], { type: "text/javascript" }));
+    class Recorded extends AudioContext {
+      tap: GainNode;
+      constructor(options?: AudioContextOptions) {
+        super(options);
+        window.playedRate = this.sampleRate;
+        window.audioClock = () => this.currentTime;
+        this.tap = this.createGain();
+        this.tap.connect(super.destination);
+        const rate = this.sampleRate;
+        void this.audioWorklet.addModule(module).then(() => {
+          const recorder = new AudioWorkletNode(this, "tap");
+          recorder.port.addEventListener("message", (event: MessageEvent<{ frame: number; samples: Float32Array }>) => {
+            window.played.push({ time: event.data.frame / rate, samples: event.data.samples });
+          });
+          recorder.port.start();
+          this.tap.connect(recorder);
+          recorder.connect(super.destination);
+        });
+      }
+      override get destination(): AudioDestinationNode {
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the page only connects to it
+        return this.tap as unknown as AudioDestinationNode;
+      }
+      override createBufferSource(): AudioBufferSourceNode {
+        const source = super.createBufferSource();
+        const start = source.start.bind(source);
+        source.start = (when?: number, offset?: number, duration?: number) => {
+          window.starts.push(Math.max(when ?? 0, this.currentTime));
+          start(when, offset, duration);
+        };
+        return source;
+      }
+    }
+    Object.defineProperty(window, "AudioContext", { value: Recorded });
+  }, TONE);
+  await page.goto("/");
+}
+
+/** Plays the video until its sound plays. */
+async function play(page: Page): Promise<void> {
+  await page.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO }).click();
+  await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
+}
+
+/** The steps and the gaps of the sound that the page played from audio time `from` to `to`. */
+function faults(page: Page, from: number, to: number) {
+  return page.evaluate(
+    ({ start, stop, step, gap }) => {
+      const rate = window.playedRate;
+      let previous: number | null = null;
+      let next: number | null = null;
+      /** The holes in the recording: blocks that the tap did not get. */
+      let holes = 0;
+      let quiet = 0;
+      let loudest = 0;
+      const steps: { at: number; step: number }[] = [];
+      const gaps: { at: number; seconds: number }[] = [];
+      for (const { time, samples } of window.played) {
+        if (next !== null && Math.abs(time - next) > 0.5 / rate) {
+          holes++;
+          previous = null;
+          quiet = 0;
+        }
+        next = time + samples.length / rate;
+        samples.forEach((sample, i) => {
+          const at = time + i / rate;
+          if (at < start || at > stop) return;
+          if (previous !== null && Math.abs(sample - previous) > step)
+            steps.push({ at, step: Math.abs(sample - previous) });
+          // The music never is exact silence: a run of zeros is a gap in the sound.
+          if (sample === 0) quiet++;
+          else {
+            if (quiet / rate > gap) gaps.push({ at, seconds: quiet / rate });
+            quiet = 0;
+          }
+          loudest = Math.max(loudest, Math.abs(sample));
+          previous = sample;
+        });
+      }
+      return { steps, gaps, holes, loudest };
+    },
+    { start: from, stop: to, step: STEP, gap: GAP },
+  );
+}
+
+test("the sound plays on while the page's thread is busy for 2 s, and the picture skips to it", async ({ page }) => {
+  test.setTimeout(4 * 60_000);
+  await recorded(page);
+  await play(page);
+  const from = await page.evaluate(() => window.audioClock());
+  // Into the chapter after the title, while its cues arrive.
+  await page.waitForTimeout(8_000);
+  const { before, after, busy } = await page.evaluate(async () => {
+    const seek = document.querySelector<HTMLInputElement>(".seek");
+    const position = (): number => Number(seek?.value ?? NaN);
+    const start = window.audioClock();
+    const old = position();
+    // The page's thread is busy for 2 s: no frame, no message, no timer.
+    const end = window.performance.now() + 2_000;
+    while (window.performance.now() < end) {
+      // Busy.
+    }
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    return { before: old, after: position(), busy: window.audioClock() - start };
+  });
+  await page.waitForTimeout(3_000);
+  const to = await page.evaluate(() => window.audioClock());
+  const found = await faults(page, from + 0.5, to);
+  const summary = `the audio clock ran ${busy.toFixed(2)} s while the page was busy; the time moved from ${before.toFixed(2)} s to ${after.toFixed(2)} s; ${String(found.steps.length)} steps, ${String(found.gaps.length)} gaps, ${String(found.holes)} holes in the recording; loudest ${found.loudest.toFixed(3)}; steps ${JSON.stringify(found.steps.slice(0, 10))}; gaps ${JSON.stringify(found.gaps.slice(0, 10))}`;
+  console.log(summary);
+  test.info().annotations.push({ type: "busy page", description: summary });
+  // The sound played: the tone of the narrator.
+  expect(found.loudest).toBeGreaterThan(TONE.level / 2);
+  // The audio clock ran on while the page was busy.
+  expect(busy).toBeGreaterThan(1.9);
+  // The picture skipped to the sound: the time moved by the 2 s of the block.
+  expect(after - before).toBeGreaterThan(1.8);
+  expect(found.gaps).toEqual([]);
+  expect(found.steps).toEqual([]);
+});
+
+test("a seek while the video plays: the sound of the new place starts soon", async ({ page }) => {
+  test.setTimeout(4 * 60_000);
+  await recorded(page);
+  await play(page);
+  // Into chapter 1, which is built while the title plays.
+  await page.waitForTimeout(8_000);
+  const seek = page.locator(".seek");
+  const delays: number[] = [];
+  for (const back of [3, 2, 4]) {
+    const target = Number(await seek.inputValue()) - back;
+    const clicked = await page.evaluate(() => {
+      window.starts = [];
+      return window.audioClock();
+    });
+    await seek.fill(String(target));
+    await expect.poll(() => page.evaluate(() => window.starts.length)).toBeGreaterThan(0);
+    const first = await page.evaluate(() => Math.min(...window.starts));
+    delays.push(first - clicked);
+    await page.waitForTimeout(2_000);
+  }
+  const summary = `the time from the seek to the first sound: ${delays.map((d) => `${(1000 * d).toFixed(0)} ms`).join(", ")}`;
+  console.log(summary);
+  test.info().annotations.push({ type: "seek", description: summary });
+  // The sound starts `LEAD` (100 ms) after the seek, with some time for the page's thread.
+  for (const delay of delays) expect(delay).toBeLessThan(0.3);
+});
