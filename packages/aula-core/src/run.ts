@@ -50,8 +50,9 @@ export interface Host {
  * `constants.test.ts` checks), as a value here: an import does not load the engine. */
 export const FPS = 60;
 
-/** `tts`: the narrator engine (tokens to audio), after `loadEngine()`. */
-export { initG2p, loadEngine, tts } from "./load.ts";
+/** `tts`: the narrator engine (tokens to audio), and `music`: the music bed, after
+ * `loadEngine()`. */
+export { initG2p, loadEngine, music, tts } from "./load.ts";
 /** MathJax for `m.MathTex`/`m.Tex`: await before the sync chapter code that may construct them. */
 export { loadTex } from "./tex.ts";
 /** The name of chapter 0, the title card. */

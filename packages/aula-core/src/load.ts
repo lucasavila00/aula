@@ -7,12 +7,14 @@
 
 import { instantiate } from "./generated/aula.js";
 import type * as EngineExports from "./generated/interfaces/aula-engine-engine.js";
+import type * as MusicExports from "./generated/interfaces/aula-engine-music.js";
 import type * as TtsExports from "./generated/interfaces/aula-engine-tts.js";
 import * as host from "./host.ts";
 import { fault } from "./errors.ts";
 
 type Engine = typeof EngineExports;
 type Tts = typeof TtsExports;
+type Music = typeof MusicExports;
 type Root = Awaited<ReturnType<typeof instantiate>>;
 
 /** A compiled core module. */
@@ -71,6 +73,9 @@ export let engine: Engine = unloaded;
 /** The narrator's inference engine (crates/aula-tts): `unloaded` until `loadEngine()` is done. */
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the same proxy: each use throws
 export let tts: Tts = unloaded as unknown as Tts;
+/** The music bed (crates/aula-engine/src/music.rs): `unloaded` until `loadEngine()` is done. */
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the same proxy: each use throws
+export let music: Music = unloaded as unknown as Music;
 let root: Root | undefined;
 let loading: Promise<void> | undefined;
 let data: Promise<void> | undefined;
@@ -102,6 +107,7 @@ export function loadEngine(): Promise<void> {
     root = loaded;
     engine = loaded.engine;
     tts = loaded.tts;
+    music = loaded.music;
   })();
   return loading;
 }
