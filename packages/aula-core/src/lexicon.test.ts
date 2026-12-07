@@ -154,15 +154,15 @@ test("the title and a heading are spoken with the lexicon, and the screen shows 
   // The heading has the phonemes of the same words in a say.
   expect(phonemize(heading.words.join(" "))).toBe(phonemize("What aula's Mobject draws.", LEXICON));
   expect(first.words).toContain("[aula](/ˈWlə/),");
-  // The word times of the heading are on its written words, after its lead-in of 1.4 s.
+  // The word times of the heading are on its written words, from the start of the chapter.
   const starts = Float64Array.from(heading.words, (_, i) => i * 0.5);
   const narration = chapterNarration([heading], [{ samples: 2000, starts }], 1000);
   expect(narration.cues[0]?.text).toBe("What aula's Mobject draws.");
   expect(narration.cues[0]?.words.map((w) => [w.text, w.startFrame])).toEqual([
-    ["What", 1400],
-    ["aula's", 1900],
-    ["Mobject", 2400],
-    ["draws.", 2900],
+    ["What", 0],
+    ["aula's", 500],
+    ["Mobject", 1000],
+    ["draws.", 1500],
   ]);
   // With no lexicon, the title is spoken as it is written. The heading has its readings in the
   // chapter text, as each say has (#499).

@@ -1,7 +1,7 @@
 // The narration of a chapter: the cues of one chapter of the engine's `narrationScript` (the
 // title card, or a chapter's heading and paragraphs). Each cue is spoken alone. The engine's
-// `chapterNarration` places each speech after the lead-in of its cue and before its pause; this
-// module only copies the samples to the places that it gives.
+// `chapterNarration` places each speech after the pause of the cue before it; this module only
+// copies the samples to the places that it gives.
 //
 // `aula export` joins the speeches of a chapter (`joinChapter`) and puts the waits of its drawing
 // into the samples (`withWaits`). The web app draws a chapter on the clock of its cues
