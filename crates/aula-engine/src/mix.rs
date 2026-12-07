@@ -11,9 +11,18 @@
 //! chapter: it crossfades into the music of the next chapter. [`join`] puts the chapters one after
 //! the other and adds each tail to the start of the next chapter.
 //!
-//! Each sample is a sum of `f32` values in a fixed order, so every machine gives the same bits.
+//! The mix is at [`GAIN_DB`]: the music and the sounds go down by the same amount, so the
+//! balance of the music under the narration does not change.
+//!
+//! Each sample is a sum of `f32` values in a fixed order, times the gain, so every machine gives
+//! the same bits.
 
-use crate::music::{Bed, Chapter};
+use crate::music::{Bed, Chapter, decibels};
+
+/// The gain of the mix, in decibels. The narrator (aula-voice) speaks at about -20 LUFS, and the
+/// loud vowels of its speech have a true peak of up to +0.4 dBTP. At this gain, the true peak of
+/// a video is -1 dBTP or lower (ITU-R BS.1770) and its loudness is about -22 LUFS (issue #824).
+pub const GAIN_DB: f64 = -2.0;
 
 /// The sound of one cue: its first sample in the chapter, and its samples.
 #[derive(Clone, Copy, Debug)]
@@ -50,9 +59,9 @@ impl ChapterMix {
         self.length
     }
 
-    /// The audio of the chapter: its music, with each of `sounds` added at its place. It has the
-    /// length of the music: the chapter, and its tail. An error when a sound ends after the
-    /// chapter.
+    /// The audio of the chapter: its music, with each of `sounds` added at its place, at
+    /// [`GAIN_DB`]. It has the length of the music: the chapter, and its tail. An error when a
+    /// sound ends after the chapter.
     pub fn mix(&self, sounds: &[Sound]) -> Result<Vec<f32>, String> {
         let mut out = self.music.clone();
         for sound in sounds {
@@ -67,6 +76,10 @@ impl ChapterMix {
             for (value, sample) in out[at..end].iter_mut().zip(sound.samples) {
                 *value += *sample;
             }
+        }
+        let gain = decibels(GAIN_DB) as f32;
+        for value in &mut out {
+            *value *= gain;
         }
         Ok(out)
     }
@@ -114,7 +127,8 @@ mod tests {
     }
 
     #[test]
-    fn a_silent_chapter_is_its_sounds() {
+    fn a_silent_chapter_is_its_sounds_at_the_gain() {
+        let g = decibels(GAIN_DB) as f32;
         let mix = ChapterMix::silent(10);
         let out = mix
             .mix(&[
@@ -122,12 +136,13 @@ mod tests {
                 Sound { at: 7, samples: &[1.0, 1.0, 1.0] },
             ])
             .unwrap();
-        assert_eq!(out, vec![0.0, 0.0, 0.5, 0.25, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0]);
+        let want = [0.0, 0.0, 0.5, 0.25, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0].map(|x: f32| x * g);
+        assert_eq!(out, want.to_vec());
         assert!(mix.mix(&[Sound { at: 8, samples: &[1.0, 1.0, 1.0] }]).is_err());
     }
 
     #[test]
-    fn the_mix_is_the_music_and_the_sounds() {
+    fn the_mix_is_the_music_and_the_sounds_at_the_gain() {
         let bed = bed();
         let timeline =
             chapter(300, false, false, vec![Span { start: 50, end: 150, kind: SpanKind::Speech }]);
@@ -137,7 +152,8 @@ mod tests {
         let out = mix.mix(&[Sound { at: 50, samples: &speech }]).unwrap();
         assert_eq!(out.len(), 300 + (TAIL * RATE) as usize);
         for (n, value) in out.iter().enumerate() {
-            let want = if (50..150).contains(&n) { music[n] + speech[n - 50] } else { music[n] };
+            let sum = if (50..150).contains(&n) { music[n] + speech[n - 50] } else { music[n] };
+            let want = sum * decibels(GAIN_DB) as f32;
             assert_eq!(value.to_bits(), want.to_bits(), "{n}");
         }
     }
@@ -159,6 +175,17 @@ mod tests {
             }
             assert_eq!(before[n].to_bits(), after[n].to_bits(), "{n}");
         }
+    }
+
+    #[test]
+    fn the_gain_keeps_the_balance_and_lowers_the_level() {
+        // The music and the sounds go down by the same amount: -2 dB is 0.794 of the amplitude.
+        let g = decibels(GAIN_DB);
+        assert!((g - 10f64.powf(GAIN_DB / 20.0)).abs() < 1e-12);
+        assert!(g < 1.0);
+        let mix = ChapterMix::silent(2);
+        let out = mix.mix(&[Sound { at: 0, samples: &[1.0, -0.5] }]).unwrap();
+        assert_eq!(out[1] / out[0], -0.5);
     }
 
     #[test]

@@ -7,7 +7,8 @@
 //   the bed under speech, and at least 17 dB over the bed with no duck.
 // - The duck in the pause after the heading is within 1.5 dB of the duck in the pauses between
 //   the paragraphs: the bed does not swell after a heading.
-// - The true peak of the mix (narration and bed) is -1 dBTP or lower.
+// - The true peak of the mix of the chapter (the engine's mixer: narration and bed, at the gain of
+//   the mix) is -1 dBTP or lower. true-peak.test.ts checks the whole video.
 // The weight file and the stems download on first use, and the workflow caches them. Outside CI
 // it skips when the weight file is missing. It runs the model. `pnpm test` runs it with the
 // narration tests.
@@ -119,7 +120,10 @@ test.skipIf(!existsSync(weights) && !ci)(
       `music-level: duck after the heading ${afterHeading.toFixed(1)} dB, in the pauses (median of ${String(between.length)}) ${median.toFixed(1)} dB`,
     );
 
-    const peak = truePeak(Float32Array.from(samples, (x, n) => x + (music[n] ?? 0)));
+    const mixer = bed.mixer(timeline, 1, 3);
+    const mixed = mixer.mix([{ at: 0, samples }]);
+    mixer.dispose();
+    const peak = truePeak(mixed);
     console.log(`music-level: true peak ${peak.toFixed(2)} dBTP`);
 
     expect(under).toBeGreaterThanOrEqual(33);
