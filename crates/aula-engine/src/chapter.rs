@@ -52,8 +52,10 @@
 //! these waits, and a wait of [`LONG_WAIT`] seconds or more is a warning at its move. A move
 //! with plays that runs [`SLOW_MOVE`] times its Manim length or more is a warning at the move.
 //! A paragraph of more than [`LONG_PARAGRAPH`] spoken words is a warning at the paragraph, and
-//! a chapter that speaks more than [`FAST_CHAPTER`] words a minute is a warning at the chapter
-//! (the render pass, at the end of the chapter).
+//! a chapter that speaks more than [`FAST_CHAPTER`] words a minute is a warning at the chapter.
+//! When one picture stays over two or more spoken lines of a paragraph for more than
+//! [`HELD_SPEECH`] seconds of their speech, it is a warning at the last of these lines (the
+//! render pass, at the end of the chapter).
 //!
 //! **A move runs once, on a tape.** The number of parts of a move is known only when the move
 //! ends. So the render pass records each part on a tape that is never shorter than its final
@@ -115,6 +117,10 @@ pub const LONG_PARAGRAPH: usize = 45;
 /// A chapter that speaks more than this many words a minute, over its length on the narrator's
 /// clock with its pauses, is a warning at the chapter (#798).
 pub const FAST_CHAPTER: f64 = 185.0;
+/// When one picture stays over two or more spoken lines, more than this many seconds of their
+/// speech on the narrator's clock is a warning at the last of these lines (#700). Measured
+/// multi-say holds stay at or under about 13 s.
+pub const HELD_SPEECH: f64 = 14.0;
 /// The Manim length of a fade of the canvas in a move, and of a wait with no seconds.
 const PART_SECONDS: f64 = 1.0;
 /// The fix of a change of an object on the real clock in a move.
@@ -1578,6 +1584,7 @@ impl Chapter {
                 .hint(format!("split it: 2 to 4 sentences, one idea, then a pause (a new paragraph); at most {LONG_PARAGRAPH} words")),
             );
         }
+        self.held_speech();
         self.pace = self.measure_pace();
         let Some(pace) = &self.pace else { return };
         let rate = pace.words_a_minute();
@@ -1590,6 +1597,49 @@ impl Chapter {
                 .code("fast-chapter")
                 .at_opt(self.written.place.clone())
                 .hint(format!("cut words, not pauses: remove words, or split a long paragraph; at most {FAST_CHAPTER:.0} words a minute")),
+            );
+        }
+    }
+
+    /// The render pass, at the end of the chapter: a warning when one picture stays over two or
+    /// more spoken lines of a paragraph for more than [`HELD_SPEECH`] seconds of their speech. A
+    /// picture is a move or an embed under a say; it holds from that say to the say before the
+    /// next picture of the paragraph. The seconds are the narrator's word times: from the first
+    /// word of the first say to the start of the next say (or the end of the speech). A cue with
+    /// no word times (an estimate) has no warning.
+    fn held_speech(&mut self) {
+        let mut found = Vec::new();
+        for (i, p) in self.written.paragraphs.iter().enumerate() {
+            let Some(cue) = self.cues.get(i + 1).filter(|c| !c.words.is_empty()) else {
+                continue;
+            };
+            let pictures: Vec<usize> = (0..p.says.len())
+                .filter(|&k| {
+                    p.moves.iter().any(|m| m.say == k) || p.embeds.iter().any(|e| e.say == k)
+                })
+                .collect();
+            for (n, &from) in pictures.iter().enumerate() {
+                let until = pictures.get(n + 1).map_or(p.says.len(), |&next| next) - 1;
+                let count = until - from + 1;
+                if count < 2 {
+                    continue;
+                }
+                let start = sample_at(cue, p.first_word(from));
+                let end = sample_at(cue, p.first_word(until + 1));
+                let seconds = (end - start) as f64 / self.rate;
+                if seconds > HELD_SPEECH {
+                    found.push((seconds, count, p.says[until].place.clone()));
+                }
+            }
+        }
+        for (seconds, count, place) in found {
+            self.report.push(
+                Diagnostic::warning(format!(
+                    "this picture holds for {seconds:.0} s of speech across {count} spoken lines"
+                ))
+                .code("held-picture-speech")
+                .at(place)
+                .hint("add a show for a later spoken line, or shorten the words on this still picture"),
             );
         }
     }
