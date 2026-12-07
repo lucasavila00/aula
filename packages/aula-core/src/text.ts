@@ -5,6 +5,7 @@ import { type Lexicon, lexiconEntries } from "./lexicon.ts";
 import type { Diagnostic, Location, ChapterText } from "./generated/interfaces/aula-engine-types.js";
 import type {
   Narration,
+  Pace,
   SayPart,
   ScriptBeat,
   ScriptCue,
@@ -30,6 +31,9 @@ export type {
   NarrationCue,
   NarrationWait,
   NarrationWord,
+  Pace,
+  PaceParagraph,
+  PaceStretch,
   PlayedEmbed,
   SayPart,
   ScriptBeat,
@@ -98,6 +102,12 @@ export function scriptBeats(narration: Narration, text: ChapterText): ScriptBeat
  * drawing's (`ChapterRun.moves`). */
 export function paragraphFrames(narration: Narration, text: ChapterText): number[] {
   return [...engine.paragraphFrames(narration, text)];
+}
+
+/** The pace of a video from the pace of its chapters (`ChapterRun.pace`): the sums, and the
+ * longest stretch of each kind, with the time and the row in its chapter. */
+export function videoPace(chapters: readonly Pace[]): Pace {
+  return engine.videoPace([...chapters]);
 }
 
 /** The narration of a chapter estimated from its script cues. */

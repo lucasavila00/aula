@@ -4,17 +4,20 @@
 import type { ProjectDefinition } from "@beff/aula-core";
 import type { Host } from "@beff/aula-core/run";
 import { type CheckClock } from "./check.ts";
-import { formatScript, formatTimeline, loadTimed } from "./rows.ts";
+import { formatScript, formatTimeline, loadTimed, timelineJson } from "./rows.ts";
 
-/** The text of `timeline` for the chapters named `only` (all when none is given). Throws
+/** The text of `timeline` for the chapters named `only` (all when none is given), or with
+ * `json` its pace report as one JSON object. Throws
  * Problems for a wrong name, for the title card and for a requested chapter that does not load or draw. */
 export async function timelineView(
   project: ProjectDefinition,
   host: Host,
   narrator: CheckClock,
   only: readonly string[],
+  json = false,
 ): Promise<string> {
-  return formatTimeline(await loadTimed(project, host, narrator, only));
+  const timed = await loadTimed(project, host, narrator, only);
+  return json ? timelineJson(timed) : formatTimeline(timed);
 }
 
 /** The review script for the chapters named `only` (all when none is given): each chapter with

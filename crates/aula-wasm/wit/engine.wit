@@ -536,6 +536,38 @@ interface engine {
   /// move that is longer than its say ends.
   record narration-wait { sample: u32, samples: u32 }
 
+  /// A stretch of a chapter (`pace`): its length in seconds, where it starts (seconds from the
+  /// start of its chapter, on the clock of the picture), and its row: for a silence, the heading
+  /// or the paragraph before it, or the move that the narration waits for; for a still picture,
+  /// the move that starts it (the heading for the chapter start).
+  record pace-stretch { seconds: f64, at: f64, place: option<location> }
+  /// The paragraph that speaks the most words: the words that the narrator spoke, the seconds of
+  /// its speech, and its `paragraph` row.
+  record pace-paragraph { words: u32, seconds: f64, place: option<location> }
+  /// The pace of a chapter or of a video, on the narrator's clock (#811). `seconds` is the
+  /// length with the pauses and the waits; `words` the words that the narrator spoke;
+  /// `silence` the seconds with no speech (the pauses between cues and the waits for moves; the
+  /// clip of an embed is neither); `longest-still` the longest time with no move start (the
+  /// chapter start counts); `shots` the gaps between two move starts that follow each other,
+  /// and `shot-seconds` their sum; `waits` and `wait-seconds` the waits of the narration for a
+  /// move. The engine computes `words-a-minute`, `silence-share` (0 to 1) and `mean-shot` (none
+  /// with no shot) from them.
+  record pace {
+    seconds: f64,
+    words: u32,
+    words-a-minute: f64,
+    silence: f64,
+    silence-share: f64,
+    longest-paragraph: option<pace-paragraph>,
+    longest-silence: option<pace-stretch>,
+    longest-still: option<pace-stretch>,
+    shots: u32,
+    shot-seconds: f64,
+    mean-shot: option<f64>,
+    waits: u32,
+    wait-seconds: f64,
+  }
+
   /// What the host read in the header of the file of an `embed`: what it is, and its length in
   /// seconds.
   record clip-file { kind: embed-kind, seconds: f64 }
@@ -656,6 +688,9 @@ interface engine {
     /// The frame where each move (each `show` and `open`) started, in order, from the chapter
     /// start (render pass, after `finish`).
     move-starts: func() -> list<u32>;
+    /// The pace of the chapter on the narrator's clock (render pass, after `finish`): none for
+    /// the title card and for a narration that the narrator did not count (an estimate).
+    pace: func() -> option<pace>;
     /// The narration on the clock of the picture: each cue and word after a wait comes later
     /// by the wait (render pass, after `finish`).
     narration: func() -> narration;
@@ -728,6 +763,9 @@ interface engine {
   /// last narrated one: Lottie frames from the chapter start, on the engine's frame grid. The
   /// frame where each move starts is the drawing's (`move-starts` of the chapter).
   paragraph-frames: func(narration: narration, text: chapter-text) -> list<u32>;
+  /// The pace of a video from the pace of its chapters: the sums, and the longest stretch of
+  /// each kind (the first of equal ones), with the time and the row in its chapter.
+  video-pace: func(chapters: list<pace>) -> pace;
   /// The narration of a chapter estimated from its script cues.
   estimate-narration: func(cues: list<script-cue>) -> narration;
   /// The words of a narration text: its runs with no space, with misaki's inline form as a part

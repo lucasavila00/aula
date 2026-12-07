@@ -7,8 +7,12 @@ import {
   narrationScript,
   scriptBeats,
   timeline as timelineOf,
+  videoPace,
   type ChapterText,
+  type Location,
   type Narration,
+  type Pace,
+  type PaceStretch,
   type ScriptBeat,
 } from "@beff/aula-core/text";
 import { chapterIndex, chapterText } from "./chapters.ts";
@@ -31,6 +35,9 @@ export interface TimedChapter {
   /** What `aula timeline` prints for this chapter (engine lines, no `##` / Metaphor). */
   fullLines: readonly string[];
   beats: readonly ScriptBeat[];
+  /** The pace of the chapter on the narrator's clock (`ChapterRun.pace`): undefined for a
+   * narration that the narrator did not count. */
+  pace: Pace | undefined;
 }
 
 /** The timed chapters of a project (all, or the names in `only`). */
@@ -48,6 +55,7 @@ export function timedChapter(
   text: ChapterText,
   narration: Narration,
   moves: readonly number[],
+  pace?: Pace,
 ): TimedChapter {
   return {
     index,
@@ -57,6 +65,7 @@ export function timedChapter(
     seconds: narration.endFrame / narration.sampleRate,
     fullLines: timelineOf(narration, text, moves),
     beats: scriptBeats(narration, text),
+    pace,
   };
 }
 
@@ -82,7 +91,7 @@ export async function loadTimed(
     const text = loaded.get(index) ?? chapterText(project, host, index);
     const run = renderChapter(project, index, { host, narration: narrationAt(n, index), lint: true });
     if (!run.ok || run.value === undefined) throw new Problems(run.diagnostics);
-    chapters.push(timedChapter(index, names[index] ?? "", text, run.value.narration, run.value.moves));
+    chapters.push(timedChapter(index, names[index] ?? "", text, run.value.narration, run.value.moves, run.value.pace));
   }
   return { title: project.title, storyboard: project.storyboard, chapters };
 }
@@ -105,11 +114,52 @@ function storyboardHeader(title: string, storyboard: string): string {
   return body === "" ? `# ${title}\n` : `# ${title}\n\n${body}\n`;
 }
 
-/** `aula timeline`: storyboard header, then the full agent view of each chapter. */
+/** `aula timeline`: storyboard header, then the full agent view and the pace of each chapter,
+ * then the pace of the video (of the chapters that it prints). */
 export function formatTimeline(project: TimedProject): string {
   let out = storyboardHeader(project.title, project.storyboard);
-  for (const chapter of project.chapters) out += `\n${formatFullChapter(chapter)}`;
+  for (const chapter of project.chapters) out += `\n${formatFullChapter(chapter)}\n${formatPace(chapter.pace)}`;
+  out += `\n## Pace of the video\n${formatPace(projectPace(project))}`;
   return out;
+}
+
+/** The pace of the video from the chapters of `project` that have a pace: undefined when none
+ * has one. */
+export function projectPace(project: TimedProject): Pace | undefined {
+  const paces = project.chapters.flatMap((c) => (c.pace === undefined ? [] : [c.pace]));
+  return paces.length === 0 ? undefined : videoPace(paces);
+}
+
+/** `aula timeline --json`: the pace of each chapter and of the video, as one JSON object. */
+export function timelineJson(project: TimedProject): string {
+  const chapters = project.chapters.map((c) => ({ name: c.name, heading: c.heading, pace: c.pace ?? null }));
+  return `${JSON.stringify({ title: project.title, chapters, video: projectPace(project) ?? null }, null, 2)}\n`;
+}
+
+/** A row of a pace: `file:line`, or nothing. */
+function placeText(place: Location | undefined): string {
+  return place === undefined ? "" : `  ${place.file}:${String(place.line)}`;
+}
+
+function stretchText(stretch: PaceStretch | undefined): string {
+  if (stretch === undefined) return "none";
+  return `${stretch.seconds.toFixed(1)} s at ${stretch.at.toFixed(1)} s${placeText(stretch.place)}`;
+}
+
+/** The pace report of a chapter or of the video, as `aula timeline` prints it. */
+export function formatPace(pace: Pace | undefined): string {
+  if (pace === undefined) return "Pace: none (the narrator did not count the words)\n";
+  const p = pace.longestParagraph;
+  const lines = [
+    `Pace: ${pace.wordsAMinute.toFixed(0)} words a minute (${String(pace.words)} words in ${formatDuration(pace.seconds)})`,
+    `  Longest paragraph: ${p === undefined ? "none" : `${String(p.words)} words, ${p.seconds.toFixed(1)} s${placeText(p.place)}`}`,
+    `  Silence: ${(pace.silenceShare * 100).toFixed(0)}% (${pace.silence.toFixed(1)} s)`,
+    `  Longest silence: ${stretchText(pace.longestSilence)}`,
+    `  Longest still picture: ${stretchText(pace.longestStill)}`,
+    `  Mean shot length: ${pace.meanShot === undefined ? "none" : `${pace.meanShot.toFixed(1)} s (${String(pace.shots)} shots)`}`,
+    `  Waits: ${String(pace.waits)} (${pace.waitSeconds.toFixed(1)} s)`,
+  ];
+  return `${lines.join("\n")}\n`;
 }
 
 /** Chapter label in the review script: `01 The teacher` from name `01-the-teacher` and its heading. */

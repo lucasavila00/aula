@@ -15,6 +15,7 @@ import type {
   Chapter as RawChapter,
   Narration,
   NarrationWait,
+  Pace,
   Screen,
   Tracker as RawTracker,
   NumberSettings,
@@ -4427,6 +4428,9 @@ export interface ChapterRun {
   /** The narration on the clock of the picture: each cue and word after a wait comes later by
    * the wait. */
   narration: Narration;
+  /** The pace of the chapter on the narrator's clock (#811): undefined for the title card and
+   * for a narration that the narrator did not count (an estimate). */
+  pace: Pace | undefined;
 }
 
 function finished(handle: RawChapter): ChapterRun {
@@ -4440,6 +4444,7 @@ function finished(handle: RawChapter): ChapterRun {
     embeds: handle.played(),
     moves: [...handle.moveStarts()],
     narration: handle.narration(),
+    pace: handle.pace(),
   };
 }
 

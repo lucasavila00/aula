@@ -12,6 +12,7 @@ pub mod chapter;
 pub mod mix;
 pub mod music;
 pub mod narration;
+pub mod pace;
 pub mod screen;
 pub mod text;
 pub mod trace;
@@ -24,6 +25,7 @@ pub use chapter::{
     Length, MIN_PART, Options, Play, Played, SLOW_MOVE, Timed,
 };
 pub use narration::Narration;
+pub use pace::Pace;
 pub use screen::{Instant, Screen, Shown};
 pub use text::{
     ChapterText, EMBED_TAIL, Embed, EmbedKind, Move, PHONEMES, ParagraphText, Place, Say, SayPart,

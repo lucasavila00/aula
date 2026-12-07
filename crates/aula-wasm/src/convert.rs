@@ -259,3 +259,58 @@ pub(crate) fn narration_record(x: n::Narration) -> Narration {
             .collect(),
     }
 }
+
+/// The WIT form of the pace of a chapter or of a video, with its derived numbers.
+pub(crate) fn pace_record(x: &aula_engine::Pace) -> crate::bindings::exports::aula::engine::engine::Pace {
+    use crate::bindings::exports::aula::engine::engine::{Pace, PaceParagraph, PaceStretch};
+    let stretch = |s: &aula_engine::pace::Stretch| PaceStretch {
+        seconds: s.seconds,
+        at: s.at,
+        place: s.place.as_ref().map(location),
+    };
+    Pace {
+        seconds: x.seconds,
+        words: x.words as u32,
+        words_a_minute: x.words_a_minute(),
+        silence: x.silence,
+        silence_share: x.silence_share(),
+        longest_paragraph: x.longest_paragraph.as_ref().map(|p| PaceParagraph {
+            words: p.words as u32,
+            seconds: p.seconds,
+            place: p.place.as_ref().map(location),
+        }),
+        longest_silence: x.longest_silence.as_ref().map(stretch),
+        longest_still: x.longest_still.as_ref().map(stretch),
+        shots: x.shots as u32,
+        shot_seconds: x.shot_seconds,
+        mean_shot: x.mean_shot(),
+        waits: x.waits as u32,
+        wait_seconds: x.wait_seconds,
+    }
+}
+
+/// The engine's pace from its WIT form (the derived numbers are computed again).
+pub(crate) fn engine_pace(x: &crate::bindings::exports::aula::engine::engine::Pace) -> aula_engine::Pace {
+    use aula_engine::pace::{Paragraph, Stretch};
+    let stretch = |s: &crate::bindings::exports::aula::engine::engine::PaceStretch| Stretch {
+        seconds: s.seconds,
+        at: s.at,
+        place: s.place.as_ref().map(place),
+    };
+    aula_engine::Pace {
+        seconds: x.seconds,
+        words: x.words as usize,
+        silence: x.silence,
+        longest_paragraph: x.longest_paragraph.as_ref().map(|p| Paragraph {
+            words: p.words as usize,
+            seconds: p.seconds,
+            place: p.place.as_ref().map(place),
+        }),
+        longest_silence: x.longest_silence.as_ref().map(stretch),
+        longest_still: x.longest_still.as_ref().map(stretch),
+        shots: x.shots as usize,
+        shot_seconds: x.shot_seconds,
+        waits: x.waits as usize,
+        wait_seconds: x.wait_seconds,
+    }
+}

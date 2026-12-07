@@ -25,7 +25,7 @@ Each command reads the project's modules. A result goes to the path that the com
 | [`web <folder> [--port N] [--host H] [--include-drafts]`](./web.md) | The web app for a project or playlist folder. Pass `.` for the current folder. Do not point it at a monorepo root that also holds kits. It skips drafts unless you pass `--include-drafts`. `--host` defaults to `127.0.0.1`. Use `0.0.0.0` to listen on all interfaces. |
 | [`bundle <folder> <file.zip> [--include-drafts]`](#bundle) | The project zip: the project folder, and the packages that it imports. Send it when the receiver must edit the video. Needs exactly one project after filtering. |
 | [`script <folder> [<chapter> …] [--include-drafts]`](#script-and-timeline) | The review script: each chapter with its length, each spoken beat and what is on screen. |
-| [`timeline <folder> [<chapter> …] [--include-drafts]`](#script-and-timeline) | Prints each paragraph with its notes, each `say` and each move, with its line, its second and its note. |
+| [`timeline <folder> [<chapter> …] [--json] [--include-drafts]`](#script-and-timeline) | Prints each paragraph with its notes, each `say` and each move, with its line, its second and its note, and the [pace](#the-pace-report) of each chapter and of the video. |
 | [`tokens`](#tokens) | Kokoro v1.0's token ids of texts. For the training data of the aula-voice narrator. |
 
 `check`, `script`, `preview` and `timeline` do not narrate.
@@ -164,8 +164,36 @@ The public website is made in this way: the Pages workflow runs `aula site proje
 ## script and timeline
 
 - `script` prints the review script for people: the video title and total length, each chapter with its length, and each beat in order (the spoken words in quotes, then one `On screen:` line with the notes of that `say`; an `embed` is a beat with its note). With no chapter ids, it prints the whole video (without the title card). Redirect to a file with `> file` (no `--out` flag). The engine gives the time of each say and each embed. The CLI only writes the text.
-- `timeline` prints the storyboard header, then for each chapter (all, or the given chapter ids) its file and its metaphor, and each paragraph with its notes, each `say` and each move, with its line, its second and its note. The seconds are on the predicted clock, with the narration waits, as in `preview`. It is the agent view: mechanism, sources and storyboard stay here.
+- `timeline` prints the storyboard header, then for each chapter (all, or the given chapter ids) its file and its metaphor, and each paragraph with its notes, each `say` and each move, with its line, its second and its note. The seconds are on the predicted clock, with the narration waits, as in `preview`. It is the agent view: mechanism, sources and storyboard stay here. After each chapter, and at the end for the video, it prints the [pace report](#the-pace-report).
 - Both commands load the same timed chapters on the engine clock. `<chapter>` is a chapter id. It is not `title`. The title card is the first scene of the video. It is not a chapter and it has no chapter id. `preview` writes that full chapter view into `moves.md` so the picture review has the words of each move next to the stills.
+
+### The pace report
+
+`timeline` prints the pace of each chapter after its lines, and the pace of the video (the chapters that it prints) at the end. `timeline --json` prints only these numbers, as one JSON object: `{ "title", "chapters": [{ "name", "heading", "pace" }], "video" }`. `check` does not print the report: it keeps only its [density warnings](./chapters.md), which use the same numbers.
+
+```text
+Pace: 170 words a minute (214 words in 1 min 16 s)
+  Longest paragraph: 41 words, 12.3 s  words-set-the-clock.ts:257
+  Silence: 24% (17.9 s)
+  Longest silence: 1.5 s at 74.6 s  words-set-the-clock.ts:305
+  Longest still picture: 8.1 s at 30.2 s  words-set-the-clock.ts:231
+  Mean shot length: 5.4 s (13 shots)
+  Waits: 0 (0.0 s)
+```
+
+The engine computes each number on the narrator's clock, the clock of `check`: the real narrator's spoken words ("1,024" is the words that it says) and its word times, with the pauses and the narration waits. A chapter whose narration has no word counts prints `Pace: none`.
+
+| Number | What it is |
+| --- | --- |
+| Words a minute | The spoken words (the heading and the paragraphs) over the full length, pauses and waits included. |
+| Longest paragraph | The paragraph that speaks the most words: its words, the seconds of its speech and its `paragraph` row. |
+| Silence | The share and the seconds of the time with no speech: the pauses between cues and the waits for a move. Speech is the time from the first word of a cue to the end of its speech. The clip of an `embed` is neither. |
+| Longest silence | Its length, its start (seconds from the chapter start) and its row: the heading or paragraph before it, or the move that the narration waits for. |
+| Longest still picture | The longest time with no move start (the chapter start counts as a change), its start and the move that starts it. |
+| Mean shot length | The mean time between the starts of two moves that follow each other, and the number of these shots. |
+| Waits | The number and the total seconds of the narration waits for a move. |
+
+For the video, the numbers are the sums of the chapters, and the longest stretches are the longest of all chapters, with the time and the row in their chapter.
 
 ## tokens
 

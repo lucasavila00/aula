@@ -455,14 +455,18 @@ export async function script(
 
 /** `aula timeline`: the storyboard header, then each say and move of the chapters
  * (all when none is given) with its line, its second and its note, on the narrator's clock with
- * the waits of the narration. */
+ * the waits of the narration, and the pace of each chapter and of the video. With `json`, only
+ * the pace, as one JSON object. */
 export async function timeline(
   capabilities: Capabilities<FsCapability | LogCapability | NarratorCapability>,
   root: string,
   project: ProjectDefinition,
   only: readonly string[],
+  json = false,
 ): Promise<boolean> {
-  capabilities.log.write(await timelineView(project, host(capabilities, root), capabilities.narrator, only));
+  capabilities.log.write(
+    await timelineView(project, host(capabilities, root), capabilities.narrator, only, json),
+  );
   return true;
 }
 
