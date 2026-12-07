@@ -47,9 +47,7 @@ export function stillsOf(
     return [{ name: "title", cue: 0, place: null, note: "title card", frame: Math.floor(0.6 * frames) }];
   }
   const narrated = paragraphFrames(narration, text).length;
-  const rows = text.paragraphs
-    .slice(0, narrated)
-    .flatMap((p, k) => p.moves.map((move) => ({ cue: k + 1, move })));
+  const rows = text.paragraphs.slice(0, narrated).flatMap((p, k) => p.moves.map((move) => ({ cue: k + 1, move })));
   const moves = rows.flatMap((row, i) => {
     const start = starts[i];
     return start === undefined ? [] : [{ ...row, start }];

@@ -53,7 +53,7 @@ The module has imports, plain constants (source paths, numbers) and one `export 
 1. aula calls `rows` to read the chapter. Each call makes new objects and must return the same rows.
 2. To read the text (`script`, `timeline`, the text rules of `check`, the narration, the web app), aula uses the rows and calls no move.
 3. To check the picture (`check`), aula calls the moves in list order, with no clock: the order pass. Each animation jumps to its end, and the checks look at the picture after each play.
-4. To draw (`preview`, `export`, the web app), aula calls `rows` again and each move one time, as Manim's `construct()`, from the first word of its `say`, on the narration clock. aula knows the parts of a move only when it ends, so it records each part at the longest length that the part can get, and then compresses it to its final length. Refer to [How long a move takes](#how-long-a-move-takes).
+4. To draw (`preview`, `export`, the web app), aula calls `rows` again and each move one time, as Manim's `construct()`, from the first word of its `say` (or a lead before it), on the narration clock. aula knows the parts of a move only when it ends, so it records each part at the longest length that the part can get, and then compresses it to its final length. Refer to [How long a move takes](#how-long-a-move-takes).
 
 Each command calls `rows` and the moves again: `check`, `preview`, `export` and the web app must draw the same picture. So keep the state of a chapter in `rows`, and do not use `Math.random` or `Date` in it.
 
@@ -72,7 +72,7 @@ The `theme` of the project gives their colours and text sizes. The card gives th
 | Call | Description |
 | --- | --- |
 | `defineChapter({ heading, metaphor, rows })` | The chapter heading, the metaphor (the one picture that the chapter is built on), and `rows`: a function with no parameters that makes the objects of the chapter and returns the rows. The heading is a plain string (the usual form), or a ``say`…` `` when a word needs `pronounce`: ``heading: say`Why ${pronounce("lead", { say: "led" })} pipes failed` ``. The cards show the written text ("Why lead pipes failed"), and the narrator speaks the reading. |
-| `paragraph(notes?, check?)` | Starts a paragraph: one narration cue and one visual idea. `notes` and `check` are for kits. Refer to [Paragraphs](#paragraphs). |
+| `paragraph(notes?, check?, { lead }?)` | Starts a paragraph: one narration cue and one visual idea. `notes`, `check` and `lead` are for kits and frameworks. Refer to [Paragraphs](#paragraphs). |
 | ``say`text` `` | The next words of the narration. The says of a paragraph are joined with one space. A `${…}` in it can only be `pronounce(written, reading)`: one word that the narrator reads differently. The narrator speaks it; accessibility subtitles (export `.srt` and the web captions) show the written words. A `say` can also be the `heading` of `defineChapter` or the `title` of `defineProject`, and then the cards show its written text. Refer to [Narration](./narration.md#a-reading-that-depends-on-the-context). |
 | ``` show`note``25%`((s) => { … }) ``` | A move. The note says what changes on screen. The timing after it gives the length of the move. The function changes the picture. The move belongs to the `say` above it. A `say` has a maximum of one `show`. Refer to [How long a move takes](#how-long-a-move-takes). |
 | ``` show`note``3s`((s) => { … }) ``` | A move of 3 seconds. Use seconds only when a share of the `say` does not fit. |
@@ -139,11 +139,13 @@ A paragraph is one narration cue: its `say` texts joined with one space. The nar
 
 `paragraph()` takes no notes. A kit can give it notes (a record of strings and lists of strings, which `timeline` prints) and a check. The ``paragraph`mechanism`({ sources })`` of `@beff/aula-method` is such a row, with the checks of the method. aula calls the check one time, when it checks the chapter (the order pass), and prints the findings that it returns. Refer to [Kits](./kits.md#editorial-rules).
 
+A kit or a framework can also give the paragraph a lead: `paragraph(notes, check, { lead: 0.1 })`. Each move of the paragraph then starts `lead` seconds before the first word of its `say`. Refer to [A move starts a little before its words](#a-move-starts-a-little-before-its-words). The default is 0. The `paragraph` of `@beff/aula-method` gives 0.1 seconds.
+
 ## Timing on spoken words
 
 The narration is the clock. You do not write times.
 
-- A move starts on the first word of the `say` above it. This rule has no exception.
+- A move starts on the first word of the `say` above it, or a lead before it when its paragraph has one (the `paragraph` of `@beff/aula-method` gives 0.1 seconds). Refer to [A move starts a little before its words](#a-move-starts-a-little-before-its-words).
 - Each `show` is below a `say` of its paragraph. A chapter has no move before its first `say`. The opening picture is the `show` below the first `say`.
 - To start a move on a later word, split the `say` at that word. Do not use cue numbers or quoted phrases.
 - A move takes the share of its `say`, or the seconds, that its timing gives. Refer to [How long a move takes](#how-long-a-move-takes).
@@ -155,7 +157,7 @@ The narration is the clock. You do not write times.
 
 Each `show` gives its timing. There is no default: the length of a move is a pacing choice for each move, and a default would hide that choice.
 
-A move starts on the first word of its `say`. Its timing, the second template after the note, gives its length. Choose one form:
+A move starts on the first word of its `say`, or a little before it ([A move starts a little before its words](#a-move-starts-a-little-before-its-words)). Its timing, the second template after the note, gives its length. Choose one form:
 
 - `` `25%` `` for a quick change and then a hold to the end of the `say`;
 - `` `100%` `` for a motion that fills the `say`;
@@ -177,6 +179,16 @@ Write the function of a move as Manim code. The engine multiplies all its times 
 - **The longer one wins.** When the `say` is longer than the move, the picture holds until the `say` ends. When the move is longer (its seconds, or its parts at 0.5 seconds each), the narration waits: the audio gets silence before the next `say`, and the next `say` starts when the move ends. A wait at the end of the chapter makes the chapter longer.
 
 A wait of 1 second or more is a warning at the move: `the narration waits 2.1 s for this move`, with the hint `give its say more words, or give the move fewer parts or a smaller share`. A move with plays that runs 3 times its Manim length, or more, is a warning at the move: `this move runs 4.5 s, 4.5 times its 1.0 s in Manim: it moves slowly`. Give the move a smaller share. For a slow motion on purpose, write its run times as in Manim, as `s.play(m.Rotate(square, m.TAU), { runTime: 4 })`. `aula check` and `aula preview` print these warnings. The player does not show them.
+
+### A move starts a little before its words
+
+Film editors cut the picture a little before the sound (a J-cut): the change then feels like the cause of the word, not a reply to it. A paragraph with a lead, `paragraph(notes, check, { lead })`, starts each of its moves `lead` seconds before the first word of its `say`. The `paragraph` of `@beff/aula-method` gives a lead of 0.1 seconds (6 frames), so each chapter of the method gets it with no change. The core `paragraph()` has no lead: its moves start on their first word.
+
+- A move never starts before the end of the move before it, or of a clip, or before the card is docked (the first move of a chapter), or before the chapter start. When the lead does not fit, the move starts as early as it can.
+- Only the start moves. The length of the move, its share of the `say`, the word times, the narration and the subtitles stay the same.
+- The narration waits only for a move that ends after the first word of the next `say`, and the wait is from the new start. A lead never adds a wait.
+- `check`, `preview`, `export`, `timeline` and the web app use the same start. A `preview` still of a move is the last frame before the next move starts. `timeline` prints each `show` at its start.
+- The lead is a number of seconds of 0 or more. Any other value is an error at the paragraph: `paragraph: lead must be a number of 0 or more`.
 
 To show two changes on two words, split the `say` at the second word and give each part its `show`. A second `show` under one `say` is an error: `show: the say above already has a move`.
 

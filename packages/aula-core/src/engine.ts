@@ -3807,7 +3807,7 @@ export function say(strings: TemplateStringsArray, ...words: readonly Pronounce[
  * share of the `say` above it (0 < N <= 100) and scales with the narration; ``3s`` is seconds
  * (N > 0). There is no default. ``show`note``25%` `` is an open move, ``show`note``25%`((s) =>
  * { … })`` a move, and ``show`note``25%`(() => {})`` a hold. The move starts on the first word
- * of its `say`, and its parts (each `s.play`, `s.fadeAll` and `s.wait`) split its length in
+ * of its `say`, or the lead of its paragraph before it, and its parts (each `s.play`, `s.fadeAll` and `s.wait`) split its length in
  * proportion to their Manim lengths, each at least 0.5 seconds. The longer one wins: the picture holds until the `say`
  * ends, or the narration waits until the move ends. */
 export function show(strings: TemplateStringsArray): Untimed {

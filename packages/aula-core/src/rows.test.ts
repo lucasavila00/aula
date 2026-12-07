@@ -123,7 +123,8 @@ test("timeline prints the chapter file and the notes under each paragraph", () =
     show`it holds``25%`,
   ]).value;
   if (text === undefined) throw new Error("the chapter did not read");
-  expect(timeline(estimateNarration(narrationScript({ title: "Rows" }, [text])[1] ?? []), text, [])).toMatchInlineSnapshot(`
+  expect(timeline(estimateNarration(narrationScript({ title: "Rows" }, [text])[1] ?? []), text, []))
+    .toMatchInlineSnapshot(`
     [
       "Rows (4.8 s)  rows.test.ts",
       "  118    1.3s paragraph",
@@ -216,4 +217,11 @@ test("aula check: a written part that is not one word, or a phoneme not in the t
   expect(errors(() => [paragraph(), say`It is ${pronounce("GB", { phonemes: "gigabytes/" })}.`])).toEqual([
     ["error", `pronounce: the reading of "GB" has symbols that are not in Kokoro's token table: "g/"`],
   ]);
+});
+
+test("a lead below 0 or not a number is an error at its paragraph", () => {
+  for (const lead of [-0.1, Number.NaN, Number.POSITIVE_INFINITY]) {
+    const first = () => failure(() => [paragraph({}, undefined, { lead }), say`A square.`, show`it holds``25%`]);
+    expect(first()).toMatch(/^rows\.test\.ts:\d+: paragraph: lead must be a number of 0 or more$/);
+  }
 });
