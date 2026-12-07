@@ -24,7 +24,7 @@ const files = {
   "videos/index.ts": [
     `import { defineProject } from "@beff/aula";`,
     `import first from "./first.ts";`,
-    `export default defineProject({ title: "T", chapters: [first] });`,
+    `export default defineProject({ music: false, title: "T", chapters: [first] });`,
   ].join("\n"),
   "videos/first.ts": [
     `import { kit } from "example-kit";`,
@@ -247,7 +247,7 @@ describe("bundleWorkspace & linkBundle", () => {
         "01-demo/index.ts": [
           `import { defineProject } from "@beff/aula";`,
           `const note = 'example: import { defineProject } from "@beff/aula"';`,
-          `export default defineProject({ title: note, chapters: [] });`,
+          `export default defineProject({ music: false, title: note, chapters: [] });`,
         ].join("\n"),
       },
       { "": ["01-demo"] },

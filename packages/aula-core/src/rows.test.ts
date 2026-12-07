@@ -37,7 +37,7 @@ const host = { frames: v8Frames, name: (file: string) => path.basename(file), ex
  * this file. */
 const read = (rows: () => Row[]) => {
   const chapter = defineChapter({ heading: "Rows", metaphor: "a sheet", rows });
-  const project = defineProject({ title: "Rows", theme, chapters: [chapter] });
+  const project = defineProject({ music: false, title: "Rows", theme, chapters: [chapter] });
   const options = { host };
   // The chapter reads here.
   const result = readChapter(project, 1, options);

@@ -3,7 +3,7 @@
 import type { Color } from "./engine.ts";
 
 /** The colours and the text sizes of the chrome (the title card, the chapter cards and the docked
- * heading), and the colour of the frame. A project gives it to `defineProject({ theme })`; the
+ * heading), and the colour of the frame. A project gives it to `defineProject({ music: false, theme })`; the
  * default is `m.theme`. The card reads it (`Heading.theme`). */
 export interface Theme {
   /** The colour of the frame. */

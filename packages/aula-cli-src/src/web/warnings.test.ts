@@ -30,6 +30,7 @@ const theme = {
 /** A project with one slow move: a 0.3 s FadeIn on 25% of a long say (~1.5 s). */
 function slowProject() {
   return defineProject({
+    music: false,
     title: "Slow",
     theme,
     chapters: [

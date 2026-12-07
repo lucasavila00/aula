@@ -73,7 +73,7 @@ describe("loadBuiltProjects", () => {
     const bundle: WorkspaceBundle = {
       name: "course",
       projects: [{ name: "intro", module: "01-intro/index.ts", section: "Basics" }],
-      code: `import { defineProject } from ${JSON.stringify(PROVIDED_IMPORTS["@beff/aula"])};\nexport default [defineProject({ title: "Intro", chapters: [] })];\n`,
+      code: `import { defineProject } from ${JSON.stringify(PROVIDED_IMPORTS["@beff/aula"])};\nexport default [defineProject({ music: false, title: "Intro", chapters: [] })];\n`,
       map: '{"version":3,"sources":[],"mappings":""}',
     };
     const seen: string[] = [];
@@ -86,7 +86,7 @@ describe("loadBuiltProjects", () => {
           seen.push(code);
           return Promise.resolve({
             url: "blob:test",
-            exports: { default: [defineProject({ title: "Intro", chapters: [] })] },
+            exports: { default: [defineProject({ music: false, title: "Intro", chapters: [] })] },
           });
         },
       },
@@ -110,7 +110,7 @@ describe("loadBuiltProjects", () => {
     const bundle: WorkspaceBundle = {
       name: "course",
       projects: [{ name: "wip", module: "03-wip/index.ts" }],
-      code: `import { defineProject } from ${JSON.stringify(PROVIDED_IMPORTS["@beff/aula"])};\nexport default [defineProject({ title: "WIP", draft: true, chapters: [] })];\n`,
+      code: `import { defineProject } from ${JSON.stringify(PROVIDED_IMPORTS["@beff/aula"])};\nexport default [defineProject({ music: false, title: "WIP", draft: true, chapters: [] })];\n`,
       map: '{"version":3,"sources":[],"mappings":""}',
     };
     const loaded = await loadBuiltProjects(
@@ -120,7 +120,7 @@ describe("loadBuiltProjects", () => {
         load: () =>
           Promise.resolve({
             url: "blob:test",
-            exports: { default: [defineProject({ title: "WIP", draft: true, chapters: [] })] },
+            exports: { default: [defineProject({ music: false, title: "WIP", draft: true, chapters: [] })] },
           }),
       },
       PROVIDED_IMPORTS,

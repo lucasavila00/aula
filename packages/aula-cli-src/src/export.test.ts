@@ -14,6 +14,7 @@ import { expect, test } from "vitest";
 import type {
   EnvCapability,
   FsCapability,
+  MusicCapability,
   NarratorCapability,
   LogCapability,
   RenderCapability,
@@ -58,7 +59,7 @@ const chapter = defineChapter({
     }),
   ],
 });
-const project = defineProject({ title: "Export", theme, chapters: [chapter] });
+const project = defineProject({ music: false, title: "Export", theme, chapters: [chapter] });
 
 /** `spawn` with an empty PATH: no program is on it. */
 const noPath = (command: string, args: readonly string[], options: SpawnOptions): ChildProcess =>
@@ -93,8 +94,9 @@ test.skipIf(!media && process.env["CI"] === undefined)(
     });
     const capabilities = Capabilities.extend(
       base,
-      Capabilities.create<NarratorCapability | RenderCapability>({
+      Capabilities.create<MusicCapability | NarratorCapability | RenderCapability>({
         narrator,
+        music: () => Promise.reject(new Error("these projects have no music")),
         render: createRender(base, "node"),
       }),
     );
@@ -171,8 +173,9 @@ test.skipIf(!media && process.env["CI"] === undefined)(
     });
     const capabilities = Capabilities.extend(
       base,
-      Capabilities.create<NarratorCapability | RenderCapability>({
+      Capabilities.create<MusicCapability | NarratorCapability | RenderCapability>({
         narrator,
+        music: () => Promise.reject(new Error("these projects have no music")),
         render: createRender(base, "node"),
       }),
     );
@@ -215,7 +218,13 @@ test("export stops at check on an open move", async () => {
   });
   const out: string[] = [];
   const capabilities = Capabilities.create<
-    EnvCapability | FsCapability | NarratorCapability | LogCapability | RenderCapability | SpawnCapability
+    | EnvCapability
+    | FsCapability
+    | MusicCapability
+    | NarratorCapability
+    | LogCapability
+    | RenderCapability
+    | SpawnCapability
   >({
     env: { variables: {}, temp: os.tmpdir(), parallelism: 1 },
     fs: { ...fs, existsSync, statSync, readFileSync },
@@ -226,9 +235,15 @@ test("export stops at check on an open move", async () => {
     },
     spawn,
     narrator,
+    music: () => Promise.reject(new Error("this project has no music")),
     render: createRender(Capabilities.create<SpawnCapability>({ spawn }), "node"),
   });
-  const ok = await exportVideo(capabilities, ROOT, defineProject({ title: "Open", theme, chapters: [open] }), "x.mp4");
+  const ok = await exportVideo(
+    capabilities,
+    ROOT,
+    defineProject({ music: false, title: "Open", theme, chapters: [open] }),
+    "x.mp4",
+  );
   expect(ok).toBe(false);
   expect(out.join("\n")).toContain('show: the move "a move to come" has no animation yet');
 });

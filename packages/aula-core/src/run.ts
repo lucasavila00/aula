@@ -360,7 +360,7 @@ export function checkChapter(
   return attempt(slot.source, host, () => checkRows(chapter, theme, card, slot, (p) => host.exists(p)));
 }
 
-/** The problems of the project lexicon (`defineProject({ lexicon })`), at the `defineProject`
+/** The problems of the project lexicon (`defineProject({ music: false, lexicon })`), at the `defineProject`
  * call: a key that is not one word, a reading that is not `{ say: string }` or
  * `{ phonemes: string }`, an empty `say` reading, and a phoneme that is not in Kokoro's token
  * table. `aula check` gives them once for the project. A chapter leaves out an entry with a
@@ -381,7 +381,7 @@ export function checkLexicon(
   return [...shapes, ...engine.checkLexicon(location, lexiconEntries(project.lexicon))];
 }
 
-/** The problems of the `pronounce` words of the project title (``defineProject({ title: say`…` })``),
+/** The problems of the `pronounce` words of the project title (``defineProject({ music: false, title: say`…` })``),
  * at the line of its `say`: the problems that a `say` row with the same text gives (the written
  * part is not one word, a phoneme is not in Kokoro's token table, the reading has no
  * phonemes). `aula check` gives them once for the project. A plain string has none. */

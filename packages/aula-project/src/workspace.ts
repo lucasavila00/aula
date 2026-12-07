@@ -49,7 +49,7 @@ export interface LocalProject {
   /** The heading of its section, when it is in one. */
   section?: string;
   title: string;
-  /** True when `defineProject({ draft: true })`: a WIP project. Listings omit it unless
+  /** True when `defineProject({ music: false, draft: true })`: a WIP project. Listings omit it unless
    * `--include-drafts`. */
   draft: boolean;
   /** Chapter count, the title card included. */
@@ -124,7 +124,7 @@ export async function loadBuiltProjects(
     const project = bundled.projects[i];
     if (!Engine.isProjectDefinition(definition)) {
       throw new Error(
-        `the default export of ${project?.module ?? ""} is not made by defineProject: write \`export default defineProject({ title, theme, chapters: [ … ] })\``,
+        `the default export of ${project?.module ?? ""} is not made by defineProject: write \`export default defineProject({ music: false, title, theme, chapters: [ … ] })\``,
       );
     }
     return localProject(

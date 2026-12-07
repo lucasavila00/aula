@@ -15,7 +15,7 @@ function findings(...moves: OpenMove[]): string[] {
       ...moves.flatMap((move) => [say`Savers take their money out of the bank, one after the other.`, move]),
     ],
   });
-  const project = defineProject({ title: "A run", theme, chapters: [chapter] });
+  const project = defineProject({ music: false, title: "A run", theme, chapters: [chapter] });
   return checkChapter(project, 1).diagnostics.map((d) => d.message);
 }
 

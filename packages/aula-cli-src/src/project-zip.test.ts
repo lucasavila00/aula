@@ -38,7 +38,7 @@ test("a project zip: the project folder at the root, and each package it imports
       `import { theme } from "my-kit";`,
       `import { twice } from "lib";`,
       `import chapter from "./chapter.ts";`,
-      `export default defineProject({ title: String(twice(1)), chapters: [chapter], theme, paragraph });`,
+      `export default defineProject({ music: false, title: String(twice(1)), chapters: [chapter], theme, paragraph });`,
     ].join("\n"),
     "projects/vault/chapter.ts": "export default 1;\n",
     "projects/vault/notes.md": "# Notes\n",

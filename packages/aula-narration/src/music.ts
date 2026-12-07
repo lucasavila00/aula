@@ -47,14 +47,120 @@ export const MUSIC_LIBRARY: {
 } = {
   sampleRate: 24_000,
   loopSamples: 860_160,
-  instruments: [],
+  instruments: [
+    {
+      name: "pulse",
+      gainDb: -20,
+      duckDb: -18,
+      takes: [
+        {
+          path: "pulse-0.wav",
+          bytes: 1_720_364,
+          sha256: "7d67ad029ce144ccdde70b770f77b4a6b33839abddf01f1e01a208239c2185ef",
+        },
+        {
+          path: "pulse-1.wav",
+          bytes: 1_720_364,
+          sha256: "d8ba38649e8bd23cc1ad0427d80c086ffe3da655393446a6ee22ba6893e64b5e",
+        },
+        {
+          path: "pulse-2.wav",
+          bytes: 1_720_364,
+          sha256: "bb6e39d43dd55506b4f00b83cafa7a16c13039eda933648c0b8382a4ac8ae798",
+        },
+        {
+          path: "pulse-3.wav",
+          bytes: 1_720_364,
+          sha256: "0fadadb5c3e686cc915537cd3f9fba2987bf00980d477c0a7ac2939b12ac1003",
+        },
+      ],
+    },
+    {
+      name: "piano",
+      gainDb: -17,
+      duckDb: -18,
+      takes: [
+        {
+          path: "piano-0.wav",
+          bytes: 1_720_364,
+          sha256: "2b6e50e0245802adfe0d54647d7b9b63688d294dca14a71f94e755b2de3446e3",
+        },
+        {
+          path: "piano-1.wav",
+          bytes: 1_720_364,
+          sha256: "6beea992f50b297af811aeb83a3bd16eff278130896bf1ebd592686cb0677105",
+        },
+        {
+          path: "piano-2.wav",
+          bytes: 1_720_364,
+          sha256: "3b7b8de3eb57960dee8f3e8d0be167ae423ffa07dbc8438fd63d9044e883f9d9",
+        },
+        {
+          path: "piano-3.wav",
+          bytes: 1_720_364,
+          sha256: "b786ebf29924287f313a2e7a04413102b11499a7024d72593391040477748421",
+        },
+      ],
+    },
+    {
+      name: "pad",
+      gainDb: -20,
+      duckDb: -12,
+      takes: [
+        {
+          path: "pad-0.wav",
+          bytes: 1_720_364,
+          sha256: "24f78e399bc30dd8a7ebe201604449b214bbed3adff207852137b571d8c567c0",
+        },
+        {
+          path: "pad-1.wav",
+          bytes: 1_720_364,
+          sha256: "e908eb2aadf5f8c328c4977eeff07277a5728f8c19b7e232b9113dc57533d0e2",
+        },
+        {
+          path: "pad-2.wav",
+          bytes: 1_720_364,
+          sha256: "75e5483aadc80f192786544c435183776e70107d4a4e4b24ec82b8bc3db6b14e",
+        },
+        {
+          path: "pad-3.wav",
+          bytes: 1_720_364,
+          sha256: "ec915a26130d7c5f91bce2a426fc02d6be65c84e993ec3c94c3a9578b24cf791",
+        },
+      ],
+    },
+    {
+      name: "bass",
+      gainDb: -22,
+      duckDb: -12,
+      takes: [
+        {
+          path: "bass-0.wav",
+          bytes: 1_720_364,
+          sha256: "0b90fbdfe5ae5bfbe7de2679f511e3af5fddc6f0704d985f6444752abda938e3",
+        },
+        {
+          path: "bass-1.wav",
+          bytes: 1_720_364,
+          sha256: "869c2c24f47f9a03e15f88092b9414cc7a41338c7e4130fd753c30336553abdc",
+        },
+        {
+          path: "bass-2.wav",
+          bytes: 1_720_364,
+          sha256: "9a6ce52aaf752ffa9f38873d8b86b8814057473ae94b5e747ff29a11a317f78a",
+        },
+        {
+          path: "bass-3.wav",
+          bytes: 1_720_364,
+          sha256: "e1df797351edd86baf79036faafb785666b1c6446a1a329c6467510d15eb89bc",
+        },
+      ],
+    },
+  ],
 };
 
 /** The URL of a stem file of the release. */
 export const musicUrl = (file: StemFile): string => `${MUSIC_URL}/${file.path}`;
-
-/** What the music of a project is: off, or on with the seed that picks the bed. */
-export type MusicSetting = false | { readonly seed: string };
 
 /** The take of each instrument of the library for `seed` (the engine's fixed hash), as files,
  * in the order of `MUSIC_LIBRARY.instruments`. Load the engine first. */
@@ -102,7 +208,8 @@ export function stemSamples(bytes: Uint8Array, name: string): Int16Array {
       if (!format || format.code !== 1 || format.channels !== 1 || format.bits !== 16) fail("not mono 16-bit PCM");
       if (format?.rate !== MUSIC_LIBRARY.sampleRate) fail(`not ${String(MUSIC_LIBRARY.sampleRate)} samples a second`);
       const count = Math.floor(Math.min(size, bytes.length - body) / 2);
-      if (count !== MUSIC_LIBRARY.loopSamples) fail(`${String(count)} samples, not ${String(MUSIC_LIBRARY.loopSamples)}`);
+      if (count !== MUSIC_LIBRARY.loopSamples)
+        fail(`${String(count)} samples, not ${String(MUSIC_LIBRARY.loopSamples)}`);
       const out = new Int16Array(count);
       for (let i = 0; i < count; i++) out[i] = view.getInt16(body + i * 2, true);
       return out;

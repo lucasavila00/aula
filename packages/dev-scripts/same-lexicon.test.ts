@@ -1,5 +1,5 @@
 // The project lexicon (#483) and `pronounce` give the same phonemes in the CLI and in the browser.
-// Both read the lexicon from the project module (`defineProject({ lexicon })`), and the engine puts
+// Both read the lexicon from the project module (`defineProject({ music: false, lexicon })`), and the engine puts
 // each word of it in the spoken text of the script: in each `say`, in the title and in each
 // heading (#491). The title and the heading of the example are a `say` with `pronounce` (#499).
 // This test loads one example as each one does:

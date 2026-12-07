@@ -9,6 +9,7 @@ import { wrongArgument } from "@beff/aula-project";
 import type {
   EnvCapability,
   FsCapability,
+  MusicCapability,
   NarratorCapability,
   LogCapability,
   RenderCapability,
@@ -26,7 +27,7 @@ check, web and site run on that list; preview, export, bundle, script and
 timeline need exactly one project after filtering; tokens takes no folder.
 <chapter> is a chapter id such as 01-double-the-side. title is not a
 chapter argument. The title card is the first scene of the video. It shows
-the project title from defineProject({ title }). A check or preview of the
+the project title from defineProject({ music: false, title }). A check or preview of the
 whole project includes the title card.
 Each chapter module holds its script, storyboard notes and animations;
 messages name its lines (file:line:col).
@@ -216,7 +217,13 @@ export function fileArgument(cwd: string, value: string, options: FileArgumentOp
  * working directory of the command line: paths are relative to it. */
 export async function run(
   capabilities: Capabilities<
-    EnvCapability | FsCapability | NarratorCapability | LogCapability | RenderCapability | SpawnCapability
+    | EnvCapability
+    | FsCapability
+    | MusicCapability
+    | NarratorCapability
+    | LogCapability
+    | RenderCapability
+    | SpawnCapability
   >,
   cwd: string,
   command: string,

@@ -46,7 +46,7 @@ export const CASH = "#A8DB7D";
 export const VIOLET = "#AA8DE2";
 
 /** The theme of the chrome (title card, chapter card, docked heading): the default theme,
- * `m.theme`, in the colours of this palette. A project gives it to `defineProject({ theme })`. */
+ * `m.theme`, in the colours of this palette. A project gives it to `defineProject({ music: false, theme })`. */
 export const theme: m.Theme = { ...m.theme, background: BG, heading: INK, accent: EQUITY, docked: DIM };
 
 /** Fill opacity of a measured loss or shortfall (faint red fill, solid outline, not dashed). */

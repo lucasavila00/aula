@@ -47,10 +47,10 @@ async function bundleJson(out: string): Promise<SiteBundleJson> {
 
 /** A project module that imports `lib` and puts `twice(1)` in its title. */
 const project = (lib: string, title: string): string =>
-  `import { defineProject } from "@beff/aula";\nimport { twice } from "${lib}";\nexport default defineProject({ title: "${title} " + String(twice(1)), chapters: [] });\n`;
+  `import { defineProject } from "@beff/aula";\nimport { twice } from "${lib}";\nexport default defineProject({ music: false, title: "${title} " + String(twice(1)), chapters: [] });\n`;
 
 const emptyProject = (title: string, draft = false): string =>
-  `import { defineProject } from "@beff/aula";\nexport default defineProject({ title: ${JSON.stringify(title)},${draft ? " draft: true," : ""} chapters: [] });\n`;
+  `import { defineProject } from "@beff/aula";\nexport default defineProject({ music: false, title: ${JSON.stringify(title)},${draft ? " draft: true," : ""} chapters: [] });\n`;
 
 const site0 = { folder: PLAYLIST, title: "Playlist videos", base: null };
 

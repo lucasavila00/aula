@@ -19,7 +19,7 @@ const theme: m.Theme = {
 /** Draws a chapter with `move` as its one move. */
 function runMove(move: (s: m.Scene) => void): void {
   // The card is a scene outside a chapter: Manim's run times hold there.
-  const project = defineProject({ title: "Ergonomics", theme, chapters: [], card: move });
+  const project = defineProject({ music: false, title: "Ergonomics", theme, chapters: [], card: move });
   const narration = estimateNarration(narrationScript(project, [])[0] ?? []);
   const render = renderChapter(project, 0, { narration });
   if (!render.ok) throw new Error(render.diagnostics.map((d) => d.message).join("\n"));

@@ -18,6 +18,7 @@ import type {
   EnvCapability,
   FsCapability,
   LogCapability,
+  MusicCapability,
   NarratorCapability,
   RenderCapability,
   SpawnCapability,
@@ -25,7 +26,7 @@ import type {
   WeightsCapability,
 } from "./capabilities.ts";
 import { createRender } from "./render.ts";
-import { aulaVoiceWeights, createAulaVoice } from "./aula-voice.ts";
+import { aulaVoiceWeights, createAulaVoice, musicStemSamples } from "./aula-voice.ts";
 import { createTokens } from "./tokens.ts";
 
 // A closed output pipe (`aula preview … | head -1`) does not stop the work: the command
@@ -58,9 +59,10 @@ const models = path.join(os.homedir(), ".cache/aula/models");
 const narrator = createAulaVoice(base, fetch, models);
 const capabilities = Capabilities.extend(
   base,
-  Capabilities.create<NarratorCapability | RenderCapability>({
+  Capabilities.create<MusicCapability | NarratorCapability | RenderCapability>({
     narrator,
     render,
+    music: musicStemSamples(base, fetch, models),
   }),
 );
 

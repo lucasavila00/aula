@@ -1,4 +1,4 @@
-// The project lexicon (`defineProject({ lexicon })`, issue #483) in the engine's form. The
+// The project lexicon (`defineProject({ music: false, lexicon })`, issue #483) in the engine's form. The
 // engine (crates/aula-wasm/src/lexicon.rs) finds its words in each `say`.
 import type { Reading } from "./engine.ts";
 import type { LexiconEntry, Pronunciation as RawReading } from "./generated/interfaces/aula-engine-engine.js";

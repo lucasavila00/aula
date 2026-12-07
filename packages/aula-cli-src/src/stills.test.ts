@@ -48,7 +48,7 @@ test("the still of a move is just before the next move", () => {
       show`the floor dims``25%`,
     ],
   });
-  const project = defineProject({ title: "Floors", theme, chapters: [chapter] });
+  const project = defineProject({ music: false, title: "Floors", theme, chapters: [chapter] });
   const { value: text } = readChapter(project, 1);
   if (text === undefined) throw new Error("the chapter did not read");
   const estimate = estimateNarration(narrationScript({ title: "Floors" }, [text])[1] ?? []);
@@ -73,7 +73,7 @@ test("the still of a move is the frame before the next move starts in the drawin
     metaphor: "the floor",
     rows: () => [paragraph(), say`First.`, show`a square``25%`, say`Then.`, show`a circle``25%`],
   });
-  const { value: text } = readChapter(defineProject({ title: "Grid", theme, chapters: [chapter] }), 1);
+  const { value: text } = readChapter(defineProject({ music: false, title: "Grid", theme, chapters: [chapter] }), 1);
   if (text === undefined) throw new Error("the chapter did not read");
   const narration: Narration = {
     sampleRate: 1000,
@@ -109,6 +109,7 @@ test("the still of a move is the frame before the next move starts in the drawin
 // as the renderer's frame there.
 test("a still has the pixels of the Lottie frame of its move", { timeout: 60_000 }, async () => {
   const project = defineProject({
+    music: false,
     title: "Pixels",
     theme,
     chapters: [
