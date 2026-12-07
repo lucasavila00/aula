@@ -306,6 +306,8 @@ These settings are for development only. They are not part of the published API.
 
 Write the documentation in short, plain [Simplified Technical English](https://www.asd-ste100.org). The pages in `docs/humans/` are for the person who asks for a video and watches it: they have no code. The pages for agents (the README, the other pages in `docs/agents/`, SKILL.md, RULES.md and REVIEW.md) give what to call, its arguments, its result, its errors and their fixes, the commands and their outputs. Internals that contributors need go on this page.
 
+Each crate in `crates/` and each package in `packages/` has a `README.md` that says why the unit exists: the job it does, and why that job is a separate crate or package. One or two short paragraphs. Do not list modules, functions, files or options, and do not write numbers or versions. A crate's README comes from its crate doc (`//!` in `lib.rs`, or `main.rs` for a binary): change the crate doc, then run `cargo rdme` in the crate folder. CI runs `cargo rdme --check` on each crate. Write a package's README by hand.
+
 ## Releases
 
 npm has three packages: `@beff/aula`, `@beff/aula-cli` and `@beff/aula-method`. They are one fixed version group in [changesets](../../.changeset/README.md). Add a changeset (`pnpm changeset`) to each PR that changes a published package. A change to `aula-cli-src`, `@beff/aula-narration`, `@beff/aula-bundle` or `@beff/aula-project` is a change to `@beff/aula-cli`.

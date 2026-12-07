@@ -1,7 +1,9 @@
-//! `aula-compose <socket.wasm> <plug.wasm> <out.wasm>`: the socket component with each of its
-//! imports that the plug component exports satisfied by the plug, as `wac plug` does (the same
-//! code: wac-graph's `plug`). packages/aula/scripts/engine-build.ts runs it to give the engine its
-//! eSpeak NG.
+//! A build tool that joins two WebAssembly components into one. The engine component imports
+//! eSpeak NG, and the eSpeak NG component exports it: this tool plugs the second into the first, as
+//! `wac plug` does, with the same library.
+//!
+//! It is a separate crate because it runs on the build machine, not in aula. The engine build
+//! calls it through cargo, so a checkout needs no other tool to build the engine.
 
 use std::process::ExitCode;
 

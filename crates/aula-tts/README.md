@@ -1,0 +1,12 @@
+# aula-tts
+
+<!-- cargo-rdme start -->
+
+The narrator's inference engine: the narrator's model, from a weight file and tokens to audio
+and the duration of each token.
+
+It is a separate crate because aula must give the same bytes on every run and on every target,
+WebAssembly and native, and a general inference runtime does not promise that. So this engine is
+plain safe Rust on one thread, with its own math, and it does no I/O.
+
+<!-- cargo-rdme end -->

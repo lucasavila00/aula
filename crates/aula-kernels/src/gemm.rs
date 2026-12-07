@@ -1,5 +1,9 @@
 //! The one dense matrix product. `aula-tts` calls it for every linear layer, convolution, and
 //! attention score. The tagger calls this same function. Do not add a second product.
+//!
+//! It keeps two add orders. The duration model sums each K block from zero, then C = S0, then
+//! C = Sj + C. The tagger can use that order, or four partial sums (s0 + s1) + (s2 + s3).
+//! Multiply and add stay separate `f32` operations, so every target gives the same bits.
 
 use std::alloc::{Allocator, Global};
 

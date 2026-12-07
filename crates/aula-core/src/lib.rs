@@ -1,18 +1,9 @@
-//! Core of the aula renderer: the Manim-like object model that chapters, the kit and
-//! the engine build on. It does no I/O: the engine reads narration, the encoder writes
-//! video.
+//! The object model of the aula videos: shapes, text, colours and animations, after Manim's.
+//! Chapters, kits and the engine build on it.
 //!
-//! - [`mobject`]: [`Mob`], a shared handle to a node of the scene tree (points, style,
-//!   children, kind), with Manim's measuring and placing methods (`move_to`,
-//!   `next_to`, `get_top`, ...).
-//! - [`shapes`], [`text`], [`svg`] and [`code`]: constructors (rectangles, lines, arrows, glyph text,
-//!   formulas from SVG paths, code blocks).
-//! - [`anim`] and [`rate`]: animations (fade, grow, create, transform, `animate`,
-//!   lagged start) and rate functions; [`effects`]: Write, DrawBorderThenFill,
-//!   Circumscribe, Flash, Wiggle.
-//!
-//! Units are Manim's: the frame is [`FRAME_HEIGHT`] = 8 units high, centred on the
-//! origin, y up. Stroke widths are Manim stroke widths (1 = 0.01 units).
+//! It is a separate crate because it does no I/O and knows nothing of chapters, narration or
+//! output formats. The engine, the Lottie output, the renderer and the benchmark share it, and each
+//! adds only its own job on top.
 
 pub mod anim;
 pub mod boolean;
@@ -44,7 +35,8 @@ pub const PIXEL_HEIGHT: u32 = 480;
 /// width to it (854 / 14.22 ≈ 60.05). 854×480 is not exactly 16:9, so the camera shows
 /// a little less than [`FRAME_HEIGHT`] (7.994 units).
 pub const SCALE: f64 = PIXEL_WIDTH as f64 / FRAME_WIDTH;
-/// Frame height in units.
+/// Frame height in units. Units are Manim's: the frame is centred on the origin, with y up.
+/// Stroke widths are Manim stroke widths (1 = 0.01 units).
 pub const FRAME_HEIGHT: f64 = 8.0;
 /// Frame width in units: Manim's `config.frame_width`, 16:9 of the height.
 pub const FRAME_WIDTH: f64 = FRAME_HEIGHT * 16.0 / 9.0;
