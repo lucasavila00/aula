@@ -3682,12 +3682,12 @@ function checkMusic(music: unknown): void {
   const usage = 'music: { seed: "my-video" } for aula\'s music bed, or music: false for no music';
   if (music === false) return;
   if (music === undefined) fault("defineProject: the music field is required", usage);
-  const seed =
+  const text =
     typeof music === "object" && music !== null && Object.keys(music).length === 1 && "seed" in music
       ? music.seed
       : undefined;
-  if (typeof seed !== "string") fault("defineProject: music must be false or { seed: string }", usage);
-  if (seed.trim() === "") {
+  if (typeof text !== "string") fault("defineProject: music must be false or { seed: string }", usage);
+  if (text.trim() === "") {
     fault(
       "defineProject: the seed of music is empty",
       'set a seed that is not empty, for example music: { seed: "my-video" }: it picks the bed',
