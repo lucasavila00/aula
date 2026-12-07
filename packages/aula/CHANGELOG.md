@@ -1,5 +1,36 @@
 # @beff/aula
 
+## 0.15.0
+
+### Minor Changes
+
+- a183523: **Breaking change:** each chapter must have a camera mode: `defineChapter({ heading, metaphor, camera, rows })`. A chapter with no `camera`, or with a `camera` that is not a mode, is an error of `aula check`, and the message lists the modes. To upgrade, add `camera: "push-in"` (or another mode) to each `defineChapter`.
+
+  Each camera mode is a slow pulse with a fixed period. It moves the content of the chapter; the chrome (the chapter card and the docked heading) does not move. It starts at rest at the start of the chapter, and it depends only on the time since then: the length of the chapter, the moves and the holds do not change it. The modes are `"push-in"` (scale 1.00 → 1.04 → 1.00 in 48 s), `"drift"` (0.25 units to the right, back, to the left and back in 64 s), `"breathe"` (scale 1.00 → 1.02 → 1.00 in 32 s) and `"off"` (no motion: the same frames as before). The motion is a raised cosine (for `drift`, a half cosine from rest to the first side, then a cosine about the rest), so it starts with no speed and never jumps. Each chapter starts at rest again. `preview`, `export` and the web app draw the same camera.
+
+  `aula check` puts the camera at the most of the mode (both sides for `drift`) on the last picture of each chapter. It warns when the camera pushes a text or a shape out of the frame (`layout-camera-frame`) or under the docked heading (`layout-camera-chrome`). The method says how to choose a mode for each chapter (Storyboards 8), and the reviews check the choice.
+
+- a4b2691: A video can have a music bed under the narration. `defineProject` has a new required field, `music`: `music: { seed: "my-video" }` gives aula's music bed, and `music: false` gives no music. A project with no `music` does not compile: add one of the two forms to each project. The seed only picks a bed from aula's library (the release v0.1.0 of aula-ost), so a change of the seed is safe. Within one version of aula, the same seed gives the same bed. The music is lower under the speech, at its full level in the pauses, and fades out at the end. `aula export` mixes it into the audio, and the web app plays it. `aula check` warns when two projects have the same seed or get the same bed. The music was made with Magenta RealTime 2 (Google).
+- 8831695: One safe area for every chapter. The safe area is the frame less a margin on each side (0.27 units at the left and the right, 0.15 units at the top and the bottom), and clear of the docked heading by the same margin. The engine computes the margin from the camera modes: no mode, at any frame, moves a point of the safe area out of the frame or onto the docked heading.
+
+  `aula check` warns when a text or a shape of the content is out of the safe area, after any move, for every chapter and every camera mode (`layout-frame`). The camera checks `layout-camera-frame` and `layout-camera-chrome` are gone: the choice of a camera mode never changes the findings. To upgrade, move each object that gets a new `layout-frame` warning a little into the frame.
+
+  `aula preview` draws the edge of the safe area on each still and motion still as a thin blue dashed line. The method has a new rule (Pictures 11: keep the content in the safe area).
+
+### Patch Changes
+
+- 8ca7c7a: The camera modes are about 4 times slower, at the speed of a slow documentary push-in. `"push-in"` goes from scale 1.00 to 1.04 and back in 48 s (was 12 s). `"drift"` goes 0.25 units to each side and back in 64 s (was 16 s). `"breathe"` goes from scale 1.00 to 1.02 and back in 32 s (was 6 s). The amplitudes, the shapes and the safe area do not change, so `aula check` gives the same findings. No change to a project is necessary.
+- f6db56f: The web app shows a loading indicator when a click on a chapter must wait: a ring and "Loading…" on the picture, and a small ring on the line of the chapter. It shows only for a wait longer than 150 ms, it is a status line for a screen reader, and its rings do not turn with reduced motion. A click on a chapter while the narrator speaks a cue of another chapter no longer waits for the end of that speech: the new chapter is drawn at once.
+- b097107: A chapter starts at once: there is no silence before the title or before a heading (it was 0.8 s and 1.4 s). So a click on a chapter plays its heading at once. The pause between two chapters is now at the end of the chapter, and it is 1.0 s (it was 1.65 s). The pause after the title is 1.2 s (it was 1.7 s), and the pause after a heading is 1.0 s (it was 1.1 s): the chapter card is docked 1.0 s after the heading ends. The narration script cue has no `leadIn` field now.
+- 853ca22: The loading indicator of the web app goes away when the chapter starts to play. Before, it could stay on the screen when the chapter list changed (a new drawing changed the timeline) just before the sound started, or when you chose another video while it showed.
+- f3c0522: A move can start a little before its words (a J-cut). The core `paragraph` row takes a lead in seconds: `paragraph(notes, check, { lead: 0.1 })`. Each move of the paragraph then starts that much before the first word of its `say`. The default is 0, so a project that does not give a lead does not change. A move never starts before the end of the move before it, before the card is docked or before the chapter start. Only the start moves: the length of the move, the word times, the narration and the subtitles stay the same, and a lead never adds a narration wait.
+
+  The `paragraph` of `@beff/aula-method` gives a lead of 0.1 seconds. Each chapter that uses it gets the lead with no change.
+
+  `aula preview` takes the still of a move at the last frame before the next move starts in the drawing, and `aula timeline` prints each `show` at its start.
+
+- a85dd99: The music bed is quieter, and its volume changes slowly. Under speech it is about 25 LU under the narration (it was about 21), and at its full level about 15 LU under it (it was about 8). A pause shorter than 3 s between two speeches keeps the music down. The music goes down over 1 s before the speech, and up over 2.5 s after it (it was 0.3 s and 0.8 s). The same values apply to every bed.
+
 ## 0.14.4
 
 ### Patch Changes
