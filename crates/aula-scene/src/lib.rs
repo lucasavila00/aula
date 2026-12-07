@@ -11,8 +11,14 @@
 //! no project: the engine component drives the chapter. The Lottie writer (`lottie`) stays
 //! until the web app and the export draw the scene (lucasavila00/aula#826).
 
+pub mod binary;
 mod keys;
 pub mod lottie;
 mod record;
+pub mod sample;
+pub mod scene;
 
+pub use binary::SceneView;
 pub use record::{Recorder, Recording};
+pub use sample::{Frame, Sampler};
+pub use scene::Scene;
