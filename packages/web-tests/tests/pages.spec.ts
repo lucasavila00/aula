@@ -51,7 +51,8 @@ interface FakeAudio {
   starts: number;
   /** The count of `resume()` calls made while a context was interrupted (Safari needs these). */
   resumesWhileInterrupted: number;
-  hide(): void;
+  /** Resolves when the clock of each context has stopped. */
+  hide(): Promise<void>;
   show(): void;
   /** Ends the interruption of each context. */
   end(): void;
@@ -258,13 +259,11 @@ test.beforeAll(async ({ browser }) => {
       failure: null,
       starts: 0,
       resumesWhileInterrupted: 0,
-      hide: () => {
+      hide: async () => {
         hidden = true;
         document.dispatchEvent(new Event("visibilitychange"));
-        for (const context of contexts) {
-          context.interrupted = true;
-          void context.suspend();
-        }
+        for (const context of contexts) context.interrupted = true;
+        await Promise.all(contexts.map((context) => context.suspend()));
       },
       show: () => {
         hidden = false;
@@ -563,8 +562,9 @@ test("a zip made by aula bundle opens with the file button, lazily loads esbuild
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Open a .zip file" }).click();
   await (await chooser).setFiles(ZIP);
-  // The zip takes the place of the site's videos: its video is the only one.
-  await expect(page.locator("nav ol button.on")).toHaveText("Equity Formula");
+  // The zip takes the place of the site's videos: its video is the only one. (The first load of
+  // esbuild-wasm takes more than 5 s in Firefox.)
+  await expect(page.locator("nav ol button.on")).toHaveText("Equity Formula", { timeout: 60_000 });
   await expect(videos()).toHaveCount(1);
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });
   await expect(page.locator("main")).toHaveAttribute("data-playback", "ended", { timeout: 60_000 });
@@ -627,9 +627,7 @@ const playAfterTheBackground = async (mode: FakeAudio["mode"]): Promise<void> =>
   await play.click();
   await expect(main).toHaveAttribute("data-playback", "paused");
   const paused = await position();
-  await page.evaluate(() => {
-    window.fakeAudio.hide();
-  });
+  await page.evaluate(() => window.fakeAudio.hide());
   await page.evaluate(() => {
     window.fakeAudio.show();
   });
@@ -666,11 +664,17 @@ test("while playing, after the background, playback continues when the interrupt
   const position = () => page.getByRole("slider", { name: "Seek" }).inputValue().then(Number);
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   await expect.poll(position, { timeout: 10_000 }).toBeGreaterThan(1);
-  const at = await position();
   // Tab away while it plays: the system interrupts the audio. No pause click.
-  await page.evaluate(() => {
-    window.fakeAudio.hide();
-  });
+  await page.evaluate(() => window.fakeAudio.hide());
+  // The clock stopped (a browser stops it at once; here `suspend()` takes a moment): the position
+  // of the next frame is the position until the interruption ends.
+  await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(resolve));
+      }),
+  );
+  const at = await position();
   await page.evaluate(() => {
     window.fakeAudio.show();
   });
@@ -709,6 +713,13 @@ test("an error thrown in a build step stops the app with the error screen and it
   const started = other.waitForEvent("worker", (worker) =>
     /\/assets\/[\da-f]{8}\/build-worker\.js$/.test(worker.url()),
   );
+  // The engine (the .wasm file) waits until the test changes the build worker: the build asks for
+  // no cue before it.
+  const engine = Promise.withResolvers<void>();
+  await other.route("**/*.wasm", async (route) => {
+    await engine.promise;
+    await route.continue();
+  });
   await other.goto("/");
   // With no `postMessage` on the ports, the build worker's code throws. The page builds the first
   // video when it opens: its first cue throws, with no click.
@@ -717,6 +728,7 @@ test("an error thrown in a build step stops the app with the error screen and it
   ).evaluate(() => {
     Object.defineProperty(MessagePort.prototype, "postMessage", { value: undefined });
   });
+  engine.resolve();
   const screen = other.getByRole("alert");
   await expect(screen).toContainText("The app stopped because of an error.", { timeout: 60_000 });
   await expect(screen).toContainText(/postMessage is not a function/);

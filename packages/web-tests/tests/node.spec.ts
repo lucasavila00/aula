@@ -307,6 +307,13 @@ test("an error thrown in a build step stops the app with the error screen and it
   const started = other.waitForEvent("worker", (worker) =>
     /\/assets\/[\da-f]{8}\/build-worker\.js$/.test(worker.url()),
   );
+  // The engine (the .wasm file) waits until the test changes the build worker: the build asks for
+  // no cue before it.
+  const engine = Promise.withResolvers<void>();
+  await other.route("**/*.wasm", async (route) => {
+    await engine.promise;
+    await route.continue();
+  });
   await other.goto("/");
   // With no `postMessage` on the ports, the build worker's code throws. The page builds the first
   // video when it opens: its first cue throws, with no click.
@@ -315,6 +322,7 @@ test("an error thrown in a build step stops the app with the error screen and it
   ).evaluate(() => {
     Object.defineProperty(MessagePort.prototype, "postMessage", { value: undefined });
   });
+  engine.resolve();
   const screen = await crashScreen(other, "postMessage is not a function");
   await expect(screen.locator(".place")).toHaveText(/^at \S+:\d+:\d+$/);
   await expect(screen.locator(".stack")).toContainText(/assets\/\S+\.js:\d+:\d+/);
