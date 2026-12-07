@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 
-import { defineProject } from "@beff/aula-core";
+import { defineChapter, defineProject, m, paragraph, readChapter, say, show } from "@beff/aula-core";
+import { chapterNarration, narrationScript } from "@beff/aula-core/text";
 import { PROVIDED_IMPORTS, type WorkspaceBundle } from "@beff/aula-bundle";
 
 import {
@@ -8,6 +9,7 @@ import {
   listedProjects,
   loadBuiltProjects,
   loadProjects,
+  localProject,
   type LocalProject,
   workspaceHost,
   type WorkspaceFiles,
@@ -142,6 +144,7 @@ const listed = (name: string, folder: string, draft: boolean): LocalProject => (
   titles: [name],
   script: () => ({ _tag: "Right", right: { script: [] } }),
   render: () => ({ _tag: "Left", left: [] }),
+  measure: () => ({ _tag: "Left", left: [] }),
 });
 
 describe("listedProjects", () => {
@@ -161,4 +164,52 @@ describe("listedProjects", () => {
 
 test("draftSkipMessage names the folder and the flag", () => {
   expect(draftSkipMessage("03-wip")).toBe("skipping 03-wip because it is a draft (pass --include-drafts to check it)");
+});
+
+test("measure gives the waits of render, with no Lottie", () => {
+  // A move of 6 s on a say of 0.9 s: the narration waits for it.
+  const definition = defineProject({
+    music: false,
+    title: "Waits",
+    chapters: [
+      defineChapter({
+        heading: "Waits",
+        metaphor: "a clock",
+        camera: "off",
+        rows: () => [
+          paragraph(),
+          say`A slow build.`,
+          show`the square builds slowly``6s`((s) => {
+            s.play(m.Create(m.Square()));
+          }),
+          say`Then it stays.`,
+        ],
+      }),
+    ],
+  });
+  const text = readChapter(definition, 1).value;
+  if (text === undefined) throw new Error("the chapter did not read");
+  const project = localProject(
+    "waits",
+    "",
+    undefined,
+    definition,
+    workspaceHost(() => []),
+  );
+  const waits: number[] = [];
+  for (const [index, cues] of narrationScript(definition, [text]).entries()) {
+    // Each word takes 0.3 s, at 1000 samples a second.
+    const spoken = cues.map((cue) => ({
+      samples: cue.words.length * 300,
+      starts: Float64Array.from(cue.words, (_, i) => i * 0.3),
+    }));
+    const narration = chapterNarration(cues, spoken, 1000);
+    const drawn = project.render(index, narration);
+    const measured = project.measure(index, narration);
+    if (drawn._tag === "Left" || measured._tag === "Left") throw new Error(`chapter ${String(index)} did not draw`);
+    expect(measured.right).toEqual(drawn.right.waits);
+    waits.push(measured.right.length);
+  }
+  // The chapter has a wait: the test compares something.
+  expect(waits[1]).toBeGreaterThan(0);
 });

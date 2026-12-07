@@ -2,22 +2,29 @@
 //
 //   node packages/dev-scripts/spikes.ts <project folder> [<out folder>]
 //
-// It draws each chapter on the estimated narration, plays its Lottie file with lottie-web's light
+// It draws each chapter on the narrator's clock (aula-voice, the narrator of the CLI: `time` of each
+// cue, then `timeChapter`), so the frames of the moves are the frames of the real video. It plays its Lottie file with lottie-web's light
 // SVG renderer (the renderer of packages/aula-app) in Chromium, and samples it at 60 Hz (one sample
 // per frame at 60 fps, or subframe samples for lower-rate Lotties). A sample that differs from both
 // of its neighbours while they agree with each other is a spike: no intended motion jumps away for
 // one sample and comes back. The whole-frame pictures of `aula preview` cannot see them (#338). Each
 // spike is printed, and its before, spike and after pictures go to <out folder>. It exits with 1 when
 // it finds one.
-import { mkdirSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
+import * as fs from "node:fs/promises";
 import { createRequire } from "node:module";
+import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { chromium } from "@playwright/test";
 import { readChapter, renderChapter, type ProjectDefinition } from "@beff/aula-core";
 import { loadEngine } from "@beff/aula-core/run";
-import { estimateNarration, narrationScript } from "@beff/aula-core/text";
+import { narrationScript } from "@beff/aula-core/text";
+
+import { createAulaVoice } from "../aula-cli-src/src/aula-voice.ts";
+import { timeChapter, type Timing } from "../aula-narration/src/index.ts";
 
 interface Lottie {
   w: number;
@@ -54,6 +61,14 @@ const texts = project.chapters.map((_, i) => {
   return read.value;
 });
 const narrations = narrationScript(project, texts);
+const log = { out: console.log, write: (text: string) => process.stdout.write(text), err: console.error };
+const effects = {
+  clock: { now: () => performance.now(), timeout: (s: number) => AbortSignal.timeout(s * 1000) },
+  fs: { ...fs, existsSync, readFileSync, statSync },
+  log,
+  spawn,
+};
+const narrator = createAulaVoice(effects, fetch, path.join(os.homedir(), ".cache/aula/models"));
 
 /** The share of pixels that changed a lot between two grey pictures. */
 function diff(a: Uint8Array, b: Uint8Array): number {
@@ -96,7 +111,10 @@ function frameGrid(json: string): Lottie {
 const browser = await chromium.launch();
 let total = 0;
 for (let index = 1; index <= project.chapters.length; index++) {
-  const narration = estimateNarration(narrations[index] ?? []);
+  const cues = narrations[index] ?? [];
+  const timings: Timing[] = [];
+  for (const cue of cues) timings.push(await narrator.time(cue.words));
+  const narration = timeChapter(cues, timings);
   const drawn = renderChapter(project, index, { narration });
   if (drawn.value === undefined) throw new Error(`chapter ${String(index)} did not draw`);
   const { lottie } = drawn.value;
