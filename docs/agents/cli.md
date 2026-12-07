@@ -180,7 +180,7 @@ echo '{"id": "a", "text": "It costs $5."}' | pnpm aula tokens
 ## Files
 
 - Work files (the Lottie files, and for `export` the narration audio and the chapter videos) go to a new folder in the system's temporary folder. The command deletes it when it ends.
-- The first command that narrates or times the video downloads the narrator's model (about 21 MB) and makes the weight file. Those commands are `check`, `script`, `timeline`, `preview`, `export` and `aula web`. The command checks the SHA-256 of each file of the release and of the weight file. The npm package has no model file. `aula web` narrates in the browser and serves the weight file to its page. The license and the attribution of the model are in its [model card](https://github.com/lucasavila00/aula-voice/releases/download/v0.2.6/MODEL_CARD.md). When the narrator cannot load, the command stops with the error. It has no other clock.
+- The first command that narrates or times the video downloads the narrator's model (about 21 MB) and makes the weight file. Those commands are `check`, `script`, `timeline`, `preview`, `export` and `aula web`. The command checks the SHA-256 of each file of the release and of the weight file. The npm package has no model file. `aula web` narrates in the browser and serves the weight file to its page. The license and the attribution of the model are in its [model card](https://github.com/lucasavila00/aula-voice/releases/download/v0.2.7/MODEL_CARD.md). When the narrator cannot load, the command stops with the error. It has no other clock.
 - Results go to the paths that the commands take: `preview` writes to `<out>`, `export` writes `<file.mp4>`, and `bundle` writes `<file.zip>`.
 
 ## Diagnostics
