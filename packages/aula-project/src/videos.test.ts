@@ -686,6 +686,27 @@ describe("the app's build", () => {
     expect(spoken.filter((text) => text === "A one.")).toEqual(["A one."]);
     expect(state("demo").chapters[1]?.cues[1]?.samples?.length).toBe(20);
   });
+  test("a seek while the loop waits for a speech: the loop starts again in the new window (#805)", async () => {
+    const { watch, seek, state, hold, release } = setup();
+    hold("A one.");
+    watch("demo");
+    await settle();
+    // Chapter 3: the loop draws chapters 2 and 3 and speaks their cues. Then it has no step left,
+    // and it waits for "A one.".
+    seek("demo", { chapter: 2, seconds: 0 });
+    await settle();
+    expect(state("demo").chapters.map((c) => c !== undefined)).toEqual([false, false, true, true]);
+    expect(state("demo").building).toBe(true);
+    // Chapter 1, during that wait: chapters 2 and 3 are dropped, and chapters 0 and 1 are drawn
+    // again.
+    seek("demo", { chapter: 0, seconds: 0 });
+    await settle();
+    release("A one.");
+    await settle();
+    expect(state("demo").chapters.map((c) => c !== undefined)).toEqual([true, true, false, false]);
+    expect(state("demo").chapters[1]?.cues.map((c) => c.samples?.length)).toEqual([10, 20, 30]);
+    expect(state("demo").building).toBe(false);
+  });
 });
 
 test("a narration wait of a drawing moves the cue after it, makes the chapter longer, and is a warning", async () => {
