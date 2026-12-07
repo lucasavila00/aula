@@ -1,5 +1,15 @@
 # @beff/aula-method
 
+## 0.15.2
+
+### Patch Changes
+
+- f37a425: The narrator uses aula-voice 0.2.8. Its harmonic source stops at 2.5 kHz (5 kHz before), to remove a metallic sound near /t/ and /s/, and it has a last fine-tune on Kokoro audio made at its own pitch. The engine's band limit of the source changes to match. The first narration downloads the new model (approximately 21 MB). The word times and the audio change a little.
+- 5ac3329: The music bed is about half as loud (6 dB quieter). It also fades in over about 4 seconds at the start of the video, in the export and in the web app.
+- Updated dependencies [f37a425]
+- Updated dependencies [5ac3329]
+  - @beff/aula@0.15.2
+
 ## 0.15.1
 
 ### Patch Changes
