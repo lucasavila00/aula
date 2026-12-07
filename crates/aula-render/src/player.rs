@@ -338,13 +338,13 @@ mod tests {
     /// the frame with no camera. Away from rest, the content is larger and the chrome stays.
     #[test]
     fn the_camera_moves_the_content_and_not_the_chrome() {
-        use aula_engine::camera::{Key, View};
+        use aula_engine::camera::{EASE, Key, View};
         let rest = View::default();
         let away = View { zoom: 0.5, shift: [1.0, 0.0] };
         let keys = [
-            Key { frame: 30, view: rest },
-            Key { frame: 60, view: away },
-            Key { frame: 90, view: away },
+            Key { frame: 30, view: rest, ease: EASE },
+            Key { frame: 60, view: away, ease: EASE },
+            Key { frame: 90, view: away, ease: EASE },
         ];
         let file = camera_file(&keys);
         // The same file is the fixture of the test of lottie-web

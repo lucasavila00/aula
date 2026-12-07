@@ -1667,8 +1667,7 @@ impl Chapter {
         match self.pass {
             Pass::Text => {}
             Pass::Order => {
-                // The camera is at its most on the last frame of the chapter (`breathe`: at its
-                // middle; the order pass has no clock, so the last picture stands for it).
+                // The camera pulses to its most many times: the check uses the last picture.
                 self.audit_camera();
                 self.report.extend(self.layout.diagnostics());
             }
@@ -1679,7 +1678,7 @@ impl Chapter {
                     self.narration_waits(self.narration.end_frame, self.frame - end);
                 }
                 self.wait_frames(self.chapter_frames + self.delay - self.frame);
-                let keys = crate::camera::keys(self.camera, self.chapter, self.frame);
+                let keys = crate::camera::keys(self.camera, self.frame, self.fps);
                 if !self.lint
                     && !keys.is_empty()
                     && let Some(sink) = self.sink.as_mut()
