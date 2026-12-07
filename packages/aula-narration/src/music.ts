@@ -16,7 +16,7 @@
 // puts the chapters one after the other, each tail on the next chapter. `aula export` and the web
 // app mix with these functions only, so they give the same samples.
 
-import { FPS, music } from "@beff/aula-core/run";
+import { FPS, type MixSound, music, type MusicChapter } from "@beff/aula-core/run";
 import type { Narration, NarrationWait } from "@beff/aula-core/text";
 
 import { placeCues } from "./script.ts";
@@ -232,11 +232,7 @@ export interface LoadedBed {
   mixer(timeline: ChapterTimeline, index: number, count: number): ChapterMixer;
 }
 
-/** The sound of one cue in its chapter: its first sample, and its samples. */
-export interface MixSound {
-  at: number;
-  samples: Float32Array;
-}
+export type { MixSound };
 
 /** The mixer of one chapter, in the engine: it keeps the music of the chapter. */
 export interface ChapterMixer {
@@ -280,7 +276,7 @@ export const chapterLength = (timeline: ChapterTimeline): number =>
 /** The engine's mixer as a `ChapterMixer`. */
 function mixerOf(mixer: ReturnType<typeof music.ChapterMix.silent>): ChapterMixer {
   return {
-    mix: (sounds) => new Float32Array(mixer.mix(sounds.map(({ at, samples }) => ({ at, samples })))),
+    mix: (sounds) => new Float32Array(mixer.mix([...sounds])),
     dispose: () => {
       mixer[Symbol.dispose]();
     },
@@ -306,11 +302,7 @@ export function joinChapters(parts: readonly { samples: Float32Array; length: nu
 }
 
 /** The engine's timeline of chapter `index` of `count`. */
-const chapterOf = (
-  timeline: ChapterTimeline,
-  index: number,
-  count: number,
-): Parameters<typeof music.MusicBed.prototype.chapter>[0] => ({
+const chapterOf = (timeline: ChapterTimeline, index: number, count: number): MusicChapter => ({
   sampleRate: timeline.narration.sampleRate,
   length: chapterLength(timeline),
   first: index === 0,
