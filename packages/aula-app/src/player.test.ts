@@ -623,7 +623,7 @@ describe("the player with cues", () => {
   });
 
   test("the music of a chapter does not hold playback while its stems load", () => {
-    const { player, publish, timeline, started, audio } = setup();
+    const { player, publish, timeline, started, rises, audio } = setup();
     player.choose("a", true);
     // A chapter of 4 s with its music (1 s longer, for the crossfade) still loading.
     publish(
@@ -660,6 +660,32 @@ describe("the player with cues", () => {
     );
     expect(started).toHaveLength(2);
     expect(started[1]?.[1]).toBeCloseTo(1);
+    // Music rises from silence over 1 s, not the short click fade of speech (#788).
+    expect(rises).toEqual([0.01, 1]);
+  });
+
+  test("music that is ready at the start also rises from silence over 1 s (#788)", () => {
+    const { player, publish, timeline, started, rises } = setup();
+    player.choose("a", true);
+    publish(
+      timeline(
+        [4],
+        [
+          {
+            length: 4,
+            cues: [
+              { at: 0, length: 4, spoken: true },
+              { at: 0, length: 5, spoken: true, music: true },
+            ],
+          },
+        ],
+      ),
+    );
+    expect(started).toEqual([
+      [0.1, 0],
+      [0.1, 0],
+    ]);
+    expect(rises).toEqual([0.01, 1]);
   });
 
   test("the music of a chapter plays from its start, also when a later cue has no sound yet", () => {
