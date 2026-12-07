@@ -143,7 +143,7 @@ test("script and timeline reject title with the shared chapter error", async () 
   const project = defineProject({
     music: false,
     title: "T",
-    chapters: [defineChapter({ heading: "A", metaphor: "m", rows: () => [] })],
+    chapters: [defineChapter({ heading: "A", metaphor: "m", camera: "off", rows: () => [] })],
   });
   // Unused: loadTimed rejects title before it reads the host or the clock.
   const host: Host = { frames: () => [], name: () => undefined, exists: () => false };

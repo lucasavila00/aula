@@ -21,6 +21,7 @@ test("the estimated narration pauses after each cue as the narration does", () =
   const chapter = defineChapter({
     heading: "A bank",
     metaphor: "the sheet",
+    camera: "off",
     rows: () => [
       paragraph(),
       say`A bank owns loans.`,

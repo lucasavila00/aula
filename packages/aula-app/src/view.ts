@@ -53,7 +53,8 @@ export class Page implements View {
   readonly nextButton: HTMLButtonElement;
   /** The buttons of the chapters, by index. */
   private chapterButtons: HTMLButtonElement[] = [];
-  /** The chapter that the page marks as loading; null when none. */
+  /** The chapter that the page marks as loading; null when none. It is always what the page
+   * shows: only `loading` changes it, so a frame with no wait always hides the indicator. */
   private loadingChapter: number | null = null;
   /** The latest caption text from the player; shown when captions are on. */
   private captionText: string | null = null;
@@ -242,9 +243,10 @@ export class Page implements View {
     this.captionText = null;
     this.stage.replaceChildren(this.captionLine, this.busy);
     this.paintCaption();
+    // The indicator goes with the video: hide it before its buttons go.
+    this.loading(null);
     this.chapterList.replaceChildren();
     this.chapterButtons = [];
-    this.loadingChapter = null;
     this.ticks.replaceChildren();
     this.alert.hidden = true;
   }
@@ -266,8 +268,8 @@ export class Page implements View {
     });
     this.chapterList.replaceChildren(...items.map(({ item }) => item));
     this.chapterButtons = items.map(({ button }) => button);
-    // The next frame marks the chapter that loads on the new buttons.
-    this.loadingChapter = null;
+    // The indicator stays as it is: the new button of the chapter that loads gets its mark.
+    if (this.loadingChapter !== null) this.chapterButtons[this.loadingChapter]?.setAttribute("aria-busy", "true");
     const marks = chapters.slice(1).map((chapter) => {
       const mark = this.document.createElement("span");
       mark.style.left = `${String((100 * chapter.start) / duration)}%`;

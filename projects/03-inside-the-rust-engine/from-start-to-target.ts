@@ -49,6 +49,7 @@ export default defineChapter({
   heading: "From start to target",
   metaphor:
     "a morph: a faint start copy and a solid target copy of the teal box, with an amber progress bar under them that fills from zero to one.",
+  camera: "off",
   rows: () => {
     // Paragraph 1: the trait and the bar that fills in frame steps.
     const panel = code(TRAIT, { size: 15 });

@@ -151,16 +151,19 @@ test("parallel previews of separate chapters on one project succeed while a thir
     const alpha = defineChapter({
       heading: "Alpha",
       metaphor: "a square",
+      camera: "off",
       rows: () => [paragraph(), say`Alpha draws a square.`, show`square``25%`((s) => s.play(m.FadeIn(m.Square())))],
     });
     const beta = defineChapter({
       heading: "Beta",
       metaphor: "a circle",
+      camera: "off",
       rows: () => [paragraph(), say`Beta draws a circle.`, show`circle``25%`((s) => s.play(m.FadeIn(m.Circle())))],
     });
     const broken = defineChapter({
       heading: "Editing",
       metaphor: "a draft",
+      camera: "off",
       rows: () => {
         throw new ReferenceError("halfEditedSymbol is not defined");
       },
@@ -252,6 +255,7 @@ test("timeline on a chapter with an unpronounceable paragraph reports the chapte
   const silent = defineChapter({
     heading: "Silent",
     metaphor: "a box",
+    camera: "off",
     rows: () => [paragraph(), say`...`, show`box``25%`],
   });
   const project = defineProject({ music: false, title: "Silent", theme, chapters: [silent] });

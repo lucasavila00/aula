@@ -87,7 +87,7 @@ describe("aula CLI", () => {
   });
 
   test("chapterIndexes and previewTargets reject title; a full project still includes the title card", () => {
-    const chapter = defineChapter({ heading: "A", metaphor: "m", rows: () => [] });
+    const chapter = defineChapter({ heading: "A", metaphor: "m", camera: "off", rows: () => [] });
     const project = defineProject({ music: false, title: "T", theme, chapters: [chapter] });
     expect(chapterIndexes(project, [])).toBeNull();
     expect(previewTargets(project, []).map((t) => t.index)).toEqual([0, 1]);
@@ -284,7 +284,7 @@ describe("aula CLI", () => {
   });
 
   test("a project: its folder name, its chapter names and its storyboard header", () => {
-    const chapter = defineChapter({ heading: "Who absorbs the loss?", metaphor: "m", rows: () => [] });
+    const chapter = defineChapter({ heading: "Who absorbs the loss?", metaphor: "m", camera: "off", rows: () => [] });
     const project = defineProject({ music: false, title: "Démo: Two Columns", theme, chapters: [chapter] });
     expect(nameOf(project)).toBe("src");
     expect(chapterNames(project)).toEqual(["title", "01-who-absorbs-the-loss"]);

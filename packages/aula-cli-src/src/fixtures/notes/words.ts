@@ -4,6 +4,7 @@ export default defineChapter({
   // The project lexicon decides the word of the heading.
   heading: "Words of Lottie",
   metaphor: "a square",
+  camera: "off",
   rows: () => [
     paragraph(),
     // An unknown word (two uses), an ambiguous word, and a word of the project lexicon.

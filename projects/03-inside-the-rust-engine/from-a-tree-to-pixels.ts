@@ -12,6 +12,7 @@ const labelPixel = (c: number, r: number): boolean => r === 4 && c >= 5 && c <= 
 export default defineChapter({
   heading: "From a tree to pixels",
   metaphor: "the three core objects side by side: the scene tree, the frame grid and the pixel grid.",
+  camera: "breathe",
   rows: () => {
     // Left: the scene tree and the teal box that it draws.
     const group = treeNode("group", [-4.6, 1.3]);

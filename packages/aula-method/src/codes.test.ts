@@ -25,6 +25,7 @@ test("a paragraph with no mechanism has code method-no-mechanism", () => {
       defineChapter({
         heading: "Two squares",
         metaphor: "a square",
+        camera: "off",
         rows: () => [
           paragraph``({ sources: [] }),
           say`A square appears.`,
@@ -49,6 +50,7 @@ test("a missing source path has code method-missing-source", () => {
       defineChapter({
         heading: "Two squares",
         metaphor: "a square",
+        camera: "off",
         rows: () => [
           paragraph`the area grows.`({ sources: ["notes/missing.md"] }),
           say`A square appears.`,

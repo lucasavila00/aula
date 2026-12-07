@@ -198,6 +198,7 @@ export default defineChapter({
   heading: "Watch in the browser",
   metaphor:
     "the browser window: a blue window with a play bar of chapter blocks, grey until it is built; green fills a block in steps, one for each narrated cue (a heading or a paragraph), and a full block is a chapter that the page drew.",
+  camera: "breathe",
   rows: () => {
     // Paragraph 1: the window of aula web and its play bar.
     const win = browserWindow(WIN_C, WIN_W, WIN_H);

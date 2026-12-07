@@ -30,12 +30,20 @@
 //! its kept neighbours is left out (`Writer::property`). The leaves of an
 //! object on the real clock ([`aula_core::Clock::Real`]) keep their place and their look on the
 //! tape; the engine gives their looks at whole frames after the move ([`FrameSink::real`]).
+//!
+//! **The camera.** The camera mode of a chapter ([`aula_engine::camera`]) moves the content over
+//! the chapter. When the engine gives keys of the camera ([`FrameSink::camera`]), the first layer of
+//! the file is a null layer (`ty` 3) with its anchor at the centre of the frame: its position and
+//! scale follow the keys, each eased to the next. Each layer that is not chrome
+//! ([`FrameSink::chrome`]) has it as its `parent`, so velato and lottie-web draw the same camera.
+//! With no keys (the mode `off`), the file has no camera layer and no `parent`.
 
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 use aula_core::{ImageFile, Mob, PIXEL_HEIGHT, PIXEL_WIDTH, SCALE};
 use aula_engine::FrameSink;
+use aula_engine::camera::{EASE, Key};
 use aula_engine::chapter::FPS;
 use base64::Engine as _;
 
@@ -276,6 +284,12 @@ pub struct Recording {
     rank_valid: bool,
     /// Leaves held on the real clock on the current move's tape, or opened by [`Self::real`].
     move_held: HashSet<usize>,
+    /// The leaves of the chrome (the card and the docked heading): the camera does not move
+    /// them.
+    chrome: HashSet<usize>,
+    /// The keys of the camera of the camera mode ([`aula_engine::camera`]): with keys, the file
+    /// has a camera layer, and it is the parent of each layer that is not chrome.
+    camera: Vec<Key>,
     pool: Pool,
     scratch: Scratch,
 }
@@ -531,19 +545,30 @@ impl Recording {
         w.raw(r#"],"ddd":0,"fr":"#);
         w.num(FPS);
         w.raw(&format!(r#","h":{PIXEL_HEIGHT},"ip":0,"layers":["#));
+        // The camera layer is the first layer: each layer that is not chrome is its child.
+        let camera = (!self.camera.is_empty()).then_some(1);
+        let chrome: HashSet<usize> =
+            self.chrome.iter().filter_map(|id| self.of_leaf.get(id)).flatten().copied().collect();
         let mut layers = 0;
+        if let Some(index) = camera {
+            camera_layer(&mut w, index, &self.camera, end);
+            w.raw(",");
+            layers += 1;
+        }
         for &s in self.order.iter().rev() {
             let span = &self.spans[s];
             let start = self.shown(span.start);
             let stop = stop_of(s);
             if stop > start {
                 layers += 1;
+                let parent = camera.filter(|_| !chrome.contains(&s));
+                let at = Place { index: layers, start, stop, parent };
                 match &span.changes[0].look.image {
                     Some(file) => {
                         let id = files.iter().position(|f| f == file).expect("collected above");
-                        image_layer(&mut w, layers, id, span, start, stop, &self.times);
+                        image_layer(&mut w, at, id, span, &self.times);
                     }
-                    None => layer(&mut w, layers, span, start, stop, &self.times),
+                    None => layer(&mut w, at, span, &self.times),
                 }
                 w.raw(",");
             }
@@ -613,6 +638,71 @@ impl FrameSink for Recorder {
     fn real(&mut self, at: i64, leaves: &[Mob]) {
         self.0.borrow_mut().real(at as usize, leaves);
     }
+
+    fn chrome(&mut self, leaves: &[usize]) {
+        self.0.borrow_mut().chrome.extend(leaves.iter().copied());
+    }
+
+    fn camera(&mut self, keys: &[Key]) {
+        self.0.borrow_mut().camera = keys.to_vec();
+    }
+}
+
+/// Where a layer is in the file: its index, its first output frame and the frame after its last,
+/// and its parent (the camera layer), if any.
+#[derive(Clone, Copy)]
+struct Place {
+    index: usize,
+    start: usize,
+    stop: usize,
+    parent: Option<usize>,
+}
+
+impl Place {
+    /// The parent of the layer, as the key after `op`.
+    fn parent(&self) -> String {
+        self.parent.map_or(String::new(), |p| format!(r#","parent":{p}"#))
+    }
+}
+
+/// Writes the camera layer: a null layer (`ty` 3) with its anchor at the centre of the frame,
+/// whose position and scale follow `keys`, from output frame 0 to `end`. Each key eases to the
+/// next on the curve [`EASE`], and the last key holds.
+fn camera_layer(w: &mut Writer, index: usize, keys: &[Key], end: usize) {
+    let (cx, cy) = (PIXEL_WIDTH as f64 / 2.0, PIXEL_HEIGHT as f64 / 2.0);
+    let property = |w: &mut Writer, value: &dyn Fn(&Key) -> [f64; 2]| {
+        w.raw(r#"{"a":1,"k":["#);
+        for (k, key) in keys.iter().enumerate() {
+            if k > 0 {
+                w.raw(",");
+            }
+            if k + 1 == keys.len() {
+                w.raw(r#"{"h":1,"s":"#);
+            } else {
+                w.raw(r#"{"i":{"x":"#);
+                w.num(EASE[2]);
+                w.raw(r#","y":"#);
+                w.num(EASE[3]);
+                w.raw(r#"},"o":{"x":"#);
+                w.num(EASE[0]);
+                w.raw(r#","y":"#);
+                w.num(EASE[1]);
+                w.raw(r#"},"s":"#);
+            }
+            w.floats(&value(key));
+            w.raw(r#","t":"#);
+            w.key_time(key.frame as f64);
+            w.raw("}");
+        }
+        w.raw("]}");
+    };
+    w.raw(&format!(r#"{{"ao":0,"bm":0,"ddd":0,"ind":{index},"ip":0,"ks":{{"a":{{"a":0,"k":"#));
+    w.floats(&[cx, cy]);
+    w.raw(r#"},"o":{"a":0,"k":100.0},"p":"#);
+    property(w, &|k| [r4(cx + k.view.shift[0] * SCALE), r4(cy - k.view.shift[1] * SCALE)]);
+    w.raw(r#","r":{"a":0,"k":0.0},"s":"#);
+    property(w, &|k| [r4((1.0 + k.view.zoom) * 100.0); 2]);
+    w.raw(&format!(r#"}},"nm":"camera","op":{end},"sr":1,"st":0,"ty":3}}"#));
 }
 
 /// Lottie's line cap: 1 butt, 2 round, 3 square.
@@ -1208,9 +1298,10 @@ fn fit(a: &[Bez], b: &[Bez]) -> Option<[f64; 4]> {
     Some(m)
 }
 
-/// Writes the layer of `span`, shown from output frame `start` to `stop`; `times` gives the
-/// output time of each recorded frame.
-fn layer(w: &mut Writer, index: usize, span: &Span, start: usize, stop: usize, times: &[f64]) {
+/// Writes the layer of `span` at `at` (shown from output frame `at.start` to `at.stop`); `times`
+/// gives the output time of each recorded frame.
+fn layer(w: &mut Writer, at: Place, span: &Span, times: &[f64]) {
+    let Place { index, start, stop, .. } = at;
     // Split each look into a base path and a transform of it.
     const IDENTITY: [f64; 4] = [1.0, 1.0, 0.0, 0.0];
     let mut paths: Vec<(usize, Rc<Look>)> = Vec::new();
@@ -1248,7 +1339,7 @@ fn layer(w: &mut Writer, index: usize, span: &Span, start: usize, stop: usize, t
         sample(&mut samples, row.frame, Value::Two(scale));
     }
     w.property(&samples, &timing, SCALE_ERROR);
-    w.raw(&format!(r#"}},"nm":"leaf {index}","op":{stop},"shapes":[{{"it":["#));
+    w.raw(&format!(r#"}},"nm":"leaf {index}","op":{stop}{},"shapes":[{{"it":["#, at.parent()));
 
     let count = paths.iter().map(|p| p.1.paths.len()).max().unwrap_or(0);
     for k in 0..count {
@@ -1318,17 +1409,10 @@ fn picture_place(
     Some((top_left, degrees, scale, look.fill[3]))
 }
 
-/// Writes the image layer of `span` (a picture of asset `image_{asset}`), shown from output
-/// frame `start` to `stop`: the layer transform follows the corners of the picture's path.
-fn image_layer(
-    w: &mut Writer,
-    index: usize,
-    asset: usize,
-    span: &Span,
-    start: usize,
-    stop: usize,
-    times: &[f64],
-) {
+/// Writes the image layer of `span` (a picture of asset `image_{asset}`) at `at`: the layer
+/// transform follows the corners of the picture's path.
+fn image_layer(w: &mut Writer, at: Place, asset: usize, span: &Span, times: &[f64]) {
+    let Place { index, start, stop, .. } = at;
     let file = span.changes[0].look.image.as_ref().expect("an image span");
     let size = [f64::from(file.width), f64::from(file.height)];
     let mut rows: Vec<Row> = Vec::new();
@@ -1369,7 +1453,8 @@ fn image_layer(
     w.raw(r#","s":"#);
     track(w, &|p| Value::Two([r4(p.2[0] * 100.0), r4(p.2[1] * 100.0)]), SCALE_ERROR);
     w.raw(&format!(
-        r#"}},"nm":"image {index}","op":{stop},"refId":"image_{asset}","sr":1,"st":0,"ty":2}}"#
+        r#"}},"nm":"image {index}","op":{stop}{},"refId":"image_{asset}","sr":1,"st":0,"ty":2}}"#,
+        at.parent()
     ));
 }
 

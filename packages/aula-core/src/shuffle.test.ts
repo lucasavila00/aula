@@ -36,6 +36,7 @@ test("shuffle gives the same order in each run of a chapter", () => {
       defineChapter({
         heading: "Shuffle",
         metaphor: "a deck",
+        camera: "off",
         rows: () => [
           paragraph(),
           say`Eight squares change their order.`,

@@ -15,6 +15,7 @@ const tile = (center: m.Point) => m.Square({ sideLength: 1 }).setFill(m.YELLOW, 
 export default defineChapter({
   heading: "Double the side",
   metaphor: "a square tiled with unit squares.",
+  camera: "push-in",
   rows: () => {
     const first = tile([-0.5, 0.5]);
     const more = [tile([0.5, 0.5]), tile([-0.5, -0.5]), tile([0.5, -0.5])];
@@ -41,9 +42,10 @@ export default defineChapter({
 });
 ```
 
-The module has imports, plain constants (source paths, numbers) and one `export default defineChapter({ heading, metaphor, rows })`.
+The module has imports, plain constants (source paths, numbers) and one `export default defineChapter({ heading, metaphor, camera, rows })`.
 
 - A chapter imports `m`, `defineChapter` and the rows (`paragraph`, `say`, `show`) from `@beff/aula`. It also imports its kit and its own components as ordinary modules.
+- `camera` is the camera mode of the chapter: how the camera moves the picture over the chapter. Each chapter chooses one. Refer to [Camera modes](#camera-modes).
 - `rows` makes the objects of the chapter and returns the rows in time order.
 - `rows` uses no host API: no `Date`, no `Math.random`, no `console`. Each call must return the same rows.
 - One file is one chapter. The heading of the chapter is the `heading` of `defineChapter`. The project module imports the default export and lists it in the `chapters` of `defineProject`, in order. Refer to [Getting started](./getting-started.md#write-a-first-project).
@@ -71,7 +73,7 @@ The `theme` of the project gives their colours and text sizes. The card gives th
 
 | Call | Description |
 | --- | --- |
-| `defineChapter({ heading, metaphor, rows })` | The chapter heading, the metaphor (the one picture that the chapter is built on), and `rows`: a function with no parameters that makes the objects of the chapter and returns the rows. The heading is a plain string (the usual form), or a ``say`…` `` when a word needs `pronounce`: ``heading: say`Why ${pronounce("lead", { say: "led" })} pipes failed` ``. The cards show the written text ("Why lead pipes failed"), and the narrator speaks the reading. |
+| `defineChapter({ heading, metaphor, camera, rows })` | The chapter heading, the metaphor (the one picture that the chapter is built on), the camera mode (`"push-in"`, `"drift"`, `"breathe"` or `"off"`, refer to [Camera modes](#camera-modes)), and `rows`: a function with no parameters that makes the objects of the chapter and returns the rows. The heading is a plain string (the usual form), or a ``say`…` `` when a word needs `pronounce`: ``heading: say`Why ${pronounce("lead", { say: "led" })} pipes failed` ``. The cards show the written text ("Why lead pipes failed"), and the narrator speaks the reading. |
 | `paragraph(notes?, check?, { lead }?)` | Starts a paragraph: one narration cue and one visual idea. `notes`, `check` and `lead` are for kits and frameworks. Refer to [Paragraphs](#paragraphs). |
 | ``say`text` `` | The next words of the narration. The says of a paragraph are joined with one space. A `${…}` in it can only be `pronounce(written, reading)`: one word that the narrator reads differently. The narrator speaks it; accessibility subtitles (export `.srt` and the web captions) show the written words. A `say` can also be the `heading` of `defineChapter` or the `title` of `defineProject`, and then the cards show its written text. Refer to [Narration](./narration.md#a-reading-that-depends-on-the-context). |
 | ``` show`note``25%`((s) => { … }) ``` | A move. The note says what changes on screen. The timing after it gives the length of the move. The function changes the picture. The move belongs to the `say` above it. A `say` has a maximum of one `show`. Refer to [How long a move takes](#how-long-a-move-takes). |
@@ -123,6 +125,41 @@ Rules:
 - No settings: no gain, no offset, no sound under the narration, no sync to the words of a `say`.
 
 `script` and `timeline` print each `embed` with its file and length. `preview` shows the picture of a sound, or the held picture, and a card with the name and the length for a video. `aula web` plays the clip in the page, on the clock of the narration. `export` puts the video and the sound into the MP4 file with `ffmpeg`. Refer to [CLI](./cli.md#export).
+
+## Camera modes
+
+A picture that does not move for more than about 3 seconds looks dead. With a `25%` move, most of the time of a video is a hold, after the move. So the picture of each chapter moves a little, with a camera.
+
+Each chapter chooses its **camera mode**, in the `camera` of `defineChapter`. There is no default: `"off"` is a choice too, so no chapter gets a still picture by accident.
+
+The camera makes **one slow motion for each chapter**. It starts at rest on the first frame of the chapter. It ends at the most of its mode on the last frame of the chapter.
+
+| Mode | Over the chapter | Most |
+| --- | --- | --- |
+| `"push-in"` | The content grows slowly from the centre of the frame. | 4% larger (from 1.00 to 1.04), on the last frame |
+| `"drift"` | The content moves slowly to one side: to the right in chapters 1, 3, 5, …, to the left in chapters 2, 4, 6, …. | 0.25 units (about 2% of the width), on the last frame |
+| `"breathe"` | The content grows slowly from the centre, and goes back. | 2.5% larger, at the middle of the chapter; at rest again on the last frame |
+| `"off"` | Nothing moves. The frames are the frames of a chapter with no camera. | — |
+
+The rules of every mode:
+
+- **A camera on the content.** The mode moves the content of the chapter: everything except the chrome. The chrome (the chapter card and the docked heading) does not move.
+- **The same extent for each chapter.** A chapter of 20 seconds and a chapter of 90 seconds both end at the most of the mode. Only the speed changes.
+- **No jumps.** The motion is one smooth curve, which eases only at its start and at its end (`breathe`: also at its middle). The next chapter starts at rest again: its card covers the cut.
+- **A function of the chapter.** The camera depends only on the number of the chapter and its length. The moves, the holds and the clips do not change it. `preview`, `export` and the web app draw the same frames.
+- **The check uses the most.** `aula check` looks at the last picture of the chapter, with the camera at the most of the mode. A text or a shape that the camera pushes out of the frame is a warning (`layout-camera-frame`). A text or a shape that the camera pushes under the docked heading is a warning (`layout-camera-chrome`). The fix is to move the object, or to choose a mode that moves less. For `"breathe"`, the most is at the middle of the chapter, but `check` has no clock: it uses the last picture too.
+
+A chapter with no `camera`, or a `camera` that is not a mode, is an error of `aula check` at the `defineChapter` line: `defineChapter: the chapter has no camera mode`. The message lists the modes.
+
+To choose a mode:
+
+- `"push-in"` for a chapter that builds one picture in the centre of the frame, with room at its edges. It is the usual choice.
+- `"drift"` for a wide picture that is low or high in the frame, or a picture that reads from left to right: the content does not grow.
+- `"breathe"` for a picture that fills more of the frame at its end: it is at rest again on the last frame.
+- `"off"` for a dense diagram near the edges of the frame, a picture that the viewer must read in detail (code, a table), or a chapter whose motion is its own (a flow that runs all the time).
+- Mix the modes from chapter to chapter. A chapter can change its mode with no other change.
+
+The camera is a part of the engine, not of a move: a move cannot read or change it. The values of each mode are in the `MODES` table of `crates/aula-engine/src/camera.rs`.
 
 ## State across moves
 

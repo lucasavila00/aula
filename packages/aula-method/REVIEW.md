@@ -47,6 +47,7 @@ Read the output of `aula timeline <project>` and the sources. Do not open the ch
    4. Does each note say what changes, and where each new object comes from (Storyboards 2 and 6)?
    5. Is a note a slide (Storyboards 3, Pictures 10)?
    6. Can the kit or `m` build it, and can a viewer read it at 480p?
+   7. Does the `camera` of the chapter fit its metaphor (Storyboards 8)? A dense diagram near the edges, or code to read, gets `"off"`. One mode on every chapter of the video is a finding.
 3. **The video:** Does the project module set `music` to a seed of its own, or to `false` only when the request asks for no music (Scripts 13)? The coordinator gives the `music` line of the project module. Is the frame correct (Scripts 9)? Does the recap only repeat (Scripts 10)? Does each symbol, word and colour keep one meaning (Storyboards 5)?
 4. **Verdict:** `PASS`, or the list of findings.
 
@@ -55,7 +56,7 @@ Read the output of `aula timeline <project>` and the sources. Do not open the ch
 Review one chapter as soon as its animator finishes. Read the folder of `aula preview <project> <folder> <chapter>`. Each chapter folder has `moves.md`, the stills (`stills/`), the frames every 0.5 seconds (`motion/t*.png`), and the contact sheets (`stills/sheet-*.png`, `motion/sheet-*.png`). Open a still or a frame at full size when a sheet is too small to read.
 
 1. **Look first, with no narration.** Look at the contact sheets of each chapter before you read `moves.md` or the script. Write, for each chapter, what it shows in three sentences or fewer. This is the sound-off test (Storyboards 4). Those sentences are part of the review result. A report that only says that you looked at the sheets is not a pass.
-2. **Compare.** Read `moves.md` (the line, second, words and note of each move) and RULES.md. For each move: Does the picture agree with its note? Is something crowded, unreadable, a slide, a leftover, or not the metaphor? Does the picture obey its own arithmetic (Pictures 5)?
+2. **Compare.** Read `moves.md` (the line, second, words and note of each move) and RULES.md. For each move: Does the picture agree with its note? Is something crowded, unreadable, a slide, a leftover, or not the metaphor? Does the picture obey its own arithmetic (Pictures 5)? On the motion sheets, does the camera mode keep each label readable and clear of the edges (Storyboards 8)? A wrong mode is polish: give the change of the `camera`.
 3. **Verdict:** `PASS` or `FAIL`. With `PASS`, give the sound-off sentences and say that there is no blocking finding. With `FAIL`, give the sound-off sentences and the list of findings. Mark each finding blocking or polish.
 
 In a later round, the coordinator gives the blocking findings of the earlier round. Review the full chapter again, because a fix can break another move, write the sound-off sentences again, and say for each earlier finding if it is fixed.

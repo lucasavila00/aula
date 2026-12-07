@@ -4,6 +4,7 @@ import { kit } from "example-kit";
 export default defineChapter({
   heading: "Equity as a formula",
   metaphor: "the balance sheet as one line of algebra.",
+  camera: "push-in",
   rows: () => {
     const COLORS = {
       "\\text{assets}": kit.ASSET,

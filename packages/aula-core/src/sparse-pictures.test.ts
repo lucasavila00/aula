@@ -22,7 +22,7 @@ const theme: Theme = {
 const host = { frames: v8Frames, name: (file: string) => path.basename(file), exists: () => true };
 
 const codesOf = (rows: () => Row[]): string[] => {
-  const chapter = defineChapter({ heading: "Sparse", metaphor: "a sheet", rows });
+  const chapter = defineChapter({ heading: "Sparse", metaphor: "a sheet", camera: "off", rows });
   const project = defineProject({ music: false, title: "Sparse", theme, chapters: [chapter] });
   const text = readChapter(project, 1, { host }).value;
   expect(text).toBeDefined();

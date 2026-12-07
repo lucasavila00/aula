@@ -4,7 +4,7 @@
 //! gives it the rows of a chapter module and, after each `show`, the calls of its move:
 //!
 //! ```ignore
-//! c.header(Header { heading: "A square and a circle", metaphor: "…" });
+//! c.header(Header { heading: "A square and a circle", metaphor: "…", camera: "push-in" });
 //! c.paragraph(vec![]);
 //! c.say("Picture a square. Next to it,");
 //! c.show("a square appears on the left", Some("25%"));
@@ -90,6 +90,7 @@ use aula_core::motion::TrackerTape;
 use aula_core::{Anim, Clock, Color, Mob, Stage};
 
 use crate::audit::Layout;
+use crate::camera::CameraMode;
 use crate::narration::{Cue, Narration, frame_at, sample_at};
 use crate::screen::Screen;
 use crate::text::{
@@ -158,12 +159,14 @@ fn length(timing: Option<&str>, place: &Place) -> Result<Length, Diagnostic> {
     })
 }
 
-/// The chapter header: `c.header(Header { heading, metaphor })`.
+/// The chapter header: `c.header(Header { heading, metaphor, camera })`.
 pub struct Header<'a> {
     /// The `##` heading, spoken first.
     pub heading: &'a str,
     /// The one recurring picture this chapter is built on.
     pub metaphor: &'a str,
+    /// The name of the camera mode of the chapter ([`crate::camera::MODES`]).
+    pub camera: &'a str,
 }
 
 /// Receives each drawn frame (the CLI rasterizes and encodes it). In lint mode there is no sink:
@@ -180,6 +183,12 @@ pub trait FrameSink {
     /// After [`FrameSink::retime`], the leaves on the real clock at whole output frame `at` of
     /// the move.
     fn real(&mut self, _at: i64, _leaves: &[Mob]) {}
+    /// The leaves (by id) of the chrome: the card and the docked heading. The camera of the
+    /// chapter does not move them. Each call adds to the leaves before.
+    fn chrome(&mut self, _leaves: &[usize]) {}
+    /// When the chapter ends: the keys of the camera of its camera mode, which moves every leaf
+    /// that is not chrome ([`crate::camera::keys`]). No keys: no camera.
+    fn camera(&mut self, _keys: &[crate::camera::Key]) {}
 }
 
 /// A clip that the render pass played: where its sound starts, and what it is.
@@ -464,6 +473,8 @@ pub struct Chapter {
     updaters: Vec<(u32, SceneUpdater)>,
     /// A Manim `construct`: no narration, no chrome. [`Chapter::finish`] does not pad.
     scene: bool,
+    /// The camera mode of the chapter (`off` until the header gives one).
+    camera: &'static CameraMode,
 }
 
 /// A function of the seconds since the last frame (Manim's scene updater).
@@ -542,6 +553,7 @@ impl Chapter {
             waits: vec![],
             played: vec![],
             scene: false,
+            camera: CameraMode::off(),
         }
     }
 
@@ -673,14 +685,41 @@ impl Chapter {
     /// once, before the chapter body. The engine draws no card: in the render pass, the runner
     /// draws it after this row, with [`Chapter::heading_cue`] and [`Chapter::set_chrome`].
     pub fn header(&mut self, place: &Place, header: Header) {
-        self.header_parts(place, &[SayPart::Text(header.heading.to_string())], header.metaphor);
+        let heading = [SayPart::Text(header.heading.to_string())];
+        self.header_parts(place, &heading, header.metaphor, Some(header.camera));
     }
 
     /// [`Chapter::header`] with a heading that is a `say`: its parts, with the rules of a
     /// `say` row ([`crate::say_texts`]). The cards show the written text, and the narrator
-    /// speaks the spoken text.
-    pub fn header_parts(&mut self, place: &Place, heading: &[SayPart], metaphor: &str) {
+    /// speaks the spoken text. `camera` is the name of the camera mode: none, or a name that is not
+    /// a mode, is a problem, and the chapter has no camera.
+    pub fn header_parts(
+        &mut self,
+        place: &Place,
+        heading: &[SayPart],
+        metaphor: &str,
+        camera: Option<&str>,
+    ) {
         let place = self.here(place);
+        let hint = format!(
+            "give the chapter a camera mode, one of {}: defineChapter({{ heading, metaphor, camera: \"push-in\", rows }}); see Camera modes in the Chapters page",
+            CameraMode::names()
+        );
+        match camera.map(|name| (name, CameraMode::named(name))) {
+            None => self.problem(
+                "chapter-no-camera",
+                "defineChapter: the chapter has no camera mode".into(),
+                &place,
+                &hint,
+            ),
+            Some((name, None)) => self.problem(
+                "chapter-bad-camera",
+                format!("defineChapter: {name:?} is not a camera mode"),
+                &place,
+                &hint,
+            ),
+            Some((_, Some(mode))) => self.camera = mode,
+        }
         let texts = crate::text::say_texts(heading);
         for (code, message, hint) in texts.problems {
             self.problem(code, message, &place, hint);
@@ -1589,7 +1628,19 @@ impl Chapter {
     /// the docked heading). `clear`, `canvas` and `mobjects` leave the chrome, and the reading
     /// checks skip it. The overlap checks see it as ordinary text. Each call replaces the list.
     pub fn set_chrome(&mut self, mobs: Vec<Mob>) {
+        if self.pass == Pass::Render
+            && !self.lint
+            && let Some(sink) = self.sink.as_mut()
+        {
+            let leaves: Vec<usize> = mobs.iter().flat_map(Mob::family).map(|m| m.id()).collect();
+            sink.chrome(&leaves);
+        }
         self.chrome = mobs;
+    }
+
+    /// The camera mode of the chapter.
+    pub fn camera_mode(&self) -> &'static CameraMode {
+        self.camera
     }
 
     /// Pads to the chapter end and runs the final checks. An error when the chapter
@@ -1615,7 +1666,12 @@ impl Chapter {
         }
         match self.pass {
             Pass::Text => {}
-            Pass::Order => self.report.extend(self.layout.diagnostics()),
+            Pass::Order => {
+                // The camera is at its most on the last frame of the chapter (`breathe`: at its
+                // middle; the order pass has no clock, so the last picture stands for it).
+                self.audit_camera();
+                self.report.extend(self.layout.diagnostics());
+            }
             Pass::Render => {
                 // The last move ends after the narration: the narration waits at its end.
                 let end = self.chapter_frames + self.delay;
@@ -1623,6 +1679,19 @@ impl Chapter {
                     self.narration_waits(self.narration.end_frame, self.frame - end);
                 }
                 self.wait_frames(self.chapter_frames + self.delay - self.frame);
+                let keys = crate::camera::keys(self.camera, self.chapter, self.frame);
+                if !self.lint
+                    && !keys.is_empty()
+                    && let Some(sink) = self.sink.as_mut()
+                {
+                    // The chrome as it is now: a card can make new leaves after it named its
+                    // chrome (`become` in an updater). The camera is at rest while the card
+                    // plays, so only the leaves of its end matter.
+                    let chrome: Vec<usize> =
+                        self.chrome.iter().flat_map(Mob::family).map(|m| m.id()).collect();
+                    sink.chrome(&chrome);
+                    sink.camera(&keys);
+                }
             }
         }
         self.finished = true;

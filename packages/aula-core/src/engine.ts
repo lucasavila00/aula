@@ -3541,6 +3541,18 @@ export interface Untimed {
   (timing: TemplateStringsArray): OpenMove;
 }
 
+/** A camera mode: how the picture of a chapter moves over the chapter. The camera makes one
+ * slow motion for each chapter: it starts at rest on the first frame and ends at the most of its
+ * mode on the last frame, whatever the length of the chapter. The moves and the holds do not
+ * change it. It moves the content; the chrome (the card and the docked heading) does not move.
+ *
+ * - `"push-in"`: the content grows from 1.00 to 1.04 over the chapter.
+ * - `"drift"`: the content moves slowly to one side over the chapter, to the right in odd
+ *   chapters and to the left in even chapters.
+ * - `"breathe"`: the content grows to 1.025 at the middle of the chapter, and goes back.
+ * - `"off"`: no motion. */
+export type CameraMode = "push-in" | "drift" | "breathe" | "off";
+
 /** The fields of `defineChapter`: one chapter of a project. */
 export interface ChapterFields {
   /** The `##` heading, spoken first: a plain string (the usual form), or a ``say`…` `` when a word
@@ -3548,6 +3560,9 @@ export interface ChapterFields {
   heading: string | SayRow;
   /** The one recurring picture that the chapter is built on. */
   metaphor: string;
+  /** How the camera moves the picture over the chapter. Each chapter chooses one: `"off"` is a
+   * choice too. Refer to [Camera modes](https://github.com/lucasavila00/aula/blob/main/docs/agents/chapters.md#camera-modes). */
+  camera: CameraMode;
   /** Makes the objects of the chapter and returns its rows in time order. aula calls it for
    * each run, and it must return the same rows each time. */
   rows: () => Row[];
@@ -3566,7 +3581,7 @@ export interface ChapterDefinition extends Readonly<Omit<ChapterFields, "heading
   readonly call: Error;
 }
 
-/** `export default defineChapter({ heading, metaphor, rows: () => [ … ] })`: one chapter.
+/** `export default defineChapter({ heading, metaphor, camera, rows: () => [ … ] })`: one chapter.
  * Makes no engine call. */
 export function defineChapter(fields: ChapterFields): ChapterDefinition {
   const call = new Error("defineChapter");
@@ -3921,7 +3936,8 @@ export interface Heading {
   readonly end: number;
   /** Makes `mobjects` the chrome of the chapter: the card and the docked heading. `s.fadeAll`,
    * `s.clear`, `s.canvas()` and `s.getTopLevelMobjects()` leave the chrome, and the reading
-   * checks skip it. The overlap checks see it as ordinary text. Each call replaces the list. */
+   * checks skip it. The overlap checks see it as ordinary text. The camera of the camera mode does
+   * not move it. Each call replaces the list. */
   chrome(...mobjects: Mobject[]): void;
 }
 
@@ -4202,7 +4218,15 @@ function writeRows(
   card?: () => void,
 ): void {
   handle.lexicon([...slot.lexicon]);
-  handle.header(placeIn(chapter.headingCall, slot), [...chapter.headingParts], chapter.metaphor);
+  // A chapter of plain JavaScript can leave out `camera`, or give another value: the engine
+  // says so, with the list of the modes.
+  const camera: unknown = chapter.camera;
+  handle.header(
+    placeIn(chapter.headingCall, slot),
+    [...chapter.headingParts],
+    chapter.metaphor,
+    camera === undefined || typeof camera === "string" ? camera : JSON.stringify(camera),
+  );
   card?.();
   for (const r of rows) {
     const at = placeIn(r.call, slot);
