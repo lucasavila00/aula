@@ -55,15 +55,16 @@ test("the browser and Node sample the same command buffers from the scenes of th
     >;
     const files = Object.keys(node);
     expect(files.length).toBeGreaterThan(10);
+    // localhost is a secure origin: the page has crypto.subtle.
     let scene = "";
-    await page.route("http://scenes.test/**", async (route) => {
+    await page.route("http://localhost:9/**", async (route) => {
       const name = new URL(route.request().url()).pathname;
       if (name === "/sampler.wasm")
         await route.fulfill({ body: readFileSync(SAMPLER), contentType: "application/wasm" });
       else if (name === "/scene") await route.fulfill({ body: readFileSync(path.join(out, scene)) });
       else await route.fulfill({ body: `<script>${PAGE}</script>`, contentType: "text/html" });
     });
-    await page.goto("http://scenes.test/");
+    await page.goto("http://localhost:9/");
     let frames = 0;
     for (const file of files) {
       scene = file;
