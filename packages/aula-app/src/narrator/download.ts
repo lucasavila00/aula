@@ -1,19 +1,17 @@
 // The download of the narrator's weight file, with its progress: the bytes that arrived and the
-// length that the server said (the narrator worker reports both to the page's splash).
+// length of the file (the narrator worker reports both to the page's splash).
 
-/** The bytes of `response`'s body. `progress` gets the bytes that arrived, and the length (null
- * when unknown), at most once in `every` milliseconds by `now`, and once at the end. A body with
- * a content encoding has a length of its compressed bytes, not of what arrives: the length is
- * unknown then. */
+/** The bytes of `response`'s body. `progress` gets the bytes that arrived, and `total`, at most once
+ * in `every` milliseconds by `now`, and once at the end. `total` is the length of the pinned file
+ * (`AULA_VOICE_WEIGHTS.bytes`), not the server's `content-length`: a server can send no length, or
+ * the length of a compressed body. */
 export async function readWithProgress(
   response: Response,
-  progress: (received: number, total: number | null) => void,
+  total: number,
+  progress: (received: number, total: number) => void,
   now: () => number,
   every = 100,
 ): Promise<Uint8Array<ArrayBuffer>> {
-  const length = Number(response.headers.get("content-length"));
-  const encoding = response.headers.get("content-encoding");
-  const total = Number.isFinite(length) && length > 0 && (encoding === null || encoding === "identity") ? length : null;
   progress(0, total);
   if (!response.body) {
     const bytes = new Uint8Array(await response.arrayBuffer());

@@ -1,6 +1,6 @@
 // `pnpm test`: the Rust tests, Vitest, then the narration tests (reproducibility, the same word
 // times of aula-voice in the CLI and in the browser, and the clock of each cue is the clock of
-// its speech), with one summary.
+// its speech, and the rate of the estimate), with one summary.
 // Agents and CI run this same command. Every suite runs, also after a failure.
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -10,6 +10,7 @@ const NARRATION = [
   "packages/aula-cli-src/src/reproducibility.test.ts",
   "packages/dev-scripts/same-times.test.ts",
   "packages/dev-scripts/clock-is-speech.test.ts",
+  "packages/dev-scripts/estimate-rate.test.ts",
   "packages/dev-scripts/music-level.test.ts",
   "packages/dev-scripts/true-peak.test.ts",
 ];

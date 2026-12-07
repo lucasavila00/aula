@@ -169,10 +169,11 @@ pub fn narration(lines: &[Line], spoken: &[Spoken], sample_rate: f64) -> Result<
     Ok(Narration { sample_rate, end_frame: at, cues })
 }
 
-/// Characters per second of the aula-voice narrator: its clock (`time`) on the 73
-/// paragraphs of `projects/` (15,402 characters in 921 seconds; the paragraphs of `examples/`
-/// give the same rate).
-pub(crate) const CHARS_PER_SECOND: f64 = 16.7;
+/// Characters per second of the aula-voice narrator: its clock (`time`) on the 106
+/// paragraphs of `projects/` (15,277 characters in 868 seconds, aula-voice 0.2.10).
+/// `packages/dev-scripts/estimate-rate.test.ts` measures it again on each run, and fails when the
+/// estimate is more than 2 % from the narrator.
+pub(crate) const CHARS_PER_SECOND: f64 = 17.6;
 /// Audio samples per second of the estimate.
 pub(crate) const ESTIMATE_RATE: f64 = 100.0;
 
@@ -272,14 +273,14 @@ mod tests {
     #[test]
     fn the_estimate_starts_at_once_and_has_one_speed() {
         let n = estimate(&[line("Next.", Kind::Heading), line("A line.", Kind::Paragraph)]);
-        // The heading at once: 5 characters at 16.7 per second (a heading has the speed of a
+        // The heading at once: 5 characters at CHARS_PER_SECOND (a heading has the speed of a
         // paragraph), then a 1.0 s pause.
         assert_eq!(n.cues[0].start_frame, 0);
         assert_eq!(n.cues[0].speech_start_frame, 0);
-        assert_eq!(n.cues[0].end_frame, (5.0 / 16.7 * 100.0f64).round() as i64);
+        assert_eq!(n.cues[0].end_frame, (5.0 / CHARS_PER_SECOND * 100.0f64).round() as i64);
         assert_eq!(
             n.cues[1].end_frame - n.cues[1].speech_start_frame,
-            (7.0 / 16.7 * 100.0f64).round() as i64
+            (7.0 / CHARS_PER_SECOND * 100.0f64).round() as i64
         );
         assert_eq!(n.cues[1].start_frame, n.cues[0].end_frame + 100);
         assert_eq!(n.end_frame, n.cues[1].end_frame + 100);

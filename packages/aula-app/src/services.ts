@@ -3,6 +3,7 @@
 // narration, off the page's thread) and the aula-voice worker, which narrates for the build
 // (src/narrator/). `startApp` is the whole app.
 
+import { AULA_VOICE_WEIGHTS } from "@beff/aula-narration";
 import { bundleFrames } from "@beff/aula-project";
 
 import { runApp, type Services } from "./app.ts";
@@ -59,7 +60,7 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL): v
       if (!request) throw new Error("the page has no request for aula-voice's weight file");
       const response = await request;
       if (!response.ok) throw new Error(`${response.url}: HTTP ${String(response.status)}`);
-      return readWithProgress(response, progress, () => platform.performance.now());
+      return readWithProgress(response, AULA_VOICE_WEIGHTS.bytes, progress, () => platform.performance.now());
     },
     // The worker starts once the build worker finishes its first project load (and `loadEngine`),
     // so its duplicate fetch of the engine does not compete with the engine's first load.
