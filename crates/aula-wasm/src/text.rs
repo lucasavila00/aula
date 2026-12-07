@@ -153,7 +153,11 @@ pub(crate) fn chapter_narration(
     let lines: Vec<narration::Line> = cues.into_iter().map(line).collect();
     let spoken: Vec<narration::Spoken> = spoken
         .into_iter()
-        .map(|s| narration::Spoken { samples: s.samples.into(), starts: s.starts })
+        .map(|s| narration::Spoken {
+            samples: s.samples.into(),
+            starts: s.starts,
+            words: s.words.map(|n| n as usize),
+        })
         .collect();
     narration::narration(&lines, &spoken, sample_rate)
         .map(narration_record)

@@ -13,15 +13,18 @@ fn sentence(n: usize) -> String {
     text
 }
 
-/// Draws a chapter (lint mode) of the heading "A heading" and one paragraph of `n` words. The
-/// heading speaks 1 s, then 1 s of pause; the paragraph speaks `speech` seconds; the audio ends
-/// at `length` seconds (its pause is the rest). It returns the warnings.
-fn warnings(n: usize, speech: f64, length: f64) -> Vec<Diagnostic> {
+/// Draws a chapter (lint mode) of the heading "A heading" and one paragraph of `n` written
+/// words. The narrator spoke `spoken` words for the paragraph and 2 for the heading (none: an
+/// estimate, with no count). The heading speaks 1 s, then 1 s of pause; the paragraph speaks
+/// `speech` seconds; the audio ends at `length` seconds (its pause is the rest). It returns the
+/// warnings.
+fn spoken_warnings(n: usize, spoken: Option<usize>, speech: f64, length: f64) -> Vec<Diagnostic> {
     let rate = 100.0;
     let at = |seconds: f64| (seconds * rate) as i64;
     let text = sentence(n);
-    let cue = |text: &str, start: f64, end: f64| Cue {
+    let cue = |text: &str, spoken: Option<usize>, start: f64, end: f64| Cue {
         text: text.into(),
+        spoken,
         start_frame: at(start),
         speech_start_frame: at(start),
         end_frame: at(end),
@@ -30,7 +33,10 @@ fn warnings(n: usize, speech: f64, length: f64) -> Vec<Diagnostic> {
     let narration = Narration {
         sample_rate: rate,
         end_frame: at(length),
-        cues: vec![cue("A heading.", 0.0, 1.0), cue(&text, 2.0, 2.0 + speech)],
+        cues: vec![
+            cue("A heading.", spoken.map(|_| 2), 0.0, 1.0),
+            cue(&text, spoken, 2.0, 2.0 + speech),
+        ],
     };
     let mut s = Chapter::new(&narration, 1, 2, BLACK, Options { lint: true }, None);
     let place = Place::new("chapter.ts", 3, 1);
@@ -40,6 +46,11 @@ fn warnings(n: usize, speech: f64, length: f64) -> Vec<Diagnostic> {
     s.open(&Place::new("chapter.ts", 9, 1), "a word appears", Some("25%")).unwrap();
     s.finish().unwrap();
     s.report().to_vec()
+}
+
+/// [`spoken_warnings`] where the narrator spoke each written word.
+fn warnings(n: usize, speech: f64, length: f64) -> Vec<Diagnostic> {
+    spoken_warnings(n, Some(n), speech, length)
 }
 
 fn codes(report: &[Diagnostic]) -> Vec<&str> {
@@ -70,4 +81,15 @@ fn a_chapter_of_more_than_185_words_a_minute_is_a_warning_at_the_chapter() {
     assert_eq!(report[0].location.as_ref().map(|l| l.line), Some(3));
     // The same words with a longer pause at the end (14 s): 180 words a minute, no warning.
     assert!(warnings(40, 9.0, 14.0).is_empty());
+}
+
+#[test]
+fn the_count_is_the_words_that_the_narrator_spoke() {
+    // 40 written words that the narrator speaks as 46 (numbers are their words): a warning.
+    let report = spoken_warnings(40, Some(46), 14.0, 60.0);
+    assert_eq!(report[0].message, "this paragraph speaks 46 words (14 s) with no pause");
+    // 46 written words that the narrator speaks as 45: none.
+    assert!(spoken_warnings(46, Some(45), 14.0, 60.0).is_empty());
+    // An estimate has no count: no warning, also for a long and fast paragraph.
+    assert!(spoken_warnings(80, None, 9.0, 12.0).is_empty());
 }

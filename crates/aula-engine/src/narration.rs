@@ -26,6 +26,10 @@ pub struct Cue {
     /// Word timings, from the token durations of the narrator (aula-voice): one for each word of
     /// `text`, in order. None in an estimate.
     pub words: Vec<Word>,
+    /// The number of words that the narrator speaks, after its text normalization: a number is
+    /// its words ("1,024" is four), as the narrator reads it. None when the narrator did not
+    /// count them (an estimate): then the words of `text` count.
+    pub spoken: Option<usize>,
 }
 
 /// The narration of one chapter (the title card or a chapter), or its estimate from the script:
@@ -58,6 +62,7 @@ impl Narration {
                 .iter()
                 .map(|c| Cue {
                     text: c.text.clone(),
+                    spoken: c.spoken,
                     start_frame: shift(c.start_frame),
                     speech_start_frame: shift(c.speech_start_frame),
                     end_frame: shift(c.end_frame),
@@ -125,6 +130,7 @@ mod tests {
     fn cue(words: bool) -> Cue {
         Cue {
             text: "A line ends there.".into(),
+            spoken: None,
             start_frame: 0,
             speech_start_frame: 100,
             end_frame: 1900,

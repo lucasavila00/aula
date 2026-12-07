@@ -119,6 +119,9 @@ pub struct Spoken {
     /// Seconds from the start of the speech to the start of each word of the cue
     /// ([`Line::words`]), in order. None in an estimate: it has no word times.
     pub starts: Option<Vec<f64>>,
+    /// The number of words that the narrator spoke, after its text normalization (a number is
+    /// its words: "1,024" is four). None when the narrator did not count them (an estimate).
+    pub words: Option<usize>,
 }
 
 /// The narration of a chapter from its script `lines` and the speech of each line (`spoken[i]`
@@ -155,6 +158,7 @@ pub fn narration(lines: &[Line], spoken: &[Spoken], sample_rate: f64) -> Result<
         }
         cues.push(Cue {
             text: line.text.clone(),
+            spoken: speech.words,
             start_frame: at,
             speech_start_frame: speech_start,
             end_frame: end,
@@ -180,7 +184,7 @@ pub fn estimate(lines: &[Line]) -> Narration {
         .iter()
         .map(|line| {
             let seconds = line.text.chars().count() as f64 / CHARS_PER_SECOND;
-            Spoken { samples: (seconds * ESTIMATE_RATE).round() as i64, starts: None }
+            Spoken { samples: (seconds * ESTIMATE_RATE).round() as i64, words: None, starts: None }
         })
         .collect();
     narration(lines, &spoken, ESTIMATE_RATE).expect("an estimate has no word starts")
@@ -285,8 +289,8 @@ mod tests {
     fn a_narration_puts_each_speech_after_the_pause_of_the_cue_before() {
         let lines = [line("Next.", Kind::Heading), line("A line.", Kind::Paragraph)];
         let spoken = [
-            Spoken { samples: 1000, starts: Some(vec![0.0]) },
-            Spoken { samples: 2000, starts: Some(vec![0.0, 0.5]) },
+            Spoken { samples: 1000, words: None, starts: Some(vec![0.0]) },
+            Spoken { samples: 2000, words: None, starts: Some(vec![0.0, 0.5]) },
         ];
         let n = narration(&lines, &spoken, 1000.0).unwrap();
         let starts: Vec<(i64, i64, i64)> =
@@ -304,7 +308,7 @@ mod tests {
     fn a_speech_with_another_number_of_starts_is_an_error() {
         let lines = [line("A line.", Kind::Paragraph)];
         for starts in [vec![0.0], vec![0.0, 0.5, 0.7], vec![]] {
-            let spoken = [Spoken { samples: 2000, starts: Some(starts.clone()) }];
+            let spoken = [Spoken { samples: 2000, words: None, starts: Some(starts.clone()) }];
             let error = narration(&lines, &spoken, 1000.0).unwrap_err();
             assert_eq!(
                 error,
@@ -342,7 +346,7 @@ mod tests {
         // The word time of the heading is on its written word.
         let heading = narration(
             std::slice::from_ref(&chapters[1][0]),
-            &[Spoken { samples: 900, starts: Some(vec![0.25]) }],
+            &[Spoken { samples: 900, words: None, starts: Some(vec![0.25]) }],
             1000.0,
         )
         .unwrap();
@@ -352,7 +356,7 @@ mod tests {
         let starts = (0..cue.words.len()).map(|i| i as f64).collect();
         let n = narration(
             std::slice::from_ref(&cue),
-            &[Spoken { samples: 20000, starts: Some(starts) }],
+            &[Spoken { samples: 20000, words: None, starts: Some(starts) }],
             1000.0,
         )
         .unwrap();
@@ -434,7 +438,7 @@ mod tests {
         // The word time of the pronounce word is on its written word: word i at second i.
         let n = narration(
             std::slice::from_ref(title),
-            &[Spoken { samples: 3000, starts: Some(vec![0.0, 1.0, 2.0]) }],
+            &[Spoken { samples: 3000, words: None, starts: Some(vec![0.0, 1.0, 2.0]) }],
             1000.0,
         )
         .unwrap();

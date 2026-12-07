@@ -23,6 +23,7 @@ macro_rules! here {
 fn narration() -> Narration {
     let cue = |text: &str, start_frame, speech_start_frame, end_frame, words| Cue {
         text: text.into(),
+        spoken: None,
         start_frame,
         speech_start_frame,
         end_frame,
