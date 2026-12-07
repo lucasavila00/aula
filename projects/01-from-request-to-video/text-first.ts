@@ -213,16 +213,14 @@ export default defineChapter({
     const targetTile = tiles[4];
 
     return [
-      paragraph`the writer writes each chapter as rows of text, paragraphs, say rows and show notes, with no animation code.`(
-        {
-          sources: [
-            "packages/aula-method/SKILL.md",
-            "examples/first-video-draft/double-the-side.ts",
-            "docs/agents/chapters.md",
-          ],
-        },
-      ),
-      say`The work starts with the writer. It writes each chapter as a list of rows.`,
+      paragraph`the writer writes each chapter as rows of text: paragraphs, say rows and show rows with a note.`({
+        sources: [
+          "packages/aula-method/SKILL.md",
+          "examples/first-video-draft/double-the-side.ts",
+          "docs/agents/chapters.md",
+        ],
+      }),
+      say`The writer starts. It writes each chapter as a list of rows.`,
       show`a white writer figure comes in at the left, and a code panel slides in with the rows of the first example's draft chapter: two paragraphs, three says and three shows``45%`(
         (s) => {
           s.play(m.FadeIn(writer, { shift: m.mul(m.RIGHT, 0.4) }));
@@ -242,6 +240,14 @@ export default defineChapter({
           s.play(writer.animate.moveTo(DESK));
         },
       ),
+
+      paragraph`a show with no function is an open move: the writer writes no animation code yet.`({
+        sources: [
+          "packages/aula-method/SKILL.md",
+          "examples/first-video-draft/double-the-side.ts",
+          "docs/agents/chapters.md",
+        ],
+      }),
       say`A show with no function is an open move. The writer writes no functions yet.`,
       show`the writer pushes two more say and show tiles in under the column, and each new socket stays empty``100%`(
         (s) => {
@@ -263,7 +269,7 @@ export default defineChapter({
           "docs/agents/kits.md",
         ],
       }),
-      say`The writer uses the paragraph of the framework, not the one of the core.`,
+      say`The writer uses the framework's paragraph, not the core's.`,
       say`It names the one mechanism that the viewer must understand, and its sources.`,
       show`the writer pushes two small tags, mechanism and sources, from its figure onto the grey paragraph bar``40%`(
         (s) => {
@@ -271,7 +277,7 @@ export default defineChapter({
           s.play(writer.animate.moveTo(DESK));
         },
       ),
-      say`A paragraph with no mechanism or no sources gets a warning. The check also makes sure that each source is a file.`,
+      say`The framework warns at a paragraph with no mechanism or no sources. It also checks that each source is a file.`,
       show`the writer pushes only a mechanism tag onto the second paragraph bar, and the bar turns red; the writer pushes a sources tag onto it, and once the tag lands the bar turns grey again``75%`(
         (s) => {
           s.play(writer.animate.shift([0.3, 0]), pushTag(mech2));
@@ -282,7 +288,7 @@ export default defineChapter({
         },
       ),
 
-      paragraph`aula check runs the moves of each chapter in order with every check, with no clock, no audio and no frames.`(
+      paragraph`aula check runs each chapter on the engine with every check and draws no frames; an open move only holds the picture.`(
         {
           sources: [
             "packages/aula-project/src/check.ts",
@@ -291,7 +297,7 @@ export default defineChapter({
           ],
         },
       ),
-      say`Now the agent runs aula check. It runs each chapter on the engine with every check, and draws no frames. An open move only holds the picture.`,
+      say`Now the agent runs aula check. Check runs each chapter on the engine with every check. It draws no frames. An open move only holds the picture.`,
       show`the row column slides into the violet engine box tile by tile, and the empty sockets pass through as they are``100%`(
         (s) => {
           // The tags leave while the engine comes in, then the tiles go.
@@ -330,7 +336,17 @@ export default defineChapter({
           );
         },
       ),
-      say`Check needs no audio and no clock. It runs the moves one after the other, and looks at the picture after each one.`,
+
+      paragraph`check needs no audio and no clock: it runs the moves in order, looks at the picture after each one, warns at a problem and counts the open moves.`(
+        {
+          sources: [
+            "packages/aula-project/src/check.ts",
+            "packages/aula-core/src/run.ts",
+            "packages/aula-core/src/engine.ts",
+          ],
+        },
+      ),
+      say`Check needs no audio and no clock. It runs the moves in order, and looks at the picture after each one.`,
       show`a plain line draws under the engine box; each amber show tile drops an amber move mark onto it, in order, at equal steps``55%`(
         (s) => {
           marks.forEach((x, i) => x.moveTo(sockets[i]?.getCenter() ?? CORE));
@@ -345,19 +361,19 @@ export default defineChapter({
           );
         },
       ),
-      say`It gives a warning at each move with a problem, and it counts the open moves.`,
+      say`It warns at each move with a problem, and counts the open moves.`,
       show`one move mark turns red; a count of the empty sockets appears under the line``25%`((s) => {
         const flagged = marks[FLAGGED];
         if (flagged !== undefined) s.play(flagged.animate.setFill(ERROR, { opacity: 1 }));
         s.play(m.FadeIn(emptySocket), m.FadeIn(openCount));
       }),
 
-      paragraph`a new reviewer reads only the printed script and timeline, edits nothing, and sends findings back until the text passes.`(
+      paragraph`a new reviewer reads only the printed script and timeline and the sources, edits nothing, and gives its findings to the writer.`(
         {
           sources: ["packages/aula-method/SKILL.md", "packages/aula-method/REVIEW.md"],
         },
       ),
-      say`Then a new agent reviews the text. It reads only what the script and timeline commands print, and the sources.`,
+      say`Then a new agent reviews the text. It reads only the output of the script and timeline commands, and the sources.`,
       show`the engine box and the line of moves leave; the row column moves to the center, a reviewer figure comes in on the right, and the writer figure moves to the left of the row column``25%`(
         (s) => {
           s.play(...[engine.group, line, emptySocket, openCount, ...marks].map((x) => m.FadeOut(x)));
@@ -384,6 +400,10 @@ export default defineChapter({
           s.play(m.FadeOut(finding), writer.animate.shift([-0.3, 0]));
         },
       ),
+
+      paragraph`each round has a new reviewer; after three rounds that fail, the agent stops and reports the open findings to the person.`(
+        { sources: ["packages/aula-method/SKILL.md", "packages/aula-method/REVIEW.md"] },
+      ),
       say`Each round has a new reviewer, with no memory of the last one.`,
       show`a round count appears under the reviewer; the reviewer leaves and a new one comes in its place, the count goes to two, and the new reviewer sends a red finding mark to a tile``25%`(
         (s) => {
@@ -395,7 +415,7 @@ export default defineChapter({
           fail(s, mark2, reviewer2, 8);
         },
       ),
-      say`After three rounds that fail, the agent stops and reports the open findings to the person.`,
+      say`After three rounds that fail, the agent stops. It reports the open findings to the person.`,
       show`the second reviewer leaves and a third comes in, the count goes to three, and it sends a red finding mark to a tile; a white person figure appears at the bottom left, and the open red marks travel to it``25%`(
         (s) => {
           const [mark2, mark3] = failed;

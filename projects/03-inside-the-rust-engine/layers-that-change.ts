@@ -152,11 +152,9 @@ export default defineChapter({
         },
       ),
 
-      paragraph`each stretch on screen becomes one Lottie layer, and a move or a scale becomes keyframes of its transform.`(
-        {
-          sources: [RECORDER],
-        },
-      ),
+      paragraph`each stretch of frames that a leaf is on screen becomes one Lottie shape layer.`({
+        sources: [RECORDER],
+      }),
       say`Each stretch of frames that a leaf is on screen becomes one shape layer of a Lottie file.`,
       show`each lane becomes a solid bar from the frame where the leaf appears to the frame where it leaves``40%`(
         (s) => {
@@ -168,7 +166,11 @@ export default defineChapter({
           );
         },
       ),
-      say`When a change only moves or scales the outline, the path stays fixed, and the layer gets position and scale keyframes.`,
+
+      paragraph`a move or a scale becomes keyframes of the layer's transform; any other change keyframes the path itself.`(
+        { sources: [LOTTIE] },
+      ),
+      say`When a change only moves or scales the outline, the path stays fixed. The layer gets position and scale keyframes.`,
       show`the box slides right in the strip; its lane keeps one path icon, and an amber position keyframe dot appears on each frame of the slide``25%`(
         (s) => {
           const firstDot = keptBoxDots[0] ?? icon;

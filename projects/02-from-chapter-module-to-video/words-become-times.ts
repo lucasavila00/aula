@@ -218,7 +218,7 @@ export default defineChapter({
       paragraph`the narration script is a list of cues, each with silence before and after it.`({
         sources: [TEXT_TS, SCRIPT, DEVELOPMENT],
       }),
-      say`From the text, the engine makes the narration script: the title, then each heading and each paragraph, one cue each.`,
+      say`The engine makes the narration script from the text: the title, then each heading and each paragraph, one cue each.`,
       show`the teal paragraph blocks lay themselves end to end along a horizontal time line: a short title cue, a heading cue, then paragraph cues``60%`(
         (s) => {
           const landed = cues.map((c) => c.copy());
@@ -267,7 +267,7 @@ export default defineChapter({
         },
       ),
 
-      paragraph`each cue becomes phonemes, cut into batches that fit the model.`({
+      paragraph`each cue is spoken alone, and its words become phonemes.`({
         sources: [SCRIPT, FRONT_END, G2P, AULA_VOICE],
       }),
       say`Each cue is spoken alone. The narrator's text front end, misaki, turns its words into phonemes.`,
@@ -282,8 +282,12 @@ export default defineChapter({
           s.play(m.ReplacementTransform(spoken, phonemes), m.FadeIn(phonemesName));
         },
       ),
-      say`For a word that misaki does not know, it asks eSpeak N G.`,
-      say`A long strip is cut into batches that fit the model, at a sentence, a clause or a word.`,
+      say`misaki asks eSpeak N G for a word that it does not know.`,
+
+      paragraph`a long strip of phonemes is cut into batches that fit the model, at a sentence, a clause or a word.`({
+        sources: [SCRIPT, FRONT_END, G2P, AULA_VOICE],
+      }),
+      say`The narrator cuts a long strip into batches that fit the model. It cuts at a sentence, a clause or a word.`,
       show`a cut line splits the strip at a gap between words into two batches of about equal length, both below a cap line marked max``35%`(
         (s) => {
           cap = m.VGroup(
@@ -338,7 +342,7 @@ export default defineChapter({
       paragraph`each word, read alone, is matched to the spoken phonemes, so the phoneme lengths give each word its start and end.`(
         { sources: [ALIGN, TOKENS, NARRATION] },
       ),
-      say`Each word of the text is read alone, and its phonemes are matched to the spoken ones. So each word gets a start and an end, with no second speech model.`,
+      say`aula reads each word of the text alone, and matches its phonemes to the spoken ones. So each word gets a start and an end, with no second speech model.`,
       show`the two engine boxes leave and the waveform drops onto the time line; above it, each word of the text, read alone, appears as a short row of teal phoneme squares over the stretch of audio that it matches; a white tick drops from the start of each row onto the time line``40%`(
         (s) => {
           s.play(

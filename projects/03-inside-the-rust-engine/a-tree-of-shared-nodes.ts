@@ -98,7 +98,7 @@ export default defineChapter({
           s.play(...edges.map((e) => m.Create(e)), m.FadeIn(boxNode), m.FadeIn(textNode));
         },
       ),
-      say`Each picture in aula is a tree of nodes. How does Rust turn that tree into the frames of a video, in time with the voice?`,
+      say`Each aula picture is a tree of nodes. How does Rust turn that tree into video frames, in time with the voice?`,
       show`a film strip of small frames grows to the right, under the teal box, each frame a copy of it``25%`((s) => {
         s.play(m.LaggedStart(...strip.map((f) => m.FadeIn(f, { shift: m.mul(m.RIGHT, 0.3) })), { lagRatio: 0.35 }));
       }),
@@ -112,7 +112,11 @@ export default defineChapter({
           s.play(m.LaggedStart(...slots.map((x) => m.FadeIn(x, { shift: m.mul(m.DOWN, 0.15) })), { lagRatio: 0.4 }));
         },
       ),
-      say`A text node is no font call. Its children are the outlines of its letters, shaped from the house font.`,
+
+      paragraph`a text node makes no font call: its children are the outlines of its letters, shaped from the house font.`(
+        { sources: [MOBJECT, TEXT] },
+      ),
+      say`A text node makes no font call. Its children are the outlines of its letters, shaped from the house font.`,
       show`the text node's children fan out under it: one small leaf for each letter outline of the label``25%`((s) => {
         s.play(
           m.LaggedStart(
@@ -163,7 +167,7 @@ export default defineChapter({
       }),
 
       paragraph`the stage is the list of top-level nodes, in drawing order.`({ sources: [ANIM] }),
-      say`The stage is the list of the top-level nodes, in the order that they are drawn.`,
+      say`The stage lists the top-level nodes, in drawing order.`,
       show`the code panel and the handle tags leave; a second top-level node, arrow, appears beside the group node; a grey stage bar appears under the tree with two slots, group then arrow, left to right; in the picture, a white arrow is drawn over the teal box, on top, because its slot is later``25%`(
         (s) => {
           const arrowNode = treeNode("arrow", [-1.3, 1.7]);

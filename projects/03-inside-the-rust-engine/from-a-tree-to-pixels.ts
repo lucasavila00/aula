@@ -46,19 +46,19 @@ export default defineChapter({
       paragraph`recap: a tree of nodes morphs on a clock of whole frames, and the frames become pixels.`({
         sources: [],
       }),
-      say`So a picture is a tree of shared nodes, and each animation morphs its nodes from a start to a target.`,
+      say`A picture is a tree of shared nodes, and each animation morphs them from start to target.`,
       show`at the left, the scene tree comes back, and its teal box fades in from transparent to solid``25%`((s) => {
         s.play(m.FadeIn(tree));
         s.play(m.FadeIn(pic.group, { shift: m.mul(m.UP, 0.3) }));
       }),
-      say`The clock counts whole frames, and every word snaps to one.`,
+      say`The clock counts whole frames. Words snap to them.`,
       show`at the center, the frame grid comes back, and a white word tick slides down onto its frame tick``50%`(
         (s) => {
           s.play(m.FadeIn(grid.group), m.FadeIn(strip), m.FadeIn(word));
           s.play(word.animate.moveTo([grid.x(4), -0.92]));
         },
       ),
-      say`The engine records the frames as Lottie layers and checks them, and the renderer draws them as the same pixels every time.`,
+      say`The engine records and checks the frames as Lottie layers. The renderer always draws the same pixels.`,
       show`at the right, a lane with keyframe dots comes back, and a pixel grid builds beside it``25%`((s) => {
         s.play(m.Create(lane));
         s.play(m.LaggedStart(...dots.map((d) => m.FadeIn(d)), { lagRatio: 0.4 }));

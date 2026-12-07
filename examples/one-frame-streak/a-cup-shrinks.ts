@@ -16,7 +16,7 @@ export default defineChapter({
   camera: "off",
   rows: () => [
     paragraph(),
-    say`A cup is drawn on the screen, and it waits, and then it shrinks into a small cup at the upper right of the screen.`,
+    say`A cup appears and waits. Then it shrinks to the upper right.`,
     show`the cup grows, waits, then shrinks into a wider small cup``25%`((s) => {
       const big = cup(1.3).moveTo([-1, 0]);
       s.play(m.GrowFromCenter(big));
