@@ -10,5 +10,8 @@
   },
   "dependencies": {
     "@beff/client": "^1.0.1"
+  },
+  "devDependencies": {
+    "fflate": "^0.8.3"
   }
 }

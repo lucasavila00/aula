@@ -3,6 +3,10 @@
 // (src/services.ts) and the entry's files module. A project zip that the viewer drops or opens
 // (src/zip.ts) takes the place of the module's files, until the module's files change.
 //
+// The files that show, their list of videos and the chosen video are one state (src/workspace.ts):
+// each event goes through its function `next`, and the effects here follow the change of state.
+// A zip that opens again builds the chosen video from the new files (#806).
+//
 // The page opens with the first video of the list chosen and paused at 0:00: its build runs, so
 // the first-use work (esbuild, the engine, the narrator) is done before the first click. A click on
 // a video goes to the player at once. The page lists the projects each time the set of files
@@ -15,7 +19,7 @@
 
 import { Capabilities } from "@beff/diy";
 
-import type { BuildCapability, BuildLike, Video } from "@beff/aula-project";
+import type { BuildCapability } from "@beff/aula-project";
 import { type BuildWorker, buildClient } from "./build/client.ts";
 import { fillBuildTag } from "./build-tag.ts";
 import type { AudioCapability, FilesLike, FilesModule } from "./capabilities.ts";
@@ -25,6 +29,7 @@ import type { NarratorProgress } from "./narrator/protocol.ts";
 import { createPlayer } from "./player.ts";
 import { Splash } from "./splash/splash.ts";
 import { Page } from "./view.ts";
+import { type List, next, type Source, start, type Chosen, type Workspace, type WorkspaceEvent } from "./workspace.ts";
 import { zipFiles, zipName } from "./zip.ts";
 
 /** The browser's services (src/services.ts). */
@@ -73,19 +78,19 @@ export function runApp(services: Services, files: FilesModule): void {
       splash.voice("downloaded", bytes.length, bytes.length);
       return bytes;
     });
-  /** The zip that the viewer opened last, in place of the module's files. */
-  let opened: FilesLike | null = null;
-  /** The count of the changes of the set of files: a folder or a zip opens. */
-  let changes = 0;
-  let crashed = false;
+  /** The files that show, their list and the chosen video: `send` changes it. */
+  const opening = start<FilesLike>();
+  let state: Workspace<FilesLike> = opening;
   let narrated = false;
-  const current = (): FilesLike | null => opened ?? files.files();
+  const filesOf = (source: Source<FilesLike>): FilesLike | null =>
+    source.kind === "zip" ? source.files : files.files();
+  const current = (): FilesLike | null => (state.kind === "open" ? filesOf(state.source) : null);
   const built = buildClient(
     services.build(),
     current,
     () => services.pause(),
     () => {
-      if (crashed || narrated) return;
+      if (state.kind === "crashed" || narrated) return;
       narrated = true;
       built.narrate(
         services.narrator(weights, (report) => {
@@ -103,30 +108,46 @@ export function runApp(services: Services, files: FilesModule): void {
     splash.end();
   };
   page.reads(async (path) => (await current()?.bytes(path)) ?? null);
-  /** The video that the viewer chose last; null before a choice. */
-  let wanted: string | null = null;
-  const build: BuildLike = {
-    list: () => built.build.list(),
-    seek: (name, place) => {
-      built.build.seek(name, place);
-    },
-    watch: (name, watcher) => {
-      wanted = name;
-      built.build.watch(name, watcher);
-    },
-  };
-  const all = Capabilities.create<AudioCapability | BuildCapability>({ audio: services.audio, build });
+  const all = Capabilities.create<AudioCapability | BuildCapability>({ audio: services.audio, build: built.build });
   const player = createPlayer(all, page);
-  // The one handler of the page: an error that went up stops the app. Playback, the builds and
-  // the frame loop stop, and the error screen takes the place of the page. The first error wins.
+  /** The list of the last source that the page asked for: it resolves when the list comes. */
+  let listing = Promise.resolve();
+
+  /** Gives `event` to the workspace, and runs the effects of the change. */
+  const send = (event: WorkspaceEvent<FilesLike>): void => {
+    const before = state;
+    const after = next(before, event);
+    state = after;
+    if (before.kind === "crashed") return;
+    if (after.kind === "crashed") {
+      // An error went up: playback, the builds and the frame loop stop, and the error screen takes
+      // the place of the page. The first error wins.
+      if (event.type !== "crashed") return;
+      player.pause();
+      built.stop();
+      showCrash(document, event.crash, () => {
+        services.reload();
+      });
+      return;
+    }
+    if (after.source !== before.source) {
+      // Other files: the build of the chosen video stops, and the page lists the new files.
+      built.halt();
+      page.forgetClips();
+      page.recover();
+      page.listing(true);
+      listing = list(after.source);
+    } else if (event.type === "module changed") {
+      // After an edit, the build makes its chapters again, from the chapter that plays.
+      page.forgetClips();
+      built.refresh(player.place());
+    }
+    if (after.list !== before.list) show(after.list, after.chosen);
+    if (event.type === "chose") player.choose(event.name, event.play);
+  };
+  // The one handler of the page: an error that went up stops the app.
   services.onError((crash) => {
-    if (crashed) return;
-    crashed = true;
-    player.pause();
-    built.stop();
-    showCrash(document, crash, () => {
-      services.reload();
-    });
+    send({ type: "crashed", crash });
   });
   page.wire(player, (level) => {
     all.audio.volume(level);
@@ -141,71 +162,37 @@ export function runApp(services: Services, files: FilesModule): void {
     player.unlock();
   });
   const tick = (): void => {
-    if (crashed) return;
+    if (state.kind === "crashed") return;
     services.frame(tick);
     const moment = player.tick();
     if (moment) page.render(moment);
   };
   services.frame(tick);
-  /** Lists the projects of the files. Call it each time the set of files changes: the build
-   * keeps this load. With `play`, plays the project when there is only one. Else, when no video
-   * is chosen, chooses the first project, paused. A list of files that changed during the load
-   * shows nothing. When the source provides a precomputed video list (`bundle.json` of `aula site`),
-   * the sidebar renders at once without waiting for the engine. */
-  async function list(play = false): Promise<void> {
-    const at = changes;
-    const now = current();
-    page.listing(true);
-    const show = (own: readonly Video[]): void => {
-      splash.videos(own.length);
-      if (own.length === 0) splash.end();
-      page.videos(own, (name, playing) => {
-        player.choose(name, playing);
-      });
-      const [only, ...more] = own;
-      if (own.length === 0) {
-        // Empty playlist: clear the old choice. Do not watch a name that is gone.
-        wanted = null;
-        return;
-      }
-      if (play && only !== undefined && more.length === 0) page.pick(only.name, true);
-      else if (wanted === null && only !== undefined) page.pick(only.name, false);
-      else if (wanted !== null && !own.some((video) => video.name === wanted)) {
-        // Stale choice (draft skipped, rename, or removal): show the not-in-playlist message.
-        player.choose(wanted, false);
-      }
-    };
-    const fast = await now?.videos?.();
-    if (at !== changes) return;
+  /** Lists the videos of `source`. When the source provides a precomputed video list
+   * (`bundle.json` of `aula site`), the sidebar renders at once without waiting for the engine. */
+  async function list(source: Source<FilesLike>): Promise<void> {
+    const fast = await filesOf(source)?.videos?.();
     if (fast !== null && fast !== undefined) {
-      show(fast);
+      send({ type: "listed", source, result: { _tag: "Right", right: fast } });
       return;
     }
-    const projects = await build.list();
-    // The files changed during the load: the list of the new files comes after it.
-    if (at !== changes) return;
-    if (projects._tag === "Left") page.fail("The videos could not load.", projects.left);
-    show(projects._tag === "Right" ? projects.right : []);
+    send({ type: "listed", source, result: await built.build.list() });
   }
-  // After an edit, the builds make their chapters again, from the chapter that plays.
-  const watched = new WeakSet<FilesLike>();
-  const watch = (): void => {
-    const now = current();
-    if (!now || watched.has(now)) return;
-    watched.add(now);
-    now.watch(() => {
-      if (current() !== now) return;
-      page.forgetClips();
-      built.refresh(player.place());
+  /** Shows the list that came, and chooses the `chosen` video in it: the player watches it. */
+  function show(listed: List, chosen: Chosen): void {
+    if (listed.kind === "loading") return;
+    if (listed.kind === "failed") page.fail("The videos could not load.", listed.errors);
+    const videos = listed.kind === "listed" ? listed.videos : [];
+    splash.videos(videos.length);
+    if (videos.length === 0) splash.end();
+    page.videos(videos, (name, play) => {
+      send({ type: "chose", name, play });
     });
-  };
-  const open = async (bytes: Uint8Array, name: string): Promise<void> => {
-    changes++;
-    opened = zipFiles(bytes, name);
-    built.halt();
-    page.forgetClips();
-    page.recover();
-    await list(true);
+    if (chosen.kind === "chosen") page.pick(chosen.name, chosen.play);
+  }
+  const open = (bytes: Uint8Array, name: string): Promise<void> => {
+    send({ type: "opened", source: { kind: "zip", name, files: zipFiles(bytes, name) } });
+    return listing;
   };
   const slot = (selector: string): HTMLElement => {
     const found = document.querySelector(selector);
@@ -214,8 +201,11 @@ export function runApp(services: Services, files: FilesModule): void {
   };
   files.mount?.({ notice: slot("nav .notice") }, { open });
   wireZip(document, open);
-  watch();
-  void list();
+  files.files()?.watch(() => {
+    send({ type: "module changed" });
+  });
+  page.listing(true);
+  listing = list(opening.source);
 }
 
 /** The file button and the drop of a zip on the page: each calls `open`. An error goes up to

@@ -1,9 +1,10 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
+import { unzipSync, zipSync } from "fflate";
 
 import { clickBrowser } from "../click-browser.ts";
 
@@ -27,6 +28,13 @@ const ZIP = join(TEMP, "inside-the-rust-engine.zip");
 const CLIPS_ZIP = join(TEMP, "embed-clip.zip");
 /** The bundle of the example with pictures (`m.Image`): its files `pictures/` are in the zip. */
 const PICTURES_ZIP = join(TEMP, "image-scene.zip");
+/** A zip of two videos: the bundles of two examples, each in its own folder, with one
+ * `node_modules/`. The second has five chapters. */
+const TWO_ZIP = join(TEMP, "two-videos.zip");
+const TWO = [
+  { folder: "examples/first-video", title: "First Video" },
+  { folder: "examples/bank-funding-and-solvency", title: "Bank Funding and Solvency" },
+];
 
 test.beforeAll(() => {
   execFileSync("node", [join(ROOT, "packages/aula-cli-src/src/cli.ts"), "bundle", VIDEO.folder, ZIP], { cwd: ROOT });
@@ -40,6 +48,16 @@ test.beforeAll(() => {
       cwd: ROOT,
     },
   );
+  const two: Record<string, Uint8Array> = {};
+  TWO.forEach(({ folder }, index) => {
+    const name = folder.split("/").pop() ?? "";
+    const zip = join(TEMP, `${name}.zip`);
+    execFileSync("node", [join(ROOT, "packages/aula-cli-src/src/cli.ts"), "bundle", folder, zip], { cwd: ROOT });
+    for (const [path, bytes] of Object.entries(unzipSync(readFileSync(zip)))) {
+      two[path.startsWith("node_modules/") ? path : `0${String(index + 1)}-${name}/${path}`] = bytes;
+    }
+  });
+  writeFileSync(TWO_ZIP, zipSync(two));
 });
 
 test.beforeEach(async ({ page }) => {
@@ -121,5 +139,32 @@ test("a bundle zip with pictures plays: each picture of m.Image is in the scene"
   const pictures = page.locator("main svg image");
   await expect(pictures.first()).toBeAttached({ timeout: 60_000 });
   await expect(pictures.first()).toHaveAttribute("href", /^data:image\//);
+  await expect(page.getByRole("alert")).toBeHidden();
+});
+
+test("a zip of two videos opened again builds the chosen video from the new files: a seek to a chapter that is not drawn plays (#806)", async ({
+  page,
+}) => {
+  const openZip = async (): Promise<void> => {
+    const chooser = page.waitForEvent("filechooser");
+    await page.getByRole("button", { name: "Open a .zip file" }).click();
+    await (await chooser).setFiles(TWO_ZIP);
+  };
+  const second = page.locator("nav ol button", { hasText: TWO[1]?.title ?? "" });
+  await openZip();
+  await second.click();
+  await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
+  // The same zip again: the second video stays chosen, and its build starts on the new files.
+  await openZip();
+  await expect(page.locator("nav ol button.on")).toContainText(TWO[1]?.title ?? "", { timeout: 60_000 });
+  const chapters = page.getByRole("list", { name: "Chapters" }).getByRole("button");
+  // The title and five chapters.
+  await expect(chapters).toHaveCount(6, { timeout: 60_000 });
+  // The last chapter is not drawn yet: the build draws it, and it plays.
+  await chapters.last().click();
+  await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
+  await expect(page.locator(".stage > div:not([hidden])")).toHaveAttribute("data-index", "5");
+  const from = await position(page);
+  await expect.poll(() => position(page), { timeout: 60_000 }).toBeGreaterThan(from + 1);
   await expect(page.getByRole("alert")).toBeHidden();
 });
