@@ -94,7 +94,12 @@ describe("aula-voice", () => {
       { model: { ...fakeModel(), speak: () => expect.unreachable() }, phonemize },
       split(text),
     );
-    expect(timing).toEqual({ samples: speech.samples.length, sampleRate: speech.sampleRate, words: speech.words });
+    expect(timing).toEqual({
+      samples: speech.samples.length,
+      sampleRate: speech.sampleRate,
+      words: speech.words,
+      spoken: speech.spoken,
+    });
     const checked = await tryTimeAulaVoice(
       runStorageCapabilities(processRunStorage),
       { model: { ...fakeModel(), speak: () => expect.unreachable() }, phonemize },
@@ -194,5 +199,18 @@ describe("aula-voice", () => {
     const phonemes = said.slice(1, -1);
     const first = phonemes.indexOf("ɡˈɪɡə");
     expect(speech.words[2]).toMatchObject({ start: ms(first), end: ms(first + "ɡˈɪɡə bˌIts".length) });
+  });
+
+  test("the narrator counts the words that it speaks: a number is its words", async () => {
+    const british = britishPhonemizer(new Set(KOKORO_VOCAB.keys()));
+    const parts = { model: fakeModel(), phonemize: british };
+    const words = split("In 2024 we had 1,024 users.");
+    // "In twenty twenty-four we had one thousand twenty-four users": 11 words, not the 6 written.
+    expect((await speakAulaVoice(parts, words)).spoken).toBe(11);
+    expect((await timeAulaVoice(parts, words)).spoken).toBe(11);
+    const timed = await tryTimeAulaVoice(runStorageCapabilities(processRunStorage), parts, words);
+    expect(timed._tag === "Right" ? timed.right.spoken : null).toBe(11);
+    // A mark alone is no word.
+    expect((await timeAulaVoice(parts, split("Two cats — three dogs."))).spoken).toBe(4);
   });
 });

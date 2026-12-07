@@ -43,6 +43,7 @@ fn narration(paragraphs: usize, stretch: f64) -> Narration {
     let sample = |seconds: f64| (seconds * stretch * RATE) as i64;
     let heading = Cue {
         text: "A request reaches the server.".into(),
+        spoken: None,
         start_frame: 0,
         speech_start_frame: sample(0.2),
         end_frame: sample(2.0),
@@ -60,6 +61,7 @@ fn narration(paragraphs: usize, stretch: f64) -> Narration {
         let end = at + 0.3 + words.len() as f64 * WORD;
         cues.push(Cue {
             text,
+            spoken: None,
             start_frame: sample(at),
             speech_start_frame: sample(at + 0.3),
             end_frame: sample(end),

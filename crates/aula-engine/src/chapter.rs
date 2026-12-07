@@ -98,7 +98,7 @@ use crate::narration::{Cue, Narration, frame_at, sample_at};
 use crate::screen::Screen;
 use crate::text::{
     ChapterText, EMBED_TAIL, Embed, EmbedKind, Move, ParagraphText, Place, Say, SayPart,
-    has_inline_form, words,
+    has_inline_form,
 };
 
 /// The least seconds of one part of a move: below it, the narration waits.
@@ -1537,25 +1537,19 @@ impl Chapter {
 
     /// The render pass, at the end of the chapter: a warning at each paragraph that speaks more
     /// than [`LONG_PARAGRAPH`] words, and at the chapter when it speaks more than
-    /// [`FAST_CHAPTER`] words a minute. The words are the words that the narrator speaks (each
-    /// `pronounce` word and each lexicon word is one word). The rate is over the length of the
-    /// chapter on its clock: its heading, its paragraphs, its pauses and its waits.
+    /// [`FAST_CHAPTER`] words a minute. The words are the words that the narrator spoke for each
+    /// cue ([`Cue::spoken`]: a number is its words). The rate is over the length of the chapter
+    /// on the narrator's clock: its heading, its paragraphs, its pauses and its waits. A cue that
+    /// the narrator did not count (an estimate) has no warning, and its chapter has no rate.
     fn density(&mut self) {
         if self.chapter == 0 {
             return;
         }
         let rate = self.narration.sample_rate;
-        let mut spoken = words(&self.written.heading_spoken).len();
         for (i, p) in self.written.paragraphs.iter().enumerate() {
-            let count = p.spoken_words().len();
-            spoken += count;
-            if count <= LONG_PARAGRAPH {
-                continue;
-            }
-            let seconds = self
-                .cues
-                .get(i + 1)
-                .map_or(0.0, |c| (c.end_frame - c.speech_start_frame) as f64 / rate);
+            let Some(cue) = self.cues.get(i + 1) else { continue };
+            let Some(count) = cue.spoken.filter(|&n| n > LONG_PARAGRAPH) else { continue };
+            let seconds = (cue.end_frame - cue.speech_start_frame) as f64 / rate;
             self.report.push(
                 Diagnostic::warning(format!(
                     "this paragraph speaks {count} words ({seconds:.0} s) with no pause"
@@ -1565,6 +1559,9 @@ impl Chapter {
                 .hint(format!("split it: 2 to 4 sentences, one idea, then a pause (a new paragraph); at most {LONG_PARAGRAPH} words")),
             );
         }
+        let Some(spoken) = self.cues.iter().map(|c| c.spoken).sum::<Option<usize>>() else {
+            return;
+        };
         let minutes = self.chapter_seconds() / 60.0;
         let pace = spoken as f64 / minutes;
         if minutes > 0.0 && pace.round() > FAST_CHAPTER {

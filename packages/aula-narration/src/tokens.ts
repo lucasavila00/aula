@@ -24,6 +24,9 @@ export interface Speech {
   samples: Float32Array;
   sampleRate: number;
   words: WordTime[];
+  /** The number of words that the narrator spoke (`spokenWords` of its phonemes): a number is
+   * its words. */
+  spoken?: number;
 }
 
 /** Phonemes of English text, as Kokoro's British voices read it. `many` batches independent
@@ -164,6 +167,14 @@ export function tokenize(vocab: ReadonlyMap<string, number>, phonemes: string): 
  * vocabulary: without the space join, the lines run together. */
 export function batchesFromPhonemes(phonemes: string, maxLength = MAX_PHONEME_LENGTH): string[] {
   return splitPhonemes(phonemes.split(/\s+/).filter(Boolean).join(" "), maxLength);
+}
+
+/** The number of words in `phonemes`, the phonemes that the narrator speaks: each run between
+ * spaces with a sound in it. The G2P writes each spoken word as its own run, after its text
+ * normalization, so "1,024" is four words ("one thousand twenty four"), and a mark alone ("—")
+ * is none. */
+export function spokenWords(phonemes: string): number {
+  return phonemes.split(/\s+/).filter((run) => Array.from(run).some(isSound)).length;
 }
 
 /** The phoneme batches of `text`, of at most `maxLength` each, one model run each: none when it

@@ -48,10 +48,9 @@ test("the two-columns chapter compiles to Lottie against a fake narration", asyn
   const meta = narrate(text.value);
   // The fake narrator starts the first paragraph right after the heading, before the chapter
   // card ends, so the narration waits for the card before the first word.
-  // The fake narrator speaks a word each quarter second (240 words a minute): the chapter is
-  // too fast, and that is its only warning.
+  // The fake narrator gives no count of its spoken words, so there is no density warning.
   const linted = renderChapter(project, 1, { host: h, narration: meta, lint: true });
-  expect(linted.diagnostics.map((d) => d.code)).toEqual(["fast-chapter"]);
+  expect(linted.diagnostics).toEqual([]);
   expect(linted.value?.waits.length).toBe(1);
   const first = linted.value?.narration.cues[1]?.speechStartFrame ?? 0;
   expect(first).toBeGreaterThan(meta.cues[1]?.speechStartFrame ?? 0);
