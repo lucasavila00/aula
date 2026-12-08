@@ -32,6 +32,9 @@ export interface Platform {
   location: { reload(): void };
   setTimeout(run: () => void, ms: number): number;
   performance: { now(): number };
+  /** Whether the page is cross-origin isolated (src/isolation/): only then can a narrator use
+   * WebAssembly threads (`SharedArrayBuffer`). */
+  crossOriginIsolated: boolean;
   /** The request for aula-voice's weight file, which the inline script in the page's head started
    * at the first byte of the HTML (`VOICE_SCRIPT`, src/splash/markup.ts, written by vite.ts). */
   aulaVoice?: Promise<Response>;
@@ -55,6 +58,7 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
   const { AudioContext, AudioWorkletNode, Worker } = platform;
   const services: Services = {
     document: platform.document,
+    isolated: platform.crossOriginIsolated,
     frame: (callback) => platform.requestAnimationFrame(callback),
     audio: webAudio(
       (options) => new AudioContext(options),

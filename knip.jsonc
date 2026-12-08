@@ -39,6 +39,11 @@
       // setup action of CI runs scripts/components-cache.ts by its path.
       "entry": ["src/host.ts", "scripts/components-cache.ts"]
     },
+    "packages/aula-app": {
+      // The service worker of cross-origin isolation: vite.ts builds it by its path as
+      // isolation.js, and the page registers it by URL.
+      "entry": ["src/isolation/isolation-worker.ts"]
+    },
     "packages/aula-bundle": {
       // The generated Beff validators (generated/, ignored by Git) import it.
       "ignoreDependencies": ["@beff/client"]

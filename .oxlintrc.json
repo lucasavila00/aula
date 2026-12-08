@@ -123,6 +123,7 @@
         "files": [
           "packages/aula-bundle/src/index.ts",
           "packages/aula-app/src/webaudio.ts",
+          "packages/aula-app/src/isolation/register.ts",
           "packages/aula-cli-src/src/cli.ts",
           "packages/aula-cli-src/src/render-child.ts",
           "packages/aula-cli-src/src/check-worker.ts",
@@ -245,7 +246,8 @@
         "packages/aula-app/vite.ts",
         "packages/aula-app/src/narrator/aula-voice-worker.ts",
         "packages/aula-app/src/build/build-worker.ts",
-        "packages/aula-app/src/render/render-worker.ts"
+        "packages/aula-app/src/render/render-worker.ts",
+        "packages/aula-app/src/isolation/isolation-worker.ts"
       ],
       "rules": {
         "no-restricted-globals": "off"

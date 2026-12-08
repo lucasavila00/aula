@@ -66,6 +66,20 @@ function splash(weights: Weights): Plugin {
   };
 }
 
+/** The service worker of cross-origin isolation (src/isolation/isolation-worker.ts), as
+ * `isolation.js` at the root of the output, so its scope is the whole site (#933). It is an entry
+ * chunk with no import and no export: a classic script. Both builds have it: one app, no flag.
+ * `aula web` sends the headers itself, so its page never registers it. */
+function isolationWorker(): Plugin {
+  return {
+    name: "aula-isolation-worker",
+    apply: "build",
+    buildStart() {
+      this.emitFile({ type: "chunk", id: here("src/isolation/isolation-worker.ts"), fileName: "isolation.js" });
+    },
+  };
+}
+
 /** Gives the build's folder its id: 8 hex digits of the SHA-256 of all the build's files, which
  * Rollup wrote with the name `FOLDER` for the folder. The id is the same for the same files, and
  * it changes when one file changes. Only `index.html` names the folder: the entry chunks name
@@ -126,7 +140,7 @@ export function appBuild(options: { root: string; outDir: string; base: string; 
       "import.meta.env.AULA_BUILD_TAG": JSON.stringify(buildTag(aulaPackageVersion(), AULA_VOICE_RELEASE)),
       "import.meta.env.AULA_COMMIT_SHA": JSON.stringify(commitSha()),
     },
-    plugins: [tailwindcss(), splash(options.weights), buildFolder()],
+    plugins: [tailwindcss(), splash(options.weights), isolationWorker(), buildFolder()],
     worker: { format: "es" },
     build: {
       outDir: options.outDir,
