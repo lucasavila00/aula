@@ -17,9 +17,13 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { cargoTargetDir } from "./cargo-target.ts";
 import { COMPONENT_OUTPUTS } from "./components.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
+// The shared target folder of all worktrees (cargo-target.ts).
+const TARGET = cargoTargetDir(ROOT);
+process.env["CARGO_TARGET_DIR"] = TARGET;
 
 interface Component {
   /** The crate that is the component. */
@@ -70,7 +74,7 @@ async function build(component: Component): Promise<void> {
   const { componentNew, transpile } = await import("@bytecodealliance/jco");
   // The G2P's data files (#600): `build.rs` copies them where the env says, and the copies
   // reach `generated/` with the components (below).
-  const dataDir = join(ROOT, "target", "aula-g2p-data");
+  const dataDir = join(TARGET, "aula-g2p-data");
   if (component.crate === "aula-wasm") process.env.AULA_G2P_DATA_OUT = dataDir;
   cargo(
     [
@@ -87,7 +91,7 @@ async function build(component: Component): Promise<void> {
     ],
     `build crates/${component.crate}`,
   );
-  const wasm = join(ROOT, "target/wasm32-unknown-unknown/release", `${component.crate.replace("-", "_")}.wasm`);
+  const wasm = join(TARGET, "wasm32-unknown-unknown/release", `${component.crate.replace("-", "_")}.wasm`);
   let built = await componentNew(readFileSync(wasm));
   for (const plug of component.plugs ?? []) built = plugInto(built, plug);
   const { files } = await transpile(built, {
@@ -131,7 +135,7 @@ function buildSampler(): void {
     "aula-sampler",
   ];
   cargo(args, "build crates/aula-sampler");
-  const wasm = join(ROOT, "target/wasm32-unknown-unknown/release/aula_sampler.wasm");
+  const wasm = join(TARGET, "wasm32-unknown-unknown/release/aula_sampler.wasm");
   copyFileSync(wasm, join(ROOT, COMPONENT_OUTPUTS.engine, "sampler.wasm"));
 }
 
