@@ -4,7 +4,7 @@
   "description": "The real videos of aula: each folder with index.ts is one project. The Pages build ships each of them. The kit is its own package, in ../packages/example-kit.",
   "type": "module",
   "scripts": {
-    "typecheck": "tsc --noEmit -p ."
+    "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
   },
   "dependencies": {
     "@beff/aula": "workspace:*",

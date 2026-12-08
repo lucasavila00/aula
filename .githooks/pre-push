@@ -1,0 +1,14 @@
+#!/bin/sh
+# Before each push: the static checks of CI's lint job (`pnpm check:static`,
+# packages/dev-scripts/check-static.ts). They take seconds here, and CI finds the same errors
+# only after minutes in the queue. The tests and the builds stay in CI.
+# `pnpm install` installs this hook (.githooks/install). `git push --no-verify` skips it: agents
+# must not use it.
+
+# Git runs the hook at the top of the work tree, also in a worktree. `cd` makes it the same when
+# you run the hook yourself from a subfolder.
+cd "$(git rev-parse --show-toplevel)" || exit 1
+if ! pnpm --silent check:static; then
+  echo "pre-push: the push stopped. Fix the failed checks above, then push again." >&2
+  exit 1
+fi

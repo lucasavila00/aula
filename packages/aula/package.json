@@ -37,7 +37,7 @@
     "build": "node scripts/build.ts",
     "prepack": "node scripts/prepack.ts",
     "postpack": "node scripts/postpack.ts",
-    "typecheck": "tsc --noEmit -p ."
+    "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
   },
   "devDependencies": {
     "@beff/aula-core": "workspace:*",
