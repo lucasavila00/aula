@@ -1,7 +1,7 @@
 // Timed rows of a chapter: the same narrator clock as `aula timeline`, one model for the agent
 // view (full lines) and the review script (beats with on-screen notes).
 
-import { readChapter, renderChapter, type ProjectDefinition } from "@beff/aula-core";
+import { readChapter, renderChapter, type ChapterDefinition, type ProjectDefinition } from "@beff/aula-core";
 import { chapterNames, type Host } from "@beff/aula-core/run";
 import {
   narrationScript,
@@ -30,9 +30,11 @@ export interface TimedChapter {
   name: string;
   heading: string;
   metaphor: string;
+  /** The camera mode of the chapter (`defineChapter({ camera })`). */
+  camera: ChapterDefinition["camera"];
   /** Length of the chapter audio, in seconds (`Narration.endFrame / sampleRate`). */
   seconds: number;
-  /** What `aula timeline` prints for this chapter (engine lines, no `##` / Metaphor). */
+  /** What `aula timeline` prints for this chapter (engine lines, no `##`, Metaphor or Camera). */
   fullLines: readonly string[];
   beats: readonly ScriptBeat[];
   /** The pace of the chapter on the narrator's clock (`ChapterRun.pace`): undefined for a
@@ -47,12 +49,13 @@ export interface TimedProject {
   chapters: readonly TimedChapter[];
 }
 
-/** One timed chapter from its narration on the picture clock, its text and the frame where each
- * move started in the drawing (`moves`, `ChapterRun.moves`). */
+/** One timed chapter from its narration on the picture clock, its text, its camera mode and the
+ * frame where each move started in the drawing (`moves`, `ChapterRun.moves`). */
 export function timedChapter(
   index: number,
   name: string,
   text: ChapterText,
+  camera: ChapterDefinition["camera"],
   narration: Narration,
   moves: readonly number[],
   pace?: Pace,
@@ -62,6 +65,7 @@ export function timedChapter(
     name,
     heading: text.heading,
     metaphor: text.metaphor,
+    camera,
     seconds: narration.endFrame / narration.sampleRate,
     fullLines: timelineOf(narration, text, moves),
     beats: scriptBeats(narration, text),
@@ -91,14 +95,17 @@ export async function loadTimed(
     const text = loaded.get(index) ?? chapterText(project, host, index);
     const run = renderChapter(project, index, { host, narration: narrationAt(n, index), lint: true });
     if (!run.ok || run.value === undefined) throw new Problems(run.diagnostics);
-    chapters.push(timedChapter(index, names[index] ?? "", text, run.value.narration, run.value.moves, run.value.pace));
+    const camera = project.chapters[index - 1]?.camera ?? "off";
+    chapters.push(
+      timedChapter(index, names[index] ?? "", text, camera, run.value.narration, run.value.moves, run.value.pace),
+    );
   }
   return { title: project.title, storyboard: project.storyboard, chapters };
 }
 
-/** The agent view of one chapter: `## name`, metaphor, and the engine timeline lines. */
+/** The agent view of one chapter: `## name`, metaphor, camera mode, and the engine timeline lines. */
 export function formatFullChapter(chapter: TimedChapter): string {
-  let out = `## ${chapter.name}\nMetaphor: ${chapter.metaphor}\n`;
+  let out = `## ${chapter.name}\nMetaphor: ${chapter.metaphor}\nCamera: ${chapter.camera}\n`;
   for (const line of chapter.fullLines) out += `${line}\n`;
   return out;
 }
@@ -132,7 +139,12 @@ export function projectPace(project: TimedProject): Pace | undefined {
 
 /** `aula timeline --json`: the pace of each chapter and of the video, as one JSON object. */
 export function timelineJson(project: TimedProject): string {
-  const chapters = project.chapters.map((c) => ({ name: c.name, heading: c.heading, pace: c.pace ?? null }));
+  const chapters = project.chapters.map((c) => ({
+    name: c.name,
+    heading: c.heading,
+    camera: c.camera,
+    pace: c.pace ?? null,
+  }));
   return `${JSON.stringify({ title: project.title, chapters, video: projectPace(project) ?? null }, null, 2)}\n`;
 }
 

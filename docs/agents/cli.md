@@ -93,7 +93,7 @@ For each chapter, it writes the folder `<out>/<chapter>/`, or `<out>/<chapter>-L
 
 | File | Contents |
 | --- | --- |
-| `moves.md` | The full chapter timeline: each `say` and move with its line, its second, its words and its note (and each [`embed`](./chapters.md#clips-between-says)). Stills stay in `stills/`, named by line. |
+| `moves.md` | The full chapter timeline: the metaphor and the camera mode, then each `say` and move with its line, its second, its words and its note (and each [`embed`](./chapters.md#clips-between-says)). Stills stay in `stills/`, named by line. |
 | `stills/L0131.png` | One still for each move, at its end state: the last frame before the next move starts, or before the end of the chapter. The name is the line of the move in the chapter module. |
 | `stills/sheet-00.png` | Contact sheets (3 × 3) of the stills. |
 | `motion/t012.5s.png` | One frame every 0.5 seconds (frame `floor(k × 60 / 2)`). The name is the second of the chapter. Open one at full size when a sheet is too small to read. |
@@ -170,12 +170,12 @@ The public website is made in this way: the Pages workflow runs `aula site proje
 ## script and timeline
 
 - `script` prints the review script for people: the video title and total length, each chapter with its length, and each beat in order (the spoken words in quotes, then one `On screen:` line with the notes of that `say`; an `embed` is a beat with its note). With no chapter ids, it prints the whole video (without the title card). Redirect to a file with `> file` (no `--out` flag). The engine gives the time of each say and each embed. The CLI only writes the text.
-- `timeline` prints the storyboard header, then for each chapter (all, or the given chapter ids) its file and its metaphor, and each paragraph with its notes, each `say` and each move, with its line, its second and its note. The seconds are on the predicted clock, with the narration waits, as in `preview`. It is the agent view: mechanism, sources and storyboard stay here. After each chapter, and at the end for the video, it prints the [pace report](#the-pace-report).
+- `timeline` prints the storyboard header, then for each chapter (all, or the given chapter ids) its file, its metaphor (`Metaphor: …`) and its [camera mode](./chapters.md#camera-modes) (`Camera: drift`), and each paragraph with its notes, each `say` and each move, with its line, its second and its note. The seconds are on the predicted clock, with the narration waits, as in `preview`. It is the agent view: mechanism, sources and storyboard stay here. After each chapter, and at the end for the video, it prints the [pace report](#the-pace-report).
 - Both commands load the same timed chapters on the engine clock. `<chapter>` is a chapter id. It is not `title`. The title card is the first scene of the video. It is not a chapter and it has no chapter id. `preview` writes that full chapter view into `moves.md` so the picture review has the words of each move next to the stills.
 
 ### The pace report
 
-`timeline` prints the pace of each chapter after its lines, and the pace of the video (the chapters that it prints) at the end. `timeline --json` prints only these numbers, as one JSON object: `{ "title", "chapters": [{ "name", "heading", "pace" }], "video" }`. `check` does not print the report: it keeps only its [density warnings](./chapters.md), which use the same numbers.
+`timeline` prints the pace of each chapter after its lines, and the pace of the video (the chapters that it prints) at the end. `timeline --json` prints only these numbers and the camera mode of each chapter, as one JSON object: `{ "title", "chapters": [{ "name", "heading", "camera", "pace" }], "video" }`. `check` does not print the report: it keeps only its [density warnings](./chapters.md), which use the same numbers.
 
 ```text
 Pace: 170 words a minute (214 words in 1 min 16 s)
