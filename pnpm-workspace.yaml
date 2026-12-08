@@ -7,3 +7,8 @@ packages:
 # phonon-tts is pinned by #934 (the owner allowed it before the release age).
 minimumReleaseAgeExclude:
   - phonon-tts
+# The patch adds the export "./raw-threads" (the thread build, which the package has but does not
+# export): the player loads it on an isolated page (#968). Remove when upstream releases
+# xn-ptts#429.
+patchedDependencies:
+  phonon-tts@0.8.2: patches/phonon-tts@0.8.2.patch

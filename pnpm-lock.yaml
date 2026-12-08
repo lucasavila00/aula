@@ -4,6 +4,11 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+patchedDependencies:
+  phonon-tts@0.8.2:
+    hash: c9419e002df01cb98d9039b76f85edd8a66ce72ac64cdc9f3158a76c2cc47584
+    path: patches/phonon-tts@0.8.2.patch
+
 importers:
 
   .:
@@ -152,7 +157,7 @@ importers:
         version: 0.28.2
       phonon-tts:
         specifier: 0.8.2
-        version: 0.8.2
+        version: 0.8.2(patch_hash=c9419e002df01cb98d9039b76f85edd8a66ce72ac64cdc9f3158a76c2cc47584)
 
   packages/aula-cli-src:
     dependencies:
@@ -208,7 +213,7 @@ importers:
         version: 0.0.36
       phonon-tts:
         specifier: 0.8.2
-        version: 0.8.2
+        version: 0.8.2(patch_hash=c9419e002df01cb98d9039b76f85edd8a66ce72ac64cdc9f3158a76c2cc47584)
 
   packages/aula-project:
     dependencies:
@@ -261,7 +266,7 @@ importers:
         version: 0.28.2
       phonon-tts:
         specifier: 0.8.2
-        version: 0.8.2
+        version: 0.8.2(patch_hash=c9419e002df01cb98d9039b76f85edd8a66ce72ac64cdc9f3158a76c2cc47584)
 
   packages/example-kit:
     dependencies:
@@ -4693,7 +4698,7 @@ snapshots:
 
   pathe@2.0.3: {}
 
-  phonon-tts@0.8.2: {}
+  phonon-tts@0.8.2(patch_hash=c9419e002df01cb98d9039b76f85edd8a66ce72ac64cdc9f3158a76c2cc47584): {}
 
   picocolors@1.1.1: {}
 
