@@ -44,6 +44,7 @@ import type { Lexicon } from "./lexicon.ts";
 import { probeMedia } from "./media.ts";
 import { probePicture } from "./picture.ts";
 import type { Theme } from "./theme.ts";
+import { DEFAULT_VOICE, isVoice, type Voice, voices } from "./voices.ts";
 import {
   getSmoothCubicBezierHandlePoints,
   shoelaceDirection,
@@ -3806,6 +3807,9 @@ export interface ProjectFields {
    * version of aula, the same seed gives the same bed. A new stem library can give a seed
    * another bed. */
   music: Music;
+  /** The narrator of the whole video: one of `voices`. The default is `"aula-voice"`. A page that
+   * cannot run the voice plays the video with aula-voice. */
+  voice?: Voice;
 }
 
 /** A font file of the project: one face of a family. */
@@ -3859,6 +3863,7 @@ export function defineProject<S extends string>(fields: ProjectFieldsOf<S>): Pro
   const title = spokenField("defineProject", "title", fields.title, call);
   checkMusic(fields.music);
   checkFonts(fields.fonts);
+  checkVoice(fields.voice, call);
   return {
     [PROJECT]: true,
     storyboard: "",
@@ -3869,6 +3874,7 @@ export function defineProject<S extends string>(fields: ProjectFieldsOf<S>): Pro
     title: title.text,
     titleParts: title.parts,
     titleCall: title.call,
+    voice: fields.voice ?? DEFAULT_VOICE,
     call,
   };
 }
@@ -3890,6 +3896,25 @@ function checkMusic(music: unknown): void {
       'set a seed that is not empty, for example music: { seed: "my-video" }: it picks the bed',
     );
   }
+}
+
+/** Throws `voice-unknown` at the defineProject call `call` when `voice` is given and is not the id
+ * of a voice. A project in JavaScript, or a bundle, has no type check: this is the same rule at
+ * run time. */
+function checkVoice(voice: unknown, call: Error): void {
+  if (voice === undefined || isVoice(voice)) return;
+  const list = voices.map((v) => JSON.stringify(v)).join(", ");
+  throw new AulaError(
+    {
+      severity: "error",
+      code: "voice-unknown",
+      message: `defineProject: the voice ${JSON.stringify(voice)} is not a voice of aula`,
+      hint: `give one of the voices: ${list}; or leave out the voice field for "${DEFAULT_VOICE}"`,
+      stack: [],
+      related: [],
+    },
+    call,
+  );
 }
 
 /** Faults when `fonts` is not a list of `{ family, path, weight?, style? }`. A project in

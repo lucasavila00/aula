@@ -207,7 +207,9 @@ export function diagnosticOf(value: unknown, chapterFile: string, host: Host): D
   const all = host.frames(thrown).filter((f) => host.name(f.file) !== undefined);
   const primary = all.findIndex((f) => f.file === chapterFile);
   const own = engineDiagnostic(thrown);
-  const at = primary >= 0 ? all[primary] : own !== undefined ? undefined : all[0];
+  // An error of a define call with no place of its own is at the caller of that call.
+  const defined = thrown instanceof AulaError && thrown.call !== undefined ? host.frames(thrown.call)[1] : undefined;
+  const at = primary >= 0 ? all[primary] : own !== undefined ? defined : all[0];
   const kit: Frame[] = (primary >= 0 ? all.slice(0, primary) : all.slice(1)).map((f) => ({
     function: f.function,
     location: { file: named(f.file), line: f.line, col: f.col },
