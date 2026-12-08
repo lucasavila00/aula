@@ -9,6 +9,7 @@
 import type { Voice } from "@beff/aula-core";
 
 import { AULA_VOICE_FILES, AULA_VOICE_RELEASE, aulaVoiceUrl } from "./aula-voice.ts";
+import { PHONON_MODEL, PHONON_VOICE_FILES } from "./phonon-files.ts";
 
 /** A file of a voice: its path in the models folder, its URL, its size and its SHA-256. */
 export interface PinnedFile {
@@ -33,8 +34,30 @@ export interface VoiceEntry {
   card: { name: string; source: string; license: string; licenseFile?: PinnedFile };
 }
 
+/** The entry of each Phonon voice (#934): Phonon 31M of Gradium on the runtime `phonon-tts`, with
+ * the files of the model and the file of the voice. */
+const phonon = Object.fromEntries(
+  Object.entries(PHONON_VOICE_FILES).map(([id, voice]): [string, VoiceEntry] => [
+    id,
+    {
+      id: id as Voice,
+      family: "phonon",
+      language: voice.locale === "en-gb" ? "en-GB" : "en-US",
+      sampleRate: 24_000,
+      files: [PHONON_MODEL.weights, PHONON_MODEL.tokenizer, PHONON_MODEL.config, voice.file],
+      card: {
+        name: `Phonon 31M, voice ${voice.name}`,
+        source: "https://huggingface.co/gradium/phonon-31m-en",
+        license: "Apache-2.0",
+        licenseFile: PHONON_MODEL.license,
+      },
+    },
+  ]),
+) as { readonly [V in Exclude<Voice, "aula-voice">]: VoiceEntry & { id: V } };
+
 /** The table of the voices, by id. */
 export const VOICES: { readonly [V in Voice]: VoiceEntry & { id: V } } = {
+  ...phonon,
   "aula-voice": {
     id: "aula-voice",
     family: "aula-voice",

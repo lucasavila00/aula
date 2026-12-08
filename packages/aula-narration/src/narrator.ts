@@ -26,19 +26,27 @@ import { type PinnedFile, VOICES } from "./voices.ts";
  * token table. */
 export const phonemize = britishPhonemizer(new Set(KOKORO_VOCAB.keys()));
 
+/** The text of a cue for a voice that reads text (#934): `plain` and `sentences` of the script
+ * cue. aula-voice reads the phonemes of `words` and does not use it. */
+export interface TextCue {
+  plain: readonly string[];
+  sentences: ArrayLike<number>;
+}
+
 /** A narrator: the speech of a cue, and its clock with no audio. Each family of voices gives one
- * (`narrator`). */
+ * (`narrator`). A voice that reads text needs `text`. */
 export interface Narrator {
   /** The audio and the word times of `words` (the words of a cue, `ScriptCue.words`). */
-  speak(words: readonly string[]): Promise<Speech>;
+  speak(words: readonly string[], text?: TextCue): Promise<Speech>;
   /** The word times and the length of `words`, with no audio: the clock of `speak`. */
-  time(words: readonly string[]): Promise<Timing>;
+  time(words: readonly string[], text?: TextCue): Promise<Timing>;
   /** Like `time`, as an Either: `Left` when the cue has no phonemes or no spoken sound. `aula
    * check` branches on this so it can report `cue-no-spoken` without a catch. Pass diy
    * `runStorage` so G2P of the same cue text can reuse a pure in-memory value. */
   tryTime(
     capabilities: Capabilities<RunStorageCapability>,
     words: readonly string[],
+    text?: TextCue,
   ): Promise<Either<NoSpokenKind, Timing>>;
 }
 

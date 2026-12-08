@@ -18,6 +18,7 @@ export {
   type Narrator,
   type NarratorParts,
   type Narrators,
+  type TextCue,
   oneNarrator,
   type VoiceDownload,
 } from "./narrator.ts";

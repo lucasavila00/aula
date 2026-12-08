@@ -21,6 +21,7 @@ import {
   processRunStorage,
   type RunStorageCapability,
   runStorageCapabilities,
+  type TextCue,
   type Timing,
   timeChapter,
 } from "@beff/aula-narration";
@@ -30,7 +31,7 @@ import { type ScriptUnclear } from "./notes.ts";
 
 /** The clock of the narrator: the times of the words of a cue, with no audio. */
 export interface Clock {
-  time(words: readonly string[]): Promise<Timing>;
+  time(words: readonly string[], text?: TextCue): Promise<Timing>;
 }
 
 /** The check clock: `Left` when the cue has no phonemes or no spoken sound (no catch). Pass diy
@@ -39,6 +40,7 @@ export interface CheckClock {
   tryTime(
     capabilities: Capabilities<RunStorageCapability>,
     words: readonly string[],
+    text?: TextCue,
   ): Promise<Either<"no-phonemes" | "no-spoken", Timing>>;
 }
 
@@ -78,7 +80,7 @@ async function timeCues(
     .filter(([index]) => only === null || only.includes(index))
     .flatMap(([index, chapter]) => chapter.map((cue) => ({ index, cue })));
   const timed = await inScriptOrder(cues, ({ cue }) =>
-    cue.words.length ? narrator.tryTime(storage, cue.words) : Promise.resolve(null),
+    cue.words.length ? narrator.tryTime(storage, cue.words, cue) : Promise.resolve(null),
   );
   const timings = new Map<number, Timing[]>();
   for (const [i, { index, cue }] of cues.entries()) {
