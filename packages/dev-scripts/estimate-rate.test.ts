@@ -20,14 +20,14 @@ import { estimateNarration, narrationScript } from "@beff/aula-core/text";
 import { expect, test } from "vitest";
 
 import { aulaVoice, type FsCapability } from "../aula-narration/src/node.ts";
-import { MODELS, noDownload } from "./assets.ts";
+import { ASSETS, noDownload } from "./assets.ts";
 import { texts } from "../aula-project/src/chapters.ts";
 import { host, loadProject } from "../aula-project/src/node.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
-const options = { fetch: noDownload, models: MODELS, downloading: () => undefined };
+const options = { fetch: noDownload, cache: ASSETS, downloading: () => undefined };
 
 /** The project folders of projects/. */
 const projects = (): string[] =>

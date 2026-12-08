@@ -10,11 +10,11 @@ import { spawn } from "node:child_process";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
-import path from "node:path";
 import { parentPort, workerData } from "node:worker_threads";
 
 import { Capabilities } from "@beff/diy";
 import { fault } from "@beff/aula-core/errors";
+import { assetCache } from "@beff/aula-narration/node";
 import { useEngineModules } from "@beff/aula-core/run";
 import { type ParentMessage, serveTasks, type WorkerMessage } from "@beff/aula-project/pool";
 
@@ -37,11 +37,11 @@ const base = Capabilities.create<FsCapability | LogCapability>({
   },
 });
 const spawning = Capabilities.create<SpawnCapability>({ spawn });
-const models = path.join(os.homedir(), ".cache/aula/models");
+const cache = assetCache(process.env, os.homedir());
 const capabilities = Capabilities.extend(
   base,
   Capabilities.create<FfmpegCapability | NarratorCapability>({
-    narrator: createNarrators(base, fetch, models),
+    narrator: createNarrators(base, fetch, cache),
     ffmpeg: (args, input) => ffmpegFed(spawning, args, input),
   }),
 );

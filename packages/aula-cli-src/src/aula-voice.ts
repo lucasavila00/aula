@@ -2,8 +2,6 @@
 // model of the browser too) and its weight file, with the effects of the CLI: the files, the
 // download, and the line that names a download.
 
-import path from "node:path";
-
 import type { Capabilities } from "@beff/diy";
 import type { Voice } from "@beff/aula-core";
 import { fault } from "@beff/aula-core/errors";
@@ -14,8 +12,8 @@ import {
   narrators,
   voiceFiles,
   CUE_TASK,
-  aulaVoiceFolder,
   aulaVoiceWeightFile,
+  cachedAsset,
   type Fetch,
   type AulaVoiceOptions,
   musicStemFiles,
@@ -27,38 +25,39 @@ import { type PoolCapability, type TaskRef, taskGroup } from "@beff/aula-project
 import type { FsCapability, LogCapability } from "./capabilities.ts";
 import { nodeTask } from "./pool-node.ts";
 
-/** The options of the CLI: the files in `models/`, and a line for each download of `what`. */
+/** The options of the CLI: the files in the asset cache `cache`, and a line for each download of
+ * `what`. */
 function options(
   capabilities: Capabilities<LogCapability>,
   fetch: Fetch,
-  models: string,
+  cache: string,
   what = "aula-voice",
 ): AulaVoiceOptions {
   return {
     fetch,
-    models,
+    cache,
     downloading: (file) => {
       capabilities.log.err(`Downloading ${file} of ${what}`);
     },
   };
 }
 
-/** The narrators of each voice, with their files in `models/`: the narrators of a worker. */
+/** The narrators of each voice, with their files in the asset cache: the narrators of a worker. */
 export function createNarrators(
   capabilities: Capabilities<FsCapability | LogCapability>,
   fetch: Fetch,
-  models: string,
+  cache: string,
 ): Narrators {
-  return narrators(capabilities, options(capabilities, fetch, models));
+  return narrators(capabilities, options(capabilities, fetch, cache));
 }
 
-/** aula-voice on aula-tts, with its weight file in `models/`. */
+/** aula-voice on aula-tts, with its weight file in the asset cache. */
 export function createAulaVoice(
   capabilities: Capabilities<FsCapability | LogCapability>,
   fetch: Fetch,
-  models: string,
+  cache: string,
 ): Narrator {
-  return createNarrators(capabilities, fetch, models).of("aula-voice");
+  return createNarrators(capabilities, fetch, cache).of("aula-voice");
 }
 
 const SPEAK = nodeTask<typeof cue.speak>(CUE_TASK, "speak");
@@ -83,9 +82,9 @@ export interface PooledNarrators extends Narrators {
 export function pooledNarrators(
   capabilities: Capabilities<FsCapability | LogCapability | PoolCapability>,
   fetch: Fetch,
-  models: string,
+  cache: string,
 ): PooledNarrators {
-  const given = options(capabilities, fetch, models);
+  const given = options(capabilities, fetch, cache);
   const got = new Map<Voice, Promise<void>>();
   const files = (voice: Voice): Promise<void> => {
     const kept =
@@ -106,7 +105,7 @@ export function pooledNarrators(
   };
   return {
     warm: () => {
-      if (capabilities.fs.existsSync(path.join(aulaVoiceFolder(models), AULA_VOICE_WEIGHTS.path))) {
+      if (capabilities.fs.existsSync(cachedAsset(cache, AULA_VOICE_WEIGHTS))) {
         capabilities.pool.warm(1, PREPARE);
       }
     },
@@ -119,30 +118,30 @@ export function pooledNarrators(
   };
 }
 
-/** aula-voice's weight file in `models/`: the first call downloads and makes it. */
+/** aula-voice's weight file in the asset cache: the first call downloads it. */
 export function aulaVoiceWeights(
   capabilities: Capabilities<FsCapability | LogCapability>,
   fetch: Fetch,
-  models: string,
+  cache: string,
 ): () => Promise<Uint8Array> {
-  return () => aulaVoiceWeightFile(capabilities, options(capabilities, fetch, models));
+  return () => aulaVoiceWeightFile(capabilities, options(capabilities, fetch, cache));
 }
 
-/** The samples of stem files of the music library, in `models/`: the first call downloads them. */
+/** The samples of stem files of the music library, in the asset cache: the first call downloads them. */
 export function musicStemSamples(
   capabilities: Capabilities<FsCapability | LogCapability>,
   fetch: Fetch,
-  models: string,
+  cache: string,
 ): (files: readonly StemFile[]) => Promise<Int16Array[]> {
-  return (files) => musicStems(capabilities, options(capabilities, fetch, models, "aula-ost"), files);
+  return (files) => musicStems(capabilities, options(capabilities, fetch, cache, "aula-ost"), files);
 }
 
-/** The bytes of stem files of the music library, in `models/`: the first call downloads them.
- * `aula web` serves them to its page, and `aula site` writes them beside the page. */
+/** The bytes of stem files of the music library, in the asset cache: the first call downloads them.
+ * `aula web` serves them to its page. */
 export function musicStemBytes(
   capabilities: Capabilities<FsCapability | LogCapability>,
   fetch: Fetch,
-  models: string,
+  cache: string,
 ): (files: readonly StemFile[]) => Promise<Uint8Array[]> {
-  return (files) => musicStemFiles(capabilities, options(capabilities, fetch, models, "aula-ost"), files);
+  return (files) => musicStemFiles(capabilities, options(capabilities, fetch, cache, "aula-ost"), files);
 }

@@ -3,8 +3,10 @@ import { existsSync, mkdtempDisposableSync, readdirSync, readFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { expect, test, type Browser, type Page, type Request } from "@playwright/test";
+import type { Browser, Page, Request } from "@playwright/test";
 
+import { expect, test } from "../test.ts";
+import { HOSTED_WEIGHTS, newHostedPage } from "../hosts.ts";
 import { PROJECTS_SITE } from "../sites.ts";
 import { idleNarrators } from "../idle-narrator.ts";
 import { fakeNarrator, narratorSwap } from "../narrator-swap.ts";
@@ -120,7 +122,7 @@ test.beforeAll(async ({ browser }) => {
     [join(ROOT, "packages/aula-cli-src/src/cli.ts"), "bundle", "examples/two-columns", TWO_COLUMNS_ZIP],
     { cwd: ROOT },
   );
-  page = await browser.newPage();
+  page = await newHostedPage(browser);
   page.on("request", (request) => {
     siteRequests.push(new URL(request.url()).pathname);
   });
@@ -736,7 +738,7 @@ test("an error thrown in a build step stops the app with the error screen and it
   // A page of its own, where the build worker cannot ask the narrator for a cue: it posts each
   // request on a port. So the narrator speaks no cue. The narrator starts when the page opens:
   // here its worker is a fake that does nothing, so that CI downloads no model.
-  await using other = await browser.newPage();
+  await using other = await newHostedPage(browser);
   await fakeNarrator(other, idleNarrators);
   // The first two workers of the pool lose `postMessage` on their ports: the build's worker is one
   // of them (the render task uses no port).
@@ -843,7 +845,7 @@ const oldPage = (): string => builtPage().replace(`./assets/${buildId()}/index.j
 /** A new page with an idle narrator. It counts its document requests, and the answers to the
  * inline script's fetch of the page (`checks`). */
 async function countingPage(browser: Browser): Promise<{ other: Page; documents: Request[]; checks: string[] }> {
-  const other = await browser.newPage();
+  const other = await newHostedPage(browser);
   await fakeNarrator(other, idleNarrators);
   const documents: Request[] = [];
   const checks: string[] = [];
@@ -916,7 +918,7 @@ test("index.html is the only file with a fixed name: the entry chunks are in the
   for (const entry of ["pool-worker.js", "build-task.js", "aula.js", "aula-method.js"])
     expect(existsSync(join(assets, entry)), entry).toBe(false);
   // The page starts the workers of its pool from the build's folder.
-  await using other = await browser.newPage();
+  await using other = await newHostedPage(browser);
   await fakeNarrator(other, idleNarrators);
   const started = other.waitForEvent("worker", (worker) => worker.url().includes("/pool-worker.js"));
   await other.goto("/");
@@ -926,7 +928,7 @@ test("index.html is the only file with a fixed name: the entry chunks are in the
 test("the sidebar renders from bundle.json before WASM loads, the cue workers wait for loadProjects, and zero esbuild requests occur", async ({
   browser,
 }) => {
-  await using other = await browser.newPage();
+  await using other = await newHostedPage(browser);
   // The real narrator: the workers of the pool, by name.
   await other.addInitScript(() => {
     const names: string[] = [];
@@ -982,11 +984,11 @@ test("the sidebar renders from bundle.json before WASM loads, the cue workers wa
 test("the voice download starts from the HTML, before the scripts and the engine, and happens once", async ({
   browser,
 }) => {
-  await using other = await browser.newPage();
+  await using other = await newHostedPage(browser);
   await fakeNarrator(other, idleNarrators);
   const weights: string[] = [];
   other.on("request", (request) => {
-    if (/\/aula-voice-[0-9a-f]+\.avw$/.test(new URL(request.url()).pathname)) weights.push(request.url());
+    if (request.url() === HOSTED_WEIGHTS) weights.push(request.url());
   });
   // Held: the entry script and the wasm files. Only the inline script of the HTML can ask.
   const scripts = holding();
@@ -1021,7 +1023,7 @@ test("the voice download starts from the HTML, before the scripts and the engine
 test("the sidebar shows a loading status while bundle.json is in flight and hides it once videos render", async ({
   browser,
 }) => {
-  await using other = await browser.newPage();
+  await using other = await newHostedPage(browser);
   await fakeNarrator(other, idleNarrators);
   const bundleGate = holding();
   await other.route("**/bundle.json", async (route) => {
@@ -1083,7 +1085,7 @@ test("the splash paints from index.html before any script, and goes when the fir
 });
 
 test("a script that does not load: the splash says so, with no page behind it", async ({ browser }) => {
-  await using other = await browser.newPage();
+  await using other = await newHostedPage(browser);
   await other.route("**/assets/**/*.js", (route) => route.abort());
   await other.goto("/");
   await expect(other.locator("#splash")).toBeVisible();

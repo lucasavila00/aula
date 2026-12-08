@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-
+import { MUSIC_HOST } from "../../aula-narration/src/music.ts";
+import { expect, test } from "../test.ts";
 import { controlledNarrator } from "../controlled-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 
@@ -20,11 +20,14 @@ test("a video does not play before the stems of its music are loaded; the indica
   await fakeNarrator(page, controlledNarrator);
   const stems = Promise.withResolvers<void>();
   let asked = 0;
-  await page.route("**/music/**", async (route) => {
-    asked++;
-    await stems.promise;
-    await route.continue();
-  });
+  await page.route(
+    (url) => url.href.startsWith(MUSIC_HOST),
+    async (route) => {
+      asked++;
+      await stems.promise;
+      await route.fallback();
+    },
+  );
   await page.goto("/");
   const video = page.getByRole("list", { name: "Videos" }).getByRole("button", { name: "From Request to Video" });
   await expect(video).toBeVisible({ timeout: 60_000 });

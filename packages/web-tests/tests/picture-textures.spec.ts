@@ -1,5 +1,6 @@
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
+import { expect, test } from "../test.ts";
 import { fastNarrators } from "../fast-narrator.ts";
 
 // The textures of the pictures (#896): the render worker plans each texture from the scene for the
