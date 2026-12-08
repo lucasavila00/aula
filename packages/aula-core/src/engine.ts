@@ -236,6 +236,9 @@ let closed: ReadonlySet<number> = new Set();
 
 /** The run: one pass of one chapter. It ends at `closeRun`, which frees its objects. */
 let run = 0;
+/** The run of a wrapper that the make function of `alwaysRedraw` made: the engine freed it
+ * after its frame. */
+const REDRAWN = -1;
 /** The engine chapters of the run. */
 const chapters: RawChapter[] = [];
 
@@ -256,6 +259,12 @@ export function closeRun(): void {
 
 /** The engine handle of a Mobject; an error when its run ended. */
 export function raw(m: Mobject): RawMobject {
+  if (m[RUN] === REDRAWN) {
+    fault(
+      `${m.name}: the make function of alwaysRedraw made this object for one frame, and the engine freed it after that frame`,
+      "use the objects that the make function makes only in its return value; make an object to keep outside the make function",
+    );
+  }
   if (m[RUN] !== run) {
     fault(
       `${m.name}: this object was made by a run of a chapter that ended, and the engine freed it`,
@@ -507,6 +516,40 @@ export function wrap(handle: RawMobject): Mobject {
   return wrappers.get(handle.id())?.deref() ?? new Mobject(handle);
 }
 
+/** The handles that came in a list (`children`, `family`, `mobjects`): jco's dispose of one of
+ * them frees the wrong handle, so only the garbage collector frees them. */
+const listed = new WeakSet<RawMobject>();
+
+/** `wrap` of a handle from a list. */
+function wrapListed(handle: RawMobject): Mobject {
+  listed.add(handle);
+  return wrap(handle);
+}
+
+/** The wrappers that the make function of the `alwaysRedraw` that runs made, or undefined. */
+let redrawing: Mobject[] | undefined;
+
+/** Runs `make` (the make function of `alwaysRedraw`), hands its result to the engine, and frees
+ * each wrapper that `make` made: it leaves `wrappers`, and its handle is dropped. A chapter
+ * runs in one JS job, and a `WeakRef` keeps its target alive to the end of the job, so without
+ * this each frame of a redraw keeps its objects (and the arguments of their handles, such as the
+ * points of a `Polyline`) to the end of the chapter (#885). */
+function redraw(make: () => Mobject): void {
+  const outer = redrawing;
+  const made: Mobject[] = [];
+  redrawing = made;
+  try {
+    engine.redrawn(raw(make()));
+  } finally {
+    redrawing = outer;
+    for (const m of made) {
+      if (wrappers.get(m[ID])?.deref() === m) wrappers.delete(m[ID]);
+      m[RUN] = REDRAWN;
+      if (!listed.has(m[RAW])) m[RAW][Symbol.dispose]();
+    }
+  }
+}
+
 /** An integer property key, as Python indexes (negative from the end). */
 const INDEX = /^-?\d+$/;
 
@@ -576,8 +619,8 @@ class MobjectClass {
   readonly [RAW]: RawMobject;
   /** The id of the node. */
   readonly [ID]: number;
-  /** The run that made it. */
-  readonly [RUN]: number;
+  /** The run that made it (`REDRAWN` after `alwaysRedraw` freed it). */
+  [RUN]: number;
   /** Child `i` (Manim `group[i]`); negative counts from the end. */
   readonly [index: number]: Mobject;
   /** Manim's `name`: "Mobject" unless the options give one. */
@@ -599,6 +642,7 @@ class MobjectClass {
     const self = new Proxy(this, indexing);
     wrappers.set(handle.id(), new WeakRef(self));
     collected.register(self, handle.id());
+    redrawing?.push(self);
     // oxlint-disable-next-line no-constructor-return -- the Proxy gives `group[i]`; it is the one wrapper of the node
     return self;
   }
@@ -606,7 +650,7 @@ class MobjectClass {
   // tree
   /** The children (Manim `submobjects`). */
   get submobjects(): Mobject[] {
-    return raw(this).children().map(wrap);
+    return raw(this).children().map(wrapListed);
   }
   /** The number of children (Manim `len(group)`). */
   get length(): number {
@@ -627,7 +671,7 @@ class MobjectClass {
   /** This node and every descendant, depth first. `recurse` has no effect, as in Manim. */
   // oxlint-disable-next-line no-unused-vars -- Manim's parameter, which has no effect in Manim either
   getFamily(recurse = true): Mobject[] {
-    return raw(this).family().map(wrap);
+    return raw(this).family().map(wrapListed);
   }
   /** The family members that have points of their own (Manim `family_members_with_points`). */
   familyMembersWithPoints(): Mobject[] {
@@ -3546,10 +3590,11 @@ export function Integer(number = 0, opts: DecimalNumberOptions = {}): IntegerMob
   return numberStyle(new IntegerMobject(engine.decimalNumber(number, numberSettings("Integer", opts, 0))), opts);
 }
 
-/** Rebuilt by `func` on every frame (Manim `always_redraw`). */
+/** Rebuilt by `func` on every frame (Manim `always_redraw`). The objects that `func` makes live
+ * for one frame: the engine frees them after it took the result. */
 export function alwaysRedraw(func: () => Mobject): Mobject {
   const id = register(() => {
-    engine.redrawn(raw(func()));
+    redraw(func);
   });
   return shape(() => engine.alwaysRedraw(id));
 }
@@ -4190,13 +4235,13 @@ export class Scene {
   /** The objects on the stage, without the docked heading, that no other object on the stage
    * holds (Manim `get_top_level_mobjects`). */
   getTopLevelMobjects(): Mobject[] {
-    const all = this.#raw.mobjects().map(wrap);
+    const all = this.#raw.mobjects().map(wrapListed);
     const families = all.map((m) => m.getFamily());
     return all.filter((m) => families.filter((f) => f.includes(m)).length === 1);
   }
   /** Every object on the stage and all their members (Manim `get_mobject_family_members`). */
   getMobjectFamilyMembers(): Mobject[] {
-    return [...new Set(this.#raw.mobjects().flatMap((m) => wrap(m).getFamily()))];
+    return [...new Set(this.#raw.mobjects().flatMap((m) => wrapListed(m).getFamily()))];
   }
   /** The values of the attributes `keys` (Manim `get_attrs`). */
   getAttrs(...keys: string[]): unknown[] {
@@ -4204,7 +4249,7 @@ export class Scene {
   }
   /** Runs the updaters of the objects on the stage now (Manim `update_mobjects`). */
   updateMobjects(dt: number): void {
-    for (const m of this.#raw.mobjects()) wrap(m).update(dt);
+    for (const m of this.#raw.mobjects()) wrapListed(m).update(dt);
   }
   /** Runs the scene updaters now (Manim `update_self`). */
   updateSelf(dt: number): void {
