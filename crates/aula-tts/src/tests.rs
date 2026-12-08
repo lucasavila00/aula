@@ -10,7 +10,7 @@ const IDS: [u32; 9] = [1, 20, 31, 44, 52, 60, 3, 18, 2];
 /// The hashes of src/narrator.ts (the optimized build): durations, then audio.
 const GOLDEN: (&str, &str) = (
     "36adfec4f5d3dc52f8356928c2d2aa60d5043f79a92c86199853dfd0ba8684ed",
-    "c623086c208a98005894b2c0b4a6ae443e7a4e6e340b7dd5888dc82b5641b476",
+    "4381360b89a567cf59ebab0e6b36feba130766afd176b45675c2bff147e22500",
 );
 
 /// `randomWeights` of src/fixtures.ts: the same bytes for the tensors (the header may differ).
@@ -212,16 +212,16 @@ fn a_model_with_other_settings_does_not_load() {
         error.message(),
         "the model's config.json has harmonic_limit 0.2083; the engine has 0.1042"
     );
-    let missing = STUDENT_CONFIG.replace("\"src_features\": \"phase\", ", "");
+    let missing = STUDENT_CONFIG.replace("\"source_aperiodic\": true, ", "");
     let error = Engine::new(&synthetic_weight_file_with(&missing, |_, _| {})).err().unwrap();
     assert_eq!(
         error.message(),
-        "the model's config.json has no src_features; the engine has \"phase\""
+        "the model's config.json has no source_aperiodic; the engine has true"
     );
-    let new = STUDENT_CONFIG.replace("\"voiced_vowels\"", "\"source_fade\": 1, \"voiced_vowels\"");
+    let new = STUDENT_CONFIG.replace("\"voiced_vowels\"", "\"new_setting\": 1, \"voiced_vowels\"");
     let error = Engine::new(&synthetic_weight_file_with(&new, |_, _| {})).err().unwrap();
     assert_eq!(
         error.message(),
-        "the model's config.json has source_fade 1, a setting that the engine does not know"
+        "the model's config.json has new_setting 1, a setting that the engine does not know"
     );
 }

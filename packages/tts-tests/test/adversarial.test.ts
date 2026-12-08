@@ -133,11 +133,11 @@ test("a model whose config.json settings differ from the engine's constants fail
   expect(file({ studentConfig: { ...STUDENT_CONFIG, harmonic_limit: 0.2083 } })).toThrow(
     refusal(/^the model's config\.json has harmonic_limit 0\.2083; the engine has 0\.1042$/),
   );
-  const { src_features: _, ...missing } = STUDENT_CONFIG;
+  const { source_phase: _, ...missing } = STUDENT_CONFIG;
   expect(file({ studentConfig: missing })).toThrow(
-    refusal(/^the model's config\.json has no src_features; the engine has "phase"$/),
+    refusal(/^the model's config\.json has no source_phase; the engine has "seeded"$/),
   );
-  expect(file({ studentConfig: { ...STUDENT_CONFIG, source_fade: 1 } })).toThrow(
-    refusal(/^the model's config\.json has source_fade 1, a setting that the engine does not know$/),
+  expect(file({ studentConfig: { ...STUDENT_CONFIG, new_setting: 1 } })).toThrow(
+    refusal(/^the model's config\.json has new_setting 1, a setting that the engine does not know$/),
   );
 });

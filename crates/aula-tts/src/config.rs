@@ -7,13 +7,13 @@
 //! wrong values and give wrong sound, so a difference is an error that names the key, the value of
 //! config.json and the value of the engine. Every checked key must be in config.json: a missing key
 //! is an error too, because the engine does not guess a default. A key that the engine does not know
-//! is an error too: a new setting of aula-voice (for example `source_fade`, aula-voice PR #139) can
-//! change the sound, so the engine must learn it before it loads such a model.
+//! is an error too: a new setting of aula-voice can change the sound (as `source_fade` did,
+//! aula-voice PR #139), so the engine must learn it before it loads such a model.
 
 use crate::Error;
 use crate::json::Value;
 use crate::kernels::HEADS;
-use crate::model::{F0_MAX, F0_MIN, FFT, HARMONIC_LIMIT, HOP, PITCH_REF, SAMPLE_RATE};
+use crate::model::{F0_MAX, F0_MIN, FFT, HARMONIC_LIMIT, HOP, PITCH_REF, SAMPLE_RATE, SOURCE_FADE};
 use crate::weights::{
     ACOUSTIC_LAYERS, CHANNELS, ENCODER_LAYERS, FEEDFORWARD, HEAD, HEAD_INNER, HEAD_KERNEL, KERNEL,
     PREDICTOR, PROSODY_LAYERS,
@@ -72,33 +72,25 @@ pub(crate) const SETTINGS: &[(&str, Setting)] = &[
     // The head: ConvNeXt with the STFT of a seeded harmonic source as input, and an aperiodic part.
     ("head", Setting::Text("convnext-src")),
     ("source_phase", Setting::Text("seeded")),
-    ("src_features", Setting::Text("phase")),
     ("source_aperiodic", Setting::Flag(true)),
     ("harmonic_limit", Setting::Number(HARMONIC_LIMIT)),
-    // The cap of the aperiodic part of the head "harmonic": the engine has none.
-    ("aperiodic_cap", Setting::Number(0.0)),
+    // The soft edge of the source above the band limit, in octaves (aula-voice issue #138).
+    ("source_fade", Setting::Number(SOURCE_FADE)),
 ];
 
-/// The keys of `student_config` that do not change the engine's output: training settings, the
-/// settings of the other heads, and settings that the weight file has in another form
+/// The keys of `student_config` that do not change the engine's output: training settings, and settings that the weight file has in another form
 /// (`voiced_vowels` is the vowel table, `n_fft` is the window of the labels, not of the head).
 pub(crate) const NOT_USED: &[&str] = &[
     "aperiodic_bias",
-    "cep_anti",
-    "cep_causal",
     "dropout",
     "duration_labels",
     "energy_mean",
     "energy_scale",
-    "harmonic_gain_bias",
     "max_frames",
     "max_tokens",
     "n_fft",
     "n_mels",
-    "noise_cep",
-    "noise_hop",
     "speakers",
-    "synth_hop",
     "voiced_vowels",
 ];
 
@@ -210,20 +202,20 @@ mod tests {
             "the model's config.json has head_fft 0; the engine has 600"
         );
         assert_eq!(
-            message(&with("source_fade", Some("1"))),
-            "the model's config.json has source_fade 1, a setting that the engine does not know"
+            message(&with("new_setting", Some("1"))),
+            "the model's config.json has new_setting 1, a setting that the engine does not know"
         );
         assert_eq!(
-            message(&with("aperiodic_cap", Some("0.5"))),
-            "the model's config.json has aperiodic_cap 0.5; the engine has 0"
+            message(&with("source_fade", Some("0"))),
+            "the model's config.json has source_fade 0; the engine has 1"
         );
         assert_eq!(
             message(&with("head", Some("\"convnext\""))),
             "the model's config.json has head \"convnext\"; the engine has \"convnext-src\""
         );
         assert_eq!(
-            message(&with("src_features", None)),
-            "the model's config.json has no src_features; the engine has \"phase\""
+            message(&with("source_phase", None)),
+            "the model's config.json has no source_phase; the engine has \"seeded\""
         );
         assert_eq!(
             check(&json::parse(b"[]").unwrap(), 178, 8).unwrap_err().message(),
