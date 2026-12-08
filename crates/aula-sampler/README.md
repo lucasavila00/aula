@@ -17,8 +17,23 @@ The exports, in the order of use:
   `geometry_ptr(handle)`.
 - `release(handle)`: frees the sampler.
 
-The pointers are byte addresses in the module's memory. The memory can grow only in `stage`
-and `load`: after them, the caller makes its views of the memory again.
+The textures of the pictures (`aula-texture`, #896), with the same code as the export:
+
+- `plan(handle, scale) -> pictures`: plans the texture of each picture of the scene for an
+  output of `scale` pixels for each pixel of the scene. `planned(i)` is the size of picture
+  `i`: `width | height << 16`, or 0 for a picture that never shows.
+- `texture(handle, i, width, height) -> levels`: makes the texture of picture `i` at
+  `width`×`height` (at most the size of a raster file) with its mip chain. Level `l` is
+  `level_width(l)`×`level_height(l)` pixels at `level_ptr(l)`: RGBA bytes with straight
+  alpha, as `ImageData` takes them. A negative number is an error (`error_ptr`, `error_len`).
+  The texture stays until the next `texture` or `texture_free()`.
+- `pick(width, height, own_width, own_height, a, b, c, d, levels) -> lod`: the level of a draw
+  of a texture whose level 0 is `width`×`height`, for a picture of `own_width`×`own_height`
+  pixels with the transform `a b c d` (the pixels of the picture to the pixels of the canvas).
+  Its whole part is the level, and the rest is the share of the next level to blend with it.
+
+The pointers are byte addresses in the module's memory. The memory can grow only in `stage`,
+`load`, `plan` and `texture`: after them, the caller makes its views of the memory again.
 
 The functions are safe Rust. Only the names of the exports need `no_mangle`, which the
 workspace lint `unsafe_code` counts as unsafe.

@@ -10,7 +10,7 @@ import { sceneInfo } from "@beff/aula-core/sampler";
 import type { Diagnostic } from "@beff/aula-core/text";
 
 import type { TimelineChapter, Video } from "@beff/aula-project";
-import type { ToRender } from "./render/protocol.ts";
+import type { FromRender, ToRender } from "./render/protocol.ts";
 import type { Clip, Moment, Player, View } from "./player.ts";
 import { barStep, clock } from "./timeline.ts";
 import { diagnosticText } from "./build/protocol.ts";
@@ -42,38 +42,7 @@ const find = <T extends Element>(root: ParentNode, selector: string, kind: new (
 export interface RenderWorker {
   postMessage(message: ToRender, transfer: Transferable[]): void;
   addEventListener(type: "error", listener: (event: ErrorEvent) => void): void;
-}
-
-/** The most pixels on a side of the bitmap of an SVG picture (as the export, crates/aula-scene/src/svg.rs). */
-const SVG_MAX_SIDE = 8192;
-
-/** Decodes the pictures of `scene` on the page's thread (a worker cannot decode an SVG file): an
- * ImageBitmap for each, or null for a file that does not decode. An SVG file is drawn at its
- * own size times the device pixel ratio, so it is as sharp as a PNG of that size. */
-async function decodePictures(document: Document, scene: Uint8Array): Promise<(ImageBitmap | null)[]> {
-  const ratio = Math.max(1, document.defaultView?.devicePixelRatio ?? 1);
-  return Promise.all(
-    sceneInfo(scene).pictures.map(async (picture) => {
-      const url = URL.createObjectURL(new Blob([new Uint8Array(picture.bytes)], { type: picture.mime }));
-      try {
-        const image = document.createElement("img");
-        image.src = url;
-        await image.decode();
-        if (picture.mime !== "image/svg+xml") return await createImageBitmap(image);
-        const side = (x: number): number => Math.min(Math.max(Math.ceil(x * ratio), 1), SVG_MAX_SIDE);
-        const canvas = document.createElement("canvas");
-        canvas.width = side(picture.width);
-        canvas.height = side(picture.height);
-        canvas.getContext("2d")?.drawImage(image, 0, 0, canvas.width, canvas.height);
-        return await createImageBitmap(canvas);
-        // oxlint-disable-next-line aula/no-catch, aula/no-swallow -- a picture that the browser cannot decode does not show; the export reports the bad file
-      } catch {
-        return null;
-      } finally {
-        URL.revokeObjectURL(url);
-      }
-    }),
-  );
+  addEventListener(type: "message", listener: (event: MessageEvent<FromRender>) => void): void;
 }
 
 export class Page implements View {
@@ -118,8 +87,8 @@ export class Page implements View {
   private scenes = 0;
   /** The loaded chapters, and the id of the scene of each. */
   private loaded = new Map<number, number>();
-  /** The pictures that the page decoded for the render worker. */
-  private decoded = 0;
+  /** The textures that the render worker made for each loaded chapter. */
+  private textures = new Map<number, number>();
   /** The chapter and the frame shown last. */
   private shown: number | null = null;
   private frame = -1;
@@ -197,23 +166,51 @@ export class Page implements View {
       throw new Error(`the render worker stopped: ${event.message}`);
     });
 
+    worker.addEventListener("message", (event) => {
+      // The textures that the worker made: the web tests wait for them.
+      const { index, id, ready, made } = event.data;
+      if (this.loaded.get(index) === id) this.textures.set(index, ready);
+      this.canvas.dataset["pictures"] = String(made);
+      this.mark();
+    });
+    // The backing size of the canvas: the CSS size of the stage times the device pixel ratio.
+    // The worker plans the textures of the pictures for it, and makes them again when it grows.
+    const view = this.document.defaultView;
     const size = (): { width: number; height: number } => {
-      const ratio = this.document.defaultView?.devicePixelRatio ?? 1;
+      const ratio = view?.devicePixelRatio ?? 1;
       const { width, height } = this.stage.getBoundingClientRect();
       return { width: Math.max(1, Math.round(width * ratio)), height: Math.max(1, Math.round(height * ratio)) };
     };
     const offscreen = this.canvas.transferControlToOffscreen();
     worker.postMessage({ kind: "canvas", canvas: offscreen, ...size() }, [offscreen]);
-    new ResizeObserver(() => {
-      worker.postMessage({ kind: "size", ...size() }, []);
-    }).observe(this.stage);
+    const resize = (): void => worker.postMessage({ kind: "size", ...size() }, []);
+    new ResizeObserver(resize).observe(this.stage);
+    // A change of the device pixel ratio (a zoom of the page, a move to another screen) is a
+    // change of the backing size, with no change of the CSS size.
+    const watchRatio = (): void => {
+      const ratio = view?.devicePixelRatio ?? 1;
+      view?.matchMedia(`(resolution: ${String(ratio)}dppx)`).addEventListener(
+        "change",
+        () => {
+          resize();
+          watchRatio();
+        },
+        { once: true },
+      );
+    };
+    watchRatio();
     this.renderer = worker;
   }
 
-  /** Marks the canvas with the loaded chapters and the id of each scene ("0:1 1:4"): the canvas
-   * shows the chapter of its `data-index`. The web tests read these marks. */
+  /** Marks the canvas with the loaded chapters and the id of each scene ("0:1 1:4"), and the
+   * textures that each one has ("1:5"): the canvas shows the chapter of its `data-index`. The web
+   * tests read these marks. */
   private mark(): void {
     this.canvas.dataset["scenes"] = [...this.loaded].map(([index, id]) => `${String(index)}:${String(id)}`).join(" ");
+    this.canvas.dataset["textures"] = [...this.textures]
+      .filter(([index]) => this.loaded.has(index))
+      .map(([index, ready]) => `${String(index)}:${String(ready)}`)
+      .join(" ");
   }
 
   /** Posts `message` to the render worker, if there is one. */
@@ -226,20 +223,15 @@ export class Page implements View {
     const copy = new Uint8Array(scene);
     this.post({ kind: "add", index, id, scene: copy }, [copy.buffer]);
     this.loaded.set(index, id);
+    this.textures.delete(index);
     this.mark();
     if (this.shown === index) this.frame = -1;
-    void decodePictures(this.document, scene).then((pictures) => {
-      const bitmaps = pictures.filter((p) => p !== null);
-      if (bitmaps.length === 0) return;
-      this.post({ kind: "pictures", index, id, pictures }, bitmaps);
-      this.decoded += bitmaps.length;
-      this.canvas.dataset["pictures"] = String(this.decoded);
-    });
     return sceneInfo(scene).frames;
   }
 
   remove(index: number): void {
     if (!this.loaded.delete(index)) return;
+    this.textures.delete(index);
     this.mark();
     this.post({ kind: "remove", index });
     if (this.shown === index) this.shown = null;

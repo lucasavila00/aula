@@ -2,7 +2,8 @@
 // its bytes, and the sampler of frame k, which runs in a small core wasm module
 // (crates/aula-sampler, built to generated/sampler.wasm by scripts/engine-build.ts). The render
 // worker of the web app paints its commands with Canvas 2D; the export draws the same commands
-// with vello_cpu.
+// with vello_cpu. The same module makes the textures of the pictures (crates/aula-texture), as the
+// export does.
 //
 // The commands are `u32` words; a number is the bits of an `f32`:
 // - CLEAR (0): red, green, blue;
@@ -100,6 +101,37 @@ interface SamplerExports {
   commands_ptr(handle: number): number;
   geometry_ptr(handle: number): number;
   geometry_len(handle: number): number;
+  plan(handle: number, scale: number): number;
+  planned(i: number): number;
+  texture(handle: number, i: number, width: number, height: number): number;
+  level_ptr(l: number): number;
+  level_width(l: number): number;
+  level_height(l: number): number;
+  texture_free(): void;
+  pick(
+    width: number,
+    height: number,
+    ownWidth: number,
+    ownHeight: number,
+    a: number,
+    b: number,
+    c: number,
+    d: number,
+    levels: number,
+  ): number;
+}
+
+/** The planned size of the texture of a picture, in pixels of the output. */
+export interface TexturePlan {
+  width: number;
+  height: number;
+}
+
+/** One level of a texture: RGBA bytes with straight alpha, as `ImageData` takes them (a copy). */
+export interface TextureLevel {
+  width: number;
+  height: number;
+  pixels: Uint8ClampedArray<ArrayBuffer>;
 }
 
 /** The part of the WebAssembly API that the load uses (the lib of this package has no
@@ -152,6 +184,24 @@ export class SamplerModule {
     }
     return new SceneSampler(e, handle);
   }
+
+  /** The level of a draw of a texture whose level 0 is `width`×`height` pixels, for a picture of
+   * `ownWidth`×`ownHeight` pixels with the transform `a b c d` (the pixels of the picture to the
+   * pixels of the canvas), and `levels` levels: the whole part is the level, and the rest is the
+   * share of the next level to blend with it (crates/aula-texture, as the export). */
+  pick(
+    width: number,
+    height: number,
+    ownWidth: number,
+    ownHeight: number,
+    a: number,
+    b: number,
+    c: number,
+    d: number,
+    levels: number,
+  ): number {
+    return this.#exports.pick(width, height, ownWidth, ownHeight, a, b, c, d, levels);
+  }
 }
 
 /** The sampler of one scene. */
@@ -187,6 +237,37 @@ export class SceneSampler {
     f.geometry = e.geometry_ptr(this.#handle) >>> 2;
     f.geometryLength = e.geometry_len(this.#handle);
     return f;
+  }
+
+  /** The plan of the texture of each picture for an output of `scale` pixels for each pixel of
+   * the scene: the largest size of the picture on screen in the chapter, at most 8192 pixels a
+   * side; null for a picture that never shows (crates/aula-texture, as the export). */
+  plan(scale: number): (TexturePlan | null)[] {
+    const e = this.#exports;
+    const count = e.plan(this.#handle, scale);
+    return Array.from({ length: count }, (_, i) => {
+      const size = e.planned(i);
+      return size === 0 ? null : { width: size & 0xffff, height: size >>> 16 };
+    });
+  }
+
+  /** The texture of picture `i` at `width`×`height` pixels (at most the size of a raster file),
+   * with its mip chain, level 0 first; an error when the file does not decode. */
+  texture(i: number, width: number, height: number): TextureLevel[] {
+    const e = this.#exports;
+    const levels = e.texture(this.#handle, i, width, height);
+    if (levels < 0) {
+      fault(new TextDecoder().decode(new Uint8Array(e.memory.buffer, e.error_ptr(), e.error_len())));
+    }
+    const out = Array.from({ length: levels }, (_, l): TextureLevel => {
+      const w = e.level_width(l);
+      const h = e.level_height(l);
+      const pixels = new Uint8ClampedArray(w * h * 4);
+      pixels.set(new Uint8ClampedArray(e.memory.buffer, e.level_ptr(l), w * h * 4));
+      return { width: w, height: h, pixels };
+    });
+    e.texture_free();
+    return out;
   }
 
   /** Frees the sampler. */

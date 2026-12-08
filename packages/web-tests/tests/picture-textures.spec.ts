@@ -1,0 +1,65 @@
+import { expect, type Page, test } from "@playwright/test";
+
+import { fastNarrators } from "../fast-narrator.ts";
+
+// The textures of the pictures (#896): the render worker plans each texture from the scene for the
+// backing size of the canvas (its CSS size times the device pixel ratio) and makes it with the
+// Rust code of the export. The canvas marks the number of textures that the worker made
+// (`data-pictures`). When the backing size grows, the worker makes again the textures that need a
+// larger level 0. When it gets smaller, it makes none: a frame takes a smaller level. A change of
+// the device pixel ratio is a change of the backing size.
+
+/** The textures that the worker made. */
+const made = async (page: Page): Promise<number> =>
+  Number((await page.locator(".stage > canvas.frame").getAttribute("data-pictures")) ?? 0);
+
+/** Opens the example image-scene (five pictures in its chapter 1) and shows chapter 1. */
+async function open(page: Page): Promise<void> {
+  await page.addInitScript(fastNarrators, 20);
+  await page.goto("image-scene/");
+  const main = page.locator("main");
+  await expect(main).toHaveAttribute("data-build", "done", { timeout: 2 * 60_000 });
+  await page.evaluate(() => {
+    const seek = document.querySelector<HTMLInputElement>(".seek");
+    const tick = document.querySelector<HTMLElement>(".ticks span");
+    if (!seek || !tick) throw new Error("no seek bar");
+    seek.value = String((Number.parseFloat(tick.style.left) / 100) * Number(seek.max) + 10);
+    seek.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await expect(page.locator(".stage > canvas.frame")).toHaveAttribute("data-index", "1", { timeout: 60_000 });
+  await expect.poll(() => made(page), { timeout: 60_000 }).toBeGreaterThanOrEqual(5);
+}
+
+test.use({ deviceScaleFactor: 1, viewport: { width: 1000, height: 700 } });
+
+test("a smaller window makes no texture, and a larger one makes the textures that need more pixels", async ({
+  page,
+}) => {
+  test.setTimeout(4 * 60_000);
+  await open(page);
+  const first = await made(page);
+  await page.setViewportSize({ width: 700, height: 500 });
+  // The worker gets the new size, and paints with smaller levels.
+  await page.waitForTimeout(1000);
+  expect(await made(page)).toBe(first);
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await expect.poll(() => made(page), { timeout: 60_000 }).toBeGreaterThan(first);
+});
+
+test("a change of the device pixel ratio makes the textures again, as a larger window does", async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== "chromium", "only Chromium changes the pixel ratio of an open page (DevTools protocol)");
+  test.setTimeout(4 * 60_000);
+  await open(page);
+  const first = await made(page);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setDeviceMetricsOverride", {
+    width: 1000,
+    height: 700,
+    deviceScaleFactor: 2,
+    mobile: false,
+  });
+  await expect.poll(() => made(page), { timeout: 60_000 }).toBeGreaterThan(first);
+});

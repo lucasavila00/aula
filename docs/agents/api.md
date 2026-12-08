@@ -249,7 +249,7 @@ s.play(photo.animate.shift(m.UP).rotate(m.PI / 12));
 | --- | --- |
 | PNG, JPEG, WebP | The file, as it is. |
 | GIF | The first frame. The file is cut after it, so every viewer shows the same frame. |
-| SVG | One picture, with the fills, strokes and gradients of the file. Its own size is its `width` and `height` (or its `viewBox`). The export draws it again at the size it shows, so it is sharp when a move scales it. |
+| SVG | One picture, with the fills, strokes and gradients of the file. Its own size is its `width` and `height` (or its `viewBox`). It is drawn at the largest size it shows in the chapter, so it is sharp when a move or the camera scales it. |
 
 Rules:
 
@@ -259,7 +259,8 @@ Rules:
 - `aula check` parses an SVG file with resvg, the renderer of the export. A file that does not parse, or in which resvg finds nothing to draw, is an error at the line of the call.
 - Each viewer shows one still, so aula refuses a file whose picture depends on the viewer, with the fix in the message: an animated WebP, a JPEG with an EXIF orientation (turn it upright and save it again), a CMYK or 12-bit JPEG, and an SVG with a script, an animation, a `<foreignObject>`, text, an `<image>`, or a reference to another file (turn the text into paths). An animated PNG loses its animation chunks and shows its first image.
 - The picture is embedded in the scene of the chapter, so `aula web`, the Pages site, `preview` and `export` show the same file. `aula bundle` and `aula site` carry the file: refer to [Files](#files).
-- The preview and the export scale the picture with a bilinear filter (a box filter first, when it shrinks to less than half), and draw an SVG file at the size it shows, with resvg. The web player draws an SVG file one time, at its own size times the device pixel ratio, and scales that bitmap like a PNG: a picture that shows larger than its own size is softer in the web player than in the export. The browser draws with its own scaler, so the edges of two renderings can differ by a pixel; the same renderer gives the same pixels on each run.
+- Each picture is a texture (#896). Before the chapter plays, aula finds the largest size of the picture on screen in the chapter, and makes the texture at that size, with smaller copies at 1/2, 1/4 and so on (a mip chain, made in linear light). A frame draws the picture from the two copies nearest to its size and blends them, so a move, a turn, a fade, a zoom or a scale makes no new pixels, and a slow zoom does not jump. The preview, the export and the web player make the same textures with the same code; the browser and the export scale them a little differently at the edges. A raster file gives at most its own pixels, so a PNG, JPEG, WebP or GIF that shows larger than the file is softer. An SVG file is drawn at the size of its texture, with resvg.
+- A texture side is at most 8192 pixels. When a picture shows larger than that in the 1280×720 export (with the most zoom of the camera mode), `aula check` warns at the move (`picture-too-large`), and aula draws the picture at 8192 pixels. Show it smaller.
 - A picture is made when the chapter runs, so `aula web` reads its file in an extra pass over the chapter that runs the moves with no clock (`LocalProject.walk`), just before it draws the chapter.
 
 ## Arrows, arcs and curves

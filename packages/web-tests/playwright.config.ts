@@ -41,7 +41,6 @@ const GROUPS = [
       "render-budget.spec.ts",
       "sound.spec.ts",
       "sampler.spec.ts",
-      "svg-picture.spec.ts",
       "zip.spec.ts",
       "audio-ready.spec.ts",
       "clock.spec.ts",
@@ -50,7 +49,14 @@ const GROUPS = [
   {
     name: "site",
     port: site,
-    testMatch: ["site.spec.ts", "playback.spec.ts", "kit-logo.spec.ts", "golden.spec.ts", "wake.spec.ts"],
+    testMatch: [
+      "site.spec.ts",
+      "playback.spec.ts",
+      "kit-logo.spec.ts",
+      "golden.spec.ts",
+      "wake.spec.ts",
+      "picture-textures.spec.ts",
+    ],
   },
   { name: "base", port: base, path: BASE_PATH, testMatch: ["routes.spec.ts"] },
 ];

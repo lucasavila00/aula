@@ -192,6 +192,18 @@ impl Player {
         })
     }
 
+    /// The scene buffer.
+    #[cfg(test)]
+    pub(crate) fn sampler_bytes(&self) -> &[u8] {
+        self.sampler.bytes()
+    }
+
+    /// The pictures and their textures.
+    #[cfg(test)]
+    pub(crate) fn pictures(&self) -> &Pictures {
+        &self.pictures
+    }
+
     /// Frames per second.
     pub fn fps(&self) -> f64 {
         aula_engine::chapter::FPS
@@ -326,6 +338,7 @@ fn draw<'a>(
     (context, pixmap): (&mut RenderContext, &'a mut Pixmap),
     over: impl FnOnce(&mut RenderContext),
 ) -> &'a [u8] {
+    pictures.prepare(&sampler.scene(), scale(transform));
     sampler.frame(frame);
     let scene: SceneView = sampler.scene();
     let commands = sampler.last();

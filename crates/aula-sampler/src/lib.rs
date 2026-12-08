@@ -13,8 +13,23 @@
 //!   `geometry_ptr(handle)`.
 //! - `release(handle)`: frees the sampler.
 //!
-//! The pointers are byte addresses in the module's memory. The memory can grow only in `stage`
-//! and `load`: after them, the caller makes its views of the memory again.
+//! The textures of the pictures (`aula-texture`, #896), with the same code as the export:
+//!
+//! - `plan(handle, scale) -> pictures`: plans the texture of each picture of the scene for an
+//!   output of `scale` pixels for each pixel of the scene. `planned(i)` is the size of picture
+//!   `i`: `width | height << 16`, or 0 for a picture that never shows.
+//! - `texture(handle, i, width, height) -> levels`: makes the texture of picture `i` at
+//!   `width`×`height` (at most the size of a raster file) with its mip chain. Level `l` is
+//!   `level_width(l)`×`level_height(l)` pixels at `level_ptr(l)`: RGBA bytes with straight
+//!   alpha, as `ImageData` takes them. A negative number is an error (`error_ptr`, `error_len`).
+//!   The texture stays until the next `texture` or `texture_free()`.
+//! - `pick(width, height, own_width, own_height, a, b, c, d, levels) -> lod`: the level of a draw
+//!   of a texture whose level 0 is `width`×`height`, for a picture of `own_width`×`own_height`
+//!   pixels with the transform `a b c d` (the pixels of the picture to the pixels of the canvas).
+//!   Its whole part is the level, and the rest is the share of the next level to blend with it.
+//!
+//! The pointers are byte addresses in the module's memory. The memory can grow only in `stage`,
+//! `load`, `plan` and `texture`: after them, the caller makes its views of the memory again.
 //!
 //! The functions are safe Rust. Only the names of the exports need `no_mangle`, which the
 //! workspace lint `unsafe_code` counts as unsafe.
@@ -23,13 +38,16 @@
 use std::cell::RefCell;
 
 use aula_scene::Sampler;
+use aula_texture::{Plan, Source, Texture};
 
-/// The samplers, by handle, and the staged scene.
+/// The samplers, by handle, the staged scene, the last plan and the last texture.
 #[derive(Default)]
 struct State {
     samplers: Vec<Option<Sampler>>,
     staged: Vec<u8>,
     error: String,
+    plan: Vec<Option<Plan>>,
+    texture: Option<Texture>,
 }
 
 thread_local! {
@@ -120,6 +138,115 @@ pub extern "C" fn geometry_ptr(handle: u32) -> u32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn geometry_len(handle: u32) -> u32 {
     sampler(handle, |s| s.last().geometry.len() as u32)
+}
+
+/// Plans the textures of the scene `handle` for an output of `scale` pixels for each pixel of
+/// the scene: the number of pictures.
+#[unsafe(no_mangle)]
+pub extern "C" fn plan(handle: u32, scale: f64) -> u32 {
+    with(|s| {
+        let Some(Some(sampler)) = s.samplers.get(handle as usize) else { return 0 };
+        s.plan = aula_texture::plan(&sampler.scene(), scale);
+        s.plan.len() as u32
+    })
+}
+
+/// The planned size of picture `i` of the last [`plan`]: `width | height << 16`, or 0.
+#[unsafe(no_mangle)]
+pub extern "C" fn planned(i: u32) -> u32 {
+    with(|s| match s.plan.get(i as usize) {
+        Some(Some(p)) => p.width | p.height << 16,
+        _ => 0,
+    })
+}
+
+/// Makes the texture of picture `i` of the scene `handle` at `width`×`height`: its number of
+/// levels, or -1 when the file does not decode.
+#[unsafe(no_mangle)]
+pub extern "C" fn texture(handle: u32, i: u32, width: u32, height: u32) -> i32 {
+    with(|s| {
+        s.texture = None;
+        let Some(Some(sampler)) = s.samplers.get(handle as usize) else { return -1 };
+        let scene = sampler.scene();
+        if i as usize >= scene.pictures() {
+            s.error = format!("the scene has no picture {i}");
+            return -1;
+        }
+        let source = match Source::decode(scene.picture(i as usize).bytes) {
+            Ok(source) => source,
+            Err(error) => {
+                s.error = format!("picture {i}: {error}");
+                return -1;
+            }
+        };
+        let plan = Plan { width, height, needed: [f64::from(width), f64::from(height)] };
+        let mut texture = Texture::make(&source, plan);
+        for level in &mut texture.levels {
+            straight(&mut level.pixels);
+        }
+        let levels = texture.levels.len() as i32;
+        s.texture = Some(texture);
+        levels
+    })
+}
+
+/// Premultiplied RGBA bytes as straight RGBA bytes, in place.
+fn straight(pixels: &mut [u8]) {
+    for p in pixels.as_chunks_mut::<4>().0 {
+        let a = u32::from(p[3]);
+        if a != 0 && a != 255 {
+            for c in &mut p[..3] {
+                *c = ((u32::from(*c) * 255 + a / 2) / a).min(255) as u8;
+            }
+        }
+    }
+}
+
+fn level<T>(l: u32, f: impl FnOnce(&aula_texture::Level) -> T, none: T) -> T {
+    with(|s| s.texture.as_ref().and_then(|t| t.levels.get(l as usize)).map_or(none, f))
+}
+
+/// The address of the pixels of level `l` of the last [`texture`].
+#[unsafe(no_mangle)]
+pub extern "C" fn level_ptr(l: u32) -> u32 {
+    level(l, |level| level.pixels.as_ptr() as usize as u32, 0)
+}
+
+/// The width of level `l` of the last [`texture`].
+#[unsafe(no_mangle)]
+pub extern "C" fn level_width(l: u32) -> u32 {
+    level(l, |level| level.width, 0)
+}
+
+/// The height of level `l` of the last [`texture`].
+#[unsafe(no_mangle)]
+pub extern "C" fn level_height(l: u32) -> u32 {
+    level(l, |level| level.height, 0)
+}
+
+/// Frees the last [`texture`].
+#[unsafe(no_mangle)]
+pub extern "C" fn texture_free() {
+    with(|s| s.texture = None);
+}
+
+/// The level of a draw ([`aula_texture::pick`]): the level, plus the share of the next one.
+#[unsafe(no_mangle)]
+#[allow(clippy::too_many_arguments)]
+pub extern "C" fn pick(
+    width: u32,
+    height: u32,
+    own_width: f64,
+    own_height: f64,
+    a: f64,
+    b: f64,
+    c: f64,
+    d: f64,
+    levels: u32,
+) -> f64 {
+    let (level, share) =
+        aula_texture::pick((width, height), (own_width, own_height), [a, b, c, d], levels as usize);
+    level as f64 + share
 }
 
 #[cfg(test)]
