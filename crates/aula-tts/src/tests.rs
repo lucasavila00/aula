@@ -10,7 +10,7 @@ const IDS: [u32; 9] = [1, 20, 31, 44, 52, 60, 3, 18, 2];
 /// The hashes of src/narrator.ts (the optimized build): durations, then audio.
 const GOLDEN: (&str, &str) = (
     "36adfec4f5d3dc52f8356928c2d2aa60d5043f79a92c86199853dfd0ba8684ed",
-    "4381360b89a567cf59ebab0e6b36feba130766afd176b45675c2bff147e22500",
+    "5b992113dc40c00c5a0b426b0b43f61664c5ac144921e4216c1e50b0fa32c12e",
 );
 
 /// `randomWeights` of src/fixtures.ts: the same bytes for the tensors (the header may differ).
@@ -97,6 +97,30 @@ fn golden_hashes() {
     let out = engine().speak(&IDS, &Options::default()).unwrap();
     assert_eq!(sha256(out.durations.iter().copied()), GOLDEN.0, "durations");
     assert_eq!(sha256(out.audio.iter().map(|x| x.to_bits())), GOLDEN.1, "audio");
+}
+
+/// The hashes of the optimized build for a model with the fixed noise table of aula-voice
+/// v0.2.11 and before (no `aperiodic_noise` in config.json): the bytes of the engine before it
+/// had the noise in time (aula-voice issue #146).
+const GOLDEN_TABLE: (&str, &str) = (
+    "36adfec4f5d3dc52f8356928c2d2aa60d5043f79a92c86199853dfd0ba8684ed",
+    "4381360b89a567cf59ebab0e6b36feba130766afd176b45675c2bff147e22500",
+);
+
+#[test]
+fn a_model_with_the_noise_table_gives_the_bytes_of_before() {
+    use crate::weights::{STUDENT_CONFIG, synthetic_weight_file_with};
+    let table = STUDENT_CONFIG.replace("\"aperiodic_noise\": \"time\", ", "");
+    assert_ne!(table, STUDENT_CONFIG);
+    let mut e = Engine::new(&synthetic_weight_file_with(&table, |_, _| {})).unwrap();
+    e.set_parity(false);
+    let out = e.speak(&IDS, &Options::default()).unwrap();
+    assert_eq!(sha256(out.durations.iter().copied()), GOLDEN_TABLE.0, "durations");
+    assert_eq!(sha256(out.audio.iter().map(|x| x.to_bits())), GOLDEN_TABLE.1, "audio");
+    // The noise in time gives other audio, with the same durations.
+    let time = engine().speak(&IDS, &Options::default()).unwrap();
+    assert_eq!(time.durations, out.durations);
+    assert_ne!(sha256(time.audio.iter().map(|x| x.to_bits())), GOLDEN_TABLE.1);
 }
 
 #[test]

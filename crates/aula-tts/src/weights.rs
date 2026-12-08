@@ -14,7 +14,7 @@
 //! convolution [kernel, channels].
 
 use crate::Error;
-use crate::config;
+use crate::config::{self, Noise};
 use crate::json::{self, Value};
 
 /// The kind in the header of a weight file: the aula-voice student (a ConvNeXt head and an
@@ -45,6 +45,8 @@ pub struct Weights {
     pub vocab: usize,
     pub voices: usize,
     pub head_blocks: usize,
+    /// What the aperiodic part of the head multiplies (`aperiodic_noise` of `student_config`).
+    pub noise: Noise,
     pub tensors: Vec<Vec<f32>>,
 }
 
@@ -175,7 +177,7 @@ impl Weights {
         let settings = header.get("student_config").ok_or_else(|| {
             bad("the header has no student_config (the settings of the model's config.json)")
         })?;
-        config::check(settings, vocab, head_blocks)?;
+        let noise = config::check(settings, vocab, head_blocks)?;
         let listed = header
             .get("tensors")
             .and_then(Value::as_array)
@@ -229,15 +231,15 @@ impl Weights {
                 file.len()
             )));
         }
-        Ok(Weights { vocab, voices, head_blocks, tensors })
+        Ok(Weights { vocab, voices, head_blocks, noise, tensors })
     }
 }
 
-/// `student_config` of a model that fits the engine, for tests: that of aula-voice v0.2.11's
+/// `student_config` of a model that fits the engine, for tests: that of aula-voice v0.2.12's
 /// config.json.
 #[doc(hidden)]
 pub const STUDENT_CONFIG: &str = r#"{"acoustic_layers": 5, "aperiodic_bias": -3.0,
-    "channels": 192, "dropout": 0.1, "duration_labels": "own-sound", "encoder_layers": 4,
+    "aperiodic_noise": "time", "channels": 192, "dropout": 0.1, "duration_labels": "own-sound", "encoder_layers": 4,
     "energy_mean": -4.0, "energy_scale": 2.0, "f0_max": 600.0, "f0_min": 50.0, "feedforward": 640,
     "harmonic_limit": 0.1042, "head": "convnext-src", "head_blocks": 8, "head_channels": 256,
     "head_fft": 600, "head_inner": 768, "head_kernel": 7, "heads": 4, "hop": 300, "kernel": 7,
