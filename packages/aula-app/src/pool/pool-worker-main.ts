@@ -39,47 +39,52 @@ const record = (value: unknown): Readonly<Record<string, unknown>> =>
 /** Gets the engine's files from the page, one time: set by `services`. */
 let engineFiles: () => Promise<void> = () => Promise.resolve();
 
-serveWorker(
-  {
-    postMessage: (message, transfer) => {
-      // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a worker's postMessage has no target origin
-      self.postMessage(message, { transfer });
+/** Serves the tasks of this worker. `early` are the messages that came before this module
+ * loaded (pool-worker.ts kept them): they go first to the listener of the messages. */
+export function start(early: readonly MessageEvent[]): void {
+  serveWorker(
+    {
+      postMessage: (message, transfer) => {
+        // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a worker's postMessage has no target origin
+        self.postMessage(message, { transfer });
+      },
+      addEventListener: (type: string, listener: (event: never) => void) => {
+        // The listeners of `WorkerScope` take the events of these types.
+        Reflect.apply(self.addEventListener, self, [type, listener]);
+        if (type === "message") for (const event of early) Reflect.apply(listener, undefined, [event]);
+      },
+      close: () => {
+        self.close();
+      },
     },
-    addEventListener: (type: string, listener: (event: never) => void) => {
-      // The listeners of `WorkerScope` take the events of these types.
-      Reflect.apply(self.addEventListener, self, [type, listener]);
-    },
-    close: () => {
-      self.close();
-    },
-  },
-  {
-    load: async (module) => {
-      if (!isModule(module)) throw new Error(`the player's pool has no task module ${module}`);
-      if (ENGINE.has(module)) await engineFiles();
-      return { ...(await MODULES[module]()) };
-    },
-    services: (shared) => {
-      let given: Promise<void> | undefined;
-      engineFiles = () => {
-        given ??= Promise.all([shared("engine"), shared("g2p")]).then(([modules, g2p]) => {
-          useEngineModules(record(modules));
-          useG2pData(record(g2p));
+    {
+      load: async (module) => {
+        if (!isModule(module)) throw new Error(`the player's pool has no task module ${module}`);
+        if (ENGINE.has(module)) await engineFiles();
+        return { ...(await MODULES[module]()) };
+      },
+      services: (shared) => {
+        let given: Promise<void> | undefined;
+        engineFiles = () => {
+          given ??= Promise.all([shared("engine"), shared("g2p")]).then(([modules, g2p]) => {
+            useEngineModules(record(modules));
+            useG2pData(record(g2p));
+          });
+          return given;
+        };
+        return Capabilities.create<NarratorCapability>({
+          narrator: narratorOf(async () => {
+            // An ArrayBuffer (a copy for this worker) or a SharedArrayBuffer (the page is isolated).
+            // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the page shares the weight file as "weights"
+            const weights = (await shared("weights")) as ArrayBuffer | SharedArrayBuffer;
+            return new Uint8Array(weights);
+          }),
         });
-        return given;
-      };
-      return Capabilities.create<NarratorCapability>({
-        narrator: narratorOf(async () => {
-          // An ArrayBuffer (a copy for this worker) or a SharedArrayBuffer (the page is isolated).
-          // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the page shares the weight file as "weights"
-          const weights = (await shared("weights")) as ArrayBuffer | SharedArrayBuffer;
-          return new Uint8Array(weights);
-        }),
-      });
+      },
+      describe: (error) => {
+        const crash = crashOf(error, frames);
+        return { message: crash.message, stack: crash.stack.map((line) => `    ${line}`).join("\n") };
+      },
     },
-    describe: (error) => {
-      const crash = crashOf(error, frames);
-      return { message: crash.message, stack: crash.stack.map((line) => `    ${line}`).join("\n") };
-    },
-  },
-);
+  );
+}

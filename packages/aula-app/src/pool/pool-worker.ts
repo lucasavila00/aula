@@ -7,4 +7,21 @@
 // made at run time: the build does not change it into an asset, and adds no preload helper (a
 // static import, and code for a page).
 
-await import(/* @vite-ignore */ import.meta.url.replace(/pool-worker\.js$/, "pool-worker-main.js"));
+// The page can post a task before the import ends: this file keeps the messages until then.
+
+/** The part of the module that this file uses. */
+interface Main {
+  start(early: readonly MessageEvent[]): void;
+}
+
+const early: MessageEvent[] = [];
+const keep = (event: MessageEvent): void => {
+  early.push(event);
+};
+self.addEventListener("message", keep);
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the entry chunk of pool-worker-main.ts
+const main = (await import(
+  /* @vite-ignore */ import.meta.url.replace(/pool-worker\.js$/, "pool-worker-main.js")
+)) as Main;
+self.removeEventListener("message", keep);
+main.start(early);
