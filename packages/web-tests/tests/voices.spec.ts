@@ -3,12 +3,23 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "../test.ts";
 import { VOICES } from "../../aula-narration/src/voices.ts";
 
-// The player's voice setting (#934), on the isolated page of `aula web examples`, with the real
+// The player's voice setting (#934, #987: the dialog of the voices), on the isolated page of `aula web examples`, with the real
 // narrators: examples/voice-phonon recommends phonon/maeve.
 
 const TITLE = "Another Voice";
 /** The paths of the files of the Phonon voice on the server. */
 const PHONON_FILES = new Set(VOICES["phonon/maeve"].files.map((file) => `/aula-assets/${file.path}`));
+
+/** Opens the dialog of the voices from the Narrator row of the settings menu, with clicks. */
+const narrator = async (page: Page): Promise<void> => {
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("menuitem", { name: /^Narrator/ }).click();
+  await expect(page.getByRole("dialog", { name: "Narrator" })).toBeVisible();
+};
+
+/** The row of a voice in the dialog of the voices. */
+const voice = (page: Page, name: string) =>
+  page.getByRole("dialog", { name: "Narrator" }).getByRole("button", { name, exact: true });
 
 test("the page loads the recommended Phonon voice with an indicator, and Cancel plays the video with aula-voice", async ({
   page,
@@ -24,21 +35,18 @@ test("the page loads the recommended Phonon voice with an indicator, and Cancel 
   await cancel.click();
   await expect(cancel).toBeHidden();
   await expect(busy).not.toHaveText(/^Loading the voice/);
-  await page.getByRole("button", { name: "Settings" }).click();
-  await expect(page.getByRole("menuitemradio", { name: "Force aula-voice" })).toHaveAttribute("aria-checked", "true");
+  await narrator(page);
+  await expect(voice(page, "aula-voice (female)")).toHaveAttribute("aria-current", "true");
   await page.keyboard.press("Escape");
   await expect(page.locator(".build-tag")).toContainText("voice aula-voice");
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 2 * 60_000 });
   // A reload goes back to "Use recommended".
   await page.reload();
-  await page.getByRole("button", { name: "Settings" }).click();
-  await expect(page.getByRole("menuitemradio", { name: /^Narrator: Use recommended/ })).toHaveAttribute(
-    "aria-checked",
-    "true",
-  );
+  await narrator(page);
+  await expect(voice(page, "Use recommended (Maeve)")).toHaveAttribute("aria-current", "true");
 });
 
-test("with Force aula-voice, the page asks for no Phonon file", async ({ page }) => {
+test("with aula-voice picked, the page asks for no Phonon file", async ({ page }) => {
   test.setTimeout(5 * 60_000);
   const asked: string[] = [];
   page.on("request", (request) => {
@@ -46,8 +54,8 @@ test("with Force aula-voice, the page asks for no Phonon file", async ({ page })
     if (PHONON_FILES.has(pathname)) asked.push(pathname);
   });
   await page.goto("/");
-  await page.getByRole("button", { name: "Settings" }).click();
-  await page.getByRole("menuitemradio", { name: "Force aula-voice" }).click();
+  await narrator(page);
+  await voice(page, "aula-voice (female)").click();
   await page.getByRole("button", { name: TITLE }).click();
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 2 * 60_000 });
   await expect(page.locator(".build-tag")).toContainText("voice aula-voice");
@@ -66,10 +74,10 @@ test("the page plays the recommended Phonon voice", async ({ page }) => {
 /** The voice that speaks the video, as the build tag names it. */
 const playingVoice = (page: Page) => page.locator(".build-tag .playing-voice");
 
-/** Picks `name` in the settings menu. */
+/** Picks the voice `name` in the dialog of the voices. */
 const pick = async (page: Page, name: string): Promise<void> => {
-  await page.getByRole("button", { name: "Settings" }).click();
-  await page.getByRole("menuitemradio", { name }).click();
+  await narrator(page);
+  await voice(page, name).click();
 };
 
 test("the settings menu switches the voice at run time: a second Phonon voice, then aula-voice", async ({ page }) => {
@@ -77,60 +85,65 @@ test("the settings menu switches the voice at run time: a second Phonon voice, t
   await page.goto("/?video=voice-phonon");
   const main = page.locator("main");
   const settings = page.getByRole("button", { name: "Settings" });
-  // The keyboard: the menu button opens the menu, Escape closes it, and the focus comes back.
+  // The keyboard: the menu button opens the menu on the Narrator row, which shows the voice; Enter
+  // opens the dialog of the voices on the voice of the setting; Escape closes it, and the focus
+  // goes back to the settings button.
   await settings.focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("menu", { name: "Narrator" })).toBeVisible();
-  await expect(page.getByRole("menuitemradio", { name: "Narrator: Use recommended (phonon/maeve)" })).toBeFocused();
+  await expect(page.getByRole("menu", { name: "Settings" })).toBeVisible();
+  const row = page.getByRole("menuitem", { name: /^Narrator/ });
+  await expect(row).toBeFocused();
+  await expect(row).toContainText("Maeve (recommended)");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog", { name: "Narrator" })).toBeVisible();
+  await expect(page.getByRole("menu", { name: "Settings" })).toBeHidden();
+  await expect(voice(page, "Use recommended (Maeve)")).toBeFocused();
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("menu", { name: "Narrator" })).toBeHidden();
+  await expect(page.getByRole("dialog", { name: "Narrator" })).toBeHidden();
   await expect(settings).toBeFocused();
-  // The groups of the models: aula-voice first, then Phonon 31M with its voices.
-  await settings.click();
-  const groups = page.getByRole("menu", { name: "Narrator" }).getByRole("group");
-  await expect(groups.first()).toHaveAccessibleName("aula-voice");
-  await expect(groups.nth(1)).toHaveAccessibleName("Phonon 31M");
-  await page.keyboard.press("Escape");
+  // The groups: British English with aula-voice first, then American English. Each voice shows
+  // its name, its gender and its description.
+  await narrator(page);
+  const groups = page.getByRole("dialog", { name: "Narrator" }).getByRole("region");
+  await expect(groups.nth(0)).toHaveAccessibleName("British English");
+  await expect(groups.nth(1)).toHaveAccessibleName("American English");
+  await expect(groups.nth(0).getByRole("button").first()).toHaveAccessibleName("aula-voice (female)");
+  await expect(voice(page, "Maeve (female)")).toHaveAccessibleDescription(/^A sparky, attentive British English/);
+  await voice(page, "Maeve (female)").click();
+  await expect(page.getByRole("dialog", { name: "Narrator" })).toBeHidden();
+  await expect(settings).toBeFocused();
   await expect(playingVoice(page)).toHaveText("voice phonon/maeve");
   await expect(main).toHaveAttribute("data-build", "done", { timeout: 2 * 60_000 });
   // A second Phonon voice in the same session: its worker keeps the runtime and the model.
-  await pick(page, "Force phonon/hugh");
+  await pick(page, "Hugh (male)");
   await expect(playingVoice(page)).toHaveText("voice phonon/hugh");
   await expect(main).toHaveAttribute("data-build", "done", { timeout: 2 * 60_000 });
-  await pick(page, "Force aula-voice");
+  await pick(page, "aula-voice (female)");
   await expect(playingVoice(page)).toHaveText("voice aula-voice");
   await expect(main).toHaveAttribute("data-build", "done", { timeout: 30_000 });
   await expect(page.getByRole("alert")).toBeHidden();
-});
-
-test("with ?voice= in the URL, a pick in the menu still changes the voice", async ({ page }) => {
-  test.setTimeout(2 * 60_000);
-  await page.goto("/?video=voice-phonon&voice=phonon/maeve");
-  await expect(playingVoice(page)).toHaveText("voice phonon/maeve");
-  await pick(page, "Force aula-voice");
-  await expect(playingVoice(page)).toHaveText("voice aula-voice");
-  await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });
-  await page.getByRole("button", { name: "Settings" }).click();
-  await expect(page.getByRole("menuitemradio", { name: "Force aula-voice" })).toHaveAttribute("aria-checked", "true");
 });
 
 test("a pick whose download fails keeps the voice that played, and a toast says what failed", async ({ page }) => {
   test.setTimeout(60_000);
   const [, , , voiceFile] = VOICES["phonon/hugh"].files;
   await page.route(`**/aula-assets/${voiceFile?.path ?? ""}`, (route) => route.fulfill({ status: 404 }));
-  await page.goto("/?video=voice-phonon&voice=aula-voice");
+  await page.goto("/");
+  await pick(page, "aula-voice (female)");
+  await page.getByRole("button", { name: TITLE }).click();
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 30_000 });
-  await pick(page, "Force phonon/hugh");
+  await pick(page, "Hugh (male)");
   const toast = page.locator(".voice-toast");
   await expect(toast).toContainText(`The voice phonon/hugh did not load: ${voiceFile?.path ?? ""}: HTTP 404`);
   await expect(playingVoice(page)).toHaveText("voice aula-voice");
-  await page.getByRole("button", { name: "Settings" }).click();
-  await expect(page.getByRole("menuitemradio", { name: "Force aula-voice" })).toHaveAttribute("aria-checked", "true");
+  await narrator(page);
+  await expect(voice(page, "aula-voice (female)")).toHaveAttribute("aria-current", "true");
 });
 
 test("a seek with a Phonon voice plays at the new place in seconds", async ({ page }) => {
   test.setTimeout(2 * 60_000);
-  await page.goto("/?video=voice-phonon&voice=phonon/maeve");
+  // examples/voice-phonon recommends phonon/maeve.
+  await page.goto("/?video=voice-phonon");
   const main = page.locator("main");
   await page.getByRole("button", { name: "Play" }).first().click();
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });

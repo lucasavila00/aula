@@ -110,16 +110,14 @@ export function runApp(services: Services, files: FilesModule, router?: Router):
     });
   /** The list of videos and the chosen video: `send` changes it. */
   // The query of the page's URL can give the video to open (`?video=<name>`, for a build with no
-  // router: `aula web`) and the start of the voice setting (`?voice=<voice>`: "Force <voice>").
-  const query = new URL(document.URL).searchParams;
-  let state: Workspace = start(router?.current() ?? query.get("video"));
+  // router: `aula web`).
+  let state: Workspace = start(router?.current() ?? new URL(document.URL).searchParams.get("video"));
   const current = () => (state.kind === "open" ? files.files() : null);
   const page = new Page(document, () => services.renderer());
   /** The player's setting of the voice (#934): in memory only, so a reload goes back to "Use
    * recommended". */
-  const asked = query.get("voice");
   let voices: VoiceChoice = {
-    forced: isVoice(asked) && services.voices.includes(asked) ? asked : null,
+    forced: null,
     runnable: services.voices,
     recommended: siteVoice(document),
   };
@@ -185,7 +183,7 @@ export function runApp(services: Services, files: FilesModule, router?: Router):
   page.voiceSetting(voices);
   page.onVoice = force;
   // "Cancel": a pick stops and keeps the voice that played; the load of the voice of the video
-  // (its first cue) makes the choice "Force aula-voice".
+  // (its first cue) makes the choice aula-voice.
   page.onCancelLoad = () => {
     if (picking) {
       picking.abort();
