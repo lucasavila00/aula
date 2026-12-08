@@ -40,6 +40,8 @@ export interface Cue {
   /** True when the narrator spoke it: its speech is in `BuiltChapter.sound`. Until then, the
    * audio of the chapter has silence in its place. */
   spoken: boolean;
+  /** The sentences of its text (at least 1): the narrator speaks them in order. */
+  sentences: number;
 }
 
 /** A clip of an `embed` row in a drawn chapter: it plays from sample `at` of the chapter (the
@@ -88,9 +90,10 @@ export interface BuildState {
   duration: number;
   /** The diagnostics of the workspace's code that stopped the build; empty when none did. */
   errors: Diagnostic[];
-  /** True when every file that the video needs before its first sound is loaded: the stems of its
-   * music (always true for a video with no music). The player does not start before. */
-  assets: boolean;
+  /** The files that the video needs before its first sound, while they load: `done` of `total`
+   * stems of its music. Null when every one is loaded (always for a video with no music). The
+   * player does not start before. */
+  stems: { done: number; total: number } | null;
   /** The voice that speaks the video (`VoiceLike.effective`): the build tag of the player names
    * it. */
   voice: Voice;
@@ -147,6 +150,7 @@ export type VoiceCapability = Capability<"voice", VoiceLike>;
  * @beff/aula-narration), fetched from the server or the site. A Left is why a file is not there
  * (for example an HTTP status): the build shows it as an error. */
 export interface MusicLike {
-  stems(files: readonly StemFile[]): Promise<Either<string, Int16Array[]>>;
+  /** `loaded` gets the count of the files that are loaded, after each one. */
+  stems(files: readonly StemFile[], loaded: (done: number) => void): Promise<Either<string, Int16Array[]>>;
 }
 export type MusicCapability = Capability<"music", MusicLike>;

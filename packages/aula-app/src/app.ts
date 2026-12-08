@@ -124,7 +124,7 @@ export function runApp(services: Services, files: FilesModule, router?: Router):
       splash.voice(report.kind === "ready" ? "done" : "start");
     },
     (load) => {
-      page.voiceLoad(load);
+      player.voice(load);
     },
   );
   const built = buildClient(services.build(narrator, voices), current, (stage) => {
