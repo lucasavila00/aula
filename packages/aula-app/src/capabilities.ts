@@ -43,25 +43,10 @@ export interface FilesLike {
   watch(changed: () => void): void;
 }
 
-/** What a files module's controls can do in the app. */
-interface FilesControls {
-  /** Opens the project zip `bytes`, named `name` (its file name without `.zip`), as a dropped
-   * zip: in place of the module's files. When it has one video, it plays it. */
-  open(bytes: Uint8Array, name: string): Promise<void>;
-}
-
-/** The parts of the sidebar where a files module puts its controls. */
-interface FilesSlots {
-  /** Above the list of videos: a question about a link. */
-  notice: HTMLElement;
-}
-
-/** The module of an entry that provides `files`, with the view it needs, if any. */
+/** The module of an entry that provides `files`. */
 export interface FilesModule {
   /** The workspace's source; null while there is none. */
   files(): FilesLike | null;
-  /** Puts the module's controls into the sidebar. */
-  mount?(slots: FilesSlots, controls: FilesControls): void;
 }
 
 /** Sound on one audio clock (Web Audio). */

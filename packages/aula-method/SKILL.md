@@ -126,7 +126,7 @@ The animator fixes only the polish findings that it gets: small, local defects, 
 
 **Role**: coordinator. Run `aula web <parent>` and give its address to the person. The person watches the video in `aula web`, and approves it or asks for changes. A change starts a rewrite (refer to [Rewrites](#rewrites)). The project skill can give a different watch gate. With no person and no gate, the video is done when step 8 is done.
 
-**Share, only when the person asks**: run `aula export <project> <file.mp4>` and give the MP4 file to the person. It plays in browsers, chat apps and video players. When the receiver must edit the video, run `aula bundle <project> <file.zip>` and give the zip to the person. Other people drop it on https://lucasavila00.github.io/aula/. For a link, host the zip where CORS is allowed (GitHub Pages or a raw GitHub URL) and give `https://lucasavila00.github.io/aula/?src=<URL of the zip>`.
+**Share, only when the person asks**: run `aula export <project> <file.mp4>` and give the MP4 file to the person. It plays in browsers, chat apps and video players. When the receiver must edit the video, run `aula bundle <project> <file.zip>` and give the zip to the person. Other people drop it on https://lucasavila00.github.io/aula/.
 
 ## Briefs
 

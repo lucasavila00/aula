@@ -7,4 +7,3 @@ import "./app.css";
 export { startApp, type Platform } from "./services.ts";
 export type { BundleResult, FilesLike, FilesModule } from "./capabilities.ts";
 export { siteBundle } from "./site-bundle.ts";
-export { zipName } from "./zip.ts";
