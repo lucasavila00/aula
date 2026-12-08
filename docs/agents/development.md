@@ -257,6 +257,7 @@ cargo shear                # unused dependencies of the Rust crates
 pnpm aula check projects/<folder> # one project folder, with its sources
 pnpm aula check projects          # each project that is not a draft (CI also runs aula check examples)
 pnpm test:web              # Playwright, against the videos and examples
+pnpm golden:update         # the golden frames, after a change of a frame on purpose (see below)
 ```
 
 The tests never download. Some tests read release files of other repositories: aula-voice's raw model and its ONNX export, and the stems of aula-ost. `pnpm test` (with no suite, or with `vitest` or `narration`) first runs `packages/dev-scripts/fetch-assets.ts`, which puts them in the models folder (`~/.cache/aula/models`). It reads the pins of `@beff/aula-narration` (`AULA_VOICE_FILES` and `MUSIC_LIBRARY`; only the ONNX export, which aula does not use, is pinned in `packages/dev-scripts/assets.ts`). It downloads only a missing file, tries a failed download again after a longer wait each time, and checks the size and the SHA-256 of each file. CI runs it in its own step of `.github/actions/test-tools`, after the Actions cache. A test that does not find its file fails with an error that names the file and this command.
@@ -270,6 +271,23 @@ Dead code fails CI:
 `knip.jsonc` lists only the entry points that knip cannot see, each with its reason. Add no other exceptions.
 
 CI runs all of these on each pull request and each push to `main`, with the Playwright tests in a second job in parallel. Push and let CI run the tests. Run them locally to debug a failure.
+
+### Golden frames
+
+A golden frame is a PNG file that aula made, committed, and compared pixel by pixel (#925). `packages/aula-cli-src/src/fixtures/golden-frames/frames.json` lists six frames of the examples (a title card, many kinds of text, pictures with an SVG, a chart, a morph, the push-in camera) by example, chapter and frame. Each chapter is on the clock of the fast narrator of the web tests, so the export and the player show the same frame. Each frame is 427×240, half of the scene, so the files stay small.
+
+- The export: `packages/aula-cli-src/src/golden-frames.test.ts` (Vitest) draws each frame with the renderer of `aula export` and compares it with `fixtures/golden-frames/<name>.png`. The export gives the same pixels on every machine, so no pixel may change. It is a Vitest test because the scene comes from the TypeScript engine. It takes about 3 s.
+- The player: `packages/web-tests/tests/golden.spec.ts` (Playwright) shows each frame in the web player, paused, with the fast narrator. `toHaveScreenshot` compares the canvas with the baseline of the browser in `tests/golden.spec.ts-snapshots/` (`<name>-site-<browser>-linux.png`), with no tolerance. Playwright and not Vitest: the player tests run in Playwright, and Vitest's `toMatchScreenshot` needs its browser mode.
+- The player against the export: the same test checks that the mean difference of a channel is less than 2.5, and that less than 1% of the pixels are more than 24 from each pixel of the export around them (3×3). The two renderers draw edges a little differently, and nothing else.
+
+A failed frame writes its actual picture, the expected one and a diff. CI keeps them as artifacts: `golden-frames-export` (Vitest) and `web-pictures-<browser>-<shard>` (Playwright). Look at them before you update.
+
+Update the golden frames only when a change changes a frame on purpose (a new look, a fix of the renderer, a change of an example in the list). Push the branch, then run `pnpm golden:update`:
+
+1. It draws the export's frames again here.
+2. It starts `.github/workflows/golden.yml` on the branch, waits for it, and copies the baselines of the three browsers into `tests/golden.spec.ts-snapshots/`. CI makes these baselines because the browsers of another machine can draw other pixels. Do not make them with the browsers of your machine. The label `golden frames` on a pull request also starts the workflow; then `pnpm golden:update --run <id>` copies its baselines.
+
+Look at the changed files, commit them, and push. `pnpm golden:update --export` does only step 1. To add a frame, add it to `frames.json` and run `pnpm golden:update`.
 
 ### The pre-push hook
 

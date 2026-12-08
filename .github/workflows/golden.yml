@@ -1,0 +1,48 @@
+name: Golden frames
+
+# Makes the baselines of the golden frames of the web player (packages/web-tests/tests/golden.spec.ts)
+# on the Linux runner of CI, one for each browser, and keeps them as the artifact
+# `golden-frames-player`. `pnpm golden:update` starts this workflow on the current branch, waits
+# for it, and copies the baselines into the checkout (docs/agents/development.md). The label
+# `golden frames` on a pull request starts it too.
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: read
+
+jobs:
+  player:
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'golden frames'
+    name: player (${{ matrix.browser }})
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/playwright
+        with:
+          browser: ${{ matrix.browser }}
+      # Each baseline of this browser, made again. The test still compares the player with the
+      # export's golden frames, so a run that fails here made no baseline to keep.
+      - run: pnpm test:web --project='site-${{ matrix.browser }}' golden.spec.ts --update-snapshots=all
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: golden-frames-player-${{ matrix.browser }}
+          path: packages/web-tests/tests/golden.spec.ts-snapshots/*-site-${{ matrix.browser }}-linux.png
+          if-no-files-found: error
+
+  # One artifact with the baselines of each browser.
+  player-baselines:
+    needs: player
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/upload-artifact/merge@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: golden-frames-player
+          pattern: golden-frames-player-*
+          delete-merged: true

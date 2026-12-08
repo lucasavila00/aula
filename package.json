@@ -13,6 +13,7 @@
     "format": "oxfmt --ignore-path=.gitignore --ignore-path=.oxfmtignore packages projects examples",
     "format:check": "oxfmt --check --ignore-path=.gitignore --ignore-path=.oxfmtignore packages projects examples",
     "test:web": "pnpm --filter web-tests test",
+    "golden:update": "node packages/dev-scripts/golden-update.ts",
     "lint": "oxlint --type-aware --deny-warnings packages projects examples",
     "diy:check": "diy-cli -p diy.json",
     "knip": "knip",

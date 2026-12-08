@@ -1,0 +1,8 @@
+[
+  { "name": "title-card", "example": "first-video", "chapter": 0, "frame": 60, "shows": "the title card of the video" },
+  { "name": "text", "example": "project-fonts", "chapter": 2, "frame": 600, "shows": "every kind of text: lines, numbers, code, a table, TeX, a list and a bar chart" },
+  { "name": "pictures", "example": "image-scene", "chapter": 1, "frame": 1060, "shows": "PNG, JPEG, WebP, GIF and SVG pictures, one turned, with the drift camera", "pictures": 5 },
+  { "name": "chart", "example": "two-columns", "chapter": 1, "frame": 530, "shows": "a balance sheet as two columns of blocks with labels" },
+  { "name": "morph", "example": "equity-formula", "chapter": 1, "frame": 420, "shows": "a formula in the middle of TransformMatchingTex" },
+  { "name": "camera", "example": "first-video", "chapter": 1, "frame": 700, "shows": "four squares at the end of the push-in camera" }
+]
