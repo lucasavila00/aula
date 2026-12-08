@@ -3,7 +3,14 @@
 // order of the moves. The CLI's `check` command then times the moves on the narrator's clock
 // (`time`) with `lint: true`, as `timeline` and `preview` do.
 
-import { checkChapter, checkLexicon, checkTitle, readChapter, type ProjectDefinition } from "@beff/aula-core";
+import {
+  checkChapter,
+  checkFonts,
+  checkLexicon,
+  checkTitle,
+  readChapter,
+  type ProjectDefinition,
+} from "@beff/aula-core";
 import type { Either } from "@beff/aula-core/errors";
 import { chapterNames, type Host } from "@beff/aula-core/run";
 import { check as rules, unclearWords, unclearWordsFrom } from "@beff/aula-core/text";
@@ -187,8 +194,9 @@ export function checkProject(project: ProjectDefinition, host: Host, only: reado
     }
   }
   const byChapter = [...unloaded, ...[...own].toSorted(([a], [b]) => a - b)];
-  // The lexicon and the title are the project's: their problems are in each check, once.
+  // The lexicon, the title and the fonts are the project's: their problems are in each check, once.
   const reported = [
+    ...checkFonts(project, { host }),
     ...checkLexicon(project, { host }),
     ...checkTitle(project, { host }),
     ...byChapter.flatMap(([index, d]) => (inScope(index) ? d : [])),

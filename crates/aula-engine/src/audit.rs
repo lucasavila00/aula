@@ -4,7 +4,6 @@
 
 use std::collections::HashMap;
 
-use aula_core::text::missing_glyphs;
 use aula_core::{Mob, P, Vec2Ext};
 
 use aula_core::{FRAME_HEIGHT, FRAME_WIDTH};
@@ -291,7 +290,7 @@ impl Chapter {
                     format!("tiny text ({size:.0}): {}", debug(&t.text())),
                 );
             }
-            let missing: String = missing_glyphs(&t.text()).into_iter().collect();
+            let missing: String = t.missing_glyphs().into_iter().collect();
             if !missing.is_empty() {
                 self.layout.keep_first(
                     format!("glyph|{}", t.text()),

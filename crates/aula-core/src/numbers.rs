@@ -67,12 +67,16 @@ fn content(n: &Number) -> String {
 
 /// Manim `DecimalNumber(value, ...)`: one glyph child per character, centred on the
 /// origin.
-pub fn decimal_number(n: Number, font_size: f64, color: Color) -> Mob {
-    let m = crate::text::text(&content(&n), font_size, color, false).named("DecimalNumber");
+pub fn decimal_number(
+    n: Number,
+    font_size: f64,
+    color: Color,
+) -> Result<Mob, crate::text::FontError> {
+    let m = crate::text::text(&content(&n), font_size, color)?.named("DecimalNumber");
     if let Kind::Text(info) = &mut m.node_mut().kind {
         info.number = Some(Box::new(n));
     }
-    m
+    Ok(m)
 }
 
 impl Mob {
@@ -83,15 +87,15 @@ impl Mob {
 
     /// Manim `DecimalNumber.set_value`: redraws the number with `value` at its font size
     /// now, with its edge `edge_to_fix` in place and the style of its glyphs. False for a
-    /// node that is not a number.
-    pub fn set_value(&self, value: f64) -> bool {
-        let Some(info) = self.text_info() else { return false };
-        let Some(number) = info.number else { return false };
+    /// node that is not a number; an error when the body family has no face for it.
+    pub fn set_value(&self, value: f64) -> Result<bool, crate::text::FontError> {
+        let Some(info) = self.text_info() else { return Ok(false) };
+        let Some(number) = info.number else { return Ok(false) };
         let number = Number { value, ..*number };
         let size = self.font_size();
         let anchor = self.critical(number.edge_to_fix);
         let old = self.children();
-        let fresh = crate::text::text(&content(&number), size, self.style().fill, false);
+        let fresh = crate::text::text(&content(&number), size, self.style().fill)?;
         let glyphs = fresh.children();
         for (i, g) in glyphs.iter().enumerate() {
             if let Some(o) = old.get(i).or(old.last()) {
@@ -108,7 +112,7 @@ impl Mob {
         }
         let here = self.critical(number.edge_to_fix);
         self.shift(anchor.sub(here));
-        true
+        Ok(true)
     }
 }
 
@@ -140,9 +144,11 @@ mod tests {
 
     #[test]
     fn set_value_keeps_the_left_edge() {
-        let d = decimal_number(n(1.0, 2, false), 48.0, WHITE).shift([2.0, 1.0]);
+        let d = decimal_number(n(1.0, 2, false), 48.0, WHITE)
+            .expect("the house font")
+            .shift([2.0, 1.0]);
         let left = d.left();
-        assert!(d.set_value(1234.5));
+        assert!(d.set_value(1234.5).expect("the house font"));
         assert_eq!(d.text(), "1,234.50");
         assert!((d.left() - left).abs() < 1e-9);
         assert_eq!(d.number_value(), Some(1234.5));

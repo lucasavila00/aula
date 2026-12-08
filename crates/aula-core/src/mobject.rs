@@ -113,6 +113,8 @@ pub struct TextInfo {
     pub(crate) initial_height: f64,
     /// For a number (Manim `DecimalNumber`): its value and format.
     pub(crate) number: Option<Box<crate::numbers::Number>>,
+    /// The characters that no face of the text draws: each shows as a missing-glyph box.
+    pub(crate) missing: Vec<char>,
 }
 
 /// A picture file of the project, as an image object shows it.
@@ -818,6 +820,11 @@ impl Mob {
     /// Manim's `Text.text` (no whitespace), for text.
     pub fn text(&self) -> String {
         self.text_info().map(|t| t.text).unwrap_or_default()
+    }
+    /// The characters of a text that no face of it draws (each shows as a missing-glyph
+    /// box), each once, in order. Whitespace is not drawn, so it is not listed.
+    pub fn missing_glyphs(&self) -> Vec<char> {
+        self.text_info().map(|t| t.missing).unwrap_or_default()
     }
     /// The text as written, with its whitespace, for text.
     pub fn content(&self) -> String {

@@ -58,7 +58,7 @@ fn meta_of(text: &str) -> Narration {
 }
 
 fn label(content: &str, size: f64) -> Mob {
-    text(content, size, WHITE, false)
+    text(content, size, WHITE).expect("the house font")
 }
 
 struct Count(Rc<RefCell<usize>>);
@@ -804,6 +804,7 @@ fn axis(length: f64, rotation: f64) -> Mob {
         numbers_to_exclude: vec![0.0],
         numbers_to_include: None,
     })
+    .expect("the house font")
 }
 
 #[test]
@@ -844,6 +845,7 @@ fn code_block() -> Mob {
         panel,
     };
     code(&[line("export default defineChapter({"), line("f(x)")], &options)
+        .expect("the built-in mono face")
 }
 
 #[test]

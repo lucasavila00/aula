@@ -32,6 +32,8 @@ aula-tts = { path = "crates/aula-tts" }
 # SVG pictures (crates/aula-scene/src/svg.rs): no text, no raster images in the file.
 resvg = { version = "0.50", default-features = false }
 rustybuzz = "0.20"
+# Decodes the WOFF2 font files of a project (`defineProject({ fonts })`).
+woff2-patched = "0.4"
 serde_json = "1"
 # Skia's PathOps, ported line for line: the boolean operations give Manim's points (#471).
 # Pinned to 0.27.0 by Cargo.lock (#484).
