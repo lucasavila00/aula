@@ -74,10 +74,11 @@ aula script <folder> [<chapter> ...] [--include-drafts]
                                           the review script: each chapter with its length,
                                           each spoken beat and what is on screen
 aula timeline <folder> [<chapter> ...] [--json] [--include-drafts]
-                                          print each say and move with its line, second
-                                          and note (agent view), and the pace of each
-                                          chapter and of the video; --json prints only
-                                          the pace, as one JSON object
+                                          print the metaphor and camera mode of each
+                                          chapter, each say and move with its line,
+                                          second and note (agent view), and the pace of
+                                          each chapter and of the video; --json prints
+                                          only the camera and the pace, as one JSON object
 aula tokens                           Kokoro v1.0's token ids of texts, for training
                                           data: reads JSON lines {"id"?, "text"} on
                                           stdin, writes {"id"?, "batches": [{"phonemes",

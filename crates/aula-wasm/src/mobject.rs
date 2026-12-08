@@ -246,7 +246,10 @@ impl GuestMobject for MobjectRes {
         self.m().children().into_iter().map(wrap).collect()
     }
     fn add(&self, m: Borrow<'_>) -> Result<(), Diagnostic> {
-        self.m().add(&of(&m));
+        let child = of(&m);
+        aula_core::limits::group_depth(self.m().class_name(), [&child])
+            .map_err(crate::convert::breach)?;
+        self.m().add(&child);
         Ok(())
     }
     fn remove(&self, m: Borrow<'_>) -> Result<(), Diagnostic> {
@@ -692,7 +695,7 @@ impl GuestMobject for MobjectRes {
     fn set_points(&self, points: Vec<(f64, f64)>) -> Result<(), Diagnostic> {
         let l = label!("setPoints");
         let ps = pts(l, "points", &points)?;
-        self.m().set_points(&ps).map(|_| ()).ok_or_else(|| {
+        self.m().set_points(&ps).ok_or_else(|| {
             crate::convert::err_code(
                 format!(
                     "{l}: points must be one point or four points for each curve (a multiple of 4); got {}",
@@ -703,11 +706,12 @@ impl GuestMobject for MobjectRes {
                 ),
                 "mobject-bad-points",
             )
-        })
+        })?;
+        aula_core::limits::curves(self.m(), self.m().class_name()).map_err(crate::convert::breach)
     }
     fn set_points_smoothly(&self, points: Vec<(f64, f64)>) -> Result<(), Diagnostic> {
         self.m().set_points_smoothly(&pts(label!("setPointsSmoothly"), "points", &points)?);
-        Ok(())
+        aula_core::limits::curves(self.m(), self.m().class_name()).map_err(crate::convert::breach)
     }
     fn add_tip(&self, length: f64, width: f64, at_start: bool) -> Result<(), Diagnostic> {
         let l = label!("addTip");

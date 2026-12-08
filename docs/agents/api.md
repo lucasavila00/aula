@@ -528,6 +528,18 @@ export default defineProject({
 
 Each name has a doc comment, which your editor shows. A name that `m` does not have is an error: `tsc` and `oxlint` find it.
 
+## Limits
+
+The engine is WebAssembly (wasm32): it has 4 GB of memory and a small stack. Five limits stop a scene before it breaks the engine. Each is a constant, with no setting. A scene over a limit gets an error at the call that goes over it, with the size found, the limit and the fix. `aula check` and `aula preview` print it. The limits are far above real chapters.
+
+| Limit | Value | Where | Error | Fix |
+| --- | --- | --- | --- | --- |
+| Depth of nested groups | 500 | `m.VGroup(...)` and `add` | `this VGroup is nested 501 levels deep; the limit is 500` | Add the objects to one group as a flat list; do not put the group in a new group at each step of a loop. |
+| Depth of nested animations | 100 | `m.AnimationGroup`, `m.Succession`, `m.LaggedStart` | `these animations are nested 101 levels deep; the limit is 100` | Give the animations to one `Succession` or one `AnimationGroup` as a flat list. |
+| Curves of one object | 100 000 | `m.Polyline`, `m.Polygon`, `setPoints`, `setPointsSmoothly` | `this Polyline has 100 001 curves; the limit is 100 000` | Draw fewer points: the frame is 854 pixels wide, and more points than pixels do not show. |
+| Shapes in one frame | 20 000 (the chapter card and the docked heading do not count) | the `s.play`, `s.wait` or `s.fadeAll` that shows them | `this move shows 20 001 shapes at one time; the limit is 20 000` | Draw many small marks as one object: one `Polyline`, or one path with many parts. |
+| Recording of one chapter | 1 GiB of outlines | the `s.play`, `s.wait` or `s.fadeAll` that goes over | `the recording of this chapter is over 1 GiB at this move: 1 objects change their outline on each of 1 200 frames` | Use fewer objects or fewer points in this move, or make the move shorter. A move that only shifts, scales or fades an object stores no outline for each frame. |
+
 ## Differences from Manim CE
 
 - **Narration:** `defineChapter`, `paragraph`, `say`, `pronounce` and `show` are new. `say` and `show` are tagged templates: ``say`text` ``, ``` show`note``25%`((s) => { … }) ```. In a `say`, ``${pronounce(written, reading)}`` is one written word that the narrator reads as `reading`: `{ say: "words" }` or `{ phonemes: "…" }`. Use it only for a word whose reading changes with the context. Refer to [Narration](./narration.md#a-reading-that-depends-on-the-context). There is no `construct` method: each move is a function of `s`, the scene (`m.Scene`), as `self` in Manim. Each `show` gives its timing; there is no default. Refer to [How long a move takes](./chapters.md#how-long-a-move-takes).

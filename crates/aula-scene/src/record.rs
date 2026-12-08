@@ -44,11 +44,24 @@
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
+use aula_core::limits::{Breach, grouped};
 use aula_core::{ImageFile, Mob, PIXEL_HEIGHT, PIXEL_WIDTH, SCALE};
 use aula_engine::FrameSink;
 use aula_engine::camera::Key;
 
 pub(crate) type Pt = [f64; 2];
+
+/// The most shapes of the content (not the chrome) in one frame. A frame of 854 × 480 pixels
+/// cannot show more marks than this as separate shapes.
+pub const SHAPES: usize = 20_000;
+/// The most bytes of the looks that the recording of one chapter keeps. The engine is wasm32:
+/// 4 GB for the recording, the scene and its copy.
+pub const RECORDING_BYTES: usize = 1 << 30;
+
+/// The bytes that the recording keeps for `look` (an estimate: the points and the vectors).
+fn look_bytes(look: &Look) -> usize {
+    96 + look.paths.iter().map(|b| 80 + 3 * size_of::<Pt>() * b.v.len()).sum::<usize>()
+}
 
 /// One closed or open bezier path (pixels, y down; tangents relative to
 /// their vertex).
@@ -379,6 +392,14 @@ pub(crate) struct Change {
     pub(crate) w: f64,
 }
 
+/// The bytes that [`Span::see`] keeps more: those of new outlines, and those of the change
+/// and its paint.
+#[derive(Default)]
+pub(crate) struct Kept {
+    pub(crate) outline: usize,
+    pub(crate) other: usize,
+}
+
 /// A stretch of recorded frames `[start, end)` during which a leaf is on screen, with its look
 /// at each frame where it changed. A change keeps the place of its points on a [`Line`] and
 /// its few numbers of paint, not its points: a straight morph keeps its first and its
@@ -430,12 +451,14 @@ impl Span {
     }
 
     /// The leaf is seen at recorded frame `f` with look `l`. With `every`, each new look starts
-    /// a new line (a recording that keeps every look, for tests).
-    pub(crate) fn see(&mut self, f: usize, l: Look, every: bool, pool: &mut Pool) {
+    /// a new line (a recording that keeps every look, for tests). Gives the bytes that the span
+    /// keeps more ([`RECORDING_BYTES`]).
+    pub(crate) fn see(&mut self, f: usize, l: Look, every: bool, pool: &mut Pool) -> Kept {
+        let mut kept = Kept::default();
         if *self.last == l {
             pool.give(l);
             self.seen = f;
-            return;
+            return kept;
         }
         let l = Rc::new(l);
         let last = self.lines.last_mut().expect("a span has a line");
@@ -443,6 +466,11 @@ impl Span {
         let w = match place {
             Some(w) => {
                 if w.abs() > last.reach.abs() {
+                    // The first far look of a line is a new outline; a farther one takes the
+                    // place of the one before it, which has the same size.
+                    if last.reach == 0.0 {
+                        kept.outline += look_bytes(&l);
+                    }
                     let far = std::mem::replace(&mut last.far, l.clone());
                     last.reach = w;
                     recycle(far, pool);
@@ -450,6 +478,7 @@ impl Span {
                 w
             }
             None => {
+                kept.outline += look_bytes(&l) + size_of::<Line>();
                 self.lines.push(Line::new(l.clone()));
                 0.0
             }
@@ -460,14 +489,17 @@ impl Span {
         } else {
             if self.paints.last() != Some(&paint_of(&l)) {
                 self.paints.push(paint_of(&l));
+                kept.other += size_of::<Paint>();
             }
             self.paints.len() as u32 - 1
         };
         let line = self.lines.len() as u32 - 1;
         let (frame, before) = (f as u32, Some(self.seen as u32));
         self.changes.push(Change { frame, before, line, paint, w });
+        kept.other += size_of::<Change>();
         recycle(std::mem::replace(&mut self.last, l), pool);
         self.seen = f;
+        kept
     }
 
     /// The paths of change `c`, with `scratch` for paths between the ends of its line.
@@ -520,6 +552,15 @@ pub struct Recording {
     pub(crate) camera: Vec<Key>,
     pub(crate) pool: Pool,
     pub(crate) scratch: Scratch,
+    /// The bytes of the looks kept so far ([`RECORDING_BYTES`]).
+    pub(crate) bytes: usize,
+    /// The first recorded frame of the tape of the current move: the frames since it are the
+    /// frames of the move in the error of [`RECORDING_BYTES`].
+    pub(crate) tape_start: usize,
+    /// The first limit that the frames went over: the recording keeps no more looks.
+    pub(crate) breach: Option<Breach>,
+    /// True after a breach, also when the engine took it.
+    pub(crate) stopped: bool,
 }
 
 /// The buffers of one frame, kept for the next one.
@@ -558,8 +599,12 @@ impl Recording {
         if let Some(at) = at {
             self.end = self.end.max(at + 1);
             self.move_held.clear();
+            self.tape_start = f + 1;
         } else {
             self.move_held.extend(held.iter().copied());
+        }
+        if self.stopped {
+            return;
         }
         let mut drawn = std::mem::take(&mut self.scratch.drawn);
         for top in mobjects {
@@ -574,6 +619,23 @@ impl Recording {
                     drawn.push((m.id(), l, m.z_index()));
                 }
             }
+        }
+        let shapes = drawn.iter().filter(|d| !self.chrome.contains(&d.0)).count();
+        if shapes > SHAPES {
+            self.stop(Breach {
+                message: format!(
+                    "this move shows {} shapes at one time; the limit is {}",
+                    grouped(shapes),
+                    grouped(SHAPES)
+                ),
+                hint: "draw many small marks as one object: one Polyline, or one path with many parts",
+                code: "limit-shapes",
+            });
+            for (_, l, _) in drawn.drain(..) {
+                self.pool.give(l);
+            }
+            self.scratch.drawn = drawn;
+            return;
         }
         // Manim draws the members sorted by `z_index` (a stable sort). A layer has one cap and
         // one join: a change of them starts a new span, as a change of `z_index` does.
@@ -620,6 +682,8 @@ impl Recording {
             }
         }
         let mut previous: Option<usize> = None;
+        // The looks that this frame keeps: their number and their bytes.
+        let (mut fresh, mut fresh_bytes) = (0, 0);
         for (id, l, z) in drawn.drain(..) {
             let span = match self.open.get(&id) {
                 Some(&s) if held.contains(&id) => {
@@ -627,10 +691,16 @@ impl Recording {
                     s
                 }
                 Some(&s) => {
-                    self.spans[s].see(f, l, self.every, &mut self.pool);
+                    let kept = self.spans[s].see(f, l, self.every, &mut self.pool);
+                    if kept.outline > 0 {
+                        fresh += 1;
+                    }
+                    fresh_bytes += kept.outline + kept.other;
                     s
                 }
                 None => {
+                    fresh += 1;
+                    fresh_bytes += look_bytes(&l);
                     let s = self.spans.len();
                     self.spans.push(Span::new(f, z, l));
                     self.open.insert(id, s);
@@ -647,10 +717,32 @@ impl Recording {
             previous = Some(span);
         }
         self.scratch.drawn = drawn;
+        self.bytes += fresh_bytes;
+        if self.bytes > RECORDING_BYTES {
+            let frames = (f + 1).saturating_sub(self.tape_start).max(1);
+            self.stop(Breach {
+                message: format!(
+                    "the recording of this chapter is over 1 GiB at this move: {} objects change their outline on each of {} frames",
+                    grouped(fresh),
+                    grouped(frames)
+                ),
+                hint: "use fewer objects or fewer points in this move, or make the move shorter; a move that only shifts, scales or fades an object stores no outline for each frame",
+                code: "limit-recording",
+            });
+        }
+    }
+
+    /// The frames went over a limit: keep its error for the engine, and no more looks.
+    fn stop(&mut self, breach: Breach) {
+        if !self.stopped {
+            self.breach = Some(breach);
+            self.stopped = true;
+        }
     }
 
     /// The tape of a move ends: its last `times.len()` recorded frames get their output times.
     pub(crate) fn retime(&mut self, times: &[f64]) {
+        self.tape_start = self.times.len();
         let from = self.times.len() - times.len();
         self.times[from..].copy_from_slice(times);
         if let Some(last) = times.last() {
@@ -665,6 +757,9 @@ impl Recording {
         let f = self.times.len();
         self.times.push(at as f64);
         self.end = self.end.max(at + 1);
+        if self.stopped {
+            return;
+        }
         let present: HashSet<usize> = leaves.iter().map(Mob::id).collect();
         for &id in &self.move_held {
             if present.contains(&id) {
@@ -782,6 +877,10 @@ impl FrameSink for Recorder {
     fn camera(&mut self, keys: &[Key]) {
         self.0.borrow_mut().camera = keys.to_vec();
     }
+
+    fn over(&mut self) -> Option<Breach> {
+        self.0.borrow_mut().breach.take()
+    }
 }
 
 /// The line cap: 1 butt, 2 round, 3 square.
@@ -805,6 +904,76 @@ pub(crate) fn join(j: aula_core::JointType) -> u8 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn dots(count: usize) -> Vec<Mob> {
+        (0..count)
+            .map(|i| {
+                aula_core::shapes::dot(
+                    [(i % 200) as f64 * 0.05, (i / 200) as f64 * 0.05],
+                    0.01,
+                    aula_core::color::WHITE,
+                )
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_frame_at_the_shape_limit_records_and_one_more_shape_is_an_error() {
+        let mut at_limit = Recording::new(true);
+        at_limit.frame(&dots(SHAPES));
+        assert_eq!(at_limit.breach, None);
+        assert_eq!(at_limit.spans.len(), SHAPES);
+        // The chrome (the docked heading) does not count.
+        let heading = dots(1);
+        at_limit.chrome.extend(heading.iter().map(Mob::id));
+        at_limit.frame(&[dots(SHAPES), heading].concat());
+        assert_eq!(at_limit.breach, None);
+
+        let mut over = Recording::new(true);
+        over.frame(&dots(SHAPES + 1));
+        let breach = over.breach.clone().unwrap();
+        assert_eq!(
+            breach.message,
+            "this move shows 20 001 shapes at one time; the limit is 20 000"
+        );
+        assert_eq!(breach.code, "limit-shapes");
+        assert!(over.spans.is_empty());
+    }
+
+    #[test]
+    fn a_recording_over_its_limit_is_an_error_and_keeps_no_more_looks() {
+        let mut r = Recording::new(true);
+        let points: Vec<aula_core::P> = (0..1000).map(|i| [i as f64 * 0.01, 0.0]).collect();
+        let line = aula_core::shapes::polyline(&points);
+        // The recording is near its limit: one more outline of 999 curves goes over it.
+        r.bytes = RECORDING_BYTES - 1000;
+        r.frame(std::slice::from_ref(&line));
+        let breach = r.breach.take().unwrap();
+        assert_eq!(
+            breach.message,
+            "the recording of this chapter is over 1 GiB at this move: 1 objects change their outline on each of 1 frames"
+        );
+        assert_eq!(breach.code, "limit-recording");
+        let spans = r.spans.len();
+        line.shift([1.0, 1.0]);
+        r.frame(std::slice::from_ref(&line));
+        assert_eq!((r.spans.len(), r.breach.is_none(), r.frames()), (spans, true, 2));
+    }
+
+    #[test]
+    fn a_straight_morph_counts_two_outlines_and_one_change_for_each_frame() {
+        let mut r = Recording::new(true);
+        let points: Vec<aula_core::P> = (0..1000).map(|i| [i as f64 * 0.01, 0.0]).collect();
+        let line = aula_core::shapes::polyline(&points);
+        r.frame(std::slice::from_ref(&line));
+        let first = r.bytes;
+        for _ in 0..100 {
+            line.shift([0.01, 0.02]);
+            r.frame(std::slice::from_ref(&line));
+        }
+        assert_eq!(r.spans[0].lines.len(), 1);
+        assert_eq!(r.bytes, 2 * first + 100 * size_of::<Change>());
+    }
 
     #[test]
     fn longest_increasing_keeps_the_most_in_order() {
