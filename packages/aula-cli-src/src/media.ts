@@ -55,7 +55,8 @@ export interface Placed {
 const ffmpegColor = (color: string): string => (/^#[0-9a-fA-F]{6}$/.test(color) ? color : "black");
 
 /** The ffmpeg arguments that lay `placed` over the joined chapter videos (input 0) and mix their
- * sound into the narration audio (input 1): each picture fits 1280x720 on `background`, and the
+ * sound into the narration audio (input 1). The captions are input 2, so the clips are inputs 3
+ * and up. Each picture fits 1280x720 on `background`, and the
  * audio stays 24 kHz mono. */
 function overlayArgs(placed: readonly Placed[], background: string): string[] {
   const { width, height, fps } = VIDEO;
@@ -68,7 +69,7 @@ function overlayArgs(placed: readonly Placed[], background: string): string[] {
   const inputs: string[] = [];
   const graph: string[] = [];
   const sounds: string[] = [];
-  let count = 2;
+  let count = 3;
   let video = "0:v";
   placed.forEach((clip, i) => {
     const at = clip.at.toFixed(3);
@@ -104,7 +105,8 @@ function overlayArgs(placed: readonly Placed[], background: string): string[] {
 const signed = (x: number): string => `${x >= 0 ? "+" : ""}${x.toFixed(2)}`;
 
 /** Joins the chapter videos `clips` (in the folder `work`), muxes the narration audio `audio`
- * (AAC) and writes `out` with its index at the start (`+faststart`). The clips `placed` (the
+ * (AAC) and the captions `captions` (SRT text, as a `mov_text` subtitle track with the ISO 639-2
+ * code `language` and the `default` disposition), and writes `out` with its index at the start (`+faststart`). The clips `placed` (the
  * `embed` rows) go over the picture and into the audio: with some, the video is encoded again
  * (H.264) and a picture that does not fill 16:9 sits on `background`. Checks that the video is as
  * long as the narration (`seconds`), within one frame. */
@@ -116,13 +118,17 @@ export async function assemble(
     audio: string;
     seconds: number;
     out: string;
+    captions: string;
+    language: string;
     placed?: readonly Placed[];
     background?: string;
   },
 ): Promise<void> {
   const concat = path.join(options.work, "concat.txt");
   await capabilities.fs.writeFile(concat, options.clips.map((v) => `file '${v}'\n`).join(""));
-  const join = ["-f", "concat", "-safe", "0", "-i", concat, "-i", options.audio];
+  const captions = path.join(options.work, "captions.srt");
+  await capabilities.fs.writeFile(captions, options.captions, "utf8");
+  const join = ["-f", "concat", "-safe", "0", "-i", concat, "-i", options.audio, "-i", captions];
   const placed = options.placed ?? [];
   const mapped =
     placed.length === 0 ? ["-map", "0:v:0", "-map", "1:a:0"] : overlayArgs(placed, options.background ?? "black");
@@ -130,8 +136,18 @@ export async function assemble(
     placed.length === 0
       ? ["-c:v", "copy"]
       : ["-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p"];
+  const subtitles = [
+    "-map",
+    "2:s:0",
+    "-c:s",
+    "mov_text",
+    "-metadata:s:s:0",
+    `language=${options.language}`,
+    "-disposition:s:0",
+    "default",
+  ];
   const codecs = [...video, "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart"];
-  await ffmpeg(capabilities, [...join, ...mapped, ...codecs, options.out]);
+  await ffmpeg(capabilities, [...join, ...mapped, ...subtitles, ...codecs, options.out]);
   const length = await duration(capabilities, options.out);
   const diff = length - options.seconds;
   capabilities.log.out(`video ${length.toFixed(2)}s  narration ${options.seconds.toFixed(2)}s  diff ${signed(diff)}s`);

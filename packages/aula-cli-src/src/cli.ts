@@ -136,7 +136,7 @@ async function main(argv: readonly string[]): Promise<number> {
   const { folder } = await resolveOneProject(capabilities, root, args.flags.has("--include-drafts"), command);
   const only = command === "preview" ? after.slice(1) : command === "timeline" || command === "script" ? after : [];
   const project = await loadProject(capabilities, cwd, folder, only);
-  return (await run(capabilities, cwd, command, project, after, args.flags)) ? 0 : 1;
+  return (await run(capabilities, cwd, command, project, after, args.flags, args.values)) ? 0 : 1;
 }
 
 try {

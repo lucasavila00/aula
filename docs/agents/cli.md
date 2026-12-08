@@ -21,7 +21,7 @@ Each command reads the project's modules. A result goes to the path that the com
 | --- | --- |
 | [`check <folder> [<chapter> …] [--json] [--include-drafts]`](#check) | Every check that draws no frames, and a note for each word whose reading is not clear. It skips `draft: true` unless you pass `--include-drafts`. CI runs it. |
 | [`preview <folder> <out> [<chapter>[:<line>] …] [--include-drafts]`](#preview) | PNG pictures for review: stills, motion stills and contact sheets. Needs exactly one project after filtering. |
-| [`export <folder> <file.mp4> [--include-drafts]`](#export) | The video file to send: narrated in this run, H.264 and AAC at 1280 × 720 and 60 fps. It plays in browsers, chat apps and video players. Needs exactly one project after filtering. |
+| [`export <folder> <file.mp4> [--srt <file.srt>] [--include-drafts]`](#export) | The video file to send: narrated in this run, H.264 and AAC at 1280 × 720 and 60 fps, with the captions as a subtitle track. It plays in browsers, chat apps and video players. Needs exactly one project after filtering. |
 | [`web <folder> [--port N] [--host H] [--include-drafts]`](./web.md) | The web app for a project or playlist folder. Pass `.` for the current folder. Do not point it at a monorepo root that also holds kits. It skips drafts unless you pass `--include-drafts`. `--host` defaults to `127.0.0.1`. Use `0.0.0.0` to listen on all interfaces. |
 | [`bundle <folder> <file.zip> [--include-drafts]`](#bundle) | The project zip: the project folder, and the packages that it imports. Send it when the receiver must edit the video. Needs exactly one project after filtering. |
 | [`script <folder> [<chapter> …] [--include-drafts]`](#script-and-timeline) | The review script: each chapter with its length, each spoken beat and what is on screen. |
@@ -115,9 +115,15 @@ pnpm aula export first-video out/first-video.mp4
 2. It narrates the script with aula-voice (the voice `bf_emma`), as `aula web` does. The narration is the clock of the video: each move starts on its spoken word, as in `aula web`. It prints one line for each cue. It keeps no narration on disk.
 3. It draws each chapter on the narration, in parallel, and encodes it with `ffmpeg`. The engine records the scene at 60 fps, and the renderer samples and draws it at 60 fps. For a project with [clips](./chapters.md#clips-between-says), `ffmpeg` also lays each video, or the picture of each sound, over the chapter at the second of its `embed`, fitted to 1280 × 720 on the background of the theme, and mixes its sound into the silence of the narration (the audio stays 24 kHz mono). A project with no clip is encoded as before.
 4. It puts the narration waits into the audio as silence. The engine mixes the audio of each chapter (the narration, and for a project with `music: { seed }` the [music bed](./narration.md#the-music-bed) under it) and joins the chapters. With music it prints `Music: <bed> (seed "<seed>")`. It prints the length of the narration, and stops when the video and the narration differ by more than one frame.
-5. It writes `<file>.srt` next to the MP4 (same stem, `.srt` ending): the spoken words as subtitles, on the same clock as the picture and the audio (narration waits included). It prints that path after the MP4 path. There is no flag: every successful export writes the sidecar.
+5. It puts the captions into the MP4 as a subtitle track: the written words of the narration, on the same clock as the picture and the audio (narration waits included), the same cues as the captions of the web player. The track has the codec `mov_text` (the subtitle codec of MP4), the language of the narration, and the `default` flag. The language is `NARRATION_LANGUAGE` in `packages/aula-narration/src/aula-voice.ts` (a BCP 47 tag, `en-GB` today), as its ISO 639-2 code (`eng`). It prints the MP4 path.
 
-The video has the title card and each chapter in order. Soft subtitles are in the `.srt` file; they are not burned into the frames.
+With `--srt <file.srt>`, it also writes the same cues to that path as an SRT file (UTF-8, no BOM), for example for a YouTube upload, and prints that path. The path must end with `.srt`. Without `--srt`, `export` writes the MP4 and no other file.
+
+```bash
+pnpm aula export first-video out/first-video.mp4 --srt out/first-video.srt
+```
+
+The video has the title card and each chapter in order. The captions are soft: they are not burned into the frames. `mov_text` holds plain text only, with no style and no position. Some players do not show a subtitle track until the viewer turns it on, even with the `default` flag.
 
 Requirements: `ffmpeg` on the `PATH` (aula does not install it), and the [narration requirements](./narration.md#requirements). When ffmpeg is not on the `PATH`, `export` stops before the narration, with the error `ffmpeg is not on the PATH`.
 

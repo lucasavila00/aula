@@ -136,6 +136,12 @@ export const aulaVoiceUrl = (file: ModelFile): string => `${RELEASE_URL}/${file.
  * voice. */
 const VOICE = 0;
 
+/** The language of the narrator's speech (the voice `bf_emma` and the British G2P of
+ * `phonemize.ts`), as a BCP 47 tag. This is the one source of truth for the narration language:
+ * `aula export` writes it (mapped to ISO 639-2) on the subtitle track of the MP4. A narrator in
+ * another language sets its own tag here. */
+export const NARRATION_LANGUAGE = "en-GB";
+
 /** Audio samples per second, and samples per frame of a token length (fixed by the model). */
 const SAMPLE_RATE = 24_000;
 const HOP = 300;

@@ -40,7 +40,7 @@ describe("aula CLI", () => {
       "a playlist prints\n                                          progress and a short summary on stderr, and checks\n                                          projects at the same time up to the CPU count with\n                                          a pool of long-lived check workers",
     );
     expect(USAGE).toContain("aula preview <folder> <out> [<chapter>[:<line>] ...] [--include-drafts]");
-    expect(USAGE).toContain("aula export <folder> <file.mp4> [--include-drafts]");
+    expect(USAGE).toContain("aula export <folder> <file.mp4> [--srt <file.srt>] [--include-drafts]");
     expect(USAGE).toContain("aula web <folder> [--port N] [--host H] [--include-drafts]");
     expect(USAGE).toContain("aula bundle <folder> <file.zip> [--include-drafts]");
     expect(USAGE).toContain("aula site <folder> <out> [--title <text>] [--base <path>] [--include-drafts]");
