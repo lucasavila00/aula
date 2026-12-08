@@ -235,8 +235,9 @@ describe("the processor of the player's sound", () => {
       Array.from({ length: C + 1 }, (_, i) => Math.fround(i < C ? 0.5 * (i / C) + (C - i) / C : 0.5)),
     );
     expect(out.slice(200 + C)).toEqual(Array.from({ length: 200 - C }, () => 0.5));
-    // The clock goes on at the same position, in the new generation.
-    expect(segments(received).at(-1)).toMatchObject({ generation: 2, time: 0.2, at: 0.2, moving: true });
+    // The clock goes on with no new segment: the page moves the segments of a generation by its
+    // shift (feed.ts).
+    expect(segments(received)).toEqual([{ kind: "segment", id: 1, generation: 1, time: 0, at: 0, moving: true }]);
   });
 
   test("a new generation that moves the timeline: the position moves with it", () => {
@@ -249,7 +250,7 @@ describe("the processor of the player's sound", () => {
     run(300);
     // The same samples: the cross-fade of the two generations makes no change.
     for (let i = 300; i < 600; i++) expect(out[i]).toBeCloseTo(ramp(i), 6);
-    expect(segments(received).at(-1)).toMatchObject({ generation: 2, at: 1.3, moving: true });
+    expect(segments(received)).toHaveLength(1);
   });
 
   test("the clock: each segment gives the exact sample that the processor played at each frame", () => {

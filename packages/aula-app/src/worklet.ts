@@ -180,9 +180,9 @@ export class Transport {
     this.cross = Math.max(1, Math.round(CROSS * rate));
   }
 
-  /** Takes a message of the page. Each command gets a segment of the clock with its id. */
+  /** Takes a message of the page. Each play gets a segment of the clock with its id, where it
+   * plays. */
   message(message: ToProcessor): void {
-    if (message.kind !== "audio") this.jumped = true;
     if (message.kind === "pause") {
       this.id = message.id;
       this.want = false;
@@ -197,6 +197,7 @@ export class Transport {
         this.setLimit(message.limit);
         this.want = true;
         this.jump = null;
+        this.jumped = true;
       } else if (this.level === 0) {
         this.place(at, message.limit);
         this.want = true;
@@ -222,7 +223,6 @@ export class Transport {
       this.timeline = new Timeline(message.generation, message.rate);
       this.pos = Math.round((this.pos / old.rate + message.shift) * message.rate);
       if (this.jump) this.jump = { ...this.jump, at: this.jump.at + message.shift };
-      this.jumped = true;
     }
     for (const patch of message.chapters) this.timeline.patch(patch);
     for (const index of message.drop) {
@@ -241,7 +241,7 @@ export class Transport {
 
   /** Moves the position to sample `at` of the timeline, with the limit `limit` in seconds. */
   private place(at: number, limit: number): void {
-    if (at !== this.pos) this.jumped = true;
+    this.jumped = true;
     this.pos = at;
     this.setLimit(limit);
     this.stalled = false;
