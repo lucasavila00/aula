@@ -128,9 +128,8 @@ impl Plan {
         in_b
     }
 
-    /// rfft: x (2m reals) to out (m + 1 complex values, interleaved). Only the tests use it: the
-    /// source's forward DFT is a matrix product in float64 (model.rs).
-    #[cfg(test)]
+    /// rfft: x (2m reals) to out (m + 1 complex values, interleaved). The model uses it for the
+    /// aperiodic noise in time; the source's forward DFT is a matrix product in float64 (model.rs).
     pub fn rfft(&self, x: &[f32], out: &mut [f32], work: &mut [f32]) {
         let m = self.m;
         let (a, b) = work[..4 * m].split_at_mut(2 * m);

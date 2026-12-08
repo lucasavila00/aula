@@ -6,7 +6,8 @@
 //   it calls `window.narrate`, a function that the test exposes: the test can hold a speech (a
 //   slow or busy narrator) or fail it. The build worker is real. CI downloads no model.
 // - A record of each sound of the video that the page starts (`window.sounds`): the time
-//   (`performance.now()`) when the sound starts to play.
+//   (`performance.now()`) when the sound starts to play. The player's audio worklet says it: a
+//   segment of its clock where the position moves.
 //
 // Playwright serializes the function into the page: it uses nothing from this module.
 
@@ -59,13 +60,17 @@ export function controlledNarrator(): void {
     }),
   });
   window.sounds = [];
-  // oxlint-disable-next-line typescript/unbound-method -- the patch calls it with the node as `this`
-  const start = AudioBufferSourceNode.prototype.start;
-  AudioBufferSourceNode.prototype.start = function (when?: number, offset?: number, duration?: number): void {
-    // The one silent sample that unlocks the sound is not a sound of the video.
-    if ((this.buffer?.length ?? 0) > 1) {
-      window.sounds.push(window.performance.now() + Math.max(0, (when ?? 0) - this.context.currentTime) * 1000);
+  // Each start of the sound: a segment of the clock of the player's worklet where the position
+  // moves, from audio time `time`.
+  class Watched extends AudioWorkletNode {
+    constructor(context: BaseAudioContext, name: string, options?: AudioWorkletNodeOptions) {
+      super(context, name, options);
+      if (name !== "aula-player") return;
+      this.port.addEventListener("message", (event: MessageEvent<{ kind: string; moving?: boolean; time: number }>) => {
+        if (event.data.kind !== "segment" || !event.data.moving) return;
+        window.sounds.push(window.performance.now() + Math.max(0, event.data.time - context.currentTime) * 1000);
+      });
     }
-    start.call(this, when, offset, duration);
-  };
+  }
+  Object.defineProperty(window, "AudioWorkletNode", { value: Watched });
 }
