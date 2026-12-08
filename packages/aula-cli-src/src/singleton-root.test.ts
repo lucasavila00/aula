@@ -36,8 +36,9 @@ async function withCaps<T>(run: (capabilities: Caps, out: string[]) => Promise<T
 
 test("singleton options: --include-drafts is allowed; missing folder uses the shared error", () => {
   for (const command of ["preview", "export", "bundle", "script", "timeline"] as const) {
-    // timeline also prints its pace report as JSON.
-    expect(optionsOf(command)).toEqual(command === "timeline" ? ["--json", "--include-drafts"] : ["--include-drafts"]);
+    // timeline also prints its pace report as JSON; export also writes an SRT file (--srt).
+    const own = { timeline: ["--json"], export: ["--srt"] }[command as string] ?? [];
+    expect(optionsOf(command)).toEqual([...own, "--include-drafts"]);
     expect(() => folderArgs("/work", command, parse([], optionsOf(command)))).toThrow(
       "missing <folder>: the project folder, which has index.ts",
     );
@@ -75,4 +76,11 @@ test("resolveOneProject: a playlist with more than one project is an error", asy
       "aula bundle needs exactly one project after filtering",
     );
   });
+});
+
+test("--srt is an option of export only", () => {
+  expect(parse(["first-video", "out.mp4", "--srt", "out.srt"], optionsOf("export")).values.get("--srt")).toBe(
+    "out.srt",
+  );
+  expect(() => parse(["first-video", "--srt", "out.srt"], optionsOf("preview"))).toThrow("unknown option --srt");
 });
