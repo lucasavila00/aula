@@ -38,3 +38,9 @@ export function time(capabilities: CueTaskCapabilities, cue: Cue): Promise<Timin
 export function tryTime(capabilities: CueTaskCapabilities, cue: Cue): Promise<Either<NoSpokenKind, Timing>> {
   return capabilities.narrator.tryTime(runStorageCapabilities(processRunStorage), cue.words);
 }
+
+/** Loads the narrator of the worker (the engine, the G2P data and the model) with no cue: the
+ * warm worker of a command runs it before the first cue (`Pool.warm`). */
+export async function prepare(capabilities: CueTaskCapabilities): Promise<void> {
+  await capabilities.narrator.time(["Ready."]);
+}

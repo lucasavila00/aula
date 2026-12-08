@@ -26,8 +26,10 @@ interface CoreModule {
 declare const WebAssembly: {
   compile(bytes: Uint8Array | ArrayBuffer): Promise<CoreModule>;
   compileStreaming(source: Response): Promise<CoreModule>;
+  promising?: (f: unknown) => unknown;
   instantiate(module: CoreModule, imports?: Record<string, unknown>): Promise<CoreInstance>;
   Memory: abstract new (...args: never[]) => CoreMemory;
+  Module: abstract new (...args: never[]) => CoreModule;
 };
 /** An instance of a core module: its exports, which the load reads only as `unknown`. (`never`
  * makes it fit the type of jco's `instantiateCore` where the lib has the WebAssembly types.) */
@@ -91,6 +93,9 @@ let root: Root | undefined;
 /** The memories of the core instances of the engine component: `engineMemoryBytes()` sums them. */
 const memories = new Set<CoreMemory>();
 let loading: Promise<void> | undefined;
+/** The compiled core modules that `loadEngine` uses: given by `useEngineModules`, or compiled by
+ * the load. */
+const modules = new Map<string, CoreModule>();
 let data: Promise<void> | undefined;
 
 /** The compiled core module at `url`: a file in Node, else a download. */
@@ -106,24 +111,61 @@ async function compile(url: URL): Promise<CoreModule> {
     : WebAssembly.compile(await response.arrayBuffer());
 }
 
-/** Loads the engine: on the first call only; every call gives the same promise. */
+/** The compiled core modules of the engine, by file name, after `loadEngine()`: a worker thread
+ * of the pool gets them (a `WebAssembly.Module` can be posted to a thread), so it does not
+ * compile them again. Undefined before the load. */
+export function engineModules(): Readonly<Record<string, unknown>> | undefined {
+  return loading === undefined || modules.size < Object.keys(CORE).length ? undefined : Object.fromEntries(modules);
+}
+
+/** Gives the compiled core modules of `engineModules()` (of another thread) to the next
+ * `loadEngine()`. A value that is not a compiled module is not used. */
+export function useEngineModules(given: Readonly<Record<string, unknown>>): void {
+  for (const [name, module] of Object.entries(given)) {
+    if (module instanceof WebAssembly.Module && Object.hasOwn(CORE, name)) modules.set(name, module);
+  }
+}
+
+/** The compiled core module `name`: the given one, else compiled now. */
+async function coreModule(name: string): Promise<CoreModule> {
+  const given = modules.get(name);
+  if (given !== undefined) return given;
+  const compiled = await compile(CORE[name] ?? fault(`the engine component has no core file ${name}`));
+  modules.set(name, compiled);
+  return compiled;
+}
+
+/** Loads the engine: on the first call only; every call gives the same promise.
+ *
+ * jco's glue tests each export of the engine with `WebAssembly.promising` and drops the result
+ * (`try { WebAssembly.promising(f) } catch {}`). Where there is no JSPI (Node 24, Firefox,
+ * Safari) each of these 185 tests throws, and a throw in the very long init function of the glue
+ * costs about 25 ms: 5 s for the load. So while the glue runs, a missing `promising` is a
+ * function that gives its argument back: the glue does the same, and the load takes about 0.1 s. */
 export function loadEngine(): Promise<void> {
   loading ??= (async () => {
+    const noJspi = WebAssembly.promising === undefined;
+    if (noJspi) WebAssembly.promising = (f) => f;
     // jco's `instantiate` gives the root, or a promise of it when the core modules come from
     // a promise, as here.
-    const loaded = await Promise.resolve(
-      instantiate(
-        (path) => compile(CORE[path] ?? fault(`the engine component has no core file ${path}`)),
-        { "aula:engine/host": host, "aula:engine/types": {} },
-        async (module: CoreModule, imports?: Record<string, unknown>) => {
-          const instance = await WebAssembly.instantiate(module, imports);
-          for (const value of Object.values<unknown>(instance.exports)) {
-            if (value instanceof WebAssembly.Memory) memories.add(value);
-          }
-          return instance;
-        },
-      ),
-    );
+    let loaded: Root;
+    try {
+      loaded = await Promise.resolve(
+        instantiate(
+          (path) => coreModule(path),
+          { "aula:engine/host": host, "aula:engine/types": {} },
+          async (module: CoreModule, imports?: Record<string, unknown>) => {
+            const instance = await WebAssembly.instantiate(module, imports);
+            for (const value of Object.values<unknown>(instance.exports)) {
+              if (value instanceof WebAssembly.Memory) memories.add(value);
+            }
+            return instance;
+          },
+        ),
+      );
+    } finally {
+      if (noJspi) delete WebAssembly.promising;
+    }
     root = loaded;
     engine = loaded.engine;
     tts = loaded.tts;

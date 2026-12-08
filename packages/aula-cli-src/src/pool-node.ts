@@ -1,35 +1,53 @@
-// The Node transport of the worker pool (`@beff/aula-project/pool`): each worker is a child
-// process (`node pool-worker.ts`) that lives for many tasks. The messages go on its stdin and its
-// stdout (pool-protocol.ts: JSON lines, and binary frames for typed arrays). Its stderr goes to
-// the log, and its last lines are in the error of a worker that does not start. Child processes,
-// not threads: WebAssembly memory never shrinks, and only the end of a process gives it back, so a
-// worker whose RSS is high after a task is stopped (`RSS_CAP`).
+// The Node transport of the worker pool (`@beff/aula-project/pool`): each worker is a worker
+// thread (`pool-worker.ts`) that lives for many tasks. The messages are posted (structured clone;
+// the samples of a cue are transferred, not copied). Threads, not processes: the threads of one
+// process share the compiled code of WebAssembly, so a second worker costs about 100 MB, not 320 MB,
+// and the compiled core modules of the engine are posted to each thread (`engineModules`).
+// `terminate()` ends a thread and frees its WebAssembly memory, so a worker whose memory is high
+// after a task is still stopped and replaced (`MEMORY_CAP`). The output of a thread goes to the
+// log, and its last lines are in the error of a worker that does not start.
 
-import { fileURLToPath } from "node:url";
+import { type Worker, type WorkerOptions, workerData } from "node:worker_threads";
 
 import type { Capabilities } from "@beff/diy";
+import { engineModules } from "@beff/aula-core/run";
 import { createPool, type Pool, type TaskRef, taskRef, type WorkerMessage } from "@beff/aula-project/pool";
 
-import type { EnvCapability, LogCapability, SpawnCapability, TaskCapabilities } from "./capabilities.ts";
-import { encodeMessage, MessageReader } from "./pool-protocol.ts";
+import type { LogCapability, TaskCapabilities, ThreadCapability } from "./capabilities.ts";
 
 /** The worker entry (source in a checkout, compiled file in the npm package). */
-const POOL_WORKER = fileURLToPath(
-  new URL(import.meta.url.endsWith(".ts") ? "pool-worker.ts" : "pool-worker.js", import.meta.url),
-);
+const POOL_WORKER = new URL(import.meta.url.endsWith(".ts") ? "pool-worker.ts" : "pool-worker.js", import.meta.url);
 
-/** The environment variable that a worker process has: `run` in a worker throws `task-in-task`. */
-const POOL_WORKER_MARK = "AULA_POOL_WORKER";
+/** The key of `workerData` that marks a worker of the pool: `run` in it throws `task-in-task`. */
+const POOL_WORKER_MARK = "aulaPoolWorker";
 
-/** Stop a worker after a task when its RSS is at or above this many bytes (1 GiB). One worker with
- * the engine and aula-voice holds about 350 MiB. */
-const RSS_CAP = 1024 * 1024 * 1024;
+/** Stop a worker after a task when its memory (its V8 heap and its external memory, with its
+ * WebAssembly memory) is at or above this many bytes (1 GiB). One worker with the engine and
+ * aula-voice holds about 300 MB. */
+const MEMORY_CAP = 1024 * 1024 * 1024;
 
-/** The last lines of stderr of a worker that did not start, in its error. */
+/** The memory of one worker at its peak, in bytes, for the size of the pool (`poolSize`): in
+ * `aula export` of examples/bank-funding-and-solvency, 8 worker threads that narrate and render
+ * added about 3.0 GB to the process, about 380 MB each. */
+export const WORKER_MEMORY = 384 * 1024 * 1024;
+
+/** The cores of the machine in `/proc/cpuinfo` (Linux): the distinct pairs of `physical id` and
+ * `core id`. Undefined when the text has no core ids (another system, or a CPU that does not list
+ * them). */
+export function physicalCores(cpuinfo: string): number | undefined {
+  const cores = new Set<string>();
+  let chip = "0";
+  for (const line of cpuinfo.split("\n")) {
+    const [key = "", value = ""] = line.split(":").map((part) => part.trim());
+    if (key === "processor") chip = "0";
+    if (key === "physical id") chip = value;
+    if (key === "core id") cores.add(`${chip}:${value}`);
+  }
+  return cores.size === 0 ? undefined : cores.size;
+}
+
+/** The last lines of the output of a worker that did not start, in its error. */
 const STDERR_LINES = 20;
-
-/** Milliseconds from the stop of a worker to SIGKILL, when it did not end. */
-const KILL_AFTER = 5_000;
 
 /** A task of a Node worker: the function `F` (`typeof module.name`), exported as `name` by the
  * module at `module`. `F` takes at most `TaskCapabilities`, and its argument: a function that needs
@@ -53,65 +71,57 @@ function isWorkerMessage(value: unknown): value is WorkerMessage {
   return kind === "result";
 }
 
-/** The pool of this process: at most `size` worker processes of `node` (one for each CPU in the
- * CLI). In a worker process, its `run` throws `task-in-task`. `entry` is the worker entry (a test
- * passes its own). */
+/** True in a worker thread of the pool: its `workerData` has `POOL_WORKER_MARK`. */
+function isPoolWorker(data: unknown): boolean {
+  return typeof data === "object" && data !== null && Reflect.get(data, POOL_WORKER_MARK) === true;
+}
+
+/** The pool of this process: at most `size` worker threads (`poolSize` in the CLI). In a worker
+ * thread, its `run` throws `task-in-task`. `entry` is the worker entry (a test passes its own). */
 export function nodePool(
-  capabilities: Capabilities<EnvCapability | LogCapability | SpawnCapability>,
-  node: string,
+  capabilities: Capabilities<LogCapability | ThreadCapability>,
   size: number,
-  entry: string = POOL_WORKER,
+  entry: URL = POOL_WORKER,
 ): Pool {
   return createPool(
     {
       start(listener) {
-        const child = capabilities.spawn(node, [entry], {
-          stdio: ["pipe", "pipe", "pipe"],
-          env: { ...capabilities.env.variables, [POOL_WORKER_MARK]: "1" },
-        });
-        const stderr: string[] = [];
-        let closed = false;
-        // A write to a worker that ended fails here; its `close` event ends the task.
-        child.stdin.on("error", () => undefined);
-        child.stderr.setEncoding("utf8");
-        child.stderr.on("data", (chunk: string) => {
-          for (const line of chunk.split("\n")) {
+        const options: WorkerOptions = {
+          workerData: { [POOL_WORKER_MARK]: true, engine: engineModules() },
+          stdout: true,
+          stderr: true,
+        };
+        const worker: Worker = capabilities.thread(entry, options);
+        const output: string[] = [];
+        const lines = (chunk: Buffer | string): void => {
+          for (const line of String(chunk).split("\n")) {
             if (line === "") continue;
             capabilities.log.err(line);
-            stderr.push(line);
-            if (stderr.length > STDERR_LINES) stderr.shift();
+            output.push(line);
+            if (output.length > STDERR_LINES) output.shift();
           }
+        };
+        worker.stdout.on("data", lines);
+        worker.stderr.on("data", lines);
+        worker.on("message", (message: unknown) => {
+          if (isWorkerMessage(message)) listener.message(message);
+          else listener.bad(JSON.stringify(message));
         });
-        const reader = new MessageReader();
-        child.stdout.on("data", (chunk: Buffer) => {
-          for (const message of reader.push(chunk)) {
-            if (isWorkerMessage(message)) listener.message(message);
-            else listener.bad(JSON.stringify(message));
-          }
-        });
-        child.on("error", (error) => listener.end({ type: "spawn-error", message: error.message }));
-        child.on("close", (code, signal) => {
-          closed = true;
-          listener.end({ type: "exit", code, signal, stderr: [...stderr] });
-        });
+        worker.on("messageerror", (error: Error) => listener.bad(error.message));
+        // An error that the thread did not catch: it ends with exit code 1, after this.
+        worker.on("error", (error: Error) => lines(error.stack ?? error.message));
+        worker.on("exit", (code) => listener.end({ type: "exit", code, signal: null, stderr: [...output] }));
         return {
-          send(message) {
-            if (message.kind === "shutdown") child.stdin.end(encodeMessage(message));
-            else child.stdin.write(encodeMessage(message));
-          },
-          kill() {
-            child.kill("SIGTERM");
-            setTimeout(() => {
-              if (!closed) child.kill("SIGKILL");
-            }, KILL_AFTER).unref();
-          },
+          // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a worker thread has no target origin
+          send: (message) => worker.postMessage(message),
+          kill: () => void worker.terminate(),
         };
       },
     },
     {
       size: Math.max(1, size),
-      recycleAt: RSS_CAP,
-      inWorker: capabilities.env.variables[POOL_WORKER_MARK] === "1",
+      recycleAt: MEMORY_CAP,
+      inWorker: isPoolWorker(workerData),
       log: (line) => capabilities.log.err(line),
     },
   );

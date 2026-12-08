@@ -4,6 +4,7 @@
 import type { Capabilities, Capability } from "@beff/diy";
 import type { spawn } from "node:child_process";
 import type { Writable } from "node:stream";
+import type { Worker, WorkerOptions } from "node:worker_threads";
 
 import type { StemFile } from "@beff/aula-narration";
 import type { AulaVoice } from "@beff/aula-narration/node";
@@ -27,6 +28,8 @@ export type WatchCapability = Capability<"watch", WatchLike>;
 
 /** Child processes: `node:child_process` `spawn`. */
 export type SpawnCapability = Capability<"spawn", typeof spawn>;
+/** Starts a worker thread (`new Worker`): the Node transport of the worker pool. */
+export type ThreadCapability = Capability<"thread", (entry: URL, options: WorkerOptions) => Worker>;
 
 /** One chapter job of the renderer: its scene file, the folder of its pictures, and the picture
  * folders in it (`pictureGroups` of @beff/aula-project). */

@@ -2,12 +2,15 @@
 // model of the browser too) and its weight file, with the effects of the CLI: the files, the
 // download, and the line that names a download.
 
+import path from "node:path";
+
 import type { Capabilities } from "@beff/diy";
-import type { StemFile } from "@beff/aula-narration";
+import { AULA_VOICE_WEIGHTS, type StemFile } from "@beff/aula-narration";
 import {
   type AulaVoice,
   aulaVoice,
   CUE_TASK,
+  aulaVoiceFolder,
   aulaVoiceWeightFile,
   type Fetch,
   type AulaVoiceOptions,
@@ -48,6 +51,15 @@ export function createAulaVoice(
 const SPEAK = nodeTask<typeof cue.speak>(CUE_TASK, "speak");
 const TIME = nodeTask<typeof cue.time>(CUE_TASK, "time");
 const TRY_TIME = nodeTask<typeof cue.tryTime>(CUE_TASK, "tryTime");
+const PREPARE = nodeTask<typeof cue.prepare>(CUE_TASK, "prepare");
+
+/** aula-voice on the worker pool, and `warm`: a command that narrates calls it first. */
+export interface PooledAulaVoice extends AulaVoice {
+  /** Starts one worker of the pool now, and loads its narrator, so that its load overlaps the
+   * start of the command (the bundle of the project). Not before the weight file is there: the
+   * first cue gets it. */
+  warm(): void;
+}
 
 /** aula-voice on the worker pool: the narrator of the CLI. Each cue is a task (cue-task.ts of
  * @beff/aula-narration) on the next free worker, with the narrator of that worker, so a caller
@@ -59,14 +71,21 @@ export function pooledAulaVoice(
   capabilities: Capabilities<FsCapability | LogCapability | PoolCapability>,
   fetch: Fetch,
   models: string,
-): AulaVoice {
+): PooledAulaVoice {
   let weights: Promise<unknown> | null = null;
+  const weightFile = (): Promise<unknown> =>
+    (weights ??= aulaVoiceWeightFile(capabilities, options(capabilities, fetch, models)));
   const cues = taskGroup(capabilities.pool);
   const run = async <R>(task: TaskRef<cue.Cue, R>, words: readonly string[]): Promise<R> => {
-    await (weights ??= aulaVoiceWeightFile(capabilities, options(capabilities, fetch, models)));
+    await weightFile();
     return cues(task, { words });
   };
   return {
+    warm: () => {
+      if (capabilities.fs.existsSync(path.join(aulaVoiceFolder(models), AULA_VOICE_WEIGHTS.path))) {
+        capabilities.pool.warm(1, PREPARE);
+      }
+    },
     speak: (words) => run(SPEAK, words),
     time: (words) => run(TIME, words),
     tryTime: (_storage, words) => run(TRY_TIME, words),

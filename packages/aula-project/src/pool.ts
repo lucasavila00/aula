@@ -8,8 +8,13 @@
 //   platform), and gives a result. A worker loads a module once and keeps it.
 // - `run` gives a promise for each task. The tasks share one queue, first in, first out. The caller
 //   keeps the order of its results.
-// - The pool starts its workers on the first tasks: one for each task that waits, up to the size.
-//   A command with no task starts no worker.
+// - The pool grows by need, up to its size (`poolSize`: the cores and the free memory), on counts
+//   only (`workersToStart`): its first worker starts on the first task (or before, with `warm`),
+//   and a new one starts when more than `TASKS_PER_WORKER` tasks wait for each ready worker. The
+//   pool never shrinks: a command with no task starts no worker, and a small burst runs on one.
+// - A task goes to an idle worker that already ran a task of its module, if there is one: the
+//   parts of a kind of task (the engine, the model, the renderer) load once on each worker, on its
+//   first task of that kind.
 // - A task that throws rejects its promise with the error of the worker and its stack; the worker
 //   runs the next task. A caller stops a task with its `signal`: a task that waits leaves the queue,
 //   and the worker of a running task is stopped.
@@ -68,6 +73,11 @@ export interface Pool {
   readonly [POOL]: true;
   /** Runs `task` with `arg` on the next free worker: its result, or its error. */
   run<A, R>(task: TaskRef<A, R>, arg: A, options?: RunOptions): Promise<R>;
+  /** Starts workers now, up to `count` (and the size), before the tasks of the command, so that
+   * their load overlaps the other work of the command. With `prepare`, each started worker runs
+   * it first (a task with no argument that loads the parts of a kind of task); its result and its
+   * error are dropped: the real tasks give the error. */
+  warm(count: number, prepare?: TaskRef<undefined, unknown>): void;
   /** Stops every worker. A task that is not done fails. Then the pool runs no task. It ends when
    * every worker ended. */
   close(): Promise<void>;
@@ -140,7 +150,7 @@ export interface Transport {
 
 /** The options of a pool. */
 export interface PoolOptions {
-  /** The most workers: one for each CPU. */
+  /** The most workers (`poolSize`). */
   size: number;
   /** A worker whose memory is at or above this after a task is stopped. */
   recycleAt: number;
@@ -148,6 +158,47 @@ export interface PoolOptions {
   inWorker: boolean;
   /** Writes a line about the pool (a bad message of a worker). */
   log: (line: string) => void;
+}
+
+/** The size of a pool: one worker for each core (the second hardware thread of a core gives
+ * little to this work), and not more workers than the free memory holds at `workerMemory` bytes
+ * each. At least 1. */
+export function poolSize(cores: number, freeMemory: number, workerMemory: number): number {
+  return Math.max(1, Math.min(cores, Math.floor(freeMemory / workerMemory)));
+}
+
+/** A new worker starts only when more tasks than this wait for each ready worker: a burst that
+ * one worker clears in a few task times does not pay the load of a new worker (about 6 s). */
+export const TASKS_PER_WORKER = 4;
+
+/** The workers of a pool, by state, and the tasks that wait. */
+export interface Counts {
+  /** The tasks that wait for a worker. */
+  readonly waiting: number;
+  /** The workers that are ready: idle or running a task. */
+  readonly ready: number;
+  /** The workers that load (`warming`). */
+  readonly starting: number;
+  /** All workers that did not end (also the ones that stop). */
+  readonly live: number;
+  /** The most workers. */
+  readonly size: number;
+}
+
+/** How many workers the pool starts now, on counts only:
+ *
+ * - With tasks that wait and no worker: one.
+ * - Else enough workers for `TASKS_PER_WORKER` waiting tasks each, counting the ready and the
+ *   loading workers.
+ * - Slow start: at most as many workers load at the same time as are ready (at least 1), so a
+ *   long queue grows the pool 1, 2, 4, 8 and so on.
+ * - Never more than `size`. The pool never stops a worker to shrink. */
+export function workersToStart(counts: Counts): number {
+  const { waiting, ready, starting, live, size } = counts;
+  if (waiting === 0 || live >= size) return 0;
+  if (live === 0) return 1;
+  const wanted = Math.ceil(waiting / TASKS_PER_WORKER) - ready - starting;
+  return Math.max(0, Math.min(wanted, size - live, Math.max(1, ready) - starting));
 }
 
 /** The state of one worker. */
@@ -251,6 +302,8 @@ interface Slot {
   readonly link: WorkerLink;
   readonly done: Promise<void>;
   readonly end: () => void;
+  /** The modules of the tasks that the worker ran: their parts are loaded. */
+  readonly modules: Set<string>;
 }
 
 /** The pool of `options.size` workers of `transport`. */
@@ -283,21 +336,27 @@ export function createPool(transport: Transport, options: PoolOptions): Pool {
   const pump = (): void => {
     failQueue();
     if (pool.kind !== "open") return;
-    for (const slot of live) {
-      if (queue.length === 0) break;
-      if (slot.state.kind !== "idle") continue;
-      const job = queue.shift();
-      if (job === undefined) break;
+    for (;;) {
+      const idle = [...live].filter((slot) => slot.state.kind === "idle");
+      const job = queue[0];
+      if (job === undefined || idle.length === 0) break;
+      queue.shift();
+      // A worker that has the parts of this kind of task, else any idle worker.
+      const slot = idle.find((s) => s.modules.has(job.request.module)) ?? idle[0];
+      if (slot === undefined) break;
+      slot.modules.add(job.request.module);
       running.set(job.id, job);
       dispatch(slot, { type: "send", job: job.id });
       slot.link.send(job.request);
     }
-    const warming = [...live].filter((slot) => slot.state.kind === "warming").length;
-    let missing = queue.length - warming;
-    while (missing > 0 && live.size < size) {
-      start();
-      missing -= 1;
+    let ready = 0;
+    let starting = 0;
+    for (const slot of live) {
+      if (slot.state.kind === "idle" || slot.state.kind === "running") ready += 1;
+      else if (slot.state.kind === "warming") starting += 1;
     }
+    const count = workersToStart({ waiting: queue.length, ready, starting, live: live.size, size });
+    for (let i = 0; i < count; i++) start();
   };
 
   const dispatch = (slot: Slot, event: WorkerEvent): void => {
@@ -365,7 +424,7 @@ export function createPool(transport: Transport, options: PoolOptions): Pool {
       bad: (text) => log(`worker: bad message: ${text}`),
       end: (event) => later((s) => dispatch(s, event)),
     });
-    slot = { state: { kind: "warming" }, link, done, end };
+    slot = { state: { kind: "warming" }, link, done, end, modules: new Set() };
     live.add(slot);
     for (const act of pending.splice(0)) act(slot);
   };
@@ -417,6 +476,25 @@ export function createPool(transport: Transport, options: PoolOptions): Pool {
         queue.push(job);
         pump();
       });
+    },
+    warm(count, prepare) {
+      if (inWorker || pool.kind !== "open") return;
+      const before = live.size;
+      while (live.size < Math.min(count, size)) start();
+      if (prepare !== undefined) {
+        for (let i = before; i < live.size; i++) {
+          const id = nextJob++;
+          queue.push({
+            id,
+            request: { kind: "task", id, module: prepare.module, name: prepare.name, arg: undefined },
+            resolve: () => undefined,
+            reject: () => undefined,
+            signal: undefined,
+            abort: () => undefined,
+          });
+        }
+      }
+      pump();
     },
     async close() {
       if (pool.kind === "open") pool = { kind: "closed" };
