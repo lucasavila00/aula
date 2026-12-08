@@ -10,12 +10,12 @@ import { spawn } from "node:child_process";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
-import path from "node:path";
 import type { Writable } from "node:stream";
 import { parentPort, workerData } from "node:worker_threads";
 
 import { Capabilities } from "@beff/diy";
 import { fault } from "@beff/aula-core/errors";
+import { assetCache } from "@beff/aula-narration/node";
 import { useEngineModules } from "@beff/aula-core/run";
 import { type ParentMessage, serveTasks, type WorkerMessage } from "@beff/aula-project/pool";
 
@@ -57,11 +57,11 @@ const base = Capabilities.create<FsCapability | LogCapability>({
     err: (line) => process.stderr.write(`${line}\n`),
   },
 });
-const models = path.join(os.homedir(), ".cache/aula/models");
+const cache = assetCache(process.env, os.homedir());
 const capabilities = Capabilities.extend(
   base,
   Capabilities.create<FfmpegCapability | NarratorCapability>({
-    narrator: createAulaVoice(base, fetch, models),
+    narrator: createAulaVoice(base, fetch, cache),
     ffmpeg,
   }),
 );

@@ -1,5 +1,5 @@
-// `node packages/dev-scripts/fetch-assets.ts`: puts the release files that the tests read in the
-// models folder (assets.ts). `pnpm test` runs it first, and the CI workflow runs it before
+// `node packages/dev-scripts/fetch-assets.ts`: puts the pinned files that the tests read in the
+// asset cache (assets.ts). `pnpm test` runs it first, and the CI workflow runs it before
 // `pnpm test`. A file that is there with its pinned SHA-256 is not downloaded again, so a second
 // run downloads nothing.
 import { existsSync } from "node:fs";
@@ -13,7 +13,7 @@ import {
   type FsCapability,
   type GetCapability,
   type LogCapability,
-  MODELS,
+  ASSETS,
   type SleepCapability,
   testAssets,
 } from "./assets.ts";
@@ -38,6 +38,6 @@ const capabilities = Capabilities.create<GetCapability | SleepCapability | LogCa
   log: (line: string) => console.log(line),
   fs: { ...fs, existsSync },
 });
-const assets = testAssets(MODELS);
+const assets = testAssets(ASSETS);
 const downloaded = await fetchAssets(capabilities, assets);
-console.log(`Release files for the tests: ${String(assets.length)} in ${MODELS}, ${String(downloaded)} downloaded`);
+console.log(`Pinned files for the tests: ${String(assets.length)} in ${ASSETS}, ${String(downloaded)} downloaded`);

@@ -13,6 +13,7 @@ import { createInterface } from "node:readline";
 import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
+import { assetCache } from "@beff/aula-narration/node";
 import { type PoolCapability, poolSize } from "@beff/aula-project/pool";
 
 import type {
@@ -80,9 +81,10 @@ const pool = Capabilities.create<PoolCapability>({
 });
 const render = createRender(pool);
 // The narrator: aula-voice on WebAssembly, one cue for each task of the pool. Its weight file is
-// in ~/.cache/aula/models, and each worker loads it on its first cue.
-const models = path.join(os.homedir(), ".cache/aula/models");
-const narrator = pooledAulaVoice(Capabilities.extend(base, pool), fetch, models);
+// in the asset cache (`AULA_CACHE`, or ~/.cache/aula/assets), and each worker loads it on its
+// first cue.
+const cache = assetCache(process.env, os.homedir());
+const narrator = pooledAulaVoice(Capabilities.extend(base, pool), fetch, cache);
 const capabilities = Capabilities.extend(
   base,
   Capabilities.extend(
@@ -90,7 +92,7 @@ const capabilities = Capabilities.extend(
     Capabilities.create<MusicCapability | NarratorCapability | RenderCapability>({
       narrator,
       render,
-      music: musicStemSamples(base, fetch, models),
+      music: musicStemSamples(base, fetch, cache),
     }),
   ),
 );
@@ -118,8 +120,8 @@ async function main(argv: readonly string[]): Promise<number> {
     // The server watches the folders of the files that the page reads, and serves aula-voice's
     // weight file from the model cache.
     const web = Capabilities.create<MusicFilesCapability | WatchCapability | WeightsCapability>({
-      weights: aulaVoiceWeights(base, fetch, models),
-      musicFiles: musicStemBytes(base, fetch, models),
+      weights: aulaVoiceWeights(base, fetch, cache),
+      musicFiles: musicStemBytes(base, fetch, cache),
       watch: (folder, changed) => {
         // A folder that is not there is not watched.
         if (!existsSync(folder)) return { close: () => undefined };
@@ -134,11 +136,7 @@ async function main(argv: readonly string[]): Promise<number> {
   }
   if (command === "site") {
     const { site } = await import("./site.ts");
-    const weights = Capabilities.create<MusicFilesCapability | WeightsCapability>({
-      weights: aulaVoiceWeights(base, fetch, models),
-      musicFiles: musicStemBytes(base, fetch, models),
-    });
-    return (await site(Capabilities.extend(capabilities, weights), siteOptions(cwd, args))) ? 0 : 1;
+    return (await site(capabilities, siteOptions(cwd, args))) ? 0 : 1;
   }
   if (command === "check") {
     const { checkRoot } = await import("./commands.ts");

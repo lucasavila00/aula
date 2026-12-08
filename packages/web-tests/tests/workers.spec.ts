@@ -1,8 +1,11 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test } from "@playwright/test";
 
+import { expect, test } from "../test.ts";
+import { HOSTED_WEIGHTS } from "../hosts.ts";
+import { idleNarrators } from "../idle-narrator.ts";
+import { fakeNarrator } from "../narrator-swap.ts";
 import { AULA_VOICE_WEIGHTS } from "../../aula-narration/src/aula-voice.ts";
 import { PROJECTS_SITE } from "../sites.ts";
 
@@ -42,11 +45,31 @@ test("the worker of the pool reads a task posted when it starts", async ({ page 
   expect(answer).toBe("the player's pool has no task module none");
 });
 
-// A page cannot fetch a GitHub release (no CORS header), so `aula site` writes its own copy of
-// aula-voice's weight file into the site. (The build of `aula web` has none: node.spec.ts.)
-test("a site has aula-voice's weight file beside its page", async ({ request }) => {
-  const response = await request.get(`/${AULA_VOICE_WEIGHTS.path}`);
-  expect(response.status()).toBe(200);
-  const body = await response.body();
-  expect(createHash("sha256").update(body).digest("hex")).toBe(AULA_VOICE_WEIGHTS.sha256);
+// The site has no copy of aula-voice's weight file: the page downloads it from its host (#956),
+// checks its SHA-256, and keeps it in Cache Storage by its URL. A new load takes the kept copy.
+test("the page downloads aula-voice's weight file from its host one time, and keeps it in Cache Storage", async ({
+  page,
+}) => {
+  await fakeNarrator(page, idleNarrators);
+  const asked: string[] = [];
+  page.on("request", (request) => {
+    if (request.url() === HOSTED_WEIGHTS) asked.push(request.url());
+  });
+  const kept = (): Promise<number> =>
+    page.evaluate(async (url) => {
+      const copy = await (await caches.open("aula-assets")).match(url);
+      return copy ? (await copy.arrayBuffer()).byteLength : 0;
+    }, HOSTED_WEIGHTS);
+  await page.goto("/");
+  await expect.poll(kept, { timeout: 120_000 }).toBe(AULA_VOICE_WEIGHTS.bytes);
+  expect(asked).toEqual([HOSTED_WEIGHTS]);
+  await page.reload();
+  // The early request of the new load has its response: the kept copy, with no request.
+  expect(
+    await page.evaluate(async () => {
+      const request: unknown = Reflect.get(window, "aulaVoice");
+      return request instanceof Promise ? ((await request) as Response).status : 0;
+    }),
+  ).toBe(200);
+  expect(asked).toEqual([HOSTED_WEIGHTS]);
 });

@@ -1,12 +1,12 @@
 // aula-voice in Node, for the aula command, with the parts that need Node:
-// - The model files: the first use downloads the pinned files into the models folder and checks
-//   their SHA-256.
+// - The asset cache: the first use downloads each pinned file from its host into the cache
+//   (`<cache>/<sha256>/<file>`, the layout of the hosts) and checks its SHA-256.
 // - The token path of `aula tokens` (tokens.ts), with Kokoro v1.0's token table (vocab.ts) and
 //   misaki (in the engine).
 // - aula-voice on aula's engine, aula-tts (`aula-voice-tts.ts`, the model of the browser too), with
 //   misaki: `speak` for `aula export`, and `time` for the commands that draw with no audio. Its
-//   weight file is made from the raw model of the release (avw.ts). `aula web` serves it to its
-//   page, which narrates in the browser.
+//   weight file comes from `AULA_VOICE_HOST`. `aula web` serves it to its page, which narrates in
+//   the browser.
 // - The cue task (cue-task.ts, `CUE_TASK`): one cue on a worker of aula's worker pool, with the
 //   narrator of that worker.
 // The model loads on the first text; its import loads only then. The caller passes in the files
@@ -20,15 +20,9 @@ import path from "node:path";
 import type { Capabilities, Capability } from "@beff/diy";
 import { fault } from "@beff/aula-core/errors";
 
-import {
-  AULA_VOICE_FILES,
-  AULA_VOICE_RELEASE,
-  AULA_VOICE_WEIGHTS,
-  aulaVoiceUrl,
-  type ModelFile,
-} from "./aula-voice.ts";
-import { MUSIC_RELEASE, musicUrl, type StemFile, stemSamples } from "./music.ts";
-import { studentWeightFile } from "./avw.ts";
+import { type AssetFile, assetPath, assetUrl } from "./assets.ts";
+import { AULA_VOICE_HOST, AULA_VOICE_WEIGHTS } from "./aula-voice.ts";
+import { MUSIC_HOST, type StemFile, stemSamples } from "./music.ts";
 import { type AulaVoice, narratorOf, phonemize } from "./narrator.ts";
 import { type TokenBatch, tokenBatches } from "./tokens.ts";
 import { KOKORO_VOCAB } from "./vocab.ts";
@@ -103,12 +97,32 @@ async function download(
 
 /** What aula-voice in Node needs besides the files. */
 export interface AulaVoiceOptions {
-  /** The download of the model files. */
+  /** The download of the pinned files. */
   fetch: Fetch;
-  /** The models folder. */
-  models: string;
-  /** Called with the name of a model file before its download. */
+  /** The asset cache (`assetCache`). */
+  cache: string;
+  /** Called with the name of a file before its download. */
   downloading: (file: string) => void;
+}
+
+/** The asset cache of aula, from the environment `env` and the home folder `home`: `AULA_CACHE`,
+ * or `~/.cache/aula/assets`. */
+export const assetCache = (env: Readonly<Record<string, string | undefined>>, home: string): string =>
+  env["AULA_CACHE"] ?? path.join(home, ".cache/aula/assets");
+
+/** The place of `file` in the asset cache `cache`: `<cache>/<sha256>/<file>`. */
+export const cachedAsset = (cache: string, file: AssetFile): string => path.join(cache, assetPath(file));
+
+/** The bytes of `file` from `host`, kept in the asset cache: downloaded only when it is missing
+ * there, and checked by its SHA-256. */
+function hostedFile(
+  capabilities: Capabilities<FsCapability>,
+  options: AulaVoiceOptions,
+  host: string,
+  file: AssetFile,
+): Promise<Uint8Array> {
+  const destination = cachedAsset(options.cache, file);
+  return download(capabilities, options.fetch, options.downloading, destination, assetUrl(host, file), file.sha256);
 }
 
 /** The token path with no model (`tokenBatches`): the token ids of each model run of a text, with
@@ -117,58 +131,22 @@ export function textTokens(): (text: string) => Promise<TokenBatch[]> {
   return (text) => tokenBatches(KOKORO_VOCAB, phonemize, text);
 }
 
-/** The folder of the models folder that keeps the files of the pinned release. */
-export const aulaVoiceFolder = (models: string): string => path.join(models, "aula-voice", AULA_VOICE_RELEASE);
-
-/** The engine's weight file of aula-voice, kept in `models/aula-voice/<release>/`. On first use it
- * downloads the raw model of the release (`model.safetensors` and `config.json`),
- * checks their SHA-256, makes the weight file (`studentWeightFile`), checks its SHA-256 and keeps
- * it. The CLI and the web app's build (aula-app's vite.ts) get it here. */
-export async function aulaVoiceWeightFile(
+/** The engine's weight file of aula-voice (`AULA_VOICE_WEIGHTS`), from `AULA_VOICE_HOST` through
+ * the asset cache. The CLI gets it here. */
+export function aulaVoiceWeightFile(
   capabilities: Capabilities<FsCapability>,
   options: AulaVoiceOptions,
 ): Promise<Uint8Array> {
-  const { fetch, models, downloading } = options;
-  const folder = aulaVoiceFolder(models);
-  const destination = path.join(folder, AULA_VOICE_WEIGHTS.path);
-  if (capabilities.fs.existsSync(destination)) {
-    const kept = new Uint8Array(await capabilities.fs.readFile(destination));
-    if (sha256(kept) === AULA_VOICE_WEIGHTS.sha256) return kept;
-  }
-  const { model, config } = AULA_VOICE_FILES;
-  const raw = (file: ModelFile): Promise<Uint8Array> =>
-    download(capabilities, fetch, downloading, path.join(folder, file.path), aulaVoiceUrl(file), file.sha256);
-  const avw = studentWeightFile(await raw(model), await raw(config));
-  if (sha256(avw) !== AULA_VOICE_WEIGHTS.sha256) {
-    fault("the weight file made from aula-voice's release has the wrong SHA-256", "report it");
-  }
-  await writeAtomic(capabilities, destination, avw);
-  return avw;
+  return hostedFile(capabilities, options, AULA_VOICE_HOST, AULA_VOICE_WEIGHTS);
 }
 
-/** The folder of the models folder that keeps the stems of the pinned music release. */
-export const musicFolder = (models: string): string => path.join(models, "aula-ost", MUSIC_RELEASE);
-
-/** The bytes of the stem files `files` of the pinned release of aula-ost, kept in
- * `models/aula-ost/<release>/`: downloaded on first use, and each one checked by its SHA-256. */
-export async function musicStemFiles(
+/** The bytes of the stem files `files`, from `MUSIC_HOST` through the asset cache. */
+export function musicStemFiles(
   capabilities: Capabilities<FsCapability>,
   options: AulaVoiceOptions,
   files: readonly StemFile[],
 ): Promise<Uint8Array[]> {
-  const folder = musicFolder(options.models);
-  return Promise.all(
-    files.map((file) =>
-      download(
-        capabilities,
-        options.fetch,
-        options.downloading,
-        path.join(folder, file.path),
-        musicUrl(file),
-        file.sha256,
-      ),
-    ),
-  );
+  return Promise.all(files.map((file) => hostedFile(capabilities, options, MUSIC_HOST, file)));
 }
 
 /** The samples of the stem files `files` (`musicStemFiles`), checked as stems of the library. */
@@ -181,7 +159,7 @@ export async function musicStems(
   return bytes.map((b, i) => stemSamples(b, files[i]?.path ?? ""));
 }
 
-/** aula-voice on aula-tts, with its files in `models/aula-voice/<release>/` (`aulaVoiceWeightFile`).
+/** aula-voice on aula-tts, with its weight file from the asset cache (`aulaVoiceWeightFile`).
  * The model loads on the first text. The browser runs the same engine on the same weight file
  * (`narratorOf`), so both give the same audio and the same word times. */
 export function aulaVoice(capabilities: Capabilities<FsCapability>, options: AulaVoiceOptions): AulaVoice {
