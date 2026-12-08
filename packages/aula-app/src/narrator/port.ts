@@ -6,15 +6,16 @@
 // narrator stops the app: the port's listener throws it to the error handler of the build's
 // worker, which gives it to the page.
 
+import type { Voice } from "@beff/aula-core";
 import type { Timing } from "@beff/aula-narration";
-import type { VoiceLike } from "@beff/aula-project";
+import { effectiveVoice, type VoiceChoice, type VoiceLike } from "@beff/aula-project";
 
 import type { Speech } from "../capabilities.ts";
 import { ForeignError } from "../crash.ts";
 import type { SpeakRequest, NarratorAnswer } from "./protocol.ts";
 
-/** The narrator at the other end of `port`. */
-export function portNarrator(port: MessagePort): VoiceLike {
+/** The narrator at the other end of `port`, with the player's setting of the voice `voices`. */
+export function portNarrator(port: MessagePort, voices: VoiceChoice): VoiceLike {
   let next = 0;
   /** The requests that wait for their answer: each one resolves its promise. */
   const waiting = new Map<number, (answer: NarratorAnswer) => void>();
@@ -31,21 +32,22 @@ export function portNarrator(port: MessagePort): VoiceLike {
   });
   port.start();
   /** Posts a request of `kind` and waits for its answer. */
-  const ask = (kind: SpeakRequest["kind"], words: readonly string[]): Promise<NarratorAnswer> =>
+  const ask = (kind: SpeakRequest["kind"], words: readonly string[], voice: Voice): Promise<NarratorAnswer> =>
     new Promise((resolve) => {
       const id = next++;
       waiting.set(id, resolve);
       // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a port's postMessage has no target origin
-      port.postMessage({ id, kind, words } satisfies SpeakRequest);
+      port.postMessage({ id, kind, words, voice } satisfies SpeakRequest);
     });
   return {
-    speak: async (words): Promise<Speech> => {
-      const answer = await ask("speak", words);
+    effective: (recommended) => effectiveVoice(recommended, voices),
+    speak: async ({ words }, voice): Promise<Speech> => {
+      const answer = await ask("speak", words, voice);
       if (answer.kind !== "speech") throw new Error(`the narrator answered ${answer.kind} to a speech`);
       return { samples: answer.samples, sampleRate: answer.sampleRate, words: answer.words };
     },
-    time: async (words): Promise<Timing> => {
-      const answer = await ask("time", words);
+    time: async ({ words }, voice): Promise<Timing> => {
+      const answer = await ask("time", words, voice);
       if (answer.kind !== "timing") throw new Error(`the narrator answered ${answer.kind} to a clock`);
       return { samples: answer.samples, sampleRate: answer.sampleRate, words: answer.words };
     },

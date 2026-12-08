@@ -12,7 +12,8 @@
 
 import { Capabilities } from "@beff/diy";
 import { useEngineModules, useG2pData } from "@beff/aula-core/run";
-import { narratorOf } from "@beff/aula-narration/narrator";
+import type { Voice } from "@beff/aula-core";
+import { type Narrator, narrator } from "@beff/aula-narration/narrator";
 
 import { frames } from "../build/frames.ts";
 import { crashOf } from "../crash.ts";
@@ -72,13 +73,24 @@ export function start(early: readonly MessageEvent[]): void {
           });
           return given;
         };
-        return Capabilities.create<NarratorCapability>({
-          narrator: narratorOf(async () => {
+        const parts = {
+          aulaVoice: async () => {
             // An ArrayBuffer (a copy for this worker) or a SharedArrayBuffer (the page is isolated).
             // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the page shares the weight file as "weights"
             const weights = (await shared("weights")) as ArrayBuffer | SharedArrayBuffer;
             return new Uint8Array(weights);
-          }),
+          },
+          file: () => Promise.reject(new Error("the player has no file of another voice")),
+        };
+        const made = new Map<Voice, Narrator>();
+        return Capabilities.create<NarratorCapability>({
+          narrator: {
+            of: (voice) => {
+              const kept = made.get(voice) ?? narrator(voice, parts);
+              made.set(voice, kept);
+              return kept;
+            },
+          },
         });
       },
       describe: (error) => {

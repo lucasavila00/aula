@@ -7,7 +7,7 @@ import type { Writable } from "node:stream";
 import type { Worker, WorkerOptions } from "node:worker_threads";
 
 import type { StemFile } from "@beff/aula-narration";
-import type { AulaVoice } from "@beff/aula-narration/node";
+import type { Narrators } from "@beff/aula-narration/node";
 import type { TileGroup } from "@beff/aula-project";
 import type { FsCapability } from "@beff/aula-project/node";
 
@@ -61,8 +61,9 @@ export interface RenderLike {
 }
 export type RenderCapability = Capability<"render", RenderLike>;
 
-/** The narrator: aula-voice on WebAssembly (src/aula-voice.ts). */
-export type NarratorCapability = Capability<"narrator", AulaVoice>;
+/** The narrators of each voice (src/aula-voice.ts): a command asks for the narrator of its
+ * project's voice. */
+export type NarratorCapability = Capability<"narrator", Narrators>;
 
 /** The samples of stem files of the pinned music library (src/aula-voice.ts): from the model
  * cache. The first call downloads each file and checks its SHA-256. */

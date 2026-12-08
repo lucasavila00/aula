@@ -13,7 +13,7 @@ import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
 
-import { m, renderChapter, type ProjectDefinition } from "@beff/aula-core";
+import { DEFAULT_VOICE, m, renderChapter, type ProjectDefinition, type Voice } from "@beff/aula-core";
 import { chapterNames } from "@beff/aula-core/run";
 import { narrationScript, type Narration, type NarrationWait, type PlayedEmbed } from "@beff/aula-core/text";
 import { NO_PROJECT_MESSAGE, projectModules } from "@beff/aula-bundle";
@@ -22,17 +22,18 @@ import {
   bedName,
   iso639Code,
   loadMusicBed,
-  NARRATION_LANGUAGE,
   type NarratedChapter,
   pickBed,
   srtText,
   type TokenBatch,
+  VOICES,
   wav,
 } from "@beff/aula-narration";
 import {
   chapterIndexes,
   checkProject,
   type Checked,
+  type CheckClock,
   clipPlan,
   clock,
   clockWithUnclear,
@@ -60,6 +61,9 @@ import {
   timedChapter,
   timelineView,
   musicCollisions,
+  projectNarrator,
+  runVoice,
+  twoTimelines,
   wordNotes,
   wrongArgument,
 } from "@beff/aula-project";
@@ -210,16 +214,17 @@ function printCounts(capabilities: Capabilities<LogCapability>, project: Project
  * `cues` is the narration script of the project (shared with `wordNotes`). Also returns the
  * unclear words of each cue so `wordNotes` can reuse that list. */
 async function timeChapters(
-  capabilities: Capabilities<FsCapability | NarratorCapability>,
+  capabilities: Capabilities<FsCapability>,
   root: string,
   project: ProjectDefinition,
   cues: ReturnType<typeof narrationScript>,
   only: readonly number[] | null,
+  narrator: CheckClock,
 ): Promise<{ warnings: Diagnostic[]; unclear: ScriptUnclear }> {
   const names = chapterNames(project);
   const indexes = (only ?? names.map((_, i) => i)).filter((i) => i > 0);
   if (indexes.length === 0) return { warnings: [], unclear: cues.map((chapter) => chapter.map(() => [])) };
-  const { narrations: n, unclear } = await clockWithUnclear(capabilities.narrator, cues, only, names);
+  const { narrations: n, unclear } = await clockWithUnclear(narrator, cues, only, names);
   const h = host(capabilities, root);
   const warnings: Diagnostic[] = [];
   for (const index of indexes) {
@@ -231,6 +236,36 @@ async function timeChapters(
     warnings.push(...drawn.diagnostics.filter((d) => !isError(d)));
   }
   return { warnings, unclear };
+}
+
+/** The timing warnings of `timeChapters` on the timeline of `voice`, and on the timeline of
+ * aula-voice when `voice` is another voice: a viewer can get either (a page that cannot run the
+ * voice plays aula-voice). A warning of one timeline only names its voice (`twoTimelines`). The
+ * unclear words come from aula-voice's clock. */
+async function timeVoices(
+  capabilities: Capabilities<FsCapability | NarratorCapability>,
+  root: string,
+  project: ProjectDefinition,
+  cues: ReturnType<typeof narrationScript>,
+  only: readonly number[] | null,
+  voice: Voice,
+): Promise<{ warnings: Diagnostic[]; unclear: ScriptUnclear }> {
+  const h = host(capabilities, root);
+  const timelines = [];
+  for (const each of new Set<Voice>([voice, DEFAULT_VOICE])) {
+    const narrator = await projectNarrator(capabilities.narrator, project, each, h);
+    timelines.push({ voice: each, ...(await timeChapters(capabilities, root, project, cues, only, narrator)) });
+  }
+  const [first, second] = timelines;
+  if (first === undefined) throw new Error("timeVoices: no timeline");
+  if (second === undefined) return first;
+  return {
+    warnings: twoTimelines(
+      { voice: first.voice, warnings: first.warnings },
+      { voice: second.voice, warnings: second.warnings },
+    ),
+    unclear: second.unclear,
+  };
 }
 
 /** `aula check`: every check, with no frames, on `project` (on its chapters `only`, when given).
@@ -246,13 +281,15 @@ export async function check(
   project: ProjectDefinition,
   only: readonly string[],
   json = false,
+  given?: Voice,
 ): Promise<boolean> {
   const chapters = chapterIndexes(project, only);
-  const checked = checkProject(project, host(capabilities, root), chapters);
+  const h = host(capabilities, root);
+  const checked = checkProject(project, h, chapters);
   const cues = narrationScript(project, checked.texts);
   const timed =
     checked.errors === 0
-      ? await timeChapters(capabilities, root, project, cues, chapters)
+      ? await timeVoices(capabilities, root, project, cues, chapters, runVoice(project, given))
       : { warnings: [] as Diagnostic[], unclear: null };
   const findings = [...checked.findings, ...timed.warnings];
   const warnings = checked.warnings + timed.warnings.length;
@@ -304,6 +341,7 @@ async function checkCaptured(
   project: ProjectDefinition,
   only: readonly string[],
   json: boolean,
+  voice?: Voice,
 ): Promise<CheckSlot> {
   const lines: string[] = [];
   // Capture stdout for ordered playlist printing: a fresh log bag, not the parent's.
@@ -317,7 +355,7 @@ async function checkCaptured(
       },
     }),
   );
-  return { ok: await check(nested, cwd, project, only, json), lines, skipped: false };
+  return { ok: await check(nested, cwd, project, only, json, voice), lines, skipped: false };
 }
 
 /** The check task of check-task.ts. */
@@ -351,6 +389,7 @@ export async function checkRoot(
   json = false,
   includeDrafts = false,
   pool?: Pool,
+  voice?: Voice,
 ): Promise<boolean> {
   const tree = nodeTree(capabilities, folder);
   const listed = await projectModules(tree, path.basename(folder));
@@ -428,12 +467,13 @@ export async function checkRoot(
     }
     const slot: CheckSlot =
       tasks === undefined
-        ? await checkCaptured(capabilities, cwd, entry.project, only, json)
+        ? await checkCaptured(capabilities, cwd, entry.project, only, json, voice)
         : await checkTask(tasks, {
             cwd,
             projectFolder: entry.projectFolder,
             json,
             includeDrafts: entry.project.draft,
+            ...(voice === undefined ? {} : { voice }),
           });
     slots[index] = slot;
     flush();
@@ -455,8 +495,11 @@ export async function script(
   root: string,
   project: ProjectDefinition,
   only: readonly string[],
+  given?: Voice,
 ): Promise<boolean> {
-  capabilities.log.write(await scriptView(project, host(capabilities, root), capabilities.narrator, only));
+  const h = host(capabilities, root);
+  const narrator = await projectNarrator(capabilities.narrator, project, runVoice(project, given), h);
+  capabilities.log.write(await scriptView(project, h, narrator, only));
   return true;
 }
 
@@ -470,8 +513,11 @@ export async function timeline(
   project: ProjectDefinition,
   only: readonly string[],
   json = false,
+  given?: Voice,
 ): Promise<boolean> {
-  capabilities.log.write(await timelineView(project, host(capabilities, root), capabilities.narrator, only, json));
+  const h = host(capabilities, root);
+  const narrator = await projectNarrator(capabilities.narrator, project, runVoice(project, given), h);
+  capabilities.log.write(await timelineView(project, h, narrator, only, json));
   return true;
 }
 
@@ -487,6 +533,7 @@ export async function preview(
   project: ProjectDefinition,
   folder: string,
   given: readonly string[],
+  voice?: Voice,
 ): Promise<boolean> {
   const targets = previewTargets(project, given);
   const only = targetChapters(targets, given);
@@ -503,7 +550,13 @@ export async function preview(
   return withWork(capabilities, async (work) => {
     const stopped: Diagnostic[] = [];
     const waits: Diagnostic[] = [];
-    const n = await clock(capabilities.narrator, narrationScript(project, all), only, chapterNames(project));
+    const narrator = await projectNarrator(
+      capabilities.narrator,
+      project,
+      runVoice(project, voice),
+      host(capabilities, root),
+    );
+    const n = await clock(narrator, narrationScript(project, all), only, chapterNames(project));
     for (const job of jobs) await capabilities.fs.rm(job.out, { recursive: true, force: true });
     await parallel(jobs, capabilities.env.parallelism, async (job) => {
       const scene = path.join(work, `${job.base}.scene`);
@@ -548,7 +601,7 @@ export async function preview(
 /** `aula export`: checks (it stops on an error or an open move), narrates the script with
  * the narrator, draws every chapter on the narration, in parallel, at 1280×720 and 60 fps, puts the
  * waits of the narration into its audio, and writes `file`: one H.264 and AAC MP4 file with the
- * captions as a `mov_text` subtitle track in the narration language (`NARRATION_LANGUAGE`). With
+ * captions as a `mov_text` subtitle track in the language of the voice (`VOICES`). With
  * `srt`, it also writes the same captions to that path as an SRT file. It keeps no narration. */
 export async function exportVideo(
   capabilities: Capabilities<Draw | MusicCapability | NarratorCapability | SpawnCapability>,
@@ -556,9 +609,11 @@ export async function exportVideo(
   project: ProjectDefinition,
   file: string,
   srt?: string,
+  given?: Voice,
 ): Promise<boolean> {
   const names = chapterNames(project);
-  const language = iso639Code(NARRATION_LANGUAGE);
+  const voice = runVoice(project, given);
+  const language = iso639Code(VOICES[voice].language);
   const checked = exportCheck(project, host(capabilities, root));
   await printChecked(capabilities, root, project, checked);
   if (checked.errors > 0) {
@@ -571,7 +626,8 @@ export async function exportVideo(
   return withWork(capabilities, async (work) => {
     const audio = path.join(work, "narration.wav");
     const cues = narrationScript(project, checked.texts);
-    const narrated = await narrate(capabilities, cues);
+    const narrator = await projectNarrator(capabilities.narrator, project, voice, host(capabilities, root));
+    const narrated = await narrate(capabilities, narrator, cues);
     const scenes = names.map((name) => path.join(work, `${name}.scene`));
     const drawn: Drawn[] = [];
     const problems: Diagnostic[] = [];

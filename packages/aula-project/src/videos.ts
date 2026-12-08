@@ -68,7 +68,8 @@
 // the speech when it comes (#764).
 //
 // The build keeps the clock and the speech of each cue of the chosen video by the key of the cue:
-// its words (with the readings of `pronounce` and of the lexicons). After an edit
+// the key of the voice that speaks the video (`VoiceLike.effective`) and its words (with the
+// readings of `pronounce` and of the lexicons). After an edit
 // (`refresh`), it loads the workspace again and runs the loop again from the player's position.
 // It draws the active chapters again, and the narrator gets a request only for a cue with a new
 // key. A drawing whose hash matches the published one is not published again. After a pass, the
@@ -77,7 +78,7 @@
 import type { Capabilities, Capability } from "@beff/diy";
 import type { Either } from "@beff/aula-core/errors";
 import { FPS } from "@beff/aula-core/run";
-import type { Music } from "@beff/aula-core";
+import { DEFAULT_VOICE, type Music, type Voice } from "@beff/aula-core";
 import { type Diagnostic, estimateNarration, type Narration, type ScriptCue } from "@beff/aula-core/text";
 import {
   type ChapterTimeline,
@@ -95,6 +96,7 @@ import {
   subtitlesOf,
   timeChapter,
   type Timing,
+  voiceKey,
 } from "@beff/aula-narration";
 
 import { building, errorsOf, type Facts, IDLE, type Loop, type LoopEvent, next } from "./build-loop.ts";
@@ -126,8 +128,9 @@ export type WorkspaceCapability = Capability<"workspace", WorkspaceLike>;
 
 export type BuildCapabilities = Capabilities<MusicCapability | VoiceCapability | WorkspaceCapability>;
 
-/** The key of a cue: its words. */
-const keyOf = (cue: ScriptCue): string => JSON.stringify(cue.words);
+/** The key of a cue with the voice `voice`: the voice key (its id and its pins, `voiceKey`) and
+ * the words. A change of the voice makes each cue again, and a new pin never uses an old sound. */
+const keyOf = (cue: ScriptCue, voice: Voice): string => JSON.stringify([voiceKey(voice), cue.words]);
 
 /** A 64-bit hash over `parts`, mixing each part's length at its boundary so a large scene is
  * fingerprinted without copying or retaining it in `Drawing.made`. */
@@ -213,6 +216,8 @@ class Build {
   loop: Loop = IDLE;
   /** The loaded project of this build: null before the first load. */
   project: LocalProject | null = null;
+  /** The voice that speaks the video (`VoiceLike.effective`), set at each load. */
+  voice: Voice = DEFAULT_VOICE;
   titles: string[] = [];
   script: ScriptCue[][] = [];
   /** The engine's estimate of each chapter, from its text. */
@@ -355,13 +360,13 @@ class Build {
 
   /** True when cue `cue` has a speech, or one in progress. */
   said(cue: ScriptCue): boolean {
-    const key = keyOf(cue);
+    const key = keyOf(cue, this.voice);
     return this.kept.get(key)?.speech !== undefined || this.speaking.has(key);
   }
 
   /** The clock of the first cue of chapter `chapter` that has none, or undefined. */
   untimed(chapter: number): Step | undefined {
-    const missing = (this.script[chapter] ?? []).find((cue) => !this.kept.has(keyOf(cue)));
+    const missing = (this.script[chapter] ?? []).find((cue) => !this.kept.has(keyOf(cue, this.voice)));
     return missing ? { kind: "time", cue: missing } : undefined;
   }
 
@@ -414,8 +419,8 @@ class Build {
   narration(index: number): Narration {
     const cues = this.script[index] ?? [];
     const timings = cues.map((cue) => {
-      const kept = this.kept.get(keyOf(cue));
-      if (!kept) throw new Error(`no clock of the cue ${keyOf(cue)}`);
+      const kept = this.kept.get(keyOf(cue, this.voice));
+      if (!kept) throw new Error(`no clock of the cue ${keyOf(cue, this.voice)}`);
       return kept.timing;
     });
     return timeChapter(cues, timings);
@@ -437,7 +442,7 @@ class Build {
   /** Draws chapter `index` of `project` on the clocks of its cues, and publishes the drawing when
    * it differs from the published one. A Left has the diagnostics of the drawing. */
   draw(project: LocalProject, index: number): Either<Diagnostic[], void> {
-    const keys = (this.script[index] ?? []).map(keyOf);
+    const keys = (this.script[index] ?? []).map((cue) => keyOf(cue, this.voice));
     const narration = this.narration(index);
     const drawn = project.render(index, narration);
     if (drawn._tag === "Left") return drawn;
@@ -534,7 +539,7 @@ class Build {
 
   /** Drops the cues that the script no longer has. */
   forget(): void {
-    const live = new Set(this.script.flat().map(keyOf));
+    const live = new Set(this.script.flat().map((cue) => keyOf(cue, this.voice)));
     for (const key of this.kept.keys()) if (!live.has(key)) this.kept.delete(key);
   }
 
@@ -659,6 +664,7 @@ export function localVideos(capabilities: BuildCapabilities): {
     }
     const [project, script] = result.right;
     build.project = project;
+    build.voice = capabilities.voice.effective(project.recommendedNarrator);
     build.titles = project.titles;
     build.script = script;
     build.estimates = script.map((cues) => estimateNarration(cues));
@@ -709,14 +715,15 @@ export function localVideos(capabilities: BuildCapabilities): {
       return;
     }
     const { cue } = made;
-    const key = keyOf(cue);
+    const { voice } = build;
+    const key = keyOf(cue, voice);
     if (made.kind === "time") {
-      const timing = await capabilities.voice.time(cue.words);
+      const timing = await capabilities.voice.time(cue, voice);
       build.kept.set(key, { timing, sounds: new Map() });
       send(build, { type: "stepped", facts: build.facts() });
       return;
     }
-    const speaking = capabilities.voice.speak(cue.words).then((speech) => {
+    const speaking = capabilities.voice.speak(cue, voice).then((speech) => {
       build.speaking.delete(key);
       const kept = build.kept.get(key);
       if (!kept) throw new Error(`no clock of the cue ${key}`);

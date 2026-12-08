@@ -6,41 +6,44 @@
 // size. It uses no Node API: the player runs it in a Web Worker of its pool too (#939).
 
 import type { Capabilities, Capability } from "@beff/diy";
+import type { Voice } from "@beff/aula-core";
 import type { Either } from "@beff/aula-core/errors";
 
 import type { NoSpokenKind, Timing } from "./aula-voice.ts";
-import type { AulaVoice } from "./narrator.ts";
+import type { Narrators } from "./narrator.ts";
 import { processRunStorage, runStorageCapabilities } from "./run-storage.ts";
 import type { Speech } from "./tokens.ts";
 
-/** The narrator of the worker of a cue task. */
-type NarratorCapability = Capability<"narrator", AulaVoice>;
+/** The narrators of the worker of a cue task: one for each voice, loaded on its first cue. */
+type NarratorCapability = Capability<"narrator", Pick<Narrators, "of">>;
 /** What a cue task uses: the narrator of its worker. */
 type CueTaskCapabilities = Capabilities<NarratorCapability>;
 
-/** One cue: the words of a script cue (`ScriptCue.words`). */
+/** One cue: the words of a script cue (`ScriptCue.words`), and the voice that speaks it. */
 export interface Cue {
   words: readonly string[];
+  voice: Voice;
 }
 
 /** The speech of a cue: its samples and its word times. */
 export function speak(capabilities: CueTaskCapabilities, cue: Cue): Promise<Speech> {
-  return capabilities.narrator.speak(cue.words);
+  return capabilities.narrator.of(cue.voice).speak(cue.words);
 }
 
 /** The clock of a cue, with no samples. */
 export function time(capabilities: CueTaskCapabilities, cue: Cue): Promise<Timing> {
-  return capabilities.narrator.time(cue.words);
+  return capabilities.narrator.of(cue.voice).time(cue.words);
 }
 
 /** The clock of a cue for `aula check`: `Left` when it has no spoken sound. The G2P of the cue
  * is kept in the run storage of the worker. */
 export function tryTime(capabilities: CueTaskCapabilities, cue: Cue): Promise<Either<NoSpokenKind, Timing>> {
-  return capabilities.narrator.tryTime(runStorageCapabilities(processRunStorage), cue.words);
+  return capabilities.narrator.of(cue.voice).tryTime(runStorageCapabilities(processRunStorage), cue.words);
 }
 
-/** Loads the narrator of the worker (the engine, the G2P data and the model) with no cue: the
- * warm worker of a command runs it before the first cue (`Pool.warm`). */
+/** Loads aula-voice in the worker (the engine, the G2P data and the model) with no cue: the warm
+ * worker of a command runs it before the first cue (`Pool.warm`). Each voice needs aula-voice:
+ * it is the reference of the word times and the fallback of the page. */
 export async function prepare(capabilities: CueTaskCapabilities): Promise<void> {
-  await capabilities.narrator.time(["Ready."]);
+  await capabilities.narrator.of("aula-voice").time(["Ready."]);
 }

@@ -11,6 +11,7 @@ import { check } from "./commands.ts";
 import errors from "./fixtures/errors/index.ts";
 import notes from "./fixtures/notes/index.ts";
 import unloaded from "./fixtures/unloaded/index.ts";
+import { oneNarrator } from "@beff/aula-narration";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -35,14 +36,14 @@ async function checkJson(project: Parameters<typeof check>[2], only: readonly st
       write: (text) => void out.push(text),
       err: (line) => void out.push(line),
     },
-    narrator: {
+    narrator: oneNarrator({
       speak: () => Promise.reject(new Error("check does not speak")),
       time: (words) => Promise.resolve({ samples: words.join(" ").length * 6, sampleRate: 100, words: null }),
       tryTime: async (_capabilities, words) => ({
         _tag: "Right" as const,
         right: { samples: words.join(" ").length * 6, sampleRate: 100, words: null },
       }),
-    },
+    }),
   });
   await check(capabilities, ROOT, project, only, true);
   expect(out).toHaveLength(1);

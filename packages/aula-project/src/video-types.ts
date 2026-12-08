@@ -4,10 +4,9 @@
 import type { Capability } from "@beff/diy";
 
 import type { Either } from "@beff/aula-core/errors";
-import type { Diagnostic } from "@beff/aula-core/text";
-import type { Speech, StemFile, Subtitle } from "@beff/aula-narration";
-
-import type { Clock } from "./check.ts";
+import type { Diagnostic, ScriptCue } from "@beff/aula-core/text";
+import type { Voice } from "@beff/aula-core";
+import type { Speech, StemFile, Subtitle, Timing } from "@beff/aula-narration";
 
 export type { Subtitle };
 
@@ -122,11 +121,19 @@ export interface BuildLike {
 }
 export type BuildCapability = Capability<"build", BuildLike>;
 
-/** The narrator of the build: aula-voice in a worker of the page (aula-app's narrator/port.ts).
+/** The words of a cue that a narrator speaks: the words of a script cue (`ScriptCue.words`). */
+export type VoiceCue = Pick<ScriptCue, "words">;
+
+/** The narrator of the build: the voices in the workers of the page (aula-app's narrator/port.ts).
  * `time` is the clock of a cue with no audio: the length and the word times of its speech. */
-export interface VoiceLike extends Clock {
-  /** The audio and the word times of `words` (the words of a cue, `ScriptCue.words`). */
-  speak(words: readonly string[]): Promise<Speech>;
+export interface VoiceLike {
+  /** The voice that speaks a video whose project recommends `recommended`: the setting of the
+   * player, and aula-voice when the page cannot run the voice. */
+  effective(recommended: Voice): Voice;
+  /** The clock of `cue` with `voice`. */
+  time(cue: VoiceCue, voice: Voice): Promise<Timing>;
+  /** The audio and the word times of `cue` with `voice`. */
+  speak(cue: VoiceCue, voice: Voice): Promise<Speech>;
 }
 export type VoiceCapability = Capability<"voice", VoiceLike>;
 

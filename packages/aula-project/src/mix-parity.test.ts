@@ -62,11 +62,12 @@ async function webAudio(project: Parameters<typeof localProject>[3]): Promise<Fl
     Capabilities.create<MusicCapability | VoiceCapability | WorkspaceCapability>({
       music: { stems: () => Promise.resolve({ _tag: "Right", right: stems }) },
       voice: {
-        time: (words) => {
+        effective: (recommended) => recommended,
+        time: ({ words }) => {
           const { samples, sampleRate, words: times } = speak(words);
           return Promise.resolve({ samples: samples.length, sampleRate, words: times });
         },
-        speak: (words) => Promise.resolve(speak(words)),
+        speak: ({ words }) => Promise.resolve(speak(words)),
       },
       workspace: { projects: () => Promise.resolve({ _tag: "Right", right: [local] }) },
     }),
