@@ -96,9 +96,9 @@ const POOL_WORKER = "aula-pool";
 
 /** Starts the app on `platform`, with the entry's files module. `worker` is the URL of a worker of
  * the pool: the entry chunk `assets/<id>/pool-worker.js` (vite.ts), beside the entry file's chunk.
- * This file's code is in a shared chunk in `assets/`, so the entry file gives the URL. `router`,
- * when the build has one, gives each video a URL (the site build, route.ts). */
-export function startApp(platform: Platform, files: FilesModule, worker: URL, router?: Router): void {
+ * This file's code is in a shared chunk in `assets/`, so the entry file gives the URL. `router`
+ * gives each video a URL (route.ts). */
+export function startApp(platform: Platform, files: FilesModule, worker: URL, router: Router): void {
   const { AudioContext, AudioWorkletNode } = platform;
   const isolated = platform.crossOriginIsolated;
   /** The weight file of the narrator, once the page has its download. */

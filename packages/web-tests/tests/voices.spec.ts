@@ -74,7 +74,7 @@ const pick = async (page: Page, name: string): Promise<void> => {
 
 test("the settings menu switches the voice at run time: a second Phonon voice, then aula-voice", async ({ page }) => {
   test.setTimeout(4 * 60_000);
-  await page.goto("/?video=voice-phonon");
+  await page.goto("/voice-phonon/");
   const main = page.locator("main");
   const settings = page.getByRole("button", { name: "Settings" });
   // The keyboard: the menu button opens the menu, Escape closes it, and the focus comes back.
@@ -105,7 +105,7 @@ test("the settings menu switches the voice at run time: a second Phonon voice, t
 
 test("with ?voice= in the URL, a pick in the menu still changes the voice", async ({ page }) => {
   test.setTimeout(2 * 60_000);
-  await page.goto("/?video=voice-phonon&voice=phonon/maeve");
+  await page.goto("/voice-phonon/?voice=phonon/maeve");
   await expect(playingVoice(page)).toHaveText("voice phonon/maeve");
   await pick(page, "Force aula-voice");
   await expect(playingVoice(page)).toHaveText("voice aula-voice");
@@ -118,7 +118,7 @@ test("a pick whose download fails keeps the voice that played, and a toast says 
   test.setTimeout(60_000);
   const [, , , voiceFile] = VOICES["phonon/hugh"].files;
   await page.route(`**/aula-assets/${voiceFile?.path ?? ""}`, (route) => route.fulfill({ status: 404 }));
-  await page.goto("/?video=voice-phonon&voice=aula-voice");
+  await page.goto("/voice-phonon/?voice=aula-voice");
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 30_000 });
   await pick(page, "Force phonon/hugh");
   const toast = page.locator(".voice-toast");
@@ -130,7 +130,7 @@ test("a pick whose download fails keeps the voice that played, and a toast says 
 
 test("a seek with a Phonon voice plays at the new place in seconds", async ({ page }) => {
   test.setTimeout(2 * 60_000);
-  await page.goto("/?video=voice-phonon&voice=phonon/maeve");
+  await page.goto("/voice-phonon/?voice=phonon/maeve");
   const main = page.locator("main");
   await page.getByRole("button", { name: "Play" }).first().click();
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
