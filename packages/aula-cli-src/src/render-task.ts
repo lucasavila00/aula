@@ -37,7 +37,9 @@ async function player(capabilities: FileCapabilities, scene: string): Promise<re
  * sheets `<out>/<folder>/sheet-NN.png` that tile them `cols`×`rows` with their names. Returns the
  * sheet paths. */
 export async function pictures(capabilities: FileCapabilities, job: Pictures): Promise<string[]> {
-  const scene = await player(capabilities, job.scene);
+  // The worker runs many tasks: `using` gives the scene's memory back to the renderer when the
+  // task ends, also after an error.
+  using scene = await player(capabilities, job.scene);
   const sheets: string[] = [];
   try {
     for (const group of job.groups) {
@@ -65,9 +67,6 @@ export async function pictures(capabilities: FileCapabilities, job: Pictures): P
     }
   } catch (e) {
     throw payload(e);
-  } finally {
-    // The worker runs many tasks: the scene's memory goes back to the renderer now.
-    scene[Symbol.dispose]();
   }
   return sheets;
 }
@@ -94,7 +93,7 @@ async function write(stdin: Writable, chunk: Uint8Array): Promise<boolean> {
  * its last frame. */
 export async function clip(capabilities: RenderCapabilities, job: Clip): Promise<void> {
   await capabilities.fs.mkdir(path.dirname(job.out), { recursive: true });
-  const scene = await player(capabilities, job.scene);
+  using scene = await player(capabilities, job.scene);
   const { width, height, fps } = VIDEO;
   const last = scene.frames() - 1;
   const input = ["-f", "rawvideo", "-pix_fmt", "rgba", "-s", `${String(width)}x${String(height)}`, "-r", String(fps)];
@@ -108,7 +107,5 @@ export async function clip(capabilities: RenderCapabilities, job: Clip): Promise
     });
   } catch (e) {
     throw payload(e);
-  } finally {
-    scene[Symbol.dispose]();
   }
 }

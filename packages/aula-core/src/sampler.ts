@@ -204,8 +204,9 @@ export class SamplerModule {
   }
 }
 
-/** The sampler of one scene. */
-export class SceneSampler {
+/** The sampler of one scene. `[Symbol.dispose]` is `release`: `using` frees the sampler at the end
+ * of the scope, also after an error. */
+export class SceneSampler implements Disposable {
   readonly #exports: SamplerExports;
   readonly #handle: number;
   readonly #frame: FrameCommands = {
@@ -273,6 +274,10 @@ export class SceneSampler {
   /** Frees the sampler. */
   release(): void {
     this.#exports.release(this.#handle);
+  }
+
+  [Symbol.dispose](): void {
+    this.release();
   }
 }
 

@@ -139,8 +139,8 @@ async function nodeBuild(folder: string): Promise<{ seconds: number[]; chapters:
   return { seconds, chapters };
 }
 
-/** Serves the files of `folder` on a free port of 127.0.0.1. */
-async function serve(folder: string): Promise<{ url: string; close: () => void }> {
+/** Serves the files of `folder` on a free port of 127.0.0.1 (`await using` stops the server). */
+async function serve(folder: string): Promise<{ url: string } & AsyncDisposable> {
   const types: Record<string, string> = {
     ".html": "text/html",
     ".js": "text/javascript",
@@ -165,7 +165,10 @@ async function serve(folder: string): Promise<{ url: string; close: () => void }
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const address = server.address();
   if (address === null || typeof address === "string") throw new Error("the server has no port");
-  return { url: `http://127.0.0.1:${String(address.port)}/`, close: () => server.close() };
+  return {
+    url: `http://127.0.0.1:${String(address.port)}/`,
+    [Symbol.asyncDispose]: () => server[Symbol.asyncDispose](),
+  };
 }
 
 /** The page side: the narrator workers are a fake that gives silence at once (as in
@@ -258,67 +261,65 @@ function residentMemory(): number {
 
 /** The build of video `title` of the site at `url`, and the playback of each of its `chapters`. */
 async function browserRun(url: string, title: string, chapters: number, gpu: boolean): Promise<Browser> {
-  const browser = await chromium.launch({ args: gpu ? ["--enable-gpu", "--use-angle=default"] : ["--disable-gpu"] });
-  try {
-    const page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 1 });
-    await page.addInitScript({ content: FAKE_NARRATOR });
-    const cdp = await page.context().newCDPSession(page);
-    await cdp.send("Performance.enable");
-    const metric = async (name: string): Promise<number> =>
-      (await cdp.send("Performance.getMetrics")).metrics.find((m) => m.name === name)?.value ?? 0;
-    await page.goto(url);
-    await page.addStyleTag({ content: STAGE });
-    // The splash covers the page until the engine and the voice are ready.
-    await page.locator("#splash").waitFor({ state: "hidden", timeout: 10 * 60_000 });
-    const start = performance.now();
-    await page.locator("nav ol button", { hasText: title }).first().click();
-    await page.waitForSelector('main[data-build="done"]', { timeout: 10 * 60_000 });
-    const build = since(start);
-    await cdp.send("HeapProfiler.collectGarbage");
-    const builtHeap = (await metric("JSHeapUsedSize")) / 1e6;
-    const builtMemory = residentMemory();
-    // The worker of the pool that runs the render task: it has the paint times.
-    const painting = await Promise.all(
-      page.workers().map(async (w) => (await w.evaluate("Array.isArray(self.aulaPaintTimes)")) === true),
+  await using browser = await chromium.launch({
+    args: gpu ? ["--enable-gpu", "--use-angle=default"] : ["--disable-gpu"],
+  });
+  const page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 1 });
+  await page.addInitScript({ content: FAKE_NARRATOR });
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Performance.enable");
+  const metric = async (name: string): Promise<number> =>
+    (await cdp.send("Performance.getMetrics")).metrics.find((m) => m.name === name)?.value ?? 0;
+  await page.goto(url);
+  await page.addStyleTag({ content: STAGE });
+  // The splash covers the page until the engine and the voice are ready.
+  await page.locator("#splash").waitFor({ state: "hidden", timeout: 10 * 60_000 });
+  const start = performance.now();
+  await page.locator("nav ol button", { hasText: title }).first().click();
+  await page.waitForSelector('main[data-build="done"]', { timeout: 10 * 60_000 });
+  const build = since(start);
+  await cdp.send("HeapProfiler.collectGarbage");
+  const builtHeap = (await metric("JSHeapUsedSize")) / 1e6;
+  const builtMemory = residentMemory();
+  // The worker of the pool that runs the render task: it has the paint times.
+  const painting = await Promise.all(
+    page.workers().map(async (w) => (await w.evaluate("Array.isArray(self.aulaPaintTimes)")) === true),
+  );
+  const renderer = page.workers().find((_, i) => painting[i]);
+  if (!renderer)
+    throw new Error(
+      `no render worker in ${page
+        .workers()
+        .map((w) => w.url())
+        .join(", ")}`,
     );
-    const renderer = page.workers().find((_, i) => painting[i]);
-    if (!renderer)
-      throw new Error(
-        `no render worker in ${page
-          .workers()
-          .map((w) => w.url())
-          .join(", ")}`,
-      );
-    const played: Played[] = [];
-    for (let chapter = 0; chapter < chapters; chapter++) {
-      await page.locator("main .chapters button").nth(chapter).click();
-      await page.waitForSelector('main[data-playback="playing"]', { timeout: 60_000 });
-      await page.waitForTimeout(500);
-      await renderer.evaluate("self.aulaPaintTimes.splice(0)");
-      const cpu = await metric("TaskDuration");
-      const times: unknown = await page.evaluate(FRAMES(WINDOW * 1000));
-      const mainCpu = ((await metric("TaskDuration")) - cpu) / WINDOW;
-      const paints: unknown = await renderer.evaluate("self.aulaPaintTimes.splice(0)");
-      if (!Array.isArray(times) || !Array.isArray(paints)) throw new Error("the page gave no frame times");
-      const t = times.map(Number);
-      const gaps = t.slice(1).map((x, i) => x - (t[i] ?? x));
-      played.push({
-        chapter,
-        paint: p95(paints.map(Number)),
-        mean: gaps.reduce((s, g) => s + g, 0) / gaps.length,
-        p95: p95(gaps),
-        dropped: gaps.reduce((s, g) => s + Math.max(0, Math.round(g / DISPLAY_MS) - 1), 0),
-        frames: Math.round((t.at(-1) ?? 0) - (t[0] ?? 0)) / DISPLAY_MS,
-        mainCpu,
-      });
-      log.out(`  chapter ${String(chapter)}: ${JSON.stringify(played.at(-1))}`);
-    }
-    await cdp.send("HeapProfiler.collectGarbage");
-    const heap = (await metric("JSHeapUsedSize")) / 1e6;
-    return { gpu, build, builtHeap, builtMemory, played, heap };
-  } finally {
-    await browser.close();
+  const played: Played[] = [];
+  for (let chapter = 0; chapter < chapters; chapter++) {
+    await page.locator("main .chapters button").nth(chapter).click();
+    await page.waitForSelector('main[data-playback="playing"]', { timeout: 60_000 });
+    await page.waitForTimeout(500);
+    await renderer.evaluate("self.aulaPaintTimes.splice(0)");
+    const cpu = await metric("TaskDuration");
+    const times: unknown = await page.evaluate(FRAMES(WINDOW * 1000));
+    const mainCpu = ((await metric("TaskDuration")) - cpu) / WINDOW;
+    const paints: unknown = await renderer.evaluate("self.aulaPaintTimes.splice(0)");
+    if (!Array.isArray(times) || !Array.isArray(paints)) throw new Error("the page gave no frame times");
+    const t = times.map(Number);
+    const gaps = t.slice(1).map((x, i) => x - (t[i] ?? x));
+    played.push({
+      chapter,
+      paint: p95(paints.map(Number)),
+      mean: gaps.reduce((s, g) => s + g, 0) / gaps.length,
+      p95: p95(gaps),
+      dropped: gaps.reduce((s, g) => s + Math.max(0, Math.round(g / DISPLAY_MS) - 1), 0),
+      frames: Math.round((t.at(-1) ?? 0) - (t[0] ?? 0)) / DISPLAY_MS,
+      mainCpu,
+    });
+    log.out(`  chapter ${String(chapter)}: ${JSON.stringify(played.at(-1))}`);
   }
+  await cdp.send("HeapProfiler.collectGarbage");
+  const heap = (await metric("JSHeapUsedSize")) / 1e6;
+  return { gpu, build, builtHeap, builtMemory, played, heap };
 }
 
 /** The title of the project in `folder`, from its index.ts. */
@@ -354,29 +355,25 @@ for (const args of [
   const run = spawnSync("pnpm", args, { cwd: root, stdio: ["ignore", "ignore", "inherit"] });
   if (run.status !== 0) throw new Error(`pnpm ${args.join(" ")} failed`);
 }
-const server = await serve(site);
+await using server = await serve(site);
 const rows = [];
-try {
-  for (const { folder, node } of results) {
-    const browsers: Browser[] = [];
-    for (const gpu of [true, false]) {
-      log.out(`== Browser (${gpu ? "GPU" : "--disable-gpu"}): ${folder}`);
-      browsers.push(await browserRun(server.url, await titleOf(folder), node.chapters.length, gpu));
-    }
-    const sum = (f: (c: BenchChapter) => number): number => node.chapters.reduce((s, c) => s + f(c), 0);
-    rows.push({
-      folder,
-      raw: sum((c) => c.raw),
-      gzip: sum((c) => c.gzip),
-      keys: sum((c) => c.keys),
-      holds: sum((c) => c.holds),
-      engine: median(node.seconds),
-      browsers,
-      node,
-    });
+for (const { folder, node } of results) {
+  const browsers: Browser[] = [];
+  for (const gpu of [true, false]) {
+    log.out(`== Browser (${gpu ? "GPU" : "--disable-gpu"}): ${folder}`);
+    browsers.push(await browserRun(server.url, await titleOf(folder), node.chapters.length, gpu));
   }
-} finally {
-  server.close();
+  const sum = (f: (c: BenchChapter) => number): number => node.chapters.reduce((s, c) => s + f(c), 0);
+  rows.push({
+    folder,
+    raw: sum((c) => c.raw),
+    gzip: sum((c) => c.gzip),
+    keys: sum((c) => c.keys),
+    holds: sum((c) => c.holds),
+    engine: median(node.seconds),
+    browsers,
+    node,
+  });
 }
 
 await fs.writeFile(path.join(out, "fps-60.json"), `${JSON.stringify(rows, null, 2)}\n`);
