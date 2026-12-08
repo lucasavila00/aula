@@ -13,6 +13,7 @@
 import { fault } from "./errors.ts";
 import type { Diagnostic, Location } from "./generated/interfaces/aula-engine-types.js";
 import type { MediaSource } from "./media.ts";
+import type { StackFrame as Frame } from "./engine.ts";
 
 const ASSET = Symbol.for("aula.asset");
 
@@ -72,14 +73,6 @@ const USES = {
 /** What takes a file: `m.Image`, the clip of an `embed`, the `image` of an `embed`, or a font of
  * `defineProject`. */
 export type AssetUse = keyof typeof USES;
-
-/** One frame of a stack, as the host reads it. */
-interface Frame {
-  function: string;
-  file: string;
-  line: number;
-  col: number;
-}
 
 /** What `resolveAsset` needs of the host (`Host` in run.ts). */
 interface AssetHost {
@@ -275,6 +268,14 @@ export function resolveAsset(
     );
   }
   const spec = USES[use];
+  const inside = root === "" ? found : found.slice(root.length + 1);
+  if (inside.split("/").some((part) => part === "node_modules" || part.startsWith("."))) {
+    return fail(
+      "asset-path",
+      `${use}: ${quoted} is in node_modules or in a hidden folder (${found}): the zip and the site do not carry it`,
+      "put the file in a folder of its own package, and name it there with asset()",
+    );
+  }
   if (!isAssetFile(found)) {
     return fail(
       "asset-kind",

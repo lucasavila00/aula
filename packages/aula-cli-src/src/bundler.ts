@@ -71,20 +71,24 @@ export function nodeTree(capabilities: Capabilities<FsCapability>, folder: strin
     return stat.isFile() ? "file" : stat.isDirectory() ? "folder" : null;
   };
 
+  /** The names of the subfolders or of the files of `sub`. */
+  const names = async (sub: string, of: "file" | "folder"): Promise<string[]> => {
+    const full = sub === "" ? root : diskPath(sub);
+    if ((await kind(full)) !== "folder" || full === null) return [];
+    const found: string[] = [];
+    for (const name of await capabilities.fs.readdir(full)) {
+      if ((await kind(path.join(full, name))) === of) found.push(name);
+    }
+    return found.toSorted();
+  };
+
   return {
     diskPath,
     read: async (file) => {
       const full = diskPath(file);
       return (await kind(full)) === "file" && full !== null ? capabilities.fs.readFile(full, "utf8") : null;
     },
-    list: async (sub) => {
-      const full = sub === "" ? root : diskPath(sub);
-      if ((await kind(full)) !== "folder" || full === null) return [];
-      const names: string[] = [];
-      for (const name of await capabilities.fs.readdir(full)) {
-        if ((await kind(path.join(full, name))) === "folder") names.push(name);
-      }
-      return names.toSorted();
-    },
+    list: (sub) => names(sub, "folder"),
+    files: (sub) => names(sub, "file"),
   };
 }

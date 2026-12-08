@@ -43,8 +43,8 @@ export interface LocalProject {
   /** The name of the project folder without its order prefix: the subfolder, or the opened
    * folder or zip for a project at the root. */
   name: string;
-  /** Its folder, as a path from the workspace root ("" for a project at the root): the paths of
-   * its files (the clips of its `embed` rows) start here. */
+  /** Its folder, as a path from the workspace root ("" for a project at the root): the owner
+   * root of its files. A path of a file starts at the file that gives it (`resolveAsset`). */
   folder: string;
   /** The heading of its section, when it is in one. */
   section?: string;

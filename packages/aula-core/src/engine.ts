@@ -4060,8 +4060,8 @@ export interface EmbedOptions {
  * picture in 16:9 on the theme background, or a WAV (PCM) or MP3 sound, which plays over the
  * picture that stays (or over `{ image }`, a PNG or JPEG file). The clip plays after the `say`
  * above it, and the next `say` starts 0.25 s after it ends: the narration waits for it, and no
- * move runs. Write it after a `say` that ends a sentence. `aula check` gives an error at the row
- * for a file that is missing or too big (50 MB), with a format that aula does not play or a
+ * move runs. Write it after a `say` that ends a sentence. `aula check` gives an error at the line
+ * that gave the path for a file that is missing or too big (50 MB), with a format that aula does not play or a
  * header with no length. */
 export function embed(strings: TemplateStringsArray): (path: AssetPath, options?: EmbedOptions) => Row {
   const note = tagText("embed", strings);

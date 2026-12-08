@@ -7,13 +7,15 @@
 // the tree, and esbuild names the files it read. A file of an installed package is read at its
 // path in `node_modules`. A package of the workspace (a kit) goes to `node_modules/<name>/` of the
 // zip, as a package from npm. The packages that the player provides (`PROVIDED`) stay out. Each
-// package in the zip has its package.json. The zip has no root package.json.
+// package in the zip has its package.json, and the asset files of the package (`packageAssets`):
+// the pictures, clips and fonts that a kit ships. The zip has no root package.json.
 
 import { unzipSync, zipSync } from "fflate";
 
 import type { Either } from "@beff/aula-core/errors";
 import type { Diagnostic } from "@beff/aula-core/text";
 import { bundle, type Bundler, type ImportMap, pathsTree, PROVIDED, type Tree } from "./index.ts";
+import { packageAssets } from "./assets.ts";
 import { Parsers } from "./parsers.ts";
 
 export { PROVIDED };
@@ -68,6 +70,12 @@ export async function packageFiles(
     const found = await workspacePackage(tree, file, folder);
     files.set(`node_modules/${found.name}/${file.slice(found.folder.length + 1)}`, file);
     files.set(`node_modules/${found.name}/package.json`, `${found.folder}/package.json`);
+  }
+  // The asset files of each package: a kit ships its pictures, clips and fonts (#922).
+  for (const found of await packageAssets(tree, bundled.right.inputs, [folder])) {
+    const at = found.folder.indexOf("node_modules/");
+    const inZip = at >= 0 ? found.folder.slice(at) : `node_modules/${found.name}`;
+    for (const file of found.files) files.set(`${inZip}/${file.slice(found.folder.length + 1)}`, file);
   }
   return { _tag: "Right", right: files };
 }

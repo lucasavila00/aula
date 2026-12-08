@@ -8,8 +8,9 @@
 // - `GET /` and `GET /assets/<file>`: the app.
 // - `GET /bundle.json`: the canonical `Either<Diagnostic[], WorkspaceBundle>` JSON, cached until
 //   the watcher sees a change.
-// - `GET /files/<path>`: a media file of the folder (for `embed` clips and `m.Image` pictures),
-//   by its path from the folder. Paths with a part that starts with `.` are refused.
+// - `GET /files/<path>`: a media file (for `embed` clips, `m.Image` pictures and fonts), by its
+//   path from the folder: a file of a package is `node_modules/<name>/<path>`, wherever pnpm or
+//   npm put it. Paths with a part that starts with `.` are refused.
 // - `GET /models/aula-voice-<hash>.avw` (`SERVER_WEIGHTS_PATH`): aula-voice's weight file, from the
 //   CLI's model cache (hash = first 12 hex digits of its SHA-256). The first request downloads the
 //   raw model, checks it and makes the file (`aulaVoiceWeightFile`), as the first narration does.
