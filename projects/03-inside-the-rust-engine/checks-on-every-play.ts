@@ -167,12 +167,12 @@ export default defineChapter({
 
     return [
       paragraph`after every play, the engine measures each visible text on the frame.`({ sources: [AUDIT, CHAPTER] }),
-      say`After every play, the engine looks at the frame that the play left.`,
+      say`After every play, the engine inspects the frame.`,
       show`a frame outline appears with three short labels and an arrow on it``25%`((s) => {
         s.play(m.Create(frame));
         s.play(...labels.map((l) => m.FadeIn(l.word)), m.GrowArrow(pointer));
       }),
-      say`It measures each visible text, and puts a box around it.`,
+      say`It measures a box around each visible text.`,
       show`a thin grey measuring box appears around each of the three labels``50%`((s) => {
         s.play(m.LaggedStart(...labels.map((l) => m.Create(l.box)), { lagRatio: 0.4 }));
       }),
@@ -180,7 +180,7 @@ export default defineChapter({
       paragraph`a text that is too small, outside the frame or too near another text is a finding.`({
         sources: [AUDIT],
       }),
-      say`A text smaller than size fourteen is a finding.`,
+      say`A text below size fourteen is a finding.`,
       show`two short grey lines beside the first label mark the height of a size fourteen text; the label and its box shrink to just above the lines and stay grey; then an empty copy of the box shrinks below the lines and turns red``25%`(
         (s) => {
           const h14 = total.word.height * (14 / 30);
@@ -219,7 +219,7 @@ export default defineChapter({
       paragraph`an arrow that crosses a text, or a text that leaves in the move that shows it, is a finding.`({
         sources: [AUDIT],
       }),
-      say`An arrow that crosses a text is a finding too.`,
+      say`A finding also comes from a text that an arrow crosses.`,
       show`the two labels move apart with grey boxes; the third label turns into a grey text bar of its size inside its box; the arrow swings across the bar, and that box turns red``25%`(
         (s) => {
           s.play(
@@ -233,7 +233,7 @@ export default defineChapter({
           s.play(mark(cash, true));
         },
       ),
-      say`A text that leaves in the same move that shows it is too brief to read.`,
+      say`Another comes from a text that one move shows and removes, too brief to read.`,
       show`the arrow swings back, the third box goes back to grey and its bar turns back into its label; a grey outline marks one move; a new short text bar appears and fades out while an amber bar fills the outline; the bar turns red``25%`(
         (s) => {
           s.play(mark(cash, false), m.Transform(pointer, m.Arrow(start, [-0.6, -0.9], { buff: 0 }).setColor(INK)));
@@ -263,7 +263,7 @@ export default defineChapter({
       ),
 
       paragraph`each finding points at the chapter line of the call that caused it.`({ sources: [AUDIT, DIAGNOSTIC] }),
-      say`Each finding carries the file and line of the call that played it, so it points at your chapter.`,
+      say`Each finding carries the file and line of the call that played it. So it points at your chapter.`,
       show`a grey file and line tag appears at the left, and a red line runs from the red bar to the tag``40%`((s) => {
         s.play(m.FadeIn(tag, { shift: m.mul(m.RIGHT, 0.3) }));
         blame = m
@@ -294,7 +294,7 @@ export default defineChapter({
       paragraph`on the word times, each move starts on the first word of its say and takes the share of its say that its timing gives.`(
         { sources: [CHAPTER, ENGINE_TS] },
       ),
-      say`On the word times, each move starts on the first word of its say, and takes the share of its say that it states. Here, each takes a quarter.`,
+      say`On the word times, each move starts on the first word of its say and takes its stated share. Here each takes a quarter.`,
       show`three green say bars of different lengths appear above the line; the ticks slide to the starts of their says, the line is now in seconds, and a short amber bar grows from each tick, a quarter of its say``25%`(
         (s) => {
           s.play(...says.map((b) => m.FadeIn(b)), m.FadeOut(order), m.FadeIn(seconds));
@@ -306,7 +306,7 @@ export default defineChapter({
       paragraph`a move can set its own length in seconds, and a move longer than its say makes the narration wait.`({
         sources: [CHAPTER, ENGINE_TS],
       }),
-      say`A move can also set its own length in seconds. When it is longer than its say, the narration waits, and the next say starts later.`,
+      say`A move can also set its own length in seconds. A move longer than its say makes the narration wait, so the next say starts later.`,
       show`the middle amber bar grows past the end of its say; the third say, its tick and its bar slide right to the end of the longer bar``25%`(
         (s) => {
           const from = starts[1] ?? 0;
@@ -322,7 +322,7 @@ export default defineChapter({
           sources: [SCREEN],
         },
       ),
-      say`The engine also records the texts and dashed shapes on screen in each paragraph.`,
+      say`In each paragraph, the engine also records the screen's texts and dashed shapes.`,
       show`the time line leaves; under each paragraph of a short row, a small stack of grey text bars collects; the first stack also holds a dashed shape with a short tag under it``25%`(
         (s) => {
           s.play(...[timeLine, seconds, ...says, ...ticks, ...moveBars].map((x) => m.FadeOut(x)));
@@ -332,7 +332,7 @@ export default defineChapter({
           );
         },
       ),
-      say`It does not judge them. A framework's paragraph check gives them a meaning.`,
+      say`The engine leaves their meaning to a framework's paragraph check.`,
       show`the first stack passes into a grey check box at the right, and the check draws a short line that ties the dashed shape to its tag``25%`(
         (s) => {
           s.play(m.Create(check), m.FadeIn(checkName));

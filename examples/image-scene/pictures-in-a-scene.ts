@@ -19,19 +19,19 @@ export default defineChapter({
       }),
 
       paragraph(),
-      say`It moves, turns and scales with the other objects.`,
+      say`Like any shape, the picture moves, turns and scales.`,
       show`the photo moves up and turns a little``50%`((s) => {
         s.play(photo.animate.shift(m.mul(m.UP, 1.2)).rotate(m.PI / 12));
       }),
 
       paragraph(),
-      say`A JPEG and a WebP file are shown as they are.`,
+      say`A JPEG and a WebP file appear unchanged.`,
       show`a JPEG and a WebP picture fade in``50%`((s) => {
         s.play(m.FadeIn(jpeg), m.FadeIn(webp));
       }),
 
       paragraph(),
-      say`A GIF shows its first frame, and an SVG file is a picture.`,
+      say`A GIF shows its first frame. A picture can also come from an SVG.`,
       show`a GIF badge and an SVG diagram fade in on the right``50%`((s) => {
         s.play(m.FadeIn(badge), m.FadeIn(diagram));
       }),

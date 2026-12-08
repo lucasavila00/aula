@@ -84,7 +84,7 @@ export default defineChapter({
       paragraph`depositors are paid first and shareholders last; losses hit the bottom of the order first.`({
         sources: [NOTES],
       }),
-      say`Protecting depositors is not the same as protecting investors. The host set out his simplified order of claims in a bank:`,
+      say`The host set out his simplified order of claims.`,
       show`a balance sheet appears; its right column slides out and separates into rungs``25%`((s) => {
         sheet = kit.BalanceSheet(
           [kit.row("assets", 100, kit.ASSET)],
@@ -109,7 +109,7 @@ export default defineChapter({
         rungs = ["equity", "_bonds", "_debt", "_dep"].map((key) => sheet.block(key).submobjects[0]);
         s.play(rungs.map((r, i) => m.Transform(r, targets[i])));
       }),
-      say`depositors first, then other debt, then bondholders, and`,
+      say`Depositors come first, then other debt, then bondholders, and`,
       show`the rungs take their names in the host's order, depositors at the bottom, rising up``25%`((s) => {
         names = order.map(([n], i) => m.Text(n, { fontSize: 20, color: kit.INK }).moveTo(targets[i]));
         tag = m.Text("Host's order", { fontSize: 19, color: kit.EQUITY }).nextTo(targets[0], m.UP, { buff: 0.3 });
@@ -157,7 +157,7 @@ export default defineChapter({
           m.FadeIn(businessLabel),
         );
       }),
-      say`The business survived a restructuring, but`,
+      say`The business survived a restructuring.`,
       show`the business block slides into a new box and keeps running``25%`((s) => {
         const frame = m
           .RoundedRectangle({ width: 2.3, height: 2.8, cornerRadius: 0.15 })
@@ -176,7 +176,7 @@ export default defineChapter({
         );
         s.add(running);
       }),
-      say`the old shares were cancelled, and their holders`,
+      say`That restructuring cancelled the old shares, and their holders`,
       show`the old shares rung empties to a red outline, left behind``25%`((s) => {
         const holder = kit.figure({ color: kit.INK, scale: 1.2 }).moveTo([3.8, 1.6]);
         const holderLabel = m.Text("holder", { fontSize: 19, color: kit.INK }).nextTo(holder, m.RIGHT, { buff: 0.15 });
@@ -198,7 +198,7 @@ export default defineChapter({
         { sources: [NOTES] },
       ),
       say`Before the decisive weekend,`,
-      say`the host argued for breaking Credit Suisse up:`,
+      say`the host argued for breaking Credit Suisse up.`,
       show`a row of Swiss bank blocks stands on a floor; above it, a copy of Credit Suisse tagged "Host's view" splits into pieces``25%`(
         (s) => {
           running.hide();
@@ -240,11 +240,11 @@ export default defineChapter({
           s.play(pieces.animate.arrange(m.RIGHT, { buff: 0.25 }).moveTo(copySpot));
         },
       ),
-      say`strategic Swiss businesses to UBS,`,
+      say`Its strategic Swiss businesses would go to UBS,`,
       show`one piece slides into UBS, which grows a little``25%`((s) => {
         s.play(absorb(pieces.submobjects[0], ubs));
       }),
-      say`other viable parts to outside buyers. A wholesale takeover, he warned, would leave Switzerland with`,
+      say`and other viable parts to outside buyers. He warned that a wholesale takeover would leave Switzerland with`,
       show`the other pieces slide to two outside buyer blocks, which grow a little``25%`((s) => {
         s.play(absorb(pieces.submobjects[1], buyer1), absorb(pieces.submobjects[2], buyer2));
         s.remove(pieces);
@@ -260,7 +260,7 @@ export default defineChapter({
       }),
 
       paragraph`FINMA moved the whole bank into UBS, with public money, and services continued.`({ sources: [NOTES] }),
-      say`On the nineteenth of March, the Swiss supervisor, FINMA,`,
+      say`The Swiss supervisor is FINMA. On the nineteenth of March,`,
       show`the split pieces fade; a March 19 tag; Credit Suisse stands whole in the row``25%`((s) => {
         march = kit.dateTag("March 19");
         s.play(
@@ -272,7 +272,7 @@ export default defineChapter({
           toMob(buyer2, bankBlock(1.1, 3.4, FLOOR)),
         );
       }),
-      say`approved a takeover of the whole bank by UBS, with`,
+      say`it approved a takeover of the whole bank by UBS.`,
       show`the violet FINMA box pushes the whole Credit Suisse block into UBS; the merged block rises far past the level line``25%`(
         (s) => {
           finma = kit.actor("FINMA", kit.VIOLET, null, 19).moveTo([-1.3, FLOOR + 1.5]);
@@ -285,7 +285,7 @@ export default defineChapter({
           s.play(m.Transform(ubs, merged), m.FadeOut(cs), ubsLabel.animate.nextTo(mergedC, m.DOWN, { buff: 0.12 }));
         },
       ),
-      say`extraordinary public support and arrangements to`,
+      say`The takeover had extraordinary public support, and`,
       show`a violet public pipe feeds cash into the merged block``25%`((s) => {
         pub = kit.pipe([-6, 2.5], m.add(merged.getLeft(), m.mul(m.UP, 1.4)), kit.VIOLET, 10, 0.4);
         publicLabel = m.Text("public support", { fontSize: 18, color: kit.VIOLET }).nextTo(pub.getStart(), m.UP, {
@@ -295,7 +295,7 @@ export default defineChapter({
         s.play(m.FadeIn(pub), m.FadeIn(publicLabel));
         s.add(publicFlow);
       }),
-      say`keep banking services running without interruption.`,
+      say`banking services kept running without interruption.`,
       show`customer payment dots keep flowing out of the merged block without a break``25%`((s) => {
         const out = [
           m.add(m.add(merged.getTop(), m.mul(m.UP, 0.05)), m.mul(m.RIGHT, 0.2)),
@@ -310,7 +310,7 @@ export default defineChapter({
       paragraph`the AT1 rung was erased to zero by FINMA acting on a clause in those bonds' own contract.`({
         sources: [NOTES],
       }),
-      say`Then came the write-down. About sixteen billion francs of Credit Suisse's Additional Tier One bonds, known as AT1,`,
+      say`Credit Suisse had a type of bond called Additional Tier One, or AT1.`,
       show`the Credit Suisse part slides out of the merged block as a balance sheet; its right column separates into four rungs: deposits, Tier 2, AT1, and a grey shares rung; a contract sheet is clipped to AT1``25%`(
         (s) => {
           publicFlow.hide();
@@ -370,7 +370,7 @@ export default defineChapter({
           );
         },
       ),
-      say`were written down to zero.`,
+      say`FINMA wrote about sixteen billion francs of them down to zero.`,
       show`the FINMA box pushes into the AT1 rung, which empties to a red outline with a large 0, and the box leaves; a CHF 16 billion tag``25%`(
         (s) => {
           zero = m.Text("0", { fontSize: 34, color: kit.LOSS, weight: m.BOLD }).moveTo(spots[1]);
@@ -389,7 +389,7 @@ export default defineChapter({
           );
         },
       ),
-      say`FINMA invoked their contractual viability-event clause and emergency legislation.`,
+      say`It invoked a viability-event clause in their contracts, and emergency legislation.`,
       show`the CHF 16 billion tag leaves; the clipped contract sheet opens beside the empty rung, showing the same 0``25%`(
         (s) => {
           const opened = sheetDoc.copy().scale(1.7).nextTo(spots[1], m.LEFT, { buff: 0.3 }).shift(m.mul(m.UP, 0.1));
@@ -403,13 +403,13 @@ export default defineChapter({
       paragraph`Tier 2 stayed whole; rank alone did not decide the loss, the AT1 bonds' own contract did.`({
         sources: [NOTES],
       }),
-      say`Tier Two bonds were excluded.`,
+      say`The write-down spared the Tier Two bonds.`,
       show`the Tier 2 rung next to it stays solid and full; a ruler shows it whole``25%`((s) => {
         const t2 = spots[2];
         const whole = kit.ruler(t2.bottom(), t2.top(), t2.right() + 0.3, kit.ASSET, 0.14);
         s.play(m.FadeIn(whole));
       }),
-      say`Their place in the order of claims did not decide this on its own: these bonds carried`,
+      say`The shareholders come last in the order, yet they received UBS shares. The AT1 bonds carried`,
       show`the grey shares rung above stays untouched; the empty AT1 sits in the middle of the ladder, out of order``25%`(
         (s) => {
           const top = spots[0];

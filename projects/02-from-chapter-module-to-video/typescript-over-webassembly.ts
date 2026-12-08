@@ -102,7 +102,7 @@ export default defineChapter({
           s.play(m.FadeIn(engine.group, { shift: m.LEFT }), m.FadeIn(ts.group, { shift: m.RIGHT }));
         },
       ),
-      say`The jco tool turns the component into a JavaScript module, so Node imports it like any other module.`,
+      say`The jco tool turns the component into a plain JavaScript module, which Node imports.`,
       show`a thin grey layer labelled jco grows along the left face of the wall, and an arrow from the TypeScript box connects to it``25%`(
         (s) => {
           s.play(m.GrowFromEdge(jco, m.DOWN), m.FadeIn(jcoName));
@@ -123,7 +123,7 @@ export default defineChapter({
           s.play(m.FadeOut(link), m.FadeIn(panel));
         },
       ),
-      say`So m dot Circle fills in the radius and the colour, and calls the engine to make the circle.`,
+      say`So m dot Circle fills in the radius and the colour. Then it calls the engine, which makes the circle.`,
       show`an arrow crosses the wall from the engine.circle line into the engine box, and a circle appears inside the engine box``25%`(
         (s) => {
           const line = panel.codeLines.submobjects[5] ?? panel;
@@ -137,7 +137,7 @@ export default defineChapter({
           s.play(m.Create(circle));
         },
       ),
-      say`The engine gives back a handle to the circle. The circle stays in the engine.`,
+      say`The engine keeps the circle, and gives back only a handle.`,
       show`a small violet handle tag crosses back to the TypeScript box, tied to the circle by a thin line through the wall``60%`(
         (s) => {
           handle = handleTag("handle");
@@ -171,7 +171,7 @@ export default defineChapter({
           s.play(crossing.animate.shift([7.0, 0]), kept.animate.shift([-0.5, 0]));
         },
       ),
-      say`So when the engine refuses a row, its error points at that line of the chapter.`,
+      say`So an engine error points at the row's line in the chapter.`,
       show`a red arrow comes back from the engine box and lands on the grey tag of the show tile``40%`((s) => {
         s.play(showBody.animate.setStroke(ERROR, { width: 2.5 }).setFill(ERROR, { opacity: 0.22 }));
         const y = showTag.getCenter()[1];
@@ -182,7 +182,7 @@ export default defineChapter({
       paragraph`a JavaScript callback stays on the TypeScript side; the engine holds only its number and asks the host to run it on each frame.`(
         { sources: [HOST_TS, WIT, ENGINE_TS] },
       ),
-      say`Some calls go the other way. An updater is a JavaScript function, so it stays on this side, in a table, under a number.`,
+      say`Calls also go the other way, for an updater. It is a JavaScript function, so it stays on this side in a numbered table.`,
       show`the tiles leave; an amber function block slides into a small numbered table in the TypeScript box, and only its number crosses the wall into the engine box``35%`(
         (s) => {
           s.play(m.FadeOut(tiles), m.FadeOut(refusal));
@@ -217,7 +217,7 @@ export default defineChapter({
           s.play(parked.animate.moveTo([engineLeft + 1.6, slotY]).scale(1.3));
         },
       ),
-      say`On each frame, the engine asks the host to run the function with that number.`,
+      say`The engine sends the number back, and the host runs that function on each frame.`,
       show`an arrow with the number crosses back from the engine box to the table, the function block runs, and a short arrow returns to the engine box``25%`(
         (s) => {
           ask = arrow([parked.left() - 0.1, slotY + 0.14], [slotRight - 0.05, slotY + 0.14], ENGINE);
@@ -239,7 +239,7 @@ export default defineChapter({
       paragraph`an error in the function stays on the TypeScript side, and aula reports it with its own stack.`({
         sources: [HOST_TS, WIT, ENGINE_TS],
       }),
-      say`If the function throws, the error stays on this side, and aula reports it with its own stack.`,
+      say`An error in the function stays on this side. aula reports it with its own stack.`,
       show`the function block turns red, a red arrow leads from it to the line of the chapter that made it, and the return arrow does not cross``25%`(
         (s) => {
           s.play(

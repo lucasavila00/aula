@@ -300,7 +300,7 @@ export default defineChapter({
           m.LaggedStart(...win.blocks.map((b) => m.FadeIn(b, { shift: m.mul(m.UP, 0.2) })), { lagRatio: 0.25 }),
         );
       }),
-      say`The page builds the video itself, on the same engine. It narrates one heading or paragraph at a time. It draws a chapter when all of it is narrated.`,
+      say`The page builds the video itself, on the same engine. It narrates one heading or paragraph at a time, and draws each chapter once all its narration is ready.`,
       show`green fills the first block in three short steps, one for each narrated cue``35%`((s) => {
         s.play(m.Succession(fill(0, 0), m.Wait(0.4), fill(0, 1), m.Wait(0.4), fill(0, 2)));
       }),
@@ -316,7 +316,7 @@ export default defineChapter({
           ],
         },
       ),
-      say`Playback starts when the first chapter is ready. The narrator is much faster than playback. So the next chapters are ready before the playhead gets there.`,
+      say`Playback starts when the first chapter is ready. The narrator is much faster, so the playhead finds the next chapters ready.`,
       show`a playhead appears at the start of the full first block and runs along it, while the second block fills green in three quick steps, far ahead of the playhead``100%`(
         (s) => {
           // The playhead runs the whole first block at the playback speed; the second block fills in
@@ -349,7 +349,7 @@ export default defineChapter({
       paragraph`the page keeps no speech: an edit narrates the video again from the viewer's place.`({
         sources: ["packages/aula-project/src/videos.ts", "docs/agents/web.md", "docs/agents/narration.md"],
       }),
-      say`The page keeps no speech. Save an edit, and it narrates the video again, from your place.`,
+      say`The page keeps no speech. Save an edit, and it narrates the video again from your place.`,
       show`a second row of green steps fills just above the play bar, from the fourth block to the end and then over the first three blocks, while the play bar under it stays green``60%`(
         (s) => {
           s.play(
@@ -368,7 +368,7 @@ export default defineChapter({
       paragraph`the page replaces only a chapter whose sound or picture changed, so playback keeps its place.`({
         sources: ["packages/aula-project/src/videos.ts", "docs/agents/web.md", "docs/agents/narration.md"],
       }),
-      say`The page replaces only a chapter whose sound or picture changed. The playhead keeps its place.`,
+      say`The page replaces only a chapter whose sound or picture changed. The playhead does not jump.`,
       show`the new steps over the third block drop into the bar and take the place of its old green steps; the other new steps fade out, and the playhead stays on the fourth block``40%`(
         (s) => {
           const fresh = again[EDITED] ?? [];
@@ -389,7 +389,7 @@ export default defineChapter({
           "packages/aula-bundle/src/zip.ts",
         ],
       }),
-      say`aula bundle packs the project folder, with its kit, into one zip file to share.`,
+      say`aula bundle packs the project folder and its kit into one zip file to share.`,
       show`a grey project folder with a stack of source pages and a small kit box appears under the window, and the pages and the kit go into a small zip box``65%`(
         (s) => {
           s.play(m.FadeIn(projectFolder), m.FadeIn(folderName), m.FadeIn(zip), m.FadeIn(zipName));
@@ -405,7 +405,7 @@ export default defineChapter({
           );
         },
       ),
-      say`Drop the zip on the aula page on GitHub Pages, and that page narrates and plays it.`,
+      say`Drop the zip on the aula page on GitHub Pages, and the video plays with its narration.`,
       show`the zip box closes; the first window moves a little left as a second browser window opens beside it; the zip moves into the second window, and its play bar fills green from left to right``85%`(
         (s) => {
           s.play(...[...pages, kitBox].map((x) => m.FadeOut(x)), m.Transform(zip, zipBox(ZIP_C, true)));
@@ -431,7 +431,7 @@ export default defineChapter({
           sources: [],
         },
       ),
-      say`Three layers: the core runs the video, the framework says how, and the project holds the subject.`,
+      say`aula has three layers: the core runs the video, the framework says how, and the project holds the subject.`,
       show`the window moves left, and the layer stack comes back beside it at a readable size; its three slabs stack again``25%`(
         (s) => {
           s.play(
@@ -444,7 +444,7 @@ export default defineChapter({
           s.play(m.LaggedStart(...slabs.map((sl) => m.FadeIn(sl, { shift: m.mul(m.DOWN, 0.8) })), { lagRatio: 0.45 }));
         },
       ),
-      say`The text comes first. A new reviewer checks it before any code.`,
+      say`A new reviewer checks the text before any code.`,
       show`a small row column comes in on the right, and a red finding mark travels from a reviewer figure along the left side of the column to a teal tile, and leaves``100%`(
         (s) => {
           s.play(m.LaggedStart(...columnParts(column).map((x) => m.FadeIn(x)), { lagRatio: 0.1 }), m.FadeIn(reviewer));
@@ -458,7 +458,7 @@ export default defineChapter({
           s.play(m.FadeOut(mark));
         },
       ),
-      say`The words are the clock. Each move starts on its word, in the person's browser.`,
+      say`The words are the clock. In the person's browser, each move starts on its own word.`,
       show`a short time line with white ticks comes in under the window, and amber move blocks drop onto their ticks``45%`(
         (s) => {
           s.play(m.Create(line), m.FadeIn(seg));

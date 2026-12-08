@@ -218,7 +218,7 @@ export default defineChapter({
       paragraph`the narration script is a list of cues, each with silence before and after it.`({
         sources: [TEXT_TS, SCRIPT, DEVELOPMENT],
       }),
-      say`The engine makes the narration script from the text: the title, then each heading and each paragraph, one cue each.`,
+      say`The engine turns the text into the narration script. The title, each heading and each paragraph each become one cue.`,
       show`the teal paragraph blocks lay themselves end to end along a horizontal time line: a short title cue, a heading cue, then paragraph cues``60%`(
         (s) => {
           const landed = cues.map((c) => c.copy());
@@ -229,7 +229,7 @@ export default defineChapter({
           s.play(...names.map((n) => m.FadeIn(n)));
         },
       ),
-      say`Each cue gets a pause of silence after it.`,
+      say`Each cue ends in a pause of silence.`,
       show`small gaps of silence open after each cue, pushing the cues apart along the line``40%`((s) => {
         s.play(
           ...cues.map((c, i) => {
@@ -243,12 +243,12 @@ export default defineChapter({
       paragraph`the CLI and the web app run one narration pipeline, with the same model call.`({
         sources: [CLI_AULA_VOICE, AULA_VOICE, TTS, WORKER, NARRATION],
       }),
-      say`The package aula narration speaks each cue.`,
+      say`One package speaks the cues: aula narration.`,
       show`a code panel slides in above the time line: the speak call of the CLI, with its model call``25%`((s) => {
         panel.moveTo([-6.3 + panel.width / 2, 0.6]);
         s.play(m.FadeIn(panel, { shift: m.DOWN }));
       }),
-      say`The command line tool and the web app both run this pipeline, with the same call to the model.`,
+      say`The command line tool and the web app both run it, with the same model call.`,
       show`the model call lines of the code panel are boxed in amber, and a blue box labelled web app slides in under the panel, with a copy of the same amber model call inside``35%`(
         (s) => {
           highlight = m.SurroundingRectangle(inferLines, { buff: 0.1 }).setStroke(CODE, { width: 3 });
@@ -270,7 +270,7 @@ export default defineChapter({
       paragraph`each cue is spoken alone, and its words become phonemes.`({
         sources: [SCRIPT, FRONT_END, G2P, AULA_VOICE],
       }),
-      say`Each cue is spoken alone. The narrator's text front end, misaki, turns its words into phonemes.`,
+      say`The narrator speaks each cue alone. Its text front end, misaki, turns the words into phonemes.`,
       show`the code panel leaves; one paragraph cue lifts off the time line into a small grey front end box, and comes out as a strip of small phoneme squares``50%`(
         (s) => {
           const spoken = cues[SPOKEN] ?? line;
@@ -282,12 +282,12 @@ export default defineChapter({
           s.play(m.ReplacementTransform(spoken, phonemes), m.FadeIn(phonemesName));
         },
       ),
-      say`misaki asks eSpeak N G for a word that it does not know.`,
+      say`misaki sends each word that it does not know to eSpeak N G.`,
 
       paragraph`a long strip of phonemes is cut into batches that fit the model, at a sentence, a clause or a word.`({
         sources: [SCRIPT, FRONT_END, G2P, AULA_VOICE],
       }),
-      say`The narrator cuts a long strip into batches that fit the model. It cuts at a sentence, a clause or a word.`,
+      say`A long strip does not fit the model, so the narrator cuts it into batches. It cuts at a sentence, a clause or a word.`,
       show`a cut line splits the strip at a gap between words into two batches of about equal length, both below a cap line marked max``35%`(
         (s) => {
           cap = m.VGroup(
@@ -310,7 +310,7 @@ export default defineChapter({
           sources: [AULA_VOICE, TTS, CLI_AULA_VOICE, WORKER, NARRATION],
         },
       ),
-      say`Each batch is one call to the model. It gives back the audio, and how long it speaks each phoneme.`,
+      say`Each batch goes to the model in one call. The model gives back the audio and each phoneme's length.`,
       show`each batch passes through a grey model box and comes out as a waveform, each phoneme square stretched to its own width``60%`(
         (s) => {
           s.play(
@@ -342,7 +342,7 @@ export default defineChapter({
       paragraph`each word, read alone, is matched to the spoken phonemes, so the phoneme lengths give each word its start and end.`(
         { sources: [ALIGN, TOKENS, NARRATION] },
       ),
-      say`aula reads each word of the text alone, and matches its phonemes to the spoken ones. So each word gets a start and an end, with no second speech model.`,
+      say`aula reads each word of the text alone. It matches the phonemes of that word to the spoken phonemes. So each word gets a start and an end, with no second speech model.`,
       show`the two engine boxes leave and the waveform drops onto the time line; above it, each word of the text, read alone, appears as a short row of teal phoneme squares over the stretch of audio that it matches; a white tick drops from the start of each row onto the time line``40%`(
         (s) => {
           s.play(
@@ -378,7 +378,7 @@ export default defineChapter({
           s.play(stored.animate.scale(4.9 / stored.width).moveTo(m.add(old.frame.getCenter(), [0, -0.1])));
         },
       ),
-      say`Speak the same text again, and the audio and the word times are the same, on every run.`,
+      say`Speak the same text again, and you get the same audio and the same word times.`,
       show`the text block of the spoken paragraph comes back to its slot on the time line; new audio with its word ticks grows from it into a second grey block labelled run 2, beside the first, equal to the first``60%`(
         (s) => {
           const x0 = SPREAD[SPOKEN] ?? 0;

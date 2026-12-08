@@ -90,7 +90,7 @@ export default defineChapter({
       paragraph`every picture is a tree of nodes, and the engine must turn that tree into timed frames.`({
         sources: [SIBLING, CORE, MOBJECT],
       }),
-      say`The video From Chapter Module to Video follows a chapter through Node. This one opens the Rust crates under it.`,
+      say`The video From Chapter Module to Video follows a chapter through Node. This one goes under Node, into the Rust crates.`,
       show`a teal box with a short label appears at the right; at the left, a scene tree grows: a group node, with a box node and a text node under it``25%`(
         (s) => {
           s.play(m.FadeIn(pic.group, { shift: m.mul(m.LEFT, 0.3) }));
@@ -98,13 +98,13 @@ export default defineChapter({
           s.play(...edges.map((e) => m.Create(e)), m.FadeIn(boxNode), m.FadeIn(textNode));
         },
       ),
-      say`Each aula picture is a tree of nodes. How does Rust turn that tree into video frames, in time with the voice?`,
+      say`Each aula picture is a tree of nodes. The engine must turn that tree into video frames that keep time with the voice.`,
       show`a film strip of small frames grows to the right, under the teal box, each frame a copy of it``25%`((s) => {
         s.play(m.LaggedStart(...strip.map((f) => m.FadeIn(f, { shift: m.mul(m.RIGHT, 0.3) })), { lagRatio: 0.35 }));
       }),
 
       paragraph`a node holds its own points, a style, its children and a kind.`({ sources: [MOBJECT, TEXT] }),
-      say`A node holds its own points, a style for its fill and stroke, its children, and a kind: group, shape, text, arrow or axis.`,
+      say`A node holds its own points, a style for its fill and stroke, and its children. Its kind is group, shape, text, arrow or axis.`,
       show`the film strip leaves; the box node opens into four small slots: points, style, children and kind``25%`(
         (s) => {
           s.play(...strip.map((f) => m.FadeOut(f)));
@@ -129,7 +129,7 @@ export default defineChapter({
       paragraph`a Mob is a shared handle, so two names point at one node, and placing moves every point under it.`({
         sources: [MOBJECT],
       }),
-      say`In Rust, a Mob is a shared handle to one node.`,
+      say`Rust code holds a node through a Mob, a shared handle.`,
       show`a code panel with the Mob struct appears at the top right, and one grey handle tag, a, at the left points a line into the group node``25%`(
         (s) => {
           s.play(
@@ -139,7 +139,7 @@ export default defineChapter({
           s.play(m.GrowArrow(pointers[0] ?? a));
         },
       ),
-      say`Clone the handle, and both names change the same node.`,
+      say`Clone the handle, and both names change one node together.`,
       show`a second tag, b, points a line into the same group node; a change made through b thickens the group node's outline, and a's line ends on that same thick outline``25%`(
         (s) => {
           s.play(m.FadeIn(b), m.GrowArrow(pointers[1] ?? b));
@@ -153,7 +153,7 @@ export default defineChapter({
           s.play(m.FadeIn(copyTree, { shift: m.mul(m.RIGHT, 0.4) }), m.FadeIn(copyName));
         },
       ),
-      say`When a handle moves a group, every point of every node under it moves.`,
+      say`Move a group through its handle, and every node under it moves, point by point.`,
       show`the copy leaves; the group node moves, and the teal box and its label shift right together``25%`((s) => {
         s.play(m.FadeOut(copyTree), m.FadeOut(copyName));
         // The handle a pushes: the whole tree under the group moves as one, with its handles, and so
@@ -167,7 +167,7 @@ export default defineChapter({
       }),
 
       paragraph`the stage is the list of top-level nodes, in drawing order.`({ sources: [ANIM] }),
-      say`The stage lists the top-level nodes, in drawing order.`,
+      say`The stage lists the top-level nodes in drawing order.`,
       show`the code panel and the handle tags leave; a second top-level node, arrow, appears beside the group node; a grey stage bar appears under the tree with two slots, group then arrow, left to right; in the picture, a white arrow is drawn over the teal box, on top, because its slot is later``25%`(
         (s) => {
           const arrowNode = treeNode("arrow", [-1.3, 1.7]);

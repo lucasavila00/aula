@@ -192,7 +192,7 @@ export default defineChapter({
       paragraph`a few wealthy clients can drain a bank without any mass panic, and they bring others along.`({
         sources: [NOTES],
       }),
-      say`In mid-March twenty twenty-three, discussing Credit Suisse, the host pointed out that`,
+      say`In mid-March twenty twenty-three, the host turned to Credit Suisse. He noted that`,
       show`the date tag and the bank name set; the balance sheet appears with a tall cash slice``25%`((s) => {
         s.play(m.FadeIn(sheet), m.FadeIn(cs), m.FadeIn(date), m.FadeIn(schematic));
       }),
@@ -226,7 +226,7 @@ export default defineChapter({
       paragraph`each withdrawal removes cash and an equal deposit; the cushion keeps its thickness; cash is what runs out.`(
         { sources: [NOTES] },
       ),
-      say`Every withdrawal takes cash from the left column and`,
+      say`Every withdrawal takes cash out of the left column, and`,
       show`the Credit Suisse and date tags fade; the pulled slabs leave with their figures and, in the same motion, the cash slice drops by their total``25%`(
         (s) => {
           [anims, leaving] = depart(
@@ -241,7 +241,7 @@ export default defineChapter({
           tidy(s, leaving);
         },
       ),
-      say`an equal deposit from the right.`,
+      say`the deposits shrink by an equal amount.`,
       show`the gaps in the right column close; both columns are now shorter by the same amount``25%`(() => {}),
       say`Watch the cushion: it rides down, but keeps its thickness.`,
       show`a ruler beside the cushion shows its old height; the cushion rides down and matches the ruler exactly``25%`(
@@ -315,7 +315,7 @@ export default defineChapter({
         lossLabel = m.Text("loss", { fontSize: 19, color: kit.LOSS }).nextTo(red, m.UP, { buff: 0.1 });
         s.play(m.FadeIn(lossLabel));
       }),
-      say`it comes straight out of the cushion. A thinner cushion frightens more depositors, and`,
+      say`the cushion thins by the same amount. A thinner cushion frightens more depositors, so`,
       show`the red piece flies to the cushion, which thins by exactly that amount``25%`((s) => {
         const [, e1] = sheet.span("equity");
         const sliceTop: m.Point = [right, e1 - 3 * UNIT];
@@ -330,7 +330,7 @@ export default defineChapter({
         );
         s.remove(red);
       }),
-      say`the loop turns faster.`,
+      say`the run speeds up.`,
       show`as the cushion thins, the figures nearest it turn and leave at once with their slabs, faster than before; the cash slice drops with them and the next loan block heads to the market``25%`(
         (s) => {
           [anims, leaving] = depart(sheet, ropes, gone, ["_r2"], loansAnd(12), liab(["_r1", "_d1", "_f1", "_f2"], []));
@@ -342,7 +342,7 @@ export default defineChapter({
       paragraph`isolation: rivals limit their dealings, and for any bank, funding that is not renewed drains cash like a withdrawal.`(
         { sources: [NOTES] },
       ),
-      say`The host's second point was isolation. He reported that rivals, among them`,
+      say`The host's second point was isolation. He reported that rivals`,
       show`the Credit Suisse tag returns; two violet bank boxes stand to the right, each with a pipe into its own slab of the right column``25%`(
         (s) => {
           rivals = rivalsBoxes();
@@ -353,7 +353,7 @@ export default defineChapter({
           s.play(m.FadeIn(cs), m.FadeIn(boxes), m.FadeIn(lines));
         },
       ),
-      say`Deutsche Bank and Société Générale, were limiting their dealings with Credit Suisse. For any bank,`,
+      say`were limiting their dealings. Two of them were Deutsche Bank and Société Générale.`,
       show`the boxes take their names (Deutsche Bank, SocGen) and pull back, narrowing their pipes``25%`((s) => {
         const narrowed = rivalPipes(sheet, boxes.submobjects, 3, 0.5);
         s.play(
@@ -362,7 +362,7 @@ export default defineChapter({
           m.Transform(lines, narrowed),
         );
       }),
-      say`funding that is not renewed drains cash`,
+      say`When lenders stop renewing their funding,`,
       show`the pipes close; both of their slabs leave the column``25%`((s) => {
         shut = rivalPipes(sheet, boxes.submobjects, 0.5, 0.5).setOpacity(0);
         [anims, leaving] = depart(sheet, ropes, gone, ["_f1", "_f2"], loansAnd(4), liab(["_r1", "_d1"], []));
@@ -370,7 +370,7 @@ export default defineChapter({
         tidy(s, leaving);
         s.remove(lines);
       }),
-      say`just like a departing customer.`,
+      say`a bank loses cash, just as when a depositor withdraws.`,
       show`the cash slice drops by the same amount as the two slabs``25%`((s) => {
         s.play(rivals.animate.shift(m.mul(m.RIGHT, 1.6)).setOpacity(0));
         s.remove(rivals);
@@ -404,7 +404,7 @@ export default defineChapter({
       show`the loan block halfway to the market slides back into the column``25%`((s) => {
         s.play(shifted(sheet.block("_l1"), m.mul(m.LEFT, 0.6)).setRateFunc(m.thereAndBack));
       }),
-      say`cannot repair the loss already taken, or`,
+      say`cannot repair the loss already taken.`,
       show`the cushion stays at its thinned height; a ruler shows the missing piece still missing``25%`((s) => {
         const [ey0, ey1] = sheet.span("equity");
         full = kit.ruler(ey0, ey1 + 6 * UNIT, right + w + 0.35, kit.EQUITY, 0.14);
@@ -415,7 +415,7 @@ export default defineChapter({
           .moveTo([right, ey1 + 3 * UNIT]);
         s.play(m.FadeOut(market), m.FadeIn(full), m.Create(missing));
       }),
-      say`make customers and lenders stay.`,
+      say`Nor can it make customers and lenders stay.`,
       show`depositor figures keep walking off with their slabs while the pipe runs``25%`((s) => {
         walker = need(people, "_d1");
         const [blocks, withdrawAnims] = sheet.withdraw(
@@ -440,7 +440,7 @@ export default defineChapter({
       paragraph`the host doubted that about $54 billion of emergency liquidity would be enough for Credit Suisse.`({
         sources: [NOTES],
       }),
-      say`For Credit Suisse, the host doubted that about fifty-four billion dollars of emergency liquidity could overcome the collapse in confidence.`,
+      say`For Credit Suisse, the emergency money was about fifty-four billion dollars. The host doubted that it could overcome the collapse in confidence.`,
       show`the Credit Suisse tag returns; the emergency pipe is tagged with the amount; a "Host's view" tag sits beside the leaving figures``25%`(
         (s) => {
           const feedStart = feed.getStart();
@@ -452,7 +452,7 @@ export default defineChapter({
       ),
 
       paragraph`a capital ratio measures the cushion, not the cash today or tomorrow's funding.`({ sources: [NOTES] }),
-      say`A strong capital figure does not settle this. In July twenty twenty-two, Credit Suisse reported a core capital ratio of`,
+      say`In July twenty twenty-two, Credit Suisse reported a core capital ratio of`,
       show`a visible rewind: slabs, figures and cash fly back and the sheet returns to its starting shape; the rival boxes return without their names; the cushion is thick``25%`(
         (s) => {
           flow.hide();
@@ -509,7 +509,7 @@ export default defineChapter({
         const july = kit.dateTag("July 2022");
         s.play(m.FadeIn(ratio), m.FadeIn(july));
       }),
-      say`A ratio measures the cushion. It does not show`,
+      say`The ratio measures the cushion. It does not show`,
       show`a ruler measures the cushion's thickness``25%`((s) => {
         const measure = kit.ruler(eb, et, right + w + 0.3, kit.EQUITY, 0.14);
         s.play(m.FadeIn(measure));
@@ -523,7 +523,7 @@ export default defineChapter({
           tidy(s, leaving);
         },
       ),
-      say`whether lenders will keep lending.`,
+      say`whether lenders will stay.`,
       show`the rival banks' pipes close and their slabs leave; the cushion still does not move``25%`((s) => {
         shut = rivalPipes(sheet, frames, 0.5, 0.5).setOpacity(0);
         [anims, leaving] = depart(sheet, ropes, gone, ["_f1", "_f2"], withCash(0), liab(["_r1", "_r2"], []));

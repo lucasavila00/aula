@@ -163,7 +163,7 @@ export default defineChapter({
       paragraph`the engine world imports the host and eSpeak NG, and exports the engine, tts and music.`({
         sources: [ENGINE_WIT, RENDER_WIT, COMPOSE, ENGINE_BUILD],
       }),
-      say`The engine's world imports two interfaces, the host and eSpeak N G. It exports three: the engine, the music bed, and T T S, the narrator's inference.`,
+      say`The engine's world lists its imports and exports. It imports two interfaces, the host and eSpeak N G. It exports three: the engine, the music bed, and T T S, the narrator's inference.`,
       show`a code panel with the seven lines of the engine world appears above the boxes; a grey host box at the left sends a call arrow into the engine's door, and a return arrow comes back to the host``25%`(
         (s) => {
           s.play(m.FadeIn(enginePanel));
@@ -176,13 +176,13 @@ export default defineChapter({
       paragraph`the build plugs eSpeak NG into the engine, so the host interface has the only calls out.`({
         sources: [ENGINE_WIT, RENDER_WIT, COMPOSE, ENGINE_BUILD],
       }),
-      say`The build plugs the eSpeak N G component into the engine.`,
+      say`The eSpeak N G component goes into the engine at build time.`,
       show`a small violet box, eSpeak NG, rises from below the frame into the engine box, and stays in its lower right corner``25%`(
         (s) => {
           s.play(m.FadeIn(espeak, { shift: m.mul(m.UP, 1.6) }));
         },
       ),
-      say`So the host interface lists the only calls out: the JavaScript callbacks, and the panic report.`,
+      say`So the host interface lists the only calls out: the JavaScript callbacks and the panic report.`,
       show`a third arrow, a call that starts at the engine, runs from the engine to the host box``25%`((s) => {
         s.play(m.Create(callback), m.FadeIn(callbackName));
       }),
@@ -190,7 +190,7 @@ export default defineChapter({
       paragraph`the renderer's world imports nothing: it cannot call anything outside itself.`({
         sources: [ENGINE_WIT, RENDER_WIT, COMPOSE, ENGINE_BUILD],
       }),
-      say`The renderer's world only exports. It cannot call anything outside itself.`,
+      say`The renderer's world imports nothing, so the renderer can make no call out.`,
       show`the code panel changes to the three lines of the renderer world; the host sends a call arrow into the renderer's door and a return arrow comes back, but no call starts from the renderer``50%`(
         (s) => {
           s.play(m.FadeOut(enginePanel), m.FadeIn(renderPanel));
@@ -202,7 +202,7 @@ export default defineChapter({
       paragraph`every call that can fail returns a result with a diagnostic, and a panic is reported before the trap.`({
         sources: [ENGINE_WIT, WASM],
       }),
-      say`In the engine, every call that can fail returns a result: a value,`,
+      say`Every engine call that can fail returns a result: a value,`,
       show`the code panel leaves; a call goes in through the engine's door, and a grey value travels back along the return arrow to the host``25%`(
         (s) => {
           s.play(...[renderPanel, toRenderer, fromRenderer, callback, callbackName].map((x) => m.FadeOut(x)));
@@ -217,7 +217,7 @@ export default defineChapter({
         diag.scale(0.8);
         back(s, diag);
       }),
-      say`A Rust panic is an engine bug. A hook reports it to the host first, and then the instance stops.`,
+      say`A Rust panic is an engine bug. A hook reports it to the host, and then the instance stops.`,
       show`the engine box turns red and a red call arrow carries a report out through the door, up and over to the host box, on the path of the callback, then the engine box and the eSpeak NG box in it go dark``25%`(
         (s) => {
           s.play(m.FadeOut(diag), engine.animate.setStroke(RED, { width: 3 }).setFill(RED, { opacity: 0.3 }));

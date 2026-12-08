@@ -65,7 +65,7 @@ export default defineChapter({
 
     return [
       paragraph`what a bank owns stands on the left, what it owes on the right.`({ sources: [NOTES] }),
-      say`Picture a bank as two columns. On the left, what it owns:`,
+      say`Picture a bank as two columns. The left one holds what the bank owns:`,
       show`an empty floor line appears with two column outlines on it``25%`((s) => {
         // Opening hook: the whole balance sheet, the video's central object, rises at once;
         // its parts are then named as the narrator names them.
@@ -80,7 +80,7 @@ export default defineChapter({
         s.add(sheet);
         s.play(floor.animate.setStroke({ opacity: 1 }), rise, m.FadeIn(schematic));
       }),
-      say`mostly loans, with a slice of cash on top. On the right, what it owes:`,
+      say`mostly loans, and a slice of cash. The right one holds what it owes:`,
       show`the left column fills: a tall loans block, then a thin cash slice settles on top``25%`((s) => {
         s.play(reveal(sheet.block("loans").submobjects[2]), reveal(sheet.block("cash").submobjects[2]));
       }),
@@ -105,14 +105,14 @@ export default defineChapter({
       ),
 
       paragraph`equity is the difference between the columns, a cushion for losses.`({ sources: [NOTES] }),
-      say`The gap at the top of the right-hand column is equity. It is simply`,
+      say`The right column has a gap at the top, and that gap is equity. It equals`,
       show`an outline traces the empty space between the top of deposits and the height of the left column``25%`(
         (s) => {
           gap = kit.ruler(sheet.span("equity")[0], sheet.top("a"), right + w + 0.35, kit.INK, 0.14);
           s.play(m.Create(gap));
         },
       ),
-      say`what the bank owns minus what it owes: the cushion that absorbs losses.`,
+      say`what the bank owns minus what it owes. Equity is the cushion that absorbs losses.`,
       show`the outlined gap fills gold as the equity cushion, exactly closing the difference``25%`((s) => {
         s.play(sheet.to({ equityStyle: "solid" }), m.FadeOut(gap));
         old = sheet.cushionRuler(0.35, kit.EQUITY);
@@ -128,7 +128,7 @@ export default defineChapter({
         const aboveCash: m.Point = [left, sheet.top("a") + 0.6];
         s.play(kit.travel(plus, [first.getCenter(), [right, sheet.top("l") + 0.9], aboveCash]));
       }),
-      say`cash grows by fifteen,`,
+      say`cash grows,`,
       show`the chunk lands on the cash slice, which grows by 15``25%`((s) => {
         // The chip splits: half lands on cash, its twin joins the deposits, in one move.
         const twin = plus.submobjects[0].copy();
@@ -146,7 +146,7 @@ export default defineChapter({
         s.remove(plus);
         s.remove(twin);
       }),
-      say`and so does what the bank owes. Both columns rise together.`,
+      say`and what the bank owes grows to match. Both columns rise together.`,
       show`a matching +15 slab joins the deposits block, lifting the cushion without resizing it``25%`(() => {}),
       say`The cushion stays exactly the same.`,
       show`a ruler cut to the cushion's old height slides up beside it and matches it exactly``25%`((s) => {
@@ -158,8 +158,8 @@ export default defineChapter({
       paragraph`funding pressure acts on the inflow: less comes in, and keeping it costs more, paid out of cash.`({
         sources: [NOTES],
       }),
-      say`That leaves`,
-      say`three different kinds of trouble.`,
+      say`A bank can face`,
+      say`three kinds of trouble, and the first is funding pressure.`,
       show`the cushion's ruler fades; a funding pipe from the right connects to the deposits block and dots flow in``25%`(
         (s) => {
           const [d0, d1] = sheet.span("deposits");
@@ -181,14 +181,14 @@ export default defineChapter({
           s.add(inflow);
         },
       ),
-      say`The first is funding pressure: the money flowing in becomes`,
+      say`Less money flows in,`,
       show`the pipe narrows and the incoming dots thin out``25%`((s) => {
         // The stream runs on the real clock: change it before the first play of the move.
         inflow.setRate(0.35);
         for (const d of inflow.submobjects) d.scale(0.6);
         s.play(fund.animate.setStroke({ width: 5 }));
       }),
-      say`harder, or more expensive, to raise and to keep.`,
+      say`and keeping it costs more.`,
       show`interest dots leave the cash slice back toward the pipe, bigger and more frequent; each one shaves the cash slice and the cushion by the same small amount``25%`(
         (s) => {
           const cashTop = sheet.top("a");
@@ -241,7 +241,7 @@ export default defineChapter({
           );
         },
       ),
-      say`the cash slice runs out, even though`,
+      say`the cash slice runs out.`,
       show`the first two payments leave through the cash slice; with each one the cash slice and the deposits block shrink by the same amount; the cash slice reaches zero and the cushion rides down at the same thickness; the remaining payments turn red``25%`(
         (s) => {
           const cashC = sheet.point("cash", m.ORIGIN);
@@ -265,7 +265,7 @@ export default defineChapter({
           s.play(paid.animate.setOpacity(0), settled.animate.setOpacity(0));
         },
       ),
-      say`the loans still outweigh everything the bank owes.`,
+      say`Yet what the bank owes is still less than its loans are worth.`,
       show`padlocks snap onto the loans; a ruler shows the left column still taller than the deposits by the whole cushion``25%`(
         (s) => {
           locks = m
@@ -316,7 +316,7 @@ export default defineChapter({
           s.remove(b1);
         },
       ),
-      say`the left column is shorter than what is owed.`,
+      say`the left column drops below the right, and a hole opens.`,
       show`a second bite takes the left column below the top of the deposits; the space between them becomes a red hole``25%`(
         (s) => {
           const b2 = bite(40, 30);
@@ -325,7 +325,7 @@ export default defineChapter({
           s.remove(b2);
         },
       ),
-      say`New deposits can keep payments flowing for a while, but they only pass through the cash slice.`,
+      say`For a while, new deposits keep payments flowing. They pass through the cash slice and straight out.`,
       show`a pipe from the right pours dots into the cash slice (a matching deposit slab joins the right column) while a pipe on the left carries payments out (an equal slab leaves)``25%`(
         (s) => {
           const top = sheet.top("l") + 0.55;
@@ -365,7 +365,7 @@ export default defineChapter({
           s.add(outStream);
         },
       ),
-      say`The hole stays the same size.`,
+      say`The hole does not shrink.`,
       show`the flows keep running; a ruler beside the hole stays exactly the same length``25%`((s) => {
         const holeRuler = kit.ruler(sheet.top("a"), sheet.top("l"), left - w - 0.3, kit.LOSS, 0.14);
         s.play(m.FadeIn(holeRuler));
