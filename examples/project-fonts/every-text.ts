@@ -1,10 +1,10 @@
-import { m, defineChapter, paragraph, say, show, type Mobject } from "@beff/aula";
+import { m, defineChapter, paragraph, say, show } from "@beff/aula";
 
 /** One object of each kind of text of the engine, by name. A test makes them with the project's
  * fonts and with none, and checks that no glyph of a built-in face is in the first set
  * (packages/aula-project/src/fonts-parity.test.ts). Make them in the rows: a text keeps the
  * fonts that were set when it was made. */
-export function everyKind(): Record<string, Mobject> {
+export function everyKind() {
   const square = m.Square({ sideLength: 0.6 });
   const axes = m.Axes({ xRange: [0, 4, 1], yRange: [0, 2, 1], xLength: 3, yLength: 1.5 });
   return {
@@ -32,7 +32,7 @@ export function everyKind(): Record<string, Mobject> {
     axisLabel: axes.getXAxisLabel("\\text{time}"),
     braceText: m.BraceText(square, "a side"),
     variable: m.Variable(3, "\\text{price}"),
-  };
+  } satisfies Record<string, m.Mobject>;
 }
 
 export default defineChapter({
