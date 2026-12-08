@@ -68,8 +68,8 @@ test("timeline prints the camera mode of each chapter under its metaphor", async
 test("timeline --json gives the camera mode of each chapter", async () => {
   const out: string[] = [];
   await timeline(capabilities(out), ROOT, project, CHAPTERS, true);
-  const json = JSON.parse(out.join("")) as { chapters: { name: string; camera: string }[] };
-  expect(json.chapters.map((c) => [c.name, c.camera])).toEqual(MODES.map((mode, i) => [CHAPTERS[i], mode]));
+  const json: unknown = JSON.parse(out.join(""));
+  expect(json).toMatchObject({ chapters: MODES.map((camera, i) => ({ name: CHAPTERS[i], camera })) });
 });
 
 test("timeline stops at a chapter with no camera mode", async () => {
