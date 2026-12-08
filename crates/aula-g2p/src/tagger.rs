@@ -43,10 +43,6 @@ const ROWS: [usize; 6] = [5000, 1000, 2500, 2500, 50, 50];
 const SEEDS: [u32; 6] = [8, 9, 10, 11, 12, 13];
 const PAD: usize = 4;
 const LAYERS: usize = 4;
-/// The tokens on each side that one tag depends on. Each residual layer reads a window of
-/// three rows (one row on each side), and the other steps read one token. So a part of a long
-/// document gives exact tags for the tokens that have `CONTEXT` real tokens on each side.
-const CONTEXT: usize = LAYERS;
 
 /// The token attributes the tagger reads.
 pub struct TagInput<'a> {
@@ -195,8 +191,7 @@ impl<'a> DocTags<'a> {
 }
 
 /// Work space for one tagger. Size it once. One `tag` or `tag_documents` call does not
-/// allocate when the batch fits. A batch that does not fit is a bug and panics: callers with
-/// input of any size use `tag_any` and `tag_many`, which read it in parts that fit.
+/// allocate when the batch fits. A batch that does not fit is an error.
 pub struct TaggerScratch {
     gemm: GemmScratch<Arena>,
     x: Vec<f32, Arena>,
@@ -228,10 +223,9 @@ impl TaggerScratch {
 
     /// A work space for at most `max_docs` documents and `max_tokens` tokens in total.
     /// The bytes come from one block. A later call that does not fit is an error.
-    /// `max_tokens` is at least `2 * CONTEXT + 1`, so that a long document can go in parts.
     pub fn with_limits(max_docs: usize, max_tokens: usize) -> Self {
         let max_docs = max_docs.max(1);
-        let max_tokens = max_tokens.max(2 * CONTEXT + 1);
+        let max_tokens = max_tokens.max(1);
         let padded = max_tokens + max_docs * 2 * PAD;
         let wide = WIDTH * PIECES;
         let embed_k = WIDTH * ROWS.len();
@@ -427,56 +421,6 @@ impl Tagger {
     ) -> DocTags<'a> {
         self.run(documents, scratch);
         DocTags { tags: &scratch.tags, ends: &scratch.ends }
-    }
-
-    /// The tags of one document of any length. A document that fits `scratch` goes in one
-    /// `tag` call. A longer one goes in parts of `max_tokens` tokens. Each part shares
-    /// `2 * CONTEXT` tokens with the next, and keeps only the tags that see `CONTEXT` real
-    /// tokens on each side, so the tags are the same as one call with a larger work space.
-    /// The work space does not grow; only the result allocates.
-    pub fn tag_any(&self, tokens: &[TagInput], scratch: &mut TaggerScratch) -> Vec<&'static str> {
-        let size = scratch.max_tokens;
-        if tokens.len() <= size {
-            return self.tag(tokens, scratch).to_vec();
-        }
-        let mut out = Vec::with_capacity(tokens.len());
-        for_each_part(tokens.len(), size, |part, keep| {
-            let tags = self.tag(&tokens[part.clone()], scratch);
-            out.extend_from_slice(&tags[keep]);
-        });
-        out
-    }
-
-    /// The tags of many documents of any number and length. The documents go in batches that
-    /// fit `scratch`; a document longer than `max_tokens` goes alone, through `tag_any`.
-    /// Each result is the same as one `tag_any` call for that document.
-    pub fn tag_many(
-        &self,
-        documents: &[&[TagInput<'_>]],
-        scratch: &mut TaggerScratch,
-    ) -> Vec<Vec<&'static str>> {
-        let mut out = Vec::with_capacity(documents.len());
-        let mut first = 0usize;
-        while first < documents.len() {
-            if documents[first].len() > scratch.max_tokens {
-                out.push(self.tag_any(documents[first], scratch));
-                first += 1;
-                continue;
-            }
-            let mut end = first;
-            let mut tokens = 0usize;
-            while end < documents.len()
-                && end - first < scratch.max_docs
-                && tokens + documents[end].len() <= scratch.max_tokens
-            {
-                tokens += documents[end].len();
-                end += 1;
-            }
-            let tags = self.tag_documents(&documents[first..end], scratch);
-            out.extend((0..tags.len()).map(|i| tags.get(i).to_vec()));
-            first = end;
-        }
-        out
     }
 
     fn run(&self, documents: &[&[TagInput<'_>]], scratch: &mut TaggerScratch) {
@@ -705,29 +649,6 @@ impl Tagger {
             u64::from(token.whitespace),
             u64::from(pyunicode::is_space(token.text)),
         ]
-    }
-}
-
-/// The parts of a document of `n` tokens, at most `size` tokens each (`size > 2 * CONTEXT`).
-/// `f` gets the token range of each part and the range, in the part, of the tags it keeps.
-/// The kept ranges cover the document once, in order. Each kept token has `CONTEXT` tokens of
-/// its part on each side, or the true start or end of the document.
-fn for_each_part(
-    n: usize,
-    size: usize,
-    mut f: impl FnMut(std::ops::Range<usize>, std::ops::Range<usize>),
-) {
-    debug_assert!(size > 2 * CONTEXT);
-    let mut start = 0usize;
-    loop {
-        let end = (start + size).min(n);
-        let from = if start == 0 { 0 } else { CONTEXT };
-        let to = if end == n { end - start } else { end - start - CONTEXT };
-        f(start..end, from..to);
-        if end == n {
-            return;
-        }
-        start = end - 2 * CONTEXT;
     }
 }
 
@@ -986,63 +907,6 @@ mod tests {
         let got: Vec<Vec<&str>> = (0..many.len()).map(|i| many.get(i).to_vec()).collect();
         for (doc, want) in ones.iter().zip(got) {
             assert_eq!(want, tagger.tag(doc, &mut wide));
-        }
-    }
-
-    /// A document longer than the work space goes in parts. Its tags are the same as one
-    /// `tag` call with a work space that holds it all, for several part sizes.
-    #[test]
-    fn long_document_in_parts_matches_one_call() {
-        let tagger = tagger();
-        let words = gold_words(400);
-        let mut texts: Vec<&str> = Vec::new();
-        for (i, w) in words.iter().enumerate() {
-            texts.push(w);
-            if i % 7 == 6 {
-                texts.push(",");
-            }
-            if i % 23 == 22 {
-                texts.push(".");
-            }
-        }
-        let doc: Vec<TagInput> = texts.iter().map(|w| one(w)).collect();
-        let mut whole = TaggerScratch::with_tokens(doc.len());
-        let want = tagger.tag(&doc, &mut whole).to_vec();
-        // The rows before the score product, bit for bit: a tag can hide a small change.
-        let rows = |scratch: &TaggerScratch, n: usize| -> Vec<u32> {
-            scratch.windows[..n * WIDTH].iter().map(|v| v.to_bits()).collect()
-        };
-        let want_rows = rows(&whole, doc.len());
-        for size in [1usize, 9, 10, 17, 64, 100, doc.len() - 1] {
-            let mut small = TaggerScratch::with_tokens(size);
-            let got = tagger.tag_any(&doc, &mut small);
-            assert_eq!(got, want, "part size {size}");
-            let mut got_rows = Vec::new();
-            for_each_part(doc.len(), small.max_tokens, |part, keep| {
-                let n = part.len();
-                tagger.tag(&doc[part], &mut small);
-                got_rows.extend_from_slice(&rows(&small, n)[keep.start * WIDTH..keep.end * WIDTH]);
-            });
-            assert!(got_rows == want_rows, "part size {size}: the rows differ");
-        }
-    }
-
-    /// `tag_many` splits a batch over the work space limits, and each result is the same as
-    /// one `tag` call for that document.
-    #[test]
-    fn tag_many_matches_one_tag_each() {
-        let tagger = tagger();
-        let words = gold_words(200);
-        let docs: Vec<Vec<TagInput>> = (0..30)
-            .map(|i| words.iter().skip(i * 3).take((i * 7) % 50).map(|w| one(w)).collect())
-            .collect();
-        let refs: Vec<&[TagInput]> = docs.iter().map(|d| d.as_slice()).collect();
-        let mut small = TaggerScratch::with_limits(4, 20);
-        let got = tagger.tag_many(&refs, &mut small);
-        assert_eq!(got.len(), docs.len());
-        let mut wide = TaggerScratch::with_tokens(64);
-        for (doc, tags) in docs.iter().zip(got) {
-            assert_eq!(tags, tagger.tag(doc, &mut wide));
         }
     }
 

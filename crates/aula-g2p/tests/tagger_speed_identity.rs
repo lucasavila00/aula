@@ -77,22 +77,12 @@ fn phonemize_many_matches_one_each() {
     assert_eq!(many, alone);
 }
 
-/// eSpeak NG is not in this crate's tests: words that the dictionaries cannot read get no
-/// phonemes.
-struct NoEspeak;
-
-impl Espeak for NoEspeak {
-    fn text_to_phonemes(&mut self, _text: &str) -> String {
-        String::new()
-    }
-}
-
-/// More texts than the tagger work space holds (512 documents) go in batches. Each result
-/// equals `phonemize` of that text alone.
+/// More texts than one tagger batch holds (512 documents) go in batches. Each result equals
+/// `phonemize` of that text alone.
 #[test]
-fn phonemize_many_over_the_document_limit() {
+fn phonemize_many_over_one_batch() {
     let g2p = G2p::new().unwrap();
-    let mut espeak = NoEspeak;
+    let mut espeak = PanicEspeak;
     let words = gold_words(600);
     assert_eq!(words.len(), 600);
     let many = g2p.phonemize_many(&words, &mut espeak).unwrap();
@@ -101,17 +91,19 @@ fn phonemize_many_over_the_document_limit() {
     assert_eq!(many, alone);
 }
 
-/// A text longer than the tagger work space (4096 tokens) is read in parts, with no panic.
-/// In a batch it gives the same phonemes as alone.
+/// A text of `MAX_TOKENS` tokens is read. One more token is an error, not a panic, alone and
+/// in a batch.
 #[test]
-fn phonemize_a_text_over_the_token_limit() {
+fn a_text_over_the_token_limit_is_an_error() {
     let g2p = G2p::new().unwrap();
-    let mut espeak = NoEspeak;
-    let long = gold_words(5000).join(" ");
-    let alone = g2p.phonemize(&long, &mut espeak).unwrap();
-    assert!(alone.split(' ').count() >= 4500, "{}", alone.len());
-    let short = "A short text.";
-    let many = g2p.phonemize_many(&[short, &long, short], &mut espeak).unwrap();
-    let short_alone = g2p.phonemize(short, &mut espeak).unwrap();
-    assert_eq!(many, vec![short_alone.clone(), alone, short_alone]);
+    let mut espeak = PanicEspeak;
+    let words = gold_words(aula_g2p::MAX_TOKENS + 1);
+    let at_limit = words[..aula_g2p::MAX_TOKENS].join(" ");
+    let over = words.join(" ");
+    assert_eq!(g2p.token_count(&at_limit).unwrap(), aula_g2p::MAX_TOKENS);
+    assert_eq!(g2p.token_count(&over).unwrap(), aula_g2p::MAX_TOKENS + 1);
+    assert!(!g2p.phonemize(&at_limit, &mut espeak).unwrap().is_empty());
+    let want = format!("the text has 4097 tokens; the limit is {}", aula_g2p::MAX_TOKENS);
+    assert_eq!(g2p.phonemize(&over, &mut espeak).unwrap_err().0, want);
+    assert_eq!(g2p.phonemize_many(&["a word", &over], &mut espeak).unwrap_err().0, want);
 }

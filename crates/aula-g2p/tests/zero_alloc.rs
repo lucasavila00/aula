@@ -42,17 +42,6 @@ fn tagger_inference_allocates_nothing() {
     });
     assert_eq!(grouped.count, 0);
     assert_eq!(grouped.bytes, 0);
-
-    // A document longer than the work space goes in parts: the work space does not grow, and
-    // the only allocation is the result.
-    let words = ["one", "two", "three", "four", "five", "six", "seven"];
-    let long: Vec<TagInput> = (0..150).map(|i| word(words[i % words.len()])).collect();
-    let (_, parts) = measure(|| {
-        let tags = tagger.tag_any(&long, &mut scratch);
-        assert_eq!(tags.len(), long.len());
-    });
-    assert_eq!(parts.count, 1);
-    assert_eq!(parts.bytes, long.len() * std::mem::size_of::<&str>());
 }
 
 fn main() {
