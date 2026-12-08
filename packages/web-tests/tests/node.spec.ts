@@ -296,6 +296,26 @@ test("an error in a chapter shows its place, and hides once the chapter is fixed
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
 });
 
+test("a paragraph too long to narrate shows its place and its longest say, and hides once it is fixed", async () => {
+  // 2 100 more words in the second say of the first paragraph: over the narrator's 4 096 tokens.
+  const long = `say\`it owes deposits.${" and more".repeat(2100)}\`,`;
+  const source = await edit(CHAPTER, "say`it owes deposits.`,", long);
+  try {
+    const alert = page.getByRole("alert");
+    await expect(alert).toContainText("could not be built", { timeout: 60_000 });
+    await expect(alert).toContainText("this paragraph is too long to narrate");
+    await expect(alert).toContainText("split this paragraph into shorter ones");
+    // The paragraph row, and its long say.
+    await expect(alert).toContainText(/--> \S*a-bank-in-two-columns\.ts:21:\d+/);
+    await expect(alert).toContainText(/its longest say: \S*a-bank-in-two-columns\.ts:27:\d+/);
+    await expect(page.locator("main")).toHaveAttribute("data-build", "failed");
+  } finally {
+    await writeFile(CHAPTER, source);
+  }
+  await expect(page.getByRole("alert")).toBeHidden({ timeout: 60_000 });
+  await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
+});
+
 /** The error screen of `other`: it takes the place of the whole page. */
 const crashScreen = async (other: Page, message: string) => {
   const screen = other.getByRole("alert");
