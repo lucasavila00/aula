@@ -1,6 +1,8 @@
 import { expect, test, type Frame, type Page, type Request } from "@playwright/test";
 
+import { once } from "node:events";
 import { readFile } from "node:fs/promises";
+import { createServer } from "node:http";
 import { join } from "node:path";
 
 import { fastNarrators } from "../fast-narrator.ts";
@@ -85,16 +87,20 @@ test("in a frame of a page of another origin, the page is not isolated, loads on
 }) => {
   if (baseURL === undefined) throw new Error("the project has no baseURL");
   const site = new URL("first-video/", baseURL);
-  // The same port on `localhost` is another origin than `127.0.0.1`.
-  const parent = new URL("/frame.html", `http://localhost:${site.port}`);
-  await page.route(parent.href, (route) =>
-    route.fulfill({
-      contentType: "text/html",
-      body: `<!DOCTYPE html><iframe src="${site.href}" allow="autoplay" style="width:1200px;height:700px"></iframe>`,
-    }),
-  );
+  // The parent page comes from a server of the test, on another port: another origin. It is a real
+  // local server, not `page.route`: Chromium blocks a frame of a local address in a page that does
+  // not come from a local address.
+  const server = createServer((_request, response) => {
+    response.writeHead(200, { "Content-Type": "text/html" });
+    response.end(`<!DOCTYPE html><iframe src="${site.href}" allow="autoplay" style="width:1200px;height:700px"></iframe>`);
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address();
+  if (address === null || typeof address === "string") throw new Error("the server of the parent page has no port");
+  const parent = `http://127.0.0.1:${String(address.port)}/`;
   const documents = loads(page, (request) => request.url().startsWith(site.origin));
-  await page.goto(parent.href);
+  await page.goto(parent);
   const frame = page.frameLocator("iframe");
   await expect(frame.locator("main")).toHaveAttribute("data-build", "done", { timeout: 120_000 });
   const inner = page.frames().find((candidate) => candidate.url().startsWith(site.origin));
@@ -102,6 +108,7 @@ test("in a frame of a page of another origin, the page is not isolated, loads on
   await plays(inner);
   expect(await isolated(inner)).toBe(false);
   expect(documents.count).toBe(1);
+  server.close();
 });
 
 test("after a hard reload, which skips the service worker, the page is not isolated, does not load again, and plays", async ({
