@@ -931,6 +931,13 @@ interface tts {
     durations: func(tokens: list<u32>, options: speak-options) -> result<list<u32>, diagnostic>;
     encode: func(tokens: list<u32>, options: speak-options) -> result<encoding, diagnostic>;
   }
+
+  /// The time warp of two sounds of one text, 24,000 samples a second (#934): for each mark (a
+  /// sample of `reference`), its sample in `target`, on the DTW path of their log-mel features.
+  /// The path goes through each anchor (a reference sample and its target sample, in order), and
+  /// each piece between two anchors is aligned alone. A voice with no durations gets its word
+  /// times here, with aula-voice's speech of the same text as the reference.
+  warp: func(reference: list<f32>, target: list<f32>, marks: list<u32>, anchors: list<tuple<u32, u32>>) -> result<list<u32>, diagnostic>;
 }
 
 /// The music bed (crates/aula-engine/src/music.rs): looped stems under the narration, with

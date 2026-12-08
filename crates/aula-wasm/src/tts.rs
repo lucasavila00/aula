@@ -25,6 +25,18 @@ fn with_options<T>(o: &SpeakOptions, f: impl FnOnce(&Options) -> T) -> T {
 
 impl Guest for Component {
     type TtsModel = TtsModelRes;
+
+    fn warp(
+        reference: Vec<f32>,
+        target: Vec<f32>,
+        marks: Vec<u32>,
+        anchors: Vec<(u32, u32)>,
+    ) -> Result<Vec<u32>, Diagnostic> {
+        run(|| {
+            aula_tts::warp(&reference, &target, &marks, &anchors)
+                .map_err(|e| crate::convert::err_code(e.0, None, "warp-error"))
+        })
+    }
 }
 
 impl GuestTtsModel for TtsModelRes {

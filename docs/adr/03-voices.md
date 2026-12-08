@@ -12,16 +12,16 @@ aula narrates each video. For a long time it had one narrator, aula-voice: a sma
 
 3. **The same output on each run.** Each voice gives the same samples and the same word times on each run and on each machine, in Node and in the browser. A voice with a noise input gets a fixed seed and fixed settings, and aula never samples. This is aula's rule for the narration, and it is the same for each voice.
 
-4. **Word times.** A voice that gives its own durations uses them. A voice with no durations gets its word times from a time warp (DTW) of its sound against aula-voice's sound of the same text, for each chunk, with the chunk starts as fixed anchors. Why: the warp needs no extra model and no download, it is plain arithmetic and so it gives the same result in each place, and an error of the path stays inside its chunk.
+4. **Word times.** A voice that gives its own durations uses them. A voice with no durations gets its word times from a time warp (DTW) of its sound against aula-voice's sound of the same text, for each sentence, with the sentence starts as fixed anchors. Why: the warp needs no extra model and no download, it is plain arithmetic and so it gives the same result in each place, and an error of the path stays inside its sentence.
 
-5. **aula splits the text, not the voice.** aula cuts the words of a cue into chunks at sentence ends only (`.`, `!` and `?`), and puts whole sentences in a chunk while they fit in `CHUNK_WORDS`. This is one constant, the same for all voices. A sentence that is longer than `CHUNK_WORDS` is an error at its `say`. `aula check` finds it with no voice loaded. Why: a cut inside a sentence changes the reading, and a check that does not load a voice gives the same result for each voice.
+5. **aula splits the text, not the voice: one sentence for each call.** aula cuts the words of a cue at sentence ends only (`.`, `!` and `?`), and gives each sentence to the voice in its own call. It never groups sentences, and it never cuts inside a sentence. `CHUNK_WORDS` is the most words of one sentence, one constant for all voices. A longer sentence is an error at its `say`, and `aula check` finds it with no voice loaded. Why: a cut inside a sentence changes the reading; a voice's runtime can split a group of sentences again at places that aula does not know, but it keeps one short sentence whole; each sentence start is then an anchor of the warp; and a check that loads no voice gives the same result for each voice.
 
-6. **What a new voice must do.** A new voice is one entry in the table of voices. It must speak a chunk of `CHUNK_WORDS` words as one piece, and run as a task of the worker pool, in Node and in the browser. Its speed is judged relative to aula-voice on the same machine, because CPUs differ.
+6. **What a new voice must do.** A new voice is one entry in the table of voices. It must speak a sentence of `CHUNK_WORDS` words as one piece, and run as a task of the worker pool, in Node and in the browser. Its speed is judged relative to aula-voice on the same machine, because CPUs differ.
 
 ## Rejected options
 
 - **The voice in the project:** it ties a text that any voice can speak to one voice, and a page that cannot run that voice could not play the video.
-- **Cuts at commas:** a cut changes the reading, and the place of a good cut depends on the voice.
+- **Cuts at commas, or groups of sentences:** a cut changes the reading, and the place of a good cut depends on the voice; a group can be split again by the voice's runtime.
 - **A forced-aligner model for the word times (for now):** it adds a model and a download, and its float code must give the same bits in each place.
 
 ## Consequences
