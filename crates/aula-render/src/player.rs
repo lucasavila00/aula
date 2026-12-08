@@ -421,7 +421,7 @@ mod tests {
     use aula_core::Color;
     use aula_core::shapes::{arc, rectangle};
     use aula_engine::FrameSink;
-    use aula_scene::scene::{Content, Key, Layer, Paint, Scene, Shape};
+    use aula_scene::scene::{Content, Key, Layer, Morph, Paint, Scene, Shape};
     use aula_scene::{Recorder, Recording};
     use vello_cpu::kurbo::{BezPath, PathEl};
 
@@ -579,7 +579,8 @@ mod tests {
                 stop: 6,
                 chrome: false,
                 content: Content::Shape(Shape {
-                    outline: vec![key(0.0, true, rect)],
+                    outlines: vec![rect],
+                    morph: vec![key(0.0, true, Morph { k: 0, w: 0.0 })],
                     position: vec![key(0.5, false, [0.0, 0.0]), key(3.25, true, [55.0, 0.0])],
                     scale: vec![key(0.0, true, [1.0, 1.0])],
                     fill: Some(Paint {

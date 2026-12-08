@@ -13,9 +13,10 @@
 //! | [`op::PICTURE`] | the picture, the transform, the opacity |
 //!
 //! A path is two words: its id and the word where its outline starts (the form of
-//! [`crate::binary`]). An id that is not 0 is a key of the scene: the outline is in the words of
-//! the scene, and it is the same on each frame that shows that key, so a painter can keep what it
-//! made of it. Id 0 is an outline between two keys, in the geometry buffer of this frame
+//! [`crate::binary`]). An id that is not 0 is an outline of the scene: it is in the words of the
+//! scene, and it is the same on each frame that shows it, so a painter can keep what it made of
+//! it. Id 0 is an outline between two outlines of its layer, which this function makes from the
+//! `morph` track ([`crate::scene::Morph`]) in the geometry buffer of this frame
 //! ([`Frame::geometry`]). A fill fills all the paths of the outline with the non-zero rule; a
 //! stroke strokes each path (a miter join has the limit 10). The transform maps the pixels of the
 //! layer to the pixels of the frame: `x' = a x + c y + e`, `y' = b x + d y + f`. A picture is drawn
@@ -137,11 +138,16 @@ impl Sampler {
             let layer = scene.layer(i);
             events.push((layer.start, 1));
             events.push((layer.stop, -1));
-            let track = layer.tracks[slot::OUTLINE];
-            let moving = (0..track.count).any(|k| !scene.key(track.first + k).hold);
-            if layer.flags & PICTURE == 0 && moving {
-                let most = (0..track.count)
-                    .map(|k| scene.outline_words(scene.key(track.first + k).value))
+            let (outlines, morph) = (layer.tracks[slot::OUTLINE], layer.tracks[slot::MORPH]);
+            // A layer draws an outline between two of its outlines where its `morph` track
+            // interpolates, or holds a share that is not 0.
+            let between = (0..morph.count).any(|k| {
+                let key = scene.key(morph.first + k);
+                !key.hold || scene.float(key.value + 1) != 0.0
+            });
+            if layer.flags & PICTURE == 0 && between {
+                let most = (0..outlines.count)
+                    .map(|k| scene.outline_words(scene.key(outlines.first + k).value))
                     .max()
                     .unwrap_or(0);
                 geometry.push((layer.start, i64::from(most)));
@@ -285,7 +291,7 @@ fn shape(
     let [x, y] = numbers::<2>(scene, layer.tracks[slot::POSITION], t);
     let [sx, sy] = numbers::<2>(scene, layer.tracks[slot::SCALE], t);
     let m = mul(view, [sx, 0.0, 0.0, sy, x, y]);
-    let path = outline(scene, layer.tracks[slot::OUTLINE], t, geometry);
+    let path = outline(scene, layer, t, geometry);
     if let Some((color, opacity)) = fill {
         commands.extend([op::FILL, path[0], path[1]]);
         push_transform(commands, m);
@@ -302,14 +308,35 @@ fn shape(
     }
 }
 
-/// The path of the outline of `track` at `t`: the id and the word of a key of the scene, or id 0
-/// and the word in `geometry` of an outline between two keys.
-fn outline(scene: &SceneView, track: TrackRef, t: f64, geometry: &mut Vec<u32>) -> [u32; 2] {
-    let (key, w) = match locate(scene, track, t) {
-        At::Key(key) => return [key + 1, scene.key(key).value],
-        At::Between(key, w) => (key, w),
+/// The value `k + w` of the `morph` track of a layer at time `t`.
+fn morph_at(scene: &SceneView, track: TrackRef, t: f64) -> f64 {
+    let read = |key: u32| {
+        let at = scene.key(key).value;
+        f64::from(scene.word(at)) + f64::from(scene.float(at + 1))
     };
-    let (a, b) = (scene.key(key).value, scene.key(key + 1).value);
+    match locate(scene, track, t) {
+        At::Key(key) => read(key),
+        At::Between(key, w) => {
+            let (a, b) = (read(key), read(key + 1));
+            a + w * (b - a)
+        }
+    }
+}
+
+/// The path of the outline of `layer` at `t`: the id and the word of an outline of the scene, or
+/// id 0 and the word in `geometry` of an outline between two outlines of the layer.
+fn outline(scene: &SceneView, layer: &LayerRef, t: f64, geometry: &mut Vec<u32>) -> [u32; 2] {
+    let outlines = layer.tracks[slot::OUTLINE];
+    let v = morph_at(scene, layer.tracks[slot::MORPH], t);
+    let last = outlines.count.saturating_sub(1);
+    let k = (v.floor().max(0.0) as u32).min(last);
+    let w = v - f64::from(k);
+    let key = outlines.first + k;
+    let a = scene.key(key).value;
+    if w <= 0.0 || k == last {
+        return [key + 1, a];
+    }
+    let b = scene.key(key + 1).value;
     let n = scene.outline_words(a);
     // Two outlines interpolate only with the same paths and points (the rules of the keys).
     let same = n == scene.outline_words(b) && {
@@ -351,9 +378,9 @@ mod tests {
     use std::collections::HashSet;
     use std::rc::Rc;
 
-    use aula_core::Color;
     use aula_core::anim::Stage;
     use aula_core::shapes::rectangle;
+    use aula_core::{Color, Mob};
     use aula_engine::FrameSink;
     use aula_engine::camera::{EASE, Key, View};
 
@@ -481,7 +508,7 @@ mod tests {
 
     #[test]
     fn a_line_between_two_keys_is_in_the_geometry_of_the_frame() {
-        use crate::scene::{Content, Key as K, Layer, Path, Scene, Shape};
+        use crate::scene::{Content, Key as K, Layer, Morph, Path, Scene, Shape};
         let key = |time: f64, hold: bool, value| K { time, hold, value };
         let path = |x: f32| {
             vec![Path { closed: false, points: vec![[0.0, 0.0], [x, 0.0], [x, 0.0], [x, 0.0]] }]
@@ -501,7 +528,11 @@ mod tests {
                 stop: 3,
                 chrome: false,
                 content: Content::Shape(Shape {
-                    outline: vec![key(0.0, false, path(10.0)), key(2.0, true, path(30.0))],
+                    outlines: vec![path(10.0), path(30.0)],
+                    morph: vec![
+                        key(0.0, false, Morph { k: 0, w: 0.0 }),
+                        key(2.0, true, Morph { k: 1, w: 0.0 }),
+                    ],
                     position: one([0.0, 0.0]),
                     scale: one([1.0, 1.0]),
                     fill: None,
@@ -590,5 +621,179 @@ mod tests {
         let error = Sampler::new(bytes).err().unwrap();
         assert!(error.contains("format 99"), "{error}");
         assert!(Sampler::new(b"not a scene".to_vec()).is_err());
+    }
+
+    /// The commands of a frame with their outlines: for each command, its op, its words after
+    /// the path (transform, paint), the structure of its outline (paths, then the points and the
+    /// closed flag of each) and its points.
+    type Drawn = Vec<(u32, Vec<f32>, Vec<u32>, Vec<f32>)>;
+
+    fn drawn(s: &mut Sampler, k: u32) -> Drawn {
+        let scene_words: Vec<u32> = {
+            let scene = s.scene();
+            (0..scene.words() as u32).map(|i| scene.word(i)).collect()
+        };
+        let frame = s.frame(k);
+        let (c, geometry) = (frame.commands, frame.geometry);
+        let mut out = vec![];
+        let mut i = 4;
+        while i < c.len() {
+            let size = match c[i] {
+                op::FILL => 13,
+                op::STROKE => 15,
+                _ => 9,
+            };
+            if c[i] == op::PICTURE {
+                out.push((
+                    c[i],
+                    c[i + 1..i + size].iter().map(|w| f(*w)).collect(),
+                    vec![],
+                    vec![],
+                ));
+                i += size;
+                continue;
+            }
+            let words: &[u32] = if c[i + 1] == 0 { geometry } else { &scene_words };
+            let at = c[i + 2] as usize;
+            let (mut structure, mut points) = (vec![words[at]], vec![]);
+            let mut j = at + 1;
+            for _ in 0..words[at] {
+                let n = words[j] as usize;
+                structure.extend([words[j], words[j + 1]]);
+                points.extend(words[j + 2..j + 2 + 2 * n].iter().map(|w| f(*w)));
+                j += 2 + 2 * n;
+            }
+            let rest = c[i + 3..i + size].iter().map(|w| f(*w)).collect();
+            out.push((c[i], rest, structure, points));
+            i += size;
+        }
+        out
+    }
+
+    /// Plays `moves` in a scene at 60 frames a second, with the recording of the scene (it keeps
+    /// a straight morph as its ends, and leaves out the keys on a line) and with one that keeps
+    /// every look and every key; the samplers of both.
+    fn both(moves: impl Fn(&mut aula_engine::Chapter)) -> (Sampler, Sampler) {
+        let make = |every: bool| {
+            let recording = Rc::new(RefCell::new(Recording::new(!every)));
+            recording.borrow_mut().every = every;
+            let mut chapter =
+                aula_engine::Chapter::scene(Some(Box::new(Recorder(recording.clone()))));
+            moves(&mut chapter);
+            chapter.finish().unwrap();
+            drop(chapter);
+            sampler(&recording.borrow())
+        };
+        (make(false), make(true))
+    }
+
+    /// Each frame of the two samplers draws the same commands, with outlines within
+    /// [`POINT_ERROR`](crate::keys::POINT_ERROR) of each other. The outlines of `kept` keep
+    /// more outlines than `lines` has.
+    fn assert_same_frames(lines: &mut Sampler, kept: &mut Sampler) {
+        let frames = lines.scene().frames();
+        assert_eq!(frames, kept.scene().frames());
+        for k in 0..frames {
+            let (a, b) = (drawn(lines, k), drawn(kept, k));
+            assert_eq!(a.len(), b.len(), "frame {k}");
+            for (x, y) in a.iter().zip(&b) {
+                assert_eq!((x.0, &x.2), (y.0, &y.2), "frame {k}");
+                let near = |p: &[f32], q: &[f32], e: f32| {
+                    p.iter().zip(q).map(|(p, q)| (p - q).abs()).fold(0.0, f32::max) <= e
+                };
+                assert!(near(&x.1, &y.1, 0.01), "frame {k}: {:?} and {:?}", x.1, y.1);
+                let error = crate::keys::POINT_ERROR as f32;
+                let miss = x.3.iter().zip(&y.3).map(|(p, q)| (p - q).abs()).fold(0.0, f32::max);
+                assert!(
+                    near(&x.3, &y.3, error),
+                    "frame {k}: the outlines differ by {miss} ({:?} {:?})",
+                    &x.3[..4.min(x.3.len())],
+                    &y.3[..4.min(y.3.len())]
+                );
+            }
+        }
+    }
+
+    /// The number of outlines of the scene of `s`.
+    fn outline_count(s: &Sampler) -> u32 {
+        let scene = s.scene();
+        (0..scene.layers()).map(|i| scene.layer(i).tracks[slot::OUTLINE].count).sum()
+    }
+
+    fn here() -> aula_engine::Place {
+        aula_engine::Place::new(file!(), line!(), column!())
+    }
+
+    fn play(c: &mut aula_engine::Chapter, anim: aula_core::anim::Anim, seconds: f64) {
+        c.play(&here(), aula_engine::Play { anims: vec![anim], run_time: Some(seconds) }).unwrap();
+    }
+
+    /// #861: a straight morph is its two end outlines and one number for each frame, and the
+    /// frames are those of a recording that keeps every look: with the `smooth` rate, with a
+    /// rate that turns back, with a `lag_ratio`, and with a fill and a stroke that change.
+    #[test]
+    fn a_straight_morph_draws_the_frames_of_every_look() {
+        use aula_core::anim::{replacement_transform, transform};
+        use aula_core::rate::there_and_back;
+        use aula_core::shapes::{circle, line, star};
+        let painted = |m: Mob, fill: &str, stroke: &str| {
+            m.set_fill(Color::hex(fill), 0.8).set_stroke(Color::hex(stroke), 4.0, 1.0)
+        };
+        let column = |n: usize, x: f64| {
+            Mob::group((0..n).map(|k| {
+                let y = 2.0 - k as f64;
+                line([x, y], [x + 1.0, y + 0.3]).set_stroke(Color::hex("#FFFFFF"), 2.0, 1.0)
+            }))
+        };
+        let scenes: [Box<dyn Fn(&mut aula_engine::Chapter)>; 4] = [
+            Box::new(|c| {
+                let from = rectangle(2.0, 1.0).set_stroke(Color::hex("#FFFFFF"), 3.0, 1.0);
+                c.add(&from);
+                play(c, transform(&from, &circle(1.5).shift([2.0, 0.5])), 2.0);
+            }),
+            Box::new(move |c| {
+                let from = painted(star(5, 1.0), "#FF0000", "#00FF00");
+                c.add(&from);
+                let to = painted(circle(1.0), "#0000FF", "#FFFF00").shift([-2.0, 0.0]);
+                play(c, transform(&from, &to).rate(there_and_back), 2.0);
+            }),
+            Box::new(move |c| {
+                let from = column(5, -3.0);
+                c.add(&from);
+                let to = Mob::group((0..3).map(|k| {
+                    circle(0.4).set_stroke(Color::hex("#FFFFFF"), 2.0, 1.0).shift([2.0, k as f64])
+                }));
+                play(c, replacement_transform(&from, &to).lag_ratio(0.5), 2.0);
+            }),
+            Box::new(move |c| {
+                let from = painted(rectangle(1.0, 2.0), "#FF0000", "#FFFFFF");
+                c.add(&from);
+                let to = painted(circle(0.5), "#00FFFF", "#FF00FF").shift([1.0, 1.0]);
+                play(c, replacement_transform(&from, &to), 1.0);
+            }),
+        ];
+        for (n, moves) in scenes.iter().enumerate() {
+            println!("scene {n}");
+            let (mut lines, mut kept) = both(&**moves);
+            assert_same_frames(&mut lines, &mut kept);
+            let (few, many) = (outline_count(&lines), outline_count(&kept));
+            assert!(few < many / 4, "scene {n}: {few} outlines, and {many} with every look");
+        }
+    }
+
+    /// A transform along an arc changes the shape of its outline on each frame, not on a line:
+    /// it keeps an outline for each frame, and it draws the same frames.
+    #[test]
+    fn a_morph_along_an_arc_keeps_its_outlines() {
+        use aula_core::anim::transform;
+        use aula_core::shapes::circle;
+        let (mut lines, mut kept) = both(|c| {
+            let from = rectangle(2.0, 1.0).set_fill(Color::hex("#FF0000"), 1.0);
+            c.add(&from);
+            let to = circle(1.0).set_fill(Color::hex("#FF0000"), 1.0).shift([3.0, 0.0]);
+            play(c, transform(&from, &to).path_arc(std::f64::consts::FRAC_PI_2), 1.0);
+        });
+        assert_same_frames(&mut lines, &mut kept);
+        assert!(outline_count(&lines) >= 50, "{}", outline_count(&lines));
     }
 }

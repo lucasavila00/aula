@@ -6,26 +6,32 @@
 //! | Section | Record |
 //! | --- | --- |
 //! | header | 20 `u32`: the magic `AULS`, [`FORMAT`], the width, height and frames, the background (3 `f32`), the counts of layers, camera keys, pictures, keys, words and bytes, then the offset of each section |
-//! | layers | 20 `u32` each: `start`, `stop`, the flags ([`CHROME`], [`PICTURE`], [`FILL`], [`STROKE`]), the cap and join (`cap + (join << 8)`) or the picture, then 8 tracks as (first key, key count) |
+//! | layers | 22 `u32` each: `start`, `stop`, the flags ([`CHROME`], [`PICTURE`], [`FILL`], [`STROKE`]), the cap and join (`cap + (join << 8)`) or the picture, then 9 tracks ([`slot`]) as (first key, key count) |
 //! | camera | 8 `f64` each: the frame, the position (x, y), the scale, the ease (`x1`, `y1`, `x2`, `y2`) |
 //! | pictures | 6 `u32` each: the kind ([`PictureKind`]), the width, the height, the offset and the length of the file in the bytes section, and 0 |
-//! | keys | 16 bytes each: the time (`f64`), the word where the value starts, and 1 for a hold |
+//! | keys | 16 bytes each: the time (`f64`), the word where the value starts, and 1 for a hold. The outlines of a shape are records of this section too (time 0, a hold), in their order |
 //! | words | `u32` or `f32`: the values of the keys |
 //! | bytes | the picture files |
 //!
-//! A value of a track of numbers is its `f32` numbers. An outline is the number of paths, then
-//! for each path the number of points and 1 when it is closed, then the points (x, y in `f32`):
-//! the start, then the two handles and the end of each cubic.
+//! A value of a track of numbers is its `f32` numbers. A value of the `morph` track is two words:
+//! the outline `k` (`u32`) and the share `w` (`f32`) of the way to outline `k + 1`
+//! ([`crate::scene::Morph`]). An outline is the number of paths, then for each path the number of
+//! points and 1 when it is closed, then the points (x, y in `f32`): the start, then the two
+//! handles and the end of each cubic. A shape stores each of its outlines one time, and the
+//! `morph` track gives the outline of each frame: a straight morph is its two end outlines and
+//! one number for each frame.
 
-use crate::scene::{Content, Outline, PictureKind, Scene, Track};
+use crate::scene::{Content, Morph, Outline, PictureKind, Scene, Track};
 
 /// The version of the binary form. The reader takes only this version: the engine and the
 /// sampler of one build agree.
-pub const FORMAT: u32 = 1;
+pub const FORMAT: u32 = 2;
 
 const MAGIC: u32 = u32::from_le_bytes(*b"AULS");
 const HEADER: usize = 20 * 4;
-const LAYER: usize = 20 * 4;
+const LAYER: usize = 22 * 4;
+/// The tracks of a layer record.
+pub const TRACKS: usize = 9;
 const CAMERA: usize = 8 * 8;
 const PICTURE_SIZE: usize = 6 * 4;
 const KEY: usize = 16;
@@ -41,7 +47,7 @@ pub const STROKE: u32 = 8;
 
 /// The tracks of a layer, by their place in its record.
 pub mod slot {
-    /// The outline of a shape.
+    /// The outlines of a shape: (first record, count) in the keys section.
     pub const OUTLINE: usize = 0;
     /// The position of a shape or a picture.
     pub const POSITION: usize = 1;
@@ -61,6 +67,8 @@ pub mod slot {
     pub const STROKE_OPACITY: usize = 6;
     /// The stroke width of a shape.
     pub const STROKE_WIDTH: usize = 7;
+    /// The outline that a shape draws: `k + w` ([`crate::scene::Morph`]).
+    pub const MORPH: usize = 8;
 }
 
 fn align(n: usize) -> usize {
@@ -88,6 +96,23 @@ impl Writer {
         }
         [first, track.len() as u32]
     }
+
+    /// Writes `outlines` as records of the keys section (time 0, a hold); them as (first, count).
+    fn outlines(&mut self, outlines: &[Outline]) -> [u32; 2] {
+        let first = self.count;
+        for o in outlines {
+            self.keys.extend(0.0f64.to_le_bytes());
+            self.keys.extend((self.words.len() as u32).to_le_bytes());
+            self.keys.extend(1u32.to_le_bytes());
+            outline(o, &mut self.words);
+            self.count += 1;
+        }
+        [first, outlines.len() as u32]
+    }
+}
+
+fn morph(m: &Morph, out: &mut Vec<u32>) {
+    out.extend([m.k, m.w.to_bits()]);
 }
 
 fn floats<const N: usize>(x: &[f32; N], out: &mut Vec<u32>) {
@@ -115,10 +140,11 @@ impl Scene {
         let mut w = Writer::default();
         let mut layers: Vec<u8> = Vec::with_capacity(self.layers.len() * LAYER);
         for layer in &self.layers {
-            let mut tracks = [[0u32; 2]; 8];
+            let mut tracks = [[0u32; 2]; TRACKS];
             let (flags, extra) = match &layer.content {
                 Content::Shape(s) => {
-                    tracks[slot::OUTLINE] = w.track(&s.outline, outline);
+                    tracks[slot::OUTLINE] = w.outlines(&s.outlines);
+                    tracks[slot::MORPH] = w.track(&s.morph, morph);
                     tracks[slot::POSITION] = w.track(&s.position, floats);
                     tracks[slot::SCALE] = w.track(&s.scale, floats);
                     let mut flags = 0;
@@ -253,7 +279,7 @@ pub struct LayerRef {
     /// The cap and the join of a shape (`cap | join << 8`), or the picture of a picture layer.
     pub extra: u32,
     /// The tracks, by [`slot`].
-    pub tracks: [TrackRef; 8],
+    pub tracks: [TrackRef; TRACKS],
 }
 
 /// A picture, read in place.
@@ -373,7 +399,7 @@ impl<'a> SceneView<'a> {
     pub fn layer(&self, i: usize) -> LayerRef {
         let at = self.head[14] as usize + i * LAYER;
         let w = |k: usize| u32_at(self.bytes, at + 4 * k);
-        let mut tracks = [TrackRef { first: 0, count: 0 }; 8];
+        let mut tracks = [TrackRef { first: 0, count: 0 }; TRACKS];
         for (k, t) in tracks.iter_mut().enumerate() {
             *t = TrackRef { first: w(4 + 2 * k), count: w(5 + 2 * k) };
         }
