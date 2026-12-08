@@ -76,14 +76,15 @@ pub(crate) const SETTINGS: &[(&str, Setting)] = &[
     ("harmonic_limit", Setting::Number(HARMONIC_LIMIT)),
     // The soft edge of the source above the band limit, in octaves (aula-voice issue #138).
     ("source_fade", Setting::Number(SOURCE_FADE)),
-    // The aperiodic part scales the STFT of a noise in time (aula-voice issue #146, from v0.2.12).
-    ("aperiodic_noise", Setting::Text("time")),
 ];
 
 /// The keys of `student_config` that do not change the engine's output: training settings, and settings that the weight file has in another form
 /// (`voiced_vowels` is the vowel table, `n_fft` is the window of the labels, not of the head).
 pub(crate) const NOT_USED: &[&str] = &[
     "aperiodic_bias",
+    // v0.2.12 has "time": the engine makes only the noise in time (aula-voice issue #146). The
+    // exports after aula-voice PR #160 have no such key.
+    "aperiodic_noise",
     "dropout",
     "duration_labels",
     "energy_mean",
@@ -214,10 +215,6 @@ mod tests {
         assert_eq!(
             message(&with("head", Some("\"convnext\""))),
             "the model's config.json has head \"convnext\"; the engine has \"convnext-src\""
-        );
-        assert_eq!(
-            message(&with("aperiodic_noise", None)),
-            "the model's config.json has no aperiodic_noise; the engine has \"time\""
         );
         assert_eq!(
             message(&with("source_phase", None)),
