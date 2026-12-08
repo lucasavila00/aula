@@ -47,3 +47,15 @@ test("a stem with the wrong SHA-256 is an error, and is not kept", async () => {
   await expect(musicStemFiles(capabilities, options, [FILE])).rejects.toThrow("has the wrong SHA-256");
   expect(existsSync(path.join(musicFolder(models), FILE.path))).toBe(false);
 });
+
+test("a stem that cannot be moved in place is an error, and leaves no temporary folder", async () => {
+  await using modelsFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-music-"));
+  const models = modelsFolder.path;
+  // A disk where the last step of the write (the rename) fails.
+  const failing = Capabilities.create<FsCapability>({
+    fs: { ...fs, existsSync, statSync, readFileSync, rename: () => Promise.reject(new Error("the disk is full")) },
+  });
+  const options = { fetch: fetcher(BYTES, []), models, downloading: () => undefined };
+  await expect(musicStemFiles(failing, options, [FILE])).rejects.toThrow("the disk is full");
+  expect(await fs.readdir(musicFolder(models))).toEqual([]);
+});

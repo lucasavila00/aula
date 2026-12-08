@@ -21,7 +21,7 @@ import {
   type Row,
 } from "./index.ts";
 import type { Mobject } from "./engine.ts";
-import { type Host, v8Frames } from "./run.ts";
+import { type Host, v8Frames, withProjectFonts } from "./run.ts";
 import { estimateNarration, narrationScript, type Theme } from "./text.ts";
 
 const FONTS = new URL("../../../examples/project-fonts/fonts/", import.meta.url);
@@ -176,6 +176,18 @@ describe("the font of a text", () => {
   test("the project fonts are known only while a chapter of the project runs", () => {
     made(() => m.Text("Brand", { font: "Serif" }));
     // Outside the run, the family is unknown: the engine refuses the text.
+    expect(() => m.Text("Brand", { font: "Serif" })).toThrow(
+      expect.objectContaining({ payload: expect.objectContaining({ message: 'Text: no font family "Serif"' }) }),
+    );
+  });
+
+  test("after an error in a run, the project fonts are not known", () => {
+    const p = project(() => m.Text("x"));
+    expect(() =>
+      withProjectFonts(p, host, () => {
+        throw new Error("the run stops");
+      }),
+    ).toThrow("the run stops");
     expect(() => m.Text("Brand", { font: "Serif" })).toThrow(
       expect.objectContaining({ payload: expect.objectContaining({ message: 'Text: no font family "Serif"' }) }),
     );

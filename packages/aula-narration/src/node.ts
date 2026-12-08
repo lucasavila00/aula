@@ -72,14 +72,15 @@ async function writeAtomic(
 ): Promise<void> {
   const folder = path.dirname(destination);
   await capabilities.fs.mkdir(folder, { recursive: true });
-  const work = await capabilities.fs.mkdtemp(path.join(folder, `.${path.basename(destination)}.`));
-  try {
-    const staged = path.join(work, path.basename(destination));
-    await capabilities.fs.writeFile(staged, bytes);
-    await capabilities.fs.rename(staged, destination);
-  } finally {
-    await capabilities.fs.rm(work, { recursive: true, force: true });
-  }
+  const made = await capabilities.fs.mkdtemp(path.join(folder, `.${path.basename(destination)}.`));
+  // `await using` removes the temporary folder at the end, also after an error.
+  await using work = {
+    path: made,
+    [Symbol.asyncDispose]: () => capabilities.fs.rm(made, { recursive: true, force: true }),
+  };
+  const staged = path.join(work.path, path.basename(destination));
+  await capabilities.fs.writeFile(staged, bytes);
+  await capabilities.fs.rename(staged, destination);
 }
 
 /** The bytes of the file at `url`, kept at `destination`: downloaded on first use. A kept file
