@@ -12,7 +12,7 @@ import { AULA_VOICE_WEIGHTS, musicPath, pickBed } from "@beff/aula-narration";
 import { draftSkipMessage, type Video } from "@beff/aula-project";
 import type { FsCapability, LogCapability, MusicFilesCapability, WeightsCapability } from "./capabilities.ts";
 import { diskTree } from "./project-zip.ts";
-import { pageHtml, site } from "./site.ts";
+import { pageHtml, site, videoHtml } from "./site.ts";
 
 const PLAYLIST = fileURLToPath(new URL("../../../examples/playlist", import.meta.url));
 const WEIGHTS = new Uint8Array([1, 2, 3]);
@@ -97,6 +97,28 @@ test("the site of examples/playlist: prebuilt bundle.json, no tree/ or tree.json
     { module: "02-next-steps/index.ts", name: "next-steps" },
   ]);
   expect(map).not.toContain('"tree:03-wip/index.ts"');
+  await fs.rm(out, { recursive: true });
+});
+
+test("each video of examples/playlist has its page, with its title and Open Graph tags, at the site root", async () => {
+  const out = await temp();
+  await site(capabilities([]), { ...site0, out });
+  const start = await fs.readFile(path.join(out, "start-here/index.html"), "utf8");
+  expect(start).toContain('<base href="../" />');
+  expect(start).toContain("<title>Start Here</title>");
+  expect(start).toContain('<meta property="og:title" content="Start Here" />');
+  expect(start).toContain('<meta property="og:description" content="A dot appears." />');
+  const next = await fs.readFile(path.join(out, "next-steps/index.html"), "utf8");
+  expect(next).toContain("<title>Next Steps</title>");
+  expect(next).toContain('<meta property="og:title" content="Next Steps" />');
+  expect(next).toMatch(/<meta property="og:description" content="[^"]+" \/>/);
+  // The same app as the root page: the same entry script.
+  const script = /<script type="module"[^>]*src="([^"]+)"/;
+  expect(next.match(script)?.[1]).toBe((await fs.readFile(path.join(out, "index.html"), "utf8")).match(script)?.[1]);
+  expect(existsSync(path.join(out, "wip"))).toBe(false);
+  // With a base path, the page's base is the base path.
+  await site(capabilities([]), { ...site0, out, base: "/videos/" });
+  expect(await fs.readFile(path.join(out, "start-here/index.html"), "utf8")).toContain('<base href="/videos/" />');
   await fs.rm(out, { recursive: true });
 });
 
@@ -191,6 +213,8 @@ test("a second run replaces the files of the first", async () => {
   expect(parsed.videos).toEqual([{ name: "a", title: "A" }]);
   expect(parsed.media).toEqual([]);
   expect(existsSync(path.join(out, "media/b/pictures/old.png"))).toBe(false);
+  expect(existsSync(path.join(out, "a/index.html"))).toBe(true);
+  expect(existsSync(path.join(out, "b"))).toBe(false);
   await fs.rm(root, { recursive: true });
   await fs.rm(out, { recursive: true });
 });
@@ -231,6 +255,9 @@ test("the title and the base path go into the page, escaped", () => {
     '<html><head>\n    <base href="/a/" />\n<title>A &amp; &quot;B&quot; &lt;c&gt;</title></head></html>',
   );
   expect(pageHtml(html, "T", null)).toBe("<html><head>\n<title>T</title></head></html>");
+  expect(videoHtml(html, { title: "A & B", description: 'Say "hi" <now>.' }, null)).toBe(
+    '<html><head>\n    <base href="../" />\n<title>A &amp; B</title>\n    <meta property="og:title" content="A &amp; B" />\n    <meta property="og:description" content="Say &quot;hi&quot; &lt;now&gt;." /></head></html>',
+  );
 });
 
 /** A project with the music bed of `seed`. */

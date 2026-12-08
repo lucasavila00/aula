@@ -67,12 +67,14 @@ export type WorkspaceEvent<Files> =
   /** An error stopped the app: the page shows `crash`. */
   | { type: "crashed"; crash: Crash };
 
-/** The state at the start: the module's files, their list loads, and no video is chosen. */
-export const start = <Files>(): Open<Files> => ({
+/** The state at the start: the module's files, their list loads, and the video `name` of the
+ * page's URL is chosen, paused (null: no video is chosen). When the list comes without it, the
+ * first video is chosen. */
+export const start = <Files>(name: string | null = null): Open<Files> => ({
   kind: "open",
   source: { kind: "module" },
   list: { kind: "loading", play: false },
-  chosen: { kind: "none" },
+  chosen: name === null ? { kind: "none" } : { kind: "chosen", name, play: false },
 });
 
 /** The video to choose when the list `videos` comes: `play` when a zip opened with one video. */

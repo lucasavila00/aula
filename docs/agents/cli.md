@@ -163,6 +163,8 @@ The first folder is the root (a project or a playlist of projects — the same f
 
 Options: `--title <text>` is the title of the page (default: the name of the folder). `--base <path>` is the path that the site has on its host, such as `/my-videos/`. It must start and end with `/`. With no `--base`, every URL of the site is relative to the page, so the site works in any folder of a host. `--include-drafts` keeps projects with `draft: true` in the list. `aula check` and `aula web` use the same flag. The output folder must be outside the root folder. Files of an older run in it (the site's own files) are replaced.
 
+Each video has its own page, `<out>/<video>/index.html`, where `<video>` is the name of the project: its URL opens that video, ready to play. A click on a video in the list changes the URL of the page. Each video page has the title of the video and Open Graph tags (`og:title`, and `og:description` from its first paragraph). Refer to [Web app](./web.md#a-site-of-a-playlist-folder).
+
 `site` prints the output folder, the number of projects and files, and the size.
 
 The public website is made in this way: the Pages workflow runs `aula site projects/ <out>`.

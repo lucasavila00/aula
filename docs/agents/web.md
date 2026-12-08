@@ -132,6 +132,13 @@ Only the output folder as a whole is the output. Its files and names can change 
 
 There is no zip and no in-browser bundling on cold load. `aula site` bundles the workspace once in Node with the same helper as `aula web` and builds the same video list for the same folder (`site.test.ts` checks it for `examples/playlist/`). The page opens the site at start, renders the sidebar, and chooses the first video, paused at 0:00.
 
+Each video has its own URL: `<site>/<video>/`, where `<video>` is the name of the project (the folder name without its order prefix). `aula site` writes `<out>/<video>/index.html` for each video. It is the same app, with a `<base href>` at the site root (`../`, or the `--base` path), so it works under any base path on any static host, with no server rewrite. Its `<title>` and `og:title` are the title of the video, and its `og:description` is the first paragraph of the video, so a link in a chat shows the name of the video.
+
+- The page of a video opens that video, ready to play. The browser starts the sound only after a click, so the video waits for a click on play.
+- A click on a video (in the list, or on **Next**) changes the URL of the page to the URL of that video. The back and forward buttons of the browser move between the list and the videos. The list (the site root) chooses the first video, paused.
+- A name that is not a video shows the list. A static host serves a page only for a folder that exists: an unknown path gets the host's "not found" page, unless the host falls back to `index.html` and the site has a `--base`.
+- The URL of a video of a zip does not change.
+
 A zip, opened with **Open a .zip file**, dropped on the page, or loaded from a `?src=` link, takes the place of the site's list and lazily loads `esbuild-wasm` in the build worker to produce the same `WorkspaceBundle`. After a reload, the site's videos are back.
 
 After a deploy, a page from the browser's cache reloads itself one time, and gets the new build. A tab that was open during the deploy can stop with an error when it loads a file later: reload it.
