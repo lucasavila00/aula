@@ -220,7 +220,7 @@ pub fn tex(parts: Vec<Vec<Path>>, color: Color, name: &'static str) -> Mob {
         .into_iter()
         .map(|glyphs| {
             let part = Mob::new(Kind::Group, Path::default(), style).named("SingleStringMathTex");
-            part.node_mut().children = glyphs
+            *part.node_mut().children_mut() = glyphs
                 .into_iter()
                 .map(|p| Mob::new(Kind::Shape, p, style).named("VMobjectFromSVGPath"))
                 .collect();
@@ -228,7 +228,7 @@ pub fn tex(parts: Vec<Vec<Path>>, color: Color, name: &'static str) -> Mob {
         })
         .collect();
     let formula = Mob::new(Kind::Group, Path::default(), style).named(name);
-    formula.node_mut().children = parts;
+    formula.node_mut().set_children(parts);
     formula.move_to([0.0, 0.0]);
     formula
 }

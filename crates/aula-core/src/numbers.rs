@@ -105,7 +105,7 @@ impl Mob {
         let fresh_info = fresh.text_info();
         {
             let mut n = self.node_mut();
-            n.children = glyphs;
+            n.set_children(glyphs);
             if let (Kind::Text(t), Some(f)) = (&mut n.kind, fresh_info) {
                 *t = crate::mobject::TextInfo { number: Some(Box::new(number.clone())), ..f };
             }

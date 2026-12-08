@@ -43,6 +43,13 @@
 //! frees its looks. So the memory of a long chapter is the layers that it wrote and the looks
 //! of the leaves on screen, not every look of the chapter.
 //!
+//! **Cost.** A frame reads only the nodes written since the frame before it
+//! ([`aula_core::take_written`]): a leaf that no one wrote looks as it did. The recording walks
+//! the stage only when its list or the children of a node changed ([`aula_core::structure`]),
+//! or when a written leaf starts or stops to draw or changes its place in the drawing order. So
+//! a frame where few leaves move costs those leaves, not the stage. The drawing order of the
+//! spans is a linked list ([`Order`]).
+//!
 //! **The camera.** The camera mode of a chapter ([`aula_engine::camera`]) moves the content over
 //! the chapter. The engine gives its keys ([`FrameSink::camera`]), and the leaves of the chrome
 //! ([`FrameSink::chrome`]), which the camera does not move.
@@ -469,10 +476,26 @@ impl Span {
     }
 
     /// The leaf is seen at recorded frame `f` with look `l`. With `every`, each new look starts
-    /// a new line (a recording that keeps every look, for tests). Gives the bytes that the span
-    /// keeps more ([`RECORDING_BYTES`]).
-    pub(crate) fn see(&mut self, f: usize, l: Look, every: bool, pool: &mut Pool) -> Kept {
+    /// a new line (a recording that keeps every look, for tests). `lazy` has the recorded
+    /// frames where the recording did not look at the leaves that were not written
+    /// ([`Recording::lazy`]): the leaf was seen there too when its span was open. Gives the bytes
+    /// that the span keeps more ([`RECORDING_BYTES`]).
+    pub(crate) fn see(
+        &mut self,
+        f: usize,
+        l: Look,
+        every: bool,
+        lazy: &[u32],
+        pool: &mut Pool,
+    ) -> Kept {
         let mut kept = Kept::default();
+        let until = if self.end == 0 { f } else { self.end.min(f) };
+        let k = lazy.partition_point(|&x| (x as usize) < until);
+        if let Some(&x) = k.checked_sub(1).map(|k| &lazy[k])
+            && x as usize >= self.start
+        {
+            self.seen = self.seen.max(x as usize);
+        }
         if *self.last == l {
             pool.give(l);
             self.seen = f;
@@ -563,11 +586,29 @@ pub struct Recording {
     /// A move records its tape, and its retime has not come yet: the recording writes no layer
     /// in the move.
     pub(crate) taping: bool,
-    /// Spans from bottom to top.
-    pub(crate) order: Vec<usize>,
-    /// The place of each span in `order`; valid unless `rank_valid` is false.
+    /// Spans from bottom to top: a list linked by `next` and `prev` ([`Recording::order`]).
+    pub(crate) order: Order,
+    /// The place of each open span in the drawing order of the last frame; valid unless
+    /// `rank_valid` is false ([`Recording::real`] adds spans in other places).
     pub(crate) rank: Vec<usize>,
     pub(crate) rank_valid: bool,
+    /// The serial numbers of the top-level objects of the stage at the last walk.
+    pub(crate) tops: Vec<usize>,
+    /// The serial numbers of every member of the stage at the last walk.
+    pub(crate) on_stage: HashSet<usize>,
+    /// The count of the changes of children at the last frame ([`aula_core::structure`]).
+    pub(crate) structure: u64,
+    /// The count of the reads of the written nodes after the last one of this recording
+    /// ([`aula_core::drains`]).
+    pub(crate) drain: u64,
+    /// The stage was walked at least once.
+    pub(crate) walked: bool,
+    /// The next frame reads every leaf: the last one held leaves on the real clock, or
+    /// [`Recording::real`] gave looks.
+    pub(crate) dirty: bool,
+    /// The recorded frames where the recording did not look at the leaves that were not
+    /// written: their spans did not see them ([`Span::see`]).
+    pub(crate) lazy: Vec<u32>,
     /// Leaves held on the real clock on the current move's tape, or opened by [`Self::real`].
     pub(crate) move_held: HashSet<usize>,
     /// The leaves of the chrome (the card and the docked heading): the camera does not move
@@ -589,10 +630,57 @@ pub struct Recording {
     pub(crate) stopped: bool,
 }
 
+/// The spans from bottom to top, as a linked list: each span has the one after it and the one
+/// before it ([`NIL`] for none).
+#[derive(Default)]
+pub(crate) struct Order {
+    next: Vec<usize>,
+    prev: Vec<usize>,
+    head: Option<usize>,
+    tail: Option<usize>,
+}
+
+/// No span.
+const NIL: usize = usize::MAX;
+
+impl Order {
+    /// Puts span `s` (a new one) just above `after`, or at the bottom.
+    fn insert(&mut self, after: Option<usize>, s: usize) {
+        if self.next.len() <= s {
+            self.next.resize(s + 1, NIL);
+            self.prev.resize(s + 1, NIL);
+        }
+        let next = match after {
+            Some(a) => std::mem::replace(&mut self.next[a], s),
+            None => self.head.replace(s).unwrap_or(NIL),
+        };
+        self.next[s] = next;
+        self.prev[s] = after.unwrap_or(NIL);
+        match next {
+            NIL => self.tail = Some(s),
+            n => self.prev[n] = s,
+        }
+    }
+
+    /// The spans from bottom to top.
+    pub(crate) fn iter(&self) -> impl Iterator<Item = usize> + '_ {
+        std::iter::successors(self.head, |&s| Some(self.next[s]).filter(|&n| n != NIL))
+    }
+
+    /// The spans from top to bottom.
+    fn iter_back(&self) -> impl Iterator<Item = usize> + '_ {
+        std::iter::successors(self.tail, |&s| Some(self.prev[s]).filter(|&p| p != NIL))
+    }
+}
+
+/// One leaf drawn on a frame: its node, its new look (none when it did not change: its span
+/// has it), its `z_index`, and its cap and join.
+pub(crate) type Drawn = (Mob, Option<Look>, f64, [u8; 2]);
+
 /// The buffers of one frame, kept for the next one.
 #[derive(Default)]
 pub(crate) struct Scratch {
-    pub(crate) drawn: Vec<(usize, Look, f64)>,
+    pub(crate) drawn: Vec<Drawn>,
     /// The `z_index` and the cap and join of each leaf drawn.
     pub(crate) present: HashMap<usize, (f64, [u8; 2])>,
     pub(crate) staying: Vec<usize>,
@@ -619,7 +707,22 @@ impl Recording {
     /// Records a frame of the stage at output frame `at`, or on the tape of a move (`None`).
     /// The leaves in `held` (on the real clock) keep their place, and their look does not
     /// change.
+    ///
+    /// The recording reads only the nodes written since the last frame
+    /// ([`aula_core::take_written`]): a node that is not written looks as it did. It walks the
+    /// stage only when the list of the stage or the children of a node changed, or a written
+    /// leaf starts or stops to draw or changes its place in the drawing order. It reads every
+    /// leaf on the first frame, when another reader took written nodes, after a frame that held
+    /// leaves or after [`Recording::real`], and when it keeps every look.
     pub(crate) fn record(&mut self, mobjects: &[Mob], at: Option<usize>, held: &HashSet<usize>) {
+        let (written, fresh) = if self.every {
+            (Vec::new(), false)
+        } else {
+            let fresh = self.walked && aula_core::drains() == self.drain;
+            let written = aula_core::take_written();
+            self.drain = aula_core::drains();
+            (written, fresh)
+        };
         let f = self.times.len();
         self.times.push(at.map_or(f64::NAN, |at| at as f64));
         if let Some(at) = at {
@@ -633,20 +736,134 @@ impl Recording {
         if self.stopped {
             return;
         }
+        let structure = aula_core::structure();
+        let all = !fresh || self.dirty || !held.is_empty();
+        let same = !all
+            && structure == self.structure
+            && self.tops.len() == mobjects.len()
+            && self.tops.iter().zip(mobjects).all(|(&id, m)| id == m.id());
+        self.dirty = !held.is_empty();
+        self.structure = structure;
+        let kept = match same.then(|| self.calm(f, &written)).flatten() {
+            Some(kept) => kept,
+            None => {
+                self.tops.clear();
+                self.tops.extend(mobjects.iter().map(Mob::id));
+                let written: HashSet<usize> = written.iter().map(Mob::id).collect();
+                match self.walk(f, mobjects, held, &written, all) {
+                    Some(kept) => kept,
+                    None => return,
+                }
+            }
+        };
+        if !all {
+            self.lazy.push(f as u32);
+        }
+        if at.is_some() && !self.taping {
+            self.flush();
+        }
+        let (fresh, fresh_bytes) = kept;
+        self.bytes += fresh_bytes;
+        if self.bytes > RECORDING_BYTES {
+            let frames = (f + 1).saturating_sub(self.tape_start).max(1);
+            self.stop(Breach {
+                message: format!(
+                    "the recording of this chapter is over 1 GiB at this move: {} objects change their outline on each of {} frames",
+                    grouped(fresh),
+                    grouped(frames)
+                ),
+                hint: "use fewer objects or fewer points in this move, or make the move shorter; a move that only shifts, scales or fades an object stores no outline for each frame",
+                code: "limit-recording",
+            });
+        }
+    }
+
+    /// Records frame `f` of a stage whose structure did not change from only the `written`
+    /// nodes: each written leaf that is drawn gets its new look. None, with no change, when a
+    /// written leaf starts or stops to draw, or changes its `z_index` or its cap or join: the
+    /// frame walks the stage. Else the looks that the frame keeps: their number and bytes.
+    fn calm(&mut self, f: usize, written: &[Mob]) -> Option<(usize, usize)> {
+        let mut seen: Vec<(usize, Look)> = Vec::new();
+        let mut walk = false;
+        for m in written {
+            let id = m.id();
+            if let Some(&s) = self.open.get(&id) {
+                let span = &self.spans[s];
+                match look(m, &mut self.pool) {
+                    Some(l) if m.z_index() == span.z && l.ends == span.first().ends => {
+                        seen.push((s, l));
+                    }
+                    other => {
+                        other.into_iter().for_each(|l| self.pool.give(l));
+                        walk = true;
+                        break;
+                    }
+                }
+            } else if self.on_stage.contains(&id)
+                && let Some(l) = look(m, &mut self.pool)
+            {
+                self.pool.give(l);
+                walk = true;
+                break;
+            }
+        }
+        if walk {
+            for (_, l) in seen {
+                self.pool.give(l);
+            }
+            return None;
+        }
+        let (mut fresh, mut fresh_bytes) = (0, 0);
+        for (s, l) in seen {
+            let kept = self.spans[s].see(f, l, self.every, &self.lazy, &mut self.pool);
+            if kept.outline > 0 {
+                fresh += 1;
+            }
+            fresh_bytes += kept.outline + kept.other;
+        }
+        Some((fresh, fresh_bytes))
+    }
+
+    /// Records frame `f` by a walk of the stage. With `all`, it reads every leaf; else only
+    /// the leaves in `written` and those that did not draw on the last frame. None when the
+    /// frame shows more shapes than [`SHAPES`]. Else the looks that the frame keeps: their
+    /// number and bytes.
+    fn walk(
+        &mut self,
+        f: usize,
+        mobjects: &[Mob],
+        held: &HashSet<usize>,
+        written: &HashSet<usize>,
+        all: bool,
+    ) -> Option<(usize, usize)> {
+        self.walked = true;
+        self.on_stage.clear();
         let mut drawn = std::mem::take(&mut self.scratch.drawn);
         for top in mobjects {
             for m in top.family() {
-                let l = if held.contains(&m.id()) {
+                let id = m.id();
+                // A leaf that is twice on the stage draws one time, at its first place.
+                if !self.on_stage.insert(id) {
+                    continue;
+                }
+                let open = self.open.get(&id).map(|&s| &self.spans[s]);
+                if let Some(span) = open.filter(|_| !all && !written.contains(&id)) {
+                    let (z, ends) = (span.z, span.first().ends);
+                    drawn.push((m, None, z, ends));
+                    continue;
+                }
+                let l = if held.contains(&id) {
                     Some(held_look(&m, &mut self.pool))
                 } else {
                     look(&m, &mut self.pool)
                 };
                 if let Some(l) = l {
-                    drawn.push((m.id(), l, m.z_index()));
+                    let (z, ends) = (m.z_index(), l.ends);
+                    drawn.push((m, Some(l), z, ends));
                 }
             }
         }
-        let shapes = drawn.iter().filter(|d| !self.chrome.contains(&d.0)).count();
+        let shapes = drawn.iter().filter(|d| !self.chrome.contains(&d.0.id())).count();
         if shapes > SHAPES {
             self.stop(Breach {
                 message: format!(
@@ -657,11 +874,11 @@ impl Recording {
                 hint: "draw many small marks as one object: one Polyline, or one path with many parts",
                 code: "limit-shapes",
             });
-            for (_, l, _) in drawn.drain(..) {
-                self.pool.give(l);
+            for (_, l, _, _) in drawn.drain(..) {
+                l.into_iter().for_each(|l| self.pool.give(l));
             }
             self.scratch.drawn = drawn;
-            return;
+            return None;
         }
         // Manim draws the members sorted by `z_index` (a stable sort). A layer has one cap and
         // one join: a change of them starts a new span, as a change of `z_index` does.
@@ -669,7 +886,7 @@ impl Recording {
         // Close the spans of leaves that left or changed their `z_index`.
         let present = &mut self.scratch.present;
         present.clear();
-        present.extend(drawn.iter().map(|d| (d.0, (d.2, d.1.ends))));
+        present.extend(drawn.iter().map(|d| (d.0.id(), (d.2, d.3))));
         self.open.retain(|id, span| {
             let s = &self.spans[*span];
             let keep =
@@ -685,11 +902,11 @@ impl Recording {
         // cannot change its order.
         let staying = &mut self.scratch.staying;
         staying.clear();
-        staying.extend(drawn.iter().map(|d| d.0).filter(|id| self.open.contains_key(id)));
+        staying.extend(drawn.iter().map(|d| d.0.id()).filter(|id| self.open.contains_key(id)));
         if staying.len() > 1 {
             if !self.rank_valid {
                 self.rank.resize(self.spans.len(), 0);
-                for (i, &span) in self.order.iter().enumerate() {
+                for (i, span) in self.order.iter().enumerate() {
                     self.rank[span] = i;
                 }
                 self.rank_valid = true;
@@ -712,21 +929,27 @@ impl Recording {
         let mut previous: Option<usize> = None;
         // The looks that this frame keeps: their number and their bytes.
         let (mut fresh, mut fresh_bytes) = (0, 0);
-        for (id, l, z) in drawn.drain(..) {
+        for (rank, (m, l, z, _)) in drawn.drain(..).enumerate() {
+            let id = m.id();
             let span = match self.open.get(&id) {
                 Some(&s) if held.contains(&id) => {
-                    self.pool.give(l);
+                    l.into_iter().for_each(|l| self.pool.give(l));
                     s
                 }
                 Some(&s) => {
-                    let kept = self.spans[s].see(f, l, self.every, &mut self.pool);
-                    if kept.outline > 0 {
-                        fresh += 1;
+                    if let Some(l) = l {
+                        let kept = self.spans[s].see(f, l, self.every, &self.lazy, &mut self.pool);
+                        if kept.outline > 0 {
+                            fresh += 1;
+                        }
+                        fresh_bytes += kept.outline + kept.other;
                     }
-                    fresh_bytes += kept.outline + kept.other;
                     s
                 }
                 None => {
+                    // A leaf whose span closed for its new order has no new look: it did not
+                    // change.
+                    let Some(l) = l.or_else(|| look(&m, &mut self.pool)) else { continue };
                     fresh += 1;
                     fresh_bytes += look_bytes(&l);
                     let s = self.spans.len();
@@ -734,33 +957,19 @@ impl Recording {
                     self.open.insert(id, s);
                     self.of_leaf.entry(id).or_default().push(s);
                     // Above the leaf drawn just before it on this frame.
-                    let at = previous
-                        .and_then(|p| self.order.iter().position(|&o| o == p))
-                        .map_or(0, |i| i + 1);
-                    self.order.insert(at, s);
-                    self.rank_valid = false;
+                    self.order.insert(previous, s);
                     s
                 }
             };
+            if self.rank.len() <= span {
+                self.rank.resize(span + 1, 0);
+            }
+            self.rank[span] = rank;
             previous = Some(span);
         }
         self.scratch.drawn = drawn;
-        if at.is_some() && !self.taping {
-            self.flush();
-        }
-        self.bytes += fresh_bytes;
-        if self.bytes > RECORDING_BYTES {
-            let frames = (f + 1).saturating_sub(self.tape_start).max(1);
-            self.stop(Breach {
-                message: format!(
-                    "the recording of this chapter is over 1 GiB at this move: {} objects change their outline on each of {} frames",
-                    grouped(fresh),
-                    grouped(frames)
-                ),
-                hint: "use fewer objects or fewer points in this move, or make the move shorter; a move that only shifts, scales or fades an object stores no outline for each frame",
-                code: "limit-recording",
-            });
-        }
+        self.rank_valid = true;
+        Some((fresh, fresh_bytes))
     }
 
     /// The frames went over a limit: keep its error for the engine, and no more looks.
@@ -792,6 +1001,8 @@ impl Recording {
         if self.stopped {
             return;
         }
+        self.dirty = true;
+        self.rank_valid = false;
         let present: HashSet<usize> = leaves.iter().map(Mob::id).collect();
         for &id in &self.move_held {
             if present.contains(&id) {
@@ -826,7 +1037,7 @@ impl Recording {
             if let Some(s) = existing {
                 let held = held_look(m, &mut self.pool);
                 if m.z_index() == self.spans[s].z && held.ends == self.spans[s].first().ends {
-                    self.spans[s].see(f, held, self.every, &mut self.pool);
+                    self.spans[s].see(f, held, self.every, &self.lazy, &mut self.pool);
                     previous = Some(s);
                     continue;
                 }
@@ -844,15 +1055,10 @@ impl Recording {
             self.open.insert(id, s);
             self.of_leaf.entry(id).or_default().push(s);
             self.move_held.insert(id);
-            let pos = previous
+            let after = previous
                 .filter(|&p| self.spans[p].z == z)
-                .and_then(|p| self.order.iter().position(|&o| o == p))
-                .map(|i| i + 1)
-                .unwrap_or_else(|| {
-                    self.order.iter().rposition(|&o| self.spans[o].z <= z).map_or(0, |i| i + 1)
-                });
-            self.order.insert(pos, s);
-            self.rank_valid = false;
+                .or_else(|| self.order.iter_back().find(|&o| o != s && self.spans[o].z <= z));
+            self.order.insert(after, s);
             previous = Some(s);
         }
     }
@@ -1089,6 +1295,41 @@ mod tests {
         }
         assert_eq!(r.spans[0].lines.len(), 1);
         assert_eq!(r.bytes, 2 * first + 100 * size_of::<Change>());
+    }
+
+    /// A leaf in two groups on the stage draws one time, at its first place, in one span: not
+    /// one new span for each frame.
+    #[test]
+    fn a_leaf_twice_on_the_stage_keeps_one_span() {
+        let shared = dots(1).remove(0);
+        let below = Mob::group([dots(1).remove(0), shared.clone()]);
+        let above = Mob::group([shared.clone(), dots(1).remove(0)]);
+        let mut r = Recording::new(true);
+        for _ in 0..10 {
+            shared.shift([0.01, 0.0]);
+            r.frame(&[below.clone(), above.clone()]);
+        }
+        assert_eq!(r.spans.len(), 3);
+        let order: Vec<usize> = r.order.iter().map(|s| r.spans[s].leaf).collect();
+        assert_eq!(order, [below.child(0).id(), shared.id(), above.child(1).id()]);
+    }
+
+    /// Frames where no leaf was written keep no change, and frames where one leaf of many
+    /// moves keep a change of that leaf only.
+    #[test]
+    fn frames_keep_the_changes_of_the_written_leaves_only() {
+        let grid = Mob::group(dots(500));
+        let mut r = Recording::new(true);
+        r.frame(std::slice::from_ref(&grid));
+        let moving = grid.child(7);
+        for _ in 0..20 {
+            r.frame(std::slice::from_ref(&grid));
+            moving.shift([0.01, 0.0]);
+            r.frame(std::slice::from_ref(&grid));
+        }
+        let changes: Vec<usize> = r.spans.iter().map(|s| s.changes.len()).collect();
+        assert_eq!(changes.iter().filter(|&&c| c == 1).count(), 499);
+        assert_eq!(changes[7], 21);
     }
 
     #[test]

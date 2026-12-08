@@ -46,7 +46,7 @@ pub fn height(m: &Mob) -> usize {
     let mut most = 0;
     let mut stack = vec![(m.clone(), 0)];
     while let Some((node, depth)) = stack.pop() {
-        let children = node.node().children.clone();
+        let children = node.node().children().to_vec();
         if !children.is_empty() {
             most = most.max(depth + 1);
             stack.extend(children.into_iter().map(|c| (c, depth + 1)));

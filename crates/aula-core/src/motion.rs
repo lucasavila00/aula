@@ -415,7 +415,7 @@ mod tests {
             &mut stage,
             6,
         );
-        assert!(stage.mobjects.is_empty());
+        assert!(stage.mobjects().is_empty());
         assert!((a.width() - 1.0).abs() < 1e-9);
     }
 
@@ -436,7 +436,7 @@ mod tests {
         assert!((a.child(0).x() - 0.75).abs() < 1e-9, "{}", a.child(0).x());
         assert!((a.child(1).x() - 2.75).abs() < 1e-9, "{}", a.child(1).x());
         anim.0.finish(&mut stage);
-        assert_eq!(stage.mobjects, vec![b.clone()]);
+        assert_eq!(stage.mobjects(), std::slice::from_ref(&b));
         assert!(a.child(0).x().abs() < 1e-9);
     }
 
@@ -448,7 +448,7 @@ mod tests {
         let b = Mob::group([rectangle(1.0, 1.0).shift([2.0, 0.0]), rectangle(1.0, 1.0)]);
         stage.add(&a);
         play(fade_transform_pieces(&a, &b, true, 1), &mut stage, 4);
-        assert_eq!(stage.mobjects, vec![b]);
+        assert_eq!(stage.mobjects(), [b]);
         assert_eq!(a.children().len(), 2);
     }
 }

@@ -2,7 +2,7 @@
 //! (`note_removed`). The order pass has no clock: a text is brief when it leaves in the move
 //! that shows it, so it is never on screen at the end of a move.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use aula_core::{Mob, P, Vec2Ext};
 
@@ -149,9 +149,24 @@ impl Bx {
     }
 }
 
-/// `Boxes`: one [`Bx`] per object for one audit of an unchanging frame.
+/// `Boxes`: one [`Bx`] per object. An audit keeps the boxes of the texts that it checked; the
+/// next audit drops those of the texts that changed ([`Memo`]).
 #[derive(Default)]
-struct Boxes(HashMap<usize, Bx>);
+pub(crate) struct Boxes(HashMap<usize, Bx>);
+
+/// What one audit leaves for the next one, so that a text or a region that did not change is
+/// not compared again with another one that did not change: its findings are already kept
+/// (each finding keeps its first message).
+#[derive(Default)]
+pub(crate) struct Memo {
+    /// The count of the reads of the written nodes after the audit ([`aula_core::drains`]).
+    drain: Option<u64>,
+    /// The texts and the regions that the audit compared.
+    texts: HashSet<usize>,
+    regions: HashSet<usize>,
+    /// The boxes of the texts and of their lines.
+    boxes: Boxes,
+}
 
 impl Boxes {
     fn get(&mut self, m: &Mob) -> Bx {
@@ -222,17 +237,10 @@ impl Chapter {
         self.stage.family()
     }
 
-    fn arrows(&self) -> Vec<Mob> {
-        self.family_members()
-            .into_iter()
-            .filter(|p| p.is_arrow() && p.stroke_opacity() > 0.2)
-            .collect()
-    }
-
     /// Flags anything taken off screen before a viewer could read it.
     /// `after` holds the ids of every object on the stage after the play: a text that is still
     /// there (in another group) did not leave.
-    pub(crate) fn note_removed(&mut self, m: &Mob, after: &[usize]) {
+    pub(crate) fn note_removed(&mut self, m: &Mob, after: &HashSet<usize>) {
         let Some((since, _)) = self.shown_at.remove(&m.id()) else { return };
         let words: Vec<String> = m
             .family()
@@ -248,23 +256,50 @@ impl Chapter {
         }
     }
 
-    /// The checks after every animation.
+    /// The checks after every animation. A pair of a text and a text, or of a text and a
+    /// region, that the audit before compared is compared again only when one of the two
+    /// changed: a member was written ([`aula_core::take_written`]).
     pub(crate) fn audit(&mut self) {
+        let mut memo = std::mem::take(&mut self.memo);
+        let written: HashSet<usize> = aula_core::take_written().iter().map(Mob::id).collect();
+        let complete = memo.drain == Some(aula_core::drains() - 1);
+        memo.drain = Some(aula_core::drains());
+        let members = self.family_members();
+        // A text changed when a member of it was written, or when the audit before did not
+        // see it.
+        let changed = |t: &Mob, memo: &Memo| {
+            !complete
+                || !memo.texts.contains(&t.id())
+                || t.family().iter().any(|m| written.contains(&m.id()))
+        };
         let mut boxes = Boxes::default();
+        let mut fresh: HashSet<usize> = HashSet::new();
+        for p in members.iter().filter(|p| p.is_text()) {
+            let old = !changed(p, &memo);
+            for m in std::iter::once(p.clone()).chain(p.children()) {
+                if let Some(b) = memo.boxes.0.get(&m.id()).filter(|_| old) {
+                    boxes.0.insert(m.id(), *b);
+                }
+            }
+            if !old {
+                fresh.insert(p.id());
+            }
+        }
         let now = self.moment();
-        let texts: Vec<Mob> = self
-            .family_members()
-            .into_iter()
+        let texts: Vec<Mob> = members
+            .iter()
             .filter(|p| p.is_text() && p.drawn_fill_opacity() > 0.2)
             .filter(|p| boxes.get(p).width > 0.05)
+            .cloned()
             .collect();
+        let in_text: HashSet<usize> = texts.iter().flat_map(Mob::family).map(|m| m.id()).collect();
         // Text that fades out (rather than being removed) also needs reading time. The
         // chrome (the chapter card) has its own timing.
-        let chrome: Vec<usize> =
+        let chrome: HashSet<usize> =
             self.chrome.iter().flat_map(|m| m.family()).map(|m| m.id()).collect();
         let visible: Vec<&Mob> = texts.iter().filter(|t| !chrome.contains(&t.id())).collect();
         self.record_screen(&visible);
-        let visible_ids: Vec<usize> = visible.iter().map(|t| t.id()).collect();
+        let visible_ids: HashSet<usize> = visible.iter().map(|t| t.id()).collect();
         let mut kept = Vec::new();
         for (key, since, text) in std::mem::take(&mut self.text_since) {
             if visible_ids.contains(&key) {
@@ -277,12 +312,13 @@ impl Chapter {
             }
         }
         self.text_since = kept;
+        let since: HashSet<usize> = self.text_since.iter().map(|(k, _, _)| *k).collect();
         for t in &visible {
-            if !self.text_since.iter().any(|(k, _, _)| *k == t.id()) {
+            if !since.contains(&t.id()) {
                 self.text_since.push((t.id(), now, t.text()));
             }
         }
-        for t in &texts {
+        for t in texts.iter().filter(|t| fresh.contains(&t.id())) {
             let size = t.font_size();
             if size < MIN_FONT {
                 self.layout.keep_first(
@@ -302,8 +338,9 @@ impl Chapter {
                 );
             }
         }
-        self.audit_safe_area(&texts, &chrome);
-        let arrows = self.arrows();
+        self.audit_safe_area(&members, &texts, &in_text, &chrome);
+        let arrows: Vec<Mob> =
+            members.iter().filter(|p| p.is_arrow() && p.stroke_opacity() > 0.2).cloned().collect();
         for line in &arrows {
             let (start, end) = (line.start(), line.end());
             for t in &texts {
@@ -317,8 +354,12 @@ impl Chapter {
             }
         }
         let parts: Vec<Vec<Bx>> = texts.iter().map(|t| pieces(&mut boxes, t)).collect();
+        let is_fresh: Vec<bool> = texts.iter().map(|t| fresh.contains(&t.id())).collect();
         for (i, a) in texts.iter().enumerate() {
             for (j, b) in texts.iter().enumerate().skip(i + 1) {
+                if !is_fresh[i] && !is_fresh[j] {
+                    continue;
+                }
                 if parts[i].iter().any(|p| parts[j].iter().any(|q| touch(p, q))) {
                     let (ta, tb) = (a.text(), b.text());
                     let (lo, hi) = if ta <= tb { (&ta, &tb) } else { (&tb, &ta) };
@@ -332,19 +373,24 @@ impl Chapter {
         // Text vs every visible painted region. Glyphs under a text and tips under an arrow are
         // skipped (those families already have their own checks). A label fully inside a region
         // is intentional; a partial cross of glyph boxes with a foreign region's stroke/fill is not.
-        let regions: Vec<(usize, Bx)> = self
-            .family_members()
-            .into_iter()
-            .filter(is_region)
-            .filter(|m| !texts.iter().any(|t| t.contains(m)))
-            .filter(|m| !arrows.iter().any(|a| a.contains(m)))
+        let in_arrow: HashSet<usize> =
+            arrows.iter().flat_map(Mob::family).map(|m| m.id()).collect();
+        let regions: Vec<(usize, Bx, bool)> = members
+            .iter()
+            .filter(|m| is_region(m))
+            .filter(|m| !in_text.contains(&m.id()) && !in_arrow.contains(&m.id()))
             .filter_map(|m| {
-                let b = Bx::own(&m);
-                (b.width > 0.0 && b.height > 0.0).then_some((m.id(), b))
+                let b = Bx::own(m);
+                let id = m.id();
+                let fresh = !complete || !memo.regions.contains(&id) || written.contains(&id);
+                (b.width > 0.0 && b.height > 0.0).then_some((id, b, fresh))
             })
             .collect();
         for (i, t) in texts.iter().enumerate() {
-            for (id, shape) in &regions {
+            for (id, shape, fresh) in &regions {
+                if !is_fresh[i] && !fresh {
+                    continue;
+                }
                 if parts[i].iter().any(|piece| overlap(piece, shape) && !covers(shape, piece)) {
                     self.layout.keep_first(
                         format!("shape|{}|{id}", t.text()),
@@ -353,6 +399,10 @@ impl Chapter {
                 }
             }
         }
+        memo.texts = texts.iter().map(Mob::id).collect();
+        memo.regions = regions.iter().map(|r| r.0).collect();
+        memo.boxes = boxes;
+        self.memo = memo;
     }
 }
 
@@ -362,19 +412,26 @@ impl Chapter {
     /// clear of the visible chrome by the same margin. So no camera mode can move it out of the
     /// frame or onto the docked heading. The chrome does not move: it needs only the frame. A
     /// region that is out of the frame, and so not seen, is no finding. `texts` are the visible
-    /// texts; `chrome` the ids of the chrome.
-    fn audit_safe_area(&mut self, texts: &[Mob], chrome: &[usize]) {
+    /// texts; `in_text` the ids of their members; `members` every member of the stage; `chrome`
+    /// the ids of the chrome.
+    fn audit_safe_area(
+        &mut self,
+        members: &[Mob],
+        texts: &[Mob],
+        in_text: &HashSet<usize>,
+        chrome: &HashSet<usize>,
+    ) {
         let area = safe_area();
         let frame = [FRAME_WIDTH / 2.0, FRAME_HEIGHT / 2.0];
-        let regions: Vec<Mob> = self
-            .family_members()
-            .into_iter()
-            .filter(is_region)
-            .filter(|m| !texts.iter().any(|t| t.contains(m)))
+        let regions: Vec<Mob> = members
+            .iter()
+            .filter(|m| is_region(m))
+            .filter(|m| !in_text.contains(&m.id()))
             .filter(|m| {
                 let b = Bx::own(m);
                 b.width > 0.0 && b.height > 0.0
             })
+            .cloned()
             .collect();
         let of = |m: &Mob| if m.is_text() { Bx::of(m) } else { Bx::own(m) };
         let (heading, content): (Vec<&Mob>, Vec<&Mob>) =

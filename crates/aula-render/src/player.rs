@@ -525,14 +525,14 @@ mod tests {
         let from = aula_core::text::text("same pixels", 30.0, Color::hex("#FFFFFF"))
             .expect("the house font");
         let to = aula_core::shapes::circle(1.0).set_stroke(Color::hex("#00FF00"), 4.0, 1.0);
-        let mut stage = Stage { mobjects: vec![from.clone()], foreground: vec![] };
+        let mut stage = Stage::of(vec![from.clone()]);
         let mut r = Recording::default();
-        r.frame(&stage.mobjects);
+        r.frame(stage.mobjects());
         let mut anim = transform(&from, &to);
         anim.0.begin(&mut stage);
         for k in 1..=30 {
             anim.0.interpolate(k as f64 / 30.0, &mut stage);
-            r.frame(&stage.mobjects);
+            r.frame(stage.mobjects());
         }
         let frames = |p: &mut Player| (0..31).map(|k| p.frame(k).to_vec()).collect::<Vec<_>>();
         let mut a = load(&r);

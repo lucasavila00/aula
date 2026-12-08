@@ -463,6 +463,8 @@ pub struct Chapter {
     pub(crate) layout: Layout,
     pub(crate) shown_at: HashMap<usize, (f64, Mob)>,
     pub(crate) text_since: Vec<(usize, f64, String)>,
+    /// What the last audit leaves for the next one.
+    pub(crate) memo: crate::audit::Memo,
     /// What was on screen while each paragraph played (the render pass).
     pub(crate) screens: Vec<Screen>,
     /// The chapter line that first showed each text or dashed shape, by mobject id and text.
@@ -568,6 +570,7 @@ impl Chapter {
             layout: Layout::default(),
             shown_at: HashMap::new(),
             text_since: vec![],
+            memo: Default::default(),
             screens: vec![],
             first_shown: HashMap::new(),
             background,
@@ -1273,7 +1276,7 @@ impl Chapter {
             self.stage.update(dt);
             self.update_self(dt);
             if drawing && let Some(sink) = self.sink.as_mut() {
-                sink.frame(&self.stage.mobjects, Some(self.frame), &HashSet::new());
+                sink.frame(self.stage.mobjects(), Some(self.frame), &HashSet::new());
                 self.frames_drawn += 1;
             }
             self.frame += 1;
@@ -1295,7 +1298,7 @@ impl Chapter {
         moving.tape += 1;
         if drawing && let Some(sink) = self.sink.as_mut() {
             let held: HashSet<usize> = real.iter().flat_map(Mob::family).map(|m| m.id()).collect();
-            sink.frame(&self.stage.mobjects, None, &held);
+            sink.frame(self.stage.mobjects(), None, &held);
         }
     }
 
@@ -1368,14 +1371,14 @@ impl Chapter {
     /// The objects on the stage, without the docked heading (Manim `Scene.mobjects`).
     pub fn mobjects(&self) -> Vec<Mob> {
         let header: Vec<Mob> = self.chrome.iter().flat_map(Mob::family).collect();
-        self.stage.mobjects.iter().filter(|m| !header.contains(m)).cloned().collect()
+        self.stage.mobjects().iter().filter(|m| !header.contains(m)).cloned().collect()
     }
 
     /// Removes every object except the docked heading now, with no animation (Manim
     /// `Scene.clear`).
     pub fn clear_stage(&mut self) {
         let header: Vec<Mob> = self.chrome.iter().flat_map(Mob::family).collect();
-        self.stage.mobjects.retain(|m| header.contains(m));
+        self.stage.retain(|m| header.contains(m));
         self.stage.foreground.clear();
     }
 
@@ -1504,7 +1507,7 @@ impl Chapter {
                 return;
             }
             Pass::Order => {
-                let before = self.stage.mobjects.clone();
+                let before = self.stage.mobjects().to_vec();
                 self.settle(anims);
                 // The updaters see the end of the play once. In a move, the updaters on the
                 // real clock do not run: they run after the move, as in the render pass.
@@ -1682,13 +1685,13 @@ impl Chapter {
     fn after_play(&mut self, before: Vec<Mob>) {
         let start = self.moment();
         // Still on screen inside another group counts as visible.
-        let after: Vec<usize> = self.stage.family().iter().map(Mob::id).collect();
+        let after: HashSet<usize> = self.stage.family().iter().map(Mob::id).collect();
         for m in before {
             if !after.contains(&m.id()) {
                 self.note_removed(&m, &after);
             }
         }
-        for m in self.stage.mobjects.clone() {
+        for m in self.stage.mobjects().to_vec() {
             self.shown_at.entry(m.id()).or_insert((start, m.clone()));
         }
         self.audit();
@@ -1712,7 +1715,7 @@ impl Chapter {
             .map(|m| m.id())
             .collect();
         let leaving: Vec<Mob> =
-            self.stage.mobjects.iter().filter(|m| !kept.contains(&m.id())).cloned().collect();
+            self.stage.mobjects().iter().filter(|m| !kept.contains(&m.id())).cloned().collect();
         self.closed_check("s.fadeAll", &place, &leaving)?;
         let part = self.next_part(PART_SECONDS, false);
         self.renew_chrome();
@@ -1730,7 +1733,7 @@ impl Chapter {
                 .flat_map(|m| m.family())
                 .map(|m| m.id())
                 .collect();
-            self.stage.mobjects.retain(|m| kept.contains(&m.id()));
+            self.stage.retain(|m| kept.contains(&m.id()));
             return;
         }
         let mut kept: Vec<usize> = Vec::new();
@@ -1738,7 +1741,7 @@ impl Chapter {
             kept.extend(m.family().iter().map(Mob::id));
         }
         let leaving: Vec<Mob> =
-            self.stage.mobjects.iter().filter(|m| !kept.contains(&m.id())).cloned().collect();
+            self.stage.mobjects().iter().filter(|m| !kept.contains(&m.id())).cloned().collect();
         if self.pass == Pass::Order {
             for m in &leaving {
                 let since = self.shown_at.get(&m.id()).map_or(self.moment(), |s| s.0);
@@ -1763,7 +1766,7 @@ impl Chapter {
     pub fn canvas(&self) -> Mob {
         let kept: Vec<usize> =
             self.chrome.iter().flat_map(|m| m.family()).map(|m| m.id()).collect();
-        Mob::group(self.stage.mobjects.iter().filter(|m| !kept.contains(&m.id())).cloned())
+        Mob::group(self.stage.mobjects().iter().filter(|m| !kept.contains(&m.id())).cloned())
     }
 
     /// The hook of the chapter card: the seconds from the chapter start where the speech of

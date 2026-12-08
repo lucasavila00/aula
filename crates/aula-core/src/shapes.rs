@@ -367,9 +367,9 @@ impl Mob {
         }
         let mut n = self.node_mut();
         if at_start {
-            n.children.push(tip);
+            n.children_mut().push(tip);
         } else {
-            n.children.insert(0, tip);
+            n.children_mut().insert(0, tip);
             n.kind = Kind::Arrow;
         }
         true

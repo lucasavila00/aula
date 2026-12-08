@@ -340,7 +340,7 @@ impl Recording {
         let mut layers = Vec::new();
         let mut keying = Keying::default();
         let prune = !self.full;
-        for &s in &self.order {
+        for s in self.order.iter() {
             let span = &self.spans[s];
             let chrome = self.chrome.contains(&span.leaf);
             if span.written {
@@ -740,17 +740,17 @@ mod tests {
         use aula_core::anim::{Stage, grow_from_center, replacement_transform};
         let big = cup(1.3).move_to([-1.0, 0.0]);
         let small = cup(2.0).scale(0.25).move_to([2.0, 1.0]);
-        let mut stage = Stage { mobjects: vec![], foreground: vec![] };
+        let mut stage = Stage::of(vec![]);
         let mut r = Recording::default();
         let play = |mut anim: aula_core::anim::Anim, stage: &mut Stage, r: &mut Recording| {
             anim.0.begin(stage);
             for k in 1..=8 {
                 anim.0.interpolate(k as f64 / 8.0, stage);
-                r.frame(&stage.mobjects);
+                r.frame(stage.mobjects());
             }
             anim.0.finish(stage);
             for _ in 0..4 {
-                r.frame(&stage.mobjects);
+                r.frame(stage.mobjects());
             }
         };
         play(grow_from_center(&big, None), &mut stage, &mut r);
@@ -779,14 +779,14 @@ mod tests {
         let none = HashSet::new();
         let big = cup(1.3).move_to([-1.0, 0.0]);
         let small = cup(2.0).scale(0.25).move_to([2.0, 1.0]);
-        let mut stage = Stage { mobjects: vec![], foreground: vec![] };
+        let mut stage = Stage::of(vec![]);
         let mut r = Recording::default();
         let mut frames = 0;
         let mut play = |mut anim: aula_core::anim::Anim, stage: &mut Stage, r: &mut Recording| {
             anim.0.begin(stage);
             for k in 1..=8 {
                 anim.0.interpolate(f64::from(k) / 8.0, stage);
-                r.record(&stage.mobjects, None, &none);
+                r.record(stage.mobjects(), None, &none);
                 frames += 1;
             }
             anim.0.finish(stage);
@@ -796,7 +796,7 @@ mod tests {
         let times: Vec<f64> = (0..frames).map(|k| f64::from(k + 1) * 0.5).collect();
         r.retime(&times);
         for at in 9..12 {
-            r.record(&stage.mobjects, Some(at), &none);
+            r.record(stage.mobjects(), Some(at), &none);
         }
         assert_no_overlap(&scene(&r));
     }
@@ -1020,19 +1020,19 @@ mod tests {
             1.0,
         );
         let round = circle(0.5).set_fill(Color::hex("#00FF00"), 1.0).shift([1.0, 0.5]);
-        let mut stage = Stage { mobjects: vec![rect.clone()], foreground: vec![] };
+        let mut stage = Stage::of(vec![rect.clone()]);
         let mut r = Recording::default();
-        r.record(&stage.mobjects, Some(0), &none);
+        r.record(stage.mobjects(), Some(0), &none);
         let mut anim = replacement_transform(&rect, &round);
         anim.0.begin(&mut stage);
         for k in 1..=4 {
             anim.0.interpolate(f64::from(k) / 4.0, &mut stage);
-            r.record(&stage.mobjects, None, &none);
+            r.record(stage.mobjects(), None, &none);
         }
         anim.0.finish(&mut stage);
         let times: Vec<f64> = (1..=4).map(|k| 1.0 + f64::from(k) * 0.75).collect();
         r.retime(&times);
-        r.record(&stage.mobjects, Some(4), &none);
+        r.record(stage.mobjects(), Some(4), &none);
         let bytes = r.scene([0.1, 0.2, 0.3]).to_bytes();
         let fixture = concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/morph.scene");
         if std::env::var_os("UPDATE_SNAPSHOTS").is_some() {

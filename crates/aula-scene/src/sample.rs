@@ -469,13 +469,13 @@ mod tests {
     fn bring_to_back_changes_the_layer_on_top() {
         let red = rectangle(1.0, 1.0).set_fill(Color::hex("#FF0000"), 1.0);
         let blue = rectangle(1.0, 1.0).set_fill(Color::hex("#0000FF"), 1.0);
-        let mut stage = Stage { mobjects: vec![red.clone(), blue.clone()], foreground: vec![] };
+        let mut stage = Stage::of(vec![red.clone(), blue.clone()]);
         let mut r = Recording::default();
-        r.frame(&stage.mobjects);
-        r.frame(&stage.mobjects);
+        r.frame(stage.mobjects());
+        r.frame(stage.mobjects());
         stage.bring_to_back(std::slice::from_ref(&blue));
-        r.frame(&stage.mobjects);
-        r.frame(&stage.mobjects);
+        r.frame(stage.mobjects());
+        r.frame(stage.mobjects());
         let mut s = sampler(&r);
         let top = |s: &mut Sampler, k| fills(s.frame(k)).last().unwrap().color;
         assert_eq!(top(&mut s, 1), [0.0, 0.0, 1.0, 1.0], "blue is on top before");
@@ -487,17 +487,17 @@ mod tests {
         use aula_core::anim::transform;
         let from = rectangle(1.0, 1.0).set_fill(Color::hex("#FFFFFF"), 1.0);
         let to = aula_core::shapes::circle(1.0).set_fill(Color::hex("#FFFFFF"), 1.0);
-        let mut stage = Stage { mobjects: vec![from.clone()], foreground: vec![] };
+        let mut stage = Stage::of(vec![from.clone()]);
         let mut r = Recording::default();
-        r.frame(&stage.mobjects);
+        r.frame(stage.mobjects());
         let mut anim = transform(&from, &to);
         anim.0.begin(&mut stage);
         for k in 1..=8 {
             anim.0.interpolate(k as f64 / 8.0, &mut stage);
-            r.frame(&stage.mobjects);
+            r.frame(stage.mobjects());
         }
         anim.0.finish(&mut stage);
-        r.frame(&stage.mobjects);
+        r.frame(stage.mobjects());
         let mut s = sampler(&r);
         let ids: Vec<u32> = (0..10).map(|k| fills(s.frame(k))[0].path[0]).collect();
         // The first and the last look are keys of the scene; the morph changes the path.

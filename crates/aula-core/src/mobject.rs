@@ -178,15 +178,17 @@ pub struct Node {
     pub path: Path,
     /// Own style.
     pub style: Style,
-    /// Children, drawn after this node, in order.
-    pub(crate) children: Vec<Mob>,
+    /// Children, drawn after this node, in order. Read them with [`Node::children`]; a change
+    /// goes through [`Node::children_mut`] or [`Node::set_children`], which count it
+    /// ([`structure`]).
+    children: Vec<Mob>,
     /// What the node is.
     pub(crate) kind: Kind,
     /// The Manim class it stands for ("Rectangle", "VGroup", ...), for audit messages.
     pub(crate) name: &'static str,
     /// Functions run on every frame with the frame time (Manim updaters), each with an
     /// optional key for [`Mob::remove_updater`] and its [`Clock`]. Not copied by [`Mob::copy`].
-    pub(crate) updaters: Vec<(Option<u32>, Updater, Clock)>,
+    pub(crate) updaters: Vec<Hook>,
     /// Updaters paused while an animation plays the node (Manim `suspend_updating`).
     pub(crate) updating_suspended: bool,
     /// Manim's `target` (`generate_target`, `MoveToTarget`). Not copied by [`Mob::copy`].
@@ -197,9 +199,51 @@ pub struct Node {
     pub(crate) z_index: f64,
 }
 
-/// A node and its serial number ([`Mob::id`]), which does not change.
+impl Node {
+    /// The children, in drawing order.
+    pub fn children(&self) -> &[Mob] {
+        &self.children
+    }
+
+    /// The children, to change: the change counts as a change of the structure
+    /// ([`structure`]).
+    pub(crate) fn children_mut(&mut self) -> &mut Vec<Mob> {
+        STRUCTURE.with(|s| s.set(s.get() + 1));
+        &mut self.children
+    }
+
+    /// Sets the children: a change of the structure ([`structure`]).
+    pub(crate) fn set_children(&mut self, children: Vec<Mob>) {
+        *self.children_mut() = children;
+    }
+}
+
+/// One updater of a node: its optional key ([`Mob::remove_updater`]), its function and its
+/// [`Clock`]. The count of live updaters ([`updaters_alive`]) follows each one.
+pub(crate) struct Hook {
+    pub(crate) key: Option<u32>,
+    pub(crate) f: Updater,
+    pub(crate) clock: Clock,
+}
+
+impl Hook {
+    fn new(key: Option<u32>, f: Updater, clock: Clock) -> Hook {
+        HOOKS.with(|h| h.set(h.get() + 1));
+        Hook { key, f, clock }
+    }
+}
+
+impl Drop for Hook {
+    fn drop(&mut self) {
+        HOOKS.with(|h| h.set(h.get() - 1));
+    }
+}
+
+/// A node, its serial number ([`Mob::id`]), which does not change, and whether it is in the
+/// list of the written nodes ([`take_written`]).
 struct Shared {
     serial: usize,
+    written: Cell<bool>,
     node: RefCell<Node>,
 }
 
@@ -208,6 +252,62 @@ thread_local! {
     static SERIAL: Cell<usize> = const { Cell::new(1) };
     /// The nodes of the run ([`close_run`]), and the count that was alive at the last prune.
     static RUN: RefCell<(Vec<Weak<Shared>>, usize)> = const { RefCell::new((Vec::new(), 0)) };
+    /// The nodes written since the last [`take_written`], and the count that was alive at the
+    /// last prune.
+    static WRITTEN: RefCell<(Vec<Weak<Shared>>, usize)> = const { RefCell::new((Vec::new(), 0)) };
+    /// The changes of the children of a node so far ([`structure`]).
+    static STRUCTURE: Cell<u64> = const { Cell::new(0) };
+    /// The updaters alive ([`updaters_alive`]).
+    static HOOKS: Cell<usize> = const { Cell::new(0) };
+    /// The calls of [`take_written`] so far ([`drains`]).
+    static DRAINS: Cell<u64> = const { Cell::new(0) };
+}
+
+/// Pushes `node` on `list`. The list drops the nodes that died when it doubles, so it keeps
+/// no memory of a node that was made and dropped.
+fn push_pruned(list: &RefCell<(Vec<Weak<Shared>>, usize)>, node: &Rc<Shared>) {
+    let (nodes, alive) = &mut *list.borrow_mut();
+    if nodes.len() >= 2 * (*alive).max(1024) {
+        nodes.retain(|w| w.strong_count() > 0);
+        *alive = nodes.len();
+    }
+    nodes.push(Rc::downgrade(node));
+}
+
+/// The nodes written ([`Mob::node_mut`]) since the last call that still live, each one time.
+/// A frame sink reads only these nodes again: a node that is not in the list looks as it did.
+pub fn take_written() -> Vec<Mob> {
+    DRAINS.with(|d| d.set(d.get() + 1));
+    let nodes = WRITTEN.with(|w| {
+        let (nodes, alive) = &mut *w.borrow_mut();
+        *alive = 0;
+        std::mem::take(nodes)
+    });
+    nodes
+        .into_iter()
+        .filter_map(|w| w.upgrade())
+        .map(|node| {
+            node.written.set(false);
+            Mob(node)
+        })
+        .collect()
+}
+
+/// The calls of [`take_written`] so far. A reader of the list that sees another count than the
+/// one after its own last call lost the writes that another call took: it reads all nodes.
+pub fn drains() -> u64 {
+    DRAINS.with(Cell::get)
+}
+
+/// The count of the changes of the children of any node so far: a frame sink walks the stage
+/// again only when it changed.
+pub fn structure() -> u64 {
+    STRUCTURE.with(Cell::get)
+}
+
+/// The count of the updaters of all live nodes: with none, the stage has no updater to run.
+pub fn updaters_alive() -> usize {
+    HOOKS.with(Cell::get)
 }
 
 /// A new serial number.
@@ -222,20 +322,14 @@ fn serial() -> usize {
 /// Adds `m` to the nodes of the run. The list drops the nodes that died when it doubles, so
 /// it keeps no memory of a node that the run made and dropped.
 fn join_run(m: &Mob) {
-    RUN.with(|run| {
-        let (nodes, alive) = &mut *run.borrow_mut();
-        if nodes.len() >= 2 * (*alive).max(1024) {
-            nodes.retain(|w| w.strong_count() > 0);
-            *alive = nodes.len();
-        }
-        nodes.push(Rc::downgrade(&m.0));
-    });
+    RUN.with(|run| push_pruned(run, &m.0));
 }
 
 /// Ends the run: frees the content of each node that the run made and that still lives (its
 /// points, its children, its updaters, its target and its saved state). The next node starts
 /// a new run. A node of a closed run draws nothing.
 pub fn close_run() {
+    drop(take_written());
     let nodes = RUN.with(|run| {
         let (nodes, alive) = &mut *run.borrow_mut();
         *alive = 0;
@@ -332,7 +426,11 @@ impl Mob {
 
     /// The handle of the new node `node`, with a serial number, in the run.
     fn made(node: Node) -> Mob {
-        let m = Mob(Rc::new(Shared { serial: serial(), node: RefCell::new(node) }));
+        let m = Mob(Rc::new(Shared {
+            serial: serial(),
+            written: Cell::new(false),
+            node: RefCell::new(node),
+        }));
         join_run(&m);
         m
     }
@@ -340,7 +438,7 @@ impl Mob {
     /// A group of `children` (Manim `VGroup(*children)`).
     pub fn group<I: IntoIterator<Item = Mob>>(children: I) -> Mob {
         let g = Mob::new(Kind::Group, Path::default(), Style::default());
-        g.node_mut().children = children.into_iter().collect();
+        g.node_mut().set_children(children.into_iter().collect());
         g
     }
 
@@ -349,8 +447,12 @@ impl Mob {
         self.0.node.borrow()
     }
 
-    /// The node, writable. Do not hold it across calls that read the same node.
+    /// The node, writable. Do not hold it across calls that read the same node. The node goes
+    /// in the list of the written nodes ([`take_written`]).
     pub(crate) fn node_mut(&self) -> RefMut<'_, Node> {
+        if !self.0.written.replace(true) {
+            WRITTEN.with(|w| push_pruned(w, &self.0));
+        }
         self.0.node.borrow_mut()
     }
 
@@ -374,15 +476,16 @@ impl Mob {
     /// Appends `m` as a child (moving it to the end if it is already one).
     pub fn add(&self, m: &Mob) -> Mob {
         let mut n = self.node_mut();
-        n.children.retain(|c| c != m);
-        n.children.push(m.clone());
+        let children = n.children_mut();
+        children.retain(|c| c != m);
+        children.push(m.clone());
         drop(n);
         self.clone()
     }
 
     /// Removes the child `m` if present.
     pub fn remove(&self, m: &Mob) -> Mob {
-        self.node_mut().children.retain(|c| c != m);
+        self.node_mut().children_mut().retain(|c| c != m);
         self.clone()
     }
 
@@ -735,7 +838,7 @@ impl Mob {
     pub fn replace_child(&self, old: &Mob, new: &Mob) -> bool {
         let at = self.node().children.iter().position(|c| c == old);
         if let Some(i) = at {
-            self.node_mut().children[i] = new.clone();
+            self.node_mut().children_mut()[i] = new.clone();
             return true;
         }
         self.children().iter().any(|c| c.replace_child(old, new))
@@ -964,7 +1067,7 @@ impl Mob {
     /// frame.
     pub fn add_updater(&self, f: impl Fn(&Mob, f64) + 'static) -> Mob {
         let f: Updater = Rc::new(f);
-        self.node_mut().updaters.push((None, f.clone(), Clock::Move));
+        self.node_mut().updaters.push(Hook::new(None, f.clone(), Clock::Move));
         f(self, 0.0);
         self.clone()
     }
@@ -972,7 +1075,7 @@ impl Mob {
     /// Adds a per-frame updater without running it now (Manim CE's `add_updater`
     /// default, `call_updater=False`).
     pub fn push_updater(&self, f: impl Fn(&Mob, f64) + 'static) -> Mob {
-        self.node_mut().updaters.push((None, Rc::new(f), Clock::Move));
+        self.node_mut().updaters.push(Hook::new(None, Rc::new(f), Clock::Move));
         self.clone()
     }
 
@@ -986,7 +1089,7 @@ impl Mob {
         f: impl Fn(&Mob, f64) + 'static,
     ) -> Mob {
         let f: Updater = Rc::new(f);
-        self.node_mut().updaters.push((Some(key), f.clone(), clock));
+        self.node_mut().updaters.push(Hook::new(Some(key), f.clone(), clock));
         if call_now {
             f(self, 0.0);
         }
@@ -996,7 +1099,7 @@ impl Mob {
     /// Removes the node's own updaters with `key` (Manim `remove_updater`: the node only,
     /// not its members).
     pub fn remove_updater(&self, key: u32) -> Mob {
-        self.node_mut().updaters.retain(|(k, _, _)| *k != Some(key));
+        self.node_mut().updaters.retain(|h| h.key != Some(key));
         self.clone()
     }
 
@@ -1040,8 +1143,8 @@ impl Mob {
             .node()
             .updaters
             .iter()
-            .filter(|u| clock.is_none_or(|c| c == u.2))
-            .map(|u| u.1.clone())
+            .filter(|u| clock.is_none_or(|c| c == u.clock))
+            .map(|u| u.f.clone())
             .collect();
         for f in updaters {
             f(self, dt);
@@ -1055,7 +1158,7 @@ impl Mob {
 
     /// True when the node itself has an updater on the real clock ([`Clock::Real`]).
     pub fn on_real_clock(&self) -> bool {
-        self.node().updaters.iter().any(|u| u.2 == Clock::Real)
+        self.node().updaters.iter().any(|u| u.clock == Clock::Real)
     }
 
     /// Pauses the updaters of the family (Manim `suspend_updating`).
@@ -1094,7 +1197,7 @@ impl Mob {
         let mut n = self.node_mut();
         n.path = std::mem::take(&mut src.path);
         n.style = src.style;
-        n.children = std::mem::take(&mut src.children);
+        n.set_children(std::mem::take(&mut src.children));
         n.kind = src.kind.clone();
         n.name = src.name;
         drop(n);
