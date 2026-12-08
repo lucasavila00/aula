@@ -1,6 +1,8 @@
-// `pnpm test`: the Rust tests, Vitest, then the narration tests (reproducibility, the same word
+// `pnpm test`: the release files that the tests read (fetch-assets.ts: it downloads only the
+// missing ones), the Rust tests, Vitest, then the narration tests (reproducibility, the same word
 // times of aula-voice in the CLI and in the browser, and the clock of each cue is the clock of
-// its speech, and the rate of the estimate), with one summary.
+// its speech, and the rate of the estimate), with one summary. The tests never download:
+// fetch-assets.ts runs before any Vitest suite.
 // Agents run this same command. Every suite runs, also after a failure.
 // `pnpm test <suite> [args]` runs one suite (rust, vitest or narration), with the args added to
 // its command: CI runs each suite in its own job.
@@ -46,9 +48,19 @@ if (suites.length === 0) {
   throw new Error(`pnpm test: no suite "${String(only)}"; the suites are ${all.map((s) => s.id).join(", ")}`);
 }
 
+// The Vitest suites read release files: fetch-assets.ts puts them in the models folder first.
+const files = {
+  id: "files",
+  name: "Release files",
+  command: "node",
+  args: ["packages/dev-scripts/fetch-assets.ts"],
+  cwd: root,
+};
+const steps = suites.some((suite) => suite.id !== "rust") ? [files, ...suites] : suites;
+
 const results: string[] = [];
 let failed = false;
-for (const suite of suites) {
+for (const suite of steps) {
   console.log(`\n== ${suite.name}: ${suite.command} ${suite.args.join(" ")}`);
   const start = performance.now();
   const run = spawnSync(suite.command, suite.args, { cwd: suite.cwd, stdio: "inherit" });

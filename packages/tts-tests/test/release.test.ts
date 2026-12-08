@@ -28,8 +28,8 @@
 //
 // The inputs are the token batches of real cues (misaki and Kokoro's token table, at most 250
 // tokens a call, as the narrator calls the model).
-// It downloads about 70 MB on first use (the workflow caches them), so it runs in CI; outside CI it
-// skips when the files are missing.
+// It reads the release files (about 70 MB) from the models folder and never downloads:
+// packages/dev-scripts/fetch-assets.ts puts them there, and `pnpm test` runs it first.
 
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
@@ -41,6 +41,7 @@ import { Capabilities } from "@beff/diy";
 import {
   AULA_VOICE_FILES,
   AULA_VOICE_WEIGHTS,
+  aulaVoiceUrl,
   batchesOf,
   britishPhonemizer,
   KOKORO_VOCAB,
@@ -53,15 +54,8 @@ import * as ort from "onnxruntime-web";
 import { expect, test } from "vitest";
 
 import { difference, sha256 } from "../src/fixtures.ts";
+import { AULA_VOICE_ONNX, MODELS, noDownload } from "../../dev-scripts/assets.ts";
 import { load, options } from "../src/narrator.ts";
-
-/** The release's ONNX export of the float32 weights: the reference of the engine. */
-const ONNX = {
-  url: "https://github.com/lucasavila00/aula-voice/releases/download/v0.2.13/model.onnx",
-  path: "model.onnx",
-  bytes: 34_576_910,
-  sha256: "0b57a5bf9b3280101efd6adfe454b626b92b2cdde2cbfc6a33db34d6c190258a",
-};
 
 /** Real cues: a heading, and paragraphs with numbers and a question; the last one is
  * longer than one model call. */
@@ -71,8 +65,6 @@ const CUES: string[] = [
   "Why does the move wait? It starts on the first word of its say, and not before.",
   "A move gets the frames of its share of the say, from the first word of the say. Each play in it gets an equal part, in whole frames. In a play, the longest animation fills the part. A shorter one keeps its length in proportion and holds its end state, and finish runs for all of them on the last frame.",
 ];
-
-const MODELS = path.join(os.homedir(), ".cache/aula/models");
 
 /** The samples of one frame of the model (its hop). */
 const HOP = 300;
@@ -107,7 +99,6 @@ function medianFrameSnr(ours: Float32Array, reference: Float32Array): number {
 }
 const folder = aulaVoiceFolder(MODELS);
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
-const present = existsSync(path.join(folder, AULA_VOICE_WEIGHTS.path)) && existsSync(path.join(folder, ONNX.path));
 
 const hex = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
 
@@ -117,110 +108,103 @@ const raw = async (file: { path: string }): Promise<Uint8Array> =>
 
 /** The release's ONNX export, kept in the models folder. */
 async function onnx(): Promise<Uint8Array> {
-  const file = path.join(folder, ONNX.path);
-  if (existsSync(file)) {
-    const kept = new Uint8Array(await fs.readFile(file));
-    if (hex(kept) === ONNX.sha256) return kept;
-  }
-  const response = await fetch(ONNX.url);
-  expect(response.ok).toBe(true);
-  const bytes = new Uint8Array(await response.arrayBuffer());
-  expect({ bytes: bytes.length, sha256: hex(bytes) }).toEqual({ bytes: ONNX.bytes, sha256: ONNX.sha256 });
-  await fs.mkdir(folder, { recursive: true });
-  await fs.writeFile(file, bytes);
+  const file = path.join(folder, AULA_VOICE_ONNX.path);
+  if (!existsSync(file)) await noDownload(aulaVoiceUrl(AULA_VOICE_ONNX));
+  const bytes = await raw(AULA_VOICE_ONNX);
+  expect(hex(bytes)).toBe(AULA_VOICE_ONNX.sha256);
   return bytes;
 }
 
-test.skipIf(!present && process.env["CI"] === undefined)(
-  "the weight file from the release gives ONNX Runtime's output",
-  { timeout: 900_000 },
-  async () => {
-    const avw = await aulaVoiceWeightFile(capabilities, { fetch, models: MODELS, downloading: () => undefined });
-    // The conversion is deterministic: the same bytes again, from the kept raw files.
-    const rawModel = await raw(AULA_VOICE_FILES.model);
-    const rawConfig = await raw(AULA_VOICE_FILES.config);
-    const again = studentWeightFile(rawModel, rawConfig);
-    expect(hex(again)).toBe(AULA_VOICE_WEIGHTS.sha256);
-    expect(hex(avw)).toBe(AULA_VOICE_WEIGHTS.sha256);
+test("the weight file from the release gives ONNX Runtime's output", { timeout: 900_000 }, async () => {
+  const avw = await aulaVoiceWeightFile(capabilities, {
+    fetch: noDownload,
+    models: MODELS,
+    downloading: () => undefined,
+  });
+  // The conversion is deterministic: the same bytes again, from the kept raw files.
+  const rawModel = await raw(AULA_VOICE_FILES.model);
+  const rawConfig = await raw(AULA_VOICE_FILES.config);
+  const again = studentWeightFile(rawModel, rawConfig);
+  expect(hex(again)).toBe(AULA_VOICE_WEIGHTS.sha256);
+  expect(hex(avw)).toBe(AULA_VOICE_WEIGHTS.sha256);
 
-    // Concurrent calls on a cold cache folder never race on temporary `.part` files.
-    const cold = await fs.mkdtemp(path.join(os.tmpdir(), "aula-voice-cold-"));
-    try {
-      const localFetch = (url: string): Promise<Response> => {
-        const body = url.endsWith(AULA_VOICE_FILES.model.path) ? rawModel : rawConfig;
-        return Promise.resolve(
-          new Response(new Uint8Array(body), {
-            status: 200,
-            headers: { "Content-Length": String(body.byteLength) },
-          }),
-        );
-      };
-      const concurrent = await Promise.all(
-        Array.from({ length: 6 }, () =>
-          aulaVoiceWeightFile(capabilities, { fetch: localFetch, models: cold, downloading: () => undefined }),
-        ),
+  // Concurrent calls on a cold cache folder never race on temporary `.part` files.
+  const cold = await fs.mkdtemp(path.join(os.tmpdir(), "aula-voice-cold-"));
+  try {
+    const localFetch = (url: string): Promise<Response> => {
+      const body = url.endsWith(AULA_VOICE_FILES.model.path) ? rawModel : rawConfig;
+      return Promise.resolve(
+        new Response(new Uint8Array(body), {
+          status: 200,
+          headers: { "Content-Length": String(body.byteLength) },
+        }),
       );
-      for (const built of concurrent) expect(hex(built)).toBe(AULA_VOICE_WEIGHTS.sha256);
-    } finally {
-      await fs.rm(cold, { recursive: true, force: true });
-    }
+    };
+    const concurrent = await Promise.all(
+      Array.from({ length: 6 }, () =>
+        aulaVoiceWeightFile(capabilities, { fetch: localFetch, models: cold, downloading: () => undefined }),
+      ),
+    );
+    for (const built of concurrent) expect(hex(built)).toBe(AULA_VOICE_WEIGHTS.sha256);
+  } finally {
+    await fs.rm(cold, { recursive: true, force: true });
+  }
 
-    const phonemize = britishPhonemizer(new Set(KOKORO_VOCAB.keys()));
-    const calls: number[][] = [];
-    for (const text of CUES) {
-      for (const batch of await batchesOf(phonemize, text, MAX_TOKENS)) {
-        calls.push([0, ...tokenize(KOKORO_VOCAB, batch).ids, 0]);
-      }
+  const phonemize = britishPhonemizer(new Set(KOKORO_VOCAB.keys()));
+  const calls: number[][] = [];
+  for (const text of CUES) {
+    for (const batch of await batchesOf(phonemize, text, MAX_TOKENS)) {
+      calls.push([0, ...tokenize(KOKORO_VOCAB, batch).ids, 0]);
     }
-    expect(calls.length).toBeGreaterThan(CUES.length);
+  }
+  expect(calls.length).toBeGreaterThan(CUES.length);
 
-    ort.env.wasm.numThreads = 1;
-    const model = load(avw);
-    const reference = await onnx();
-    const results = [];
-    for (const parity of [true, false]) {
-      model.setParity(parity);
-      const session = await ort.InferenceSession.create(reference, {
-        executionProviders: ["wasm"],
-        graphOptimizationLevel: parity ? "disabled" : "all",
+  ort.env.wasm.numThreads = 1;
+  const model = load(avw);
+  const reference = await onnx();
+  const results = [];
+  for (const parity of [true, false]) {
+    model.setParity(parity);
+    const session = await ort.InferenceSession.create(reference, {
+      executionProviders: ["wasm"],
+      graphOptimizationLevel: parity ? "disabled" : "all",
+    });
+    for (const ids of calls) {
+      const ours = model.speak(Uint32Array.from(ids), options());
+      const out = await session.run({
+        input_ids: new ort.Tensor("int64", BigInt64Array.from(ids, BigInt), [1, ids.length]),
+        voice: new ort.Tensor("int64", BigInt64Array.of(0n), [1]),
+        // The engine always speaks at speed 1 (issue #527).
+        speed: new ort.Tensor("float32", Float32Array.of(1), [1]),
       });
-      for (const ids of calls) {
-        const ours = model.speak(Uint32Array.from(ids), options());
-        const out = await session.run({
-          input_ids: new ort.Tensor("int64", BigInt64Array.from(ids, BigInt), [1, ids.length]),
-          voice: new ort.Tensor("int64", BigInt64Array.of(0n), [1]),
-          // The engine always speaks at speed 1 (issue #527).
-          speed: new ort.Tensor("float32", Float32Array.of(1), [1]),
-        });
-        const audio = out["audio"]?.data;
-        const durations = out["durations"]?.data;
-        if (!(audio instanceof Float32Array) || !(durations instanceof BigInt64Array)) {
-          throw new Error("the graph has no audio or durations");
-        }
-        const equal = Array.from(ours.durations).join() === Array.from(durations, Number).join();
-        const snr = equal ? difference(ours.audio, audio).snr : 0;
-        const frameSnr = equal ? medianFrameSnr(Float32Array.from(ours.audio), audio) : 0;
-        results.push({
-          build: parity ? "parity" : "optimized",
-          tokens: ids.length,
-          equalDurations: equal,
-          ...(parity ? { medianFrameSnrAtLeast100: frameSnr >= 100 } : { medianFrameSnrAtLeast50: frameSnr >= 50 }),
-          snrAtLeast40: snr >= 40,
-        });
-        console.log(
-          `${parity ? "parity" : "optimized"}, ${String(ids.length)} tokens: median frame SNR ${frameSnr.toFixed(1)} dB, whole SNR ${snr.toFixed(1)} dB` +
-            (equal && sha256(ours.audio) === sha256(audio) ? ", same bytes" : ""),
-        );
+      const audio = out["audio"]?.data;
+      const durations = out["durations"]?.data;
+      if (!(audio instanceof Float32Array) || !(durations instanceof BigInt64Array)) {
+        throw new Error("the graph has no audio or durations");
       }
-      await session.release();
-    }
-    for (const result of results) {
-      expect(result).toEqual({
-        ...result,
-        equalDurations: true,
-        snrAtLeast40: true,
-        ...(result.build === "parity" ? { medianFrameSnrAtLeast100: true } : { medianFrameSnrAtLeast50: true }),
+      const equal = Array.from(ours.durations).join() === Array.from(durations, Number).join();
+      const snr = equal ? difference(ours.audio, audio).snr : 0;
+      const frameSnr = equal ? medianFrameSnr(Float32Array.from(ours.audio), audio) : 0;
+      results.push({
+        build: parity ? "parity" : "optimized",
+        tokens: ids.length,
+        equalDurations: equal,
+        ...(parity ? { medianFrameSnrAtLeast100: frameSnr >= 100 } : { medianFrameSnrAtLeast50: frameSnr >= 50 }),
+        snrAtLeast40: snr >= 40,
       });
+      console.log(
+        `${parity ? "parity" : "optimized"}, ${String(ids.length)} tokens: median frame SNR ${frameSnr.toFixed(1)} dB, whole SNR ${snr.toFixed(1)} dB` +
+          (equal && sha256(ours.audio) === sha256(audio) ? ", same bytes" : ""),
+      );
     }
-  },
-);
+    await session.release();
+  }
+  for (const result of results) {
+    expect(result).toEqual({
+      ...result,
+      equalDurations: true,
+      snrAtLeast40: true,
+      ...(result.build === "parity" ? { medianFrameSnrAtLeast100: true } : { medianFrameSnrAtLeast50: true }),
+    });
+  }
+});

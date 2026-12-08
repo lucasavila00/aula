@@ -1,0 +1,150 @@
+// The release files that the tests read (aula issues #892 and #893): the raw model of the pinned
+// release of aula-voice (`model.safetensors` and `config.json`), its ONNX export (`model.onnx`,
+// the reference of tts-tests/test/release.test.ts), and every stem of the pinned release of
+// aula-ost. The pins (release, name, size, SHA-256) are the ones of @beff/aula-narration
+// (aula-voice.ts and music.ts); only the ONNX export, which aula itself does not use, is pinned
+// here.
+//
+// `fetchAssets` puts them in the models folder, before the tests run: `pnpm test` runs it first
+// (fetch-assets.ts), and so does the CI workflow. A kept file with the pinned SHA-256 is not
+// downloaded again. A download that fails, or that has another size or SHA-256, is tried again
+// after a wait that doubles each time. After the last try, the error names the file.
+//
+// The tests never download: they pass `noDownload` as the narrator's `fetch`, so a missing file
+// is an error that names the file and this command.
+
+import { createHash } from "node:crypto";
+import type { existsSync } from "node:fs";
+import type * as fsPromises from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+
+import type { Capabilities, Capability } from "@beff/diy";
+import type { Either } from "@beff/aula-core/errors";
+
+import {
+  AULA_VOICE_FILES,
+  aulaVoiceUrl,
+  type ModelFile,
+  MUSIC_LIBRARY,
+  musicUrl,
+} from "../aula-narration/src/index.ts";
+import { aulaVoiceFolder, musicFolder } from "../aula-narration/src/node.ts";
+
+/** The models folder of aula's user cache: the CLI and the tests keep the release files here. */
+export const MODELS = path.join(os.homedir(), ".cache/aula/models");
+
+/** The release's ONNX export of the float32 weights (aula-voice, the release of
+ * `AULA_VOICE_RELEASE`): the reference of the engine in tts-tests/test/release.test.ts. */
+export const AULA_VOICE_ONNX: ModelFile = {
+  path: "model.onnx",
+  bytes: 34_576_910,
+  sha256: "0b57a5bf9b3280101efd6adfe454b626b92b2cdde2cbfc6a33db34d6c190258a",
+};
+
+/** One release file: where it comes from, where it is kept, its size and its SHA-256. */
+export interface Asset {
+  url: string;
+  file: string;
+  bytes: number;
+  sha256: string;
+}
+
+/** The release files that the tests read, kept in `models`. */
+export function testAssets(models: string): Asset[] {
+  const voice = aulaVoiceFolder(models);
+  const music = musicFolder(models);
+  return [
+    ...[AULA_VOICE_FILES.model, AULA_VOICE_FILES.config, AULA_VOICE_ONNX].map((file) => ({
+      url: aulaVoiceUrl(file),
+      file: path.join(voice, file.path),
+      bytes: file.bytes,
+      sha256: file.sha256,
+    })),
+    ...MUSIC_LIBRARY.instruments
+      .flatMap((instrument) => instrument.takes)
+      .map((file) => ({
+        url: musicUrl(file),
+        file: path.join(music, file.path),
+        bytes: file.bytes,
+        sha256: file.sha256,
+      })),
+  ];
+}
+
+/** The number of tries of one download. */
+export const TRIES = 4;
+/** The wait before the second try, in milliseconds. Each later wait is two times longer. */
+export const FIRST_WAIT = 2000;
+
+/** One HTTP GET: the bytes of the body, or why there are none (a network error, or an HTTP
+ * status that is not 2xx). */
+export type GetCapability = Capability<"get", (url: string) => Promise<Either<string, Uint8Array>>>;
+/** A wait, in milliseconds. */
+export type SleepCapability = Capability<"sleep", (ms: number) => Promise<void>>;
+/** One line of progress. */
+export type LogCapability = Capability<"log", (line: string) => void>;
+type FsLike = Pick<typeof fsPromises, "readFile" | "writeFile" | "rename" | "mkdir"> & {
+  existsSync: typeof existsSync;
+};
+export type FsCapability = Capability<"fs", FsLike>;
+
+type AssetCapabilities = Capabilities<GetCapability | SleepCapability | LogCapability | FsCapability>;
+
+const sha256 = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
+
+/** Why `bytes` is not `asset`, or null when it is. */
+function problemOf(asset: Asset, bytes: Uint8Array): string | null {
+  if (bytes.byteLength !== asset.bytes) {
+    return `${String(bytes.byteLength)} bytes, not ${String(asset.bytes)}`;
+  }
+  const hash = sha256(bytes);
+  return hash === asset.sha256 ? null : `SHA-256 ${hash}, not ${asset.sha256}`;
+}
+
+/** Puts `asset` in its file, if it is not there with its SHA-256. True when it downloaded. */
+async function fetchAsset(capabilities: AssetCapabilities, asset: Asset): Promise<boolean> {
+  const name = path.basename(asset.file);
+  if (capabilities.fs.existsSync(asset.file)) {
+    const kept = new Uint8Array(await capabilities.fs.readFile(asset.file));
+    if (problemOf(asset, kept) === null) return false;
+  }
+  const problems: string[] = [];
+  for (let attempt = 1; attempt <= TRIES; attempt++) {
+    if (attempt > 1) await capabilities.sleep(FIRST_WAIT * 2 ** (attempt - 2));
+    capabilities.log(`Downloading ${name} (${asset.url}), try ${String(attempt)} of ${String(TRIES)}`);
+    const got = await capabilities.get(asset.url);
+    const problem = got._tag === "Left" ? got.left : problemOf(asset, got.right);
+    if (got._tag === "Right" && problem === null) {
+      // A stop during the write leaves only the `.part` file: the kept file is whole or absent.
+      await capabilities.fs.mkdir(path.dirname(asset.file), { recursive: true });
+      await capabilities.fs.writeFile(`${asset.file}.part`, got.right);
+      await capabilities.fs.rename(`${asset.file}.part`, asset.file);
+      return true;
+    }
+    const why = problem ?? "no body";
+    problems.push(`try ${String(attempt)}: ${why}`);
+    capabilities.log(`${name}: ${why}`);
+  }
+  throw new Error(`Cannot download ${name} from ${asset.url} after ${String(TRIES)} tries (${problems.join("; ")})`);
+}
+
+/** Puts each of `assets` in its file, one after the other: the number of files it downloaded.
+ * It throws an error that names the first file it cannot download. */
+export async function fetchAssets(capabilities: AssetCapabilities, assets: readonly Asset[]): Promise<number> {
+  let downloaded = 0;
+  for (const asset of assets) {
+    if (await fetchAsset(capabilities, asset)) downloaded++;
+  }
+  return downloaded;
+}
+
+/** The narrator's `fetch` in the tests: the tests read only the models folder, so a file that is
+ * not there with its SHA-256 is an error that names it and the command that downloads it. */
+export const noDownload = (url: string): Promise<Response> =>
+  Promise.reject(
+    new Error(
+      `${url.split("/").at(-1) ?? url} is not in ${MODELS} with its pinned SHA-256. ` +
+        "The tests do not download: run `node packages/dev-scripts/fetch-assets.ts` (`pnpm test` runs it first).",
+    ),
+  );
