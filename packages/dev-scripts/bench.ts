@@ -156,6 +156,7 @@ async function sceneBuild(
   folder: string,
 ): Promise<{ chapters: number; steps: Record<string, number>; cpu: Cpu; script: ScriptCue[][] }> {
   const esbuild = await import("esbuild-wasm");
+  await using stopped = { [Symbol.asyncDispose]: () => esbuild.stop() };
   const modules = path.join(out, "modules");
   await fs.mkdir(modules, { recursive: true });
   let count = 0;
@@ -204,6 +205,7 @@ async function sceneBuild(
   }
   const session = new Session();
   session.connect();
+  using connected = { [Symbol.dispose]: () => session.disconnect() };
   await session.post("Profiler.enable");
   await session.post("Profiler.start");
   start = performance.now();
@@ -216,9 +218,7 @@ async function sceneBuild(
   }
   const render = since(start);
   const { profile } = await session.post("Profiler.stop");
-  session.disconnect();
   await fs.writeFile(path.join(profiles, "scene-build.cpuprofile"), JSON.stringify(profile));
-  await esbuild.stop();
   return {
     chapters: project.chapters,
     steps: {

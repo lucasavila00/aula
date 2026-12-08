@@ -36,20 +36,20 @@ const entries = {
   vitest: join(PACKAGE, "src/vitest.ts"),
 };
 
-const bundle = await rolldown({
-  input: entries,
-  platform: "node",
-  external: ["mathjax-full", /^mathjax-full\//],
-});
-
-await bundle.write({
-  dir: DIST,
-  format: "esm",
-  entryFileNames: "[name].js",
-  chunkFileNames: "[name]-[hash].js",
-  sourcemap: true,
-});
-await bundle.close();
+{
+  await using bundle = await rolldown({
+    input: entries,
+    platform: "node",
+    external: ["mathjax-full", /^mathjax-full\//],
+  });
+  await bundle.write({
+    dir: DIST,
+    format: "esm",
+    entryFileNames: "[name].js",
+    chunkFileNames: "[name]-[hash].js",
+    sourcemap: true,
+  });
+}
 
 const dtsBin = require.resolve("dts-bundle-generator/dist/bin/dts-bundle-generator.js");
 execFileSync(

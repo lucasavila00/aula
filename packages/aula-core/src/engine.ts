@@ -3957,6 +3957,18 @@ export function isProjectDefinition(v: unknown): v is ProjectDefinition {
 /** True while a move runs: a row made then is an error. */
 let moving = false;
 
+/** A move (or the card) runs until the scope ends (`using`). At its end, also after an error, no
+ * move runs and no object is closed. */
+function inMove(): Disposable {
+  moving = true;
+  return {
+    [Symbol.dispose]: () => {
+      moving = false;
+      closed = new Set();
+    },
+  };
+}
+
 function row(name: string, data: (call: Call) => RowData): Row {
   if (moving) {
     fault(
@@ -4458,21 +4470,23 @@ ownModule(new Error("engine.ts"));
 /** The chapter that runs: where `m.Image` finds its file. */
 let placing: ChapterSlot | undefined;
 
-/** Runs `f` with `slot` as the chapter that runs. */
-function inSlot<T>(slot: ChapterSlot, f: () => T): T {
+/** `slot` is the chapter that runs until the scope ends (`using`); then the chapter before it is
+ * again, also after an error. */
+function placed(slot: ChapterSlot): Disposable {
   const before = placing;
   placing = slot;
-  try {
-    return f();
-  } finally {
-    placing = before;
-  }
+  return {
+    [Symbol.dispose]: () => {
+      placing = before;
+    },
+  };
 }
 
 /** The rows of a chapter: a new call of its `rows`, with the seed of `shuffle` at its start. */
 function rowsOf(chapter: ChapterDefinition, slot: ChapterSlot): RowData[] {
   freshSeed();
-  return inSlot(slot, () => chapter.rows().map((r) => r[ROW]));
+  using chapterSlot = placed(slot);
+  return chapter.rows().map((r) => r[ROW]);
 }
 
 /** The notes in the engine's form: each key with its values, in the record's order. */
@@ -4489,17 +4503,7 @@ function write(
   scene?: Scene,
   card?: () => void,
 ): Diagnostic[] {
-  return inSlot(slot, () => writeRows(handle, chapter, rows, slot, scene, card));
-}
-
-function writeRows(
-  handle: RawChapter,
-  chapter: ChapterDefinition,
-  rows: readonly RowData[],
-  slot: ChapterSlot,
-  scene?: Scene,
-  card?: () => void,
-): Diagnostic[] {
+  using chapterSlot = placed(slot);
   const problems: Diagnostic[] = [];
   handle.lexicon([...slot.lexicon]);
   // A chapter of plain JavaScript can leave out `camera`, or give another value: the engine
@@ -4527,13 +4531,8 @@ function writeRows(
     } else {
       handle.show(at, r.note, r.timing);
       if (scene !== undefined) {
-        moving = true;
-        try {
-          r.move(scene);
-        } finally {
-          moving = false;
-          closed = new Set();
-        }
+        using move = inMove();
+        r.move(scene);
       }
     }
   }
@@ -4592,14 +4591,9 @@ function playCard(
   const chrome = (...items: Mobject[]): void => {
     handle.chrome(mobjects(items));
   };
-  moving = true;
-  try {
-    inSlot(slot, () => {
-      card(scene, { ...heading, start, end, chrome });
-    });
-  } finally {
-    moving = false;
-  }
+  using move = inMove();
+  using chapterSlot = placed(slot);
+  card(scene, { ...heading, start, end, chrome });
   return scene;
 }
 
