@@ -100,8 +100,11 @@ async function download(
   });
   if (!response.ok) return failed(response.status, `HTTP ${String(response.status)}`);
   const bytes = new Uint8Array(await response.arrayBuffer());
+  // A compressed body (GitHub Pages sends the weight file with gzip) has the length of the
+  // compressed bytes: only a plain body is checked by its length. The SHA-256 checks each file.
+  const plain = response.headers.get("Content-Encoding") === null;
   const expected = Number(response.headers.get("Content-Length") ?? 0);
-  if (expected && bytes.byteLength !== expected)
+  if (plain && expected && bytes.byteLength !== expected)
     return failed(null, "the download is not complete; run again to retry");
   if (sha256(bytes) !== hash) return failed(null, "the download has the wrong SHA-256");
   await writeAtomic(capabilities, destination, bytes);

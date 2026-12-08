@@ -50,3 +50,14 @@ test("a stem with the wrong SHA-256 is an error, and is not kept", async () => {
   await expect(musicStemFiles(capabilities, options, [FILE])).rejects.toThrow("has the wrong SHA-256");
   expect(existsSync(cachedAsset(cache, FILE))).toBe(false);
 });
+
+test("a compressed download is checked by its SHA-256, not by its Content-Length", async () => {
+  await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-music-"));
+  const cache = cacheFolder.path;
+  // The host sends gzip: its Content-Length is the length of the compressed bytes, and fetch gives
+  // the bytes of the file.
+  const fetch = (): Promise<Response> =>
+    Promise.resolve(new Response(BYTES, { headers: { "Content-Encoding": "gzip", "Content-Length": "7" } }));
+  const options = { fetch, cache, downloading: () => undefined };
+  expect(await musicStemFiles(capabilities, options, [FILE])).toEqual([BYTES]);
+});
