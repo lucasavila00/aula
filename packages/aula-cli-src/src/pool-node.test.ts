@@ -252,9 +252,9 @@ describe("the pool with fake worker processes", () => {
     const pool = nodePool(capabilities, process.execPath, 1);
     const run = pool.run(ANY, 1);
     await heard("got task");
-    const failed = expect(run).rejects.toThrow("the task stopped: the worker pool stopped");
-    await pool.close();
-    await failed;
+    const closing = pool.close();
+    await expect(run).rejects.toThrow("the task stopped: the worker pool stopped");
+    await closing;
     expect(spawned).toHaveLength(1);
     expect(spawned.every(ended)).toBe(true);
     await expect(pool.run(ANY, 1)).rejects.toThrow("the worker pool is closed");
