@@ -26,7 +26,7 @@
 //! [`Anim::lag_ratio`] and the run time with [`Anim::with_run_time`].
 
 use std::cell::RefCell;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 use crate::color::Color;
@@ -53,14 +53,14 @@ pub struct Stage {
     pub outbox: Outbox,
 }
 
-/// The serial numbers of the members of the objects on stage, and the count of the changes of
-/// children ([`crate::mobject::structure`]) when they were found. A change of children makes
-/// them old.
+/// The serial numbers of the members of the objects on stage, each with the number of times that
+/// it is a member, and the count of the changes of children ([`crate::mobject::structure`]) when
+/// they were found. A change of children makes them old.
 #[derive(Default, Debug)]
 struct Ids {
     valid: bool,
     structure: u64,
-    set: HashSet<usize>,
+    set: HashMap<usize, u32>,
 }
 
 /// True when `m` or a member of it is in `remove`.
@@ -89,6 +89,15 @@ fn family_ids<'a>(ms: impl IntoIterator<Item = &'a Mob>) -> HashSet<usize> {
     ms.into_iter().flat_map(Mob::family).map(|m| m.id()).collect()
 }
 
+/// The serial numbers of the members of `ms`, each with the number of times that it is a member.
+fn family_counts<'a>(ms: impl IntoIterator<Item = &'a Mob>) -> HashMap<usize, u32> {
+    let mut counts = HashMap::new();
+    for m in ms.into_iter().flat_map(Mob::family) {
+        *counts.entry(m.id()).or_insert(0) += 1;
+    }
+    counts
+}
+
 impl Stage {
     /// A stage with `mobjects` on it, in drawing order.
     pub fn of(mobjects: Vec<Mob>) -> Stage {
@@ -107,12 +116,12 @@ impl Stage {
     }
 
     /// The serial numbers of every member of the objects on stage.
-    fn ids(&self) -> std::cell::Ref<'_, HashSet<usize>> {
+    fn ids(&self) -> std::cell::Ref<'_, HashMap<usize, u32>> {
         let structure = crate::mobject::structure();
         {
             let mut ids = self.ids.borrow_mut();
             if !ids.valid || ids.structure != structure {
-                ids.set = family_ids(&self.mobjects);
+                ids.set = family_counts(&self.mobjects);
                 ids.valid = true;
                 ids.structure = structure;
             }
@@ -127,16 +136,28 @@ impl Stage {
         let added: Vec<Mob> = std::iter::once(m.clone())
             .chain(self.foreground.iter().filter(|f| *f != m).cloned())
             .collect();
-        let family = family_ids(&added);
-        let on_stage = {
+        let family = family_counts(&added);
+        let (on_stage, alone) = {
             let ids = self.ids();
-            family.iter().any(|id| ids.contains(id))
+            let on_stage = family.keys().any(|id| ids.contains_key(id));
+            // Each member is on the stage only as often as in `added`: no other object holds it.
+            (on_stage, family.iter().all(|(id, n)| ids.get(id) == Some(n)))
         };
+        if on_stage && alone && self.mobjects.ends_with(&added) {
+            // `added` is already at the end, and no other object holds a member of it: the stage
+            // stays as it is (a group of animations adds an object that its animation adds
+            // again).
+            return;
+        }
         if on_stage {
+            let family: HashSet<usize> = family.into_keys().collect();
             self.mobjects = restructure(&self.mobjects, &family);
             self.ids.get_mut().valid = false;
         } else {
-            self.ids.get_mut().set.extend(family);
+            let ids = &mut self.ids.get_mut().set;
+            for (id, n) in family {
+                *ids.entry(id).or_insert(0) += n;
+            }
         }
         self.mobjects.extend(added);
     }
@@ -225,7 +246,7 @@ impl Stage {
 
     /// True when `m` is on stage, alone or inside another object.
     pub fn contains(&self, m: &Mob) -> bool {
-        self.ids().contains(&m.id())
+        self.ids().contains_key(&m.id())
     }
 }
 

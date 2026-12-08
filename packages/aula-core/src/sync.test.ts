@@ -52,11 +52,13 @@ function draw(rows: () => Row[]) {
   return { project, narration, run: renderChapter(project, 1, { narration }) };
 }
 
+/** Whether a segment of this kind is an animation. */
+const animated = (kind: number) => kind === KIND.TRANSFORM || kind === KIND.MORPH;
+
 /** The ends of the two parts of the move of `twoPlays`, in seconds, from its scene: the circle
  * appears when the first part ends, and its growth (a segment of the animation) ends with the
  * second part, where the segment after it starts. */
 function partEnds(scene: Uint8Array): number[] {
-  const animated = (kind: number) => kind === KIND.TRANSFORM || kind === KIND.MORPH;
   // The circle: of the layers that an animation draws, the one that shows last.
   const circle = sceneLayers(scene)
     .filter((l) => l.segments.some((s) => animated(s.kind)))
