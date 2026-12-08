@@ -60,6 +60,9 @@ impl Animation for Rotation {
     fn begin(&mut self, stage: &mut Stage) {
         let clock = stage.outbox.clock;
         self.declared = clock.is_some();
+        // A leaf that is more than one time in the family turns the same way each time: one
+        // declaration, and one token.
+        let mut tokens: HashMap<usize, u32> = HashMap::new();
         self.start = self
             .mob
             .family()
@@ -68,6 +71,7 @@ impl Animation for Rotation {
                 let path = m.node().path.clone();
                 let token = match clock {
                     Some(_) if path.is_empty() => 0,
+                    Some(_) if tokens.contains_key(&m.id()) => tokens[&m.id()],
                     Some(clock) if crate::declare::same_form(&m, &path, &path) => {
                         let kind = crate::declare::Kind::Rotate {
                             path: path.clone(),
@@ -75,7 +79,9 @@ impl Animation for Rotation {
                             about: self.about,
                             angle: self.angle,
                         };
-                        stage.outbox.segment(&m, (clock, 1.0, 0.0), &self.rate, kind)
+                        let token = stage.outbox.segment(&m, (clock, 1.0, 0.0), &self.rate, kind);
+                        tokens.insert(m.id(), token);
+                        token
                     }
                     Some(_) => {
                         self.declared = false;
