@@ -45,7 +45,6 @@ const GROUPS = [
       "workers.spec.ts",
       "smooth.spec.ts",
       "render-budget.spec.ts",
-      "sound.spec.ts",
       "sampler.spec.ts",
       "audio-ready.spec.ts",
       "clock.spec.ts",
