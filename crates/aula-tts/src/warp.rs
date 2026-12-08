@@ -77,7 +77,7 @@ fn features(
         }
     }
     // Each row to unit length.
-    for row in out.chunks_exact_mut(BANDS) {
+    for row in out.as_chunks_mut::<BANDS>().0 {
         let norm = libm::sqrtf(row.iter().map(|x| x * x).sum::<f32>()) + 1e-12;
         for x in row {
             *x /= norm;
