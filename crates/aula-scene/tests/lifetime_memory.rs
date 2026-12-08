@@ -89,8 +89,8 @@ fn chapter(paragraphs: usize) -> Used {
     let mut chapter = Chapter::scene(Some(Box::new(Recorder(recording.clone()))));
     for k in 0..paragraphs {
         let title =
-            text(&format!("Part {} of the chapter", k + 1), 36.0, Color::hex("#FFFFFF"), false);
-        let other = text("after the change", 36.0, Color::hex("#FFFF00"), false);
+            text(&format!("Part {} of the chapter", k + 1), 36.0, Color::hex("#FFFFFF")).unwrap();
+        let other = text("after the change", 36.0, Color::hex("#FFFF00")).unwrap();
         let frame = rectangle(4.0, 2.0).set_stroke(Color::hex("#EBB24C"), 4.0, 1.0);
         play(&mut chapter, vec![fade_in(&title), create(&frame)], 1.0);
         play(&mut chapter, vec![transform(&title, &other)], 1.0);

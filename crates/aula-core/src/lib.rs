@@ -10,6 +10,7 @@ pub mod boolean;
 pub mod code;
 pub mod color;
 pub mod effects;
+pub mod fonts;
 pub mod geometry;
 pub mod graphing;
 pub mod limits;

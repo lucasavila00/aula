@@ -39,6 +39,7 @@ export type {
   DashedVMobjectOptions,
   Weight,
   Slant,
+  TextRole,
   TrackerBuilder,
 } from "./engine.ts";
 export {

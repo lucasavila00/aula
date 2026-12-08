@@ -61,8 +61,9 @@ pub(crate) fn tile(tiles: &[(&str, &[u8])], cols: u32, rows: u32) -> Result<Vec<
             dst[to..to + iw * 4].copy_from_slice(&src[from..from + iw * 4]);
         }
         // The name in yellow on a black strip, top-left.
-        let mob =
-            aula_core::text::text(name, 14.0, aula_core::color::YELLOW, false).to_corner(UL, 0.08);
+        let mob = aula_core::text::text(name, 14.0, aula_core::color::YELLOW)
+            .expect("the renderer has no project fonts: the built-in face")
+            .to_corner(UL, 0.08);
         let right = PIXEL_WIDTH as f64 / 2.0 + mob.right() * SCALE + 4.0;
         let bottom = PIXEL_HEIGHT as f64 / 2.0 - mob.bottom() * SCALE + 4.0;
         labels.set_paint(AlphaColor::<Srgb>::new([0.0, 0.0, 0.0, 1.0]));

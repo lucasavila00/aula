@@ -9,7 +9,7 @@
 // (the engine, the runner) are glue, never a chapter place. It also says if a file exists
 // (`exists`), for the paragraph checks.
 import type { ChapterDefinition, ChapterRun, ChapterSlot, ProjectDefinition, StackFrame } from "./engine.ts";
-import { checkRows, checkTitleCard, closeRun, drawRows, drawTitle, readRows } from "./engine.ts";
+import { checkRows, checkTitleCard, closeRun, drawRows, drawTitle, readRows, weightNumber } from "./engine.ts";
 import { card as defaultCard } from "./card.ts";
 import { theme as defaultTheme } from "./theme.ts";
 import { AulaError } from "./errors.ts";
@@ -19,6 +19,7 @@ import type { Diagnostic, Frame, Location, ChapterText, Narration } from "./text
 import { runUserCode } from "./user-code.ts";
 import { badReadings, lexiconEntries } from "./lexicon.ts";
 import { type MediaInfo, type MediaSource, probeMedia, projectPath } from "./media.ts";
+import type { FontFile } from "./generated/interfaces/aula-engine-engine.js";
 import { type PlacedPicture, probePicture } from "./picture.ts";
 
 export { importUserModule } from "./user-code.ts";
@@ -312,6 +313,104 @@ function pictureOf(host: Host, folder: string, from: string, given: string): Pla
   return typeof probed === "string" ? `m.Image: ${JSON.stringify(given)} ${probed}` : { ...probed, path: found.path };
 }
 
+/** The most bytes of one font file. */
+const MAX_FONT_BYTES = 10 * 1024 * 1024;
+
+/** The parts of a project that its fonts come from. */
+type FontProject = Pick<ProjectDefinition, "fonts" | "theme" | "call">;
+
+/** The font files of `project` in the engine's form, read with the host, and the problem of each
+ * file that cannot be read. */
+function fontFiles(project: FontProject, host: Host): { files: FontFile[]; problems: string[] } {
+  const folder = projectFolder(project, host);
+  const files: FontFile[] = [];
+  const problems: string[] = [];
+  for (const font of project.fonts) {
+    const found = projectPath(font.path);
+    if ("problem" in found) {
+      problems.push(`${JSON.stringify(font.path)} ${found.problem}`);
+      continue;
+    }
+    const source = host.media?.(folder === "." ? found.path : `${folder}/${found.path}`);
+    if (source === undefined) {
+      problems.push(`no font file ${JSON.stringify(font.path)} in the project folder`);
+      continue;
+    }
+    if (source.size > MAX_FONT_BYTES) {
+      problems.push(`${JSON.stringify(font.path)} is larger than ${String(MAX_FONT_BYTES / 1024 / 1024)} MB`);
+      continue;
+    }
+    files.push({
+      family: font.family,
+      weight: weightNumber("defineProject", font.weight ?? "NORMAL"),
+      italic: font.style === "italic",
+      path: font.path,
+      bytes: source.read(),
+    });
+  }
+  return { files, problems };
+}
+
+/** Sets the fonts of `project` in the engine: its font files and the theme's font of each role
+ * (`bodyFont`, `headingFont`, `monoFont`). Gives the problems of the files and of the theme's
+ * fonts. */
+function setFonts(project: FontProject, host: Host): string[] {
+  const { files, problems } = fontFiles(project, host);
+  const theme = project.theme ?? defaultTheme;
+  const defaults = {
+    ...(theme.bodyFont === undefined ? {} : { body: theme.bodyFont }),
+    ...(theme.headingFont === undefined ? {} : { heading: theme.headingFont }),
+    ...(theme.monoFont === undefined ? {} : { mono: theme.monoFont }),
+  };
+  problems.push(...engine.setFonts(files, defaults));
+  return problems;
+}
+
+/** The fonts of a run with no project: the built-in faces. */
+const NO_FONTS = {};
+
+/** Runs `f` with the fonts of `project` set in the engine, and clears them after it: a run
+ * depends only on its own project. */
+function withFonts<T>(project: FontProject, host: Host, f: () => T): T {
+  setFonts(project, host);
+  try {
+    return f();
+  } finally {
+    engine.setFonts([], NO_FONTS);
+  }
+}
+
+/** The number of times that the font resolver gave a built-in face (the house font or JetBrains
+ * Mono) since the engine loaded. A project whose theme gives a font to each role never
+ * reaches one: the tests of the resolver read it. */
+export function builtinFaceUses(): number {
+  return Number(engine.builtinFaceUses());
+}
+
+/** The problems of the project fonts (`defineProject({ fonts })`) and of the theme's
+ * `headingFont` and `bodyFont`, at the `defineProject` call: a file that is missing, too large
+ * or not a font, two files for one face, and a theme family that is not given. `aula check`
+ * gives them once for the project. A text in a family or a weight that has no file is an error
+ * at the text. */
+export function checkFonts(project: FontProject, options: ReadOptions = {}): Diagnostic[] {
+  const host = options.host ?? NODE;
+  const frame = definedAt(project, host);
+  const location = { file: host.name(frame.file) ?? frame.file, line: frame.line, col: frame.col };
+  let problems: string[];
+  try {
+    problems = setFonts(project, host);
+  } finally {
+    engine.setFonts([], NO_FONTS);
+  }
+  return problems.map((problem) =>
+    error(`fonts: ${problem}`, {
+      location,
+      hint: "give each face of a family one TTF, OTF or WOFF2 file of the project folder: fonts: [{ family, path, weight, style }]",
+      code: "font-file",
+    }),
+  );
+}
+
 /** The slot of chapter `index` (from 1) of `project`. */
 function slotOf(
   project: Pick<ProjectDefinition, "chapters" | "lexicon" | "call">,
@@ -335,7 +434,7 @@ function slotOf(
 /** Reads chapter `index` (from 1) of `project`: its text and its text problems, with no move
  * run. The paragraph checks run only when the chapter is checked (`checkChapter`). */
 export function readChapter(
-  project: Pick<ProjectDefinition, "title" | "chapters" | "lexicon" | "call">,
+  project: Pick<ProjectDefinition, "title" | "chapters" | "lexicon" | "fonts" | "theme" | "call">,
   index: number,
   options: ReadOptions = {},
 ): ChapterResult<ChapterText> {
@@ -343,7 +442,7 @@ export function readChapter(
   const chapter = chapterOf(project, index);
   if (!("call" in chapter)) return { ok: false, diagnostics: [chapter] };
   const slot = slotOf(project, chapter, index, host);
-  const run = attempt(slot.source, host, () => readRows(chapter, slot));
+  const run = withFonts(project, host, () => attempt(slot.source, host, () => readRows(chapter, slot)));
   return { ok: run.ok, diagnostics: run.diagnostics, value: run.value?.text };
 }
 
@@ -352,7 +451,7 @@ export function readChapter(
  * engine's checks of the picture after each animation, the kit findings and the paragraph
  * checks. With sync by construction, no check depends on the length of a `say`. */
 export function checkChapter(
-  project: Pick<ProjectDefinition, "title" | "chapters" | "lexicon" | "theme" | "card" | "call">,
+  project: Pick<ProjectDefinition, "title" | "chapters" | "lexicon" | "fonts" | "theme" | "card" | "call">,
   index: number,
   options: ReadOptions = {},
 ): ChapterResult<{ diagnostics: Diagnostic[] }> {
@@ -360,12 +459,16 @@ export function checkChapter(
   const card = project.card ?? defaultCard;
   const theme = project.theme ?? defaultTheme;
   if (index === 0) {
-    return attempt("", host, () => checkTitleCard(project.title, theme, card, project.chapters.length));
+    return withFonts(project, host, () =>
+      attempt("", host, () => checkTitleCard(project.title, theme, card, project.chapters.length)),
+    );
   }
   const chapter = chapterOf(project, index);
   if (!("call" in chapter)) return { ok: false, diagnostics: [chapter] };
   const slot = slotOf(project, chapter, index, host);
-  return attempt(slot.source, host, () => checkRows(chapter, theme, card, slot, (p) => host.exists(p)));
+  return withFonts(project, host, () =>
+    attempt(slot.source, host, () => checkRows(chapter, theme, card, slot, (p) => host.exists(p))),
+  );
 }
 
 /** The problems of the project lexicon (`defineProject({ lexicon })`), at the `defineProject`
@@ -420,7 +523,7 @@ export interface RenderOptions extends ReadOptions {
  * length in frames, the waits of the narration and the warnings at the moves that the
  * narration waits for. */
 export function renderChapter(
-  project: Pick<ProjectDefinition, "title" | "chapters" | "lexicon" | "theme" | "card" | "call">,
+  project: Pick<ProjectDefinition, "title" | "chapters" | "lexicon" | "fonts" | "theme" | "card" | "call">,
   index: number,
   options: RenderOptions,
 ): ChapterResult<ChapterRun> {
@@ -433,9 +536,13 @@ export function renderChapter(
   };
   const card = project.card ?? defaultCard;
   const theme = project.theme ?? defaultTheme;
-  if (index === 0) return attempt("", host, () => drawTitle(project.title, theme, card, drawing));
+  if (index === 0) {
+    return withFonts(project, host, () => attempt("", host, () => drawTitle(project.title, theme, card, drawing)));
+  }
   const chapter = chapterOf(project, index);
   if (!("call" in chapter)) return { ok: false, diagnostics: [chapter] };
   const slot = slotOf(project, chapter, index, host);
-  return attempt(slot.source, host, () => drawRows(chapter, theme, card, slot, drawing));
+  return withFonts(project, host, () =>
+    attempt(slot.source, host, () => drawRows(chapter, theme, card, slot, drawing)),
+  );
 }

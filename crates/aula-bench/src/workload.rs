@@ -73,7 +73,7 @@ fn narration(paragraphs: usize, stretch: f64) -> Narration {
 }
 
 fn label(content: &str, size: f64, y: f64) -> Mob {
-    text(content, size, WHITE, false).move_to([0.0, y])
+    text(content, size, WHITE).expect("the house font").move_to([0.0, y])
 }
 
 /// The moves of one paragraph.
