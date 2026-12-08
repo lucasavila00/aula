@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import { webAudio } from "./webaudio.ts";
+import { PROCESSOR } from "./worklet.ts";
 
 interface GainEvent {
   kind: "set" | "ramp" | "target";
@@ -28,8 +29,10 @@ interface FakeSource {
   stop(when?: number): void;
 }
 
-function fakeContext(now = 16.001451247165534, sampleRate = 44_100) {
+function fakeContext(now = 16.001451247165534, sampleRate = 44_100, worklet = true) {
   const gains: FakeGain[] = [];
+  /** The modules that the page loads, and the end of each load. */
+  const modules: { url: string; loaded: () => void }[] = [];
   const sources: FakeSource[] = [];
   const listeners = new Set<() => void>();
   let state: string = "running";
@@ -48,6 +51,14 @@ function fakeContext(now = 16.001451247165534, sampleRate = 44_100) {
       return this.stamp ?? { contextTime: 0, performanceTime: 0 };
     },
     destination: {},
+    audioWorklet: worklet
+      ? {
+          addModule: (url: string): Promise<void> =>
+            new Promise((resolve) => {
+              modules.push({ url, loaded: resolve });
+            }),
+        }
+      : undefined,
     addEventListener: (type: string, listener: () => void, options?: { once?: boolean }) => {
       if (type !== "statechange") return;
       const run = (): void => {
@@ -111,11 +122,65 @@ function fakeContext(now = 16.001451247165534, sampleRate = 44_100) {
     context: context as unknown as AudioContext,
     gains,
     sources,
+    modules,
     resumes,
     setState: (next: string) => {
       state = next;
       // A copy: a `once` listener removes itself while this loop runs.
       for (const listener of Array.from(listeners)) listener();
+    },
+  };
+}
+
+/** A fake audio worklet node: the messages that it gets, and where it connects. */
+interface FakeNode {
+  name: string;
+  options: AudioWorkletNodeOptions;
+  posted: { message: unknown; transfer: Transferable[] }[];
+  connected: unknown[];
+  port: {
+    listeners: ((event: MessageEvent) => void)[];
+    addEventListener(type: string, listener: (event: MessageEvent) => void): void;
+    start(): void;
+    postMessage(message: unknown, transfer: Transferable[]): void;
+  };
+}
+
+/** The worklet of `webAudio`: a fake node for each node that it makes. */
+function fakeWorklet() {
+  const nodes: FakeNode[] = [];
+  return {
+    nodes,
+    worklet: {
+      url: "/assets/player-worklet.js",
+      node: (_context: AudioContext, name: string, options: AudioWorkletNodeOptions): AudioWorkletNode => {
+        const node: FakeNode = {
+          name,
+          options,
+          posted: [],
+          connected: [],
+          port: {
+            listeners: [],
+            addEventListener: (_type, listener) => {
+              node.port.listeners.push(listener);
+            },
+            start: () => undefined,
+            postMessage: (message, transfer) => {
+              node.posted.push({ message, transfer });
+            },
+          },
+        };
+        nodes.push(node);
+        const audioNode = {
+          port: node.port,
+          connect: (destination: unknown) => {
+            node.connected.push(destination);
+            return destination;
+          },
+        };
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- plain fake of the AudioWorkletNode subset that webAudio uses
+        return audioNode as unknown as AudioWorkletNode;
+      },
     },
   };
 }
@@ -126,27 +191,47 @@ const flush = async (): Promise<void> => {
 };
 
 describe("webAudio", () => {
-  test("a voice starts with gain 0 so no sample before setValueAtTime plays at full level (#515)", () => {
+  test("the messages to the worklet wait for its module, then go to its node in order, with their buffers", async () => {
     const fake = fakeContext();
+    const { nodes, worklet } = fakeWorklet();
     const audio = webAudio(
       () => fake.context,
       () => 0,
+      worklet,
     );
-    const sound = audio.sound(new Float32Array(24_000), 24_000);
-    // A time on a sample frame: the voice starts there.
-    const when = (Math.round(fake.context.currentTime * 44_100) + 4410) / 44_100;
-    sound.start(when, 0.25, 0.01);
+    const heard: unknown[] = [];
+    audio.listen((message) => heard.push(message));
+    const samples = new Float32Array(4);
+    audio.send({ kind: "audio", generation: 1, rate: 24_000, shift: 0, chapters: [], drop: [], limit: 2 }, []);
+    audio.send({ kind: "play", id: 1, at: 0, limit: 2 }, [samples.buffer]);
+    expect(fake.modules.map((m) => m.url)).toEqual(["/assets/player-worklet.js"]);
+    expect(nodes).toEqual([]);
+    fake.modules[0]?.loaded();
+    await flush();
+    const [node] = nodes;
+    expect(node?.name).toBe(PROCESSOR);
+    expect(node?.options).toEqual({ numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [1] });
+    // The node plays into the gain of the volume.
+    expect(node?.connected).toEqual([fake.gains[0]]);
+    expect(node?.posted.map((p) => p.message)).toMatchObject([{ kind: "audio" }, { kind: "play" }]);
+    expect(node?.posted[1]?.transfer).toEqual([samples.buffer]);
+    // After the load, a message goes at once; the messages of the worklet go to the listener.
+    audio.send({ kind: "pause", id: 2 }, []);
+    expect(node?.posted).toHaveLength(3);
+    const segment = { kind: "segment", id: 1, generation: 1, time: 0, at: 0, moving: true };
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the listener reads only `data`
+    for (const listener of node?.port.listeners ?? []) listener({ data: segment } as MessageEvent);
+    expect(heard).toEqual([segment]);
+  });
 
-    // gains[0] is the master gain; gains[1] is the voice's gain.
-    const voice = fake.gains[1];
-    expect(voice).toBeDefined();
-    expect(voice?.gain.value).toBe(0);
-    expect(voice?.gain.events).toEqual([
-      { kind: "set", value: 0, at: when },
-      { kind: "ramp", value: 1, at: when + 0.01 },
-    ]);
-    expect(fake.sources[0]?.started?.when).toBe(when);
-    expect(fake.sources[0]?.started?.offset).toBeCloseTo(0.25, 12);
+  test("a page with no audio worklet (not secure): an error that says so", () => {
+    const fake = fakeContext(16, 44_100, false);
+    const audio = webAudio(
+      () => fake.context,
+      () => 0,
+      fakeWorklet().worklet,
+    );
+    expect(() => audio.now()).toThrow("The sound needs a secure page");
   });
 
   test("the context plays at the rate of the mix with the playback latency, or at its own rate", () => {
@@ -158,6 +243,7 @@ describe("webAudio", () => {
         return fake.context;
       },
       () => 0,
+      fakeWorklet().worklet,
     ).now();
     expect(asked).toEqual([{ latencyHint: "playback", sampleRate: 24_000 }]);
     const refused: AudioContextOptions[] = [];
@@ -168,133 +254,9 @@ describe("webAudio", () => {
         return fake.context;
       },
       () => 0,
+      fakeWorklet().worklet,
     ).now();
     expect(refused).toEqual([{ latencyHint: "playback", sampleRate: 24_000 }, { latencyHint: "playback" }]);
-  });
-
-  test("a block that continues a voice starts at the sample frame where that voice stops, at full level", () => {
-    const rate = 24_000;
-    const fake = fakeContext(10, rate);
-    const audio = webAudio(
-      () => fake.context,
-      () => 0,
-    );
-    const samples = new Float32Array(rate * 4);
-    // The first sample of the chapter is between two frames.
-    const at = 10.2 + 0.3 / rate;
-    audio.sound(samples, rate).start(at, 0, 0.01);
-    // The same audio from sample 30 000 (1.25 s) on.
-    const cut = at + 30_000 / rate;
-    audio.sound(samples, rate).start(cut, cut - at, 0);
-    const [first, next] = fake.sources;
-    first?.stop(cut);
-    const frame = (time: number | undefined): number => (time ?? NaN) * rate;
-    expect(frame(first?.started?.when)).toBeCloseTo(Math.round(at * rate), 6);
-    expect(frame(next?.started?.when)).toBeCloseTo(Math.round(at * rate) + 30_000, 6);
-    expect((next?.started?.offset ?? NaN) * rate).toBeCloseTo(30_000, 6);
-    // No rise: the block is at full level from its first sample.
-    expect(fake.gains[2]?.gain.events).toEqual([]);
-    expect(fake.gains[2]?.gain.value).toBe(1);
-  });
-
-  test("a voice stopped with no fall stops at the sample frame of the cut, with no ramp", () => {
-    const rate = 24_000;
-    const fake = fakeContext(10, rate);
-    const audio = webAudio(
-      () => fake.context,
-      () => 0,
-    );
-    const at = 10.2 + 0.3 / rate;
-    const voice = audio.sound(new Float32Array(rate * 4), rate).start(at, 0, 0.01);
-    const cut = at + 30_000 / rate;
-    voice.stop(cut, 0);
-    expect((fake.sources[0]?.stopped ?? NaN) * rate).toBeCloseTo(Math.round(at * rate) + 30_000, 6);
-    expect(fake.gains[1]?.gain.events).toEqual([
-      { kind: "set", value: 0, at: Math.round(at * rate) / rate },
-      { kind: "ramp", value: 1, at: Math.round(at * rate) / rate + 0.01 },
-    ]);
-  });
-
-  test("a pause before the cut of a block: the voice falls at the pause and stops at its cut, and the next block falls on the same curve", () => {
-    const rate = 24_000;
-    const fake = fakeContext(10, rate);
-    const audio = webAudio(
-      () => fake.context,
-      () => 0,
-    );
-    const voice = audio.sound(new Float32Array(rate * 4), rate).start(10.2, 0, 0.01);
-    voice.stop(12, 0);
-    voice.stop(11, 0.01);
-    expect(fake.sources[0]?.stopped).toBeCloseTo(11.01, 9);
-    expect(fake.gains[1]?.gain.events.slice(2)).toEqual([
-      { kind: "set", value: 1, at: 11 },
-      { kind: "ramp", value: 0, at: 11.01 },
-    ]);
-    // A cut inside the fall: the voice falls and stops at the cut. The next block (no rise)
-    // continues the same fall from the same time, so the two blocks are one fall.
-    const samples = new Float32Array(rate * 4);
-    const near = audio.sound(samples, rate).start(10.2, 0, 0.01);
-    near.stop(11.005, 0);
-    const next = audio.sound(samples, rate).start(11.005, 11.005 - 10.2, 0);
-    near.stop(11, 0.01);
-    next.stop(11, 0.01);
-    expect(fake.sources[1]?.stopped).toBeCloseTo(11.005, 9);
-    expect(fake.gains[2]?.gain.events.slice(2)).toEqual([
-      { kind: "set", value: 1, at: 11 },
-      { kind: "ramp", value: 0, at: 11.01 },
-    ]);
-    expect(fake.sources[2]?.stopped).toBeCloseTo(11.01, 9);
-    expect(fake.gains[3]?.gain.events).toEqual([
-      { kind: "set", value: 1, at: 11 },
-      { kind: "ramp", value: 0, at: 11.01 },
-    ]);
-    // A fall that ends before the next block starts: the next block plays nothing.
-    const far = audio.sound(samples, rate).start(11.5, 11.5 - 10.2, 0);
-    far.stop(11, 0.01);
-    expect(fake.sources[3]?.stopped).toBe(11);
-    expect(fake.gains[4]?.gain.events).toEqual([]);
-    // A stop after the cut changes nothing.
-    const other = audio.sound(samples, rate).start(10.2, 0, 0.01);
-    other.stop(11, 0);
-    other.stop(11.5, 0.01);
-    expect(fake.sources[4]?.stopped).toBe(11);
-  });
-
-  test("a voice whose start is less than one step of the clock away can already play: a stop makes it fall", () => {
-    const rate = 24_000;
-    // One step of Firefox's clock: 256 frames.
-    const step = 256 / rate;
-    const stopOf = (learn: boolean): { stopped: number | null; events: GainEvent[] | undefined } => {
-      const fake = fakeContext(10, rate);
-      let page = 0;
-      const audio = webAudio(
-        () => fake.context,
-        () => page,
-      );
-      audio.now();
-      if (learn) {
-        // The clock moves one step in 1 ms of the page's clock.
-        page += 1;
-        Object.assign(fake.context, { currentTime: 10 + step });
-        audio.now();
-      }
-      const when = 10.2;
-      const voice = audio.sound(new Float32Array(rate * 4), rate).start(when, 0, 0.01);
-      // The clock is 20 ms before the start: more than the smallest margin, less than three steps.
-      page += 200;
-      Object.assign(fake.context, { currentTime: when - 0.02 });
-      audio.now();
-      voice.stop(when - 0.02, 0.01);
-      return { stopped: fake.sources[0]?.stopped ?? null, events: fake.gains[1]?.gain.events.slice(2) };
-    };
-    // The clock moves in steps: the audio thread can already play the voice. It falls after its rise.
-    const played = stopOf(true);
-    expect(played.stopped).toBeCloseTo(10.22, 9);
-    expect(played.events?.map((event) => event.kind)).toEqual(["set", "ramp"]);
-    expect(played.events?.[0]?.at).toBeCloseTo(10.21, 9);
-    expect(played.events?.[1]).toMatchObject({ kind: "ramp", value: 0 });
-    expect(played.events?.[1]?.at).toBeCloseTo(10.22, 9);
-    expect(stopOf(false)).toEqual({ stopped: 10.18, events: [] });
   });
 
   test("the heard time is the audio time at the speaker: from the output timestamp, never back", () => {
@@ -303,6 +265,7 @@ describe("webAudio", () => {
       webAudio(
         () => fakeContext(10, 24_000).context,
         () => 0,
+        fakeWorklet().worklet,
       ).heard(),
     ).toBeCloseTo(10 - 0.04 - 0.01, 9);
     const fake = fakeContext(10, 24_000);
@@ -310,6 +273,7 @@ describe("webAudio", () => {
     const audio = webAudio(
       () => fake.context,
       () => page,
+      fakeWorklet().worklet,
     );
     // The speaker played audio time 9.9 at page time 4 980 ms: now, 20 ms later, it plays 9.92.
     Object.assign(fake.context, { stamp: { contextTime: 9.9, performanceTime: 4_980 } });
@@ -328,6 +292,7 @@ describe("webAudio", () => {
     const audio = webAudio(
       () => fake.context,
       () => 0,
+      fakeWorklet().worklet,
     );
     const done = audio.resume();
     // The unlock sample starts, then resume must ask the browser while still interrupted: Safari
@@ -351,6 +316,7 @@ describe("webAudio", () => {
     const audio = webAudio(
       () => fake.context,
       () => 0,
+      fakeWorklet().worklet,
     );
     const done = audio.resume();
     await flush();
@@ -376,6 +342,7 @@ describe("webAudio", () => {
     const audio = webAudio(
       () => fake.context,
       () => 0,
+      fakeWorklet().worklet,
     );
     const first = audio.resume();
     const second = audio.resume();
@@ -393,6 +360,7 @@ describe("webAudio", () => {
     const audio = webAudio(
       () => fake.context,
       () => 0,
+      fakeWorklet().worklet,
     );
     // Drop / autoplay: resume without a gesture can hang.
     const hung = audio.resume();

@@ -20,9 +20,10 @@
 //
 // The audio of a chapter is one buffer that the engine mixed (the speech of the spoken cues and
 // the music, with every fade and duck: crates/aula-engine/src/mix.rs, the mixer of `aula export`
-// too). The player does no mixing: it plays the audio of each chapter at the chapter's start. The
-// audio of a chapter that is not the last is 1 second longer than the chapter (the crossfade of
-// the music into the next chapter): it plays on under the start of the next chapter.
+// too). The player does no mixing: it sends the audio of each chapter to one audio worklet
+// (worklet.ts, through feed.ts), which plays it at the chapter's start. The audio of a chapter
+// that is not the last is 1 second longer than the chapter (the crossfade of the music into the
+// next chapter): the worklet adds it under the start of the next chapter.
 //
 // A clip of an `embed` row plays over the picture of its chapter, while the position is in the
 // clip's time (the silence of the cue sound, where the wait of the narration is). The player
@@ -44,42 +45,36 @@
 // A video with music does not play before the stems of its music are loaded: the build says it
 // (`assets`), and the state is `loading` until then. The page then says "Loading music…".
 //
-// The sound is the clock of the video (#838). While it plays, the player schedules the audio of
-// each chapter of the ready part at the audio time of the chapter's start, on one audio clock. A
-// chapter plays as a chain of blocks: the first block plays from the position (a seek or a start
-// plays at once with the audio that is ready), and each later block starts at the sample where the
-// block before it stops, so the chain is one timeline of the chapter's samples, with no cross-fade.
-// When a cue is spoken, the build gives a new audio of its chapter: the same samples up to the new
-// speech (the mix is the same function of the same sounds). The block that plays stops at the first
-// new sample, and a block of the new audio starts there. Nothing that plays changes, and the clock
-// does not move. Only when that sample is less than `LEAD` seconds ahead (the narrator was late)
-// the new audio takes the place of the old one with a short cross-fade (`CROSS`). The audio is on
-// the audio thread ahead of its time, so a page thread that is busy for seconds does not stop it.
-// The picture, the caption and the time read the audio time at the speaker on each animation frame
-// (`heard`): a late frame skips to the sound, and the sound never waits for a frame.
+// The sound is the clock of the video (#838, #851). The worklet plays the samples on the audio
+// thread, and the page only sends commands: play from a position, and pause. The worklet has the
+// audio of the chapters that the build keeps, so a page thread that is busy for seconds does not
+// stop it. It never plays a sample at or after the end of the ready part (the limit that the page
+// sends): if a cue is late, its sound falls to 0 exactly there, and it says that it stalled. At
+// each change of the transport it sends a segment of its clock: from an audio time, the position
+// and whether it moves. The picture, the caption and the time read the position at the audio time
+// at the speaker on each animation frame (`heard`): a late frame skips to the sound, and the sound
+// never waits for a frame. While a play command is on its way to the worklet, the position is the
+// position of the command.
 //
 // When the timeline moves (a chapter before the position is drawn, or an edit), the position keeps
-// its place in its chapter. If a scheduled audio is then a new drawing, has a new time or has no
-// audio, the player schedules again from the position: the old sound fades out while the new one
-// fades in (`CROSS`). A new picture alone never touches the sound. The audio of a chapter before
-// the position (its last second, under the next chapter) plays to its end when the build drops
-// that chapter.
+// its place in its chapter, and the worklet moves with it. An edit that changes a sample that the
+// worklet can play makes a new generation of its timeline: it cross-fades to it (feed.ts). A new
+// picture alone never touches the sound. The audio of a chapter before the position (its last
+// second, under the next chapter) plays to its end when the build drops that chapter.
 //
-// No sound starts or stops at full level: that is an audible click. Each voice rises from 0 when
-// it starts and falls to 0 before it stops (`FADE`, the `Voice` of capabilities.ts). A voice that
-// plays to its end has no fall: a cue sound ends in the silence of the model's pad. The player
-// schedules each start `LEAD` seconds ahead, so the audio thread has it before its time.
+// No sound starts or stops at full level: that is an audible click. The worklet's gain rises from
+// 0 at each start and falls to 0 at each stop, a seek and a pause.
 //
-// While the viewer wants playback and the clock waits for the ready part (a click on a chapter
+// While the viewer wants playback and the sound waits for the ready part (a click on a chapter
 // that is not built, or a late cue), the state is `waiting`: after `DELAY`, the page shows a
 // loading indicator.
 //
-// The browser can stop the audio clock (a page in the background, a call). The player schedules
-// sound only on a clock that runs. When the clock stops while playback is wanted, the player
-// freezes at the position and asks the browser to start again, and it schedules when the clock
-// runs (a return to the tab can continue with no click when the browser allows it). Each play,
-// and each click on the controls while it plays, also starts the clock again. A clock that does
-// not start is an error: it goes up to the page's error handler.
+// The browser can stop the audio clock (a page in the background, a call). When the clock stops
+// while playback is wanted, the player freezes at the position and asks the browser to start
+// again, and it plays when the clock runs (a return to the tab can continue with no click when
+// the browser allows it). Each play, and each click on the controls while it plays, also starts
+// the clock again. A clock that does not start is an error: it goes up to the page's error
+// handler.
 
 import type { Capabilities } from "@beff/diy";
 import { FPS } from "@beff/aula-core/run";
@@ -87,24 +82,11 @@ import type { Diagnostic } from "@beff/aula-core/text";
 
 import type { BuildCapability, BuildState, BuiltChapter, Place, TimelineChapter } from "@beff/aula-project";
 import { NOT_IN_PLAYLIST_CODE } from "@beff/aula-project";
-import type { AudioCapability, Sound, Voice } from "./capabilities.ts";
-import {
-  CROSS,
-  type Event,
-  FADE,
-  type Facts,
-  IDLE,
-  LEAD,
-  next,
-  position as positionOf,
-  shown,
-  type State,
-  wants,
-} from "./playback.ts";
+import type { AudioCapability } from "./capabilities.ts";
+import { feed } from "./feed.ts";
+import { type Event, type Facts, IDLE, next, position as positionOf, shown, type State, wants } from "./playback.ts";
 import { chapterAt, placeAt } from "./timeline.ts";
-
-/** Two audio times closer than this are the same time. */
-const SAME = 1e-6;
+import type { FromProcessor } from "./worklet.ts";
 
 /** True when two timeline chapters show the same. */
 const same = (a: TimelineChapter, b: TimelineChapter | undefined): boolean =>
@@ -198,55 +180,6 @@ interface Video {
   assets: boolean;
 }
 
-/** The audio of one chapter in the ready part: its samples, its start and end in video seconds,
- * and its chapter. */
-interface Part {
-  samples: Float32Array<ArrayBuffer>;
-  start: number;
-  end: number;
-  chapter: number;
-  source: BuiltChapter;
-}
-
-/** A voice of the audio of a chapter that starts at audio time `when`. */
-interface Block {
-  voice: Voice;
-  when: number;
-}
-
-/** The audio of chapter `chapter` on the audio clock: the audio of `source` (`samples`), with its
- * first sample at audio time `at` and its end at `end`. It plays as blocks, one after the other:
- * each block starts at the sample where the block before it stops, so together they play the
- * samples of the chapter with no cross-fade. A new spoken cue changes only the samples from its
- * place on: the block that plays stops there, and a block of the new audio starts there. */
-interface Chain {
-  samples: Float32Array<ArrayBuffer>;
-  at: number;
-  end: number;
-  blocks: Block[];
-  chapter: number;
-  source: BuiltChapter;
-}
-
-/** True when the audio of `next` can take the place of the audio of `old` where it plays, with no
- * new start of the clock: the same cues at the same places, and each cue that was spoken still is.
- * A new spoken cue changes only the samples of its place. */
-const continues = (old: BuiltChapter, now: BuiltChapter): boolean =>
-  old.cues.length === now.cues.length &&
-  old.cues.every((cue, i) => {
-    const after = now.cues[i];
-    return after !== undefined && after.at === cue.at && after.length === cue.length && (!cue.spoken || after.spoken);
-  });
-
-/** The first sample where `now` differs from `old`, or null when they are the same samples. The
- * mix of the engine does not change the samples before the first new sound of a chapter, so a new
- * spoken cue changes the samples from its place on. */
-const firstChange = (old: Float32Array, now: Float32Array): number | null => {
-  const length = Math.min(old.length, now.length);
-  for (let i = 0; i < length; i++) if (old[i] !== now[i]) return i;
-  return old.length === now.length ? null : length;
-};
-
 /** The controls of the player. */
 export interface Player {
   /** Starts watching `name`. With `play`, it plays: call it inside the click, which unlocks the
@@ -287,45 +220,45 @@ function readyEnd(current: Video, from: number): number {
   return current.duration;
 }
 
-/** The audio of each chapter that plays in the ready part from video second `from`: from the
- * chapter before the position (its tail can play under the position) to the end of the ready
- * part. */
-function readyParts(current: Video, from: number): Part[] {
-  const end = readyEnd(current, from);
-  const parts: Part[] = [];
-  for (let index = Math.max(0, chapterAt(current.chapters, from) - 1); index < current.chapters.length; index++) {
-    const start = current.chapters[index]?.start ?? 0;
-    if (start >= end && start > from) break;
-    const loaded = current.loaded[index];
-    const samples = loaded?.source.sound;
-    if (!loaded || !samples) continue;
-    const stop = start + samples.length / loaded.source.rate;
-    if (stop <= from) continue;
-    parts.push({ samples, start, end: stop, chapter: index, source: loaded.source });
-  }
-  return parts;
-}
-
 /** The events that come from a click: each one starts the audio clock when it wants playback. */
 const CLICKS: ReadonlySet<Event["type"]> = new Set(["choose", "play", "toggle", "seek", "chapter"]);
+
+/** A segment of the clock of the sound (worklet.ts): from audio time `time`, the position is `at`
+ * (on the page's timeline), and it moves or it stops. */
+interface Segment {
+  time: number;
+  at: number;
+  moving: boolean;
+}
 
 export function createPlayer(capabilities: PlayerCapabilities, view: View): Player {
   let video: Video | null = null;
   /** The state of the player: only `dispatch` changes it. */
   let state: State = IDLE;
-  let chains: Chain[] = [];
+  const sound = feed(capabilities.audio);
+  /** The last command to the worklet, and the segments of its clock since that command. */
+  let command = 0;
+  let segments: Segment[] = [];
 
-  /** The position now, in video seconds: on the clock of the scheduled sound. */
-  const position = (): number => positionOf(state, capabilities.audio.now());
+  /** The position of the sound at audio time `time`: from the last segment before it. Before the
+   * first segment of the last command (on its way to the worklet), the position of the state. */
+  const played = (time: number): number => {
+    const at = state.kind === "idle" ? 0 : state.at;
+    const segment = segments.findLast((s) => s.time <= time);
+    if (!segment) return at;
+    return segment.at + (segment.moving ? time - segment.time : 0);
+  };
 
-  /** The audio time of video second `seconds` on the clock that runs. */
-  const audioAt = (seconds: number): number => (state.kind === "playing" ? state.start + (seconds - state.at) : NaN);
+  /** The position now, in video seconds. */
+  const position = (): number => positionOf(state, played(capabilities.audio.now()));
 
   /** What the events know of the world now. */
   const facts = (current: Video): Facts => {
     const last = current.chapters.length - 1;
+    const now = capabilities.audio.now();
     return {
-      now: capabilities.audio.now(),
+      now,
+      played: played(now),
       clock: capabilities.audio.running(),
       chapters: current.chapters,
       duration: current.duration,
@@ -336,95 +269,30 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     };
   };
 
-  /** Fades out every voice from audio time `at` in `fade` seconds. */
-  const silence = (at = capabilities.audio.now(), fade = FADE): void => {
-    for (const chain of chains) for (const { voice } of chain.blocks) voice.stop(at, fade);
-    chains = [];
-  };
-
-  /** The sound of the samples of `part`. */
-  const soundOf = (part: Part): Sound => capabilities.audio.sound(part.samples, part.source.rate);
-
-  /** A new chain of `part`, with its first sample at audio time `at`: it plays from audio time
-   * `when` (a chapter that started before the position plays from the position), and rises in
-   * `fade` seconds. */
-  const chainOf = (part: Part, at: number, when: number, fade: number): Chain => {
-    const voice = soundOf(part).start(when, when - at, fade);
-    return {
-      samples: part.samples,
-      at,
-      end: audioAt(part.end),
-      blocks: [{ voice, when }],
-      chapter: part.chapter,
-      source: part.source,
-    };
-  };
-
-  /** True when a scheduled voice that has not ended is not a part of the ready part from the
-   * position now, at the same audio time: a new drawing, a new time, or no audio. A voice whose
-   * chapter has a new audio with more spoken cues is not stale: `fill` changes it. A voice of a
-   * chapter before the position that the build dropped plays on to its end. */
-  const stale = (current: Video): boolean => {
-    const now = capabilities.audio.now();
+  /** Sends the audio of the build and the limit (the end of the ready part from the position). */
+  const sync = (current: Video): void => {
     const from = position();
-    const parts = readyParts(current, from);
-    const here = chapterAt(current.chapters, from);
-    return chains.some(
-      (chain) =>
-        chain.end > now + SAME &&
-        !parts.some(
-          (part) =>
-            Math.abs(audioAt(part.start) - chain.at) < SAME &&
-            (part.samples === chain.samples ||
-              (part.chapter === chain.chapter && continues(chain.source, part.source))),
-        ) &&
-        !(chain.chapter < here && !current.loaded[chain.chapter]),
+    sound.sync(
+      current.chapters,
+      current.loaded.map((loaded) => loaded?.source),
+      from,
+      readyEnd(current, from),
     );
   };
 
-  /** Schedules the audio of each chapter of the ready part from the position that is not
-   * scheduled; each new chain rises in `fade` seconds. A new audio of a chapter that plays (a cue
-   * was spoken) continues its chain: the block that plays stops at the first new sample, and a
-   * block of the new audio starts there, sample for sample. The samples before it are the same, so
-   * nothing that plays changes. Only when that sample is less than `LEAD` seconds from now (the
-   * narrator was late) the new audio takes the place of the old one with a cross-fade (`CROSS`). */
-  const fill = (current: Video, fade = FADE): void => {
-    const from = position();
-    const now = capabilities.audio.now();
-    chains = chains.filter((chain) => chain.end > now);
-    for (const part of readyParts(current, from)) {
-      const at = audioAt(part.start);
-      const old = chains.find((chain) => chain.chapter === part.chapter && Math.abs(chain.at - at) < SAME);
-      if (old?.samples === part.samples) continue;
-      const first = old && continues(old.source, part.source) ? firstChange(old.samples, part.samples) : undefined;
-      if (old && first !== undefined) {
-        old.samples = part.samples;
-        old.source = part.source;
-        old.end = audioAt(part.end);
-        // The same cues are spoken: the same samples.
-        if (first === null) continue;
-        const cut = at + first / part.source.rate;
-        if (cut >= now + LEAD) {
-          // The blocks after the cut have not started: they play nothing.
-          for (const block of old.blocks.filter((b) => b.when >= cut - SAME)) block.voice.stop(now, 0);
-          old.blocks = old.blocks.filter((b) => b.when < cut - SAME);
-          old.blocks.at(-1)?.voice.stop(cut, 0);
-          old.blocks.push({ voice: soundOf(part).start(cut, cut - at, 0), when: cut });
-          continue;
-        }
-      }
-      if (old) chains = chains.filter((chain) => chain !== old);
-      if (old && at < now + LEAD) {
-        // The new audio is different at a sample that plays soon: a cross-fade.
-        const when = now + LEAD;
-        for (const block of old.blocks) block.voice.stop(when, CROSS);
-        chains.push(chainOf(part, at, when, CROSS));
-        continue;
-      }
-      // Not started yet: the old chain plays nothing.
-      for (const block of old?.blocks ?? []) block.voice.stop(now, FADE);
-      chains.push(chainOf(part, at, Math.max(at, audioAt(from)), fade));
-    }
+  /** Plays the sound from video second `at`. */
+  const play = (current: Video, at: number): void => {
+    command++;
+    segments = [];
+    sync(current);
+    capabilities.audio.send({ kind: "play", id: command, at, limit: readyEnd(current, at) }, []);
+  };
+
+  /** Stops the sound: its gain falls, then its position stops. */
+  const pause = (): void => {
+    command++;
+    segments = [];
+    capabilities.audio.send({ kind: "pause", id: command }, []);
   };
 
   /** Starts the clock when it does not run. Call it inside a click. Each call asks again, also
@@ -440,32 +308,38 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
   const dispatch = (current: Video, event: Event): void => {
     const old = state;
     state = next(old, event);
-    // The sound follows the state: it stops when playback stops, and it starts again on each new
-    // start. The voices of an old start fall while the new ones rise.
-    const was = old.kind === "playing" ? old : null;
-    const now = state.kind === "playing" ? state : null;
-    if (was && !now) {
-      // An edit that took the sound at the position: the old voices fall as for a new start.
-      if (event.type === "built") silence(capabilities.audio.now() + LEAD, CROSS);
-      else silence();
-    }
-    if (now && (!was || was.run !== now.run)) {
-      if (was) silence(now.start, now.fade);
-      fill(current, now.fade);
-    } else if (now && event.type === "built") {
-      // The new sounds of the ready part are scheduled after the voices that play.
-      fill(current);
-    }
+    // The sound follows the state: it stops when playback stops, and it plays from the position of
+    // each new start. A stall and a new state of the build do not start it again: the worklet
+    // plays on when the ready part grows.
+    const was = old.kind === "playing";
+    if (state.kind === "playing") {
+      const again = event.type === "seek" || event.type === "chapter" || event.type === "choose";
+      if (!was || again) play(current, state.at);
+    } else if (was) pause();
     // The build makes the chapters of the place that the player gave it last.
     if (state.kind !== "idle" && old.kind !== "idle" && state.asked !== old.asked && event.type !== "choose") {
       capabilities.build.seek(current.name, placeAt(current.chapters, state.asked.at));
     }
     // A click that wants playback starts the clock. The browser stopped the clock while playback
-    // is wanted: ask it to start again, and schedule when it runs (a return to the tab can
-    // continue with no click when the browser allows it).
+    // is wanted: ask it to start again, and play when it runs (a return to the tab can continue
+    // with no click when the browser allows it).
     if (CLICKS.has(event.type) && wants(state)) wake();
     if (event.type === "clock" && state.kind === "held") void capabilities.audio.resume();
   };
+
+  /** Takes a message of the worklet: a segment of its clock, or a stall. A message of an older
+   * command is old news. */
+  capabilities.audio.listen((message: FromProcessor) => {
+    if (message.id !== command) return;
+    const at = message.at + sound.offset(message.generation);
+    if (message.kind === "segment") {
+      segments.push({ time: message.time, at, moving: message.moving });
+      // The page reads the position at the speaker, a little before now: keep a few segments.
+      if (segments.length > 8) segments = segments.slice(-8);
+      return;
+    }
+    if (video && state.kind === "playing") dispatch(video, { type: "stalled", at, facts: facts(video) });
+  });
 
   // The browser can stop the clock while it plays (Safari: tab in the background → interrupted or
   // suspended). A hung out-of-gesture resume is cleared by webaudio's gate, so a later click can
@@ -539,6 +413,9 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
         const index = chapterAt(current.chapters, position());
         const by = (timeline[index]?.start ?? 0) - (current.chapters[index]?.start ?? 0);
         dispatch(current, { type: "shift", by });
+        // The sound moves with the position.
+        sound.shift(by);
+        segments = segments.map((segment) => ({ ...segment, at: segment.at + by }));
       }
       current.chapters = timeline;
       view.chapters(timeline, current.duration);
@@ -554,15 +431,17 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     } else if (current.failed) view.recover();
     current.failed = build.errors.length > 0;
     view.build(build.errors.length > 0 ? "failed" : build.building ? "running" : "done");
-    dispatch(current, { type: "built", stale: state.kind === "playing" && stale(current), facts: facts(current) });
+    dispatch(current, { type: "built", facts: facts(current) });
+    sync(current);
   };
 
   return {
-    choose: (name, play) => {
+    choose: (name, wanted) => {
       const current: Video = { name, chapters: [], duration: 0, loaded: [], failed: false, assets: true };
       video = current;
       view.clear();
-      dispatch(current, { type: "choose", play, facts: facts(current) });
+      sound.reset();
+      dispatch(current, { type: "choose", play: wanted, facts: facts(current) });
       view.build("running");
       capabilities.build.watch(name, {
         changed: (build) => {
@@ -594,7 +473,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
       dispatch(current, { type: "frame", facts: facts(current) });
       // The picture, the caption and the time follow the sound that the viewer hears: the audio
       // time at the speaker. They read it at each frame, so a late frame skips to it.
-      const now = positionOf(state, capabilities.audio.heard());
+      const now = positionOf(state, played(capabilities.audio.heard()));
       const show = shown(state, capabilities.audio.now());
       const caption = draw(current, now, show.running);
       return {

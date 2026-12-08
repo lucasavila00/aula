@@ -1,7 +1,8 @@
 import { expect, type Page, test } from "@playwright/test";
 
-// The sound is the clock of the video (#838). The audio never stops and never starves: the page
-// schedules the sound on the audio thread ahead of its time, and the picture follows the sound.
+// The sound is the clock of the video (#838). The audio never stops and never starves: the audio
+// thread plays the sound from the samples that it has (an audio worklet, #851), and the picture
+// follows the sound.
 // When the page's thread is busy, the sound plays on, and the picture skips frames to catch up.
 //
 // The test plays a real video with music, with a fake narrator that speaks each cue as a smooth
@@ -9,11 +10,13 @@ import { expect, type Page, test } from "@playwright/test";
 // context). In the middle of a chapter the test keeps the page's thread busy for 2 s. Then it looks
 // at the recording: no gap (a run of silence where the music plays), and no step between two
 // samples larger than the steps of the tone and the music. A cue that is spoken while its chapter
-// plays never replaces the sound that plays (a cross-fade): its block follows the blocks before. The time of the page jumps by the 2 s
-// after the block: the picture skipped the frames that it could not draw.
+// plays never replaces the sound that plays. The time of the
+// page jumps by the 2 s after the block: the picture skipped the frames that it could not draw.
 //
 // A second test seeks while the video plays, and measures the time from the click to the first
-// sound of the new place, on the audio clock.
+// sound of the new place, on the audio clock, from the recording: the sound of the old place falls
+// to an exact 0, and the first sample after it that is not 0 is the sound of the new place (the
+// music never is exact silence).
 declare global {
   interface Window {
     /** The samples that the page played, in blocks, each with its audio time. */
@@ -22,8 +25,6 @@ declare global {
     audioClock(): number;
     /** The sample rate of the page's audio context. */
     playedRate: number;
-    /** The audio time of each start of a sound that the page scheduled. */
-    starts: number[];
     /** Each sound that the page scheduled: the length of its samples, and the audio times of its
      * start and of its stop. */
     voices: { length: number; start: number; stop: number }[];
@@ -46,7 +47,6 @@ const GAP = 0.005;
 async function recorded(page: Page): Promise<void> {
   await page.addInitScript((tone: typeof TONE) => {
     window.played = [];
-    window.starts = [];
     window.voices = [];
     /** The speech of the words `given`: a tone for each word, 0.25 s that rises and falls in 20
      * ms, then 0.05 s of silence. */
@@ -146,7 +146,6 @@ async function recorded(page: Page): Promise<void> {
         const stop = source.stop.bind(source);
         const voice = { length: 0, start: 0, stop: Infinity };
         source.start = (when?: number, offset?: number, duration?: number) => {
-          window.starts.push(Math.max(when ?? 0, this.currentTime));
           Object.assign(voice, { length: source.buffer?.length ?? 0, start: Math.max(when ?? 0, this.currentTime) });
           window.voices.push(voice);
           start(when, offset, duration);
@@ -278,20 +277,31 @@ test("a seek while the video plays: the sound of the new place starts soon", asy
   const delays: number[] = [];
   for (const back of [3, 2, 4]) {
     const target = Number(await seek.inputValue()) - back;
-    const clicked = await page.evaluate(() => {
-      window.starts = [];
-      return window.audioClock();
-    });
+    const clicked = await page.evaluate(() => window.audioClock());
     await seek.fill(String(target));
-    await expect.poll(() => page.evaluate(() => window.starts.length)).toBeGreaterThan(0);
-    const first = await page.evaluate(() => Math.min(...window.starts));
-    delays.push(first - clicked);
+    /** The audio time from the click to the first sound of the new place, when the recording has
+     * it: the first sample that is not 0 after the first sample that is 0. */
+    const delay = (): Promise<number | null> =>
+      page.evaluate((from) => {
+        let silent = false;
+        for (const { time, samples } of window.played) {
+          for (const [i, sample] of samples.entries()) {
+            const at = time + i / window.playedRate;
+            if (at < from) continue;
+            if (!silent) silent = sample === 0;
+            else if (sample !== 0) return at - from;
+          }
+        }
+        return null;
+      }, clicked);
+    await expect.poll(delay).not.toBeNull();
+    delays.push((await delay()) ?? Infinity);
     await page.waitForTimeout(2_000);
   }
   const summary = `the time from the seek to the first sound: ${delays.map((d) => `${(1000 * d).toFixed(0)} ms`).join(", ")}`;
   console.log(summary);
   test.info().annotations.push({ type: "seek", description: summary });
-  // The sound starts `LEAD` (100 ms) after the seek, with some time for the page's thread (a
-  // shared CI runner can be slow: 320 ms in WebKit).
+  // The sound starts at the next block of the audio thread after the seek, with some time for the
+  // page's thread (a shared CI runner can be slow).
   for (const delay of delays) expect(delay).toBeLessThan(0.6);
 });
