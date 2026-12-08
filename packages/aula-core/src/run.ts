@@ -9,7 +9,16 @@
 // (the engine, the runner) are glue, never a chapter place. It also says if a file exists
 // (`exists`), for the paragraph checks.
 import type { ChapterDefinition, ChapterRun, ChapterSlot, ProjectDefinition, StackFrame } from "./engine.ts";
-import { checkRows, checkTitleCard, closeRun, drawRows, drawTitle, readRows, weightNumber, type Weight } from "./engine.ts";
+import {
+  checkRows,
+  checkTitleCard,
+  closeRun,
+  drawRows,
+  drawTitle,
+  readRows,
+  weightNumber,
+  type Weight,
+} from "./engine.ts";
 import { card as defaultCard } from "./card.ts";
 import { type Theme, theme as defaultTheme } from "./theme.ts";
 import { AulaError } from "./errors.ts";
