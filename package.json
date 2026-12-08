@@ -2,6 +2,7 @@
   "private": true,
   "packageManager": "pnpm@10.34.9",
   "scripts": {
+    "prepare": "sh .githooks/install",
     "aula": "aula",
     "build:engine": "pnpm --filter @beff/aula-core build:engine",
     "test": "node packages/dev-scripts/test.ts",

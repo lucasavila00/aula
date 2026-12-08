@@ -1,0 +1,15 @@
+#!/bin/sh
+# Installs the git hooks of .githooks: the `prepare` script of the root package.json runs this on
+# `pnpm install`. Git reads the hooks of each worktree from its own .githooks folder.
+# It does nothing in CI or outside a git checkout. It does not replace a hooks path that another
+# tool set: it prints how to install the hook by hand.
+[ -n "${CI:-}" ] && exit 0
+git rev-parse --is-inside-work-tree >/dev/null 2>&1 || exit 0
+current=$(git config --get core.hooksPath)
+if [ -z "$current" ] || [ "$current" = ".githooks" ]; then
+  git config core.hooksPath .githooks
+else
+  echo "aula: core.hooksPath is $current, so the pre-push hook of .githooks is not installed." >&2
+  echo "aula: to install it, run: git config core.hooksPath .githooks" >&2
+fi
+exit 0
