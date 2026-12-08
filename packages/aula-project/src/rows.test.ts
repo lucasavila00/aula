@@ -109,7 +109,7 @@ test("script beats list each say once with On screen notes, and skip mechanism a
   const script = formatScript({
     title: "How speech is made",
     storyboard: "bars for phonemes",
-    chapters: [timedChapter(1, "01-the-teacher", text, narration, [])],
+    chapters: [timedChapter(1, "01-the-teacher", text, "drift", narration, [])],
   });
   expect(script).toContain("On screen: the sentence, then its phonemes under it");
   expect(script).toContain("On screen: a bar for each phoneme, its width the length");
@@ -124,7 +124,7 @@ test("script beats list each say once with On screen notes, and skip mechanism a
 test("chapter length and full lines match the engine timeline", () => {
   const text = sampleText();
   const narration = narrate("How speech is made", text);
-  const chapter = timedChapter(1, "01-the-teacher", text, narration, []);
+  const chapter = timedChapter(1, "01-the-teacher", text, "drift", narration, []);
   const engine = timeline(narration, text, []);
   expect(chapter.fullLines).toEqual(engine);
   expect(chapter.seconds).toBe(narration.endFrame / narration.sampleRate);
@@ -134,13 +134,15 @@ test("chapter length and full lines match the engine timeline", () => {
 test("moves.md is the full chapter view and includes the words of each move", () => {
   const text = sampleText();
   const narration = narrate("How speech is made", text);
-  const chapter = timedChapter(1, "01-the-teacher", text, narration, []);
+  const chapter = timedChapter(1, "01-the-teacher", text, "drift", narration, []);
   const moves = movesMarkdown(chapter);
   expect(moves).toContain("## 01-the-teacher");
-  expect(moves).toContain("Metaphor: a sentence of bars");
+  expect(moves).toContain("Metaphor: a sentence of bars\nCamera: drift\n");
   expect(moves).toContain("say  The narrator reads a sentence as a list of sounds.");
   expect(moves).toContain("show the sentence, then its phonemes under it");
-  expect(moves).toBe(`## 01-the-teacher\nMetaphor: a sentence of bars\n${timeline(narration, text, []).join("\n")}\n`);
+  expect(moves).toBe(
+    `## 01-the-teacher\nMetaphor: a sentence of bars\nCamera: drift\n${timeline(narration, text, []).join("\n")}\n`,
+  );
 });
 
 test("formatDuration uses seconds under a minute and min s above", () => {
@@ -202,7 +204,7 @@ test("an embed is a script beat with its note", () => {
   const script = formatScript({
     title: "Clip",
     storyboard: "",
-    chapters: [timedChapter(1, "01-clip", text, narration, [])],
+    chapters: [timedChapter(1, "01-clip", text, "drift", narration, [])],
   });
   expect(script).toContain("embed: the demo plays");
 });
@@ -233,8 +235,8 @@ test("timeline prints the pace of each chapter and of the video, and --json give
     title: "How speech is made",
     storyboard: "",
     chapters: [
-      timedChapter(1, "01-a", text, narration, [], chapterPace("a.ts", 12)),
-      timedChapter(2, "02-b", text, narration, [], chapterPace("b.ts", 18)),
+      timedChapter(1, "01-a", text, "drift", narration, [], chapterPace("a.ts", 12)),
+      timedChapter(2, "02-b", text, "drift", narration, [], chapterPace("b.ts", 18)),
     ],
   };
   const out = formatTimeline(project);
@@ -266,13 +268,13 @@ test("timeline prints the pace of each chapter and of the video, and --json give
   expect(json).toMatchObject({
     title: "How speech is made",
     chapters: [
-      { name: "01-a", pace: chapterPace("a.ts", 12) },
-      { name: "02-b", pace: chapterPace("b.ts", 18) },
+      { name: "01-a", camera: "drift", pace: chapterPace("a.ts", 12) },
+      { name: "02-b", camera: "drift", pace: chapterPace("b.ts", 18) },
     ],
     video: { words: 30, wordsAMinute: 75, longestStill: chapterPace("a.ts", 12).longestStill },
   });
   // A chapter that the narrator did not count has no pace.
-  expect(formatTimeline({ ...project, chapters: [timedChapter(1, "01-a", text, narration, [])] })).toContain(
+  expect(formatTimeline({ ...project, chapters: [timedChapter(1, "01-a", text, "drift", narration, [])] })).toContain(
     "Pace: none (the narrator did not count the words)",
   );
 });
