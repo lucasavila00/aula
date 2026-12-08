@@ -42,6 +42,9 @@ const find = <T extends Element>(root: ParentNode, selector: string, kind: new (
   return found;
 };
 
+/** How long the toast shows. */
+const TOAST_MS = 8000;
+
 /** The models of the voices, in the order of the menu, with the name of each group. */
 const MODELS: readonly { family: VoiceFamily; name: string }[] = [
   { family: "aula-voice", name: "aula-voice" },
@@ -80,6 +83,9 @@ export class Page implements View {
   readonly voiceLoading: HTMLElement;
   readonly voiceLoadText: HTMLElement;
   readonly voiceCancel: HTMLButtonElement;
+  /** The toast of a voice that did not load (a pick in the menu). */
+  readonly voiceToast: HTMLElement;
+  private toastTimer: number | undefined;
   /** The voice that speaks the video, in the build tag. */
   private voiceTag: HTMLElement | null = null;
   /** Called with the viewer's choice of a voice: null is "Use recommended". */
@@ -256,6 +262,23 @@ export class Page implements View {
     this.voiceLoadText.textContent = `Loading the voice ${load.voice}… ${String(share)}%`;
   }
 
+  /** Shows `text` in the toast for a few seconds. */
+  toast(text: string): void {
+    this.voiceToast.textContent = text;
+    this.voiceToast.hidden = false;
+    const window = this.document.defaultView;
+    window?.clearTimeout(this.toastTimer);
+    this.toastTimer = window?.setTimeout(() => {
+      this.voiceToast.hidden = true;
+    }, TOAST_MS);
+  }
+
+  /** True when the viewer wants playback now. */
+  wantsPlayback(): boolean {
+    const { playback } = this.main.dataset;
+    return playback === "playing" || playback === "starting";
+  }
+
   /** Names the voice that speaks the video in the build tag, and the recommended voice of the
    * video in the menu. */
   playingVoice(voice: Voice, recommended: Voice): void {
@@ -299,6 +322,7 @@ export class Page implements View {
     this.voiceLoading = find(this.box, ".voice-load", HTMLElement);
     this.voiceLoadText = find(this.box, ".voice-load-text", HTMLElement);
     this.voiceCancel = find(this.box, ".voice-cancel", HTMLButtonElement);
+    this.voiceToast = find(this.box, ".voice-toast", HTMLElement);
     this.wireMenu();
     this.voiceCancel.addEventListener("click", () => {
       this.onCancelLoad();

@@ -58,6 +58,7 @@ export const MARKUP = `
           </button>
         </div>
         <button class="next" hidden></button>
+        <p class="voice-load voice-toast" role="alert" hidden></p>
         <p class="voice-load" role="status" aria-live="polite" hidden>
           <span class="voice-load-text"></span>
           <button class="voice-cancel">Cancel</button>
