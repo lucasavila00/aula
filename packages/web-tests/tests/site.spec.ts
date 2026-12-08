@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 
+import { fastNarrators } from "../fast-narrator.ts";
 import { idleNarrators } from "../idle-narrator.ts";
 import { EXAMPLES_SITE, EXAMPLES_TITLE } from "../sites.ts";
 
@@ -76,4 +77,13 @@ test("the page lists the videos in the order and the sections of the layout, pla
   await expect(page.locator("nav ol button.on")).toHaveText(numbered("Next Steps"));
   expect(requests.filter((p) => /esbuild/i.test(p))).toEqual([]);
   expect(requests.filter((p) => p.endsWith(".ts"))).toEqual([]);
+});
+
+test("the page of a video opens that video: with no base path, its files come from the site root", async ({ page }) => {
+  await page.addInitScript(fastNarrators, 50);
+  await page.goto("/next-steps/");
+  await expect(page).toHaveTitle("Next Steps");
+  await expect(page.locator("nav ol button.on")).toHaveText(numbered("Next Steps"));
+  await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+  await expect(page.getByRole("alert")).toBeHidden();
 });

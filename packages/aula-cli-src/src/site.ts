@@ -6,6 +6,9 @@
 //
 // The output:
 // - `index.html` and `assets/`: the web app. `index.html` has the site's title (and `<base>`).
+// - `<video>/index.html` for each video (#904), where `<video>` is the name of the project: the same
+//   app, with a `<base href>` at the site root (`../`, or the `--base` path), the video's title
+//   and its Open Graph tags. The app opens the video of its URL (aula-app's route.ts).
 // - `bundle.json`: the canonical `WorkspaceBundle` (name, projects, bundled ESM code, source map),
 //   plus the precomputed `videos` list (so the sidebar renders before the engine loads) and the
 //   list of static `media` asset paths.
@@ -75,6 +78,37 @@ export function pageHtml(html: string, title: string, base: string | null): stri
   return titled.replace("<head>", () => `<head>\n    <base href="${escapeHtml(base)}" />`);
 }
 
+/** The Open Graph tags of a video page: its title and, when it has one, the text of its first
+ * paragraph. */
+const openGraph = (title: string, description: string | null): string =>
+  [
+    `<meta property="og:title" content="${escapeHtml(title)}" />`,
+    ...(description === null ? [] : [`<meta property="og:description" content="${escapeHtml(description)}" />`]),
+  ]
+    .map((tag) => `\n    ${tag}`)
+    .join("");
+
+/** `<video>/index.html` of the page: the video's title and Open Graph tags, and a `<base href>`
+ * at the site root (`base`, or `../` with no base path). */
+export function videoHtml(
+  html: string,
+  video: { title: string; description: string | null },
+  base: string | null,
+): string {
+  return pageHtml(html, video.title, base ?? "../").replace(
+    /<\/title>/,
+    () => `</title>${openGraph(video.title, video.description)}`,
+  );
+}
+
+/** The text of the first paragraph of `project`, or null when it has none. */
+function firstParagraph(project: LocalProject): string | null {
+  const script = project.script();
+  if (script._tag === "Left") return null;
+  for (const cue of script.right.script.flat()) if (cue.kind === "paragraph") return cue.text;
+  return null;
+}
+
 /** The files under `folder`, as paths from it with `/`: not hidden files, not `node_modules`. */
 async function walk(capabilities: Capabilities<FsCapability>, folder: string, from = ""): Promise<string[]> {
   const found: string[] = [];
@@ -123,6 +157,15 @@ async function pageFiles(capabilities: Capabilities<FsCapability>): Promise<stri
   return walk(capabilities, PAGE_FOLDER);
 }
 
+/** The names of the videos of the site that an older run wrote in `out` (its `bundle.json`): their
+ * pages go before the new run writes its own. */
+async function olderVideos(capabilities: Capabilities<FsCapability>, out: string): Promise<string[]> {
+  const file = path.join(out, "bundle.json");
+  if (!capabilities.fs.existsSync(file)) return [];
+  const parsed: { videos?: Video[] } = JSON.parse(await capabilities.fs.readFile(file, "utf8"));
+  return (parsed.videos ?? []).map((video) => video.name).filter((name) => name !== "" && !/[\\/]|^\.\.?$/.test(name));
+}
+
 const inside = (outer: string, inner: string): boolean => {
   const relative = path.relative(outer, inner);
   return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative));
@@ -153,9 +196,23 @@ export async function site(
   const stems = musicFiles(projects);
   const stemBytes = await capabilities.musicFiles(stems);
   const page = await pageFiles(capabilities);
-  const html = pageHtml(await capabilities.fs.readFile(path.join(PAGE_FOLDER, "index.html"), "utf8"), title, base);
+  const built = await capabilities.fs.readFile(path.join(PAGE_FOLDER, "index.html"), "utf8");
+  const html = pageHtml(built, title, base);
+  const videoPages = projects.map((project) => ({
+    name: project.name,
+    html: videoHtml(built, { title: project.title, description: firstParagraph(project) }, base),
+  }));
 
   await capabilities.fs.mkdir(out, { recursive: true });
+  // The video pages of an older run: the videos of its `bundle.json`.
+  for (const name of await olderVideos(capabilities, out)) {
+    const older = path.join(out, name);
+    await capabilities.fs.rm(path.join(older, "index.html"), { force: true });
+    // Only an empty folder goes: a folder with other files stays.
+    if (capabilities.fs.existsSync(older) && (await capabilities.fs.stat(older)).isDirectory()) {
+      if ((await capabilities.fs.readdir(older)).length === 0) await capabilities.fs.rm(older, { recursive: true });
+    }
+  }
   for (const name of WRITTEN) await capabilities.fs.rm(path.join(out, name), { recursive: true, force: true });
   for (const entry of await capabilities.fs.readdir(out, { withFileTypes: true })) {
     if (entry.isFile() && WEIGHT_FILE.test(entry.name)) {
@@ -172,6 +229,11 @@ export async function site(
   for (const file of page) if (file !== "index.html") await copy(path.join(PAGE_FOLDER, file), path.join(out, file));
   for (const file of media) await copy(path.join(folder, file), path.join(out, "media", file));
   await capabilities.fs.writeFile(path.join(out, "index.html"), html);
+  for (const video of videoPages) {
+    await capabilities.fs.mkdir(path.join(out, video.name), { recursive: true });
+    await capabilities.fs.writeFile(path.join(out, video.name, "index.html"), video.html);
+    bytes += Buffer.byteLength(video.html);
+  }
   await capabilities.fs.writeFile(path.join(out, "bundle.json"), bundleJson);
   await capabilities.fs.writeFile(path.join(out, AULA_VOICE_WEIGHTS.path), weights);
   for (const [i, file] of stems.entries()) {

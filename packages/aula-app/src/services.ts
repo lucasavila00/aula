@@ -10,6 +10,7 @@ import { runApp, type Services } from "./app.ts";
 import type { BuildWorker } from "./build/client.ts";
 import { crashOf, ForeignError, placeStack } from "./crash.ts";
 import type { FilesModule } from "./capabilities.ts";
+import type { Router } from "./route.ts";
 import { readWithProgress } from "./narrator/download.ts";
 import { narratorWorker } from "./narrator/start.ts";
 import { webAudio } from "./webaudio.ts";
@@ -48,8 +49,9 @@ const frames = bundleFrames((file, line, column) => ({ file, line, column }));
 
 /** Starts the app on `platform`, with the entry's files module. `worker` is the URL of the build
  * worker: the entry chunk `assets/<id>/build-worker.js` (vite.ts), beside the entry file's chunk.
- * This file's code is in a shared chunk in `assets/`, so the entry file gives the URL. */
-export function startApp(platform: Platform, files: FilesModule, worker: URL): void {
+ * This file's code is in a shared chunk in `assets/`, so the entry file gives the URL. `router`,
+ * when the build has one, gives each video a URL (the site build, route.ts). */
+export function startApp(platform: Platform, files: FilesModule, worker: URL, router?: Router): void {
   const { AudioContext, AudioWorkletNode, Worker } = platform;
   const services: Services = {
     document: platform.document,
@@ -96,5 +98,5 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL): v
       platform.location.reload();
     },
   };
-  runApp(services, files);
+  runApp(services, files, router);
 }
