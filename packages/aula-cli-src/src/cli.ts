@@ -19,6 +19,7 @@ import type {
   ClockCapability,
   EnvCapability,
   FsCapability,
+  HostedFilesCapability,
   LogCapability,
   MusicCapability,
   MusicFilesCapability,
@@ -27,12 +28,11 @@ import type {
   SpawnCapability,
   ThreadCapability,
   WatchCapability,
-  VoiceFilesCapability,
   WeightsCapability,
 } from "./capabilities.ts";
 import { nodePool, physicalCores, WORKER_MEMORY } from "./pool-node.ts";
 import { createRender } from "./render.ts";
-import { aulaVoiceWeights, musicStemBytes, musicStemSamples, pooledNarrators, voiceFile } from "./aula-voice.ts";
+import { aulaVoiceWeights, hostedFileBytes, musicStemBytes, musicStemSamples, pooledNarrators } from "./aula-voice.ts";
 import { createTokens } from "./tokens.ts";
 
 // A closed output pipe (`aula preview … | head -1`) does not stop the work: the command
@@ -118,25 +118,28 @@ async function main(argv: readonly string[]): Promise<number> {
     for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => stop.abort());
     // The server watches the folders of the files that the page reads, and serves aula-voice's
     // weight file from the model cache.
-    const web = Capabilities.create<MusicFilesCapability | VoiceFilesCapability | WatchCapability | WeightsCapability>({
-      weights: aulaVoiceWeights(base, fetch, cache),
-      musicFiles: musicStemBytes(base, fetch, cache),
-      voiceFile: voiceFile(base, fetch, cache),
-      watch: (folder, changed) => {
-        // A folder that is not there is not watched.
-        if (!existsSync(folder)) return { close: () => undefined };
-        const watcher = watch(folder, () => changed());
-        // The folder went away: any of its modules may have changed.
-        watcher.on("error", () => changed());
-        return watcher;
+    const web = Capabilities.create<HostedFilesCapability | MusicFilesCapability | WatchCapability | WeightsCapability>(
+      {
+        weights: aulaVoiceWeights(base, fetch, cache),
+        musicFiles: musicStemBytes(base, fetch, cache),
+        hostedFiles: hostedFileBytes(base, fetch, cache),
+        watch: (folder, changed) => {
+          // A folder that is not there is not watched.
+          if (!existsSync(folder)) return { close: () => undefined };
+          const watcher = watch(folder, () => changed());
+          // The folder went away: any of its modules may have changed.
+          watcher.on("error", () => changed());
+          return watcher;
+        },
       },
-    });
+    );
     await serve(Capabilities.extend(capabilities, web), { ...options, stop: stop.signal });
     return 0;
   }
   if (command === "site") {
     const { site } = await import("./site.ts");
-    return (await site(capabilities, siteOptions(cwd, args))) ? 0 : 1;
+    const hosted = Capabilities.create<HostedFilesCapability>({ hostedFiles: hostedFileBytes(base, fetch, cache) });
+    return (await site(Capabilities.extend(capabilities, hosted), siteOptions(cwd, args))) ? 0 : 1;
   }
   if (command === "check") {
     const { checkRoot } = await import("./commands.ts");

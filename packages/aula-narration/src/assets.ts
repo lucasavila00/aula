@@ -19,3 +19,20 @@ export const assetUrl = (host: string, file: AssetFile): string => `${host}${ass
 
 /** The host of `aula web`: the server serves each file from the CLI's cache at this path. */
 export const LOCAL_ASSETS = "/aula-assets/";
+
+/** The folder of the hosted files in a site of `aula site --copy-assets` (#958): the page loads
+ * each file from `<site>/aula-assets/<sha256>/<file>`, so the site works with no host of aula. */
+export const SITE_ASSETS = "aula-assets/";
+
+/** The base URL of each family of hosted files that the page loads (`assetUrl`). */
+export interface Hosts {
+  voice: string;
+  music: string;
+  /** The files of the Phonon voices (#934). */
+  phonon: string;
+}
+
+/** The id of the element of the page's HTML that holds its `Hosts` as JSON: `<script
+ * id="aula-hosts" type="application/json">`. The build of the page writes it, and `aula site
+ * --copy-assets` changes it, so one built page loads the files from the hosts or from the site. */
+export const HOSTS_ID = "aula-hosts";

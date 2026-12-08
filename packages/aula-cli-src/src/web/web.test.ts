@@ -13,7 +13,7 @@ import type {
   FsCapability,
   LogCapability,
   MusicFilesCapability,
-  VoiceFilesCapability,
+  HostedFilesCapability,
   WatchCapability,
   WeightsCapability,
 } from "../capabilities.ts";
@@ -56,7 +56,7 @@ describe("aula web", () => {
       | FsCapability
       | LogCapability
       | MusicFilesCapability
-      | VoiceFilesCapability
+      | HostedFilesCapability
       | WatchCapability
       | WeightsCapability
     >({
@@ -69,7 +69,7 @@ describe("aula web", () => {
       },
       weights: () => Promise.resolve(new Uint8Array([1, 2])),
       musicFiles: (files) => Promise.resolve(files.map((f) => new TextEncoder().encode(`stem ${f.path}`))),
-      voiceFile: (file) => Promise.resolve(new TextEncoder().encode(`voice ${file.path}`)),
+      hostedFiles: (files) => Promise.resolve(files.map((file) => new TextEncoder().encode(`voice ${file.path}`))),
     });
 
     const running = serve(capabilities, { root, port: 0, stop: stop.signal });
@@ -139,7 +139,7 @@ describe("aula web", () => {
       | FsCapability
       | LogCapability
       | MusicFilesCapability
-      | VoiceFilesCapability
+      | HostedFilesCapability
       | WatchCapability
       | WeightsCapability
     >({
@@ -149,7 +149,7 @@ describe("aula web", () => {
       watch: () => ({ close: () => undefined }),
       weights: () => Promise.resolve(new Uint8Array([1, 2])),
       musicFiles: (files) => Promise.resolve(files.map((f) => new TextEncoder().encode(`stem ${f.path}`))),
-      voiceFile: (file) => Promise.resolve(new TextEncoder().encode(`voice ${file.path}`)),
+      hostedFiles: (files) => Promise.resolve(files.map((file) => new TextEncoder().encode(`voice ${file.path}`))),
     });
 
     const running = serve(capabilities, { root, port: 0, host: "0.0.0.0", stop: stop.signal });

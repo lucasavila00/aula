@@ -8,18 +8,38 @@ import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
 import { NO_PROJECT_MESSAGE, projectModules, PROVIDED_IMPORTS, type WorkspaceBundle } from "@beff/aula-bundle";
-import { AULA_VOICE_HOST, AULA_VOICE_WEIGHTS, assetUrl } from "@beff/aula-narration";
+import {
+  AULA_VOICE_HOST,
+  AULA_VOICE_WEIGHTS,
+  assetPath,
+  HOSTS_ID,
+  MUSIC_HOST,
+  PHONON_HOST,
+  pickBed,
+  SITE_ASSETS,
+  VOICES,
+} from "@beff/aula-narration";
 import { draftSkipMessage, type Video } from "@beff/aula-project";
-import type { FsCapability, LogCapability } from "./capabilities.ts";
+import { loadEngine } from "@beff/aula-core/run";
+import type { FsCapability, HostedFilesCapability, LogCapability } from "./capabilities.ts";
 import { diskTree } from "./project-zip.ts";
 import { pageHtml, site, videoHtml, withVoice } from "./site.ts";
 
 const PLAYLIST = fileURLToPath(new URL("../../../examples/playlist", import.meta.url));
-function capabilities(lines: string[]): Capabilities<FsCapability | LogCapability> {
-  return Capabilities.create<FsCapability | LogCapability>({
+/** The capabilities of a site: the files, the lines it prints in `lines`, and hosted files whose
+ * bytes are their own path (the asset cache is not used). */
+function capabilities(lines: string[]): Capabilities<FsCapability | HostedFilesCapability | LogCapability> {
+  return Capabilities.create<FsCapability | HostedFilesCapability | LogCapability>({
     fs: { ...fs, existsSync, statSync, readFileSync },
+    hostedFiles: (files) => Promise.resolve(files.map((file) => new TextEncoder().encode(file.path))),
     log: { out: (line) => lines.push(line), write: () => undefined, err: () => undefined },
   });
+}
+
+/** The hosts of the page `html`: the JSON of its element `HOSTS_ID`. */
+function hostsOf(html: string): unknown {
+  const element = new RegExp(`<script id="${HOSTS_ID}"[^>]*>([^<]*)</script>`).exec(html);
+  return JSON.parse(element?.[1] ?? "null");
 }
 
 /** The files of `out` whose name ends with `.avw`. */
@@ -55,6 +75,10 @@ const project = (lib: string, title: string): string =>
 const emptyProject = (title: string, draft = false): string =>
   `import { defineProject } from "@beff/aula";\nexport default defineProject({ music: false, title: ${JSON.stringify(title)},${draft ? " draft: true," : ""} chapters: [] });\n`;
 
+/** A project with the music bed of `seed`. */
+const music = (seed: string): string =>
+  `import { defineProject } from "@beff/aula";\nexport default defineProject({ music: { seed: ${JSON.stringify(seed)} }, title: "T", chapters: [] });\n`;
+
 const site0 = { folder: PLAYLIST, title: "Playlist videos", base: null };
 
 // It builds the site of examples/playlist (esbuild and the engine): more than the default 5
@@ -82,7 +106,8 @@ test(
     expect(await weightFiles(out)).toEqual([]);
     const html = await fs.readFile(path.join(out, "index.html"), "utf8");
     expect(html).toContain("<title>Playlist videos</title>");
-    expect(html).toContain(assetUrl(AULA_VOICE_HOST, AULA_VOICE_WEIGHTS));
+    expect(hostsOf(html)).toEqual({ voice: AULA_VOICE_HOST, music: MUSIC_HOST });
+    expect(existsSync(path.join(out, SITE_ASSETS))).toBe(false);
     expect(existsSync(path.join(out, "assets"))).toBe(true);
     expect(existsSync(path.join(out, "videos"))).toBe(false);
     expect(lines).toContain(draftSkipMessage("03-wip"));
@@ -245,6 +270,73 @@ test("a run removes the weight files and the stems of an older version, and writ
   expect(existsSync(path.join(out, "music"))).toBe(false);
 });
 
+test(
+  "--copy-assets: the site has the files of aula-voice and the stems of each bed, and the page loads them from there",
+  { timeout: 60_000 },
+  async () => {
+    await using rootFolder = await temp();
+    const root = rootFolder.path;
+    await using outFolder = await temp();
+    const out = outFolder.path;
+    await write(root, {
+      "a/index.ts": music("a"),
+      "b/index.ts": music("b"),
+      "c/index.ts": emptyProject("C"),
+      "d/index.ts": music("d").replace("title:", "draft: true, title:"),
+    });
+    const lines: string[] = [];
+    await site(capabilities(lines), { folder: root, out, title: "T", base: "/videos/", copyAssets: true });
+    await loadEngine();
+    const files = [AULA_VOICE_WEIGHTS, ...pickBed("a"), ...pickBed("b")].map(assetPath);
+    const kept = (await fs.readdir(path.join(out, SITE_ASSETS), { recursive: true })).filter((name) =>
+      statSync(path.join(out, SITE_ASSETS, name)).isFile(),
+    );
+    expect(kept.toSorted()).toEqual([...new Set(files)].toSorted());
+    for (const file of files) expect(await fs.readFile(path.join(out, SITE_ASSETS, file), "utf8")).toBe(file);
+    // The draft's bed is not in the site.
+    for (const stem of pickBed("d").filter((file) => !files.includes(assetPath(file))))
+      expect(existsSync(path.join(out, SITE_ASSETS, assetPath(stem)))).toBe(false);
+    for (const page of ["index.html", "a/index.html"]) {
+      expect(hostsOf(await fs.readFile(path.join(out, page), "utf8"))).toEqual({
+        voice: SITE_ASSETS,
+        music: SITE_ASSETS,
+        phonon: SITE_ASSETS,
+      });
+    }
+    expect(lines.at(-1)).toMatch(new RegExp(`: 3 projects, ${String(new Set(files).size)} files, `));
+
+    // A run with no --copy-assets removes the copies, and the page loads the files from the hosts.
+    await site(capabilities([]), { folder: root, out, title: "T", base: null });
+    expect(existsSync(path.join(out, SITE_ASSETS))).toBe(false);
+    expect(hostsOf(await fs.readFile(path.join(out, "index.html"), "utf8"))).toEqual({
+      voice: AULA_VOICE_HOST,
+      music: MUSIC_HOST,
+      phonon: PHONON_HOST,
+    });
+  },
+);
+
+test("--copy-assets copies the Phonon files of a project that recommends a Phonon voice, and of --voice", async () => {
+  await using rootFolder = await temp();
+  const root = rootFolder.path;
+  await using outFolder = await temp();
+  const out = outFolder.path;
+  await write(root, {
+    "a/index.ts": emptyProject("A").replace("title:", 'recommendedNarrator: "phonon/maeve", title:'),
+  });
+  await site(capabilities([]), { folder: root, out, title: "T", base: null, copyAssets: true, voice: "phonon/hugh" });
+  const files = [
+    AULA_VOICE_WEIGHTS,
+    ...VOICES["aula-voice"].files,
+    ...VOICES["phonon/maeve"].files,
+    ...VOICES["phonon/hugh"].files,
+  ].map((file) => ("path" in file ? file.path : assetPath(file)));
+  for (const file of files) expect(existsSync(path.join(out, SITE_ASSETS, file))).toBe(true);
+  expect(await fs.readFile(path.join(out, "a/index.html"), "utf8")).toContain(
+    '<meta name="aula-voice" content="phonon/hugh" />',
+  );
+});
+
 test("a folder with no project, a missing folder and an output inside the playlist stop the command", async () => {
   await using rootFolder = await temp();
   const root = rootFolder.path;
@@ -279,10 +371,6 @@ test("--voice puts the site's voice in a meta tag of each page; with none, the p
   );
   expect(withVoice(html, undefined)).toBe(html);
 });
-
-/** A project with the music bed of `seed`. */
-const music = (seed: string): string =>
-  `import { defineProject } from "@beff/aula";\nexport default defineProject({ music: { seed: ${JSON.stringify(seed)} }, title: "T", chapters: [] });\n`;
 
 test("a site with music beds has no stems: the page loads them from their host", async () => {
   await using rootFolder = await temp();

@@ -18,7 +18,7 @@ import {
   type AulaVoiceOptions,
   musicStemFiles,
   musicStems,
-  voiceFileBytes,
+  pinnedFiles,
 } from "@beff/aula-narration/node";
 import type * as cue from "@beff/aula-narration/cue-task";
 import { type PoolCapability, type TaskRef, taskGroup } from "@beff/aula-project/pool";
@@ -135,16 +135,6 @@ export function aulaVoiceWeights(
   return () => aulaVoiceWeightFile(capabilities, options(capabilities, fetch, cache));
 }
 
-/** A pinned file of a voice in the asset cache: the first call downloads it. `aula web` serves the
- * files of the voices to its page. */
-export function voiceFile(
-  capabilities: Capabilities<FsCapability | LogCapability>,
-  fetch: Fetch,
-  cache: string,
-): (file: PinnedFile) => Promise<Uint8Array> {
-  return (file) => voiceFileBytes(capabilities, options(capabilities, fetch, cache), file);
-}
-
 /** The samples of stem files of the music library, in the asset cache: the first call downloads them. */
 export function musicStemSamples(
   capabilities: Capabilities<FsCapability | LogCapability>,
@@ -162,4 +152,14 @@ export function musicStemBytes(
   cache: string,
 ): (files: readonly StemFile[]) => Promise<Uint8Array[]> {
   return (files) => musicStemFiles(capabilities, options(capabilities, fetch, cache, "aula-ost"), files);
+}
+
+/** The bytes of pinned files of aula's hosts, in the asset cache: the first call downloads the
+ * missing files. `aula site --copy-assets` copies them into the site. */
+export function hostedFileBytes(
+  capabilities: Capabilities<FsCapability | LogCapability>,
+  fetch: Fetch,
+  cache: string,
+): (files: readonly PinnedFile[]) => Promise<Uint8Array[]> {
+  return (files) => pinnedFiles(capabilities, options(capabilities, fetch, cache, "aula's hosts"), files);
 }

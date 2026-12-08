@@ -2,7 +2,9 @@
 // once at build time into the single canonical `WorkspaceBundle` (`bundle.json`), beside the built
 // web app (packages/aula-web-pages, in web/site/) and static media files (`media/`). The page needs
 // no server code and never loads `esbuild-wasm` unless the viewer opens a `.zip` file. The site has
-// no narrator weight file and no music stems: the page loads them from their hosts (#956).
+// no narrator weight file and no music stems: the page loads them from their hosts (#956). With
+// `--copy-assets` (#958), the site has the hosted files that its projects use, in `aula-assets/`, and
+// the page loads them from there: the site needs no host of aula.
 //
 // The output:
 // - `index.html` and `assets/`: the web app. `index.html` has the site's title (and `<base>`).
@@ -14,6 +16,8 @@
 //   list of static `media` asset paths.
 // - `media/`: only the static media assets (clips, pictures and fonts) used by projects, never `.ts`
 //   sources or `node_modules/`.
+// - `aula-assets/<sha256>/<file>`, only with `--copy-assets`: the files of the voices and the stems
+//   of the music beds of the projects (`projectFiles`), from the CLI's asset cache.
 
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,25 +25,27 @@ import { fileURLToPath } from "node:url";
 import type { Capabilities } from "@beff/diy";
 
 import { fault } from "@beff/aula-core/errors";
+import { HOSTS_ID, projectFiles, SITE_ASSETS } from "@beff/aula-narration";
 import { fontFileProblem, loadEngine } from "@beff/aula-core/run";
 import { type ProjectModule } from "@beff/aula-bundle";
 import { packageAssets } from "@beff/aula-bundle/assets";
 import type { Voice } from "@beff/aula-core";
 import { type LocalProject, type Video, wrongArgument } from "@beff/aula-project";
 
-import type { FsCapability, LogCapability } from "./capabilities.ts";
+import type { FsCapability, HostedFilesCapability, LogCapability } from "./capabilities.ts";
 import { nodeTree } from "./bundler.ts";
 import { PACKAGE, packageFile, sharedFiles } from "./package.ts";
 import { resolveRootProjects } from "./workspace-load.ts";
 
-/** The options of `aula site`: absolute folders, the title, the base path (null: none), and
- * whether draft projects are included. */
+/** The options of `aula site`: absolute folders, the title, the base path (null: none), whether
+ * draft projects are included, and whether the site has the hosted files (`--copy-assets`). */
 export interface SiteOptions {
   folder: string;
   out: string;
   title: string;
   base: string | null;
   includeDrafts?: boolean;
+  copyAssets?: boolean;
   /** `--voice`: the voice of "Use recommended" in the player for each project (#934). */
   voice?: Voice | undefined;
 }
@@ -51,7 +57,17 @@ const PAGE_FOLDER = fileURLToPath(PAGE);
 /** What the command writes in the output folder, and what older versions wrote there (`tree`,
  * `tree.json`, `music/` and the weight files `aula-voice-<hash>.avw`): it removes them before
  * writing the new site. */
-const WRITTEN = ["index.html", "isolation.js", "assets", "bundle.json", "media", "music", "tree", "tree.json"];
+const WRITTEN = [
+  "index.html",
+  "isolation.js",
+  "assets",
+  "bundle.json",
+  "media",
+  "aula-assets",
+  "music",
+  "tree",
+  "tree.json",
+];
 
 const WEIGHT_FILE = /^aula-voice(-[0-9a-f]+)?\.avw$/;
 
@@ -76,6 +92,21 @@ const VOICE_META = "aula-voice";
 export function withVoice(html: string, voice: Voice | undefined): string {
   if (voice === undefined) return html;
   return html.replace(/<\/title>/, () => `</title>\n    <meta name="${VOICE_META}" content="${escapeHtml(voice)}" />`);
+}
+
+/** The element of the page's hosts (`HOSTS_ID`): its JSON is the base URL of each family of hosted
+ * files. */
+const HOSTS = new RegExp(`(<script id="${HOSTS_ID}"[^>]*>)([^<]*)(</script>)`);
+
+/** `html` with each host of the page at `SITE_ASSETS`: the page loads the hosted files from the
+ * site (`--copy-assets`). Each host is relative, so it follows the page's `<base href>`. */
+function siteHosts(html: string): string {
+  const found = HOSTS.exec(html);
+  if (!found) return fault("the site page has no hosts", "run `pnpm --filter aula-web-pages build`");
+  const hosts: unknown = JSON.parse(found[2] ?? "");
+  if (typeof hosts !== "object" || hosts === null) return fault("the hosts of the site page are not an object");
+  const local = JSON.stringify(Object.fromEntries(Object.keys(hosts).map((family) => [family, SITE_ASSETS])));
+  return html.replace(HOSTS, (_, open: string, _json: string, close: string) => `${open}${local}${close}`);
 }
 
 /** The Open Graph tags of a video page: its title and, when it has one, the text of its first
@@ -183,10 +214,10 @@ const inside = (outer: string, inner: string): boolean => {
 /** `aula site`: writes the static site of the folder into `out`, with a single prebuilt
  * `bundle.json` and any static media files in `media/`. */
 export async function site(
-  capabilities: Capabilities<FsCapability | LogCapability>,
+  capabilities: Capabilities<FsCapability | HostedFilesCapability | LogCapability>,
   options: SiteOptions,
 ): Promise<boolean> {
-  const { folder, out, title, base, includeDrafts = false, voice } = options;
+  const { folder, out, title, base, includeDrafts = false, copyAssets = false, voice } = options;
   if (!capabilities.fs.existsSync(folder) || !(await capabilities.fs.stat(folder)).isDirectory()) {
     throw wrongArgument(`${folder} is not a folder`, "give a project or playlist folder");
   }
@@ -210,8 +241,13 @@ export async function site(
   ];
   const bundleJson = JSON.stringify({ ...workspaceBundle, videos, media });
   const page = await pageFiles(capabilities);
-  const built = withVoice(await capabilities.fs.readFile(path.join(PAGE_FOLDER, "index.html"), "utf8"), voice);
+  const pageIndex = await capabilities.fs.readFile(path.join(PAGE_FOLDER, "index.html"), "utf8");
+  const built = withVoice(copyAssets ? siteHosts(pageIndex) : pageIndex, voice);
   const html = pageHtml(built, title, base);
+  // The hosted files of the projects, from the asset cache (`pickBed` runs in the engine).
+  await loadEngine();
+  const hosted = copyAssets ? projectFiles(projects, voice) : [];
+  const hostedBytes = copyAssets ? await capabilities.hostedFiles(hosted) : [];
   const videoPages = projects.map((project) => ({
     name: project.name,
     html: videoHtml(built, { title: project.title, description: firstParagraph(project) }, base),
@@ -243,6 +279,13 @@ export async function site(
   for (const { file, from } of page) if (file !== "index.html") await copy(from, path.join(out, file));
   // A file of a package (`node_modules/<name>/…`) is read where the tree finds the package.
   for (const file of media) await copy(tree.diskPath(file) ?? path.join(folder, file), path.join(out, "media", file));
+  for (const [i, file] of hosted.entries()) {
+    const to = path.join(out, SITE_ASSETS, file.path);
+    const data = hostedBytes[i] ?? fault(`no bytes of ${file.path}`);
+    bytes += data.length;
+    await capabilities.fs.mkdir(path.dirname(to), { recursive: true });
+    await capabilities.fs.writeFile(to, data);
+  }
   await capabilities.fs.writeFile(path.join(out, "index.html"), html);
   for (const video of videoPages) {
     await capabilities.fs.mkdir(path.join(out, video.name), { recursive: true });
@@ -251,7 +294,7 @@ export async function site(
   }
   await capabilities.fs.writeFile(path.join(out, "bundle.json"), bundleJson);
   capabilities.log.out(
-    `${out}: ${String(workspaceBundle.projects.length)} projects, ${String(media.length)} files, ${String(Math.ceil(bytes / 1024))} kB`,
+    `${out}: ${String(workspaceBundle.projects.length)} projects, ${String(media.length + hosted.length)} files, ${String(Math.ceil(bytes / 1024))} kB`,
   );
   return true;
 }

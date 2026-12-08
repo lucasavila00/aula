@@ -46,7 +46,7 @@ import type {
   LogCapability,
   MusicFilesCapability,
   WatchCapability,
-  VoiceFilesCapability,
+  HostedFilesCapability,
   WeightsCapability,
 } from "../capabilities.ts";
 import { exists } from "../project.ts";
@@ -59,7 +59,7 @@ type WebCapabilities = Capabilities<
   | FsCapability
   | LogCapability
   | MusicFilesCapability
-  | VoiceFilesCapability
+  | HostedFilesCapability
   | WatchCapability
   | WeightsCapability
 >;
@@ -306,7 +306,7 @@ async function mediaFile(
 }
 
 async function answer(
-  capabilities: Capabilities<FsCapability | MusicFilesCapability | VoiceFilesCapability>,
+  capabilities: Capabilities<FsCapability | MusicFilesCapability | HostedFilesCapability>,
   tree: NodeTree,
   watching: Changes,
   weights: () => Promise<Uint8Array>,
@@ -329,7 +329,8 @@ async function answer(
   }
   const voiceFile = voiceFileAt(path);
   if (voiceFile) {
-    send(request, response, await capabilities.voiceFile(voiceFile), "application/octet-stream", 200);
+    const [bytes] = await capabilities.hostedFiles([voiceFile]);
+    send(request, response, bytes ?? new Uint8Array(), "application/octet-stream", 200);
     return;
   }
   const stem = stemAt(path);

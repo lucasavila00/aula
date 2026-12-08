@@ -20,7 +20,7 @@ import { runApp, type Services } from "./app.ts";
 import { assetResponse, keepAsset } from "./asset-cache.ts";
 import { crashOf, ForeignError, placeStack } from "./crash.ts";
 import type { FilesModule } from "./capabilities.ts";
-import { buildHosts } from "./hosts.ts";
+import { pageHosts } from "./hosts.ts";
 import type { Router } from "./route.ts";
 import { readWithProgress } from "./narrator/download.ts";
 import { serveNarrator } from "./narrator/serve.ts";
@@ -118,7 +118,7 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
   /** A file of a Phonon voice, from the host of the Phonon files (src/hosts.ts): the copy in the
    * Cache Storage, or a download that is checked and then kept (src/asset-cache.ts). */
   const voiceFile = async (file: PinnedFile): Promise<ArrayBuffer | SharedArrayBuffer> => {
-    const url = new URL(`${buildHosts().phonon}${file.path}`, platform.document.baseURI).href;
+    const url = `${pageHosts(platform.document).phonon}${file.path}`;
     const response = await assetResponse(store, url, (at) => platform.fetch(at));
     if (!response.ok) throw new Error(`${url}: HTTP ${String(response.status)}`);
     const bytes = await readWithProgress(
@@ -176,7 +176,13 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
       // The build lives in its worker: the task only starts it. An error goes up.
       void pool.run(
         OPEN_BUILD,
-        { port: channel.port1, narrator, folder: new URL("./", worker).href, voices },
+        {
+          port: channel.port1,
+          narrator,
+          folder: new URL("./", worker).href,
+          music: pageHosts(platform.document).music,
+          voices,
+        },
         { affinity: "build" },
       );
       return channel.port2;
@@ -188,7 +194,7 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
     weights: async (progress) => {
       const request = platform.aulaVoice;
       if (!request) throw new Error("the page has no request for aula-voice's weight file");
-      const url = new URL(assetUrl(buildHosts().voice, AULA_VOICE_WEIGHTS), platform.document.baseURI).href;
+      const url = assetUrl(pageHosts(platform.document).voice, AULA_VOICE_WEIGHTS);
       const response = await request;
       if (!response.ok) throw new Error(`${url}: HTTP ${String(response.status)}`);
       const bytes = await readWithProgress(response, AULA_VOICE_WEIGHTS.bytes, progress, () =>

@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 import { defineProject, defineChapter } from "@beff/aula";
-import { chapterNames } from "@beff/aula-core/run";
+import { chapterNames, loadEngine } from "@beff/aula-core/run";
 import type { ChapterText } from "@beff/aula-core/text";
 import {
   chapterIndex,
@@ -14,7 +14,7 @@ import {
   Problems,
 } from "@beff/aula-project";
 import { nameOf } from "@beff/aula-project/node";
-import { describe, expect, test } from "vitest";
+import { beforeAll, describe, expect, test } from "vitest";
 
 import { theme } from "./fixtures/errors/theme.ts";
 import { checkOptions, fileArgument, optionsOf, parse, siteOptions, USAGE, webOptions } from "./run.ts";
@@ -28,6 +28,9 @@ expect.addSnapshotSerializer({
 
 // A place in a chapter module.
 const placeAt = (line: number) => ({ file: "c.ts", line, col: 1 });
+
+// `paragraphCue` runs in the engine: this file loads it, so no test needs another file first (#972).
+beforeAll(() => loadEngine());
 
 const options = (argv: string[]) => siteOptions("/work", parse(argv, optionsOf("site")));
 const web = (argv: string[]) => webOptions("/work", parse(argv, optionsOf("web")));
@@ -154,20 +157,24 @@ describe("aula CLI", () => {
     `);
   });
 
-  test("aula site: the folders, the title (the folder's name by default) and the base path", () => {
+  test("aula site: the folders, the title (the folder's name by default), the base path and --copy-assets", () => {
     expect(options(["videos", "out"])).toEqual({
       folder: "/work/videos",
       out: "/work/out",
       title: "videos",
       base: null,
       includeDrafts: false,
+      copyAssets: false,
     });
-    expect(options(["/a/b", "out", "--title", "My videos", "--base", "/aula/", "--include-drafts"])).toEqual({
+    expect(
+      options(["/a/b", "out", "--title", "My videos", "--base", "/aula/", "--include-drafts", "--copy-assets"]),
+    ).toEqual({
       folder: "/a/b",
       out: "/work/out",
       title: "My videos",
       base: "/aula/",
       includeDrafts: true,
+      copyAssets: true,
     });
     expect(() => options(["videos"])).toThrow("aula site takes a folder and an output folder");
     expect(() => options(["a", "b", "c"])).toThrow("aula site takes a folder and an output folder");

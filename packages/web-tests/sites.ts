@@ -19,3 +19,7 @@ export const BASE_SITE = here("site/base");
 
 /** The base path of `BASE_SITE` on its server. */
 export const BASE_PATH = "/videos/";
+
+/** A project with a music bed, with the files of aula's hosts in the site: `aula site
+ * packages/aula-cli-src/src/fixtures/offline-site --copy-assets` (#958). */
+export const OFFLINE_SITE = here("site/offline");

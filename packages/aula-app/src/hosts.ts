@@ -1,24 +1,21 @@
-// The host of each family of files that the page loads from outside the site (#956): the build
-// (vite.ts) writes them. The build of `aula site` loads each family from its own host
-// (`AULA_VOICE_HOST` and `MUSIC_HOST` of @beff/aula-narration). The build of `aula web` loads
+// The host of each family of files that the page loads from outside its build (#956): the build
+// (vite.ts) writes them in the page's HTML, in the element `HOSTS_ID` of @beff/aula-narration. The
+// page of `aula site` loads each family from its own host (`AULA_VOICE_HOST` and `MUSIC_HOST`), or,
+// with `aula site --copy-assets`, from the site (`SITE_ASSETS`, #958). The page of `aula web` loads
 // them from its server (`LOCAL_ASSETS`), which serves them from the CLI's asset cache.
 
-/** The base URL of each family of hosted files, for `assetUrl`. */
-export interface Hosts {
-  voice: string;
-  music: string;
-  /** The files of the Phonon voices (#934): a file is at `<phonon><sha256>/<file>`. */
-  phonon: string;
+import { HOSTS_ID, type Hosts } from "@beff/aula-narration";
+
+/** The hosts of the page `document`, as absolute URLs: a relative host is resolved against the
+ * page's base, so a worker can use it too. */
+export function pageHosts(document: Pick<Document, "baseURI" | "getElementById">): Hosts {
+  const text = document.getElementById(HOSTS_ID)?.textContent;
+  if (!text) throw new Error(`the page has no element #${HOSTS_ID}`);
+  const raw: unknown = JSON.parse(text);
+  const host = (family: keyof Hosts): string => {
+    const value: unknown = typeof raw === "object" && raw !== null ? Reflect.get(raw, family) : undefined;
+    if (typeof value !== "string") throw new Error(`the page has no host of ${family}`);
+    return new URL(value, document.baseURI).href;
+  };
+  return { voice: host("voice"), music: host("music"), phonon: host("phonon") };
 }
-
-const value = (raw: unknown, name: string): string => {
-  if (typeof raw !== "string") throw new Error(`the build has no ${name}`);
-  return raw;
-};
-
-/** The hosts of this build. */
-export const buildHosts = (): Hosts => ({
-  voice: value(import.meta.env.AULA_VOICE_HOST, "AULA_VOICE_HOST"),
-  music: value(import.meta.env.AULA_MUSIC_HOST, "AULA_MUSIC_HOST"),
-  phonon: value(import.meta.env.AULA_PHONON_HOST, "AULA_PHONON_HOST"),
-});
