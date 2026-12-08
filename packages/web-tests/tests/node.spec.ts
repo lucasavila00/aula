@@ -290,11 +290,13 @@ test("an error thrown in a build step stops the app with the error screen and it
   // request on a port. Its narrator worker is a fake that does nothing.
   const other = await browser.newPage();
   await fakeNarrator(other, idleNarrators);
-  // Each worker of the pool loses `postMessage` on its ports: the build's worker is one of them
-  // (the render task uses no port).
+  // The first two workers of the pool lose `postMessage` on their ports: the build's worker is one
+  // of them (the render task uses no port).
   const changed: Promise<unknown>[] = [];
   other.on("worker", (worker) => {
-    if (!/\/assets\/[\da-f]{8}\/pool-worker\.js$/.test(worker.url())) return;
+    // The first two: the build and the render. A later worker (a cue) may start while the page
+    // closes.
+    if (changed.length === 2 || !/\/assets\/[\da-f]{8}\/pool-worker\.js$/.test(worker.url())) return;
     changed.push(
       worker.evaluate(() => {
         Object.defineProperty(MessagePort.prototype, "postMessage", { value: undefined });
