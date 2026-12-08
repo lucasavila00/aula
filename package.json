@@ -16,7 +16,8 @@
     "lint": "oxlint --type-aware --deny-warnings packages projects examples",
     "diy:check": "diy-cli -p diy.json",
     "knip": "knip",
-    "check": "pnpm format:check && pnpm typecheck && pnpm lint && pnpm diy:check && pnpm knip && pnpm test"
+    "check:static": "node packages/dev-scripts/check-static.ts",
+    "check": "pnpm check:static && pnpm test"
   },
   "devDependencies": {
     "@beff/cli": "^1.0.1",

@@ -250,7 +250,8 @@ Each process has one top-level handler: the CLI entry, the render child, the `au
 
 ```bash
 pnpm test                  # release files, cargo test (incl. aula-bench's serial alloc-peak suite), Vitest, narration tests
-pnpm check                 # format, typecheck, lint, DIY, knip, then pnpm test
+pnpm check:static          # the static checks of CI's lint job (also the pre-push hook)
+pnpm check                 # pnpm check:static, then pnpm test
 pnpm knip                  # unused files, exports, types and dependencies of the TypeScript packages
 cargo shear                # unused dependencies of the Rust crates
 pnpm aula check projects/<folder> # one project folder, with its sources
@@ -274,7 +275,7 @@ CI runs all of these on each pull request and each push to `main`, with the Play
 
 `pnpm install` installs a git pre-push hook (`.githooks/pre-push`): the `prepare` script sets `core.hooksPath` to `.githooks`. It does not replace a hooks path that another tool set: then it prints the command to install the hook by hand. Each worktree uses the hook of its own checkout.
 
-Before each push, the hook runs the fast static checks of CI's lint job on the whole repository: `pnpm format:check`, `pnpm lint`, `pnpm typecheck` and `cargo fmt --all --check`. It takes about 10 s, and about 20 s on the first run (`pnpm typecheck` keeps its incremental state in each package's `node_modules/.cache`). It runs no tests and no builds: CI runs them. If a check fails, the push stops, and the hook names each failed check and the command that fixes it (`pnpm format`, `cargo fmt --all`). Clippy (about 45 s), `cargo doc`, `cargo shear`, `pnpm diy:check` and knip run only in CI, to keep the hook short.
+Before each push, the hook runs `pnpm check:static` (`packages/dev-scripts/check-static.ts`): the static checks of CI's lint job, on the whole repository. CI's lint job runs the same command, so the two cannot drift. The checks are `cargo fmt`, clippy, `cargo doc`, `cargo shear`, the crate READMEs (`cargo rdme --check`), `pnpm format:check`, `pnpm typecheck`, `pnpm lint`, `pnpm diy:check` and knip. The hook takes about 15 to 20 s (`pnpm typecheck` keeps its incremental state in each package's `node_modules/.cache`; clippy and `cargo doc` reuse `target/`). It runs no tests and no builds: CI runs them. If a check fails, the push stops, and the summary names each failed check and its fix (`pnpm format`, `cargo fmt --all`, `cargo shear --fix`). The types, the lint and knip read the engine components: if they are missing (no `pnpm build:engine` yet), the hook skips these checks and tells you to build them. It does not report false errors.
 
 `git push --no-verify` skips the hook. Agents must not use it: fix the error, then push.
 

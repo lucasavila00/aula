@@ -1,7 +1,8 @@
 // The pre-push hook of .githooks: a push with a format, lint or type error stops before it leaves
 // the machine, and the hook names the check that failed; a clean push goes through. The test
 // pushes from a git worktree, from a subfolder, to a bare repository. The temporary repository
-// has the same check scripts as the root package.json, on the root's tools (oxfmt, oxlint, tsc).
+// runs the real `pnpm check:static` (check-static.ts), with check scripts on the root's tools
+// (oxfmt, oxlint, tsc). It has no Cargo.toml, so the Rust checks do not run.
 import { spawnSync } from "node:child_process";
 import * as fs from "node:fs/promises";
 import os from "node:os";
@@ -51,6 +52,9 @@ async function setup(): Promise<{ worktree: string; subfolder: string }> {
       type: "module",
       scripts: {
         prepare: "sh .githooks/install",
+        "check:static": `node ${path.join(ROOT, "packages/dev-scripts/check-static.ts")}`,
+        "diy:check": "true",
+        knip: "true",
         "format:check": "oxfmt --check src",
         lint: "oxlint --deny-warnings src",
         typecheck: "tsc --noEmit -p .",
@@ -99,17 +103,17 @@ test(
 
     const format = await push(worktree, subfolder, "export const answer:number=42\n");
     expect(format.status).not.toBe(0);
-    expect(format.output).toContain("format: fix with: pnpm format");
+    expect(format.output).toContain("  format: pnpm --silent format:check: exit 1\n    fix: pnpm format");
 
     const lint = await push(worktree, subfolder, "export const answer: number = 42;\ndebugger;\n");
     expect(lint.status).not.toBe(0);
-    expect(lint.output).toContain("lint: fix with:");
-    expect(lint.output).not.toContain("format: fix with:");
+    expect(lint.output).toContain("  lint: ");
+    expect(lint.output).not.toContain("  format: ");
 
     const types = await push(worktree, subfolder, 'export const answer: number = "42";\n');
     expect(types.status).not.toBe(0);
-    expect(types.output).toContain("typecheck: fix with:");
-    expect(types.output).not.toContain("lint: fix with:");
+    expect(types.output).toContain("  typecheck: ");
+    expect(types.output).not.toContain("  lint: ");
 
     const clean = await push(worktree, subfolder, CLEAN);
     expect(clean).toMatchObject({ status: 0 });

@@ -94,20 +94,11 @@ jobs:
         with:
           tool: cargo-shear@1.14.1,cargo-rdme@2.2.3
 
-      - name: Formatting and lint
-        run: |
-          cargo fmt --all --check
-          cargo clippy --workspace --all-targets --locked -- -D warnings
-          RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked
-          cargo shear
-          pnpm format:check
-          pnpm typecheck
-          pnpm lint
-          pnpm diy:check
-          pnpm knip
-      # Each crate's README.md is made from its crate doc (`cargo rdme` in the crate folder).
-      - name: Crate READMEs match the crate docs
-        run: for crate in crates/*/; do (cd "$crate" && cargo rdme --check) || exit 1; done
+      # The static checks (packages/dev-scripts/check-static.ts): the formatting, clippy, the docs,
+      # cargo shear, the crate READMEs, the types, the lint, DIY and knip. The git pre-push hook
+      # runs the same command.
+      - name: Static checks
+        run: pnpm check:static
       # Every chapter of every published project and example runs, with every check and no frames.
       # `aula check` on a playlist folder skips draft: true; check a draft by its own path.
       - run: |

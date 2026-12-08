@@ -1,37 +1,14 @@
 #!/bin/sh
-# The fast static checks of CI's lint job, before each push: the formatting, the lint and the
-# types of the JS and TS code, and the formatting of the Rust code. They take seconds here, and
-# CI finds the same errors only after minutes in the queue. The tests and the builds stay in CI.
+# Before each push: the static checks of CI's lint job (`pnpm check:static`,
+# packages/dev-scripts/check-static.ts). They take seconds here, and CI finds the same errors
+# only after minutes in the queue. The tests and the builds stay in CI.
 # `pnpm install` installs this hook (.githooks/install). `git push --no-verify` skips it: agents
 # must not use it.
 
 # Git runs the hook at the top of the work tree, also in a worktree. `cd` makes it the same when
 # you run the hook yourself from a subfolder.
 cd "$(git rev-parse --show-toplevel)" || exit 1
-
-failed=""
-
-# check <name> <command to fix> <command...>: runs the command, and on failure keeps the name and
-# the fix for the summary.
-check() {
-  name=$1
-  fix=$2
-  shift 2
-  echo "pre-push: $name"
-  if ! "$@"; then
-    failed="$failed
-  $name: fix with: $fix"
-  fi
-}
-
-check "format" "pnpm format" pnpm --silent format:check
-check "lint" "the errors above (pnpm lint)" pnpm --silent lint
-check "typecheck" "the errors above (pnpm typecheck)" pnpm --silent typecheck
-if [ -f Cargo.toml ]; then
-  check "cargo fmt" "cargo fmt --all" cargo fmt --all --check
-fi
-
-if [ -n "$failed" ]; then
-  echo "pre-push: the push stopped. These checks failed:$failed" >&2
+if ! pnpm --silent check:static; then
+  echo "pre-push: the push stopped. Fix the failed checks above, then push again." >&2
   exit 1
 fi
