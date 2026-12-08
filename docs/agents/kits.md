@@ -280,7 +280,7 @@ export const theme: m.Theme = { ...m.theme, background: BG, heading: INK, accent
 | `monoFont` | JetBrains Mono | The font of the mono role: `m.Code`, `\texttt` in `m.Tex`, and `font: "Monospace"`. |
 | `monoWeight` | 400 | The weight of the mono role. |
 
-A theme font is a family of the project's fonts (`defineProject({ fonts })`, refer to [API](./api.md#fonts)) or a built-in family. A kit that has brand fonts exports the font list with the theme, and each project gives both, with the files in its own folder: a project imports only its own files.
+A theme font is a family of the project's fonts (`defineProject({ fonts })`, refer to [API](./api.md#fonts)) or a built-in family. A kit that has brand fonts exports the font list with the theme, and each project gives both. The font files are in the kit package: refer to [Files of a kit](#files-of-a-kit).
 
 Keep one meaning for each colour in all projects. Write the meanings in the palette's doc comment.
 
@@ -303,6 +303,36 @@ export const lexicon: Lexicon = {
 ```
 
 The match is the whole word in the same case, so a plural (`Mobjects`) is a key of its own. Put only words that have one reading in each project of the kit. A word whose reading changes with the context uses `pronounce` in a `say`: a `say` row, or a title or a heading that is a `say`.
+
+## Files of a kit
+
+A kit ships its files in its package: a logo, a picture, a font. It names each file with [`asset`](./api.md#files), and the path starts at the folder of the kit file that has the call. So the file is the same in each project that uses the kit. `examples/kit-logo` has a kit, `logo-kit`, and two projects that use it:
+
+```ts
+// logo-kit/card.ts
+import { asset, m, type Asset, type ProjectFont } from "@beff/aula";
+
+const LOGO = asset("./brand/logo.svg");
+
+export const fonts: ProjectFont[] = [{ family: "Logo Mono", path: asset("./fonts/NotoSansMono-Regular.ttf") }];
+
+export const makeCard =
+  (o: { logo?: Asset } = {}): m.Card =>
+  (s, heading) => {
+    const file = o.logo ?? LOGO;
+    const logo =
+      heading.chapter === 0
+        ? m.Image(file, { height: 0.55 }).toEdge(m.DOWN, { buff: 0.6 })
+        : m.Image(file, { height: 0.3 }).toCorner(m.DR, { buff: 0.3 });
+    s.add(logo);
+    m.card(s, { ...heading, chrome: (...items) => heading.chrome(logo, ...items) });
+  };
+```
+
+- A project replaces a file of the kit with a value: the kit takes an optional asset, and the project gives its own, `makeCard({ logo: asset("./brand/logo.svg") })` in its `index.ts`. The path of that asset starts at the project file.
+- A project spreads the fonts of the kit into its own: `fonts: [...fonts]`.
+- `aula bundle` and `aula site` carry the asset files of each package that the project imports, at `node_modules/<name>/<path>`. `aula web` serves them at the same names.
+- A kit on npm lists its asset folders in `files` of its `package.json` (`"files": ["card.ts", "brand", "fonts"]`), so the files are in the package.
 
 ## Replace the card
 
@@ -332,6 +362,8 @@ The `Heading` has:
 - `theme`: the `theme` of the project.
 - `start` and `end`: the seconds where the speech of the heading starts and ends.
 - `chrome(...mobjects)`: makes the objects the chrome. `s.fadeAll`, `s.clear`, `s.canvas()` and `s.getTopLevelMobjects()` leave them, and the reading checks skip them. The camera of the chapter ([Camera modes](./chapters.md#camera-modes)) does not move them. The overlap checks (text–text and text–shape) see them. Each call replaces the list. Call it before the first play that shows them.
+
+A card that draws on the title card only tests `heading.chapter === 0`, as the card of [Files of a kit](#files-of-a-kit) does with its logo. A file of a card follows the rule of [Files](./api.md#files): the path starts at the file of the card, not at the chapter that runs.
 
 aula calls the card after the header of each chapter, and on the title card, only when it draws the chapter. The card must end before the first word of the first paragraph: a later end makes the narration wait. `m.chapterCard(title, kicker, theme)` and `m.dockedHeading(title, number, theme)` are the two pictures of the default card, for a card that keeps one of them.
 

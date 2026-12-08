@@ -116,12 +116,12 @@ embed`a bell rings over a picture of the bell`("samples/bell.wav", { image: "sam
 
 Rules:
 
-- The path is from the project folder, with `/`. It is not a URL, and it does not leave the project folder. A file of a project is in its zip and in its site, so the clip travels with the video.
+- The path of the file and of `image` follows the rule of [Files](./api.md#files): it starts at the folder of the chapter file, or of the file of the `asset` call. The file is in the zip and in the site of the project, so the clip travels with the video.
 - An `embed` is below a `say` of its paragraph, and a `say` has a maximum of one `embed`. A `say` that has an `embed` has no `show`: its move would run while the clip plays. A clip does not play inside a move.
 - The clip starts where the next `say` would start, or when the move above it ends, if that is later. The narration is silent for the length of the clip and 0.25 second, and then the next `say` starts. So nothing overlaps, and nothing moves while a clip plays. The `say` above it should end a sentence: `check` warns when it does not.
 - The length of the clip is the length in the file header, rounded up to a frame (60 frames a second). Each command uses this number, so the video and the narration have the same length. A file with no length in its header is an error.
 - A file has a maximum of 50 MB.
-- `aula check` stops at the line of the `embed` when the file is not there, is not in the project folder, has a format or codec that aula does not play, is too big, or when the `embed` is not below a `say`.
+- `aula check` stops at the line that gave the path when the file is not there, leaves its owner root, has a format or codec that aula does not play, is too big, and at the line of the `embed` when it is not below a `say`.
 - No settings: no gain, no offset, no sound under the narration, no sync to the words of a `say`.
 
 `script` and `timeline` print each `embed` with its file and length. `preview` shows the picture of a sound, or the held picture, and a card with the name and the length for a video. `aula web` plays the clip in the page, on the clock of the narration. `export` puts the video and the sound into the MP4 file with `ffmpeg`. Refer to [CLI](./cli.md#export).
