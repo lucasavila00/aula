@@ -10,7 +10,7 @@ import type { Voice } from "@beff/aula-core";
 import type { Either } from "@beff/aula-core/errors";
 
 import type { NoSpokenKind, Timing } from "./aula-voice.ts";
-import type { Narrators } from "./narrator.ts";
+import type { Narrators, TextCue } from "./narrator.ts";
 import { processRunStorage, runStorageCapabilities } from "./run-storage.ts";
 import type { Speech } from "./tokens.ts";
 
@@ -19,26 +19,28 @@ type NarratorCapability = Capability<"narrator", Pick<Narrators, "of">>;
 /** What a cue task uses: the narrator of its worker. */
 type CueTaskCapabilities = Capabilities<NarratorCapability>;
 
-/** One cue: the words of a script cue (`ScriptCue.words`), and the voice that speaks it. */
+/** One cue: the words of a script cue (`ScriptCue.words`), the voice that speaks it, and the text
+ * of the cue for a voice that reads text (`plain` and `sentences`). */
 export interface Cue {
   words: readonly string[];
   voice: Voice;
+  text?: TextCue;
 }
 
 /** The speech of a cue: its samples and its word times. */
 export function speak(capabilities: CueTaskCapabilities, cue: Cue): Promise<Speech> {
-  return capabilities.narrator.of(cue.voice).speak(cue.words);
+  return capabilities.narrator.of(cue.voice).speak(cue.words, cue.text);
 }
 
 /** The clock of a cue, with no samples. */
 export function time(capabilities: CueTaskCapabilities, cue: Cue): Promise<Timing> {
-  return capabilities.narrator.of(cue.voice).time(cue.words);
+  return capabilities.narrator.of(cue.voice).time(cue.words, cue.text);
 }
 
 /** The clock of a cue for `aula check`: `Left` when it has no spoken sound. The G2P of the cue
  * is kept in the run storage of the worker. */
 export function tryTime(capabilities: CueTaskCapabilities, cue: Cue): Promise<Either<NoSpokenKind, Timing>> {
-  return capabilities.narrator.of(cue.voice).tryTime(runStorageCapabilities(processRunStorage), cue.words);
+  return capabilities.narrator.of(cue.voice).tryTime(runStorageCapabilities(processRunStorage), cue.words, cue.text);
 }
 
 /** Loads aula-voice in the worker (the engine, the G2P data and the model) with no cue: the warm

@@ -31,6 +31,7 @@ function sampleText(): ChapterText {
   return {
     heading: "The teacher",
     headingSpoken: "The teacher",
+    headingPlain: "The teacher".split(" "),
     metaphor: "a sentence of bars",
     place: place(1),
     paragraphs: [
@@ -45,6 +46,7 @@ function sampleText(): ChapterText {
             place: place(11),
             text: "The narrator reads a sentence as a list of sounds.",
             spoken: "The narrator reads a sentence as a list of sounds.",
+            plain: "The narrator reads a sentence as a list of sounds.".split(" "),
           },
         ],
         moves: [
@@ -69,6 +71,7 @@ function sampleText(): ChapterText {
             place: place(21),
             text: "Each sound gets a length.",
             spoken: "Each sound gets a length.",
+            plain: "Each sound gets a length.".split(" "),
           },
         ],
         moves: [
@@ -170,6 +173,7 @@ test("an embed is a script beat with its note", () => {
   const text: ChapterText = {
     heading: "Clip",
     headingSpoken: "Clip",
+    headingPlain: "Clip".split(" "),
     metaphor: "a sheet",
     place: place(1),
     paragraphs: [
@@ -177,8 +181,13 @@ test("an embed is a script beat with its note", () => {
         place: place(5),
         notes: [],
         says: [
-          { place: place(6), text: "A clip plays.", spoken: "A clip plays." },
-          { place: place(10), text: "Then words again.", spoken: "Then words again." },
+          { place: place(6), text: "A clip plays.", spoken: "A clip plays.", plain: "A clip plays.".split(" ") },
+          {
+            place: place(10),
+            text: "Then words again.",
+            spoken: "Then words again.",
+            plain: "Then words again.".split(" "),
+          },
         ],
         moves: [{ place: place(11), note: "the sheet", timing: "25%", done: false, say: 1 }],
         embeds: [

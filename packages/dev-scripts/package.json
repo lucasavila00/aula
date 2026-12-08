@@ -7,8 +7,9 @@
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
   },
   "dependencies": {
+    "@beff/aula-core": "workspace:*",
     "@beff/diy": "^0.0.36",
     "esbuild-wasm": "^0.28.2",
-    "@beff/aula-core": "workspace:*"
+    "phonon-tts": "0.8.2"
   }
 }

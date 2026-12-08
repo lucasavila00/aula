@@ -4,26 +4,31 @@
 //
 // It runs the task modules of the player (`TaskModules`): the cues of the narration (cue-task.ts of
 // @beff/aula-narration, the module of the CLI's pool), the build (build-task.ts) and the frames
-// (render-task.ts). Each task gets the narrator of this worker: aula-voice, which loads on its
-// first cue from the weight file that the page downloaded. Before the first task of a module that
+// (render-task.ts). Each task gets the narrators of this worker: aula-voice, which loads on its
+// first cue from the weight file that the page downloaded, and each Phonon voice (#934), which
+// loads on its first cue from the files that the page downloaded (`voiceFileName`). The worker of
+// the module `cue-threads` runs Phonon's thread build; the others its one-thread build. Before the first task of a module that
 // loads the engine (the build, the cues), the worker gets the core modules that the page compiled
 // one time (`compileEngineModules`) and the G2P data that the page read one time (`g2pData`): the
 // engine of this worker loads with no download and no compile of its own.
 
 import { Capabilities } from "@beff/diy";
 import { useEngineModules, useG2pData } from "@beff/aula-core/run";
-import type { Voice } from "@beff/aula-core";
-import { type Narrator, narrator } from "@beff/aula-narration/narrator";
+import { narratorsOf } from "@beff/aula-narration/narrator";
+import type { PinnedFile } from "@beff/aula-narration";
 
 import { frames } from "../build/frames.ts";
 import { crashOf } from "../crash.ts";
 import type { NarratorCapability } from "./pool-browser.ts";
 import type { TaskModules } from "./tasks.ts";
+import { voiceFileName } from "./voice-files.ts";
 import { serveWorker } from "./serve.ts";
+import { oneThreadRuntime, threadRuntime } from "./phonon-runtime.ts";
 
 /** The task modules, by name: each loads on its first task. */
 const MODULES: { readonly [M in keyof TaskModules]: () => Promise<TaskModules[M]> } = {
   cue: () => import("@beff/aula-narration/cue-task"),
+  "cue-threads": () => import("@beff/aula-narration/cue-task"),
   build: () => import("../build/build-task.ts"),
   render: () => import("../render/render-task.ts"),
 };
@@ -31,7 +36,15 @@ const MODULES: { readonly [M in keyof TaskModules]: () => Promise<TaskModules[M]
 const isModule = (name: string): name is keyof TaskModules => Object.hasOwn(MODULES, name);
 
 /** The task modules that load the engine. */
-const ENGINE: ReadonlySet<string> = new Set(["cue", "build"]);
+const ENGINE: ReadonlySet<string> = new Set(["cue", "cue-threads", "build"]);
+
+/** Bytes that the page shared: an ArrayBuffer (a copy for this worker) or a SharedArrayBuffer (the
+ * page is isolated). */
+const bytesOf = (value: unknown): Uint8Array => {
+  if (value instanceof ArrayBuffer || (typeof SharedArrayBuffer !== "undefined" && value instanceof SharedArrayBuffer))
+    return new Uint8Array(value);
+  throw new Error("the page shared no bytes");
+};
 
 /** A record of values by name, or an empty one. */
 const record = (value: unknown): Readonly<Record<string, unknown>> =>
@@ -39,6 +52,9 @@ const record = (value: unknown): Readonly<Record<string, unknown>> =>
 
 /** Gets the engine's files from the page, one time: set by `services`. */
 let engineFiles: () => Promise<void> = () => Promise.resolve();
+
+/** True in the worker of the module `cue-threads`: it runs no other task module of the cues. */
+let threads = false;
 
 /** Serves the tasks of this worker. `early` are the messages that came before this module
  * loaded (pool-worker.ts kept them): they go first to the listener of the messages. */
@@ -61,6 +77,7 @@ export function start(early: readonly MessageEvent[]): void {
     {
       load: async (module) => {
         if (!isModule(module)) throw new Error(`the player's pool has no task module ${module}`);
+        if (module === "cue-threads") threads = true;
         if (ENGINE.has(module)) await engineFiles();
         return { ...(await MODULES[module]()) };
       },
@@ -74,24 +91,11 @@ export function start(early: readonly MessageEvent[]): void {
           return given;
         };
         const parts = {
-          aulaVoice: async () => {
-            // An ArrayBuffer (a copy for this worker) or a SharedArrayBuffer (the page is isolated).
-            // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the page shares the weight file as "weights"
-            const weights = (await shared("weights")) as ArrayBuffer | SharedArrayBuffer;
-            return new Uint8Array(weights);
-          },
-          file: () => Promise.reject(new Error("the player has no file of another voice")),
+          aulaVoice: async () => bytesOf(await shared("weights")),
+          file: async (file: PinnedFile) => bytesOf(await shared(voiceFileName(file))),
+          phonon: () => (threads ? threadRuntime(navigator.hardwareConcurrency) : oneThreadRuntime()),
         };
-        const made = new Map<Voice, Narrator>();
-        return Capabilities.create<NarratorCapability>({
-          narrator: {
-            of: (voice) => {
-              const kept = made.get(voice) ?? narrator(voice, parts);
-              made.set(voice, kept);
-              return kept;
-            },
-          },
-        });
+        return Capabilities.create<NarratorCapability>({ narrator: narratorsOf(parts) });
       },
       describe: (error) => {
         const crash = crashOf(error, frames);

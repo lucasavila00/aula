@@ -4,8 +4,10 @@
 // entry for each id here. aula-voice is the default, and it always ships: it is the fallback of a
 // page that cannot run the voice of the run.
 
-/** The ids of the voices, in the order of the docs. */
-export const voices = ["aula-voice"] as const;
+import { PHONON_VOICES } from "./phonon-voices.ts";
+
+/** The ids of the voices, in the order of the docs: aula-voice, then the Phonon voices. */
+export const voices = ["aula-voice", ...PHONON_VOICES] as const;
 
 /** A voice: one of `voices`. */
 export type Voice = (typeof voices)[number];

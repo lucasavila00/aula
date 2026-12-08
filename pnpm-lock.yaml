@@ -4,6 +4,11 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+patchedDependencies:
+  phonon-tts@0.8.2:
+    hash: c9419e002df01cb98d9039b76f85edd8a66ce72ac64cdc9f3158a76c2cc47584
+    path: patches/phonon-tts@0.8.2.patch
+
 importers:
 
   .:
@@ -117,6 +122,9 @@ importers:
       '@tailwindcss/vite':
         specifier: ^4.3.5
         version: 4.3.5(vite@8.4.0(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1))
+      phonon-tts:
+        specifier: 0.8.2
+        version: 0.8.2(patch_hash=c9419e002df01cb98d9039b76f85edd8a66ce72ac64cdc9f3158a76c2cc47584)
       tailwindcss:
         specifier: ^4.3.5
         version: 4.3.5
@@ -148,6 +156,9 @@ importers:
       esbuild-wasm:
         specifier: ^0.28.2
         version: 0.28.2
+      phonon-tts:
+        specifier: 0.8.2
+        version: 0.8.2(patch_hash=c9419e002df01cb98d9039b76f85edd8a66ce72ac64cdc9f3158a76c2cc47584)
 
   packages/aula-cli-src:
     dependencies:
@@ -201,6 +212,9 @@ importers:
       '@beff/diy':
         specifier: ^0.0.36
         version: 0.0.36
+      phonon-tts:
+        specifier: 0.8.2
+        version: 0.8.2(patch_hash=c9419e002df01cb98d9039b76f85edd8a66ce72ac64cdc9f3158a76c2cc47584)
 
   packages/aula-project:
     dependencies:
@@ -251,6 +265,9 @@ importers:
       esbuild-wasm:
         specifier: ^0.28.2
         version: 0.28.2
+      phonon-tts:
+        specifier: 0.8.2
+        version: 0.8.2(patch_hash=c9419e002df01cb98d9039b76f85edd8a66ce72ac64cdc9f3158a76c2cc47584)
 
   packages/example-kit:
     dependencies:
@@ -2531,6 +2548,9 @@ packages:
   pathe@2.0.3:
     resolution: {integrity: sha512-WUjGcAqP1gQacoQe+OBJsFA7Ld4DyXuUIjZ5cc75cLHvJ7dtNsTugphxIADwspS+AraAUePCKrSVtPLFj/F88w==}
 
+  phonon-tts@0.8.2:
+    resolution: {integrity: sha512-lvrZE6IBxdDLHh6tQQnWDkKDjX95/sA45jd/4Ak5jGfut+YUEi5vOf/cpeRLVF5crvVFnKCxjOepVN0zepTUEw==}
+
   picocolors@1.1.1:
     resolution: {integrity: sha512-xceH2snhtb5M9liqDsmEw56le376mTZkEX/jEb/RxNFyegNul7eNslCXP9FDj/Lcu0X8KEyMceP2ntpaHrDEVA==}
 
@@ -4675,6 +4695,8 @@ snapshots:
   path-type@4.0.0: {}
 
   pathe@2.0.3: {}
+
+  phonon-tts@0.8.2(patch_hash=c9419e002df01cb98d9039b76f85edd8a66ce72ac64cdc9f3158a76c2cc47584): {}
 
   picocolors@1.1.1: {}
 

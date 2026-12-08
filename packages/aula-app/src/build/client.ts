@@ -8,7 +8,7 @@
 // loads only what changed). An error of the build stops its worker: the pool gives it to the page's
 // error handler (crash.ts), with its stack.
 
-import type { BuildLike, BuildWatcher, BuiltChapter, Place, Video } from "@beff/aula-project";
+import type { BuildLike, BuildWatcher, BuiltChapter, Place, Video, VoiceChoice } from "@beff/aula-project";
 import type { Either } from "@beff/aula-core/errors";
 import type { Diagnostic } from "@beff/aula-core/text";
 
@@ -29,6 +29,9 @@ export interface BuildClient {
   /** Files changed, with the player at `place` of its timeline: the build makes its chapters
    * again, from that chapter on. */
   refresh(place: Place): void;
+  /** The player's setting of the voice is now `voices`, with the player at `place`: the build makes
+   * the video again with the new effective voice. */
+  voices(voices: VoiceChoice, place: Place): void;
   /** Stops the build for good: an error stopped the app. */
   stop(): void;
 }
@@ -135,6 +138,9 @@ export function buildClient(
     },
     refresh: (place) => {
       post({ kind: "refresh", place });
+    },
+    voices: (voices, place) => {
+      post({ kind: "voices", voices, place });
     },
     stop: () => {
       watcher = null;

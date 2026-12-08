@@ -16,17 +16,19 @@ export interface PackedFile {
 export const MAX_BYTES = 5_000_000;
 
 /** The files that can be over `MAX_BYTES`: the engine's WebAssembly (with SIMD), esbuild's
- * WebAssembly (the page bundles a `.zip` project), the G2P tagger of the engine, and the source
- * map of @beff/aula. */
+ * WebAssembly (the page bundles a `.zip` project), the G2P tagger of the engine, the source map
+ * of @beff/aula, and the SIMD WebAssembly of Phonon's runtime (one thread and threads, #934; the
+ * builds without SIMD are not shipped). */
 export const ALLOWED: readonly RegExp[] = [
   /\/aula\.core5(-[\w-]+)?\.wasm$/,
   /\/esbuild(-[\w-]+)?\.wasm$/,
   /\/tagger(-[\w-]+)?\.bin$/,
   /\.js\.map$/,
+  /\/phonon_tts_simd_bg(-[\w-]+)?\.wasm$/,
 ];
 
 /** The files of a model, a voice or the music: these come from their hosts, never from npm. */
-const HOSTED = /\.(avw|safetensors|onnx|wav|pt)$/;
+const HOSTED = /\.(avw|safetensors|onnx|wav|pt|gguf)$/;
 
 /** Why each file of `files` breaks the rule: a hosted kind of file, a size over `MAX_BYTES`, or
  * the same bytes as an earlier file. */

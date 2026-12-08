@@ -10,6 +10,8 @@
 //
 // External (the dependencies of packages/aula-cli):
 // - esbuild-wasm: it reads its esbuild.wasm next to its own module.
+// - phonon-tts: the runtime of the Phonon voices (#934); the narrator reads its wasm file next to
+//   its module.
 import { cpSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -44,7 +46,7 @@ await esbuild.build({
   format: "esm",
   platform: "node",
   target: "node24",
-  external: ["esbuild-wasm"],
+  external: ["esbuild-wasm", "phonon-tts"],
   logLevel: "warning",
 });
 await esbuild.stop();
@@ -69,6 +71,10 @@ const LICENSES: Record<string, string> = {
   "fonts-OFL-NunitoSans.txt": "crates/aula-core/fonts/OFL.txt",
   "fonts-OFL-JetBrainsMono.txt": "crates/aula-core/fonts/OFL-JetBrainsMono.txt",
   "fonts-OFL-NotoSans.txt": "crates/aula-core/fonts/OFL-NotoSans.txt",
+  // The runtime of the Phonon voices (#934): the web app has its JS and its WebAssembly.
+  "phonon-tts-LICENSE-APACHE.txt": "packages/aula-narration/node_modules/phonon-tts/LICENSE-APACHE",
+  "phonon-tts-LICENSE-MIT.txt": "packages/aula-narration/node_modules/phonon-tts/LICENSE-MIT",
+  "phonon-tts-THIRD_PARTY_LICENSES.md": "packages/aula-narration/node_modules/phonon-tts/THIRD_PARTY_LICENSES.md",
 };
 for (const [name, from] of Object.entries(LICENSES)) {
   cpSync(join(ROOT, from), join(DIST, "licenses", name));

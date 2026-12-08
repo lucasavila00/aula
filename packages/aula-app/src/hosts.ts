@@ -17,5 +17,5 @@ export function pageHosts(document: Pick<Document, "baseURI" | "getElementById">
     if (typeof value !== "string") throw new Error(`the page has no host of ${family}`);
     return new URL(value, document.baseURI).href;
   };
-  return { voice: host("voice"), music: host("music") };
+  return { voice: host("voice"), music: host("music"), phonon: host("phonon") };
 }

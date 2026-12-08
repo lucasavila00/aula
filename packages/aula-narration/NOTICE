@@ -16,3 +16,14 @@ the licenses.
 - The training texts: LibriTTS-R transcripts (CC BY 4.0), Common Voice English
   sentences (CC0), and texts written for aula-voice (Apache-2.0) and from aula
   (MIT).
+
+The Phonon voices
+
+aula downloads Phonon 31M (https://huggingface.co/gradium/phonon-31m-en) of
+Gradium, its q8 weights, tokenizer and config, and the files of its voices, from
+the host of aula's models (https://lucasavila00.github.io/aula-models/phonon/).
+The model and its voices are licensed under the Apache License, Version 2.0 (the
+LICENSE file of the model, pinned in src/phonon-files.ts). aula runs them with
+the runtime phonon-tts (https://www.npmjs.com/package/phonon-tts), licensed
+under the Apache License, Version 2.0, or the MIT License; its
+THIRD_PARTY_LICENSES.md lists the code that it includes.

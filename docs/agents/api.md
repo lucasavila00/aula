@@ -509,6 +509,7 @@ The `index.ts` of a project folder has `export default defineProject({ … })` (
 | `lexicon` | The words that have one reading in all of the video: a plain object (`Lexicon`) from a written word to a reading, `{ say: "…" }` or `{ phonemes: "…" }`, the same object that `pronounce` takes. The narrator speaks the reading at each use of the word in a `say`, in the title and in a heading. The default is no word. Refer to [Narration](./narration.md#the-project-lexicon). |
 | `fonts` | The font files of the project: `[{ family, path, weight?, style? }]` (`path` is a string or an [`asset`](#files)), one TTF or OTF file for each face (a variable file gives each weight of its axis). The default is no file. Refer to [Fonts](#fonts). |
 | `draft` | A project that is not complete. `aula check`, `aula web` and `aula site` skip it unless you pass `--include-drafts`. The default is false. Refer to [Web app](./web.md#draft-projects). |
+| `recommendedNarrator` | The voice of a run that gives none (`--voice`, or the player's setting), for example `"phonon/maeve"`. The default is aula-voice. A project has no other voice field: the voice is a setting of the run. Refer to [Narration](./narration.md#voices). |
 | `chapters` | The chapters, in order: the default exports of their chapter modules. |
 
 ```ts

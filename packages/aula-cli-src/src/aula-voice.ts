@@ -5,7 +5,7 @@
 import type { Capabilities } from "@beff/diy";
 import type { Voice } from "@beff/aula-core";
 import { fault } from "@beff/aula-core/errors";
-import { AULA_VOICE_WEIGHTS, type PinnedFile, type StemFile } from "@beff/aula-narration";
+import { AULA_VOICE_WEIGHTS, type PinnedFile, type StemFile, type TextCue } from "@beff/aula-narration";
 import {
   type Narrator,
   type Narrators,
@@ -100,9 +100,16 @@ export function pooledNarrators(
     return kept;
   };
   const cues = taskGroup(capabilities.pool);
-  const run = async <R>(task: TaskRef<cue.Cue, R>, voice: Voice, words: readonly string[]): Promise<R> => {
+  const run = async <R>(
+    task: TaskRef<cue.Cue, R>,
+    voice: Voice,
+    words: readonly string[],
+    text: TextCue | undefined,
+  ): Promise<R> => {
     await files(voice);
-    return cues(task, { words, voice });
+    // Only the fields of the text: a script cue has more, and the task sends its argument.
+    const plain = text && { plain: [...text.plain], sentences: Array.from(text.sentences) };
+    return cues(task, { words, voice, ...(plain && { text: plain }) });
   };
   return {
     warm: () => {
@@ -111,9 +118,9 @@ export function pooledNarrators(
       }
     },
     of: (voice) => ({
-      speak: (words) => run(SPEAK, voice, words),
-      time: (words) => run(TIME, voice, words),
-      tryTime: (_storage, words) => run(TRY_TIME, voice, words),
+      speak: (words, text) => run(SPEAK, voice, words, text),
+      time: (words, text) => run(TIME, voice, words, text),
+      tryTime: (_storage, words, text) => run(TRY_TIME, voice, words, text),
     }),
     files: (voice) => voiceFiles(capabilities, given, voice),
   };

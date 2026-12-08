@@ -14,7 +14,7 @@ runs:
     - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
       with:
         path: ~/.cache/aula/assets
-        key: aula-assets-${{ hashFiles('packages/aula-narration/src/aula-voice.ts', 'packages/aula-narration/src/music.ts', 'packages/dev-scripts/assets.ts') }}
+        key: aula-assets-${{ hashFiles('packages/aula-narration/src/aula-voice.ts', 'packages/aula-narration/src/music.ts', 'packages/aula-narration/src/phonon-files.ts', 'packages/dev-scripts/assets.ts') }}
     # On a cache miss, this step downloads the missing files (the pins of
     # packages/aula-narration), with retries, and checks the size and the SHA-256 of each. With
     # the cache, it only checks them.

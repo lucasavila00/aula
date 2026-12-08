@@ -31,6 +31,7 @@ import {
   type ModelFile,
   MUSIC_HOST,
   MUSIC_LIBRARY,
+  VOICES,
 } from "../aula-narration/src/index.ts";
 import { assetCache, cachedAsset } from "../aula-narration/src/node.ts";
 
@@ -53,6 +54,9 @@ export interface Asset {
   sha256: string;
 }
 
+/** The Phonon voice of the tests. */
+export const PHONON_TEST_VOICE = "phonon/maeve";
+
 /** The files that the tests read, kept in the asset cache `cache`. */
 export function testAssets(cache: string): Asset[] {
   const asset = (url: string, file: ModelFile): Asset => ({
@@ -66,6 +70,13 @@ export function testAssets(cache: string): Asset[] {
       asset(aulaVoiceUrl(file), file),
     ),
     asset(assetUrl(AULA_VOICE_HOST, AULA_VOICE_WEIGHTS), AULA_VOICE_WEIGHTS),
+    // The Phonon voice of the narration tests (#934): the model and one voice.
+    ...VOICES[PHONON_TEST_VOICE].files.map((file) => ({
+      url: file.url,
+      file: path.join(cache, file.path),
+      bytes: file.bytes,
+      sha256: file.sha256,
+    })),
     ...MUSIC_LIBRARY.instruments
       .flatMap((instrument) => instrument.takes)
       .map((file) => asset(assetUrl(MUSIC_HOST, file), file)),

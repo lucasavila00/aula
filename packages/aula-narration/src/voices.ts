@@ -10,6 +10,7 @@ import type { Voice } from "@beff/aula-core";
 
 import { assetPath, assetUrl } from "./assets.ts";
 import { AULA_VOICE_HOST, AULA_VOICE_RELEASE, AULA_VOICE_WEIGHTS } from "./aula-voice.ts";
+import { PHONON_VOICES } from "./phonon-files.ts";
 
 /** A file of a voice: its path in the asset cache (`<sha256>/<file>`), its URL on the voice's host
  * (`assetUrl`), its size and its SHA-256. Each voice has its own host (#956). */
@@ -37,6 +38,7 @@ export interface VoiceEntry {
 
 /** The table of the voices, by id. */
 export const VOICES: { readonly [V in Voice]: VoiceEntry & { id: V } } = {
+  ...PHONON_VOICES,
   "aula-voice": {
     id: "aula-voice",
     family: "aula-voice",
@@ -63,3 +65,10 @@ export function voiceKey(voice: Voice): string {
   const entry = VOICES[voice];
   return [entry.id, ...entry.files.map((file) => file.sha256.slice(0, 12))].join(":");
 }
+
+/** The most words of one sentence (#934, ADR 03). A voice that reads text speaks each sentence of
+ * a cue in its own call (the `sentences` of the script cue), and aula never cuts inside a
+ * sentence: a longer one is the error `sentence-too-long` of `aula check`. Phonon's runtime cuts a
+ * sentence only above 200 tokens, and its longest words are 9 tokens: 200 / 9, rounded down. The
+ * engine has the same constant. */
+export const CHUNK_WORDS = 22;

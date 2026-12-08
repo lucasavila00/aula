@@ -35,7 +35,14 @@ const GROUPS = [
   {
     name: "node",
     port: node,
-    testMatch: ["node.spec.ts", "captions.spec.ts", "kit-logo.spec.ts", "pool.spec.ts", "isolation-node.spec.ts"],
+    testMatch: [
+      "node.spec.ts",
+      "captions.spec.ts",
+      "kit-logo.spec.ts",
+      "pool.spec.ts",
+      "isolation-node.spec.ts",
+      "voices.spec.ts",
+    ],
   },
   {
     name: "pages",
@@ -61,6 +68,7 @@ const GROUPS = [
       "wake.spec.ts",
       "isolation.spec.ts",
       "picture-textures.spec.ts",
+      "voices-site.spec.ts",
     ],
   },
   { name: "base", port: base, path: BASE_PATH, testMatch: ["routes.spec.ts"] },

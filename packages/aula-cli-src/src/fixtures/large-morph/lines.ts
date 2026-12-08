@@ -28,7 +28,7 @@ export default defineChapter({
     const white = column(301, -4);
     return [
       paragraph(),
-      say`Three hundred short lines stand in a column on the left, and then they all bend and run together into one long wave that crosses the whole frame from the left edge to the right edge.`,
+      say`Three hundred short lines stand in a column on the left. Then they all bend and run together into one long wave, from the left edge to the right edge.`,
       show`the lines become one wave``6s`((s) => {
         s.add(white);
         s.play(m.ReplacementTransform(white, wave()));

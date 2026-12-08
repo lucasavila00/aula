@@ -1,6 +1,8 @@
 // The page's markup, the same in both builds. The sidebar has the videos (an ordered list, each
-// one time). Then the player (with the "Next" button at the end of a video, and the loading
-// indicator, which is empty when nothing loads), the errors, the chapters and the build tag footer (aula and aula-voice versions; filled in by the app, outside the fullscreen player).
+// one time). Then the player (with the "Next" button at the end of a video, the loading
+// indicator, which is empty when nothing loads, the settings button with the menu of the voice,
+// and the load of a voice with its "Cancel"), the errors, the chapters and the build tag footer
+// (aula and aula-voice versions; filled in by the app, outside the fullscreen player).
 
 export const MARKUP = `
     <nav>
@@ -41,6 +43,14 @@ export const MARKUP = `
             </svg>
           </button>
           <input class="volume" type="range" aria-label="Volume" min="0" max="1" step="0.05" value="1" />
+          <span class="settings">
+            <button class="settings-button" aria-label="Settings" aria-haspopup="menu" aria-expanded="false" aria-controls="settings-menu" hidden>
+              <svg viewBox="0 0 24 24">
+                <path d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.4-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.7a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.4L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.4 2.5-1a7.4 7.4 0 0 0 1.7 1l.4 2.7h4l.4-2.7a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.4zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" />
+              </svg>
+            </button>
+            <span class="settings-menu" id="settings-menu" role="menu" aria-label="Narrator" hidden></span>
+          </span>
           <button class="fullscreen" aria-label="Full screen">
             <svg viewBox="0 0 24 24">
               <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2" />
@@ -48,6 +58,10 @@ export const MARKUP = `
           </button>
         </div>
         <button class="next" hidden></button>
+        <p class="voice-load" role="status" aria-live="polite" hidden>
+          <span class="voice-load-text"></span>
+          <button class="voice-cancel">Cancel</button>
+        </p>
       </div>
       <div class="error" role="alert" hidden></div>
       <ol class="chapters" aria-label="Chapters"></ol>

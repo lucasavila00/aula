@@ -235,7 +235,7 @@ test("aula check: an empty or unpronounceable title, heading or paragraph is an 
   const read = readChapter(defineProject({ music: false, title: "Pipes", theme, chapters: [badChapter] }), 1, { host });
   expect(read.value).toBeDefined();
   expect(
-    check(read.value ?? { heading: "", headingSpoken: "", metaphor: "", paragraphs: [] }).map((d) => [
+    check(read.value ?? { heading: "", headingSpoken: "", headingPlain: [], metaphor: "", paragraphs: [] }).map((d) => [
       d.message,
       d.location?.file,
       d.location?.line,

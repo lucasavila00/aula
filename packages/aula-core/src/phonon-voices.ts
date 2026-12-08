@@ -1,0 +1,30 @@
+// Written by packages/dev-scripts/phonon-voices.ts from the pinned catalogue. Do not edit.
+
+/** The ids of the Phonon voices (#934): the English voices of the catalogue, `phonon/<name>`. */
+export const PHONON_VOICES = [
+  "phonon/zoey",
+  "phonon/juniper",
+  "phonon/everly",
+  "phonon/harper",
+  "phonon/hadley",
+  "phonon/delia",
+  "phonon/easton",
+  "phonon/micah",
+  "phonon/trevor",
+  "phonon/russell",
+  "phonon/preston",
+  "phonon/miles",
+  "phonon/maeve",
+  "phonon/freya",
+  "phonon/pippa",
+  "phonon/elodie-rose",
+  "phonon/imogen",
+  "phonon/lottie",
+  "phonon/alfie",
+  "phonon/hugh",
+  "phonon/edwin",
+  "phonon/spencer",
+  "phonon/toby",
+  "phonon/teddy",
+  "phonon/bryony",
+] as const;

@@ -4,9 +4,30 @@ import type { Speech } from "./tokens.ts";
 import { cueSamples, joinChapter, narrateScript, placeCues, type ScriptCue, timeChapter, withWaits } from "./script.ts";
 
 const CUES: ScriptCue[] = [
-  { text: "One heading.", words: ["One", "heading."], kind: "heading", pause: 1 },
-  { text: "First words.", words: ["First", "words."], kind: "paragraph", pause: 0.25 },
-  { text: "Second words.", words: ["Second", "words."], kind: "paragraph", pause: 0 },
+  {
+    text: "One heading.",
+    words: ["One", "heading."],
+    plain: ["One", "heading."],
+    sentences: Uint32Array.of(0),
+    kind: "heading",
+    pause: 1,
+  },
+  {
+    text: "First words.",
+    words: ["First", "words."],
+    plain: ["First", "words."],
+    sentences: Uint32Array.of(0),
+    kind: "paragraph",
+    pause: 0.25,
+  },
+  {
+    text: "Second words.",
+    words: ["Second", "words."],
+    plain: ["Second", "words."],
+    sentences: Uint32Array.of(0),
+    kind: "paragraph",
+    pause: 0,
+  },
 ];
 
 /** Speech of 0.1 s per word, at 10 samples a second, each word one sample long, of value 0.5. */
@@ -68,6 +89,8 @@ test("the narrator speaks the words of the cue, and the word times are on the wr
   const cue: ScriptCue = {
     text: "🙂 The file is 4 GB, not 3.",
     words: ["🙂", "The", "file", "is", "4", "[GB](/ɡˈɪɡə bˌIts/),", "not", "3."],
+    plain: ["🙂", "The", "file", "is", "4", "gigabytes,", "not", "3."],
+    sentences: Uint32Array.of(0),
     kind: "paragraph",
     pause: 0,
   };

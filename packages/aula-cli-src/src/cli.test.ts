@@ -105,12 +105,13 @@ describe("aula CLI", () => {
       place: at,
       heading: "h",
       headingSpoken: "h",
+      headingPlain: "h".split(" "),
       metaphor: "m",
       paragraphs: [
         {
           place: at,
           notes: [],
-          says: [{ place: at, text: "a", spoken: "a" }],
+          says: [{ place: at, text: "a", spoken: "a", plain: "a".split(" ") }],
           moves: done.map((d) => ({ place: at, note: "n", timing: "25%", done: d, say: 0 })),
           embeds: [],
         },
@@ -132,11 +133,12 @@ describe("aula CLI", () => {
       place: placeAt(10),
       heading: "h",
       headingSpoken: "h",
+      headingPlain: "h".split(" "),
       metaphor: "m",
       paragraphs: [95, 140, 210].map((line) => ({
         place: placeAt(line),
         notes: [],
-        says: [{ place: placeAt(line + 1), text: "a", spoken: "a" }],
+        says: [{ place: placeAt(line + 1), text: "a", spoken: "a", plain: "a".split(" ") }],
         moves: [],
         embeds: [],
       })),

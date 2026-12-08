@@ -1,0 +1,15 @@
+diff --git a/package.json b/package.json
+index 98a97b0dbe70f72f2724ae997ca8170497ebf718..aa65db010708994e302dae53b658da73a91bf02b 100644
+--- a/package.json
++++ b/package.json
+@@ -14,6 +14,10 @@
+       "types": "./wasm/phonon_tts.d.ts",
+       "default": "./wasm/phonon_tts.js"
+     },
++    "./raw-threads": {
++      "types": "./wasm-threads/phonon_tts.d.ts",
++      "default": "./wasm-threads/phonon_tts.js"
++    },
+     "./worker.js": "./worker.js",
+     "./wasm/phonon_tts_bg.wasm": "./wasm/phonon_tts_bg.wasm",
+     "./wasm-threads/phonon_tts_bg.wasm": "./wasm-threads/phonon_tts_bg.wasm",

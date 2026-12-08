@@ -12,12 +12,23 @@ async function sha256(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
   return [...digest].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+/** A speech, with the hash of its samples. */
+async function hash(speech: { samples: Float32Array<ArrayBuffer>; sampleRate: number; words: unknown }) {
+  const bytes = new Uint8Array(speech.samples.buffer, speech.samples.byteOffset, speech.samples.byteLength);
+  return {
+    sha256: await sha256(bytes),
+    count: speech.samples.length,
+    sampleRate: speech.sampleRate,
+    words: speech.words,
+  };
+}
+
 const NESTED: TaskRef<undefined, string> = { module: "tasks", name: "nested" };
 const DIE: TaskRef<undefined, never> = { module: "tasks", name: "die" };
 const SIGNAL: TaskRef<number, { samples: Float32Array }> = { module: "tasks", name: "signal" };
 
 /** A pool of `size` workers of `url`, and the workers that it started, and the crashes. */
-function pool(url: string, size: number, weights?: string) {
+function pool(url: string, size: number, weights?: string, files: Record<string, string> = {}) {
   const started: Worker[] = [];
   const crashes: string[] = [];
   const made = browserPool({
@@ -35,6 +46,10 @@ function pool(url: string, size: number, weights?: string) {
         const response = await fetch(weights);
         return response.arrayBuffer();
       },
+      // The files of a Phonon voice, by their shared name (aula-app's `voiceFileName`).
+      ...Object.fromEntries(
+        Object.entries(files).map(([name, at]) => [name, async () => (await fetch(at)).arrayBuffer()]),
+      ),
     },
     crashed: (message) => crashes.push(message),
     log: () => undefined,
@@ -59,6 +74,22 @@ const harness = {
       sampleRate: speech.sampleRate,
       words: speech.words,
     };
+  },
+  /** The speech of one sentence of a Phonon voice, by the cue task of the player's pool with the
+   * one-thread build (`cue`) and with the thread build (`cue-threads`, on its own worker). `files`
+   * gives the URL of each file of the voice by its shared name. */
+  async phonon(url: string, weights: string, files: Record<string, string>, voice: string, words: string[]) {
+    await using made = pool(url, 1, weights, files).pool;
+    type Run = TaskRef<
+      { words: string[]; voice: string; text: { plain: string[]; sentences: number[] } },
+      { samples: Float32Array<ArrayBuffer>; sampleRate: number; words: unknown }
+    >;
+    const cue = { words, voice, text: { plain: words, sentences: [0] } };
+    const one: Run = { module: "cue", name: "speak" };
+    const threads: Run = { module: "cue-threads", name: "speak" };
+    const single = await hash(await made.run(one, cue));
+    const threaded = await hash(await made.run(threads, cue, { affinity: "phonon-threads" }));
+    return { single, threaded, isolated: crossOriginIsolated };
   },
   /** The answer of a task that puts a task on the pool. */
   async nested(url: string) {
