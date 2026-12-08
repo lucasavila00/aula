@@ -53,7 +53,9 @@ Reflect.set(self, "aulaPaintTimes", times);
 let sampler: Promise<SamplerModule> | null = null;
 /** The chapters with textures to make, in order. */
 const planning = new Set<Loaded>();
-/** The scratch canvas of the blend of two levels: it only grows. */
+/** The scratch canvas of the blend of two levels: at the size of the blend that uses it. A canvas
+ * that only grew gave other pixels in WebKit: the same frame then had other pixels after a frame
+ * with a larger blend (the golden frame picture-zoom after picture-zoom-middle). */
 let scratch: Scratch<Path2D, Image> | null = null;
 
 function scratchOf(width: number, height: number): Scratch<Path2D, Image> {
@@ -62,9 +64,9 @@ function scratchOf(width: number, height: number): Scratch<Path2D, Image> {
     const found = image.getContext("2d");
     if (found === null) throw new Error("the worker has no Canvas 2D");
     scratch = { context: found, image };
-  } else if (scratch.image.width < width || scratch.image.height < height) {
-    scratch.image.width = Math.max(width, scratch.image.width);
-    scratch.image.height = Math.max(height, scratch.image.height);
+  } else if (scratch.image.width !== width || scratch.image.height !== height) {
+    scratch.image.width = width;
+    scratch.image.height = height;
   }
   return scratch;
 }
