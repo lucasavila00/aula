@@ -65,7 +65,11 @@ function splash(assets: Assets): Plugin {
   return {
     name: "aula-splash",
     transformIndexHtml: () => [
-      { tag: "script", children: voiceScript(assetUrl(hostsOf(assets).voice, AULA_VOICE_WEIGHTS)), injectTo: "head-prepend" },
+      {
+        tag: "script",
+        children: voiceScript(assetUrl(hostsOf(assets).voice, AULA_VOICE_WEIGHTS)),
+        injectTo: "head-prepend",
+      },
       { tag: "script", children: SPLASH_SCRIPT, injectTo: "head-prepend" },
       { tag: "style", children: SPLASH_STYLE, injectTo: "head-prepend" },
       { tag: "div", attrs: { id: "splash" }, children: SPLASH_MARKUP, injectTo: "body-prepend" },

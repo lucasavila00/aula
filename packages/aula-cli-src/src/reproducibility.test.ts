@@ -8,7 +8,6 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
-import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
 import { assetCache } from "@beff/aula-narration/node";

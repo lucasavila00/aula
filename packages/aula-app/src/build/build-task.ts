@@ -13,7 +13,7 @@ import { type Bundler, SOURCE_PREFIX } from "@beff/aula-bundle";
 import { assetUrl, stemSamples } from "@beff/aula-narration";
 import type { ModulesLike, MusicLike } from "@beff/aula-project";
 
-import { assetResponse, globalStore, keepAsset } from "../asset-cache.ts";
+import { assetResponse, keepAsset } from "../asset-cache.ts";
 import { buildHosts } from "../hosts.ts";
 import { registerSourceMap } from "./frames.ts";
 import { buildHost } from "./host.ts";
@@ -62,17 +62,14 @@ export function open(_worker: unknown, start: BuildStart): Promise<void> {
   const music: MusicLike = {
     stems: async (files) => {
       const stems: Int16Array[] = [];
-      const store = globalStore();
+      const store = { caches: typeof caches === "undefined" ? undefined : caches, subtle: crypto.subtle };
       for (const file of files) {
         const url = new URL(assetUrl(buildHosts().music, file), folder).href;
         const response = await assetResponse(store, url, (at) => fetch(at));
         if (!response.ok) return { _tag: "Left", left: `${url}: HTTP ${String(response.status)}` };
         const bytes = new Uint8Array(await response.arrayBuffer());
-        try {
-          await keepAsset(store, url, bytes, file.sha256);
-        } catch (error) {
-          return { _tag: "Left", left: error instanceof Error ? error.message : String(error) };
-        }
+        const checked = await keepAsset(store, url, bytes, file.sha256);
+        if (checked._tag === "Left") return checked;
         stems.push(stemSamples(bytes, file.path));
       }
       return { _tag: "Right", right: stems };

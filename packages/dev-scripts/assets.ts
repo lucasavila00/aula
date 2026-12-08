@@ -62,7 +62,9 @@ export function testAssets(cache: string): Asset[] {
     sha256: file.sha256,
   });
   return [
-    ...[AULA_VOICE_FILES.model, AULA_VOICE_FILES.config, AULA_VOICE_ONNX].map((file) => asset(aulaVoiceUrl(file), file)),
+    ...[AULA_VOICE_FILES.model, AULA_VOICE_FILES.config, AULA_VOICE_ONNX].map((file) =>
+      asset(aulaVoiceUrl(file), file),
+    ),
     asset(assetUrl(AULA_VOICE_HOST, AULA_VOICE_WEIGHTS), AULA_VOICE_WEIGHTS),
     ...MUSIC_LIBRARY.instruments
       .flatMap((instrument) => instrument.takes)

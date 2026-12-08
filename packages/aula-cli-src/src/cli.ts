@@ -10,7 +10,6 @@ import { Worker } from "node:worker_threads";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import { createInterface } from "node:readline";
-import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
 import { assetCache } from "@beff/aula-narration/node";

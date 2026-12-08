@@ -6,7 +6,6 @@ import { fileURLToPath } from "node:url";
 
 import { expect, test } from "../test.ts";
 
-
 // The web app (the render worker in the browser) and Node run the same sampler module
 // (crates/aula-sampler): for the same scene, they must give the same command buffers, byte for
 // byte. packages/dev-scripts/scene-hashes.ts draws each chapter of the 3 videos of projects/ in Node and hashes the

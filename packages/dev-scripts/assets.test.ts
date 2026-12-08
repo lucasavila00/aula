@@ -24,7 +24,12 @@ import {
   testAssets,
   TRIES,
 } from "./assets.ts";
-import { AULA_VOICE_FILES, AULA_VOICE_RELEASE, AULA_VOICE_WEIGHTS, MUSIC_LIBRARY } from "../aula-narration/src/index.ts";
+import {
+  AULA_VOICE_FILES,
+  AULA_VOICE_RELEASE,
+  AULA_VOICE_WEIGHTS,
+  MUSIC_LIBRARY,
+} from "../aula-narration/src/index.ts";
 
 const BYTES = new TextEncoder().encode("the bytes of one release file");
 const sha256 = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");

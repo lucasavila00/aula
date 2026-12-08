@@ -6,6 +6,8 @@
 // download before it keeps it. A page that is not a secure context (for example `aula web` on a
 // LAN address over http) has no Cache Storage and no SubtleCrypto: it uses the network only.
 
+import type { Either } from "@beff/aula-core/errors";
+
 /** The name of the page's cache of hosted files. The early script of the weight file
  * (narrator/early.ts) opens it too. */
 export const ASSET_CACHE = "aula-assets";
@@ -16,20 +18,10 @@ export interface AssetStore {
   subtle: SubtleCrypto | undefined;
 }
 
-/** The store of the global scope (a page or a worker). */
-export const globalStore = (): AssetStore => ({
-  caches: typeof caches === "undefined" ? undefined : caches,
-  subtle: typeof crypto === "undefined" ? undefined : crypto.subtle,
-});
-
 /** The kept copy of `url`, or undefined. */
 async function kept(store: AssetStore, url: string): Promise<Response | undefined> {
   if (!store.caches) return undefined;
-  try {
-    return await (await store.caches.open(ASSET_CACHE)).match(url);
-  } catch {
-    return undefined;
-  }
+  return (await store.caches.open(ASSET_CACHE)).match(url);
 }
 
 /** The response for `url`: its kept copy, or the network (`fetcher`). */
@@ -45,17 +37,25 @@ const hex = (digest: ArrayBuffer): string =>
   [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 
 /** Checks that `bytes`, the file at `url`, has the SHA-256 `sha256`, and keeps it under `url`.
- * A wrong file is an error, and its kept copy goes, so that a new load downloads it again. */
-export async function keepAsset(store: AssetStore, url: string, bytes: Uint8Array<ArrayBuffer>, sha256: string): Promise<void> {
+ * A wrong file is a Left that says why, and its kept copy goes, so that a new load downloads it
+ * again. */
+export async function keepAsset(
+  store: AssetStore,
+  url: string,
+  bytes: Uint8Array<ArrayBuffer>,
+  sha256: string,
+): Promise<Either<string, null>> {
   if (store.subtle) {
     const got = hex(await store.subtle.digest("SHA-256", bytes));
     if (got !== sha256) {
       if (store.caches) await (await store.caches.open(ASSET_CACHE)).delete(url);
-      throw new Error(`${url}: the file has the SHA-256 ${got}, not ${sha256}`);
+      return { _tag: "Left", left: `${url}: the file has the SHA-256 ${got}, not ${sha256}` };
     }
   }
-  if (!store.caches || !store.subtle) return;
+  if (!store.caches || !store.subtle) return { _tag: "Right", right: null };
   const cache = await store.caches.open(ASSET_CACHE);
-  if (await cache.match(url)) return;
-  await cache.put(url, new Response(bytes, { headers: { "Content-Type": "application/octet-stream" } }));
+  if (!(await cache.match(url))) {
+    await cache.put(url, new Response(bytes, { headers: { "Content-Type": "application/octet-stream" } }));
+  }
+  return { _tag: "Right", right: null };
 }

@@ -1,4 +1,3 @@
-
 import { expect, test } from "../test.ts";
 import { clickBrowser } from "../click-browser.ts";
 import { fakeNarrator } from "../narrator-swap.ts";

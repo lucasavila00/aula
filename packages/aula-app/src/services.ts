@@ -140,7 +140,9 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
       const bytes = await readWithProgress(response, AULA_VOICE_WEIGHTS.bytes, progress, () =>
         platform.performance.now(),
       );
-      await keepAsset({ caches: platform.caches, subtle: platform.crypto.subtle }, url, bytes, AULA_VOICE_WEIGHTS.sha256);
+      const store = { caches: platform.caches, subtle: platform.crypto.subtle };
+      const checked = await keepAsset(store, url, bytes, AULA_VOICE_WEIGHTS.sha256);
+      if (checked._tag === "Left") throw new Error(checked.left);
       return bytes;
     },
     // The first cue comes after the build's first project load (and `loadEngine`): so the workers

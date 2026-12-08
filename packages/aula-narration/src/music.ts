@@ -166,7 +166,6 @@ export const MUSIC_LIBRARY: {
   ],
 };
 
-
 /** The take of each instrument of the library for `seed` (the engine's fixed hash), as files,
  * in the order of `MUSIC_LIBRARY.instruments`. Load the engine first. */
 export function pickBed(seed: string): StemFile[] {

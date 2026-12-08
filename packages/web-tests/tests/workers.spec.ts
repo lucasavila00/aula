@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -68,7 +67,9 @@ test("the page downloads aula-voice's weight file from its host one time, and ke
   expect(
     await page.evaluate(async () => {
       const request: unknown = Reflect.get(window, "aulaVoice");
-      return request instanceof Promise ? ((await request) as Response).status : 0;
+      if (!(request instanceof Promise)) return 0;
+      const response: unknown = await request;
+      return response instanceof Response ? response.status : 0;
     }),
   ).toBe(200);
   expect(asked).toEqual([HOSTED_WEIGHTS]);
