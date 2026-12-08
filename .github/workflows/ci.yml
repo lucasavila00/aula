@@ -47,6 +47,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Temporary failure (proof of the stop on failure)
+        run: exit 1
       - uses: ./.github/actions/setup
       - uses: ./.github/actions/test-tools
       - run: pnpm test vitest
