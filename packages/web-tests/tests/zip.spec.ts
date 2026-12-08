@@ -154,6 +154,10 @@ test("a zip of two videos opened again builds the chosen video from the new file
   await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   // The same zip again: the second video stays chosen, and its build starts on the new files.
   await openZip();
+  // The page reads the zip after the file chooser closes. Until then it shows the old list and
+  // the old chapters. When the zip opens, the second video is chosen again, paused at 0:00. The
+  // video played before, so "paused" comes only from the new zip.
+  await expect(page.locator("main")).toHaveAttribute("data-playback", "paused", { timeout: 60_000 });
   await expect(page.locator("nav ol button.on")).toContainText(TWO[1]?.title ?? "", { timeout: 60_000 });
   const chapters = page.getByRole("list", { name: "Chapters" }).getByRole("button");
   // The title and five chapters.

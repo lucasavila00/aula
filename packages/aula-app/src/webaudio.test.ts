@@ -215,7 +215,7 @@ describe("webAudio", () => {
     ]);
   });
 
-  test("a pause before the cut of a block: the voice falls at the pause, past its cut", () => {
+  test("a pause before the cut of a block: the voice falls at the pause and stops at its cut, and the next block falls on the same curve", () => {
     const rate = 24_000;
     const fake = fakeContext(10, rate);
     const audio = webAudio(
@@ -230,16 +230,71 @@ describe("webAudio", () => {
       { kind: "set", value: 1, at: 11 },
       { kind: "ramp", value: 0, at: 11.01 },
     ]);
-    // A cut inside the fall: the voice falls to its end, past the cut.
-    const near = audio.sound(new Float32Array(rate * 4), rate).start(10.2, 0, 0.01);
+    // A cut inside the fall: the voice falls and stops at the cut. The next block (no rise)
+    // continues the same fall from the same time, so the two blocks are one fall.
+    const samples = new Float32Array(rate * 4);
+    const near = audio.sound(samples, rate).start(10.2, 0, 0.01);
     near.stop(11.005, 0);
+    const next = audio.sound(samples, rate).start(11.005, 11.005 - 10.2, 0);
     near.stop(11, 0.01);
-    expect(fake.sources[1]?.stopped).toBeCloseTo(11.01, 9);
+    next.stop(11, 0.01);
+    expect(fake.sources[1]?.stopped).toBeCloseTo(11.005, 9);
+    expect(fake.gains[2]?.gain.events.slice(2)).toEqual([
+      { kind: "set", value: 1, at: 11 },
+      { kind: "ramp", value: 0, at: 11.01 },
+    ]);
+    expect(fake.sources[2]?.stopped).toBeCloseTo(11.01, 9);
+    expect(fake.gains[3]?.gain.events).toEqual([
+      { kind: "set", value: 1, at: 11 },
+      { kind: "ramp", value: 0, at: 11.01 },
+    ]);
+    // A fall that ends before the next block starts: the next block plays nothing.
+    const far = audio.sound(samples, rate).start(11.5, 11.5 - 10.2, 0);
+    far.stop(11, 0.01);
+    expect(fake.sources[3]?.stopped).toBe(11);
+    expect(fake.gains[4]?.gain.events).toEqual([]);
     // A stop after the cut changes nothing.
-    const other = audio.sound(new Float32Array(rate * 4), rate).start(10.2, 0, 0.01);
+    const other = audio.sound(samples, rate).start(10.2, 0, 0.01);
     other.stop(11, 0);
     other.stop(11.5, 0.01);
-    expect(fake.sources[2]?.stopped).toBe(11);
+    expect(fake.sources[4]?.stopped).toBe(11);
+  });
+
+  test("a voice whose start is less than one step of the clock away can already play: a stop makes it fall", () => {
+    const rate = 24_000;
+    // One step of Firefox's clock: 256 frames.
+    const step = 256 / rate;
+    const stopOf = (learn: boolean): { stopped: number | null; events: GainEvent[] | undefined } => {
+      const fake = fakeContext(10, rate);
+      let page = 0;
+      const audio = webAudio(
+        () => fake.context,
+        () => page,
+      );
+      audio.now();
+      if (learn) {
+        // The clock moves one step in 1 ms of the page's clock.
+        page += 1;
+        Object.assign(fake.context, { currentTime: 10 + step });
+        audio.now();
+      }
+      const when = 10.2;
+      const voice = audio.sound(new Float32Array(rate * 4), rate).start(when, 0, 0.01);
+      // The clock is 20 ms before the start: more than the smallest margin, less than three steps.
+      page += 200;
+      Object.assign(fake.context, { currentTime: when - 0.02 });
+      audio.now();
+      voice.stop(when - 0.02, 0.01);
+      return { stopped: fake.sources[0]?.stopped ?? null, events: fake.gains[1]?.gain.events.slice(2) };
+    };
+    // The clock moves in steps: the audio thread can already play the voice. It falls after its rise.
+    const played = stopOf(true);
+    expect(played.stopped).toBeCloseTo(10.22, 9);
+    expect(played.events?.map((event) => event.kind)).toEqual(["set", "ramp"]);
+    expect(played.events?.[0]?.at).toBeCloseTo(10.21, 9);
+    expect(played.events?.[1]).toMatchObject({ kind: "ramp", value: 0 });
+    expect(played.events?.[1]?.at).toBeCloseTo(10.22, 9);
+    expect(stopOf(false)).toEqual({ stopped: 10.18, events: [] });
   });
 
   test("the heard time is the audio time at the speaker: from the output timestamp, never back", () => {
