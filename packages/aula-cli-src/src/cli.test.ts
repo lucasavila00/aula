@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 import { defineProject, defineChapter } from "@beff/aula";
-import { chapterNames } from "@beff/aula-core/run";
+import { chapterNames, loadEngine } from "@beff/aula-core/run";
 import type { ChapterText } from "@beff/aula-core/text";
 import {
   chapterIndex,
@@ -14,7 +14,7 @@ import {
   Problems,
 } from "@beff/aula-project";
 import { nameOf } from "@beff/aula-project/node";
-import { describe, expect, test } from "vitest";
+import { beforeAll, describe, expect, test } from "vitest";
 
 import { theme } from "./fixtures/errors/theme.ts";
 import { checkOptions, fileArgument, optionsOf, parse, siteOptions, USAGE, webOptions } from "./run.ts";
@@ -28,6 +28,9 @@ expect.addSnapshotSerializer({
 
 // A place in a chapter module.
 const placeAt = (line: number) => ({ file: "c.ts", line, col: 1 });
+
+// `paragraphCue` runs in the engine: this file loads it, so no test needs another file first (#972).
+beforeAll(() => loadEngine());
 
 const options = (argv: string[]) => siteOptions("/work", parse(argv, optionsOf("site")));
 const web = (argv: string[]) => webOptions("/work", parse(argv, optionsOf("web")));
