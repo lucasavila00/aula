@@ -1,5 +1,33 @@
 # @beff/aula-method
 
+## 0.17.0
+
+### Minor Changes
+
+- d81fb5b: A project can give its own font files, and a text can choose its font (#886, #874).
+
+  - `defineProject({ fonts: [{ family, path, weight, style }] })` gives one TTF, OTF or WOFF2 file of the project folder for each face of a family.
+  - `m.Text` and `m.MarkupText` take `font`, a family name as Manim's `font`: a family of the project, `"Nunito Sans"` (the house font) or the built-in `"Monospace"` (JetBrains Mono). Every glyph of `"Monospace"` has the same advance.
+  - `weight` and `t2w` take a number from 1 to 1000 as well as a Pango name. A project font needs a file of the exact weight. A family or a weight that has no file is an error at the call (`unknown-font`, `missing-font-weight`).
+  - The theme sets the default font of each role: `bodyFont` (every text with no `font`), `headingFont` (the cards and the docked heading) and `monoFont` (`m.Code` and `"Monospace"`). `m.Text` takes `role` (`"body"`, `"heading"` or `"mono"`). One resolver gives the face of every text: its `font`, else the theme font of its role, else the built-in face of the role.
+  - `m.Code` takes the mono role's font.
+  - `aula check` reports a font file that is missing or not a font, two files for one face, and a theme font with no file, at the `defineProject` call. It measures each text in its own font, and its missing-glyph warning uses the faces of that text.
+  - The web player, `aula site` and `aula export` read the same font files, so they draw the same glyphs.
+
+### Patch Changes
+
+- 44799d8: `@beff/aula` exports `phonemize` (#894). `await phonemize(text, lexicon)` gives the phonemes that the narrator reads for a text, with an optional project lexicon. It loads the engine and the G2P data on its first call, so it needs no setup, in Node and in a Vitest test. Use it to test a reading before the narration: `await phonemize("aula", { aula: { say: "ow la" } })`. `@beff/aula/text` stays private. In `@beff/aula-method`, rule 12 of RULES.md names this import in place of `@beff/aula/text`, which the published package does not export.
+- 2e3fa0a: SKILL.md step 5 and the animator brief name `node_modules/@beff/aula/dist/index.d.ts`, the type declarations that `@beff/aula` ships. The names of `m` are in the block `declare namespace m` at the end of that file. Before, they named `dist/engine.d.ts` and `dist/manim.d.ts`, which the package does not ship (#873).
+- 06c837c: SKILL.md has a new section, "When aula is wrong". It tells an agent how to report a problem of aula on GitHub: check that the problem is in aula, search the open issues, write the report in one form, ask the person before it files, and name the issue at the workaround. The briefs of the animators and the reviewers point to it. A new GitHub issue template, `agent-report.md`, has the same fields (#897).
+- 86eb75e: A transform of many objects into a path of many points no longer stops `aula preview` with a wasm trap (#861). The scene stores a straight morph as its two end outlines and one number for each frame, and the sampler of the web player and the export makes the outline of each frame. A move of 301 lines into a polyline of 600 points over 6 seconds needed 9.4 GB in the recorder and a scene of 1.1 GB; it now needs about 110 MB and a scene of 11 MB, and a longer move needs about the same. The pictures do not change. The scene format is version 2: the engine and the player of one release agree.
+- Updated dependencies [eab0799]
+- Updated dependencies [44799d8]
+- Updated dependencies [3306e5b]
+- Updated dependencies [d81fb5b]
+- Updated dependencies [98d86ce]
+- Updated dependencies [86eb75e]
+  - @beff/aula@0.17.0
+
 ## 0.16.0
 
 ### Patch Changes

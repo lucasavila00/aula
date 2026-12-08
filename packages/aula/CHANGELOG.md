@@ -1,5 +1,27 @@
 # @beff/aula
 
+## 0.17.0
+
+### Minor Changes
+
+- eab0799: The engine has five hard limits. A scene over one of them gets a clear error at the call, with the fix, and not a wasm trap: groups nested more than 500 levels deep, animations nested more than 100 levels deep, an object with more than 100 000 curves, a move that shows more than 20 000 shapes at one time, and a chapter whose recording is more than 1 GiB. Refer to the limits in `docs/agents/api.md`.
+- 44799d8: `@beff/aula` exports `phonemize` (#894). `await phonemize(text, lexicon)` gives the phonemes that the narrator reads for a text, with an optional project lexicon. It loads the engine and the G2P data on its first call, so it needs no setup, in Node and in a Vitest test. Use it to test a reading before the narration: `await phonemize("aula", { aula: { say: "ow la" } })`. `@beff/aula/text` stays private. In `@beff/aula-method`, rule 12 of RULES.md names this import in place of `@beff/aula/text`, which the published package does not export.
+- 3306e5b: `m.Image("logo.svg")` draws an SVG file as one picture, with its fills, strokes and linear gradients. It moves, scales, rotates and fades as one object, like a PNG. `aula check` parses the file with resvg, the renderer of the export, and stops at the line of the call when the file does not parse or draws nothing. The web player draws an SVG at its own size times the device pixel ratio, so it is as sharp as a PNG of that size.
+- d81fb5b: A project can give its own font files, and a text can choose its font (#886, #874).
+
+  - `defineProject({ fonts: [{ family, path, weight, style }] })` gives one TTF, OTF or WOFF2 file of the project folder for each face of a family.
+  - `m.Text` and `m.MarkupText` take `font`, a family name as Manim's `font`: a family of the project, `"Nunito Sans"` (the house font) or the built-in `"Monospace"` (JetBrains Mono). Every glyph of `"Monospace"` has the same advance.
+  - `weight` and `t2w` take a number from 1 to 1000 as well as a Pango name. A project font needs a file of the exact weight. A family or a weight that has no file is an error at the call (`unknown-font`, `missing-font-weight`).
+  - The theme sets the default font of each role: `bodyFont` (every text with no `font`), `headingFont` (the cards and the docked heading) and `monoFont` (`m.Code` and `"Monospace"`). `m.Text` takes `role` (`"body"`, `"heading"` or `"mono"`). One resolver gives the face of every text: its `font`, else the theme font of its role, else the built-in face of the role.
+  - `m.Code` takes the mono role's font.
+  - `aula check` reports a font file that is missing or not a font, two files for one face, and a theme font with no file, at the `defineProject` call. It measures each text in its own font, and its missing-glyph warning uses the faces of that text.
+  - The web player, `aula site` and `aula export` read the same font files, so they draw the same glyphs.
+
+### Patch Changes
+
+- 98d86ce: The web player: after an audio interruption (a page in the background, a call), playback continues when the audio clock runs again, also when the browser does not send the change of state.
+- 86eb75e: A transform of many objects into a path of many points no longer stops `aula preview` with a wasm trap (#861). The scene stores a straight morph as its two end outlines and one number for each frame, and the sampler of the web player and the export makes the outline of each frame. A move of 301 lines into a polyline of 600 points over 6 seconds needed 9.4 GB in the recorder and a scene of 1.1 GB; it now needs about 110 MB and a scene of 11 MB, and a longer move needs about the same. The pictures do not change. The scene format is version 2: the engine and the player of one release agree.
+
 ## 0.16.0
 
 ### Patch Changes
