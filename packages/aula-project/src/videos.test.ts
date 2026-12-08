@@ -212,12 +212,8 @@ const places = (state: BuildState, index: number): [number, number][] =>
 
 /** A sample of 0.1 in the engine's mix: at the gain of the mix. */
 const mixed = (): number => {
-  const mixer = music.ChapterMix.silent(1);
-  try {
-    return mixer.mix([{ at: 0, samples: new Float32Array([0.1]) }])[0] ?? 0;
-  } finally {
-    mixer[Symbol.dispose]();
-  }
+  using mixer = music.ChapterMix.silent(1);
+  return mixer.mix([{ at: 0, samples: new Float32Array([0.1]) }])[0] ?? 0;
 };
 
 /** For each cue of chapter `index` of `state`: true when its place in the audio of the chapter

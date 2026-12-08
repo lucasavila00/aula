@@ -37,9 +37,9 @@ function git(cwd: string, ...args: string[]): void {
 
 const CLEAN = "export const answer: number = 42;\n";
 
-/** A bare remote, a clone with the hooks installed by `.githooks/install`, and a worktree of it. */
-async function setup(): Promise<{ worktree: string; subfolder: string }> {
-  const folder = await fs.mkdtemp(path.join(os.tmpdir(), "aula-pre-push-"));
+/** In `folder`: a bare remote, a clone with the hooks installed by `.githooks/install`, and a
+ * worktree of it. */
+async function setup(folder: string): Promise<{ worktree: string; subfolder: string }> {
   const remote = path.join(folder, "remote.git");
   const clone = path.join(folder, "clone");
   git(folder, "init", "--quiet", "--bare", remote);
@@ -99,7 +99,8 @@ test(
   "the pre-push hook stops a push with a check error, names the check and its fix",
   { timeout: 60_000 },
   async () => {
-    const { worktree, subfolder } = await setup();
+    await using folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-pre-push-"));
+    const { worktree, subfolder } = await setup(folder.path);
 
     const format = await push(worktree, subfolder, "export const answer:number=42\n");
     expect(format.status).not.toBe(0);

@@ -241,13 +241,12 @@ export interface LoadedBed {
 
 export type { MixSound };
 
-/** The mixer of one chapter, in the engine: it keeps the music of the chapter. */
-export interface ChapterMixer {
+/** The mixer of one chapter, in the engine: it keeps the music of the chapter.
+ * `[Symbol.dispose]` frees the music in the engine (`using`): the mixer does not mix after this. */
+export interface ChapterMixer extends Disposable {
   /** The audio of the chapter: its music (or silence) with each of `sounds` added at its place.
    * It has the samples of the chapter, and 2 seconds more when its music has a tail. */
   mix(sounds: readonly MixSound[]): Float32Array<ArrayBuffer>;
-  /** Frees the music in the engine. The mixer does not mix after this. */
-  dispose(): void;
 }
 
 /** The timeline of a chapter that the bed needs: the narration before the waits, the waits of
@@ -284,7 +283,7 @@ export const chapterLength = (timeline: ChapterTimeline): number =>
 function mixerOf(mixer: ReturnType<typeof music.ChapterMix.silent>): ChapterMixer {
   return {
     mix: (sounds) => new Float32Array(mixer.mix([...sounds])),
-    dispose: () => {
+    [Symbol.dispose]: () => {
       mixer[Symbol.dispose]();
     },
   };

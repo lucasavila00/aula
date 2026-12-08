@@ -6,6 +6,7 @@ import { beforeAll, expect, test } from "vitest";
 import type { Timing } from "./aula-voice.ts";
 import {
   bedName,
+  type ChapterMixer,
   chapterMixer,
   joinChapters,
   loadMusicBed,
@@ -142,10 +143,9 @@ test("the mix of a chapter is its music with each sound at its place", () => {
   const timeline = { narration, waits: [], clips: [] };
   const bed = loadMusicBed(stems);
   const music = bed.chapter(timeline, 1, 3);
-  const mixer = chapterMixer(bed, timeline, 1, 3);
+  using mixer = chapterMixer(bed, timeline, 1, 3);
   const sound = new Float32Array(RATE).fill(0.25);
   const out = mixer.mix([{ at: RATE, samples: sound }]);
-  mixer.dispose();
   // With no music: the sounds in silence, at the gain of the mix, and no tail.
   const silent = chapterMixer(null, timeline, 1, 3).mix([{ at: 1, samples: new Float32Array([0.5, 1]) }]);
   expect(silent.length).toBe(narration.endFrame);
@@ -168,4 +168,21 @@ test("a video is its chapters one after the other, each tail on the next chapter
     { samples: new Float32Array([0.25, 0.25]), length: 2 },
   ]);
   expect([...out]).toEqual([1, 1, 1, 0.75, 0.25]);
+});
+
+test("an error in the scope of a mixer frees its music in the engine", () => {
+  const stems = MUSIC_LIBRARY.instruments.map((_, i) => stem(i * 1000));
+  const timeline = { narration, waits: [], clips: [] };
+  const sound = [{ at: 0, samples: new Float32Array([0.5]) }];
+  for (const bed of [loadMusicBed(stems), null]) {
+    let kept: ChapterMixer | undefined;
+    expect(() => {
+      using mixer = chapterMixer(bed, timeline, 1, 3);
+      kept = mixer;
+      mixer.mix(sound);
+      throw new Error("stopped");
+    }).toThrow("stopped");
+    // The engine has no music for a freed mixer.
+    expect(() => kept?.mix(sound)).toThrow('Not a valid "ChapterMix" resource');
+  }
 });

@@ -41,7 +41,8 @@ async function cli(): Promise<ScriptCue[][]> {
 /** The cues of the browser's script: the page's load of a folder with this one
  * project, with the esbuild bundles that it imports. */
 async function browser(): Promise<ScriptCue[][]> {
-  const modules = await fs.mkdtemp(path.join(os.tmpdir(), "aula-lexicon-"));
+  await using modulesFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-lexicon-"));
+  const modules = modulesFolder.path;
   let count = 0;
   const parent = path.join(ROOT, path.dirname(EXAMPLE));
   const at = (file: string): string => path.join(parent, file);
@@ -71,17 +72,13 @@ async function browser(): Promise<ScriptCue[][]> {
     "@beff/aula": source("packages/aula/src/index.ts"),
     "@beff/aula-method": source("packages/aula-method/src/index.ts"),
   };
-  try {
-    const loaded = await loadProjects(files, workspaceHost(bundleFrames), loader, esbuild, player);
-    if (loaded._tag === "Left") throw new Error(loaded.left.map((d) => d.message).join("\n"));
-    const [project] = loaded.right;
-    if (project === undefined) throw new Error(`${EXAMPLE} has no index.ts`);
-    const script = project.script();
-    if (script._tag === "Left") throw new Error(script.left.map((d) => d.message).join("\n"));
-    return script.right.script;
-  } finally {
-    await fs.rm(modules, { recursive: true, force: true });
-  }
+  const loaded = await loadProjects(files, workspaceHost(bundleFrames), loader, esbuild, player);
+  if (loaded._tag === "Left") throw new Error(loaded.left.map((d) => d.message).join("\n"));
+  const [project] = loaded.right;
+  if (project === undefined) throw new Error(`${EXAMPLE} has no index.ts`);
+  const script = project.script();
+  if (script._tag === "Left") throw new Error(script.left.map((d) => d.message).join("\n"));
+  return script.right.script;
 }
 
 /** The spoken text of each cue. */

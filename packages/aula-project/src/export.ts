@@ -54,15 +54,11 @@ export function exportAudio(
 ): { chapters: Float32Array<ArrayBuffer>[]; samples: Float32Array<ArrayBuffer>; sampleRate: number } {
   const parts = chapters.map(({ narrated, waits, embeds }, index) => {
     const timeline = chapterTimeline(narrated.narration, waits, embeds);
-    const mixer = chapterMixer(bed, timeline, index, chapters.length);
-    try {
-      return {
-        samples: mixer.mix([{ at: 0, samples: withWaits(narrated.samples, waits) }]),
-        length: chapterLength(timeline),
-      };
-    } finally {
-      mixer.dispose();
-    }
+    using mixer = chapterMixer(bed, timeline, index, chapters.length);
+    return {
+      samples: mixer.mix([{ at: 0, samples: withWaits(narrated.samples, waits) }]),
+      length: chapterLength(timeline),
+    };
   });
   const sampleRate = chapters.find((c) => c.narrated.narration.sampleRate > 0)?.narrated.narration.sampleRate ?? 0;
   return { chapters: parts.map((p) => p.samples), samples: joinChapters(parts), sampleRate };
