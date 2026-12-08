@@ -236,7 +236,7 @@ pub enum Kind {
         timing: Timing,
     },
     /// The observed looks of the leaf.
-    Raw(RawShape),
+    Raw(Box<RawShape>),
 }
 
 /// The observed looks of a leaf: an outline that its transform places
@@ -1004,7 +1004,7 @@ fn observed(
         let (fill, stroke) = span.paint(only);
         return Kind::Hold { outline: pool.add(paths), paint: paint_of(fill, stroke) };
     }
-    Kind::Raw(raw_shape((keying, pool), how, span, changes, times))
+    Kind::Raw(Box::new(raw_shape((keying, pool), how, span, changes, times)))
 }
 
 /// The raw shape of `changes` of `span`: each look is a base outline and a transform of it.

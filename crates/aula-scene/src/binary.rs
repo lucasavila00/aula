@@ -134,10 +134,13 @@ fn align(n: usize) -> usize {
     n.div_ceil(8) * 8
 }
 
-/// The writer of the sections of keys, words and segments.
+/// The writer of the sections of keys, words and segments. The section of words starts with the
+/// words of the outline pool (`base` of them), which the writer does not copy: `words` follows
+/// them.
 #[derive(Default)]
 struct Writer {
     keys: Vec<u8>,
+    base: u32,
     words: Vec<u32>,
     count: u32,
     segments: Vec<u8>,
@@ -145,12 +148,17 @@ struct Writer {
 }
 
 impl Writer {
+    /// The index of the next word of the section of words.
+    fn at(&self) -> u32 {
+        self.base + self.words.len() as u32
+    }
+
     /// Writes the keys of `track`, each value with `value`; the track as (first key, count).
     fn track<T>(&mut self, track: &Track<T>, value: impl Fn(&T, &mut Vec<u32>)) -> [u32; 2] {
         let first = self.count;
         for key in track {
             self.keys.extend(key.time.to_le_bytes());
-            self.keys.extend((self.words.len() as u32).to_le_bytes());
+            self.keys.extend(self.at().to_le_bytes());
             self.keys.extend(u32::from(key.hold).to_le_bytes());
             value(&key.value, &mut self.words);
             self.count += 1;
@@ -160,7 +168,7 @@ impl Writer {
 
     /// Writes the data of a `raw` segment: its flags and its tracks.
     fn raw(&mut self, flags: u32, tracks: [[u32; 2]; TRACKS]) -> u32 {
-        let at = self.words.len() as u32;
+        let at = self.at();
         self.words.push(flags);
         self.words.extend(tracks.iter().flatten());
         at
@@ -291,7 +299,7 @@ fn raw_tracks(w: &mut Writer, s: &RawShape) -> (u32, [[u32; 2]; TRACKS]) {
 
 /// Writes segment `s` of a shape layer.
 fn segment(w: &mut Writer, s: &Segment) {
-    let at = w.words.len() as u32;
+    let at = w.at();
     match &s.kind {
         Kind::Hold { outline, paint } => {
             placed(outline, &mut w.words);
@@ -352,10 +360,10 @@ pub(crate) fn bytes_of<'a>(
     pools: &Pools,
     pictures_of: &[Picture],
 ) -> Vec<u8> {
-    let mut w = Writer { words: pools.outline_words.to_vec(), ..Writer::default() };
+    let mut w = Writer { base: pools.outline_words.len() as u32, ..Writer::default() };
     let mut rates: Vec<u8> = Vec::new();
     for table in pools.rates {
-        rates.extend((w.words.len() as u32).to_le_bytes());
+        rates.extend(w.at().to_le_bytes());
         w.words.extend(table.iter().map(|x| x.to_bits()));
     }
     let mut layers: Vec<u8> = Vec::new();
@@ -427,26 +435,27 @@ pub(crate) fn bytes_of<'a>(
         clocks.extend(c.a.to_le_bytes());
         clocks.extend(c.b.to_le_bytes());
     }
-    let to_bytes = |xs: &[u32]| -> Vec<u8> { xs.iter().flat_map(|x| x.to_le_bytes()).collect() };
-    let sections: [Vec<u8>; 11] = [
-        layers,
-        camera,
-        pictures,
-        w.keys,
-        to_bytes(&w.words),
-        files,
-        w.segments,
-        clocks,
-        to_bytes(pools.outline_starts),
-        to_bytes(&index),
-        rates,
+    // Each section is written once, into the output: the words are not copied into bytes first.
+    let words = [Piece::Words(pools.outline_words), Piece::Words(&w.words)];
+    let sections: [&[Piece<'_>]; 11] = [
+        &[Piece::Bytes(&layers)],
+        &[Piece::Bytes(&camera)],
+        &[Piece::Bytes(&pictures)],
+        &[Piece::Bytes(&w.keys)],
+        &words,
+        &[Piece::Bytes(&files)],
+        &[Piece::Bytes(&w.segments)],
+        &[Piece::Bytes(&clocks)],
+        &[Piece::Words(pools.outline_starts)],
+        &[Piece::Words(&index)],
+        &[Piece::Bytes(&rates)],
     ];
     let mut offsets = [0u32; 11];
     let mut at = HEADER;
     for (k, section) in sections.iter().enumerate() {
         at = align(at);
         offsets[k] = at as u32;
-        at += section.len();
+        at += section.iter().map(Piece::len).sum::<usize>();
     }
     let header = [
         MAGIC,
@@ -461,8 +470,8 @@ pub(crate) fn bytes_of<'a>(
         camera_keys.len() as u32,
         pictures_of.len() as u32,
         w.count,
-        w.words.len() as u32,
-        sections[5].len() as u32,
+        w.at(),
+        files.len() as u32,
         w.segment_count,
         pools.clocks.len() as u32,
         pools.outline_starts.len().saturating_sub(1) as u32,
@@ -475,9 +484,37 @@ pub(crate) fn bytes_of<'a>(
     }
     for (k, section) in sections.iter().enumerate() {
         out.resize(offsets[k] as usize, 0);
-        out.extend_from_slice(section);
+        for piece in *section {
+            piece.write(&mut out);
+        }
     }
     out
+}
+
+/// A part of a section of the scene bytes.
+enum Piece<'a> {
+    /// Bytes as they are.
+    Bytes(&'a [u8]),
+    /// Words, each little-endian.
+    Words(&'a [u32]),
+}
+
+impl Piece<'_> {
+    /// Its length in bytes.
+    fn len(&self) -> usize {
+        match self {
+            Piece::Bytes(b) => b.len(),
+            Piece::Words(w) => 4 * w.len(),
+        }
+    }
+
+    /// Appends it to `out`.
+    fn write(&self, out: &mut Vec<u8>) {
+        match self {
+            Piece::Bytes(b) => out.extend_from_slice(b),
+            Piece::Words(w) => w.iter().for_each(|x| out.extend(x.to_le_bytes())),
+        }
+    }
 }
 
 /// A track of a layer: its first key and its number of keys.
