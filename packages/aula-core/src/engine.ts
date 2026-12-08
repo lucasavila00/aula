@@ -26,6 +26,7 @@ import type {
   ClipFile,
   PlayedEmbed,
   Result,
+  TextRole,
 } from "./generated/interfaces/aula-engine-engine.js";
 import type {
   Color,
@@ -49,6 +50,9 @@ import {
 } from "./utils.ts";
 
 export type { Instant, Screen, Shown } from "./generated/interfaces/aula-engine-engine.js";
+/** The role of a text: which theme font it gets when it gives no `font` (`"body"`, `"heading"`,
+ * `"mono"`). */
+export type { TextRole } from "./generated/interfaces/aula-engine-engine.js";
 import { register } from "./host.ts";
 import { texGlyphs } from "./tex.ts";
 
@@ -2868,9 +2872,6 @@ export function weightNumber(label: string, w: Weight): number {
   return n;
 }
 const isItalic = (s: Slant): boolean => s.toUpperCase() === "ITALIC" || s.toUpperCase() === "OBLIQUE";
-
-/** The role of a text: which theme font it gets when it gives no `font`. */
-export type TextRole = "body" | "heading" | "mono";
 
 /** The options of Text and MarkupText (Manim's keyword arguments). */
 export interface TextOptions {
