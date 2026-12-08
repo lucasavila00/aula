@@ -41,7 +41,13 @@ jobs:
         if: failure() && github.event_name == 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh run cancel ${{ github.run_id }} --repo ${{ github.repository }}
+        # The cancel marks this job "cancelled" too, so first name the failed job and step in an
+        # error annotation: it shows at the top of the run's summary.
+        run: |
+          failed=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}/jobs?per_page=100" \
+            --jq '[.jobs[] | . as $job | .steps[]? | select(.conclusion == "failure") | "\($job.name): \(.name)"] | join("; ")' || true)
+          echo "::error title=The run stopped at the first failure::${failed:-a job of this run failed}. The other jobs were cancelled."
+          gh run cancel ${{ github.run_id }} --repo ${{ github.repository }}
 
   vitest:
     runs-on: ubuntu-24.04
