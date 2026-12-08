@@ -7,7 +7,7 @@ import { expect, test, type Browser, type Page, type Request } from "@playwright
 
 import { PROJECTS_SITE } from "../sites.ts";
 import { idleNarrators } from "../idle-narrator.ts";
-import { fakeNarrator } from "../narrator-swap.ts";
+import { fakeNarrator, narratorSwap } from "../narrator-swap.ts";
 
 // The public website, made as the Pages workflow makes it (`aula site projects/`, see sites.ts) and
 // served as static files. The page lists the real videos of projects/ from the prebuilt
@@ -139,6 +139,7 @@ test.beforeAll(async ({ browser }) => {
     const words = given.map((word, i) => ({ text: word, start: i * 0.3, end: i * 0.3 + 0.25 }));
     return { words, samples: Math.round(24_000 * 0.3 * Math.max(1, words.length)) };
   });
+  await page.addInitScript(narratorSwap);
   await page.addInitScript(() => {
     // The narrator is a fake that calls `fakeNarrator` (narrator-swap.ts); the build is real. The
     // fake gets the port of the build: the requests come on it, and the fake posts its answers
@@ -734,8 +735,17 @@ test("an error thrown in a build step stops the app with the error screen and it
   // here its worker is a fake that does nothing, so that CI downloads no model.
   const other = await browser.newPage();
   await fakeNarrator(other, idleNarrators);
-  // The first worker of the pool runs the build: the page starts the build first.
-  const started = other.waitForEvent("worker", (worker) => /\/assets\/[\da-f]{8}\/pool-worker\.js$/.test(worker.url()));
+  // Each worker of the pool loses `postMessage` on its ports: the build's worker is one of them
+  // (the render task uses no port).
+  const changed: Promise<unknown>[] = [];
+  other.on("worker", (worker) => {
+    if (!/\/assets\/[\da-f]{8}\/pool-worker\.js$/.test(worker.url())) return;
+    changed.push(
+      worker.evaluate(() => {
+        Object.defineProperty(MessagePort.prototype, "postMessage", { value: undefined });
+      }),
+    );
+  });
   // The engine (the .wasm file) waits until the test changes the build worker: the build asks for
   // no cue before it.
   const engine = Promise.withResolvers<void>();
@@ -746,11 +756,9 @@ test("an error thrown in a build step stops the app with the error screen and it
   await other.goto("/");
   // With no `postMessage` on the ports, the build's code throws. The page builds the first
   // video when it opens: its first cue throws, with no click.
-  await (
-    await started
-  ).evaluate(() => {
-    Object.defineProperty(MessagePort.prototype, "postMessage", { value: undefined });
-  });
+  // The build and the render start when the page opens.
+  await expect.poll(() => changed.length, { timeout: 60_000 }).toBe(2);
+  await Promise.all(changed);
   engine.resolve();
   const screen = other.getByRole("alert");
   await expect(screen).toContainText("The app stopped because of an error.", { timeout: 60_000 });

@@ -290,8 +290,17 @@ test("an error thrown in a build step stops the app with the error screen and it
   // request on a port. Its narrator worker is a fake that does nothing.
   const other = await browser.newPage();
   await fakeNarrator(other, idleNarrators);
-  // The first worker of the pool runs the build: the page starts the build first.
-  const started = other.waitForEvent("worker", (worker) => /\/assets\/[\da-f]{8}\/pool-worker\.js$/.test(worker.url()));
+  // Each worker of the pool loses `postMessage` on its ports: the build's worker is one of them
+  // (the render task uses no port).
+  const changed: Promise<unknown>[] = [];
+  other.on("worker", (worker) => {
+    if (!/\/assets\/[\da-f]{8}\/pool-worker\.js$/.test(worker.url())) return;
+    changed.push(
+      worker.evaluate(() => {
+        Object.defineProperty(MessagePort.prototype, "postMessage", { value: undefined });
+      }),
+    );
+  });
   // The engine (the .wasm file) waits until the test changes the build worker: the build asks for
   // no cue before it.
   const engine = Promise.withResolvers<void>();
@@ -302,11 +311,9 @@ test("an error thrown in a build step stops the app with the error screen and it
   await other.goto("/");
   // With no `postMessage` on the ports, the build worker's code throws. The page builds the first
   // video when it opens: its first cue throws, with no click.
-  await (
-    await started
-  ).evaluate(() => {
-    Object.defineProperty(MessagePort.prototype, "postMessage", { value: undefined });
-  });
+  // The build and the render start when the page opens.
+  await expect.poll(() => changed.length, { timeout: 60_000 }).toBe(2);
+  await Promise.all(changed);
   engine.resolve();
   const screen = await crashScreen(other, "postMessage is not a function");
   await expect(screen.locator(".place")).toHaveText(/^at \S+:\d+:\d+$/);
