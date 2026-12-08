@@ -40,11 +40,16 @@ A finding that is a matter of taste, with no rule, is not a finding.
 Read the output of `aula timeline <project>` and the sources. Do not open the chapter modules: the text must work as the commands print it. In a later round, the coordinator names the paragraphs that changed and gives the findings of the earlier round. Review only the changed paragraphs, and say for each earlier finding if it is fixed. A new finding on a paragraph that did not change does not block: report it as a note.
 
 1. **Script against the sources.** For each paragraph, read its sources. Is each claim, number, date and name in a source, with nothing added? Is the attribution kept (Scripts 3)? Do open questions stay open (Scripts 4)?
-2. **Read each paragraph aloud,** at the pace of the narrator, one time. The listener hears it one time too (Scripts 5 and 8). Mark:
+2. **Read each paragraph aloud,** at the pace of the narrator, one time. The listener hears it one time too (Scripts 5, 8 and 14). Mark:
    1. a passive sentence ("The file is read by the renderer");
    2. a sentence that starts with a frame, not with the main word ("It is important to note that", "In this case");
    3. a sentence with two ideas;
    4. a paragraph with two mechanisms, or with two new terms, or with a new term that its first sentence does not name.
+   5. a sentence whose last content word is not its new word (Scripts 14.1);
+   6. a long phrase or clause before the main verb (Scripts 14.2);
+   7. a contrast, a question or a fragment that needs acted stress (Scripts 14.3);
+   8. three or more short sentences of the same shape in a row (Scripts 14.4);
+   9. a comma that cuts one idea (Scripts 14.5).
 
    Give the rewrite with each finding: the new sentence, or where to split the paragraph. For example: "`text-first.ts:42`: Scripts 5, passive: write 'The renderer reads the file.'"
 3. **Each paragraph:**
