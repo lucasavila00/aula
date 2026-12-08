@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempDisposableSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -44,39 +44,35 @@ test("the browser and Node sample the same command buffers from the scenes of th
 }) => {
   test.skip(browserName !== "chromium", "the check of #826 is Chromium against Node");
   test.setTimeout(15 * 60_000);
-  const out = mkdtempSync(path.join(tmpdir(), "aula-scenes-"));
-  try {
-    const run = spawnSync("node", [HASHES, out], { stdio: ["ignore", "inherit", "inherit"] });
-    expect(run.status).toBe(0);
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- scene-hashes.ts wrote this file in this run
-    const node = JSON.parse(readFileSync(path.join(out, "hashes.json"), "utf8")) as Record<
-      string,
-      Record<string, string>
-    >;
-    const files = Object.keys(node);
-    expect(files.length).toBeGreaterThan(10);
-    // localhost is a secure origin: the page has crypto.subtle.
-    let scene = "";
-    await page.route("http://localhost:9/**", async (route) => {
-      const name = new URL(route.request().url()).pathname;
-      if (name === "/sampler.wasm")
-        await route.fulfill({ body: readFileSync(SAMPLER), contentType: "application/wasm" });
-      else if (name === "/scene") await route.fulfill({ body: readFileSync(path.join(out, scene)) });
-      else await route.fulfill({ body: `<script>${PAGE}</script>`, contentType: "text/html" });
-    });
-    await page.goto("http://localhost:9/");
-    let frames = 0;
-    for (const file of files) {
-      scene = file;
-      const expected = node[file] ?? {};
-      const sampled = Object.keys(expected).map(Number);
-      expect(sampled.length).toBeGreaterThan(1);
-      const browser: unknown = await page.evaluate(`window.hashes(${JSON.stringify(sampled)})`);
-      expect(browser, file).toEqual(expected);
-      frames += sampled.length;
-    }
-    console.log(`${String(files.length)} scenes, ${String(frames)} frames: the same command buffers`);
-  } finally {
-    rmSync(out, { recursive: true, force: true });
+  using outFolder = mkdtempDisposableSync(path.join(tmpdir(), "aula-scenes-"));
+  const out = outFolder.path;
+  const run = spawnSync("node", [HASHES, out], { stdio: ["ignore", "inherit", "inherit"] });
+  expect(run.status).toBe(0);
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- scene-hashes.ts wrote this file in this run
+  const node = JSON.parse(readFileSync(path.join(out, "hashes.json"), "utf8")) as Record<
+    string,
+    Record<string, string>
+  >;
+  const files = Object.keys(node);
+  expect(files.length).toBeGreaterThan(10);
+  // localhost is a secure origin: the page has crypto.subtle.
+  let scene = "";
+  await page.route("http://localhost:9/**", async (route) => {
+    const name = new URL(route.request().url()).pathname;
+    if (name === "/sampler.wasm") await route.fulfill({ body: readFileSync(SAMPLER), contentType: "application/wasm" });
+    else if (name === "/scene") await route.fulfill({ body: readFileSync(path.join(out, scene)) });
+    else await route.fulfill({ body: `<script>${PAGE}</script>`, contentType: "text/html" });
+  });
+  await page.goto("http://localhost:9/");
+  let frames = 0;
+  for (const file of files) {
+    scene = file;
+    const expected = node[file] ?? {};
+    const sampled = Object.keys(expected).map(Number);
+    expect(sampled.length).toBeGreaterThan(1);
+    const browser: unknown = await page.evaluate(`window.hashes(${JSON.stringify(sampled)})`);
+    expect(browser, file).toEqual(expected);
+    frames += sampled.length;
   }
+  console.log(`${String(files.length)} scenes, ${String(frames)} frames: the same command buffers`);
 });

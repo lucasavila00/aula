@@ -129,7 +129,8 @@ test("a still has the pixels of the frame of the scene at its move", { timeout: 
   const narration = estimateNarration(narrationScript(project, [text])[1] ?? []);
   const drawn = renderChapter(project, 1, { narration });
   if (drawn.value === undefined) throw new Error("the chapter did not draw");
-  const out = await fs.mkdtemp(path.join(os.tmpdir(), "aula-stills-"));
+  await using outFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-stills-"));
+  const out = outFolder.path;
   const scene = path.join(out, "chapter.scene");
   await fs.writeFile(scene, drawn.value.scene);
   const stills = stillsOf(drawn.value.narration, text, drawn.value.frames, drawn.value.moves);
@@ -144,5 +145,4 @@ test("a still has the pixels of the frame of the scene at its move", { timeout: 
     const png = new Uint8Array(await fs.readFile(path.join(out, "stills", `${still.name}.png`)));
     expect(png).toEqual(player.still(still.frame));
   }
-  await fs.rm(out, { recursive: true, force: true });
 });

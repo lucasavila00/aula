@@ -129,26 +129,23 @@ test("the weight file from the release gives ONNX Runtime's output", { timeout: 
   expect(hex(avw)).toBe(AULA_VOICE_WEIGHTS.sha256);
 
   // Concurrent calls on a cold cache folder never race on temporary `.part` files.
-  const cold = await fs.mkdtemp(path.join(os.tmpdir(), "aula-voice-cold-"));
-  try {
-    const localFetch = (url: string): Promise<Response> => {
-      const body = url.endsWith(AULA_VOICE_FILES.model.path) ? rawModel : rawConfig;
-      return Promise.resolve(
-        new Response(new Uint8Array(body), {
-          status: 200,
-          headers: { "Content-Length": String(body.byteLength) },
-        }),
-      );
-    };
-    const concurrent = await Promise.all(
-      Array.from({ length: 6 }, () =>
-        aulaVoiceWeightFile(capabilities, { fetch: localFetch, models: cold, downloading: () => undefined }),
-      ),
+  await using coldFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-voice-cold-"));
+  const cold = coldFolder.path;
+  const localFetch = (url: string): Promise<Response> => {
+    const body = url.endsWith(AULA_VOICE_FILES.model.path) ? rawModel : rawConfig;
+    return Promise.resolve(
+      new Response(new Uint8Array(body), {
+        status: 200,
+        headers: { "Content-Length": String(body.byteLength) },
+      }),
     );
-    for (const built of concurrent) expect(hex(built)).toBe(AULA_VOICE_WEIGHTS.sha256);
-  } finally {
-    await fs.rm(cold, { recursive: true, force: true });
-  }
+  };
+  const concurrent = await Promise.all(
+    Array.from({ length: 6 }, () =>
+      aulaVoiceWeightFile(capabilities, { fetch: localFetch, models: cold, downloading: () => undefined }),
+    ),
+  );
+  for (const built of concurrent) expect(hex(built)).toBe(AULA_VOICE_WEIGHTS.sha256);
 
   const phonemize = britishPhonemizer(new Set(KOKORO_VOCAB.keys()));
   const calls: number[][] = [];

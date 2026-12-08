@@ -26,7 +26,8 @@ const fetcher = (body: Uint8Array, urls: string[]) => (url: string) => {
 };
 
 test("a stem downloads from the pinned release one time, and then comes from the cache", async () => {
-  const models = await fs.mkdtemp(path.join(os.tmpdir(), "aula-music-"));
+  await using modelsFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-music-"));
+  const models = modelsFolder.path;
   const urls: string[] = [];
   const options = { fetch: fetcher(BYTES, urls), models, downloading: () => undefined };
   expect(await musicStemFiles(capabilities, options, [FILE])).toEqual([BYTES]);
@@ -36,14 +37,13 @@ test("a stem downloads from the pinned release one time, and then comes from the
     `https://github.com/lucasavila00/aula-ost/releases/download/${MUSIC_RELEASE}/pulse-0.wav`,
   );
   expect(await fs.readFile(path.join(musicFolder(models), FILE.path))).toEqual(Buffer.from(BYTES));
-  await fs.rm(models, { recursive: true, force: true });
 });
 
 test("a stem with the wrong SHA-256 is an error, and is not kept", async () => {
-  const models = await fs.mkdtemp(path.join(os.tmpdir(), "aula-music-"));
+  await using modelsFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-music-"));
+  const models = modelsFolder.path;
   const wrong = new TextEncoder().encode("other bytes of a stem");
   const options = { fetch: fetcher(wrong, []), models, downloading: () => undefined };
   await expect(musicStemFiles(capabilities, options, [FILE])).rejects.toThrow("has the wrong SHA-256");
   expect(existsSync(path.join(musicFolder(models), FILE.path))).toBe(false);
-  await fs.rm(models, { recursive: true, force: true });
 });

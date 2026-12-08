@@ -28,8 +28,9 @@ function capabilities(
   });
 }
 
-async function temp(): Promise<string> {
-  return fs.mkdtemp(path.join(os.tmpdir(), "aula-site-"));
+/** A new temporary folder: `await using` removes it. */
+async function temp(): Promise<fs.DisposableTempDir> {
+  return fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-site-"));
 }
 
 async function write(root: string, files: Record<string, string>): Promise<void> {
@@ -63,7 +64,8 @@ test(
   "the site of examples/playlist: prebuilt bundle.json, no tree/ or tree.json, drafts omitted",
   { timeout: 60_000 },
   async () => {
-    const out = await temp();
+    await using outFolder = await temp();
+    const out = outFolder.path;
     const lines: string[] = [];
     expect(await site(capabilities(lines), { ...site0, out })).toBe(true);
     const { name, projects, code, map, videos, media } = await bundleJson(out);
@@ -102,7 +104,6 @@ test(
       { module: "02-next-steps/index.ts", name: "next-steps" },
     ]);
     expect(map).not.toContain('"tree:03-wip/index.ts"');
-    await fs.rm(out, { recursive: true });
   },
 );
 
@@ -112,7 +113,8 @@ test(
   "each video of examples/playlist has its page, with its title and Open Graph tags, at the site root",
   { timeout: 60_000 },
   async () => {
-    const out = await temp();
+    await using outFolder = await temp();
+    const out = outFolder.path;
     await site(capabilities([]), { ...site0, out });
     const start = await fs.readFile(path.join(out, "start-here/index.html"), "utf8");
     expect(start).toContain('<base href="../" />');
@@ -130,13 +132,14 @@ test(
     // With a base path, the page's base is the base path.
     await site(capabilities([]), { ...site0, out, base: "/videos/" });
     expect(await fs.readFile(path.join(out, "start-here/index.html"), "utf8")).toContain('<base href="/videos/" />');
-    await fs.rm(out, { recursive: true });
   },
 );
 
 test("sections, order, nested package overrides, and static media are preserved without shipping raw sources", async () => {
-  const root = await temp();
-  const out = await temp();
+  await using rootFolder = await temp();
+  const root = rootFolder.path;
+  await using outFolder = await temp();
+  const out = outFolder.path;
   await write(root, {
     "videos/node_modules/lib/package.json": JSON.stringify({ name: "lib", main: "main.js" }),
     "videos/node_modules/lib/main.js": "export const twice = (x) => 2 * x;\n",
@@ -171,13 +174,13 @@ test("sections, order, nested package overrides, and static media are preserved 
   expect(existsSync(path.join(out, "tree"))).toBe(false);
   expect(existsSync(path.join(out, "tree.json"))).toBe(false);
   expect(await fs.readFile(path.join(out, "index.html"), "utf8")).toContain('<base href="/aula/" />');
-  await fs.rm(root, { recursive: true });
-  await fs.rm(out, { recursive: true });
 });
 
 test("draft: true projects stay out of the site list and the prebuilt bundle", async () => {
-  const root = await temp();
-  const out = await temp();
+  await using rootFolder = await temp();
+  const root = rootFolder.path;
+  await using outFolder = await temp();
+  const out = outFolder.path;
   const lines: string[] = [];
   await write(root, {
     "01-done/index.ts": emptyProject("Done"),
@@ -189,13 +192,13 @@ test("draft: true projects stay out of the site list and the prebuilt bundle", a
   expect(videos).toEqual([{ name: "done", title: "Done" }]);
   expect(projects).toEqual([{ module: "01-done/index.ts", name: "done" }]);
   expect(map).not.toContain('"tree:02-wip/index.ts"');
-  await fs.rm(root, { recursive: true });
-  await fs.rm(out, { recursive: true });
 });
 
 test("only drafts: skip lines and no site files, --include-drafts keeps them", async () => {
-  const root = await temp();
-  const out = await temp();
+  await using rootFolder = await temp();
+  const root = rootFolder.path;
+  await using outFolder = await temp();
+  const out = outFolder.path;
   const lines: string[] = [];
   await write(root, { "01-wip/index.ts": emptyProject("WIP", true) });
   expect(await site(capabilities(lines), { folder: root, out, title: "T", base: null })).toBe(true);
@@ -205,13 +208,13 @@ test("only drafts: skip lines and no site files, --include-drafts keeps them", a
   expect(await site(capabilities(kept), { folder: root, out, title: "T", base: null, includeDrafts: true })).toBe(true);
   expect(kept.some((line) => line.includes("skipping"))).toBe(false);
   expect((await bundleJson(out)).videos).toEqual([{ name: "wip", title: "WIP" }]);
-  await fs.rm(root, { recursive: true });
-  await fs.rm(out, { recursive: true });
 });
 
 test("a second run replaces the files of the first", async () => {
-  const root = await temp();
-  const out = await temp();
+  await using rootFolder = await temp();
+  const root = rootFolder.path;
+  await using outFolder = await temp();
+  const out = outFolder.path;
   await write(root, {
     "a/index.ts": emptyProject("A"),
     "b/index.ts": emptyProject("B"),
@@ -227,13 +230,13 @@ test("a second run replaces the files of the first", async () => {
   expect(existsSync(path.join(out, "media/b/pictures/old.png"))).toBe(false);
   expect(existsSync(path.join(out, "a/index.html"))).toBe(true);
   expect(existsSync(path.join(out, "b"))).toBe(false);
-  await fs.rm(root, { recursive: true });
-  await fs.rm(out, { recursive: true });
 });
 
 test("a second run removes an older weight file name", async () => {
-  const root = await temp();
-  const out = await temp();
+  await using rootFolder = await temp();
+  const root = rootFolder.path;
+  await using outFolder = await temp();
+  const out = outFolder.path;
   await write(root, { "a/index.ts": emptyProject("A") });
   await fs.writeFile(path.join(out, "aula-voice.avw"), "stale");
   await fs.writeFile(path.join(out, "aula-voice-deadbeefcafe.avw"), "stale-hash");
@@ -241,14 +244,14 @@ test("a second run removes an older weight file name", async () => {
   expect(existsSync(path.join(out, "aula-voice.avw"))).toBe(false);
   expect(existsSync(path.join(out, "aula-voice-deadbeefcafe.avw"))).toBe(false);
   expect(await fs.readFile(path.join(out, AULA_VOICE_WEIGHTS.path))).toEqual(Buffer.from(WEIGHTS));
-  await fs.rm(root, { recursive: true });
-  await fs.rm(out, { recursive: true });
 });
 
 test("a folder with no project, a missing folder and an output inside the playlist stop the command", async () => {
-  const root = await temp();
+  await using rootFolder = await temp();
+  const root = rootFolder.path;
   await write(root, { "notes.md": "# Notes\n" });
-  const out = await temp();
+  await using outFolder = await temp();
+  const out = outFolder.path;
   const options = { title: "T", base: null };
   await expect(site(capabilities([]), { ...options, folder: root, out })).rejects.toThrow(NO_PROJECT_MESSAGE);
   await expect(site(capabilities([]), { ...options, folder: path.join(root, "none"), out })).rejects.toThrowError(
@@ -257,8 +260,6 @@ test("a folder with no project, a missing folder and an output inside the playli
   await expect(site(capabilities([]), { ...options, folder: root, out: path.join(root, "out") })).rejects.toThrowError(
     /hold each other/,
   );
-  await fs.rm(root, { recursive: true });
-  await fs.rm(out, { recursive: true });
 });
 
 test("the title and the base path go into the page, escaped", () => {
@@ -277,8 +278,10 @@ const music = (seed: string): string =>
   `import { defineProject } from "@beff/aula";\nexport default defineProject({ music: { seed: ${JSON.stringify(seed)} }, title: "T", chapters: [] });\n`;
 
 test("the site has the stems of the beds of its projects, each one time, and no other stem", async () => {
-  const root = await temp();
-  const out = await temp();
+  await using rootFolder = await temp();
+  const root = rootFolder.path;
+  await using outFolder = await temp();
+  const out = outFolder.path;
   await write(root, {
     "01-a/index.ts": music("video-22"),
     "02-b/index.ts": music("video-23"),
@@ -301,7 +304,8 @@ test("the site has the stems of the beds of its projects, each one time, and no 
 const PROJECT_FONTS = fileURLToPath(new URL("../../../examples/project-fonts", import.meta.url));
 
 test("the site of examples/project-fonts has its four font files in media/", async () => {
-  const out = await temp();
+  await using outFolder = await temp();
+  const out = outFolder.path;
   expect(await site(capabilities([]), { folder: PROJECT_FONTS, out, title: "Fonts", base: null })).toBe(true);
   const fonts = [
     "fonts/NotoSansMono-Regular.ttf",
@@ -315,12 +319,13 @@ test("the site of examples/project-fonts has its four font files in media/", asy
   }
   // The license text is not a font file: it stays out.
   expect(existsSync(path.join(out, "media/fonts/OFL.txt"))).toBe(false);
-  await fs.rm(out, { recursive: true });
 });
 
 test("the site finds a font file by its first bytes, not by its extension", async () => {
-  const root = await temp();
-  const out = await temp();
+  await using rootFolder = await temp();
+  const root = rootFolder.path;
+  await using outFolder = await temp();
+  const out = outFolder.path;
   await write(root, { "index.ts": emptyProject("Fonts"), "fonts/notes.bin": "not a font" });
   const font = await fs.readFile(path.join(PROJECT_FONTS, "fonts/NotoSerif-Regular.ttf"));
   await fs.writeFile(path.join(root, "fonts/face.bin"), font);
@@ -328,15 +333,14 @@ test("the site finds a font file by its first bytes, not by its extension", asyn
   expect((await bundleJson(out)).media).toEqual(["fonts/face.bin"]);
   expect(await fs.readFile(path.join(out, "media/fonts/face.bin"))).toEqual(font);
   expect(existsSync(path.join(out, "media/fonts/notes.bin"))).toBe(false);
-  await fs.rm(root, { recursive: true });
-  await fs.rm(out, { recursive: true });
 });
 
 // A kit ships its files (#922): the site carries the asset files of each package that a project
 // imports, at their paths in the bundle (`node_modules/<name>/…`), as `media/` does for the files
 // of a project.
 test("the site of examples/kit-logo carries the logo and the font of the kit", { timeout: 60_000 }, async () => {
-  const out = await temp();
+  await using outFolder = await temp();
+  const out = outFolder.path;
   const folder = fileURLToPath(new URL("../../../examples/kit-logo", import.meta.url));
   expect(await site(capabilities([]), { folder, out, title: "Kit logo", base: null })).toBe(true);
   const { media } = await bundleJson(out);
@@ -347,5 +351,4 @@ test("the site of examples/kit-logo carries the logo and the font of the kit", {
     );
   }
   expect(media).toContain("talk/brand/logo.svg");
-  await fs.rm(out, { recursive: true, force: true });
 });

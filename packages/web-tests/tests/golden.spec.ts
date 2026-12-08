@@ -33,7 +33,8 @@ interface Golden {
   chapter: number;
   frame: number;
   shows: string;
-  /** The pictures (`m.Image`) that the chapter has: the page decodes them before it draws them. */
+  /** The picture files (`m.Image`) that the chapter has: the render worker makes their textures
+   * before it draws them. */
   pictures?: number;
 }
 
@@ -154,9 +155,12 @@ for (const golden of FRAMES) {
     await showFrame(page, golden.chapter, golden.frame);
     const canvas = page.locator(".stage > canvas.frame");
     if (golden.pictures !== undefined) {
-      await expect
-        .poll(async () => Number((await canvas.getAttribute("data-pictures")) ?? 0), { timeout: 60_000 })
-        .toBeGreaterThanOrEqual(golden.pictures);
+      const ready = async (): Promise<number> => {
+        const marks = (await canvas.getAttribute("data-textures")) ?? "";
+        const mark = marks.split(" ").find((m) => m.startsWith(`${String(golden.chapter)}:`));
+        return Number(mark?.split(":")[1] ?? 0);
+      };
+      await expect.poll(ready, { timeout: 60_000 }).toBeGreaterThanOrEqual(golden.pictures);
     }
     expect(await canvas.boundingBox()).toEqual({
       x: expect.any(Number),

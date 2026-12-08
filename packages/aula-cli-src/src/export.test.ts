@@ -213,7 +213,8 @@ test.skipIf(!media && process.env["CI"] === undefined)(
   "export writes an H.264 and AAC-LC MP4 at 1280x720 and 60 fps, as long as the narration",
   { timeout: 120_000 },
   async () => {
-    const temp = await fs.mkdtemp(path.join(os.tmpdir(), "aula-export-test-"));
+    await using tempFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-export-test-"));
+    const temp = tempFolder.path;
     const out: string[] = [];
     // The narrator speaks the test signal. The test keeps the narration file that the engine
     // writes for ffmpeg: the samples of the engine's mix.
@@ -303,7 +304,6 @@ test.skipIf(!media && process.env["CI"] === undefined)(
       expect(Math.abs(cue.end - (inFile[i]?.end ?? -9))).toBeLessThanOrEqual(1);
     });
     expect(inTrack.map((cue) => cue.text).join(" ")).toContain("A square comes in from the left");
-    await fs.rm(temp, { recursive: true, force: true });
   },
 );
 
@@ -341,7 +341,8 @@ test.skipIf(!media && process.env["CI"] === undefined)(
   "export lays the clips of the embed rows over the picture and into the audio",
   { timeout: 240_000 },
   async () => {
-    const temp = await fs.mkdtemp(path.join(os.tmpdir(), "aula-export-embed-test-"));
+    await using tempFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-export-embed-test-"));
+    const temp = tempFolder.path;
     const out: string[] = [];
     const base = Capabilities.create<EnvCapability | FsCapability | LogCapability | SpawnCapability>({
       env: { variables: {}, temp, parallelism: 2 },
@@ -379,7 +380,6 @@ test.skipIf(!media && process.env["CI"] === undefined)(
     });
     // Two sounds with a picture of their own: each covers 1.2 s and more, so at least 4 quarters.
     expect((await greenSeconds(capabilities, file)).length).toBeGreaterThanOrEqual(8);
-    await fs.rm(temp, { recursive: true, force: true });
   },
 );
 
@@ -387,7 +387,8 @@ test.skipIf(!media && process.env["CI"] === undefined)(
   "export mixes the sound of an embed clip at 48 kHz: a tone at 16 kHz stays",
   { timeout: 240_000 },
   async () => {
-    const temp = await fs.mkdtemp(path.join(os.tmpdir(), "aula-export-top-band-test-"));
+    await using tempFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-export-top-band-test-"));
+    const temp = tempFolder.path;
     const out: string[] = [];
     const base = Capabilities.create<EnvCapability | FsCapability | LogCapability | SpawnCapability>({
       env: { variables: {}, temp, parallelism: 2 },
@@ -420,7 +421,6 @@ test.skipIf(!media && process.env["CI"] === undefined)(
       loudest = Math.max(loudest, level(audio, rate, 16_000, from, window));
     }
     expect(Math.abs(decibels(loudest / 0.5))).toBeLessThanOrEqual(1);
-    await fs.rm(temp, { recursive: true, force: true });
   },
 );
 
@@ -498,11 +498,11 @@ test("an --srt path that does not end in .srt is an error before the narration",
     music: () => Promise.reject(new Error("this project has no music")),
     render: testRender(),
   });
-  const cwd = await fs.mkdtemp(path.join(os.tmpdir(), "aula-export-srt-test-"));
+  await using cwdFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-export-srt-test-"));
+  const cwd = cwdFolder.path;
   await expect(
     runCommand(capabilities, cwd, "export", project, ["export.mp4"], new Set(), new Map([["--srt", "captions.txt"]])),
   ).rejects.toThrow("The SRT path must end with .srt.");
   expect(spoken).toBe(0);
   expect(await fs.readdir(cwd)).toEqual([]);
-  await fs.rm(cwd, { recursive: true, force: true });
 });

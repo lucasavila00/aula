@@ -87,6 +87,7 @@ import { nodeTask } from "./pool-node.ts";
 import type * as checkModule from "./check-task.ts";
 import { attempt, type Pool } from "@beff/aula-project/pool";
 import { projectFiles } from "./project-zip.ts";
+import { tempFolder } from "./temp.ts";
 import { host, loadProject } from "./project.ts";
 
 /** The capabilities of the commands that draw frames. */
@@ -97,12 +98,8 @@ async function withWork<T>(
   capabilities: Capabilities<EnvCapability | FsCapability>,
   f: (work: string) => Promise<T>,
 ): Promise<T> {
-  const work = await capabilities.fs.mkdtemp(path.join(capabilities.env.temp, "aula-"));
-  try {
-    return await f(work);
-  } finally {
-    await capabilities.fs.rm(work, { recursive: true, force: true });
-  }
+  await using work = await tempFolder(capabilities, path.join(capabilities.env.temp, "aula-"));
+  return await f(work.path);
 }
 
 /** Runs `task` on each item with at most `limit` at a time. Resolves when all ended; a task's
@@ -735,13 +732,8 @@ export async function bundle(
   const home = folderOf(project);
   const root = path.parse(home).root;
   const folder = path.relative(root, home).split(path.sep).join("/");
-  const bundler = createNodeBundler();
-  let files: Awaited<ReturnType<typeof projectFiles>>;
-  try {
-    files = await projectFiles(capabilities, bundler, root, folder);
-  } finally {
-    await bundler.stop();
-  }
+  await using bundler = createNodeBundler();
+  const files = await projectFiles(capabilities, bundler, root, folder);
   const entries = new Map<string, Uint8Array>();
   for (const [at, from] of files)
     entries.set(at, new Uint8Array(await capabilities.fs.readFile(path.join(root, from))));
