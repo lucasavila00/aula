@@ -205,6 +205,11 @@ pub trait FrameSink {
     /// When the chapter ends: the keys of the camera of its camera mode, which moves every leaf
     /// that is not chrome ([`crate::camera::keys`]). No keys: no camera.
     fn camera(&mut self, _keys: &[crate::camera::Key]) {}
+    /// The first limit of the sink that the frames went over (the shapes of a frame, the size of
+    /// the recording), once: the chapter stops with its error at the call that drew them.
+    fn over(&mut self) -> Option<aula_core::limits::Breach> {
+        None
+    }
 }
 
 /// A clip that the render pass played: where its sound starts, and what it is.
@@ -1311,15 +1316,10 @@ impl Chapter {
             ));
         }
         match self.next_part(seconds.unwrap_or(PART_SECONDS), false) {
-            Part::Of(tape) => {
-                self.tape_frames(tape);
-                Ok(())
-            }
-            Part::Free => {
-                self.wait(seconds.unwrap_or(1.0));
-                Ok(())
-            }
+            Part::Of(tape) => self.tape_frames(tape),
+            Part::Free => self.wait(seconds.unwrap_or(1.0)),
         }
+        self.within_limits(&place)
     }
 
     /// [`Chapter::hold`] outside a move, without moving the chapter line (the engine's own
@@ -1447,7 +1447,18 @@ impl Chapter {
             Part::Of(tape) => Some(tape),
         };
         self.play_now(play, frames);
-        Ok(())
+        self.within_limits(&place)
+    }
+
+    /// The error of the first limit of the sink that the frames drawn so far went over, at
+    /// `place`: the call that drew them.
+    fn within_limits(&mut self, place: &Place) -> Result<(), Diagnostic> {
+        match self.sink.as_mut().and_then(|sink| sink.over()) {
+            None => Ok(()),
+            Some(b) => {
+                Err(Diagnostic::error(b.message).code(b.code).at(place.clone()).hint(b.hint))
+            }
+        }
     }
 
     /// The text and order passes: animations jump to their end, with no clock.
@@ -1689,7 +1700,7 @@ impl Chapter {
         self.closed_check("s.fadeAll", &place, &leaving)?;
         let part = self.next_part(PART_SECONDS, false);
         self.fade_canvas(keep, part);
-        Ok(())
+        self.within_limits(&place)
     }
 
     /// Fades everything except the header and `keep`.
@@ -1777,6 +1788,8 @@ impl Chapter {
             return Ok(());
         }
         self.end_move()?;
+        let end = self.written.place.clone().unwrap_or_default();
+        self.within_limits(&end)?;
         if let Some(last) = self.written.paragraphs.last().filter(|p| p.says.is_empty()) {
             return Err(Diagnostic::error("the last paragraph has no say")
                 .code("last-paragraph-no-say")
