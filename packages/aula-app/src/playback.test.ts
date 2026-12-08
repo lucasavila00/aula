@@ -17,8 +17,9 @@ const facts = (over: Partial<Facts> = {}): Facts => ({
   duration: 12,
   last: false,
   failed: false,
-  assets: true,
+  stems: null,
   ready: () => 4,
+  wait: () => ({ kind: "draw", chapter: 1 }),
   ...over,
 });
 
@@ -53,8 +54,8 @@ const states = (): State[] => {
   return [
     IDLE,
     { kind: "paused", at: 1, asked, sounded: true },
-    { kind: "loading", at: 1, asked, sounded: false, since: 0 },
-    { kind: "waiting", at: 1, asked, sounded: true, since: 0 },
+    { kind: "loading", at: 1, asked, sounded: false, since: 0, wait: { kind: "music", done: 0, total: 2 } },
+    { kind: "waiting", at: 1, asked, sounded: true, since: 0, wait: { kind: "build" } },
     { kind: "held", at: 1, asked, sounded: true },
     { kind: "failed", at: 1, asked, sounded: true },
     { kind: "playing", at: 1, asked },
@@ -78,10 +79,12 @@ describe("the start", () => {
   });
 
   test("while the files of the video load, it holds playback in `loading`, with the indicator after the delay", () => {
-    const loading = next(IDLE, { type: "choose", play: true, facts: facts({ assets: false, now: 1 }) });
+    const stems = { done: 1, total: 3 };
+    const music = facts({ stems, now: 1, wait: () => ({ kind: "music", ...stems }) });
+    const loading = next(IDLE, { type: "choose", play: true, facts: music });
     expect(loading).toMatchObject({ kind: "loading", since: 1 });
     expect(shown(loading, 1)).toMatchObject({ playback: "starting", waiting: true, loading: false });
-    expect(shown(loading, 1 + DELAY)).toMatchObject({ loading: true });
+    expect(shown(loading, 1 + DELAY)).toMatchObject({ loading: true, wait: { kind: "music", done: 1, total: 3 } });
     // The files load, and the build is not ready yet: the same wait goes on.
     const waiting = next(loading, { type: "frame", facts: facts({ now: 2, ready: () => 0 }) });
     expect(waiting).toMatchObject({ kind: "waiting", since: 1 });
@@ -123,11 +126,27 @@ describe("the loading indicator", () => {
     expect(state).toMatchObject({ kind: "waiting", since: 4 });
   });
 
-  test("paused, ended, held and failed show no indicator", () => {
+  test("paused, ended, held and failed show no indicator; a failed build shows its error", () => {
     for (const state of states()) {
       const show = shown(state, 100);
-      expect(show.loading).toBe(state.kind === "waiting" || state.kind === "loading");
+      const waits = state.kind === "waiting" || state.kind === "loading";
+      expect(show.loading).toBe(waits);
+      expect(show.wait).toEqual(waits ? state.wait : null);
+      expect(show.failed).toBe(state.kind === "failed");
     }
+  });
+
+  test("a wait names what it waits for now: the reason follows the facts at each frame", () => {
+    let state = next(IDLE, {
+      type: "choose",
+      play: true,
+      facts: facts({ wait: () => ({ kind: "build" }), ready: () => 0 }),
+    });
+    expect(state).toMatchObject({ kind: "waiting", wait: { kind: "build" } });
+    const speech = { kind: "speech", done: 1, total: 2 } as const;
+    state = next(state, { type: "frame", facts: facts({ now: 1, wait: () => speech, ready: () => 0 }) });
+    expect(state).toMatchObject({ kind: "waiting", since: 0, wait: speech });
+    expect(shown(state, 1).wait).toEqual(speech);
   });
 });
 

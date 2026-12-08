@@ -28,11 +28,13 @@ test("the page loads the recommended Phonon voice with an indicator, and Cancel 
   await page.goto("/");
   expect(await page.evaluate(() => crossOriginIsolated)).toBe(true);
   await page.getByRole("button", { name: TITLE }).click();
-  const load = page.locator(".voice-load");
-  await expect(load).toBeVisible({ timeout: 60_000 });
-  await expect(load).toContainText("Loading the voice phonon/maeve");
-  await load.getByRole("button", { name: "Cancel" }).click();
-  await expect(load).toBeHidden();
+  // The player waits for the voice: the loading indicator says it, with "Cancel".
+  const busy = page.locator("main .player .busy");
+  await expect(busy).toHaveText(/^Loading the voice phonon\/maeve… \d+%$/, { timeout: 60_000 });
+  const cancel = page.locator("main .player .waits").getByRole("button", { name: "Cancel" });
+  await cancel.click();
+  await expect(cancel).toBeHidden();
+  await expect(busy).not.toHaveText(/^Loading the voice/);
   await narrator(page);
   await expect(voice(page, "aula-voice (female)")).toHaveAttribute("aria-current", "true");
   await page.keyboard.press("Escape");
@@ -66,14 +68,22 @@ test("the page plays the recommended Phonon voice", async ({ page }) => {
   await page.getByRole("button", { name: TITLE }).click();
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 4 * 60_000 });
   await expect(page.locator(".build-tag")).toContainText("voice phonon/maeve");
-  await expect(page.locator(".voice-load")).toBeHidden();
+  await expect(page.locator("main .player .voice-cancel")).toBeHidden();
 });
 
-test("the settings menu switches the voice at run time: a Phonon voice, then aula-voice", async ({ page }) => {
-  test.setTimeout(5 * 60_000);
+/** The voice that speaks the video, as the build tag names it. */
+const playingVoice = (page: Page) => page.locator(".build-tag .playing-voice");
+
+/** Picks the voice `name` in the dialog of the voices. */
+const pick = async (page: Page, name: string): Promise<void> => {
+  await narrator(page);
+  await voice(page, name).click();
+};
+
+test("the settings menu switches the voice at run time: a second Phonon voice, then aula-voice", async ({ page }) => {
+  test.setTimeout(4 * 60_000);
   await page.goto("/?video=voice-phonon");
   const main = page.locator("main");
-  const tag = page.locator(".build-tag");
   const settings = page.getByRole("button", { name: "Settings" });
   // The keyboard: the menu button opens the menu on the Narrator row, which shows the voice; Enter
   // opens the dialog of the voices on the voice of the setting; Escape closes it, and the focus
@@ -102,10 +112,46 @@ test("the settings menu switches the voice at run time: a Phonon voice, then aul
   await voice(page, "Maeve (female)").click();
   await expect(page.getByRole("dialog", { name: "Narrator" })).toBeHidden();
   await expect(settings).toBeFocused();
-  await expect(tag).toContainText("voice phonon/maeve");
-  await expect(main).toHaveAttribute("data-build", "done", { timeout: 4 * 60_000 });
-  await narrator(page);
-  await voice(page, "aula-voice (female)").click();
-  await expect(tag).toContainText("voice aula-voice");
+  await expect(playingVoice(page)).toHaveText("voice phonon/maeve");
   await expect(main).toHaveAttribute("data-build", "done", { timeout: 2 * 60_000 });
+  // A second Phonon voice in the same session: its worker keeps the runtime and the model.
+  await pick(page, "Hugh (male)");
+  await expect(playingVoice(page)).toHaveText("voice phonon/hugh");
+  await expect(main).toHaveAttribute("data-build", "done", { timeout: 2 * 60_000 });
+  await pick(page, "aula-voice (female)");
+  await expect(playingVoice(page)).toHaveText("voice aula-voice");
+  await expect(main).toHaveAttribute("data-build", "done", { timeout: 30_000 });
+  await expect(page.getByRole("alert")).toBeHidden();
+});
+
+test("a pick whose download fails keeps the voice that played, and a toast says what failed", async ({ page }) => {
+  test.setTimeout(60_000);
+  const [, , , voiceFile] = VOICES["phonon/hugh"].files;
+  await page.route(`**/aula-assets/${voiceFile?.path ?? ""}`, (route) => route.fulfill({ status: 404 }));
+  await page.goto("/");
+  await pick(page, "aula-voice (female)");
+  await page.getByRole("button", { name: TITLE }).click();
+  await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 30_000 });
+  await pick(page, "Hugh (male)");
+  const toast = page.locator(".voice-toast");
+  await expect(toast).toContainText(`The voice phonon/hugh did not load: ${voiceFile?.path ?? ""}: HTTP 404`);
+  await expect(playingVoice(page)).toHaveText("voice aula-voice");
+  await narrator(page);
+  await expect(voice(page, "aula-voice (female)")).toHaveAttribute("aria-current", "true");
+});
+
+test("a seek with a Phonon voice plays at the new place in seconds", async ({ page }) => {
+  test.setTimeout(2 * 60_000);
+  // examples/voice-phonon recommends phonon/maeve.
+  await page.goto("/?video=voice-phonon");
+  const main = page.locator("main");
+  await page.getByRole("button", { name: "Play" }).first().click();
+  await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
+  // The middle of the cue of the last chapter.
+  const seek = page.getByRole("slider", { name: "Seek" });
+  const target = Number(await seek.getAttribute("max")) * 0.7;
+  await seek.fill(String(target));
+  await expect.poll(async () => Number(await seek.inputValue()), { timeout: 30_000 }).toBeGreaterThan(target + 0.5);
+  // The poll above is the time to play: 30 seconds at most from the seek.
+  await expect(main).toHaveAttribute("data-playback", "playing");
 });

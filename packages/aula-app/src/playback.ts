@@ -16,11 +16,14 @@
 // - `idle`: no video is chosen.
 // - `paused`: the viewer does not want playback.
 // - `loading`: the viewer wants playback, and the files that the video needs before its first
-//   sound are not all loaded (`Facts.assets`): the stems of its music. The page shows the loading
-//   indicator after `DELAY`, with "Loading music…".
+//   sound are not all loaded (`Facts.stems`): the stems of its music.
 // - `waiting`: the viewer wants playback, the audio clock runs, and the ready part after the
-//   position is too short to start (a chapter with no drawing, or a cue with no sound). The page
-//   shows the loading indicator when the wait is longer than `DELAY`.
+//   position is too short to start (no build yet, a chapter with no drawing, or a cue with no
+//   sound).
+//
+// A state that waits (`loading` and `waiting`) has the reason of its wait (`Wait`): the step that
+// the player waits for, with its progress when the player knows it. The page shows the loading
+// indicator with that reason when the wait is longer than `DELAY`.
 // - `held`: the viewer wants playback, and the browser holds the audio clock (a page in the
 //   background, or no click yet). A click or the browser starts the clock again.
 // - `failed`: the viewer wants playback, the build failed, and what is ready is too short.
@@ -32,6 +35,7 @@
 // ready (or the rest of the video, when less is left). After that it does not wait: if a cue is
 // late, the sound stalls at the end of the ready part (the worklet says it), and it waits.
 
+import type { Voice } from "@beff/aula-core";
 import type { TimelineChapter } from "@beff/aula-project";
 import { chapterAt } from "./timeline.ts";
 
@@ -49,14 +53,36 @@ interface Asked {
   chapter: number;
 }
 
+/** `done` of `total` parts of a step. */
+export interface Progress {
+  done: number;
+  total: number;
+}
+
+/** The step that a wait is for: the first one that blocks the sound.
+ *
+ * - `build`: the build has no timeline yet (it loads the project).
+ * - `voice`: the page loads the files of `voice` (a voice that is not aula-voice): `received` of
+ *   `total` bytes.
+ * - `music`: the stems of the music load.
+ * - `draw`: chapter `chapter` has no drawing.
+ * - `speech`: the narrator makes the speech of the cues that playback needs: `done` of `total`
+ *   sentences. */
+export type Wait =
+  | { kind: "build" }
+  | { kind: "voice"; voice: Voice; received: number; total: number }
+  | ({ kind: "music" } & Progress)
+  | { kind: "draw"; chapter: number }
+  | ({ kind: "speech" } & Progress);
+
 /** The state of the player. `at` is the position in video seconds. `sounded` is true after the
  * first sound of the chosen video. */
 export type State =
   | { kind: "idle" }
   | { kind: "paused"; at: number; asked: Asked; sounded: boolean }
-  /** `since`: the audio time when the wait started. */
-  | { kind: "loading"; at: number; asked: Asked; sounded: boolean; since: number }
-  | { kind: "waiting"; at: number; asked: Asked; sounded: boolean; since: number }
+  /** `since`: the audio time when the wait started. `wait`: what it waits for now. */
+  | { kind: "loading"; at: number; asked: Asked; sounded: boolean; since: number; wait: Wait }
+  | { kind: "waiting"; at: number; asked: Asked; sounded: boolean; since: number; wait: Wait }
   | { kind: "held"; at: number; asked: Asked; sounded: boolean }
   | { kind: "failed"; at: number; asked: Asked; sounded: boolean }
   /** The sound plays from video second `at`. */
@@ -80,11 +106,14 @@ export interface Facts {
   last: boolean;
   /** True when the build has errors. */
   failed: boolean;
-  /** True when every file that the video needs before its first sound is loaded: the stems of its
-   * music. */
-  assets: boolean;
+  /** The files that the video needs before its first sound and that are not all loaded: the
+   * stems of its music; null when every one is loaded. */
+  stems: Progress | null;
   /** Where the ready part from video second `from` ends (player.ts: `readyEnd`). */
   ready(from: number): number;
+  /** What a wait at video second `at` waits for: the first step that blocks the sound there
+   * (player.ts: `waitAt`). */
+  wait(at: number): Wait;
 }
 
 export type Event =
@@ -146,12 +175,13 @@ const settle = (stop: Stopped, facts: Facts): State => {
   if (facts.last && at >= facts.duration) return { kind: "ended", at, asked };
   if (!facts.clock) return { kind: "held", at, asked, sounded };
   const since = stop.since ?? facts.now;
-  if (!facts.assets && !facts.failed) return { kind: "loading", at, asked, sounded, since };
+  if (facts.stems !== null && !facts.failed)
+    return { kind: "loading", at, asked, sounded, since, wait: facts.wait(at) };
   const end = facts.ready(at);
   const enough = at < end && end >= Math.min(at + BUFFER, facts.duration);
   if (enough) return { kind: "playing", at, asked };
   if (facts.failed) return { kind: "failed", at, asked, sounded };
-  return { kind: "waiting", at, asked, sounded, since };
+  return { kind: "waiting", at, asked, sounded, since, wait: facts.wait(at) };
 };
 
 type Chosen = Exclude<State, { kind: "idle" }>;
@@ -253,9 +283,11 @@ export interface Look {
   waiting: boolean;
   /** True when the page shows the loading indicator: a wait longer than `DELAY`. */
   loading: boolean;
-  /** True while the wait is for the files of the video (the state `loading`): the stems of its
-   * music. The indicator says "Loading music…". */
-  music: boolean;
+  /** What the player waits for while `waiting`; else null. The indicator names it. */
+  wait: Wait | null;
+  /** True while playback waits on a build that failed (the state `failed`): the indicator shows
+   * the error in place of a wait. */
+  failed: boolean;
   /** True while the sound clock runs: a clip of an `embed` row plays. */
   running: boolean;
 }
@@ -263,12 +295,13 @@ export interface Look {
 /** What the page shows of `state` at audio time `now`. */
 export function shown(state: State, now: number): Look {
   const running = state.kind === "playing";
-  const none = { waiting: false, loading: false, music: false, running };
+  const none = { waiting: false, loading: false, wait: null, failed: false, running };
   if (state.kind === "idle" || state.kind === "paused") return { playback: "paused", ...none };
   if (state.kind === "ended") return { playback: "ended", ...none };
   if (state.kind === "playing") return { playback: "playing", ...none };
   const playback = state.sounded ? "playing" : "starting";
-  if (state.kind === "held" || state.kind === "failed") return { playback, ...none };
+  if (state.kind === "held") return { playback, ...none };
+  if (state.kind === "failed") return { playback, ...none, failed: true };
   const loading = now - state.since >= DELAY - 1e-9;
-  return { playback, waiting: true, loading, music: state.kind === "loading", running };
+  return { playback, waiting: true, loading, wait: state.wait, failed: false, running };
 }

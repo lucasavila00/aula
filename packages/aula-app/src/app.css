@@ -223,15 +223,22 @@
   .caption[data-size="large"] {
     font-size: 24px;
   }
-  /* The loading indicator (loading.ts): a ring and "Loading…" in the middle of the picture, while
-   * the player waits for the chapter. It is empty, and hidden, when nothing loads. The ring is
-   * the one of the loading splash. */
-  .busy {
+  /* The loading indicator (view.ts): a ring and the step that the player waits for, in the middle
+   * of the picture, with the "Cancel" of the load of a voice under it. It is empty, and hidden,
+   * when nothing loads. The ring is the one of the loading splash. An error has no ring. */
+  .waits {
     position: absolute;
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);
     z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--aula-space-2);
+    pointer-events: none;
+  }
+  .busy {
     display: flex;
     align-items: center;
     gap: var(--aula-space-2);
@@ -244,6 +251,9 @@
     pointer-events: none;
   }
   .busy:empty {
+    display: none;
+  }
+  .busy[data-wait="failed"]::before {
     display: none;
   }
   .busy::before {
@@ -602,28 +612,19 @@
     stroke-width: 2;
   }
 
-  /* The load of a voice, with its "Cancel". */
-  .voice-load {
-    position: absolute;
-    left: var(--aula-space-4);
-    bottom: calc(var(--aula-control) * 2 + var(--aula-space-4));
-    margin: 0;
-    padding: var(--aula-space-2) var(--aula-space-3);
-    border-radius: var(--aula-radius-m);
-    background: var(--aula-caption-bg);
-    color: var(--aula-fg);
-    font-size: 0.85rem;
-  }
-  .voice-load[hidden] {
-    display: none;
-  }
   .voice-cancel {
-    margin-left: var(--aula-space-2);
+    padding: var(--aula-space-1) var(--aula-space-3);
     border: 0;
-    background: none;
+    border-radius: var(--aula-radius-round);
+    background: var(--aula-caption-bg);
     color: var(--aula-focus);
     font: inherit;
+    font-size: 0.85rem;
     cursor: pointer;
+    pointer-events: auto;
+  }
+  .voice-cancel[hidden] {
+    display: none;
   }
 
   .error {

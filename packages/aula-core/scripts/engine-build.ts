@@ -17,9 +17,11 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { cargoEnv } from "./cargo-env.ts";
 import { COMPONENT_OUTPUTS } from "./components.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
+const CARGO_ENV = cargoEnv(ROOT, process.env);
 
 interface Component {
   /** The crate that is the component. */
@@ -50,7 +52,7 @@ const COMPONENTS: Component[] = [
 
 /** Runs cargo in the checkout, or fails with `what`. */
 function cargo(args: string[], what: string): void {
-  const run = spawnSync("cargo", args, { cwd: ROOT, stdio: "inherit" });
+  const run = spawnSync("cargo", args, { cwd: ROOT, stdio: "inherit", env: { ...process.env, ...CARGO_ENV } });
   if (run.status !== 0) throw new Error(`cargo could not ${what} (see the errors above)`);
 }
 

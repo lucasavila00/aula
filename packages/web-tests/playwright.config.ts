@@ -70,6 +70,7 @@ const GROUPS = [
       "isolation.spec.ts",
       "picture-textures.spec.ts",
       "voices-site.spec.ts",
+      "loading-reasons.spec.ts",
     ],
   },
   { name: "base", port: base, path: BASE_PATH, testMatch: ["routes.spec.ts"] },

@@ -1,10 +1,10 @@
 // The page's markup, the same in both builds. The sidebar has the videos (an ordered list, each
 // one time). Then the player: the stage (with the loading indicator, which is empty when nothing
-// loads), the control bar (the seek bar, then a row of buttons) with the settings menu and its
-// panels (#987), the dialog of the voices that the Narrator row opens, the "Next" button at the
-// end of a video, and the load of a voice with its "Cancel". Then the errors, the chapters and the
-// build tag footer (aula and aula-voice versions; filled in by the app, outside the fullscreen
-// player).
+// loads, with the "Cancel" of the load of a voice and the toast of a voice that did not load), the
+// control bar (the seek bar, then a row of buttons) with the settings menu and its panels (#987),
+// the dialog of the voices that the Narrator row opens, and the "Next" button at the end of a
+// video. Then the errors, the chapters and the build tag footer (aula and aula-voice versions;
+// filled in by the app, outside the fullscreen player).
 
 export const MARKUP = `
     <nav>
@@ -18,7 +18,11 @@ export const MARKUP = `
         <div class="stage">
           <p class="hint">Choose a video.</p>
           <p class="caption" data-size="medium" hidden aria-live="polite"></p>
-          <p class="busy" role="status" aria-live="polite"></p>
+          <div class="waits">
+            <p class="busy" role="status" aria-live="polite"></p>
+            <button class="voice-cancel" hidden>Cancel</button>
+            <p class="busy voice-toast" data-wait="failed" role="alert"></p>
+          </div>
         </div>
         <div class="controls">
           <span class="track">
@@ -92,10 +96,6 @@ export const MARKUP = `
           <div class="voices-list"></div>
         </dialog>
         <button class="next" hidden></button>
-        <p class="voice-load" role="status" aria-live="polite" hidden>
-          <span class="voice-load-text"></span>
-          <button class="voice-cancel">Cancel</button>
-        </p>
       </div>
       <div class="error" role="alert" hidden></div>
       <ol class="chapters" aria-label="Chapters"></ol>
