@@ -211,8 +211,8 @@ export interface Player {
   position(): number;
   /** The position now, as a place on the player's timeline: the build uses it as it is. */
   place(): Place;
-  /** Starts the sound clock: call it inside a click. A video that plays later, out of a click
-   * (a zip that opens), then has its sound. */
+  /** Starts the sound clock: call it inside a click. A video that plays later, out of a click,
+   * then has its sound. */
   unlock(): void;
   /** Advances to this animation frame: shows its picture; null before a video is chosen. */
   tick(): Moment | null;
@@ -312,7 +312,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
 
   /** Starts the clock when it does not run. Call it inside a click. Each call asks again, also
    * while an earlier start waits: a browser starts the clock only in a click, and keeps a start
-   * out of a click pending (a zip that opens after a drop). A failure is not caught: it goes up to
+   * out of a click pending. A failure is not caught: it goes up to
    * the page's error handler. */
   const wake = (): void => {
     if (capabilities.audio.running()) return;

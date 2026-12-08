@@ -38,7 +38,6 @@ describe("the Node build's files", () => {
       sent.push(message);
     }).files();
     expect(await files?.bundle()).toEqual(BUNDLE);
-    expect(files?.source).toBeUndefined();
     expect(await files?.bytes("a b/photo.png")).toEqual(new TextEncoder().encode("png"));
     expect(await files?.bytes("missing.mp4")).toBeNull();
     expect(asked).toEqual(["/bundle.json", "/files/a%20b/photo.png", "/files/missing.mp4"]);
