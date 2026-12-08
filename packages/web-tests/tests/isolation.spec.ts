@@ -68,11 +68,6 @@ test("on a host with no isolation headers, the page is isolated after one load a
   expect(documents.count).toBe(2);
   expect(weights).toHaveLength(1);
   expect(await page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
-  // The page keeps the weight file in its Cache Storage: a new load does not ask the host again.
-  await page.reload();
-  await page.waitForFunction(() => crossOriginIsolated, undefined, { timeout: 30_000 });
-  await plays(page);
-  expect(weights).toHaveLength(1);
 });
 
 test("with service workers blocked, the page is not isolated, loads one time, downloads the weight file, and plays", async ({

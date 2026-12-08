@@ -10,7 +10,7 @@ import { AULA_VOICE_WEIGHTS, assetUrl } from "@beff/aula-narration";
 import { bundleFrames } from "@beff/aula-project";
 
 import { runApp, type Services } from "./app.ts";
-import { keepAsset } from "./asset-cache.ts";
+import { checkAsset } from "./asset-check.ts";
 import { crashOf, ForeignError, placeStack } from "./crash.ts";
 import type { FilesModule } from "./capabilities.ts";
 import { buildHosts } from "./hosts.ts";
@@ -49,9 +49,8 @@ export interface Platform {
   /** The request for aula-voice's weight file, which the inline script in the page's head started
    * at the first byte of the HTML (`voiceScript`, src/narrator/early.ts, written by vite.ts). */
   aulaVoice?: Promise<Response>;
-  /** The page's Cache Storage and SubtleCrypto (src/asset-cache.ts): undefined when the page is
-   * not a secure context. */
-  caches?: CacheStorage;
+  /** The page's SubtleCrypto (src/asset-check.ts): undefined when the page is not a secure
+   * context. */
   crypto: { readonly subtle?: SubtleCrypto };
 }
 
@@ -129,8 +128,8 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
     },
     renderer: () => renderClient((message) => pool.run(RENDER, message, { affinity: "render" })),
     // The weight file (34 MB) downloads from the first byte of the HTML, in parallel with esbuild
-    // and the engine: the page reads that request here, checks the bytes, keeps them in its
-    // Cache Storage (src/asset-cache.ts), and gives them to the workers of the cues.
+    // and the engine: the page reads that request here, checks the SHA-256 of the bytes
+    // (src/asset-check.ts), and gives them to the workers of the cues.
     weights: async (progress) => {
       const request = platform.aulaVoice;
       if (!request) throw new Error("the page has no request for aula-voice's weight file");
@@ -140,8 +139,7 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
       const bytes = await readWithProgress(response, AULA_VOICE_WEIGHTS.bytes, progress, () =>
         platform.performance.now(),
       );
-      const store = { caches: platform.caches, subtle: platform.crypto.subtle };
-      const checked = await keepAsset(store, url, bytes, AULA_VOICE_WEIGHTS.sha256);
+      const checked = await checkAsset(platform.crypto.subtle, url, bytes, AULA_VOICE_WEIGHTS.sha256);
       if (checked._tag === "Left") throw new Error(checked.left);
       return bytes;
     },
