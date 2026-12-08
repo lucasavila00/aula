@@ -284,6 +284,26 @@ describe("the processor of the player's sound", () => {
     expect(checked).toBeGreaterThan(900);
   });
 
+  test("a play at another place: each segment of the play is at its place, also the stop of the fall before it", () => {
+    const { send, run, received } = processor();
+    const total = 4000;
+    send(audio(1, [level(total)], total / RATE));
+    send({ kind: "play", id: 1, at: 0, limit: total / RATE });
+    run(500);
+    send({ kind: "play", id: 2, at: 2, limit: total / RATE });
+    run(300);
+    const played = segments(received).filter((s) => s.id === 2);
+    expect(played.length).toBeGreaterThan(0);
+    // The page reads the position of a play only from its own segments: none is at the old place.
+    for (const segment of played) expect(segment.at).toBe(2);
+    // The fall at the old place stops in a segment of the play before.
+    expect(
+      segments(received)
+        .filter((s) => s.id === 1)
+        .at(-1),
+    ).toMatchObject({ moving: false });
+  });
+
   test("a dropped chapter plays its tail under the position to its end", () => {
     const { send, run, out } = processor();
     const first = { index: 0, start: 0, from: 0, samples: chapterOf(100, 100, () => 0.25) };

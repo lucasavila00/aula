@@ -213,16 +213,17 @@ test("the sound plays on while the page's thread is busy for 2 s, and the pictur
   test.setTimeout(4 * 60_000);
   await recorded(page);
   await play(page);
-  const from = await page.evaluate(() => window.audioClock());
   // Into the chapter after the title. The test waits until the build has made the chapters at the
-  // position: then the sound of the next seconds is scheduled, and a gap can come only from the
-  // page.
+  // position: then the sound of the next seconds is ready, and a gap can come only from the page.
+  // The test looks at the sound from the start of the busy time on. Before it, a gap can be a
+  // late cue: the player stops where the narration is late (#859), most often at the start of
+  // the chapter after the title, when the machine is slow.
   await page.waitForTimeout(6_000);
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 120_000 });
-  const { before, after, busy } = await page.evaluate(async () => {
+  const { start, before, after, busy } = await page.evaluate(async () => {
     const seek = document.querySelector<HTMLInputElement>(".seek");
     const position = (): number => Number(seek?.value ?? NaN);
-    const start = window.audioClock();
+    const began = window.audioClock();
     const old = position();
     // The page's thread is busy for 2 s: no frame, no message, no timer.
     const end = window.performance.now() + 2_000;
@@ -231,11 +232,11 @@ test("the sound plays on while the page's thread is busy for 2 s, and the pictur
     }
     await new Promise((resolve) => requestAnimationFrame(resolve));
     await new Promise((resolve) => requestAnimationFrame(resolve));
-    return { before: old, after: position(), busy: window.audioClock() - start };
+    return { start: began, before: old, after: position(), busy: window.audioClock() - began };
   });
   await page.waitForTimeout(3_000);
   const to = await page.evaluate(() => window.audioClock());
-  const found = await faults(page, from + 0.5, to);
+  const found = await faults(page, start, to);
   // A sound that starts while another audio of the same chapter (the same length) plays: a
   // cross-fade over the sound that plays. The blocks of a chapter follow each other.
   const replaced = await page.evaluate(
