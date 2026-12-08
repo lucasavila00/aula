@@ -22,6 +22,17 @@ The CLI does three kinds of slow work: it narrates the cues of a video, it rende
 
 8. The engine loads in 0.03 s, not 5 s, where there is no JSPI (Node 24, Firefox, Safari). jco's glue tests each of 185 exports with `WebAssembly.promising` and drops the result. Each test threw, and each throw in the long init function of the glue cost about 25 ms. While the glue runs, a missing `promising` is a function that gives its argument back.
 
+9. The browser transport ([#939](https://github.com/lucasavila00/aula/issues/939)) gives the same core Web Workers (`packages/aula-app/src/pool/`). The player has no worker outside the pool: the build, the frames and each cue of the narration are tasks.
+   - Web Workers of `type: "module"`, one entry chunk (`assets/<id>/pool-worker.js`) for every task module. The messages go with `postMessage`; the buffers of a result, the ports, the canvases and the bitmaps move with no copy.
+   - The page compiles the engine's core modules one time (`compileEngineModules`) and posts the `WebAssembly.Module`s to each worker that loads the engine (`useEngineModules`), as in Node. It reads the G2P data and the weight file of aula-voice one time, and gives them to each worker that asks.
+   - When the page is cross-origin isolated (`Services.isolated`, [#933](https://github.com/lucasavila00/aula/issues/933)), these bytes go in one `SharedArrayBuffer`, which every worker reads with no copy of the message. Else each worker that asks gets a copy (an `ArrayBuffer` is copied, never moved: a moved buffer is empty for the next worker). In both cases the engine copies the bytes into its own memory (the rejected option below).
+   - An affinity (`run(task, arg, { affinity })`) for a task kind that keeps state in its worker: the build (it lives in its worker after its `open` task, and talks with the page on a port) and the render (it holds the canvas of the stage). The tasks of an affinity run on one worker of their own, in order; that worker runs no other task, is not counted in the size, and is never recycled. The kind affinity of item 7 only prefers a worker; a canvas cannot move to another worker.
+   - Size: `navigator.hardwareConcurrency` less one for the page's thread, and not more workers than half of `navigator.deviceMemory` holds at 384 MiB a worker, where the browser gives it (`browserSize`, with `poolSize`). At least 1. The growth rule is the same (`workersToStart`).
+   - No `warm` in the player: the first cue comes right after the build's first load of the engine. A warm worker would load in parallel with that load and make the first picture late. The first cue starts the first worker of the cues.
+   - The build never waits for a task: it asks the page for each cue on a port, and the page runs the cue as a task (`src/narrator/serve.ts`).
+   - A worker with an error that no code handled is stopped; its task fails with the error, the next task starts a new worker, and the player shows its crash report.
+   - The worker's entry has no static import: it imports its code with a dynamic import. WebKit fetches the static imports of a module worker without the page's service worker, so on a page that the isolation worker makes cross-origin isolated it blocks them (no `Cross-Origin-Embedder-Policy` header on the response). A dynamic import goes through the service worker.
+
 ## Decision rule
 
 A pool change must keep the bytes: the same task gives the same result on any worker and with any pool size. A change to growth or size must show the time and the memory of `aula timeline examples/first-video` (a small project) and of `aula export examples/bank-funding-and-solvency` (a large one) on the same machine, before and after.
@@ -51,6 +62,15 @@ One worker by part, before the engine fix:
 | The aula-voice model, first `time` | 0.28 s | 202 MB |
 | The renderer (render task) | 0.02 s | 10 MB |
 
+The browser transport, in the web tests of CI (Chromium, Firefox and WebKit):
+
+| Check | Result |
+| --- | --- |
+| The same cue in a worker thread of the CLI's pool and in a Web Worker of the player's pool (`pool.spec.ts`) | The same SHA-256 of the samples, the same word times, in all three browsers |
+| `run` in a task of a browser worker (`pool.spec.ts`) | `task-in-task` |
+| A worker that dies during a task (`pool.spec.ts`) | Its task fails with the reason; the next task starts one new worker |
+| The player's web tests | Pass in all three browsers, with the build, the frames and the cues on the pool |
+
 ## Rejected options
 
 - **Child processes** (the first version, #937): each worker compiled and held its own copy of the engine's code: about 320 MB for each worker, against about 80 MB for each extra thread. The reason to pick them (only the end of a process frees WebAssembly memory) does not hold: `terminate()` frees a thread's memory.
@@ -60,7 +80,9 @@ One worker by part, before the engine fix:
 - **tinypool**: a second pool with its own rules on errors and memory, for little gain over the core.
 - **One worker for each logical CPU**: 16 workers held 6.9 GB in the export of #937, and the second thread of a core gives little to this work.
 - **A worker for each waiting task** (#937): a burst of 3 cues started 3 workers and paid 3 loads for under 1 s of work.
+- **Long-lived workers outside the pool in the player** (one for the build, one for the frames, one for aula-voice, before #939): each loaded its own engine, and the cues of a video ran one after the other on one narrator worker.
+- **A soft affinity for the build and the render** (the kind affinity of item 7 only): a frame could go to a worker with no canvas, and a cue could run on the build's worker while the build waits for it.
 
 ## Consequences
 
-New kinds of tasks go on this pool, with a task module, a `nodeTask`, and the entries of the bundle and of knip ([development.md](../agents/development.md#the-worker-pool)). The browser transport (#939) adds its part to this file.
+New kinds of tasks go on this pool, with a task module, a `nodeTask`, and the entries of the bundle and of knip ([development.md](../agents/development.md#the-worker-pool)). The player's task modules are named in `TaskModules` (`packages/aula-app/src/pool/tasks.ts`) and in the entries of the app's build (`vite.ts`).

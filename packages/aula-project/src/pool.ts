@@ -389,6 +389,9 @@ export function createPool(transport: Transport, options: PoolOptions): Pool {
     }
   };
 
+  /** The live workers with no affinity: the ones that `size` counts. */
+  const free = (): number => [...live].filter((slot) => slot.affinity === undefined).length;
+
   const dispatch = (slot: Slot, event: WorkerEvent): void => {
     const before = slot.state;
     const after = next(before, event);
@@ -512,7 +515,6 @@ export function createPool(transport: Transport, options: PoolOptions): Pool {
     },
     warm(count, prepare) {
       if (inWorker || pool.kind !== "open") return;
-      const free = (): number => [...live].filter((slot) => slot.affinity === undefined).length;
       const before = free();
       while (free() < Math.min(count, size)) start(undefined);
       if (prepare !== undefined) {

@@ -898,7 +898,16 @@ test("index.html is the only file with a fixed name: the entry chunks are in the
 }) => {
   const id = buildId();
   const assets = join(DIST, "assets");
-  for (const entry of ["index", "pool-worker", "build-task", "render-task", "cue-task", "aula", "aula-method"])
+  for (const entry of [
+    "index",
+    "pool-worker",
+    "pool-worker-main",
+    "build-task",
+    "render-task",
+    "cue-task",
+    "aula",
+    "aula-method",
+  ])
     expect(existsSync(join(assets, id, `${entry}.js`)), entry).toBe(true);
   // In assets/, the build's folder and files with a hash in their names.
   for (const name of readdirSync(assets)) expect(name === id || /-[\w-]{8}\.\w+$/.test(name), name).toBe(true);

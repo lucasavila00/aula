@@ -159,6 +159,7 @@ export function appBuild(options: { root: string; outDir: string; base: string; 
           aula: here("../aula/src/index.ts"),
           "aula-method": here("../aula-method/src/index.ts"),
           "pool-worker": here("src/pool/pool-worker.ts"),
+          "pool-worker-main": here("src/pool/pool-worker-main.ts"),
           // The task modules of the pool: they import the entry chunks, so they are entry chunks in
           // the build's folder too (a chunk with a hashed name must not name the folder).
           "build-task": here("src/build/build-task.ts"),

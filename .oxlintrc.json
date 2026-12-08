@@ -249,7 +249,7 @@
         "packages/aula-web-node/src/**/*.ts",
         "packages/aula-web-pages/src/**/*.ts",
         "packages/aula-app/vite.ts",
-        "packages/aula-app/src/pool/pool-worker.ts",
+        "packages/aula-app/src/pool/pool-worker-main.ts",
         "packages/aula-app/src/build/build-task.ts",
         "packages/aula-app/src/render/render-task.ts",
         "packages/aula-app/src/isolation/isolation-worker.ts"
