@@ -149,6 +149,19 @@ async function coreModule(name: string): Promise<CoreModule> {
   return compiled;
 }
 
+/** Where there is no JSPI, `WebAssembly.promising` is a function that gives its argument back until
+ * the scope ends (`using`); then it is deleted again, also after an error. Undefined where there is
+ * JSPI: nothing changes. */
+function jspiShim(): Disposable | undefined {
+  if (WebAssembly.promising !== undefined) return undefined;
+  WebAssembly.promising = (f) => f;
+  return {
+    [Symbol.dispose]: () => {
+      delete WebAssembly.promising;
+    },
+  };
+}
+
 /** Loads the engine: on the first call only; every call gives the same promise.
  *
  * jco's glue tests each export of the engine with `WebAssembly.promising` and drops the result
@@ -158,28 +171,22 @@ async function coreModule(name: string): Promise<CoreModule> {
  * function that gives its argument back: the glue does the same, and the load takes about 0.1 s. */
 export function loadEngine(): Promise<void> {
   loading ??= (async () => {
-    const noJspi = WebAssembly.promising === undefined;
-    if (noJspi) WebAssembly.promising = (f) => f;
+    using shim = jspiShim();
     // jco's `instantiate` gives the root, or a promise of it when the core modules come from
     // a promise, as here.
-    let loaded: Root;
-    try {
-      loaded = await Promise.resolve(
-        instantiate(
-          (path) => coreModule(path),
-          { "aula:engine/host": host, "aula:engine/types": {} },
-          async (module: CoreModule, imports?: Record<string, unknown>) => {
-            const instance = await WebAssembly.instantiate(module, imports);
-            for (const value of Object.values<unknown>(instance.exports)) {
-              if (value instanceof WebAssembly.Memory) memories.add(value);
-            }
-            return instance;
-          },
-        ),
-      );
-    } finally {
-      if (noJspi) delete WebAssembly.promising;
-    }
+    const loaded = await Promise.resolve(
+      instantiate(
+        (path) => coreModule(path),
+        { "aula:engine/host": host, "aula:engine/types": {} },
+        async (module: CoreModule, imports?: Record<string, unknown>) => {
+          const instance = await WebAssembly.instantiate(module, imports);
+          for (const value of Object.values<unknown>(instance.exports)) {
+            if (value instanceof WebAssembly.Memory) memories.add(value);
+          }
+          return instance;
+        },
+      ),
+    );
     root = loaded;
     engine = loaded.engine;
     tts = loaded.tts;
