@@ -74,6 +74,16 @@ pub(crate) fn image(
             "image-no-size",
         ));
     }
+    if mime == "image/svg+xml" {
+        // The parser of the export: a file that it cannot draw is an error here, at the call.
+        if let Err(problem) = aula_scene::svg::parse(&bytes) {
+            return Err(crate::convert::err_code(
+                format!("Image: {path:?} {problem}"),
+                None,
+                "image-svg",
+            ));
+        }
+    }
     Ok(wrap(aula_core::shapes::image(aula_core::ImageFile { path, mime, width, height, bytes })))
 }
 

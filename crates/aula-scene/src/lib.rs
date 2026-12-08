@@ -15,6 +15,8 @@ mod keys;
 mod record;
 pub mod sample;
 pub mod scene;
+#[cfg(feature = "svg")]
+pub mod svg;
 
 pub use binary::SceneView;
 pub use record::{Recorder, Recording};

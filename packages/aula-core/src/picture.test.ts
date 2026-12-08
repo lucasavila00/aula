@@ -196,6 +196,9 @@ const theme: m.Theme = {
 const files = new Map<string, Uint8Array>([
   ["pictures/photo.png", example("photo.png")],
   ["pictures/diagram.svg", example("diagram.svg")],
+  ["pictures/logo.svg", example("logo.svg")],
+  ["broken.svg", text('<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect')],
+  ["empty.svg", text('<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"></svg>')],
   ["notes.txt", text("not a picture")],
   ["huge.png", new Uint8Array(MAX_PICTURE_BYTES + 1)],
 ]);
@@ -233,30 +236,41 @@ describe("aula check", () => {
     expect(check("./pictures/../pictures/diagram.svg")).toEqual([]);
   });
 
+  test("an SVG with a linear gradient is a picture", () => {
+    expect(check("pictures/logo.svg")).toEqual([]);
+  });
+
+  test("an SVG that resvg cannot read, or that draws nothing, is an error at the call", () => {
+    const [broken] = check("broken.svg");
+    expect(broken).toMatch(/^error 223: Image: "broken\.svg" does not parse as SVG: /);
+    const [empty] = check("empty.svg");
+    expect(empty).toMatch(/^error 223: Image: "empty\.svg" draws nothing: /);
+  });
+
   test("a missing file, an unknown format, a file that is too large, and a bad path are errors at the call", () => {
     expect(check("pictures/missing.png")).toMatchInlineSnapshot(`
       [
-        "error 220: m.Image: no file "pictures/missing.png" in the project folder (the path starts at the chapter file)",
+        "error 223: m.Image: no file "pictures/missing.png" in the project folder (the path starts at the chapter file)",
       ]
     `);
     expect(check("notes.txt")).toMatchInlineSnapshot(`
       [
-        "error 220: m.Image: "notes.txt" has an unknown format: aula draws PNG, JPEG, WebP, GIF (its first frame) or SVG",
+        "error 223: m.Image: "notes.txt" has an unknown format: aula draws PNG, JPEG, WebP, GIF (its first frame) or SVG",
       ]
     `);
     expect(check("huge.png")).toMatchInlineSnapshot(`
       [
-        "error 220: m.Image: "huge.png" is 10.0 MB, and the limit is 10.0 MB",
+        "error 223: m.Image: "huge.png" is 10.0 MB, and the limit is 10.0 MB",
       ]
     `);
     expect(check("https://example.com/a.png")).toMatchInlineSnapshot(`
       [
-        "error 220: m.Image: "https://example.com/a.png" is a URL ("https://example.com/a.png"): aula plays files of the project folder",
+        "error 223: m.Image: "https://example.com/a.png" is a URL ("https://example.com/a.png"): aula plays files of the project folder",
       ]
     `);
     expect(check("../outside.png")).toMatchInlineSnapshot(`
       [
-        "error 220: m.Image: "../outside.png" is outside the project folder ("../outside.png")",
+        "error 223: m.Image: "../outside.png" is outside the project folder ("../outside.png")",
       ]
     `);
   });
