@@ -26,7 +26,6 @@ interface CoreModule {
 declare const WebAssembly: {
   compile(bytes: Uint8Array | ArrayBuffer): Promise<CoreModule>;
   compileStreaming(source: Response): Promise<CoreModule>;
-  promising?: (f: unknown) => unknown;
   instantiate(module: CoreModule, imports?: Record<string, unknown>): Promise<CoreInstance>;
   Memory: abstract new (...args: never[]) => CoreMemory;
   Module: abstract new (...args: never[]) => CoreModule;
@@ -53,10 +52,6 @@ const CORE: Readonly<Record<string, URL>> = {
   "aula.core6.wasm": new URL("./generated/aula.core6.wasm", import.meta.url),
   "aula.core7.wasm": new URL("./generated/aula.core7.wasm", import.meta.url),
   "aula.core8.wasm": new URL("./generated/aula.core8.wasm", import.meta.url),
-  "aula.conditional-suspending-3-i32-to-void.wasm": new URL(
-    "./generated/aula.conditional-suspending-3-i32-to-void.wasm",
-    import.meta.url,
-  ),
 };
 
 /** The G2P's data files (#600): the prebuilt tables of crates/aula-g2p, copied into
@@ -135,37 +130,24 @@ async function coreModule(name: string): Promise<CoreModule> {
   return compiled;
 }
 
-/** Loads the engine: on the first call only; every call gives the same promise.
- *
- * jco's glue tests each export of the engine with `WebAssembly.promising` and drops the result
- * (`try { WebAssembly.promising(f) } catch {}`). Where there is no JSPI (Node 24, Firefox,
- * Safari) each of these 185 tests throws, and a throw in the very long init function of the glue
- * costs about 25 ms: 5 s for the load. So while the glue runs, a missing `promising` is a
- * function that gives its argument back: the glue does the same, and the load takes about 0.1 s. */
+/** Loads the engine: on the first call only; every call gives the same promise. */
 export function loadEngine(): Promise<void> {
   loading ??= (async () => {
-    const noJspi = WebAssembly.promising === undefined;
-    if (noJspi) WebAssembly.promising = (f) => f;
     // jco's `instantiate` gives the root, or a promise of it when the core modules come from
     // a promise, as here.
-    let loaded: Root;
-    try {
-      loaded = await Promise.resolve(
-        instantiate(
-          (path) => coreModule(path),
-          { "aula:engine/host": host, "aula:engine/types": {} },
-          async (module: CoreModule, imports?: Record<string, unknown>) => {
-            const instance = await WebAssembly.instantiate(module, imports);
-            for (const value of Object.values<unknown>(instance.exports)) {
-              if (value instanceof WebAssembly.Memory) memories.add(value);
-            }
-            return instance;
-          },
-        ),
-      );
-    } finally {
-      if (noJspi) delete WebAssembly.promising;
-    }
+    const loaded = await Promise.resolve(
+      instantiate(
+        (path) => coreModule(path),
+        { "aula:engine/host": host, "aula:engine/types": {} },
+        async (module: CoreModule, imports?: Record<string, unknown>) => {
+          const instance = await WebAssembly.instantiate(module, imports);
+          for (const value of Object.values<unknown>(instance.exports)) {
+            if (value instanceof WebAssembly.Memory) memories.add(value);
+          }
+          return instance;
+        },
+      ),
+    );
     root = loaded;
     engine = loaded.engine;
     tts = loaded.tts;
