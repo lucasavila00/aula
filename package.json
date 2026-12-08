@@ -7,6 +7,7 @@
     "test": "node packages/dev-scripts/test.ts",
     "bench": "node packages/dev-scripts/bench.ts",
     "bench:fps": "node packages/dev-scripts/fps-bench.ts",
+    "bench:stress": "node packages/dev-scripts/stress.ts",
     "typecheck": "pnpm -r --if-present typecheck",
     "format": "oxfmt --ignore-path=.gitignore --ignore-path=.oxfmtignore packages projects examples",
     "format:check": "oxfmt --check --ignore-path=.gitignore --ignore-path=.oxfmtignore packages projects examples",
