@@ -177,9 +177,9 @@ function betweenTapeFrames(oracle: Uint8Array): Set<number> {
   return frames;
 }
 
-const folders = readdirSync(path.join(ROOT, "examples"), { withFileTypes: true })
-  .filter((entry) => entry.name === "bank-funding-and-solvency")
-  .map((entry) => path.join(ROOT, "examples", entry.name));
+const folders = readdirSync(path.join(ROOT, "projects"), { withFileTypes: true })
+  .filter((entry) => entry.isDirectory() && existsSync(path.join(ROOT, "projects", entry.name, "index.ts")))
+  .map((entry) => path.join(ROOT, "projects", entry.name));
 
 test("each chapter of the examples draws the frames of the oracle", { timeout: 900_000 }, async () => {
   expect(folders.length).toBeGreaterThan(0);
