@@ -33,7 +33,7 @@ use crate::color::Color;
 use crate::geometry::P;
 use crate::mobject::{Mob, Style};
 use crate::path::Path;
-use crate::rate::{Rate, linear, smooth, there_and_back};
+use crate::rate::{Named, Rate};
 
 /// Manim's `path_func`: the points at progress `t`, from the start points and the end
 /// points of one member, in order.
@@ -298,8 +298,8 @@ impl Anim {
         self.1.unwrap_or_else(|| self.0.default_run_time())
     }
     /// The same animation with rate function `rate`.
-    pub fn rate(mut self, rate: impl Fn(f64) -> f64 + 'static) -> Anim {
-        self.0.set_rate(Rc::new(rate));
+    pub fn rate(mut self, rate: impl Into<Rate>) -> Anim {
+        self.0.set_rate(rate.into());
         self
     }
     /// The same animation with family members staggered by `lag_ratio`.
@@ -467,7 +467,7 @@ impl Morph {
             members: vec![],
             start: vec![],
             target: vec![],
-            rate: Rc::new(smooth),
+            rate: Rate::Named(Named::Smooth),
             lag_ratio: 0.0,
             introducer: false,
             remover: false,
@@ -525,7 +525,7 @@ impl Animation for Morph {
             .filter(|&i| !self.start[i].0.is_empty() || !self.target[i].0.is_empty())
             .collect();
         for (k, &i) in moving.iter().enumerate() {
-            let mut t = sub_alpha(alpha, k, moving.len(), self.lag_ratio, &*self.rate);
+            let mut t = sub_alpha(alpha, k, moving.len(), self.lag_ratio, &|t| self.rate.at(t));
             if (t - 1.0).abs() < 1e-9 {
                 t = 1.0;
             }
@@ -552,7 +552,7 @@ impl Animation for Morph {
         }
         // Members without points (text, groups) still take the style: a text faded with
         // `animate(.., set_opacity(0))` ends invisible.
-        let t = (self.rate)(alpha.clamp(0.0, 1.0));
+        let t = self.rate.at(alpha.clamp(0.0, 1.0));
         for i in 0..self.members.len() {
             if self.start[i].0.is_empty() && self.target[i].0.is_empty() {
                 let (_, ss) = &self.start[i];
@@ -751,7 +751,7 @@ pub fn indicate(mob: &Mob, scale_factor: f64, color: Color) -> Anim {
         Box::new(Mob::copy),
         Box::new(move |m| m.copy().scale(scale_factor).set_color(color)),
     );
-    m.rate = Rc::new(there_and_back);
+    m.rate = Rate::Named(Named::ThereAndBack);
     Anim::new(Box::new(m))
 }
 
@@ -786,7 +786,7 @@ impl Animation for Partial {
     fn interpolate(&mut self, alpha: f64, _stage: &mut Stage) {
         let count = self.members.len();
         for (i, (m, full)) in self.members.iter().enumerate() {
-            let mut t = sub_alpha(alpha, i, count, self.lag_ratio, &*self.rate);
+            let mut t = sub_alpha(alpha, i, count, self.lag_ratio, &|t| self.rate.at(t));
             if self.reverse {
                 t = 1.0 - t;
             }
@@ -824,7 +824,7 @@ pub fn create(mob: &Mob) -> Anim {
     Anim::new(Box::new(Partial {
         mob: mob.clone(),
         members: vec![],
-        rate: Rc::new(smooth),
+        rate: Rate::Named(Named::Smooth),
         lag_ratio: 1.0,
         reverse: false,
         remover: false,
@@ -836,7 +836,7 @@ pub fn uncreate(mob: &Mob) -> Anim {
     Anim::new(Box::new(Partial {
         mob: mob.clone(),
         members: vec![],
-        rate: Rc::new(smooth),
+        rate: Rate::Named(Named::Smooth),
         lag_ratio: 1.0,
         reverse: true,
         remover: true,
@@ -899,7 +899,7 @@ impl Animation for Group {
     }
     fn interpolate(&mut self, alpha: f64, stage: &mut Stage) {
         let timings = timings(&self.anims, self.lag_ratio);
-        let time = (self.rate)(alpha) * group_end(&timings);
+        let time = self.rate.at(alpha) * group_end(&timings);
         for (a, timing) in self.anims.iter_mut().zip(timings) {
             a.0.interpolate(progress(time, timing), stage);
         }
@@ -934,7 +934,7 @@ fn depth_of(anims: &[Anim]) -> usize {
 /// Manim `LaggedStart(*anims, lag_ratio=lag_ratio)` (Manim's default lag is 0.05).
 pub fn lagged_start(anims: Vec<Anim>, lag_ratio: f64) -> Anim {
     let depth = depth_of(&anims);
-    Anim::new(Box::new(Group { anims, lag_ratio, rate: Rc::new(linear), depth }))
+    Anim::new(Box::new(Group { anims, lag_ratio, rate: Rate::Named(Named::Linear), depth }))
 }
 
 /// Manim `AnimationGroup(*anims)`: all together, as one animation.
@@ -995,7 +995,7 @@ impl Animation for Succession {
             return;
         }
         let timings = timings(&self.anims, 1.0);
-        let time = (self.rate)(alpha) * group_end(&timings);
+        let time = self.rate.at(alpha) * group_end(&timings);
         // The animation that runs at `time`: the first that has not ended, or the last.
         let index =
             timings.iter().position(|(start, run_time)| time < start + run_time).unwrap_or(n - 1);
@@ -1028,7 +1028,7 @@ impl Animation for Succession {
 /// Manim `Succession(*anims)`.
 pub fn succession(anims: Vec<Anim>) -> Anim {
     let depth = depth_of(&anims);
-    Anim::new(Box::new(Succession { anims, rate: Rc::new(linear), begun: 0, done: 0, depth }))
+    Anim::new(Box::new(Succession { anims, rate: Rate::Named(Named::Linear), begun: 0, done: 0, depth }))
 }
 
 /// Manim `Wait`: an animation that changes nothing, for its run time.
@@ -1061,10 +1061,10 @@ pub(crate) struct UpdateFromAlpha {
 
 impl Animation for UpdateFromAlpha {
     fn begin(&mut self, _stage: &mut Stage) {
-        (self.update)(&self.mob, (self.rate)(0.0));
+        (self.update)(&self.mob, self.rate.at(0.0));
     }
     fn interpolate(&mut self, alpha: f64, _stage: &mut Stage) {
-        (self.update)(&self.mob, (self.rate)(alpha));
+        (self.update)(&self.mob, self.rate.at(alpha));
     }
     fn finish(&mut self, stage: &mut Stage) {
         self.interpolate(1.0, stage);
@@ -1086,7 +1086,7 @@ pub fn update_from_alpha(mob: &Mob, update: impl FnMut(&Mob, f64) + 'static) -> 
     Anim::new(Box::new(UpdateFromAlpha {
         mob: mob.clone(),
         update: Box::new(update),
-        rate: Rc::new(smooth),
+        rate: Rate::Named(Named::Smooth),
         run_time: RUN_TIME,
     }))
 }
@@ -1336,6 +1336,7 @@ fn matching(
 mod tests {
     use super::*;
     use crate::geometry::Vec2Ext;
+    use crate::rate::linear;
     use crate::shapes::rectangle;
 
     fn play(mut a: Anim, stage: &mut Stage, frames: usize) {

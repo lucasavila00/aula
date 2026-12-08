@@ -11,7 +11,7 @@ use crate::anim::{Anim, Animation, Morph, Stage, align_children};
 use crate::geometry::P;
 use crate::mobject::Mob;
 use crate::path::Path;
-use crate::rate::{Rate, smooth};
+use crate::rate::{Named, Rate};
 
 // --- MoveAlongPath -------------------------------------------------------------------
 
@@ -24,7 +24,7 @@ struct AlongPath {
 impl Animation for AlongPath {
     fn begin(&mut self, _stage: &mut Stage) {}
     fn interpolate(&mut self, alpha: f64, _stage: &mut Stage) {
-        self.mob.move_to(self.path.point_from_proportion((self.rate)(alpha)));
+        self.mob.move_to(self.path.point_from_proportion(self.rate.at(alpha)));
     }
     fn finish(&mut self, stage: &mut Stage) {
         self.interpolate(1.0, stage);
@@ -41,7 +41,7 @@ impl Animation for AlongPath {
 /// Manim `MoveAlongPath(mob, path)`: the centre of `mob` follows `path` by arc length.
 pub fn move_along_path(mob: &Mob, path: &Mob) -> Anim {
     let path = path.node().path.clone();
-    Anim::new(Box::new(AlongPath { mob: mob.clone(), path, rate: Rc::new(smooth) }))
+    Anim::new(Box::new(AlongPath { mob: mob.clone(), path, rate: Rate::Named(Named::Smooth) }))
 }
 
 // --- Rotate --------------------------------------------------------------------------
@@ -60,7 +60,7 @@ impl Animation for Rotation {
             self.mob.family().into_iter().map(|m| (m.clone(), m.node().path.clone())).collect();
     }
     fn interpolate(&mut self, alpha: f64, _stage: &mut Stage) {
-        let (s, c) = (self.angle * (self.rate)(alpha)).sin_cos();
+        let (s, c) = (self.angle * self.rate.at(alpha)).sin_cos();
         let o = self.about;
         for (m, p) in &self.start {
             let mut p = p.clone();
@@ -90,7 +90,7 @@ pub fn rotate(mob: &Mob, angle: f64, about: P) -> Anim {
         angle,
         about,
         start: vec![],
-        rate: Rc::new(smooth),
+        rate: Rate::Named(Named::Smooth),
     }))
 }
 
@@ -330,7 +330,7 @@ impl ValueTracker {
             cell: self.0.clone(),
             from: 0.0,
             to: value,
-            rate: Rc::new(smooth),
+            rate: Rate::Named(Named::Smooth),
         }))
     }
     /// Manim `tracker.animate.increment_value(delta)`.
@@ -351,7 +351,7 @@ impl Animation for Track {
         self.from = self.cell.get();
     }
     fn interpolate(&mut self, alpha: f64, _stage: &mut Stage) {
-        write_tracker(&self.cell, self.from + (self.to - self.from) * (self.rate)(alpha));
+        write_tracker(&self.cell, self.from + (self.to - self.from) * self.rate.at(alpha));
     }
     fn finish(&mut self, _stage: &mut Stage) {
         write_tracker(&self.cell, self.to);
