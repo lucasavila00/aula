@@ -1,0 +1,59 @@
+// `aula preview` of the fixture project under plain Node, with a narrator that says each word in
+// 0.3 s and the real render children: prints `{ ok, written, maxRss }` as JSON (`maxRss` in
+// bytes, the peak memory of this process). large-morph.test.ts runs it in a process of its own,
+// so the peak is the peak of the preview.
+import { spawn } from "node:child_process";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import * as fs from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+
+import { Capabilities } from "@beff/diy";
+import { initG2p, loadEngine, loadTex } from "@beff/aula-core/run";
+
+import type {
+  EnvCapability,
+  FsCapability,
+  LogCapability,
+  NarratorCapability,
+  RenderCapability,
+  SpawnCapability,
+} from "../../capabilities.ts";
+import { preview } from "../../commands.ts";
+import { createRender } from "../../render.ts";
+import project from "./index.ts";
+
+await loadEngine();
+await initG2p();
+await loadTex();
+const ROOT = fileURLToPath(new URL("../../../../..", import.meta.url));
+const [work = ""] = process.argv.slice(2);
+const out: string[] = [];
+/** The timing of `words`: 0.3 s for each word, at 24 kHz. */
+const timing = (words: readonly string[]) => ({
+  samples: words.length * 7200,
+  sampleRate: 24_000,
+  words: words.map((text, i) => ({ text, start: i * 0.3, end: (i + 1) * 0.3 })),
+});
+const base = Capabilities.create<EnvCapability | FsCapability | LogCapability | SpawnCapability>({
+  env: { variables: {}, temp: work, parallelism: 1 },
+  fs: { ...fs, existsSync, statSync, readFileSync },
+  log: {
+    out: (line) => void out.push(line),
+    write: (text) => void out.push(text),
+    err: (line) => void out.push(line),
+  },
+  spawn,
+});
+const capabilities = Capabilities.extend(
+  base,
+  Capabilities.create<NarratorCapability | RenderCapability>({
+    narrator: {
+      speak: () => Promise.reject(new Error("preview does not speak")),
+      time: (words) => Promise.resolve(timing(words)),
+      tryTime: (_capabilities, words) => Promise.resolve({ _tag: "Right" as const, right: timing(words) }),
+    },
+    render: createRender(base, process.execPath),
+  }),
+);
+const ok = await preview(capabilities, ROOT, project, `${work}/out`, ["01-lines-into-a-wave"]);
+console.log(JSON.stringify({ ok, out, maxRss: process.resourceUsage().maxRSS * 1024 }));

@@ -7,9 +7,10 @@
 //! - the camera keys (each eases to the next with the ease of its key), which move each layer
 //!   that is not chrome;
 //! - the layers, from bottom to top. A layer shows from its frame `start` to the frame before
-//!   `stop`. A shape layer has the outline (cubic paths), its position and scale, and a fill and a
-//!   stroke (colour, opacity, width). A picture layer places a picture of the scene with its
-//!   position, rotation, scale and opacity;
+//!   `stop`. A shape layer has its outlines (cubic paths), each one time, a `morph` track that
+//!   gives the outline of each frame ([`Morph`]), its position and scale, and a fill and a stroke
+//!   (colour, opacity, width). A picture layer places a picture of the scene with its position,
+//!   rotation, scale and opacity;
 //! - the pictures: the bytes of each file (PNG, JPEG, WebP, GIF or SVG), one time each.
 //!
 //! Each property is a track of keys. A key has a time in output frames (not always whole), and a
@@ -18,6 +19,16 @@
 //! value. The keys follow the rules of `keys.rs`: the retime of a move, one key for each
 //! output frame at most (#565), and no linear key that the line between its neighbours gives
 //! within a small error (#560).
+//!
+//! **Outlines.** A look that only moves or scales the outline before it is a key of the position
+//! and the scale. Each other look is a new outline of the layer. A straight morph (each point
+//! goes on a line from its start to its end, as `Morph::interpolate` of the engine moves it) is
+//! two outlines: the recorder keeps its first and its farthest look, and one number on the line
+//! for each frame (`record.rs`). The value `k + w` of the `morph` track draws the outline
+//! at share `w` between outline `k` and outline `k + 1`; the sampler makes it for each frame. So
+//! the memory of a move grows with its objects and their points, not with its frames (#861). An
+//! outline that changes its shape on each frame (a transform with `path_arc`, a `path_func`, an
+//! updater that draws new points) is a new outline on each frame.
 
 use std::collections::HashSet;
 use std::rc::Rc;
@@ -480,7 +491,7 @@ fn shape_layer(keying: &mut Keying, prune: bool, span: &Span, times: &[f64]) -> 
         let moved = if bases.is_empty() { None } else { fit(&base, paths) }
             .filter(|m| !stroked || ((m[0] - m[1]).abs() < 1e-6 && m[0] > 1e-3));
         let moved = moved.unwrap_or_else(|| {
-            bases.push(Base { frame: change.frame, line: change.line, w: change.w });
+            bases.push(Base { frame: change.frame as usize, line: change.line, w: change.w });
             copy_paths(&mut base, paths);
             IDENTITY
         });
@@ -491,7 +502,14 @@ fn shape_layer(keying: &mut Keying, prune: bool, span: &Span, times: &[f64]) -> 
         last = Some(encoding);
         let mut stroke = stroke;
         stroke[4] /= moved[0];
-        rows.push(Row { frame: change.frame, before: change.before, joined, moved, fill, stroke });
+        rows.push(Row {
+            frame: change.frame as usize,
+            before: change.before.map(|b| b as usize),
+            joined,
+            moved,
+            fill,
+            stroke,
+        });
     }
     let timing = Timing { times, rows: &rows };
     let error = |e: f64| prune.then_some(e);
@@ -602,8 +620,8 @@ fn picture_layer(
             .unwrap_or(([0.0, 0.0], 0.0, [0.0, 0.0], 0.0));
         let place = (place.0, place.1, place.2, if paths.is_empty() { 0.0 } else { place.3 });
         rows.push(Row {
-            frame: change.frame,
-            before: change.before,
+            frame: change.frame as usize,
+            before: change.before.map(|b| b as usize),
             joined: !places.is_empty(),
             moved: [1.0, 1.0, 0.0, 0.0],
             fill,
