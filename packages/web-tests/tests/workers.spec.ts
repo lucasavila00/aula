@@ -6,6 +6,7 @@ import { expect, test } from "@playwright/test";
 import { AULA_VOICE_WEIGHTS } from "../../aula-narration/src/aula-voice.ts";
 import { idleNarrators } from "../idle-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
+import { profileContext } from "../profile.ts";
 import { PROJECTS_SITE } from "../sites.ts";
 
 const ASSETS = join(PROJECTS_SITE, "assets");
@@ -54,13 +55,18 @@ test("a site has aula-voice's weight file beside its page", async ({ request }) 
 });
 
 // The page checks the SHA-256 of the weight file and keeps it in Cache Storage by its URL (#961).
-// A new load takes the kept copy, with no request.
+// A new load takes the kept copy, with no request. The test runs in a browser profile on disk
+// (profile.ts), as a viewer's browser.
 test("the page downloads aula-voice's weight file one time, and keeps it in Cache Storage", async ({
-  page,
+  playwright,
+  browserName,
   baseURL,
+  viewport,
 }) => {
   if (baseURL === undefined) throw new Error("the project has no baseURL");
   const url = new URL(AULA_VOICE_WEIGHTS.path, baseURL).href;
+  await using profile = await profileContext(playwright, browserName, { baseURL, viewport, serviceWorkers: "block" });
+  const page = await profile.context.newPage();
   await fakeNarrator(page, idleNarrators);
   const asked: string[] = [];
   page.on("request", (request) => {
