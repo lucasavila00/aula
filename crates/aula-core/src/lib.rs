@@ -12,6 +12,7 @@ pub mod color;
 pub mod effects;
 pub mod geometry;
 pub mod graphing;
+pub mod limits;
 pub mod mobject;
 pub mod motion;
 pub mod numbers;

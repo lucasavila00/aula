@@ -194,6 +194,12 @@ pub trait Animation {
     /// Keeps the updaters of the object running during the animation (Manim
     /// `suspend_mobject_updating=False`); others ignore it.
     fn set_suspend_updating(&mut self, _suspend: bool) {}
+    /// The levels of animations in this one: 1, or 1 more than the deepest animation that a
+    /// group or a succession holds. A group keeps it from its construction, so no call
+    /// recurses ([`crate::limits::ANIMATION_DEPTH`]).
+    fn depth(&self) -> usize {
+        1
+    }
 }
 
 /// Manim's default run time of an animation, in seconds.
@@ -203,6 +209,10 @@ pub const RUN_TIME: f64 = 1.0;
 pub struct Anim(pub Box<dyn Animation>, Option<f64>);
 
 impl Anim {
+    /// The levels of animations in this one ([`Animation::depth`]).
+    pub fn depth(&self) -> usize {
+        self.0.depth()
+    }
     /// An animation with no run time set.
     pub fn new(a: Box<dyn Animation>) -> Anim {
         Anim(a, None)
@@ -802,6 +812,7 @@ pub(crate) struct Group {
     anims: Vec<Anim>,
     lag_ratio: f64,
     rate: Rate,
+    depth: usize,
 }
 
 impl Animation for Group {
@@ -839,11 +850,20 @@ impl Animation for Group {
     fn default_run_time(&self) -> f64 {
         group_end(&timings(&self.anims, self.lag_ratio))
     }
+    fn depth(&self) -> usize {
+        self.depth
+    }
+}
+
+/// The levels of an animation that holds `anims`.
+fn depth_of(anims: &[Anim]) -> usize {
+    1 + anims.iter().map(Anim::depth).max().unwrap_or(0)
 }
 
 /// Manim `LaggedStart(*anims, lag_ratio=lag_ratio)` (Manim's default lag is 0.05).
 pub fn lagged_start(anims: Vec<Anim>, lag_ratio: f64) -> Anim {
-    Anim::new(Box::new(Group { anims, lag_ratio, rate: Rc::new(linear) }))
+    let depth = depth_of(&anims);
+    Anim::new(Box::new(Group { anims, lag_ratio, rate: Rc::new(linear), depth }))
 }
 
 /// Manim `AnimationGroup(*anims)`: all together, as one animation.
@@ -865,6 +885,7 @@ pub(crate) struct Succession {
     begun: usize,
     /// Index of the next animation to finish.
     done: usize,
+    depth: usize,
 }
 
 impl Succession {
@@ -928,11 +949,15 @@ impl Animation for Succession {
     fn default_run_time(&self) -> f64 {
         group_end(&timings(&self.anims, 1.0))
     }
+    fn depth(&self) -> usize {
+        self.depth
+    }
 }
 
 /// Manim `Succession(*anims)`.
 pub fn succession(anims: Vec<Anim>) -> Anim {
-    Anim::new(Box::new(Succession { anims, rate: Rc::new(linear), begun: 0, done: 0 }))
+    let depth = depth_of(&anims);
+    Anim::new(Box::new(Succession { anims, rate: Rc::new(linear), begun: 0, done: 0, depth }))
 }
 
 /// Manim `Wait`: an animation that changes nothing, for its run time.

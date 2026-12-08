@@ -21,6 +21,12 @@ pub(crate) fn err_code(message: String, hint: Option<&str>, code: &str) -> Diagn
     diagnostic(&x)
 }
 
+/// The error of a limit of the engine ([`aula_core::limits`]): no place, so the JS side gives it
+/// the place of the author's call.
+pub(crate) fn breach(b: aula_core::limits::Breach) -> Diagnostic {
+    err_code(b.message, Some(b.hint), b.code)
+}
+
 pub(crate) fn location(l: &d::Location) -> Location {
     Location { file: l.file.clone(), line: l.line, col: l.col }
 }
