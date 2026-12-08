@@ -67,7 +67,7 @@ Numbers marked "old" come from the issue or PR in the row, on its host. They wer
 | 6 | G2P `bumpalo` | About 10 of 68 allocations per word cut; 5000 words about 1175 ms to 1219 ms (old) | [#718](https://github.com/lucasavila00/aula/pull/718) |
 | 6 | Tokenizer `compact_str` | About 5 of 89 allocations per word cut; 95.6 ms to 97.5 ms (old) | [#719](https://github.com/lucasavila00/aula/pull/719) |
 | 6 | TS and wasm vocab filter | `phonemize` x5000 not faster: 1586 ms vs 1633 to 1706 ms (old) | [#715](https://github.com/lucasavila00/aula/issues/715) |
-| 7 | `Allocator` is used only in `crates/aula-kernels` (`arena.rs`, `gemm.rs`), `crates/aula-tts` (`kernels.rs`, `model.rs`) and `crates/aula-g2p/src/tagger.rs` | Fits `Vec` and `Box` scratch; not `String` | [#714](https://github.com/lucasavila00/aula/issues/714) |
+| 7 | `Allocator` and arena `Vec`s appear only in `crates/aula-kernels` (`arena.rs`, `gemm.rs`), `crates/aula-tts` (`kernels.rs`, `model.rs`) and `crates/aula-g2p/src/tagger.rs` | Fits `Vec` and `Box` scratch; not `String` | [#714](https://github.com/lucasavila00/aula/issues/714) |
 | 8 | Five `harness = false` targets: the two `zero_alloc`, `alloc_peak`, `lifetime_memory`, `morph_memory` | Counts are not mixed with other tests | [#616](https://github.com/lucasavila00/aula/issues/616) |
 
 ## Where the code does not follow this yet
