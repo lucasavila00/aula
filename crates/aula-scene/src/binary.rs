@@ -21,7 +21,7 @@
 //! `morph` track gives the outline of each frame: a straight morph is its two end outlines and
 //! one number for each frame.
 
-use crate::scene::{Content, Morph, Outline, PictureKind, Scene, Track};
+use crate::scene::{CameraKey, Content, Layer, Morph, Outline, Picture, PictureKind, Scene, Track};
 
 /// The version of the binary form. The reader takes only this version: the engine and the
 /// sampler of one build agree.
@@ -134,117 +134,149 @@ fn outline(o: &Outline, out: &mut Vec<u32>) {
     }
 }
 
+/// The fields of the header of a scene that are not counts.
+pub(crate) struct Head {
+    pub(crate) width: u32,
+    pub(crate) height: u32,
+    pub(crate) frames: u32,
+    pub(crate) background: [f32; 3],
+}
+
 impl Scene {
     /// The scene as one little-endian buffer ([the module](self)).
     pub fn to_bytes(&self) -> Vec<u8> {
-        let mut w = Writer::default();
-        let mut layers: Vec<u8> = Vec::with_capacity(self.layers.len() * LAYER);
-        for layer in &self.layers {
-            let mut tracks = [[0u32; 2]; TRACKS];
-            let (flags, extra) = match &layer.content {
-                Content::Shape(s) => {
-                    tracks[slot::OUTLINE] = w.outlines(&s.outlines);
-                    tracks[slot::MORPH] = w.track(&s.morph, morph);
-                    tracks[slot::POSITION] = w.track(&s.position, floats);
-                    tracks[slot::SCALE] = w.track(&s.scale, floats);
-                    let mut flags = 0;
-                    if let Some(fill) = &s.fill {
-                        flags |= FILL;
-                        tracks[slot::FILL_COLOR] = w.track(&fill.color, floats);
-                        tracks[slot::FILL_OPACITY] = w.track(&fill.opacity, float);
-                    }
-                    if let Some(stroke) = &s.stroke {
-                        flags |= STROKE;
-                        tracks[slot::STROKE_COLOR] = w.track(&stroke.paint.color, floats);
-                        tracks[slot::STROKE_OPACITY] = w.track(&stroke.paint.opacity, float);
-                        tracks[slot::STROKE_WIDTH] = w.track(&stroke.width, float);
-                    }
-                    (flags, u32::from(s.cap) | u32::from(s.join) << 8)
-                }
-                Content::Picture(p) => {
-                    tracks[slot::POSITION] = w.track(&p.position, floats);
-                    tracks[slot::SCALE] = w.track(&p.scale, floats);
-                    tracks[slot::ROTATION] = w.track(&p.rotation, float);
-                    tracks[slot::OPACITY] = w.track(&p.opacity, float);
-                    (PICTURE, p.picture)
-                }
-            };
-            let flags = flags | if layer.chrome { CHROME } else { 0 };
-            for x in [layer.start, layer.stop, flags, extra] {
-                layers.extend(x.to_le_bytes());
-            }
-            for t in tracks {
-                layers.extend(t[0].to_le_bytes());
-                layers.extend(t[1].to_le_bytes());
-            }
-        }
-        let mut camera: Vec<u8> = Vec::with_capacity(self.camera.len() * CAMERA);
-        for k in &self.camera {
-            let xs = [k.frame, k.position[0], k.position[1], k.scale];
-            for x in xs.iter().chain(&k.ease) {
-                camera.extend(x.to_le_bytes());
-            }
-        }
-        let mut pictures: Vec<u8> = Vec::new();
-        let mut files: Vec<u8> = Vec::new();
-        for p in &self.pictures {
-            let at = files.len() as u32;
-            files.extend(&p.bytes.bytes);
-            files.resize(align(files.len()), 0);
-            let len = p.bytes.bytes.len() as u32;
-            for x in [p.kind as u32, p.width, p.height, at, len, 0] {
-                pictures.extend(x.to_le_bytes());
-            }
-        }
-        let offsets = {
-            let mut at = HEADER;
-            let mut place = |len: usize| {
-                let here = at;
-                at = align(at + len);
-                here as u32
-            };
-            [
-                place(layers.len()),
-                place(camera.len()),
-                place(pictures.len()),
-                place(w.keys.len()),
-                place(w.words.len() * 4),
-                place(files.len()),
-            ]
+        let head = Head {
+            width: self.width,
+            height: self.height,
+            frames: self.frames,
+            background: self.background,
         };
-        let mut out: Vec<u8> = Vec::with_capacity(offsets[5] as usize + files.len());
-        let head = [
-            MAGIC,
-            FORMAT,
-            self.width,
-            self.height,
-            self.frames,
-            self.background[0].to_bits(),
-            self.background[1].to_bits(),
-            self.background[2].to_bits(),
-            self.layers.len() as u32,
-            self.camera.len() as u32,
-            self.pictures.len() as u32,
-            w.count,
-            w.words.len() as u32,
-            files.len() as u32,
-        ];
-        for x in head.iter().chain(&offsets) {
-            out.extend(x.to_le_bytes());
-        }
-        let sections: [&[u8]; 4] = [&layers, &camera, &pictures, &w.keys];
-        for (k, section) in sections.iter().enumerate() {
-            out.resize(offsets[k] as usize, 0);
-            out.extend_from_slice(section);
-        }
-        out.resize(offsets[4] as usize, 0);
-        for x in &w.words {
-            out.extend(x.to_le_bytes());
-        }
-        out.resize(offsets[5] as usize, 0);
-        out.extend_from_slice(&files);
-        out
+        bytes_of(
+            &head,
+            &self.camera,
+            self.layers.iter().map(|layer| (layer, layer.chrome)),
+            &self.pictures,
+        )
     }
+}
+
+/// The buffer of a scene with `head`, `camera`, the layers (each with its chrome flag) and the
+/// `pictures` ([the module](self)).
+pub(crate) fn bytes_of<'a>(
+    head: &Head,
+    camera_keys: &[CameraKey],
+    all: impl Iterator<Item = (&'a Layer, bool)>,
+    pictures_of: &[Picture],
+) -> Vec<u8> {
+    let mut w = Writer::default();
+    let mut layers: Vec<u8> = Vec::new();
+    let mut count: u32 = 0;
+    for (layer, chrome) in all {
+        count += 1;
+        let mut tracks = [[0u32; 2]; TRACKS];
+        let (flags, extra) = match &layer.content {
+            Content::Shape(s) => {
+                tracks[slot::OUTLINE] = w.outlines(&s.outlines);
+                tracks[slot::MORPH] = w.track(&s.morph, morph);
+                tracks[slot::POSITION] = w.track(&s.position, floats);
+                tracks[slot::SCALE] = w.track(&s.scale, floats);
+                let mut flags = 0;
+                if let Some(fill) = &s.fill {
+                    flags |= FILL;
+                    tracks[slot::FILL_COLOR] = w.track(&fill.color, floats);
+                    tracks[slot::FILL_OPACITY] = w.track(&fill.opacity, float);
+                }
+                if let Some(stroke) = &s.stroke {
+                    flags |= STROKE;
+                    tracks[slot::STROKE_COLOR] = w.track(&stroke.paint.color, floats);
+                    tracks[slot::STROKE_OPACITY] = w.track(&stroke.paint.opacity, float);
+                    tracks[slot::STROKE_WIDTH] = w.track(&stroke.width, float);
+                }
+                (flags, u32::from(s.cap) | u32::from(s.join) << 8)
+            }
+            Content::Picture(p) => {
+                tracks[slot::POSITION] = w.track(&p.position, floats);
+                tracks[slot::SCALE] = w.track(&p.scale, floats);
+                tracks[slot::ROTATION] = w.track(&p.rotation, float);
+                tracks[slot::OPACITY] = w.track(&p.opacity, float);
+                (PICTURE, p.picture)
+            }
+        };
+        let flags = flags | if chrome { CHROME } else { 0 };
+        for x in [layer.start, layer.stop, flags, extra] {
+            layers.extend(x.to_le_bytes());
+        }
+        for t in tracks {
+            layers.extend(t[0].to_le_bytes());
+            layers.extend(t[1].to_le_bytes());
+        }
+    }
+    let mut camera: Vec<u8> = Vec::with_capacity(camera_keys.len() * CAMERA);
+    for k in camera_keys {
+        let xs = [k.frame, k.position[0], k.position[1], k.scale];
+        for x in xs.iter().chain(&k.ease) {
+            camera.extend(x.to_le_bytes());
+        }
+    }
+    let mut pictures: Vec<u8> = Vec::new();
+    let mut files: Vec<u8> = Vec::new();
+    for p in pictures_of {
+        let at = files.len() as u32;
+        files.extend(&p.bytes.bytes);
+        files.resize(align(files.len()), 0);
+        let len = p.bytes.bytes.len() as u32;
+        for x in [p.kind as u32, p.width, p.height, at, len, 0] {
+            pictures.extend(x.to_le_bytes());
+        }
+    }
+    let offsets = {
+        let mut at = HEADER;
+        let mut place = |len: usize| {
+            let here = at;
+            at = align(at + len);
+            here as u32
+        };
+        [
+            place(layers.len()),
+            place(camera.len()),
+            place(pictures.len()),
+            place(w.keys.len()),
+            place(w.words.len() * 4),
+            place(files.len()),
+        ]
+    };
+    let mut out: Vec<u8> = Vec::with_capacity(offsets[5] as usize + files.len());
+    let header = [
+        MAGIC,
+        FORMAT,
+        head.width,
+        head.height,
+        head.frames,
+        head.background[0].to_bits(),
+        head.background[1].to_bits(),
+        head.background[2].to_bits(),
+        count,
+        camera_keys.len() as u32,
+        pictures_of.len() as u32,
+        w.count,
+        w.words.len() as u32,
+        files.len() as u32,
+    ];
+    for x in header.iter().chain(&offsets) {
+        out.extend(x.to_le_bytes());
+    }
+    let sections: [&[u8]; 4] = [&layers, &camera, &pictures, &w.keys];
+    for (k, section) in sections.iter().enumerate() {
+        out.resize(offsets[k] as usize, 0);
+        out.extend_from_slice(section);
+    }
+    out.resize(offsets[4] as usize, 0);
+    for x in &w.words {
+        out.extend(x.to_le_bytes());
+    }
+    out.resize(offsets[5] as usize, 0);
+    out.extend_from_slice(&files);
+    out
 }
 
 /// A track of a layer: its first key and its number of keys.

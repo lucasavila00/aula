@@ -85,22 +85,33 @@ function check(p: ReturnType<typeof project>): string[] {
   return checkChapter(p, 1, { host }).diagnostics.map((d) => `${d.severity} ${d.code ?? ""}: ${d.message}`);
 }
 
-/** The text that `make` gives while the chapter runs. */
-function made(make: () => Mobject, fonts: readonly ProjectFont[] = SERIF): Mobject {
-  let text: Mobject | undefined;
+/** The width of each glyph, in thousandths of a unit. */
+const widths = (t: Mobject): number[] => t.submobjects.map((g) => Math.round(g.width * 1000));
+
+/** What the tests read of a text: the engine frees the text when its run ends. */
+interface Measured {
+  readonly width: number;
+  readonly glyphs: number;
+  readonly widths: number[];
+}
+
+/** The measures of a text. */
+const measure = (t: Mobject): Measured => ({ width: t.width, glyphs: t.submobjects.length, widths: widths(t) });
+
+/** The measures of the text that `make` gives while the chapter runs, read in the run. */
+function made(make: () => Mobject, fonts: readonly ProjectFont[] = SERIF): Measured {
+  let measured: Measured | undefined;
   const found = check(
     project(() => {
-      text = make();
+      const text = make();
+      measured = measure(text);
       return text;
     }, fonts),
   );
   expect(found.filter((d) => d.startsWith("error"))).toEqual([]);
-  if (text === undefined) throw new Error("the rows did not run");
-  return text;
+  if (measured === undefined) throw new Error("the rows did not run");
+  return measured;
 }
-
-/** The width of each glyph, in thousandths of a unit. */
-const widths = (t: Mobject): number[] => t.submobjects.map((g) => Math.round(g.width * 1000));
 
 /** The distance from the left of the first glyph to the left of the last one. */
 const span = (t: Mobject): number => (t.submobjects.at(-1)?.getLeft()[0] ?? 0) - (t.submobjects[0]?.getLeft()[0] ?? 0);
@@ -132,14 +143,14 @@ describe("the font of a text", () => {
   test("the same text in two fonts has other glyphs", () => {
     const house = made(() => m.Text("Hamburg", { fontSize: 48 }));
     const serif = made(() => m.Text("Hamburg", { font: "Serif", fontSize: 48 }));
-    expect(serif.submobjects).toHaveLength(house.submobjects.length);
+    expect(serif.glyphs).toBe(house.glyphs);
     expect(Math.abs(serif.width - house.width)).toBeGreaterThan(0.05);
     // The weights and the italic face are other faces of the family.
     const bold = made(() => m.Text("Hamburg", { font: "serif", weight: 700, fontSize: 48 }));
     const italic = made(() => m.Text("Hamburg", { font: "Serif", slant: m.ITALIC, fontSize: 48 }));
     expect(bold.width).toBeGreaterThan(serif.width);
     // The italic face draws other letters: the width of each glyph changes.
-    expect(widths(italic)).not.toEqual(widths(serif));
+    expect(italic.widths).not.toEqual(serif.widths);
   });
 
   test("a Monospace text gives each glyph the same advance", () => {
@@ -187,34 +198,36 @@ describe("the theme fonts", () => {
   test("the body font is the font of a text that gives none", () => {
     const body = made(() => m.Text("Hamburg"));
     const p = project(() => m.Text("Hamburg"), SERIF, branded);
-    let text: Mobject | undefined;
+    let width = 0;
     const withBody = project(
       () => {
-        text = m.Text("Hamburg");
+        const text = m.Text("Hamburg");
+        width = text.width;
         return text;
       },
       SERIF,
       branded,
     );
     expect(check(withBody).filter((d) => d.startsWith("error"))).toEqual([]);
-    expect(Math.abs((text?.width ?? 0) - body.width)).toBeGreaterThan(0.05);
+    expect(Math.abs(width - body.width)).toBeGreaterThan(0.05);
     expect(check(p).filter((d) => d.startsWith("error"))).toEqual([]);
   });
 
   test("the mono font draws m.Code and the name Monospace", () => {
     const fonts = [...SERIF, { family: "Mono", path: "fonts/mono.ttf" }];
     const shapes = (t: Theme): number[][] => {
-      let blocks: Mobject[] = [];
+      let sizes: number[][] = [];
       const p = project(
         () => {
-          blocks = [m.Code({ codeString: "let x = 1;" }), m.Text("let x = 1;", { font: "Monospace" })];
+          const blocks = [m.Code({ codeString: "let x = 1;" }), m.Text("let x = 1;", { font: "Monospace" })];
+          sizes = blocks.map((x) => [x.width, x.height]);
           return m.VGroup(...blocks);
         },
         fonts,
         t,
       );
       expect(check(p).filter((d) => d.startsWith("error"))).toEqual([]);
-      return blocks.map((x) => [x.width, x.height]);
+      return sizes;
     };
     const builtIn = shapes(theme);
     const own = shapes({ ...theme, monoFont: "Mono" });

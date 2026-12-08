@@ -372,6 +372,21 @@ impl GuestChapter for ChapterRes {
         self.row("finish", Chapter::finish)
     }
 
+    fn close(&self) {
+        // An empty chapter takes the place of this one: the handle stays valid, and holds
+        // nothing.
+        if let Ok(mut inner) = self.inner.try_borrow_mut() {
+            drop(std::mem::replace(&mut *inner, Chapter::text_pass(0, 1)));
+        }
+        if let Ok(mut recording) = self.recording.try_borrow_mut() {
+            *recording = Recording::default();
+        }
+        if let Ok(mut trace) = self.trace.try_borrow_mut() {
+            *trace = Trace::default();
+        }
+        crate::close_run();
+    }
+
     fn text(&self) -> ChapterText {
         wit_text(self.inner.borrow().text())
     }

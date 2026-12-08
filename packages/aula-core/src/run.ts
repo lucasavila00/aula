@@ -9,7 +9,16 @@
 // (the engine, the runner) are glue, never a chapter place. It also says if a file exists
 // (`exists`), for the paragraph checks.
 import type { ChapterDefinition, ChapterRun, ChapterSlot, ProjectDefinition, StackFrame } from "./engine.ts";
-import { checkRows, checkTitleCard, drawRows, drawTitle, readRows, weightNumber, type Weight } from "./engine.ts";
+import {
+  checkRows,
+  checkTitleCard,
+  closeRun,
+  drawRows,
+  drawTitle,
+  readRows,
+  weightNumber,
+  type Weight,
+} from "./engine.ts";
 import { card as defaultCard } from "./card.ts";
 import { type Theme, theme as defaultTheme } from "./theme.ts";
 import { AulaError } from "./errors.ts";
@@ -239,11 +248,17 @@ export interface ChapterResult<T> {
 
 const isError = (d: Diagnostic): boolean => d.severity === "error";
 
-/** Runs a chapter; a throw is a diagnostic at the line of the chapter file `file`. */
+/** Runs one pass of a chapter (`renderChapter`, `readChapter`, `checkChapter`); a throw is a
+ * diagnostic at the line of the chapter file `file`. At its end, also after an error, the
+ * engine frees the chapter and the objects of the pass (`closeRun`). */
 function attempt<T extends { diagnostics: Diagnostic[] }>(file: string, host: Host, f: () => T): ChapterResult<T> {
-  const run = runUserCode(f);
-  if (run._tag === "Left") return { ok: false, diagnostics: [diagnosticOf(run.left, file, host)] };
-  return { ok: !run.right.diagnostics.some(isError), diagnostics: run.right.diagnostics, value: run.right };
+  try {
+    const run = runUserCode(f);
+    if (run._tag === "Left") return { ok: false, diagnostics: [diagnosticOf(run.left, file, host)] };
+    return { ok: !run.right.diagnostics.some(isError), diagnostics: run.right.diagnostics, value: run.right };
+  } finally {
+    closeRun();
+  }
 }
 
 /** Chapter `index` (from 1) of `project`. */

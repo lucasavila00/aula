@@ -379,14 +379,14 @@ mod tests {
         let mut stage = Stage::default();
         let mut a = flash([1.0, 0.0], 0.2, 4, 0.1, 3.0, YELLOW, 1.0);
         a.0.begin(&mut stage);
-        let lines = stage.mobjects[0].children();
+        let lines = stage.mobjects()[0].children();
         assert_eq!(lines.len(), 4);
         a.0.interpolate(1.0, &mut stage);
         a.0.finish(&mut stage);
         let first = &lines[0];
         assert!((first.start()[0] - 1.1).abs() < 1e-9 && (first.end()[0] - 1.3).abs() < 1e-9);
         assert_eq!(first.stroke_width(), 3.0);
-        assert!(stage.mobjects.is_empty());
+        assert!(stage.mobjects().is_empty());
     }
 
     #[test]
@@ -401,7 +401,7 @@ mod tests {
         anim.0.interpolate(0.9, &mut stage);
         assert!(!a.points().is_empty() && b.points().is_empty());
         anim.0.finish(&mut stage);
-        assert!(stage.mobjects.is_empty() && !a.points().is_empty() && !b.points().is_empty());
+        assert!(stage.mobjects().is_empty() && !a.points().is_empty() && !b.points().is_empty());
     }
 
     #[test]
@@ -423,7 +423,7 @@ mod tests {
                 let a = circumscribe(&r, o);
                 assert_eq!(a.length(), 1.0);
                 play(a, &mut stage, 8);
-                assert_eq!(stage.mobjects, vec![r.clone()]);
+                assert_eq!(stage.mobjects(), std::slice::from_ref(&r));
             }
         }
     }

@@ -142,7 +142,7 @@ fn the_scenes_of_the_issue_stay_under_the_bound() {
     // The first transform leaves each line with the 599 curves of the polyline. The second
     // transform of the same lines is as heavy as the first one.
     let white = lines(301, -4.0);
-    let mut stage = Stage { mobjects: vec![white.clone()], foreground: vec![] };
+    let mut stage = Stage::of(vec![white.clone()]);
     let mut first = replacement_transform(&white, &wave(600));
     first.0.begin(&mut stage);
     first.0.finish(&mut stage);

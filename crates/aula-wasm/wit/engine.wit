@@ -740,6 +740,11 @@ interface engine {
     chrome: func(mobs: list<borrow<mobject>>) -> result<_, diagnostic>;
     /// Pads to the chapter end and runs the final checks.
     finish: func() -> result<_, diagnostic>;
+    /// Ends the run: the engine drops this chapter (its recording, its stage and its moves)
+    /// and frees the content of each object that the run made (the objects made since the last
+    /// `close`). The host calls it when it has read what it needs, also after an error. A later
+    /// use of an object of the run is an error of the host.
+    close: func();
     text: func() -> chapter-text;
     /// Text problems that did not stop the chapter.
     problems: func() -> list<diagnostic>;

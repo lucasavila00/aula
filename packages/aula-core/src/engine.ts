@@ -225,14 +225,42 @@ export function lerp(a: Point, b: Point, t: number): Point {
 
 const RAW = Symbol("aula.mobject");
 const ID = Symbol("aula.mobjectId");
+/** The run that made a Mobject ([`closeRun`]). */
+const RUN = Symbol("aula.mobjectRun");
 const ANIMATION = Symbol("aula.animation");
 
 /** In a move, from its first part: the ids of the objects on the real clock and of their
  * members (`Chapter.closed`). The move code does not read or change them. */
 let closed: ReadonlySet<number> = new Set();
 
-/** The engine handle of a Mobject. */
+/** The run: one pass of one chapter. It ends at `closeRun`, which frees its objects. */
+let run = 0;
+/** The engine chapters of the run. */
+const chapters: RawChapter[] = [];
+
+/** `handle`, a new engine chapter of the run. */
+function ofRun(handle: RawChapter): RawChapter {
+  chapters.push(handle);
+  return handle;
+}
+
+/** Ends the run: the engine drops its chapters and frees the content of each object that the
+ * run made. A later use of one of these objects is an error. `renderChapter`, `readChapter`
+ * and `checkChapter` call it when they end, also after an error: the garbage collector of the
+ * host does not free the engine memory in time. */
+export function closeRun(): void {
+  run += 1;
+  for (const handle of chapters.splice(0)) handle.close();
+}
+
+/** The engine handle of a Mobject; an error when its run ended. */
 export function raw(m: Mobject): RawMobject {
+  if (m[RUN] !== run) {
+    fault(
+      `${m.name}: this object was made by a run of a chapter that ended, and the engine freed it`,
+      "make the objects of a chapter in its rows function, not in a module or in an earlier chapter",
+    );
+  }
   return m[RAW];
 }
 
@@ -547,6 +575,8 @@ class MobjectClass {
   readonly [RAW]: RawMobject;
   /** The id of the node. */
   readonly [ID]: number;
+  /** The run that made it. */
+  readonly [RUN]: number;
   /** Child `i` (Manim `group[i]`); negative counts from the end. */
   readonly [index: number]: Mobject;
   /** Manim's `name`: "Mobject" unless the options give one. */
@@ -563,6 +593,7 @@ class MobjectClass {
 
   constructor(handle: RawMobject) {
     this[RAW] = handle;
+    this[RUN] = run;
     this[ID] = handle.id();
     const self = new Proxy(this, indexing);
     wrappers.set(handle.id(), new WeakRef(self));
@@ -4445,7 +4476,7 @@ function textOf(
   rows: readonly RowData[],
   slot: ChapterSlot,
 ): { text: RawChapterText; problems: Diagnostic[] } {
-  const handle = engine.Chapter.textPass(slot.number, slot.count + 1);
+  const handle = ofRun(engine.Chapter.textPass(slot.number, slot.count + 1));
   write(handle, chapter, rows, slot);
   handle.finish();
   return { text: handle.text(), problems: handle.problems() };
@@ -4476,7 +4507,7 @@ export function checkRows(
 ): { diagnostics: Diagnostic[] } {
   const rows = rowsOf(chapter, slot);
   const { text } = textOf(chapter, rows, slot);
-  const handle = engine.Chapter.orderPass(slot.number, slot.count + 1);
+  const handle = ofRun(engine.Chapter.orderPass(slot.number, slot.count + 1));
   const scene = new Scene(handle, slot);
   const heading = { title: chapter.heading, chapter: slot.number, count: slot.count, theme };
   let cardScene: Scene | undefined;
@@ -4498,7 +4529,7 @@ export function checkRows(
 /** Checks chapter 0: the card of the project `title`, with no clock. */
 export function checkTitleCard(title: string, theme: Theme, card: Card, count: number): { diagnostics: Diagnostic[] } {
   freshSeed();
-  const handle = engine.Chapter.orderPass(0, count + 1);
+  const handle = ofRun(engine.Chapter.orderPass(0, count + 1));
   const slot: ChapterSlot = {
     number: 0,
     count,
@@ -4582,13 +4613,8 @@ export function drawRows(
   drawing: Drawing,
 ): ChapterRun {
   const rows = rowsOf(chapter, slot);
-  const handle = engine.Chapter.render(
-    drawing.narration,
-    theme.background,
-    slot.number,
-    drawing.count,
-    drawing.lint,
-    drawing.prune,
+  const handle = ofRun(
+    engine.Chapter.render(drawing.narration, theme.background, slot.number, drawing.count, drawing.lint, drawing.prune),
   );
   const scene = new Scene(handle, slot);
   const heading = { title: chapter.heading, chapter: slot.number, count: slot.count, theme };
@@ -4601,13 +4627,8 @@ export function drawRows(
 /** Draws chapter 0: the card of the project `title` while the title is spoken. */
 export function drawTitle(title: string, theme: Theme, card: Card, drawing: Drawing): ChapterRun {
   freshSeed();
-  const handle = engine.Chapter.render(
-    drawing.narration,
-    theme.background,
-    0,
-    drawing.count,
-    drawing.lint,
-    drawing.prune,
+  const handle = ofRun(
+    engine.Chapter.render(drawing.narration, theme.background, 0, drawing.count, drawing.lint, drawing.prune),
   );
   const count = drawing.count - 1;
   const slot: ChapterSlot = {

@@ -79,6 +79,14 @@ pub(crate) fn run<T>(f: impl FnOnce() -> Result<T, Diagnostic>) -> Result<T, Dia
     result
 }
 
+/// Ends the run of a chapter: drops the object that the last `call-redraw` handed back, and
+/// frees the content of each object of the run ([`aula_core::close_run`]).
+pub(crate) fn close_run() {
+    let redrawn = REDRAWN.with(|r| r.borrow_mut().take());
+    drop(redrawn);
+    aula_core::close_run();
+}
+
 /// Records that a JS callback threw.
 pub(crate) fn threw() {
     THREW.with(|t| t.set(true));

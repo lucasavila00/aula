@@ -452,7 +452,7 @@ pub fn text_styled(
         fonts: fonts_id(),
     };
     let t = Mob::new(Kind::Text(info), Path::default(), style);
-    t.node_mut().children = glyphs;
+    t.node_mut().set_children(glyphs);
     t.move_to([0.0, 0.0]);
     let height = t.height();
     if let Kind::Text(info) = &mut t.node_mut().kind {

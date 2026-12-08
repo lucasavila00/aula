@@ -21,6 +21,8 @@ const theme: m.Theme = {
  * at each frame, and the error diagnostics of the render. */
 function frames(move: (s: m.Scene) => void, look: () => string) {
   const seen: string[] = [];
+  // The look after the move, in the run: the engine frees the objects of a run when it ends.
+  let after = "";
   const card = (s: m.Scene): void => {
     const camera = m.Dot().addUpdater(() => {
       seen.push(look());
@@ -28,12 +30,13 @@ function frames(move: (s: m.Scene) => void, look: () => string) {
     s.add(camera);
     move(s);
     s.remove(camera);
+    after = look();
   };
   const project = defineProject({ music: false, title: "Frames", theme, chapters: [], card });
   const narration = estimateNarration(narrationScript(project, [])[0] ?? []);
   const drawn = renderChapter(project, 0, { narration });
   const errors = drawn.diagnostics.filter((d) => d.severity === "error").map((d) => d.message);
-  return { seen, errors };
+  return { seen, after, errors };
 }
 
 const at = (f: m.RateFunc) => [0, 0.25, 0.5, 0.75, 1].map((t) => f(t).toFixed(3)).join(" ");
@@ -177,18 +180,25 @@ const drawn = (t: m.Mobject, full: readonly number[]) =>
 
 test("Unwrite: Write backwards, the last part first; reverse: false starts at the first part", () => {
   const runs = [true, false].map((reverse) => {
-    const text = m.Text("abcde");
-    const full = text.submobjects.map((g) => g.getPoints().length);
-    const { seen, errors } = frames(
+    // The text is made in the run of the chapter, at the first look.
+    let made: { text: m.Mobject; full: number[] } | undefined;
+    const text = () => {
+      if (made === undefined) {
+        const t = m.Text("abcde");
+        made = { text: t, full: t.submobjects.map((g) => g.getPoints().length) };
+      }
+      return made;
+    };
+    const { seen, after, errors } = frames(
       (s) => {
-        s.add(text);
-        s.play(m.Unwrite(text, { reverse }));
+        s.add(text().text);
+        s.play(m.Unwrite(text().text, { reverse }));
       },
-      () => drawn(text, full),
+      () => drawn(text().text, text().full),
     );
     // The last frame is after the end: the text is off the stage, and its parts have their
     // points again, for the next time it shows.
-    return `reverse ${String(reverse)}: ${seen.slice(0, -1).join(" ")}, then ${drawn(text, full)}; errors ${String(errors.length)}`;
+    return `reverse ${String(reverse)}: ${seen.slice(0, -1).join(" ")}, then ${after}; errors ${String(errors.length)}`;
   });
   expect(runs).toMatchInlineSnapshot(`
     [

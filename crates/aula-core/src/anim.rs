@@ -25,6 +25,8 @@
 //! Change the rate function with [`Anim::rate`], the stagger of family members with
 //! [`Anim::lag_ratio`] and the run time with [`Anim::with_run_time`].
 
+use std::cell::RefCell;
+use std::collections::HashSet;
 use std::rc::Rc;
 
 use crate::color::Color;
@@ -41,18 +43,35 @@ pub type PathFunc = Rc<dyn Fn(&[P], &[P], f64) -> Vec<P>>;
 #[derive(Default, Debug)]
 pub struct Stage {
     /// Top-level objects.
-    pub mobjects: Vec<Mob>,
+    mobjects: Vec<Mob>,
     /// Manim's `foreground_mobjects`: each `add` moves them back to the front.
     pub foreground: Vec<Mob>,
+    /// The serial numbers of the members of the objects on stage ([`Stage::ids`]).
+    ids: RefCell<Ids>,
 }
 
-fn restructure(list: &[Mob], remove: &[Mob]) -> Vec<Mob> {
+/// The serial numbers of the members of the objects on stage, and the count of the changes of
+/// children ([`crate::mobject::structure`]) when they were found. A change of children makes
+/// them old.
+#[derive(Default, Debug)]
+struct Ids {
+    valid: bool,
+    structure: u64,
+    set: HashSet<usize>,
+}
+
+/// True when `m` or a member of it is in `remove`.
+fn holds_any(m: &Mob, remove: &HashSet<usize>) -> bool {
+    remove.contains(&m.id()) || m.node().children().iter().any(|c| holds_any(c, remove))
+}
+
+fn restructure(list: &[Mob], remove: &HashSet<usize>) -> Vec<Mob> {
     let mut out = Vec::new();
     for m in list {
-        if remove.contains(m) {
+        if remove.contains(&m.id()) {
             continue;
         }
-        if m.family().iter().any(|f| remove.contains(f)) {
+        if holds_any(m, remove) {
             // Manim splits a parent whose member is added or removed on its own.
             out.extend(restructure(&m.children(), remove));
         } else {
@@ -62,7 +81,42 @@ fn restructure(list: &[Mob], remove: &[Mob]) -> Vec<Mob> {
     out
 }
 
+/// The serial numbers of the members of `ms`.
+fn family_ids<'a>(ms: impl IntoIterator<Item = &'a Mob>) -> HashSet<usize> {
+    ms.into_iter().flat_map(Mob::family).map(|m| m.id()).collect()
+}
+
 impl Stage {
+    /// A stage with `mobjects` on it, in drawing order.
+    pub fn of(mobjects: Vec<Mob>) -> Stage {
+        Stage { mobjects, ..Stage::default() }
+    }
+
+    /// The top-level objects, in drawing order.
+    pub fn mobjects(&self) -> &[Mob] {
+        &self.mobjects
+    }
+
+    /// Keeps only the top-level objects for which `keep` is true.
+    pub fn retain(&mut self, keep: impl FnMut(&Mob) -> bool) {
+        self.mobjects.retain(keep);
+        self.ids.get_mut().valid = false;
+    }
+
+    /// The serial numbers of every member of the objects on stage.
+    fn ids(&self) -> std::cell::Ref<'_, HashSet<usize>> {
+        let structure = crate::mobject::structure();
+        {
+            let mut ids = self.ids.borrow_mut();
+            if !ids.valid || ids.structure != structure {
+                ids.set = family_ids(&self.mobjects);
+                ids.valid = true;
+                ids.structure = structure;
+            }
+        }
+        std::cell::Ref::map(self.ids.borrow(), |ids| &ids.set)
+    }
+
     /// Manim's `Scene.add`: moves `m` to the end; a parent that holds `m` (or any of its
     /// members) is split into its other members.
     /// The foreground objects go back to the front (Manim adds them after `m`).
@@ -70,8 +124,17 @@ impl Stage {
         let added: Vec<Mob> = std::iter::once(m.clone())
             .chain(self.foreground.iter().filter(|f| *f != m).cloned())
             .collect();
-        let family: Vec<Mob> = added.iter().flat_map(Mob::family).collect();
-        self.mobjects = restructure(&self.mobjects, &family);
+        let family = family_ids(&added);
+        let on_stage = {
+            let ids = self.ids();
+            family.iter().any(|id| ids.contains(id))
+        };
+        if on_stage {
+            self.mobjects = restructure(&self.mobjects, &family);
+            self.ids.get_mut().valid = false;
+        } else {
+            self.ids.get_mut().set.extend(family);
+        }
         self.mobjects.extend(added);
     }
 
@@ -81,9 +144,11 @@ impl Stage {
     /// `UntypeWithCursor` is a member of the text and on the stage. When `m` is not on the
     /// stage, its members leave it: `remove(&Mob::group([a, b]))` removes `a` and `b`.
     pub fn remove(&mut self, m: &Mob) {
-        let gone = if self.contains(m) { vec![m.clone()] } else { m.family() };
+        let gone: HashSet<usize> =
+            if self.contains(m) { HashSet::from([m.id()]) } else { family_ids([m]) };
         self.mobjects = restructure(&self.mobjects, &gone);
         self.foreground = restructure(&self.foreground, &gone);
+        self.ids.get_mut().valid = false;
     }
 
     /// Manim's `Scene.add_foreground_mobjects`: `ms` go to the end of the foreground, then
@@ -99,8 +164,7 @@ impl Stage {
     /// Manim's `Scene.remove_foreground_mobjects`: `ms` leave the foreground and stay on
     /// the stage.
     pub fn remove_foreground(&mut self, ms: &[Mob]) {
-        let family: Vec<Mob> = ms.iter().flat_map(Mob::family).collect();
-        self.foreground = restructure(&self.foreground, &family);
+        self.foreground = restructure(&self.foreground, &family_ids(ms));
     }
 
     /// Manim's `Scene.replace(old, new)`: `new` takes the place of `old` on the stage, in
@@ -115,6 +179,7 @@ impl Stage {
                 done = list.iter().any(|m| m.replace_child(old, new));
             }
         }
+        self.ids.get_mut().valid = false;
         done
     }
 
@@ -122,9 +187,9 @@ impl Stage {
     /// that holds one of them (or any of its members) is split into its other members. An
     /// object that is not on stage is added at the back.
     pub fn bring_to_back(&mut self, ms: &[Mob]) {
-        let family: Vec<Mob> = ms.iter().flat_map(Mob::family).collect();
-        let rest = restructure(&self.mobjects, &family);
+        let rest = restructure(&self.mobjects, &family_ids(ms));
         self.mobjects = ms.iter().cloned().chain(rest).collect();
+        self.ids.get_mut().valid = false;
     }
 
     /// Runs the updaters of every object on stage (Manim `update_mobjects(dt)`).
@@ -134,6 +199,9 @@ impl Stage {
 
     /// [`Stage::update`] with only the updaters on `clock` (all of them with `None`).
     pub fn update_clock(&self, dt: f64, clock: Option<crate::Clock>) {
+        if crate::mobject::updaters_alive() == 0 {
+            return;
+        }
         for m in self.mobjects.clone() {
             m.update_clock(dt, true, clock);
         }
@@ -141,6 +209,9 @@ impl Stage {
 
     /// The nodes on stage that have an updater on the real clock, in drawing order.
     pub fn on_real_clock(&self) -> Vec<Mob> {
+        if crate::mobject::updaters_alive() == 0 {
+            return Vec::new();
+        }
         self.family().into_iter().filter(Mob::on_real_clock).collect()
     }
 
@@ -151,7 +222,7 @@ impl Stage {
 
     /// True when `m` is on stage, alone or inside another object.
     pub fn contains(&self, m: &Mob) -> bool {
-        self.mobjects.iter().any(|top| top.contains(m))
+        self.ids().contains(&m.id())
     }
 }
 
@@ -288,7 +359,7 @@ fn sub_alpha(
 
 fn push_self_into_children(m: &Mob) {
     let copy = m.copy();
-    copy.node_mut().children.clear();
+    copy.node_mut().children_mut().clear();
     m.node_mut().path = Path::default();
     m.add(&copy);
 }
@@ -307,7 +378,7 @@ fn add_more_children(m: &Mob, n: usize) {
     let current = m.children();
     if current.is_empty() {
         let points: Vec<Mob> = (0..n).map(|_| point_child(m)).collect();
-        m.node_mut().children = points;
+        m.node_mut().set_children(points);
         return;
     }
     let target = current.len() + n;
@@ -330,7 +401,7 @@ fn add_more_children(m: &Mob, n: usize) {
             children.push(copy);
         }
     }
-    m.node_mut().children = children;
+    m.node_mut().set_children(children);
 }
 
 /// Gives `a` and `b` the same number of children, and no more (Manim's
@@ -1305,7 +1376,7 @@ mod tests {
         play(transform(&a, &b), &mut stage, 5);
         assert!((a.width() - 2.0).abs() < 1e-9 && (a.height() - 3.0).abs() < 1e-9);
         assert_eq!(a.get_center(), [1.0, 1.0]);
-        assert_eq!(stage.mobjects, vec![a]);
+        assert_eq!(stage.mobjects(), [a]);
     }
 
     #[test]
@@ -1321,7 +1392,7 @@ mod tests {
         anim.0.finish(&mut stage);
         assert!((b.width() - 4.5).abs() < 1e-9);
         assert_eq!(a.get_center(), [0.0, 0.0]);
-        assert_eq!(stage.mobjects, vec![a, b]);
+        assert_eq!(stage.mobjects(), [a, b]);
     }
 
     #[test]
@@ -1343,7 +1414,7 @@ mod tests {
         let a = rectangle(1.0, 1.0);
         stage.add(&a);
         play(fade_out(&a), &mut stage, 3);
-        assert!(stage.mobjects.is_empty());
+        assert!(stage.mobjects().is_empty());
         assert_eq!(a.stroke_opacity(), 1.0);
     }
 
@@ -1372,12 +1443,12 @@ mod tests {
         let mut s = succession(vec![fade_in(&a), fade_in(&b)]);
         s.0.begin(&mut stage);
         s.0.interpolate(0.1, &mut stage);
-        assert_eq!(stage.mobjects, vec![a.clone()], "the second fade in has not begun");
+        assert_eq!(stage.mobjects(), vec![a.clone()], "the second fade in has not begun");
         s.0.interpolate(0.6, &mut stage);
-        assert_eq!(stage.mobjects, vec![a.clone(), b.clone()]);
+        assert_eq!(stage.mobjects(), [a.clone(), b.clone()]);
         assert!(b.style().stroke_opacity < 0.5, "it fades in from transparent");
         s.0.finish(&mut stage);
-        assert_eq!(stage.mobjects, vec![a, b]);
+        assert_eq!(stage.mobjects(), [a, b]);
     }
 
     #[test]
@@ -1400,7 +1471,7 @@ mod tests {
         let b = rectangle(1.0, 1.0);
         let c = rectangle(1.0, 1.0);
         play(succession(vec![create(&b), fade_out(&c)]), &mut stage, 6);
-        assert_eq!(stage.mobjects, vec![b]);
+        assert_eq!(stage.mobjects(), [b]);
     }
 
     #[test]
@@ -1415,7 +1486,7 @@ mod tests {
             4,
         );
         assert_eq!(a.get_center(), [1.0, 0.0]);
-        assert_eq!(stage.mobjects, vec![a]);
+        assert_eq!(stage.mobjects(), [a]);
     }
 
     #[test]
@@ -1424,7 +1495,7 @@ mod tests {
         let a = rectangle(1.0, 1.0);
         let b = rectangle(1.0, 1.0).move_to([2.0, 0.0]);
         play(transform(&a, &b).remover(), &mut stage, 3);
-        assert!(stage.mobjects.is_empty());
+        assert!(stage.mobjects().is_empty());
         assert_eq!(a.get_center(), [2.0, 0.0]);
     }
 
@@ -1449,9 +1520,9 @@ mod tests {
         stage.add(&a);
         stage.add(&b);
         stage.bring_to_back(std::slice::from_ref(&b));
-        assert_eq!(stage.mobjects, vec![b.clone(), a.clone()]);
+        assert_eq!(stage.mobjects(), [b.clone(), a.clone()]);
         stage.bring_to_back(&[c.clone(), a.clone()]);
-        assert_eq!(stage.mobjects, vec![c, a, b]);
+        assert_eq!(stage.mobjects(), [c, a, b]);
     }
 
     #[test]
@@ -1461,7 +1532,7 @@ mod tests {
         let g = Mob::group([x.clone(), y.clone()]);
         stage.add(&g);
         stage.add(&x);
-        assert_eq!(stage.mobjects, vec![y, x]);
+        assert_eq!(stage.mobjects(), [y, x]);
     }
     #[test]
     fn matching_parts_morph_and_the_target_takes_the_place() {
@@ -1478,7 +1549,7 @@ mod tests {
             &mut stage,
             4,
         );
-        assert_eq!(stage.mobjects, vec![b.clone()]);
+        assert_eq!(stage.mobjects(), std::slice::from_ref(&b));
         // "x" moved onto the target's "x"; "y" faded out.
         assert!((a.child(0).width() - 3.0).abs() < 1e-9);
         assert!(a.child(1).fill_opacity() < 1e-9 && a.child(1).stroke_opacity() < 1e-9);
@@ -1490,7 +1561,7 @@ mod tests {
         let b = Mob::group([rectangle(4.0, 2.0).move_to([0.0, 2.0]), rectangle(3.0, 3.0)]);
         stage.add(&a);
         play(transform_matching_shapes(&a, &b, &[], Mismatches::Fade), &mut stage, 4);
-        assert_eq!(stage.mobjects, vec![b.clone()]);
+        assert_eq!(stage.mobjects(), std::slice::from_ref(&b));
         // The square matched the bigger square; the 2:1 rectangle matched the 4:2 one.
         assert!((a.child(0).width() - 3.0).abs() < 1e-9);
         assert!((a.child(1).width() - 4.0).abs() < 1e-9);
@@ -1512,7 +1583,7 @@ mod remove_tests {
         stage.add(&cursor);
         text.add(&cursor);
         stage.remove(&text);
-        assert_eq!(stage.mobjects, vec![cursor]);
+        assert_eq!(stage.mobjects(), [cursor]);
     }
 
     #[test]
@@ -1523,7 +1594,7 @@ mod remove_tests {
         stage.add(&b);
         stage.add(&c);
         stage.remove(&Mob::group([a, b]));
-        assert_eq!(stage.mobjects, vec![c]);
+        assert_eq!(stage.mobjects(), [c]);
     }
 
     #[test]

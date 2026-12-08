@@ -68,7 +68,9 @@ export interface Expected {
   readonly limit?: string | undefined;
 }
 
-/** The order of a growth: `log2(at ×4 / at ×1) / 2`, and whether it is judged. */
+/** The order of a growth over the last doubling: `log2(at ×4 / at ×2)`, and whether it is judged.
+ * A fixed step between ×1 and ×2 is not a growth; a real growth also grows over the last
+ * doubling. */
 export interface Order {
   readonly value: number;
   readonly judged: boolean;
@@ -125,18 +127,18 @@ export function describe(outcome: Outcome): string {
 /** `bytes` in MiB, for a message. */
 export const mib = (bytes: number): string => `${(bytes / MIB).toFixed(1)} MiB`;
 
-/** The order from `one` (at ×1) to `four` (at ×4) of a measure with the small value `small`. */
-function order(one: number | undefined, four: number | undefined, small: number): Order | undefined {
-  if (one === undefined || four === undefined) return undefined;
-  // A value of 0 at ×1 (memory equal to the baseline) gives an infinite order when it grows.
-  const value = four <= 0 ? 0 : Math.log2(four / Math.max(one, 1e-9)) / 2;
+/** The order from `two` (at ×2) to `four` (at ×4) of a measure with the small value `small`. */
+function order(two: number | undefined, four: number | undefined, small: number): Order | undefined {
+  if (two === undefined || four === undefined) return undefined;
+  // A value of 0 at ×2 (memory equal to the baseline) gives an infinite order when it grows.
+  const value = four <= 0 ? 0 : Math.log2(four / Math.max(two, 1e-9));
   return { value, judged: four >= small };
 }
 
-/** The orders from the point `one` to the point `four`. */
-function orders(one: Point | undefined, four: Point | undefined): Orders {
+/** The orders from the point `two` to the point `four`. */
+function orders(two: Point | undefined, four: Point | undefined): Orders {
   const measured = (p: Point | undefined): Point | undefined => (p?.outcome.kind === "ok" ? p : undefined);
-  const a = measured(one);
+  const a = measured(two);
   const b = measured(four);
   return {
     memory: order(a?.memory, b?.memory, SMALL.memory),
@@ -166,9 +168,10 @@ function growth(axis: "n" | "t", found: Orders, expected: number | undefined): s
 export function verdict(points: readonly Point[], expected: Expected): Verdict {
   const t1 = expected.lengths?.[0] ?? 0;
   const find = (n: number, t: number): Point | undefined => points.find((p) => !p.above && p.n === n && p.t === t);
-  const [n1, , n4] = expected.sizes;
-  const alongN = orders(find(n1, t1), find(n4, t1));
-  const alongT = expected.lengths === undefined ? undefined : orders(find(n1, t1), find(n1, expected.lengths[2]));
+  const [n1, n2, n4] = expected.sizes;
+  const alongN = orders(find(n2, t1), find(n4, t1));
+  const alongT =
+    expected.lengths === undefined ? undefined : orders(find(n1, expected.lengths[1]), find(n1, expected.lengths[2]));
   const causes = points.flatMap((p) => pointFailure(p, expected) ?? []);
   causes.push(...growth("n", alongN, expected.order.n));
   if (alongT !== undefined) causes.push(...growth("t", alongT, expected.order.t));

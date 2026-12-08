@@ -334,7 +334,7 @@ A point fails when it does not give `ok`, or when it is over a budget:
 | Scene bytes | 32 MiB (`redraw`: 64 MiB) |
 | Time of `renderChapter` | 60 s |
 
-A case fails when a point fails, or when a growth is too fast. The order of a growth is `log2(value at ×4 / value at ×1) / 2`, for the engine memory, the scene bytes and the time, along n and along t (`packages/dev-scripts/stress-verdict.ts`):
+A case fails when a point fails, or when a growth is too fast. The order of a growth is that of the last doubling, `log2(value at ×4 / value at ×2)`, for the engine memory, the scene bytes and the time, along n and along t (`packages/dev-scripts/stress-verdict.ts`). A fixed step between ×1 and ×2 is not a growth, and a real growth also grows over the last doubling:
 
 - Memory and scene bytes: the case fails when the order is more than the order of the table plus 0.3.
 - Time: the case fails when the order is more than 1.5.
