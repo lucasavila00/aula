@@ -16,7 +16,7 @@ permissions:
 jobs:
   stress:
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       # The same setup as the bench job of bench.yml, with no model cache: the job does no narration.
@@ -28,8 +28,10 @@ jobs:
           node-version: "24"
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+        timeout-minutes: 5
       # The names are split at the spaces on purpose.
       - run: pnpm bench:stress $CASES
+        timeout-minutes: 8
         env:
           CASES: ${{ inputs.cases }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

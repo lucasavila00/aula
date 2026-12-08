@@ -295,6 +295,10 @@ Dead code fails CI:
 
 CI runs all of these on each pull request and each push to `main`, with the Playwright tests in a second job in parallel. Push and let CI run the tests. Run them locally to debug a failure.
 
+A hang in CI fails fast. Each job of each workflow, and each long step, has `timeout-minutes`, about 2 times its longest time on `main`. Playwright has a per-test `timeout` and, in CI, a `globalTimeout`; Vitest has `testTimeout`, `hookTimeout` and `teardownTimeout` (`vitest.config.ts`): a test that hangs fails with its name in the log. Run a job that hung again by hand. A new job, step or test follows the same rule ([#951](https://github.com/lucasavila00/aula/issues/951)).
+
+No automatic retries in CI or tests: a flaky test fails, and we fix it.
+
 ### Golden frames
 
 A golden frame is a PNG file that aula made, committed, and compared pixel by pixel (#925). `packages/aula-cli-src/src/fixtures/golden-frames/frames.json` lists six frames of the examples (a title card, many kinds of text, pictures with an SVG, a chart, a morph, the push-in camera) by example, chapter and frame. Each chapter is on the clock of the fast narrator of the web tests, so the export and the player show the same frame. Each frame is 427×240, half of the scene, so the files stay small.

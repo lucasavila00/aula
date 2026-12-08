@@ -18,18 +18,22 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'golden frames'
     name: player (${{ matrix.browser }})
     runs-on: ubuntu-24.04
+    timeout-minutes: 12
     strategy:
       matrix:
         browser: [chromium, firefox, webkit]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/setup
+        timeout-minutes: 7
       - uses: ./.github/actions/playwright
+        timeout-minutes: 12
         with:
           browser: ${{ matrix.browser }}
       # Each baseline of this browser, made again. The test still compares the player with the
       # export's golden frames, so a run that fails here made no baseline to keep.
       - run: pnpm test:web --project='site-${{ matrix.browser }}' golden.spec.ts --update-snapshots=all
+        timeout-minutes: 4
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: golden-frames-player-${{ matrix.browser }}
@@ -40,6 +44,7 @@ jobs:
   player-baselines:
     needs: player
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
     steps:
       - uses: actions/upload-artifact/merge@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
