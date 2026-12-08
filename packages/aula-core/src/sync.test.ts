@@ -15,7 +15,7 @@ import {
 } from "./index.ts";
 import type { Row } from "./index.ts";
 import { FPS } from "./run.ts";
-import { LAYER, SLOT, sceneLayers } from "./sampler.ts";
+import { KIND, LAYER, type SceneLayer, sceneLayers } from "./sampler.ts";
 import { chapterNarration, narrationScript, type ScriptCue } from "./text.ts";
 
 const theme: m.Theme = {
@@ -53,13 +53,17 @@ function draw(rows: () => Row[]) {
 }
 
 /** The ends of the two parts of the move of `twoPlays`, in seconds, from its scene: the circle
- * appears when the first part ends, and its growth (keys of its scale) ends with the second
- * part. */
+ * appears when the first part ends, and its growth (a segment of the animation) ends with the
+ * second part, where the segment after it starts. */
 function partEnds(scene: Uint8Array): number[] {
-  // The top layer whose scale has keys (the layers are from the bottom).
-  const circle = sceneLayers(scene).findLast((l) => (l.tracks[SLOT.SCALE]?.length ?? 0) > 1);
+  const animated = (kind: number) => kind === KIND.TRANSFORM || kind === KIND.MORPH;
+  // The circle: of the layers that an animation draws, the one that shows last.
+  const circle = sceneLayers(scene)
+    .filter((l) => l.segments.some((s) => animated(s.kind)))
+    .reduce<SceneLayer | undefined>((last, l) => (last === undefined || l.start > last.start ? l : last), undefined);
   if (circle === undefined) throw new Error("no layer grows");
-  const last = circle.tracks[SLOT.SCALE]?.at(-1)?.time ?? 0;
+  const grows = circle.segments.findIndex((s) => animated(s.kind));
+  const last = circle.segments[grows + 1]?.from ?? 0;
   return [circle.start / FPS, (last + 1) / FPS];
 }
 
@@ -481,7 +485,9 @@ test("real-clock updater replacing children via become records dynamic layers du
   ]);
 
   expect(run.diagnostics).toEqual([]);
-  const dotLayers = sceneLayers(run.value?.scene ?? new Uint8Array()).filter((l) => (l.flags & LAYER.FILL) !== 0);
+  const dotLayers = sceneLayers(run.value?.scene ?? new Uint8Array()).filter((l) =>
+    l.segments.some((s) => (s.paint[3] ?? 0) > 0 || (s.flags & LAYER.FILL) !== 0),
+  );
   // Many single-frame dot spans recorded during both the move and the hold (not frozen for the move).
   const singleFrameSpans = dotLayers.filter((l) => l.stop - l.start === 1);
   expect(singleFrameSpans.length).toBeGreaterThan(20);

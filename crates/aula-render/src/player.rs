@@ -421,7 +421,9 @@ mod tests {
     use aula_core::Color;
     use aula_core::shapes::{arc, rectangle};
     use aula_engine::FrameSink;
-    use aula_scene::scene::{Content, Key, Layer, Morph, Paint, Scene, Shape};
+    use aula_scene::scene::{
+        Content, Key, Kind, Layer, Morph, PaintTrack, Placed, RawShape, Scene, Segment, Shape,
+    };
     use aula_scene::{Recorder, Recording};
     use vello_cpu::kurbo::{BezPath, PathEl};
 
@@ -487,9 +489,10 @@ mod tests {
         recording.frame(&[arc(1.0, 0.0, FRAC_PI_2, 9)]);
         let bytes = recording.scene([0.0; 3]).to_bytes();
         let scene = aula_scene::SceneView::new(&bytes).unwrap();
-        let outline = scene.key(scene.layer(0).tracks[aula_scene::binary::slot::OUTLINE].first);
+        let hold = scene.segment(scene.layer(0).first);
+        let outline = scene.outline(scene.word(hold.data));
         let mut path = BezPath::new();
-        chords(&|k| scene.word(k), outline.value, super::CHORD, &mut path);
+        chords(&|k| scene.word(k), outline, super::CHORD, &mut path);
         let lines = path.elements().iter().filter(|el| matches!(el, PathEl::LineTo(_))).count();
         assert_eq!(lines, 16);
     }
@@ -575,20 +578,31 @@ mod tests {
             background: [0.0; 3],
             camera: vec![],
             pictures: vec![],
+            outlines: vec![rect],
+            clocks: vec![],
+            rates: vec![],
             layers: vec![Layer {
                 start: 0,
                 stop: 6,
                 chrome: false,
                 content: Content::Shape(Shape {
-                    outlines: vec![rect],
-                    morph: vec![key(0.0, true, Morph { k: 0, w: 0.0 })],
-                    position: vec![key(0.5, false, [0.0, 0.0]), key(3.25, true, [55.0, 0.0])],
-                    scale: vec![key(0.0, true, [1.0, 1.0])],
-                    fill: Some(Paint {
-                        color: vec![key(0.0, true, [1.0, 1.0, 1.0])],
-                        opacity: vec![key(0.5, false, 0.0), key(2.5, true, 1.0)],
-                    }),
-                    stroke: None,
+                    segments: vec![Segment {
+                        from: f64::NEG_INFINITY,
+                        kind: Kind::Raw(RawShape {
+                            outlines: vec![Placed { outline: 0, at: [0.0, 0.0] }],
+                            morph: vec![key(0.0, true, Morph { k: 0, w: 0.0 })],
+                            position: vec![
+                                key(0.5, false, [0.0, 0.0]),
+                                key(3.25, true, [55.0, 0.0]),
+                            ],
+                            scale: vec![key(0.0, true, [1.0, 1.0])],
+                            fill: Some(PaintTrack {
+                                color: vec![key(0.0, true, [1.0, 1.0, 1.0])],
+                                opacity: vec![key(0.5, false, 0.0), key(2.5, true, 1.0)],
+                            }),
+                            stroke: None,
+                        }),
+                    }],
                     cap: 1,
                     join: 1,
                 }),

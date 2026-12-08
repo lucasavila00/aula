@@ -210,6 +210,23 @@ pub trait FrameSink {
     fn over(&mut self) -> Option<aula_core::limits::Breach> {
         None
     }
+    /// True when the sink takes the declarations of the animations ([`aula_core::declare`]):
+    /// then the animations declare, and a play whose animations each declared all that they
+    /// change is not stepped between its `begin` and its `finish`.
+    fn declares(&self) -> bool {
+        false
+    }
+    /// The clocks and the segments that animations declared, from the next frame
+    /// ([`aula_core::declare`]). A root clock starts at the next frame.
+    fn declare(
+        &mut self,
+        _clocks: Vec<aula_core::declare::Clock>,
+        _segments: Vec<aula_core::declare::Segment>,
+    ) {
+    }
+    /// The play whose animations declared ends: the last call of [`FrameSink::frame`] drew its
+    /// last frame.
+    fn played(&mut self) {}
 }
 
 /// A clip that the render pass played: where its sound starts, and what it is.
@@ -1549,24 +1566,54 @@ impl Chapter {
                 self.stage.add(&m);
             }
         }
-        for a in &mut anims {
+        let skip = self.lint || self.sink.is_none();
+        let declaring = !skip && self.sink.as_ref().is_some_and(|s| s.declares());
+        self.stage.outbox.record(declaring);
+        for (a, &length) in anims.iter_mut().zip(&lengths) {
+            let root = self.stage.outbox.root(length as usize);
+            self.stage.outbox.run_on(root);
             a.0.begin(&mut self.stage);
         }
-        let skip = self.lint || self.sink.is_none();
+        self.stage.outbox.run_on(None);
+        // A play whose animations declared all that they change, with no updater and no
+        // object of two animations, needs no step: the sink computes its frames.
+        let step = !skip
+            && !(declaring
+                && anims.iter().all(|a| a.0.declared())
+                && aula_core::mobject::updaters_alive() == 0
+                && self.updaters.is_empty()
+                && shared_object(&anims).is_none());
+        self.send_declared();
         for k in 0..frames {
-            if !skip {
+            if step {
                 for (a, &length) in anims.iter_mut().zip(&lengths) {
                     if k < length {
                         a.0.interpolate((k + 1) as f64 / length as f64, &mut self.stage);
                     }
                 }
+                self.send_declared();
             }
             if k + 1 == frames {
                 for a in &mut anims {
                     a.0.finish(&mut self.stage);
                 }
+                self.send_declared();
             }
             self.advance(k, frames, part.is_some());
+        }
+        if declaring && let Some(sink) = self.sink.as_mut() {
+            sink.played();
+        }
+        self.stage.outbox.record(false);
+    }
+
+    /// Gives the sink what the animations declared since the last call.
+    fn send_declared(&mut self) {
+        let (clocks, segments) = self.stage.outbox.take();
+        if (!clocks.is_empty() || !segments.is_empty())
+            && let Some(sink) = self.sink.as_mut()
+        {
+            sink.declare(clocks, segments);
         }
     }
 

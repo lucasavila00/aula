@@ -6,40 +6,51 @@
 //! - its length in output frames, and the colour of the frame behind everything;
 //! - the camera keys (each eases to the next with the ease of its key), which move each layer
 //!   that is not chrome;
-//! - the layers, from bottom to top. A layer shows from its frame `start` to the frame before
-//!   `stop`. A shape layer has its outlines (cubic paths), each one time, a `morph` track that
-//!   gives the outline of each frame ([`Morph`]), its position and scale, and a fill and a stroke
-//!   (colour, opacity, width). A picture layer places a picture of the scene with its position,
-//!   rotation, scale and opacity;
+//! - the layers, from bottom to top. A layer is one leaf on screen: it shows from its frame
+//!   `start` to the frame before `stop`. A shape layer has its segments in time order
+//!   ([`Segment`]); a picture layer places a picture of the scene with its position, rotation,
+//!   scale and opacity;
+//! - the outline pool ([`Scene::outlines`]): each outline of the chapter one time;
+//! - the clocks ([`Clock`]) and the tables of the rates that are not built in;
 //! - the pictures: the bytes of each file (PNG, JPEG, WebP, GIF or SVG), one time each.
 //!
-//! Each property is a track of keys. A key has a time in output frames (not always whole), and a
-//! value. A key holds its value until the next key, or goes in a straight line to it (`hold`
-//! false). Before the first key a track has the first value, and after the last key the last
-//! value. The keys follow the rules of `keys.rs`: the retime of a move, one key for each
-//! output frame at most (#565), and no linear key that the line between its neighbours gives
-//! within a small error (#560).
+//! **Segments.** A segment draws its layer after its time `from`, up to the `from` of the next
+//! one (the first one also before its `from`). Its kind says what it stores, and what the sampler
+//! computes ([`Kind`]):
 //!
-//! **Outlines.** A look that only moves or scales the outline before it is a key of the position
-//! and the scale. Each other look is a new outline of the layer. A straight morph (each point
-//! goes on a line from its start to its end, as `Morph::interpolate` of the engine moves it) is
-//! two outlines: the recorder keeps its first and its farthest look, and one number on the line
-//! for each frame (`record.rs`). The value `k + w` of the `morph` track draws the outline
-//! at share `w` between outline `k` and outline `k + 1`; the sampler makes it for each frame. So
-//! the memory of a move grows with its objects and their points, not with its frames (#861). An
-//! outline that changes its shape on each frame (a transform with `path_arc`, a `path_func`, an
-//! updater that draws new points) is a new outline on each frame.
+//! - `hold`: one outline and one paint;
+//! - `transform`: one outline, its place (position, scale, turn) and its paint at the two ends;
+//! - `morph`: two outlines with the same structure and the paint at the two ends: each point
+//!   goes on a line (or on an arc) from one to the other;
+//! - `raw`: the looks that the recorder observed, as tracks of keys.
+//!
+//! A segment of an animation (the animation declared it, [`aula_core::declare`]) has a clock and
+//! the lag of its leaf: its progress `u` at a time is `rate(clamp(a × clock − b))`.
+//!
+//! **Tracks** (`raw`). Each property is a track of keys. A key has a time in output frames (not
+//! always whole), and a value. A key holds its value until the next key, or goes in a straight
+//! line to it (`hold` false). Before the first key a track has the first value, and after the
+//! last key the last value. The keys follow the rules of `keys.rs`: the retime of a move, one key
+//! for each output frame at most (#565), and no linear key that the line between its neighbours
+//! gives within a small error (#560).
+//!
+//! **Outlines.** An outline is stored one time for the whole chapter, relative to its first
+//! point, and a segment keeps the place of that point ([`Placed`]). So equal dots, or a letter
+//! that shows many times, are one outline.
 
 use std::borrow::Cow;
+use std::collections::HashMap;
 use std::rc::Rc;
 
+use aula_core::declare::{Kind as Declared, Segment as DeclaredSegment};
+use aula_core::rate::Rate;
 use aula_core::{ImageFile, PIXEL_HEIGHT, PIXEL_WIDTH, SCALE};
 
 use crate::keys::{
-    COLOR_ERROR, Encoding, Keying, OPACITY_ERROR, POINT_ERROR, Row, SCALE_ERROR, Timing, fit,
-    picture_place, r2, r3, r4,
+    COLOR_ERROR, Encoding, Keying, OPACITY_ERROR, POINT_ERROR, Row, SCALE_ERROR,
+    Timing as KeyTiming, fit, picture_place, r2, r3, r4,
 };
-use crate::record::{Bez, Recording, Span};
+use crate::record::{Bez, Change, Decl, Look, Recording, Span, bez_paths, cap, join, px};
 
 /// One key of a track: its time in output frames, whether it holds, and its value.
 #[derive(Clone, Debug, PartialEq)]
@@ -68,20 +79,35 @@ pub struct Path {
 /// The paths of a shape: a fill fills them all with the non-zero rule, and a stroke strokes each.
 pub type Outline = Vec<Path>;
 
-/// The colour and the opacity of a fill or a stroke.
+/// An outline of the pool ([`Scene::outlines`]), and the place of its first point: the outline
+/// is relative to its first point.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Placed {
+    /// The outline in [`Scene::outlines`].
+    pub outline: u32,
+    /// Where its first point is, in pixels.
+    pub at: [f32; 2],
+}
+
+/// The fill and the stroke of a segment at one time: the fill red, green, blue and opacity,
+/// then the stroke red, green, blue, opacity and width (in the pixels of the frame). A fill
+/// draws when its opacity is above 0, and a stroke when its opacity and its width are.
+pub type Paint = [f32; 9];
+
+/// The colour and the opacity of a fill or a stroke, as tracks.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Paint {
+pub struct PaintTrack {
     /// Red, green and blue, 0 to 1.
     pub color: Track<[f32; 3]>,
     /// 0 to 1.
     pub opacity: Track<f32>,
 }
 
-/// A stroke: its paint and its width, in the pixels of the layer.
+/// A stroke as tracks: its paint and its width, in the pixels of the layer.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Stroke {
+pub struct StrokeTrack {
     /// The colour and the opacity.
-    pub paint: Paint,
+    pub paint: PaintTrack,
     /// The width, in the pixels of the layer (before its scale).
     pub width: Track<f32>,
 }
@@ -91,7 +117,7 @@ pub type Cap = u8;
 /// The joins of the lines of a stroke: 1 miter (limit 10), 2 round, 3 bevel.
 pub type Join = u8;
 
-/// Where a shape layer is between its outlines: outline `k`, and the share `w` (0 to 1) of the way
+/// Where a raw shape is between its outlines: outline `k`, and the share `w` (0 to 1) of the way
 /// to outline `k + 1`. The value `k + w` interpolates as one number.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Morph {
@@ -108,24 +134,110 @@ impl Morph {
     }
 }
 
-/// A shape layer: an outline that its transform places (`translate(position) · scale(scale)`),
-/// filled and then stroked.
+/// The progress of a segment of an animation: `u = rate(clamp(a × clock − b))`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Timing {
+    /// The clock, in [`Scene::clocks`].
+    pub clock: u32,
+    /// The factor of the clock.
+    pub a: f64,
+    /// The offset.
+    pub b: f64,
+    /// The rate ([`RATE_TABLE`]).
+    pub rate: u32,
+}
+
+/// A rate of a scene that has this bit is the table of that number in [`Scene::rates`]; else it
+/// is a built-in rate ([`aula_core::rate::Named::id`]).
+pub const RATE_TABLE: u32 = 1 << 31;
+
+/// The place of an outline of a `transform` segment at one end: the points of the frame are
+/// `turn(angle about centre) · (scale × point + position)`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Place {
+    /// The offset, in pixels.
+    pub position: [f32; 2],
+    /// The scale on each axis.
+    pub scale: [f32; 2],
+    /// The turn about the centre of the segment, in radians (from x to y in pixels: clockwise
+    /// on the screen).
+    pub angle: f32,
+}
+
+/// What a segment stores ([the module](self)).
 #[derive(Clone, Debug, PartialEq)]
-pub struct Shape {
-    /// The outlines, in the pixels of the layer, each one time.
-    pub outlines: Vec<Outline>,
+pub enum Kind {
+    /// One outline and one paint.
+    Hold {
+        /// The outline.
+        outline: Placed,
+        /// The paint.
+        paint: Paint,
+    },
+    /// One outline (relative to its first point), moved, scaled and turned.
+    Transform {
+        /// The outline in the pool.
+        outline: u32,
+        /// The centre of the turn, in pixels.
+        centre: [f32; 2],
+        /// The place at `u` = 0 and at `u` = 1.
+        ends: [Place; 2],
+        /// The paint at `u` = 0 and at `u` = 1 (the stroke width in the pixels of the frame).
+        paint: [Paint; 2],
+        /// Its progress.
+        timing: Timing,
+    },
+    /// Two outlines with the same structure: each point goes from its place in the first one to
+    /// its place in the second one, on a line, or on an arc of `arc` radians (in pixels).
+    Morph {
+        /// The outlines at `u` = 0 and at `u` = 1.
+        ends: [Placed; 2],
+        /// The angle of the arc; 0 for a line.
+        arc: f32,
+        /// The paint at `u` = 0 and at `u` = 1.
+        paint: [Paint; 2],
+        /// Its progress.
+        timing: Timing,
+    },
+    /// The observed looks of the leaf.
+    Raw(RawShape),
+}
+
+/// The observed looks of a leaf: an outline that its transform places
+/// (`translate(position) · scale(scale)`), filled and then stroked.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RawShape {
+    /// The outlines, each one time.
+    pub outlines: Vec<Placed>,
     /// The outline that the layer draws ([`Morph`]): `k + w` is the outline at share `w`
     /// between outline `k` and outline `k + 1`, point by point. Two outlines interpolate only
     /// when they have the same paths and points; else `k + w` draws outline `k`.
     pub morph: Track<Morph>,
-    /// The offset of the layer, in pixels.
+    /// The offset, in pixels.
     pub position: Track<[f32; 2]>,
-    /// The scale of the layer, on each axis.
+    /// The scale, on each axis.
     pub scale: Track<[f32; 2]>,
     /// The fill, if some key fills.
-    pub fill: Option<Paint>,
+    pub fill: Option<PaintTrack>,
     /// The stroke, if some key strokes.
-    pub stroke: Option<Stroke>,
+    pub stroke: Option<StrokeTrack>,
+}
+
+/// A segment of a shape layer: it draws the layer after its time `from`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Segment {
+    /// The time in output frames after which it draws the layer (the first segment of a layer
+    /// also before it).
+    pub from: f64,
+    /// What it stores.
+    pub kind: Kind,
+}
+
+/// A shape layer: its segments, and the ends and joins of its stroke.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Shape {
+    /// The segments, in time order.
+    pub segments: Vec<Segment>,
     /// The ends of the stroke.
     pub cap: Cap,
     /// The joins of the stroke.
@@ -237,6 +349,23 @@ pub struct CameraKey {
     pub ease: [f64; 4],
 }
 
+/// The parent of a root clock: the time in output frames.
+pub const TIME: u32 = u32::MAX;
+
+/// A clock: its value at a time is `rate(clamp(a × parent − b))`, where `parent` is the value of
+/// clock `parent`, or the time in output frames ([`TIME`]).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Clock {
+    /// The clock that it follows, or [`TIME`].
+    pub parent: u32,
+    /// The factor.
+    pub a: f64,
+    /// The offset.
+    pub b: f64,
+    /// The rate ([`RATE_TABLE`]).
+    pub rate: u32,
+}
+
 /// The scene of one chapter ([the module](self)).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Scene {
@@ -252,79 +381,264 @@ pub struct Scene {
     pub camera: Vec<CameraKey>,
     /// The layers, from bottom to top.
     pub layers: Vec<Layer>,
+    /// The outline pool: each outline of the chapter one time, relative to its first point.
+    pub outlines: Vec<Outline>,
+    /// The clocks.
+    pub clocks: Vec<Clock>,
+    /// The tables of the rates that are not built in ([`aula_core::rate::TABLE`] values each).
+    pub rates: Vec<Vec<f32>>,
     /// The picture files.
     pub pictures: Vec<Picture>,
 }
 
-/// The outline of `paths` in pixels, each point rounded to 0.001 px (Cairo's chords of an arc are
-/// near their limit, #470).
-fn outline_of(paths: &[Bez]) -> Outline {
-    paths.iter().map(path_of).collect()
+/// The outlines of a chapter, each one time, in the words of the scene ([`Scene::outlines`]).
+#[derive(Clone, Default)]
+pub(crate) struct Outlines {
+    /// The words of the outlines, one after another (the form of [`crate::binary`]).
+    pub(crate) words: Vec<u32>,
+    /// Where each outline starts in `words`, and the end of the last.
+    pub(crate) starts: Vec<u32>,
+    /// The outlines of each hash of their words.
+    index: HashMap<u64, Vec<u32>>,
+    /// The words of the outline being made.
+    scratch: Vec<u32>,
 }
 
-fn path_of(b: &Bez) -> Path {
-    let p = |a: [f64; 2]| [r3(a[0]) as f32, r3(a[1]) as f32];
-    let add = |a: [f64; 2], d: [f64; 2]| [a[0] + d[0], a[1] + d[1]];
-    let n = b.v.len();
-    let mut points = Vec::with_capacity(1 + 3 * n);
-    if n == 0 {
-        return Path { closed: b.closed, points };
-    }
-    points.push(p(b.v[0]));
-    let segments = if b.closed { n } else { n - 1 };
-    for j in 0..segments {
-        let next = (j + 1) % n;
-        points.push(p(add(b.v[j], b.o[j])));
-        points.push(p(add(b.v[next], b.i[next])));
-        points.push(p(b.v[next]));
-    }
-    Path { closed: b.closed, points }
-}
-
-/// The numbers of an outline, in order.
-fn outline_numbers(o: &Outline, out: &mut Vec<f64>) {
-    for path in o {
-        for pt in &path.points {
-            out.extend([f64::from(pt[0]), f64::from(pt[1])]);
+impl Outlines {
+    /// The outline of `paths` (pixels) in the pool, relative to its first point, with the place
+    /// of that point. Each point is rounded to 0.001 px (Cairo's chords of an arc are near their
+    /// limit, #470).
+    pub(crate) fn add(&mut self, paths: &[Bez]) -> Placed {
+        if self.starts.is_empty() {
+            self.starts.push(0);
         }
+        let first = paths.first().and_then(|b| b.v.first()).copied().unwrap_or([0.0, 0.0]);
+        let at = [r3(first[0]), r3(first[1])];
+        let words = &mut self.scratch;
+        words.clear();
+        words.push(paths.len() as u32);
+        let point = |p: [f64; 2], words: &mut Vec<u32>| {
+            words.push((r3(p[0] - first[0]) as f32).to_bits());
+            words.push((r3(p[1] - first[1]) as f32).to_bits());
+        };
+        let add = |a: [f64; 2], d: [f64; 2]| [a[0] + d[0], a[1] + d[1]];
+        for b in paths {
+            let n = b.v.len();
+            let segments = match n {
+                0 => 0,
+                _ if b.closed => n,
+                _ => n - 1,
+            };
+            words.push(if n == 0 { 0 } else { (1 + 3 * segments) as u32 });
+            words.push(u32::from(b.closed));
+            if n == 0 {
+                continue;
+            }
+            point(b.v[0], words);
+            for j in 0..segments {
+                let next = (j + 1) % n;
+                point(add(b.v[j], b.o[j]), words);
+                point(add(b.v[next], b.i[next]), words);
+                point(b.v[next], words);
+            }
+        }
+        let hash = {
+            use std::hash::{Hash, Hasher};
+            let mut h = std::collections::hash_map::DefaultHasher::new();
+            words.hash(&mut h);
+            h.finish()
+        };
+        let (all, starts) = (&self.words, &self.starts);
+        let same = self.index.get(&hash).and_then(|ids| {
+            ids.iter().copied().find(|&id| {
+                let (a, b) = (starts[id as usize] as usize, starts[id as usize + 1] as usize);
+                all[a..b] == words[..]
+            })
+        });
+        let outline = same.unwrap_or_else(|| {
+            let id = self.starts.len() as u32 - 1;
+            self.words.extend_from_slice(words);
+            self.starts.push(self.words.len() as u32);
+            self.index.entry(hash).or_default().push(id);
+            id
+        });
+        Placed { outline, at: [at[0] as f32, at[1] as f32] }
+    }
+
+    /// The number of outlines.
+    pub(crate) fn len(&self) -> usize {
+        self.starts.len().saturating_sub(1)
+    }
+
+    /// The bytes that the pool keeps.
+    pub(crate) fn bytes(&self) -> usize {
+        4 * (self.words.capacity() + self.starts.capacity())
+    }
+
+    /// Outline `id` as paths, relative to its first point.
+    fn outline(&self, id: u32) -> Outline {
+        let (a, b) = (self.starts[id as usize] as usize, self.starts[id as usize + 1] as usize);
+        let w = &self.words[a..b];
+        let mut out = Vec::new();
+        let mut i = 1;
+        for _ in 0..w[0] {
+            let (points, closed) = (w[i] as usize, w[i + 1] == 1);
+            i += 2;
+            let pts = (0..points)
+                .map(|k| [f32::from_bits(w[i + 2 * k]), f32::from_bits(w[i + 2 * k + 1])])
+                .collect();
+            i += 2 * points;
+            out.push(Path { closed, points: pts });
+        }
+        out
     }
 }
 
-/// Appends a sample unless it is the value of the sample before it.
-fn sample<T: PartialEq>(samples: &mut Vec<(usize, T)>, frame: usize, value: T) {
-    if samples.last().is_none_or(|last| last.1 != value) {
-        samples.push((frame, value));
+/// The paint of a look as the scene stores it.
+fn paint_of(fill: [f64; 4], stroke: [f64; 5]) -> Paint {
+    let mut paint = [0.0; 9];
+    for (to, from) in paint.iter_mut().zip(fill.iter().chain(&stroke)) {
+        *to = *from as f32;
+    }
+    paint
+}
+
+/// The fill (r, g, b, opacity) and the stroke (r, g, b, opacity, width in pixels) of `style`, as
+/// the paint of a segment. The sampler takes an opacity at most 1, and draws a stroke when its
+/// opacity and its width are above 0, as the look of a leaf does.
+fn style_paint(s: &aula_core::Style) -> Paint {
+    paint_of(
+        [s.fill.r, s.fill.g, s.fill.b, s.fill_opacity],
+        [s.stroke.r, s.stroke.g, s.stroke.b, s.stroke_opacity, s.stroke_width * 0.01 * SCALE],
+    )
+}
+
+/// The look of a leaf with paths `paths` and style `s` (no picture), as [`crate::record::look`]
+/// makes it.
+fn look_of_style(paths: Vec<Bez>, s: &aula_core::Style) -> Look {
+    let fill = s.fill_opacity > 0.0;
+    let stroke = s.stroke_width > 0.0 && s.stroke_opacity > 0.0;
+    Look {
+        paths,
+        fill: [s.fill.r, s.fill.g, s.fill.b, if fill { s.fill_opacity.min(1.0) } else { 0.0 }],
+        stroke: [
+            s.stroke.r,
+            s.stroke.g,
+            s.stroke.b,
+            if stroke { s.stroke_opacity.min(1.0) } else { 0.0 },
+            s.stroke_width * 0.01 * SCALE,
+        ],
+        ends: [cap(s.cap), join(s.joint)],
+        image: None,
     }
 }
 
-/// The track of `samples` (recorded frames and values): the keys of [`Keying::place`], pruned with
-/// `error` when `prune` (`numbers` gives the numbers of a value, in the unit of `error`).
-fn track<T: Clone>(
-    keying: &mut Keying,
-    samples: &[(usize, T)],
-    timing: &Timing,
-    prune: Option<(f64, &dyn Fn(&T, &mut Vec<f64>))>,
-) -> Track<T> {
-    if let [(_, only)] = samples {
-        return vec![Key { time: 0.0, hold: true, value: only.clone() }];
-    }
-    keying.place(|k| samples[k].0, samples.len(), timing);
-    if let Some((error, numbers)) = prune {
-        keying.prune(|k, out| numbers(&samples[k].1, out), error);
-    }
-    keying
-        .written
-        .iter()
-        .map(|&(time, hold, k)| Key { time, hold, value: samples[k].1.clone() })
-        .collect()
+/// Whether paint `p` strokes.
+fn strokes(p: &Paint) -> bool {
+    p[7] > 0.0 && p[8] > 0.0
 }
 
 impl Recording {
-    /// The layers of the recording, from bottom to top, each with its chrome flag, and the
-    /// pictures that they name. A written layer is borrowed ([`Recording::flush`]); the layer of
-    /// a span that is not written is made now. The pictures are in the order of the layers that
-    /// name them first.
-    fn layers(&self) -> (Vec<(Cow<'_, Layer>, bool)>, Vec<Picture>) {
+    /// The number of `rate` in the scene: a built-in rate by its name, another rate by its table
+    /// (made at its first use in the chapter).
+    pub(crate) fn rate_id(&mut self, rate: &Rate) -> u32 {
+        match rate {
+            Rate::Named(n) => n.id(),
+            Rate::Custom(f) => {
+                if let Some((_, id)) = self.custom.iter().find(|(g, _)| Rc::ptr_eq(f, g)) {
+                    return *id;
+                }
+                let id = RATE_TABLE | self.tables.len() as u32;
+                self.tables.push(rate.table());
+                self.bytes += 4 * aula_core::rate::TABLE;
+                self.custom.push((f.clone(), id));
+                id
+            }
+        }
+    }
+
+    /// The segment of a declared leaf, and its look at `u` = 0.
+    pub(crate) fn segment_of(&mut self, seg: &DeclaredSegment) -> (Kind, Look) {
+        let timing = Timing { clock: seg.clock, a: seg.a, b: seg.b, rate: self.rate_id(&seg.rate) };
+        let before = self.outlines.bytes();
+        let made = match &seg.kind {
+            Declared::Morph { start, end, from, to, arc } => {
+                let (mut a, mut b) = (Vec::new(), Vec::new());
+                bez_paths(&start.subpaths, &mut self.pool, &mut a);
+                bez_paths(&end.subpaths, &mut self.pool, &mut b);
+                let paint = [style_paint(from), style_paint(to)];
+                let stroked = strokes(&paint[0]) || strokes(&paint[1]);
+                // A morph that only moves and scales its outline is a transform of one outline
+                // (a stroke scales with it, so only by the same scale on both axes).
+                let moved = (*arc == 0.0)
+                    .then(|| fit(&a, &b))
+                    .flatten()
+                    .filter(|m| !stroked || ((m[0] - m[1]).abs() < 1e-6 && m[0] > 1e-3));
+                let kind = match moved {
+                    Some(m) if m == [1.0, 1.0, 0.0, 0.0] && paint[0] == paint[1] => {
+                        Kind::Hold { outline: self.outlines.add(&a), paint: paint[0] }
+                    }
+                    Some(m) => {
+                        let placed = self.outlines.add(&a);
+                        let at = placed.at.map(f64::from);
+                        let end = [m[0] * at[0] + m[2], m[1] * at[1] + m[3]];
+                        Kind::Transform {
+                            outline: placed.outline,
+                            centre: [0.0, 0.0],
+                            ends: [
+                                Place { position: placed.at, scale: [1.0, 1.0], angle: 0.0 },
+                                Place {
+                                    position: end.map(|x| x as f32),
+                                    scale: [m[0] as f32, m[1] as f32],
+                                    angle: 0.0,
+                                },
+                            ],
+                            paint,
+                            timing,
+                        }
+                    }
+                    None => Kind::Morph {
+                        ends: [self.outlines.add(&a), self.outlines.add(&b)],
+                        // The frame has y up and the pixels y down: an arc turns the other way.
+                        arc: -*arc as f32,
+                        paint,
+                        timing,
+                    },
+                };
+                self.give_paths(b);
+                (kind, look_of_style(a, from))
+            }
+            Declared::Rotate { path, style, about, angle } => {
+                let mut a = Vec::new();
+                bez_paths(&path.subpaths, &mut self.pool, &mut a);
+                let placed = self.outlines.add(&a);
+                let start = Place { position: placed.at, scale: [1.0, 1.0], angle: 0.0 };
+                let kind = Kind::Transform {
+                    outline: placed.outline,
+                    centre: px(*about).map(|x| x as f32),
+                    // The frame has y up and the pixels y down: a turn goes the other way.
+                    ends: [start, Place { angle: -*angle as f32, ..start }],
+                    paint: [style_paint(style); 2],
+                    timing,
+                };
+                (kind, look_of_style(a, style))
+            }
+        };
+        self.bytes += self.outlines.bytes().saturating_sub(before);
+        made
+    }
+
+    /// Gives the vectors of `paths` back to the pool of looks.
+    fn give_paths(&mut self, paths: Vec<Bez>) {
+        self.pool.give(Look { paths, fill: [0.0; 4], stroke: [0.0; 5], ends: [1, 1], image: None });
+    }
+
+    /// The layers of the recording, from bottom to top, each with its chrome flag, the pictures
+    /// that they name, and the outlines of the scene. A written layer is borrowed
+    /// ([`Recording::flush`]); the layer of a span that is not written is made now (a span that
+    /// is open ends at the end of the recording), with its outlines in a copy of the pool. The
+    /// pictures are in the order of the layers that name them first.
+    fn layers(&self) -> (Vec<(Cow<'_, Layer>, bool)>, Vec<Picture>, Cow<'_, Outlines>) {
         let end = self.end.max(1);
         let mut files: Vec<Rc<ImageFile>> = self.files.clone();
         // The place of each file of `files` in `pictures`.
@@ -339,6 +653,7 @@ impl Recording {
         };
         let mut layers = Vec::new();
         let mut keying = Keying::default();
+        let mut pool = Cow::Borrowed(&self.outlines);
         let prune = !self.full;
         for s in self.order.iter() {
             let span = &self.spans[s];
@@ -374,12 +689,17 @@ impl Recording {
                     let at = place(k, &files, &mut placed);
                     Content::Picture(picture_layer(&mut keying, prune, at, span, &self.times))
                 }
-                None => Content::Shape(shape_layer(&mut keying, prune, span, &self.times)),
+                None => Content::Shape(shape_layer(
+                    (&mut keying, pool.to_mut()),
+                    How { prune, every: self.every },
+                    span,
+                    &self.times,
+                )),
             };
             let layer = Layer { start: start as u32, stop: stop as u32, chrome, content };
             layers.push((Cow::Owned(layer), chrome));
         }
-        (layers, pictures)
+        (layers, pictures, pool)
     }
 
     /// The keys of the camera, in pixels.
@@ -396,9 +716,41 @@ impl Recording {
             .collect()
     }
 
+    /// The clocks of the scene: a root clock goes from 0 to 1 over the output times of the
+    /// frames of its animation.
+    fn scene_clocks(&self) -> Vec<Clock> {
+        use crate::record::ClockParent;
+        self.clocks
+            .iter()
+            .map(|c| match c.parent {
+                ClockParent::Clock(parent) => Clock { parent, a: c.a, b: c.b, rate: c.rate },
+                ClockParent::Root { first, frames } => {
+                    // Frame `first + k` shows the progress `(k + 1) / frames`, and the times of
+                    // the frames of one play are on a line.
+                    let time = |f: usize| self.times.get(f).copied().unwrap_or(f64::NAN);
+                    let last = time(first + frames - 1);
+                    let before = if frames >= 2 {
+                        time(first) - (last - time(first)) / (frames - 1) as f64
+                    } else if first > 0 {
+                        time(first - 1)
+                    } else {
+                        time(first) - 1.0
+                    };
+                    let span = last - before;
+                    if span.is_finite() && span > 0.0 {
+                        Clock { parent: TIME, a: 1.0 / span, b: before / span, rate: c.rate }
+                    } else {
+                        // A play that drew no frame: it is at its end.
+                        Clock { parent: TIME, a: 0.0, b: -1.0, rate: c.rate }
+                    }
+                }
+            })
+            .collect()
+    }
+
     /// The scene of the recording, with `background` behind everything.
     pub fn scene(&self, background: [f64; 3]) -> Scene {
-        let (layers, pictures) = self.layers();
+        let (layers, pictures, pool) = self.layers();
         Scene {
             width: PIXEL_WIDTH,
             height: PIXEL_HEIGHT,
@@ -409,6 +761,9 @@ impl Recording {
                 .into_iter()
                 .map(|(layer, chrome)| Layer { chrome, ..layer.into_owned() })
                 .collect(),
+            outlines: (0..pool.len() as u32).map(|k| pool.outline(k)).collect(),
+            clocks: self.scene_clocks(),
+            rates: self.tables.clone(),
             pictures,
         }
     }
@@ -416,22 +771,31 @@ impl Recording {
     /// The bytes of [`Recording::scene`] ([`Scene::to_bytes`]), with no copy of the layers
     /// that the recording wrote.
     pub fn scene_bytes(&self, background: [f64; 3]) -> Vec<u8> {
-        let (layers, pictures) = self.layers();
+        let (layers, pictures, pool) = self.layers();
+        let head = crate::binary::Head {
+            width: PIXEL_WIDTH,
+            height: PIXEL_HEIGHT,
+            frames: self.end.max(1) as u32,
+            background: background.map(|c| c as f32),
+        };
+        let clocks = self.scene_clocks();
+        let pools = crate::binary::Pools {
+            outline_words: &pool.words,
+            outline_starts: &pool.starts,
+            clocks: &clocks,
+            rates: &self.tables,
+        };
         crate::binary::bytes_of(
-            &crate::binary::Head {
-                width: PIXEL_WIDTH,
-                height: PIXEL_HEIGHT,
-                frames: self.end.max(1) as u32,
-                background: background.map(|c| c as f32),
-            },
+            &head,
             &self.camera_keys(),
             layers.iter().map(|(layer, chrome)| (&**layer, *chrome)),
+            &pools,
             &pictures,
         )
     }
 }
 
-/// A base of a shape layer: a look that is not a move or a scale of the base before it. Its
+/// A base of a raw shape: a look that is not a move or a scale of the base before it. Its
 /// points are at place `w` on line `line` of its span.
 struct Base {
     frame: usize,
@@ -450,24 +814,48 @@ fn copy_paths(to: &mut Vec<Bez>, from: &[Bez]) {
     }
 }
 
-/// The outlines of the bases of `span`, and the place of each base between them. Bases in a row
-/// on one line of the span, with places that only grow or only shrink, are one piece: the
-/// piece stores the outlines of its first and its last base, and each base between them is a
-/// share of the way. A base where the places turn back ends one piece and starts the next, so
-/// the two pieces share its outline. A base that is not on the line of the base before it starts
-/// a piece with its own outline.
-fn outlines(span: &Span, bases: &[Base]) -> (Vec<Outline>, Vec<Morph>) {
-    let mut outlines: Vec<Outline> = Vec::new();
+/// The numbers of `paths` (the vertices and the handles, rounded as the pool rounds them), with
+/// their structure.
+fn numbers_of(paths: &[Bez], out: &mut Vec<f64>, structure: &mut Vec<(usize, bool)>) {
+    out.clear();
+    structure.clear();
+    for p in paths {
+        structure.push((p.v.len(), p.closed));
+        for pt in p.v.iter().chain(&p.i).chain(&p.o) {
+            out.extend([r3(pt[0]), r3(pt[1])]);
+        }
+    }
+}
+
+/// The outlines of the bases of `span` (in the pool), and the place of each base between them.
+/// Bases in a row on one line of the span, with places that only grow or only shrink, are one
+/// piece: the piece stores the outlines of its first and its last base, and each base between
+/// them is a share of the way. A base where the places turn back ends one piece and starts the
+/// next, so the two pieces share its outline. A base that is not on the line of the base before
+/// it starts a piece with its own outline. Also the most that a point moves from an outline to
+/// the next one that it interpolates with, in pixels.
+fn outlines(span: &Span, bases: &[Base], pool: &mut Outlines) -> (Vec<Placed>, Vec<Morph>, f64) {
+    let mut outlines: Vec<Placed> = Vec::new();
     let mut places = vec![Morph { k: 0, w: 0.0 }; bases.len()];
     let mut scratch = Vec::new();
-    let mut outline_at =
-        |b: &Base| outline_of(span.lines[b.line as usize].paths(b.w, &mut scratch));
-    // The direction of the step from `a` to `b`, if both are on one line.
+    let (mut last, mut now) = (Vec::new(), Vec::new());
+    let (mut last_form, mut now_form) = (Vec::new(), Vec::new());
+    let mut most: f64 = 0.0;
+    let mut outline_at = |b: &Base, pool: &mut Outlines, interpolates: bool| {
+        let paths = span.lines[b.line as usize].paths(b.w, &mut scratch);
+        numbers_of(paths, &mut now, &mut now_form);
+        if interpolates && now_form == last_form {
+            most = last.iter().zip(&now).map(|(x, y)| (x - y).abs()).fold(most, f64::max);
+        }
+        std::mem::swap(&mut last, &mut now);
+        std::mem::swap(&mut last_form, &mut now_form);
+        pool.add(paths)
+    };
     let step = |a: &Base, b: &Base| (a.line == b.line && a.w != b.w).then_some(b.w > a.w);
     let (mut i, mut shared) = (0, false);
     while i < bases.len() {
         if !shared {
-            outlines.push(outline_at(&bases[i]));
+            outlines.push(outline_at(&bases[i], pool, false));
         }
         let k = (outlines.len() - 1) as u32;
         places[i] = Morph { k, w: 0.0 };
@@ -479,7 +867,7 @@ fn outlines(span: &Span, bases: &[Base]) -> (Vec<Outline>, Vec<Morph>) {
         while bases.get(j + 1).and_then(|next| step(&bases[j], next)) == Some(up) {
             j += 1;
         }
-        outlines.push(outline_at(&bases[j]));
+        outlines.push(outline_at(&bases[j], pool, true));
         let (from, to) = (bases[i].w, bases[j].w);
         for m in i + 1..j {
             places[m] = Morph { k, w: ((bases[m].w - from) / (to - from)) as f32 };
@@ -489,45 +877,84 @@ fn outlines(span: &Span, bases: &[Base]) -> (Vec<Outline>, Vec<Morph>) {
         shared = bases.get(j + 1).is_some_and(|next| next.line == bases[j].line);
         i = if shared { j } else { j + 1 };
     }
-    (outlines, places)
+    (outlines, places, most)
 }
 
-/// The most that a point moves from an outline to the next one that it interpolates with, in
-/// pixels: a change of `d` in `k + w` moves no point more than `d` times this.
-fn largest_step(outlines: &[Outline]) -> f64 {
-    let (mut a, mut b) = (Vec::new(), Vec::new());
-    let mut most: f64 = 0.0;
-    for pair in outlines.windows(2) {
-        let same = pair[0].len() == pair[1].len()
-            && pair[0]
-                .iter()
-                .zip(&pair[1])
-                .all(|(p, q)| p.points.len() == q.points.len() && p.closed == q.closed);
-        if !same {
-            continue;
-        }
-        a.clear();
-        b.clear();
-        outline_numbers(&pair[0], &mut a);
-        outline_numbers(&pair[1], &mut b);
-        most = a.iter().zip(&b).map(|(x, y)| (x - y).abs()).fold(most, f64::max);
+/// Appends a sample unless it is the value of the sample before it.
+fn sample<T: PartialEq>(samples: &mut Vec<(usize, T)>, frame: usize, value: T) {
+    if samples.last().is_none_or(|last| last.1 != value) {
+        samples.push((frame, value));
     }
-    most
 }
 
-/// The shape layer of `span`: each look is a base outline and a transform of it.
-pub(crate) fn shape_layer(keying: &mut Keying, prune: bool, span: &Span, times: &[f64]) -> Shape {
+/// The track of `samples` (recorded frames and values): the keys of [`Keying::place`], pruned with
+/// `error` when `prune` (`numbers` gives the numbers of a value, in the unit of `error`).
+fn track<T: Clone>(
+    keying: &mut Keying,
+    samples: &[(usize, T)],
+    timing: &KeyTiming,
+    prune: Option<(f64, &dyn Fn(&T, &mut Vec<f64>))>,
+) -> Track<T> {
+    if let [(_, only)] = samples {
+        return vec![Key { time: 0.0, hold: true, value: only.clone() }];
+    }
+    keying.place(|k| samples[k].0, samples.len(), timing);
+    if let Some((error, numbers)) = prune {
+        keying.prune(|k, out| numbers(&samples[k].1, out), error);
+    }
+    keying
+        .written
+        .iter()
+        .map(|&(time, hold, k)| Key { time, hold, value: samples[k].1.clone() })
+        .collect()
+}
+
+/// How the recording writes the observed looks of a layer: it leaves out the keys that a line
+/// gives within a small error (`prune`), and it keeps each look as its own outline, with no
+/// move or scale of another one (`every`: a recording for the tests that compare two).
+#[derive(Clone, Copy)]
+pub(crate) struct How {
+    pub(crate) prune: bool,
+    pub(crate) every: bool,
+}
+
+/// What draws the observed looks `changes` of `span` (one stretch between two declared
+/// animations): a hold for one look, else the tracks of the looks.
+fn observed(
+    (keying, pool): (&mut Keying, &mut Outlines),
+    how: How,
+    span: &Span,
+    changes: &[Change],
+    times: &[f64],
+) -> Kind {
+    let mut scratch = Vec::new();
+    if let [only] = changes {
+        let paths = span.paths(only, &mut scratch);
+        let (fill, stroke) = span.paint(only);
+        return Kind::Hold { outline: pool.add(paths), paint: paint_of(fill, stroke) };
+    }
+    Kind::Raw(raw_shape((keying, pool), how, span, changes, times))
+}
+
+/// The raw shape of `changes` of `span`: each look is a base outline and a transform of it.
+fn raw_shape(
+    (keying, pool): (&mut Keying, &mut Outlines),
+    How { prune, every }: How,
+    span: &Span,
+    changes: &[Change],
+    times: &[f64],
+) -> RawShape {
     const IDENTITY: [f64; 4] = [1.0, 1.0, 0.0, 0.0];
     let mut bases: Vec<Base> = Vec::new();
     // The paths of the last base, and the paths of a change between the ends of its line.
     let (mut base, mut scratch): (Vec<Bez>, Vec<Bez>) = (Vec::new(), Vec::new());
     let mut rows: Vec<Row> = Vec::new();
     let mut last: Option<Encoding> = None;
-    for change in &span.changes {
+    for change in changes {
         let paths = span.paths(change, &mut scratch);
         let (fill, stroke) = span.paint(change);
         let stroked = stroke[3] > 0.0;
-        let moved = if bases.is_empty() { None } else { fit(&base, paths) }
+        let moved = if bases.is_empty() || every { None } else { fit(&base, paths) }
             .filter(|m| !stroked || ((m[0] - m[1]).abs() < 1e-6 && m[0] > 1e-3));
         let moved = moved.unwrap_or_else(|| {
             bases.push(Base { frame: change.frame as usize, line: change.line, w: change.w });
@@ -550,7 +977,7 @@ pub(crate) fn shape_layer(keying: &mut Keying, prune: bool, span: &Span, times: 
             stroke,
         });
     }
-    let timing = Timing { times, rows: &rows };
+    let timing = KeyTiming { times, rows: &rows };
     let error = |e: f64| prune.then_some(e);
     let of_rows = |get: &dyn Fn(&Row) -> [f64; 4]| -> Vec<(usize, [f64; 4])> {
         let mut samples = Vec::new();
@@ -593,8 +1020,8 @@ pub(crate) fn shape_layer(keying: &mut Keying, prune: bool, span: &Span, times: 
     ));
     let any_stroke = rows.iter().any(|r| r.stroke[3] > 0.0);
     let any_fill = rows.iter().any(|r| r.fill[3] > 0.0);
-    let stroke = any_stroke.then(|| Stroke {
-        paint: Paint {
+    let stroke = any_stroke.then(|| StrokeTrack {
+        paint: PaintTrack {
             color: three(numbers(
                 &|r| [r4(r.stroke[0]), r4(r.stroke[1]), r4(r.stroke[2]), 1.0],
                 COLOR_ERROR,
@@ -608,7 +1035,7 @@ pub(crate) fn shape_layer(keying: &mut Keying, prune: bool, span: &Span, times: 
         },
         width: one(numbers(&|r| [r2(r.stroke[4]), 0.0, 0.0, 0.0], POINT_ERROR, 1.0)),
     });
-    let fill = any_fill.then(|| Paint {
+    let fill = any_fill.then(|| PaintTrack {
         color: three(numbers(
             &|r| [r4(r.fill[0]), r4(r.fill[1]), r4(r.fill[2]), 1.0],
             COLOR_ERROR,
@@ -616,15 +1043,15 @@ pub(crate) fn shape_layer(keying: &mut Keying, prune: bool, span: &Span, times: 
         )),
         opacity: one(numbers(&|r| [r2(r.fill[3] * 100.0), 0.0, 0.0, 0.0], OPACITY_ERROR, 100.0)),
     });
-    let (outlines, places) = outlines(span, &bases);
+    let (outlines, places, most) = outlines(span, &bases, pool);
     let mut samples: Vec<(usize, Morph)> = Vec::new();
     for (b, place) in bases.iter().zip(places) {
         sample(&mut samples, b.frame, place);
     }
     // The error of `k + w` in pixels: a change of `d` moves no point more than `d × step`. The
     // morph keeps half of the error of a point: a point between two outlines of the scene is up
-    // to 0.001 px from the same point of its own look, rounded (`outline_of`).
-    let step = 2.0 * largest_step(&outlines).max(0.5);
+    // to 0.001 px from the same point of its own look, rounded.
+    let step = 2.0 * most.max(0.5);
     let count = |m: &Morph, out: &mut Vec<f64>| out.push(m.value() * step);
     let morph = track(
         keying,
@@ -632,8 +1059,40 @@ pub(crate) fn shape_layer(keying: &mut Keying, prune: bool, span: &Span, times: 
         &timing,
         error(POINT_ERROR).map(|e| (e, &count as &dyn Fn(&_, &mut _))),
     );
+    RawShape { outlines, morph, position, scale, fill, stroke }
+}
+
+/// The shape layer of `span`: its segments, from its observed looks and its declared animations.
+pub(crate) fn shape_layer(
+    (keying, pool): (&mut Keying, &mut Outlines),
+    how: How,
+    span: &Span,
+    times: &[f64],
+) -> Shape {
+    let mut segments: Vec<Segment> = Vec::new();
+    let changes = &span.changes;
+    // The first change of the next stretch of observed looks, and the time after which it draws.
+    let (mut c, mut from) = (0, f64::NEG_INFINITY);
+    let mut stretch = |segments: &mut Vec<Segment>, upto: usize, c: &mut usize, from: f64| {
+        let n = changes[*c..].iter().take_while(|ch| (ch.frame as usize) < upto).count();
+        if n > 0 {
+            let kind = observed((&mut *keying, &mut *pool), how, span, &changes[*c..*c + n], times);
+            segments.push(Segment { from, kind });
+        }
+        *c += n;
+    };
+    for Decl { start, until, end, kind } in &span.decls {
+        stretch(&mut segments, *start, &mut c, from);
+        // A declared stretch draws no observed look: the span may open with the look of the
+        // start of the animation.
+        c += changes[c..].iter().take_while(|ch| (ch.frame as usize) < *end).count();
+        let at = if segments.is_empty() { f64::NEG_INFINITY } else { times[start - 1] };
+        segments.push(Segment { from: at, kind: kind.clone() });
+        from = times[*until];
+    }
+    stretch(&mut segments, usize::MAX, &mut c, from);
     let ends = span.first().ends;
-    Shape { outlines, morph, position, scale, fill, stroke, cap: ends[0], join: ends[1] }
+    Shape { segments, cap: ends[0], join: ends[1] }
 }
 
 /// The picture layer of `span` (picture `picture`): its transform follows the corners of the
@@ -668,7 +1127,7 @@ pub(crate) fn picture_layer(
         });
         places.push(place);
     }
-    let timing = Timing { times, rows: &rows };
+    let timing = KeyTiming { times, rows: &rows };
     let error = |e: f64| prune.then_some(e);
     let mut numbers = |get: &dyn Fn(&([f64; 2], f64, [f64; 2], f64)) -> [f64; 2],
                        e: f64,
@@ -705,9 +1164,13 @@ mod tests {
         r.scene([0.0, 0.0, 0.0])
     }
 
-    fn shape(layer: &Layer) -> &Shape {
+    /// The observed looks of a shape layer with one segment of them.
+    fn shape(layer: &Layer) -> &RawShape {
         match &layer.content {
-            Content::Shape(s) => s,
+            Content::Shape(Shape { segments, .. }) => match &segments[..] {
+                [Segment { kind: Kind::Raw(raw), .. }] => raw,
+                other => panic!("not one raw segment: {other:?}"),
+            },
             Content::Picture(_) => panic!("a picture layer"),
         }
     }
@@ -760,7 +1223,20 @@ mod tests {
 
     /// The layer whose scale has keys: no interval of its path overlaps one of its transform.
     fn assert_no_overlap(scene: &Scene) {
-        let cup = scene.layers.iter().map(shape).find(|s| s.scale.len() > 1).unwrap();
+        let cup = scene
+            .layers
+            .iter()
+            .filter_map(|l| match &l.content {
+                Content::Shape(s) => Some(&s.segments),
+                Content::Picture(_) => None,
+            })
+            .flatten()
+            .filter_map(|s| match &s.kind {
+                Kind::Raw(raw) => Some(raw),
+                _ => None,
+            })
+            .find(|s| s.scale.len() > 1)
+            .unwrap();
         let path = segments(&cup.morph);
         let transform = [segments(&cup.position), segments(&cup.scale)].concat();
         assert!(!path.is_empty() && !transform.is_empty());
@@ -950,7 +1426,14 @@ mod tests {
     fn fills(s: &Scene) -> Vec<(u32, u32)> {
         s.layers
             .iter()
-            .filter(|l| matches!(&l.content, Content::Shape(s) if s.fill.is_some()))
+            .filter(|l| {
+                let Content::Shape(s) = &l.content else { return false };
+                s.segments.iter().any(|s| match &s.kind {
+                    Kind::Hold { paint, .. } => paint[3] > 0.0,
+                    Kind::Raw(raw) => raw.fill.is_some(),
+                    _ => false,
+                })
+            })
             .map(|l| (l.start, l.stop))
             .collect()
     }

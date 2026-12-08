@@ -2,9 +2,9 @@
 // @beff/aula-core/sampler) on a Canvas 2D context. The export draws the same commands with
 // vello_cpu (crates/aula-render).
 //
-// A path whose id is not 0 is a key of the scene, and it is the same on each frame that shows that
-// key: the painter makes its Path2D one time and keeps it. A path between two keys (id 0) is new on
-// each frame. The colours of the commands are kept as CSS strings, so a frame of a scene that
+// A path whose id is not 0 is an outline of the scene, and it is the same on each frame that shows
+// that outline, which the transform of the command places: the painter makes its Path2D one time
+// and keeps it. A path between two outlines (id 0) is new on each frame. The colours of the commands are kept as CSS strings, so a frame of a scene that
 // played before makes no new string.
 
 import { type FrameCommands, OP, type SceneInfo } from "@beff/aula-core/sampler";
@@ -36,7 +36,7 @@ export interface ContextLike<P extends PathLike, I> {
  * once they are decoded. */
 export interface PaintedScene<P, I> {
   info: SceneInfo;
-  /** The Path2D of each key of the scene that a frame drew, by path id. */
+  /** The Path2D of each outline of the scene that a frame drew, by path id. */
   paths: Map<number, P>;
   /** The decoded pictures, by index; undefined until they are decoded. */
   pictures: (I | undefined)[];

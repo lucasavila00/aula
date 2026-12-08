@@ -328,7 +328,12 @@ pub fn flash(
             .set_stroke(color, line_stroke_width, 1.0)
     });
     let group = Mob::group(lines).named("Flash");
-    Anim::new(Box::new(PassingFlash { group, members: vec![], time_width, rate: Rate::Named(Named::Smooth) }))
+    Anim::new(Box::new(PassingFlash {
+        group,
+        members: vec![],
+        time_width,
+        rate: Rate::Named(Named::Smooth),
+    }))
 }
 
 /// Manim `Wiggle(m)`: `mob` grows by 10 % and rocks six times by ±0.01 turns, then

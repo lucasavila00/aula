@@ -243,11 +243,14 @@ impl Drop for Hook {
     }
 }
 
-/// A node, its serial number ([`Mob::id`]), which does not change, and whether it is in the
-/// list of the written nodes ([`take_written`]).
+/// A node, its serial number ([`Mob::id`]), which does not change, whether it is in the list
+/// of the written nodes ([`take_written`]), its count of writes ([`Mob::writes`]) and the
+/// animation that wrote it last ([`Mob::owner`]).
 struct Shared {
     serial: usize,
     written: Cell<bool>,
+    writes: Cell<u32>,
+    owner: Cell<u32>,
     node: RefCell<Node>,
 }
 
@@ -433,6 +436,8 @@ impl Mob {
         let m = Mob(Rc::new(Shared {
             serial: serial(),
             written: Cell::new(false),
+            writes: Cell::new(0),
+            owner: Cell::new(0),
             node: RefCell::new(node),
         }));
         join_run(&m);
@@ -452,12 +457,32 @@ impl Mob {
     }
 
     /// The node, writable. Do not hold it across calls that read the same node. The node goes
-    /// in the list of the written nodes ([`take_written`]).
+    /// in the list of the written nodes ([`take_written`]), its count of writes grows by one,
+    /// and it has no owner ([`Mob::owner`]).
     pub(crate) fn node_mut(&self) -> RefMut<'_, Node> {
         if !self.0.written.replace(true) {
             WRITTEN.with(|w| push_pruned(w, &self.0));
         }
+        self.0.writes.set(self.0.writes.get().wrapping_add(1));
+        self.0.owner.set(0);
         self.0.node.borrow_mut()
+    }
+
+    /// The count of the writes of the node so far: each borrow of the node to change it.
+    pub fn writes(&self) -> u32 {
+        self.0.writes.get()
+    }
+
+    /// The token of the declared animation that wrote the node last
+    /// ([`crate::declare::Segment`]), or 0: the last write was not one of a declared
+    /// animation. Each write clears it, and a declared animation sets it after its own write.
+    pub fn owner(&self) -> u32 {
+        self.0.owner.get()
+    }
+
+    /// Marks the node as written last by the declared animation of `token`.
+    pub(crate) fn own(&self, token: u32) {
+        self.0.owner.set(token);
     }
 
     /// The serial number of the node: no two nodes of one process have the same one.

@@ -9,10 +9,11 @@
 // - FILL (1): path id, path word, the transform a b c d e f, red, green, blue, opacity;
 // - STROKE (2): as FILL, then the width and `cap | join << 8`;
 // - PICTURE (3): the picture, the transform, the opacity.
-// A path id that is not 0 is an outline of the scene: it is at that word of the words of the
-// scene (`SceneInfo.words`). Id 0 is an outline between two outlines of a layer (its `morph`
-// track), at that word of the frame's geometry. An outline is the number of paths, then for each path the number of points, 1 when it
-// is closed, and the points (x, y): the start, then the two handles and the end of each cubic.
+// A path id that is not 0 is outline `id - 1` of the scene: it is at that word of the words of
+// the scene (`SceneInfo.words`), and it is the same on each frame that shows it. Id 0 is an
+// outline between two outlines, at that word of the frame's geometry. An outline is the number of
+// paths, then for each path the number of points, 1 when it is closed, and the points (x, y): the
+// start, then the two handles and the end of each cubic. The transform places the outline.
 
 import { fault } from "./errors.ts";
 
@@ -35,29 +36,35 @@ export interface SceneInfo {
   frames: number;
   /** The colour behind everything: red, green, blue, each 0..=1. */
   background: [number, number, number];
-  /** The words of the scene: its outlines and the values of its keys. */
+  /** The words of the scene: its outlines, the data of its segments and the values of its keys. */
   words: Uint32Array;
   /** The same words, as numbers. */
   floats: Float32Array;
+  /** The word where each outline of the scene starts. */
+  outlines: Uint32Array;
   pictures: ScenePicture[];
 }
 
 const MAGIC = 0x534c5541; // "AULS", little-endian
+/** The bytes of the header: 30 words (crates/aula-scene/src/binary.rs). */
+const HEADER = 120;
 const MIMES = ["image/png", "image/png", "image/jpeg", "image/webp", "image/gif", "image/svg+xml"];
 
 /** The header and the pictures of the scene `bytes`. The words are views of `bytes` (no copy)
  * when their offset in its buffer is a multiple of 4. */
 export function sceneInfo(bytes: Uint8Array): SceneInfo {
-  if (bytes.byteLength < 80) fault("the scene is shorter than its header");
+  if (bytes.byteLength < HEADER) fault("the scene is shorter than its header");
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const head = (k: number) => view.getUint32(4 * k, true);
   if (head(0) !== MAGIC) fault("the bytes are not an aula scene");
-  const at = (k: number) => head(14 + k);
+  const at = (k: number) => head(19 + k);
   const count = head(12);
+  // The sections start at multiples of 8: one copy aligns them all.
   const aligned = (bytes.byteOffset + at(4)) % 4 === 0 ? bytes : bytes.slice();
-  const offset = aligned === bytes ? bytes.byteOffset + at(4) : at(4);
-  const words = new Uint32Array(aligned.buffer, offset, count);
-  const floats = new Float32Array(aligned.buffer, offset, count);
+  const base = aligned === bytes ? bytes.byteOffset : 0;
+  const words = new Uint32Array(aligned.buffer, base + at(4), count);
+  const floats = new Float32Array(aligned.buffer, base + at(4), count);
+  const outlines = new Uint32Array(aligned.buffer, base + at(8), head(16));
   const pictures: ScenePicture[] = [];
   for (let i = 0; i < head(10); i++) {
     const p = at(2) + 24 * i;
@@ -76,6 +83,7 @@ export function sceneInfo(bytes: Uint8Array): SceneInfo {
     background: [view.getFloat32(20, true), view.getFloat32(24, true), view.getFloat32(28, true)],
     words,
     floats,
+    outlines,
     pictures,
   };
 }
@@ -203,7 +211,7 @@ export async function loadSampler(): Promise<SamplerModule> {
   return SamplerModule.instantiate(await samplerBytes());
 }
 
-/** The tracks of a layer, by their place in its record. */
+/** The tracks of a `RAW` segment, by their place in its data. */
 export const SLOT = {
   OUTLINE: 0,
   POSITION: 1,
@@ -218,8 +226,11 @@ export const SLOT = {
   MORPH: 8,
 } as const;
 
-/** The flags of a layer. */
+/** The flags of a layer (`CHROME`, `PICTURE`) and of a `RAW` segment (`FILL`, `STROKE`). */
 export const LAYER = { CHROME: 1, PICTURE: 2, FILL: 4, STROKE: 8 } as const;
+
+/** The kinds of the segments of a layer. */
+export const KIND = { HOLD: 0, TRANSFORM: 1, MORPH: 2, RAW: 3 } as const;
 
 /** One key of a track: its time in output frames, a hold to the next key, and the word where its
  * value starts in the words of the scene. */
@@ -229,43 +240,75 @@ export interface SceneKey {
   value: number;
 }
 
-/** One layer of a scene, from the bottom: the frames where it shows (`start` to before `stop`), its
- * flags (`LAYER`) and the keys of each of its 9 tracks (`SLOT`). The `OUTLINE` slot of a shape has
- * its outlines (each a record with time 0, a hold, and the word of the outline); the value of a key
- * of its `MORPH` track is two words: the outline `k` and the share `w` of the way to outline
+/** One segment of a layer: it draws the layer after its time `from` (the first one also before
+ * it). A `HOLD`, `TRANSFORM` or `MORPH` segment has the paint at its start: the fill red, green,
+ * blue and opacity, then the stroke red, green, blue, opacity and width. A `RAW` segment has its
+ * flags (`LAYER.FILL`, `LAYER.STROKE`) and the keys of each of its 9 tracks (`SLOT`): a key of
+ * its `OUTLINE` track is an outline of the scene and the place of its first point (3 words); a
+ * key of its `MORPH` track is two words: the outline `k` and the share `w` of the way to outline
  * `k + 1`. */
+export interface SceneSegment {
+  from: number;
+  kind: number;
+  /** The word where its data starts. */
+  data: number;
+  paint: number[];
+  flags: number;
+  tracks: SceneKey[][];
+}
+
+/** One layer of a scene, from the bottom: the frames where it shows (`start` to before `stop`), its
+ * flags (`LAYER`) and its segments in time order. A picture layer has one `RAW` segment. */
 export interface SceneLayer {
   start: number;
   stop: number;
   flags: number;
   /** `cap | join << 8` of a shape, or the picture of a picture layer. */
   extra: number;
-  tracks: SceneKey[][];
+  segments: SceneSegment[];
 }
 
-/** The layers of the scene `bytes`, with their keys: for checks and tests, not for play (it
+/** The words of a paint: where it starts in the data of each kind of segment. */
+const PAINT_AT = [3, 13, 7];
+
+/** The layers of the scene `bytes`, with their segments: for checks and tests, not for play (it
  * allocates). */
 export function sceneLayers(bytes: Uint8Array): SceneLayer[] {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const head = (k: number) => view.getUint32(4 * k, true);
+  const at = (k: number) => head(19 + k);
+  const word = (i: number) => view.getUint32(at(4) + 4 * i, true);
+  const float = (i: number) => view.getFloat32(at(4) + 4 * i, true);
   const key = (i: number): SceneKey => {
-    const at = head(17) + 16 * i;
+    const k = at(3) + 16 * i;
     return {
-      time: view.getFloat64(at, true),
-      value: view.getUint32(at + 8, true),
-      hold: view.getUint32(at + 12, true) !== 0,
+      time: view.getFloat64(k, true),
+      value: view.getUint32(k + 8, true),
+      hold: view.getUint32(k + 12, true) !== 0,
     };
+  };
+  const segment = (i: number): SceneSegment => {
+    const s = at(6) + 40 * i;
+    const kind = view.getUint32(s + 8, true);
+    const data = view.getUint32(s + 12, true);
+    const paintAt = PAINT_AT[kind];
+    const paint = paintAt === undefined ? [] : Array.from({ length: 9 }, (_, k) => float(data + paintAt + k));
+    const tracks: SceneKey[][] = [];
+    if (kind === KIND.RAW) {
+      for (let t = 0; t < 9; t++) {
+        const first = word(data + 1 + 2 * t);
+        tracks.push(Array.from({ length: word(data + 2 + 2 * t) }, (_, k) => key(first + k)));
+      }
+    }
+    const flags = kind === KIND.RAW ? word(data) : 0;
+    return { from: view.getFloat64(s, true), kind, data, paint, flags, tracks };
   };
   const layers: SceneLayer[] = [];
   for (let i = 0; i < head(8); i++) {
-    const at = head(14) + 88 * i;
-    const w = (k: number) => view.getUint32(at + 4 * k, true);
-    const tracks: SceneKey[][] = [];
-    for (let t = 0; t < 9; t++) {
-      const first = w(4 + 2 * t);
-      tracks.push(Array.from({ length: w(5 + 2 * t) }, (_, k) => key(first + k)));
-    }
-    layers.push({ start: w(0), stop: w(1), flags: w(2), extra: w(3), tracks });
+    const l = at(0) + 24 * i;
+    const w = (k: number) => view.getUint32(l + 4 * k, true);
+    const segments = Array.from({ length: w(5) }, (_, k) => segment(w(4) + k));
+    layers.push({ start: w(0), stop: w(1), flags: w(2), extra: w(3), segments });
   }
   return layers;
 }
