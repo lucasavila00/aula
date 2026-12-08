@@ -279,6 +279,58 @@ CI runs all of these on each pull request and each push to `main`, with the Play
 
 It writes the table to stdout and the numbers to `.cache/fps-bench/fps-60.json`. To time `aula export` at a rate, also set `VIDEO.fps` in `packages/aula-cli-src/src/media.ts`, and time `pnpm aula export <folder> <file.mp4>`.
 
+### The stress bench
+
+`pnpm bench:stress [<case>...]` (`packages/dev-scripts/stress.ts`) finds the limits of the engine before an author does: a wasm trap, a stack overflow, memory out, and memory or time that grows faster than the size of the scene. It runs chapters in the shape of real chapters (`packages/dev-scripts/stress-cases.ts`), made in code with the author API, in the WebAssembly engine that `aula preview`, `aula export` and `aula web` use. With no name it runs all cases. It runs every point also after a failure, and exits with 1 if a case failed.
+
+The workflow `.github/workflows/stress.yml` (name `Stress`) runs it by hand only: `gh workflow run stress.yml [-f cases="<names>"]`. It has no other trigger, and CI does not run it. It writes the table to the job summary and uploads `.cache/stress/stress.json` and `.cache/stress/stress.md` as the artifact `stress`, also when it fails. It keeps no history: compare the artifacts of two runs. `packages/dev-scripts/stress.test.ts` runs in CI: the verdict on made-up points, and each case at a small size.
+
+Each case makes a project at a size `n` and a length `t`: the seconds of the cue of its main move. The bench makes the narration itself (no narrator). The points of a case are `(n, t)`, `(2n, t)`, `(4n, t)`, `(n, 2t)`, `(n, 4t)` and `(4n, 4t)`; a case with no `t` has the three sizes only. One more point, `baseline`, is a chapter with one `say` and no object. Each point runs in its own Node process: `readChapter`, `renderChapter`, then the renderer component draws the first, the middle and the last frame. A point gives:
+
+- the engine memory: the size of the wasm memories of the engine component after the last call (`engineMemoryBytes()` of `@beff/aula-core/run`), less `baseline`. A wasm memory does not get smaller, so this is the peak;
+- the scene bytes: the largest scene of one chapter;
+- the seconds of `renderChapter` (all chapters) and of the stills;
+- the peak resident memory of the process (no budget);
+- the result: `ok`, a diagnostic, a wasm trap, an exit of the process, or `timeout` after 180 s.
+
+| Case | What it builds | n: ×1, ×2, ×4 | t (s): ×1, ×2, ×4 | Memory order in n / in t | Outcome |
+| --- | --- | --- | --- | --- | --- |
+| `lines-to-path` | A `VGroup` of n `Line`s. `ReplacementTransform` into one `Polyline` of 600 points during `t`. Then a second `Transform` of the same group into a column of n ticks. (#861, chapter 02) | 300, 600, 1 200 | 5.5, 11, 22 | 1 / 0 | (a) |
+| `lines-to-long-path` | 300 `Line`s. `ReplacementTransform` into one `Polyline` of n points. | 600, 1 200, 2 400 | 5.5, 11, 22 | 1 / 0 | (a) |
+| `group-to-group` | 2n short `Line`s. `ReplacementTransform` into n `Line`s, with `LaggedStart`. (#861: 514 to 257) | 250, 500, 1 000 | 3, 6, 12 | 1 / 0 | (a) |
+| `bins-as-lines` | n separate `Line`s (the bins of a frame) fade in, then all change their length 4 times with `animate`. (#861, chapter 08) | 300, 600, 1 200 | 4, 8, 16 | 1 / 0 | (a) |
+| `dots-grid` | A grid of n `Dot`s. `LaggedStart` of `FadeIn`, then the group moves and scales during `t`, then `FadeOut`. | 5 000, 10 000, 20 000 | 5, 10, 20 | 1 / 0 | (b) shapes in a frame |
+| `axes-bars` | `Axes` with n ticks and n labels, and a `BarChart` of n bars. The bars grow to new values 3 times. | 100, 200, 400 | 3, 6, 12 | 1 / 0 | (a) |
+| `waveform` | One `Polyline` of n points. `Create` during `t`. `Transform` into a second waveform of n points. A `Dot` does `MoveAlongPath`. | 25 000, 50 000, 100 000 | 5, 10, 20 | 1 / 0 | (b) curves of an object |
+| `text-to-text` | A text of n glyphs (a `Paragraph` of lines of 40). `Write`, then `Transform` into another text of n glyphs, then `TransformMatchingShapes` back. | 500, 1 000, 2 000 | 2, 4, 8 | 1 / 0 | (a) |
+| `long-text` | A text of n words (one `Text` for each word, in lines of 20). `Write`, then the colour of one word changes at each spoken word. | 250, 500, 1 000 | none | 1 | (a) |
+| `big-table` | A `Table` of n rows and 8 columns (text, and `MathTex` in one column). The rows come in with `LaggedStart`. A frame moves from row to row. | 25, 50, 100 | none | 1 | (a) |
+| `redraw` | n `Line`s made with `alwaysRedraw`, between n `Dot`s. Each dot has an updater that follows the dot before it. A `ValueTracker` moves the first dot during `t`. | 50, 100, 200 | 4, 8, 16 | 1 / 1 | (b) recording size |
+| `nested-groups` | A chain of groups of depth n (`g = new VGroup(g, dot)` in a loop). `FadeIn`, a shift, a copy, a `Transform` into a second chain of the same depth, `FadeOut`. | 125, 250, 500 | none | 1 | (b) group depth |
+| `nested-animations` | `Succession` in `AnimationGroup` in `Succession`, to depth n, with one `FadeIn` at each level. | 25, 50, 100 | none | 1 | (b) animation depth |
+| `long-chapter` | One chapter of n paragraphs. Each has 3 `say`s and the moves of the paragraph of `crates/aula-bench/src/workload.rs`: a title, a box, a text morph, a shift, shapes, and all fade out. | 25, 50, 100 | none | 1 | (a) |
+| `many-cues` | One chapter of n paragraphs, each with one short `say` and one small `show`. | 200, 400, 800 | none | 1 | (a) |
+| `many-chapters` | A project of n chapters of 4 paragraphs. One process renders them all, as `aula export` and `aula web` do. | 10, 20, 40 | none | 0 | (a) |
+| `embeds` | n `embed` rows between `say`s, with the files of `examples/embed-clip`, over 20 objects that stay. | 10, 20, 40 | none | 1 | (a) |
+
+An (a) case has no natural bound: its memory and its time must grow in a straight line with the size. A (b) case has a bound, and the engine refuses a larger size with a clear error (the limits of [API](./api.md)). Its largest size is the limit, and one more point just above it passes only when it gives the error of that limit: not a trap, not a stack overflow, not an exit of the process.
+
+A point fails when it does not give `ok`, or when it is over a budget:
+
+| Budget, at each point | Value |
+| --- | --- |
+| Engine memory above `baseline` | 512 MiB |
+| Scene bytes | 32 MiB (`redraw`: 64 MiB) |
+| Time of `renderChapter` | 60 s |
+
+A case fails when a point fails, or when a growth is too fast. The order of a growth is `log2(value at ×4 / value at ×1) / 2`, for the engine memory, the scene bytes and the time, along n and along t (`packages/dev-scripts/stress-verdict.ts`):
+
+- Memory and scene bytes: the case fails when the order is more than the order of the table plus 0.3.
+- Time: the case fails when the order is more than 1.5.
+- A growth is not judged when the value at ×4 is small: under 16 MiB of memory, 1 MiB of scene bytes or 2 s. The budgets judge these points.
+
+The budgets and the orders are the target, not the numbers of today. When an (a) case fails, keep the case and its budget, and open an issue for it with its row of the table. Do not raise a budget to make a case pass.
+
 ### The Rust benchmark
 
 `cargo run --release -p aula-bench [-- --fps <15|60>] [--paragraphs <n>] [--runs <n>] [--out <file>]` (`crates/aula-bench`) measures the Rust engine natively: the time (median of `--runs` runs, 5 by default) and the allocations (count, bytes asked for, and peak bytes live) of each part of a chapter. The parts are: running the moves with no recording; running the moves and recording the frames; making the scene and its bytes; sampling every frame; and drawing every 10th frame at 1280 × 720 with vello_cpu. The table is in markdown. `--out` writes the scene file, so you can compare the bytes of two builds with `cmp`. `crates/aula-bench/tests/alloc_peak.rs` shows that the sampler and the draw allocate nothing after the first frame (vello_cpu 0.5 makes its own buffers for each render; the test counts them apart).
