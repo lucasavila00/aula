@@ -146,7 +146,7 @@ export default defineChapter({
       paragraph`the clock counts whole frames, and each word time from the narration snaps to the nearest frame.`({
         sources: [CHAPTER, NARRATION, RECORDER],
       }),
-      say`The engine's clock counts whole frames, fifteen each second.`,
+      say`The engine's clock does not count seconds. It counts whole frames, fifteen each second.`,
       show`a frame grid of grey ticks grows from left to right across the frame``25%`((s) => {
         s.play(m.Create(grid.base));
         s.play(
@@ -248,7 +248,7 @@ export default defineChapter({
       paragraph`after the move, the engine draws still frames until the next say; a move with no animation is such a hold.`(
         { sources: [CHAPTER] },
       ),
-      say`After the move comes a hold: the engine draws still frames until the next say. A hold is the whole of a move with no animation.`,
+      say`After the move, the engine holds the picture and draws still frames until the next say. A move with no animation runs as a hold.`,
       show`an amber clock marker on the grid steps from the end tick of the move to the word tick of the next say, under a short green narration piece, one still frame at a time, and a teal film-strip frame drops under each tick that the marker passes``25%`(
         (s) => {
           s.play(

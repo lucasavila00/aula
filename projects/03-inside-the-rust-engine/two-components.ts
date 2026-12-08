@@ -147,7 +147,7 @@ export default defineChapter({
       paragraph`the crates build into two WebAssembly components, and a WIT file is the whole interface of each.`({
         sources: [DEVELOPMENT, ENGINE_WIT, RENDER_WIT],
       }),
-      say`The crates build into two WebAssembly components: the engine and the renderer.`,
+      say`The crates build into two WebAssembly components, the engine and the renderer.`,
       show`a violet engine box and a blue renderer box appear side by side``25%`((s) => {
         s.play(m.FadeIn(engine), m.FadeIn(engineName));
         s.play(m.FadeIn(renderer), m.FadeIn(rendererName));
@@ -163,7 +163,7 @@ export default defineChapter({
       paragraph`the engine world imports the host and eSpeak NG, and exports the engine, tts and music.`({
         sources: [ENGINE_WIT, RENDER_WIT, COMPOSE, ENGINE_BUILD],
       }),
-      say`The engine's world lists its imports and exports. It imports two interfaces, the host and eSpeak N G. It exports three: the engine, the music bed, and T T S, the narrator's inference.`,
+      say`The engine's world imports two interfaces, the host and eSpeak N G. Its three exports are the engine, the music bed, and T T S, the narrator's inference.`,
       show`a code panel with the seven lines of the engine world appears above the boxes; a grey host box at the left sends a call arrow into the engine's door, and a return arrow comes back to the host``25%`(
         (s) => {
           s.play(m.FadeIn(enginePanel));
@@ -176,13 +176,13 @@ export default defineChapter({
       paragraph`the build plugs eSpeak NG into the engine, so the host interface has the only calls out.`({
         sources: [ENGINE_WIT, RENDER_WIT, COMPOSE, ENGINE_BUILD],
       }),
-      say`The eSpeak N G component goes into the engine at build time.`,
+      say`The build plugs the eSpeak N G component into the engine.`,
       show`a small violet box, eSpeak NG, rises from below the frame into the engine box, and stays in its lower right corner``25%`(
         (s) => {
           s.play(m.FadeIn(espeak, { shift: m.mul(m.UP, 1.6) }));
         },
       ),
-      say`So the host interface lists the only calls out: the JavaScript callbacks and the panic report.`,
+      say`So the only calls out are the host interface's JavaScript callbacks and its panic report.`,
       show`a third arrow, a call that starts at the engine, runs from the engine to the host box``25%`((s) => {
         s.play(m.Create(callback), m.FadeIn(callbackName));
       }),
@@ -202,7 +202,7 @@ export default defineChapter({
       paragraph`every call that can fail returns a result with a diagnostic, and a panic is reported before the trap.`({
         sources: [ENGINE_WIT, WASM],
       }),
-      say`Every engine call that can fail returns a result: a value,`,
+      say`Every engine call that can fail returns a result that holds a value,`,
       show`the code panel leaves; a call goes in through the engine's door, and a grey value travels back along the return arrow to the host``25%`(
         (s) => {
           s.play(...[renderPanel, toRenderer, fromRenderer, callback, callbackName].map((x) => m.FadeOut(x)));

@@ -102,7 +102,7 @@ export default defineChapter({
           s.play(m.FadeIn(engine.group, { shift: m.LEFT }), m.FadeIn(ts.group, { shift: m.RIGHT }));
         },
       ),
-      say`The jco tool turns the component into a plain JavaScript module, which Node imports.`,
+      say`The jco tool turns the component into a JavaScript module, so Node imports it like any other module.`,
       show`a thin grey layer labelled jco grows along the left face of the wall, and an arrow from the TypeScript box connects to it``25%`(
         (s) => {
           s.play(m.GrowFromEdge(jco, m.DOWN), m.FadeIn(jcoName));
@@ -123,7 +123,7 @@ export default defineChapter({
           s.play(m.FadeOut(link), m.FadeIn(panel));
         },
       ),
-      say`So m dot Circle fills in the radius and the colour. Then it calls the engine, which makes the circle.`,
+      say`So m dot Circle fills in the radius and the colour, and calls the engine to make the circle.`,
       show`an arrow crosses the wall from the engine.circle line into the engine box, and a circle appears inside the engine box``25%`(
         (s) => {
           const line = panel.codeLines.submobjects[5] ?? panel;
@@ -182,7 +182,7 @@ export default defineChapter({
       paragraph`a JavaScript callback stays on the TypeScript side; the engine holds only its number and asks the host to run it on each frame.`(
         { sources: [HOST_TS, WIT, ENGINE_TS] },
       ),
-      say`Calls also go the other way, for an updater. It is a JavaScript function, so it stays on this side in a numbered table.`,
+      say`Some calls go the other way. An updater is a JavaScript function, so it stays on this side in a numbered table.`,
       show`the tiles leave; an amber function block slides into a small numbered table in the TypeScript box, and only its number crosses the wall into the engine box``35%`(
         (s) => {
           s.play(m.FadeOut(tiles), m.FadeOut(refusal));

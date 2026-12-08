@@ -140,7 +140,7 @@ export default defineChapter({
           s.play(m.FadeIn(panel, { shift: m.mul(m.RIGHT, 0.3) }), m.FadeIn(panelName));
         },
       ),
-      say`This video follows the file to a narrated video, with pictures that move on its words.`,
+      say`This video follows the file until it becomes a narrated video whose pictures move on the words.`,
       show`a blank video frame with a play bar appears at the right, and a long grey arrow grows from the code panel to it``25%`(
         (s) => {
           s.play(m.FadeIn(video), m.FadeIn(videoName));
@@ -157,7 +157,7 @@ export default defineChapter({
           sources: [PROJECT, "docs/agents/getting-started.md"],
         },
       ),
-      say`A video lists its chapters in order, in a project module.`,
+      say`A project module lists its chapters in order.`,
       show`the video frame, the grey arrow and the engine box leave; the code panel shrinks into a small grey outline chapter tile, two more chapter tiles slide down out of it, and a grey project box draws around the three``90%`(
         (s) => {
           const [first, ...more] = chapters;
@@ -243,7 +243,7 @@ export default defineChapter({
       paragraph`a show row holds a note, and can carry a move function.`({
         sources: [CHAPTERS, ENGINE, "examples/first-video/double-the-side.ts"],
       }),
-      say`A show row holds a note. To change the picture, it can also hold a function.`,
+      say`A show row holds a note, and can hold a function that changes the picture.`,
       show`each amber show tile gets an empty socket at its right; an amber plug slides into the first socket, and the first show line of the code panel gets a function``40%`(
         (s) => {
           const sockets = column.tiles.flatMap((t) => (t.socket === undefined ? [] : [t.socket]));

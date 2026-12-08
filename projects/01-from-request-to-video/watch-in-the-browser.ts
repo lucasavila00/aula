@@ -316,7 +316,7 @@ export default defineChapter({
           ],
         },
       ),
-      say`Playback starts when the first chapter is ready. The narrator is much faster, so the playhead finds the next chapters ready.`,
+      say`Playback starts when the first chapter is ready. The narrator is much faster than playback, so the playhead finds the next chapters ready.`,
       show`a playhead appears at the start of the full first block and runs along it, while the second block fills green in three quick steps, far ahead of the playhead``100%`(
         (s) => {
           // The playhead runs the whole first block at the playback speed; the second block fills in
@@ -368,7 +368,7 @@ export default defineChapter({
       paragraph`the page replaces only a chapter whose sound or picture changed, so playback keeps its place.`({
         sources: ["packages/aula-project/src/videos.ts", "docs/agents/web.md", "docs/agents/narration.md"],
       }),
-      say`The page replaces only a chapter whose sound or picture changed. The playhead does not jump.`,
+      say`The page replaces only a chapter whose sound or picture changed. The playhead keeps its place.`,
       show`the new steps over the third block drop into the bar and take the place of its old green steps; the other new steps fade out, and the playhead stays on the fourth block``40%`(
         (s) => {
           const fresh = again[EDITED] ?? [];

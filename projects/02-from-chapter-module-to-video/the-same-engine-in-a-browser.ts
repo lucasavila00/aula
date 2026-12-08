@@ -197,7 +197,7 @@ export default defineChapter({
       paragraph`esbuild, built as WebAssembly, bundles the chapter modules in the page.`({
         sources: [BUNDLE, WORKSPACE],
       }),
-      say`The page bundles the chapter modules with esbuild, built as WebAssembly.`,
+      say`The page bundles the chapter modules with a WebAssembly build of esbuild.`,
       show`chapter tiles ride the files arrow into the browser, pass through a small grey esbuild box and merge into one grey bundle block``45%`(
         (s) => {
           // The names of the first paragraph leave; the arrows stay.

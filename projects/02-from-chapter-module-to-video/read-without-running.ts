@@ -107,7 +107,7 @@ export default defineChapter({
       paragraph`the text pass gives the engine every row in order and never calls a move.`({
         sources: [RUN, ENGINE, CHAPTERS],
       }),
-      say`aula reads a chapter with its rows function, and hands each row in turn to the engine.`,
+      say`To read a chapter, aula calls its rows function and hands each row in turn to the engine.`,
       show`the row column stands at the left with its plugs; a violet engine box appears at the right; the tiles slide into the engine box one by one, from the top``55%`(
         (s) => {
           s.play(m.FadeIn(m.VGroup(...tiles, ...plugs)));
@@ -117,7 +117,7 @@ export default defineChapter({
           s.remove(...tiles.slice(0, 2));
         },
       ),
-      say`The move functions stay outside, and do not run.`,
+      say`It never calls a move function.`,
       show`as each show tile enters the engine box, its amber plug comes off and stays outside, in a small pile at the left of the box``50%`(
         (s) => {
           const [show1, para2, say2, show2] = tiles.slice(2);
@@ -139,7 +139,7 @@ export default defineChapter({
       paragraph`the engine returns the chapter text, and each paragraph, say and move keeps its place.`({
         sources: [ENGINE, "packages/aula-core/src/text.ts", "crates/aula-wasm/wit/engine.wit"],
       }),
-      say`The engine returns each paragraph with its words and notes, as the chapter text.`,
+      say`The engine gives back the chapter text, which holds each paragraph with its words and its notes.`,
       show`a stack of teal paragraph blocks slides out of the bottom of the engine box``40%`((s) => {
         s.play(m.LaggedStart(...blocks.map((b) => m.FadeIn(b, { shift: m.mul(m.DOWN, 0.9) })), { lagRatio: 0.5 }));
         s.play(m.FadeIn(textName));
@@ -152,22 +152,22 @@ export default defineChapter({
       paragraph`the script, the timeline, the text rules of check and the narration read only the text.`({
         sources: [COMMANDS, TEXTS, "docs/agents/cli.md"],
       }),
-      say`Two commands print this text: script and timeline.`,
+      say`The script and timeline commands print this text.`,
       show`two arrows lead from the teal stack to two blue terminal boxes, script and timeline``25%`((s) => {
         s.play(m.FadeIn(script), m.FadeIn(timeline));
         s.play(m.GrowArrow(arrow(from, left(script))), m.GrowArrow(arrow(from, left(timeline))));
       }),
-      say`The same text goes through the text rules of aula check,`,
+      say`aula check runs its text rules on the same text,`,
       show`a third arrow leads to a blue check box``25%`((s) => {
         s.play(m.FadeIn(check));
         s.play(m.GrowArrow(arrow(from, left(check))));
       }),
-      say`and it feeds the narration.`,
+      say`and the narration starts from it.`,
       show`a green arrow leads from the teal stack to a green speaker shape``25%`((s) => {
         s.play(m.FadeIn(voice), m.FadeIn(narrate));
         s.play(m.GrowArrow(arrow(from, [voice.left() - 0.05, voice.getCenter()[1]], AUDIO)));
       }),
-      say`None of these needs animation code. So you can finish and narrate the script before any move exists.`,
+      say`None of these needs animation code, so you can finish and narrate the script before any move exists.`,
     ];
   },
 });

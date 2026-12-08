@@ -199,7 +199,7 @@ export default defineChapter({
           s.play(m.Create(back));
         },
       ),
-      say`In between, this video follows one video through every step.`,
+      say`This video follows one video through every step in between.`,
       show`a grey path draws from the agent to the browser window``25%`((s) => {
         s.play(m.Create(path));
       }),
@@ -213,7 +213,7 @@ export default defineChapter({
         s.add(skill);
         s.play(skill.animate.moveTo([-5.3, ROW + 0.58]));
       }),
-      say`The skill gives the agent its instructions.`,
+      say`The skill tells the agent how to make a video.`,
       show`the skill document goes into the agent figure``25%`((s) => {
         s.play(m.FadeOut(skill, { targetPosition: [-4.4, ROW + 0.05], scale: 0.2 }));
       }),
@@ -235,7 +235,7 @@ export default defineChapter({
           s.play(m.LaggedStart(...slabs.map((b) => m.FadeIn(b, { shift: m.mul(m.DOWN, 0.4) })), { lagRatio: 0.4 }));
         },
       ),
-      say`The bottom layer is the core: the engine and the command line tool. It knows rows, word times and pictures.`,
+      say`The bottom layer is the core, with the engine and the command line tool. It knows rows, word times and pictures.`,
       show`the bottom slab gets the name core, and a violet engine box and a blue command line box appear in it``25%`(
         (s) => {
           s.play(m.FadeIn(coreName));
@@ -261,7 +261,7 @@ export default defineChapter({
           sources: ["README.md", "docs/agents/development.md"],
         },
       ),
-      say`The person owns the top layer, the project. It holds the sources, a kit of pictures, and its own rules.`,
+      say`The top layer is the project, which belongs to the person. It holds the sources, a kit of pictures, and its own rules.`,
       show`the top slab gets the name project, and a stack of source pages and a small kit box of three shapes appear in it``40%`(
         (s) => {
           s.play(m.FadeIn(projectName));
@@ -272,7 +272,7 @@ export default defineChapter({
       paragraph`dependencies go down only, so the core stays free of any subject.`({
         sources: ["README.md", "docs/agents/development.md", "AGENTS.md", "packages/aula-method/SKILL.md"],
       }),
-      say`Each import in the stack points down. The core never imports the framework: such an import fails a lint rule.`,
+      say`Each layer imports only from the layers below. The core never imports the framework, and such an import fails a lint rule.`,
       show`grey arrows point down from project to framework and from framework to core; a red arrow starts up from core to framework and breaks``40%`(
         (s) => {
           // Fade the arrows in whole, and draw the red one at a constant rate, so no arrow shows as a dot.
@@ -290,7 +290,7 @@ export default defineChapter({
       paragraph`a project adds its own checks in its kit, without a change to aula.`({
         sources: ["README.md", "docs/agents/development.md", "AGENTS.md", "packages/aula-method/SKILL.md"],
       }),
-      say`The kit of a project can add its own checks. aula stays the same.`,
+      say`A project adds its own checks in its kit. aula does not change.`,
       show`an amber check block grows in the kit box of the project slab and plugs down into the framework slab, and the framework and core slabs stay as they are``25%`(
         (s) => {
           s.play(m.GrowFromCenter(check));

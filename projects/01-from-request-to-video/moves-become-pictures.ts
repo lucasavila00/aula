@@ -189,7 +189,7 @@ export default defineChapter({
           ],
         },
       ),
-      say`It runs each move on its word. It records the chapter as one scene: its layers and their keys, in one binary file.`,
+      say`It runs each move on its word. It records the chapter as one scene of layers and keys, in one binary file.`,
       show`a plugged row column slides into the engine box, and a strip of three frames, one for each show tile, comes out of its right side; in the second frame one square sits out of place``35%`(
         (s) => {
           const last = m.VGroup(parts[2]?.whole ?? m.VGroup(), ...(plugs[2] ?? []));
@@ -203,7 +203,7 @@ export default defineChapter({
           );
         },
       ),
-      say`The details are in the video Inside the Rust Engine.`,
+      say`The video Inside the Rust Engine shows how the engine works.`,
 
       paragraph`preview draws a still for each move, and a new reviewer judges the stills with no sound.`({
         sources: [
@@ -245,7 +245,7 @@ export default defineChapter({
           ],
         },
       ),
-      say`A blocking finding goes back to the animator. A small defect does not stop the video: it goes to one polish round.`,
+      say`A blocking finding goes back to the animator. A small defect does not block, and waits for one polish round.`,
       show`the red mark travels back to the animator figure, and the marked still is drawn again with its squares in place``25%`(
         (s) => {
           const animator = animators[2] ?? reviewer;

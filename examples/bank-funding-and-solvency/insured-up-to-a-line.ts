@@ -69,11 +69,11 @@ export default defineChapter({
 
     return [
       paragraph`the $250,000 cap applies per depositor, per bank, per ownership category.`({ sources: [NOTES] }),
-      say`In March twenty twenty-three, the FDIC`,
+      say`In March twenty twenty-three, the FDIC's standard insurance`,
       show`the date tag sets in the corner``25%`((s) => {
         s.play(m.FadeIn(date), m.FadeIn(schematic));
       }),
-      say`insured American deposits up to`,
+      say`covered American deposits up to`,
       show`an empty Bank A slot appears with its $250,000 cap line``25%`((s) => {
         slotA = slot(-2.6, 1.6);
         aLabel = m.Text("Bank A", { fontSize: 19, color: kit.INK }).nextTo(slotA, m.DOWN, { buff: 0.12 });
@@ -135,7 +135,7 @@ export default defineChapter({
           m.FadeIn(deps),
         );
       }),
-      say`leave first, because they could lose that money in a failure.`,
+      say`leave first and wait for answers later.`,
       show`the red parts lift out of the slots and leave right, while the teal parts below the line stay``25%`((s) => {
         const reds = m.VGroup(balance.submobjects[1], fills[0].submobjects[1], fills[1].submobjects[1]);
         s.play(faded(reds, m.add(m.mul(m.RIGHT, 1.2), m.mul(m.UP, 0.8))));
@@ -146,7 +146,7 @@ export default defineChapter({
         sources: [NOTES],
       }),
       say`The host described`,
-      say`a bank he uses. It raised its advertised coverage`,
+      say`a bank he uses that raised its advertised coverage`,
       show`one large balance bar stands at the left, tagged "Host's bank", over one slot tagged $250,000``25%`((s) => {
         s.fadeAll({ keep: [schematic] });
         bar = kit.chip(5, kit.LIAB, { width: 0.9, opacity: 0.6 }).moveTo([-5.9, -0.4]);
@@ -235,7 +235,7 @@ export default defineChapter({
       paragraph`SVB's run in order: uninsured depositors run, cash drains, regulators close it; the Fed review later names the risks and the failures of management and supervisors.`(
         { sources: [NOTES] },
       ),
-      say`Silicon Valley Bank had a very large share of uninsured deposits.`,
+      say`Silicon Valley Bank showed what the line meant in a run.`,
       show`SVB's balance sheet builds: an assets block and a thin cash slice; deposit slabs, each red above the cap line, roped to depositor figures at the right``25%`(
         (s) => {
           runners = ["_u4", "_u3", "_u2"];
@@ -382,7 +382,7 @@ export default defineChapter({
         const twelfth = kit.dateTag("March 12");
         s.play(m.FadeOut(mgmt), m.FadeOut(sups), m.FadeOut(lid), m.Transform(closed, twelfth));
       }),
-      say`they would protect all of its depositors, even above the line.`,
+      say`they would protect all of its depositors, above the line as well.`,
       show`a green barrier rises over the deposit slabs still on the sheet, past the cap line; their red tops turn teal``25%`(
         (s) => {
           const base = sheet.base();
@@ -409,7 +409,7 @@ export default defineChapter({
           s.remove(u1Tie);
         },
       ),
-      say`They left out its shareholders.`,
+      say`The protection excluded its shareholders.`,
       show`the barrier stops at the top of the deposits; the shareholders' cushion stays outside it, unchanged and unprotected``25%`(
         (s) => {
           // Above the equity slab, inside the SVB frame: beside it, the frame edge cut the word.
@@ -421,7 +421,7 @@ export default defineChapter({
       ),
 
       paragraph`the rescue covered one bank; other banks still have the same cap line.`({ sources: [NOTES] }),
-      say`That rescue covered one failed bank. At every other bank,`,
+      say`That rescue covered one failed bank. It did not create an ordinary right to`,
       show`SVB slides left; three other bank slots appear with their cap lines at $250,000``25%`((s) => {
         const svbGroup = m.VGroup(sheet.mob(), frame, svb, barrier, capLine, owners);
         others = [2.6, 4.1, 5.6].map((x) => kit.Slot(x, -2.8, 250, 0.006, { width: 1 }));
@@ -438,7 +438,7 @@ export default defineChapter({
           m.FadeIn(cap3),
         );
       }),
-      say`the money above the line stayed uninsured.`,
+      say`unlimited insurance anywhere else.`,
       show`a new deposit lands in one of the other slots; the part above its line stays red, with no barrier``25%`(
         (s) => {
           const newDeposit = kit.chip(150 * 0.006, kit.LIAB, { width: 0.8 }).moveTo([4.1, 1.6]);

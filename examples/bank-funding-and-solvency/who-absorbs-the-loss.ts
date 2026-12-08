@@ -84,7 +84,7 @@ export default defineChapter({
       paragraph`depositors are paid first and shareholders last; losses hit the bottom of the order first.`({
         sources: [NOTES],
       }),
-      say`The host set out his simplified order of claims.`,
+      say`The host set out his simplified order of claims in a bank.`,
       show`a balance sheet appears; its right column slides out and separates into rungs``25%`((s) => {
         sheet = kit.BalanceSheet(
           [kit.row("assets", 100, kit.ASSET)],
@@ -117,7 +117,7 @@ export default defineChapter({
         s.play(m.FadeIn(names[2]));
         s.play(m.FadeIn(names[1]), m.FadeIn(names[0]));
       }),
-      say`shareholders last, with whatever is left.`,
+      say`shareholders last, with whatever is left. Protecting depositors is not the same as protecting investors.`,
       show`a red loss block lands on the top rung, emptying shareholders first``25%`((s) => {
         const hit = kit
           .chip(0.8, kit.LOSS, { width: 3.2, opacity: 0.75 })
@@ -240,7 +240,7 @@ export default defineChapter({
           s.play(pieces.animate.arrange(m.RIGHT, { buff: 0.25 }).moveTo(copySpot));
         },
       ),
-      say`Its strategic Swiss businesses would go to UBS,`,
+      say`His plan gave its strategic Swiss businesses to UBS,`,
       show`one piece slides into UBS, which grows a little``25%`((s) => {
         s.play(absorb(pieces.submobjects[0], ubs));
       }),
@@ -285,7 +285,7 @@ export default defineChapter({
           s.play(m.Transform(ubs, merged), m.FadeOut(cs), ubsLabel.animate.nextTo(mergedC, m.DOWN, { buff: 0.12 }));
         },
       ),
-      say`The takeover had extraordinary public support, and`,
+      say`The approval came with extraordinary public support and arrangements to`,
       show`a violet public pipe feeds cash into the merged block``25%`((s) => {
         pub = kit.pipe([-6, 2.5], m.add(merged.getLeft(), m.mul(m.UP, 1.4)), kit.VIOLET, 10, 0.4);
         publicLabel = m.Text("public support", { fontSize: 18, color: kit.VIOLET }).nextTo(pub.getStart(), m.UP, {
@@ -295,7 +295,7 @@ export default defineChapter({
         s.play(m.FadeIn(pub), m.FadeIn(publicLabel));
         s.add(publicFlow);
       }),
-      say`banking services kept running without interruption.`,
+      say`keep banking services running without interruption.`,
       show`customer payment dots keep flowing out of the merged block without a break``25%`((s) => {
         const out = [
           m.add(m.add(merged.getTop(), m.mul(m.UP, 0.05)), m.mul(m.RIGHT, 0.2)),
@@ -310,7 +310,7 @@ export default defineChapter({
       paragraph`the AT1 rung was erased to zero by FINMA acting on a clause in those bonds' own contract.`({
         sources: [NOTES],
       }),
-      say`Credit Suisse had a type of bond called Additional Tier One, or AT1.`,
+      say`Credit Suisse had bonds called Additional Tier One, or AT1.`,
       show`the Credit Suisse part slides out of the merged block as a balance sheet; its right column separates into four rungs: deposits, Tier 2, AT1, and a grey shares rung; a contract sheet is clipped to AT1``25%`(
         (s) => {
           publicFlow.hide();
@@ -389,7 +389,7 @@ export default defineChapter({
           );
         },
       ),
-      say`It invoked a viability-event clause in their contracts, and emergency legislation.`,
+      say`It invoked emergency legislation and a viability-event clause in their contracts.`,
       show`the CHF 16 billion tag leaves; the clipped contract sheet opens beside the empty rung, showing the same 0``25%`(
         (s) => {
           const opened = sheetDoc.copy().scale(1.7).nextTo(spots[1], m.LEFT, { buff: 0.3 }).shift(m.mul(m.UP, 0.1));
@@ -409,7 +409,7 @@ export default defineChapter({
         const whole = kit.ruler(t2.bottom(), t2.top(), t2.right() + 0.3, kit.ASSET, 0.14);
         s.play(m.FadeIn(whole));
       }),
-      say`The shareholders come last in the order, yet they received UBS shares. The AT1 bonds carried`,
+      say`The order of claims did not decide this on its own. The AT1 bonds carried`,
       show`the grey shares rung above stays untouched; the empty AT1 sits in the middle of the ladder, out of order``25%`(
         (s) => {
           const top = spots[0];

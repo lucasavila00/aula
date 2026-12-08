@@ -176,7 +176,7 @@ export default defineChapter({
           sources: [ENGINE, CLOCK, "docs/agents/development.md"],
         },
       ),
-      say`A move takes a share of its say, usually a quarter. Each call to play in it gets a slice of that time, in proportion to its run time. Until the next say, the picture holds still.`,
+      say`A move takes a share of its say, usually a quarter. Each call to play in it gets a slice of that time, in proportion to its run time. Then the picture holds until the next say.`,
       show`from the first dropped plug, an amber bar grows along the time line in two equal parts, one for each play, a quarter of the way to the next say; then a thin grey hold line runs on to the tick of the next say``25%`(
         (s) => {
           s.play(m.GrowFromEdge(parts[0], m.LEFT, { rateFunc: m.linear }));
@@ -286,7 +286,7 @@ export default defineChapter({
       paragraph`preview draws only the frames that a review needs: one at each move, and one each half second.`({
         sources: [RENDER, CHILD, COMMANDS, "packages/aula-project/src/stills.ts"],
       }),
-      say`Preview draws only the frames that a review needs: one at each move, and one each half second.`,
+      say`Preview draws only the frames that a review needs, one at each move and one each half second.`,
       show`in each lane only the frame at a move and the frames each half second fill white; the other outlines fade, never drawn``50%`(
         (s) => {
           s.play(

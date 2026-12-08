@@ -51,7 +51,7 @@ Read the output of `aula timeline <project>` and the sources. Do not open the ch
    8. three or more short sentences of the same shape in a row (Scripts 14.4);
    9. a comma that cuts one idea (Scripts 14.5);
    10. a sentence that no speaker would say: a twisted order, or a colon that holds back a name (Scripts 14.1);
-   11. a fact, number, attribution or hedge that a rewrite lost, changed or added (Scripts 14).
+   11. a fact, number, attribution or hedge that a rewrite lost, changed or added (Scripts 14). For a rewrite, compare each changed line with its earlier text (`git diff`), one line at a time.
 
    Give the rewrite with each finding: the new sentence, or where to split the paragraph. For example: "`text-first.ts:42`: Scripts 5, passive: write 'The renderer reads the file.'"
 3. **Each paragraph:**

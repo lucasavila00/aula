@@ -199,7 +199,7 @@ export default defineChapter({
         );
         s.play(m.FadeOut(voice.group));
       }),
-      say`The details are in the video From Chapter Module to Video.`,
+      say`The video From Chapter Module to Video shows how.`,
 
       paragraph`the engine starts each move on the first word of the say above it, and the move takes a share of that say, usually a quarter, so the words are the clock.`(
         {
@@ -230,7 +230,7 @@ export default defineChapter({
           s.play(...anims);
         },
       ),
-      say`Then the move under that say starts. Its share of the say is a quarter, so nobody types a time.`,
+      say`Then the move under that say starts, and it takes a quarter of the say. Nobody types a time.`,
       show`an amber move block hangs from that tick and grows a quarter of the way to the end of the green audio, while the playhead runs on to the end of the audio``100%`(
         (s) => {
           const second = moves[1];
@@ -275,7 +275,7 @@ export default defineChapter({
           ],
         },
       ),
-      say`Timeline and preview need no audio: they take the word times from the narrator's clock. The browser takes them from the audio.`,
+      say`Timeline and preview need no audio, and take the word times from the narrator's clock. The browser takes them from the audio.`,
       show`a row of grey clock ticks drops in just above the white ticks, each one exactly over its white tick; a blue preview box is joined to the grey row and a blue browser window to the white row``25%`(
         (s) => {
           s.play(
@@ -296,7 +296,7 @@ export default defineChapter({
           "packages/dev-scripts/same-times.test.ts",
         ],
       }),
-      say`The narrator's clock is its speech with no sound. So the two clocks give each move the same start time.`,
+      say`The narrator's clock is its speech with no sound. So the two clocks agree, and give each move the same start time.`,
       show`the say spans leave; two amber move blocks hang above from the grey ticks, each a quarter of the way from the first grey tick of its say to the first grey tick of the next, exactly as long as the blocks below``25%`(
         (s) => {
           s.play(...spans.map((sp) => m.FadeOut(sp)));
@@ -332,7 +332,7 @@ export default defineChapter({
           );
         },
       ),
-      say`Here the move is the longer one. So the narration waits until the move ends.`,
+      say`Here the move is longer than its say. So the narration waits, and the next say starts when the move ends.`,
       show`the green segment splits at the second say; its second part, with its ticks and its move block, slides right to the end of the longer move, then the move block rises back to its row; a gap with no audio stays between the two parts``25%`(
         (s) => {
           const cut = stretched(SECOND);

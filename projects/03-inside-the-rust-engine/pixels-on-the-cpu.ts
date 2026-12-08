@@ -122,7 +122,7 @@ export default defineChapter({
       ),
 
       paragraph`any frame can be drawn directly, without playing the frames before it.`({ sources: [PLAYER, SAMPLER] }),
-      say`It can draw any frame directly, with no playback of earlier frames.`,
+      say`It can draw any frame directly, and it does not play the earlier frames.`,
       show`the frame number tag jumps to a later number, and the pixel grid redraws at once into the later picture, with the box moved right``25%`(
         (s) => {
           const next = frameTag(40).moveTo(tagAt);

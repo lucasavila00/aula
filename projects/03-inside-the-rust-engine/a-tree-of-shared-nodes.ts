@@ -98,7 +98,7 @@ export default defineChapter({
           s.play(...edges.map((e) => m.Create(e)), m.FadeIn(boxNode), m.FadeIn(textNode));
         },
       ),
-      say`Each aula picture is a tree of nodes. The engine must turn that tree into video frames that keep time with the voice.`,
+      say`Each aula picture is a tree of nodes. This video shows how Rust turns that tree into frames that keep time with the voice.`,
       show`a film strip of small frames grows to the right, under the teal box, each frame a copy of it``25%`((s) => {
         s.play(m.LaggedStart(...strip.map((f) => m.FadeIn(f, { shift: m.mul(m.RIGHT, 0.3) })), { lagRatio: 0.35 }));
       }),
@@ -129,7 +129,7 @@ export default defineChapter({
       paragraph`a Mob is a shared handle, so two names point at one node, and placing moves every point under it.`({
         sources: [MOBJECT],
       }),
-      say`Rust code holds a node through a Mob, a shared handle.`,
+      say`A Mob is Rust's shared handle to one node.`,
       show`a code panel with the Mob struct appears at the top right, and one grey handle tag, a, at the left points a line into the group node``25%`(
         (s) => {
           s.play(
@@ -139,7 +139,7 @@ export default defineChapter({
           s.play(m.GrowArrow(pointers[0] ?? a));
         },
       ),
-      say`Clone the handle, and both names change one node together.`,
+      say`Clone the handle, and both names change the same node.`,
       show`a second tag, b, points a line into the same group node; a change made through b thickens the group node's outline, and a's line ends on that same thick outline``25%`(
         (s) => {
           s.play(m.FadeIn(b), m.GrowArrow(pointers[1] ?? b));
@@ -153,7 +153,7 @@ export default defineChapter({
           s.play(m.FadeIn(copyTree, { shift: m.mul(m.RIGHT, 0.4) }), m.FadeIn(copyName));
         },
       ),
-      say`Move a group through its handle, and every node under it moves, point by point.`,
+      say`Move a group through its handle, and every point of every node under it moves.`,
       show`the copy leaves; the group node moves, and the teal box and its label shift right together``25%`((s) => {
         s.play(m.FadeOut(copyTree), m.FadeOut(copyName));
         // The handle a pushes: the whole tree under the group moves as one, with its handles, and so

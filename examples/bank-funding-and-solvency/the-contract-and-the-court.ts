@@ -52,13 +52,13 @@ export default defineChapter({
       paragraph`The host read the clause as closing every route: the bonds go to zero and holders cannot sue, unlike Argentine holdouts.`(
         { sources: [NOTES] },
       ),
-      say`The host's lesson was that buyers`,
-      say`must read the prospectus. In his account, holders had accepted a clause that could`,
+      say`The host's lesson was to`,
+      say`read the prospectus before buying. In his account, holders had accepted a contingency clause that could`,
       show`a prospectus sheet unfolds above the erased AT1 rung; holder figures appear above it``25%`((s) => {
         s.play(m.FadeIn(rung), m.FadeIn(at1), m.FadeIn(schematic));
         s.play(m.FadeIn(doc, { scale: 0.3 }), m.FadeIn(docLabel), m.FadeIn(holders), m.FadeIn(holdersLabel));
       }),
-      say`send the bonds to zero. They had`,
+      say`send the bonds to zero, and had`,
       show`a line from the prospectus runs down into the erased rung``25%`((s) => {
         zeroLine = m.Line(doc.getBottom(), rung.getTop()).setStroke(kit.LOSS, { width: 3, opacity: 1 });
         s.play(m.Create(zeroLine));
@@ -100,7 +100,7 @@ export default defineChapter({
       paragraph`the clause did exist and was applied, but the court route was open: about 230 appeals were recorded.`({
         sources: [NOTES],
       }),
-      say`The clause that FINMA invoked was real. But holders`,
+      say`The clause was real, and FINMA invoked it. But the host's claim about the court`,
       show`a violet FINMA arrow runs along the prospectus line into the erased rung``25%`((s) => {
         finma = kit.actor("FINMA", kit.VIOLET, null, 19).moveTo([-2.9, 1]);
         s.play(m.FadeIn(finma));
@@ -112,7 +112,7 @@ export default defineChapter({
         );
         s.play(m.Create(push));
       }),
-      say`could still go to court. In May twenty twenty-three,`,
+      say`was too categorical. In May twenty twenty-three,`,
       show`the holdouts' side panel fades; appeal tokens leave the holders toward the gate, and as the first one approaches, the "Host's view" tag lifts off the gate and the gate opens``25%`(
         (s) => {
           // The host's gate lifts away with its tag before any appeal passes beneath.
@@ -146,7 +146,7 @@ export default defineChapter({
           );
         },
       ),
-      say`a court recorded about two hundred and thirty appeals.`,
+      say`a court recorded about two hundred and thirty appeals from investors.`,
       show`the tokens roll into the court track; a May 2023 tag and a 230 count``25%`((s) => {
         const inside = [0, 1, 2].map((i) => m.add(lane.getLeft(), m.mul(m.RIGHT, 0.9 + 0.5 * i)));
         may = kit.dateTag("May 2023");
@@ -172,7 +172,7 @@ export default defineChapter({
           tokens.animate.shift(m.mul(m.RIGHT, 0.6)),
         );
       }),
-      say`that the investors would win, or that the write-down was unlawful. Holders had accepted a loss clause,`,
+      say`that the investors would win, or that the write-down was unlawful. Accepting a loss clause`,
       show`two outcome slots appear at the far end of the track (appeal succeeds, appeal fails); the tokens stop mid-track; both slots stay empty``25%`(
         (s) => {
           slots = m
@@ -200,7 +200,7 @@ export default defineChapter({
           s.play(m.Create(slots), m.Create(feeds), m.FadeIn(outcomes), tokens.animate.moveTo(laneC));
         },
       ),
-      say`but they could still ask a court whether FINMA applied it correctly.`,
+      say`does not remove every way to contest how it was applied.`,
       show`side by side: the contract route ends at the erased rung, while the court track stays open with tokens inside``25%`(
         (s) => {
           s.play(

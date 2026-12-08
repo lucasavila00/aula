@@ -155,7 +155,7 @@ export default defineChapter({
       paragraph`each stretch of frames that a leaf is on screen becomes one layer of the scene, one binary file.`({
         sources: [RECORDER, SCENE_LIB],
       }),
-      say`The scene keeps each stretch of frames that a leaf is on screen as one layer. The scene is one binary file.`,
+      say`Each stretch of frames that a leaf is on screen becomes one layer of the scene. The scene is one binary file.`,
       show`each lane becomes a solid bar from the frame where the leaf appears to the frame where it leaves``40%`(
         (s) => {
           s.play(
@@ -170,7 +170,7 @@ export default defineChapter({
       paragraph`a move or a scale becomes keyframes of the layer's transform; any other change keyframes the path itself.`(
         { sources: [RECORDER] },
       ),
-      say`A pure change of position or scale leaves the path fixed. The layer gets position and scale keyframes.`,
+      say`A change that only moves or scales the outline leaves the path fixed. The layer gets position and scale keyframes.`,
       show`the box slides right in the strip; its lane keeps one path icon, and an amber position keyframe dot appears on each frame of the slide``25%`(
         (s) => {
           const firstDot = keptBoxDots[0] ?? icon;

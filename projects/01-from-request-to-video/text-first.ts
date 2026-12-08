@@ -227,7 +227,7 @@ export default defineChapter({
           s.play(m.FadeIn(panel, { shift: m.mul(m.LEFT, 0.6) }), m.FadeIn(panelName));
         },
       ),
-      say`A say row holds the next words of the narration. A show row holds a note that says what changes.`,
+      say`A say row holds the next words of the narration. A show row holds a note of what changes on the screen.`,
       show`the writer steps toward the column as the code panel turns into the row column: a grey paragraph bar, then teal say tiles and amber show tiles, each show with an empty socket``35%`(
         (s) => {
           s.play(
@@ -248,7 +248,7 @@ export default defineChapter({
           "docs/agents/chapters.md",
         ],
       }),
-      say`A show with no function is an open move. For now, the writer writes no functions.`,
+      say`A show with no function is an open move. The writer writes no functions yet.`,
       show`the writer pushes two more say and show tiles in under the column, and each new socket stays empty``100%`(
         (s) => {
           s.play(
@@ -269,7 +269,7 @@ export default defineChapter({
           "docs/agents/kits.md",
         ],
       }),
-      say`The core's paragraph has no checks, so the writer uses the framework's.`,
+      say`The core's paragraph lacks the method's checks, so the writer uses the framework's.`,
       say`It names the one mechanism that the viewer must understand, and its sources.`,
       show`the writer pushes two small tags, mechanism and sources, from its figure onto the grey paragraph bar``40%`(
         (s) => {
@@ -277,7 +277,7 @@ export default defineChapter({
           s.play(writer.animate.moveTo(DESK));
         },
       ),
-      say`The framework warns at a paragraph with no mechanism or no sources. It checks that each source is a file.`,
+      say`The framework warns at a paragraph with no mechanism or sources. It checks that each source is a file.`,
       show`the writer pushes only a mechanism tag onto the second paragraph bar, and the bar turns red; the writer pushes a sources tag onto it, and once the tag lands the bar turns grey again``75%`(
         (s) => {
           s.play(writer.animate.shift([0.3, 0]), pushTag(mech2));
@@ -297,7 +297,7 @@ export default defineChapter({
           ],
         },
       ),
-      say`Now the agent runs aula check. It runs each chapter on the engine with every test, but draws no frames. An open move keeps the picture still.`,
+      say`Now the agent runs aula check. Check runs each chapter on the engine with all its checks, and draws no frames. An open move keeps the picture still.`,
       show`the row column slides into the violet engine box tile by tile, and the empty sockets pass through as they are``100%`(
         (s) => {
           // The tags leave while the engine comes in, then the tiles go.
@@ -346,7 +346,7 @@ export default defineChapter({
           ],
         },
       ),
-      say`Check needs no audio and no clock. It runs each move in order and then looks at the picture.`,
+      say`Check needs no audio and no clock. It runs the moves in order, and looks at the picture after each one.`,
       show`a plain line draws under the engine box; each amber show tile drops an amber move mark onto it, in order, at equal steps``55%`(
         (s) => {
           marks.forEach((x, i) => x.moveTo(sockets[i]?.getCenter() ?? CORE));
@@ -404,7 +404,7 @@ export default defineChapter({
       paragraph`each round has a new reviewer; after three rounds that fail, the agent stops and reports the open findings to the person.`(
         { sources: ["packages/aula-method/SKILL.md", "packages/aula-method/REVIEW.md"] },
       ),
-      say`Each round has a new reviewer, who starts with an empty memory.`,
+      say`Each round has a new reviewer, with no memory of the last one.`,
       show`a round count appears under the reviewer; the reviewer leaves and a new one comes in its place, the count goes to two, and the new reviewer sends a red finding mark to a tile``25%`(
         (s) => {
           const [mark2] = failed;
