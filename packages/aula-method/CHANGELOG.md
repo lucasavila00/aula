@@ -1,5 +1,52 @@
 # @beff/aula-method
 
+## 0.15.3
+
+### Patch Changes
+
+- dae2e0e: The narrator uses aula-voice 0.2.10. It is the same model as 0.2.9, trained on for more steps (100,000 in place of 20,000) of its last fine-tune on Kokoro audio made at its own pitch. The settings are the same, so the engine does not change. The first narration downloads the new model (approximately 21 MB). The word times and the audio change a little.
+- 3e0ddb2: The narrator uses aula-voice 0.2.11. It is 0.2.10 trained on for 100,000 more steps with a soft edge on its harmonic source: the harmonics above 2.5 kHz do not stop at once, but fall to zero at 5 kHz. The engine makes the same soft edge, and it checks the new setting `source_fade` of the model's `config.json`. The first narration downloads the new model (approximately 34 MB). The word times and the audio change.
+- b571496: The build of the web app keeps the state of its loop in one place: one state (loading, working, settling, idle, failed, halted) and one function that changes it. A seek while the build waits for a speech now starts the build again in the new place. Before, a seek at that moment was lost: the chapter at the new place was not drawn, and the loading indicator stayed until the next seek.
+- 0444256: `aula check` and `aula preview` give two new warnings on the density of the narration (#798). A paragraph of more than 45 spoken words (about 13 seconds) is a warning at the paragraph (`long-paragraph`): split it into paragraphs of 2 to 4 sentences. A chapter that speaks more than 185 words a minute, over its length with its pauses, is a warning at the chapter (`fast-chapter`): cut words, not pauses. The method's SKILL.md says how to fix each. No change to a project is necessary, but a project with long paragraphs gets new warnings.
+- e9c63de: The pause after a paragraph is now 1.0 s (it was 0.25 s), so you hear a paragraph break. The pause between chapters is now 1.5 s (it was 1.0 s), and so is the pause after the title. Videos are about 6% longer.
+- 8ea2f05: The timeline of the web app has the real length of each chapter. Before, a chapter that was not drawn had a length from its text (16.7 characters a second). Now, after the cue at the position, the build times each other chapter on the narrator's clock (the duration predictor alone, with no audio) and runs the engine's pass with no frames for the waits of its moves. It keeps only the length. It draws no picture and makes no audio for these chapters. The estimate is used only before the narrator loads.
+
+  The download bar of the narrator's weight file uses the length of the pinned file. Before, it had no total when the server sent no length or a compressed body.
+
+  The method gives the length target of a video in minutes on the narrator's clock (the length that `aula script` prints), not as a count of words.
+
+- c688b3d: The engine mixes all the audio of a chapter: the speech and the music, with every fade and duck. `aula export` and the web app use the same mixer, so they give the same samples. The web app plays one audio for each chapter, and loads the stems of the music before the first play: the loading indicator says "Loading music…" while they load.
+- 56e507a: The narrator checks the model's settings when it loads the model. The engine has the settings of the aula-voice model as constants (for example the harmonic limit and the window size). Each one must be in the model's `config.json` with the same value. If a value is different or missing, the load fails, and the error gives the key, the value in `config.json` and the value in the engine. The engine's weight file now keeps these settings, so its name changes and aula makes it again on first use.
+- aa9b40b: The narrator uses the float32 weights of aula-voice 0.2.10 (`model.safetensors`) in place of the f16 file. The audio of the f16 file was far from that of the float32 model, so the narration now sounds as the model sounds on aula-voice's listening page. The first narration downloads the new model (approximately 34 MB in place of 21 MB). The word times and the audio change.
+- 39173e5: The `long-paragraph` and `fast-chapter` warnings of `aula check` and `aula preview` count the words that the narrator speaks, not the written words. A number is its words: "In 2024 we had 1,024 users." is 11 spoken words, not 6. The narrator gives this count with its word times (`Timing.spoken`, `Speech.spoken`), and the narration of a chapter keeps it on each cue (`spoken`). An estimate of the narration has no count, so it gives no density warning.
+- ac1af28: The method has new rules for the pace and the density of the narration (#811). Scripts 5 ("Spoken") asks for short, active sentences: one idea in each sentence, the main word first, no filler words, verbs and not nouns. It has three examples from the aula videos, before and after. Scripts 8 ("Paced") asks for one move for each spoken idea, a paragraph of 2 to 4 sentences (one mechanism, then a pause, with the last move in the pause), one new term in each paragraph, and about 750 to 1,000 words for a video of 4 to 6 minutes: cut words, not pauses. The text review of REVIEW.md reads each paragraph aloud and marks a passive sentence, a sentence that starts with a frame, a sentence with two ideas, and a paragraph with two mechanisms or two new terms, with the rewrite.
+- d2b25be: The player of the web app keeps its state in one place: one state (paused, loading, waiting, held, failed, playing, ended) and one function that changes it. The page shows only what this state gives, so the loading indicator, the play button and the time cannot disagree. Playback, pause, seek and a chapter click work as before.
+- 4502ead: The web player writes its page only when something that shows changes (#837). Before, on each animation frame it wrote the seek bar, its background, the time and the caption again, also when they did not change. Firefox then did the layout and the paint of the page again on each frame, and used about 60% of one CPU core while a video played. Now the time and the caption change only when their text changes, and the seek bar moves with a transform, which needs no layout. The seek bar looks the same. Its value for a screen reader changes once a second while the video plays, and at once on a seek or a pause.
+
+  The loading splash also stops its spinner when it fades out. Before, a row that still loaded (for example the voice, when the first video was drawn before the narrator was ready) spun under the hidden splash, and Chromium did the style and the layout of the page again on each frame.
+
+- d6c2cdf: aula draws its own scene in place of Lottie. The engine records each chapter as a scene. One sampler turns frame k into draw commands. The web app paints them with Canvas 2D in a render worker, and `aula preview` and `aula export` draw them with vello_cpu. lottie-web and velato are gone.
+- 66253c8: The web app keeps the files that show, their list of videos and the chosen video in one place: one state and one function that changes it. Two fixes come from it. When you open a zip of two or more videos again, the chosen video is built from the new files. Before, its build stopped, and a seek to a chapter that was not drawn waited for ever. And in `aula web`, an edit on disk after a zip opened shows the folder's videos again. Before, the page ignored edits until a reload.
+- Updated dependencies [dae2e0e]
+- Updated dependencies [3e0ddb2]
+- Updated dependencies [b571496]
+- Updated dependencies [0444256]
+- Updated dependencies [da1bcce]
+- Updated dependencies [e9c63de]
+- Updated dependencies [8ea2f05]
+- Updated dependencies [94787f9]
+- Updated dependencies [c688b3d]
+- Updated dependencies [f62079c]
+- Updated dependencies [56e507a]
+- Updated dependencies [aa9b40b]
+- Updated dependencies [39173e5]
+- Updated dependencies [9983477]
+- Updated dependencies [d2b25be]
+- Updated dependencies [4502ead]
+- Updated dependencies [d6c2cdf]
+- Updated dependencies [66253c8]
+  - @beff/aula@0.15.3
+
 ## 0.15.2
 
 ### Patch Changes
