@@ -18,6 +18,7 @@ const NARRATION = [
   "packages/dev-scripts/music-level.test.ts",
   "packages/dev-scripts/true-peak.test.ts",
   "packages/dev-scripts/cue-pool.test.ts",
+  "packages/dev-scripts/phonon.test.ts",
 ];
 // `cargo test --workspace` runs every crate's parallel suite and aula-bench's serial
 // alloc-peak target (`tests/alloc_peak.rs`, harness = false; #616). Do not move peak

@@ -8,7 +8,8 @@
 //!
 //! - Features: 40 log-mel bands from 80 Hz to 7,600 Hz, a Hann window of 600 samples, an FFT of
 //!   1,024, a hop of 240 samples (10 ms), ln(power + 1e-10), and each band set to mean 0 and
-//!   variance 1 over the sound (this removes most of the difference between two speakers).
+//!   variance 1 over each piece (this removes most of the difference between two speakers, and a
+//!   long silence in another piece does not move it).
 //! - The cost of two frames is 1 minus their cosine.
 //! - The path goes from the first frames to the last frames of each piece with the steps (1, 1),
 //!   (1, 0) and (0, 1), in a band of 20% of the longer piece around its diagonal (wider only when
@@ -36,8 +37,8 @@ const HIGH: f32 = 7_600.0;
 #[derive(Debug, PartialEq, Eq)]
 pub struct WarpError(pub String);
 
-/// The features of `sound`: one row of `BANDS` numbers for each frame, each row of unit length
-/// (so a dot product is the cosine), after each band is set to mean 0 and variance 1.
+/// The log-mel features of `sound`: one row of `BANDS` numbers for each frame, and the number of
+/// frames. [`normalized`] makes them ready for the cost.
 fn features(
     sound: &[f32],
     plan: &Plan,
@@ -66,7 +67,15 @@ fn features(
             out[f * BANDS + b] = libm::logf(energy + 1e-10);
         }
     }
-    // Each band to mean 0 and variance 1 over the sound.
+    (out, frames)
+}
+
+/// The rows `range` of the log-mel `rows`, ready for the cost: each band set to mean 0 and
+/// variance 1 over these rows (one piece: the level of a long silence elsewhere does not move
+/// it), then each row to unit length, so a dot product is the cosine.
+fn normalized(rows: &[f32], range: core::ops::Range<usize>) -> Vec<f32> {
+    let mut out = rows[range.start * BANDS..range.end * BANDS].to_vec();
+    let frames = range.len();
     for b in 0..BANDS {
         let mean = (0..frames).map(|f| out[f * BANDS + b]).sum::<f32>() / frames as f32;
         let variance =
@@ -76,14 +85,13 @@ fn features(
             out[f * BANDS + b] = (out[f * BANDS + b] - mean) * scale;
         }
     }
-    // Each row to unit length.
     for row in out.as_chunks_mut::<BANDS>().0 {
         let norm = libm::sqrtf(row.iter().map(|x| x * x).sum::<f32>()) + 1e-12;
         for x in row {
             *x /= norm;
         }
     }
-    (out, frames)
+    out
 }
 
 /// The triangular mel filters (HTK's mel scale) over the bins of the FFT.
@@ -120,7 +128,8 @@ fn hann() -> Vec<f32> {
 
 /// The path of one piece: for each reference frame of `rows` (a range of the reference's
 /// frames), the first frame of `cols` (a range of the target's frames) on the best path from the
-/// first frames to the last frames. `a` and `b` are the unit rows of the two sounds.
+/// first frames to the last frames. `a` and `b` are the normalized rows of the piece
+/// ([`normalized`]): row 0 is the first frame of `rows` and of `cols`.
 fn piece(
     a: &[f32],
     b: &[f32],
@@ -142,8 +151,8 @@ fn piece(
         (lo, hi)
     };
     let cost = |i: usize, j: usize| -> f32 {
-        let x = &a[(rows.start + i) * BANDS..][..BANDS];
-        let y = &b[(cols.start + j) * BANDS..][..BANDS];
+        let x = &a[i * BANDS..][..BANDS];
+        let y = &b[j * BANDS..][..BANDS];
         1.0 - x.iter().zip(y).map(|(p, q)| p * q).sum::<f32>()
     };
     // The moves of each row, from its window's low end: 0 diagonal, 1 from (i - 1, j), 2 from
@@ -266,7 +275,12 @@ pub fn warp(
         let path = if rows.is_empty() || cols.is_empty() {
             Vec::new()
         } else {
-            piece(&a, &b, rows.clone(), cols.clone())
+            piece(
+                &normalized(&a, rows.clone()),
+                &normalized(&b, cols.clone()),
+                rows.clone(),
+                cols.clone(),
+            )
         };
         for m in in_piece {
             let mark = marks[m];

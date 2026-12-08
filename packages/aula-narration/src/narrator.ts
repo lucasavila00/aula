@@ -20,6 +20,7 @@ import { britishPhonemizer } from "./phonemize.ts";
 import type { RunStorageCapability } from "./run-storage.ts";
 import type { Speech } from "./tokens.ts";
 import { KOKORO_VOCAB } from "./vocab.ts";
+import { type PhononRuntime, phononNarrator } from "./phonon.ts";
 import { type PinnedFile, VOICES } from "./voices.ts";
 
 /** The phonemizer of the narrator and of the token path: misaki, in the engine, with Kokoro's
@@ -74,6 +75,8 @@ export function narratorOf(weights: () => Promise<Uint8Array>): Narrator {
 export interface NarratorParts {
   aulaVoice(): Promise<Uint8Array>;
   file(file: PinnedFile): Promise<Uint8Array>;
+  /** The runtime of the Phonon voices, loaded: the CLI and the page each load its build. */
+  phonon(): Promise<PhononRuntime>;
 }
 
 /** A file of a voice that could not be had: its URL, the HTTP status (null when the answer came
@@ -101,9 +104,28 @@ export function oneNarrator(given: Narrator): Narrators {
 }
 
 /** The narrator of `voice`, with the files that `parts` gives. The family of the voice (`VOICES`)
- * picks the code. Nothing loads before the first cue. */
-export function narrator(voice: Voice, parts: NarratorParts): Narrator {
+ * picks the code; a voice with no word times gets them from `reference` (aula-voice). Nothing
+ * loads before the first cue. */
+function narrator(voice: Voice, parts: NarratorParts, reference: () => Narrator): Narrator {
   const entry = VOICES[voice];
   if (entry.family === "aula-voice") return narratorOf(() => parts.aulaVoice());
-  return fault(`the voice ${voice} has no narrator code`, "report it");
+  return phononNarrator(entry.files, {
+    runtime: () => parts.phonon(),
+    file: (file) => parts.file(file),
+    get reference() {
+      return reference();
+    },
+  });
+}
+
+/** The narrators of one worker, with the files that `parts` gives: one for each voice, made on its
+ * first use. */
+export function narratorsOf(parts: NarratorParts): Pick<Narrators, "of"> {
+  const made = new Map<Voice, Narrator>();
+  const of = (voice: Voice): Narrator => {
+    const kept = made.get(voice) ?? narrator(voice, parts, () => of("aula-voice"));
+    made.set(voice, kept);
+    return kept;
+  };
+  return { of };
 }

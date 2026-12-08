@@ -9,6 +9,8 @@
 //
 // External (the dependencies of packages/aula-cli):
 // - esbuild-wasm: it reads its esbuild.wasm next to its own module.
+// - phonon-tts: the runtime of the Phonon voices (#934); the narrator reads its wasm file next to
+//   its module.
 import { cpSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -41,7 +43,7 @@ await esbuild.build({
   format: "esm",
   platform: "node",
   target: "node24",
-  external: ["esbuild-wasm"],
+  external: ["esbuild-wasm", "phonon-tts"],
   logLevel: "warning",
 });
 await esbuild.stop();

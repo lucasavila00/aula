@@ -28,6 +28,7 @@ import {
   type ModelFile,
   MUSIC_LIBRARY,
   musicUrl,
+  VOICES,
 } from "../aula-narration/src/index.ts";
 import { aulaVoiceFolder, musicFolder } from "../aula-narration/src/node.ts";
 
@@ -50,6 +51,9 @@ export interface Asset {
   sha256: string;
 }
 
+/** The Phonon voice of the tests. */
+export const PHONON_TEST_VOICE = "phonon/maeve";
+
 /** The release files that the tests read, kept in `models`. */
 export function testAssets(models: string): Asset[] {
   const voice = aulaVoiceFolder(models);
@@ -58,6 +62,13 @@ export function testAssets(models: string): Asset[] {
     ...[AULA_VOICE_FILES.model, AULA_VOICE_FILES.config, AULA_VOICE_ONNX].map((file) => ({
       url: aulaVoiceUrl(file),
       file: path.join(voice, file.path),
+      bytes: file.bytes,
+      sha256: file.sha256,
+    })),
+    // The Phonon voice of the narration tests (#934): the model and one voice.
+    ...VOICES[PHONON_TEST_VOICE].files.map((file) => ({
+      url: file.url,
+      file: path.join(models, file.path),
       bytes: file.bytes,
       sha256: file.sha256,
     })),

@@ -15,6 +15,7 @@
 import { createHash } from "node:crypto";
 import type { existsSync, readFileSync, statSync } from "node:fs";
 import type * as fsPromises from "node:fs/promises";
+import { createRequire } from "node:module";
 import path from "node:path";
 
 import type { Capabilities, Capability } from "@beff/diy";
@@ -32,7 +33,7 @@ import { MUSIC_RELEASE, musicUrl, type StemFile, stemSamples } from "./music.ts"
 import { studentWeightFile } from "./avw.ts";
 import {
   type Narrator,
-  narrator,
+  narratorsOf,
   type NarratorParts,
   type Narrators,
   phonemize,
@@ -194,6 +195,13 @@ export function narratorParts(capabilities: Capabilities<FsCapability>, options:
   return {
     aulaVoice: () => aulaVoiceWeightFile(capabilities, options),
     file: async (file) => bytesOf(await voiceFile(capabilities, options, file)),
+    phonon: async () => {
+      // The one-thread build with SIMD (no Relaxed SIMD: it can give other bits on another CPU).
+      const runtime = await import("phonon-tts/raw");
+      const wasm = createRequire(import.meta.url).resolve("phonon-tts/wasm/phonon_tts_simd_bg.wasm");
+      await runtime.default({ module_or_path: await capabilities.fs.readFile(wasm) });
+      return runtime;
+    },
   };
 }
 
@@ -256,14 +264,8 @@ export async function musicStems(
  * narrator for each voice, made on first use. Each model loads on its first cue. The browser runs
  * the same code on the same files (`narrator`), so both give the same audio and word times. */
 export function narrators(capabilities: Capabilities<FsCapability>, options: AulaVoiceOptions): Narrators {
-  const parts = narratorParts(capabilities, options);
-  const made = new Map<Voice, Narrator>();
   return {
-    of: (voice) => {
-      const kept = made.get(voice) ?? narrator(voice, parts);
-      made.set(voice, kept);
-      return kept;
-    },
+    ...narratorsOf(narratorParts(capabilities, options)),
     files: (voice) => voiceFiles(capabilities, options, voice),
   };
 }

@@ -14,6 +14,13 @@ runs:
       with:
         path: ~/.cache/aula/models/aula-voice
         key: aula-voice-v0.2.13-fp32-5cd8dfa5950c
+    # The Phonon voice of the narration tests (#934): the model and the voice phonon/maeve.
+    - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      with:
+        path: |
+          ~/.cache/aula/models/phonon-31m-en
+          ~/.cache/aula/models/phonon-voices
+        key: phonon-31m-en-8f7a37c94a4c-maeve-56494ee6
     - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
       with:
         path: ~/.cache/aula/models/aula-ost

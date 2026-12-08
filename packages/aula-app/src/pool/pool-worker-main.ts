@@ -12,8 +12,7 @@
 
 import { Capabilities } from "@beff/diy";
 import { useEngineModules, useG2pData } from "@beff/aula-core/run";
-import type { Voice } from "@beff/aula-core";
-import { type Narrator, narrator } from "@beff/aula-narration/narrator";
+import { narratorsOf } from "@beff/aula-narration/narrator";
 
 import { frames } from "../build/frames.ts";
 import { crashOf } from "../crash.ts";
@@ -81,17 +80,9 @@ export function start(early: readonly MessageEvent[]): void {
             return new Uint8Array(weights);
           },
           file: () => Promise.reject(new Error("the player has no file of another voice")),
+          phonon: () => Promise.reject(new Error("the player has no Phonon runtime")),
         };
-        const made = new Map<Voice, Narrator>();
-        return Capabilities.create<NarratorCapability>({
-          narrator: {
-            of: (voice) => {
-              const kept = made.get(voice) ?? narrator(voice, parts);
-              made.set(voice, kept);
-              return kept;
-            },
-          },
-        });
+        return Capabilities.create<NarratorCapability>({ narrator: narratorsOf(parts) });
       },
       describe: (error) => {
         const crash = crashOf(error, frames);

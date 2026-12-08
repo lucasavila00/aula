@@ -3,3 +3,7 @@ packages:
   - projects
   - examples
   - examples/kit-logo/logo-kit
+
+# phonon-tts is pinned by #934 (the owner allowed it before the release age).
+minimumReleaseAgeExclude:
+  - phonon-tts

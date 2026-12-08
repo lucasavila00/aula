@@ -7,7 +7,7 @@
 // worker, which gives it to the page.
 
 import type { Voice } from "@beff/aula-core";
-import type { Timing } from "@beff/aula-narration";
+import type { TextCue, Timing } from "@beff/aula-narration";
 import { effectiveVoice, type VoiceChoice, type VoiceLike } from "@beff/aula-project";
 
 import type { Speech } from "../capabilities.ts";
@@ -32,22 +32,27 @@ export function portNarrator(port: MessagePort, voices: VoiceChoice): VoiceLike 
   });
   port.start();
   /** Posts a request of `kind` and waits for its answer. */
-  const ask = (kind: SpeakRequest["kind"], words: readonly string[], voice: Voice): Promise<NarratorAnswer> =>
+  const ask = (
+    kind: SpeakRequest["kind"],
+    { words, plain, sentences }: { words: readonly string[] } & TextCue,
+    voice: Voice,
+  ): Promise<NarratorAnswer> =>
     new Promise((resolve) => {
       const id = next++;
       waiting.set(id, resolve);
+      const text = { plain: [...plain], sentences: Array.from(sentences) };
       // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a port's postMessage has no target origin
-      port.postMessage({ id, kind, words, voice } satisfies SpeakRequest);
+      port.postMessage({ id, kind, words, voice, text } satisfies SpeakRequest);
     });
   return {
     effective: (recommended) => effectiveVoice(recommended, voices),
-    speak: async ({ words }, voice): Promise<Speech> => {
-      const answer = await ask("speak", words, voice);
+    speak: async (cue, voice): Promise<Speech> => {
+      const answer = await ask("speak", cue, voice);
       if (answer.kind !== "speech") throw new Error(`the narrator answered ${answer.kind} to a speech`);
       return { samples: answer.samples, sampleRate: answer.sampleRate, words: answer.words };
     },
-    time: async ({ words }, voice): Promise<Timing> => {
-      const answer = await ask("time", words, voice);
+    time: async (cue, voice): Promise<Timing> => {
+      const answer = await ask("time", cue, voice);
       if (answer.kind !== "timing") throw new Error(`the narrator answered ${answer.kind} to a clock`);
       return { samples: answer.samples, sampleRate: answer.sampleRate, words: answer.words };
     },

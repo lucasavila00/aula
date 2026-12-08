@@ -1,0 +1,120 @@
+// The Phonon voices in Node (#934): the narrator of the CLI on the voice phonon/maeve. It reads the
+// files from the models folder and never downloads (fetch-assets.ts puts them there). It runs the
+// model. `pnpm test` runs it with the narration tests.
+
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import * as fs from "node:fs/promises";
+import { createRequire } from "node:module";
+import path from "node:path";
+
+import { Capabilities } from "@beff/diy";
+import { narrationScript } from "@beff/aula-core/text";
+import { defineChapter, defineProject, paragraph, readChapter, say, show } from "@beff/aula-core";
+import { v8Frames } from "@beff/aula-core/run";
+import * as runtime from "phonon-tts/raw";
+import { beforeAll, expect, test } from "vitest";
+
+import { CHUNK_WORDS, VOICES } from "../aula-narration/src/index.ts";
+import { type FsCapability, narrators } from "../aula-narration/src/node.ts";
+import { MODELS, noDownload, PHONON_TEST_VOICE } from "./assets.ts";
+
+const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
+/** The download and the files of the models, as the CLI gives them. */
+const options = { fetch: noDownload, models: MODELS, downloading: () => undefined };
+
+/** The SHA-256 of the samples of `x`. */
+const hash = (x: Float32Array): string => createHash("sha256").update(new Uint8Array(x.buffer)).digest("hex");
+
+/** The cue of the long sentences (#934, step 4): three sentences, an acronym and a number. */
+const LONG =
+  "In March twenty twenty-three, the FDIC's standard insurance covered American deposits up to two hundred and fifty thousand dollars. The limit applied per depositor, per insured bank, per ownership category. Above that line, money was uninsured.";
+/** The start of each word of the Phonon speech of `LONG`, in seconds, by MMS_FA (torchaudio, with
+ * "FDIC's" as its letters said): the speech is the same on each run, so the times hold. */
+const ALIGNED = [
+  0.16, 0.3, 0.581, 0.941, 1.902, 2.063, 2.964, 3.364, 3.925, 4.225, 4.626, 5.146, 5.287, 5.427, 5.667, 5.988, 6.088,
+  6.388, 6.749, 7.95, 8.07, 8.331, 8.751, 8.871, 9.872, 10.113, 10.533, 11.094, 11.314, 11.695, 12.956, 13.277, 13.517,
+  14.218, 14.478, 14.638,
+];
+
+beforeAll(async () => {
+  const wasm = createRequire(import.meta.url).resolve("phonon-tts/wasm/phonon_tts_simd_bg.wasm");
+  await runtime.default({ module_or_path: await fs.readFile(wasm) });
+});
+
+/** The bytes of a file of the voice of the tests, from the models folder. */
+const file = (index: number): Promise<Uint8Array> => {
+  const pinned = VOICES[PHONON_TEST_VOICE].files[index];
+  if (!pinned) throw new Error(`the voice has no file ${String(index)}`);
+  return fs.readFile(path.join(MODELS, pinned.path));
+};
+
+test(
+  "the runtime speaks a sentence of CHUNK_WORDS of the longest words in one piece",
+  { timeout: 300_000 },
+  async () => {
+    const [weights, tokenizer, config, voice] = await Promise.all([0, 1, 2, 3].map(file));
+    if (!weights || !tokenizer || !config || !voice) throw new Error("a file is missing");
+    const model = await runtime.Model.load(weights, tokenizer, config, "q8", "en", "default", [], "cpu");
+    // "twenty-three," is 9 tokens: the longest words of the videos.
+    const sentence = `${Array.from({ length: CHUNK_WORDS }, () => "twenty-three,")
+      .join(" ")
+      .slice(0, -1)}.`;
+    expect(model.start_generation(model.add_voice(voice), sentence, 0.3, 4_242_424_242_424_242n)).toBe(1);
+  },
+);
+
+test(
+  "a cue of three sentences gets each word start within 120 ms of a forced aligner",
+  { timeout: 600_000 },
+  async () => {
+    const words = LONG.split(" ");
+    const sentences = [0, 19, 30];
+    const speech = await narrators(capabilities, options)
+      .of(PHONON_TEST_VOICE)
+      .speak(words, { plain: words, sentences });
+    expect(speech.words.map((word) => word.text)).toEqual(words);
+    const off = speech.words.map((word, i) => Math.abs(word.start - (ALIGNED[i] ?? 0)));
+    expect(Math.max(...off)).toBeLessThan(0.12);
+  },
+);
+
+test(
+  "a cue gives the same samples in a new narrator, and its clock is the clock of its speech",
+  { timeout: 600_000 },
+  async () => {
+    const words = ["It", "runs.", "Then", "it", "stops."];
+    const text = { plain: words, sentences: [0, 2] };
+    const first = narrators(capabilities, options).of(PHONON_TEST_VOICE);
+    const timing = await first.time(words, text);
+    const speech = await first.speak(words, text);
+    const again = await narrators(capabilities, options).of(PHONON_TEST_VOICE).speak(words, text);
+    expect(hash(again.samples)).toBe(hash(speech.samples));
+    expect(timing).toEqual({ samples: speech.samples.length, sampleRate: 24_000, words: speech.words });
+    // Each word has a start, in order, inside the speech.
+    const starts = speech.words.map((word) => word.start);
+    expect(starts).toEqual([...starts].sort((a, b) => a - b));
+    expect(starts.at(-1)).toBeLessThan(speech.samples.length / 24_000);
+  },
+);
+
+test(
+  "the script cue of a project gives the narrator its plain words and its sentences",
+  { timeout: 600_000 },
+  async () => {
+    const host = { frames: v8Frames, name: (name: string) => path.basename(name), exists: () => true };
+    const chapter = defineChapter({
+      heading: "Units",
+      metaphor: "a pipe",
+      camera: "off",
+      rows: () => [paragraph(), say`It takes 50 ms. Then it stops.`, show`a hold``25%`],
+    });
+    const project = defineProject({ music: false, title: "Pipes", chapters: [chapter] });
+    const read = readChapter(project, 1, { host });
+    if (read.value === undefined) throw new Error("the chapter did not read");
+    const cue = narrationScript(project, [read.value])[1]?.[1];
+    if (cue === undefined) throw new Error("the script has no paragraph");
+    const speech = await narrators(capabilities, options).of(PHONON_TEST_VOICE).speak(cue.words, cue);
+    expect(speech.words).toHaveLength(cue.words.length);
+  },
+);

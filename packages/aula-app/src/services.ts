@@ -143,8 +143,8 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
       serveNarrator(
         channel.port1,
         {
-          speak: (words, spoken) => pool.run(SPEAK, { words, voice: spoken }),
-          time: (words, spoken) => pool.run(TIME, { words, voice: spoken }),
+          speak: (words, spoken, text) => pool.run(SPEAK, { words, voice: spoken, text }),
+          time: (words, spoken, text) => pool.run(TIME, { words, voice: spoken, text }),
         },
         progress,
       );
