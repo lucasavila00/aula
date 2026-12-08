@@ -2,10 +2,8 @@
 // @beff/aula-project (`localVideos`) over the page's workspace and the narrator, with its state
 // posted to the page.
 //
-// `aula site` and `aula web` supply a prebuilt `WorkspaceBundle`, so the build worker loads the
-// engine and runs the bundle directly without ever touching `env.bundler()`. Only a project `.zip`
-// returns `null` from `bundle()`, triggering the lazy browser `Bundler` (`esbuild-wasm`) to
-// produce the exact same `WorkspaceBundle` format.
+// `aula site` and `aula web` supply a prebuilt `WorkspaceBundle`: the build worker loads the
+// engine and runs the bundle. The browser never bundles code.
 //
 // The page gets a state after each change of the build, with only what changed: the animation of
 // a chapter goes to the page one time, and each audio of a chapter (the engine's mix) one time.
@@ -16,14 +14,13 @@ import { Capabilities } from "@beff/diy";
 import type { Either } from "@beff/aula-core/errors";
 import { initG2p, loadEngine, loadTex, type MediaSource } from "@beff/aula-core/run";
 import type { Diagnostic } from "@beff/aula-core/text";
-import type { Bundler, ImportMap, WorkspaceBundle } from "@beff/aula-bundle";
+import type { ImportMap, WorkspaceBundle } from "@beff/aula-bundle";
 import {
   type BuildState,
   type BuiltChapter,
   listedProjects,
   type LocalProject,
   loadBuiltProjects,
-  loadProjects,
   localVideos,
   type ModulesLike,
   type MusicCapability,
@@ -49,8 +46,6 @@ import {
 export interface BuildHostEnv {
   /** Posts a message to the page. */
   post(message: FromBuild, transfer: Transferable[]): void;
-  /** Lazy browser `Bundler` (`esbuild-wasm`), only invoked when bundling a `.zip` file. */
-  bundler(): Promise<Bundler>;
   /** Loads the bundles as modules. */
   modules: ModulesLike;
   /** The URLs of the packages that the page provides (`@beff/aula`, `@beff/aula-method`). */
@@ -82,26 +77,11 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
         if (answer.kind !== "bundle") throw new Error(`the page answered ${answer.kind} to a question of the bundle`);
         return answer.result;
       },
-      name: async (): Promise<string | null> => {
-        const answer = await ask({ kind: "name" });
-        if (answer.kind !== "name") throw new Error(`the page answered ${answer.kind} to a question of the name`);
-        return answer.name;
-      },
-      read: async (path: string): Promise<string | null> => {
-        const answer = await ask({ kind: "read", path });
-        if (answer.kind !== "read") throw new Error(`the page answered ${answer.kind} to a read of ${path}`);
-        return answer.text;
-      },
       bytes: async (path: string): Promise<Uint8Array | null> => {
         const answer = await ask({ kind: "bytes", path });
         if (answer.kind !== "bytes")
           throw new Error(`the page answered ${answer.kind} to a read of the bytes of ${path}`);
         return answer.bytes;
-      },
-      list: async (folder: string): Promise<string[]> => {
-        const answer = await ask({ kind: "list", folder });
-        if (answer.kind !== "list") throw new Error(`the page answered ${answer.kind} to a list of ${folder}`);
-        return answer.names;
       },
     };
   };
@@ -125,25 +105,17 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
         env.post({ kind: "stage", stage: "engine" }, []);
       }),
     ]);
-    let loaded: Either<Diagnostic[], LocalProject[]>;
-    let includeDrafts = false;
-    if (prebuilt !== null) {
-      if (prebuilt._tag === "Left") {
-        env.post({ kind: "stage", stage: "project" }, []);
-        return prebuilt;
-      }
-      includeDrafts = prebuilt.right.includeDrafts === true;
-      loaded = await loadBuiltProjects(prebuilt.right, workspaceHost(frames, media), env.modules, env.player);
-    } else {
-      const name = await files.name();
-      if (name === null) {
-        env.post({ kind: "stage", stage: "project" }, []);
-        return { _tag: "Right", right: [] };
-      }
-      const workspace = { name: () => Promise.resolve(name), read: files.read, list: files.list };
-      const bundler = await env.bundler();
-      loaded = await loadProjects(workspace, workspaceHost(frames, media), env.modules, bundler, env.player);
+    // No files: no videos.
+    if (prebuilt === null) {
+      env.post({ kind: "stage", stage: "project" }, []);
+      return { _tag: "Right", right: [] };
     }
+    if (prebuilt._tag === "Left") {
+      env.post({ kind: "stage", stage: "project" }, []);
+      return prebuilt;
+    }
+    const includeDrafts = prebuilt.right.includeDrafts === true;
+    let loaded = await loadBuiltProjects(prebuilt.right, workspaceHost(frames, media), env.modules, env.player);
     env.post({ kind: "stage", stage: "project" }, []);
     if (loaded._tag === "Left") return loaded;
     loaded = { _tag: "Right", right: listedProjects(loaded.right, { includeDrafts }) };
@@ -152,8 +124,8 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     // the clips that the `embed` rows asked for, and runs it again only while a clip is missing.
     // A chapter reads its pictures (`m.Image`: a move makes them) just before it is drawn
     // (`readChapter` runs its moves with no clock). A path that was read is not asked for again.
-    // MathJax is loaded once before that sync chapter code (`loadTex`), as esbuild-wasm is loaded
-    // only when opening a `.zip`: a cold visit never downloads it (#626).
+    // MathJax is loaded once before that sync chapter code (`loadTex`): a cold visit never
+    // downloads it (#626).
     const read = async <T>(run: () => T): Promise<T> => {
       for (;;) {
         wanted.clear();
@@ -251,9 +223,6 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
         return;
       case "seek":
         built.build.seek(message.name, message.place);
-        return;
-      case "halt":
-        built.halt();
         return;
       case "refresh":
         built.refresh(message.place);

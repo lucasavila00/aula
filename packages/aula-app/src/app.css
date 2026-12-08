@@ -31,11 +31,6 @@
   nav > * {
     flex: none;
   }
-  /* "Your own video" stays at the bottom, apart from the list. */
-  nav .own {
-    margin-top: auto;
-    border-top: 1px solid #e5e5ea;
-  }
   nav h1 {
     font-size: 0.8rem;
     text-transform: uppercase;

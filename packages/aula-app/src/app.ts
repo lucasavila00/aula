@@ -1,14 +1,12 @@
 // The app, the same in both builds: the player and its page, the build of the workspace's videos
 // on the worker pool, and the narrator of the build (cue tasks on the same pool). `runApp` takes the browser's services
-// (src/services.ts) and the entry's files module. A project zip that the viewer drops or opens
-// (src/zip.ts) takes the place of the module's files, until the module's files change.
+// (src/services.ts) and the entry's files module.
 //
-// The files that show, their list of videos and the chosen video are one state (src/workspace.ts):
-// each event goes through its function `next`, and the effects here follow the change of state.
-// A zip that opens again builds the chosen video from the new files (#806).
+// The list of videos and the chosen video are one state (src/workspace.ts): each event goes
+// through its function `next`, and the effects here follow the change of state.
 //
 // The page opens with the first video of the list (or the video of its URL, in a site) chosen and
-// paused at 0:00: its build runs, so the first-use work (esbuild, the engine, the narrator) is done
+// paused at 0:00: its build runs, so the first-use work (the engine, the narrator) is done
 // before the first click. A click on a video goes to the player at once. The page lists the projects each time the set of files
 // changes, and the build keeps that load until an edit.
 //
@@ -24,7 +22,7 @@ import { isVoice, type Voice } from "@beff/aula-core";
 import type { BuildCapability, VoiceChoice } from "@beff/aula-project";
 import { type BuildPort, buildClient } from "./build/client.ts";
 import { fillBuildTag } from "./build-tag.ts";
-import type { AudioCapability, FilesLike, FilesModule } from "./capabilities.ts";
+import type { AudioCapability, FilesModule } from "./capabilities.ts";
 import { type Crash, showCrash } from "./crash.ts";
 import { MARKUP } from "./markup.ts";
 import type { Router } from "./route.ts";
@@ -35,8 +33,7 @@ import { Splash } from "./splash/splash.ts";
 import type { RenderLike } from "./render/client.ts";
 import { Page } from "./view.ts";
 import type { WakeCapability, WakeLike } from "./wake.ts";
-import { type List, next, type Source, start, type Chosen, type Workspace, type WorkspaceEvent } from "./workspace.ts";
-import { zipFiles, zipName } from "./zip.ts";
+import { type List, next, start, type Chosen, type Workspace, type WorkspaceEvent } from "./workspace.ts";
 
 /** The browser's services (src/services.ts). */
 export interface Services {
@@ -97,7 +94,7 @@ export function runApp(services: Services, files: FilesModule, router?: Router):
   fillBuildTag(buildTag, typeof tag === "string" ? tag : "", typeof commit === "string" ? commit : "");
   splash.start();
   // The weight file has been downloading since the first byte of the HTML, in parallel with this
-  // script, esbuild and the engine. The workers of the cues, which start with the first cue of the
+  // script and the engine. The workers of the cues, which start with the first cue of the
   // build (after its first project load), take it.
   splash.voice("download");
   const weights = services
@@ -106,15 +103,12 @@ export function runApp(services: Services, files: FilesModule, router?: Router):
       splash.voice("downloaded", bytes.length, bytes.length);
       return bytes;
     });
-  /** The files that show, their list and the chosen video: `send` changes it. */
+  /** The list of videos and the chosen video: `send` changes it. */
   // The query of the page's URL can give the video to open (`?video=<name>`, for a build with no
   // router: `aula web`) and the start of the voice setting (`?voice=<voice>`: "Force <voice>").
   const query = new URL(document.URL).searchParams;
-  const opening = start<FilesLike>(router?.current() ?? query.get("video"));
-  let state: Workspace<FilesLike> = opening;
-  const filesOf = (source: Source<FilesLike>): FilesLike | null =>
-    source.kind === "zip" ? source.files : files.files();
-  const current = (): FilesLike | null => (state.kind === "open" ? filesOf(state.source) : null);
+  let state: Workspace = start(router?.current() ?? query.get("video"));
+  const current = () => (state.kind === "open" ? files.files() : null);
   const page = new Page(document, () => services.renderer());
   /** The player's setting of the voice (#934): in memory only, so a reload goes back to "Use
    * recommended". */
@@ -172,11 +166,8 @@ export function runApp(services: Services, files: FilesModule, router?: Router):
     wake: services.wake,
   });
   const player = createPlayer(all, page);
-  /** The list of the last source that the page asked for: it resolves when the list comes. */
-  let listing = Promise.resolve();
-
   /** Gives `event` to the workspace, and runs the effects of the change. */
-  const send = (event: WorkspaceEvent<FilesLike>): void => {
+  const send = (event: WorkspaceEvent): void => {
     const before = state;
     const after = next(before, event);
     state = after;
@@ -193,14 +184,7 @@ export function runApp(services: Services, files: FilesModule, router?: Router):
       });
       return;
     }
-    if (after.source !== before.source) {
-      // Other files: the build of the chosen video stops, and the page lists the new files.
-      built.halt();
-      page.forgetClips();
-      page.recover();
-      page.listing(true);
-      listing = list(after.source);
-    } else if (event.type === "module changed") {
+    if (event.type === "module changed") {
       // After an edit, the build makes its chapters again, from the chapter that plays.
       page.forgetClips();
       built.refresh(player.place());
@@ -217,8 +201,7 @@ export function runApp(services: Services, files: FilesModule, router?: Router):
     all.audio.volume(level);
   });
   // A browser starts the sound only in a click (Safari, and Chrome before the first click on the
-  // page). A zip opens out of a click: after the file picker closes, or after a drop. So each
-  // click on the page starts the sound clock, and the zip's video has its sound when it plays. After a drop with no click before it, the video waits for a click.
+  // page). So each click on the page starts the sound clock.
   // The listener is on the document, after the controls: a control sees the clock as it was
   // before the click.
   document.addEventListener("click", () => {
@@ -231,15 +214,15 @@ export function runApp(services: Services, files: FilesModule, router?: Router):
     if (moment) page.render(moment);
   };
   services.frame(tick);
-  /** Lists the videos of `source`. When the source provides a precomputed video list
-   * (`bundle.json` of `aula site`), the sidebar renders at once without waiting for the engine. */
-  async function list(source: Source<FilesLike>): Promise<void> {
-    const fast = await filesOf(source)?.videos?.();
+  /** Lists the videos. When the files provide a precomputed video list (`bundle.json` of
+   * `aula site`), the sidebar renders at once without waiting for the engine. */
+  async function list(): Promise<void> {
+    const fast = await files.files()?.videos?.();
     if (fast !== null && fast !== undefined) {
-      send({ type: "listed", source, result: { _tag: "Right", right: fast } });
+      send({ type: "listed", result: { _tag: "Right", right: fast } });
       return;
     }
-    send({ type: "listed", source, result: await built.build.list() });
+    send({ type: "listed", result: await built.build.list() });
   }
   /** Shows the list that came, and chooses the `chosen` video in it: the player watches it. */
   function show(listed: List, chosen: Chosen): void {
@@ -253,14 +236,14 @@ export function runApp(services: Services, files: FilesModule, router?: Router):
     });
     if (chosen.kind === "chosen") page.pick(chosen.name, chosen.play);
   }
-  /** The URL follows the viewer's choice of a video of the module's files (not of a zip), and
-   * back and forward choose the video of the URL, paused. */
+  /** The URL follows the viewer's choice of a video, and back and forward choose the video of the
+   * URL, paused. */
   function follow(urls: Router): void {
     page.onViewerChoice = (name) => {
-      if (state.kind === "open" && state.source.kind === "module") urls.push(name);
+      if (state.kind === "open") urls.push(name);
     };
     urls.changed(() => {
-      if (state.kind !== "open" || state.source.kind !== "module" || state.list.kind !== "listed") return;
+      if (state.kind !== "open" || state.list.kind !== "listed") return;
       const { videos } = state.list;
       const name = urls.current();
       const target = videos.some((video) => video.name === name) ? name : videos[0]?.name;
@@ -269,16 +252,11 @@ export function runApp(services: Services, files: FilesModule, router?: Router):
       page.pick(target, false);
     });
   }
-  const open = (bytes: Uint8Array, name: string): Promise<void> => {
-    send({ type: "opened", source: { kind: "zip", name, files: zipFiles(bytes, name) } });
-    return listing;
-  };
-  wireZip(document, open);
   files.files()?.watch(() => {
     send({ type: "module changed" });
   });
   page.listing(true);
-  listing = list(opening.source);
+  void list();
 }
 
 /** The voice of "Use recommended" that the site gives (`aula site --voice`: a meta tag of the
@@ -286,31 +264,4 @@ export function runApp(services: Services, files: FilesModule, router?: Router):
 function siteVoice(document: Document): Voice | null {
   const given = document.querySelector('meta[name="aula-voice"]')?.getAttribute("content");
   return isVoice(given) ? given : null;
-}
-
-/** The file button and the drop of a zip on the page: each calls `open`. An error goes up to
- * the page's error listener, which shows it. */
-function wireZip(document: Document, open: (bytes: Uint8Array, name: string) => Promise<void>): void {
-  const input = document.querySelector("nav .zip input");
-  const button = document.querySelector("nav .open-zip");
-  if (!(input instanceof HTMLInputElement) || !(button instanceof HTMLButtonElement)) return;
-  const read = async (file: File): Promise<void> => {
-    await open(new Uint8Array(await file.arrayBuffer()), zipName(file.name));
-  };
-  button.addEventListener("click", () => {
-    input.click();
-  });
-  input.addEventListener("change", () => {
-    const file = input.files?.[0];
-    input.value = "";
-    if (file) void read(file);
-  });
-  document.addEventListener("dragover", (event) => {
-    event.preventDefault();
-  });
-  document.addEventListener("drop", (event) => {
-    event.preventDefault();
-    const file = event.dataTransfer?.files[0];
-    if (file) void read(file);
-  });
 }

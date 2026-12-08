@@ -19,10 +19,11 @@
     "@beff/diy": "^0.0.36",
     "@jridgewell/trace-mapping": "^0.3.31",
     "@tailwindcss/vite": "^4.3.5",
-    "esbuild-wasm": "^0.28.2",
-    "fflate": "^0.8.3",
     "phonon-tts": "0.8.2",
     "tailwindcss": "^4.3.5",
     "vite": "^8.4.0"
+  },
+  "devDependencies": {
+    "esbuild-wasm": "^0.28.2"
   }
 }

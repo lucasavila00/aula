@@ -188,8 +188,8 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
       return channel.port2;
     },
     renderer: () => renderClient((message) => pool.run(RENDER, message, { affinity: "render" })),
-    // The weight file (34 MB) downloads from the first byte of the HTML, in parallel with esbuild
-    // and the engine: the page reads that request here, checks the SHA-256 of the bytes, keeps
+    // The weight file (34 MB) downloads from the first byte of the HTML, in parallel with the
+    // engine: the page reads that request here, checks the SHA-256 of the bytes, keeps
     // them in its Cache Storage (src/asset-cache.ts), and gives them to the workers of the cues.
     weights: async (progress) => {
       const request = platform.aulaVoice;

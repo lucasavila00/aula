@@ -122,12 +122,6 @@ importers:
       '@tailwindcss/vite':
         specifier: ^4.3.5
         version: 4.3.5(vite@8.4.0(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1))
-      esbuild-wasm:
-        specifier: ^0.28.2
-        version: 0.28.2
-      fflate:
-        specifier: ^0.8.3
-        version: 0.8.3
       phonon-tts:
         specifier: 0.8.2
         version: 0.8.2(patch_hash=c9419e002df01cb98d9039b76f85edd8a66ce72ac64cdc9f3158a76c2cc47584)
@@ -137,6 +131,10 @@ importers:
       vite:
         specifier: ^8.4.0
         version: 8.4.0(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1)
+    devDependencies:
+      esbuild-wasm:
+        specifier: ^0.28.2
+        version: 0.28.2
 
   packages/aula-bundle:
     dependencies:
@@ -305,9 +303,6 @@ importers:
       esbuild-wasm:
         specifier: ^0.28.2
         version: 0.28.2
-      fflate:
-        specifier: ^0.8.3
-        version: 0.8.3
 
   projects:
     dependencies:

@@ -17,6 +17,8 @@ import { fakeNarrator } from "../narrator-swap.ts";
 // time, and a video plays. A fake narrator speaks silence at once (fast-narrator.ts). The weight
 // file and the stems come from their hosts, another origin (#956): the worker leaves those requests
 // to the browser, which checks CORS. The tests serve the hosts from the asset cache (hosts.ts).
+// In WebKit, Playwright does not route the requests of a page that a service worker controls: those
+// files come from the real hosts there.
 //
 // The other tests block service workers (playwright.config.ts): this file allows them.
 
@@ -46,6 +48,32 @@ function weightRequests(page: Page): string[] {
   return seen;
 }
 
+/** The key of `sessionStorage` where the init script of `weightFetches` counts. */
+const FETCHES = "aula-test-weight-fetches";
+
+/** Counts the calls of `fetch` for the weight file in each load of `page`, and gives the count.
+ * The page asks the network for the file only with `fetch` (src/narrator/early.ts of aula-app). A
+ * test with the isolation worker cannot count the requests with `page.on("request")`: in WebKit,
+ * once the worker controls the page, Playwright sometimes gives no request event for the file, also
+ * when the page fetches it (#973). `sessionStorage` keeps the count over the second load, in the
+ * same tab. */
+async function weightFetches(page: Page): Promise<() => Promise<number>> {
+  await page.addInitScript(
+    ({ url, key }) => {
+      const original = window.fetch.bind(window);
+      window.fetch = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+        const raw = input instanceof Request ? input.url : input instanceof URL ? input.href : input;
+        if (new URL(raw, document.baseURI).href === url) {
+          sessionStorage.setItem(key, String(Number(sessionStorage.getItem(key) ?? "0") + 1));
+        }
+        return original(input, init);
+      };
+    },
+    { url: HOSTED_WEIGHTS, key: FETCHES },
+  );
+  return () => page.evaluate((key) => Number(sessionStorage.getItem(key) ?? "0"), FETCHES);
+}
+
 /** Plays the video that `frame` shows, and waits until it plays. */
 async function plays(frame: Page | Frame): Promise<void> {
   const main = frame.locator("main");
@@ -61,12 +89,12 @@ test("on a host with no isolation headers, the page is isolated after one load a
   page,
 }) => {
   const documents = loads(page);
-  const weights = weightRequests(page);
+  const weights = await weightFetches(page);
   await page.goto("first-video/");
   await page.waitForFunction(() => crossOriginIsolated, undefined, { timeout: 30_000 });
   await plays(page);
   expect(documents.count).toBe(2);
-  expect(weights).toHaveLength(1);
+  expect(await weights()).toBe(1);
   expect(await page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
 });
 

@@ -104,7 +104,7 @@ const chapters = () => page.getByRole("list", { name: "Chapters" }).getByRole("b
 /** The name of a video's button: its number, then its title. */
 const numbered = (name: string): RegExp => new RegExp(`^\\d+\\. ${name.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`);
 
-test("lists the projects of the folder, numbered, then the open action", async () => {
+test("lists the projects of the folder, numbered", async () => {
   for (const example of EXAMPLES) {
     await expect(
       page.getByRole("list", { name: "Videos" }).getByRole("button", { name: numbered(example.title) }),
@@ -112,9 +112,6 @@ test("lists the projects of the folder, numbered, then the open action", async (
   }
   const all = page.getByRole("list", { name: "Videos" }).getByRole("button");
   await expect(all.first()).toHaveText(/^1\. /);
-  const own = page.getByRole("region", { name: "Your own video" });
-  await expect(own.getByRole("button", { name: "Open a .zip file" })).toBeVisible();
-  await expect(own.getByRole("button", { name: "Open a folder" })).toHaveCount(0);
 });
 
 test("the page narrates with the aula-voice worker, and gets its weight file from the server", async ({ browser }) => {

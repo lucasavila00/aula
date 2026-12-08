@@ -1,7 +1,7 @@
 // The fonts of a project on the web app's path (#886): the build worker (`buildHost`) asks the page
 // for the font files as bytes, and runs a chapter again until it has them. The test drives the
-// real `buildHost` with `examples/project-fonts`: the page answers each question of the files from
-// the disk, and a fake narrator gives the clock of each cue. Each chapter that the build draws must
+// real `buildHost` with `examples/project-fonts`: the page gives the bundle of the example, as
+// `aula web` makes it, and the files from the disk, and a fake narrator gives the clock of each cue. Each chapter that the build draws must
 // be the scene of `aula export` (`renderChapter`) on the same clock, bit for bit.
 
 import { existsSync, readFileSync, statSync } from "node:fs";
@@ -11,11 +11,12 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { Capabilities } from "@beff/diy";
+import * as esbuild from "esbuild-wasm";
 import { expect, test } from "vitest";
 
 import { renderChapter } from "@beff/aula-core";
 import { narrationScript, type ScriptCue } from "@beff/aula-core/text";
-import { SOURCE_PREFIX } from "@beff/aula-bundle";
+import { bundleWorkspace, SOURCE_PREFIX, type Tree, type WorkspaceBundle } from "@beff/aula-bundle";
 import { timeChapter, type Timing } from "@beff/aula-narration";
 import { texts } from "@beff/aula-project";
 import { type FsCapability, host, loadProject } from "@beff/aula-project/node";
@@ -42,26 +43,24 @@ function diskPath(file: string): string {
 
 const isFile = (full: string): boolean => existsSync(full) && statSync(full).isFile();
 
-/** The page's answer to a question of the build worker, from the disk. A project folder has no
- * prebuilt bundle here: the build bundles it (the path of a `.zip`). */
-async function answer(question: FilesQuestion, asked: string[]): Promise<FilesAnswer> {
-  switch (question.kind) {
-    case "bundle":
-      return { kind: "bundle", result: null };
-    case "name":
-      return { kind: "name", name: NAME };
-    case "read": {
-      const full = diskPath(question.path);
-      return { kind: "read", text: isFile(full) ? await fs.readFile(full, "utf8") : null };
-    }
-    case "list": {
-      const full = diskPath(question.folder);
-      if (!existsSync(full)) return { kind: "list", names: [] };
-      const entries = await fs.readdir(full, { withFileTypes: true });
-      return { kind: "list", names: entries.filter((e) => e.isDirectory()).map((e) => e.name) };
-    }
-  }
-  // The last kind: "bytes".
+/** The files of the example on the disk, by paths from the workspace root. */
+const tree: Tree = {
+  read: async (file) => {
+    const full = diskPath(file);
+    return isFile(full) ? fs.readFile(full, "utf8") : null;
+  },
+  list: async (folder) => {
+    const full = diskPath(folder);
+    if (!existsSync(full)) return [];
+    const entries = await fs.readdir(full, { withFileTypes: true });
+    return entries.filter((e) => e.isDirectory()).map((e) => e.name);
+  },
+};
+
+/** The page's answer to a question of the build worker: the prebuilt bundle of the example (as
+ * `aula web` serves it), or the bytes of a file from the disk. */
+async function answer(question: FilesQuestion, bundle: WorkspaceBundle, asked: string[]): Promise<FilesAnswer> {
+  if (question.kind === "bundle") return { kind: "bundle", result: { _tag: "Right", right: bundle } };
   asked.push(question.path);
   const full = diskPath(question.path);
   return { kind: "bytes", bytes: isFile(full) ? new Uint8Array(await fs.readFile(full)) : null };
@@ -111,12 +110,15 @@ test(
     const { promise: listed, resolve: list } = Promise.withResolvers<Extract<FromBuild, { kind: "listed" }>>();
     const channel = new MessageChannel();
     fakeNarrator(channel.port2);
+    const bundled = await bundleWorkspace(esbuild, tree, NAME);
+    if (bundled._tag === "Left") throw new Error(bundled.left.map((d) => d.message).join("\n"));
+    const bundle = bundled.right.bundle;
 
     const send = buildHost({
       post: (message) => {
         switch (message.kind) {
           case "files":
-            void answer(message.question, asked).then((given) => {
+            void answer(message.question, bundle, asked).then((given) => {
               const reply: ToBuild = { kind: "files", id: message.id, answer: given };
               send(reply);
             });
@@ -136,7 +138,6 @@ test(
             return;
         }
       },
-      bundler: async () => import("esbuild-wasm"),
       // Each bundle is a module file; its frames map back through its source map, as in the app.
       // The test runner maps the frames of a file through its inline source map: so the file has
       // none, and `registerSourceMap` maps them, as in the app.
