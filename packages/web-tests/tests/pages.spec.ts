@@ -500,7 +500,8 @@ test("the loading indicator: none for a ready chapter; for a wait it shows, then
 const picture = () => page.locator(".stage > canvas[data-index]:not([hidden])");
 
 test("the page opens with the first video chosen and paused at 0:00, and builds it", async () => {
-  await page.reload();
+  // The site root: a test before this one chose a video, and the URL is now the video's.
+  await page.goto("/");
   const main = page.locator("main");
   await expect(page.locator("nav ol button.on")).toHaveText("1. From Request to Video");
   await expect(main).toHaveAttribute("data-playback", "paused");
