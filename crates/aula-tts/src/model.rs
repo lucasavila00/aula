@@ -1,7 +1,6 @@
 //! The model: the aula-voice student. Its body (the text encoder, the duration predictor and the
 //! frame transformers) and its head (ConvNeXt with a seeded harmonic source, then an inverse STFT).
 
-use crate::config::Noise;
 use crate::fft::Plan;
 use crate::kernels::{
     Arena, BLOCK_TENSORS, StackWork, SumOrder, conv, depthwise, fill, fill_blocks, gemm,
@@ -16,7 +15,8 @@ use crate::weights::{
 };
 
 // The head (aula-voice v0.2.0, head "convnext-src"; the window of 600 from v0.2.6; the source limit
-// of 2.5 kHz from v0.2.8; the soft edge of the source from v0.2.11). The values that config.json also has are checked against the model's
+// of 2.5 kHz from v0.2.8; the soft edge of the source from v0.2.11; the aperiodic noise in time from
+// v0.2.12). The values that config.json also has are checked against the model's
 // config.json when the engine loads it (config.rs, aula issue #792).
 pub const HOP: usize = 300;
 /// The window of the head's STFT and inverse STFT (`head_fft` of config.json, aula issue #746).
@@ -46,7 +46,6 @@ const FADE_OCTAVES: f32 = (core::f64::consts::LN_2 * SOURCE_FADE) as f32;
 const SEED: u32 = 20_261_203;
 const NOISE_SEED: u32 = SEED.wrapping_add(1_000_003);
 const MAX_HARMONICS: usize = 256;
-const NOISE_FRAMES: usize = 256;
 /// The samples before sample 0 in the first window of the head: frame t covers the samples from
 /// t × HOP - PAD (model.time_noise_spectrum).
 const PAD: usize = (FFT - HOP) / 2;
@@ -148,7 +147,7 @@ pub struct Scratch {
     head_inner: Vec<f32>,
     head_update: Vec<f32>,
     head_out: Vec<f32>,
-    /// The STFT of the noise in time of one frame: re, im interleaved (Noise::Time).
+    /// The STFT of the noise in time of one frame: its re parts, then its im parts.
     noise: Vec<f32>,
     source_wave: Vec<f32>,
     source_features: Vec<f32>,
@@ -272,12 +271,6 @@ pub struct Model {
     forward: Vec<f32>,
     /// Start phase of harmonic k (index 0 unused), from hash32(SEED + k).
     seeded_phases: Vec<f32>,
-    /// What the aperiodic part multiplies (`aperiodic_noise` of config.json).
-    noise: Noise,
-    /// Fixed aperiodic phase table (Noise::Table; empty for Noise::Time): real and imaginary parts
-    /// [NOISE_FRAMES, BINS].
-    noise_re: Vec<f32>,
-    noise_im: Vec<f32>,
 }
 
 /// A 32-bit integer hash (lowbias32, by Chris Wellons): the same as aula_voice.model.hash32.
@@ -346,31 +339,13 @@ fn seeded_phases() -> Vec<f32> {
         .collect()
 }
 
-/// Sample n of the aperiodic noise in time (Noise::Time; model.time_noise): hash32(NOISE_SEED + n)
+/// Sample n of the aperiodic noise in time (model.time_noise): hash32(NOISE_SEED + n)
 /// (n modulo 2^32), scaled to zero mean and unit variance. It depends on n only, and it does not
 /// repeat for 2^32 samples.
 fn time_noise(n: i64) -> f32 {
     // `as u32` keeps the low 32 bits: NOISE_SEED + n modulo 2^32, also for n < 0.
     let value = hash32((NOISE_SEED as i64 + n) as u32);
     (((value as f64 + 0.5) / 4_294_967_296.0 - 0.5) * libm::sqrt(12.0)) as f32
-}
-
-fn noise_table() -> (Vec<f32>, Vec<f32>) {
-    let mut re = vec![0.0f32; NOISE_FRAMES * BINS];
-    let mut im = vec![0.0f32; NOISE_FRAMES * BINS];
-    for t in 0..NOISE_FRAMES {
-        for b in 0..BINS {
-            let phase = 2.0
-                * core::f64::consts::PI
-                * hash32(
-                    NOISE_SEED.wrapping_add((t as u32).wrapping_mul(65_536)).wrapping_add(b as u32),
-                ) as f64
-                / 4_294_967_296.0;
-            re[t * BINS + b] = libm::cos(phase) as f32;
-            im[t * BINS + b] = libm::sin(phase) as f32;
-        }
-    }
-    (re, im)
 }
 
 impl Model {
@@ -401,10 +376,6 @@ impl Model {
         let conv1 = im2col_weight(&t[l.duration], 3, CHANNELS, 128);
         let conv2 = im2col_weight(&t[l.duration + 4], 3, 128, 128);
         let embed = im2col_weight(&t[l.after], HEAD_KERNEL, CHANNELS + 3, HEAD);
-        let (noise_re, noise_im) = match w.noise {
-            Noise::Table => noise_table(),
-            Noise::Time => (Vec::new(), Vec::new()),
-        };
         let mut model = Model {
             vocab: w.vocab,
             voices: w.voices,
@@ -418,9 +389,6 @@ impl Model {
             basis: None,
             forward: forward_basis(),
             seeded_phases: seeded_phases(),
-            noise: w.noise,
-            noise_re,
-            noise_im,
         };
         model.set_parity(parity);
         model
@@ -444,9 +412,7 @@ impl Model {
             + self.embed.len()
             + self.basis.as_ref().map_or(0, |b| b.len())
             + self.forward.len()
-            + self.seeded_phases.len()
-            + self.noise_re.len()
-            + self.noise_im.len())
+            + self.seeded_phases.len())
     }
 
     /// The encoder output (to `s.hidden` [count, CHANNELS]) and the duration logits (to `s.logits`
@@ -761,8 +727,8 @@ impl Model {
         }
     }
 
-    /// The STFT of the noise in time over frame t of a call (model.time_noise_spectrum), into `re`
-    /// and `im` (BINS values each): the samples t × HOP - PAD .. t × HOP - PAD + FFT times the
+    /// The STFT of the noise in time over frame t of a call (model.time_noise_spectrum), into
+    /// `s.noise` (BINS re parts, then BINS im parts): the samples t × HOP - PAD .. t × HOP - PAD + FFT times the
     /// window, through the FFT, over NOISE_NORM. Before sample 0 and after the end of the call the
     /// noise goes on, so frame t is the same for every length of call.
     fn time_noise_frame(&self, t: usize, s: &mut Scratch) {
@@ -785,19 +751,8 @@ impl Model {
         take(&mut s.complex, frames * 2 * BINS);
         for t in 0..frames {
             // The noise of frame t: its re parts, then its im parts.
-            let noise: &[f32] = match self.noise {
-                Noise::Table => {
-                    let noise = take(&mut s.noise, 2 * BINS);
-                    let row = t % NOISE_FRAMES * BINS;
-                    noise[..BINS].copy_from_slice(&self.noise_re[row..row + BINS]);
-                    noise[BINS..].copy_from_slice(&self.noise_im[row..row + BINS]);
-                    noise
-                }
-                Noise::Time => {
-                    self.time_noise_frame(t, s);
-                    &s.noise[..2 * BINS]
-                }
-            };
+            self.time_noise_frame(t, s);
+            let noise = &s.noise[..2 * BINS];
             for k in 0..BINS {
                 let magnitude = exp(s.head_out[t * BINS3 + k].min(6.0));
                 let phase = s.head_out[t * BINS3 + BINS + k];
@@ -923,7 +878,6 @@ mod tests {
             vocab: 1,
             voices: 1,
             head_blocks: 0,
-            noise: Noise::Time,
             tensors: tensor_list(1, 1, 0)
                 .iter()
                 .map(|(_, s)| vec![0.0; s.iter().product()])
