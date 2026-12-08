@@ -15,6 +15,7 @@ const base = 8768;
 //   in place of the narrator worker (aula-voice), so CI downloads no model.
 // - "site": the site of the examples, made by `aula site examples`. playback.spec.ts plays one
 //   example on it through each path of the player, with a fake narrator that the test controls.
+//   wake.spec.ts checks the screen wake lock of the player there.
 // - "base": the site of examples/playlist, served under a base path (`--base`). routes.spec.ts
 //   opens the URL of each video, and moves back and forward between the list and the videos.
 //
@@ -46,7 +47,7 @@ const GROUPS = [
       "clock.spec.ts",
     ],
   },
-  { name: "site", port: site, testMatch: ["site.spec.ts", "playback.spec.ts", "kit-logo.spec.ts", "golden.spec.ts"] },
+  { name: "site", port: site, testMatch: ["site.spec.ts", "playback.spec.ts", "kit-logo.spec.ts", "golden.spec.ts", "wake.spec.ts"] },
   { name: "base", port: base, path: BASE_PATH, testMatch: ["routes.spec.ts"] },
 ];
 
