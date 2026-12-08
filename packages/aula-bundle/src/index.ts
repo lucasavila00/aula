@@ -29,6 +29,10 @@ export interface Tree {
   read(path: string): Promise<string | null>;
   /** The names of the subfolders of `folder` ("" is the root). */
   list(folder: string): Promise<string[]>;
+  /** The names of the files of `folder` ("" is the root), not of its subfolders. The collector of
+   * the asset files of the packages (`packageAssets`) reads it; a tree with no file list leaves
+   * it out. */
+  files?(folder: string): Promise<string[]>;
 }
 
 /** A tree of the files `paths` (from the root): `read` gives the text of a file (null when there
@@ -36,19 +40,18 @@ export interface Tree {
  * where the host cannot list a folder. */
 export function pathsTree(paths: Iterable<string>, read: Tree["read"]): Tree {
   const all = [...paths];
-  return {
-    read,
-    list: (folder) => {
-      const prefix = folder === "" ? "" : `${folder}/`;
-      const names = new Set<string>();
-      for (const path of all) {
-        if (!path.startsWith(prefix)) continue;
-        const [first, ...rest] = path.slice(prefix.length).split("/");
-        if (first !== undefined && rest.length > 0) names.add(first);
-      }
-      return Promise.resolve([...names].toSorted());
-    },
+  /** The names under `folder`: of its subfolders (`deep`), or of its files. */
+  const names = (folder: string, deep: boolean): Promise<string[]> => {
+    const prefix = folder === "" ? "" : `${folder}/`;
+    const found = new Set<string>();
+    for (const path of all) {
+      if (!path.startsWith(prefix)) continue;
+      const [first, ...rest] = path.slice(prefix.length).split("/");
+      if (first !== undefined && rest.length > 0 === deep) found.add(first);
+    }
+    return Promise.resolve([...found].toSorted());
   };
+  return { read, list: (folder) => names(folder, true), files: (folder) => names(folder, false) };
 }
 
 /** Host-provided bundler capability (esbuild in Node, or lazy-loaded esbuild-wasm in the browser). */

@@ -527,15 +527,22 @@ impl Morph {
     }
 
     /// Declares each member of `moving` that has the same form at the start and at the target
-    /// on the clock that it begins on, if any.
+    /// on the clock that it begins on, if any. A leaf that is more than one time in the family
+    /// (a child of two groups of it) shows its last place: each frame writes it last. That
+    /// place declares it, and the others mark it with the same token.
     fn declare(&mut self, stage: &mut Stage) {
         self.tokens = vec![0; self.moving.len()];
         let Some(clock) = stage.outbox.clock else { return };
         self.declared = true;
         let count = self.moving.len();
+        let last: HashMap<usize, usize> =
+            self.moving.iter().enumerate().map(|(k, &i)| (self.members[i].id(), k)).collect();
         for (k, &i) in self.moving.iter().enumerate() {
             let ((sp, ss), (tp, ts)) = (&self.start[i], &self.target[i]);
             let m = &self.members[i];
+            if last[&m.id()] != k {
+                continue;
+            }
             if self.path_func.is_some() || !same_form(m, sp, tp) || !same_ends(ss, ts) {
                 self.declared = false;
                 continue;
@@ -549,6 +556,9 @@ impl Morph {
                 arc: self.path_arc,
             };
             self.tokens[k] = stage.outbox.segment(m, (clock, a, b), &self.rate, kind);
+        }
+        for (k, &i) in self.moving.iter().enumerate() {
+            self.tokens[k] = self.tokens[last[&self.members[i].id()]];
         }
     }
 

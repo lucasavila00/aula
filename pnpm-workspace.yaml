@@ -2,3 +2,4 @@ packages:
   - packages/*
   - projects
   - examples
+  - examples/kit-logo/logo-kit

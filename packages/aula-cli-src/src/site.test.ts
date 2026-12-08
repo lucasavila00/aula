@@ -331,3 +331,21 @@ test("the site finds a font file by its first bytes, not by its extension", asyn
   await fs.rm(root, { recursive: true });
   await fs.rm(out, { recursive: true });
 });
+
+// A kit ships its files (#922): the site carries the asset files of each package that a project
+// imports, at their paths in the bundle (`node_modules/<name>/…`), as `media/` does for the files
+// of a project.
+test("the site of examples/kit-logo carries the logo and the font of the kit", { timeout: 60_000 }, async () => {
+  const out = await temp();
+  const folder = fileURLToPath(new URL("../../../examples/kit-logo", import.meta.url));
+  expect(await site(capabilities([]), { folder, out, title: "Kit logo", base: null })).toBe(true);
+  const { media } = await bundleJson(out);
+  for (const file of ["node_modules/logo-kit/brand/logo.svg", "node_modules/logo-kit/fonts/NotoSansMono-Regular.ttf"]) {
+    expect(media).toContain(file);
+    expect(await fs.readFile(path.join(out, "media", file))).toEqual(
+      await fs.readFile(path.join(folder, "logo-kit", file.slice("node_modules/logo-kit/".length))),
+    );
+  }
+  expect(media).toContain("talk/brand/logo.svg");
+  await fs.rm(out, { recursive: true, force: true });
+});

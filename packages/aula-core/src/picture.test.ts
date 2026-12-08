@@ -250,12 +250,12 @@ describe("aula check", () => {
   test("a missing file, an unknown format, a file that is too large, and a bad path are errors at the call", () => {
     expect(check("pictures/missing.png")).toMatchInlineSnapshot(`
       [
-        "error 223: m.Image: no file "pictures/missing.png" in the project folder (the path starts at the chapter file)",
+        "error 223: m.Image: no file "pictures/missing.png" (looked for pictures/missing.png: a path starts at the folder of the file that has the call)",
       ]
     `);
     expect(check("notes.txt")).toMatchInlineSnapshot(`
       [
-        "error 223: m.Image: "notes.txt" has an unknown format: aula draws PNG, JPEG, WebP, GIF (its first frame) or SVG",
+        "error 223: m.Image: "notes.txt" is not a file that aula loads (notes.txt)",
       ]
     `);
     expect(check("huge.png")).toMatchInlineSnapshot(`
@@ -265,12 +265,12 @@ describe("aula check", () => {
     `);
     expect(check("https://example.com/a.png")).toMatchInlineSnapshot(`
       [
-        "error 223: m.Image: "https://example.com/a.png" is a URL ("https://example.com/a.png"): aula plays files of the project folder",
+        "error 223: m.Image: "https://example.com/a.png" is a URL: aula plays files of the project and of its packages",
       ]
     `);
     expect(check("../outside.png")).toMatchInlineSnapshot(`
       [
-        "error 223: m.Image: "../outside.png" is outside the project folder ("../outside.png")",
+        "error 223: m.Image: "../outside.png" leaves its owner root, the root folder",
       ]
     `);
   });

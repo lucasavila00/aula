@@ -1381,7 +1381,7 @@ mod tests {
         let painted = |m: Mob| {
             m.set_fill(Color::hex("#22AAFF"), 0.6).set_stroke(Color::hex("#FFFFFF"), 2.0, 1.0)
         };
-        let scenes: [Box<dyn Fn(&mut aula_engine::Chapter)>; 2] = [
+        let scenes: [Box<dyn Fn(&mut aula_engine::Chapter)>; 3] = [
             Box::new(move |c| {
                 let m = painted(rectangle(1.0, 2.0));
                 c.add(&m);
@@ -1404,6 +1404,15 @@ mod tests {
                 let inner =
                     lagged_start((1..4).map(|k| transform(&ms[k], &to(k, 1.5))).collect(), 0.4);
                 play(c, lagged_start(vec![first, inner], 0.5), 2.0);
+            }),
+            // A leaf that is twice in the family of the group that turns and fades out.
+            Box::new(move |c| {
+                let leaf = painted(rectangle(0.5, 0.5));
+                let tile = Mob::group([painted(rectangle(1.0, 1.0)), leaf.clone()]);
+                let all = Mob::group([tile, leaf]);
+                c.add(&all);
+                play(c, rotate(&all, 1.0, [0.0, 0.0]), 1.0);
+                play(c, aula_core::anim::fade_out(&all), 1.0);
             }),
         ];
         for (n, moves) in scenes.iter().enumerate() {
