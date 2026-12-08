@@ -6,12 +6,16 @@
 // - `tsc` passes on a chapter that uses the authoring API
 // - `await loadEngine()` then `m.Rectangle(...)` works from the packed package
 // - `import("@beff/aula/vitest")` then `m.Rectangle(...)` works (same engine singleton)
+// - `phonemize` of the packed `@beff/aula`, with no setup, gives the phonemes of the repository's
+//   engine, with and without a project lexicon
 // - `npx aula check --json` on that chapter gives findings, also with an older @beff/aula version
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { phonemize } from "@beff/aula-core";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const temp = mkdtempSync(join(tmpdir(), "aula-consumer-"));
@@ -24,6 +28,7 @@ const AULA_EXPORTS = [
   "loadEngine",
   "m",
   "paragraph",
+  "phonemize",
   "pronounce",
   "say",
   "show",
@@ -200,6 +205,35 @@ if (typeof box.width !== "number") {
 `,
   );
 
+  // The readings that the packed package must give: the same as the engine of this repository.
+  const readings = [
+    { text: "The narrator reads Kokoro.", lexicon: {} },
+    { text: "aula", lexicon: { aula: { say: "ow la" } } },
+  ];
+  const wantReadings = await Promise.all(readings.map(async (r) => phonemize(r.text, r.lexicon)));
+  if (wantReadings.some((p) => p.trim() === "")) throw new Error(`the repository's phonemize gave empty phonemes`);
+  writeFileSync(
+    join(install, "assert-phonemize.mjs"),
+    `import { phonemize } from "@beff/aula";
+const readings = ${JSON.stringify(readings)};
+const want = ${JSON.stringify(wantReadings)};
+for (const [i, r] of readings.entries()) {
+  const got = await phonemize(r.text, r.lexicon);
+  if (typeof got !== "string" || got.trim() === "" || got !== want[i]) {
+    console.error("phonemize", JSON.stringify(r), "gave", JSON.stringify(got), "want", JSON.stringify(want[i]));
+    process.exit(1);
+  }
+}
+`,
+  );
+  writeFileSync(
+    join(install, "reading.ts"),
+    `import { phonemize, type Lexicon } from "@beff/aula";
+const lexicon: Lexicon = { aula: { say: "ow la" } };
+export const reading: Promise<string> = phonemize("aula", lexicon);
+`,
+  );
+
   run("npm", ["install", aulaTgz, cliTgz, methodTgz, "typescript@5.9.3"], install);
   run("npx", ["tsc", "-p", "."], install);
   for (const spec of ["@beff/aula/run", "@beff/aula/text", "@beff/aula/errors"]) {
@@ -208,6 +242,7 @@ if (typeof box.width !== "number") {
   run("node", ["assert-exports.mjs"], install);
   run("node", ["assert-load-engine.mjs"], install);
   run("node", ["assert-vitest-setup.mjs"], install);
+  run("node", ["assert-phonemize.mjs"], install);
 
   const check = spawnSync("npx", ["aula", "check", ".", "--json"], {
     cwd: install,
