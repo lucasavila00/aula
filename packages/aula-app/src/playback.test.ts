@@ -151,9 +151,11 @@ describe("events in an unusual order", () => {
     const waiting = next(playing(), { type: "stalled", at: 4, facts: facts({ now: 4.5 }) });
     expect(waiting).toMatchObject({ kind: "waiting", at: 4, sounded: true });
     expect(shown(waiting, 4.5).playback).toBe("playing");
-    // The ready part grew while the stall was on its way: it plays on.
-    const on = next(playing(), { type: "stalled", at: 4, facts: facts({ now: 4.5, ready: () => 12 }) });
-    expect(on).toMatchObject({ kind: "playing", at: 4 });
+    // The ready part grew while the stall was on its way: the processor has the new limit, and
+    // it plays on. Also with less than the buffer of a start ready.
+    const before = playing();
+    expect(next(before, { type: "stalled", at: 4, facts: facts({ now: 4.5, ready: () => 12 }) })).toBe(before);
+    expect(next(before, { type: "stalled", at: 4, facts: facts({ now: 4.5, ready: () => 4.3 }) })).toBe(before);
     // All drawn: the sound stalls at the end of the video.
     const end = next(playing(), { type: "stalled", at: 12, facts: facts({ now: 13, last: true, ready: () => 12 }) });
     expect(end).toMatchObject({ kind: "ended", at: 12 });

@@ -78,7 +78,7 @@ interface Port {
 
 /** One chapter in the processor. A dropped chapter stays while its samples can play under the
  * position (the tail of a chapter that the build dropped). */
-interface Chapter {
+interface Part {
   index: number;
   start: number;
   samples: Float32Array<ArrayBuffer>;
@@ -87,7 +87,7 @@ interface Chapter {
 
 /** The chapters of one generation, in chapter order, at `rate` samples per second. */
 class Timeline {
-  chapters: Chapter[] = [];
+  chapters: Part[] = [];
   readonly generation: number;
   readonly rate: number;
   constructor(generation: number, rate: number) {

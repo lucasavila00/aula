@@ -227,8 +227,11 @@ function step(state: State, event: Event): State {
       return wants(state) ? settle(stopAt(state, state.at), facts) : state;
     case "stalled":
       // A late cue: the sound stalled at the end of the ready part, and the picture holds. It
-      // starts again by the rule of a start.
-      return state.kind === "playing" ? settle(stopAt(state, event.at), facts) : state;
+      // starts again by the rule of a start. When the ready part already goes on past the stall,
+      // the page sent the new limit while the stall was on its way: the processor plays on by
+      // itself, and a stop here would make a gap.
+      if (state.kind !== "playing" || event.facts.ready(event.at) > event.at) return state;
+      return settle(stopAt(state, event.at), facts);
     case "frame":
       break;
   }

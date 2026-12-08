@@ -1,7 +1,8 @@
 import { expect, type Page, test } from "@playwright/test";
 
-// The sound is the clock of the video (#838). The audio never stops and never starves: the page
-// schedules the sound on the audio thread ahead of its time, and the picture follows the sound.
+// The sound is the clock of the video (#838). The audio never stops and never starves: the audio
+// thread plays the sound from the samples that it has (an audio worklet, #851), and the picture
+// follows the sound.
 // When the page's thread is busy, the sound plays on, and the picture skips frames to catch up.
 //
 // The test plays a real video with music, with a fake narrator that speaks each cue as a smooth
@@ -9,7 +10,7 @@ import { expect, type Page, test } from "@playwright/test";
 // context). In the middle of a chapter the test keeps the page's thread busy for 2 s. Then it looks
 // at the recording: no gap (a run of silence where the music plays), and no step between two
 // samples larger than the steps of the tone and the music. A cue that is spoken while its chapter
-// plays never replaces the sound that plays (a cross-fade of two buffer sources). The time of the
+// plays never replaces the sound that plays. The time of the
 // page jumps by the 2 s after the block: the picture skipped the frames that it could not draw.
 //
 // A second test seeks while the video plays, and measures the time from the click to the first
