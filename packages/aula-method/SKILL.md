@@ -134,19 +134,19 @@ Copy the brief of the role. Put the names in place of `<project>`, `<chapter>`, 
 
 **Text reviewer, first round** (step 2):
 
-> You review the text of the aula video `<project>`. You edit nothing. Read REVIEW.md, RULES.md and the sources in `<sources>`. The last line of `aula check <project>` is: `<line>`. Run `aula timeline <project>`. Do not open the chapter modules. Follow "The text review" of REVIEW.md. Give `PASS`, or the findings.
+> You review the text of the aula video `<project>`. You edit nothing. Read REVIEW.md, RULES.md and the sources in `<sources>`. The last line of `aula check <project>` is: `<line>`. Run `aula timeline <project>`. Do not open the chapter modules. Follow "The text review" of REVIEW.md. Give `PASS`, or the findings. If aula is wrong, follow "When aula is wrong" in SKILL.md and say so in your report.
 
 **Text reviewer, later round** (step 2 again):
 
-> You review the changes to the text of the aula video `<project>`. You edit nothing. Read REVIEW.md, RULES.md and the sources of the changed paragraphs: `<sources>`. The changed paragraphs are: `<address and first words of each>`. The findings of the earlier round are: `<findings>`. Run `aula timeline <project> <chapter> ...` for the chapters that changed, and read only the changed paragraphs. Do not open the chapter modules. Follow "The text review" of REVIEW.md for a later round. Give `PASS`, or the findings.
+> You review the changes to the text of the aula video `<project>`. You edit nothing. Read REVIEW.md, RULES.md and the sources of the changed paragraphs: `<sources>`. The changed paragraphs are: `<address and first words of each>`. The findings of the earlier round are: `<findings>`. Run `aula timeline <project> <chapter> ...` for the chapters that changed, and read only the changed paragraphs. Do not open the chapter modules. Follow "The text review" of REVIEW.md for a later round. Give `PASS`, or the findings. If aula is wrong, follow "When aula is wrong" in SKILL.md and say so in your report.
 
 **Animator** (step 5):
 
-> You animate chapter `<chapter>` of the aula video `<project>`, in `<file>`. Read step 5 of SKILL.md and only what it lists, then do step 5. For names and signatures, `grep` the type declarations in `node_modules/@beff/aula/dist/index.d.ts` (step 5 tells where the names are). Draw the recurring objects with their kit functions: `<functions>`. Edit only the functions of the open moves in `<file>`, and insert word for word the rows that the writer sends you. Preview into `<folder>`. `preview` runs `check`: do not run `aula check` before it. Report when the preview has no findings and you looked at the sheets.
+> You animate chapter `<chapter>` of the aula video `<project>`, in `<file>`. Read step 5 of SKILL.md and only what it lists, then do step 5. For names and signatures, `grep` the type declarations in `node_modules/@beff/aula/dist/index.d.ts` (step 5 tells where the names are). Draw the recurring objects with their kit functions: `<functions>`. Edit only the functions of the open moves in `<file>`, and insert word for word the rows that the writer sends you. Preview into `<folder>`. `preview` runs `check`: do not run `aula check` before it. Report when the preview has no findings and you looked at the sheets. If aula is wrong, follow "When aula is wrong" in SKILL.md and say so in your report.
 
 **Picture reviewer** (step 6):
 
-> You review the pictures of chapter `<chapter>` of the aula video `<project>`. You edit nothing. Read REVIEW.md and RULES.md. Run `aula preview <project> <folder> <chapter>`. Look at its contact sheets first, with no narration. Write three sentences or fewer about what the chapter shows with the sound off. Then read `moves.md`. Do not open the chapter modules. Follow "The picture review" of REVIEW.md. Give `PASS` with the sound-off sentences, or `FAIL` with the sound-off sentences and the findings, each blocking or polish. List each polish defect that is cheap to fix, as a polish finding. A report that only says that you looked at the sheets is not a pass.
+> You review the pictures of chapter `<chapter>` of the aula video `<project>`. You edit nothing. Read REVIEW.md and RULES.md. Run `aula preview <project> <folder> <chapter>`. Look at its contact sheets first, with no narration. Write three sentences or fewer about what the chapter shows with the sound off. Then read `moves.md`. Do not open the chapter modules. Follow "The picture review" of REVIEW.md. Give `PASS` with the sound-off sentences, or `FAIL` with the sound-off sentences and the findings, each blocking or polish. List each polish defect that is cheap to fix, as a polish finding. A report that only says that you looked at the sheets is not a pass. If aula is wrong, follow "When aula is wrong" in SKILL.md and say so in your report.
 
 **Picture reviewer, later round** (step 6 again): the same brief, and add: "The blocking findings of the earlier round are: `<findings>`. Write the sound-off sentences again. Say for each earlier finding if it is fixed."
 
@@ -154,11 +154,11 @@ For the review of the whole video, use the same brief with "the whole video" in 
 
 **Animator, findings** (step 7):
 
-> You apply the picture findings of chapter `<chapter>` of the aula video `<project>`, in `<file>`. Read step 7 of SKILL.md and do it. The blocking findings are: `<findings>`. Do only these, but apply the rule of each finding to each move of the chapter. Polish findings wait for step 8. Change the note of each move whose picture changes, in the same edit. Do not change the words of a `say`. Edit only `<file>`. Preview into `<folder>` and look at the sheets. `preview` runs `check`: do not run `aula check` before it. Report when the preview has no findings.
+> You apply the picture findings of chapter `<chapter>` of the aula video `<project>`, in `<file>`. Read step 7 of SKILL.md and do it. The blocking findings are: `<findings>`. Do only these, but apply the rule of each finding to each move of the chapter. Polish findings wait for step 8. Change the note of each move whose picture changes, in the same edit. Do not change the words of a `say`. Edit only `<file>`. Preview into `<folder>` and look at the sheets. `preview` runs `check`: do not run `aula check` before it. Report when the preview has no findings. If aula is wrong, follow "When aula is wrong" in SKILL.md and say so in your report.
 
 **Animator, polish** (step 8, to the same animator):
 
-> The review of chapter `<chapter>` ended. Read step 8 of SKILL.md and do it. The polish findings are: `<findings>`. Fix only these, in the functions of `<file>`. Report a problem that needs a larger change, and do not fix it. Then run one `aula preview <project> <folder> <chapter>` and look at the stills and the motion sheets. Report when the preview has no findings.
+> The review of chapter `<chapter>` ended. Read step 8 of SKILL.md and do it. The polish findings are: `<findings>`. Fix only these, in the functions of `<file>`. Report a problem that needs a larger change, and do not fix it. Then run one `aula preview <project> <folder> <chapter>` and look at the stills and the motion sheets. Report when the preview has no findings. If aula is wrong, follow "When aula is wrong" in SKILL.md and say so in your report.
 
 ## Where a finding goes
 
@@ -168,8 +168,31 @@ For the review of the whole video, use the same brief with "the whole video" in 
 | Step 6: the picture needs a new object, or a move must show something else, and the words stay | step 7. The animator changes the note in the same edit. No step 2. |
 | Step 6: the note or the words are wrong, or the picture cannot show the mechanism | delete the function, correct the texts (step 3), and do step 2 for that paragraph. An animator does not hide a bad script. |
 | A kit component could prevent the defect in all videos | correct the kit first, then step 7 |
-| aula could prevent it with a check or a better default | open an issue on aula, then continue with step 7 |
+| aula could prevent it with a check or a better default | report it on aula (refer to [When aula is wrong](#when-aula-is-wrong)), then continue with step 7 |
 | A polish finding | step 8. It does not block. |
+
+## When aula is wrong
+
+aula can be wrong: an engine bug, a crash, a doc that names a file or an option that does not exist, or a missing feature that forces a workaround. Report it on GitHub, so that it gets fixed:
+
+1. Make sure that the problem is in aula, not in the project. Read the error. Run `aula check <project>`.
+2. Search the open issues for the same problem: `gh issue list -R lucasavila00/aula --search "<words>"`. When an issue has it, do not file a new one. Use its number in step 5.
+3. Write the report in the form below.
+4. Show the report to the person, and ask before you file it: the repository is public. With a yes, file it with `gh issue create -R lucasavila00/aula --title "<title>" --body "<report>"`. When `gh` is not available, give the person the text and the link https://github.com/lucasavila00/aula/issues/new.
+5. Continue the work with a workaround. Put a code comment at the workaround that names the issue, for example `// Workaround for lucasavila00/aula#123: <what it does>`.
+
+An agent that another agent started does not ask the person and does not file. It writes the report in its own report. The coordinator searches, asks and files.
+
+**The form of a report**:
+
+- **Title**: what is wrong, in one line.
+- **Version**: the version of the aula packages (the three packages have one version: `pnpm list @beff/aula-cli`, or `npm ls @beff/aula-cli`), the OS, and the browser for a problem of the player.
+- **What I ran**: the command, or the smallest chapter code that shows the problem.
+- **What happened**: the error text, or what was wrong on the screen or in the sound.
+- **Expected**: what aula must do.
+- **Workaround**: what you did in its place, if anything.
+
+**No private content.** The report has no text, names, logos or files of the person's project, unless the person says yes. Make the smallest example, with neutral content.
 
 ## Loop limits
 
