@@ -13,12 +13,19 @@ import type { FilesModule } from "./capabilities.ts";
 import { readWithProgress } from "./narrator/download.ts";
 import { narratorWorker } from "./narrator/start.ts";
 import { webAudio } from "./webaudio.ts";
+// oxlint-disable-next-line import/default -- Vite gives the URL of the bundled module of the worklet
+import playerWorklet from "./player-worklet.ts?worker&url";
 
 /** The browser globals the app uses: the entry file passes `window`. */
 export interface Platform {
   document: Document;
   requestAnimationFrame(callback: (time: number) => void): number;
   AudioContext: new (options?: AudioContextOptions) => AudioContext;
+  AudioWorkletNode: new (
+    context: BaseAudioContext,
+    name: string,
+    options?: AudioWorkletNodeOptions,
+  ) => AudioWorkletNode;
   Worker: new (url: URL, options: WorkerOptions) => Worker;
   addEventListener: Window["addEventListener"];
   location: { reload(): void };
@@ -43,13 +50,14 @@ const frames = bundleFrames((file, line, column) => ({ file, line, column }));
  * worker: the entry chunk `assets/<id>/build-worker.js` (vite.ts), beside the entry file's chunk.
  * This file's code is in a shared chunk in `assets/`, so the entry file gives the URL. */
 export function startApp(platform: Platform, files: FilesModule, worker: URL): void {
-  const { AudioContext, Worker } = platform;
+  const { AudioContext, AudioWorkletNode, Worker } = platform;
   const services: Services = {
     document: platform.document,
     frame: (callback) => platform.requestAnimationFrame(callback),
     audio: webAudio(
       (options) => new AudioContext(options),
       () => platform.performance.now(),
+      { url: playerWorklet, node: (context, name, options) => new AudioWorkletNode(context, name, options) },
     ),
     build: (): BuildWorker => new platform.Worker(worker, { type: "module", name: "build" }),
     renderer: () =>

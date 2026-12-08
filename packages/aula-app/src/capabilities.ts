@@ -19,6 +19,7 @@ import type { Diagnostic } from "@beff/aula-core/text";
 import type { WorkspaceBundle } from "@beff/aula-bundle";
 import type { Speech as NarrationSpeech } from "@beff/aula-narration";
 import type { Video, WorkspaceFiles } from "@beff/aula-project";
+import type { FromProcessor, ToProcessor } from "./worklet.ts";
 
 /** The result of fetching a prebuilt workspace bundle: diagnostics on build error, or the bundle. */
 export type BundleResult = Either<Diagnostic[], WorkspaceBundle>;
@@ -63,26 +64,6 @@ export interface FilesModule {
   mount?(slots: FilesSlots, controls: FilesControls): void;
 }
 
-/** A playing sound. A sound that starts or stops at full level in the middle of its waveform is
- * an audible click: so its level rises from 0 at its start, and falls to 0 before it stops. */
-export interface Voice {
-  /** Silences it: its level falls from 1 to 0 in `fade` seconds from audio time `at` (or from the
-   * end of its rise, when that comes later), then it stops. With `fade` 0, it stops at the sample
-   * of `at` with no fall: another voice continues the same samples there. */
-  stop(at: number, fade: number): void;
-}
-
-/** Decoded samples, ready to play. */
-export interface Sound {
-  /** Its length, in seconds. */
-  readonly duration: number;
-  /** Plays from `offset` seconds into the sound, at audio time `when`. Its level rises from 0
-   * to 1 in `fade` seconds (0: at full level from its first sample). The samples are on the
-   * sample frames of the clock: two voices with the same first sample (`when - offset`) play each
-   * sample at the same frame. */
-  start(when: number, offset: number, fade: number): Voice;
-}
-
 /** Sound on one audio clock (Web Audio). */
 export interface AudioLike {
   /** Starts the clock and plays one silent sample. Call it inside a click: Safari starts sound
@@ -92,16 +73,18 @@ export interface AudioLike {
   resume(): Promise<void>;
   /** Calls `listener` after each change of the clock's state: it stops or it runs. */
   changed(listener: () => void): void;
-  /** The clock, in seconds: the audio time of the next sample that the audio thread makes. The
-   * player schedules the sound on it. */
+  /** The clock, in seconds: the audio time of the next sample that the audio thread makes. */
   now(): number;
   /** The audio time of the sample that the speaker plays now: the clock less the latency of the
    * output. It does not go back. The picture follows it. */
   heard(): number;
   /** True while the clock runs. */
   running(): boolean;
-  /** Mono samples at `rate` per second. */
-  sound(samples: Float32Array<ArrayBuffer>, rate: number): Sound;
+  /** Sends `message` to the processor that makes the player's sound (worklet.ts), and moves the
+   * buffers of `transfer` to it (no copy). */
+  send(message: ToProcessor, transfer: ArrayBuffer[]): void;
+  /** Calls `listener` with each message of the processor. */
+  listen(listener: (message: FromProcessor) => void): void;
   /** The output level, from 0 (silent) to 1. */
   volume(level: number): void;
 }

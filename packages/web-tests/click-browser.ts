@@ -106,11 +106,16 @@ export function clickBrowser(): void {
   Object.defineProperty(window, "AudioContext", { value: ClickAudio });
 
   window.videoSounds = 0;
-  // oxlint-disable-next-line typescript/unbound-method -- the patch calls it with the node as `this`
-  const start = AudioBufferSourceNode.prototype.start;
-  AudioBufferSourceNode.prototype.start = function (when?: number, offset?: number, duration?: number): void {
-    // The one silent sample that unlocks the sound is not a sound of the video.
-    if ((this.buffer?.length ?? 0) > 1) window.videoSounds++;
-    start.call(this, when, offset, duration);
-  };
+  // Each start of the sound: a segment of the clock of the player's worklet where the position
+  // moves.
+  class Watched extends AudioWorkletNode {
+    constructor(context: BaseAudioContext, name: string, options?: AudioWorkletNodeOptions) {
+      super(context, name, options);
+      if (name !== "aula-player") return;
+      this.port.addEventListener("message", (event: MessageEvent<{ kind: string; moving?: boolean }>) => {
+        if (event.data.kind === "segment" && event.data.moving) window.videoSounds++;
+      });
+    }
+  }
+  Object.defineProperty(window, "AudioWorkletNode", { value: Watched });
 }

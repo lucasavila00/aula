@@ -6,6 +6,10 @@ import type { BuildCapability, BuildState, BuildWatcher, BuiltChapter, Place } f
 import { NOT_IN_PLAYLIST_CODE } from "@beff/aula-project";
 import type { AudioCapability } from "./capabilities.ts";
 import { type Clip, createPlayer, type View } from "./player.ts";
+import { FADE, type FromProcessor, type ToProcessor, Transport } from "./worklet.ts";
+
+/** The output rate of the fake audio: 1000 samples a second. The mix of the fake build has 10. */
+const OUT = 1000;
 
 /** One cue of a drawn chapter, at 10 samples a second: its start and its length in seconds,
  * whether it is spoken, and the version of its sound (an edit makes a new one). */
@@ -27,6 +31,8 @@ interface Part {
   audio?: boolean;
   /** The clips of its `embed` rows: start and length in seconds, and the file. */
   clips?: { at: number; seconds: number; path: string }[];
+  /** The level of its music, under the cues and in its tail. */
+  music?: number;
 }
 /** A chapter of `seconds` with one spoken cue over all of it, with version `version` of its sound
  * and picture. */
@@ -94,16 +100,16 @@ function setup() {
       length: Math.round(10 * cue.length),
       spoken: cue.spoken,
     }));
-    const heard = JSON.stringify([index, part.length, part.tail ?? 0, part.cues]);
+    const heard = JSON.stringify([index, part.length, part.tail ?? 0, part.cues, part.music ?? 0]);
     // At 10 samples per second: silence, and a level for each spoken cue from its version (an
     // edit makes another sound).
     let sound = sounds.get(heard);
     if (!sound) {
-      sound = new Float32Array(Math.round(10 * (part.length + (part.tail ?? 0))));
+      sound = new Float32Array(Math.round(10 * (part.length + (part.tail ?? 0)))).fill(part.music ?? 0);
       for (const [i, cue] of part.cues.entries()) {
         if (cue.spoken)
           sound.fill(
-            0.1 * (i + 1) + 0.01 * (cue.version ?? 0),
+            (part.music ?? 0) + 0.1 * (i + 1) + 0.01 * (cue.version ?? 0),
             Math.round(10 * cue.at),
             Math.round(10 * (cue.at + cue.length)),
           );
@@ -147,14 +153,6 @@ function setup() {
     };
   };
   const seeks: Place[] = [];
-  /** Each start: its audio time and offset. */
-  const started: [number, number][] = [];
-  /** The seconds of the rise of each start. */
-  const rises: number[] = [];
-  /** Each stop: the index of its start. */
-  const stopped: number[] = [];
-  /** Each stop: the audio time of its fall and the seconds of the fall. */
-  const falls: [number, number][] = [];
   const shown: (number | null)[] = [];
   /** The frame of each `show`. */
   const frames: number[] = [];
@@ -164,15 +162,45 @@ function setup() {
   const errors: string[] = [];
   /** The title of the last fail call (above the diagnostics). */
   const fails: string[] = [];
+  /** The audio clock: the samples that the worklet made. */
+  let made = 0;
   let time = 0;
   /** The clock's state: the browser can stop it. */
   let clock: "running" | "suspended" = "running";
   const listeners: (() => void)[] = [];
+  const hearers: ((message: FromProcessor) => void)[] = [];
   /** The starts of the clock that the player asked for. */
   const resumes: number[] = [];
+  /** Every message of the page to the worklet, and the messages that the worklet did not take yet:
+   * it takes them before each block, as an audio thread does. */
+  const sent: ToProcessor[] = [];
+  const pending: ToProcessor[] = [];
+  /** The worklet: the real processor, on the fake clock. */
+  const worklet = new Transport(OUT, {
+    postMessage: (message) => {
+      for (const hearer of hearers) hearer(message);
+    },
+  });
+  /** Each sample that the worklet made. */
+  const out: number[] = [];
+  const take = (): void => {
+    for (const message of pending.splice(0)) worklet.message(message);
+  };
   const audio = {
     time: () => time,
-    advance: (seconds: number) => (clock === "running" ? (time += seconds) : time),
+    /** The audio thread renders `seconds` of sound, in blocks of 128 samples. */
+    advance: (seconds: number) => {
+      if (clock !== "running") return;
+      for (let left = Math.round(seconds * OUT); left > 0; left -= 128) {
+        take();
+        const block = new Float32Array(Math.min(128, left));
+        time = (made + block.length) / OUT;
+        worklet.render(block, made);
+        made += block.length;
+        out.push(...block);
+      }
+      take();
+    },
     /** The browser stops or starts the clock. */
     set: (state: "running" | "suspended") => {
       clock = state;
@@ -204,19 +232,13 @@ function setup() {
       now: () => time,
       heard: () => Math.max(0, time - audio.latency),
       running: () => clock === "running",
-      sound: (samples, rate) => ({
-        duration: samples.length / rate,
-        start: (when, offset, fade) => {
-          const voice = started.push([when, offset]) - 1;
-          rises.push(fade);
-          return {
-            stop: (at, out) => {
-              stopped.push(voice);
-              falls.push([at, out]);
-            },
-          };
-        },
-      }),
+      send: (message) => {
+        sent.push(message);
+        pending.push(message);
+      },
+      listen: (listener) => {
+        hearers.push(listener);
+      },
       volume: () => undefined,
     },
   });
@@ -254,18 +276,25 @@ function setup() {
   const publish = (state: BuildState): void => {
     watcher?.changed(state);
   };
-  /** The audio time and the offset of the last sound started. */
-  const last = (): [number, number] => started.at(-1) ?? [NaN, NaN];
+  /** The position of each play command. */
+  const plays = (): number[] => sent.flatMap((m) => (m.kind === "play" ? [m.at] : []));
+  /** The audio messages with audio: the first message of a video has none. */
+  const audios = (): Extract<ToProcessor, { kind: "audio" }>[] =>
+    sent.filter(
+      (m): m is Extract<ToProcessor, { kind: "audio" }> =>
+        m.kind === "audio" && (m.chapters.length > 0 || m.drop.length > 0),
+    );
+  /** The sample of the output at audio time `at`. */
+  const at = (seconds: number): number => out[Math.round(seconds * OUT)] ?? NaN;
   return {
     player,
     publish,
     timeline,
     seeks,
-    started,
-    rises,
-    stopped,
-    falls,
-    last,
+    plays,
+    audios,
+    out,
+    at,
     shown,
     frames,
     audio,
@@ -277,6 +306,19 @@ function setup() {
   };
 }
 
+/** The largest step between two samples of `values`. */
+const largest = (values: readonly number[]): number =>
+  values.reduce((most, value, i) => (i === 0 ? 0 : Math.max(most, Math.abs(value - (values[i - 1] ?? 0)))), 0);
+
+/** The output samples of one fade. */
+const F = Math.round(FADE * OUT);
+
+/** Each of `values` is close to the same value of `expected`. */
+const near = (values: readonly number[], expected: readonly number[]): void => {
+  expect(values).toHaveLength(expected.length);
+  for (const [i, value] of values.entries()) expect(value).toBeCloseTo(expected[i] ?? NaN, 6);
+};
+
 describe("the player", () => {
   test("a clip of an embed row shows over the picture while the position is in its time, and plays with the clock", () => {
     const { player, publish, timeline, clips, audio } = setup();
@@ -287,7 +329,7 @@ describe("the player", () => {
     };
     player.choose("a", true);
     publish(timeline([8], [part], false));
-    audio.advance(1.1);
+    audio.advance(1);
     player.tick();
     expect(clips.at(-1)).toBeNull();
     audio.advance(2);
@@ -308,12 +350,12 @@ describe("the player", () => {
     expect(clips.at(-1)).toBeNull();
   });
 
-  test("the position follows playback with no seek: the app gives it to the build with an edit", () => {
+  test("the position follows the sound with no seek: the app gives it to the build with an edit", () => {
     const { player, publish, timeline, seeks, audio } = setup();
     expect(player.position()).toBe(0);
     player.choose("a", true);
     publish(timeline([4, 4], [done(4), done(4)]));
-    audio.advance(5.1);
+    audio.advance(5);
     expect(player.position()).toBeCloseTo(5);
     player.pause();
     audio.advance(3);
@@ -322,19 +364,19 @@ describe("the player", () => {
   });
 
   test("plays built chapters back to back and stops where the build has not reached", () => {
-    const { player, publish, timeline, started, last, audio } = setup();
+    const { player, publish, timeline, plays, audio } = setup();
     player.choose("a", true);
     expect(player.tick()).toMatchObject({ now: 0, playback: "starting" });
     publish(timeline([4, 4], [done(4), null]));
-    expect(started).toEqual([[0.1, 0]]);
-    audio.advance(1.1);
+    expect(plays()).toEqual([0]);
+    audio.advance(1);
     expect(player.tick()).toMatchObject({ now: 1, playback: "playing" });
-    // Past the built chapters: the clock stops at the next chapter's start, with no special state.
+    // Past the built chapters: the sound stalls at the next chapter's start, with no special state.
     audio.advance(3.5);
-    expect(player.tick()).toMatchObject({ now: 4, playback: "playing" });
+    expect(player.tick()).toMatchObject({ now: 4, playback: "playing", waiting: true });
     publish(timeline([4, 4], [done(4), done(4)], false));
-    expect(last()[1]).toBe(0);
-    audio.advance(1.1);
+    expect(plays()).toEqual([0, 4]);
+    audio.advance(1);
     expect(player.tick()?.playback).toBe("playing");
     expect(player.tick()?.now).toBeCloseTo(5);
     audio.advance(3.5);
@@ -342,11 +384,11 @@ describe("the player", () => {
   });
 
   test("while playing, when the browser stops the clock and starts it again, playback continues", () => {
-    const { player, publish, timeline, started, audio } = setup();
+    const { player, publish, timeline, plays, audio } = setup();
     player.choose("a", true);
     publish(timeline([20], [done(20)], false));
-    expect(started).toHaveLength(1);
-    audio.advance(2.1);
+    expect(plays()).toHaveLength(1);
+    audio.advance(2);
     expect(player.tick()?.playback).toBe("playing");
     expect(player.tick()?.now).toBeCloseTo(2);
     // The tab goes to the background while it plays: the browser stops the clock.
@@ -357,19 +399,18 @@ describe("the player", () => {
     expect(player.tick()?.playback).toBe("playing");
     // The tab comes back: the clock runs again, and playback continues with no click.
     audio.set("running");
-    expect(started.length).toBeGreaterThan(1);
-    expect(started.at(-1)?.[1]).toBeCloseTo(2);
-    audio.advance(1.1);
+    expect(plays()).toEqual([0, expect.closeTo(2)]);
+    audio.advance(1);
     expect(player.tick()?.playback).toBe("playing");
     expect(player.tick()?.now).toBeCloseTo(3);
   });
 
   test("after the browser stops the clock, a click starts it, and the player plays when it runs", () => {
-    const { player, publish, timeline, started, audio } = setup();
+    const { player, publish, timeline, plays, audio } = setup();
     player.choose("a", true);
     publish(timeline([20], [done(20)], false));
-    expect(started).toHaveLength(1);
-    audio.advance(2.1);
+    expect(plays()).toHaveLength(1);
+    audio.advance(2);
     player.toggle();
     expect(player.tick()).toMatchObject({ playback: "paused" });
     expect(player.tick()?.now).toBeCloseTo(2);
@@ -378,21 +419,20 @@ describe("the player", () => {
     player.toggle();
     // No sound on a clock that does not run: the player starts it and waits for it.
     expect(audio.resumes).toHaveLength(1);
-    expect(started).toHaveLength(1);
+    expect(plays()).toHaveLength(1);
     expect(player.tick()?.playback).toBe("playing");
     // A click while it waits for the clock does not pause.
     player.toggle();
     expect(player.tick()?.playback).toBe("playing");
     audio.set("running");
-    expect(started).toHaveLength(2);
-    expect(started[1]?.[1]).toBeCloseTo(2);
-    audio.advance(1.1);
+    expect(plays()).toEqual([0, expect.closeTo(2)]);
+    audio.advance(1);
     expect(player.tick()?.playback).toBe("playing");
     expect(player.tick()?.now).toBeCloseTo(3);
   });
 
   test("a start of the clock out of a click waits, and each click asks the browser again", () => {
-    const { player, publish, timeline, started, audio } = setup();
+    const { player, publish, timeline, plays, audio } = setup();
     // A zip opens after a drop: the player plays, out of a click, and the browser holds the clock.
     audio.set("suspended");
     player.choose("a", true);
@@ -404,7 +444,7 @@ describe("the player", () => {
     expect(audio.resumes).toHaveLength(2);
     expect(player.tick()?.playback).toBe("starting");
     audio.set("running");
-    expect(started).toHaveLength(1);
+    expect(plays()).toHaveLength(1);
     expect(player.tick()?.playback).toBe("playing");
   });
 
@@ -418,32 +458,32 @@ describe("the player", () => {
   });
 
   test("a video chosen with no play stays paused at 0:00, shows its first frame, and plays on a click", () => {
-    const { player, publish, timeline, started, shown, audio } = setup();
+    const { player, publish, timeline, plays, shown, audio } = setup();
     // Before a click, the browser holds the clock.
     audio.set("suspended");
     player.choose("a", false);
     expect(audio.resumes).toEqual([]);
     expect(player.tick()).toMatchObject({ now: 0, playback: "paused" });
     publish(timeline([4, 4], [done(4), null]));
-    expect(started).toEqual([]);
+    expect(plays()).toEqual([]);
     expect(player.tick()).toMatchObject({ now: 0, playback: "paused" });
     expect(shown.at(-1)).toBe(0);
     player.play();
     expect(audio.resumes).toHaveLength(1);
     expect(player.tick()?.playback).toBe("starting");
     audio.set("running");
-    expect(started).toEqual([[0.1, 0]]);
+    expect(plays()).toEqual([0]);
     expect(player.tick()?.playback).toBe("playing");
   });
 
   test("a chosen video is starting until its first sound, then playing; a later wait stays playing", () => {
-    const { player, publish, timeline, started } = setup();
+    const { player, publish, timeline, plays } = setup();
     player.choose("a", true);
     expect(player.tick()?.playback).toBe("starting");
     publish(timeline([4, 4, 4], [null, null, null]));
     expect(player.tick()?.playback).toBe("starting");
     publish(timeline([4, 4, 4], [done(4), null, null]));
-    expect(started).toHaveLength(1);
+    expect(plays()).toHaveLength(1);
     expect(player.tick()?.playback).toBe("playing");
     // A seek into a chapter that is not loaded: it waits, with no state of its own.
     player.seek(9);
@@ -467,9 +507,10 @@ describe("the player", () => {
     expect(player.tick()).toMatchObject({ waiting: true, chapter: 2 });
     publish(timeline([4, 4, 4], [done(4), done(4), done(4)]));
     expect(player.tick()).toMatchObject({ waiting: false, chapter: 2, playback: "playing" });
-    // A pause during a wait: no wait.
+    // A pause during a wait: no wait. (The sound stalls at once where nothing is ready.)
     player.seek(0);
     publish(timeline([4, 4, 4], [null, null, done(4)]));
+    audio.advance(0.1);
     expect(player.tick()?.waiting).toBe(true);
     player.pause();
     expect(player.tick()?.waiting).toBe(false);
@@ -493,16 +534,16 @@ describe("the player", () => {
   });
 
   test("the last 2 s of a video play at once", () => {
-    const { player, publish, timeline, last } = setup();
+    const { player, publish, timeline, plays } = setup();
     player.choose("a", true);
     publish(timeline([4, 2], [done(4), done(2)]));
     player.seek(4);
-    expect(last()[1]).toBe(0);
+    expect(plays().at(-1)).toBe(4);
     expect(player.tick()).toMatchObject({ now: 4, playback: "playing" });
   });
 
   test("a seek starts again when 1 s is ready after the seek point", () => {
-    const { player, publish, timeline, seeks, started, last } = setup();
+    const { player, publish, timeline, seeks, plays, audios } = setup();
     player.choose("a", true);
     publish(timeline([4, 10, 4], [null, null, null]));
     player.seek(13.5);
@@ -510,16 +551,15 @@ describe("the player", () => {
     // Only 0.5 s is ready after the seek point.
     publish(timeline([4, 10, 4], [null, done(10), null]));
     expect(player.tick()).toMatchObject({ now: 13.5, playback: "starting" });
-    expect(started).toEqual([]);
+    expect(plays()).toEqual([]);
     publish(timeline([4, 10, 4], [null, done(10), done(4)]));
-    // Chapter 1 from the seek point, then chapter 2 from its start.
-    expect(started).toHaveLength(2);
-    expect(started[0]?.[1]).toBeCloseTo(9.5);
-    expect(last()[1]).toBe(0);
+    // It plays from the seek point, with the audio of chapters 1 and 2.
+    expect(plays()).toEqual([13.5]);
+    expect(audios().flatMap((m) => m.chapters.map((c) => c.index))).toEqual([1, 2]);
   });
 
   test("a seek past the end of a chapter that is shorter than its estimate moves into the next", () => {
-    const { player, publish, timeline, last, shown } = setup();
+    const { player, publish, timeline, plays, shown } = setup();
     player.choose("a", true);
     publish(timeline([4, 10, 4], [null, null, null]));
     player.seek(10);
@@ -527,7 +567,7 @@ describe("the player", () => {
     publish(timeline([4, 5, 4], [null, done(5), null]));
     expect(player.tick()).toMatchObject({ now: 10, playback: "starting" });
     publish(timeline([4, 5, 4], [null, done(5), done(4)]));
-    expect(last()[1]).toBeCloseTo(1);
+    expect(plays()).toEqual([10]);
     player.tick();
     expect(shown.at(-1)).toBe(2);
   });
@@ -553,8 +593,8 @@ describe("the player", () => {
     expect(player.place()).toEqual({ chapter: 0, seconds: 0 });
   });
 
-  test("a seek moves the clock, tells the build, and shows that chapter once built", () => {
-    const { player, publish, timeline, seeks, started, shown } = setup();
+  test("a seek moves the sound, tells the build, and shows that chapter once built", () => {
+    const { player, publish, timeline, seeks, plays, shown } = setup();
     player.choose("a", true);
     publish(timeline([2, 2, 2], [null, null, null]));
     player.seek(4.5);
@@ -562,36 +602,37 @@ describe("the player", () => {
     expect(player.tick()).toMatchObject({ now: 4.5, playback: "starting" });
     expect(shown.at(-1)).toBeNull();
     publish(timeline([2, 2, 2], [null, null, done(2)]));
-    expect(started).toEqual([[0.1, 0.5]]);
+    expect(plays()).toEqual([4.5]);
     player.tick();
     expect(shown.at(-1)).toBe(2);
   });
 
-  test("a new sound of a chapter takes the place of the old one at the position", () => {
-    const { player, publish, timeline, last, audio, loads } = setup();
+  test("a new sound of a chapter that plays: a new generation of the worklet's timeline, at the position", () => {
+    const { player, publish, timeline, plays, audios, audio, loads } = setup();
     player.choose("a", true);
     publish(timeline([2, 2], [done(2), done(2)]));
     expect(loads).toEqual([0, 1]);
-    audio.advance(2.6);
+    audio.advance(2.5);
     expect(player.tick()?.now).toBeCloseTo(2.5);
     // Chapter 1's module changed: the build replaces it with a new drawing and a new sound.
     publish(timeline([2, 2], [done(2), done(2, 1)]));
     expect(loads).toEqual([0, 1, 1]);
-    // The new audio of chapter 1 starts 0.1 s (LEAD) after now, at its place: the clock does not
-    // move.
-    expect(last()[1]).toBeCloseTo(0.6);
-    expect(player.tick()?.playback).toBe("playing");
-    expect(player.tick()?.now).toBeCloseTo(2.5);
+    // The worklet cross-fades to the new timeline where it plays: the sound does not start again.
+    expect(audios().map((m) => m.generation)).toEqual([1, 2]);
+    expect(plays()).toEqual([0]);
+    audio.advance(0.5);
+    expect(player.tick()).toMatchObject({ playback: "playing" });
+    expect(player.tick()?.now).toBeCloseTo(3);
   });
 
-  test("a state that does not change a chapter loads nothing", () => {
-    const { player, publish, timeline, loads, started } = setup();
+  test("a state that does not change a chapter sends nothing", () => {
+    const { player, publish, timeline, loads, audios } = setup();
     player.choose("a", true);
     publish(timeline([2, 2], [done(2), done(1)]));
-    expect(started).toHaveLength(2);
+    expect(audios()).toHaveLength(1);
     publish(timeline([2, 2], [done(2), done(1)], false));
     expect(loads).toEqual([0, 1]);
-    expect(started).toHaveLength(2);
+    expect(audios()).toHaveLength(1);
   });
 
   test("the error of a failed import hides once the files import again", () => {
@@ -617,43 +658,42 @@ describe("the player", () => {
 
 describe("the player with cues", () => {
   test("the picture of a drawn chapter shows with no sound, also when paused", () => {
-    const { player, publish, timeline, started, shown, loads } = setup();
+    const { player, publish, timeline, plays, shown, loads } = setup();
     player.choose("a", true);
     player.pause();
     publish(timeline([4], [{ length: 4, cues: [{ at: 0, length: 4, spoken: false }] }]));
     expect(loads).toEqual([0]);
     expect(player.tick()).toMatchObject({ now: 0, playback: "paused" });
     expect(shown.at(-1)).toBe(0);
-    expect(started).toEqual([]);
+    expect(plays()).toEqual([]);
   });
 
   test("the start rule: it waits while the cue at the position has no sound, and starts when 1 s is ready", () => {
-    const { player, publish, timeline, started } = setup();
+    const { player, publish, timeline, plays } = setup();
     player.choose("a", true);
     publish(timeline([4], [twoCues(false, false)]));
-    expect(started).toEqual([]);
+    expect(plays()).toEqual([]);
     // Only 0.5 s is ready.
     publish(timeline([4], [twoCues(true, false)]));
-    expect(started).toEqual([]);
+    expect(plays()).toEqual([]);
     // No sound of this video yet: it is starting.
     expect(player.tick()).toMatchObject({ now: 0, playback: "starting" });
     publish(timeline([4], [twoCues(true, true)]));
-    // One voice: the audio of the chapter.
-    expect(started).toEqual([[0.1, 0]]);
+    expect(plays()).toEqual([0]);
   });
 
   test("no video plays before the stems of its music load, and the indicator says that the music loads", () => {
-    const { player, publish, timeline, started, audio } = setup();
+    const { player, publish, timeline, plays, audio } = setup();
     player.choose("a", true);
     // The chapter is drawn and spoken, and the stems load: no audio yet.
     publish(timeline([4], [{ ...done(4), audio: false }], true, false));
-    expect(started).toEqual([]);
+    expect(plays()).toEqual([]);
     expect(player.tick()).toMatchObject({ playback: "starting", waiting: true, loading: false, music: true });
     audio.advance(0.2);
     expect(player.tick()).toMatchObject({ playback: "starting", loading: true, music: true });
     // The stems are loaded: the build mixes the chapter, and it plays.
     publish(timeline([4], [done(4)]));
-    expect(started).toEqual([[expect.closeTo(0.3), 0]]);
+    expect(plays()).toEqual([0]);
     expect(player.tick()).toMatchObject({ playback: "playing", loading: false, music: false });
   });
 
@@ -677,33 +717,35 @@ describe("the player with cues", () => {
   });
 
   test("the audio of a chapter plays on under the next chapter, also when the build drops the chapter", () => {
-    const { player, publish, timeline, started, stopped, audio } = setup();
+    const { player, publish, timeline, audios, at, audio } = setup();
     player.choose("a", true);
     // Chapter 0 has 1 s of music after its end: it crossfades into chapter 1.
-    publish(timeline([4, 4], [{ ...done(4), tail: 1 }, done(4)]));
-    expect(started).toEqual([
-      [0.1, 0],
-      [4.1, 0],
-    ]);
+    publish(timeline([4, 4], [{ ...done(4), tail: 1, music: 0.05 }, done(4)]));
     audio.advance(4.3);
     player.tick();
     // The build keeps chapters 1 and 2: it drops chapter 0, whose last second still plays.
     publish(timeline([4, 4], [null, done(4)]));
-    expect(stopped).toEqual([]);
+    expect(audios().at(-1)).toMatchObject({ generation: 1, drop: [0] });
+    audio.advance(1.2);
+    // Under the start of chapter 1: its cue and the tail of chapter 0; then its cue alone.
+    expect(at(4.6)).toBeCloseTo(0.15, 6);
+    expect(at(5.4)).toBeCloseTo(0.1, 6);
     expect(player.tick()?.playback).toBe("playing");
   });
 
   test("a seek into the first second of a chapter also plays the last second of the chapter before", () => {
-    const { player, publish, timeline, started } = setup();
+    const { player, publish, timeline, plays, at, audio } = setup();
     player.choose("a", false);
-    publish(timeline([4, 4], [{ ...done(4), tail: 1 }, done(4)]));
+    publish(timeline([4, 4], [{ ...done(4), tail: 1, music: 0.05 }, done(4)]));
     player.seek(4.5);
     player.play();
-    expect(started.map(([, offset]) => offset)).toEqual([expect.closeTo(4.5), expect.closeTo(0.5)]);
+    expect(plays()).toEqual([4.5]);
+    audio.advance(0.3);
+    expect(at(0.2)).toBeCloseTo(0.15, 6);
   });
 
   test("silence between cues is ready when its chapter is drawn", () => {
-    const { player, publish, timeline, started, audio } = setup();
+    const { player, publish, timeline, plays, audio } = setup();
     player.choose("a", true);
     publish(
       timeline(
@@ -720,52 +762,54 @@ describe("the player with cues", () => {
       ),
     );
     player.seek(2);
-    // From second 2, the silence to second 6 is ready: it plays, with no voice.
-    expect(started).toHaveLength(1);
-    audio.advance(1.1);
+    // From second 2, the silence to second 6 is ready: it plays.
+    expect(plays()).toEqual([0, 2]);
+    audio.advance(1);
     expect(player.tick()?.now).toBeCloseTo(3);
   });
 
-  test("a late cue: the clock stops at its start, and playback starts again when its sound comes", () => {
-    const { player, publish, timeline, started, audio } = setup();
+  test("a late cue: the sound stalls at its start, and playback starts again when its sound comes", () => {
+    const { player, publish, timeline, plays, out, audio } = setup();
     player.choose("a", true);
     publish(timeline([4], [halves(false)]));
-    expect(started).toEqual([[0.1, 0]]);
+    expect(plays()).toEqual([0]);
     audio.advance(3);
     expect(player.tick()).toMatchObject({ now: 2, playback: "playing" });
+    // The sound fell to 0 at the start of the late cue, in `FADE`.
+    expect(out[1890]).toBeCloseTo(0.1, 6);
+    expect(out[1999]).toBeLessThanOrEqual(Math.fround(0.1 / F));
+    expect(largest(out.slice(0, 2000))).toBeLessThanOrEqual(0.1 / F + 1e-6);
+    expect(out.slice(2000, 3000)).toEqual(Array.from({ length: 1000 }, () => 0));
     audio.advance(1);
     expect(player.tick()).toMatchObject({ now: 2, playback: "playing" });
     publish(timeline([4], [halves(true)]));
-    expect(started).toHaveLength(2);
-    expect(started[1]?.[0]).toBeCloseTo(4.1);
-    expect(started[1]?.[1]).toBeCloseTo(2);
-    audio.advance(0.6);
+    expect(plays()).toEqual([0, 2]);
+    audio.advance(0.5);
     expect(player.tick()?.now).toBeCloseTo(2.5);
   });
 
-  test("a cue spoken while its chapter plays: the new audio takes the place of the old one, and the clock does not move", () => {
-    const { player, publish, timeline, started, stopped, falls, rises, audio } = setup();
+  test("a cue spoken while its chapter plays: the page sends its samples from its place, and the sound does not move", () => {
+    const { player, publish, timeline, plays, audios, out, audio } = setup();
     player.choose("a", true);
     publish(timeline([4], [halves(false)]));
     audio.advance(0.5);
     publish(timeline([4], [halves(true)]));
-    // The audios are the same up to the new cue: the voice that plays stops at the place of the
-    // new cue, and a block of the new audio continues it there, sample for sample, with no fall
-    // and no rise.
-    expect(started).toEqual([
-      [0.1, 0],
-      [expect.closeTo(2.1), expect.closeTo(2)],
+    // The audios are the same up to the new cue: the page sends the samples from its place on, in
+    // the same generation, and the sound plays on.
+    expect(audios().map((m) => [m.generation, m.chapters.map((c) => c.from)])).toEqual([
+      [1, [0]],
+      [1, [20]],
     ]);
-    expect(stopped).toEqual([0]);
-    expect(falls).toEqual([[expect.closeTo(2.1), 0]]);
-    expect(rises).toEqual([0.01, 0]);
-    expect(player.tick()?.now).toBeCloseTo(0.4);
-    audio.advance(3.7);
+    expect(plays()).toEqual([0]);
+    expect(player.tick()?.now).toBeCloseTo(0.5);
+    audio.advance(3.6);
     expect(player.tick()).toMatchObject({ now: 4, playback: "ended" });
+    // No step but the rise, the fall at the end and the line between the two cues.
+    expect(largest(out)).toBeLessThanOrEqual(0.2 / F + 1e-6);
   });
 
-  test("cues spoken one after the other while the chapter plays: one timeline of blocks, each from the sample where the one before stops", () => {
-    const { player, publish, timeline, started, falls, rises, audio } = setup();
+  test("cues spoken one after the other while the chapter plays: each from its place, in the same generation", () => {
+    const { player, publish, timeline, plays, audios, audio } = setup();
     player.choose("a", true);
     publish(timeline([4], [quarters(2)]));
     audio.advance(0.3);
@@ -774,152 +818,150 @@ describe("the player with cues", () => {
     audio.advance(0.3);
     player.tick();
     publish(timeline([4], [quarters(4)]));
-    // Block 0 from 0.1 s, block 1 at the place of cue 2 (2 s), block 2 at the place of cue 3.
-    expect(started).toEqual([
-      [0.1, 0],
-      [expect.closeTo(2.1), expect.closeTo(2)],
-      [expect.closeTo(3.1), expect.closeTo(3)],
+    expect(audios().map((m) => [m.generation, m.chapters.map((c) => c.from), m.limit])).toEqual([
+      [1, [0], 2],
+      [1, [20], 3],
+      [1, [30], 4],
     ]);
-    // Each block stops where the next one starts, with no fall; no block rises but the first.
-    expect(falls).toEqual([
-      [expect.closeTo(2.1), 0],
-      [expect.closeTo(3.1), 0],
-    ]);
-    expect(rises).toEqual([0.01, 0, 0]);
+    expect(plays()).toEqual([0]);
     audio.advance(3.6);
     expect(player.tick()).toMatchObject({ playback: "ended" });
   });
 
-  test("the picture and the time follow the audio time at the speaker, and skip to it after a late frame", () => {
+  test("the picture and the time follow the sound at the speaker, and skip to it after a late frame", () => {
     const { player, publish, timeline, frames, audio } = setup();
     audio.latency = 0.2;
     player.choose("a", true);
     publish(timeline([4], [done(4)]));
-    // The sound starts at audio time 0.1; the speaker plays it 0.2 s later.
-    audio.advance(0.3);
+    // The sound starts at audio time 0; the speaker plays it 0.2 s later.
+    audio.advance(0.1);
     expect(player.tick()?.now).toBeCloseTo(0);
     audio.advance(0.5);
-    expect(player.tick()?.now).toBeCloseTo(0.5);
+    expect(player.tick()?.now).toBeCloseTo(0.4);
     // A frame 1.5 s late: the picture shows the frame of the sound, and skips the frames between.
     audio.advance(1.5);
-    expect(player.tick()?.now).toBeCloseTo(2);
-    expect(frames.at(-1)).toBeCloseTo(2 * 60);
-    // The scheduled sound is on the clock: the position that the build gets is 0.2 s ahead.
-    expect(player.position()).toBeCloseTo(2.2);
+    expect(player.tick()?.now).toBeCloseTo(1.9);
+    expect(frames.at(-1)).toBeCloseTo(1.9 * 60);
+    // The position that the build gets is the sound that the worklet makes: 0.2 s ahead.
+    expect(player.position()).toBeCloseTo(2.1);
   });
 
-  test("a new audio of a chapter that has not started: its old voice plays up to the new cue, and a block of the new audio continues it", () => {
-    const { player, publish, timeline, started, falls, rises } = setup();
+  test("a new audio of a chapter that has not started: the page sends its new samples in the same generation", () => {
+    const { player, publish, timeline, audios } = setup();
     player.choose("a", true);
     publish(timeline([4, 4], [done(4), halves(false)]));
-    expect(started).toEqual([
-      [0.1, 0],
-      [4.1, 0],
-    ]);
     publish(timeline([4, 4], [done(4), halves(true)]));
-    // The old voice plays up to the new cue, and a block of the new audio continues it there.
-    expect(falls).toEqual([[expect.closeTo(6.1), 0]]);
-    expect(started[2]).toEqual([expect.closeTo(6.1), expect.closeTo(2)]);
-    expect(rises).toEqual([0.01, 0.01, 0]);
+    expect(audios().map((m) => [m.generation, m.chapters.map((c) => [c.index, c.from])])).toEqual([
+      [
+        1,
+        [
+          [0, 0],
+          [1, 0],
+        ],
+      ],
+      [1, [[1, 20]]],
+    ]);
   });
 
-  test("a chapter before the position gets its drawing: the position moves with its chapter, and no voice changes", () => {
-    const { player, publish, timeline, started, stopped, audio } = setup();
+  test("a chapter before the position gets its drawing: the position moves with its chapter, and the sound plays on", () => {
+    const { player, publish, timeline, plays, audios, out, audio } = setup();
     player.choose("a", true);
     publish(timeline([4, 4], [null, null]));
     player.seek(5);
     publish(timeline([4, 4], [null, done(4)]));
-    expect(started).toEqual([[0.1, 1]]);
-    audio.advance(0.6);
+    expect(plays()).toEqual([5]);
+    audio.advance(0.5);
     expect(player.position()).toBeCloseTo(5.5);
     // Chapter 0 is 3 s, not 4: chapter 1 starts at 3.
     publish(timeline([3, 4], [{ length: 3, cues: [{ at: 0, length: 3, spoken: false }] }, done(4)]));
     expect(player.position()).toBeCloseTo(4.5);
-    expect(started).toHaveLength(1);
-    expect(stopped).toEqual([]);
+    expect(audios().at(-1)).toMatchObject({ generation: 2, shift: -1 });
+    expect(plays()).toEqual([5]);
+    audio.advance(0.5);
+    expect(player.position()).toBeCloseTo(5);
+    // The same samples at the same place of the chapter: no step but the rise.
+    expect(largest(out)).toBeLessThanOrEqual(0.1 / F + 1e-6);
   });
 
-  test("an edit of a picture alone: the new picture loads, and no voice changes", () => {
-    const { player, publish, timeline, started, stopped, loads, audio } = setup();
+  test("an edit of a picture alone: the new picture loads, and the sound does not change", () => {
+    const { player, publish, timeline, plays, audios, loads, audio } = setup();
     player.choose("a", true);
     publish(timeline([4], [done(4)]));
     audio.advance(1);
     publish(timeline([4], [{ ...done(4), picture: 1 }]));
     expect(loads).toEqual([0, 0]);
-    expect(started).toHaveLength(1);
-    expect(stopped).toEqual([]);
+    expect(plays()).toHaveLength(1);
+    expect(audios()).toHaveLength(1);
   });
 
-  test("an edit that moves a scheduled sound: it plays again from the position, with the cross-fade", () => {
-    const { player, publish, timeline, started, stopped, falls, rises, audio } = setup();
+  test("an edit that moves a sound that plays: a new generation, with the cross-fade at the position", () => {
+    const { player, publish, timeline, plays, audios, out, audio } = setup();
     player.choose("a", true);
     publish(timeline([6], [moved(3)]));
-    expect(started).toHaveLength(1);
-    audio.advance(1.1);
+    audio.advance(1);
     // The second cue starts 1 s later: a wait before it.
     publish(timeline([7], [{ ...moved(4), length: 7 }]));
-    expect(stopped).toEqual([0]);
-    expect(falls.map(([, fade]) => fade)).toEqual([0.05]);
-    expect(started.slice(1).map(([at, offset]) => [at, offset])).toEqual([[expect.closeTo(1.2), expect.closeTo(1)]]);
-    expect(rises.slice(1)).toEqual([0.05]);
+    expect(audios().map((m) => m.generation)).toEqual([1, 2]);
+    expect(plays()).toEqual([0]);
+    audio.advance(1);
+    expect(player.tick()?.now).toBeCloseTo(2);
+    expect(largest(out)).toBeLessThanOrEqual(0.1 / F + 1e-6);
   });
 
-  test("a cue that loses its sound: its voice fades out, and the clock waits for the new sound", () => {
-    const { player, publish, timeline, stopped, started, audio } = setup();
+  test("a cue that loses its sound: the sound falls, and it waits for the new sound", () => {
+    const { player, publish, timeline, plays, out, audio } = setup();
     player.choose("a", true);
     publish(timeline([4], [done(4)]));
-    audio.advance(1.1);
-    publish(timeline([4], [{ length: 4, cues: [{ at: 0, length: 4, spoken: false, version: 1 }], picture: 1 }]));
-    expect(stopped).toEqual([0]);
     audio.advance(1);
-    expect(player.tick()).toMatchObject({ playback: "playing" });
-    expect(player.tick()?.now).toBeCloseTo(1);
+    publish(timeline([4], [{ length: 4, cues: [{ at: 0, length: 4, spoken: false, version: 1 }], picture: 1 }]));
+    audio.advance(1);
+    expect(player.tick()).toMatchObject({ playback: "playing", waiting: true });
+    expect(player.tick()?.now).toBeCloseTo(1, 1);
+    expect(out.slice(1100)).toEqual(Array.from({ length: out.length - 1100 }, () => 0));
+    expect(largest(out)).toBeLessThanOrEqual(0.1 / F + 1e-6);
     publish(timeline([4], [done(4, 1)]));
-    expect(started).toHaveLength(2);
-    expect(started[1]?.[1]).toBeCloseTo(1);
+    expect(plays()).toEqual([0, expect.closeTo(1, 1)]);
   });
 });
 
 describe("the sound has no clicks", () => {
-  test("each voice rises from 0 at its start, and a pause makes it fall to 0 from the clock's time", () => {
-    const { player, publish, timeline, rises, falls, audio } = setup();
+  test("the sound rises from 0 at its start, and a pause makes it fall to 0", () => {
+    const { player, publish, timeline, out, audio } = setup();
     player.choose("a", true);
     publish(timeline([4, 4], [done(4), done(4)], false));
-    // The second chapter starts at its own time: each voice rises.
-    expect(rises).toEqual([0.01, 0.01]);
-    audio.advance(1.1);
+    audio.advance(1);
     player.toggle();
     expect(player.tick()?.playback).toBe("paused");
-    expect(falls).toEqual([
-      [1.1, 0.01],
-      [1.1, 0.01],
-    ]);
+    audio.advance(0.5);
+    const rise = Array.from({ length: F }, (_, i) => (0.1 * (i + 1)) / F);
+    near(out.slice(0, F), rise);
+    // The fall starts at the next block of the audio thread, and the sound stays 0 after it.
+    const fall = out.findIndex((value, i) => i >= 1000 && value < Math.fround(0.1));
+    near(out.slice(fall, fall + F), [...rise.toReversed().slice(1), 0]);
+    expect(out.slice(fall + F)).toEqual(Array.from({ length: out.length - fall - F }, () => 0));
   });
 
   test("a new sound of the cue that plays cross-fades with it, at the position", () => {
-    const { player, publish, timeline, started, rises, stopped, falls, audio } = setup();
+    const { player, publish, timeline, at, out, audio } = setup();
     player.choose("a", true);
     publish(timeline([4], [done(4)], false));
-    audio.advance(2.1);
-    // New words in the chapter: the old voice falls while the new one rises, at the same time
-    // and at the same place.
+    audio.advance(2);
+    // New words in the chapter: the old sound falls while the new one rises, at the position.
     publish(timeline([4], [done(4, 1)], false));
-    expect(stopped).toEqual([0]);
-    expect(falls[0]?.[0]).toBeCloseTo(2.2);
-    expect(falls[0]?.[1]).toBe(0.05);
-    expect(started[1]?.[0]).toBeCloseTo(2.2);
-    expect(started[1]?.[1]).toBeCloseTo(2.1);
-    expect(rises[1]).toBe(0.05);
+    audio.advance(1);
+    expect(at(1.9)).toBeCloseTo(0.1, 6);
+    expect(at(2.2)).toBeCloseTo(0.11, 6);
+    expect(largest(out)).toBeLessThanOrEqual(0.1 / F + 1e-6);
   });
 });
 
 describe("the chapter window", () => {
   test("when playback enters the next chapter, the player notifies the build once and drops old drawings via view.remove", () => {
-    const { player, publish, timeline, seeks, loads, removed, stopped, audio } = setup();
+    const { player, publish, timeline, seeks, loads, removed, plays, audio } = setup();
     player.choose("a", true);
     publish(timeline([4, 4, 4], [done(4), done(4), null]));
     expect(loads).toEqual([0, 1]);
-    audio.advance(2.1);
+    audio.advance(2);
     player.tick();
     expect(seeks).toEqual([]);
     // Cross into chapter 1: notifies the build once.
@@ -932,11 +974,11 @@ describe("the chapter window", () => {
     audio.advance(1);
     player.tick();
     expect(seeks).toHaveLength(1);
-    // Build drops chapter 0 and adds chapter 2: view.remove(0) runs, no voice stops.
+    // Build drops chapter 0 and adds chapter 2: view.remove(0) runs, and the sound plays on.
     publish(timeline([4, 4, 4], [null, done(4), done(4)], false));
     expect(removed).toEqual([0]);
     expect(loads).toEqual([0, 1, 2]);
-    expect(stopped).toEqual([]);
+    expect(plays()).toEqual([0]);
     // Playback keeps advancing through chapter 1 and into chapter 2 without snapping back to 0.
     audio.advance(2);
     const mid = player.tick();
@@ -950,17 +992,16 @@ describe("the chapter window", () => {
     expect(seeks[1]?.chapter).toBe(2);
   });
 
-  test("dropping the previous chapter at the exact chapter boundary does not cross-fade the playing audio", () => {
-    const { player, publish, timeline, seeks, stopped, removed, audio } = setup();
+  test("dropping the previous chapter at the exact chapter boundary does not start a new generation", () => {
+    const { player, publish, timeline, seeks, audios, removed, audio } = setup();
     player.choose("a", true);
     publish(timeline([2, 2, 2], [done(2), done(2), null]));
-    // Advance to the exact boundary of chapter 1 (2.0 s after LEAD 0.1 s: 2.1 - 0.1 === 2.0).
-    audio.advance(2.1);
+    audio.advance(2);
     player.tick();
     expect(seeks).toEqual([{ chapter: 1, seconds: 0 }]);
     publish(timeline([2, 2, 2], [null, done(2), done(2)], false));
     expect(removed).toEqual([0]);
-    expect(stopped).toEqual([]);
+    expect(audios().at(-1)).toMatchObject({ generation: 1, drop: [0] });
   });
 
   test("playing again after the video ended notifies the build to move back to chapter 0", () => {

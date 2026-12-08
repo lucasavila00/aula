@@ -1,7 +1,8 @@
-// Web Audio as the `audio` capability: one context, made on first use (inside a click), and
-// one gain. The entry file passes in how to make the context. Each voice has a gain of its own:
-// its level rises from 0 when it starts and falls to 0 before it stops, so no start or stop is
-// a click.
+// Web Audio as the `audio` capability: one context, made on first use (inside a click), one audio
+// worklet node that makes all the sound of the player (worklet.ts, #851), and one gain for the
+// volume. The entry file passes in how to make the context and the node, and the URL of the
+// worklet's module. The page talks to the node on its port: the messages that the page sends
+// before the module loads wait, in order, and go to the node when it exists.
 //
 // The browser or the system can stop the context at any time: a page in the background, a call,
 // another app that takes the sound. Then its state is "suspended" or "interrupted", and its clock
@@ -14,16 +15,10 @@
 // is not an interruption rejects.
 
 import type { AudioLike } from "./capabilities.ts";
+import { type FromProcessor, PROCESSOR, type ToProcessor } from "./worklet.ts";
 
 /** The time constant of a change of the output level, in seconds. */
 const SMOOTH = 0.01;
-
-/** Seconds after the clock that the audio thread can still take an event: `currentTime` is the
- * start of the block that it renders, and a block is 128 samples (3 ms at 44.1 kHz). */
-const MARGIN = 0.01;
-
-/** The first audio time at which an event of the page still takes effect on time. */
-const soon = (context: BaseAudioContext): number => context.currentTime + MARGIN;
 
 /** The next `statechange` of `context`. */
 const changed = (context: AudioContext): Promise<"changed"> =>
@@ -33,17 +28,13 @@ const changed = (context: AudioContext): Promise<"changed"> =>
 
 type Attempt = { failed: false } | { failed: true; error: unknown };
 
-/** The sample frame of the context that is nearest to audio time `time`. */
-const frameOf = (context: BaseAudioContext, time: number): number => Math.round(time * context.sampleRate);
-
 /** The sample rate of the mixed audio of a chapter (crates/aula-engine/src/mix.rs). */
 const MIX_RATE = 24_000;
 
-/** The audio context of the page, from `create`. It plays the mix at its own rate, so no voice
- * goes through a resampler of its own: a block that continues another one gives the same samples
- * (the browser resamples the output of the whole graph). It has the "playback" latency: a larger
- * buffer of the device, so a late thread of the browser does not make a gap. A browser that does
- * not take the rate gets a context at its own rate. */
+/** The audio context of the page, from `create`. It plays at the rate of the mix, so the worklet
+ * writes the samples of the mix as they are. It has the "playback" latency: a larger buffer of the
+ * device, so a late thread of the browser does not make a gap. A browser that does not take the
+ * rate gets a context at its own rate: then the worklet resamples its output. */
 function contextOf(create: (options: AudioContextOptions) => AudioContext): AudioContext {
   try {
     return create({ latencyHint: "playback", sampleRate: MIX_RATE });
@@ -52,19 +43,54 @@ function contextOf(create: (options: AudioContextOptions) => AudioContext): Audi
   }
 }
 
-/** `webAudio(create, clock)`: `clock` is the page's clock in milliseconds (`performance.now`),
- * the clock of `AudioContext.getOutputTimestamp`. */
-export function webAudio(create: (options: AudioContextOptions) => AudioContext, clock: () => number): AudioLike {
+/** How to make the worklet node of the player: the URL of the worklet's module (player-worklet.ts)
+ * and the node's constructor. */
+export interface WorkletLike {
+  url: string;
+  node: (context: AudioContext, name: string, options: AudioWorkletNodeOptions) => AudioWorkletNode;
+}
+
+/** `webAudio(create, clock, worklet)`: `clock` is the page's clock in milliseconds
+ * (`performance.now`), the clock of `AudioContext.getOutputTimestamp`. */
+export function webAudio(
+  create: (options: AudioContextOptions) => AudioContext,
+  clock: () => number,
+  worklet: WorkletLike,
+): AudioLike {
   let level = 1;
   /** The last time that `heard` gave: the heard time does not go back. */
   let heard = 0;
   let made: { context: AudioContext; gain: GainNode } | null = null;
   const listeners: (() => void)[] = [];
+  const hearers: ((message: FromProcessor) => void)[] = [];
+  /** The node of the player, when its module loaded. Until then, the messages wait in `queue`. */
+  let node: AudioWorkletNode | null = null;
+  const queue: { message: ToProcessor; transfer: ArrayBuffer[] }[] = [];
   /** One shared wait so play and the document unlock do not start two resume loops. */
   let gate: Promise<void> | null = null;
+  /** Loads the worklet's module, then makes the node and sends it the messages that wait. */
+  const load = async (context: AudioContext, audioWorklet: AudioWorklet, gain: GainNode): Promise<void> => {
+    await audioWorklet.addModule(worklet.url);
+    const player = worklet.node(context, PROCESSOR, {
+      numberOfInputs: 0,
+      numberOfOutputs: 1,
+      outputChannelCount: [1],
+    });
+    player.port.addEventListener("message", (event: MessageEvent<FromProcessor>) => {
+      for (const hearer of hearers) hearer(event.data);
+    });
+    player.port.start();
+    player.connect(gain);
+    node = player;
+    for (const { message, transfer } of queue.splice(0)) player.port.postMessage(message, transfer);
+  };
   const get = (): { context: AudioContext; gain: GainNode } => {
     if (made) return made;
     const context = contextOf(create);
+    // The DOM types say that `audioWorklet` is always there; a page that is not secure (http to
+    // another host than localhost) has none.
+    const audioWorklet: AudioWorklet | undefined = context.audioWorklet;
+    if (!audioWorklet) throw new Error("The sound needs a secure page: open the page over https, or on localhost.");
     const gain = context.createGain();
     gain.gain.value = level;
     gain.connect(context.destination);
@@ -72,6 +98,8 @@ export function webAudio(create: (options: AudioContextOptions) => AudioContext,
       for (const listener of listeners) listener();
     });
     made = { context, gain };
+    // A failure goes up to the page's error handler.
+    void load(context, audioWorklet, gain);
     return made;
   };
   const run = async (): Promise<void> => {
@@ -173,73 +201,13 @@ export function webAudio(create: (options: AudioContextOptions) => AudioContext,
       return heard;
     },
     running: () => get().context.state === "running",
-    sound: (samples, rate) => {
-      const { context, gain } = get();
-      const buffer = context.createBuffer(1, samples.length, rate);
-      buffer.copyToChannel(samples, 0);
-      return {
-        duration: buffer.duration,
-        start: (asked, offset, fade) => {
-          // A time that the audio thread passed already (the page's thread was late): an event
-          // in the past takes effect at once, so the level would jump. The voice starts a little
-          // later, at the same place of the sound, and still rises.
-          // The first sample of the sound is on a sample frame of the context, and so is the start:
-          // two voices of the same samples that start at the same audio time of a sample give the
-          // same frame for each sample. A voice of the samples after sample `n` that starts where
-          // the voice before stops continues it sample for sample (the player's blocks).
-          const frames = context.sampleRate;
-          const first = frameOf(context, asked - offset);
-          const when = Math.max(frameOf(context, asked), Math.ceil(soon(context) * frames)) / frames;
-          const source = context.createBufferSource();
-          source.buffer = buffer;
-          // Each voice has its own level: silent until it starts (default gain is 1, and
-          // `source.start(when)` can round down by a sample before `setValueAtTime(0, when)`
-          // rounds up), then it rises at the start and falls before the stop.
-          // With no rise (`fade` 0), the voice is at full level from its first sample.
-          const voice = context.createGain();
-          if (fade > 0) {
-            voice.gain.value = 0;
-            voice.gain.setValueAtTime(0, when);
-            voice.gain.linearRampToValueAtTime(1, when + fade);
-          }
-          source.connect(voice).connect(gain);
-          source.start(when, (frameOf(context, when) - first) / frames);
-          let stopped = false;
-          /** The audio time of a stop with no fall: a block of the same audio continues there. */
-          let cut: number | null = null;
-          return {
-            stop: (at, out) => {
-              if (stopped) return;
-              // With no fall (`out` 0): it stops at the sample frame of `at`, where the next block
-              // of the same audio starts.
-              if (out === 0) {
-                if (cut !== null) return;
-                cut = Math.max(frameOf(context, at), Math.ceil(soon(context) * frames)) / frames;
-                source.stop(cut);
-                return;
-              }
-              // A stop with a fall from the cut on: the voice stops at the cut, and the next block
-              // falls. A fall before the cut: this voice falls to its end, past the cut, and the
-              // next block plays nothing (its start is after the fall's start).
-              if (cut !== null && at >= cut) return;
-              stopped = true;
-              // A stop before the start: it plays nothing.
-              if (at < when) {
-                source.stop(at);
-                return;
-              }
-              // After the rise: the fall starts from the full level, with no other event after
-              // it, so no event needs to be cancelled. Not in the past: the level would drop at
-              // once.
-              const from = Math.max(at, when + fade, soon(context));
-              voice.gain.setValueAtTime(1, from);
-              voice.gain.linearRampToValueAtTime(0, from + out);
-              // A later stop replaces the stop before it (the cut).
-              source.stop(from + out);
-            },
-          };
-        },
-      };
+    send: (message, transfer) => {
+      get();
+      if (node) node.port.postMessage(message, transfer);
+      else queue.push({ message, transfer });
+    },
+    listen: (listener) => {
+      hearers.push(listener);
     },
     volume: (value) => {
       level = value;
