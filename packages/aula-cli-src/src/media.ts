@@ -2,6 +2,7 @@
 // narration audio, with the sync check. The ffmpeg binary is `ffmpeg` on the PATH.
 
 import path from "node:path";
+import type { Writable } from "node:stream";
 
 import type { Capabilities } from "@beff/diy";
 
@@ -25,6 +26,41 @@ const AUDIO = ["-c:a", "aac", "-b:a", "256k", "-ar", "48000", "-ac", "1"];
 export async function ffmpeg(capabilities: Capabilities<SpawnCapability>, args: readonly string[]): Promise<void> {
   const ran = await run(capabilities, "ffmpeg", ["-hide_banner", "-loglevel", "error", "-nostdin", "-y", ...args]);
   if (ran.code !== 0) throw new Error(`ffmpeg failed: ${ran.stderr.trim()}`);
+}
+
+/** Runs ffmpeg quietly with `args`, writing `input` to its stdin; the error has ffmpeg's message.
+ * When `input` throws, ffmpeg stops (`using`: SIGTERM) and the error of `input` comes out. */
+export async function ffmpegFed(
+  capabilities: Capabilities<SpawnCapability>,
+  args: readonly string[],
+  input: (stdin: Writable) => Promise<void>,
+): Promise<void> {
+  using child = capabilities.spawn("ffmpeg", ["-hide_banner", "-loglevel", "error", "-nostdin", "-y", ...args], {
+    stdio: ["pipe", "ignore", "pipe"],
+  });
+  let stderr = "";
+  child.stderr.setEncoding("utf8");
+  child.stderr.on("data", (d: string) => (stderr += d));
+  // The exit gives its error, not a rejection: when `input` throws, nothing awaits the exit after
+  // the SIGTERM.
+  const exited = new Promise<Error | undefined>((resolve) => {
+    child.on("error", (e) => {
+      const missing = "code" in e && e.code === "ENOENT";
+      resolve(new Error(missing ? "ffmpeg is not on the PATH: install ffmpeg" : `cannot run ffmpeg: ${e.message}`));
+    });
+    child.on("close", (code, signal) => {
+      if (code === 0) resolve(undefined);
+      else resolve(new Error(`ffmpeg failed: ${stderr.trim() || (signal ?? `exit status: ${String(code)}`)}`));
+    });
+  });
+  // A write after ffmpeg stopped fails; the exit then has the reason.
+  child.stdin.on("error", () => undefined);
+  // ffmpeg can stop while the frames are still being drawn: the writes stop, and its exit has the
+  // reason.
+  await input(child.stdin);
+  child.stdin.end();
+  const failed = await exited;
+  if (failed !== undefined) throw failed;
 }
 
 /** The length of a media file in seconds, as ffmpeg reports it. */
