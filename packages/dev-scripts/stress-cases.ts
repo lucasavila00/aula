@@ -181,18 +181,20 @@ const dots = (count: number): m.Mobject[] => {
   });
 };
 
-/** A curve of `count` points that `alwaysRedraw` draws again on each frame, while a tracker
- * moves its phase for `t` seconds: the point above the recording limit of `redraw`. */
-const redrawnWave = (count: number, t: number): Built =>
-  one("A wave drawn on each frame", [1], () => {
-    const phase = m.ValueTracker(0);
-    const curve = m.alwaysRedraw(() => wave(count, phase.getValue()));
+/** A curve of `count` points that morphs on an arc for `t` seconds: a morph on an arc keeps one
+ * outline for each frame (about 1.4 GiB for 25 000 points and 20 s). The point above the
+ * recording limit of `redraw`. (The engine computes it with no JS call on each frame: the same
+ * curve made with `alwaysRedraw` takes more than 20 minutes to reach the limit.) */
+const arcMorph = (count: number): Built =>
+  one("A wave that morphs on an arc", [1], () => {
+    const first = wave(count, 0);
+    const second = wave(count, 1.5).rotate(Math.PI / 2);
     return [
       paragraph(),
-      say`The wave moves while we talk about it for a long time.`,
-      show`the wave moves``100%`((s) => {
-        s.add(curve);
-        s.play(phase.animate({ rateFunc: m.linear }).setValue(t));
+      say`The wave turns into another wave while we talk about it for a long time.`,
+      show`the wave morphs on an arc``100%`((s) => {
+        s.add(first);
+        s.play(m.Transform(first, second, { pathArc: Math.PI }));
       }),
     ];
   });
@@ -506,7 +508,7 @@ export const CASES: readonly StressCase[] = [
       n: 25000,
       t: 20,
       message: "the recording of this chapter is over 1 GiB",
-      build: redrawnWave,
+      build: arcMorph,
     },
     build: (n) =>
       one("Lines that follow dots", [2], () => {
