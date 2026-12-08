@@ -79,9 +79,9 @@ export default defineConfig({
   testDir: "tests",
   // One build from scratch: the narration takes a while.
   timeout: 5 * 60_000,
-  // In CI, one shard of one browser runs its tests in about 5 minutes. The CI job, setup included,
-  // fails after 10 minutes (#966): a run that hangs stops here first. A local run of every browser
-  // takes longer: no limit there.
+  // In CI, each browser has 3 shards, and one shard runs its tests in about 4 minutes. The CI job,
+  // setup included, fails after 10 minutes (#966): a run that hangs stops here first. A local run
+  // of every browser takes longer: no limit there.
   globalTimeout: process.env.CI ? 7 * 60_000 : 0,
   workers: 1,
   reporter: [["list"]],

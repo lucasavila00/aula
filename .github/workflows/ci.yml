@@ -19,7 +19,7 @@ concurrency:
 # (#966). On a pull request, a failed shard of the web matrix stops the other web shards
 # (`fail-fast`); they show as "cancelled". On main, all the jobs run to the end.
 # Jobs in parallel: the suites of `pnpm test` (Rust, Vitest, and the narration tests), the lint
-# and `aula check`, and the web player in Chromium, Firefox and WebKit, each in 2 shards.
+# and `aula check`, and the web player in Chromium, Firefox and WebKit, each in 3 shards.
 # Each job sets up the checkout with .github/actions/setup. The narrator here is aula-voice on
 # aula's engine (aula-tts, WebAssembly), the one narrator of the CLI.
 # Time limits: a run that takes more than 10 minutes fails (#966). Each job has `timeout-minutes`
@@ -123,16 +123,16 @@ jobs:
 
   # The web player in Chromium, Firefox and WebKit (the engine of Safari): every web test runs in
   # each browser. One job for each browser and shard, in parallel: Playwright runs one test at a
-  # time, so the tests of a browser are in 2 shards, each on its own runner with its own servers.
+  # time, so the tests of a browser are in 3 shards, each on its own runner with its own servers.
   web:
-    name: web (${{ matrix.browser }} ${{ matrix.shard }}/2)
+    name: web (${{ matrix.browser }} ${{ matrix.shard }}/3)
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     strategy:
       fail-fast: ${{ github.event_name == 'pull_request' }}
       matrix:
         browser: [chromium, firefox, webkit]
-        shard: [1, 2]
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/setup
@@ -143,7 +143,7 @@ jobs:
         with:
           browser: ${{ matrix.browser }}
       # `--update-snapshots=none`: a golden frame with no baseline fails, and writes none.
-      - run: pnpm test:web --project='*-${{ matrix.browser }}' --shard=${{ matrix.shard }}/2 --update-snapshots=none
+      - run: pnpm test:web --project='*-${{ matrix.browser }}' --shard=${{ matrix.shard }}/3 --update-snapshots=none
         timeout-minutes: 8
       # A golden frame that changed (tests/golden.spec.ts) writes its actual picture, the expected
       # one and their diff: the reviewer sees the change in this artifact.
