@@ -274,7 +274,7 @@ fn push_pruned(list: &RefCell<(Vec<Weak<Shared>>, usize)>, node: &Rc<Shared>) {
     nodes.push(Rc::downgrade(node));
 }
 
-/// The nodes written ([`Mob::node_mut`]) since the last call that still live, each one time.
+/// The nodes written (each change of a node marks it) since the last call that still live, each one time.
 /// A frame sink reads only these nodes again: a node that is not in the list looks as it did.
 pub fn take_written() -> Vec<Mob> {
     DRAINS.with(|d| d.set(d.get() + 1));
