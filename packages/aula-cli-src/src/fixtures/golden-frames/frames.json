@@ -4,5 +4,7 @@
   { "name": "pictures", "example": "image-scene", "chapter": 1, "frame": 1060, "shows": "PNG, JPEG, WebP, GIF and SVG pictures, one turned, with the drift camera", "pictures": 5 },
   { "name": "chart", "example": "two-columns", "chapter": 1, "frame": 530, "shows": "a balance sheet as two columns of blocks with labels" },
   { "name": "morph", "example": "equity-formula", "chapter": 1, "frame": 420, "shows": "a formula in the middle of TransformMatchingTex" },
+  { "name": "picture-zoom-middle", "example": "image-scene", "chapter": 2, "frame": 360, "shows": "an SVG logo at its own size, and the same logo in the middle of a zoom to 4 times its size, between two mip levels, with the push-in camera", "pictures": 1 },
+  { "name": "picture-zoom", "example": "image-scene", "chapter": 2, "frame": 500, "shows": "an SVG logo at its own size, and the same logo at 4 times its size, sharp, with the push-in camera", "pictures": 1 },
   { "name": "camera", "example": "first-video", "chapter": 1, "frame": 700, "shows": "four squares at the end of the push-in camera" }
 ]

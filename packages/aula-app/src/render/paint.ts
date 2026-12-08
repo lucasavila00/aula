@@ -6,6 +6,13 @@
 // that outline, which the transform of the command places: the painter makes its Path2D one time
 // and keeps it. A path between two outlines (id 0) is new on each frame. The colours of the commands are kept as CSS strings, so a frame of a scene that
 // played before makes no new string.
+//
+// A picture is a texture with a mip chain (crates/aula-texture, #896), which the render worker
+// made before playback. The painter takes the level of the draw from the same Rust code as the
+// export (`pick`): the level at or above the size on screen, and the share of the next level. It
+// draws one level, or blends the two (trilinear filtering) on a scratch canvas: (1 − share) × the
+// larger level, plus share × the smaller one ("lighter"), then that at the opacity of the picture.
+// The export blends them the same way, in a layer of vello_cpu.
 
 import { type FrameCommands, OP, type SceneInfo } from "@beff/aula-core/sampler";
 
@@ -26,20 +33,66 @@ export interface ContextLike<P extends PathLike, I> {
   lineCap: CanvasLineCap;
   lineJoin: CanvasLineJoin;
   miterLimit: number;
+  globalCompositeOperation: GlobalCompositeOperation;
+  imageSmoothingQuality: ImageSmoothingQuality;
   fillRect(x: number, y: number, w: number, h: number): void;
+  clearRect(x: number, y: number, w: number, h: number): void;
   fill(path: P, rule: CanvasFillRule): void;
   stroke(path: P): void;
   drawImage(image: I, x: number, y: number, w: number, h: number): void;
+  drawImage(
+    image: I,
+    sx: number,
+    sy: number,
+    sw: number,
+    sh: number,
+    dx: number,
+    dy: number,
+    dw: number,
+    dh: number,
+  ): void;
 }
 
-/** A scene that the painter draws: what it read of the scene, its kept paths, and its pictures
- * once they are decoded. */
+/** The texture of a picture: its levels (level 0 first, each half as large), and the size of
+ * level 0 in pixels. */
+interface PaintTexture<I> {
+  levels: I[];
+  width: number;
+  height: number;
+}
+
+/** A scene that the painter draws: what it read of the scene, its kept paths, and the textures
+ * of its pictures once they are made. */
 export interface PaintedScene<P, I> {
   info: SceneInfo;
   /** The Path2D of each outline of the scene that a frame drew, by path id. */
   paths: Map<number, P>;
-  /** The decoded pictures, by index; undefined until they are decoded. */
-  pictures: (I | undefined)[];
+  /** The texture of each picture, by index; undefined until it is made. */
+  textures: (PaintTexture<I> | undefined)[];
+}
+
+/** A canvas to blend two levels on, of at least the size asked for, and its context. */
+export interface Scratch<P extends PathLike, I> {
+  context: ContextLike<P, I>;
+  image: I;
+}
+
+/** What the painter makes and computes: an empty path, the level of a draw of a texture
+ * (`SamplerModule.pick`), and a scratch canvas of `width`×`height` pixels or more. */
+export interface Tools<P extends PathLike, I> {
+  newPath: () => P;
+  pick: (
+    width: number,
+    height: number,
+    ownWidth: number,
+    ownHeight: number,
+    a: number,
+    b: number,
+    c: number,
+    d: number,
+    levels: number,
+  ) => number;
+  scratch: (width: number, height: number) => Scratch<P, I>;
 }
 
 /** Where the frame of the scene goes on the canvas: its scale and its offset. */
@@ -116,14 +169,68 @@ function outline(words: Uint32Array, floats: Float32Array, at: number, path: Pat
   }
 }
 
-/** Paints `frame` of `scene` on `context` at `fit`. `newPath` makes an empty path. */
+/** Draws `texture` of a picture of `w`×`h` pixels with the transform `m` (its pixels to the
+ * canvas's) at `opacity` on `context`, from the levels that `tools.pick` gives. */
+function picture<P extends PathLike, I>(
+  context: ContextLike<P, I>,
+  texture: PaintTexture<I>,
+  [w, h]: [number, number],
+  m: [number, number, number, number, number, number],
+  opacity: number,
+  fit: Fit,
+  tools: Tools<P, I>,
+): void {
+  const [a, b, c, d, e, f] = m;
+  const lod = tools.pick(texture.width, texture.height, w, h, a, b, c, d, texture.levels.length);
+  const level = Math.floor(lod);
+  const share = lod - level;
+  const larger = texture.levels[level];
+  if (larger === undefined) return;
+  const smaller = texture.levels[level + 1];
+  if (share === 0 || smaller === undefined) {
+    context.setTransform(a, b, c, d, e, f);
+    context.globalAlpha = opacity;
+    context.imageSmoothingQuality = "low";
+    context.drawImage(larger, 0, 0, w, h);
+    return;
+  }
+  // The box of the picture on the canvas, in whole pixels.
+  const xs = [e, a * w + e, c * h + e, a * w + c * h + e];
+  const ys = [f, b * w + f, d * h + f, b * w + d * h + f];
+  const x0 = Math.max(0, Math.floor(Math.min(...xs)));
+  const y0 = Math.max(0, Math.floor(Math.min(...ys)));
+  const x1 = Math.min(fit.width, Math.ceil(Math.max(...xs)));
+  const y1 = Math.min(fit.height, Math.ceil(Math.max(...ys)));
+  if (x1 <= x0 || y1 <= y0) return;
+  const bw = x1 - x0;
+  const bh = y1 - y0;
+  const scratch = tools.scratch(bw, bh);
+  const s = scratch.context;
+  s.setTransform(1, 0, 0, 1, 0, 0);
+  s.globalCompositeOperation = "source-over";
+  s.clearRect(0, 0, bw, bh);
+  s.imageSmoothingQuality = "low";
+  s.setTransform(a, b, c, d, e - x0, f - y0);
+  s.globalAlpha = 1 - share;
+  s.drawImage(larger, 0, 0, w, h);
+  s.globalCompositeOperation = "lighter";
+  s.globalAlpha = share;
+  s.drawImage(smaller, 0, 0, w, h);
+  s.globalCompositeOperation = "source-over";
+  context.setTransform(1, 0, 0, 1, 0, 0);
+  context.globalAlpha = opacity;
+  context.drawImage(scratch.image, 0, 0, bw, bh, x0, y0, bw, bh);
+}
+
+/** Paints `frame` of `scene` on `context` at `fit`, with `tools`. */
 export function paint<P extends PathLike, I>(
   context: ContextLike<P, I>,
   frame: FrameCommands,
   scene: PaintedScene<P, I>,
   fit: Fit,
-  newPath: () => P,
+  tools: Tools<P, I>,
 ): void {
+  const { newPath } = tools;
   const { words, floats } = frame;
   const end = frame.commands + frame.length;
   const { scale, x: dx, y: dy } = fit;
@@ -185,12 +292,20 @@ export function paint<P extends PathLike, I>(
       }
     } else if (op === OP.PICTURE) {
       const index = words[i + 1] ?? 0;
-      const image = scene.pictures[index];
-      const picture = scene.info.pictures[index];
-      if (image !== undefined && picture !== undefined) {
-        transform(i + 2);
-        context.globalAlpha = floats[i + 8] ?? 1;
-        context.drawImage(image, 0, 0, picture.width, picture.height);
+      const texture = scene.textures[index];
+      const own = scene.info.pictures[index];
+      if (texture !== undefined && own !== undefined) {
+        const t = i + 2;
+        const at = (k: number): number => floats[t + k] ?? 0;
+        picture(
+          context,
+          texture,
+          [own.width, own.height],
+          [scale * at(0), scale * at(1), scale * at(2), scale * at(3), scale * at(4) + dx, scale * at(5) + dy],
+          floats[i + 8] ?? 1,
+          fit,
+          tools,
+        );
       }
       i += 9;
     } else {

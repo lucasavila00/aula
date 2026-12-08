@@ -1,0 +1,19 @@
+[package]
+name = "aula-texture"
+description = "The textures of the pictures of a scene: the sources (PNG, JPEG, WebP, GIF, SVG), the plan from the scene, the mip chain and the level of a draw. The export and the web player both use it."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+aula-core.workspace = true
+aula-scene = { workspace = true, features = ["svg"] }
+gif = { version = "0.14", default-features = false, features = ["std"] }
+image-webp = "0.2"
+jpeg-decoder = { version = "0.3", default-features = false }
+png = "0.18"
+
+[lints]
+workspace = true

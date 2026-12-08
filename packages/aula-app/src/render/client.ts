@@ -2,27 +2,49 @@
 // with the affinity "render", so one worker keeps the canvas and the samplers. The page asks for a
 // frame on each animation frame; a frame waits while the frame before it paints, and only the last
 // one that the page asked for goes: when the worker is late, the frames between are skipped.
+//
+// While a task says that textures of the pictures wait to be made, the client asks for one
+// "texture" task at a time: the frames go between them.
 
-import type { ToRender } from "./protocol.ts";
+import type { Rendered, TextureMade, ToRender } from "./protocol.ts";
 
 /** The part of the render task that the page uses (view.ts). */
 export interface RenderLike {
   /** Gives `message` to the render task. Its buffers, canvas and bitmaps move. */
   post(message: ToRender): void;
+  /** Calls `listener` with each texture that the render task makes. */
+  listen(listener: (made: TextureMade) => void): void;
 }
 
 /** The render task on `run` (a task on the pool, with its affinity). A task that fails goes up to
  * the page's error handler. */
-export function renderClient(run: (message: ToRender) => Promise<void>): RenderLike {
+export function renderClient(run: (message: ToRender) => Promise<Rendered>): RenderLike {
   /** A frame paints now. */
   let painting = false;
   /** The last frame that the page asked for while a frame painted. */
   let next: ToRender | null = null;
+  /** A "texture" task runs now. */
+  let making = false;
+  let listener: ((made: TextureMade) => void) | null = null;
+  /** Asks for "texture" tasks while textures wait. */
+  const make = async (): Promise<void> => {
+    making = true;
+    let more = true;
+    while (more) {
+      const answer = await run({ kind: "texture" });
+      if (answer.made) listener?.(answer.made);
+      more = answer.more;
+    }
+    making = false;
+  };
+  const answered = (answer: Rendered): void => {
+    if (answer.more && !making) void make();
+  };
   const show = async (message: ToRender): Promise<void> => {
     painting = true;
     let current: ToRender | null = message;
     while (current !== null) {
-      await run(current);
+      answered(await run(current));
       current = next;
       next = null;
     }
@@ -31,11 +53,14 @@ export function renderClient(run: (message: ToRender) => Promise<void>): RenderL
   return {
     post(message) {
       if (message.kind !== "show") {
-        void run(message);
+        void run(message).then(answered);
         return;
       }
       if (painting) next = message;
       else void show(message);
+    },
+    listen(found) {
+      listener = found;
     },
   };
 }

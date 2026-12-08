@@ -230,6 +230,24 @@ function check(given: string): string[] {
   );
 }
 
+/** The findings `picture-too-large` of a chapter whose move scales the SVG logo by `scale`. */
+function sized(scale: number): string[] {
+  const rows = (): Row[] => [
+    paragraph(),
+    say`A picture grows.`,
+    show`the picture grows``25%`((s) => {
+      const logo = m.Image("pictures/logo.svg");
+      s.add(logo);
+      s.play(logo.animate.scale(scale));
+    }),
+  ];
+  const chapter = defineChapter({ heading: "Pictures", metaphor: "a frame", camera: "push-in", rows });
+  const project = defineProject({ music: false, title: "Pictures", theme, chapters: [chapter] });
+  return checkChapter(project, 1, { host })
+    .diagnostics.filter((d) => d.code === "picture-too-large")
+    .map((d) => `${d.severity}: ${d.message}`);
+}
+
 describe("aula check", () => {
   test("a picture of the project folder is checked with no problem", () => {
     expect(check("pictures/photo.png")).toEqual([]);
@@ -273,6 +291,15 @@ describe("aula check", () => {
         "error 223: m.Image: "../outside.png" leaves its owner root, the root folder",
       ]
     `);
+  });
+
+  test("a picture that needs more than 8192 pixels for a side in the export is named, with its size", () => {
+    // 2 units high and 4 wide: 360 pixels across in the 720p export (60.05 a unit), times 1.04 for
+    // the most zoom of the camera.
+    expect(sized(20)).toEqual([]);
+    expect(sized(30)).toEqual([
+      'warning: picture too large: "pictures/logo.svg" shows 11241×5620 pixels in the 720p export, more than 8192 pixels for a side',
+    ]);
   });
 
   test("a picture made where no chapter runs is an error", () => {
