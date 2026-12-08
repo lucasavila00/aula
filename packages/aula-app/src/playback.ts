@@ -117,6 +117,10 @@ export const wants = (state: State): boolean =>
   state.kind === "failed" ||
   state.kind === "playing";
 
+/** The states where the screen stays on (#931): the viewer wants playback, and it can come. A
+ * failed build shows its error: the screen can sleep. */
+export const awake = (state: State): boolean => wants(state) && state.kind !== "failed";
+
 /** The position, in video seconds: `played` (the position of the sound) while it plays. */
 export const position = (state: State, played: number): number => {
   if (state.kind === "idle") return 0;

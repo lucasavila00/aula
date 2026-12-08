@@ -6,6 +6,7 @@ import type { BuildCapability, BuildState, BuildWatcher, BuiltChapter, Place } f
 import { NOT_IN_PLAYLIST_CODE } from "@beff/aula-project";
 import type { AudioCapability } from "./capabilities.ts";
 import { type Clip, createPlayer, type View } from "./player.ts";
+import type { WakeCapability } from "./wake.ts";
 import { FADE, type FromProcessor, type ToProcessor, Transport } from "./worklet.ts";
 
 /** The output rate of the fake audio: 1000 samples a second. The mix of the fake build has 10. */
@@ -210,7 +211,14 @@ function setup() {
     /** Seconds from the clock to the speaker. */
     latency: 0,
   };
-  const capabilities = Capabilities.create<AudioCapability | BuildCapability>({
+  /** The screen wake lock: true while the player holds it. */
+  const wake = { on: false };
+  const capabilities = Capabilities.create<AudioCapability | BuildCapability | WakeCapability>({
+    wake: {
+      hold: (on) => {
+        wake.on = on;
+      },
+    },
     build: {
       list: () => Promise.resolve({ _tag: "Right", right: [] }),
       watch: (_name, watching) => {
@@ -304,6 +312,7 @@ function setup() {
     errors,
     fails,
     clips,
+    wake,
   };
 }
 
@@ -349,6 +358,26 @@ describe("the player", () => {
     player.seek(5.5);
     player.tick();
     expect(clips.at(-1)).toBeNull();
+  });
+
+  test("the screen stays on while the viewer wants playback: not while paused, nor at the end", () => {
+    const { player, publish, timeline, audio, wake } = setup();
+    player.choose("a", false);
+    expect(wake.on).toBe(false);
+    player.play();
+    // It waits for the build: the viewer wants playback.
+    expect(wake.on).toBe(true);
+    publish(timeline([4], [done(4)], false));
+    audio.advance(1);
+    player.tick();
+    expect(wake.on).toBe(true);
+    player.pause();
+    expect(wake.on).toBe(false);
+    player.play();
+    expect(wake.on).toBe(true);
+    audio.advance(3.5);
+    expect(player.tick()).toMatchObject({ playback: "ended" });
+    expect(wake.on).toBe(false);
   });
 
   test("the position follows the sound with no seek: the app gives it to the build with an edit", () => {

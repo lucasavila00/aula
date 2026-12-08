@@ -31,6 +31,7 @@ import type { NarratorProgress } from "./narrator/protocol.ts";
 import { createPlayer } from "./player.ts";
 import { Splash } from "./splash/splash.ts";
 import { Page, type RenderWorker } from "./view.ts";
+import type { WakeCapability, WakeLike } from "./wake.ts";
 import { type List, next, type Source, start, type Chosen, type Workspace, type WorkspaceEvent } from "./workspace.ts";
 import { zipFiles, zipName } from "./zip.ts";
 
@@ -43,6 +44,8 @@ export interface Services {
   /** `requestAnimationFrame`: the callback gets the time of the frame, in milliseconds. */
   frame(callback: (time: number) => void): void;
   audio: Capabilities<AudioCapability>["audio"];
+  /** The screen wake lock: the player holds it while it plays (src/wake.ts). */
+  wake: WakeLike;
   /** Starts the build worker. */
   build(): BuildWorker;
   /** Starts the render worker (src/render/render-worker.ts). */
@@ -114,7 +117,11 @@ export function runApp(services: Services, files: FilesModule, router?: Router):
     splash.end();
   };
   page.reads(async (path) => (await current()?.bytes(path)) ?? null);
-  const all = Capabilities.create<AudioCapability | BuildCapability>({ audio: services.audio, build: built.build });
+  const all = Capabilities.create<AudioCapability | BuildCapability | WakeCapability>({
+    audio: services.audio,
+    build: built.build,
+    wake: services.wake,
+  });
   const player = createPlayer(all, page);
   /** The list of the last source that the page asked for: it resolves when the list comes. */
   let listing = Promise.resolve();

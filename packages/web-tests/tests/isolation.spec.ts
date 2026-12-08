@@ -92,7 +92,9 @@ test("in a frame of a page of another origin, the page is not isolated, loads on
   // not come from a local address.
   const server = createServer((_request, response) => {
     response.writeHead(200, { "Content-Type": "text/html" });
-    response.end(`<!DOCTYPE html><iframe src="${site.href}" allow="autoplay" style="width:1200px;height:700px"></iframe>`);
+    response.end(
+      `<!DOCTYPE html><iframe src="${site.href}" allow="autoplay" style="width:1200px;height:700px"></iframe>`,
+    );
   });
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
