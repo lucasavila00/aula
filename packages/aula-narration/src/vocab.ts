@@ -3,9 +3,14 @@
 // packages/dev-scripts/vocab.test.ts checks it). Kokoro is Apache-2.0. The aula-voice narrator and
 // `aula tokens` read it; it is small, so it is in the code and needs no download.
 
-/** The Hugging Face file that this table copies, at its pinned revision. */
+/**
+ * The Hugging Face file that this table copies, at its pinned revision, and the SHA-256 of that file.
+ * packages/dev-scripts/fixtures/kokoro-tokenizer.json is a copy of it. To change the revision, download
+ * the file one time, replace the copy and change `sha256`.
+ */
 export const TOKEN_TABLE = {
   url: "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX-timestamped/resolve/dd4401a9add81ac692d20e240d22ec9dda82cc29/tokenizer.json",
+  sha256: "77a02c8e164413299b4b4c403b14f8e0e1c1b727db4d46a09d6327b861060a34",
 } as const;
 
 /** Phoneme to token id. */
