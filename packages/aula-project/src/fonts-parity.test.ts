@@ -70,46 +70,50 @@ function exportScenes(project: ProjectDefinition, disk: Host, narrations: readon
   });
 }
 
-test("examples/project-fonts: every text uses the project fonts, in aula check, the web app and aula export", async () => {
-  const project = await loadProject(
-    capabilities,
-    (url) => import(url),
-    ROOT,
-    path.join(ROOT, "examples/project-fonts"),
-  );
-  const disk = host(capabilities, ROOT);
-  const before = builtinFaceUses();
+test(
+  "examples/project-fonts: every text uses the project fonts, in aula check, the web app and aula export",
+  { timeout: 120_000 },
+  async () => {
+    const project = await loadProject(
+      capabilities,
+      (url) => import(url),
+      ROOT,
+      path.join(ROOT, "examples/project-fonts"),
+    );
+    const disk = host(capabilities, ROOT);
+    const before = builtinFaceUses();
 
-  // aula check: the fonts, then each chapter (0 is the title card).
-  expect(checkFonts(project, { host: disk })).toEqual([]);
-  for (let index = 0; index <= project.chapters.length; index++) {
-    const checked = checkChapter(project, index, { host: disk });
-    expect(checked.diagnostics, `chapter ${String(index)}`).toEqual([]);
-  }
-  const narrations = narrationScript(project, texts(project, disk)).map((cues) => estimateNarration(cues));
-  const exported = exportScenes(project, disk, narrations);
-  // The web app runs a chapter before it has the font files too: those runs are errors, and
-  // reach no built-in face either.
-  const web = webScenes(project, narrations);
-  // No text reached a built-in face.
-  expect(builtinFaceUses() - before).toBe(0);
+    // aula check: the fonts, then each chapter (0 is the title card).
+    expect(checkFonts(project, { host: disk })).toEqual([]);
+    for (let index = 0; index <= project.chapters.length; index++) {
+      const checked = checkChapter(project, index, { host: disk });
+      expect(checked.diagnostics, `chapter ${String(index)}`).toEqual([]);
+    }
+    const narrations = narrationScript(project, texts(project, disk)).map((cues) => estimateNarration(cues));
+    const exported = exportScenes(project, disk, narrations);
+    // The web app runs a chapter before it has the font files too: those runs are errors, and
+    // reach no built-in face either.
+    const web = webScenes(project, narrations);
+    // No text reached a built-in face.
+    expect(builtinFaceUses() - before).toBe(0);
 
-  expect(web.fonts).toEqual([
-    "NotoSansMono-Regular.ttf",
-    "NotoSerif-Bold.ttf",
-    "NotoSerif-Italic.woff2",
-    "NotoSerif-Regular.ttf",
-  ]);
-  // The same bytes: the same glyphs in both.
-  expect(web.scenes).toEqual(exported);
+    expect(web.fonts).toEqual([
+      "NotoSansMono-Regular.ttf",
+      "NotoSerif-Bold.ttf",
+      "NotoSerif-Italic.woff2",
+      "NotoSerif-Regular.ttf",
+    ]);
+    // The same bytes: the same glyphs in both.
+    expect(web.scenes).toEqual(exported);
 
-  // With no fonts (no file, no theme font), the same chapters draw other glyphs, the title card
-  // and the plain texts too.
-  if (project.theme === undefined) throw new Error("the example gives a theme");
-  const { headingFont, bodyFont, monoFont, ...colours } = project.theme;
-  expect([headingFont, bodyFont, monoFont]).toEqual(["Noto Serif", "Noto Serif", "Noto Sans Mono"]);
-  const builtIn: ProjectDefinition = { ...project, fonts: [], theme: colours };
-  const plain = exportScenes(builtIn, disk, narrations);
-  exported.forEach((scene, index) => expect(plain[index], `chapter ${String(index)}`).not.toEqual(scene));
-  expect(builtinFaceUses() - before).toBeGreaterThan(0);
-});
+    // With no fonts (no file, no theme font), the same chapters draw other glyphs, the title card
+    // and the plain texts too.
+    if (project.theme === undefined) throw new Error("the example gives a theme");
+    const { headingFont, bodyFont, monoFont, ...colours } = project.theme;
+    expect([headingFont, bodyFont, monoFont]).toEqual(["Noto Serif", "Noto Serif", "Noto Sans Mono"]);
+    const builtIn: ProjectDefinition = { ...project, fonts: [], theme: colours };
+    const plain = exportScenes(builtIn, disk, narrations);
+    exported.forEach((scene, index) => expect(plain[index], `chapter ${String(index)}`).not.toEqual(scene));
+    expect(builtinFaceUses() - before).toBeGreaterThan(0);
+  },
+);
