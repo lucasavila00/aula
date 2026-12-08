@@ -428,7 +428,8 @@ export const CASES: readonly StressCase[] = [
   },
   {
     name: "long-text",
-    builds: "A text of n words (one `Text` for each word, in lines of 20). `Write`, then the colour of one word changes at each spoken word.",
+    builds:
+      "A text of n words (one `Text` for each word, in lines of 20). `Write`, then the colour of one word changes at each spoken word.",
     sizes: [250, 500, 1000],
     order: { n: 1 },
     sceneBudget: 32 * MIB,
