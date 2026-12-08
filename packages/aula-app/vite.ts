@@ -80,6 +80,25 @@ function splash(assets: Assets): Plugin {
   };
 }
 
+/** The default WebAssembly file of each build of `phonon-tts` (#934): its `init` loads
+ * `phonon_tts_bg.wasm` (no SIMD) when it gets no module. The app always gives the SIMD file
+ * (src/pool/phonon-runtime.ts), so the default is never loaded. Vite emits each file that a
+ * `new URL(…, import.meta.url)` names: the plugin removes that one name, so the build and the
+ * CLI package do not carry two files of 5 MB that no page loads. A new runtime without the name
+ * stops the build. */
+function phononSimdOnly(): Plugin {
+  const DEFAULT = "new URL('phonon_tts_bg.wasm', import.meta.url)";
+  return {
+    name: "aula-phonon-simd-only",
+    enforce: "pre",
+    transform(code, id) {
+      if (!/phonon-tts\/wasm(-threads)?\/phonon_tts\.js$/.test(id)) return null;
+      if (!code.includes(DEFAULT)) this.error(`${id} has no default WebAssembly file: check the plugin`);
+      return code.replace(DEFAULT, `(() => { throw new Error("aula gives phonon-tts its SIMD file"); })()`);
+    },
+  };
+}
+
 /** The service worker of cross-origin isolation (src/isolation/isolation-worker.ts), as
  * `isolation.js` at the root of the output, so its scope is the whole site (#933). It is an entry
  * chunk with no import and no export: a classic script. Both builds have it: one app, no flag.
@@ -159,8 +178,9 @@ export function appBuild(options: { root: string; outDir: string; base: string; 
       "import.meta.env.AULA_MUSIC_HOST": JSON.stringify(hosts.music),
       "import.meta.env.AULA_PHONON_HOST": JSON.stringify(hosts.phonon),
     },
-    plugins: [tailwindcss(), splash(options.assets), isolationWorker(), buildFolder()],
-    worker: { format: "es" },
+    plugins: [tailwindcss(), splash(options.assets), isolationWorker(), phononSimdOnly(), buildFolder()],
+    // The thread build's helper workers (rayon's `workerHelpers.js`) import the runtime again.
+    worker: { format: "es", plugins: () => [phononSimdOnly()] },
     build: {
       outDir: options.outDir,
       emptyOutDir: true,

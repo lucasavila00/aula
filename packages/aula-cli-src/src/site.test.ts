@@ -12,7 +12,7 @@ import { AULA_VOICE_HOST, AULA_VOICE_WEIGHTS, assetUrl } from "@beff/aula-narrat
 import { draftSkipMessage, type Video } from "@beff/aula-project";
 import type { FsCapability, LogCapability } from "./capabilities.ts";
 import { diskTree } from "./project-zip.ts";
-import { pageHtml, site, videoHtml } from "./site.ts";
+import { pageHtml, site, videoHtml, withVoice } from "./site.ts";
 
 const PLAYLIST = fileURLToPath(new URL("../../../examples/playlist", import.meta.url));
 function capabilities(lines: string[]): Capabilities<FsCapability | LogCapability> {
@@ -270,6 +270,14 @@ test("the title and the base path go into the page, escaped", () => {
   expect(videoHtml(html, { title: "A & B", description: 'Say "hi" <now>.' }, null)).toBe(
     '<html><head>\n    <base href="../" />\n<title>A &amp; B</title>\n    <meta property="og:title" content="A &amp; B" />\n    <meta property="og:description" content="Say &quot;hi&quot; &lt;now&gt;." /></head></html>',
   );
+});
+
+test("--voice puts the site's voice in a meta tag of each page; with none, the page has no tag", () => {
+  const html = "<html><head>\n<title>x</title></head></html>";
+  expect(withVoice(html, "phonon/maeve")).toBe(
+    '<html><head>\n<title>x</title>\n    <meta name="aula-voice" content="phonon/maeve" /></head></html>',
+  );
+  expect(withVoice(html, undefined)).toBe(html);
 });
 
 /** A project with the music bed of `seed`. */

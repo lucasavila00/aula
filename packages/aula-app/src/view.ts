@@ -10,6 +10,7 @@ import { sceneInfo } from "@beff/aula-core/sampler";
 import type { Diagnostic } from "@beff/aula-core/text";
 
 import { type Voice, voices } from "@beff/aula-core";
+import { VOICES, type VoiceFamily } from "@beff/aula-narration";
 import type { TimelineChapter, Video, VoiceChoice } from "@beff/aula-project";
 import type { VoiceLoad } from "./narrator/voice-load.ts";
 import type { RenderLike } from "./render/client.ts";
@@ -41,6 +42,12 @@ const find = <T extends Element>(root: ParentNode, selector: string, kind: new (
   return found;
 };
 
+/** The models of the voices, in the order of the menu, with the name of each group. */
+const MODELS: readonly { family: VoiceFamily; name: string }[] = [
+  { family: "aula-voice", name: "aula-voice" },
+  { family: "phonon", name: "Phonon 31M" },
+];
+
 export class Page implements View {
   readonly main: HTMLElement;
   readonly box: HTMLElement;
@@ -62,8 +69,13 @@ export class Page implements View {
   readonly alert: HTMLElement;
   readonly chapterList: HTMLElement;
   readonly nextButton: HTMLButtonElement;
-  /** The player's setting of the voice (#934): "Use recommended" and "Force <voice>". */
-  readonly voice: HTMLSelectElement;
+  /** The settings button (a cog) and its menu: the player's setting of the voice (#934), "Use
+   * recommended" and "Force <voice>". */
+  readonly settings: HTMLButtonElement;
+  readonly menu: HTMLElement;
+  /** The setting that the menu shows, and the voice that the video recommends. */
+  private choice: VoiceChoice = { forced: null, runnable: [] };
+  private recommended: Voice = "aula-voice";
   /** The load of a voice that is not aula-voice: a status line and its "Cancel" button. */
   readonly voiceLoading: HTMLElement;
   readonly voiceLoadText: HTMLElement;
@@ -130,21 +142,110 @@ export class Page implements View {
 
   readonly document: Document;
 
-  /** Shows the player's setting of the voice: "Use recommended", then "Force <voice>" for each
-   * voice that the page can run. A page that runs one voice has no setting to show. */
+  /** Shows the player's setting of the voice in the menu of the settings button. A page that runs
+   * one voice has no setting to show. */
   voiceSetting(choice: VoiceChoice): void {
-    const option = (value: string, label: string): HTMLOptionElement => {
-      const element = this.document.createElement("option");
-      element.value = value;
-      element.textContent = label;
-      return element;
+    this.choice = choice;
+    this.settings.hidden = choice.runnable.length < 2;
+    this.paintMenu();
+  }
+
+  /** The items of the menu: "Use recommended", then "Force <voice>" for each voice that the page
+   * can run, in a group for each model (aula-voice first). Each item is a radio item of the menu. */
+  private paintMenu(): void {
+    const item = (forced: Voice | null, label: string): HTMLButtonElement => {
+      const button = this.document.createElement("button");
+      button.type = "button";
+      button.role = "menuitemradio";
+      button.tabIndex = -1;
+      button.dataset["voice"] = forced ?? "";
+      button.ariaChecked = this.choice.forced === forced ? "true" : "false";
+      button.textContent = label;
+      return button;
     };
-    this.voice.replaceChildren(
-      option("", "Use recommended"),
-      ...choice.runnable.map((voice) => option(voice, `Force ${voice}`)),
-    );
-    this.voice.value = choice.forced ?? "";
-    this.voice.hidden = choice.runnable.length < 2;
+    const groups = MODELS.flatMap(({ family, name }) => {
+      const runnable = this.choice.runnable.filter((voice) => VOICES[voice].family === family);
+      if (runnable.length === 0) return [];
+      const group = this.document.createElement("span");
+      group.role = "group";
+      group.ariaLabel = name;
+      const label = this.document.createElement("span");
+      label.className = "settings-group";
+      label.ariaHidden = "true";
+      label.textContent = name;
+      group.append(label, ...runnable.map((voice) => item(voice, `Force ${voice}`)));
+      return [group];
+    });
+    // The item with the focus keeps it in the new items.
+    const active = this.document.activeElement;
+    const focused = active instanceof HTMLElement && this.menu.contains(active) ? active.dataset["voice"] : undefined;
+    this.menu.replaceChildren(item(null, `Narrator: Use recommended (${this.recommended})`), ...groups);
+    if (focused !== undefined)
+      this.items()
+        .find((e) => e.dataset["voice"] === focused)
+        ?.focus();
+  }
+
+  /** The items of the menu, in order. */
+  private items(): HTMLButtonElement[] {
+    return [...this.menu.querySelectorAll("[role=menuitemradio]")].filter((e) => e instanceof HTMLButtonElement);
+  }
+
+  /** Opens the menu, with the focus on the checked item. */
+  private openMenu(): void {
+    this.menu.hidden = false;
+    this.settings.ariaExpanded = "true";
+    const items = this.items();
+    (items.find((e) => e.ariaChecked === "true") ?? items[0])?.focus();
+  }
+
+  /** Closes the menu; `focus` gives the focus back to the settings button. */
+  private closeMenu(focus: boolean): void {
+    if (this.menu.hidden) return;
+    this.menu.hidden = true;
+    this.settings.ariaExpanded = "false";
+    if (focus) this.settings.focus();
+  }
+
+  /** The settings button opens and closes its menu. In the menu, the arrows, Home and End move the
+   * focus, Enter, Space or a click picks an item, and Escape or Tab closes it. A click out of it
+   * closes it. */
+  private wireMenu(): void {
+    this.settings.addEventListener("click", () => {
+      if (this.menu.hidden) this.openMenu();
+      else this.closeMenu(true);
+    });
+    this.settings.addEventListener("keydown", (event) => {
+      if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+      event.preventDefault();
+      this.openMenu();
+    });
+    this.menu.addEventListener("click", (event) => {
+      const target = event.target instanceof Element ? event.target.closest("[role=menuitemradio]") : null;
+      if (!(target instanceof HTMLButtonElement)) return;
+      const value = target.dataset["voice"];
+      this.closeMenu(true);
+      this.onVoice(voices.find((voice) => voice === value) ?? null);
+    });
+    this.menu.addEventListener("keydown", (event) => {
+      const items = this.items();
+      const at = items.findIndex((e) => e === this.document.activeElement);
+      const move = (to: number): void => {
+        event.preventDefault();
+        items[(to + items.length) % items.length]?.focus();
+      };
+      if (event.key === "ArrowDown") move(at + 1);
+      else if (event.key === "ArrowUp") move(at - 1);
+      else if (event.key === "Home") move(0);
+      else if (event.key === "End") move(items.length - 1);
+      else if (event.key === "Escape") {
+        event.preventDefault();
+        this.closeMenu(true);
+      } else if (event.key === "Tab") this.closeMenu(false);
+    });
+    this.document.addEventListener("click", (event) => {
+      if (event.target instanceof Node && !this.settings.parentElement?.contains(event.target)) this.closeMenu(false);
+    });
   }
 
   /** Shows the load of a voice, with its "Cancel"; null hides it. */
@@ -155,8 +256,13 @@ export class Page implements View {
     this.voiceLoadText.textContent = `Loading the voice ${load.voice}… ${String(share)}%`;
   }
 
-  /** Names the voice that speaks the video in the build tag. */
-  playingVoice(voice: Voice): void {
+  /** Names the voice that speaks the video in the build tag, and the recommended voice of the
+   * video in the menu. */
+  playingVoice(voice: Voice, recommended: Voice): void {
+    if (recommended !== this.recommended) {
+      this.recommended = recommended;
+      this.paintMenu();
+    }
     if (!this.voiceTag) {
       const footer = this.main.querySelector(".build-tag");
       if (!(footer instanceof HTMLElement)) return;
@@ -188,14 +294,12 @@ export class Page implements View {
     this.alert = find(this.main, ".error", HTMLElement);
     this.chapterList = find(this.main, ".chapters", HTMLElement);
     this.nextButton = find(this.box, ".next", HTMLButtonElement);
-    this.voice = find(this.box, ".voice", HTMLSelectElement);
+    this.settings = find(this.box, ".settings-button", HTMLButtonElement);
+    this.menu = find(this.box, ".settings-menu", HTMLElement);
     this.voiceLoading = find(this.box, ".voice-load", HTMLElement);
     this.voiceLoadText = find(this.box, ".voice-load-text", HTMLElement);
     this.voiceCancel = find(this.box, ".voice-cancel", HTMLButtonElement);
-    this.voice.addEventListener("change", () => {
-      const { value } = this.voice;
-      this.onVoice(value === "" ? null : (voices.find((id) => id === value) ?? null));
-    });
+    this.wireMenu();
     this.voiceCancel.addEventListener("click", () => {
       this.onCancelLoad();
     });

@@ -94,6 +94,8 @@ export interface BuildState {
   /** The voice that speaks the video (`VoiceLike.effective`): the build tag of the player names
    * it. */
   voice: Voice;
+  /** The project's `recommendedNarrator`: the voice of "Use recommended" in the player. */
+  recommended: Voice;
   /** The warnings of the built chapters: a warning at each move that the narration waits for
    * 1 second or more. */
   warnings: Diagnostic[];

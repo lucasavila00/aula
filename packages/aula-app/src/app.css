@@ -325,14 +325,60 @@
     width: 5rem;
   }
   /* The voice setting (#934), and the load of a voice with its "Cancel". */
-  .voice {
-    max-width: 11rem;
-    border: 0;
-    border-radius: 6px;
-    background: #2c2c2e;
+  .settings {
+    position: relative;
+  }
+  .settings-menu {
+    position: absolute;
+    right: 0;
+    bottom: 2.5rem;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    min-width: 15rem;
+    max-height: 60vh;
+    overflow-y: auto;
+    padding: 0.4rem 0;
+    border-radius: 8px;
+    background: rgb(28 28 30 / 0.95);
     color: #fff;
-    font: inherit;
     font-size: 0.85rem;
+  }
+  .settings-menu[hidden] {
+    display: none;
+  }
+  .settings-menu [role="group"] {
+    display: flex;
+    flex-direction: column;
+  }
+  .settings-group {
+    padding: 0.5rem 1rem 0.2rem;
+    color: #aeaeb2;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+  }
+  .settings-menu [role="menuitemradio"] {
+    position: relative;
+    width: auto;
+    height: auto;
+    padding: 0.35rem 1rem 0.35rem 1.8rem;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .settings-menu [role="menuitemradio"]:hover,
+  .settings-menu [role="menuitemradio"]:focus-visible {
+    background: rgb(255 255 255 / 0.12);
+    outline: none;
+  }
+  .settings-menu [role="menuitemradio"][aria-checked="true"]::before {
+    /* The mark is not a part of the name of the item: aria-checked says it. */
+    content: "✓" / "";
+    position: absolute;
+    margin-left: -1.2rem;
   }
   .voice-load {
     position: absolute;

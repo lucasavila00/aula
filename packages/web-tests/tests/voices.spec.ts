@@ -14,20 +14,24 @@ test("the page loads the recommended Phonon voice with an indicator, and Cancel 
   test.setTimeout(5 * 60_000);
   await page.goto("/");
   expect(await page.evaluate(() => crossOriginIsolated)).toBe(true);
-  const voice = page.locator("select.voice");
-  await expect(voice).toHaveValue("");
   await page.getByRole("button", { name: TITLE }).click();
   const load = page.locator(".voice-load");
   await expect(load).toBeVisible({ timeout: 60_000 });
   await expect(load).toContainText("Loading the voice phonon/maeve");
   await load.getByRole("button", { name: "Cancel" }).click();
   await expect(load).toBeHidden();
-  await expect(voice).toHaveValue("aula-voice");
+  await page.getByRole("button", { name: "Settings" }).click();
+  await expect(page.getByRole("menuitemradio", { name: "Force aula-voice" })).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("Escape");
   await expect(page.locator(".build-tag")).toContainText("voice aula-voice");
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 2 * 60_000 });
   // A reload goes back to "Use recommended".
   await page.reload();
-  await expect(page.locator("select.voice")).toHaveValue("");
+  await page.getByRole("button", { name: "Settings" }).click();
+  await expect(page.getByRole("menuitemradio", { name: /^Narrator: Use recommended/ })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
 });
 
 test("with Force aula-voice, the page asks for no Phonon file", async ({ page }) => {
@@ -38,7 +42,8 @@ test("with Force aula-voice, the page asks for no Phonon file", async ({ page })
     if (PHONON_FILES.has(pathname)) asked.push(pathname);
   });
   await page.goto("/");
-  await page.locator("select.voice").selectOption("aula-voice");
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("menuitemradio", { name: "Force aula-voice" }).click();
   await page.getByRole("button", { name: TITLE }).click();
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 2 * 60_000 });
   await expect(page.locator(".build-tag")).toContainText("voice aula-voice");
@@ -52,4 +57,32 @@ test("the page plays the recommended Phonon voice", async ({ page }) => {
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 4 * 60_000 });
   await expect(page.locator(".build-tag")).toContainText("voice phonon/maeve");
   await expect(page.locator(".voice-load")).toBeHidden();
+});
+
+test("the settings menu switches the voice at run time: a Phonon voice, then aula-voice", async ({ page }) => {
+  test.setTimeout(5 * 60_000);
+  await page.goto("/?video=voice-phonon");
+  const main = page.locator("main");
+  const tag = page.locator(".build-tag");
+  const settings = page.getByRole("button", { name: "Settings" });
+  // The keyboard: the menu button opens the menu, Escape closes it, and the focus comes back.
+  await settings.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menu", { name: "Narrator" })).toBeVisible();
+  await expect(page.getByRole("menuitemradio", { name: "Narrator: Use recommended (phonon/maeve)" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu", { name: "Narrator" })).toBeHidden();
+  await expect(settings).toBeFocused();
+  // The groups of the models: aula-voice first, then Phonon 31M with its voices.
+  await settings.click();
+  const groups = page.getByRole("menu", { name: "Narrator" }).getByRole("group");
+  await expect(groups.first()).toHaveAccessibleName("aula-voice");
+  await expect(groups.nth(1)).toHaveAccessibleName("Phonon 31M");
+  await groups.nth(1).getByRole("menuitemradio", { name: "Force phonon/maeve" }).click();
+  await expect(tag).toContainText("voice phonon/maeve");
+  await expect(main).toHaveAttribute("data-build", "done", { timeout: 4 * 60_000 });
+  await settings.click();
+  await page.getByRole("menuitemradio", { name: "Force aula-voice" }).click();
+  await expect(tag).toContainText("voice aula-voice");
+  await expect(main).toHaveAttribute("data-build", "done", { timeout: 2 * 60_000 });
 });

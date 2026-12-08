@@ -20,7 +20,7 @@
 
 import { Capabilities } from "@beff/diy";
 
-import type { Voice } from "@beff/aula-core";
+import { isVoice, type Voice } from "@beff/aula-core";
 import type { BuildCapability, VoiceChoice } from "@beff/aula-project";
 import { type BuildPort, buildClient } from "./build/client.ts";
 import { fillBuildTag } from "./build-tag.ts";
@@ -107,7 +107,10 @@ export function runApp(services: Services, files: FilesModule, router?: Router):
       return bytes;
     });
   /** The files that show, their list and the chosen video: `send` changes it. */
-  const opening = start<FilesLike>(router?.current() ?? null);
+  // The query of the page's URL can give the video to open (`?video=<name>`, for a build with no
+  // router: `aula web`) and the start of the voice setting (`?voice=<voice>`: "Force <voice>").
+  const query = new URL(document.URL).searchParams;
+  const opening = start<FilesLike>(router?.current() ?? query.get("video"));
   let state: Workspace<FilesLike> = opening;
   const filesOf = (source: Source<FilesLike>): FilesLike | null =>
     source.kind === "zip" ? source.files : files.files();
@@ -115,7 +118,12 @@ export function runApp(services: Services, files: FilesModule, router?: Router):
   const page = new Page(document, () => services.renderer());
   /** The player's setting of the voice (#934): in memory only, so a reload goes back to "Use
    * recommended". */
-  let voices: VoiceChoice = { forced: null, runnable: services.voices };
+  const asked = query.get("voice");
+  let voices: VoiceChoice = {
+    forced: isVoice(asked) && services.voices.includes(asked) ? asked : null,
+    runnable: services.voices,
+    recommended: siteVoice(document),
+  };
   const narrator = services.narrator(
     weights,
     (report) => {
@@ -155,7 +163,7 @@ export function runApp(services: Services, files: FilesModule, router?: Router):
       watch: (name, watching) => {
         built.build.watch(name, {
           changed: (now) => {
-            page.playingVoice(now.voice);
+            page.playingVoice(now.voice, voices.recommended ?? now.recommended);
             watching.changed(now);
           },
         });
@@ -271,6 +279,13 @@ export function runApp(services: Services, files: FilesModule, router?: Router):
   });
   page.listing(true);
   listing = list(opening.source);
+}
+
+/** The voice of "Use recommended" that the site gives (`aula site --voice`: a meta tag of the
+ * page), or null. */
+function siteVoice(document: Document): Voice | null {
+  const given = document.querySelector('meta[name="aula-voice"]')?.getAttribute("content");
+  return isVoice(given) ? given : null;
 }
 
 /** The file button and the drop of a zip on the page: each calls `open`. An error goes up to
