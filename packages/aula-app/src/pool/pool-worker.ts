@@ -1,0 +1,50 @@
+// A worker of the player's pool, an entry file (pool-browser.ts starts it): the entry chunk
+// `assets/<id>/pool-worker.js` of the app's build (vite.ts), so the build task shares the modules
+// of `@beff/aula` with `assets/<id>/aula.js`, which the workspace's bundles import.
+//
+// It runs the task modules of the player (`TaskModules`): the cues of the narration (cue-task.ts of
+// @beff/aula-narration, the module of the CLI's pool), the build (build-task.ts) and the frames
+// (render-task.ts). Each task gets the narrator of this worker: aula-voice, which loads on its
+// first cue from the weight file that the page downloaded. The engine of this worker loads from
+// the modules that the page compiled one time (`engineFiles`), with no download of its own.
+
+import { Capabilities } from "@beff/diy";
+import { useEngineFiles, type EngineFiles } from "@beff/aula-core/run";
+import { narratorOf } from "@beff/aula-narration/narrator";
+
+import { frames } from "../build/frames.ts";
+import { crashOf } from "../crash.ts";
+import type { NarratorCapability, TaskModules } from "./pool-browser.ts";
+import { serveWorker } from "./serve.ts";
+
+/** The task modules, by name: each loads on its first task. */
+const MODULES: { readonly [M in keyof TaskModules]: () => Promise<TaskModules[M]> } = {
+  cue: () => import("@beff/aula-narration/cue-task"),
+  build: () => import("../build/build-task.ts"),
+  render: () => import("../render/render-task.ts"),
+};
+
+const isModule = (name: string): name is keyof TaskModules => Object.hasOwn(MODULES, name);
+
+serveWorker(self, {
+  load: async (module) => {
+    if (!isModule(module)) throw new Error(`the player's pool has no task module ${module}`);
+    return { ...(await MODULES[module]()) };
+  },
+  services: (shared) => {
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the page shares `engineFiles` as "engine"
+    useEngineFiles(async () => (await shared("engine")) as EngineFiles);
+    return Capabilities.create<NarratorCapability>({
+      narrator: narratorOf(async () => {
+        // An ArrayBuffer (a copy for this worker) or a SharedArrayBuffer (the page is isolated).
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the page shares the weight file as "weights"
+        const weights = (await shared("weights")) as ArrayBuffer | SharedArrayBuffer;
+        return new Uint8Array(weights);
+      }),
+    });
+  },
+  describe: (error) => {
+    const crash = crashOf(error, frames);
+    return { message: crash.message, stack: crash.stack.map((line) => `    ${line}`).join("\n") };
+  },
+});

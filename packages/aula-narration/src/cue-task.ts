@@ -3,13 +3,13 @@
 // cue). The main process splits the narration into cues and joins their results in the order of
 // the script, so the cues of a video are made in parallel. The task runs the same code on the same
 // inputs as one process does, so each cue gives the same bytes on any worker and with any pool
-// size. It uses no Node API: the browser can run it in a Web Worker (#939).
+// size. It uses no Node API: the player runs it in a Web Worker of its pool too (#939).
 
 import type { Capabilities, Capability } from "@beff/diy";
 import type { Either } from "@beff/aula-core/errors";
 
 import type { NoSpokenKind, Timing } from "./aula-voice.ts";
-import type { AulaVoice } from "./node.ts";
+import type { AulaVoice } from "./narrator.ts";
 import { processRunStorage, runStorageCapabilities } from "./run-storage.ts";
 import type { Speech } from "./tokens.ts";
 

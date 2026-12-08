@@ -85,6 +85,7 @@ export const FPS = 60;
 /** `tts`: the narrator engine (tokens to audio), and `music`: the music bed, after
  * `loadEngine()`. */
 export { engineMemoryBytes, initG2p, loadEngine, music, tts } from "./load.ts";
+export { type EngineFiles, engineFiles, useEngineFiles } from "./load.ts";
 /** MathJax for `m.MathTex`/`m.Tex`: await before the sync chapter code that may construct them. */
 export { loadTex } from "./tex.ts";
 /** The name of chapter 0, the title card. */

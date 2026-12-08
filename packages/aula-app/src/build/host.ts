@@ -1,4 +1,4 @@
-// The build in the build worker (build-worker.ts is its entry file): the video build of
+// The build in its worker of the pool (build-task.ts starts it): the video build of
 // @beff/aula-project (`localVideos`) over the page's workspace and the narrator, with its state
 // posted to the page.
 //
@@ -44,7 +44,7 @@ import {
   type ToBuild,
 } from "./protocol.ts";
 
-/** What the build worker's entry file gives. */
+/** What the build task (build-task.ts) gives. */
 export interface BuildHostEnv {
   /** Posts a message to the page. */
   post(message: FromBuild, transfer: Transferable[]): void;
@@ -56,13 +56,14 @@ export interface BuildHostEnv {
   player: ImportMap;
   /** The stems of the music beds: from the server (`aula web`) or the site's folder (`aula site`). */
   music: MusicLike;
+  /** The port to the page's narrator (narrator/port.ts). */
+  narrator: MessagePort;
 }
 
 /** The build over the page's workspace: give it each message of the page. */
 export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
   let asked = 0;
   let trees = 0;
-  let narratorAsked = false;
   const answers = new Map<number, (answer: FilesAnswer) => void>();
   const filesOf = (tree: number) => {
     const ask = (question: FilesQuestion): Promise<FilesAnswer> => {
@@ -143,10 +144,6 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     env.post({ kind: "stage", stage: "project" }, []);
     if (loaded._tag === "Left") return loaded;
     loaded = { _tag: "Right", right: listedProjects(loaded.right, { includeDrafts }) };
-    if (!narratorAsked) {
-      narratorAsked = true;
-      env.post({ kind: "narrator" }, []);
-    }
     // A project reads its clips when it is built, not when the workspace is listed. The script
     // comes first, so the first request to the narrator goes at once: `readScript` runs it, reads
     // the clips that the `embed` rows asked for, and runs it again only while a clip is missing.
@@ -181,12 +178,10 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     });
     return { _tag: "Right", right };
   };
-  // The port to the narrator worker: the page gives it after the first project load finishes.
-  const narrator = Promise.withResolvers<MessagePort>();
   const built = localVideos(
     Capabilities.create<MusicCapability | VoiceCapability | WorkspaceCapability>({
       music: env.music,
-      voice: portNarrator(narrator.promise),
+      voice: portNarrator(env.narrator),
       workspace: { projects },
     }),
   );
@@ -262,9 +257,6 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
         answer?.(message.answer);
         return;
       }
-      case "narrator":
-        narrator.resolve(message.port);
-        return;
     }
   };
 }

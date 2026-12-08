@@ -18,7 +18,7 @@ type Music = typeof MusicExports;
 type Root = Awaited<ReturnType<typeof instantiate>>;
 
 /** A compiled core module. */
-interface CoreModule {
+export interface CoreModule {
   readonly coreModule?: never;
 }
 /** The part of the WebAssembly API that the load uses: the lib of this package (es2024, Node)
@@ -93,6 +93,62 @@ const memories = new Set<CoreMemory>();
 let loading: Promise<void> | undefined;
 let data: Promise<void> | undefined;
 
+/** The files of the engine, read and compiled one time by the main thread of a worker pool and
+ * given to its workers: a worker then loads the engine with no download and no compile of its own
+ * (#939). */
+export interface EngineFiles {
+  /** The compiled core modules of the component, by name. */
+  readonly modules: Readonly<Record<string, CoreModule>>;
+  /** The bytes of the G2P data, by name. */
+  readonly g2p: Readonly<Record<string, Uint8Array>>;
+}
+
+/** The files that the main thread gives (`useEngineFiles`), or undefined: this thread reads them. */
+let given: (() => Promise<EngineFiles>) | undefined;
+let files: Promise<EngineFiles> | undefined;
+
+/** Reads and compiles the files of the engine, on the first call only. With `shared`, the bytes of
+ * the G2P data are in one `SharedArrayBuffer` each, which every worker reads with no copy (a page
+ * that is cross-origin isolated, or Node); else each worker gets a copy. */
+export function engineFiles(shared: boolean): Promise<EngineFiles> {
+  files ??= (async () => {
+    const names = Object.keys(CORE);
+    const compiled = await Promise.all(names.map(async (name) => compile(CORE[name] ?? fault(`no core file ${name}`))));
+    const data = await Promise.all(
+      Object.entries(G2PDATA).map(async ([name, url]): Promise<[string, Uint8Array]> => {
+        const read = await bytes(url);
+        if (!shared) return [name, read];
+        const copy = new Uint8Array(new SharedArrayBuffer(read.byteLength));
+        copy.set(read);
+        return [name, copy];
+      }),
+    );
+    return {
+      modules: Object.fromEntries(names.map((name, i) => [name, compiled[i] ?? fault(`no core file ${name}`)])),
+      g2p: Object.fromEntries(data),
+    };
+  })();
+  return files;
+}
+
+/** The engine of this thread (a worker of a pool) loads from the files that `get` gives (the
+ * main thread's `engineFiles`). Call it before the first `loadEngine()`. */
+export function useEngineFiles(get: () => Promise<EngineFiles>): void {
+  given = get;
+}
+
+/** The compiled core module `name`: from the main thread, or compiled here. */
+async function coreModule(name: string): Promise<CoreModule> {
+  if (given !== undefined) return (await given()).modules[name] ?? fault(`the engine files have no core file ${name}`);
+  return compile(CORE[name] ?? fault(`the engine component has no core file ${name}`));
+}
+
+/** The bytes of the G2P data file `name`: from the main thread, or read here. */
+async function g2pBytes(name: string): Promise<Uint8Array> {
+  if (given !== undefined) return (await given()).g2p[name] ?? fault(`the engine files have no G2P file ${name}`);
+  return bytes(G2PDATA[name] ?? fault(`the G2P data has no file ${name}`));
+}
+
 /** The compiled core module at `url`: a file in Node, else a download. */
 async function compile(url: URL): Promise<CoreModule> {
   if (url.protocol === "file:") {
@@ -113,7 +169,7 @@ export function loadEngine(): Promise<void> {
     // a promise, as here.
     const loaded = await Promise.resolve(
       instantiate(
-        (path) => compile(CORE[path] ?? fault(`the engine component has no core file ${path}`)),
+        (path) => coreModule(path),
         { "aula:engine/host": host, "aula:engine/types": {} },
         async (module: CoreModule, imports?: Record<string, unknown>) => {
           const instance = await WebAssembly.instantiate(module, imports);
@@ -160,11 +216,11 @@ async function bytes(url: URL): Promise<Uint8Array> {
 export function initG2p(): Promise<void> {
   data ??= (async () => {
     const [gold, silver, spacy, tagger, symbols] = await Promise.all([
-      bytes(G2PDATA["gb_gold.bin"] ?? fault("the G2P data has no file gb_gold.bin")),
-      bytes(G2PDATA["gb_silver.bin"] ?? fault("the G2P data has no file gb_silver.bin")),
-      bytes(G2PDATA["spacy_en.bin"] ?? fault("the G2P data has no file spacy_en.bin")),
-      bytes(G2PDATA["tagger.bin"] ?? fault("the G2P data has no file tagger.bin")),
-      bytes(G2PDATA["symbols.bin"] ?? fault("the G2P data has no file symbols.bin")),
+      g2pBytes("gb_gold.bin"),
+      g2pBytes("gb_silver.bin"),
+      g2pBytes("spacy_en.bin"),
+      g2pBytes("tagger.bin"),
+      g2pBytes("symbols.bin"),
     ]);
     await loadEngine();
     engine.loadG2pData(gold, silver, spacy, tagger, symbols);
