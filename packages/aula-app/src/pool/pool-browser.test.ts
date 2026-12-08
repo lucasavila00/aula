@@ -1,0 +1,61 @@
+import { expect, test } from "vitest";
+
+import type { FromWorker, ToWorker } from "./messages.ts";
+import { browserPool, browserSize } from "./pool-browser.ts";
+
+/** A fake worker: the test sends its messages to the page, and sees what the page posted. */
+function fakeWorker() {
+  const posted: { message: ToWorker; transfer: Transferable[] }[] = [];
+  let listener: ((event: { data: FromWorker }) => void) | undefined;
+  return {
+    posted,
+    send: (data: FromWorker) => listener?.({ data }),
+    worker: {
+      postMessage: (message: ToWorker, transfer: Transferable[]) => posted.push({ message, transfer }),
+      addEventListener: (type: string, given: (event: never) => void) => {
+        if (type === "message") listener = given;
+      },
+      terminate: () => undefined,
+    },
+  };
+}
+
+test("a shared value is made one time and copied to each worker that asks, never moved", async () => {
+  const fakes = [fakeWorker(), fakeWorker()];
+  const started = [...fakes];
+  let made = 0;
+  const pool = browserPool({
+    worker: () => {
+      const next = started.shift();
+      if (next === undefined) throw new Error("no more workers");
+      return next.worker;
+    },
+    size: 2,
+    shared: {
+      weights: () => {
+        made += 1;
+        return Promise.resolve(new Uint8Array(8).buffer);
+      },
+    },
+    crashed: () => undefined,
+    log: () => undefined,
+  });
+  const task = { module: "cue", name: "speak" };
+  // The workers never say that they are ready: the tasks wait.
+  const runs = [pool.run(task, 1), pool.run(task, 2)];
+  for (const fake of fakes) fake.send({ kind: "want", name: "weights" });
+  for (let i = 0; i < 10; i++) await Promise.resolve();
+  expect(made).toBe(1);
+  for (const fake of fakes) {
+    const shared = fake.posted.find((p) => p.message.kind === "shared");
+    expect(shared?.transfer).toEqual([]);
+  }
+  await pool.close();
+  for (const run of runs) await expect(run).rejects.toThrow("the worker pool is closed");
+});
+
+test("the size is one worker for each CPU less the page's thread, at least 1", () => {
+  expect(browserSize(8)).toBe(7);
+  expect(browserSize(1)).toBe(1);
+  expect(browserSize(undefined)).toBe(1);
+});
