@@ -470,6 +470,8 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     tick: () => {
       if (!video) return null;
       const current = video;
+      // A change of the clock that the browser did not tell comes now, as a "clock" event.
+      capabilities.audio.check();
       dispatch(current, { type: "frame", facts: facts(current) });
       // The picture, the caption and the time follow the sound that the viewer hears: the audio
       // time at the speaker. They read it at each frame, so a late frame skips to it.

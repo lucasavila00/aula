@@ -229,6 +229,7 @@ function setup() {
       changed: (listener) => {
         listeners.push(listener);
       },
+      check: () => undefined,
       now: () => time,
       heard: () => Math.max(0, time - audio.latency),
       running: () => clock === "running",

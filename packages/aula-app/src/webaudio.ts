@@ -13,18 +13,16 @@
 // `resume()` calls in the same click (play and the document unlock) share one wait; a later
 // click starts a new wait so a hung out-of-gesture start cannot block it. Only a failure that
 // is not an interruption rejects.
+//
+// The page sees each change of the state: the `statechange` event, and `check` at each animation
+// frame. WebKit can send the event of a change late, or not at all (#862): then the state that
+// `check` reads is the change, and a wait for the end of an interruption does not wait for ever.
 
 import type { AudioLike } from "./capabilities.ts";
 import { type FromProcessor, PROCESSOR, type ToProcessor } from "./worklet.ts";
 
 /** The time constant of a change of the output level, in seconds. */
 const SMOOTH = 0.01;
-
-/** The next `statechange` of `context`. */
-const changed = (context: AudioContext): Promise<"changed"> =>
-  new Promise((resolve) => {
-    context.addEventListener("statechange", () => resolve("changed"), { once: true });
-  });
 
 type Attempt = { failed: false } | { failed: true; error: unknown };
 
@@ -66,6 +64,21 @@ export function webAudio(
   /** The node of the player, when its module loaded. Until then, the messages wait in `queue`. */
   let node: AudioWorkletNode | null = null;
   const queue: { message: ToProcessor; transfer: ArrayBuffer[] }[] = [];
+  /** The state of the context at its last change that the page saw. */
+  let seen = "";
+  /** The waits for the next change of the state. */
+  const waits: (() => void)[] = [];
+  /** A change of the state: the listeners, then the waits. */
+  const change = (state: string): void => {
+    seen = state;
+    for (const listener of listeners) listener();
+    for (const wake of waits.splice(0)) wake();
+  };
+  /** The next change of the state. */
+  const changed = (): Promise<"changed"> =>
+    new Promise((resolve) => {
+      waits.push(() => resolve("changed"));
+    });
   /** One shared wait so play and the document unlock do not start two resume loops. */
   let gate: Promise<void> | null = null;
   /** Loads the worklet's module, then makes the node and sends it the messages that wait. */
@@ -94,8 +107,11 @@ export function webAudio(
     const gain = context.createGain();
     gain.gain.value = level;
     gain.connect(context.destination);
+    seen = context.state;
     context.addEventListener("statechange", () => {
-      for (const listener of listeners) listener();
+      // The state that the event says can be one that `check` saw already.
+      const state: string = context.state;
+      if (state !== seen) change(state);
     });
     made = { context, gain };
     // A failure goes up to the page's error handler.
@@ -128,13 +144,13 @@ export function webAudio(
       const state: string = context.state;
       if (state === "running") return;
       if (state === "closed") throw new Error("The sound stopped: the browser closed the audio. Reload the page.");
-      const change = changed(context);
+      const next = changed();
       const current = start();
       // A change of state can come first: the interruption ended, or the context runs. Keep the
       // same pending attempt from the click; do not call resume again until that attempt settles.
       const result = await Promise.race([
         current.then((value) => ({ kind: "attempt" as const, value })),
-        change.then(() => ({ kind: "changed" as const })),
+        next.then(() => ({ kind: "changed" as const })),
       ]);
       if (context.state === "running") return;
       if (result.kind === "changed") continue;
@@ -150,7 +166,7 @@ export function webAudio(
           ))
       ) {
         // Wait for the interruption to end, then try again (often as suspended).
-        await changed(context);
+        await changed();
         continue;
       }
       if (result.value.failed) {
@@ -161,7 +177,7 @@ export function webAudio(
         );
       }
       // Resolved, but the state is not "running" yet: wait for its change.
-      await changed(context);
+      await changed();
     }
   };
   return {
@@ -181,6 +197,11 @@ export function webAudio(
     },
     changed: (listener) => {
       listeners.push(listener);
+    },
+    check: () => {
+      if (!made) return;
+      const state: string = made.context.state;
+      if (state !== seen) change(state);
     },
     now: () => get().context.currentTime,
     heard: () => {
