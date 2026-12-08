@@ -170,6 +170,9 @@ const pictureAsClip = (): Row[] => [
 describe("the errors of a file have the place of the line that gave the path", () => {
   const cases: { code: string; line: number; move: () => unknown; message: string }[] = [
     { code: "asset-path", line: here(), move: () => m.Image("https://example.com/a.png"), message: "is a URL" },
+    // A page of aula is cross-origin isolated (#933): it loads no file of another origin.
+    { code: "asset-path", line: here(), move: () => m.Image("http://example.com/a.png"), message: "is a URL" },
+    { code: "asset-path", line: here(), move: () => m.Image(asset("https://example.com/a.png")), message: "is a URL" },
     { code: "asset-path", line: here(), move: () => m.Image("/etc/a.png"), message: "is an absolute path" },
     { code: "asset-path", line: here(), move: () => m.Image("fixtures\\a.png"), message: 'has "\\"' },
     { code: "asset-path", line: here(), move: () => m.Image(""), message: "is an empty path" },

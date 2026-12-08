@@ -83,7 +83,11 @@ function changes(capabilities: Capabilities<ClockCapability | WatchCapability>, 
       follow(dirname(file));
     },
     stream: (response) => {
-      response.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache" });
+      response.writeHead(200, {
+        "Content-Type": "text/event-stream",
+        "Cache-Control": "no-cache",
+        ...ISOLATION_HEADERS,
+      });
       response.write(": watching\n\n");
       streams.add(response);
       response.on("close", () => streams.delete(response));
@@ -214,6 +218,16 @@ export async function serve(
   await once(server, "close");
 }
 
+/** The headers of a cross-origin isolated page (#933): the page of `aula web` is isolated on its
+ * first load, so a narrator can use WebAssembly threads. The page's files are all of this server,
+ * so `require-corp` blocks none of them. A static host cannot send them: there, the page's service
+ * worker adds them (packages/aula-app/src/isolation/). */
+const ISOLATION_HEADERS = {
+  "Cross-Origin-Opener-Policy": "same-origin",
+  "Cross-Origin-Embedder-Policy": "require-corp",
+  "Cross-Origin-Resource-Policy": "same-origin",
+};
+
 function send(
   request: IncomingMessage,
   response: ServerResponse,
@@ -226,6 +240,7 @@ function send(
     "Content-Type": kind,
     "Cache-Control": "no-cache",
     "Content-Length": data.length,
+    ...ISOLATION_HEADERS,
   });
   if (request.method === "HEAD") response.end();
   else response.end(data);
