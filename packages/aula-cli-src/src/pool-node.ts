@@ -25,6 +25,26 @@ const POOL_WORKER_MARK = "AULA_POOL_WORKER";
  * the engine and aula-voice holds about 350 MiB. */
 const RSS_CAP = 1024 * 1024 * 1024;
 
+/** The memory of one worker at its peak, in bytes, for the size of the pool (`poolSize`): one
+ * worker with the engine, the G2P data and aula-voice holds about 380 MB, and one that also renders
+ * chapters about 520 MB (measured on `aula export` of examples/bank-funding-and-solvency). */
+export const WORKER_MEMORY = 512 * 1024 * 1024;
+
+/** The cores of the machine in `/proc/cpuinfo` (Linux): the distinct pairs of `physical id` and
+ * `core id`. Undefined when the text has no core ids (another system, or a CPU that does not list
+ * them). */
+export function physicalCores(cpuinfo: string): number | undefined {
+  const cores = new Set<string>();
+  let chip = "0";
+  for (const line of cpuinfo.split("\n")) {
+    const [key = "", value = ""] = line.split(":").map((part) => part.trim());
+    if (key === "processor") chip = "0";
+    if (key === "physical id") chip = value;
+    if (key === "core id") cores.add(`${chip}:${value}`);
+  }
+  return cores.size === 0 ? undefined : cores.size;
+}
+
 /** The last lines of stderr of a worker that did not start, in its error. */
 const STDERR_LINES = 20;
 
@@ -53,8 +73,7 @@ function isWorkerMessage(value: unknown): value is WorkerMessage {
   return kind === "result";
 }
 
-/** The pool of this process: at most `size` worker processes of `node` (one for each CPU in the
- * CLI). In a worker process, its `run` throws `task-in-task`. `entry` is the worker entry (a test
+/** The pool of this process: at most `size` worker processes of `node` (`poolSize` in the CLI). In a worker process, its `run` throws `task-in-task`. `entry` is the worker entry (a test
  * passes its own). */
 export function nodePool(
   capabilities: Capabilities<EnvCapability | LogCapability | SpawnCapability>,

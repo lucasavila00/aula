@@ -18,7 +18,7 @@ import type * as barrier from "./fixtures/pool-tasks/barrier.ts";
 import type * as counter from "./fixtures/pool-tasks/counter.ts";
 import type * as kinds from "./fixtures/pool-tasks/kinds.ts";
 import { testPool } from "./fixtures/test-pool.ts";
-import { nodePool, nodeTask } from "./pool-node.ts";
+import { nodePool, nodeTask, physicalCores } from "./pool-node.ts";
 import { run as runProcess } from "./process.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
@@ -34,11 +34,27 @@ const FAIL = nodeTask<typeof kinds.fail>(tasks("kinds"), "fail");
 const NESTED = nodeTask<typeof kinds.nested>(tasks("kinds"), "nested");
 const CHECK = nodeTask<typeof checkTask.check>(new URL("check-task.ts", import.meta.url), "check");
 
+/** One CPU of /proc/cpuinfo. */
+const cpu = (processor: number, chip: number, core: number): string =>
+  `processor\t: ${String(processor)}\nphysical id\t: ${String(chip)}\ncore id\t\t: ${String(core)}\n`;
+
+test("the cores of /proc/cpuinfo: one for each pair of physical id and core id", () => {
+  // 2 threads on each of 4 cores of one chip.
+  const one = [0, 1, 2, 3, 0, 1, 2, 3].map((core, i) => cpu(i, 0, core)).join("\n");
+  expect(physicalCores(one)).toBe(4);
+  // Two chips with the same core ids.
+  expect(physicalCores([cpu(0, 0, 0), cpu(1, 1, 0)].join("\n"))).toBe(2);
+  // No core ids (another system).
+  expect(physicalCores("processor\t: 0\nmodel name\t: ARM\n")).toBeUndefined();
+});
+
 describe("tasks on worker processes", () => {
   test("4 tasks on a pool of 4 run at the same time", { timeout: 60_000 }, async () => {
     const folder = await fs.mkdtemp(path.join(os.tmpdir(), "aula-pool-barrier-"));
     try {
       const pool = testPool(4);
+      // Four tasks do not grow a pool of one worker (`workersToStart`): warm starts the four.
+      pool.warm(4);
       const met = await Promise.all(["a", "b", "c", "d"].map((name) => pool.run(MEET, { folder, name, count: 4 })));
       expect(met).toEqual([true, true, true, true]);
     } finally {
@@ -103,6 +119,7 @@ describe("tasks on worker processes", () => {
       }) as typeof spawn,
     });
     const pool = nodePool(capabilities, process.execPath, 3);
+    pool.warm(3);
     await Promise.all([1, 2, 3].map((n) => pool.run(SIGNAL, n)));
     expect(spawned).toHaveLength(3);
     await pool.close();
@@ -242,7 +259,7 @@ describe("the pool with fake worker processes", () => {
         await expect(run).rejects.toThrow("the worker did not start (exit 1)\ncannot load the engine: no memory");
       }
       await pool.close();
-      expect(spawned).toHaveLength(3);
+      expect(spawned).toHaveLength(1);
       expect(spawned.every(ended)).toBe(true);
     },
   );
