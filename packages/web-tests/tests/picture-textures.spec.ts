@@ -59,6 +59,21 @@ test("a change of the device pixel ratio makes the textures again, as a larger w
 }) => {
   test.skip(browserName !== "chromium", "only Chromium changes the pixel ratio of an open page (DevTools protocol)");
   test.setTimeout(4 * 60_000);
+  // Headless Chromium changes the ratio for the DevTools protocol, but it sends no "change" event
+  // to the media queries. The page keeps its resolution queries here, and sends them the event when
+  // the test asks for it.
+  await page.addInitScript(() => {
+    const queries: MediaQueryList[] = [];
+    const match = window.matchMedia.bind(window);
+    window.matchMedia = (query: string): MediaQueryList => {
+      const list = match(query);
+      if (query.includes("dppx")) queries.push(list);
+      return list;
+    };
+    window.addEventListener("test-resolution", () => {
+      for (const list of queries) list.dispatchEvent(new Event("change"));
+    });
+  });
   await open(page);
   const first = await made(page);
   const cdp = await page.context().newCDPSession(page);
@@ -67,6 +82,10 @@ test("a change of the device pixel ratio makes the textures again, as a larger w
     height: 700,
     deviceScaleFactor: 2,
     mobile: false,
+  });
+  await page.evaluate(() => {
+    if (window.devicePixelRatio !== 2) throw new Error("the pixel ratio did not change");
+    window.dispatchEvent(new Event("test-resolution"));
   });
   await expect.poll(() => made(page), { timeout: 60_000 }).toBeGreaterThan(first);
 });
