@@ -10,7 +10,18 @@
 // Kit Vitest uses `@beff/aula/vitest` as a setup file (it awaits `loadEngine`). `loadEngine`
 // stays exported for a custom setup. Other engine helpers (`checkChapter`, `Host`, `./text`,
 // `./errors`, `./run`) live in private `@beff/aula-core` only.
-export { m, defineChapter, defineProject, embed, loadEngine, paragraph, phonemize, pronounce, say, show } from "@beff/aula-core";
+export {
+  m,
+  defineChapter,
+  defineProject,
+  embed,
+  loadEngine,
+  paragraph,
+  phonemize,
+  pronounce,
+  say,
+  show,
+} from "@beff/aula-core";
 export type {
   Card,
   ChapterDefinition,
