@@ -14,6 +14,8 @@ generated/
 dist/
 # Playwright results of the web tests.
 packages/web-tests/test-results/
+# The pictures of a golden frame of the export that changed (golden-frames.test.ts).
+/test-results/
 packages/web-tests/playwright-report/
 # The sites that the web tests make with `aula site`.
 packages/web-tests/site/
