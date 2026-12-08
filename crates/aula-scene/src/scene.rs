@@ -22,7 +22,15 @@
 //! - `transform`: one outline, its place (position, scale, turn) and its paint at the two ends;
 //! - `morph`: two outlines with the same structure and the paint at the two ends: each point
 //!   goes on a line (or on an arc) from one to the other;
-//! - `raw`: the looks that the recorder observed, as tracks of keys.
+//! - `partial`: one outline, a window on its curves (`Create`, `Uncreate`, `Write`,
+//!   `ShowPassingFlash`) and one paint: the sampler draws the part of the outline in the window;
+//! - `border-fill`: one outline, the paint of its border and the paint at the end
+//!   (`DrawBorderThenFill`);
+//! - `along`: one outline and a route: the outline moves with its centre on the route
+//!   (`MoveAlongPath`);
+//! - `raw`: the looks that the recorder observed, as tracks of keys. Only a leaf that code
+//!   changes with no description (an updater, `alwaysRedraw`, an animation that JS drives, or a
+//!   second writer of a declared leaf) has this kind.
 //!
 //! A segment of an animation (the animation declared it, [`aula_core::declare`]) has a clock and
 //! the lag of its leaf: its progress `u` at a time is `rate(clamp(a × clock − b))`.

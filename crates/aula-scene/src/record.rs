@@ -38,6 +38,16 @@
 //! object on the real clock ([`aula_core::Clock::Real`]) keep their place and their look on the
 //! tape; the engine gives their looks at whole frames after the move ([`FrameSink::real`]).
 //!
+//! **Declarations.** An animation that the engine can describe declares the segments of its
+//! leaves when it begins ([`FrameSink::declare`]). The recorder keeps no look of a declared leaf
+//! on the frames of its animation, only the segment. When another writer changes the leaf (its
+//! owner mark is not the animation's), the segment ends at the frame before, and the leaf is
+//! observed again (kind `raw`).
+//!
+//! **Limit.** [`RECORDING_BYTES`] bounds what the recording keeps: the looks of the spans that
+//! are not written, the outline pool and the keys of the written `raw` segments. A written span
+//! gives back the bytes of its looks.
+//!
 //! **Lifetime.** A leaf is known by its serial number ([`Mob::id`]): the recording keeps no
 //! node. When a span is closed and the times of its frames are final (its leaf left the stage,
 //! and its move ended), the recording writes its layer ([`crate::scene::Layer`], in `f32`) and
