@@ -89,7 +89,7 @@ writeFileSync(
 import type { PinnedFile, VoiceEntry } from "./voices.ts";
 
 /** The files of the model: the weights, the tokenizer and the config, and its license. */
-export const PHONON_MODEL_FILES = {
+const PHONON_MODEL_FILES = {
   weights: ${pinned(row("model.q8.gguf"), "phonon-31m-en")},
   tokenizer: ${pinned(row("tokenizer.json"), "phonon-31m-en")},
   config: ${pinned(row("config.json"), "phonon-31m-en")},

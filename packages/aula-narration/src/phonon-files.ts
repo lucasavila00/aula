@@ -3,7 +3,7 @@
 import type { PinnedFile, VoiceEntry } from "./voices.ts";
 
 /** The files of the model: the weights, the tokenizer and the config, and its license. */
-export const PHONON_MODEL_FILES = {
+const PHONON_MODEL_FILES = {
   weights: {
     path: "phonon-31m-en/8f7a37c94a4c/model.q8.gguf",
     url: "https://lucasavila00.github.io/aula-models/phonon/a7d9aad2cd6dc66473f24a08bc6d2939030ef4d751ef82349361fbef3272dbae/model.q8.gguf",
