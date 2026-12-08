@@ -7,12 +7,12 @@
 // The test runs the narrator of the CLI (the same engine and phonemizer as the browser:
 // same-times.test.ts) on each cue of each project of examples/. For each chapter, the narration on
 // the clocks (`timeChapter`) must be the narration of the joined speeches (`joinChapter`).
-// The weight file downloads on first use, and the workflow caches it. Outside CI it skips when it
-// is missing. It runs the model. `pnpm test` runs it with the narration tests.
+// It reads the weight file from the models folder and never downloads (fetch-assets.ts puts the
+// release files there). It runs the model. `pnpm test` runs it with the narration tests, after
+// fetch-assets.ts.
 
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
-import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -20,20 +20,17 @@ import { Capabilities } from "@beff/diy";
 import { narrationScript } from "@beff/aula-core/text";
 import { expect, test } from "vitest";
 
-import { AULA_VOICE_WEIGHTS, joinChapter, type Speech, timeChapter, type Timing } from "../aula-narration/src/index.ts";
-import { aulaVoice, aulaVoiceFolder, type FsCapability } from "../aula-narration/src/node.ts";
+import { joinChapter, type Speech, timeChapter, type Timing } from "../aula-narration/src/index.ts";
+import { aulaVoice, type FsCapability } from "../aula-narration/src/node.ts";
+import { MODELS, noDownload } from "./assets.ts";
 import { texts } from "../aula-project/src/chapters.ts";
 import { host, loadProject } from "../aula-project/src/node.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
-const MODELS = path.join(os.homedir(), ".cache/aula/models");
 
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
 /** The download and the files of the model, as the CLI gives them. */
-const options = { fetch, models: MODELS, downloading: () => undefined };
-
-const ci = process.env["CI"] !== undefined;
-const weights = path.join(aulaVoiceFolder(MODELS), AULA_VOICE_WEIGHTS.path);
+const options = { fetch: noDownload, models: MODELS, downloading: () => undefined };
 
 /** The subfolders of `folder`, with no `node_modules` and no hidden folder. */
 const folders = (folder: string): string[] =>
@@ -58,38 +55,34 @@ const clockOf = (speech: Speech): Timing => ({
   ...(speech.spoken === undefined ? {} : { spoken: speech.spoken }),
 });
 
-test.skipIf(!existsSync(weights) && !ci)(
-  "the clock of each cue of examples/ is the clock of its speech",
-  { timeout: 1_200_000 },
-  async () => {
-    const narrator = aulaVoice(capabilities, options);
-    const found = projects();
-    expect(found.length).toBeGreaterThan(5);
-    let cues = 0;
-    for (const folder of found) {
-      const project = await loadProject(capabilities, (url) => import(url), ROOT, folder);
-      const script = narrationScript(project, texts(project, host(capabilities, ROOT)));
-      for (const [index, chapter] of script.entries()) {
-        const timings: Timing[] = [];
-        const speeches: Speech[] = [];
-        for (const cue of chapter) {
-          const timing = await narrator.time(cue.words);
-          const speech = await narrator.speak(cue.words);
-          // Exact: the same number of samples and the same start for each word. `time` may also
-          // carry `cue` phonemes for `aula check` notes; that value is not part of the speech clock.
-          const { cue: _cuePhonemes, ...clock } = timing;
-          expect({ cue: cue.text, clock: clockOf(speech) }).toEqual({ cue: cue.text, clock });
-          timings.push(timing);
-          speeches.push(speech);
-          cues++;
-        }
-        const place = `${path.relative(ROOT, folder)}, chapter ${String(index)}`;
-        expect({ place, narration: timeChapter(chapter, timings) }).toEqual({
-          place,
-          narration: joinChapter(chapter, speeches).narration,
-        });
+test("the clock of each cue of examples/ is the clock of its speech", { timeout: 1_200_000 }, async () => {
+  const narrator = aulaVoice(capabilities, options);
+  const found = projects();
+  expect(found.length).toBeGreaterThan(5);
+  let cues = 0;
+  for (const folder of found) {
+    const project = await loadProject(capabilities, (url) => import(url), ROOT, folder);
+    const script = narrationScript(project, texts(project, host(capabilities, ROOT)));
+    for (const [index, chapter] of script.entries()) {
+      const timings: Timing[] = [];
+      const speeches: Speech[] = [];
+      for (const cue of chapter) {
+        const timing = await narrator.time(cue.words);
+        const speech = await narrator.speak(cue.words);
+        // Exact: the same number of samples and the same start for each word. `time` may also
+        // carry `cue` phonemes for `aula check` notes; that value is not part of the speech clock.
+        const { cue: _cuePhonemes, ...clock } = timing;
+        expect({ cue: cue.text, clock: clockOf(speech) }).toEqual({ cue: cue.text, clock });
+        timings.push(timing);
+        speeches.push(speech);
+        cues++;
       }
+      const place = `${path.relative(ROOT, folder)}, chapter ${String(index)}`;
+      expect({ place, narration: timeChapter(chapter, timings) }).toEqual({
+        place,
+        narration: joinChapter(chapter, speeches).narration,
+      });
     }
-    console.log(`clock-is-speech: ${String(cues)} cues of ${String(found.length)} projects`);
-  },
-);
+  }
+  console.log(`clock-is-speech: ${String(cues)} cues of ${String(found.length)} projects`);
+});

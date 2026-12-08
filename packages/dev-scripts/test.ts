@@ -1,6 +1,7 @@
-// `pnpm test`: the Rust tests, Vitest, then the narration tests (reproducibility, the same word
+// `pnpm test`: the release files that the tests read (fetch-assets.ts: it downloads only the
+// missing ones), the Rust tests, Vitest, then the narration tests (reproducibility, the same word
 // times of aula-voice in the CLI and in the browser, and the clock of each cue is the clock of
-// its speech, and the rate of the estimate), with one summary.
+// its speech, and the rate of the estimate), with one summary. The tests never download.
 // Agents and CI run this same command. Every suite runs, also after a failure.
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -18,6 +19,7 @@ const NARRATION = [
 // alloc-peak target (`tests/alloc_peak.rs`, harness = false; #616). Do not move peak
 // asserts into unit tests.
 const suites: { name: string; command: string; args: string[]; cwd: string }[] = [
+  { name: "Release files", command: "node", args: ["packages/dev-scripts/fetch-assets.ts"], cwd: root },
   { name: "Rust", command: "cargo", args: ["test", "--workspace", "--locked"], cwd: root },
   {
     name: "Vitest",
