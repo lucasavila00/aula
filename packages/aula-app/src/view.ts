@@ -87,7 +87,8 @@ export class Page implements View {
   private scenes = 0;
   /** The loaded chapters, and the id of the scene of each. */
   private loaded = new Map<number, number>();
-  /** The textures that the render worker made for each loaded chapter. */
+  /** The textures that the render worker made for each loaded chapter, the ones it made again
+   * too. */
   private textures = new Map<number, number>();
   /** The chapter and the frame shown last. */
   private shown: number | null = null;
@@ -168,9 +169,9 @@ export class Page implements View {
 
     worker.addEventListener("message", (event) => {
       // The textures that the worker made: the web tests wait for them.
-      const { index, id, ready, made } = event.data;
-      if (this.loaded.get(index) === id) this.textures.set(index, ready);
-      this.canvas.dataset["pictures"] = String(made);
+      const { index, id, made } = event.data;
+      if (this.loaded.get(index) !== id) return;
+      this.textures.set(index, made);
       this.mark();
     });
     // The backing size of the canvas: the CSS size of the stage times the device pixel ratio.
@@ -203,7 +204,7 @@ export class Page implements View {
   }
 
   /** Marks the canvas with the loaded chapters and the id of each scene ("0:1 1:4"), and the
-   * textures that each one has ("1:5"): the canvas shows the chapter of its `data-index`. The web
+   * textures that the worker made for each one ("1:5"): the canvas shows the chapter of its `data-index`. The web
    * tests read these marks. */
   private mark(): void {
     this.canvas.dataset["scenes"] = [...this.loaded].map(([index, id]) => `${String(index)}:${String(id)}`).join(" ");

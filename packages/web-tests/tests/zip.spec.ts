@@ -135,8 +135,10 @@ test("a bundle zip with pictures plays: each picture of m.Image is in the scene"
   await (await chooser).setFiles(PICTURES_ZIP);
   await expect(page.locator("nav ol button.on")).toContainText("Image Scene", { timeout: 60_000 });
   await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
-  // The files come from the zip: the page decodes each picture of the scene for the render worker.
-  await expect(page.locator(".stage > canvas[data-pictures]")).toBeAttached({ timeout: 60_000 });
+  // The files come from the zip: the render worker makes a texture of each picture of the scene.
+  await expect(page.locator(".stage > canvas.frame")).toHaveAttribute("data-textures", /\d:[1-9]/, {
+    timeout: 60_000,
+  });
   await expect(page.getByRole("alert")).toBeHidden();
 });
 

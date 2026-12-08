@@ -24,6 +24,8 @@ interface Loaded extends PaintedScene<Path2D, Image> {
   sampler: SceneSampler;
   /** The last frame of the scene. */
   last: number;
+  /** The textures made for this scene, the ones made again too. */
+  made: number;
   /** False once the chapter is dropped: its textures that are being made are closed. */
   live: boolean;
   /** The largest planned size that the texture of each picture serves: its level 0, or no limit
@@ -46,8 +48,6 @@ Reflect.set(self, "aulaPaintTimes", times);
 let sampler: SamplerModule | null = null;
 /** The messages that came while the sampler loads. */
 const waiting: ToRender[] = [];
-/** The textures made since the worker started. The page shows the number (`data-pictures`). */
-let made = 0;
 /** The chapters whose textures are planned again, in order, and whether a pass runs. */
 const planning = new Set<Loaded>();
 let planner = false;
@@ -158,9 +158,8 @@ async function makeTextures(): Promise<void> {
       // A raster file gives at most its own pixels: a larger plan would make the same texture.
       const all = width < plan.width || height < plan.height;
       chapter.serves[i] = all ? { width: Infinity, height: Infinity } : { width, height };
-      made += 1;
-      const ready = chapter.textures.filter((t) => t !== undefined).length;
-      tell({ kind: "textures", index: chapter.index, id: chapter.id, ready, made });
+      chapter.made += 1;
+      tell({ kind: "textures", index: chapter.index, id: chapter.id, made: chapter.made });
       painted = null;
       draw();
     }
@@ -199,6 +198,7 @@ function take(message: ToRender, module: SamplerModule): void {
         paths: new Map(),
         textures: [],
         serves: [],
+        made: 0,
         live: true,
         sampler: module.load(message.scene),
         last: Math.max(info.frames - 1, 0),

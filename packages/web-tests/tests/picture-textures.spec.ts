@@ -4,14 +4,21 @@ import { fastNarrators } from "../fast-narrator.ts";
 
 // The textures of the pictures (#896): the render worker plans each texture from the scene for the
 // backing size of the canvas (its CSS size times the device pixel ratio) and makes it with the
-// Rust code of the export. The canvas marks the number of textures that the worker made
-// (`data-pictures`). When the backing size grows, the worker makes again the textures that need a
+// Rust code of the export. The canvas marks the number of textures that the worker made for each
+// chapter, the ones it made again too (`data-textures`, "1:5"). When the backing size grows, the worker makes again the textures that need a
 // larger level 0. When it gets smaller, it makes none: a frame takes a smaller level. A change of
 // the device pixel ratio is a change of the backing size.
 
-/** The textures that the worker made. */
-const made = async (page: Page): Promise<number> =>
-  Number((await page.locator(".stage > canvas.frame").getAttribute("data-pictures")) ?? 0);
+/** The textures that the worker made for chapter 1. */
+async function made(page: Page): Promise<number> {
+  const marks = (await page.locator(".stage > canvas.frame").getAttribute("data-textures")) ?? "";
+  return Number(
+    marks
+      .split(" ")
+      .find((m) => m.startsWith("1:"))
+      ?.slice(2) ?? 0,
+  );
+}
 
 /** Opens the example image-scene (five pictures in its chapter 1) and shows chapter 1. */
 async function open(page: Page): Promise<void> {

@@ -21,6 +21,6 @@ export type ToRender =
   | { kind: "clear" };
 
 /** A message from the render worker to the page: it made a texture of the scene `id` of chapter
- * `index`, which now has `ready` textures, and `made` textures since the worker started (the web
- * tests read the numbers). */
-export type FromRender = { kind: "textures"; index: number; id: number; ready: number; made: number };
+ * `index`, and `made` textures of that scene in all, the ones it made again too (the web tests
+ * read the number). */
+export type FromRender = { kind: "textures"; index: number; id: number; made: number };
