@@ -2,7 +2,7 @@
 // `aula site`, `aula web`, `aula check` (playlist roots), and `aula bundle`.
 //
 // `createNodeBundler` lazily loads `esbuild-wasm` on the first build and keeps it alive until
-// `stop()` is called. `nodeTree` reads workspace files relative to `folder` (so source maps stay
+// `stop()` is called (`await using` calls it at the end of the scope, also after an error). `nodeTree` reads workspace files relative to `folder` (so source maps stay
 // workspace-relative and never leak local disk paths) and resolves root-level `node_modules/<pkg>`
 // up through ancestor directories using Node's nearest-directory package lookup.
 
@@ -13,26 +13,33 @@ import type { Capabilities } from "@beff/diy";
 import type { Bundler, Tree } from "@beff/aula-bundle";
 import type { FsCapability } from "./capabilities.ts";
 
-/** A Node-side `Bundler` that starts lazily on the first `build` and can be stopped cleanly. */
-export interface NodeBundler extends Bundler {
+/** A Node-side `Bundler` that starts lazily on the first `build` and can be stopped cleanly.
+ * `[Symbol.asyncDispose]` is `stop`. */
+export interface NodeBundler extends Bundler, AsyncDisposable {
   stop(): Promise<void>;
 }
 
-/** Creates a lazy Node `Bundler` backed by `esbuild-wasm`. */
-export function createNodeBundler(): NodeBundler {
-  let loaded: Promise<typeof import("esbuild-wasm")> | null = null;
+/** What the bundler uses of `esbuild-wasm`. */
+type Esbuild = Pick<typeof import("esbuild-wasm"), "build" | "stop">;
+
+/** Creates a lazy Node `Bundler` backed by `esbuild-wasm` (`load` imports it; a test passes a
+ * fake). */
+export function createNodeBundler(load: () => Promise<Esbuild> = () => import("esbuild-wasm")): NodeBundler {
+  let loaded: Promise<Esbuild> | null = null;
+  const stop = async (): Promise<void> => {
+    if (loaded === null) return;
+    const esbuild = await loaded;
+    loaded = null;
+    await esbuild.stop();
+  };
   return {
     build: async (options) => {
-      loaded ??= import("esbuild-wasm");
+      loaded ??= load();
       const esbuild = await loaded;
       return esbuild.build(options);
     },
-    stop: async () => {
-      if (loaded === null) return;
-      const esbuild = await loaded;
-      loaded = null;
-      await esbuild.stop();
-    },
+    stop,
+    [Symbol.asyncDispose]: stop,
   };
 }
 

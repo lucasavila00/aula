@@ -30,6 +30,7 @@ import {
 
 import { createNodeBundler, nodeTree } from "./bundler.ts";
 import type { FsCapability, LogCapability } from "./capabilities.ts";
+import { tempFolder } from "./temp.ts";
 
 /** Stub for `@beff/aula-method` while reading project metadata: `loadBuiltProjects` only reads
  * `defineProject` (title, chapters, draft) and never runs chapter checks. Keeping it external
@@ -41,33 +42,29 @@ async function loadWorkspaceProjects(
   capabilities: Capabilities<FsCapability>,
   workspaceBundle: WorkspaceBundle,
 ): Promise<LocalProject[]> {
-  const scratch = await capabilities.fs.mkdtemp(path.join(os.tmpdir(), "aula-workspace-"));
+  await using scratch = await tempFolder(capabilities, path.join(os.tmpdir(), "aula-workspace-"));
   let count = 0;
-  try {
-    const method = path.join(scratch, "aula-method.mjs");
-    await capabilities.fs.writeFile(method, METHOD_STUB);
-    // Prefer the CLI's bundled public entry (published CLI has no `@beff/aula` dependency);
-    // fall back to resolving the workspace package when running from sources.
-    const bundledAula = path.join(path.dirname(fileURLToPath(import.meta.url)), "aula.js");
-    const player: ImportMap = {
-      "@beff/aula": existsSync(bundledAula) ? pathToFileURL(bundledAula).href : import.meta.resolve("@beff/aula"),
-      "@beff/aula-method": pathToFileURL(method).href,
-    };
-    const modules: ModulesLike = {
-      load: async ({ code }) => {
-        count += 1;
-        const file = path.join(scratch, `bundle-${String(count)}.mjs`);
-        await capabilities.fs.writeFile(file, code);
-        const url = pathToFileURL(file).href;
-        return { url, exports: (await import(url)) as unknown };
-      },
-    };
-    const loaded = await loadBuiltProjects(workspaceBundle, workspaceHost(v8Frames), modules, player);
-    if (loaded._tag === "Left") throw new Problems(loaded.left);
-    return loaded.right;
-  } finally {
-    await capabilities.fs.rm(scratch, { recursive: true, force: true });
-  }
+  const method = path.join(scratch.path, "aula-method.mjs");
+  await capabilities.fs.writeFile(method, METHOD_STUB);
+  // Prefer the CLI's bundled public entry (published CLI has no `@beff/aula` dependency);
+  // fall back to resolving the workspace package when running from sources.
+  const bundledAula = path.join(path.dirname(fileURLToPath(import.meta.url)), "aula.js");
+  const player: ImportMap = {
+    "@beff/aula": existsSync(bundledAula) ? pathToFileURL(bundledAula).href : import.meta.resolve("@beff/aula"),
+    "@beff/aula-method": pathToFileURL(method).href,
+  };
+  const modules: ModulesLike = {
+    load: async ({ code }) => {
+      count += 1;
+      const file = path.join(scratch.path, `bundle-${String(count)}.mjs`);
+      await capabilities.fs.writeFile(file, code);
+      const url = pathToFileURL(file).href;
+      return { url, exports: (await import(url)) as unknown };
+    },
+  };
+  const loaded = await loadBuiltProjects(workspaceBundle, workspaceHost(v8Frames), modules, player);
+  if (loaded._tag === "Left") throw new Problems(loaded.left);
+  return loaded.right;
 }
 
 /** Folder label for a skip line: path from the workspace root, or the root's name when the
@@ -91,36 +88,32 @@ export async function resolveRootProjects(
 }> {
   const tree = nodeTree(capabilities, root);
   const name = path.basename(root);
-  const bundler = createNodeBundler();
-  try {
-    const bundled = await bundleWorkspace(bundler, tree, name);
-    if (bundled._tag === "Left") throw new Problems(bundled.left);
-    let bundle = bundled.right.bundle;
-    const inputs = bundled.right.inputs;
-    const loaded = await loadWorkspaceProjects(capabilities, bundle);
-    if (loaded.length === 0) throw new Error(NO_PROJECT_MESSAGE);
-    const projects = listedProjects(loaded, { includeDrafts });
-    for (const project of loaded) {
-      if (project.draft && !includeDrafts) {
-        capabilities.log.out(draftSkipMessage(projectFolderLabel(root, project)));
-      }
+  await using bundler = createNodeBundler();
+  const bundled = await bundleWorkspace(bundler, tree, name);
+  if (bundled._tag === "Left") throw new Problems(bundled.left);
+  let bundle = bundled.right.bundle;
+  const inputs = bundled.right.inputs;
+  const loaded = await loadWorkspaceProjects(capabilities, bundle);
+  if (loaded.length === 0) throw new Error(NO_PROJECT_MESSAGE);
+  const projects = listedProjects(loaded, { includeDrafts });
+  for (const project of loaded) {
+    if (project.draft && !includeDrafts) {
+      capabilities.log.out(draftSkipMessage(projectFolderLabel(root, project)));
     }
-    if (projects.length !== loaded.length) {
-      const keep = new Set(projects.map((project) => project.name));
-      const filtered = bundle.projects.filter((project) => keep.has(project.name));
-      if (filtered.length > 0) {
-        const rebundled = await bundleProjects(bundler, tree, name, filtered);
-        if (rebundled._tag === "Left") throw new Problems(rebundled.left);
-        bundle = rebundled.right.bundle;
-      } else {
-        bundle = { ...bundle, projects: [], code: "export default [];\n", map: "{}" };
-      }
-    }
-    if (includeDrafts) bundle = { ...bundle, includeDrafts: true };
-    return { loaded, projects, bundle, inputs };
-  } finally {
-    await bundler.stop();
   }
+  if (projects.length !== loaded.length) {
+    const keep = new Set(projects.map((project) => project.name));
+    const filtered = bundle.projects.filter((project) => keep.has(project.name));
+    if (filtered.length > 0) {
+      const rebundled = await bundleProjects(bundler, tree, name, filtered);
+      if (rebundled._tag === "Left") throw new Problems(rebundled.left);
+      bundle = rebundled.right.bundle;
+    } else {
+      bundle = { ...bundle, projects: [], code: "export default [];\n", map: "{}" };
+    }
+  }
+  if (includeDrafts) bundle = { ...bundle, includeDrafts: true };
+  return { loaded, projects, bundle, inputs };
 }
 
 /** Absolute folder of one listed project under `root`. */
