@@ -61,3 +61,15 @@ test("a compressed download is checked by its SHA-256, not by its Content-Length
   const options = { fetch, cache, downloading: () => undefined };
   expect(await musicStemFiles(capabilities, options, [FILE])).toEqual([BYTES]);
 });
+
+test("a stem that cannot be moved in place is an error, and leaves no temporary folder", async () => {
+  await using cacheFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-music-"));
+  const cache = cacheFolder.path;
+  // A disk where the last step of the write (the rename) fails.
+  const failing = Capabilities.create<FsCapability>({
+    fs: { ...fs, existsSync, statSync, readFileSync, rename: () => Promise.reject(new Error("the disk is full")) },
+  });
+  const options = { fetch: fetcher(BYTES, []), cache, downloading: () => undefined };
+  await expect(musicStemFiles(failing, options, [FILE])).rejects.toThrow("the disk is full");
+  expect(await fs.readdir(path.dirname(cachedAsset(cache, FILE)))).toEqual([]);
+});
