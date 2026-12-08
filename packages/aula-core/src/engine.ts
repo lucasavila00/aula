@@ -2831,18 +2831,52 @@ function shape(make: () => RawMobject, style: StyleOptions = {}): Mobject {
   return styled(wrap(make()), style);
 }
 
-/** A text weight (Manim's `weight` and `t2w`): `m.BOLD` and the heavier weights use the house
- * font's semibold face; the others use its regular face. */
-export type Weight = string;
+/** A text weight (Manim's `weight` and `t2w`): a Pango name (`m.NORMAL`, `m.BOLD`, `m.MEDIUM`,
+ * …) or a number from 1 to 1000 (400 is `NORMAL`, 700 is `BOLD`). The house font draws 600 and
+ * more with its semibold face, and a lighter weight with its regular face. A project font
+ * needs a file of the exact weight. */
+export type Weight = string | number;
 /** A text slant (Manim's `slant` and `t2s`): `"ITALIC"` and `"OBLIQUE"` slant the glyphs. */
 export type Slant = string;
 
-const HEAVY_WEIGHTS = new Set(["BOLD", "SEMIBOLD", "ULTRABOLD", "HEAVY", "ULTRAHEAVY"]);
-const isBold = (w: Weight): boolean => HEAVY_WEIGHTS.has(w);
-const isItalic = (s: Slant): boolean => s === "ITALIC" || s === "OBLIQUE";
+/** The number of each Pango weight name. */
+const WEIGHTS: Readonly<Record<string, number>> = {
+  THIN: 100,
+  ULTRALIGHT: 200,
+  LIGHT: 300,
+  SEMILIGHT: 350,
+  BOOK: 380,
+  NORMAL: 400,
+  MEDIUM: 500,
+  SEMIBOLD: 600,
+  BOLD: 700,
+  ULTRABOLD: 800,
+  HEAVY: 900,
+  ULTRAHEAVY: 1000,
+};
+
+/** The number of the weight `w` (a Pango name, or a number from 1 to 1000). */
+export function weightNumber(label: string, w: Weight): number {
+  const n = typeof w === "number" ? w : (WEIGHTS[w.toUpperCase()] ?? (/^\d+$/.test(w) ? Number(w) : Number.NaN));
+  if (!Number.isInteger(n) || n < 1 || n > 1000) {
+    wrong(
+      label,
+      `the weight ${JSON.stringify(w)} is not a Pango weight name or a whole number from 1 to 1000`,
+      `use m.NORMAL, m.BOLD, another Pango name (${Object.keys(WEIGHTS).join(", ")}) or a number such as 600`,
+    );
+  }
+  return n;
+}
+const isItalic = (s: Slant): boolean => s.toUpperCase() === "ITALIC" || s.toUpperCase() === "OBLIQUE";
 
 /** The options of Text and MarkupText (Manim's keyword arguments). */
 export interface TextOptions {
+  /** The font family (Manim's `font`): `"Monospace"` (JetBrains Mono, weight 400 only, every
+   * glyph as wide as the others), `"Nunito Sans"` (the house font), or a family of the
+   * project's fonts (`defineProject({ fonts })`). The default is the theme's `bodyFont`, else
+   * the house font. The case of the name is not significant. A family that does not exist, or
+   * a weight that it has no file for, is an error at the call. */
+  font?: string | undefined;
   fontSize?: number;
   color?: Color;
   fillOpacity?: number;
@@ -2938,10 +2972,11 @@ function textGradients(
   }
 }
 
-/** House-font text (Manim `Text`). All on-screen words use Text. Its submobjects are the
+/** Text in a font family (Manim `Text`); the house font by default. All on-screen words use Text. Its submobjects are the
  * glyphs, one for each character that is not whitespace. */
 export function Text(text: string, opts: TextOptions = {}): Mobject {
   const {
+    font,
     fontSize = 48,
     color = WHITE,
     fillOpacity = 1,
@@ -2963,11 +2998,12 @@ export function Text(text: string, opts: TextOptions = {}): Mobject {
     engine.text(content, {
       size: fontSize,
       color,
-      bold: isBold(weight),
+      ...(font === undefined ? {} : { font }),
+      weight: weightNumber("Text", weight),
       italic: isItalic(slant),
       ...(lineSpacing === -1 ? {} : { lineSpacing: (1 + lineSpacing) / 1.3 }),
       t2c: Object.entries(t2c),
-      t2w: Object.entries(t2w).map(([k, w]) => [k, isBold(w)]),
+      t2w: Object.entries(t2w).map(([k, w]) => [k, weightNumber("Text", w)]),
       t2s: Object.entries(t2s).map(([k, v]) => [k, isItalic(v)]),
     }),
   );
@@ -3639,12 +3675,31 @@ export interface ProjectFields {
   /** A project that is not complete. `aula check`, `aula web` and `aula site` skip it unless
    * you pass `--include-drafts`. The default is false. */
   draft?: boolean;
+  /** The font files of the project: one file for each face of a family. A text uses a family by
+   * its name (`m.Text("…", { font: "Poppins", weight: m.BOLD })`), and the theme's `headingFont`
+   * and `bodyFont` name families too. The default is no file: the house font and the built-in
+   * `"Monospace"`. */
+  fonts?: readonly ProjectFont[];
   /** The music bed under the narration: `false` for no music, or `{ seed: "…" }` for aula's bed.
    * Required: there is no default. The seed picks one take of each instrument of aula's stem
    * library, with a fixed hash; it has no other meaning, so a change of the seed is safe. In one
    * version of aula, the same seed gives the same bed. A new stem library can give a seed
    * another bed. */
   music: Music;
+}
+
+/** A font file of the project: one face of a family. */
+export interface ProjectFont {
+  /** The name of the family, as texts give it in `font`. */
+  family: string;
+  /** The TTF, OTF or WOFF2 file, a path from the project folder. */
+  path: string;
+  /** The weight of this face: a Pango name or a number from 1 to 1000. The default is 400
+   * (`m.NORMAL`). */
+  weight?: Weight;
+  /** `"italic"` for the italic face of the weight. A slanted text in a family with no italic
+   * face of its weight gets a faux italic. The default is `"normal"`. */
+  style?: "normal" | "italic";
 }
 
 /** The music of a project: `false` (none), or `{ seed }` (aula's bed, picked by the seed). */
@@ -3679,11 +3734,13 @@ export function defineProject<S extends string>(fields: ProjectFieldsOf<S>): Pro
   const call = new Error("defineProject");
   const title = spokenField("defineProject", "title", fields.title, call);
   checkMusic(fields.music);
+  checkFonts(fields.fonts);
   return {
     [PROJECT]: true,
     storyboard: "",
     lexicon: {},
     draft: false,
+    fonts: [],
     ...fields,
     title: title.text,
     titleParts: title.parts,
@@ -3708,6 +3765,32 @@ function checkMusic(music: unknown): void {
       "defineProject: the seed of music is empty",
       'set a seed that is not empty, for example music: { seed: "my-video" }: it picks the bed',
     );
+  }
+}
+
+/** Faults when `fonts` is not a list of `{ family, path, weight?, style? }`. A project in
+ * JavaScript, or a bundle, has no type check: this is the same rule at run time. */
+function checkFonts(fonts: unknown): void {
+  if (fonts === undefined) return;
+  const usage = 'fonts: [{ family: "Poppins", weight: 700, path: "fonts/Poppins-Bold.ttf" }]';
+  if (!Array.isArray(fonts)) fault("defineProject: fonts must be a list", usage);
+  for (const [i, font] of (fonts as readonly unknown[]).entries()) {
+    const at = `defineProject: fonts[${String(i)}]`;
+    const field = (key: string): unknown =>
+      typeof font === "object" && font !== null ? Reflect.get(font, key) : undefined;
+    const family = field("family");
+    const path = field("path");
+    const weight = field("weight");
+    const style = field("style");
+    if (typeof family !== "string" || family.trim() === "") fault(`${at}: family must be a name`, usage);
+    if (typeof path !== "string") fault(`${at}: path must be a string`, usage);
+    if (weight !== undefined && typeof weight !== "string" && typeof weight !== "number") {
+      fault(`${at}: weight must be a Pango name or a number`, usage);
+    }
+    if (weight !== undefined) weightNumber("defineProject", weight);
+    if (style !== undefined && style !== "normal" && style !== "italic") {
+      fault(`${at}: style must be "normal" or "italic"`, usage);
+    }
   }
 }
 

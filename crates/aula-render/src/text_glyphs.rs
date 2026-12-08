@@ -14,7 +14,7 @@
 
 use aula_core::Mob;
 use aula_core::color::WHITE;
-use aula_core::text::{TextStyle, text, text_styled};
+use aula_core::text::{BOLD, TextStyle, text, text_styled};
 use vello_cpu::Pixmap;
 
 use crate::manim::player;
@@ -27,17 +27,17 @@ const LIMIT: u8 = 2;
 const SENTENCE: &str = "ʃˌiː kˈiːps ðə fɹˈɛʃ bɹˈɛd ˌɒn ðə tˈɒp ʃˈɛlf.";
 
 fn frame() -> Vec<Mob> {
-    let bold = TextStyle { bold: true, ..TextStyle::default() };
+    let bold = TextStyle { weight: BOLD, ..TextStyle::default() };
     let mixed = TextStyle {
-        t2w: vec![("fɹˈɛʃ".into(), true), ("ˌɒn".into(), true)],
+        t2w: vec![("fɹˈɛʃ".into(), BOLD), ("ˌɒn".into(), BOLD)],
         t2s: vec![("ʃˈɛlf".into(), true)],
         ..TextStyle::default()
     };
     let rows = [
         text("ʃ ɹ ɛ ɒ ː ə ð l f ˈ ˌ", 48.0, WHITE, false),
         text(SENTENCE, 30.0, WHITE, false),
-        text_styled(SENTENCE, 30.0, WHITE, &bold),
-        text_styled(SENTENCE, 30.0, WHITE, &mixed),
+        text_styled(SENTENCE, 30.0, WHITE, &bold).expect("the house font"),
+        text_styled(SENTENCE, 30.0, WHITE, &mixed).expect("the house font"),
         text("ɑ\u{303} θ χ ↓ → ↗ ↘", 36.0, WHITE, false),
     ];
     rows.into_iter().enumerate().map(|(i, row)| row.move_to([0.0, 2.8 - i as f64 * 1.45])).collect()

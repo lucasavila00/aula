@@ -292,16 +292,40 @@ interface engine {
   record text-settings {
     size: f64,
     color: color,
-    bold: bool,
+    /// The family: "Nunito Sans" (the house font), "Monospace", or a family of the project
+    /// fonts (`set-fonts`). None: the body font of the project, else the house font.
+    font: option<string>,
+    /// 1 to 1000: 400 is normal, 700 bold. The house font draws 600 and more with its
+    /// semibold face; another family needs a face of this exact weight.
+    weight: u16,
+    /// A slant: the italic face of the weight, or a faux italic.
     italic: bool,
     /// The distance between baselines, as a factor of the font's line height.
     line-spacing: option<f64>,
     t2c: list<tuple<string, color>>,
-    /// True: bold (the semibold face).
-    t2w: list<tuple<string, bool>>,
-    /// True: italic (a faux italic).
+    /// A weight, as `weight`.
+    t2w: list<tuple<string, u16>>,
+    /// True: italic, as `italic`.
     t2s: list<tuple<string, bool>>,
   }
+  /// A font file of the project: one face of a family.
+  record font-file {
+    family: string,
+    /// 1 to 1000: 400 is normal, 700 bold.
+    weight: u16,
+    italic: bool,
+    /// The path of the file, for messages.
+    path: string,
+    /// A TrueType, OpenType or WOFF2 file.
+    bytes: list<u8>,
+  }
+  /// Sets the fonts of the project that runs, in place of the fonts set before: its font files,
+  /// and the family of a text that gives no font (none: the house font). The problems of the
+  /// files, each starting with the path of its file: a file with a problem is left out.
+  set-fonts: func(files: list<font-file>, body: option<string>) -> list<string>;
+  /// Why `text` with `font` and `weight` (upright) is an error, or none: the same message as
+  /// `text`.
+  font-problem: func(font: string, weight: u16) -> option<string>;
   text: func(content: string, settings: text-settings) -> result<mobject, diagnostic>;
   /// A picture of a file of the project (Manim's `ImageMobject`), 2 units high and centred.
   /// `path` is the name of the file in messages, `mime` the media type of `bytes` (`image/png`,

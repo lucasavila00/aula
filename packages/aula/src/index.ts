@@ -27,6 +27,7 @@ export type {
   ProjectDefinition,
   ProjectFields,
   ProjectFieldsOf,
+  ProjectFont,
   Music,
   EmbedOptions,
   Row,

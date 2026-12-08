@@ -10,6 +10,7 @@ license.workspace = true
 [dependencies]
 rustybuzz.workspace = true
 valo-pathops.workspace = true
+woff2-patched.workspace = true
 
 [lints]
 workspace = true

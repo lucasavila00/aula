@@ -14,7 +14,7 @@ use crate::geometry::P;
 use crate::mobject::{Kind, Mob, TextInfo};
 use crate::path::Path;
 use crate::shapes::{dot, rectangle, rounded_rectangle};
-use crate::text::{EM_PER_SIZE, glyph_style, mono, shape_line};
+use crate::text::{EM_PER_SIZE, glyph_style, lacking, mono, shape_line};
 use crate::{LEFT, ORIGIN, RIGHT, UP};
 
 /// The background of a code block (Manim's `background`).
@@ -130,6 +130,16 @@ fn paragraph(lines: &[Vec<(String, Color)>], rows: Vec<Mob>, size: f64) -> Mob {
         size,
         initial_height: 0.0,
         number: None,
+        missing: {
+            let mut missing: Vec<char> = Vec::new();
+            for c in written.iter().flat_map(|t| lacking(mono(), crate::fonts::fallback(false), t))
+            {
+                if !missing.contains(&c) {
+                    missing.push(c);
+                }
+            }
+            missing
+        },
     };
     let p = Mob::new(Kind::Text(info), Path::default(), glyph_style(first)).named("Paragraph");
     p.node_mut().children = rows;

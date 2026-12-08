@@ -18,7 +18,7 @@ export {
   show,
   tagText,
 } from "./engine.ts";
-export { checkChapter, checkLexicon, checkTitle, readChapter, renderChapter, renderScene } from "./run.ts";
+export { checkChapter, checkFonts, checkLexicon, checkTitle, readChapter, renderChapter, renderScene } from "./run.ts";
 export { loadEngine } from "./load.ts";
 export type {
   Card,
@@ -42,6 +42,7 @@ export type {
   ProjectDefinition,
   ProjectFields,
   ProjectFieldsOf,
+  ProjectFont,
   Music,
   Instant,
   EmbedOptions,

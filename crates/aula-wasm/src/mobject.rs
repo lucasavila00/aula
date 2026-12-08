@@ -9,8 +9,8 @@ use crate::bindings::aula::engine::host;
 use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::exports::aula::engine::engine::{
     Animation, ArrowOptions, CapStyle, CodeBackground, CodeSettings, CodeStyle, EngineConstants,
-    Glyph, GuestMobject, GuestTracker, JointType, Mobject, MobjectBorrow, NumberLineSettings,
-    NumberSettings, TextSettings,
+    FontFile, Glyph, GuestMobject, GuestTracker, JointType, Mobject, MobjectBorrow,
+    NumberLineSettings, NumberSettings, TextSettings,
 };
 use crate::{AnimationRes, Callback, color, hex, num, pt, pts, run, threw};
 
@@ -38,7 +38,7 @@ fn point(p: P) -> (f64, f64) {
     (p[0], p[1])
 }
 
-/// House-font text.
+/// Text in its family.
 pub(crate) fn text(content: String, o: TextSettings) -> Result<Handle, Diagnostic> {
     let size = num("Text", "fontSize", o.size)?;
     let c = color("Text", "color", &o.color)?;
@@ -49,14 +49,40 @@ pub(crate) fn text(content: String, o: TextSettings) -> Result<Handle, Diagnosti
         .collect::<Result<Vec<_>, Diagnostic>>()?;
     let line_spacing = o.line_spacing.map(|x| num("Text", "lineSpacing", x)).transpose()?;
     let style = aula_core::text::TextStyle {
-        bold: o.bold,
+        font: o.font,
+        weight: o.weight,
         italic: o.italic,
         line_spacing,
         t2c,
         t2w: o.t2w,
         t2s: o.t2s,
     };
-    Ok(wrap(aula_core::text::text_styled(&content, size, c, &style)))
+    aula_core::text::text_styled(&content, size, c, &style).map(wrap).map_err(font_error)
+}
+
+/// The diagnostic of a text whose family or weight does not exist.
+fn font_error(e: aula_core::text::FontError) -> Diagnostic {
+    crate::convert::err_code(format!("Text: {e}"), Some(&e.hint()), e.code())
+}
+
+/// Sets the fonts of the project that runs (`set-fonts`).
+pub(crate) fn set_fonts(files: Vec<FontFile>, body: Option<String>) -> Vec<String> {
+    let files = files
+        .into_iter()
+        .map(|f| aula_core::fonts::FontFile {
+            family: f.family,
+            weight: f.weight,
+            italic: f.italic,
+            path: f.path,
+            bytes: f.bytes,
+        })
+        .collect();
+    aula_core::fonts::set_fonts(files, body)
+}
+
+/// Why a text in `font` and `weight` is an error (`font-problem`).
+pub(crate) fn font_problem(font: String, weight: u16) -> Option<String> {
+    aula_core::fonts::problem(&font, weight).map(|e| format!("{e}: {}", e.hint()))
 }
 
 /// A picture of a file of the project (`m.Image`).

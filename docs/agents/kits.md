@@ -273,6 +273,10 @@ export const theme: m.Theme = { ...m.theme, background: BG, heading: INK, accent
 | `kickerSize` | 20 | The font size of the kicker. |
 | `dockedSize` | 24 | The font size of the docked heading. |
 | `numberSize` | 16 | The font size of the docked chapter number. |
+| `headingFont` | the house font | The font family of the big heading and the docked heading, drawn with weight 700. |
+| `bodyFont` | the house font | The font family of every text that gives no `font`: the texts of the chapters, the kicker and the docked chapter number. It needs a face of weight 400. |
+
+A theme font is a family of the project's fonts (`defineProject({ fonts })`, refer to [API](./api.md#fonts)) or a built-in family. A kit that has brand fonts exports the font list with the theme, and each project gives both, with the files in its own folder: a project imports only its own files.
 
 Keep one meaning for each colour in all projects. Write the meanings in the palette's doc comment.
 

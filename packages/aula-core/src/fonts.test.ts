@@ -1,0 +1,238 @@
+// Fonts: the font files of a project (`defineProject({ fonts })`), the `font` option of `m.Text`
+// and the theme's `headingFont` and `bodyFont`. The font files are the subsets of Noto Serif in
+// `examples/project-fonts/fonts/` (SIL OFL, `OFL.txt` beside them).
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
+import { describe, expect, test } from "vitest";
+
+import {
+  checkChapter,
+  checkFonts,
+  defineChapter,
+  defineProject,
+  m,
+  paragraph,
+  readChapter,
+  renderChapter,
+  say,
+  show,
+  type ProjectFont,
+  type Row,
+} from "./index.ts";
+import type { Mobject } from "./engine.ts";
+import { type Host, v8Frames } from "./run.ts";
+import { estimateNarration, narrationScript, type Theme } from "./text.ts";
+
+const FONTS = new URL("../../../examples/project-fonts/fonts/", import.meta.url);
+const fontFile = (name: string): Uint8Array => new Uint8Array(readFileSync(new URL(name, FONTS)));
+
+const theme: Theme = {
+  background: "#000000",
+  heading: "#FFFFFF",
+  accent: "#FFFF00",
+  docked: "#888888",
+  headingSize: 52,
+  kickerSize: 20,
+  dockedSize: 24,
+  numberSize: 16,
+};
+
+/** The files of the project folder, by their paths from it. */
+const files = new Map<string, Uint8Array>([
+  ["fonts/serif.ttf", fontFile("NotoSerif-Regular.ttf")],
+  ["fonts/serif-bold.ttf", fontFile("NotoSerif-Bold.ttf")],
+  ["fonts/serif-italic.woff2", fontFile("NotoSerif-Italic.woff2")],
+  ["fonts/notes.txt", new TextEncoder().encode("not a font")],
+]);
+
+const host: Host = {
+  frames: v8Frames,
+  name: (file) => path.basename(file),
+  exists: () => true,
+  media: (file) => {
+    const found = [...files].find(([name]) => file === name || file.endsWith(`/${name}`));
+    return found === undefined ? undefined : { size: found[1].length, read: () => found[1] };
+  },
+};
+
+const SERIF: ProjectFont[] = [
+  { family: "Serif", path: "fonts/serif.ttf" },
+  { family: "Serif", weight: m.BOLD, path: "fonts/serif-bold.ttf" },
+  { family: "Serif", style: "italic", path: "fonts/serif-italic.woff2" },
+];
+
+/** A one-chapter project whose rows run `make` (with the project fonts set) and show what it
+ * returns. */
+function project(make: () => Mobject, fonts: readonly ProjectFont[] = SERIF, projectTheme: Theme = theme) {
+  const rows = (): Row[] => {
+    const shown = make();
+    return [
+      paragraph(),
+      say`A text shows.`,
+      show`the text fades in``25%`((s) => {
+        s.play(m.FadeIn(shown));
+      }),
+    ];
+  };
+  const chapter = defineChapter({ heading: "Fonts", metaphor: "a page", camera: "off", rows });
+  return defineProject({ music: false, title: "Fonts", theme: projectTheme, fonts, chapters: [chapter] });
+}
+
+/** What `aula check` says of chapter 1 of `p`, as `severity code: message`. */
+function check(p: ReturnType<typeof project>): string[] {
+  return checkChapter(p, 1, { host }).diagnostics.map((d) => `${d.severity} ${d.code ?? ""}: ${d.message}`);
+}
+
+/** The text that `make` gives while the chapter runs. */
+function made(make: () => Mobject, fonts: readonly ProjectFont[] = SERIF): Mobject {
+  let text: Mobject | undefined;
+  const found = check(
+    project(() => {
+      text = make();
+      return text;
+    }, fonts),
+  );
+  expect(found.filter((d) => d.startsWith("error"))).toEqual([]);
+  if (text === undefined) throw new Error("the rows did not run");
+  return text;
+}
+
+/** The distance from the left of the first glyph to the left of the last one. */
+const span = (t: Mobject): number => (t.submobjects.at(-1)?.getLeft()[0] ?? 0) - (t.submobjects[0]?.getLeft()[0] ?? 0);
+
+/** The `span` of texts in `family` whose first and last glyph are "i", with three of one other
+ * character between them. */
+const spans = (family?: string): number[] =>
+  ["i", "W", "m", "."].map((c) => span(m.Text(`i${c.repeat(3)}i`, { font: family, fontSize: 48 })));
+
+/** The bytes of the scene of chapter 1 of a project with the theme `t`. */
+function scene(t: Theme): Uint8Array {
+  const p = project(() => m.Text("Hamburg"), SERIF, t);
+  const read = readChapter(p, 1, { host });
+  if (read.value === undefined) throw new Error("the chapter did not read");
+  const narration = estimateNarration(narrationScript(p, [read.value])[1] ?? []);
+  const run = renderChapter(p, 1, { host, narration });
+  if (run.value === undefined) throw new Error(run.diagnostics.map((d) => d.message).join("\n"));
+  return new Uint8Array(run.value.scene);
+}
+
+/** The messages of `checkFonts` for a project with `fonts` and the theme `t`. */
+const problems = (fonts: readonly ProjectFont[], t: Theme = theme): string[] =>
+  checkFonts(
+    project(() => m.Text("x"), fonts, t),
+    { host },
+  ).map((d) => d.message);
+
+describe("the font of a text", () => {
+  test("the same text in two fonts has other glyphs", () => {
+    const house = made(() => m.Text("Hamburg", { fontSize: 48 }));
+    const serif = made(() => m.Text("Hamburg", { font: "Serif", fontSize: 48 }));
+    expect(serif.submobjects).toHaveLength(house.submobjects.length);
+    expect(Math.abs(serif.width - house.width)).toBeGreaterThan(0.05);
+    // The weights and the italic face are other faces of the family.
+    const bold = made(() => m.Text("Hamburg", { font: "serif", weight: 700, fontSize: 48 }));
+    const italic = made(() => m.Text("Hamburg", { font: "Serif", slant: m.ITALIC, fontSize: 48 }));
+    expect(bold.width).toBeGreaterThan(serif.width);
+    expect(Math.abs(italic.width - serif.width)).toBeGreaterThan(0.01);
+  });
+
+  test("a Monospace text gives each glyph the same advance", () => {
+    const mono = spans("Monospace");
+    for (const s of mono) expect(s).toBeCloseTo(mono[0] ?? 0, 9);
+    const house = spans(undefined);
+    expect(Math.max(...house) - Math.min(...house)).toBeGreaterThan(0.5);
+  });
+
+  test("a family or a weight that has no file is an error at the call", () => {
+    expect(check(project(() => m.Text("Brand", { font: "Poppins" })))).toEqual([
+      'error unknown-font: Text: no font family "Poppins"',
+    ]);
+    expect(check(project(() => m.Text("Brand", { font: "Serif", weight: m.MEDIUM })))).toEqual([
+      'error missing-font-weight: Text: the font family "Serif" has no weight 500 (it has 400, 700)',
+    ]);
+    expect(check(project(() => m.Text("Brand", { font: "Monospace", weight: m.BOLD })))).toEqual([
+      'error missing-font-weight: Text: the font family "Monospace" has no weight 700 (it has 400)',
+    ]);
+    expect(() => m.Text("Brand", { weight: "HEAVIEST" })).toThrow('the weight "HEAVIEST" is not a Pango weight');
+  });
+
+  test("the project fonts are known only while a chapter of the project runs", () => {
+    made(() => m.Text("Brand", { font: "Serif" }));
+    expect(() => m.Text("Brand", { font: "Serif" })).toThrow('no font family "Serif"');
+  });
+
+  test("aula check measures a text in its own font", () => {
+    // A long line is wider than the frame in the house font, and fits in Monospace at the same
+    // size only if the font is used: the check of the frame edge sees the glyphs of the font.
+    const line = "i".repeat(60);
+    const off = (family?: string) =>
+      check(project(() => m.Text(line, { font: family, fontSize: 48 }))).filter((d) => d.includes("frame"));
+    expect(off(undefined)).toEqual([]);
+    expect(off("Monospace").length).toBeGreaterThan(0);
+  });
+});
+
+describe("the theme fonts", () => {
+  const branded = { ...theme, headingFont: "Serif", bodyFont: "Serif" };
+
+  test("the body font is the font of a text that gives none", () => {
+    const body = made(() => m.Text("Hamburg"));
+    const p = project(() => m.Text("Hamburg"), SERIF, branded);
+    let text: Mobject | undefined;
+    const withBody = project(
+      () => {
+        text = m.Text("Hamburg");
+        return text;
+      },
+      SERIF,
+      branded,
+    );
+    expect(check(withBody).filter((d) => d.startsWith("error"))).toEqual([]);
+    expect(Math.abs((text?.width ?? 0) - body.width)).toBeGreaterThan(0.05);
+    expect(check(p).filter((d) => d.startsWith("error"))).toEqual([]);
+  });
+
+  test("the heading font draws the cards", () => {
+    const plain = scene(theme);
+    expect(scene({ ...theme, headingFont: "Serif" })).not.toEqual(plain);
+    // The same fonts give the same bytes on each run.
+    expect(scene({ ...theme, headingFont: "Serif" })).toEqual(scene({ ...theme, headingFont: "Serif" }));
+  });
+});
+
+describe("aula check of the font files", () => {
+  test("good files and theme fonts give no problem", () => {
+    expect(problems(SERIF, { ...theme, headingFont: "Serif", bodyFont: "serif" })).toEqual([]);
+    expect(problems([], { ...theme, bodyFont: "Monospace" })).toEqual([]);
+  });
+
+  test("a missing file, a file that is not a font, two files for one face and a theme font with no file", () => {
+    expect(
+      problems(
+        [
+          { family: "Serif", path: "fonts/missing.ttf" },
+          { family: "Serif", path: "fonts/notes.txt" },
+          { family: "Serif", path: "fonts/serif.ttf" },
+          { family: "Serif", weight: 400, path: "fonts/serif.ttf" },
+          { family: "Serif", path: "../outside.ttf" },
+        ],
+        { ...theme, headingFont: "Serif", bodyFont: "Poppins" },
+      ),
+    ).toEqual([
+      'fonts: no font file "fonts/missing.ttf" in the project folder',
+      'fonts: "../outside.ttf" is outside the project folder ("../outside.ttf")',
+      'fonts: "fonts/notes.txt" is not a font file: aula reads TTF, OTF and WOFF2 files',
+      'fonts: "fonts/serif.ttf": "Serif" weight 400 has two files: keep one',
+      'fonts: bodyFont: no font family "Poppins"',
+      'fonts: headingFont: the font family "Serif" has no weight 700 (it has 400); a file of it was left out: "fonts/notes.txt" is not a font file: aula reads TTF, OTF and WOFF2 files: use a weight that "Serif" has, or give the file of this weight to defineProject({ fonts })',
+    ]);
+  });
+
+  test("a list that is not one of fonts is an error of defineProject", () => {
+    expect(() => project(() => m.Text("x"), [{ family: "", path: "a.ttf" }])).toThrow("family must be a name");
+    expect(() => project(() => m.Text("x"), [{ family: "A", path: "a.ttf", weight: 0 }])).toThrow(
+      "is not a Pango weight name or a whole number from 1 to 1000",
+    );
+  });
+});

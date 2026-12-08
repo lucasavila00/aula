@@ -390,6 +390,15 @@ impl Guest for Component {
     fn text(content: String, settings: TextSettings) -> Result<mobject::Handle, Diagnostic> {
         mobject::text(content, settings)
     }
+    fn set_fonts(
+        files: Vec<bindings::exports::aula::engine::engine::FontFile>,
+        body: Option<String>,
+    ) -> Vec<String> {
+        mobject::set_fonts(files, body)
+    }
+    fn font_problem(font: String, weight: u16) -> Option<String> {
+        mobject::font_problem(font, weight)
+    }
     fn image(
         path: String,
         mime: String,

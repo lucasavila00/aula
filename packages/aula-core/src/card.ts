@@ -51,7 +51,7 @@ function twoDigits(n: number): string {
 /** The big heading of a card: a group of the heading, the kicker above it (an empty group when
  * `kicker` is "") and an accent rule below it. */
 export function chapterCard(title: string, kicker: string, theme: Theme): Mobject {
-  const big = Text(title, { fontSize: theme.headingSize, color: theme.heading, weight: BOLD });
+  const big = Text(title, { font: theme.headingFont, fontSize: theme.headingSize, color: theme.heading, weight: BOLD });
   if (big.width > CARD_WIDTH) big.scaleToFitWidth(CARD_WIDTH);
   big.moveTo([0, 0.2]);
   const tag =
@@ -67,7 +67,12 @@ export function chapterCard(title: string, kicker: string, theme: Theme): Mobjec
 /** The docked heading: a group of the heading in the top left and its number after it (an
  * empty group when `number` is ""). */
 export function dockedHeading(title: string, number: string, theme: Theme): Mobject {
-  const small = Text(title, { fontSize: theme.dockedSize, color: theme.docked, weight: BOLD }).toCorner(UL, {
+  const small = Text(title, {
+    font: theme.headingFont,
+    fontSize: theme.dockedSize,
+    color: theme.docked,
+    weight: BOLD,
+  }).toCorner(UL, {
     buff: 0.35,
   });
   const tag =

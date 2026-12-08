@@ -1,10 +1,10 @@
-// The default theme (`m.theme`): the colours and the text sizes of the card and the docked
-// heading, and the colour of the frame. The default theme of a project.
+// The default theme (`m.theme`): the colours, the fonts and the text sizes of the card and the
+// docked heading, and the colour of the frame. The default theme of a project.
 import type { Color } from "./engine.ts";
 
-/** The colours and the text sizes of the chrome (the title card, the chapter cards and the docked
- * heading), and the colour of the frame. A project gives it to `defineProject({ theme })`; the
- * default is `m.theme`. The card reads it (`Heading.theme`). */
+/** The colours, the fonts and the text sizes of the chrome (the title card, the chapter cards and
+ * the docked heading), and the colour of the frame. A project gives it to
+ * `defineProject({ theme })`; the default is `m.theme`. The card reads it (`Heading.theme`). */
 export interface Theme {
   /** The colour of the frame. */
   background: Color;
@@ -22,6 +22,14 @@ export interface Theme {
   dockedSize: number;
   /** The font size of the docked chapter number. */
   numberSize: number;
+  /** The font family of the big heading and the docked heading, drawn `m.BOLD` (weight 700): a
+   * family of the project's fonts (`defineProject({ fonts })`) with a file of weight 700, or a
+   * built-in family. The default is the house font. */
+  headingFont?: string;
+  /** The font family of every text that gives no `font`: each `m.Text` of the chapters, the
+   * kicker and the docked chapter number. It needs a file of weight 400. The default is the
+   * house font. */
+  bodyFont?: string;
 }
 
 /** The default theme: light text on a dark frame, with an amber accent. A kit can spread it and
