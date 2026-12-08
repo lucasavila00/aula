@@ -71,7 +71,8 @@ test("a change of the device pixel ratio makes the textures again, as a larger w
       return list;
     };
     window.addEventListener("test-resolution", () => {
-      for (const list of queries) list.dispatchEvent(new Event("change"));
+      // The listeners watch the new ratio with a new query: send the event to the old queries only.
+      for (const list of queries.splice(0)) list.dispatchEvent(new Event("change"));
     });
   });
   await open(page);
