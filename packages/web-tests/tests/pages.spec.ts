@@ -792,7 +792,8 @@ test("a page opened with a src parameter downloads nothing from it and shows the
   // aula once opened the zip at the URL of a `src` parameter (#905): the page now does not read it.
   const asked: string[] = [];
   const listen = (request: Request): void => {
-    if (request.url().includes("linked")) asked.push(request.url());
+    // The path of the request: the page's own URL has the zip's URL only in its query.
+    if (new URL(request.url()).pathname.includes("linked")) asked.push(request.url());
   };
   page.on("request", listen);
   await page.goto("/?src=linked/equity-formula.zip");
