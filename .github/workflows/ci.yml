@@ -8,8 +8,6 @@ on:
 
 permissions:
   contents: read
-  # The step that stops the run on the first failure (see below) cancels the run.
-  actions: write
 
 # A new commit on a pull request stops the run of its older commit. On main, each commit (each
 # merge) has its own group, so no run on main stops.
@@ -17,16 +15,16 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# On a pull request, the first job that fails stops the whole run: its last step cancels the run,
-# and the web matrix stops its other shards. This saves CI minutes. On main, all the jobs run to
-# the end. The step is a YAML anchor (&stop-run-on-failure): each job reuses it with
-# *stop-run-on-failure.
+# A failed job shows as "failure", and the other jobs run to their end: nothing cancels the run
+# (#966). On a pull request, a failed shard of the web matrix stops the other web shards
+# (`fail-fast`); they show as "cancelled". On main, all the jobs run to the end.
 # Jobs in parallel: the suites of `pnpm test` (Rust, Vitest, and the narration tests), the lint
 # and `aula check`, and the web player in Chromium, Firefox and WebKit, each in 2 shards.
 # Each job sets up the checkout with .github/actions/setup. The narrator here is aula-voice on
 # aula's engine (aula-tts, WebAssembly), the one narrator of the CLI.
-# Time limits: each job and each long step has `timeout-minutes`, about 2 times its longest time
-# on main (#951). A hang fails there, and the step that stops the run stops it, as for any failure.
+# Time limits: a run that takes more than 10 minutes fails (#966). Each job has `timeout-minutes`
+# of 10 or less, its setup included, and each long step has a smaller limit. A test that needs
+# more time is a bad test: make it faster, and do not raise a limit. A hang fails at its limit.
 jobs:
   # `pnpm test` runs its 3 suites one after the other. CI runs each suite in its own job, so the
   # run takes the time of the longest suite, not of the sum.
@@ -41,18 +39,6 @@ jobs:
           rust: "true"
       - run: pnpm test rust
         timeout-minutes: 5
-      - &stop-run-on-failure
-        name: Stop the run (pull request)
-        if: failure() && github.event_name == 'pull_request'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        # The cancel marks this job "cancelled" too, so first name the failed job and step in an
-        # error annotation: it shows at the top of the run's summary.
-        run: |
-          failed=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}/jobs?per_page=100" \
-            --jq '[.jobs[] | . as $job | .steps[]? | select(.conclusion == "failure") | "\($job.name): \(.name)"] | join("; ")' || true)
-          echo "::error title=The run stopped at the first failure::${failed:-a job of this run failed}. The other jobs were cancelled."
-          gh run cancel ${{ github.run_id }} --repo ${{ github.repository }}
 
   vitest:
     runs-on: ubuntu-24.04
@@ -73,7 +59,6 @@ jobs:
           name: golden-frames-export
           path: test-results/golden-frames/
           if-no-files-found: ignore
-      - *stop-run-on-failure
 
   # The narration tests: reproducibility, the same word times in the CLI and in the browser, the
   # clock of each cue, the rate of the estimate, the music level and the true peak.
@@ -88,7 +73,6 @@ jobs:
         timeout-minutes: 5
       - run: pnpm test narration
         timeout-minutes: 5
-      - *stop-run-on-failure
 
   # One result for all the suites of `pnpm test`: it fails when one of them fails or is cancelled.
   checks:
@@ -136,7 +120,6 @@ jobs:
           pnpm aula check projects
           pnpm aula check examples
         timeout-minutes: 3
-      - *stop-run-on-failure
 
   # The web player in Chromium, Firefox and WebKit (the engine of Safari): every web test runs in
   # each browser. One job for each browser and shard, in parallel: Playwright runs one test at a
@@ -144,7 +127,7 @@ jobs:
   web:
     name: web (${{ matrix.browser }} ${{ matrix.shard }}/2)
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 10
     strategy:
       fail-fast: ${{ github.event_name == 'pull_request' }}
       matrix:
@@ -154,14 +137,14 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/setup
         timeout-minutes: 7
-      # Its apt cache hit takes about 1 minute; a miss took up to 10 (.github/actions/playwright).
+      # Its apt cache hit takes about 1 minute (.github/actions/playwright).
       - uses: ./.github/actions/playwright
-        timeout-minutes: 12
+        timeout-minutes: 4
         with:
           browser: ${{ matrix.browser }}
       # `--update-snapshots=none`: a golden frame with no baseline fails, and writes none.
       - run: pnpm test:web --project='*-${{ matrix.browser }}' --shard=${{ matrix.shard }}/2 --update-snapshots=none
-        timeout-minutes: 13
+        timeout-minutes: 8
       # A golden frame that changed (tests/golden.spec.ts) writes its actual picture, the expected
       # one and their diff: the reviewer sees the change in this artifact.
       - if: failure()
@@ -170,4 +153,3 @@ jobs:
           name: web-pictures-${{ matrix.browser }}-${{ matrix.shard }}
           path: packages/web-tests/test-results/**/*.png
           if-no-files-found: ignore
-      - *stop-run-on-failure

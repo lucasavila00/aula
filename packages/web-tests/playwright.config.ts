@@ -10,7 +10,8 @@ const base = 8768;
 // The web app in Chromium, Firefox and WebKit (the engine of Safari), in both of its builds:
 // - "node": packages/aula-web-node, served by `aula web examples` (the example projects). The
 //   page narrates with the real aula-voice worker, with the weight file from the server.
-//   zip.spec.ts runs in both builds, with a fake narrator (click-browser.ts).
+//   zip.spec.ts runs in both builds, with a fake narrator (click-browser.ts). zip-files.spec.ts
+//   (the files of a zip) runs only in "pages": that code is the same in both builds.
 // - "pages": packages/aula-web-pages, the GitHub Pages build, served as static files. Its tests put a fake narrator
 //   in place of the narrator worker (aula-voice), so CI downloads no model.
 // - "site": the site of the examples, made by `aula site examples`. playback.spec.ts plays one
@@ -53,6 +54,7 @@ const GROUPS = [
       "sound.spec.ts",
       "sampler.spec.ts",
       "zip.spec.ts",
+      "zip-files.spec.ts",
       "audio-ready.spec.ts",
       "clock.spec.ts",
     ],
@@ -77,9 +79,10 @@ export default defineConfig({
   testDir: "tests",
   // One build from scratch: the narration takes a while.
   timeout: 5 * 60_000,
-  // In CI, one shard of one browser runs its tests in about 4 minutes: a run that hangs stops at
-  // 10 minutes. A local run of every browser takes longer: no limit there.
-  globalTimeout: process.env.CI ? 10 * 60_000 : 0,
+  // In CI, one shard of one browser runs its tests in about 5 minutes. The CI job, setup included,
+  // fails after 10 minutes (#966): a run that hangs stops here first. A local run of every browser
+  // takes longer: no limit there.
+  globalTimeout: process.env.CI ? 7 * 60_000 : 0,
   workers: 1,
   reporter: [["list"]],
   // A service worker (the cross-origin isolation of #933) hides the page's requests from

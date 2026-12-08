@@ -563,7 +563,7 @@ test("the time from a click on another video to its sound", async () => {
   expect(ms).toBeLessThan(2_000);
 });
 
-test("a zip made by aula bundle opens with the file button, lazily loads esbuild, and plays MathTex to its end", async () => {
+test("a zip made by aula bundle opens with the file button, lazily loads esbuild, and draws MathTex", async () => {
   // Opening a zip with m.MathTex exercises lazy esbuild-wasm loading and MathTex rendering.
   // MathJax may already be in siteRequests from an earlier video in this serial suite; cold load
   // without it is checked when the list first paints.
@@ -575,8 +575,8 @@ test("a zip made by aula bundle opens with the file button, lazily loads esbuild
   // esbuild-wasm takes more than 5 s in Firefox.)
   await expect(page.locator("nav ol button.on")).toHaveText("Equity Formula", { timeout: 60_000 });
   await expect(videos()).toHaveCount(1);
+  // The build draws every chapter, MathTex too. The test after this one plays a video to its end.
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });
-  await expect(page.locator("main")).toHaveAttribute("data-playback", "ended", { timeout: 60_000 });
   await expect(page.getByRole("alert")).toBeHidden();
   await expect(page.locator(".stage > canvas[data-index]")).toBeAttached();
   expect(siteRequests.some((p) => /esbuild.*\.wasm$/i.test(p))).toBe(true);

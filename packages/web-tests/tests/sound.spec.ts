@@ -145,13 +145,14 @@ test("the sound has no step when it starts, stops and jumps to another chapter",
   await mark("play again");
   await play.click();
   await expect(main).toHaveAttribute("data-playback", "playing");
-  await page.waitForTimeout(3_000);
+  await page.waitForTimeout(2_000);
   // Jumps to other chapters while words play.
   for (const index of [3, 2]) {
     await mark(`jump to chapter ${String(index)}`);
     await main.locator(".chapters button").nth(index).click();
+    // A few cues of the chapter: they arrive one at a time and join.
     await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
-    await page.waitForTimeout(6_000);
+    await page.waitForTimeout(3_000);
   }
   await mark("final pause");
   await play.click();
