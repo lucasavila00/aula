@@ -5,6 +5,7 @@ export {
   embed,
   loadEngine,
   paragraph,
+  phonemize,
   pronounce,
   say,
   show,
