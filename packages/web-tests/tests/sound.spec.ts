@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "../test.ts";
 import { narratorSwap } from "../narrator-swap.ts";
 
 // The sound of the page has no clicks (#393). A click is a step in the waveform: a sound that

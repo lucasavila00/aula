@@ -26,7 +26,7 @@ import type { Pool, PoolCapability } from "../aula-project/src/pool.ts";
 import { pooledNarrators } from "../aula-cli-src/src/aula-voice.ts";
 import type { LogCapability, ThreadCapability } from "../aula-cli-src/src/capabilities.ts";
 import { nodePool } from "../aula-cli-src/src/pool-node.ts";
-import { MODELS, noDownload } from "./assets.ts";
+import { ASSETS, noDownload } from "./assets.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const EXAMPLE = path.join(ROOT, "examples/bank-funding-and-solvency");
@@ -56,7 +56,7 @@ function poolOf(size: number): { pool: Pool; ended: () => boolean[] } {
 
 /** The narrator of the CLI on `pool`. */
 const voiceOn = (pool: Pool) =>
-  pooledNarrators(Capabilities.extend(files, Capabilities.create<PoolCapability>({ pool })), noDownload, MODELS).of(
+  pooledNarrators(Capabilities.extend(files, Capabilities.create<PoolCapability>({ pool })), noDownload, ASSETS).of(
     "aula-voice",
   );
 
@@ -96,7 +96,7 @@ test(
     expect(count).toBeGreaterThan(20);
     // The model files are in the models folder before the timing (the main process makes the
     // weight file once).
-    const here = aulaVoice(files, { fetch: noDownload, models: MODELS, downloading: () => undefined });
+    const here = aulaVoice(files, { fetch: noDownload, cache: ASSETS, downloading: () => undefined });
     const one = await narrated(chapters, 1);
     const four = await narrated(chapters, 4);
     const inProcess = await narrateScript(

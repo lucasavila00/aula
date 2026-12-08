@@ -8,9 +8,11 @@
 
 import type { Voice } from "@beff/aula-core";
 
-import { AULA_VOICE_FILES, AULA_VOICE_RELEASE, aulaVoiceUrl } from "./aula-voice.ts";
+import { assetPath, assetUrl } from "./assets.ts";
+import { AULA_VOICE_HOST, AULA_VOICE_RELEASE, AULA_VOICE_WEIGHTS } from "./aula-voice.ts";
 
-/** A file of a voice: its path in the models folder, its URL, its size and its SHA-256. */
+/** A file of a voice: its path in the asset cache (`<sha256>/<file>`), its URL on the voice's host
+ * (`assetUrl`), its size and its SHA-256. Each voice has its own host (#956). */
 export interface PinnedFile {
   path: string;
   url: string;
@@ -40,11 +42,13 @@ export const VOICES: { readonly [V in Voice]: VoiceEntry & { id: V } } = {
     family: "aula-voice",
     language: "en-GB",
     sampleRate: 24_000,
-    files: [AULA_VOICE_FILES.model, AULA_VOICE_FILES.config].map((file) => ({
-      ...file,
-      path: `aula-voice/${AULA_VOICE_RELEASE}/${file.path}`,
-      url: aulaVoiceUrl(file),
-    })),
+    files: [
+      {
+        ...AULA_VOICE_WEIGHTS,
+        path: assetPath(AULA_VOICE_WEIGHTS),
+        url: assetUrl(AULA_VOICE_HOST, AULA_VOICE_WEIGHTS),
+      },
+    ],
     card: {
       name: "aula-voice",
       source: `https://github.com/lucasavila00/aula-voice/releases/tag/${AULA_VOICE_RELEASE}`,

@@ -1,27 +1,24 @@
 name: Set up the test tools
 description: >
-  The files and programs that the Vitest tests use: aula-voice's raw model and its ONNX export,
-  the stems of aula-ost, and ffmpeg and ffprobe. Each comes from the Actions cache, or a download
+  The files and programs that the Vitest tests use: aula-voice's weight file, raw model and ONNX
+  export, the stems of aula-ost, and ffmpeg and ffprobe. Each comes from the Actions cache, or a download
   on a miss.
 
 runs:
   using: composite
   steps:
-    # The tests read release files from the models folder of aula's user cache, and never
-    # download: aula-voice's raw model and its ONNX export, and the stems of aula-ost. The cache
-    # keeps them, by release and by the start of the SHA-256 of the model.
+    # The tests read the pinned files from aula's asset cache (`<sha256>/<file>`), and never
+    # download: aula-voice's weight file and the stems (from their hosts), and aula-voice's raw
+    # model and its ONNX export (from the release). The Actions cache keeps them, by the files of
+    # the pins.
     - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
       with:
-        path: ~/.cache/aula/models/aula-voice
-        key: aula-voice-v0.2.13-fp32-5cd8dfa5950c
-    - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-      with:
-        path: ~/.cache/aula/models/aula-ost
-        key: aula-ost-v0.1.0-all
+        path: ~/.cache/aula/assets
+        key: aula-assets-${{ hashFiles('packages/aula-narration/src/aula-voice.ts', 'packages/aula-narration/src/music.ts', 'packages/dev-scripts/assets.ts') }}
     # On a cache miss, this step downloads the missing files (the pins of
     # packages/aula-narration), with retries, and checks the size and the SHA-256 of each. With
     # the cache, it only checks them.
-    - name: Download the release files of the tests
+    - name: Download the pinned files of the tests
       shell: bash
       run: node packages/dev-scripts/fetch-assets.ts
     # The export test runs ffmpeg and ffprobe, as `aula export` does. They are the static Linux
