@@ -277,7 +277,7 @@ fn n2p(start: P, end: P, min: f64, max: f64, x: f64) -> P {
 /// children: with `include_tip`, the tip at the end, then the ticks (a group) and the numbers
 /// (a group, empty without numbers). As in Manim's `add_tip`, the line stops at the base of
 /// the tip, and [`Mob::end`] is the tip point. The line is a [`Kind::Axis`], not an arrow.
-pub fn number_line(o: &NumberLineOpts) -> Mob {
+pub fn number_line(o: &NumberLineOpts) -> Result<Mob, crate::text::FontError> {
     let [min, max, _] = o.x_range;
     let style =
         Style { stroke: o.color, fill: o.color, stroke_width: o.stroke_width, ..Style::default() };
@@ -323,7 +323,7 @@ pub fn number_line(o: &NumberLineOpts) -> Mob {
                 unit: None,
                 edge_to_fix: [-1.0, 0.0],
             };
-            let label = decimal_number(number, o.font_size, o.color);
+            let label = decimal_number(number, o.font_size, o.color)?;
             label.next_to_point(
                 n2p(start, end, min, max, x),
                 o.label_direction,
@@ -336,7 +336,7 @@ pub fn number_line(o: &NumberLineOpts) -> Mob {
             numbers.add(&label);
         }
     }
-    nl
+    Ok(nl)
 }
 
 #[cfg(test)]
@@ -388,7 +388,7 @@ mod tests {
             include_numbers: true,
             ..opts()
         };
-        let nl = number_line(&o);
+        let nl = number_line(&o).expect("the house font");
         assert!((nl.start()[0] + 2.5).abs() < 1e-9 && (nl.end()[0] - 2.5).abs() < 1e-9);
         assert_eq!(nl.child(0).children().len(), 6);
         assert_eq!(nl.child(1).children().len(), 6);
@@ -405,7 +405,7 @@ mod tests {
             include_tip: true,
             ..opts()
         };
-        let nl = number_line(&o);
+        let nl = number_line(&o).expect("the house font");
         let close = |a: P, b: P| (a[0] - b[0]).abs() < 1e-9 && (a[1] - b[1]).abs() < 1e-9;
         let points = nl.points();
         assert_eq!(points.len(), 4);

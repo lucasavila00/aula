@@ -11,9 +11,8 @@ import { idleNarrators } from "../idle-narrator.ts";
 // The public website, made as the Pages workflow makes it (`aula site projects/`, see sites.ts) and
 // served as static files. The page lists the real videos of projects/ from the prebuilt
 // `bundle.json` that the command wrote (without loading `esbuild-wasm`), and opens one: it narrates
-// and plays it. A zip opens with the file button and from a link (`?src=`, after one click), which
-// lazily loads `esbuild-wasm`. The page narrates with aula-voice. The test puts a fake in place of
-// the narrator worker: CI downloads no model. It answers each speech with silence and even word
+// and plays it. A zip opens with the file button, which lazily loads `esbuild-wasm`. The page
+// narrates with aula-voice. The test puts a fake in place of the narrator worker: CI downloads no model. It answers each speech with silence and even word
 // times, or with an error that stops the app. It answers each clock (`time`) at once, with the
 // length and the word times of the speech: the clock of a fake is the clock of its speech.
 declare global {
@@ -790,18 +789,26 @@ test("a sound that does not start stops the app with the error screen", async ()
   await expect(page.locator("main")).toHaveCount(0);
 });
 
-test("a link with ?src= names the host, and opens its zip after one click", async () => {
-  // The link is a zip that this page's own host serves (the test answers the request with it).
-  await page.route("**/linked/equity-formula.zip", (route) => route.fulfill({ body: readFileSync(ZIP) }));
+test("a page opened with a src parameter downloads nothing from it and shows the site", async () => {
+  // aula once opened the zip at the URL of a `src` parameter (#905): the page now does not read it.
+  const asked: string[] = [];
+  const listen = (request: Request): void => {
+    // The path of the request: the page's own URL has the zip's URL only in its query.
+    if (new URL(request.url()).pathname.includes("linked")) asked.push(request.url());
+  };
+  page.on("request", listen);
   await page.goto("/?src=linked/equity-formula.zip");
-  const open = page.getByRole("button", { name: "Open the video from 127.0.0.1:8766" });
-  await expect(open).toBeVisible();
-  // The first video is chosen when the page opens.
+  await expect(videos()).toHaveText([
+    "1. From Request to Video",
+    "2. From Chapter Module to Video",
+    "3. Inside the Rust Engine",
+  ]);
   await expect(page.locator("nav ol button.on")).toHaveText("1. From Request to Video");
-  await open.click();
-  await expect(page.locator("nav ol button.on")).toHaveText("Equity Formula");
-  await expect(videos()).toHaveCount(1);
-  await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
+  // The first video builds: its title card shows.
+  await expect(picture()).toHaveCount(1, { timeout: 60_000 });
+  page.off("request", listen);
+  expect(asked).toEqual([]);
+  await expect(page.locator("nav button", { hasText: "Open the video from" })).toHaveCount(0);
   await expect(page.getByRole("alert")).toBeHidden();
 });
 

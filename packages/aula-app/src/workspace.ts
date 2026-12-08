@@ -56,7 +56,7 @@ export type Workspace<Files> =
   | { kind: "crashed" };
 
 export type WorkspaceEvent<Files> =
-  /** The viewer opened a zip (the file button, a drop, or a `?src=` link). */
+  /** The viewer opened a zip (the file button or a drop). */
   | { type: "opened"; source: Source<Files> }
   /** The module's files changed. */
   | { type: "module changed" }

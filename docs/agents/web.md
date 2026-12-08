@@ -118,11 +118,10 @@ The page starts the narrator worker in `packages/aula-app/src/services.ts` (`nar
 A project zip is the file that [`aula bundle`](./cli.md#bundle) makes: the project folder, with `node_modules/<name>/` for each package that it imports, such as its kit. The page bundles the `index.ts` of a zip in the same way as that of a folder. A zip does not change, so the page does not build it again.
 
 - **Drop** a zip on the page of either build, or click **Open a .zip file**. When the zip has one video, the page plays it. A browser starts the sound only after a click on the page, and a drop is not a click: after a drop on a page with no click before it, the video waits for a click on play.
-- **A link** opens a zip in a site: `https://lucasavila00.github.io/aula/?src=<URL of the zip>`. The page downloads the zip, so its host must allow CORS. GitHub Pages and raw GitHub URLs allow it. The page shows the host of the URL, and opens the zip only after you click **Open the video from \<host\>**.
 
 The page keeps the zip in memory and writes no file. A path in the zip that goes out of its root (`..`) is an error.
 
-The code of a zip runs in the page, as the code of a folder does. It has the same rights as the code of the page. Open only a zip that you trust. That is why a link waits for a click.
+The code of a zip runs in the page, as the code of a folder does. It has the same rights as the code of the page. Open only a zip that you trust.
 
 ## A site of a playlist folder
 
@@ -139,7 +138,7 @@ Each video has its own URL: `<site>/<video>/`, where `<video>` is the name of th
 - A name that is not a video shows the list. A static host serves a page only for a folder that exists: an unknown path gets the host's "not found" page, unless the host falls back to `index.html` and the site has a `--base`.
 - The URL of a video of a zip does not change.
 
-A zip, opened with **Open a .zip file**, dropped on the page, or loaded from a `?src=` link, takes the place of the site's list and lazily loads `esbuild-wasm` in the build worker to produce the same `WorkspaceBundle`. After a reload, the site's videos are back.
+A zip, opened with **Open a .zip file** or dropped on the page, takes the place of the site's list and lazily loads `esbuild-wasm` in the build worker to produce the same `WorkspaceBundle`. After a reload, the site's videos are back.
 
 After a deploy, a page from the browser's cache reloads itself one time, and gets the new build. A tab that was open during the deploy can stop with an error when it loads a file later: reload it.
 

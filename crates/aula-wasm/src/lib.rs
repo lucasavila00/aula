@@ -398,6 +398,15 @@ impl Guest for Component {
     fn text(content: String, settings: TextSettings) -> Result<mobject::Handle, Diagnostic> {
         mobject::text(content, settings)
     }
+    fn set_fonts(
+        files: Vec<bindings::exports::aula::engine::engine::FontFile>,
+        defaults: bindings::exports::aula::engine::engine::FontDefaults,
+    ) -> Vec<String> {
+        mobject::set_fonts(files, defaults)
+    }
+    fn builtin_face_uses() -> u64 {
+        aula_core::fonts::builtin_face_uses()
+    }
     fn image(
         path: String,
         mime: String,

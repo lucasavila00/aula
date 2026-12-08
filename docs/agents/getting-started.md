@@ -150,7 +150,7 @@ To send a video that the receiver can edit, or to host it, make its project zip:
 pnpm aula bundle first-video out/first-video.zip
 ```
 
-The person drops the zip on the page of `aula web` or of the [Pages site](https://lucasavila00.github.io/aula/), and the page plays it. To share a link, put the zip on a host that allows CORS, such as GitHub Pages or a raw GitHub URL, and give `https://lucasavila00.github.io/aula/?src=<URL of the zip>`. Refer to [Web app](./web.md#project-zips).
+The person drops the zip on the page of `aula web` or of the [Pages site](https://lucasavila00.github.io/aula/), and the page plays it. Refer to [Web app](./web.md#project-zips).
 
 To host a playlist of videos, make a website of their folder: `pnpm aula site videos site-out`. It copies the folder with its packages, and the web app that plays it, as plain files for any static host. Refer to [CLI](./cli.md#site).
 

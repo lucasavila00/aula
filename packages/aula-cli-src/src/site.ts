@@ -12,7 +12,7 @@
 // - `bundle.json`: the canonical `WorkspaceBundle` (name, projects, bundled ESM code, source map),
 //   plus the precomputed `videos` list (so the sidebar renders before the engine loads) and the
 //   list of static `media` asset paths.
-// - `media/`: only the static media assets (clips and pictures) used by projects, never `.ts`
+// - `media/`: only the static media assets (clips, pictures and fonts) used by projects, never `.ts`
 //   sources or `node_modules/`.
 // - `aula-voice-<hash>.avw`: the narrator's weight file, from the model cache (hash = first 12
 //   hex digits of its SHA-256).
@@ -63,8 +63,8 @@ function musicFiles(projects: readonly LocalProject[]): StemFile[] {
 }
 const WEIGHT_FILE = /^aula-voice(-[0-9a-f]+)?\.avw$/;
 
-/** Static media file extensions that `embed` clips and `m.Image` pictures accept. */
-const MEDIA_FILE = /\.(mp4|webm|wav|mp3|png|jpe?g|webp|gif|svg)$/i;
+/** Static media file extensions that `embed` clips, `m.Image` pictures and project fonts accept. */
+const MEDIA_FILE = /\.(mp4|webm|wav|mp3|png|jpe?g|webp|gif|svg|ttf|otf|woff2)$/i;
 
 const escapeHtml = (text: string): string =>
   text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");

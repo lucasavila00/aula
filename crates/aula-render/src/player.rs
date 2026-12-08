@@ -522,7 +522,8 @@ mod tests {
     #[test]
     fn a_scene_draws_the_same_pixels_twice() {
         use aula_core::anim::{Stage, transform};
-        let from = aula_core::text::text("same pixels", 30.0, Color::hex("#FFFFFF"), false);
+        let from = aula_core::text::text("same pixels", 30.0, Color::hex("#FFFFFF"))
+            .expect("the house font");
         let to = aula_core::shapes::circle(1.0).set_stroke(Color::hex("#00FF00"), 4.0, 1.0);
         let mut stage = Stage { mobjects: vec![from.clone()], foreground: vec![] };
         let mut r = Recording::default();
