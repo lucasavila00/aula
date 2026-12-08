@@ -1,4 +1,4 @@
-import { MUSIC_HOST } from "../../aula-narration/src/music.ts";
+import { MUSIC_HOST, MUSIC_LIBRARY } from "../../aula-narration/src/music.ts";
 import { expect, test } from "../test.ts";
 import { controlledNarrator } from "../controlled-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
@@ -24,7 +24,8 @@ test("a video does not play before the stems of its music are loaded; the indica
     (url) => url.href.startsWith(MUSIC_HOST),
     async (route) => {
       asked++;
-      await stems.promise;
+      // The first stem loads: the indicator counts it.
+      if (asked > 1) await stems.promise;
       await route.fallback();
     },
   );
@@ -34,7 +35,7 @@ test("a video does not play before the stems of its music are loaded; the indica
   await video.click();
   // The narrator spoke the first cue, and the page asked for the stems: all but the music is ready.
   await expect.poll(() => speeches, { timeout: 60_000 }).toBeGreaterThan(0);
-  await expect.poll(() => asked, { timeout: 60_000 }).toBeGreaterThan(0);
+  await expect.poll(() => asked, { timeout: 60_000 }).toBeGreaterThan(1);
   // 30 animation frames (about 0.5 s) later, no sound started, and the indicator shows.
   await page.evaluate(
     () =>
@@ -50,7 +51,9 @@ test("a video does not play before the stems of its music are loaded; the indica
   );
   expect(await page.evaluate(() => window.sounds.length), "a sound started before the stems loaded").toBe(0);
   await expect(page.locator("main")).not.toHaveAttribute("data-playback", "playing");
-  await expect(page.locator("main .player .busy")).toHaveText(/^Loading/);
+  await expect(page.locator("main .player .busy")).toHaveText(
+    `Loading music… 1/${String(MUSIC_LIBRARY.instruments.length)}`,
+  );
   stems.resolve();
   await page.waitForFunction(() => window.sounds.length > 0, null, { timeout: 60_000, polling: 50 });
   await expect(page.locator("main")).toHaveAttribute("data-playback", "playing");
