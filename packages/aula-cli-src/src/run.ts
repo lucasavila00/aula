@@ -4,8 +4,8 @@ import path from "node:path";
 
 import type { Capabilities } from "@beff/diy";
 
-import type { ProjectDefinition } from "@beff/aula";
-import { wrongArgument } from "@beff/aula-project";
+import type { ProjectDefinition, Voice } from "@beff/aula";
+import { voiceArgument, wrongArgument } from "@beff/aula-project";
 import type {
   EnvCapability,
   FsCapability,
@@ -32,7 +32,7 @@ whole project includes the title card.
 Each chapter module holds its script, storyboard notes and animations;
 messages name its lines (file:line:col).
 
-aula check <folder> [<chapter> ...] [--json] [--include-drafts]
+aula check <folder> [<chapter> ...] [--json] [--include-drafts] [--voice <voice>]
                                           every check, with no narration and no frames, and
                                           a note for each word whose reading is not clear;
                                           finds the projects in the folder; skips draft:
@@ -41,10 +41,10 @@ aula check <folder> [<chapter> ...] [--json] [--include-drafts]
                                           projects at the same time up to the CPU count with
                                           a pool of long-lived check workers;
                                           --json prints each result as one JSON object
-aula preview <folder> <out> [<chapter>[:<line>] ...] [--include-drafts]
+aula preview <folder> <out> [<chapter>[:<line>] ...] [--include-drafts] [--voice <voice>]
                                           PNG pictures for review: per chapter, stills,
                                           motion stills, contact sheets and moves.md
-aula export <folder> <file.mp4> [--srt <file.srt>] [--include-drafts]
+aula export <folder> <file.mp4> [--srt <file.srt>] [--include-drafts] [--voice <voice>]
                                           the video to send: narrated in this run, H.264 at
                                           1280x720 and 60 fps and AAC-LC at 48 kHz, 256 kb/s,
                                           mono, with the captions as a subtitle track;
@@ -70,10 +70,10 @@ aula site <folder> <out> [--title <text>] [--base <path>] [--include-drafts]
                                           site's title (default: the folder's name); --base
                                           pins the site to a base path such as /aula/
                                           (default: it works at any path)
-aula script <folder> [<chapter> ...] [--include-drafts]
+aula script <folder> [<chapter> ...] [--include-drafts] [--voice <voice>]
                                           the review script: each chapter with its length,
                                           each spoken beat and what is on screen
-aula timeline <folder> [<chapter> ...] [--json] [--include-drafts]
+aula timeline <folder> [<chapter> ...] [--json] [--include-drafts] [--voice <voice>]
                                           print the metaphor and camera mode of each
                                           chapter, each say and move with its line,
                                           second and note (agent view), and the pace of
@@ -83,6 +83,10 @@ aula tokens                           Kokoro v1.0's token ids of texts, for trai
                                           data: reads JSON lines {"id"?, "text"} on
                                           stdin, writes {"id"?, "batches": [{"phonemes",
                                           "ids"}]} on stdout, one batch per model run
+
+--voice picks the narrator of the run (default: the project's recommendedNarrator, else
+aula-voice). A check with another voice than aula-voice also checks the timeline of aula-voice:
+a page that cannot run the voice plays aula-voice.
 
 Errors make the exit code 1. Warnings do not change it.`;
 
@@ -101,6 +105,7 @@ const VALUED: Readonly<Record<string, { what: string; number: boolean }>> = {
   "--title": { what: "a title", number: false },
   "--base": { what: "a base path", number: false },
   "--srt": { what: "an SRT file path", number: false },
+  "--voice": { what: "a voice", number: false },
 };
 
 /** Parses the arguments after the command; `allowed` are its options. */
@@ -131,14 +136,14 @@ export function parse(argv: readonly string[], allowed: readonly string[]): Args
 }
 
 const OPTIONS: Readonly<Record<string, readonly string[]>> = {
-  check: ["--json", "--include-drafts"],
+  check: ["--json", "--include-drafts", "--voice"],
   web: ["--port", "--host", "--include-drafts"],
   site: ["--title", "--base", "--include-drafts"],
-  preview: ["--include-drafts"],
-  export: ["--srt", "--include-drafts"],
+  preview: ["--include-drafts", "--voice"],
+  export: ["--srt", "--include-drafts", "--voice"],
   bundle: ["--include-drafts"],
-  script: ["--include-drafts"],
-  timeline: ["--json", "--include-drafts"],
+  script: ["--include-drafts", "--voice"],
+  timeline: ["--json", "--include-drafts", "--voice"],
 };
 
 /** True for the help command. */
@@ -171,12 +176,20 @@ export function folderArgs(cwd: string, command: string, args: Args): { folder: 
   return { folder: path.resolve(cwd, folder), rest };
 }
 
+/** The voice of the run (`--voice <voice>`), when the command line gives one: `voice-unknown`
+ * when it is not a voice. With none, the run speaks the project's `recommendedNarrator`. */
+export function voiceOption(values: ReadonlyMap<string, number | string>): Voice | undefined {
+  const value = values.get("--voice");
+  return value === undefined ? undefined : voiceArgument(String(value));
+}
+
 /** The options of `check`: the required folder whose projects it checks (absolute), the
- * chapter ids (only when the folder gives one project), `--json`, and `--include-drafts`. */
+ * chapter ids (only when the folder gives one project), `--json`, `--include-drafts` and
+ * `--voice`. */
 export function checkOptions(
   cwd: string,
   args: Args,
-): { root: string; only: string[]; json: boolean; includeDrafts: boolean } {
+): { root: string; only: string[]; json: boolean; includeDrafts: boolean; voice: Voice | undefined } {
   const [folder, ...only] = args.positional;
   if (folder === undefined) missingFolder();
   return {
@@ -184,6 +197,7 @@ export function checkOptions(
     only,
     json: args.flags.has("--json"),
     includeDrafts: args.flags.has("--include-drafts"),
+    voice: voiceOption(args.values),
   };
 }
 
@@ -239,22 +253,23 @@ export async function run(
   values: ReadonlyMap<string, number | string> = new Map(),
 ): Promise<boolean> {
   const [first = "", ...more] = rest;
+  const voice = voiceOption(values);
   switch (command) {
     case "preview":
-      return commands.preview(capabilities, cwd, project, path.resolve(cwd, first), more);
+      return commands.preview(capabilities, cwd, project, path.resolve(cwd, first), more, voice);
     case "export": {
       const file = fileArgument(cwd, first, { extensions: [".mp4"], what: "video" });
       const srt = values.get("--srt");
       const captions =
         srt === undefined ? undefined : fileArgument(cwd, String(srt), { extensions: [".srt"], what: "SRT" });
-      return commands.exportVideo(capabilities, cwd, project, file, captions);
+      return commands.exportVideo(capabilities, cwd, project, file, captions, voice);
     }
     case "bundle":
       return commands.bundle(capabilities, project, fileArgument(cwd, first, { extensions: [".zip"], what: "zip" }));
     case "script":
-      return commands.script(capabilities, cwd, project, rest);
+      return commands.script(capabilities, cwd, project, rest, voice);
     case "timeline":
-      return commands.timeline(capabilities, cwd, project, rest, flags.has("--json"));
+      return commands.timeline(capabilities, cwd, project, rest, flags.has("--json"), voice);
     default:
       throw wrongArgument(`unknown command ${command}`, "run `aula help` for the commands");
   }

@@ -14,6 +14,7 @@ import type { FsCapability, LogCapability, NarratorCapability } from "./capabili
 import { check, timeline } from "./commands.ts";
 import long from "./fixtures/long-paragraph/index.ts";
 import { theme } from "./fixtures/errors/theme.ts";
+import { oneNarrator } from "@beff/aula-narration";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const FILE = "packages/aula-cli-src/src/fixtures/long-paragraph/long.ts";
@@ -37,7 +38,7 @@ function capabilities(out: string[]) {
       write: (text) => void out.push(text),
       err: (line) => void out.push(line),
     },
-    narrator: { speak: never, time: never, tryTime: never },
+    narrator: oneNarrator({ speak: never, time: never, tryTime: never }),
   });
 }
 

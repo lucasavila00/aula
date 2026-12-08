@@ -4,7 +4,8 @@
 // downloaded) make their narrator here, so a cue gives the same bytes in Node and in the browser.
 
 import type { Capabilities } from "@beff/diy";
-import type { Either } from "@beff/aula-core/errors";
+import type { Voice } from "@beff/aula-core";
+import { type Either, fault } from "@beff/aula-core/errors";
 import { initG2p } from "@beff/aula-core/run";
 
 import {
@@ -19,13 +20,15 @@ import { britishPhonemizer } from "./phonemize.ts";
 import type { RunStorageCapability } from "./run-storage.ts";
 import type { Speech } from "./tokens.ts";
 import { KOKORO_VOCAB } from "./vocab.ts";
+import { type PinnedFile, VOICES } from "./voices.ts";
 
 /** The phonemizer of the narrator and of the token path: misaki, in the engine, with Kokoro's
  * token table. */
 export const phonemize = britishPhonemizer(new Set(KOKORO_VOCAB.keys()));
 
-/** aula-voice: the speech of a text, and its clock with no audio. */
-export interface AulaVoice {
+/** A narrator: the speech of a cue, and its clock with no audio. Each family of voices gives one
+ * (`narrator`). */
+export interface Narrator {
   /** The audio and the word times of `words` (the words of a cue, `ScriptCue.words`). */
   speak(words: readonly string[]): Promise<Speech>;
   /** The word times and the length of `words`, with no audio: the clock of `speak`. */
@@ -41,7 +44,7 @@ export interface AulaVoice {
 
 /** aula-voice on aula's engine (aula-tts), with the weight file that `weights` gives. The model
  * loads on the first text; its import loads only then. */
-export function narratorOf(weights: () => Promise<Uint8Array>): AulaVoice {
+export function narratorOf(weights: () => Promise<Uint8Array>): Narrator {
   let loading: Promise<AulaVoiceParts> | null = null;
   const parts = (): Promise<AulaVoiceParts> =>
     (loading ??= (async () => {
@@ -55,4 +58,44 @@ export function narratorOf(weights: () => Promise<Uint8Array>): AulaVoice {
     time: async (words) => timeAulaVoice(await parts(), words),
     tryTime: async (runStorage, words) => tryTimeAulaVoice(runStorage, await parts(), words),
   };
+}
+
+/** The files that a narrator loads on its first cue: aula-voice's weight file (each voice needs
+ * it: aula-voice is the reference and the fallback), and the bytes of a pinned file of the voice.
+ * The CLI gets them from the models folder, and the page from its downloads. */
+export interface NarratorParts {
+  aulaVoice(): Promise<Uint8Array>;
+  file(file: PinnedFile): Promise<Uint8Array>;
+}
+
+/** A file of a voice that could not be had: its URL, the HTTP status (null when the answer came
+ * but its bytes are wrong) and the reason. */
+export interface VoiceDownload {
+  url: string;
+  status: number | null;
+  reason: string;
+}
+
+/** The narrators of one process: the CLI makes them one time and asks for the narrator of each
+ * project's voice. */
+export interface Narrators {
+  /** The narrator of `voice`. */
+  of(voice: Voice): Narrator;
+  /** Gets the files of `voice` and of aula-voice into the models folder, and checks their size
+   * and SHA-256. A Left is the file that could not be had: `aula` reports it as `voice-download`
+   * at the project's defineProject call. */
+  files(voice: Voice): Promise<Either<VoiceDownload, void>>;
+}
+
+/** The narrators of the one narrator `given`, for each voice: for tests with a fake narrator. */
+export function oneNarrator(given: Narrator): Narrators {
+  return { of: () => given, files: () => Promise.resolve({ _tag: "Right", right: undefined }) };
+}
+
+/** The narrator of `voice`, with the files that `parts` gives. The family of the voice (`VOICES`)
+ * picks the code. Nothing loads before the first cue. */
+export function narrator(voice: Voice, parts: NarratorParts): Narrator {
+  const entry = VOICES[voice];
+  if (entry.family === "aula-voice") return narratorOf(() => parts.aulaVoice());
+  return fault(`the voice ${voice} has no narrator code`, "report it");
 }

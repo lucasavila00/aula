@@ -3,10 +3,14 @@
 // download, and the line that names a download.
 
 import type { Capabilities } from "@beff/diy";
+import type { Voice } from "@beff/aula-core";
+import { fault } from "@beff/aula-core/errors";
 import { AULA_VOICE_WEIGHTS, type StemFile } from "@beff/aula-narration";
 import {
-  type AulaVoice,
-  aulaVoice,
+  type Narrator,
+  type Narrators,
+  narrators,
+  voiceFiles,
   CUE_TASK,
   aulaVoiceWeightFile,
   cachedAsset,
@@ -38,13 +42,22 @@ function options(
   };
 }
 
+/** The narrators of each voice, with their files in the asset cache: the narrators of a worker. */
+export function createNarrators(
+  capabilities: Capabilities<FsCapability | LogCapability>,
+  fetch: Fetch,
+  cache: string,
+): Narrators {
+  return narrators(capabilities, options(capabilities, fetch, cache));
+}
+
 /** aula-voice on aula-tts, with its weight file in the asset cache. */
 export function createAulaVoice(
   capabilities: Capabilities<FsCapability | LogCapability>,
   fetch: Fetch,
   cache: string,
-): AulaVoice {
-  return aulaVoice(capabilities, options(capabilities, fetch, cache));
+): Narrator {
+  return createNarrators(capabilities, fetch, cache).of("aula-voice");
 }
 
 const SPEAK = nodeTask<typeof cue.speak>(CUE_TASK, "speak");
@@ -52,32 +65,43 @@ const TIME = nodeTask<typeof cue.time>(CUE_TASK, "time");
 const TRY_TIME = nodeTask<typeof cue.tryTime>(CUE_TASK, "tryTime");
 const PREPARE = nodeTask<typeof cue.prepare>(CUE_TASK, "prepare");
 
-/** aula-voice on the worker pool, and `warm`: a command that narrates calls it first. */
-export interface PooledAulaVoice extends AulaVoice {
-  /** Starts one worker of the pool now, and loads its narrator, so that its load overlaps the
-   * start of the command (the bundle of the project). Not before the weight file is there: the
-   * first cue gets it. */
+/** The narrators on the worker pool, and `warm`: a command that narrates calls it first. */
+export interface PooledNarrators extends Narrators {
+  /** Starts one worker of the pool now, and loads aula-voice there, so that its load overlaps the
+   * start of the command (the bundle of the project). Not before aula-voice's weight file is
+   * there: the first cue gets it. */
   warm(): void;
 }
 
-/** aula-voice on the worker pool: the narrator of the CLI. Each cue is a task (cue-task.ts of
- * @beff/aula-narration) on the next free worker, with the narrator of that worker, so a caller
- * that gives many cues at once gets them made in parallel, with the same bytes as one process.
- * This process gets the weight file before the first cue (it downloads and makes it once), so the
- * workers only read it. A cue that fails stops the other cues that are not done: they fail with
- * its error. `tryTime` keeps the G2P of the cue in the run storage of the worker. */
-export function pooledAulaVoice(
+/** The narrators on the worker pool: the narrators of the CLI. Each cue is a task (cue-task.ts of
+ * @beff/aula-narration) on the next free worker, with the narrator of its voice in that worker,
+ * so a caller that gives many cues at once gets them made in parallel, with the same bytes as one
+ * process. This process gets the files of the voice before the first cue (it downloads them
+ * once), so the workers only read them. A cue that fails stops the other cues that are not done:
+ * they fail with its error. `tryTime` keeps the G2P of the cue in the run storage of the worker. */
+export function pooledNarrators(
   capabilities: Capabilities<FsCapability | LogCapability | PoolCapability>,
   fetch: Fetch,
   cache: string,
-): PooledAulaVoice {
-  let weights: Promise<unknown> | null = null;
-  const weightFile = (): Promise<unknown> =>
-    (weights ??= aulaVoiceWeightFile(capabilities, options(capabilities, fetch, cache)));
+): PooledNarrators {
+  const given = options(capabilities, fetch, cache);
+  const got = new Map<Voice, Promise<void>>();
+  const files = (voice: Voice): Promise<void> => {
+    const kept =
+      got.get(voice) ??
+      voiceFiles(capabilities, given, voice).then((result) => {
+        if (result._tag === "Left") {
+          const { url, reason } = result.left;
+          fault(`cannot download ${url}: ${reason}`, "run the command again; if it fails again, report it");
+        }
+      });
+    got.set(voice, kept);
+    return kept;
+  };
   const cues = taskGroup(capabilities.pool);
-  const run = async <R>(task: TaskRef<cue.Cue, R>, words: readonly string[]): Promise<R> => {
-    await weightFile();
-    return cues(task, { words });
+  const run = async <R>(task: TaskRef<cue.Cue, R>, voice: Voice, words: readonly string[]): Promise<R> => {
+    await files(voice);
+    return cues(task, { words, voice });
   };
   return {
     warm: () => {
@@ -85,9 +109,12 @@ export function pooledAulaVoice(
         capabilities.pool.warm(1, PREPARE);
       }
     },
-    speak: (words) => run(SPEAK, words),
-    time: (words) => run(TIME, words),
-    tryTime: (_storage, words) => run(TRY_TIME, words),
+    of: (voice) => ({
+      speak: (words) => run(SPEAK, voice, words),
+      time: (words) => run(TIME, voice, words),
+      tryTime: (_storage, words) => run(TRY_TIME, voice, words),
+    }),
+    files: (voice) => voiceFiles(capabilities, given, voice),
   };
 }
 
@@ -100,8 +127,7 @@ export function aulaVoiceWeights(
   return () => aulaVoiceWeightFile(capabilities, options(capabilities, fetch, cache));
 }
 
-/** The samples of stem files of the music library, in the asset cache: the first call downloads
- * them. */
+/** The samples of stem files of the music library, in the asset cache: the first call downloads them. */
 export function musicStemSamples(
   capabilities: Capabilities<FsCapability | LogCapability>,
   fetch: Fetch,
@@ -110,8 +136,8 @@ export function musicStemSamples(
   return (files) => musicStems(capabilities, options(capabilities, fetch, cache, "aula-ost"), files);
 }
 
-/** The bytes of stem files of the music library, in the asset cache: the first call downloads
- * them. `aula web` serves them to its page. */
+/** The bytes of stem files of the music library, in the asset cache: the first call downloads them.
+ * `aula web` serves them to its page. */
 export function musicStemBytes(
   capabilities: Capabilities<FsCapability | LogCapability>,
   fetch: Fetch,

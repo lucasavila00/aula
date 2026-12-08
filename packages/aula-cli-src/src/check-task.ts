@@ -3,6 +3,7 @@
 // prints, and the main process prints them in the order of the playlist.
 
 import { Capabilities } from "@beff/diy";
+import type { Voice } from "@beff/aula-core";
 
 import type { FsCapability, LogCapability, NarratorCapability } from "./capabilities.ts";
 import { check as checkLoaded } from "./commands.ts";
@@ -18,6 +19,8 @@ export interface CheckJob {
   projectFolder: string;
   json: boolean;
   includeDrafts: boolean;
+  /** The voice of the run (`--voice`), when it gives one. */
+  voice?: Voice;
 }
 
 /** The result of the check of one project: true when it passed, and its lines. */
@@ -43,7 +46,7 @@ export async function check(capabilities: CheckCapabilities, job: CheckJob): Pro
   try {
     const project = await loadProject(captured, job.cwd, job.projectFolder, []);
     if (project.draft && !job.includeDrafts) throw new Error("the check task got a draft without includeDrafts");
-    return { ok: await checkLoaded(captured, job.cwd, project, [], job.json), lines };
+    return { ok: await checkLoaded(captured, job.cwd, project, [], job.json, job.voice), lines };
   } catch (error: unknown) {
     const text: string[] = [];
     await printDiagnostics(captured, job.cwd, diagnosticsOf(error, host(captured, job.cwd)), (part) =>

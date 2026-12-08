@@ -19,6 +19,7 @@ import { beforeAll, expect, test } from "vitest";
 import type { FsCapability, LogCapability, NarratorCapability } from "./capabilities.ts";
 import { check } from "./commands.ts";
 import project from "./fixtures/held-picture/index.ts";
+import { oneNarrator } from "@beff/aula-narration";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -48,11 +49,11 @@ test("held-picture-speech gives the seconds of the narrator's word times", async
   const capabilities = Capabilities.create<FsCapability | LogCapability | NarratorCapability>({
     fs: { ...fs, existsSync, statSync, readFileSync },
     log: { out: (line) => void out.push(line), write: (text) => void out.push(text), err: () => undefined },
-    narrator: {
+    narrator: oneNarrator({
       speak: () => Promise.reject(new Error("check does not speak")),
       time: () => Promise.reject(new Error("check uses tryTime")),
       tryTime: (runStorage, cue) => tryTimeAulaVoice(runStorage, parts, cue),
-    },
+    }),
   });
   await check(capabilities, ROOT, project, [], true);
   expect(JSON.parse(out.join(""))).toMatchObject({

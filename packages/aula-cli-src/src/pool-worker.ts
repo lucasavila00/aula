@@ -2,7 +2,7 @@
 // of the pool. It gets the tasks as messages and posts the answers; a typed array that has its own
 // buffer (the samples of a cue) is transferred, not copied. Its output goes to the log of the
 // pool. Each task gets `TaskCapabilities`: the files, the log, the narrator of this worker
-// (aula-voice, loaded on its first cue) and ffmpeg. It has no pool: `run` in this thread throws
+// (a narrator for each voice, loaded on its first cue) and ffmpeg. It has no pool: `run` in this thread throws
 // `task-in-task` (its `workerData` has `POOL_WORKER_MARK`). The compiled core modules of the engine
 // come from the main thread (`workerData.engine`), so the engine is not compiled again.
 
@@ -20,7 +20,7 @@ import { useEngineModules } from "@beff/aula-core/run";
 import { type ParentMessage, serveTasks, type WorkerMessage } from "@beff/aula-project/pool";
 
 import type { FfmpegCapability, FsCapability, LogCapability, NarratorCapability } from "./capabilities.ts";
-import { createAulaVoice } from "./aula-voice.ts";
+import { createNarrators } from "./aula-voice.ts";
 
 /** Runs ffmpeg quietly with `args`, writing `input` to its stdin; the error has ffmpeg's message. */
 async function ffmpeg(args: readonly string[], input: (stdin: Writable) => Promise<void>): Promise<void> {
@@ -61,7 +61,7 @@ const cache = assetCache(process.env, os.homedir());
 const capabilities = Capabilities.extend(
   base,
   Capabilities.create<FfmpegCapability | NarratorCapability>({
-    narrator: createAulaVoice(base, fetch, cache),
+    narrator: createNarrators(base, fetch, cache),
     ffmpeg,
   }),
 );

@@ -2,6 +2,8 @@
 
 aula speaks the script with one narrator: [aula-voice](https://github.com/lucasavila00/aula-voice), on WebAssembly, on every machine. The narration is the clock of the chapters.
 
+The design of the voices (the voice of a run, the fallback to aula-voice, the word times and the split of the text) is in [ADR 03: Voices](../adr/03-voices.md).
+
 aula-voice is Kokoro v1.0's British English female voice `bf_emma`, distilled into a small model (approximately 8.5 million parameters, 24 kHz). It has a transformer body (a text encoder, a duration predictor and frame transformers) and a `convnext-src` sound head (ConvNeXt blocks with a seeded harmonic source as input: full level up to 2.5 kHz, then a soft edge that falls to zero at 5 kHz, then an inverse STFT with a window of 600 samples, 25 ms, and a hop of 300). An aperiodic part of the head makes breath and /s/: for each bin it scales the STFT of a fixed noise, a hash of the sample index (aula-voice issue #146). It gives a duration for each token, and it has no random input, so the same text gives the same audio. It reads the tokens of `aula tokens`: misaki's British G2P (in the engine) and Kokoro's token table. The model, its sources, its training data and their licenses are in the release [v0.2.13](https://github.com/lucasavila00/aula-voice/releases/tag/v0.2.13) and its [model card](https://github.com/lucasavila00/aula-voice/releases/download/v0.2.13/MODEL_CARD.md).
 
 ## Where it runs

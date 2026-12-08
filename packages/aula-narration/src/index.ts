@@ -13,3 +13,12 @@ export * from "./tokens.ts";
 export * from "./vocab.ts";
 export * from "./wav.ts";
 export * from "./music.ts";
+export * from "./voices.ts";
+export {
+  narrator,
+  type Narrator,
+  type NarratorParts,
+  type Narrators,
+  oneNarrator,
+  type VoiceDownload,
+} from "./narrator.ts";

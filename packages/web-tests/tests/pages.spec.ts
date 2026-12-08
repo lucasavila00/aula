@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempDisposableSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -106,8 +106,10 @@ const VIDEO = { name: "from-chapter-module-to-video", title: "From Chapter Modul
 /** A real video of projects/ with a long last chapter (about 1 minute). */
 const SEEK_VIDEO = "From Request to Video";
 
-/** Zips of short examples, made with `aula bundle` before the tests. */
-const ZIP_DIR = mkdtempSync(join(tmpdir(), "aula-pages-"));
+/** Zips of short examples, made with `aula bundle` before the tests. The folder goes after the
+ * last test. */
+const ZIP_FOLDER = mkdtempDisposableSync(join(tmpdir(), "aula-pages-"));
+const ZIP_DIR = ZIP_FOLDER.path;
 const ZIP = join(ZIP_DIR, "equity-formula.zip");
 const TWO_COLUMNS_ZIP = join(ZIP_DIR, "two-columns.zip");
 
@@ -296,6 +298,7 @@ test.beforeAll(async ({ browser }) => {
 
 test.afterAll(async () => {
   await page.close();
+  ZIP_FOLDER.remove();
 });
 
 /** The list of videos in the sidebar. */

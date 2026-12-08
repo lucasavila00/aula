@@ -20,6 +20,7 @@ import { preview } from "./commands.ts";
 import { theme } from "./fixtures/errors/theme.ts";
 import { tempFolder } from "./temp.ts";
 import { resolveRootProjects } from "./workspace-load.ts";
+import { oneNarrator } from "@beff/aula-narration";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -58,14 +59,14 @@ test("a preview that a render error stops removes its work folder", async () => 
     env: { variables: {}, temp: temp.path, parallelism: 1 },
     fs: files,
     log: quiet,
-    narrator: {
+    narrator: oneNarrator({
       speak: () => Promise.reject(new Error("preview does not speak")),
       time: (words) => Promise.resolve({ samples: words.join(" ").length * 6, sampleRate: 100, words: null }),
       tryTime: async (_capabilities, words) => ({
         _tag: "Right" as const,
         right: { samples: words.join(" ").length * 6, sampleRate: 100, words: null },
       }),
-    },
+    }),
     render: {
       pictures: () => Promise.reject(new Error("the renderer stopped")),
       clip: () => Promise.resolve(),

@@ -5,18 +5,19 @@
 // cue is spoken alone, and `joinChapter` places it.
 
 import type { Capabilities } from "@beff/diy";
-import { type NarratedChapter, narrateScript } from "@beff/aula-narration";
+import { type NarratedChapter, type Narrator, narrateScript } from "@beff/aula-narration";
 import type { ScriptCue } from "@beff/aula-core/text";
 
-import type { NarratorCapability, LogCapability } from "./capabilities.ts";
+import type { LogCapability } from "./capabilities.ts";
 
-/** Narrates the script `chapters`: the audio and the narration of each chapter. */
+/** Narrates the script `chapters` with `narrator`: the audio and the narration of each chapter. */
 export function narrate(
-  capabilities: Capabilities<NarratorCapability | LogCapability>,
+  capabilities: Capabilities<LogCapability>,
+  narrator: Narrator,
   chapters: readonly (readonly ScriptCue[])[],
 ): Promise<NarratedChapter[]> {
   return narrateScript(
-    (words) => capabilities.narrator.speak(words),
+    (words) => narrator.speak(words),
     chapters,
     (spoken, count, cue) => {
       capabilities.log.out(`[${String(spoken)}/${String(count)}] Narrating: ${cue.text.slice(0, 70)}`);

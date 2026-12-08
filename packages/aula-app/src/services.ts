@@ -7,7 +7,7 @@
 
 import { compileEngineModules, g2pData } from "@beff/aula-core/run";
 import { AULA_VOICE_WEIGHTS, assetUrl } from "@beff/aula-narration";
-import { bundleFrames } from "@beff/aula-project";
+import { bundleFrames, type VoiceChoice } from "@beff/aula-project";
 
 import { runApp, type Services } from "./app.ts";
 import { checkAsset } from "./asset-check.ts";
@@ -66,6 +66,8 @@ const frames = bundleFrames((file, line, column) => ({ file, line, column }));
 
 const SPEAK = browserTask("cue", "speak");
 const TIME = browserTask("cue", "time");
+/** The voice setting of the page: "Use recommended", with aula-voice the one voice it runs. */
+const AULA_VOICE_ONLY: VoiceChoice = { forced: null, runnable: ["aula-voice"] };
 const OPEN_BUILD = browserTask("build", "open");
 const RENDER = browserTask("render", "take");
 
@@ -121,7 +123,8 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
       // The build lives in its worker: the task only starts it. An error goes up.
       void pool.run(
         OPEN_BUILD,
-        { port: channel.port1, narrator, folder: new URL("./", worker).href },
+        // The page runs only aula-voice (#934 adds the other voices to the player).
+        { port: channel.port1, narrator, folder: new URL("./", worker).href, voices: AULA_VOICE_ONLY },
         { affinity: "build" },
       );
       return channel.port2;
@@ -150,7 +153,10 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
       const channel = new MessageChannel();
       serveNarrator(
         channel.port1,
-        { speak: (words) => pool.run(SPEAK, { words }), time: (words) => pool.run(TIME, { words }) },
+        {
+          speak: (words, spoken) => pool.run(SPEAK, { words, voice: spoken }),
+          time: (words, spoken) => pool.run(TIME, { words, voice: spoken }),
+        },
         progress,
       );
       return channel.port2;

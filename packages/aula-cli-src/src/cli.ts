@@ -31,7 +31,7 @@ import type {
 } from "./capabilities.ts";
 import { nodePool, physicalCores, WORKER_MEMORY } from "./pool-node.ts";
 import { createRender } from "./render.ts";
-import { aulaVoiceWeights, musicStemBytes, musicStemSamples, pooledAulaVoice } from "./aula-voice.ts";
+import { aulaVoiceWeights, musicStemBytes, musicStemSamples, pooledNarrators } from "./aula-voice.ts";
 import { createTokens } from "./tokens.ts";
 
 // A closed output pipe (`aula preview … | head -1`) does not stop the work: the command
@@ -78,11 +78,11 @@ await using workerPool = nodePool(
 );
 const pool = Capabilities.create<PoolCapability>({ pool: workerPool });
 const render = createRender(pool);
-// The narrator: aula-voice on WebAssembly, one cue for each task of the pool. Its weight file is
-// in the asset cache (`AULA_CACHE`, or ~/.cache/aula/assets), and each worker loads it on its
-// first cue.
+// The narrators of each voice, one cue for each task of the pool. Their files are in the asset
+// cache (`AULA_CACHE`, or ~/.cache/aula/assets), and each worker loads a voice on its first cue of
+// that voice.
 const cache = assetCache(process.env, os.homedir());
-const narrator = pooledAulaVoice(Capabilities.extend(base, pool), fetch, cache);
+const narrator = pooledNarrators(Capabilities.extend(base, pool), fetch, cache);
 const capabilities = Capabilities.extend(
   base,
   Capabilities.extend(
@@ -147,6 +147,7 @@ async function main(argv: readonly string[]): Promise<number> {
       options.json,
       options.includeDrafts,
       capabilities.pool,
+      options.voice,
     ))
       ? 0
       : 1;
