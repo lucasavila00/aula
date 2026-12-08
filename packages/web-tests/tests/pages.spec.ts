@@ -585,9 +585,10 @@ test("one click plays a video in the page while it narrates, stops where the nar
   // A slow narrator: the last paragraph of chapter 1 waits until the test releases it.
   const last = "So the gap between them is equity.";
   hold(last);
-  const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Open a .zip file" }).click();
-  await (await chooser).setFiles(TWO_COLUMNS_ZIP);
+  // The zip goes straight to the file input: the test before this one opens the file button and
+  // its chooser. In Firefox CI the chooser of a second click at times does not come, and the
+  // test then waits until its timeout (#859; also before #852).
+  await page.locator("nav .zip input[type=file]").setInputFiles(TWO_COLUMNS_ZIP);
   const main = page.locator("main");
   const position = () => page.getByRole("slider", { name: "Seek" }).inputValue().then(Number);
   // Playback starts before chapter 1 is narrated.
