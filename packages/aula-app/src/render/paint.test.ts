@@ -47,7 +47,7 @@ test("the painter clears the frame, then strokes a circle that fades in, and kee
   const run = renderScene((s) => {
     s.play(m.FadeIn(m.Circle({ radius: 1, color: m.RED })), { runTime: 1 });
   });
-  const sampler = (await loadSampler()).load(run.scene);
+  using sampler = (await loadSampler()).load(run.scene);
   const info = sceneInfo(run.scene);
   const scene: PaintedScene<Path, string> = { info, paths: new Map(), textures: [] };
   const fit = fitOf(info.width, info.height, 1280, 720);
@@ -73,7 +73,6 @@ test("the painter clears the frame, then strokes a circle that fades in, and kee
   paint(ctx, sampler.frame(59), scene, fit, tools);
   expect(painted.at(-1)).toMatch(/ 1\.00$/);
   expect(made.length - before).toBeLessThanOrEqual(1);
-  sampler.release();
 });
 
 /** The commands of one frame: the clear, then picture 0 drawn with `transform` at `opacity`. */
