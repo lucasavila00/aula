@@ -4,21 +4,30 @@
 // page's thread) and the frames (src/render/render-task.ts) are tasks with an affinity, each on a
 // worker of its own; each cue of the narration is a task (cue-task.ts of @beff/aula-narration) on
 // the next free worker. `startApp` is the whole app.
+//
+// The voices (#934): an isolated page runs each voice of the table, and another page only
+// aula-voice. The page downloads the files of a Phonon voice when a worker asks for them (its first
+// cue), keeps them in Cache Storage, and shares them with the workers. The first cue of a Phonon
+// voice runs on a worker of its own with Phonon's thread build (`cue-threads`), so its first
+// sentence plays sooner; the other cues run on the pool with the one-thread build.
 
 import { compileEngineModules, g2pData } from "@beff/aula-core/run";
-import { AULA_VOICE_WEIGHTS, assetUrl } from "@beff/aula-narration";
-import { bundleFrames, type VoiceChoice } from "@beff/aula-project";
+import { type Voice, voices as allVoices } from "@beff/aula-core";
+import { AULA_VOICE_WEIGHTS, assetUrl, type PinnedFile, VOICES } from "@beff/aula-narration";
+import { bundleFrames } from "@beff/aula-project";
 
 import { runApp, type Services } from "./app.ts";
-import { keepAsset } from "./asset-cache.ts";
+import { assetResponse, keepAsset } from "./asset-cache.ts";
 import { crashOf, ForeignError, placeStack } from "./crash.ts";
 import type { FilesModule } from "./capabilities.ts";
 import { buildHosts } from "./hosts.ts";
 import type { Router } from "./route.ts";
 import { readWithProgress } from "./narrator/download.ts";
 import { serveNarrator } from "./narrator/serve.ts";
+import { voiceLoads } from "./narrator/voice-load.ts";
 import { browserPool, browserSize } from "./pool/pool-browser.ts";
 import { browserTask } from "./pool/tasks.ts";
+import { voiceFileName } from "./pool/voice-files.ts";
 import { renderClient } from "./render/client.ts";
 import { screenWake } from "./wake.ts";
 import { webAudio } from "./webaudio.ts";
@@ -52,6 +61,8 @@ export interface Platform {
   /** The page's Cache Storage and SubtleCrypto (src/asset-cache.ts): undefined when the page is
    * not a secure context. */
   caches?: CacheStorage;
+  /** The network: the files of a Phonon voice (#934). */
+  fetch(url: string): Promise<Response>;
   crypto: { readonly subtle?: SubtleCrypto };
 }
 
@@ -67,8 +78,8 @@ const frames = bundleFrames((file, line, column) => ({ file, line, column }));
 
 const SPEAK = browserTask("cue", "speak");
 const TIME = browserTask("cue", "time");
-/** The voice setting of the page: "Use recommended", with aula-voice the one voice it runs. */
-const AULA_VOICE_ONLY: VoiceChoice = { forced: null, runnable: ["aula-voice"] };
+const SPEAK_THREADS = browserTask("cue-threads", "speak");
+const TIME_THREADS = browserTask("cue-threads", "time");
 const OPEN_BUILD = browserTask("build", "open");
 const RENDER = browserTask("render", "take");
 
@@ -84,6 +95,50 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
   const isolated = platform.crossOriginIsolated;
   /** The weight file of the narrator, once the page has its download. */
   const voice = Promise.withResolvers<Uint8Array<ArrayBuffer>>();
+  const store = { caches: platform.caches, subtle: platform.crypto.subtle };
+  /** Bytes for the workers: shared on an isolated page, else copied to each worker that asks. */
+  const share = (bytes: Uint8Array<ArrayBuffer>): ArrayBuffer | SharedArrayBuffer => {
+    if (!isolated) return bytes.buffer;
+    const shared = new Uint8Array(new SharedArrayBuffer(bytes.byteLength));
+    shared.set(bytes);
+    return shared.buffer;
+  };
+  /** Shows the load of a voice: the app gives it with the narrator. */
+  let showLoad: Parameters<typeof voiceLoads>[0] | null = null;
+  const loads = voiceLoads((load) => {
+    showLoad?.(load);
+  });
+  /** Runs a cue of `spoken`, and tells the load of the voice. */
+  const cue = async <R>(spoken: Voice, run: () => Promise<R>): Promise<R> => {
+    loads.asked(spoken);
+    const result = await run();
+    loads.answered(spoken);
+    return result;
+  };
+  /** A file of a Phonon voice, from the host of the Phonon files (src/hosts.ts): the copy in the
+   * Cache Storage, or a download that is checked and then kept (src/asset-cache.ts). */
+  const voiceFile = async (file: PinnedFile): Promise<ArrayBuffer | SharedArrayBuffer> => {
+    const url = new URL(`${buildHosts().phonon}${file.path}`, platform.document.baseURI).href;
+    const response = await assetResponse(store, url, (at) => platform.fetch(at));
+    if (!response.ok) throw new Error(`${url}: HTTP ${String(response.status)}`);
+    const bytes = await readWithProgress(
+      response,
+      file.bytes,
+      (received) => {
+        loads.progress(file, received);
+      },
+      () => platform.performance.now(),
+    );
+    const checked = await keepAsset(store, url, bytes, file.sha256);
+    if (checked._tag === "Left") throw new Error(checked.left);
+    return share(bytes);
+  };
+  /** The files of each voice that is not aula-voice, by their shared name. */
+  const voiceFiles = Object.fromEntries(
+    Object.values(VOICES).flatMap((entry) =>
+      entry.family === "aula-voice" ? [] : entry.files.map((file) => [voiceFileName(file), () => voiceFile(file)]),
+    ),
+  );
   const pool = browserPool({
     worker: () => new platform.Worker(worker, { type: "module", name: POOL_WORKER }),
     size: browserSize(platform.navigator.hardwareConcurrency, platform.navigator.deviceMemory),
@@ -93,13 +148,8 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
     shared: {
       engine: compileEngineModules,
       g2p: () => g2pData(isolated),
-      weights: async () => {
-        const bytes = await voice.promise;
-        if (!isolated) return bytes.buffer;
-        const shared = new Uint8Array(new SharedArrayBuffer(bytes.byteLength));
-        shared.set(bytes);
-        return shared.buffer;
-      },
+      weights: async () => share(await voice.promise),
+      ...voiceFiles,
     },
     // A worker that stopped with an error stops the app: the error goes to the page's handler.
     crashed: (message, stack) => {
@@ -112,6 +162,8 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
   const services: Services = {
     document: platform.document,
     isolated: platform.crossOriginIsolated,
+    // Phonon runs only on an isolated page (#934, ADR 03): aula-voice is the fallback.
+    voices: isolated ? allVoices : ["aula-voice"],
     frame: (callback) => platform.requestAnimationFrame(callback),
     audio: webAudio(
       (options) => new AudioContext(options),
@@ -119,13 +171,12 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
       { url: playerWorklet, node: (context, name, options) => new AudioWorkletNode(context, name, options) },
     ),
     wake: screenWake(platform),
-    build: (narrator) => {
+    build: (narrator, voices) => {
       const channel = new MessageChannel();
       // The build lives in its worker: the task only starts it. An error goes up.
       void pool.run(
         OPEN_BUILD,
-        // The page runs only aula-voice (#934 adds the other voices to the player).
-        { port: channel.port1, narrator, folder: new URL("./", worker).href, voices: AULA_VOICE_ONLY },
+        { port: channel.port1, narrator, folder: new URL("./", worker).href, voices },
         { affinity: "build" },
       );
       return channel.port2;
@@ -143,25 +194,47 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
       const bytes = await readWithProgress(response, AULA_VOICE_WEIGHTS.bytes, progress, () =>
         platform.performance.now(),
       );
-      const store = { caches: platform.caches, subtle: platform.crypto.subtle };
       const checked = await keepAsset(store, url, bytes, AULA_VOICE_WEIGHTS.sha256);
       if (checked._tag === "Left") throw new Error(checked.left);
       return bytes;
     },
     // The first cue comes after the build's first project load (and `loadEngine`): so the workers
     // of the cues start then, and the engine's first load has the network and the CPU.
-    narrator: (weights, progress) => {
+    narrator: (weights, progress, loading) => {
       void weights.then(voice.resolve);
+      showLoad = loading;
       const channel = new MessageChannel();
+      /** The words of the first cue of each Phonon voice: it runs on the worker of the thread
+       * build, its clock and its speech (that worker keeps the speech of the clock). */
+      const first = new Map<Voice, string>();
+      const threaded = (words: readonly string[], spoken: Voice): boolean => {
+        if (VOICES[spoken].family === "aula-voice") return false;
+        const key = JSON.stringify(words);
+        if (!first.has(spoken)) first.set(spoken, key);
+        return first.get(spoken) === key;
+      };
       serveNarrator(
         channel.port1,
         {
-          speak: (words, spoken, text) => pool.run(SPEAK, { words, voice: spoken, text }),
-          time: (words, spoken, text) => pool.run(TIME, { words, voice: spoken, text }),
+          speak: (words, spoken, text) =>
+            cue(spoken, () =>
+              threaded(words, spoken)
+                ? pool.run(SPEAK_THREADS, { words, voice: spoken, text }, { affinity: "phonon-threads" })
+                : pool.run(SPEAK, { words, voice: spoken, text }),
+            ),
+          time: (words, spoken, text) =>
+            cue(spoken, () =>
+              threaded(words, spoken)
+                ? pool.run(TIME_THREADS, { words, voice: spoken, text }, { affinity: "phonon-threads" })
+                : pool.run(TIME, { words, voice: spoken, text }),
+            ),
         },
         progress,
       );
       return channel.port2;
+    },
+    cancelLoad: () => {
+      loads.cancel();
     },
     stop: () => {
       void pool.close();

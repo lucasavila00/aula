@@ -1,7 +1,7 @@
 // The page's markup, the same in both builds. The sidebar has two parts: the videos (an ordered
 // list, each one time), and "Your own video" (the files module's folder picker, the button that
 // opens a project zip, and one short line). Then the player (with the "Next" button at the end of a video, and the loading indicator, which is empty
-// when nothing loads), the errors, the chapters and the build
+// when nothing loads, the voice setting and the load of a voice with its "Cancel"), the errors, the chapters and the build
 // tag footer (aula and aula-voice versions; filled in by the app, outside the fullscreen player).
 
 export const MARKUP = `
@@ -51,6 +51,7 @@ export const MARKUP = `
             </svg>
           </button>
           <input class="volume" type="range" aria-label="Volume" min="0" max="1" step="0.05" value="1" />
+          <select class="voice" aria-label="Voice" hidden></select>
           <button class="fullscreen" aria-label="Full screen">
             <svg viewBox="0 0 24 24">
               <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2" />
@@ -58,6 +59,10 @@ export const MARKUP = `
           </button>
         </div>
         <button class="next" hidden></button>
+        <p class="voice-load" role="status" aria-live="polite" hidden>
+          <span class="voice-load-text"></span>
+          <button class="voice-cancel">Cancel</button>
+        </p>
       </div>
       <div class="error" role="alert" hidden></div>
       <ol class="chapters" aria-label="Chapters"></ol>

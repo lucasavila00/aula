@@ -40,6 +40,7 @@ const GROUPS = [
       "kit-logo.spec.ts",
       "pool.spec.ts",
       "isolation-node.spec.ts",
+      "voices.spec.ts",
     ],
   },
   {

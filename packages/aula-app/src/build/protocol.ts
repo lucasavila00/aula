@@ -8,7 +8,7 @@
 import type { Either } from "@beff/aula-core/errors";
 import { type Diagnostic, renderDiagnostic } from "@beff/aula-core/text";
 import type { WorkspaceBundle } from "@beff/aula-bundle";
-import type { BuildState, BuiltChapter, Place, Video } from "@beff/aula-project";
+import type { BuildState, BuiltChapter, Place, Video, VoiceChoice } from "@beff/aula-project";
 
 /** A diagnostic with its text, as `renderDiagnostic` of `@beff/aula-core/text` writes it. The text
  * needs the engine, which only the build worker loads: so the build worker writes it, and the
@@ -58,6 +58,9 @@ export type ToBuild =
   /** The files changed, with the player at `place` of its timeline: the build starts its loop
    * there. */
   | { kind: "refresh"; place: Place }
+  /** The player's setting of the voice changed, with the player at `place`: the build makes the
+   * video again with the new effective voice, from there (#934). */
+  | { kind: "voices"; voices: VoiceChoice; place: Place }
   | { kind: "files"; id: number; answer: FilesAnswer };
 
 /** The state of a build without its chapters (they come apart, only when they change) and without

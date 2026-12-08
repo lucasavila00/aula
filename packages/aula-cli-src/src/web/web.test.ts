@@ -7,12 +7,13 @@ import { Capabilities } from "@beff/diy";
 import { describe, expect, test } from "vitest";
 
 import { PROVIDED_IMPORTS } from "@beff/aula-bundle";
-import { AULA_VOICE_WEIGHTS, assetUrl, LOCAL_ASSETS, MUSIC_LIBRARY } from "@beff/aula-narration";
+import { AULA_VOICE_WEIGHTS, assetUrl, LOCAL_ASSETS, MUSIC_LIBRARY, VOICES } from "@beff/aula-narration";
 import type {
   ClockCapability,
   FsCapability,
   LogCapability,
   MusicFilesCapability,
+  VoiceFilesCapability,
   WatchCapability,
   WeightsCapability,
 } from "../capabilities.ts";
@@ -51,7 +52,13 @@ describe("aula web", () => {
     const watched: string[] = [];
     const stop = new AbortController();
     const capabilities = Capabilities.create<
-      ClockCapability | FsCapability | LogCapability | MusicFilesCapability | WatchCapability | WeightsCapability
+      | ClockCapability
+      | FsCapability
+      | LogCapability
+      | MusicFilesCapability
+      | VoiceFilesCapability
+      | WatchCapability
+      | WeightsCapability
     >({
       clock: { now: () => 0, timeout: () => new AbortController().signal },
       fs: { ...fs, existsSync, statSync, readFileSync },
@@ -62,6 +69,7 @@ describe("aula web", () => {
       },
       weights: () => Promise.resolve(new Uint8Array([1, 2])),
       musicFiles: (files) => Promise.resolve(files.map((f) => new TextEncoder().encode(`stem ${f.path}`))),
+      voiceFile: (file) => Promise.resolve(new TextEncoder().encode(`voice ${file.path}`)),
     });
 
     const running = serve(capabilities, { root, port: 0, stop: stop.signal });
@@ -99,6 +107,10 @@ describe("aula web", () => {
       const weightsRes = await fetch(`${url}${assetUrl(LOCAL_ASSETS, AULA_VOICE_WEIGHTS)}`);
       expect([...new Uint8Array(await weightsRes.arrayBuffer())]).toEqual([1, 2]);
       expect((await fetch(`${url}${LOCAL_ASSETS}${"0".repeat(64)}/${stem.path}`)).status).toBe(404);
+      // A file of another voice (#934): each voice of the table.
+      const [weights] = VOICES["phonon/maeve"].files;
+      if (!weights) throw new Error("no file");
+      expect(await (await fetch(`${url}${LOCAL_ASSETS}${weights.path}`)).text()).toBe(`voice ${weights.path}`);
 
       // Raw folder listing and /name routes are gone.
       expect((await fetch(`${url}/folders`)).status).toBe(404);
@@ -123,7 +135,13 @@ describe("aula web", () => {
     const lines: string[] = [];
     const stop = new AbortController();
     const capabilities = Capabilities.create<
-      ClockCapability | FsCapability | LogCapability | MusicFilesCapability | WatchCapability | WeightsCapability
+      | ClockCapability
+      | FsCapability
+      | LogCapability
+      | MusicFilesCapability
+      | VoiceFilesCapability
+      | WatchCapability
+      | WeightsCapability
     >({
       clock: { now: () => 0, timeout: () => new AbortController().signal },
       fs: { ...fs, existsSync, statSync, readFileSync },
@@ -131,6 +149,7 @@ describe("aula web", () => {
       watch: () => ({ close: () => undefined }),
       weights: () => Promise.resolve(new Uint8Array([1, 2])),
       musicFiles: (files) => Promise.resolve(files.map((f) => new TextEncoder().encode(`stem ${f.path}`))),
+      voiceFile: (file) => Promise.resolve(new TextEncoder().encode(`voice ${file.path}`)),
     });
 
     const running = serve(capabilities, { root, port: 0, host: "0.0.0.0", stop: stop.signal });

@@ -14,8 +14,9 @@ import type { Speech } from "../capabilities.ts";
 import { ForeignError } from "../crash.ts";
 import type { SpeakRequest, NarratorAnswer } from "./protocol.ts";
 
-/** The narrator at the other end of `port`, with the player's setting of the voice `voices`. */
-export function portNarrator(port: MessagePort, voices: VoiceChoice): VoiceLike {
+/** The narrator at the other end of `port`, with the player's setting of the voice that `voices`
+ * gives now (it changes with no reload). */
+export function portNarrator(port: MessagePort, voices: () => VoiceChoice): VoiceLike {
   let next = 0;
   /** The requests that wait for their answer: each one resolves its promise. */
   const waiting = new Map<number, (answer: NarratorAnswer) => void>();
@@ -45,7 +46,7 @@ export function portNarrator(port: MessagePort, voices: VoiceChoice): VoiceLike 
       port.postMessage({ id, kind, words, voice, text } satisfies SpeakRequest);
     });
   return {
-    effective: (recommended) => effectiveVoice(recommended, voices),
+    effective: (recommended) => effectiveVoice(recommended, voices()),
     speak: async (cue, voice): Promise<Speech> => {
       const answer = await ask("speak", cue, voice);
       if (answer.kind !== "speech") throw new Error(`the narrator answered ${answer.kind} to a speech`);

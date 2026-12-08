@@ -184,11 +184,21 @@ function voiceFile(
   return download(capabilities, options.fetch, options.downloading, destination, file.url, file.sha256);
 }
 
+/** The bytes of the pinned file `file` of a voice, from the asset cache: the first call downloads
+ * it. A file that cannot be had is an error. `aula web` serves the files of the voices to its page. */
+export async function voiceFileBytes(
+  capabilities: Capabilities<FsCapability>,
+  options: AulaVoiceOptions,
+  file: PinnedFile,
+): Promise<Uint8Array> {
+  return bytesOf(await voiceFile(capabilities, options, file));
+}
+
 /** The files that a narrator of a voice needs (`NarratorParts`), from the asset cache. */
 export function narratorParts(capabilities: Capabilities<FsCapability>, options: AulaVoiceOptions): NarratorParts {
   return {
     aulaVoice: () => aulaVoiceWeightFile(capabilities, options),
-    file: async (file) => bytesOf(await voiceFile(capabilities, options, file)),
+    file: (file) => voiceFileBytes(capabilities, options, file),
     phonon: async () => {
       // The one-thread build with SIMD (no Relaxed SIMD: it can give other bits on another CPU).
       const runtime = await import("phonon-tts/raw");

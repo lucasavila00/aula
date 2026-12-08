@@ -14,6 +14,7 @@ export * from "./vocab.ts";
 export * from "./wav.ts";
 export * from "./music.ts";
 export * from "./voices.ts";
+export { PHONON_HOST } from "./phonon-files.ts";
 export {
   narratorsOf,
   type Narrator,

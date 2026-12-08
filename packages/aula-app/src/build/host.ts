@@ -181,10 +181,12 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     });
     return { _tag: "Right", right };
   };
+  /** The player's setting of the voice now: a `voices` message changes it. */
+  let voices = env.voices;
   const built = localVideos(
     Capabilities.create<MusicCapability | VoiceCapability | WorkspaceCapability>({
       music: env.music,
-      voice: portNarrator(env.narrator, env.voices),
+      voice: portNarrator(env.narrator, () => voices),
       workspace: { projects },
     }),
   );
@@ -225,6 +227,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       duration: state.duration,
       errors: shown(state.errors),
       assets: state.assets,
+      voice: state.voice,
     };
     env.post({ kind: "state", watch, state: texts, count: chapters.length, chapters: changed }, transfer);
   };
@@ -252,6 +255,10 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
         built.halt();
         return;
       case "refresh":
+        built.refresh(message.place);
+        return;
+      case "voices":
+        voices = message.voices;
         built.refresh(message.place);
         return;
       case "files": {

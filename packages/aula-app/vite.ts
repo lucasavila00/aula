@@ -14,6 +14,7 @@ import {
   assetUrl,
   LOCAL_ASSETS,
   MUSIC_HOST,
+  PHONON_HOST,
 } from "@beff/aula-narration";
 import tailwindcss from "@tailwindcss/vite";
 import type { Plugin, UserConfig } from "vite";
@@ -55,8 +56,10 @@ const FOLDER = "aula-build-folder-id";
 type Assets = "server" | "hosts";
 
 /** The base URL of each family of files for `assets` (src/hosts.ts). */
-const hostsOf = (assets: Assets): { voice: string; music: string } =>
-  assets === "server" ? { voice: LOCAL_ASSETS, music: LOCAL_ASSETS } : { voice: AULA_VOICE_HOST, music: MUSIC_HOST };
+const hostsOf = (assets: Assets): { voice: string; music: string; phonon: string } =>
+  assets === "server"
+    ? { voice: LOCAL_ASSETS, music: LOCAL_ASSETS, phonon: LOCAL_ASSETS }
+    : { voice: AULA_VOICE_HOST, music: MUSIC_HOST, phonon: PHONON_HOST };
 
 /** The loading splash (src/splash/): its style, its error script and its markup go into the
  * page's HTML, so it paints on the first response, before the script bundle. With them goes the
@@ -154,6 +157,7 @@ export function appBuild(options: { root: string; outDir: string; base: string; 
       // The host of each family of files (src/hosts.ts).
       "import.meta.env.AULA_VOICE_HOST": JSON.stringify(hosts.voice),
       "import.meta.env.AULA_MUSIC_HOST": JSON.stringify(hosts.music),
+      "import.meta.env.AULA_PHONON_HOST": JSON.stringify(hosts.phonon),
     },
     plugins: [tailwindcss(), splash(options.assets), isolationWorker(), buildFolder()],
     worker: { format: "es" },

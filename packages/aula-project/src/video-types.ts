@@ -91,6 +91,9 @@ export interface BuildState {
   /** True when every file that the video needs before its first sound is loaded: the stems of its
    * music (always true for a video with no music). The player does not start before. */
   assets: boolean;
+  /** The voice that speaks the video (`VoiceLike.effective`): the build tag of the player names
+   * it. */
+  voice: Voice;
   /** The warnings of the built chapters: a warning at each move that the narration waits for
    * 1 second or more. */
   warnings: Diagnostic[];

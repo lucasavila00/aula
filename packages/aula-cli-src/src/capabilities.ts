@@ -6,7 +6,7 @@ import type { spawn } from "node:child_process";
 import type { Writable } from "node:stream";
 import type { Worker, WorkerOptions } from "node:worker_threads";
 
-import type { StemFile } from "@beff/aula-narration";
+import type { PinnedFile, StemFile } from "@beff/aula-narration";
 import type { Narrators } from "@beff/aula-narration/node";
 import type { TileGroup } from "@beff/aula-project";
 import type { FsCapability } from "@beff/aula-project/node";
@@ -75,6 +75,10 @@ export type MusicFilesCapability = Capability<"musicFiles", (files: readonly Ste
 /** aula-voice's weight file (src/aula-voice.ts): from the model cache. The first call downloads
  * the raw model, checks it and makes the file. `aula web` serves it to the page. */
 export type WeightsCapability = Capability<"weights", () => Promise<Uint8Array>>;
+
+/** A pinned file of a voice that is not aula-voice (#934): from the asset cache. The first call
+ * downloads it. `aula web` serves it to the page. */
+export type VoiceFilesCapability = Capability<"voiceFile", (file: PinnedFile) => Promise<Uint8Array>>;
 
 /** Output lines: `out` and `write` to stdout, `err` to stderr. */
 interface LogLike {

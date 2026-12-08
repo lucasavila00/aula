@@ -128,6 +128,9 @@ importers:
       fflate:
         specifier: ^0.8.3
         version: 0.8.3
+      phonon-tts:
+        specifier: 0.8.2
+        version: 0.8.2(patch_hash=c9419e002df01cb98d9039b76f85edd8a66ce72ac64cdc9f3158a76c2cc47584)
       tailwindcss:
         specifier: ^4.3.5
         version: 4.3.5

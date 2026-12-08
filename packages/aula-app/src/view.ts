@@ -9,7 +9,9 @@
 import { sceneInfo } from "@beff/aula-core/sampler";
 import type { Diagnostic } from "@beff/aula-core/text";
 
-import type { TimelineChapter, Video } from "@beff/aula-project";
+import { type Voice, voices } from "@beff/aula-core";
+import type { TimelineChapter, Video, VoiceChoice } from "@beff/aula-project";
+import type { VoiceLoad } from "./narrator/voice-load.ts";
 import type { RenderLike } from "./render/client.ts";
 import type { ToRender } from "./render/protocol.ts";
 import type { Clip, Moment, Player, View } from "./player.ts";
@@ -60,6 +62,18 @@ export class Page implements View {
   readonly alert: HTMLElement;
   readonly chapterList: HTMLElement;
   readonly nextButton: HTMLButtonElement;
+  /** The player's setting of the voice (#934): "Use recommended" and "Force <voice>". */
+  readonly voice: HTMLSelectElement;
+  /** The load of a voice that is not aula-voice: a status line and its "Cancel" button. */
+  readonly voiceLoading: HTMLElement;
+  readonly voiceLoadText: HTMLElement;
+  readonly voiceCancel: HTMLButtonElement;
+  /** The voice that speaks the video, in the build tag. */
+  private voiceTag: HTMLElement | null = null;
+  /** Called with the viewer's choice of a voice: null is "Use recommended". */
+  onVoice: (forced: Voice | null) => void = () => undefined;
+  /** Called when the viewer cancels the load of a voice. */
+  onCancelLoad: () => void = () => undefined;
   /** The buttons of the chapters, by index. */
   private chapterButtons: HTMLButtonElement[] = [];
   /** The latest caption text from the player; shown when captions are on. */
@@ -116,6 +130,44 @@ export class Page implements View {
 
   readonly document: Document;
 
+  /** Shows the player's setting of the voice: "Use recommended", then "Force <voice>" for each
+   * voice that the page can run. A page that runs one voice has no setting to show. */
+  voiceSetting(choice: VoiceChoice): void {
+    const option = (value: string, label: string): HTMLOptionElement => {
+      const element = this.document.createElement("option");
+      element.value = value;
+      element.textContent = label;
+      return element;
+    };
+    this.voice.replaceChildren(
+      option("", "Use recommended"),
+      ...choice.runnable.map((voice) => option(voice, `Force ${voice}`)),
+    );
+    this.voice.value = choice.forced ?? "";
+    this.voice.hidden = choice.runnable.length < 2;
+  }
+
+  /** Shows the load of a voice, with its "Cancel"; null hides it. */
+  voiceLoad(load: VoiceLoad | null): void {
+    this.voiceLoading.hidden = load === null;
+    if (load === null) return;
+    const share = load.total > 0 ? Math.floor((100 * load.received) / load.total) : 0;
+    this.voiceLoadText.textContent = `Loading the voice ${load.voice}… ${String(share)}%`;
+  }
+
+  /** Names the voice that speaks the video in the build tag. */
+  playingVoice(voice: Voice): void {
+    if (!this.voiceTag) {
+      const footer = this.main.querySelector(".build-tag");
+      if (!(footer instanceof HTMLElement)) return;
+      this.voiceTag = this.document.createElement("span");
+      this.voiceTag.className = "playing-voice";
+      footer.append(" · ", this.voiceTag);
+    }
+    const text = `voice ${voice}`;
+    if (this.voiceTag.textContent !== text) this.voiceTag.textContent = text;
+  }
+
   constructor(document: Document, renderer?: () => RenderLike) {
     this.document = document;
     this.main = find(document, "main", HTMLElement);
@@ -136,6 +188,17 @@ export class Page implements View {
     this.alert = find(this.main, ".error", HTMLElement);
     this.chapterList = find(this.main, ".chapters", HTMLElement);
     this.nextButton = find(this.box, ".next", HTMLButtonElement);
+    this.voice = find(this.box, ".voice", HTMLSelectElement);
+    this.voiceLoading = find(this.box, ".voice-load", HTMLElement);
+    this.voiceLoadText = find(this.box, ".voice-load-text", HTMLElement);
+    this.voiceCancel = find(this.box, ".voice-cancel", HTMLButtonElement);
+    this.voice.addEventListener("change", () => {
+      const { value } = this.voice;
+      this.onVoice(value === "" ? null : (voices.find((id) => id === value) ?? null));
+    });
+    this.voiceCancel.addEventListener("click", () => {
+      this.onCancelLoad();
+    });
     this.canvas = document.createElement("canvas");
     this.canvas.className = "frame";
     this.canvas.hidden = true;

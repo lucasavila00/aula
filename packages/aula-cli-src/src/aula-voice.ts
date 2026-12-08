@@ -5,7 +5,7 @@
 import type { Capabilities } from "@beff/diy";
 import type { Voice } from "@beff/aula-core";
 import { fault } from "@beff/aula-core/errors";
-import { AULA_VOICE_WEIGHTS, type StemFile, type TextCue } from "@beff/aula-narration";
+import { AULA_VOICE_WEIGHTS, type PinnedFile, type StemFile, type TextCue } from "@beff/aula-narration";
 import {
   type Narrator,
   type Narrators,
@@ -18,6 +18,7 @@ import {
   type AulaVoiceOptions,
   musicStemFiles,
   musicStems,
+  voiceFileBytes,
 } from "@beff/aula-narration/node";
 import type * as cue from "@beff/aula-narration/cue-task";
 import { type PoolCapability, type TaskRef, taskGroup } from "@beff/aula-project/pool";
@@ -132,6 +133,16 @@ export function aulaVoiceWeights(
   cache: string,
 ): () => Promise<Uint8Array> {
   return () => aulaVoiceWeightFile(capabilities, options(capabilities, fetch, cache));
+}
+
+/** A pinned file of a voice in the asset cache: the first call downloads it. `aula web` serves the
+ * files of the voices to its page. */
+export function voiceFile(
+  capabilities: Capabilities<FsCapability | LogCapability>,
+  fetch: Fetch,
+  cache: string,
+): (file: PinnedFile) => Promise<Uint8Array> {
+  return (file) => voiceFileBytes(capabilities, options(capabilities, fetch, cache), file);
 }
 
 /** The samples of stem files of the music library, in the asset cache: the first call downloads them. */

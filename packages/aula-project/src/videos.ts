@@ -552,6 +552,7 @@ class Build {
       duration,
       errors: this.musicError ? [...errorsOf(this.loop), this.musicError] : errorsOf(this.loop),
       assets: this.musicBed() !== undefined,
+      voice: this.voice,
       warnings: this.warnings.flat(),
       chapters: this.drawings.map((drawing) => drawing?.chapter),
     };

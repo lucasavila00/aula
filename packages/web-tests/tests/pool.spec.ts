@@ -11,6 +11,8 @@ import type * as cue from "../../aula-narration/src/cue-task.ts";
 import { CUE_TASK } from "../../aula-narration/src/node.ts";
 import { assetUrl, LOCAL_ASSETS } from "../../aula-narration/src/assets.ts";
 import { AULA_VOICE_WEIGHTS } from "../../aula-narration/src/aula-voice.ts";
+import { VOICES } from "../../aula-narration/src/voices.ts";
+import { voiceFileName } from "../../aula-app/src/pool/voice-files.ts";
 import { taskRef } from "../../aula-project/src/pool.ts";
 import type { LogCapability, ThreadCapability } from "../../aula-cli-src/src/capabilities.ts";
 import { nodePool } from "../../aula-cli-src/src/pool-node.ts";
@@ -26,6 +28,13 @@ declare global {
       cue(url: string, weights: string, words: string[]): Promise<Hashed>;
       nested(url: string): Promise<string>;
       dies(url: string): Promise<{ died: string; next: number; workers: number; crashes: string[] }>;
+      phonon(
+        url: string,
+        weights: string,
+        files: Record<string, string>,
+        voice: string,
+        words: string[],
+      ): Promise<{ single: Hashed; threaded: Hashed; isolated: boolean }>;
     };
   }
 }
@@ -49,14 +58,15 @@ function appWorker(): string {
 
 const WORDS = ["The", "same", "cue,", "in", "Node", "and", "in", "the", "browser."];
 
-/** The same cue in a worker thread of the CLI's pool (Node's transport). */
-async function nodeSpeech(): Promise<Hashed> {
+/** The same cue in a worker thread of the CLI's pool (Node's transport), with `voice`. */
+async function nodeSpeech(voice: "aula-voice" | "phonon/maeve" = "aula-voice"): Promise<Hashed> {
   const capabilities = Capabilities.create<LogCapability | ThreadCapability>({
     log: { out: () => undefined, write: () => undefined, err: () => undefined },
     thread: (entry, options) => new Worker(entry, options),
   });
   await using pool = nodePool(capabilities, 1);
-  const speech = await pool.run(taskRef<typeof cue.speak>(CUE_TASK, "speak"), { words: WORDS, voice: "aula-voice" });
+  const text = { plain: WORDS, sentences: [0] };
+  const speech = await pool.run(taskRef<typeof cue.speak>(CUE_TASK, "speak"), { words: WORDS, voice, text });
   const bytes = new Uint8Array(speech.samples.buffer, speech.samples.byteOffset, speech.samples.byteLength);
   return {
     sha256: createHash("sha256").update(bytes).digest("hex"),
@@ -81,6 +91,33 @@ test("a cue of aula-voice gives the same bytes in a Node worker thread and in a 
   ]);
   expect(inNode.count).toBeGreaterThan(24_000);
   expect(inBrowser).toEqual(inNode);
+});
+
+test("a sentence of Phonon gives the same bytes in Node, and with the one-thread and the thread build in a Web Worker", async ({
+  page,
+  browserName,
+}) => {
+  // The thread build in Chromium (#934, #968): the other browsers run the same code.
+  test.skip(browserName !== "chromium", "Chromium only");
+  test.setTimeout(5 * 60_000);
+  await serveHarness(page);
+  await page.goto("/pool-harness/index.html");
+  await page.waitForFunction(() => "poolHarness" in window);
+  const voice = "phonon/maeve";
+  const files = Object.fromEntries(
+    VOICES[voice].files.map((file) => [voiceFileName(file), `${LOCAL_ASSETS}${file.path}`]),
+  );
+  const [inNode, inBrowser] = await Promise.all([
+    nodeSpeech(voice),
+    page.evaluate(
+      async (given) => window.poolHarness.phonon(given.url, given.weights, given.files, given.voice, given.words),
+      { url: appWorker(), weights: assetUrl(LOCAL_ASSETS, AULA_VOICE_WEIGHTS), files, voice, words: WORDS },
+    ),
+  ]);
+  expect(inBrowser.isolated).toBe(true);
+  expect(inNode.count).toBeGreaterThan(24_000);
+  expect(inBrowser.single).toEqual(inNode);
+  expect(inBrowser.threaded).toEqual(inNode);
 });
 
 test("a task in a browser worker that puts a task on the pool gets task-in-task", async ({ page }) => {

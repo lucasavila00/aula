@@ -27,11 +27,12 @@ import type {
   SpawnCapability,
   ThreadCapability,
   WatchCapability,
+  VoiceFilesCapability,
   WeightsCapability,
 } from "./capabilities.ts";
 import { nodePool, physicalCores, WORKER_MEMORY } from "./pool-node.ts";
 import { createRender } from "./render.ts";
-import { aulaVoiceWeights, musicStemBytes, musicStemSamples, pooledNarrators } from "./aula-voice.ts";
+import { aulaVoiceWeights, musicStemBytes, musicStemSamples, pooledNarrators, voiceFile } from "./aula-voice.ts";
 import { createTokens } from "./tokens.ts";
 
 // A closed output pipe (`aula preview … | head -1`) does not stop the work: the command
@@ -117,9 +118,10 @@ async function main(argv: readonly string[]): Promise<number> {
     for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => stop.abort());
     // The server watches the folders of the files that the page reads, and serves aula-voice's
     // weight file from the model cache.
-    const web = Capabilities.create<MusicFilesCapability | WatchCapability | WeightsCapability>({
+    const web = Capabilities.create<MusicFilesCapability | VoiceFilesCapability | WatchCapability | WeightsCapability>({
       weights: aulaVoiceWeights(base, fetch, cache),
       musicFiles: musicStemBytes(base, fetch, cache),
+      voiceFile: voiceFile(base, fetch, cache),
       watch: (folder, changed) => {
         // A folder that is not there is not watched.
         if (!existsSync(folder)) return { close: () => undefined };

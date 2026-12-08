@@ -21,6 +21,8 @@ import type { RunStorageCapability } from "./run-storage.ts";
 import type { Speech } from "./tokens.ts";
 import { KOKORO_VOCAB } from "./vocab.ts";
 import { type PhononRuntime, phononNarrator } from "./phonon.ts";
+
+export type { PhononRuntime } from "./phonon.ts";
 import { type PinnedFile, VOICES } from "./voices.ts";
 
 /** The phonemizer of the narrator and of the token path: misaki, in the engine, with Kokoro's

@@ -148,6 +148,7 @@ function setup() {
       timeline: chapters,
       duration: at,
       errors: [],
+      voice: "aula-voice",
       assets,
       warnings: [],
       chapters: lengths.map((_, index) => chapterOf(index, parts[index] ?? null)),

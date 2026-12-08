@@ -7,6 +7,8 @@
 export interface Hosts {
   voice: string;
   music: string;
+  /** The files of the Phonon voices (#934): a file is at `<phonon><sha256>/<file>`. */
+  phonon: string;
 }
 
 const value = (raw: unknown, name: string): string => {
@@ -18,4 +20,5 @@ const value = (raw: unknown, name: string): string => {
 export const buildHosts = (): Hosts => ({
   voice: value(import.meta.env.AULA_VOICE_HOST, "AULA_VOICE_HOST"),
   music: value(import.meta.env.AULA_MUSIC_HOST, "AULA_MUSIC_HOST"),
+  phonon: value(import.meta.env.AULA_PHONON_HOST, "AULA_PHONON_HOST"),
 });
