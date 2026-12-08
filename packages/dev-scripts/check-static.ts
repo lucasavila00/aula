@@ -12,6 +12,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 
+import { cargoEnv } from "../aula-core/scripts/cargo-env.ts";
 import { COMPONENT_OUTPUTS } from "../aula-core/scripts/components.ts";
 
 type Command = { command: string; args: string[]; cwd: string; env?: Record<string, string> };
@@ -27,7 +28,8 @@ const missing = hasCargo
   : [];
 const skipComponents = missing.length > 0 && (process.env["CI"] ?? "") === "";
 const pnpm = (script: string): Command => ({ command: "pnpm", args: ["--silent", script], cwd: root });
-const cargo = (...args: string[]): Command => ({ command: "cargo", args, cwd: root });
+const rustEnv = hasCargo ? cargoEnv(root) : {};
+const cargo = (...args: string[]): Command => ({ command: "cargo", args, cwd: root, env: rustEnv });
 
 const rust: Check[] = hasCargo
   ? [
@@ -40,7 +42,7 @@ const rust: Check[] = hasCargo
       {
         name: "cargo doc",
         fix: "the errors above (cargo doc --workspace --no-deps)",
-        commands: [{ ...cargo("doc", "--workspace", "--no-deps", "--locked"), env: { RUSTDOCFLAGS: "-D warnings" } }],
+        commands: [{ ...cargo("doc", "--workspace", "--no-deps", "--locked"), env: { ...rustEnv, RUSTDOCFLAGS: "-D warnings" } }],
       },
       { name: "cargo shear", fix: "cargo shear --fix", commands: [cargo("shear")] },
       // Each crate's README.md is made from its crate doc.

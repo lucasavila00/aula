@@ -13,6 +13,8 @@ pnpm install
 
 `pnpm install` builds the engine and renderer components and the Beff validators (`generated/`, ignored by Git). Only `pnpm install` and `pnpm build:engine` build the components. After a change to a crate or a WIT file, run `pnpm build:engine`. Chapter and kit edits need no compile step.
 
+Install [sccache](https://github.com/mozilla/sccache) (0.20 or later) on your machine: then the cargo commands of `pnpm install`, `pnpm build:engine`, `pnpm test` and `pnpm check:static` keep the compiled crates in one cache for all worktrees, `~/.cache/aula/sccache`, so a new worktree does not compile them again (`packages/aula-core/scripts/cargo-env.ts`).
+
 ## Lock files
 
 The lock files set the version of each dependency. Git keeps them all:
