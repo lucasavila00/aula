@@ -134,7 +134,7 @@ Each chapter chooses its **camera mode**, in the `camera` of `defineChapter`. Th
 
 Each mode is a **slow pulse with a fixed period**. It starts at rest on the first frame of the chapter, and it repeats until the chapter ends. Each half of a period is one slow move of 16 seconds or more, at the speed of a documentary push-in: the viewer feels the picture live, but does not watch the camera.
 
-Each mode moves the content, on average, at most 0.011 units a second (1.5 px a second at 1080p): a pan moves every point, a zoom moves the edges most. This speed is at the lower threshold of motion, so the viewer does not see the picture slide. The table gives the speed of the camera; for `"drift"`, every point of the content moves at that speed.
+Each mode moves the content, on average, at most 0.0115 units a second (1.5 px a second at 1080p): a pan moves every point, a zoom moves the edges most. This speed is at the lower threshold of motion, so the viewer does not see the picture slide. The table gives the speed of the camera; for `"drift"`, every point of the content moves at that speed.
 
 | Mode | One period | Most | Period | Most speed (at 1080p) |
 | --- | --- | --- | --- | --- |
