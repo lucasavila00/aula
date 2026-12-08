@@ -63,8 +63,12 @@ test("on a host with no isolation headers, the page is isolated after one load a
   expect(await page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
 });
 
-test("with service workers blocked, the page is not isolated, loads one time, and plays", async ({ browser }) => {
-  const context = await browser.newContext({ serviceWorkers: "block", baseURL: test.info().project.use.baseURL });
+test("with service workers blocked, the page is not isolated, loads one time, and plays", async ({
+  browser,
+  baseURL,
+}) => {
+  if (baseURL === undefined) throw new Error("the project has no baseURL");
+  const context = await browser.newContext({ serviceWorkers: "block", baseURL });
   const page = await context.newPage();
   await page.addInitScript(fastNarrators, SPEAK_MS);
   const documents = loads(page);
