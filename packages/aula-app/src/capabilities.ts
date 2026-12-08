@@ -4,9 +4,8 @@
 // Two kinds come from outside the shared app:
 // - `files`, the workspace source, is a build-time module that each entry injects: the Node build
 //   reads prebuilt bundles and media over `aula web`'s HTTP routes, and the site build reads the
-//   prebuilt `bundle.json` and `media/` that `aula site` wrote beside the page. In both builds, a
-//   project `.zip` that the viewer drops or opens takes the place of the module's source
-//   (src/zip.ts) and is the only path that lazy-loads `esbuild-wasm` in the browser.
+//   prebuilt `bundle.json` and `media/` that `aula site` wrote beside the page. The browser never
+//   bundles code.
 // - The browser's services (time, sound, the narrator, modules, storage) come from src/services.ts,
 //   from the `platform` (`window`) that the entry gives to `startApp`.
 //
@@ -18,20 +17,16 @@ import type { Either } from "@beff/aula-core/errors";
 import type { Diagnostic } from "@beff/aula-core/text";
 import type { WorkspaceBundle } from "@beff/aula-bundle";
 import type { Speech as NarrationSpeech } from "@beff/aula-narration";
-import type { Video, WorkspaceFiles } from "@beff/aula-project";
+import type { Video } from "@beff/aula-project";
 import type { FromProcessor, ToProcessor } from "./worklet.ts";
 
 /** The result of fetching a prebuilt workspace bundle: diagnostics on build error, or the bundle. */
 export type BundleResult = Either<Diagnostic[], WorkspaceBundle>;
 
-/** The workspace source for the app: either a prebuilt `WorkspaceBundle` (`aula site` and
- * `aula web`), or raw source files (a project `.zip` when `bundle()` returns null). */
+/** The workspace source for the app: a prebuilt `WorkspaceBundle` (`aula site` and `aula web`). */
 export interface FilesLike {
-  /** The prebuilt bundle of the workspace (`aula site` and `aula web`), or null when the source
-   * is raw files that must be bundled in the browser (a project `.zip`). */
-  bundle(): Promise<BundleResult | null>;
-  /** Raw source files for a project `.zip`; present only when `bundle()` returns null. */
-  source?: WorkspaceFiles;
+  /** The prebuilt bundle of the workspace. */
+  bundle(): Promise<BundleResult>;
   /** The bytes of `path` (a clip of an `embed` or a picture of `m.Image`), or null when there is
    * no such file. */
   bytes(path: string): Promise<Uint8Array | null>;

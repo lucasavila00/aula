@@ -1,8 +1,5 @@
-import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempDisposableSync, readdirSync, readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import type { Browser, Page, Request } from "@playwright/test";
 
 import { expect, test } from "../test.ts";
@@ -13,8 +10,7 @@ import { fakeNarrator, narratorSwap } from "../narrator-swap.ts";
 
 // The public website, made as the Pages workflow makes it (`aula site projects/`, see sites.ts) and
 // served as static files. The page lists the real videos of projects/ from the prebuilt
-// `bundle.json` that the command wrote (without loading `esbuild-wasm`), and opens one: it narrates
-// and plays it. A zip opens with the file button, which lazily loads `esbuild-wasm`. The page
+// `bundle.json` that the command wrote, and opens one: it narrates and plays it. The page
 // narrates with aula-voice. The test puts a fake in place of the narrator worker: CI downloads no model. It answers each speech with silence and even word
 // times, or with an error that stops the app. It answers each clock (`time`) at once, with the
 // length and the word times of the speech: the clock of a fake is the clock of its speech.
@@ -66,21 +62,13 @@ interface FakeAudio {
 
 test.describe.configure({ mode: "serial" });
 
-const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 let page: Page;
-/** Request pathnames observed on the main `page` before any zip is opened. */
+/** Request pathnames observed on the main `page`. */
 const siteRequests: string[] = [];
 
 /** The texts the page asked the fake narrator to speak: the words of each cue, joined with one
  * space. */
 const spoken: string[] = [];
-
-/** A text that the fake narrator holds until the test releases it: a slow narrator. */
-let held: { text: string; released: Promise<void>; release: () => void } | null = null;
-const hold = (text: string): void => {
-  const { promise, resolve } = Promise.withResolvers<void>();
-  held = { text, released: promise, release: resolve };
-};
 
 /** While set, the fake narrator holds every text until the test releases it. `waiting` counts
  * the texts that it holds. */
@@ -106,29 +94,16 @@ const VIDEO = { name: "from-chapter-module-to-video", title: "From Chapter Modul
 /** A real video of projects/ with a long last chapter (about 1 minute). */
 const SEEK_VIDEO = "From Request to Video";
 
-/** Zips of short examples, made with `aula bundle` before the tests. The folder goes after the
- * last test. */
-const ZIP_FOLDER = mkdtempDisposableSync(join(tmpdir(), "aula-pages-"));
-const ZIP_DIR = ZIP_FOLDER.path;
-const ZIP = join(ZIP_DIR, "equity-formula.zip");
-const TWO_COLUMNS_ZIP = join(ZIP_DIR, "two-columns.zip");
+/** A real video of projects/ that no test before the test of a late narrator builds. */
+const LATE_VIDEO = "Inside the Rust Engine";
 
 test.beforeAll(async ({ browser }) => {
-  execFileSync("node", [join(ROOT, "packages/aula-cli-src/src/cli.ts"), "bundle", "examples/equity-formula", ZIP], {
-    cwd: ROOT,
-  });
-  execFileSync(
-    "node",
-    [join(ROOT, "packages/aula-cli-src/src/cli.ts"), "bundle", "examples/two-columns", TWO_COLUMNS_ZIP],
-    { cwd: ROOT },
-  );
   page = await newHostedPage(browser);
   page.on("request", (request) => {
     siteRequests.push(new URL(request.url()).pathname);
   });
   await page.exposeFunction("fakeNarrator", async (given: string[]) => {
     const text = given.join(" ");
-    if (held?.text === text) await held.released;
     if (allowance) {
       if (allowance.left > 0) allowance.left--;
       else await allowance.released;
@@ -298,7 +273,6 @@ test.beforeAll(async ({ browser }) => {
 
 test.afterAll(async () => {
   await page.close();
-  ZIP_FOLDER.remove();
 });
 
 /** The list of videos in the sidebar. */
@@ -318,9 +292,6 @@ test("the page lists the real videos in the order of their folders, with numbers
 
 test("the page lists the real videos; one click narrates a video and plays it without loading esbuild", async () => {
   await expect(videos().filter({ hasText: VIDEO.title })).toHaveCount(1);
-  const own = page.getByRole("region", { name: "Your own video" });
-  await expect(own.getByRole("button", { name: "Open a folder" })).toHaveCount(0);
-  await expect(own.getByRole("button", { name: "Open a .zip file" })).toBeVisible();
   await videos().filter({ hasText: VIDEO.title }).click();
   // The video is the same entry of the list, highlighted: it shows one time.
   await expect(videos().filter({ hasText: VIDEO.title })).toHaveCount(1);
@@ -560,43 +531,18 @@ test("the time from a click on another video to its sound", async () => {
   console.log(`From a click on "${VIDEO.title}" to "playing": ${ms.toFixed(0)} ms`);
   test.info().annotations.push({ type: "click to sound", description: `${ms.toFixed(0)} ms` });
   // About 300 ms on a fast machine and less than 1 s in CI, with the fake narrator. The limit has
-  // a margin for a slow CI machine: the zip, the bundle, the clocks and the drawing of the first
-  // chapter. A click that waits for other work of the build takes longer.
+  // a margin for a slow CI machine: the clocks and the drawing of the first chapter. A click that waits for other work of the build takes longer.
   expect(ms).toBeLessThan(2_000);
 });
 
-test("a zip made by aula bundle opens with the file button, lazily loads esbuild, and plays MathTex to its end", async () => {
-  // Opening a zip with m.MathTex exercises lazy esbuild-wasm loading and MathTex rendering.
-  // MathJax may already be in siteRequests from an earlier video in this serial suite; cold load
-  // without it is checked when the list first paints.
-  expect(siteRequests.filter((p) => /esbuild/i.test(p))).toEqual([]);
-  const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Open a .zip file" }).click();
-  await (await chooser).setFiles(ZIP);
-  // The zip takes the place of the site's videos: its video is the only one. (The first load of
-  // esbuild-wasm takes more than 5 s in Firefox.)
-  await expect(page.locator("nav ol button.on")).toHaveText("Equity Formula", { timeout: 60_000 });
-  await expect(videos()).toHaveCount(1);
-  await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });
-  await expect(page.locator("main")).toHaveAttribute("data-playback", "ended", { timeout: 60_000 });
-  await expect(page.getByRole("alert")).toBeHidden();
-  await expect(page.locator(".stage > canvas[data-index]")).toBeAttached();
-  expect(siteRequests.some((p) => /esbuild.*\.wasm$/i.test(p))).toBe(true);
-  expect(siteRequests.some((p) => /tex-mathjax/i.test(p))).toBe(true);
-});
-
-test("one click plays a video in the page while it narrates, stops where the narration is late, and plays to its end", async () => {
-  // A slow narrator: the last paragraph of chapter 1 waits until the test releases it.
-  const last = "So the gap between them is equity.";
-  hold(last);
-  // The zip goes straight to the file input: the test before this one opens the file button and
-  // its chooser. In Firefox CI the chooser of a second click at times does not come, and the
-  // test then waits until its timeout (#859; also before #852).
-  await page.locator("nav .zip input[type=file]").setInputFiles(TWO_COLUMNS_ZIP);
+test("one click plays a video while it narrates, stops where the narration is late, and goes on when the speech comes", async () => {
+  // A slow narrator: it speaks the first 3 cues, and holds the next one until the test releases it.
+  allowance = { left: 3, ...holding() };
+  await videos().filter({ hasText: LATE_VIDEO }).click();
   const main = page.locator("main");
   const position = () => page.getByRole("slider", { name: "Seek" }).inputValue().then(Number);
-  // Playback starts before chapter 1 is narrated.
-  await expect(page.locator(".stage > canvas[data-index]")).toHaveCount(1);
+  // Playback starts before the late cue is narrated.
+  await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   await expect.poll(position, { timeout: 60_000 }).toBeGreaterThan(1);
   // It stops at the start of the late cue, with no special state.
   await expect
@@ -610,22 +556,17 @@ test("one click plays a video in the page while it narrates, stops where the nar
     )
     .toBe(true);
   await expect(main).toHaveAttribute("data-playback", "playing");
+  expect(allowance.left).toBe(0);
   const stopped = await position();
-  expect(spoken).not.toContain(last);
-  held?.release();
-  // It continues once the cue has its sound.
+  allowance.release();
+  allowance = null;
+  // It goes on once the cue has its sound.
   await expect.poll(position, { timeout: 30_000 }).toBeGreaterThan(stopped + 1);
-  held = null;
-  await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
-  await expect(main).toHaveAttribute("data-playback", "ended", { timeout: 60_000 });
   await expect(page.getByRole("alert")).toBeHidden();
-  expect(spoken).toContain(last);
 });
 
 /** Plays the first video of the list from 0:00. A click on the video that is chosen already
- * plays it on from its position. Here the list is the short video of a zip (about 11 s), so a test
- * that went on from where the test before it paused could come to the end of the video before
- * its last click. */
+ * plays it on from its position. */
 const playFromTheStart = async (): Promise<void> => {
   await page.evaluate(() => {
     const bar = document.querySelector<HTMLInputElement>(".seek");

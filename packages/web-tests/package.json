@@ -13,7 +13,6 @@
     "@beff/diy": "^0.0.36"
   },
   "devDependencies": {
-    "fflate": "^0.8.3",
     "esbuild-wasm": "^0.28.2"
   }
 }

@@ -11,7 +11,6 @@ const offline = 8769;
 // The web app in Chromium, Firefox and WebKit (the engine of Safari), in both of its builds:
 // - "node": packages/aula-web-node, served by `aula web examples` (the example projects). The
 //   page narrates with the real aula-voice worker, with the weight file from the server.
-//   zip.spec.ts runs in both builds, with a fake narrator (click-browser.ts).
 // - "pages": packages/aula-web-pages, the GitHub Pages build, served as static files. Its tests put a fake narrator
 //   in place of the narrator worker (aula-voice), so CI downloads no model.
 // - "site": the site of the examples, made by `aula site examples`. playback.spec.ts plays one
@@ -36,14 +35,7 @@ const GROUPS = [
   {
     name: "node",
     port: node,
-    testMatch: [
-      "node.spec.ts",
-      "zip.spec.ts",
-      "captions.spec.ts",
-      "kit-logo.spec.ts",
-      "pool.spec.ts",
-      "isolation-node.spec.ts",
-    ],
+    testMatch: ["node.spec.ts", "captions.spec.ts", "kit-logo.spec.ts", "pool.spec.ts", "isolation-node.spec.ts"],
   },
   {
     name: "pages",
@@ -55,7 +47,6 @@ const GROUPS = [
       "render-budget.spec.ts",
       "sound.spec.ts",
       "sampler.spec.ts",
-      "zip.spec.ts",
       "audio-ready.spec.ts",
       "clock.spec.ts",
     ],

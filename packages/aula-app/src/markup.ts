@@ -1,8 +1,6 @@
-// The page's markup, the same in both builds. The sidebar has two parts: the videos (an ordered
-// list, each one time), and "Your own video" (the files module's folder picker, the button that
-// opens a project zip, and one short line). Then the player (with the "Next" button at the end of a video, and the loading indicator, which is empty
-// when nothing loads), the errors, the chapters and the build
-// tag footer (aula and aula-voice versions; filled in by the app, outside the fullscreen player).
+// The page's markup, the same in both builds. The sidebar has the videos (an ordered list, each
+// one time). Then the player (with the "Next" button at the end of a video, and the loading
+// indicator, which is empty when nothing loads), the errors, the chapters and the build tag footer (aula and aula-voice versions; filled in by the app, outside the fullscreen player).
 
 export const MARKUP = `
     <nav>
@@ -10,14 +8,6 @@ export const MARKUP = `
       <p class="loading muted" role="status" aria-live="polite" hidden>Loading videos…</p>
       <p class="empty muted" hidden>No videos yet.</p>
       <ol aria-labelledby="videos-heading"></ol>
-      <section class="own" aria-labelledby="own-heading">
-        <h1 id="own-heading">Your own video</h1>
-        <div class="zip px-2">
-          <button class="open-zip text-[#0b57d0]">Open a .zip file</button>
-          <input type="file" accept=".zip,application/zip" hidden />
-        </div>
-        <p class="note mx-5 mt-1 mb-3 text-sm text-[#6e6e73]">Make a .zip with <code>aula bundle</code>, or drop it on this page.</p>
-      </section>
     </nav>
     <main data-build="idle" data-playback="idle">
       <div class="player">

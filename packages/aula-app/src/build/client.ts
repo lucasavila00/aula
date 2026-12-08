@@ -29,15 +29,12 @@ export interface BuildClient {
   /** Files changed, with the player at `place` of its timeline: the build makes its chapters
    * again, from that chapter on. */
   refresh(place: Place): void;
-  /** Stops the build after its request in progress, and drops the states of the current watch: the
-   * viewer chose a video that the files do not have yet. */
-  halt(): void;
   /** Stops the build for good: an error stopped the app. */
   stop(): void;
 }
 
 /** The build at the other end of `worker`, over the workspace's files that `files` gives now
- * (null: none). `onStage` gets each step of a project load (esbuild, the engine, the project). */
+ * (null: none). `onStage` gets each step of a project load (the engine, the project). */
 export function buildClient(
   worker: BuildPort,
   files: () => FilesLike | null,
@@ -48,8 +45,7 @@ export function buildClient(
   };
   let asked = 0;
   const lists = new Map<number, (videos: Either<Diagnostic[], Video[]>) => void>();
-  /** The files snapshot bound to each load id so an in-flight load never mixes files from two
-   * sources when the viewer opens a zip or folder. */
+  /** The files snapshot bound to each load id, so a load in progress reads one set of files. */
   const trees = new Map<number, FilesLike | null>();
   /** The number of the current watch, and its watcher. */
   let watch = 0;
@@ -67,11 +63,7 @@ export function buildClient(
   const answer = async (tree: number, question: FilesQuestion): Promise<FilesAnswer> => {
     const now = snapshot(tree);
     if (question.kind === "bundle") return { kind: "bundle", result: now ? await now.bundle() : null };
-    if (question.kind === "bytes") return { kind: "bytes", bytes: now ? await now.bytes(question.path) : null };
-    const source = now?.source;
-    if (question.kind === "name") return { kind: "name", name: source ? await source.name() : null };
-    if (question.kind === "read") return { kind: "read", text: source ? await source.read(question.path) : null };
-    return { kind: "list", names: source ? await source.list(question.folder) : [] };
+    return { kind: "bytes", bytes: now ? await now.bytes(question.path) : null };
   };
 
   /** Takes a state of the build, then gives it to the watcher. A state of a watch before the
@@ -143,11 +135,6 @@ export function buildClient(
     },
     refresh: (place) => {
       post({ kind: "refresh", place });
-    },
-    halt: () => {
-      watch++;
-      watcher = null;
-      post({ kind: "halt" });
     },
     stop: () => {
       watcher = null;
