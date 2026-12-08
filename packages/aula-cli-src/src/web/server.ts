@@ -31,7 +31,7 @@ import type { WorkspaceBundle } from "@beff/aula-bundle";
 import { MUSIC_LIBRARY, musicPath, SERVER_WEIGHTS_PATH, type StemFile } from "@beff/aula-narration";
 import { Problems } from "@beff/aula-project";
 
-import { nodeTree } from "../bundler.ts";
+import { type NodeTree, nodeTree } from "../bundler.ts";
 import type {
   ClockCapability,
   FsCapability,
@@ -189,7 +189,7 @@ export async function serve(
   };
   const weights = shared(capabilities.weights);
   const server = createServer((request, response) => {
-    answer(capabilities, options.root, watching, weights, buildBundle, request, response).catch((error: unknown) => {
+    answer(capabilities, tree, watching, weights, buildBundle, request, response).catch((error: unknown) => {
       const fix = error instanceof AulaError && error.hint !== undefined ? `: ${error.hint}` : "";
       const message = `${error instanceof Error ? error.message : String(error)}${fix}`;
       capabilities.log.err(`aula web: ${request.url ?? ""}: ${message}`);
@@ -241,10 +241,11 @@ export function pathParts(path: string): string[] | null {
   return parts.every((part) => part !== "" && !part.startsWith(".") && !part.includes("\\")) ? parts : null;
 }
 
-/** `GET /files/<path>`: serves a media file inside `root` and watches its folder. */
+/** `GET /files/<path>`: serves a media file of the tree (a path from its root, as the bundle names
+ * the files: `node_modules/<name>/…` for a file of a package) and watches its folder. */
 async function mediaFile(
   capabilities: Capabilities<FsCapability>,
-  root: string,
+  tree: NodeTree,
   path: string,
   request: IncomingMessage,
   response: ServerResponse,
@@ -256,8 +257,8 @@ async function mediaFile(
     notFound(request, response);
     return true;
   }
-  const target = join(root, ...parts);
-  if (!exists(capabilities, target)) {
+  const target = tree.diskPath(parts.join("/"));
+  if (target === null || !exists(capabilities, target)) {
     notFound(request, response);
     return true;
   }
@@ -269,7 +270,7 @@ async function mediaFile(
 
 async function answer(
   capabilities: Capabilities<FsCapability | MusicFilesCapability>,
-  root: string,
+  tree: NodeTree,
   watching: Changes,
   weights: () => Promise<Uint8Array>,
   buildBundle: () => Promise<Either<Diagnostic[], WorkspaceBundle>>,
@@ -307,6 +308,6 @@ async function answer(
   const served = (target: string): void => {
     watching.served(target);
   };
-  if (await mediaFile(capabilities, root, path, request, response, served)) return;
+  if (await mediaFile(capabilities, tree, path, request, response, served)) return;
   notFound(request, response);
 }

@@ -51,20 +51,82 @@ function gluePaths(): string[] {
 
 const GLUE = gluePaths();
 
-/** The host of Node, with `root` (the working directory): it names the absolute paths of the
- * user's own files from `root` (installed packages are not the user's), and reads the file
- * system for `exists` and `media`. The files `glue` (absolute paths) are also glue: the caller's own files. */
+/** The folders of the packages in `node_modules` that a host of Node has named, by
+ * `node_modules/<name>`: `diskPath` reads their files. */
+const PACKAGES = new Map<string, string>();
+
+/** The package in `node_modules` that holds the absolute path `file`: its name and its folder. */
+function installedPackage(file: string): { name: string; folder: string } | undefined {
+  const at = file.lastIndexOf(`${path.sep}node_modules${path.sep}`);
+  if (at < 0) return undefined;
+  const after = file.slice(at + "/node_modules/".length).split(path.sep);
+  const size = after[0]?.startsWith("@") === true ? 2 : 1;
+  if (after.length <= size) return undefined;
+  const name = after.slice(0, size).join("/");
+  return { name, folder: path.join(file.slice(0, at), "node_modules", ...after.slice(0, size)) };
+}
+
+/** The absolute path of `file`, a path from `root` as a host of Node names it: a file of a
+ * package in `node_modules` is `node_modules/<name>/…`, in the folder where the package was
+ * found (else in the first `node_modules` from `root` up that has it). */
+export function diskPath(capabilities: Capabilities<FsCapability>, root: string, file: string): string {
+  const match = /^node_modules\/((?:@[^/]+\/)?[^/]+)(?:\/(.*))?$/.exec(file);
+  if (match?.[1] === undefined) return path.resolve(root, file);
+  const rest = match[2] ?? "";
+  const known = PACKAGES.get(match[1]);
+  if (known !== undefined) return path.join(known, rest);
+  for (let dir = path.resolve(root); ;) {
+    const folder = path.join(dir, "node_modules", match[1]);
+    if (capabilities.fs.existsSync(folder)) return path.join(folder, rest);
+    const parent = path.dirname(dir);
+    if (parent === dir) return path.resolve(root, file);
+    dir = parent;
+  }
+}
+
+/** The host of Node, with `root` (the working directory). It names the absolute paths of the
+ * user's own files from `root`, and a file of a package in `node_modules` as
+ * `node_modules/<name>/…`. aula's own files (the engine, and the files `glue`: the caller's
+ * own files) have no name. Its owner root of a file is the folder of the nearest `package.json`
+ * (the project folder comes first: `resolveAsset`). It reads the file system for `exists` and
+ * `media`. */
 export function host(capabilities: Capabilities<FsCapability>, root: string, glue: readonly string[] = []): Host {
   const all = [...GLUE, ...glue];
+  const name = (file: string): string | undefined => {
+    if (!file.startsWith("/") || all.some((g) => file.startsWith(g))) return undefined;
+    const installed = installedPackage(file);
+    if (installed === undefined) return path.relative(root, file);
+    if (installed.name.startsWith("@beff/aula")) return undefined;
+    PACKAGES.set(installed.name, installed.folder);
+    return `node_modules/${installed.name}/${path.relative(installed.folder, file).split(path.sep).join("/")}`;
+  };
+  const roots = new Map<string, string>();
+  /** The folder of the nearest package.json above the folder `dir`, from `root` ("" when none). */
+  const packageRoot = (dir: string): string => {
+    const known = roots.get(dir);
+    if (known !== undefined) return known;
+    const parent = path.dirname(dir);
+    const found = capabilities.fs.existsSync(path.join(dir, "package.json"))
+      ? path.relative(root, dir)
+      : parent === dir
+        ? ""
+        : packageRoot(parent);
+    roots.set(dir, found);
+    return found;
+  };
   return {
     frames: v8Frames,
-    name: (file) =>
-      file.startsWith("/") && !file.includes("/node_modules/") && !all.some((g) => file.startsWith(g))
-        ? path.relative(root, file)
-        : undefined,
+    name,
+    owner: (file) => {
+      const named = name(file);
+      if (named === undefined) return undefined;
+      const installed = installedPackage(file);
+      if (installed !== undefined) return { root: `node_modules/${installed.name}`, file: named };
+      return { root: packageRoot(path.dirname(file)), file: named };
+    },
     exists: (file) => capabilities.fs.existsSync(path.resolve(root, file)),
     media: (file) => {
-      const full = path.resolve(root, file);
+      const full = diskPath(capabilities, root, file);
       const stat = capabilities.fs.statSync(full, { throwIfNoEntry: false });
       if (stat === undefined || !stat.isFile()) return undefined;
       let bytes: Uint8Array | undefined;
@@ -198,7 +260,7 @@ export async function withSource(
   d: Diagnostic,
 ): Promise<Diagnostic> {
   if (d.source !== undefined || d.location === undefined) return d;
-  const file = path.resolve(root, d.location.file);
+  const file = diskPath(capabilities, root, d.location.file);
   if (!capabilities.fs.existsSync(file)) return d;
   const text = await capabilities.fs.readFile(file, "utf8");
   const lines = text.split("\n");

@@ -58,10 +58,15 @@
         "src/check-worker.ts",
         "src/aula-resolve-hook.ts",
         "src/fixtures/check-playlist/*/index.ts",
+        // The asset fixtures that a test loads by its folder path (the kit errors: the test
+        // installs kit-src/ in node_modules of the fixture first).
+        "src/fixtures/assets/*/index.ts",
+        "src/fixtures/assets/kit-src/card.js",
         "src/fixtures/check-playlist/theme.ts"
       ],
       // @beff/client: the generated Beff validators (generated/, ignored by Git) import it.
-      "ignoreDependencies": ["@beff/client"]
+      // asset-error-kit: assets.test.ts installs it in node_modules of its fixtures.
+      "ignoreDependencies": ["@beff/client", "asset-error-kit"]
     },
     "packages/web-tests": {
       // The generated Beff validators (generated/, ignored by Git) import it.

@@ -1,5 +1,6 @@
 export {
   m,
+  asset,
   defineChapter,
   defineProject,
   embed,
@@ -11,6 +12,8 @@ export {
   show,
 } from "../../aula-core/dist/index.js";
 export type {
+  Asset,
+  AssetPath,
   Card,
   ChapterDefinition,
   ChapterFields,

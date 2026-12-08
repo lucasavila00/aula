@@ -71,22 +71,22 @@ test("a clip after a say is read with its length, and a sound with a picture or 
 test("a file that is not in the project folder, or that is not a clip, is an error at the embed line", () => {
   expect(diagnostics(clipRows("clips/missing.mp4"))).toMatchInlineSnapshot(`
     [
-      "error 48: embed: no file "clips/missing.mp4" in the project folder",
+      "error 48: embed: no file "clips/missing.mp4" (looked for clips/missing.mp4: a path starts at the folder of the file that has the call)",
     ]
   `);
   expect(diagnostics(clipRows("../outside.mp4"))).toMatchInlineSnapshot(`
     [
-      "error 48: embed: "../outside.mp4" is outside the project folder ("../outside.mp4")",
+      "error 48: embed: "../outside.mp4" leaves its owner root, the root folder",
     ]
   `);
   expect(diagnostics(clipRows("https://example.com/a.mp4"))).toMatchInlineSnapshot(`
     [
-      "error 48: embed: "https://example.com/a.mp4" is a URL ("https://example.com/a.mp4"): aula plays files of the project folder",
+      "error 48: embed: "https://example.com/a.mp4" is a URL: aula plays files of the project and of its packages",
     ]
   `);
   expect(diagnostics(clipRows("notes.txt"))).toMatchInlineSnapshot(`
     [
-      "error 48: embed: "notes.txt" has an unknown format: aula plays MP4 (H.264, AAC) or WebM (VP8 or VP9, Opus or Vorbis) video; WAV (PCM) or MP3 sound; PNG or JPEG picture",
+      "error 48: embed: "notes.txt" is not a file that aula loads (notes.txt)",
     ]
   `);
   expect(diagnostics(clipRows("clips/demo.mp4", { image: "samples/tone.png" }))).toMatchInlineSnapshot(`
@@ -96,7 +96,7 @@ test("a file that is not in the project folder, or that is not a clip, is an err
   `);
   expect(diagnostics(clipRows("samples/tone.png"))).toMatchInlineSnapshot(`
     [
-      "error 48: embed: "samples/tone.png" is a picture, and a picture goes with a sound: embed\`note\`("sound.wav", { image: "samples/tone.png" })",
+      "error 48: embed: "samples/tone.png" is not a clip: MP4 or WebM video, WAV or MP3 sound",
     ]
   `);
 });

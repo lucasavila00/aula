@@ -62,6 +62,15 @@ importers:
       example-kit:
         specifier: workspace:*
         version: link:../packages/example-kit
+      logo-kit:
+        specifier: workspace:*
+        version: link:kit-logo/logo-kit
+
+  examples/kit-logo/logo-kit:
+    dependencies:
+      '@beff/aula':
+        specifier: workspace:*
+        version: link:../../../packages/aula
 
   packages/aula:
     dependencies:

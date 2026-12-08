@@ -25,12 +25,6 @@ export interface Picture {
   readonly bytes: Uint8Array;
 }
 
-/** A picture of the project: its path from the project folder, as the engine tells two files
- * apart, and the picture. */
-export interface PlacedPicture extends Picture {
-  readonly path: string;
-}
-
 const megabytes = (bytes: number): string => (bytes / (1024 * 1024)).toFixed(1);
 
 const byteAt = (bytes: Uint8Array, at: number): number => bytes[at] ?? 0;

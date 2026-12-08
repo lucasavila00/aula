@@ -20,6 +20,8 @@ export {
 } from "./engine.ts";
 export { checkChapter, checkFonts, checkLexicon, checkTitle, readChapter, renderChapter, renderScene } from "./run.ts";
 export { loadEngine } from "./load.ts";
+export { asset } from "./asset.ts";
+export type { Asset, AssetPath } from "./asset.ts";
 export { phonemize } from "./reading.ts";
 export type {
   Card,
