@@ -80,12 +80,14 @@ test("the narration language maps to its ISO 639-2 code; an unknown language is 
   expect(() => iso639Code("")).toThrow("No ISO 639-2 code");
 });
 
+/** The milliseconds of an SRT time stamp (`00:00:01,250`). */
+function milliseconds(stamp: string): number {
+  const [hours = 0, minutes = 0, seconds = 0, ms = 0] = stamp.split(/[:,]/).map(Number);
+  return ((hours * 60 + minutes) * 60 + seconds) * 1000 + ms;
+}
+
 /** The cues of an SRT text: start and end in milliseconds, and the text. */
 function cues(srt: string): { start: number; end: number; text: string }[] {
-  const ms = (stamp: string): number => {
-    const [h = 0, m = 0, s = 0, f = 0] = stamp.split(/[:,]/).map(Number);
-    return ((h * 60 + m) * 60 + s) * 1000 + f;
-  };
   return srt
     .replace(/\r/g, "")
     .trim()
@@ -93,7 +95,7 @@ function cues(srt: string): { start: number; end: number; text: string }[] {
     .map((block) => {
       const [, times = "", ...text] = block.split("\n");
       const [start = "", end = ""] = times.split(" --> ");
-      return { start: ms(start), end: ms(end), text: text.join("\n") };
+      return { start: milliseconds(start), end: milliseconds(end), text: text.join("\n") };
     });
 }
 
