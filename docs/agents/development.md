@@ -428,7 +428,6 @@ The web app and the export draw the same whole frames of the scene: the sampler 
 
 These settings are for development only. They are not part of the published API. Do not depend on them, and do not name them outside this page:
 
-- `AULA_VOICE_WEIGHTS`: a different weight file for the narrator. The CLI reads it. It is a tool for development.
 - `AULA_MANIM_PARITY` and `AULA_MANIM_PYTHON`: for the Manim parity tests (see [Manim](#manim)).
 
 ## Manim
