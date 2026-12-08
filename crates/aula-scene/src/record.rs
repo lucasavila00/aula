@@ -453,6 +453,9 @@ pub(crate) struct Span {
     /// The next look starts a new stretch of observed looks, also when it is the last look: a
     /// declared animation drew the leaf until now.
     pub(crate) restart: bool,
+    /// The bytes of the looks that the span keeps ([`RECORDING_BYTES`]): [`Recording::write`]
+    /// takes them from [`Recording::bytes`] when it frees the looks.
+    pub(crate) bytes: usize,
 }
 
 /// A stretch of recorded frames of a span where a declared animation drew the leaf: from
@@ -492,6 +495,7 @@ impl Span {
             layer: None,
             decls: Vec::new(),
             restart: false,
+            bytes: 0,
         }
     }
 
@@ -566,6 +570,7 @@ impl Span {
         kept.other += size_of::<Change>();
         recycle(std::mem::replace(&mut self.last, l), pool);
         self.seen = f;
+        self.bytes += kept.outline + kept.other;
         kept
     }
 
@@ -645,7 +650,9 @@ pub struct Recording {
     pub(crate) camera: Vec<Key>,
     pub(crate) pool: Pool,
     pub(crate) scratch: Scratch,
-    /// The bytes of the looks kept so far ([`RECORDING_BYTES`]).
+    /// The bytes that the recording keeps for the limit [`RECORDING_BYTES`]: the looks of the
+    /// spans that are not written, the outline pool, the rate tables and the keys of the written
+    /// layers. A written span gives back the bytes of its looks.
     pub(crate) bytes: usize,
     /// The first recorded frame of the tape of the current move: the frames since it are the
     /// frames of the move in the error of [`RECORDING_BYTES`].
@@ -1350,6 +1357,7 @@ impl Recording {
     /// Writes the layer of closed span `s` and frees its looks.
     fn write(&mut self, s: usize) {
         let (start, stop) = (self.shown(self.spans[s].start), self.shown(self.spans[s].end));
+        let pool = self.outlines.bytes();
         let layer = (stop > start).then(|| {
             let span = &self.spans[s];
             let content = match &span.first().image {
@@ -1375,7 +1383,10 @@ impl Recording {
             };
             Box::new(Layer { start: start as u32, stop: stop as u32, chrome: false, content })
         });
+        let keys = layer.as_ref().map_or(0, |l| crate::scene::key_bytes(&l.content));
         let span = &mut self.spans[s];
+        self.bytes = (self.bytes + self.outlines.bytes().saturating_sub(pool) + keys)
+            .saturating_sub(std::mem::take(&mut span.bytes));
         span.written = true;
         span.layer = layer;
         span.decls = Vec::new();
@@ -1564,6 +1575,27 @@ mod tests {
         }
         assert_eq!(r.spans[0].lines.len(), 1);
         assert_eq!(r.bytes, 2 * first + 100 * size_of::<Change>());
+    }
+
+    /// The limit counts the looks of a span until the span is written, and then the outlines
+    /// and the keys of its layer (#901 step 5): an outline of f32 in the pool, not the look.
+    #[test]
+    fn a_written_span_gives_back_the_bytes_of_its_looks() {
+        let mut r = Recording::new(true);
+        let line = aula_core::shapes::polyline(&[[0.0, 0.0]]);
+        for k in 0..50 {
+            // A new outline on each frame.
+            let points: Vec<aula_core::P> =
+                (0..1000).map(|i| [i as f64 * 0.01, (i as f64 * 0.01 * k as f64).sin()]).collect();
+            line.become_points_of(&aula_core::shapes::polyline(&points));
+            r.frame(std::slice::from_ref(&line));
+        }
+        let open = r.bytes;
+        r.frame(&[]);
+        r.flush();
+        assert!(r.spans[0].written);
+        assert!(r.bytes >= r.outlines.bytes(), "{} < {}", r.bytes, r.outlines.bytes());
+        assert!(r.bytes < open * 3 / 4, "{} of {open}", r.bytes);
     }
 
     /// A leaf in two groups on the stage draws one time, at its first place, in one span: not
