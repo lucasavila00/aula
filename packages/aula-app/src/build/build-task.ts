@@ -5,11 +5,10 @@
 // each cue as a task on the pool. So the build never puts a task on the pool and waits for it.
 //
 // It makes the capabilities of the build from the worker's globals: Blob-URL modules for workspace
-// bundles, and a lazy `esbuild-wasm` `Bundler` that is only dynamically imported when the viewer
-// opens a `.zip` file. An error that no code handles goes to the handler of the pool worker, which
+// bundles. An error that no code handles goes to the handler of the pool worker, which
 // gives it to the page with its stack at the original places of the workspace's files.
 
-import { type Bundler, SOURCE_PREFIX } from "@beff/aula-bundle";
+import { SOURCE_PREFIX } from "@beff/aula-bundle";
 import { assetUrl, stemSamples } from "@beff/aula-narration";
 import type { ModulesLike, MusicLike, VoiceChoice } from "@beff/aula-project";
 
@@ -26,21 +25,6 @@ const modules: ModulesLike = {
     return { url, exports: (await import(/* @vite-ignore */ url)) as unknown };
   },
 };
-
-let bundlerPromise: Promise<Bundler> | null = null;
-
-/** Lazily imports and initializes `esbuild-wasm` only when needed (opening a `.zip` file). */
-function loadBrowserBundler(): Promise<Bundler> {
-  bundlerPromise ??= (async () => {
-    const start = performance.now();
-    const [esbuild, wasm] = await Promise.all([import("esbuild-wasm"), import("esbuild-wasm/esbuild.wasm?url")]);
-    // This worker's own thread: esbuild needs no worker of its own.
-    await esbuild.initialize({ wasmURL: wasm.default, worker: false });
-    console.log(`aula: esbuild loaded in ${((performance.now() - start) / 1000).toFixed(1)} s`);
-    return esbuild;
-  })();
-  return bundlerPromise;
-}
 
 /** What the page gives the build. */
 export interface BuildStart {
@@ -82,7 +66,6 @@ export function open(_worker: unknown, start: BuildStart): Promise<void> {
     post: (message: FromBuild, transfer: Transferable[]) => {
       port.postMessage(message, transfer);
     },
-    bundler: loadBrowserBundler,
     modules,
     // The packages that the page provides: the workspace's bundles import them by these URLs, so
     // they share this worker's engine.

@@ -1,6 +1,5 @@
 // The site build's files module: the prebuilt bundle that `aula site` wrote beside the page
-// (`siteBundle` of aula-app), `bundle.json` and `media/`. The page opens it at start without
-// loading `esbuild-wasm`. A zip that the viewer drops or opens is the app's own control (aula-app).
+// (`siteBundle` of aula-app), `bundle.json` and `media/`.
 
 import { type FilesModule, siteBundle } from "aula-app";
 

@@ -2,7 +2,7 @@
 // gets. The build bundles
 // the projects, runs the engine, asks the narrator for the clock and the speech of each cue, and
 // keeps them. The page has
-// the files of the workspace (a folder, a zip, the server's routes), the DOM, the render worker and
+// the files of the workspace (the prebuilt bundle and its media), the DOM, the render worker and
 // Web Audio. Both sides are aula's code, in the same run: the messages are read as their types.
 
 import type { Either } from "@beff/aula-core/errors";
@@ -26,23 +26,14 @@ export function diagnosticText(diagnostic: Diagnostic): string {
   return text;
 }
 
-/** A question of the build worker about the workspace: its prebuilt bundle (null for a `.zip`
- * that needs browser bundling), its name, the text or bytes of a file, or the subfolders of a
- * folder. */
-export type FilesQuestion =
-  | { kind: "bundle" }
-  | { kind: "name" }
-  | { kind: "read"; path: string }
-  | { kind: "bytes"; path: string }
-  | { kind: "list"; folder: string };
+/** A question of the build worker about the workspace: its prebuilt bundle, or the bytes of a
+ * file. */
+export type FilesQuestion = { kind: "bundle" } | { kind: "bytes"; path: string };
 
-/** The answer to a `FilesQuestion`, by its kind. */
+/** The answer to a `FilesQuestion`, by its kind. The bundle is null when the page has no files. */
 export type FilesAnswer =
   | { kind: "bundle"; result: Either<Diagnostic[], WorkspaceBundle> | null }
-  | { kind: "name"; name: string | null }
-  | { kind: "read"; text: string | null }
-  | { kind: "bytes"; bytes: Uint8Array | null }
-  | { kind: "list"; names: string[] };
+  | { kind: "bytes"; bytes: Uint8Array | null };
 
 /** Page to build worker. */
 export type ToBuild =
@@ -52,9 +43,6 @@ export type ToBuild =
    * watch. */
   | { kind: "watch"; watch: number; name: string }
   | { kind: "seek"; name: string; place: Place }
-  /** The viewer chose a video that the files do not have yet: the build stops after its request
-   * in progress, so the worker is free for the next list and watch. */
-  | { kind: "halt" }
   /** The files changed, with the player at `place` of its timeline: the build starts its loop
    * there. */
   | { kind: "refresh"; place: Place }
@@ -91,6 +79,6 @@ export type FromBuild =
       chapters: [number, ChapterMessage | undefined][];
     }
   | { kind: "files"; id: number; tree: number; question: FilesQuestion }
-  /** A step of the load of a project: esbuild is ready, the engine is ready, the project's code
+  /** A step of the load of a project: the engine is ready, the project's code
    * ran. The page's splash shows them (src/splash/). */
   | { kind: "stage"; stage: LoadStage };

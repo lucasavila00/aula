@@ -88,3 +88,18 @@ test("the page of a video opens that video: with no base path, its files come fr
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 120_000 });
   await expect(page.getByRole("alert")).toBeHidden();
 });
+
+test("a video with m.MathTex loads MathJax and plays to its end", async ({ page }) => {
+  await fakeNarrator(page, fastNarrators, 20);
+  const requests: string[] = [];
+  page.on("request", (request) => {
+    requests.push(new URL(request.url()).pathname);
+  });
+  await page.goto("/equity-formula/");
+  await expect(page.locator("nav ol button.on")).toHaveText(numbered("Equity Formula"));
+  await page.locator("main button.play").click();
+  await expect(page.locator("main")).toHaveAttribute("data-playback", "ended", { timeout: 120_000 });
+  await expect(page.getByRole("alert")).toBeHidden();
+  await expect(page.locator(".stage > canvas[data-index]")).toBeAttached();
+  expect(requests.some((p) => /tex-mathjax/i.test(p))).toBe(true);
+});

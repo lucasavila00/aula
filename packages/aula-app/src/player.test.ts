@@ -463,7 +463,7 @@ describe("the player", () => {
 
   test("a start of the clock out of a click waits, and each click asks the browser again", () => {
     const { player, publish, timeline, plays, audio } = setup();
-    // A zip opens after a drop: the player plays, out of a click, and the browser holds the clock.
+    // The player plays out of a click, and the browser holds the clock.
     audio.set("suspended");
     player.choose("a", true);
     publish(timeline([4], [done(4)], false));
