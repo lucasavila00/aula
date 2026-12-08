@@ -1,0 +1,160 @@
+import { expect, test, type Frame, type Page, type Request } from "@playwright/test";
+
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+
+import { fastNarrators } from "../fast-narrator.ts";
+import { EXAMPLES_SITE } from "../sites.ts";
+
+// Cross-origin isolation (#933) on the site of the examples, which `vite preview` serves with no
+// isolation headers, as GitHub Pages does. The page registers the service worker `isolation.js`,
+// which adds the headers, and loads again one time. When the page cannot be isolated, it loads one
+// time, and a video plays. A fake narrator speaks silence at once (fast-narrator.ts).
+//
+// The other tests block service workers (playwright.config.ts): this file allows them.
+
+test.use({ serviceWorkers: "allow" });
+
+const SPEAK_MS = 50;
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(fastNarrators, SPEAK_MS);
+});
+
+/** The loads of the documents of `page`: each navigation request of a frame that `count` accepts. */
+function loads(page: Page, count: (request: Request) => boolean = () => true): { count: number } {
+  const seen = { count: 0 };
+  page.on("request", (request) => {
+    if (request.resourceType() === "document" && count(request)) seen.count += 1;
+  });
+  return seen;
+}
+
+/** The requests of `page` for the weight file of aula-voice. */
+function weightRequests(page: Page): string[] {
+  const seen: string[] = [];
+  page.on("request", (request) => {
+    if (/aula-voice-[0-9a-f]+\.avw$/.test(request.url())) seen.push(request.url());
+  });
+  return seen;
+}
+
+/** Plays the video that `frame` shows, and waits until it plays. */
+async function plays(frame: Page | Frame): Promise<void> {
+  const main = frame.locator("main");
+  await expect(main).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+  await frame.locator("main .play").click();
+  await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
+  await expect(frame.getByRole("alert")).toBeHidden();
+}
+
+const isolated = (frame: Page | Frame): Promise<boolean> => frame.evaluate(() => crossOriginIsolated);
+
+test("on a host with no isolation headers, the page is isolated after one load again, downloads the weight file one time, and plays", async ({
+  page,
+}) => {
+  const documents = loads(page);
+  const weights = weightRequests(page);
+  await page.goto("first-video/");
+  await expect.poll(() => isolated(page), { timeout: 30_000 }).toBe(true);
+  await plays(page);
+  expect(documents.count).toBe(2);
+  expect(weights).toHaveLength(1);
+  expect(await page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
+});
+
+test("with service workers blocked, the page is not isolated, loads one time, and plays", async ({ browser }) => {
+  const context = await browser.newContext({ serviceWorkers: "block", baseURL: test.info().project.use.baseURL });
+  const page = await context.newPage();
+  await page.addInitScript(fastNarrators, SPEAK_MS);
+  const documents = loads(page);
+  await page.goto("first-video/");
+  await plays(page);
+  expect(await isolated(page)).toBe(false);
+  expect(documents.count).toBe(1);
+  await context.close();
+});
+
+test("in a frame of a page of another origin, the page is not isolated, loads one time, and plays", async ({
+  page,
+  baseURL,
+}) => {
+  if (baseURL === undefined) throw new Error("the project has no baseURL");
+  const site = new URL("first-video/", baseURL);
+  // The same port on `localhost` is another origin than `127.0.0.1`.
+  const parent = new URL("/frame.html", `http://localhost:${site.port}`);
+  await page.route(parent.href, (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body: `<!DOCTYPE html><iframe src="${site.href}" allow="autoplay" style="width:1200px;height:700px"></iframe>`,
+    }),
+  );
+  const documents = loads(page, (request) => request.url().startsWith(site.origin));
+  await page.goto(parent.href);
+  const frame = page.frameLocator("iframe");
+  await expect(frame.locator("main")).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+  const inner = page.frames().find((candidate) => candidate.url().startsWith(site.origin));
+  if (inner === undefined) throw new Error("the page has no frame of the site");
+  await plays(inner);
+  expect(await isolated(inner)).toBe(false);
+  expect(documents.count).toBe(1);
+});
+
+test("after a hard reload, which skips the service worker, the page is not isolated, does not load again, and plays", async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== "chromium", "only Chromium has a hard reload in Playwright (CDP)");
+  await page.goto("first-video/");
+  await expect.poll(() => isolated(page), { timeout: 30_000 }).toBe(true);
+  const documents = loads(page);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Page.reload", { ignoreCache: true });
+  await page.waitForLoadState("load");
+  await plays(page);
+  expect(await isolated(page)).toBe(false);
+  expect(documents.count).toBe(1);
+});
+
+/** Opens `video` and waits until the worker makes the page isolated. */
+async function openIsolated(page: Page, video: string): Promise<void> {
+  await page.goto(video);
+  await expect.poll(() => isolated(page), { timeout: 30_000 }).toBe(true);
+}
+
+test("while videos with an embed clip and an m.Image play, each request of the page has the origin of the page", async ({
+  page,
+  baseURL,
+}) => {
+  if (baseURL === undefined) throw new Error("the project has no baseURL");
+  const origin = new URL(baseURL).origin;
+  const others: string[] = [];
+  page.context().on("request", (request) => {
+    const url = new URL(request.url());
+    // A `data:` URL loads nothing. A `blob:` URL has the origin of the page that made it.
+    if (url.protocol !== "data:" && url.origin !== origin) others.push(request.url());
+  });
+  await openIsolated(page, "embed-clip/");
+  await plays(page);
+  await openIsolated(page, "image-scene/");
+  await plays(page);
+  expect(others).toEqual([]);
+});
+
+test("a range request for a media file through the worker gives 206 and the asked bytes", async ({ page }) => {
+  const file = "media/embed-clip/clips/demo.mp4";
+  await openIsolated(page, "embed-clip/");
+  expect(await page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
+  const answer = await page.evaluate(async (path) => {
+    const response = await fetch(new URL(path, document.baseURI), { headers: { Range: "bytes=100-199" } });
+    return {
+      status: response.status,
+      range: response.headers.get("Content-Range"),
+      bytes: [...new Uint8Array(await response.arrayBuffer())],
+    };
+  }, file);
+  const whole = await readFile(join(EXAMPLES_SITE, file));
+  expect(answer.status).toBe(206);
+  expect(answer.range).toBe(`bytes 100-199/${String(whole.length)}`);
+  expect(answer.bytes).toEqual([...whole.subarray(100, 200)]);
+});
