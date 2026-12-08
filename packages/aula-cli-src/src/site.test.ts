@@ -106,7 +106,7 @@ test(
     expect(await weightFiles(out)).toEqual([]);
     const html = await fs.readFile(path.join(out, "index.html"), "utf8");
     expect(html).toContain("<title>Playlist videos</title>");
-    expect(hostsOf(html)).toEqual({ voice: AULA_VOICE_HOST, music: MUSIC_HOST });
+    expect(hostsOf(html)).toEqual({ voice: AULA_VOICE_HOST, music: MUSIC_HOST, phonon: PHONON_HOST });
     expect(existsSync(path.join(out, SITE_ASSETS))).toBe(false);
     expect(existsSync(path.join(out, "assets"))).toBe(true);
     expect(existsSync(path.join(out, "videos"))).toBe(false);
@@ -326,11 +326,9 @@ test("--copy-assets copies the Phonon files of a project that recommends a Phono
   });
   await site(capabilities([]), { folder: root, out, title: "T", base: null, copyAssets: true, voice: "phonon/hugh" });
   const files = [
-    AULA_VOICE_WEIGHTS,
-    ...VOICES["aula-voice"].files,
-    ...VOICES["phonon/maeve"].files,
-    ...VOICES["phonon/hugh"].files,
-  ].map((file) => ("path" in file ? file.path : assetPath(file)));
+    assetPath(AULA_VOICE_WEIGHTS),
+    ...[...VOICES["phonon/maeve"].files, ...VOICES["phonon/hugh"].files].map((file) => file.path),
+  ];
   for (const file of files) expect(existsSync(path.join(out, SITE_ASSETS, file))).toBe(true);
   expect(await fs.readFile(path.join(out, "a/index.html"), "utf8")).toContain(
     '<meta name="aula-voice" content="phonon/hugh" />',
