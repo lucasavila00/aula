@@ -3,8 +3,8 @@
 // in parallel with the 3 MB entry script, esbuild and the engine, not after them. The app reads
 // the request from `window.aulaVoice` (src/services.ts) and gives the bytes to the narrator
 // worker, so the file is downloaded once, with the browser's normal cache rules (a plain `fetch`).
-// `url` is the content-hashed name (`AULA_VOICE_WEIGHTS.path` / `SERVER_WEIGHTS_PATH`), so a new
-// model gets a new URL and an old cached file cannot ride along with a new app (#623).
+// The URL holds the SHA-256 of the file (`<host><sha256>/aula-voice.avw`), so a new model gets a
+// new URL and an old file cannot ride along with a new app (#623).
 
 import { registerIsolation } from "../isolation/register.ts";
 

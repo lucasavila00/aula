@@ -1,9 +1,10 @@
-import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test } from "@playwright/test";
 
-import { AULA_VOICE_WEIGHTS } from "../../aula-narration/src/aula-voice.ts";
+import { expect, test } from "../test.ts";
+import { HOSTED_WEIGHTS } from "../hosts.ts";
+import { idleNarrators } from "../idle-narrator.ts";
+import { fakeNarrator } from "../narrator-swap.ts";
 import { PROJECTS_SITE } from "../sites.ts";
 
 const ASSETS = join(PROJECTS_SITE, "assets");
@@ -42,11 +43,18 @@ test("the worker of the pool reads a task posted when it starts", async ({ page 
   expect(answer).toBe("the player's pool has no task module none");
 });
 
-// A page cannot fetch a GitHub release (no CORS header), so `aula site` writes its own copy of
-// aula-voice's weight file into the site. (The build of `aula web` has none: node.spec.ts.)
-test("a site has aula-voice's weight file beside its page", async ({ request }) => {
-  const response = await request.get(`/${AULA_VOICE_WEIGHTS.path}`);
-  expect(response.status()).toBe(200);
-  const body = await response.body();
-  expect(createHash("sha256").update(body).digest("hex")).toBe(AULA_VOICE_WEIGHTS.sha256);
+// The site has no copy of aula-voice's weight file: the page downloads it from its host (#956),
+// one time, and checks its SHA-256.
+test("the page downloads aula-voice's weight file from its host one time", async ({ page }) => {
+  await fakeNarrator(page, idleNarrators);
+  const asked: string[] = [];
+  page.on("request", (request) => {
+    if (request.url() === HOSTED_WEIGHTS) asked.push(request.url());
+  });
+  await page.goto("/");
+  await expect(page.locator('#splash li[data-stage="voice"] .splash-detail')).toHaveText("Downloaded", {
+    timeout: 120_000,
+  });
+  expect(asked).toEqual([HOSTED_WEIGHTS]);
+  await expect(page.getByRole("alert")).toHaveCount(0);
 });

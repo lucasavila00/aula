@@ -2,6 +2,7 @@
 // narration of a script, around one model call: aula-voice's.
 
 export * from "./align.ts";
+export * from "./assets.ts";
 export * from "./aula-voice.ts";
 export * from "./avw.ts";
 export * from "./run-storage.ts";

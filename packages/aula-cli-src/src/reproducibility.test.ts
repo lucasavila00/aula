@@ -8,15 +8,15 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
-import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
+import { assetCache } from "@beff/aula-narration/node";
 import { expect, test } from "vitest";
 
 import type { FsCapability, LogCapability } from "./capabilities.ts";
 import { createAulaVoice } from "./aula-voice.ts";
 
-const MODELS = path.join(os.homedir(), ".cache/aula/models");
+const ASSETS = assetCache(process.env, os.homedir());
 const SENTENCE = "A bank lends the deposits of savers to borrowers, plus interest.";
 
 const capabilities = Capabilities.create<FsCapability | LogCapability>({
@@ -24,19 +24,19 @@ const capabilities = Capabilities.create<FsCapability | LogCapability>({
   log: { out: () => undefined, write: () => undefined, err: () => undefined },
 });
 
-/** The narrator's `fetch`: a file that is not in the models folder is an error that names it. The
+/** The narrator's `fetch`: a file that is not in the asset cache is an error that names it. The
  * same as `noDownload` of packages/dev-scripts/assets.ts, which a shell package cannot import. */
 const noDownload = (url: string): Promise<Response> =>
   Promise.reject(
     new Error(
-      `${url.split("/").at(-1) ?? url} is not in ${MODELS} with its pinned SHA-256. ` +
+      `${url.split("/").at(-1) ?? url} is not in ${ASSETS} with its pinned SHA-256. ` +
         "The tests do not download: run `node packages/dev-scripts/fetch-assets.ts` (`pnpm test` runs it first).",
     ),
   );
 
 test("aula-voice gives the same word times on each run", { timeout: 600_000 }, async () => {
-  const first = await createAulaVoice(capabilities, noDownload, MODELS).speak(SENTENCE.split(" "));
-  const second = await createAulaVoice(capabilities, noDownload, MODELS).speak(SENTENCE.split(" "));
+  const first = await createAulaVoice(capabilities, noDownload, ASSETS).speak(SENTENCE.split(" "));
+  const second = await createAulaVoice(capabilities, noDownload, ASSETS).speak(SENTENCE.split(" "));
   // The times depend on the model; the words and the equality do not.
   expect({
     words: first.words.map((w) => w.text),

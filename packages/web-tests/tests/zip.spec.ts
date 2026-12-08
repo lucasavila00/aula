@@ -3,8 +3,9 @@ import { mkdtempDisposableSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
+import { expect, test } from "../test.ts";
 import { clickBrowser } from "../click-browser.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 
