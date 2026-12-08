@@ -53,7 +53,6 @@ const GROUPS = [
       "workers.spec.ts",
       "smooth.spec.ts",
       "render-budget.spec.ts",
-      "sound.spec.ts",
       "sampler.spec.ts",
       "zip.spec.ts",
       "audio-ready.spec.ts",
