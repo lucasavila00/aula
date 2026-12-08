@@ -358,7 +358,8 @@ interface engine {
   /// asked) and the code lines; each line's children are its glyphs. A language with no
   /// grammar is an error.
   code: func(code: string, settings: code-settings) -> result<mobject, diagnostic>;
-  v-group: func(children: list<borrow<mobject>>) -> mobject;
+  /// A group of `children`. A group nested deeper than the limit of the engine is an error.
+  v-group: func(children: list<borrow<mobject>>) -> result<mobject, diagnostic>;
   polygon: func(points: list<point>) -> result<mobject, diagnostic>;
   polyline: func(points: list<point>) -> result<mobject, diagnostic>;
   /// Manim CE's boolean operations, with Manim's points in Manim's order: Skia's PathOps

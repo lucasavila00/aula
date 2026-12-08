@@ -1,0 +1,6 @@
+kokoro-tokenizer.json is the tokenizer.json of Kokoro-82M v1.0's ONNX export
+(https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX-timestamped), at
+revision dd4401a9add81ac692d20e240d22ec9dda82cc29, byte for byte. Kokoro-82M
+(https://huggingface.co/hexgrad/Kokoro-82M) is licensed under the Apache
+License, Version 2.0. vocab.test.ts compares the token table of
+packages/aula-narration/src/vocab.ts with it.

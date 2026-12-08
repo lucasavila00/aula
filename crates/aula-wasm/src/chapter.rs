@@ -45,6 +45,10 @@ impl aula_engine::FrameSink for Sinks {
         Recorder(self.recording.clone()).frame(mobjects, at, held);
         self.trace.borrow_mut().frame(mobjects, at, held);
     }
+
+    fn over(&mut self) -> Option<aula_core::limits::Breach> {
+        Recorder(self.recording.clone()).over()
+    }
 }
 
 /// The trace as JSON: one list of leaves per frame.

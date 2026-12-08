@@ -233,6 +233,14 @@ pub(crate) fn take_all(
         .collect()
 }
 
+/// The animations of a group or a succession `label`, when the group is not nested deeper than
+/// the limit ([`aula_core::limits::ANIMATION_DEPTH`]).
+fn nested(label: &str, anims: &[AnimationBorrow<'_>]) -> Result<Vec<Anim>, Diagnostic> {
+    let anims = take_all(label, anims)?;
+    aula_core::limits::animation_depth(&anims).map_err(crate::convert::breach)?;
+    Ok(anims)
+}
+
 fn mismatches_of(m: Mismatches) -> aula_core::anim::Mismatches {
     match m {
         Mismatches::Fade => aula_core::anim::Mismatches::Fade,
@@ -414,14 +422,20 @@ impl Guest for Component {
     fn tex(name: String, parts: Vec<Vec<Glyph>>, c: String) -> Result<mobject::Handle, Diagnostic> {
         mobject::tex(name, parts, c)
     }
-    fn v_group(children: Vec<mobject::Borrow<'_>>) -> mobject::Handle {
-        mobject::wrap(Mob::group(children.iter().map(mobject::of)))
+    fn v_group(children: Vec<mobject::Borrow<'_>>) -> Result<mobject::Handle, Diagnostic> {
+        let children: Vec<Mob> = children.iter().map(mobject::of).collect();
+        aula_core::limits::group_depth("VGroup", &children).map_err(crate::convert::breach)?;
+        Ok(mobject::wrap(Mob::group(children)))
     }
     fn polygon(points: Vec<(f64, f64)>) -> Result<mobject::Handle, Diagnostic> {
-        Ok(mobject::wrap(aula_core::shapes::polygon(&pts("Polygon", "vertices", &points)?)))
+        let m = aula_core::shapes::polygon(&pts("Polygon", "vertices", &points)?);
+        aula_core::limits::curves(&m, "Polygon").map_err(crate::convert::breach)?;
+        Ok(mobject::wrap(m))
     }
     fn polyline(points: Vec<(f64, f64)>) -> Result<mobject::Handle, Diagnostic> {
-        Ok(mobject::wrap(aula_core::shapes::polyline(&pts("Polyline", "points", &points)?)))
+        let m = aula_core::shapes::polyline(&pts("Polyline", "points", &points)?);
+        aula_core::limits::curves(&m, "Polyline").map_err(crate::convert::breach)?;
+        Ok(mobject::wrap(m))
     }
     fn path_boolean(
         op: BooleanOp,
@@ -954,20 +968,17 @@ impl Guest for Component {
         )))
     }
     fn animation_group(anims: Vec<AnimationBorrow<'_>>) -> Result<mobject::AnimHandle, Diagnostic> {
-        Ok(AnimationRes::handle(aula_core::anim::group(take_all("AnimationGroup", &anims)?)))
+        Ok(AnimationRes::handle(aula_core::anim::group(nested("AnimationGroup", &anims)?)))
     }
     fn lagged_start(
         anims: Vec<AnimationBorrow<'_>>,
         lag: f64,
     ) -> Result<mobject::AnimHandle, Diagnostic> {
         let lag = num("LaggedStart", "lagRatio", lag)?;
-        Ok(AnimationRes::handle(aula_core::anim::lagged_start(
-            take_all("LaggedStart", &anims)?,
-            lag,
-        )))
+        Ok(AnimationRes::handle(aula_core::anim::lagged_start(nested("LaggedStart", &anims)?, lag)))
     }
     fn succession(anims: Vec<AnimationBorrow<'_>>) -> Result<mobject::AnimHandle, Diagnostic> {
-        Ok(AnimationRes::handle(aula_core::anim::succession(take_all("Succession", &anims)?)))
+        Ok(AnimationRes::handle(aula_core::anim::succession(nested("Succession", &anims)?)))
     }
     fn wait() -> mobject::AnimHandle {
         AnimationRes::handle(aula_core::anim::wait())
