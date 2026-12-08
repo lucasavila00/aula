@@ -798,6 +798,7 @@ fn axis(length: f64, rotation: f64) -> Mob {
         tip_height: 0.35,
         include_numbers: true,
         font_size: 24.0,
+        number_face: Default::default(),
         label_direction: [0.0, -1.0],
         line_to_number_buff: 0.25,
         num_decimal_places: 0,
@@ -837,6 +838,7 @@ fn code_block() -> Mob {
         corner_radius: 0.2,
     };
     let options = CodeOptions {
+        face: aula_core::text::FaceStyle::of_role(aula_core::text::Role::Mono),
         font_size: 24.0,
         line_spacing: 0.5,
         line_numbers_from: 1,
