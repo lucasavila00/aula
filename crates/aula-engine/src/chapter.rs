@@ -1315,6 +1315,7 @@ impl Chapter {
                 "write the seconds of the wait in Manim, as s.wait(0.5), or s.wait() for 1 second",
             ));
         }
+        self.renew_chrome();
         match self.next_part(seconds.unwrap_or(PART_SECONDS), false) {
             Part::Of(tape) => self.tape_frames(tape),
             Part::Free => self.wait(seconds.unwrap_or(1.0)),
@@ -1446,8 +1447,23 @@ impl Chapter {
             Part::Free => None,
             Part::Of(tape) => Some(tape),
         };
+        self.renew_chrome();
         self.play_now(play, frames);
         self.within_limits(&place)
+    }
+
+    /// Gives the sink the leaves of the chrome as they are now, before a call draws frames: a
+    /// card can make new leaves after it named its chrome (`become` in an updater), and the
+    /// limit of the shapes of a frame does not count the chrome.
+    fn renew_chrome(&mut self) {
+        if self.pass == Pass::Render
+            && !self.lint
+            && let Some(sink) = self.sink.as_mut()
+        {
+            let leaves: Vec<usize> =
+                self.chrome.iter().flat_map(Mob::family).map(|m| m.id()).collect();
+            sink.chrome(&leaves);
+        }
     }
 
     /// The error of the first limit of the sink that the frames drawn so far went over, at
@@ -1699,6 +1715,7 @@ impl Chapter {
             self.stage.mobjects.iter().filter(|m| !kept.contains(&m.id())).cloned().collect();
         self.closed_check("s.fadeAll", &place, &leaving)?;
         let part = self.next_part(PART_SECONDS, false);
+        self.renew_chrome();
         self.fade_canvas(keep, part);
         self.within_limits(&place)
     }

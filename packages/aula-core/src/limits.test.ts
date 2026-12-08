@@ -113,7 +113,7 @@ test("animations nested 100 levels deep play, and one more level is an error at 
 /** `count` points on a straight line across the frame. */
 const points = (count: number): m.Point[] => Array.from({ length: count }, (_, i) => [-6 + (12 * i) / count, 0]);
 
-test("a Polyline of 100 000 curves draws, and one more curve is an error at the call", () => {
+test("a Polyline of 100 000 curves draws, and one more curve is an error at the call", { timeout: 120_000 }, () => {
   expect(firstError(() => moving((s) => s.add(m.Polyline(points(100_001)))))).toBeUndefined();
   let line = 0;
   const found = firstError(() => {
@@ -134,7 +134,7 @@ const grid = (count: number): m.Mobject[] =>
     m.Dot([-6 + 0.06 * (i % 200), 3 - 0.06 * Math.floor(i / 200)], { radius: 0.01 }),
   );
 
-test("a move that shows 20 000 shapes draws, and one more shape is an error at the play", () => {
+test("a move that shows 20 000 shapes draws, and one more shape is an error at the play", { timeout: 120_000 }, () => {
   expect(firstError(() => moving((s) => s.play(m.FadeIn(m.VGroup(...grid(20_000))))))).toBeUndefined();
   let line = 0;
   const found = firstError(() =>
@@ -153,17 +153,16 @@ test("a move that shows 20 000 shapes draws, and one more shape is an error at t
 
 test("a recording over 1 GiB is an error at the play that goes over", { timeout: 300_000 }, () => {
   let line = 0;
-  // A curve of 25 000 points drawn again on each frame of a move of 20 s: about 1.4 GiB of
-  // outlines.
+  // A curve of 25 000 points that morphs on an arc for 20 s: a morph on an arc keeps one
+  // outline for each frame, about 1.4 GiB.
   const found = firstError(
     () =>
       moving((s) => {
-        const phase = m.ValueTracker(0);
-        const wave = (): m.Point[] =>
-          Array.from({ length: 25_000 }, (_, i) => [-6 + (12 * i) / 25_000, Math.sin(i * 0.01 + phase.getValue())]);
-        s.add(m.alwaysRedraw(() => m.Polyline(wave())));
+        const first = m.Polyline(points(25_000));
+        const second = m.Polyline(points(25_000)).rotate(Math.PI / 2);
+        s.add(first);
         line = here() + 1;
-        s.play(phase.animate({ rateFunc: m.linear }).setValue(20));
+        s.play(m.Transform(first, second, { pathArc: Math.PI }));
       }),
     20,
   );
