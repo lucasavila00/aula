@@ -42,7 +42,7 @@ const theme: Theme = {
 const files = new Map<string, Uint8Array>([
   ["fonts/serif.ttf", fontFile("NotoSerif-Regular.ttf")],
   ["fonts/serif-bold.ttf", fontFile("NotoSerif-Bold.ttf")],
-  ["fonts/serif-italic.woff2", fontFile("NotoSerif-Italic.woff2")],
+  ["fonts/serif-italic.ttf", fontFile("NotoSerif-Italic.ttf")],
   ["fonts/mono.ttf", fontFile("NotoSansMono-Regular.ttf")],
   ["fonts/notes.txt", new TextEncoder().encode("not a font")],
 ]);
@@ -60,7 +60,7 @@ const host: Host = {
 const SERIF: ProjectFont[] = [
   { family: "Serif", path: "fonts/serif.ttf" },
   { family: "Serif", weight: m.BOLD, path: "fonts/serif-bold.ttf" },
-  { family: "Serif", style: "italic", path: "fonts/serif-italic.woff2" },
+  { family: "Serif", style: "italic", path: "fonts/serif-italic.ttf" },
 ];
 
 /** A one-chapter project whose rows run `make` (with the project fonts set) and show what it
@@ -154,10 +154,10 @@ describe("the font of a text", () => {
       'error unknown-font: Text: no font family "Poppins"',
     ]);
     expect(check(project(() => m.Text("Brand", { font: "Serif", weight: m.MEDIUM })))).toEqual([
-      'error missing-font-weight: Text: the font family "Serif" has no weight 500 (it has 400, 700)',
+      'error missing-font-weight: Text: the font family "Serif" has no face of weight 500 (upright: 400, 700; italic: 400)',
     ]);
     expect(check(project(() => m.Text("Brand", { font: "Monospace", weight: m.BOLD })))).toEqual([
-      'error missing-font-weight: Text: the font family "Monospace" has no weight 700 (it has 400)',
+      'error missing-font-weight: Text: the font family "JetBrains Mono" has no face of weight 700 (upright: 400; italic: none)',
     ]);
     expect(() => m.Text("Brand", { weight: "HEAVIEST" })).toThrow('the weight "HEAVIEST" is not a Pango weight');
   });
@@ -249,12 +249,12 @@ describe("aula check of the font files", () => {
         { ...theme, headingFont: "Serif", bodyFont: "Poppins" },
       ),
     ).toEqual([
-      'fonts: no font file "fonts/missing.ttf" in the project folder',
+      'fonts: "fonts/missing.ttf" is not a file of the project folder',
+      'fonts: "fonts/notes.txt" is not a font file: aula reads TTF and OTF files',
+      'fonts: "fonts/serif.ttf": "Serif" has two files for the weight 400: keep one',
       'fonts: "../outside.ttf" is outside the project folder ("../outside.ttf")',
-      'fonts: "fonts/notes.txt" is not a font file: aula reads TTF, OTF and WOFF2 files',
-      'fonts: "fonts/serif.ttf": "Serif" weight 400 has two files: keep one',
       'fonts: bodyFont: no font family "Poppins"',
-      'fonts: headingFont: "Serif" has no upright face of weight 700, the weight that it needs',
+      'fonts: headingFont: the font family "Serif" has no face of weight 700 (upright: 400; italic: none); a file of it was left out: "fonts/missing.ttf" is not a file of the project folder; "fonts/notes.txt" is not a font file: aula reads TTF and OTF files; "../outside.ttf" is outside the project folder ("../outside.ttf")',
     ]);
   });
 

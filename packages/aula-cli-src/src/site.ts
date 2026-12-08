@@ -22,6 +22,7 @@ import { fileURLToPath } from "node:url";
 import type { Capabilities } from "@beff/diy";
 
 import { fault } from "@beff/aula-core/errors";
+import { fontFileProblem, loadEngine } from "@beff/aula-core/run";
 import { type ProjectModule } from "@beff/aula-bundle";
 import { AULA_VOICE_WEIGHTS, musicPath, pickBed, type StemFile } from "@beff/aula-narration";
 import { type LocalProject, type Video, wrongArgument } from "@beff/aula-project";
@@ -60,8 +61,9 @@ function musicFiles(projects: readonly LocalProject[]): StemFile[] {
 }
 const WEIGHT_FILE = /^aula-voice(-[0-9a-f]+)?\.avw$/;
 
-/** Static media file extensions that `embed` clips, `m.Image` pictures and project fonts accept. */
-const MEDIA_FILE = /\.(mp4|webm|wav|mp3|png|jpe?g|webp|gif|svg|ttf|otf|woff2)$/i;
+/** Static media file extensions that `embed` clips and `m.Image` pictures accept. Font files are
+ * found by their first bytes, as the engine reads them (`fontFileProblem`). */
+const MEDIA_FILE = /\.(mp4|webm|wav|mp3|png|jpe?g|webp|gif|svg)$/i;
 
 const escapeHtml = (text: string): string =>
   text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -95,7 +97,14 @@ async function mediaFiles(
 ): Promise<string[]> {
   const folders = projects.map(({ module }) => path.posix.dirname(module));
   const inProject = (file: string): boolean => folders.some((own) => own === "." || file.startsWith(`${own}/`));
-  return (await walk(capabilities, folder)).filter((file) => MEDIA_FILE.test(file) && inProject(file)).toSorted();
+  await loadEngine();
+  const media: string[] = [];
+  for (const file of await walk(capabilities, folder)) {
+    if (!inProject(file)) continue;
+    if (MEDIA_FILE.test(file)) media.push(file);
+    else if (fontFileProblem(await capabilities.fs.readFile(path.join(folder, file))) === undefined) media.push(file);
+  }
+  return media.toSorted();
 }
 
 /** Precomputes `bundle.json`'s `videos` list from loaded projects (drafts already filtered). */

@@ -7,7 +7,6 @@
 // all the layout and the motion are here, with the same API as a chapter (`m`).
 import { FadeIn, Transform, UpdateFromAlphaFunc } from "./animations.ts";
 import {
-  BOLD,
   DOWN,
   linear,
   RIGHT,
@@ -51,7 +50,7 @@ function twoDigits(n: number): string {
 /** The big heading of a card: a group of the heading, the kicker above it (an empty group when
  * `kicker` is "") and an accent rule below it. */
 export function chapterCard(title: string, kicker: string, theme: Theme): Mobject {
-  const big = Text(title, { role: "heading", fontSize: theme.headingSize, color: theme.heading, weight: BOLD });
+  const big = Text(title, { role: "heading", fontSize: theme.headingSize, color: theme.heading });
   if (big.width > CARD_WIDTH) big.scaleToFitWidth(CARD_WIDTH);
   big.moveTo([0, 0.2]);
   const tag =
@@ -71,7 +70,6 @@ export function dockedHeading(title: string, number: string, theme: Theme): Mobj
     role: "heading",
     fontSize: theme.dockedSize,
     color: theme.docked,
-    weight: BOLD,
   }).toCorner(UL, {
     buff: 0.35,
   });

@@ -9,9 +9,9 @@
 // (the engine, the runner) are glue, never a chapter place. It also says if a file exists
 // (`exists`), for the paragraph checks.
 import type { ChapterDefinition, ChapterRun, ChapterSlot, ProjectDefinition, StackFrame } from "./engine.ts";
-import { checkRows, checkTitleCard, drawRows, drawTitle, readRows, weightNumber } from "./engine.ts";
+import { checkRows, checkTitleCard, drawRows, drawTitle, readRows, weightNumber, type Weight } from "./engine.ts";
 import { card as defaultCard } from "./card.ts";
-import { theme as defaultTheme } from "./theme.ts";
+import { type Theme, theme as defaultTheme } from "./theme.ts";
 import { AulaError } from "./errors.ts";
 import { engine, isComponentError } from "./load.ts";
 import { hasPending, takePending } from "./host.ts";
@@ -19,7 +19,7 @@ import type { Diagnostic, Frame, Location, ChapterText, Narration } from "./text
 import { runUserCode } from "./user-code.ts";
 import { badReadings, lexiconEntries } from "./lexicon.ts";
 import { type MediaInfo, type MediaSource, probeMedia, projectPath } from "./media.ts";
-import type { FontFile } from "./generated/interfaces/aula-engine-engine.js";
+import type { FontDefaults, FontFile, RoleFont } from "./generated/interfaces/aula-engine-engine.js";
 import { type PlacedPicture, probePicture } from "./picture.ts";
 
 export { importUserModule } from "./user-code.ts";
@@ -313,58 +313,67 @@ const MAX_FONT_BYTES = 10 * 1024 * 1024;
 /** The parts of a project that its fonts come from. */
 type FontProject = Pick<ProjectDefinition, "fonts" | "theme" | "call">;
 
-/** The font files of `project` in the engine's form, read with the host, and the problem of each
- * file that cannot be read. */
-function fontFiles(project: FontProject, host: Host): { files: FontFile[]; problems: string[] } {
+/** The font files of `project` in the engine's form, read with the host. A file that the host
+ * cannot read goes to the engine with its problem, so a text in its family names the file. */
+function fontFiles(project: FontProject, host: Host): FontFile[] {
   const folder = projectFolder(project, host);
-  const files: FontFile[] = [];
-  const problems: string[] = [];
-  for (const font of project.fonts) {
-    const found = projectPath(font.path);
-    if ("problem" in found) {
-      problems.push(`${JSON.stringify(font.path)} ${found.problem}`);
-      continue;
-    }
-    const source = host.media?.(folder === "." ? found.path : `${folder}/${found.path}`);
-    if (source === undefined) {
-      problems.push(`no font file ${JSON.stringify(font.path)} in the project folder`);
-      continue;
-    }
-    if (source.size > MAX_FONT_BYTES) {
-      problems.push(`${JSON.stringify(font.path)} is larger than ${String(MAX_FONT_BYTES / 1024 / 1024)} MB`);
-      continue;
-    }
-    files.push({
+  return project.fonts.map((font) => {
+    const read = (): FontFile["bytes"] => {
+      const found = projectPath(font.path);
+      if ("problem" in found) return { tag: "err", val: found.problem };
+      const source = host.media?.(folder === "." ? found.path : `${folder}/${found.path}`);
+      if (source === undefined) return { tag: "err", val: "is not a file of the project folder" };
+      if (source.size > MAX_FONT_BYTES) {
+        return { tag: "err", val: `is larger than ${String(MAX_FONT_BYTES / 1024 / 1024)} MB` };
+      }
+      return { tag: "ok", val: source.read() };
+    };
+    return {
       family: font.family,
-      weight: weightNumber("defineProject", font.weight ?? "NORMAL"),
+      ...(font.weight === undefined ? {} : { weight: weightNumber("defineProject", font.weight) }),
       italic: font.style === "italic",
       path: font.path,
-      bytes: source.read(),
-    });
-  }
-  return { files, problems };
+      bytes: read(),
+    };
+  });
 }
 
-/** Sets the fonts of `project` in the engine: its font files and the theme's font of each role
- * (`bodyFont`, `headingFont`, `monoFont`). Gives the problems of the files and of the theme's
- * fonts. */
-function setFonts(project: FontProject, host: Host): string[] {
-  const { files, problems } = fontFiles(project, host);
-  const theme = project.theme ?? defaultTheme;
-  const defaults = {
-    ...(theme.bodyFont === undefined ? {} : { body: theme.bodyFont }),
-    ...(theme.headingFont === undefined ? {} : { heading: theme.headingFont }),
-    ...(theme.monoFont === undefined ? {} : { mono: theme.monoFont }),
+/** A role in the engine's form: its family, and its weight (`fallback` when none). */
+function roleFont(family: string | undefined, weight: Weight | undefined, fallback: number): RoleFont {
+  return {
+    ...(family === undefined ? {} : { family }),
+    weight: weight === undefined ? fallback : weightNumber("theme", weight),
   };
-  problems.push(...engine.setFonts(files, defaults));
-  return problems;
 }
 
-/** The fonts of a run with no project: the built-in faces. */
-const NO_FONTS = {};
+/** The family and the weight of each role in the engine's form, from `theme`. */
+function roleFonts(theme: Theme): FontDefaults {
+  const role = roleFont;
+  return {
+    body: role(theme.bodyFont, theme.bodyWeight, 400),
+    heading: role(theme.headingFont, theme.headingWeight, 700),
+    mono: role(theme.monoFont, theme.monoWeight, 400),
+  };
+}
+
+/** Sets the fonts of `project` in the engine: its font files and the theme's font and weight of
+ * each role. Gives the problems of the files and of the roles. */
+function setFonts(project: FontProject, host: Host): string[] {
+  return engine.setFonts(fontFiles(project, host), roleFonts(project.theme ?? defaultTheme));
+}
+
+/** The problem of a file that is not a TrueType or OpenType font, by its first bytes: the check
+ * that the engine makes of each font file. Undefined for a font file. */
+export function fontFileProblem(bytes: Uint8Array): string | undefined {
+  return engine.fontFileProblem(bytes.subarray(0, 4));
+}
+
+/** The fonts of a run with no project: the built-in faces, in the default weights. */
+const NO_FONTS: FontDefaults = { body: { weight: 400 }, heading: { weight: 700 }, mono: { weight: 400 } };
 
 /** Runs `f` with the fonts of `project` set in the engine, and clears them after it: a run
- * depends only on its own project. */
+ * depends only on its own project. A text made outside the run (at the top of a module) has the
+ * fonts of no project; the chapter refuses it when the project has fonts. */
 function withFonts<T>(project: FontProject, host: Host, f: () => T): T {
   setFonts(project, host);
   try {
@@ -374,11 +383,10 @@ function withFonts<T>(project: FontProject, host: Host, f: () => T): T {
   }
 }
 
-/** The number of times that the font resolver gave a built-in face (the house font or JetBrains
- * Mono) since the engine loaded. A project whose theme gives a font to each role never
- * reaches one: the tests of the resolver read it. */
-export function builtinFaceUses(): number {
-  return Number(engine.builtinFaceUses());
+/** Runs `f` with the fonts of `project` set in the engine, as a chapter run does, and clears
+ * them after it. Tests use it to make objects with the fonts of a project outside a chapter. */
+export function withProjectFonts<T>(project: FontProject, host: Host, f: () => T): T {
+  return withFonts(project, host, f);
 }
 
 /** The problems of the project fonts (`defineProject({ fonts })`) and of the theme's
@@ -399,7 +407,7 @@ export function checkFonts(project: FontProject, options: ReadOptions = {}): Dia
   return problems.map((problem) =>
     error(`fonts: ${problem}`, {
       location,
-      hint: "give each face of a family one TTF, OTF or WOFF2 file of the project folder: fonts: [{ family, path, weight, style }]",
+      hint: "give each face of a family one TTF or OTF file of the project folder: fonts: [{ family, path, weight, style }]",
       code: "font-file",
     }),
   );

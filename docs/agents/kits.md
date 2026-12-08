@@ -273,9 +273,12 @@ export const theme: m.Theme = { ...m.theme, background: BG, heading: INK, accent
 | `kickerSize` | 20 | The font size of the kicker. |
 | `dockedSize` | 24 | The font size of the docked heading. |
 | `numberSize` | 16 | The font size of the docked chapter number. |
-| `headingFont` | the house font | The font of the heading role: the big heading and the docked heading, drawn with weight 700. |
-| `bodyFont` | the house font | The font of the body role: every text that gives no `font` and no other role (the texts of the chapters, the numbers, the labels, the kicker and the docked chapter number). It needs a face of weight 400. |
-| `monoFont` | JetBrains Mono | The font of the mono role: `m.Code` and `font: "Monospace"`. It needs a face of weight 400. |
+| `headingFont` | the house font | The font of the heading role: the big heading, the docked heading, and each text with `role: "heading"`. |
+| `headingWeight` | 700 | The weight of the heading role: the weight of a heading text that gives none. The font needs a face of it. |
+| `bodyFont` | the house font | The font of the body role: every text that gives no `font` and no other role (the texts of the chapters, the numbers, the labels, the text parts of `m.Tex` and `m.MathTex`, the kicker and the docked chapter number). |
+| `bodyWeight` | 400 | The weight of the body role. |
+| `monoFont` | JetBrains Mono | The font of the mono role: `m.Code`, `\texttt` in `m.Tex`, and `font: "Monospace"`. |
+| `monoWeight` | 400 | The weight of the mono role. |
 
 A theme font is a family of the project's fonts (`defineProject({ fonts })`, refer to [API](./api.md#fonts)) or a built-in family. A kit that has brand fonts exports the font list with the theme, and each project gives both, with the files in its own folder: a project imports only its own files.
 
