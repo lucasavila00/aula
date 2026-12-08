@@ -78,6 +78,29 @@ test("a flat growth passes where the order is 0, and a linear one fails there", 
   expect(along.causes).toContain("memory grows with order 1.00 along t > 0.3");
 });
 
+test("a fixed step between ×1 and ×2 is not a growth, and a growth over the last doubling fails", () => {
+  // #876: 20.1, 31.1 and 31.2 MiB at t = 4, 8 and 16.
+  const step = verdict(
+    grid(
+      (n) => n / 100,
+      (t) => (t === 5 ? 20 : 31),
+    ),
+    linear,
+  );
+  expect(step.t?.memory?.value).toBeCloseTo(0);
+  expect(step.causes).toEqual([]);
+  // The same values at ×1 and ×2, then twice as much at ×4.
+  const late = verdict(
+    grid(
+      (n) => n / 100,
+      (t) => (t === 20 ? 40 : 20),
+    ),
+    linear,
+  );
+  expect(late.t?.memory?.value).toBeCloseTo(1);
+  expect(late.causes).toContain("memory grows with order 1.00 along t > 0.3");
+});
+
 test("a trap, an exit and a timeout fail", () => {
   const failures: Outcome[] = [
     { kind: "trap", message: "wasm trap: out of bounds memory access" },
