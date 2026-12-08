@@ -270,7 +270,7 @@ test.skipIf(!media && process.env["CI"] === undefined)(
     expect(await streams(capabilities, file)).toMatchObject({
       streams: [
         { codec_type: "video", codec_name: "h264", width: 1280, height: 720 },
-        { codec_type: "audio", codec_name: "aac", sample_rate: "24000", channels: 1 },
+        { codec_type: "audio", codec_name: "aac", sample_rate: "48000", channels: 1 },
         SUBTITLES,
       ],
     });
