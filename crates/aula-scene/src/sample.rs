@@ -130,6 +130,8 @@ pub struct Sampler {
     /// The value of each clock, and the frame (`stamp`) that computed it.
     clocks: Vec<(u32, f64)>,
     stamp: u32,
+    /// The layers of the nodes of the index of a frame, in the order that they draw.
+    layers: Vec<u32>,
 }
 
 /// The command buffer of one frame.
@@ -210,12 +212,14 @@ impl Sampler {
         let commands_most = 4 + LAYER_WORDS * peak(&mut events);
         let geometry_most = peak(&mut geometry);
         let clocks = vec![(0, 0.0); scene.clocks()];
+        let layers = Vec::with_capacity(scene.layers());
         Ok(Sampler {
             bytes,
             commands: Vec::with_capacity(commands_most),
             geometry: Vec::with_capacity(geometry_most),
             clocks,
             stamp: 0,
+            layers,
         })
     }
 
@@ -248,8 +252,15 @@ impl Sampler {
         out.commands.push(op::CLEAR);
         out.commands.extend(scene.background().map(f32::to_bits));
         let camera = camera_at(&scene, t);
-        for i in scene.block(k) {
-            let layer = scene.layer(scene.indexed(i));
+        // A layer is in one node of the path of the block of `k`: the lists of the nodes have no
+        // layer in common, and together they are in the drawing order once sorted.
+        self.layers.clear();
+        for range in scene.nodes(k) {
+            self.layers.extend(range.map(|i| scene.indexed(i) as u32));
+        }
+        self.layers.sort_unstable();
+        for &id in &self.layers {
+            let layer = scene.layer(id as usize);
             if k < layer.start || k >= layer.stop {
                 continue;
             }

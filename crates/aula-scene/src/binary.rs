@@ -15,7 +15,7 @@
 //! | segments | 40 bytes each: `from` (`f64`), the kind ([`kind`]), the word where its data starts, the clock, the rate, `a` and `b` (`f64`) |
 //! | clocks | 24 bytes each: the parent ([`TIME`] for the time), the rate, `a` and `b` (`f64`) |
 //! | outlines | `u32`: the word where each outline starts, then the end of the last |
-//! | index | for each block of [`BLOCK`] frames, the first place and the count of its layers in the list after it; then the list of layers |
+//! | index | a tree over the blocks of [`BLOCK`] frames ([`SceneView::nodes`]): for each node, the first place and the count of its layers in the list after the nodes; then the list of layers |
 //! | rates | `u32`: the word where each rate table starts ([`aula_core::rate::TABLE`] `f32`) |
 //!
 //! An outline is the number of paths, then for each path the number of points and 1 when it is
@@ -49,7 +49,7 @@ use aula_core::declare::Window;
 
 /// The version of the binary form. The reader takes only this version: the engine and the
 /// sampler of one build agree.
-pub const FORMAT: u32 = 3;
+pub const FORMAT: u32 = 4;
 
 const MAGIC: u32 = u32::from_le_bytes(*b"AULS");
 const HEADER_WORDS: usize = 30;
@@ -368,9 +368,9 @@ pub(crate) fn bytes_of<'a>(
     }
     let mut layers: Vec<u8> = Vec::new();
     let mut count: u32 = 0;
-    // The layers of each block of frames.
-    let blocks = head.frames.div_ceil(BLOCK).max(1) as usize;
-    let mut in_block: Vec<Vec<u32>> = vec![Vec::new(); blocks];
+    // The layers of each node of the tree over the blocks of frames ([`SceneView::nodes`]).
+    let leaves = head.frames.div_ceil(BLOCK).max(1).next_power_of_two() as usize;
+    let mut in_node: Vec<Vec<u32>> = vec![Vec::new(); 2 * leaves];
     for (layer, chrome) in all {
         let first = w.segment_count;
         let (flags, extra) = match &layer.content {
@@ -396,16 +396,30 @@ pub(crate) fn bytes_of<'a>(
             layers.extend(x.to_le_bytes());
         }
         if layer.stop > layer.start {
-            let (from, to) = (layer.start / BLOCK, (layer.stop - 1) / BLOCK);
-            for ids in in_block.iter_mut().take(to as usize + 1).skip(from as usize) {
-                ids.push(count);
+            // The fewest nodes whose blocks are the blocks of the layer: at most two on each
+            // level, so the index grows with the layers, not with their length.
+            let (mut l, mut r) = (
+                leaves + (layer.start / BLOCK) as usize,
+                leaves + ((layer.stop - 1) / BLOCK) as usize + 1,
+            );
+            while l < r {
+                if l & 1 == 1 {
+                    in_node[l].push(count);
+                    l += 1;
+                }
+                if r & 1 == 1 {
+                    r -= 1;
+                    in_node[r].push(count);
+                }
+                l >>= 1;
+                r >>= 1;
             }
         }
         count += 1;
     }
-    let mut index: Vec<u32> = Vec::with_capacity(2 * blocks);
+    let mut index: Vec<u32> = Vec::with_capacity(4 * leaves);
     let mut list: Vec<u32> = Vec::new();
-    for ids in &in_block {
+    for ids in &in_node {
         index.extend([list.len() as u32, ids.len() as u32]);
         list.extend(ids);
     }
@@ -776,18 +790,28 @@ impl<'a> SceneView<'a> {
         u32_at(self.bytes, self.head[at::RATES] as usize + 4 * k as usize)
     }
 
-    /// The layers that can show in the block of frames of frame `k` ([`BLOCK`]), from the
-    /// bottom: a range of [`SceneView::indexed`].
-    pub fn block(&self, k: u32) -> std::ops::Range<u32> {
+    /// The layers that can show at frame `k`, as ranges of [`SceneView::indexed`], each from the
+    /// bottom. The index is a tree over the blocks of [`BLOCK`] frames (node 1 is the root, and
+    /// node `n` has the children `2n` and `2n + 1`; the leaves are the blocks). A layer is in the
+    /// fewest nodes whose blocks are its blocks. So the layers of frame `k` are those of the leaf
+    /// of its block and of each node above it: one range for each level of the tree.
+    pub fn nodes(&self, k: u32) -> impl Iterator<Item = std::ops::Range<u32>> + '_ {
         let blocks = self.frames().div_ceil(BLOCK).max(1);
-        let block = (k / BLOCK).min(blocks - 1);
-        let at = self.head[at::INDEX] as usize + 8 * block as usize;
-        let (first, count) = (u32_at(self.bytes, at), u32_at(self.bytes, at + 4));
-        let list = 2 * blocks;
-        list + first..list + first + count
+        let leaves = blocks.next_power_of_two();
+        let list = 4 * leaves;
+        let mut node = leaves + (k / BLOCK).min(blocks - 1);
+        std::iter::from_fn(move || {
+            if node == 0 {
+                return None;
+            }
+            let at = self.head[at::INDEX] as usize + 8 * node as usize;
+            let (first, count) = (u32_at(self.bytes, at), u32_at(self.bytes, at + 4));
+            node >>= 1;
+            Some(list + first..list + first + count)
+        })
     }
 
-    /// Word `i` of the index: a layer of a block ([`SceneView::block`]).
+    /// Word `i` of the index: a layer of a node ([`SceneView::nodes`]).
     pub fn indexed(&self, i: u32) -> usize {
         u32_at(self.bytes, self.head[at::INDEX] as usize + 4 * i as usize) as usize
     }

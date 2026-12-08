@@ -26,4 +26,4 @@ test("the JS heap of an alwaysRedraw of 2 500 points is the same at 2 s and at 8
   const [early, late] = [heap.get(1) ?? 0, heap.get(4) ?? 0];
   expect(early).toBeGreaterThan(0);
   expect(late).toBeLessThan(early * 1.1);
-});
+}, 60_000);

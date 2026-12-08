@@ -1587,6 +1587,22 @@ mod tests {
         assert_eq!(r.bytes, 2 * first + 100 * size_of::<Change>());
     }
 
+    /// Layers that show for the whole chapter are in a few nodes of the index, not in each block
+    /// of frames: the scene of 500 dots that stay grows little with the length of the chapter.
+    #[test]
+    fn the_index_does_not_grow_with_the_length_of_a_layer() {
+        let bytes = |frames: usize| {
+            let still = dots(500);
+            let mut r = Recording::new(true);
+            for _ in 0..frames {
+                r.frame(&still);
+            }
+            r.scene([0.0; 3]).to_bytes().len()
+        };
+        let (short, long) = (bytes(640), bytes(6400));
+        assert!(long < short + short / 10, "{short} bytes for 640 frames, {long} for 6 400");
+    }
+
     /// The limit counts the looks of a span until the span is written, and then the outlines
     /// and the keys of its layer (#901 step 5): an outline of f32 in the pool, not the look.
     #[test]
