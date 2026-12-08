@@ -35,10 +35,8 @@ test("the web player draws an SVG picture with the export's pixels, within a sma
   });
   await page.goto("http://localhost:9/");
   const [w, h] = [320, 160];
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- window.pixels gives a list of bytes
-  const browser = (await page.evaluate(`window.pixels("/logo.svg", ${String(w)}, ${String(h)})`)) as number[];
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the same
-  const exported = (await page.evaluate(`window.pixels("/export.png", ${String(w)}, ${String(h)})`)) as number[];
+  const browser = await page.evaluate<number[]>(`window.pixels("/logo.svg", ${String(w)}, ${String(h)})`);
+  const exported = await page.evaluate<number[]>(`window.pixels("/export.png", ${String(w)}, ${String(h)})`);
   expect(browser).toHaveLength(w * h * 4);
   expect(exported).toHaveLength(w * h * 4);
   let sum = 0;

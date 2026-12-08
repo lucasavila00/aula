@@ -467,7 +467,8 @@ mod tests {
         // The gradient at 1/16 and 15/16 of the width, above the circle.
         let lerp = |t: f64| {
             let (a, b) = ([0x7b, 0x2f, 0xf7], [0x00, 0xd4, 0xff]);
-            [0, 1, 2].map(|k| (f64::from(a[k]) + (f64::from(b[k]) - f64::from(a[k])) * t).round() as u8)
+            [0, 1, 2]
+                .map(|k| (f64::from(a[k]) + (f64::from(b[k]) - f64::from(a[k])) * t).round() as u8)
         };
         for x in [40usize, 600] {
             let [r, g, b, a] = pixel(&large, 640, x, 20);
@@ -494,9 +495,16 @@ mod tests {
 
     #[test]
     fn an_svg_that_does_not_parse_is_an_error_that_says_so() {
-        let error = Player::load(scene(8, b"<svg xmlns=\"http://www.w3.org/2000/svg\"><rect", "image/svg+xml", [0.0, 0.0], 4.0, 1.0))
-            .err()
-            .expect("fails");
+        let error = Player::load(scene(
+            8,
+            b"<svg xmlns=\"http://www.w3.org/2000/svg\"><rect",
+            "image/svg+xml",
+            [0.0, 0.0],
+            4.0,
+            1.0,
+        ))
+        .err()
+        .expect("fails");
         assert!(error.starts_with("picture 0: the SVG file does not parse as SVG"), "{error}");
     }
 }
