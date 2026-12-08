@@ -14,6 +14,7 @@ jobs:
   publish:
     if: ${{ startsWith(github.event.release.tag_name, 'v') }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     permissions:
       contents: read
       id-token: write # npm trusted publishing (OIDC) and provenance
@@ -38,6 +39,7 @@ jobs:
             npm --version
           fi
       - run: pnpm install --frozen-lockfile
+        timeout-minutes: 6
       # The three npm packages, and the CLI from its tarball in an empty folder: an example with
       # its kit runs `aula check` there, without the workspace, and `aula timeline`, which times
       # it with aula-voice on aula-tts (the CLI downloads the model on first use).
@@ -46,6 +48,7 @@ jobs:
       # (@beff/aula-narration, @beff/aula-bundle, @beff/aula-project) and the web app into it.
       # These checks run here only, not in CI: a defect in a package stops the publish.
       - name: Pack the npm packages and check an example from the install
+        timeout-minutes: 5
         run: |
           pnpm --filter @beff/aula build
           pnpm --filter aula-cli-src build
@@ -69,10 +72,12 @@ jobs:
           npx aula check first-video
           npx aula timeline first-video
       - name: Consumer pack check (authoring API only, no aula-core, no version skew)
+        timeout-minutes: 5
         run: AULA_TGZ="$RUNNER_TEMP/aula.tgz" CLI_TGZ="$RUNNER_TEMP/aula-cli.tgz" METHOD_TGZ="$RUNNER_TEMP/aula-method.tgz" node packages/dev-scripts/consumer-pack-check.ts
       # The files of each tarball, and the CLI alone from its tarball in a new folder outside the
       # checkout. @beff/aula is not on npm before the first release, so its tarball comes too.
       - name: Check the tarballs and run the CLI from a clean folder
+        timeout-minutes: 5
         run: |
           for package in aula aula-cli aula-method; do
             echo "== $package: $(tar -tzf "$RUNNER_TEMP/$package.tgz" | wc -l) files"
@@ -103,6 +108,7 @@ jobs:
           npx aula --help
 
       - name: Publish with OIDC
+        timeout-minutes: 5
         run: |
           for package in aula aula-cli aula-method; do
             npm publish "$RUNNER_TEMP/$package.tgz" --access public

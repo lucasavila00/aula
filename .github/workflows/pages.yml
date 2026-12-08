@@ -21,6 +21,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       # rustup reads rust-toolchain.toml: the pinned toolchain and the wasm32 target.
@@ -33,13 +34,16 @@ jobs:
           cache: pnpm
       # The install builds the engine component (the prepare script of packages/aula).
       - run: pnpm install --frozen-lockfile
+        timeout-minutes: 5
       # The page of the site, then the command: it copies projects/ with its packages, and writes
       # the page and the narrator's weight file. `AULA_COMMIT_SHA` is Pages-only: the web app
       # footer shows the short hash and links to the commit. npm builds leave it unset.
       - run: pnpm --filter aula-web-pages build
+        timeout-minutes: 3
         env:
           AULA_COMMIT_SHA: ${{ github.sha }}
       - run: pnpm aula site projects site --title "Aula videos"
+        timeout-minutes: 3
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with:
           path: site
@@ -47,6 +51,7 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
     permissions:
       pages: write
       id-token: write
