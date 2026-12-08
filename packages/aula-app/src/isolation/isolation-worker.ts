@@ -38,6 +38,11 @@ interface WorkerScope {
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the page's type library types `self` as a window
 const scope = self as unknown as WorkerScope;
 
+/** The statuses of a response that has no body. `new Response` refuses a body with them, also an
+ * empty one. WebKit gives the worker a 304 when the browser's cache asks the server if a file
+ * changed. */
+const NO_BODY = [101, 103, 204, 205, 304];
+
 /** The response with the isolation headers: the same status, status text and body stream (never
  * a buffer: a weight file is tens of MB, and a range request keeps its 206 and its headers). An
  * opaque response (status 0: a redirect of a navigation, or a file of another origin) goes back
@@ -46,7 +51,8 @@ function isolated(response: Response): Response {
   if (response.status === 0) return response;
   const headers = new Headers(response.headers);
   for (const [name, value] of ISOLATION_HEADERS) headers.set(name, value);
-  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+  const body = NO_BODY.includes(response.status) ? null : response.body;
+  return new Response(body, { status: response.status, statusText: response.statusText, headers });
 }
 
 scope.addEventListener("install", (event) => {
