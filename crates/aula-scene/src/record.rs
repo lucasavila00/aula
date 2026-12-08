@@ -779,6 +779,12 @@ impl Recording {
         Recording { full: !prune, ..Recording::default() }
     }
 
+    /// The recording that the tests compare the frames against: it takes no description of an
+    /// animation, and keeps every look and every keyframe.
+    pub fn oracle() -> Self {
+        Recording { full: true, every: true, ..Recording::default() }
+    }
+
     /// Records a frame of the stage at the next whole output frame.
     pub fn frame(&mut self, mobjects: &[Mob]) {
         self.record(mobjects, Some(self.end), &HashSet::new());

@@ -73,6 +73,42 @@ fn cubic_length(c: &[P; 4]) -> f64 {
     length
 }
 
+/// The curves `(lo, hi)` of the part from proportion `a` to `b` of a path of `total` curves,
+/// counted by curve ([`Path::partial`]): none when the part is empty. An end within float noise of
+/// the end of a curve is that end, so the part does not get a curve of no length from the noise of
+/// `a` or `b`. The part is the whole path when `lo` ≤ 0 and `hi` ≥ `total`.
+pub fn part_range(total: usize, a: f64, b: f64) -> Option<(f64, f64)> {
+    let snap = |x: f64| if (x - x.round()).abs() < 1e-9 { x.round() } else { x };
+    let (lo, hi) = (snap(a * total as f64), snap(b * total as f64));
+    (total > 0 && hi > lo).then_some((lo, hi))
+}
+
+/// The part of curve `index` (counted over the whole path) of the curves `(lo, hi)`
+/// ([`part_range`]), if it shows.
+pub fn part_piece(index: usize, curve: &[P; 4], (lo, hi): (f64, f64)) -> Option<[P; 4]> {
+    let (c0, c1) = (index as f64, index as f64 + 1.0);
+    (c1 > lo && c0 < hi).then(|| cubic_partial(curve, (lo - c0).max(0.0), (hi - c0).min(1.0)))
+}
+
+/// The point at proportion `alpha` of the arc length of `curves` (Manim
+/// `point_from_proportion`): none when there is no curve.
+pub fn point_at_share(curves: impl Iterator<Item = [P; 4]> + Clone, alpha: f64) -> Option<P> {
+    let total: f64 = curves.clone().map(|c| cubic_length(&c)).sum();
+    let target = alpha.clamp(0.0, 1.0) * total;
+    let mut run = 0.0;
+    let mut end = None;
+    for c in curves {
+        let l = cubic_length(&c);
+        if run + l >= target {
+            let t = if l > 0.0 { (target - run) / l } else { 0.0 };
+            return Some(cubic_point(&c, t.clamp(0.0, 1.0)));
+        }
+        run += l;
+        end = Some(c[3]);
+    }
+    end
+}
+
 impl Subpath {
     /// A subpath through `points` joined by straight curves. A closed one always ends with a
     /// side back to the first point, of length zero when the last point is on the first, as
@@ -340,37 +376,28 @@ impl Path {
     /// as Manim's `pointwise_become_partial` does (what `Create` draws).
     pub(crate) fn partial(&self, a: f64, b: f64) -> Path {
         let total: usize = self.subpaths.iter().map(|s| s.curves.len()).sum();
-        if total == 0 || b <= a {
+        let Some((lo, hi)) = part_range(total, a, b) else {
             let p = self.first_point().unwrap_or_default();
             return Path::single(Subpath { start: p, curves: vec![], closed: false });
-        }
-        if a <= 0.0 && b >= 1.0 {
+        };
+        if lo <= 0.0 && hi >= total as f64 {
             return self.clone();
         }
-        let (lo, hi) = (a * total as f64, b * total as f64);
         let mut out = Path::default();
         let mut index = 0usize;
         for s in &self.subpaths {
+            // A part that is not the whole path is open.
             let mut piece: Option<Subpath> = None;
             for tuple in s.tuples() {
-                let (c0, c1) = (index as f64, index as f64 + 1.0);
-                index += 1;
-                if c1 <= lo || c0 >= hi {
-                    continue;
+                if let Some(part) = part_piece(index, &tuple, (lo, hi)) {
+                    piece
+                        .get_or_insert(Subpath { start: part[0], curves: vec![], closed: false })
+                        .curves
+                        .push([part[1], part[2], part[3]]);
                 }
-                let part = cubic_partial(&tuple, (lo - c0).max(0.0), (hi - c0).min(1.0));
-                piece
-                    .get_or_insert(Subpath { start: part[0], curves: vec![], closed: false })
-                    .curves
-                    .push([part[1], part[2], part[3]]);
+                index += 1;
             }
-            if let Some(mut p) = piece {
-                p.closed = s.closed && a <= 0.0 && b >= 1.0;
-                out.subpaths.push(p);
-            }
-        }
-        if out.is_empty() {
-            return self.partial(0.0, 0.0);
+            out.subpaths.extend(piece);
         }
         out
     }
@@ -379,21 +406,8 @@ impl Path {
     /// `point_from_proportion`).
     pub(crate) fn point_from_proportion(&self, alpha: f64) -> P {
         let tuples = self.tuples();
-        if tuples.is_empty() {
-            return self.first_point().unwrap_or_default();
-        }
-        let lengths: Vec<f64> = tuples.iter().map(cubic_length).collect();
-        let total: f64 = lengths.iter().sum();
-        let target = alpha.clamp(0.0, 1.0) * total;
-        let mut run = 0.0;
-        for (tuple, l) in tuples.iter().zip(&lengths) {
-            if run + l >= target {
-                let t = if *l > 0.0 { (target - run) / l } else { 0.0 };
-                return cubic_point(tuple, t.clamp(0.0, 1.0));
-            }
-            run += l;
-        }
-        tuples.last().unwrap()[3]
+        point_at_share(tuples.iter().copied(), alpha)
+            .unwrap_or_else(|| self.first_point().unwrap_or_default())
     }
 
     /// The part between proportions `a` and `b` of the path's arc length (Manim's

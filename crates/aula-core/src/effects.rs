@@ -30,7 +30,8 @@ fn sub_alpha(
 /// style.
 pub(crate) struct BorderThenFill {
     mob: Mob,
-    members: Vec<(Mob, Path, Style)>,
+    /// Each member, its path and style, and its token when the animation declared it (or 0).
+    members: Vec<(Mob, Path, Style, u32)>,
     rate: Rate,
     lag_ratio: f64,
     stroke_width: f64,
@@ -46,6 +47,33 @@ pub(crate) struct BorderThenFill {
     erase: bool,
     /// The members go last to first (Manim `reverse=True`).
     reverse: bool,
+    declared: bool,
+}
+
+impl BorderThenFill {
+    /// The style of the border of a member whose own style is `style`: its stroke (or its fill
+    /// colour when it has no stroke), opaque, with no fill.
+    fn border(&self, style: &Style) -> Style {
+        let width = self.outline_width.unwrap_or(if style.stroke_width > 0.0 {
+            style.stroke_width
+        } else {
+            self.stroke_width
+        });
+        let colour = self.stroke_color.unwrap_or(
+            if style.stroke_width > 0.0 && style.stroke_opacity > 0.0 {
+                style.stroke
+            } else {
+                style.fill
+            },
+        );
+        Style {
+            stroke: colour,
+            stroke_width: width,
+            stroke_opacity: 1.0,
+            fill_opacity: 0.0,
+            ..*style
+        }
+    }
 }
 
 impl Animation for BorderThenFill {
@@ -53,21 +81,41 @@ impl Animation for BorderThenFill {
         if !self.erase {
             stage.add(&self.mob);
         }
-        self.members = self
-            .mob
-            .family_with_points()
+        let mut members = self.mob.family_with_points();
+        if self.reverse {
+            members.reverse();
+        }
+        let count = members.len();
+        let clock = stage.outbox.clock;
+        self.declared = clock.is_some();
+        self.members = members
             .into_iter()
-            .map(|m| {
-                let (p, s) = {
+            .enumerate()
+            .map(|(i, m)| {
+                let (path, style) = {
                     let n = m.node();
                     (n.path.clone(), n.style)
                 };
-                (m, p, s)
+                let token = match clock {
+                    Some(clock) if crate::declare::drawable(&m, &path) => {
+                        let kind = crate::declare::Kind::BorderFill {
+                            path: path.clone(),
+                            border: self.border(&style),
+                            fill: style,
+                        };
+                        let (a, b) = crate::anim::lag(i, count, self.lag_ratio);
+                        // Unwrite runs the rate backwards: `rate(1 − clamp(a × clock − b))`.
+                        let lag = if self.erase { (-a, -1.0 - b) } else { (a, b) };
+                        stage.outbox.segment(&m, (clock, lag.0, lag.1), &self.rate, kind)
+                    }
+                    _ => {
+                        self.declared = false;
+                        0
+                    }
+                };
+                (m, path, style, token)
             })
             .collect();
-        if self.reverse {
-            self.members.reverse();
-        }
         self.interpolate(0.0, stage);
     }
     fn interpolate(&mut self, alpha: f64, _stage: &mut Stage) {
@@ -75,41 +123,21 @@ impl Animation for BorderThenFill {
         let rate = &|t| self.rate.at(t);
         let backwards = |x: f64| rate(1.0 - x);
         let rate: &dyn Fn(f64) -> f64 = if self.erase { &backwards } else { rate };
-        for (i, (m, path, style)) in self.members.iter().enumerate() {
+        for (i, (m, path, style, token)) in self.members.iter().enumerate() {
             let t = sub_alpha(alpha, i, count, self.lag_ratio, rate);
-            let border = self.outline_width.unwrap_or(if style.stroke_width > 0.0 {
-                style.stroke_width
-            } else {
-                self.stroke_width
-            });
-            let outline = self.stroke_color.unwrap_or(
-                if style.stroke_width > 0.0 && style.stroke_opacity > 0.0 {
-                    style.stroke
+            let border = self.border(style);
+            {
+                let mut n = m.node_mut();
+                if t < 0.5 {
+                    n.path = path.partial(0.0, 2.0 * t);
+                    n.style = border;
                 } else {
-                    style.fill
-                },
-            );
-            let mut n = m.node_mut();
-            if t < 0.5 {
-                n.path = path.partial(0.0, 2.0 * t);
-                n.style = Style {
-                    stroke: outline,
-                    stroke_width: border,
-                    stroke_opacity: 1.0,
-                    fill_opacity: 0.0,
-                    ..*style
-                };
-            } else {
-                let k = 2.0 * t - 1.0;
-                n.path = path.clone();
-                let drawn = Style {
-                    stroke: outline,
-                    stroke_width: border,
-                    stroke_opacity: 1.0,
-                    fill_opacity: 0.0,
-                    ..*style
-                };
-                n.style = drawn.lerp(style, k);
+                    n.path = path.clone();
+                    n.style = border.lerp(style, 2.0 * t - 1.0);
+                }
+            }
+            if *token != 0 {
+                m.own(*token);
             }
         }
     }
@@ -117,7 +145,7 @@ impl Animation for BorderThenFill {
         if self.erase || self.remover {
             stage.remove(&self.mob);
         }
-        for (m, path, style) in &self.members {
+        for (m, path, style, _) in &self.members {
             let mut n = m.node_mut();
             n.path = path.clone();
             n.style = *style;
@@ -141,6 +169,9 @@ impl Animation for BorderThenFill {
     fn default_run_time(&self) -> f64 {
         self.run_time
     }
+    fn declared(&self) -> bool {
+        self.declared
+    }
 }
 
 /// Manim `DrawBorderThenFill(m)`: adds `mob`, draws its outlines, then fills them, in 2
@@ -163,6 +194,7 @@ pub fn draw_border_then_fill(
         run_time: 2.0,
         erase: false,
         reverse: false,
+        declared: false,
     }))
 }
 
@@ -196,6 +228,7 @@ fn writing(mob: &Mob, erase: bool, reverse: bool) -> BorderThenFill {
         run_time: if count < 15 { 1.0 } else { 2.0 },
         erase,
         reverse,
+        declared: false,
     }
 }
 
@@ -256,6 +289,7 @@ pub fn circumscribe(mob: &Mob, o: CircumscribeOpts) -> Anim {
             members: vec![],
             time_width: o.time_width,
             rate: Rate::Named(Named::Smooth),
+            declared: false,
         })),
     }
 }
@@ -263,36 +297,56 @@ pub fn circumscribe(mob: &Mob, o: CircumscribeOpts) -> Anim {
 /// Manim `ShowPassingFlash` on `Flash`'s lines: a window of each line travels outward.
 pub(crate) struct PassingFlash {
     group: Mob,
-    members: Vec<(Mob, Path)>,
+    /// Each member, its path, and its token when the animation declared it (or 0).
+    members: Vec<(Mob, Path, u32)>,
     time_width: f64,
     rate: Rate,
+    declared: bool,
 }
 
 impl Animation for PassingFlash {
     fn begin(&mut self, stage: &mut Stage) {
         stage.add(&self.group);
+        let clock = stage.outbox.clock;
+        self.declared = clock.is_some();
+        let window = crate::declare::Window::Flash(self.time_width);
         self.members = self
             .group
             .family_with_points()
             .into_iter()
             .map(|m| {
-                let p = m.node().path.clone();
-                (m, p)
+                let path = m.node().path.clone();
+                let token = match clock {
+                    Some(clock) if crate::declare::drawable(&m, &path) => {
+                        let kind = crate::declare::Kind::Partial {
+                            path: path.clone(),
+                            style: m.style(),
+                            window,
+                        };
+                        stage.outbox.segment(&m, (clock, 1.0, 0.0), &self.rate, kind)
+                    }
+                    _ => {
+                        self.declared = false;
+                        0
+                    }
+                };
+                (m, path, token)
             })
             .collect();
         self.interpolate(0.0, stage);
     }
     fn interpolate(&mut self, alpha: f64, _stage: &mut Stage) {
-        let t = self.rate.at(alpha);
-        let upper = t * (1.0 + self.time_width);
-        let lower = upper - self.time_width;
-        for (m, path) in &self.members {
-            m.node_mut().path = path.partial(lower.clamp(0.0, 1.0), upper.clamp(0.0, 1.0));
+        let (lower, upper) = crate::declare::Window::Flash(self.time_width).at(self.rate.at(alpha));
+        for (m, path, token) in &self.members {
+            m.node_mut().path = path.partial(lower, upper);
+            if *token != 0 {
+                m.own(*token);
+            }
         }
     }
     fn finish(&mut self, stage: &mut Stage) {
         stage.remove(&self.group);
-        for (m, path) in &self.members {
+        for (m, path, _) in &self.members {
             m.node_mut().path = path.clone();
         }
     }
@@ -306,6 +360,9 @@ impl Animation for PassingFlash {
         self.rate = rate;
     }
     fn set_lag_ratio(&mut self, _lag_ratio: f64) {}
+    fn declared(&self) -> bool {
+        self.declared
+    }
 }
 
 /// Manim `Flash(point, line_length, num_lines, flash_radius, line_stroke_width, color,
@@ -333,6 +390,7 @@ pub fn flash(
         members: vec![],
         time_width,
         rate: Rate::Named(Named::Smooth),
+        declared: false,
     }))
 }
 

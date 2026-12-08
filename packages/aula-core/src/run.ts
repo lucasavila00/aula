@@ -534,6 +534,9 @@ export interface RenderOptions extends ReadOptions {
   /** Leave out the linear keys of the scene that the sampler interpolates to within a small
    * error (default `true`). Only the test of that rule turns it off. */
   prune?: boolean | undefined;
+  /** Record every look and every key, and no description of an animation (default `false`).
+   * Only the tests that compare the frames against this recording turn it on. */
+  oracle?: boolean | undefined;
 }
 
 /** Draws chapter `index` (0 is the title card) of `project` on its narration: its scene, its
@@ -549,6 +552,7 @@ export function renderChapter(
     narration: options.narration,
     lint: options.lint ?? false,
     prune: options.prune ?? true,
+    oracle: options.oracle ?? false,
     count: project.chapters.length + 1,
   };
   const card = project.card ?? defaultCard;

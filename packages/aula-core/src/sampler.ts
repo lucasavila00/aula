@@ -230,7 +230,7 @@ export const SLOT = {
 export const LAYER = { CHROME: 1, PICTURE: 2, FILL: 4, STROKE: 8 } as const;
 
 /** The kinds of the segments of a layer. */
-export const KIND = { HOLD: 0, TRANSFORM: 1, MORPH: 2, RAW: 3 } as const;
+export const KIND = { HOLD: 0, TRANSFORM: 1, MORPH: 2, RAW: 3, PARTIAL: 4, BORDER_FILL: 5, ALONG: 6 } as const;
 
 /** One key of a track: its time in output frames, a hold to the next key, and the word where its
  * value starts in the words of the scene. */
@@ -241,8 +241,9 @@ export interface SceneKey {
 }
 
 /** One segment of a layer: it draws the layer after its time `from` (the first one also before
- * it). A `HOLD`, `TRANSFORM` or `MORPH` segment has the paint at its start: the fill red, green,
- * blue and opacity, then the stroke red, green, blue, opacity and width. A `RAW` segment has its
+ * it). A segment of an animation has the paint at its start (of a `BORDER_FILL` segment, the paint
+ * of the border): the fill red, green, blue and opacity, then the stroke red, green, blue, opacity
+ * and width. A `RAW` segment has its
  * flags (`LAYER.FILL`, `LAYER.STROKE`) and the keys of each of its 9 tracks (`SLOT`): a key of
  * its `OUTLINE` track is an outline of the scene and the place of its first point (3 words); a
  * key of its `MORPH` track is two words: the outline `k` and the share `w` of the way to outline
@@ -268,8 +269,9 @@ export interface SceneLayer {
   segments: SceneSegment[];
 }
 
-/** The words of a paint: where it starts in the data of each kind of segment. */
-const PAINT_AT = [3, 13, 7];
+/** The words of a paint: where it starts in the data of each kind of segment (`KIND`; none for
+ * `RAW`). */
+const PAINT_AT = [3, 13, 7, undefined, 5, 3, 8];
 
 /** The layers of the scene `bytes`, with their segments: for checks and tests, not for play (it
  * allocates). */

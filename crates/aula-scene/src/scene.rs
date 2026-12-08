@@ -42,6 +42,7 @@ use std::borrow::Cow;
 use std::collections::HashMap;
 use std::rc::Rc;
 
+use aula_core::declare::Window;
 use aula_core::declare::{Kind as Declared, Segment as DeclaredSegment};
 use aula_core::rate::Rate;
 use aula_core::{ImageFile, PIXEL_HEIGHT, PIXEL_WIDTH, SCALE};
@@ -196,6 +197,41 @@ pub enum Kind {
         arc: f32,
         /// The paint at `u` = 0 and at `u` = 1.
         paint: [Paint; 2],
+        /// Its progress.
+        timing: Timing,
+    },
+    /// A part of one outline: the part in `window` at `u`, counted by curve.
+    Partial {
+        /// The whole outline.
+        outline: Placed,
+        /// The part that shows.
+        window: Window,
+        /// The paint.
+        paint: Paint,
+        /// Its progress.
+        timing: Timing,
+    },
+    /// Manim's `DrawBorderThenFill`: for `u` < 0.5 the part 0 to 2`u` of the outline with the
+    /// paint of the border; then the whole outline, with the paint from that of the border to the
+    /// last one (share 2`u` − 1).
+    BorderFill {
+        /// The whole outline.
+        outline: Placed,
+        /// The paint of the border and the paint at the end.
+        paint: [Paint; 2],
+        /// Its progress.
+        timing: Timing,
+    },
+    /// One outline that moves by the point at share `u` of the length of `route`, less `centre`.
+    Along {
+        /// The outline.
+        outline: Placed,
+        /// The path that the object follows, in pixels.
+        route: Placed,
+        /// The centre of the object at the start, in pixels.
+        centre: [f32; 2],
+        /// The paint.
+        paint: Paint,
         /// Its progress.
         timing: Timing,
     },
@@ -621,6 +657,41 @@ impl Recording {
                     paint: [style_paint(style); 2],
                     timing,
                 };
+                (kind, look_of_style(a, style))
+            }
+            Declared::Partial { path, style, window } => {
+                let mut a = Vec::new();
+                bez_paths(&path.subpaths, &mut self.pool, &mut a);
+                let kind = Kind::Partial {
+                    outline: self.outlines.add(&a),
+                    window: *window,
+                    paint: style_paint(style),
+                    timing,
+                };
+                (kind, look_of_style(a, style))
+            }
+            Declared::BorderFill { path, border, fill } => {
+                let mut a = Vec::new();
+                bez_paths(&path.subpaths, &mut self.pool, &mut a);
+                let kind = Kind::BorderFill {
+                    outline: self.outlines.add(&a),
+                    paint: [style_paint(border), style_paint(fill)],
+                    timing,
+                };
+                (kind, look_of_style(a, border))
+            }
+            Declared::Along { path, style, route, centre } => {
+                let (mut a, mut r) = (Vec::new(), Vec::new());
+                bez_paths(&path.subpaths, &mut self.pool, &mut a);
+                bez_paths(&route.subpaths, &mut self.pool, &mut r);
+                let kind = Kind::Along {
+                    outline: self.outlines.add(&a),
+                    route: self.outlines.add(&r),
+                    centre: px(*centre).map(|x| x as f32),
+                    paint: style_paint(style),
+                    timing,
+                };
+                self.give_paths(r);
                 (kind, look_of_style(a, style))
             }
         };

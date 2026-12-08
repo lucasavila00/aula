@@ -19,12 +19,38 @@ struct AlongPath {
     mob: Mob,
     path: Path,
     rate: Rate,
+    /// The leaves that the animation declared, each with its token.
+    tokens: Vec<(Mob, u32)>,
+    declared: bool,
 }
 
 impl Animation for AlongPath {
-    fn begin(&mut self, _stage: &mut Stage) {}
+    fn begin(&mut self, stage: &mut Stage) {
+        self.tokens.clear();
+        let Some(clock) = stage.outbox.clock else { return };
+        self.declared = true;
+        let centre = self.mob.get_center();
+        for m in self.mob.family_with_points() {
+            let path = m.node().path.clone();
+            if !crate::declare::drawable(&m, &path) {
+                self.declared = false;
+                continue;
+            }
+            let kind = crate::declare::Kind::Along {
+                path,
+                style: m.style(),
+                route: self.path.clone(),
+                centre,
+            };
+            let token = stage.outbox.segment(&m, (clock, 1.0, 0.0), &self.rate, kind);
+            self.tokens.push((m, token));
+        }
+    }
     fn interpolate(&mut self, alpha: f64, _stage: &mut Stage) {
         self.mob.move_to(self.path.point_from_proportion(self.rate.at(alpha)));
+        for (m, token) in &self.tokens {
+            m.own(*token);
+        }
     }
     fn finish(&mut self, stage: &mut Stage) {
         self.interpolate(1.0, stage);
@@ -36,12 +62,21 @@ impl Animation for AlongPath {
         self.rate = rate;
     }
     fn set_lag_ratio(&mut self, _lag_ratio: f64) {}
+    fn declared(&self) -> bool {
+        self.declared
+    }
 }
 
 /// Manim `MoveAlongPath(mob, path)`: the centre of `mob` follows `path` by arc length.
 pub fn move_along_path(mob: &Mob, path: &Mob) -> Anim {
     let path = path.node().path.clone();
-    Anim::new(Box::new(AlongPath { mob: mob.clone(), path, rate: Rate::Named(Named::Smooth) }))
+    Anim::new(Box::new(AlongPath {
+        mob: mob.clone(),
+        path,
+        rate: Rate::Named(Named::Smooth),
+        tokens: vec![],
+        declared: false,
+    }))
 }
 
 // --- Rotate --------------------------------------------------------------------------

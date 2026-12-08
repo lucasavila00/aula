@@ -30,7 +30,7 @@ use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 use crate::color::Color;
-use crate::declare::{Kind as Declared, Outbox, same_ends, same_form};
+use crate::declare::{Kind as Declared, Outbox, Window, drawable, same_ends, same_form};
 use crate::geometry::P;
 use crate::mobject::{Mob, Style};
 use crate::path::Path;
@@ -840,11 +840,13 @@ pub fn indicate(mob: &Mob, scale_factor: f64, color: Color) -> Anim {
 /// members one after another (`lag_ratio` 1).
 pub(crate) struct Partial {
     mob: Mob,
-    members: Vec<(Mob, Path)>,
+    /// Each member, its whole path, and its token when the animation declared it (or 0).
+    members: Vec<(Mob, Path, u32)>,
     rate: Rate,
     lag_ratio: f64,
     reverse: bool,
     remover: bool,
+    declared: bool,
 }
 
 impl Animation for Partial {
@@ -852,31 +854,49 @@ impl Animation for Partial {
         if !self.reverse {
             stage.add(&self.mob);
         }
-        self.members = self
-            .mob
-            .family_with_points()
+        let members = self.mob.family_with_points();
+        let count = members.len();
+        let window = if self.reverse { Window::Uncreate } else { Window::Create };
+        let clock = stage.outbox.clock;
+        self.declared = clock.is_some();
+        self.members = members
             .into_iter()
-            .map(|m| {
-                let p = m.node().path.clone();
-                (m, p)
+            .enumerate()
+            .map(|(i, m)| {
+                let path = m.node().path.clone();
+                let token = match clock {
+                    Some(clock) if drawable(&m, &path) => {
+                        let kind = Declared::Partial { path: path.clone(), style: m.style(), window };
+                        let (a, b) = lag(i, count, self.lag_ratio);
+                        stage.outbox.segment(&m, (clock, a, b), &self.rate, kind)
+                    }
+                    _ => {
+                        self.declared = false;
+                        0
+                    }
+                };
+                (m, path, token)
             })
             .collect();
     }
     fn interpolate(&mut self, alpha: f64, _stage: &mut Stage) {
         let count = self.members.len();
-        for (i, (m, full)) in self.members.iter().enumerate() {
+        for (i, (m, full, token)) in self.members.iter().enumerate() {
             let mut t = sub_alpha(alpha, i, count, self.lag_ratio, &|t| self.rate.at(t));
             if self.reverse {
                 t = 1.0 - t;
             }
             m.node_mut().path = full.partial(0.0, t);
+            if *token != 0 {
+                m.own(*token);
+            }
         }
     }
     fn finish(&mut self, stage: &mut Stage) {
         self.interpolate(1.0, stage);
         if self.reverse || self.remover {
             stage.remove(&self.mob);
-            for (m, full) in &self.members {
+            for (m, full, _) in &self.members {
                 m.node_mut().path = full.clone();
             }
         }
@@ -896,6 +916,9 @@ impl Animation for Partial {
     fn set_remover(&mut self) {
         self.remover = true;
     }
+    fn declared(&self) -> bool {
+        self.declared
+    }
 }
 
 /// Manim `Create(m)`: adds `mob` and draws its strokes from the start.
@@ -907,6 +930,7 @@ pub fn create(mob: &Mob) -> Anim {
         lag_ratio: 1.0,
         reverse: false,
         remover: false,
+        declared: false,
     }))
 }
 
@@ -919,6 +943,7 @@ pub fn uncreate(mob: &Mob) -> Anim {
         lag_ratio: 1.0,
         reverse: true,
         remover: true,
+        declared: false,
     }))
 }
 

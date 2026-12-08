@@ -4555,6 +4555,8 @@ export interface Drawing {
   count: number;
   /** Leave out the linear keyframes that a player interpolates to within a small error. */
   prune: boolean;
+  /** Keep every look and every key, and take no description of an animation. */
+  oracle: boolean;
 }
 
 /** A drawn chapter: its problems and its scene, on the narration clock. */
@@ -4614,7 +4616,7 @@ export function drawRows(
 ): ChapterRun {
   const rows = rowsOf(chapter, slot);
   const handle = ofRun(
-    engine.Chapter.render(drawing.narration, theme.background, slot.number, drawing.count, drawing.lint, drawing.prune),
+    engine.Chapter.render(drawing.narration, theme.background, slot.number, drawing.count, drawing.lint, drawing.prune, drawing.oracle),
   );
   const scene = new Scene(handle, slot);
   const heading = { title: chapter.heading, chapter: slot.number, count: slot.count, theme };
@@ -4628,7 +4630,7 @@ export function drawRows(
 export function drawTitle(title: string, theme: Theme, card: Card, drawing: Drawing): ChapterRun {
   freshSeed();
   const handle = ofRun(
-    engine.Chapter.render(drawing.narration, theme.background, 0, drawing.count, drawing.lint, drawing.prune),
+    engine.Chapter.render(drawing.narration, theme.background, 0, drawing.count, drawing.lint, drawing.prune, drawing.oracle),
   );
   const count = drawing.count - 1;
   const slot: ChapterSlot = {

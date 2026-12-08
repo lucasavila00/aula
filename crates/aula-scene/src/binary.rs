@@ -31,6 +31,9 @@
 //! | [`kind::HOLD`] | the placed outline, the paint |
 //! | [`kind::TRANSFORM`] | the outline, the centre (x, y), then for each end the position (x, y), the scale (x, y) and the angle, then the paint of each end |
 //! | [`kind::MORPH`] | the placed outline of each end, the angle of the arc, the paint of each end |
+//! | [`kind::PARTIAL`] | the placed outline, the window ([`window`]) and its width (`f32`), the paint |
+//! | [`kind::BORDER_FILL`] | the placed outline, the paint of the border, the paint at the end |
+//! | [`kind::ALONG`] | the placed outline, the placed route, the centre (x, y), the paint |
 //! | [`kind::RAW`] | the flags ([`FILL`], [`STROKE`]), then 9 tracks ([`slot`]) as (first key, key count) |
 //!
 //! A value of a track of numbers is its `f32` numbers. A value of the `outline` track is a
@@ -42,6 +45,7 @@ use crate::scene::{
     CameraKey, Clock, Content, Kind, Layer, Morph, Paint, Picture, PictureKind, Place, Placed,
     RawShape, Scene, Segment, Track,
 };
+use aula_core::declare::Window;
 
 /// The version of the binary form. The reader takes only this version: the engine and the
 /// sampler of one build agree.
@@ -82,6 +86,22 @@ pub mod kind {
     pub const MORPH: u32 = 2;
     /// The observed looks, as tracks.
     pub const RAW: u32 = 3;
+    /// A part of one outline.
+    pub const PARTIAL: u32 = 4;
+    /// A border, then the fill.
+    pub const BORDER_FILL: u32 = 5;
+    /// One outline along a route.
+    pub const ALONG: u32 = 6;
+}
+
+/// The windows of a `partial` segment ([`crate::scene::Window`]).
+pub mod window {
+    /// The part 0 to `u`.
+    pub const CREATE: u32 = 0;
+    /// The part 0 to 1 − `u`.
+    pub const UNCREATE: u32 = 1;
+    /// A part of a fixed width that moves.
+    pub const FLASH: u32 = 2;
 }
 
 /// The tracks of a `raw` segment, by their place in its data.
@@ -290,6 +310,30 @@ fn segment(w: &mut Writer, s: &Segment) {
             float(arc, &mut w.words);
             paints(paint, &mut w.words);
             w.segment(s.from, kind::MORPH, at, Some(*timing));
+        }
+        Kind::Partial { outline, window, paint, timing } => {
+            placed(outline, &mut w.words);
+            let (code, width) = match window {
+                Window::Create => (window::CREATE, 0.0),
+                Window::Uncreate => (window::UNCREATE, 0.0),
+                Window::Flash(width) => (window::FLASH, *width as f32),
+            };
+            w.words.push(code);
+            float(&width, &mut w.words);
+            floats(paint, &mut w.words);
+            w.segment(s.from, kind::PARTIAL, at, Some(*timing));
+        }
+        Kind::BorderFill { outline, paint, timing } => {
+            placed(outline, &mut w.words);
+            paints(paint, &mut w.words);
+            w.segment(s.from, kind::BORDER_FILL, at, Some(*timing));
+        }
+        Kind::Along { outline, route, centre, paint, timing } => {
+            placed(outline, &mut w.words);
+            placed(route, &mut w.words);
+            floats(centre, &mut w.words);
+            floats(paint, &mut w.words);
+            w.segment(s.from, kind::ALONG, at, Some(*timing));
         }
         Kind::Raw(raw) => {
             let (flags, tracks) = raw_tracks(w, raw);
