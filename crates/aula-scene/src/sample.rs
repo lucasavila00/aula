@@ -1081,8 +1081,11 @@ mod tests {
     /// every look and every key; the samplers of both.
     fn both(moves: impl Fn(&mut aula_engine::Chapter)) -> (Sampler, Sampler) {
         let make = |every: bool| {
-            let recording =
-                Rc::new(RefCell::new(if every { Recording::oracle() } else { Recording::new(true) }));
+            let recording = Rc::new(RefCell::new(if every {
+                Recording::oracle()
+            } else {
+                Recording::new(true)
+            }));
             let mut chapter =
                 aula_engine::Chapter::scene(Some(Box::new(Recorder(recording.clone()))));
             moves(&mut chapter);

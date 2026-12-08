@@ -74,7 +74,7 @@ fn cubic_length(c: &[P; 4]) -> f64 {
 }
 
 /// The curves `(lo, hi)` of the part from proportion `a` to `b` of a path of `total` curves,
-/// counted by curve ([`Path::partial`]): none when the part is empty. An end within float noise of
+/// counted by curve (`Path::partial`): none when the part is empty. An end within float noise of
 /// the end of a curve is that end, so the part does not get a curve of no length from the noise of
 /// `a` or `b`. The part is the whole path when `lo` ≤ 0 and `hi` ≥ `total`.
 pub fn part_range(total: usize, a: f64, b: f64) -> Option<(f64, f64)> {

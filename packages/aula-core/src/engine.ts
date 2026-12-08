@@ -4671,7 +4671,15 @@ export function drawRows(
 ): ChapterRun {
   const rows = rowsOf(chapter, slot);
   const handle = ofRun(
-    engine.Chapter.render(drawing.narration, theme.background, slot.number, drawing.count, drawing.lint, drawing.prune, drawing.oracle),
+    engine.Chapter.render(
+      drawing.narration,
+      theme.background,
+      slot.number,
+      drawing.count,
+      drawing.lint,
+      drawing.prune,
+      drawing.oracle,
+    ),
   );
   const scene = new Scene(handle, slot);
   const heading = { title: chapter.heading, chapter: slot.number, count: slot.count, theme };
@@ -4693,7 +4701,15 @@ export function drawTitle(
 ): ChapterRun {
   freshSeed();
   const handle = ofRun(
-    engine.Chapter.render(drawing.narration, theme.background, 0, drawing.count, drawing.lint, drawing.prune, drawing.oracle),
+    engine.Chapter.render(
+      drawing.narration,
+      theme.background,
+      0,
+      drawing.count,
+      drawing.lint,
+      drawing.prune,
+      drawing.oracle,
+    ),
   );
   playCard(handle, slot, at, card, { title, chapter: 0, count: slot.count, theme });
   return finished(handle);

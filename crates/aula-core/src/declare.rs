@@ -79,7 +79,7 @@ pub enum Kind {
         angle: f64,
     },
     /// A part of the path shows: the part in `window` at `u`, counted by curve
-    /// ([`Path::partial`]); the style does not change.
+    /// (`Path::partial`); the style does not change.
     Partial {
         /// The whole path.
         path: Path,
@@ -99,7 +99,7 @@ pub enum Kind {
         fill: Style,
     },
     /// The path moves by the point at share `u` of the length of `route`
-    /// ([`Path::point_from_proportion`]) less `centre`; the style does not change.
+    /// (`Path::point_from_proportion`) less `centre`; the style does not change.
     Along {
         /// The path at the start.
         path: Path,

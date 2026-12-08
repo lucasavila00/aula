@@ -94,7 +94,7 @@ pub mod kind {
     pub const ALONG: u32 = 6;
 }
 
-/// The windows of a `partial` segment ([`crate::scene::Window`]).
+/// The windows of a `partial` segment ([`aula_core::declare::Window`]).
 pub mod window {
     /// The part 0 to `u`.
     pub const CREATE: u32 = 0;

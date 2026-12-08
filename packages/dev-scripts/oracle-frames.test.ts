@@ -1,5 +1,5 @@
 // The engine stores each animation of a chapter one time, and the sampler computes each frame from
-// it (#901). This test draws each chapter of each example of examples/ twice: with the scene of the
+// that description (#901). This test draws each chapter of each example of examples/ twice: with the scene of the
 // engine, and with the oracle (`oracle: true`), a recording that takes no description of an
 // animation and keeps every look and every key. The sampler draws the same frames from both:
 //
@@ -76,7 +76,12 @@ function commands(sampler: SceneSampler, info: SceneInfo, k: number): Command[] 
     }
     const scale = Math.sqrt(Math.abs((a ?? 0) * (d ?? 0) - (b ?? 0) * (c ?? 0)));
     const stroke = op === OP.STROKE;
-    out.push({ op, paint: Array.from(fl.subarray(i + 9, i + 13)), width: stroke ? (fl[i + 13] ?? 0) * scale : 0, paths });
+    out.push({
+      op,
+      paint: Array.from(fl.subarray(i + 9, i + 13)),
+      width: stroke ? (fl[i + 13] ?? 0) * scale : 0,
+      paths,
+    });
     i += stroke ? 15 : 13;
   }
   return out;
@@ -99,10 +104,26 @@ function sameForm(x: Command[], y: Command[]): boolean {
  * (all of the same form). */
 function numbers(x: Command[], others: Command[][], f: (v: number, error: number, of: number[]) => void): void {
   x.forEach((c, i) => {
-    c.paint.forEach((v, j) => f(v, ERROR.paint, others.map((o) => o[i]?.paint[j] ?? Number.NaN)));
-    f(c.width, ERROR.width, others.map((o) => o[i]?.width ?? Number.NaN));
+    c.paint.forEach((v, j) =>
+      f(
+        v,
+        ERROR.paint,
+        others.map((o) => o[i]?.paint[j] ?? Number.NaN),
+      ),
+    );
+    f(
+      c.width,
+      ERROR.width,
+      others.map((o) => o[i]?.width ?? Number.NaN),
+    );
     c.paths.forEach((p, j) =>
-      p.forEach((v, k) => f(v, ERROR.point, others.map((o) => o[i]?.paths[j]?.[k] ?? Number.NaN))),
+      p.forEach((v, k) =>
+        f(
+          v,
+          ERROR.point,
+          others.map((o) => o[i]?.paths[j]?.[k] ?? Number.NaN),
+        ),
+      ),
     );
   });
 }
@@ -145,14 +166,16 @@ function agrees(scene: Command[], oracle: Command[][], k: number, between: boole
   );
   if (frames.length === 0) return false;
   return scene.every((c, i) => {
-    const near = frames.filter((n) => n[i] !== undefined && sameForm([c], [n[i] as Command]));
+    const drawn = frames.flatMap((n) => (n[i] === undefined ? [] : [n[i]]));
+    const near = drawn.filter((n) => sameForm([c], [n]));
     if (near.length === 0) return false;
-    if (at.length === scene.length && !sameForm([c], [at[i] as Command])) return true;
-    const ends = endMove(frames.flatMap((n) => (n[i] === undefined ? [] : [n[i]])));
+    const now = at[i];
+    if (at.length === scene.length && now !== undefined && !sameForm([c], [now])) return true;
+    const ends = endMove(drawn);
     let within = true;
     numbers(
       [c],
-      near.map((n) => [n[i] as Command]),
+      near.map((n) => [n]),
       (v, error, of) => {
         const [lo, hi] = [Math.min(...of), Math.max(...of)];
         const move = Math.max(hi - lo, error === ERROR.point ? ends : 0) + error;
@@ -177,9 +200,9 @@ function betweenTapeFrames(oracle: Uint8Array): Set<number> {
   return frames;
 }
 
-const folders = readdirSync(path.join(ROOT, "projects"), { withFileTypes: true })
-  .filter((entry) => entry.isDirectory() && existsSync(path.join(ROOT, "projects", entry.name, "index.ts")))
-  .map((entry) => path.join(ROOT, "projects", entry.name));
+const folders = readdirSync(path.join(ROOT, "examples"), { withFileTypes: true })
+  .filter((entry) => entry.isDirectory() && existsSync(path.join(ROOT, "examples", entry.name, "index.ts")))
+  .map((entry) => path.join(ROOT, "examples", entry.name));
 
 test("each chapter of the examples draws the frames of the oracle", { timeout: 900_000 }, async () => {
   expect(folders.length).toBeGreaterThan(0);
@@ -200,33 +223,13 @@ test("each chapter of the examples draws the frames of the oracle", { timeout: 9
       const oracle = Array.from({ length: oracleInfo.frames }, (_, k) => commands(other, oracleInfo, k));
       const between = betweenTapeFrames(kept);
       for (let k = 0; k < info.frames; k++) {
-        const mine = commands(one, info, k);
-        if (!agrees(mine, oracle, k, between.has(k))) {
-          const at = oracle[k] ?? [];
-          let why = `count ${String(mine.length)} ${String(at.length)}`;
-          if (sameForm(mine, at)) {
-            let worst = 0;
-            mine.forEach((c, i) => {
-              const o = at[i]!;
-              c.paint.forEach((v, j) => { const dd = Math.abs(v - o.paint[j]!) / 0.0011; if (dd > worst) { worst = dd; why = `cmd ${i} op ${c.op} paint[${j}] ${v.toFixed(4)} oracle ${o.paint[j]!.toFixed(4)} (k-1 ${oracle[k-1]?.[i]?.paint[j]?.toFixed(4)} k+1 ${oracle[k+1]?.[i]?.paint[j]?.toFixed(4)})`; } });
-              { const dd = Math.abs(c.width - o.width) / 0.011; if (dd > worst) { worst = dd; why = `cmd ${i} width ${c.width.toFixed(4)} oracle ${o.width.toFixed(4)}`; } }
-              c.paths.forEach((p, j) => p.forEach((v, q) => { const dd = Math.abs(v - o.paths[j]![q]!) / 0.012; if (dd > worst) { worst = dd; why = `cmd ${i} op ${c.op} pt ${q}/${p.length} ${v.toFixed(3)} oracle ${o.paths[j]![q]!.toFixed(3)} (k-1 ${oracle[k-1]?.[i]?.paths[j]?.[q]?.toFixed(3)} k+1 ${oracle[k+1]?.[i]?.paths[j]?.[q]?.toFixed(3)}) paint ${c.paint.map((x) => x.toFixed(2)).join(",")}`; } }));
-            });
-          } else {
-            const kinds = (cs: Command[]) => cs.map((c) => `${c.op}:${c.paths.map((p) => p.length).join("+")}:${c.paint.map((x) => x.toFixed(3)).join(",")}`);
-            const [km, ko] = [kinds(mine), kinds(at)];
-            let first = 0;
-            while (first < km.length && km[first] === ko[first]) first++;
-            why += `\n   mine ${km.slice(first, first + 4).join(" | ")}\n   orac ${ko.slice(first, first + 4).join(" | ")}\n   k-1 ${kinds(oracle[k - 1] ?? []).slice(first, first + 4).join(" | ")}\n   k+1 ${kinds(oracle[k + 1] ?? []).slice(first, first + 4).join(" | ")}`;
-          }
-          const compressed = between.has(k);
-          problems.push(`${path.basename(folder)} ${String(index)} frame ${String(k)}${compressed ? " (compressed)" : ""}: ${why}`);
+        if (!agrees(commands(one, info, k), oracle, k, between.has(k))) {
+          problems.push(`${path.basename(folder)} chapter ${String(index)} frame ${String(k)}`);
         }
       }
       one.release();
       other.release();
     }
   }
-  console.log(problems.length, problems.slice(0, 60).join("\n"));
-  expect(problems.slice(0, 10)).toEqual([]);
+  expect(problems).toEqual([]);
 });

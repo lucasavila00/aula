@@ -876,7 +876,8 @@ impl Animation for Partial {
                 let path = m.node().path.clone();
                 let token = match clock {
                     Some(clock) if drawable(&m, &path) => {
-                        let kind = Declared::Partial { path: path.clone(), style: m.style(), window };
+                        let kind =
+                            Declared::Partial { path: path.clone(), style: m.style(), window };
                         let (a, b) = lag(i, count, self.lag_ratio);
                         stage.outbox.segment(&m, (clock, a, b), &self.rate, kind)
                     }
