@@ -39,7 +39,16 @@ export interface Platform {
   document: Document;
   /** `wakeLock` is undefined in a browser with no Screen Wake Lock API. `hardwareConcurrency`
    * sets the size of the worker pool. */
-  navigator: { readonly wakeLock?: WakeLock; readonly hardwareConcurrency?: number; readonly deviceMemory?: number };
+  navigator: {
+    readonly wakeLock?: WakeLock;
+    readonly hardwareConcurrency?: number;
+    readonly deviceMemory?: number;
+    /** The browser, for the bug report of the error screen. */
+    readonly userAgent: string;
+    /** The clipboard: the error screen copies its bug report there. A page that is not a secure
+     * context has none. */
+    readonly clipboard?: { writeText(text: string): Promise<void> };
+  };
   requestAnimationFrame(callback: (time: number) => void): number;
   AudioContext: new (options?: AudioContextOptions) => AudioContext;
   AudioWorkletNode: new (
@@ -260,6 +269,13 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
     },
     reload: () => {
       platform.location.reload();
+    },
+    browser: platform.navigator.userAgent,
+    copy: async (text) => {
+      const clipboard = platform.navigator.clipboard;
+      if (!clipboard)
+        throw new Error("the page has no clipboard (it is not a secure context): the report is in the block");
+      await clipboard.writeText(text);
     },
   };
   runApp(services, files, router);

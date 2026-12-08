@@ -25,6 +25,7 @@ import { fillBuildTag } from "./build-tag.ts";
 import type { AudioCapability, FilesModule } from "./capabilities.ts";
 import { type Crash, showCrash } from "./crash.ts";
 import { MARKUP } from "./markup.ts";
+import { bugReport } from "./report.ts";
 import type { Router } from "./route.ts";
 import type { NarratorProgress } from "./narrator/protocol.ts";
 import type { VoiceLoad } from "./narrator/voice-load.ts";
@@ -75,6 +76,10 @@ export interface Services {
   onError(crash: (crash: Crash) => void): void;
   /** Loads the page again. */
   reload(): void;
+  /** The browser, for the bug report: `navigator.userAgent`. */
+  browser: string;
+  /** Puts `text` on the clipboard. */
+  copy(text: string): Promise<void>;
 }
 
 /** Starts the app in `services.document`. With `router` (the site build), the page opens the
@@ -89,9 +94,11 @@ export function runApp(services: Services, files: FilesModule, router?: Router):
   if (!(buildTag instanceof HTMLElement)) throw new Error("the page has no .build-tag");
   // Vite's `appBuild` inlines the version tag and an optional commit SHA (Pages sets
   // `AULA_COMMIT_SHA`; npm and local builds leave it empty).
-  const tag = import.meta.env.AULA_BUILD_TAG;
-  const commit = import.meta.env.AULA_COMMIT_SHA;
-  fillBuildTag(buildTag, typeof tag === "string" ? tag : "", typeof commit === "string" ? commit : "");
+  const tagEnv = import.meta.env.AULA_BUILD_TAG;
+  const commitEnv = import.meta.env.AULA_COMMIT_SHA;
+  const tag = typeof tagEnv === "string" ? tagEnv : "";
+  const commit = typeof commitEnv === "string" ? commitEnv : "";
+  fillBuildTag(buildTag, tag, commit);
   splash.start();
   // The weight file has been downloading since the first byte of the HTML, in parallel with this
   // script and the engine. The workers of the cues, which start with the first cue of the
@@ -113,6 +120,8 @@ export function runApp(services: Services, files: FilesModule, router?: Router):
   /** The player's setting of the voice (#934): in memory only, so a reload goes back to "Use
    * recommended". */
   const asked = query.get("voice");
+  /** The voice of the video that plays, for the bug report: null before its first build. */
+  let playing: Voice | null = null;
   let voices: VoiceChoice = {
     forced: isVoice(asked) && services.voices.includes(asked) ? asked : null,
     runnable: services.voices,
@@ -157,6 +166,7 @@ export function runApp(services: Services, files: FilesModule, router?: Router):
       watch: (name, watching) => {
         built.build.watch(name, {
           changed: (now) => {
+            playing = now.voice;
             page.playingVoice(now.voice, voices.recommended ?? now.recommended);
             watching.changed(now);
           },
@@ -166,12 +176,21 @@ export function runApp(services: Services, files: FilesModule, router?: Router):
     wake: services.wake,
   });
   const player = createPlayer(all, page);
+  /** The errors after the first one, for the bug report; and the function that writes the report
+   * of the error screen again. */
+  const later: Crash[] = [];
+  let reported: (() => void) | null = null;
   /** Gives `event` to the workspace, and runs the effects of the change. */
   const send = (event: WorkspaceEvent): void => {
     const before = state;
     const after = next(before, event);
     state = after;
-    if (before.kind === "crashed") return;
+    if (before.kind === "crashed") {
+      if (event.type !== "crashed") return;
+      later.push(event.crash);
+      reported?.();
+      return;
+    }
     if (after.kind === "crashed") {
       // An error went up: playback, the builds and the frame loop stop, and the error screen takes
       // the place of the page. The first error wins.
@@ -179,8 +198,22 @@ export function runApp(services: Services, files: FilesModule, router?: Router):
       player.pause();
       built.stop();
       services.stop();
-      showCrash(document, event.crash, () => {
-        services.reload();
+      const first = event.crash;
+      reported = showCrash(document, first, {
+        reload: () => {
+          services.reload();
+        },
+        report: () =>
+          bugReport({
+            tag,
+            commit,
+            url: document.URL,
+            voice: `${playing ?? "none yet"} (setting: ${voices.forced ?? "recommended"})`,
+            browser: services.browser,
+            crash: first,
+            later,
+          }),
+        copy: (text) => services.copy(text),
       });
       return;
     }

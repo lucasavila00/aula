@@ -434,12 +434,38 @@
     color: #5c1410;
     margin-top: 1rem;
   }
-  .crash .reload {
+  .crash .report {
+    margin-top: 1rem;
+    font-size: 0.9rem;
+  }
+  .crash .report summary {
+    cursor: pointer;
+  }
+  .crash .report pre {
+    white-space: pre-wrap;
+    font-size: 0.8rem;
+    background: #f4f4f4;
+    padding: 0.75rem;
+    border-radius: 8px;
+    margin-top: 0.5rem;
+  }
+  .crash .buttons {
+    display: flex;
+    gap: 0.75rem;
     margin-top: 1.5rem;
+  }
+  .crash .reload,
+  .crash .copy {
     padding: 0.5rem 1.25rem;
     border-radius: 8px;
+  }
+  .crash .reload {
     background: #0b57d0;
     color: #fff;
+  }
+  .crash .copy {
+    border: 1px solid #0b57d0;
+    color: #0b57d0;
   }
   .error pre {
     white-space: pre-wrap;

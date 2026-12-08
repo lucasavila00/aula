@@ -349,7 +349,7 @@ test("a reload: the page opens paused with no indicator, and plays again", async
   });
 });
 
-test("an error of the narrator during a wait: the error screen shows, with no indicator, and Reload opens the page again", async () => {
+test("an error of the narrator during a wait: the error screen shows, with no indicator, Copy puts the bug report on the clipboard, and Reload opens the page again", async () => {
   await built();
   hold();
   failure = "The narrator failed.";
@@ -361,6 +361,31 @@ test("an error of the narrator during a wait: the error screen shows, with no in
   await expect(screen).toContainText("The app stopped because of an error.", { timeout: 30_000 });
   await expect(screen).toContainText("The narrator failed.");
   await expect(page.getByRole("status").filter({ hasText: WAITS })).toHaveCount(0);
+  // The report is in a closed block, and the button copies it. The test keeps what the page
+  // writes to the clipboard: a headless browser may refuse to read the clipboard back.
+  await expect(screen.locator("details.report")).not.toHaveAttribute("open");
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: (text: string) => {
+          Reflect.set(window, "copied", text);
+          return Promise.resolve();
+        },
+      },
+    });
+  });
+  await screen.getByRole("button", { name: "Copy a bug report" }).click();
+  await expect(screen.getByRole("button", { name: "Copied" })).toBeVisible();
+  const copied: unknown = await page.evaluate(() => Reflect.get(window, "copied"));
+  const browser = await page.evaluate(() => navigator.userAgent);
+  expect(copied).toContain("## aula bug report");
+  expect(copied).toMatch(/^- aula: aula v\d+\.\d+\.\d+/m);
+  expect(copied).toContain(`- page: ${page.url()}`);
+  expect(copied).toMatch(/^- voice: .+ \(setting: /m);
+  expect(copied).toContain(`- browser: ${browser}`);
+  expect(copied).toContain("The narrator failed.");
+  await expect(screen.locator("details.report pre")).toContainText("The narrator failed.");
   failure = null;
   await screen.getByRole("button", { name: "Reload" }).click();
   await expect(page.locator("#splash")).toBeHidden({ timeout: 60_000 });
