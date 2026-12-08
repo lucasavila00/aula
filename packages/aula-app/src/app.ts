@@ -7,9 +7,9 @@
 // each event goes through its function `next`, and the effects here follow the change of state.
 // A zip that opens again builds the chosen video from the new files (#806).
 //
-// The page opens with the first video of the list chosen and paused at 0:00: its build runs, so
-// the first-use work (esbuild, the engine, the narrator) is done before the first click. A click on
-// a video goes to the player at once. The page lists the projects each time the set of files
+// The page opens with the first video of the list (or the video of its URL, in a site) chosen and
+// paused at 0:00: its build runs, so the first-use work (esbuild, the engine, the narrator) is done
+// before the first click. A click on a video goes to the player at once. The page lists the projects each time the set of files
 // changes, and the build keeps that load until an edit.
 //
 // The page's thread keeps only the DOM, the frame clock and the scheduling of the sound (the render
@@ -26,6 +26,7 @@ import { fillBuildTag } from "./build-tag.ts";
 import type { AudioCapability, FilesLike, FilesModule } from "./capabilities.ts";
 import { type Crash, showCrash } from "./crash.ts";
 import { MARKUP } from "./markup.ts";
+import type { Router } from "./route.ts";
 import type { NarratorProgress } from "./narrator/protocol.ts";
 import { createPlayer } from "./player.ts";
 import { Splash } from "./splash/splash.ts";
@@ -56,8 +57,10 @@ export interface Services {
   reload(): void;
 }
 
-/** Starts the app in `services.document`. */
-export function runApp(services: Services, files: FilesModule): void {
+/** Starts the app in `services.document`. With `router` (the site build), the page opens the
+ * video of its URL, a click on a video puts the video's URL in the history, and back and forward
+ * choose the video of the URL (the first video for the list). */
+export function runApp(services: Services, files: FilesModule, router?: Router): void {
   const document = services.document;
   // The splash (src/splash/) is in the page's HTML and stays: the app's markup goes beside it.
   const splash = new Splash(document);
@@ -80,7 +83,7 @@ export function runApp(services: Services, files: FilesModule): void {
       return bytes;
     });
   /** The files that show, their list and the chosen video: `send` changes it. */
-  const opening = start<FilesLike>();
+  const opening = start<FilesLike>(router?.current() ?? null);
   let state: Workspace<FilesLike> = opening;
   let narrated = false;
   const filesOf = (source: Source<FilesLike>): FilesLike | null =>
@@ -149,6 +152,7 @@ export function runApp(services: Services, files: FilesModule): void {
   services.onError((crash) => {
     send({ type: "crashed", crash });
   });
+  if (router) follow(router);
   page.wire(player, (level) => {
     all.audio.volume(level);
   });
@@ -188,6 +192,22 @@ export function runApp(services: Services, files: FilesModule): void {
       send({ type: "chose", name, play });
     });
     if (chosen.kind === "chosen") page.pick(chosen.name, chosen.play);
+  }
+  /** The URL follows the viewer's choice of a video of the module's files (not of a zip), and
+   * back and forward choose the video of the URL, paused. */
+  function follow(urls: Router): void {
+    page.onViewerChoice = (name) => {
+      if (state.kind === "open" && state.source.kind === "module") urls.push(name);
+    };
+    urls.changed(() => {
+      if (state.kind !== "open" || state.source.kind !== "module" || state.list.kind !== "listed") return;
+      const { videos } = state.list;
+      const name = urls.current();
+      const target = videos.some((video) => video.name === name) ? name : videos[0]?.name;
+      if (target === undefined || target === null) return;
+      if (state.chosen.kind === "chosen" && state.chosen.name === target) return;
+      page.pick(target, false);
+    });
   }
   const open = (bytes: Uint8Array, name: string): Promise<void> => {
     send({ type: "opened", source: { kind: "zip", name, files: zipFiles(bytes, name) } });

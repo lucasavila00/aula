@@ -8,6 +8,8 @@ on:
 
 permissions:
   contents: read
+  # The step that stops the run on the first failure (see below) cancels the run.
+  actions: write
 
 # A new commit on a pull request stops the run of its older commit. On main, each commit (each
 # merge) has its own group, so no run on main stops.
@@ -15,6 +17,10 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# On a pull request, the first job that fails stops the whole run: its last step cancels the run,
+# and the web matrix stops its other shards. This saves CI minutes. On main, all the jobs run to
+# the end. The step is a YAML anchor (&stop-run-on-failure): each job reuses it with
+# *stop-run-on-failure.
 # Jobs in parallel: the suites of `pnpm test` (Rust, Vitest, and the narration tests), the lint
 # and `aula check`, and the web player in Chromium, Firefox and WebKit, each in 2 shards.
 # Each job sets up the checkout with .github/actions/setup. The narrator here is aula-voice on
@@ -30,6 +36,12 @@ jobs:
         with:
           rust: "true"
       - run: pnpm test rust
+      - &stop-run-on-failure
+        name: Stop the run (pull request)
+        if: failure() && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run cancel ${{ github.run_id }} --repo ${{ github.repository }}
 
   vitest:
     runs-on: ubuntu-24.04
@@ -38,6 +50,7 @@ jobs:
       - uses: ./.github/actions/setup
       - uses: ./.github/actions/test-tools
       - run: pnpm test vitest
+      - *stop-run-on-failure
 
   # The narration tests: reproducibility, the same word times in the CLI and in the browser, the
   # clock of each cue, the rate of the estimate, the music level and the true peak.
@@ -48,6 +61,7 @@ jobs:
       - uses: ./.github/actions/setup
       - uses: ./.github/actions/test-tools
       - run: pnpm test narration
+      - *stop-run-on-failure
 
   # One result for all the suites of `pnpm test`: it fails when one of them fails or is cancelled.
   checks:
@@ -99,6 +113,7 @@ jobs:
       - run: |
           pnpm aula check projects
           pnpm aula check examples
+      - *stop-run-on-failure
 
   # The web player in Chromium, Firefox and WebKit (the engine of Safari): every web test runs in
   # each browser. One job for each browser and shard, in parallel: Playwright runs one test at a
@@ -107,7 +122,7 @@ jobs:
     name: web (${{ matrix.browser }} ${{ matrix.shard }}/2)
     runs-on: ubuntu-24.04
     strategy:
-      fail-fast: false
+      fail-fast: ${{ github.event_name == 'pull_request' }}
       matrix:
         browser: [chromium, firefox, webkit]
         shard: [1, 2]
@@ -163,4 +178,4 @@ jobs:
             pulseaudio --start --exit-idle-time=-1
           fi
       - run: pnpm test:web --project='*-${{ matrix.browser }}' --shard=${{ matrix.shard }}/2
-
+      - *stop-run-on-failure
