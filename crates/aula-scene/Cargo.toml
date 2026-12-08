@@ -13,3 +13,9 @@ aula-engine.workspace = true
 
 [lints]
 workspace = true
+
+# One process with one thread, for the peak of the counting allocator.
+[[test]]
+name = "morph_memory"
+path = "tests/morph_memory.rs"
+harness = false

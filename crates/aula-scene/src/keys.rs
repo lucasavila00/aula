@@ -3,8 +3,6 @@
 //! where the keys of a property are in time (`Keying::place`), and which linear keys are left out
 //! (`prune`).
 
-use std::rc::Rc;
-
 use crate::record::{Bez, Look};
 
 /// To 0.001: the points of a path. The player halves a curve until its handles are within
@@ -43,8 +41,9 @@ impl Encoding {
     /// path to a full path at scale 1 (#338), the player draws a picture that neither frame
     /// has. Every animated property of a layer obeys this one rule: each one holds where it
     /// does not.
-    pub(crate) fn joins(&self, next: &Encoding, bases: &[(usize, Rc<Look>)]) -> bool {
-        same_structure(&bases[self.base].1, &bases[next.base].1)
+    /// `look(b)` is a look with the structure of base `b`.
+    pub(crate) fn joins<'a>(&self, next: &Encoding, look: impl Fn(usize) -> &'a Look) -> bool {
+        same_structure(look(self.base), look(next.base))
             && (self.base == next.base || (self.identity && next.identity))
     }
 }
@@ -310,16 +309,17 @@ pub(crate) fn fit(a: &[Bez], b: &[Bez]) -> Option<[f64; 4]> {
     Some(m)
 }
 
-/// The layer transform that places a picture of `size` pixels on the corners of `look`:
+/// The layer transform that places a picture of `size` pixels on the corners of `paths`:
 /// position (its top left corner), rotation (degrees, continuing from `after`), scale
-/// (percent, negative for a flip) and opacity (percent). A shear is not drawn. `None` when the
-/// look has no corners.
+/// (percent, negative for a flip) and opacity (`opacity`, the fill opacity of the look). A shear
+/// is not drawn. `None` when the paths have no corners.
 pub(crate) fn picture_place(
-    look: &Look,
+    paths: &[Bez],
+    opacity: f64,
     size: [f64; 2],
     after: f64,
 ) -> Option<([f64; 2], f64, [f64; 2], f64)> {
-    let v = &look.paths.first()?.v;
+    let v = &paths.first()?.v;
     let (top_right, top_left, bottom_left) = (*v.first()?, *v.get(1)?, *v.get(2)?);
     let across = [(top_right[0] - top_left[0]) / size[0], (top_right[1] - top_left[1]) / size[0]];
     let down = [(bottom_left[0] - top_left[0]) / size[1], (bottom_left[1] - top_left[1]) / size[1]];
@@ -328,7 +328,7 @@ pub(crate) fn picture_place(
     // The turn that is nearest to the one before it: a full turn is not a spin the other way.
     degrees += ((after - degrees) / 360.0).round() * 360.0;
     let scale = [across[0].hypot(across[1]), -down[0] * turn.sin() + down[1] * turn.cos()];
-    Some((top_left, degrees, scale, look.fill[3]))
+    Some((top_left, degrees, scale, opacity))
 }
 
 #[cfg(test)]
