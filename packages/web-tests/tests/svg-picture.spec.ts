@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 // An SVG of `m.Image` (#887): the web player draws the file on the page at the size of its
 // bitmap (packages/aula-app/src/view.ts, `decodePictures`), and the export draws it with resvg
@@ -11,10 +11,12 @@ import { expect, test } from "@playwright/test";
 const LOGO = fileURLToPath(new URL("../../../examples/image-scene/pictures/logo.svg", import.meta.url));
 const EXPORT = fileURLToPath(new URL("../fixtures/logo-320x160.png", import.meta.url));
 
-// The page side: the RGBA pixels of a picture file drawn on a canvas of `w`×`h`, as the page
-// draws an SVG picture for the render worker.
+// The page side: the RGBA pixels of a picture file (base64, of the media type `type`) drawn
+// on a canvas of `w`×`h`, as the page draws an SVG picture for the render worker.
 const PAGE = `
-window.pixels = async (url, w, h) => {
+window.pixels = async (base64, type, w, h) => {
+  const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+  const url = URL.createObjectURL(new Blob([bytes], { type }));
   const image = document.createElement("img");
   image.src = url;
   await image.decode();
@@ -26,17 +28,17 @@ window.pixels = async (url, w, h) => {
   return [...context.getImageData(0, 0, w, h).data];
 };`;
 
+/** The pixels of the file `path` drawn at `w`×`h` on the page. */
+const pixels = (page: Page, path: string, type: string, w: number, h: number): Promise<number[]> =>
+  page.evaluate<number[]>(
+    `window.pixels(${JSON.stringify(readFileSync(path).toString("base64"))}, "${type}", ${String(w)}, ${String(h)})`,
+  );
+
 test("the web player draws an SVG picture with the export's pixels, within a small bound", async ({ page }) => {
-  await page.route("http://localhost:9/**", async (route) => {
-    const name = new URL(route.request().url()).pathname;
-    if (name === "/logo.svg") await route.fulfill({ body: readFileSync(LOGO), contentType: "image/svg+xml" });
-    else if (name === "/export.png") await route.fulfill({ body: readFileSync(EXPORT), contentType: "image/png" });
-    else await route.fulfill({ body: `<script>${PAGE}</script>`, contentType: "text/html" });
-  });
-  await page.goto("http://localhost:9/");
+  await page.setContent(`<script>${PAGE}</script>`);
   const [w, h] = [320, 160];
-  const browser = await page.evaluate<number[]>(`window.pixels("/logo.svg", ${String(w)}, ${String(h)})`);
-  const exported = await page.evaluate<number[]>(`window.pixels("/export.png", ${String(w)}, ${String(h)})`);
+  const browser = await pixels(page, LOGO, "image/svg+xml", w, h);
+  const exported = await pixels(page, EXPORT, "image/png", w, h);
   expect(browser).toHaveLength(w * h * 4);
   expect(exported).toHaveLength(w * h * 4);
   let sum = 0;
