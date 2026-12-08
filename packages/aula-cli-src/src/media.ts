@@ -12,8 +12,10 @@ import { run } from "./process.ts";
  * 256 kb/s, mono. */
 export const VIDEO = { width: 1280, height: 720, fps: 60 } as const;
 
-/** The one resample of the audio to 48 kHz, with a long filter (swresample, in every ffmpeg). */
-const RESAMPLE = "aresample=48000:filter_size=64:phase_shift=10:cutoff=0.97";
+/** The one resample of the audio to 48 kHz, with a long filter (swresample, in every ffmpeg). A
+ * filter of 64 taps with the cutoff at 0.97 makes a tone at 11 kHz 0.12 dB weaker; 256 taps with
+ * the cutoff at 0.99 keep it. */
+const RESAMPLE = "aresample=48000:filter_size=256:phase_shift=10:cutoff=0.99";
 
 /** The audio codec of `aula export`: AAC-LC at 48 kHz, 256 kb/s, one channel. */
 const AUDIO = ["-c:a", "aac", "-b:a", "256k", "-ar", "48000", "-ac", "1"];

@@ -57,9 +57,12 @@ function narratorOf(signal: (i: number) => number): { speak: AulaVoice["speak"];
 /** A narrator that speaks as a quiet tone. */
 const { speak, narrator } = narratorOf((i) => 0.1 * Math.sin(i / 10));
 
-/** The test signal of the audio: tones at 220 Hz, 1.5, 5, 9 and 11 kHz, each at 0.1. */
+/** The test signal of the audio: tones at 220 Hz, 1.5, 5, 9 and 11 kHz, each at 0.1, that rise
+ * and fall 15 times a second (a sound start every 67 ms, as in speech). */
 const TONES = [220, 1500, 5000, 9000, 11_000];
-const tones = (i: number): number => TONES.reduce((sum, f) => sum + 0.1 * Math.sin((2 * Math.PI * f * i) / RATE), 0);
+const tones = (i: number): number =>
+  Math.sin((Math.PI * 15 * i) / RATE) ** 2 *
+  TONES.reduce((sum, f) => sum + 0.1 * Math.sin((2 * Math.PI * f * i) / RATE), 0);
 
 const chapter = defineChapter({
   heading: "One square",
@@ -133,7 +136,7 @@ async function track(capabilities: Capabilities<SpawnCapability>, file: string):
 }
 
 /** The resampler of the export, in ffmpeg (swresample). */
-const resample = (rate: number): string => `aresample=${String(rate)}:filter_size=64:phase_shift=10:cutoff=0.97`;
+const resample = (rate: number): string => `aresample=${String(rate)}:filter_size=256:phase_shift=10:cutoff=0.99`;
 
 /** The audio track of `file`, decoded and resampled to `rate`, as float samples. */
 async function decoded(
@@ -250,7 +253,8 @@ test.skipIf(!media && process.env["CI"] === undefined)(
     });
     // The audio keeps the samples of the narrator: decoded and resampled to 24 kHz, the difference
     // is at least 42 dB below the signal (AAC at 24 kHz and 128 kb/s from 16-bit samples gives
-    // about 40 dB), and the tone at 11 kHz keeps its level within 1 dB.
+    // 38 dB, AAC-LC at 48 kHz and 256 kb/s gives 49 dB), and the tone at 11 kHz keeps its level
+    // within 1 dB.
     expect(spoken).toHaveLength(1);
     const reference = spoken[0] ?? new Float32Array();
     const audio = await decoded(capabilities, file, RATE);
