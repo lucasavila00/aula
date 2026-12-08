@@ -31,7 +31,8 @@
 //! the last frame of each part lands on the last whole frame of the part. A key keeps the
 //! time of its frame. Layer in and out points round up to the next whole frame, and so does a
 //! hold key when no key follows it before that frame: an instant change stays on the
-//! grid. A property keeps one key for each output frame at most, and a second one only
+//! grid. The recording that keeps every look ([`Recording::oracle`]) keeps the time of a hold
+//! key of a shape, so a test sees the frames of a compressed move. A property keeps one key for each output frame at most, and a second one only
 //! where a hold needs it. A linear key that lies within a small error of the line between
 //! its kept neighbours is left out ([`crate::keys`]). The leaves of an
 //! object on the real clock ([`aula_core::Clock::Real`]) keep their place and their look on the
@@ -706,7 +707,9 @@ pub(crate) struct Active {
     order: usize,
     /// The first recorded frame of the part in `span`.
     start: usize,
-    /// The span that the part is in, once the recording saw the leaf on screen.
+    /// The span that the part is in: the open span of the leaf when it was declared, or the span
+    /// where the recording first saw it on screen. An animation that adds nothing to the stage
+    /// (`Uncreate`) has no walk of the stage, and its leaf can leave the stage at its end.
     span: Option<usize>,
     /// The segment.
     kind: crate::scene::Kind,
@@ -1176,7 +1179,7 @@ impl Recording {
                 declared: now,
                 order: self.declarations,
                 start: now,
-                span: None,
+                span: self.open.get(&id).copied(),
                 kind,
                 look,
             };

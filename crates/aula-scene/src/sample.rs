@@ -1289,12 +1289,12 @@ mod tests {
     /// scene is much smaller.
     #[test]
     fn the_path_kinds_draw_the_frames_of_every_look() {
-        use aula_core::anim::{create, uncreate};
+        use aula_core::anim::{create, grow_arrow, uncreate, wait};
         use aula_core::effects::{
             CircumscribeOpts, Frame, circumscribe, draw_border_then_fill, flash, unwrite, write,
         };
         use aula_core::motion::move_along_path;
-        use aula_core::shapes::{arc, circle, star};
+        use aula_core::shapes::{ArrowOpts, arc, arrow, circle, star};
         let painted = |m: Mob| {
             m.set_fill(Color::hex("#22AA88"), 0.8).set_stroke(Color::hex("#FFEE00"), 3.0, 1.0)
         };
@@ -1304,11 +1304,18 @@ mod tests {
                 painted(m).shift([k as f64 - n as f64 / 2.0, 0.0])
             }))
         };
-        let scenes: [Box<dyn Fn(&mut aula_engine::Chapter)>; 6] = [
+        let scenes: [Box<dyn Fn(&mut aula_engine::Chapter)>; 7] = [
             Box::new(move |c| {
                 let g = row(5);
                 play(c, create(&g), 2.0);
                 play(c, uncreate(&g), 1.5);
+            }),
+            // An arrow that grows (a morph), waits, and is undrawn: its shaft, then its tip.
+            Box::new(move |c| {
+                let a = arrow([-2.0, -1.0], [2.0, 1.0], ArrowOpts::default());
+                play(c, grow_arrow(&a, None), 1.0);
+                play(c, wait(), 1.0);
+                play(c, uncreate(&a), 1.0);
             }),
             Box::new(move |c| {
                 let g = row(16);
