@@ -4,12 +4,12 @@
 //   and the browser's parts (the same engine, aula-tts, and the same phonemizer, misaki). The word
 //   times and the length must be equal, `time` must be `speak` without the samples, and the word
 //   times are kept as a snapshot. The times come from the model's own durations (`alignWords`).
-// The weight file downloads on first use, and the workflow caches it. Outside CI it skips when it
-// is missing. It runs the model. `pnpm test` runs it with the narration tests.
+// It reads the weight file from the models folder and never downloads (fetch-assets.ts puts the
+// release files there). It runs the model. `pnpm test` runs it with the narration tests, after
+// fetch-assets.ts.
 
 import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
-import os from "node:os";
 import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
@@ -25,8 +25,7 @@ import {
 import { words as wordsOf } from "../aula-core/src/text.ts";
 import { aulaVoiceModel } from "../aula-narration/src/aula-voice-tts.ts";
 import { aulaVoice, aulaVoiceFolder, type FsCapability } from "../aula-narration/src/node.ts";
-
-const MODELS = path.join(os.homedir(), ".cache/aula/models");
+import { MODELS, noDownload } from "./assets.ts";
 
 /** Texts as the script has them: a title, a heading, and paragraphs with
  * clauses, numbers, a question and a long sentence. The last one is longer than one model call
@@ -45,47 +44,41 @@ const capabilities = Capabilities.create<FsCapability>({
   fs: { ...fs, existsSync, statSync, readFileSync },
 });
 /** The download and the files of the model, as the CLI gives them. */
-const options = { fetch, models: MODELS, downloading: () => undefined };
-
-const ci = process.env["CI"] !== undefined;
+const options = { fetch: noDownload, models: MODELS, downloading: () => undefined };
 const weights = path.join(aulaVoiceFolder(MODELS), AULA_VOICE_WEIGHTS.path);
 
-test.skipIf(!existsSync(weights) && !ci)(
-  "aula-voice gives the same word times in the CLI and in the browser",
-  { timeout: 600_000 },
-  async () => {
-    const cli = aulaVoice(capabilities, options);
-    // The CLI's narrator downloads the file; the browser's parts read it.
-    await cli.time(["Warm", "up."]);
-    const parts = {
-      model: await aulaVoiceModel(new Uint8Array(readFileSync(weights))),
-      phonemize: britishPhonemizer(new Set(KOKORO_VOCAB.keys())),
-    };
-    const clocks = [];
-    for (const text of TEXTS) {
-      const words = wordsOf(text);
-      const [a, b] = [await cli.time(words), await timeAulaVoice(parts, words)];
-      expect({ text, clock: b }).toEqual({ text, clock: a });
-      // `time` is `speak` without the samples. `cue` on the clock is only for `aula check` notes.
-      const spoken = await speakAulaVoice(parts, words);
-      expect({
-        samples: spoken.samples.length,
-        sampleRate: spoken.sampleRate,
-        words: spoken.words,
-        spoken: spoken.spoken,
-      }).toEqual({ samples: a.samples, sampleRate: a.sampleRate, words: a.words, spoken: a.spoken });
-      // Each word is inside the speech, and the words are in order.
-      let last = 0;
-      for (const word of a.words ?? []) {
-        expect(word.start).toBeGreaterThanOrEqual(last);
-        expect(word.end).toBeGreaterThanOrEqual(word.start);
-        last = word.start;
-      }
-      expect(last).toBeLessThanOrEqual(a.samples / a.sampleRate);
-      // Snapshot the speech clock only: `cue` is for notes, not the times of the words.
-      const { cue: _cue, ...clock } = a;
-      clocks.push({ text, clock });
+test("aula-voice gives the same word times in the CLI and in the browser", { timeout: 600_000 }, async () => {
+  const cli = aulaVoice(capabilities, options);
+  // The CLI's narrator makes the weight file from the kept raw files; the browser's parts read it.
+  await cli.time(["Warm", "up."]);
+  const parts = {
+    model: await aulaVoiceModel(new Uint8Array(readFileSync(weights))),
+    phonemize: britishPhonemizer(new Set(KOKORO_VOCAB.keys())),
+  };
+  const clocks = [];
+  for (const text of TEXTS) {
+    const words = wordsOf(text);
+    const [a, b] = [await cli.time(words), await timeAulaVoice(parts, words)];
+    expect({ text, clock: b }).toEqual({ text, clock: a });
+    // `time` is `speak` without the samples. `cue` on the clock is only for `aula check` notes.
+    const spoken = await speakAulaVoice(parts, words);
+    expect({
+      samples: spoken.samples.length,
+      sampleRate: spoken.sampleRate,
+      words: spoken.words,
+      spoken: spoken.spoken,
+    }).toEqual({ samples: a.samples, sampleRate: a.sampleRate, words: a.words, spoken: a.spoken });
+    // Each word is inside the speech, and the words are in order.
+    let last = 0;
+    for (const word of a.words ?? []) {
+      expect(word.start).toBeGreaterThanOrEqual(last);
+      expect(word.end).toBeGreaterThanOrEqual(word.start);
+      last = word.start;
     }
-    expect(clocks).toMatchSnapshot();
-  },
-);
+    expect(last).toBeLessThanOrEqual(a.samples / a.sampleRate);
+    // Snapshot the speech clock only: `cue` is for notes, not the times of the words.
+    const { cue: _cue, ...clock } = a;
+    clocks.push({ text, clock });
+  }
+  expect(clocks).toMatchSnapshot();
+});

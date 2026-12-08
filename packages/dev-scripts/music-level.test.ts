@@ -9,13 +9,12 @@
 //   the paragraphs: the bed does not swell after a heading.
 // - The true peak of the mix of the chapter (the engine's mixer: narration and bed, at the gain of
 //   the mix) is -1 dBTP or lower. true-peak.test.ts checks the whole video.
-// The weight file and the stems download on first use, and the workflow caches them. Outside CI
-// it skips when the weight file is missing. It runs the model. `pnpm test` runs it with the
-// narration tests.
+// It reads the weight file and the stems from the models folder and never downloads
+// (fetch-assets.ts puts the release files there). It runs the model. `pnpm test` runs it with
+// the narration tests, after fetch-assets.ts.
 
 import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
-import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -24,28 +23,18 @@ import { loadEngine } from "@beff/aula-core/run";
 import { narrationScript } from "@beff/aula-core/text";
 import { expect, test } from "vitest";
 
-import {
-  AULA_VOICE_WEIGHTS,
-  joinChapter,
-  loadMusicBed,
-  musicSpans,
-  pickBed,
-  type Speech,
-} from "../aula-narration/src/index.ts";
-import { aulaVoice, aulaVoiceFolder, type FsCapability, musicStems } from "../aula-narration/src/node.ts";
+import { joinChapter, loadMusicBed, musicSpans, pickBed, type Speech } from "../aula-narration/src/index.ts";
+import { aulaVoice, type FsCapability, musicStems } from "../aula-narration/src/node.ts";
+import { MODELS, noDownload } from "./assets.ts";
 import { texts } from "../aula-project/src/chapters.ts";
 import { host, loadProject } from "../aula-project/src/node.ts";
 import { bandLevels, loudness, truePeak } from "./loudness.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
-const MODELS = path.join(os.homedir(), ".cache/aula/models");
 const PROJECT = path.join(ROOT, "projects/01-from-request-to-video");
 
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
-const options = { fetch, models: MODELS, downloading: () => undefined };
-
-const ci = process.env["CI"] !== undefined;
-const weights = path.join(aulaVoiceFolder(MODELS), AULA_VOICE_WEIGHTS.path);
+const options = { fetch: noDownload, models: MODELS, downloading: () => undefined };
 
 /** The samples of `samples` that are in `spans`, one after the other. */
 function inside(samples: Float32Array, spans: readonly { start: number; end: number }[]): Float32Array {
@@ -65,7 +54,7 @@ const dB = (xs: number[]): string => xs.map((x) => x.toFixed(1)).join(" ");
 /** The root mean square of `x`. */
 const rms = (x: Float32Array): number => Math.sqrt(x.reduce((sum, v) => sum + v * v, 0) / x.length);
 
-test.skipIf(!existsSync(weights) && !ci)(
+test(
   "the bed is under the narration in loudness, in the voice band, after the heading and in true peak",
   { timeout: 1_200_000 },
   async () => {

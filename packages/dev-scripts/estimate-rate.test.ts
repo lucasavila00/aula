@@ -7,12 +7,11 @@
 // clock. When it fails, set `CHARS_PER_SECOND` (crates/aula-project/src/narration.rs) to the rate
 // that it prints.
 //
-// The weight file downloads on first use, and the workflow caches it. Outside CI it skips when it
-// is missing. `pnpm test` runs it with the narration tests.
+// It reads the weight file from the models folder and never downloads (fetch-assets.ts puts the
+// release files there). `pnpm test` runs it with the narration tests, after fetch-assets.ts.
 
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
-import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -20,19 +19,15 @@ import { Capabilities } from "@beff/diy";
 import { estimateNarration, narrationScript } from "@beff/aula-core/text";
 import { expect, test } from "vitest";
 
-import { AULA_VOICE_WEIGHTS } from "../aula-narration/src/index.ts";
-import { aulaVoice, aulaVoiceFolder, type FsCapability } from "../aula-narration/src/node.ts";
+import { aulaVoice, type FsCapability } from "../aula-narration/src/node.ts";
+import { MODELS, noDownload } from "./assets.ts";
 import { texts } from "../aula-project/src/chapters.ts";
 import { host, loadProject } from "../aula-project/src/node.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
-const MODELS = path.join(os.homedir(), ".cache/aula/models");
 
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
-const options = { fetch, models: MODELS, downloading: () => undefined };
-
-const ci = process.env["CI"] !== undefined;
-const weights = path.join(aulaVoiceFolder(MODELS), AULA_VOICE_WEIGHTS.path);
+const options = { fetch: noDownload, models: MODELS, downloading: () => undefined };
 
 /** The project folders of projects/. */
 const projects = (): string[] =>
@@ -40,7 +35,7 @@ const projects = (): string[] =>
     .filter((entry) => entry.isDirectory() && existsSync(path.join(ROOT, "projects", entry.name, "index.ts")))
     .map((entry) => path.join(ROOT, "projects", entry.name));
 
-test.skipIf(!existsSync(weights) && !ci)(
+test(
   "the estimate of the paragraphs of projects/ is within 2 % of the narrator's clock",
   { timeout: 1_200_000 },
   async () => {
