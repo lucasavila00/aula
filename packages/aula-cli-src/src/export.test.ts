@@ -25,7 +25,7 @@ import { theme } from "./fixtures/errors/theme.ts";
 import { ffmpeg } from "./media.ts";
 import { loadProject } from "./project.ts";
 import { run } from "./process.ts";
-import { createRender } from "./render.ts";
+import { testRender } from "./fixtures/test-pool.ts";
 import { run as runCommand } from "./run.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
@@ -239,7 +239,7 @@ test.skipIf(!media && process.env["CI"] === undefined)(
       Capabilities.create<MusicCapability | NarratorCapability | RenderCapability>({
         narrator: narratorOf(tones).narrator,
         music: () => Promise.reject(new Error("these projects have no music")),
-        render: createRender(base, "node"),
+        render: testRender(),
       }),
     );
     // The command line: `aula export . out/export.mp4 --srt other/captions.srt`.
@@ -357,7 +357,7 @@ test.skipIf(!media && process.env["CI"] === undefined)(
       Capabilities.create<MusicCapability | NarratorCapability | RenderCapability>({
         narrator,
         music: () => Promise.reject(new Error("these projects have no music")),
-        render: createRender(base, "node"),
+        render: testRender(),
       }),
     );
     const example = await loadProject(capabilities, ROOT, path.join(ROOT, "examples/embed-clip"));
@@ -403,7 +403,7 @@ test.skipIf(!media && process.env["CI"] === undefined)(
       Capabilities.create<MusicCapability | NarratorCapability | RenderCapability>({
         narrator,
         music: () => Promise.reject(new Error("these projects have no music")),
-        render: createRender(base, "node"),
+        render: testRender(),
       }),
     );
     // The clip is a WAV sound at 48 kHz: a tone at 16 kHz with the amplitude 0.5, for 1 second.
@@ -454,7 +454,7 @@ test("export stops at check on an open move", async () => {
     spawn,
     narrator,
     music: () => Promise.reject(new Error("this project has no music")),
-    render: createRender(Capabilities.create<SpawnCapability>({ spawn }), "node"),
+    render: testRender(),
   });
   const ok = await exportVideo(
     capabilities,
@@ -495,7 +495,7 @@ test("an --srt path that does not end in .srt is an error before the narration",
     spawn,
     narrator: silent,
     music: () => Promise.reject(new Error("this project has no music")),
-    render: createRender(Capabilities.create<SpawnCapability>({ spawn }), "node"),
+    render: testRender(),
   });
   const cwd = await fs.mkdtemp(path.join(os.tmpdir(), "aula-export-srt-test-"));
   await expect(

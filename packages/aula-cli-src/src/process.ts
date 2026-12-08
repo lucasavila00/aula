@@ -38,8 +38,3 @@ export function run(
     });
   });
 }
-
-/** `exit status: N` or `signal: S`, as Rust prints an exit status. */
-export function status(ran: { code: number | null; signal: NodeJS.Signals | null }): string {
-  return ran.signal ? `signal: ${ran.signal}` : `exit status: ${String(ran.code)}`;
-}

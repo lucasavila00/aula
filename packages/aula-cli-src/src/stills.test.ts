@@ -1,4 +1,3 @@
-import { spawn } from "node:child_process";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -7,14 +6,10 @@ import { expect, test } from "vitest";
 
 import { defineChapter, defineProject, m, paragraph, readChapter, renderChapter, say, show } from "@beff/aula-core";
 import { estimateNarration, type Narration, narrationScript, type Theme } from "@beff/aula-core/text";
-import { Capabilities } from "@beff/diy";
 
-import type { SpawnCapability } from "./capabilities.ts";
 import { render } from "./generated/aula-render.js";
-import { createRender } from "./render.ts";
+import { testRender } from "./fixtures/test-pool.ts";
 import { paragraphWindow, pictureGroups, stillsOf } from "@beff/aula-project";
-
-const capabilities = Capabilities.create<SpawnCapability>({ spawn });
 
 const theme: Theme = {
   background: "#000000",
@@ -138,7 +133,7 @@ test("a still has the pixels of the frame of the scene at its move", { timeout: 
   const scene = path.join(out, "chapter.scene");
   await fs.writeFile(scene, drawn.value.scene);
   const stills = stillsOf(drawn.value.narration, text, drawn.value.frames, drawn.value.moves);
-  await createRender(capabilities, "node").pictures({
+  await testRender().pictures({
     scene,
     out,
     groups: pictureGroups([0, drawn.value.frames], stills),

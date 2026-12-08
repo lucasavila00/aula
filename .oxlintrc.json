@@ -124,12 +124,14 @@
           "packages/aula-bundle/src/index.ts",
           "packages/aula-app/src/webaudio.ts",
           "packages/aula-cli-src/src/cli.ts",
-          "packages/aula-cli-src/src/render-child.ts",
-          "packages/aula-cli-src/src/check-worker.ts",
-          "packages/aula-cli-src/src/check-worker-protocol.ts",
+          "packages/aula-cli-src/src/pool-protocol.ts",
+          "packages/aula-cli-src/src/check-task.ts",
+          "packages/aula-cli-src/src/render-task.ts",
+          "packages/aula-cli-src/src/fixtures/pool-tasks/kinds.ts",
           "packages/aula-cli-src/src/web/server.ts",
           "packages/aula-core/src/user-code.ts",
-          "packages/dev-scripts/fetch-assets.ts"
+          "packages/dev-scripts/fetch-assets.ts",
+          "packages/aula-project/src/pool.ts"
         ]
       }
     ]
@@ -225,9 +227,10 @@
     {
       "files": [
         "packages/aula-cli-src/src/cli.ts",
-        "packages/aula-cli-src/src/render-child.ts",
-        "packages/aula-cli-src/src/check-worker.ts",
-        "packages/aula-cli-src/src/check-worker-pool.test.ts",
+        "packages/aula-cli-src/src/pool-worker.ts",
+        "packages/aula-cli-src/src/pool-node.test.ts",
+        "packages/aula-cli-src/src/fixtures/test-pool.ts",
+        "packages/aula-cli-src/src/fixtures/pool-tasks/*.ts",
         "packages/aula-cli-src/src/export.test.ts",
         "packages/aula-cli-src/src/fixtures/large-morph/preview.ts",
         "packages/aula-cli-src/src/reproducibility.test.ts",
@@ -279,6 +282,40 @@
                   "@beff/aula-method/*"
                 ],
                 "message": "The core never imports the framework (@beff/aula-method): dependencies go project -> framework -> core."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "packages/aula-cli-src/src/*-task.ts",
+        "packages/aula-narration/src/cue-task.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "node:child_process",
+                "message": "A task never puts a task on the worker pool and waits for it (#938): a task module does not import the pool's Node transport or child_process."
+              },
+              {
+                "name": "@beff/aula-project/pool",
+                "message": "A task never puts a task on the worker pool and waits for it (#938): a task module does not import the pool's Node transport or child_process.",
+                "allowTypeImports": true
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "**/pool-node.ts",
+                  "**/pool-worker.ts",
+                  "**/pool.ts"
+                ],
+                "message": "A task never puts a task on the worker pool and waits for it (#938): a task module does not import the pool's Node transport or child_process."
               }
             ]
           }
