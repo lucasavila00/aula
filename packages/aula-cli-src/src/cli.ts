@@ -12,6 +12,7 @@ import { createInterface } from "node:readline";
 import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
+import type { PoolCapability } from "@beff/aula-project/pool";
 
 import type {
   ClockCapability,
@@ -26,8 +27,9 @@ import type {
   WatchCapability,
   WeightsCapability,
 } from "./capabilities.ts";
+import { nodePool } from "./pool-node.ts";
 import { createRender } from "./render.ts";
-import { aulaVoiceWeights, createAulaVoice, musicStemBytes, musicStemSamples } from "./aula-voice.ts";
+import { aulaVoiceWeights, musicStemBytes, musicStemSamples, pooledAulaVoice } from "./aula-voice.ts";
 import { createTokens } from "./tokens.ts";
 
 // A closed output pipe (`aula preview … | head -1`) does not stop the work: the command
@@ -53,18 +55,27 @@ const { host, loadProject } = await import("./project.ts");
 const { USAGE, checkOptions, folderArgs, isHelp, optionsOf, parse, run, siteOptions, webOptions } =
   await import("./run.ts");
 
-const render = createRender(base, process.execPath);
-// The narrator: aula-voice on WebAssembly. Its weight file is in ~/.cache/aula/models, and it
-// loads on its first text.
+// The worker pool of this process: one worker process for each CPU, started on the first task.
+// The cues of the narration and the chapters of a render are its tasks, and so are the projects of
+// a playlist check. It closes when the command ends.
+const pool = Capabilities.create<PoolCapability>({
+  pool: nodePool(base, process.execPath, base.env.parallelism),
+});
+const render = createRender(pool);
+// The narrator: aula-voice on WebAssembly, one cue for each task of the pool. Its weight file is
+// in ~/.cache/aula/models, and each worker loads it on its first cue.
 const models = path.join(os.homedir(), ".cache/aula/models");
-const narrator = createAulaVoice(base, fetch, models);
+const narrator = pooledAulaVoice(Capabilities.extend(base, pool), fetch, models);
 const capabilities = Capabilities.extend(
   base,
-  Capabilities.create<MusicCapability | NarratorCapability | RenderCapability>({
-    narrator,
-    render,
-    music: musicStemSamples(base, fetch, models),
-  }),
+  Capabilities.extend(
+    pool,
+    Capabilities.create<MusicCapability | NarratorCapability | RenderCapability>({
+      narrator,
+      render,
+      music: musicStemSamples(base, fetch, models),
+    }),
+  ),
 );
 
 /** The working directory: the CLI names files from it. */
@@ -117,7 +128,7 @@ async function main(argv: readonly string[]): Promise<number> {
       options.only,
       options.json,
       options.includeDrafts,
-      process.execPath,
+      capabilities.pool,
     ))
       ? 0
       : 1;
@@ -147,4 +158,7 @@ try {
     capabilities.log.err(text.trimEnd()),
   );
   process.exitCode = 1;
+} finally {
+  // The command is done: the workers of the pool stop.
+  await pool.pool.close();
 }

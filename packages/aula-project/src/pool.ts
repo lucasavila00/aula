@@ -1,0 +1,498 @@
+// The worker pool of aula (#938): one pool for each process, that runs tasks of any kind on N
+// workers. This module is its core, with no platform in it: the queue, the state of each worker,
+// the task protocol, the capabilities and the rules on errors. A transport gives it workers: in
+// Node a child process (aula-cli-src's pool-node.ts); in the browser a Web Worker (#939).
+//
+// - A task names a module and an exported function (`taskRef`), and gives one argument. The
+//   function gets the argument and the capabilities of its worker (`TaskCapabilities` of the
+//   platform), and gives a result. A worker loads a module once and keeps it.
+// - `run` gives a promise for each task. The tasks share one queue, first in, first out. The caller
+//   keeps the order of its results.
+// - The pool starts its workers on the first tasks: one for each task that waits, up to the size.
+//   A command with no task starts no worker.
+// - A task that throws rejects its promise with the error of the worker and its stack; the worker
+//   runs the next task. A caller stops a task with its `signal`: a task that waits leaves the queue,
+//   and the worker of a running task is stopped.
+// - A worker whose memory is at or above `recycleAt` after a task is stopped; a new one starts
+//   when a task waits (WebAssembly memory never shrinks: only the end of a worker gives it back).
+// - A worker that stops during a task fails that task. A worker that stops before it is ready
+//   fails the pool: each task that waits fails with the reason and the last lines of its stderr,
+//   and the pool starts no more workers.
+// - A task never waits for another task: only the main process has a `Pool` (`PoolCapability`), a
+//   task function gets no pool in its capabilities, and `run` in a worker throws `task-in-task`.
+//
+// The state of each worker (#807): one state, and one pure function that changes it.
+// `next(state, event)` gives the new state of one worker. It is the only place that changes it.
+// `effects(pool, before, after)` gives what the pool does after a change. createPool runs these
+// effects.
+//
+// - `warming`: the worker started and did not send `ready` yet.
+// - `idle`: the worker waits for a task.
+// - `running`: the worker runs task `job`.
+// - `retiring`: the pool stops the worker. `why` is `recycle` (its memory is high after a task) or
+//   `close` (the pool closes or fails, or a caller stopped its task).
+// - `dead`: the worker ended. `reason` says why.
+
+import type { Capability } from "@beff/diy";
+import { AulaError, type Either } from "@beff/aula-core/errors";
+
+/** The brand of a pool: no code outside this module can make a value of `Pool`. */
+const POOL: unique symbol = Symbol("aula pool");
+
+/** A task: the export `name` of the module at `module` (a URL), with an argument of type `A` and a
+ * result of type `R`. Make it with `taskRef`. */
+export interface TaskRef<A, R> {
+  readonly module: string;
+  readonly name: string;
+  /** Only for the types of the argument and the result: never set. */
+  readonly types?: (arg: A) => R;
+}
+
+/** The task of the function `F` (`typeof module.name`), exported as `name` by the module at
+ * `module`. `F` takes the capabilities of its worker and the argument. */
+export function taskRef<F extends (capabilities: never, arg: never) => unknown>(
+  module: URL,
+  name: string,
+): TaskRef<Parameters<F>[1], Awaited<ReturnType<F>>> {
+  return { module: module.href, name };
+}
+
+/** Options of one task. */
+export interface RunOptions {
+  /** Stops the task: it fails with the reason of the signal. */
+  signal?: AbortSignal;
+}
+
+/** The pool of a process. Only the main process has one (`PoolCapability`). */
+export interface Pool {
+  readonly [POOL]: true;
+  /** Runs `task` with `arg` on the next free worker: its result, or its error. */
+  run<A, R>(task: TaskRef<A, R>, arg: A, options?: RunOptions): Promise<R>;
+  /** Stops every worker. A task that is not done fails. Then the pool runs no task. It ends when
+   * every worker ended. */
+  close(): Promise<void>;
+}
+
+/** The pool, for the code of the main process. A task function never gets it. */
+export type PoolCapability = Capability<"pool", Pool>;
+
+/** The error of the pool itself: a worker that did not start, or a closed pool. A task that fails
+ * on its own rejects with a plain `Error`. */
+export class PoolFailure extends Error {
+  override name = "PoolFailure";
+}
+
+/** A task from the pool to a worker. */
+export interface TaskRequest {
+  readonly kind: "task";
+  readonly id: number;
+  readonly module: string;
+  readonly name: string;
+  readonly arg: unknown;
+}
+
+/** One message from the pool to a worker: a task, or the request to exit (an idle worker). */
+export type ParentMessage = TaskRequest | { readonly kind: "shutdown" };
+
+/** One message from a worker: it is ready; the result of a task; or the error of a task (the
+ * worker still runs). `memory` is the memory of the worker after the task, in bytes. */
+export type WorkerMessage =
+  | { readonly kind: "ready" }
+  | { readonly kind: "result"; readonly id: number; readonly value: unknown; readonly memory: number }
+  | {
+      readonly kind: "fail";
+      readonly id: number;
+      readonly message: string;
+      readonly stack?: string;
+      readonly memory: number;
+    };
+
+/** How a worker ended: its exit, or that it could not start. */
+export type WorkerEnd =
+  | {
+      readonly type: "exit";
+      readonly code: number | null;
+      readonly signal: string | null;
+      readonly stderr: readonly string[];
+    }
+  | { readonly type: "spawn-error"; readonly message: string };
+
+/** One worker of a transport. */
+export interface WorkerLink {
+  /** Sends a message to the worker. */
+  send(message: ParentMessage): void;
+  /** Stops the worker now, also during a task. */
+  kill(): void;
+}
+
+/** What a transport tells the pool about one worker. */
+export interface WorkerListener {
+  message(message: WorkerMessage): void;
+  /** A message that is not of the protocol (a bad line). */
+  bad(text: string): void;
+  end(end: WorkerEnd): void;
+}
+
+/** The platform of the pool: it starts one worker. */
+export interface Transport {
+  start(listener: WorkerListener): WorkerLink;
+}
+
+/** The options of a pool. */
+export interface PoolOptions {
+  /** The most workers: one for each CPU. */
+  size: number;
+  /** A worker whose memory is at or above this after a task is stopped. */
+  recycleAt: number;
+  /** True in a worker: `run` throws `task-in-task`. */
+  inWorker: boolean;
+  /** Writes a line about the pool (a bad message of a worker). */
+  log: (line: string) => void;
+}
+
+/** The state of one worker. */
+export type WorkerState =
+  | { readonly kind: "warming" }
+  | { readonly kind: "idle" }
+  | { readonly kind: "running"; readonly job: number }
+  | { readonly kind: "retiring"; readonly why: "recycle" | "close" }
+  | { readonly kind: "dead"; readonly reason: string };
+
+/** One event of a worker. */
+export type WorkerEvent =
+  /** The worker sent `ready`. */
+  | { readonly type: "ready" }
+  /** The pool gives task `job` to the worker. */
+  | { readonly type: "send"; readonly job: number }
+  /** The worker answered task `job` (a result or a fail), with its memory after the task, and the
+   * limit of the pool. */
+  | { readonly type: "answer"; readonly job: number; readonly memory: number; readonly recycleAt: number }
+  /** The worker ended. */
+  | WorkerEnd
+  /** The pool stops the worker. */
+  | { readonly type: "retire" };
+
+/** The state of the pool. */
+export type PoolState =
+  | { readonly kind: "open" }
+  | { readonly kind: "closed" }
+  | { readonly kind: "failed"; readonly reason: string };
+
+/** What the pool does after the change of one worker. */
+export interface Effects {
+  /** The worker can take a task. */
+  readonly free: boolean;
+  /** The task that the worker ran fails with this error: its answer will not come. */
+  readonly lose: { readonly job: number; readonly message: string } | undefined;
+  /** Stop the worker: a `shutdown` message to an idle worker, else kill it. */
+  readonly stop: "shutdown" | "kill" | undefined;
+  /** The pool fails with this error. */
+  readonly fail: string | undefined;
+}
+
+/** Why a worker ended, in words. */
+const ended = (end: WorkerEnd): string => {
+  if (end.type === "spawn-error") return `cannot run it: ${end.message}`;
+  return end.signal !== null ? `signal ${end.signal}` : `exit ${String(end.code)}`;
+};
+
+/** The state of a worker after `event`. */
+export function next(state: WorkerState, event: WorkerEvent): WorkerState {
+  if (state.kind === "dead") return state;
+  if (event.type === "exit" || event.type === "spawn-error") {
+    if (state.kind !== "warming") return { kind: "dead", reason: `the worker stopped (${ended(event)})` };
+    const stderr = event.type === "exit" ? event.stderr : [];
+    return { kind: "dead", reason: [`the worker did not start (${ended(event)})`, ...stderr].join("\n") };
+  }
+  if (event.type === "retire") return state.kind === "retiring" ? state : { kind: "retiring", why: "close" };
+  switch (state.kind) {
+    case "warming":
+      return event.type === "ready" ? { kind: "idle" } : state;
+    case "idle":
+      return event.type === "send" ? { kind: "running", job: event.job } : state;
+    case "running":
+      if (event.type !== "answer" || event.job !== state.job) return state;
+      return event.memory >= event.recycleAt ? { kind: "retiring", why: "recycle" } : { kind: "idle" };
+    case "retiring":
+      break;
+  }
+  return state;
+}
+
+/** What the pool does after a worker changed from `before` to `after`, while the pool is `pool`. */
+export function effects(pool: PoolState, before: WorkerState, after: WorkerState): Effects {
+  const open = pool.kind === "open";
+  const free = after.kind === "idle" && before.kind !== "idle";
+  let lose: Effects["lose"];
+  if (before.kind === "running" && after.kind === "dead") {
+    lose = { job: before.job, message: after.reason };
+  } else if (before.kind === "running" && after.kind === "retiring" && after.why === "close") {
+    lose = { job: before.job, message: "the task stopped: the worker pool stopped" };
+  }
+  let stop: Effects["stop"];
+  if (after.kind === "retiring" && before.kind !== "retiring") stop = before.kind === "idle" ? "shutdown" : "kill";
+  const fail = open && before.kind === "warming" && after.kind === "dead" ? after.reason : undefined;
+  return { free, lose, stop, fail };
+}
+
+/** One task that is not done. */
+interface Job {
+  readonly id: number;
+  readonly request: TaskRequest;
+  readonly resolve: (value: unknown) => void;
+  readonly reject: (error: Error) => void;
+  readonly signal: AbortSignal | undefined;
+  readonly abort: () => void;
+}
+
+/** One worker and its state. */
+interface Slot {
+  state: WorkerState;
+  readonly link: WorkerLink;
+  readonly done: Promise<void>;
+  readonly end: () => void;
+}
+
+/** The pool of `options.size` workers of `transport`. */
+export function createPool(transport: Transport, options: PoolOptions): Pool {
+  const { size, recycleAt, inWorker, log } = options;
+  const live = new Set<Slot>();
+  /** The tasks that wait for a worker, first in, first out. */
+  const queue: Job[] = [];
+  /** The running tasks, by id. */
+  const running = new Map<number, Job>();
+  let pool: PoolState = { kind: "open" };
+  let nextJob = 1;
+
+  /** Ends `job`: it no longer listens to its signal. */
+  const settle = (job: Job): void => {
+    job.signal?.removeEventListener("abort", job.abort);
+  };
+
+  /** Fails every task that waits, when the pool is not open. */
+  const failQueue = (): void => {
+    if (pool.kind === "open") return;
+    const reason = pool.kind === "failed" ? pool.reason : "the worker pool is closed";
+    for (const job of queue.splice(0)) {
+      settle(job);
+      job.reject(new PoolFailure(reason));
+    }
+  };
+
+  /** Gives the waiting tasks to idle workers, and starts workers for the rest, up to `size`. */
+  const pump = (): void => {
+    failQueue();
+    if (pool.kind !== "open") return;
+    for (const slot of live) {
+      if (queue.length === 0) break;
+      if (slot.state.kind !== "idle") continue;
+      const job = queue.shift();
+      if (job === undefined) break;
+      running.set(job.id, job);
+      dispatch(slot, { type: "send", job: job.id });
+      slot.link.send(job.request);
+    }
+    const warming = [...live].filter((slot) => slot.state.kind === "warming").length;
+    let missing = queue.length - warming;
+    while (missing > 0 && live.size < size) {
+      start();
+      missing -= 1;
+    }
+  };
+
+  const dispatch = (slot: Slot, event: WorkerEvent): void => {
+    const before = slot.state;
+    const after = next(before, event);
+    if (after === before) return;
+    slot.state = after;
+    if (after.kind === "dead") {
+      live.delete(slot);
+      slot.end();
+    }
+    const effect = effects(pool, before, after);
+    if (effect.lose !== undefined) {
+      const job = running.get(effect.lose.job);
+      running.delete(effect.lose.job);
+      if (job !== undefined) {
+        settle(job);
+        job.reject(pool.kind === "failed" ? new PoolFailure(pool.reason) : new Error(effect.lose.message));
+      }
+    }
+    if (effect.stop === "shutdown") slot.link.send({ kind: "shutdown" });
+    else if (effect.stop === "kill") slot.link.kill();
+    if (effect.fail !== undefined) fail(effect.fail);
+    // A worker is free, or one ended: the waiting tasks go on.
+    if (effect.free || after.kind === "dead") pump();
+  };
+
+  const fail = (reason: string): void => {
+    pool = { kind: "failed", reason };
+    for (const slot of live) dispatch(slot, { type: "retire" });
+    failQueue();
+  };
+
+  const start = (): void => {
+    const { promise: done, resolve: end } = Promise.withResolvers<void>();
+    let slot: Slot | undefined;
+    const pending: Array<(s: Slot) => void> = [];
+    const later = (act: (s: Slot) => void): void => {
+      if (slot === undefined) pending.push(act);
+      else act(slot);
+    };
+    const link = transport.start({
+      message: (message) =>
+        later((s) => {
+          if (message.kind === "ready") {
+            dispatch(s, { type: "ready" });
+            return;
+          }
+          const job = running.get(message.id);
+          if (s.state.kind !== "running" || s.state.job !== message.id || job === undefined) {
+            // A worker that the pool stops can still answer the task that the pool gave up.
+            if (s.state.kind !== "retiring") log(`worker: unexpected ${message.kind} message`);
+            return;
+          }
+          running.delete(message.id);
+          settle(job);
+          if (message.kind === "result") job.resolve(message.value);
+          else {
+            const error = new Error(message.message);
+            if (message.stack !== undefined) error.stack = message.stack;
+            job.reject(error);
+          }
+          dispatch(s, { type: "answer", job: message.id, memory: message.memory, recycleAt });
+        }),
+      bad: (text) => log(`worker: bad message: ${text}`),
+      end: (event) => later((s) => dispatch(s, event)),
+    });
+    slot = { state: { kind: "warming" }, link, done, end };
+    live.add(slot);
+    for (const act of pending.splice(0)) act(slot);
+  };
+
+  return {
+    [POOL]: true,
+    run<A, R>(task: TaskRef<A, R>, arg: A, runOptions: RunOptions = {}): Promise<R> {
+      if (inWorker) {
+        throw new AulaError({
+          severity: "error",
+          code: "task-in-task",
+          message: `a task put the task ${task.name} of ${task.module} on the worker pool`,
+          hint: "a task never waits for another task: the main process splits the work into tasks and joins their results",
+          stack: [],
+          related: [],
+        });
+      }
+      const { signal } = runOptions;
+      return new Promise<R>((resolve, reject) => {
+        const id = nextJob++;
+        const abort = (): void => {
+          const reason: unknown = signal?.reason;
+          const error = reason instanceof Error ? reason : new Error("the task stopped");
+          const waiting = queue.indexOf(job);
+          if (waiting >= 0) queue.splice(waiting, 1);
+          if (running.get(id) === job) {
+            running.delete(id);
+            const slot = [...live].find((s) => s.state.kind === "running" && s.state.job === id);
+            if (slot !== undefined) dispatch(slot, { type: "retire" });
+          }
+          settle(job);
+          reject(error);
+        };
+        // The pool wrote the task in the same run, with the types of `task`.
+        const job: Job = {
+          id,
+          request: { kind: "task", id, module: task.module, name: task.name, arg },
+          // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the worker answers with the result type of `task`
+          resolve: resolve as (value: unknown) => void,
+          reject,
+          signal,
+          abort,
+        };
+        if (signal?.aborted) {
+          abort();
+          return;
+        }
+        signal?.addEventListener("abort", abort, { once: true });
+        queue.push(job);
+        pump();
+      });
+    },
+    async close() {
+      if (pool.kind === "open") pool = { kind: "closed" };
+      const slots = [...live];
+      for (const slot of slots) dispatch(slot, { type: "retire" });
+      failQueue();
+      await Promise.all(slots.map((slot) => slot.done));
+    },
+  };
+}
+
+/** The worker side of the pool: answers each task with the export `name` of its module (loaded
+ * once), called with `services` (the capabilities of a task on the platform). `send` writes a message to the pool, and
+ * `memory` gives the memory of the worker. It gives `false` for a `shutdown` message. A task that
+ * throws answers with its message and stack. */
+export function serveTasks(
+  services: unknown,
+  send: (message: WorkerMessage) => void,
+  memory: () => number,
+): (message: ParentMessage) => Promise<boolean> {
+  const modules = new Map<string, Promise<Record<string, unknown>>>();
+  return async (message) => {
+    if (message.kind === "shutdown") return false;
+    const { id, module, name, arg } = message;
+    try {
+      let loading = modules.get(module);
+      if (loading === undefined) {
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a module namespace: its exports by name
+        loading = import(module) as Promise<Record<string, unknown>>;
+        modules.set(module, loading);
+      }
+      const exported = (await loading)[name];
+      if (typeof exported !== "function") throw new Error(`the module ${module} has no task ${name}`);
+      const value: unknown = await exported(services, arg);
+      send({ kind: "result", id, value, memory: memory() });
+    } catch (error: unknown) {
+      const e = error instanceof Error ? error : new Error(String(error));
+      send({
+        kind: "fail",
+        id,
+        message: e.message,
+        ...(e.stack === undefined ? {} : { stack: e.stack }),
+        memory: memory(),
+      });
+    }
+    return true;
+  };
+}
+
+/** The runs of a group of tasks that stop together, as the cues of one narration: when one task
+ * fails, each other task of the group that is not done stops (`RunOptions.signal`) and fails with
+ * the same error. The next task starts a new group. */
+export function taskGroup(pool: Pool): <A, R>(task: TaskRef<A, R>, arg: A) => Promise<R> {
+  let group = new AbortController();
+  return async (task, arg) => {
+    const own = group;
+    try {
+      return await pool.run(task, arg, { signal: own.signal });
+    } catch (error: unknown) {
+      // A task that the group stopped fails with the reason of the group: the first error.
+      if (!own.signal.aborted) {
+        own.abort(error);
+        if (group === own) group = new AbortController();
+      }
+      throw error;
+    }
+  };
+}
+
+/** The result of a task as an Either: `Left` with the error of a task that failed (it threw, or
+ * its worker stopped). A failure of the pool itself (`PoolFailure`) goes up. */
+export async function attempt<R>(running: Promise<R>): Promise<Either<Error, R>> {
+  try {
+    return { _tag: "Right", right: await running };
+  } catch (error: unknown) {
+    if (error instanceof PoolFailure || !(error instanceof Error)) throw error;
+    return { _tag: "Left", left: error };
+  }
+}

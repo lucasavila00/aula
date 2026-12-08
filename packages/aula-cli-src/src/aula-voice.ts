@@ -7,14 +7,18 @@ import type { StemFile } from "@beff/aula-narration";
 import {
   type AulaVoice,
   aulaVoice,
+  CUE_TASK,
   aulaVoiceWeightFile,
   type Fetch,
   type AulaVoiceOptions,
   musicStemFiles,
   musicStems,
 } from "@beff/aula-narration/node";
+import type * as cue from "@beff/aula-narration/cue-task";
+import { type PoolCapability, type TaskRef, taskGroup } from "@beff/aula-project/pool";
 
 import type { FsCapability, LogCapability } from "./capabilities.ts";
+import { nodeTask } from "./pool-node.ts";
 
 /** The options of the CLI: the files in `models/`, and a line for each download of `what`. */
 function options(
@@ -39,6 +43,34 @@ export function createAulaVoice(
   models: string,
 ): AulaVoice {
   return aulaVoice(capabilities, options(capabilities, fetch, models));
+}
+
+const SPEAK = nodeTask<typeof cue.speak>(CUE_TASK, "speak");
+const TIME = nodeTask<typeof cue.time>(CUE_TASK, "time");
+const TRY_TIME = nodeTask<typeof cue.tryTime>(CUE_TASK, "tryTime");
+
+/** aula-voice on the worker pool: the narrator of the CLI. Each cue is a task (cue-task.ts of
+ * @beff/aula-narration) on the next free worker, with the narrator of that worker, so a caller
+ * that gives many cues at once gets them made in parallel, with the same bytes as one process.
+ * This process gets the weight file before the first cue (it downloads and makes it once), so the
+ * workers only read it. A cue that fails stops the other cues that are not done: they fail with
+ * its error. `tryTime` keeps the G2P of the cue in the run storage of the worker. */
+export function pooledAulaVoice(
+  capabilities: Capabilities<FsCapability | LogCapability | PoolCapability>,
+  fetch: Fetch,
+  models: string,
+): AulaVoice {
+  let weights: Promise<unknown> | null = null;
+  const cues = taskGroup(capabilities.pool);
+  const run = async <R>(task: TaskRef<cue.Cue, R>, words: readonly string[]): Promise<R> => {
+    await (weights ??= aulaVoiceWeightFile(capabilities, options(capabilities, fetch, models)));
+    return cues(task, { words });
+  };
+  return {
+    speak: (words) => run(SPEAK, words),
+    time: (words) => run(TIME, words),
+    tryTime: (_storage, words) => run(TRY_TIME, words),
+  };
 }
 
 /** aula-voice's weight file in `models/`: the first call downloads and makes it. */
