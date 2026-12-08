@@ -207,7 +207,7 @@ export default defineChapter({
       }),
 
       paragraph`the network spreads the money; each bank's limit stays where it was.`({ sources: [NOTES] }),
-      say`The FDIC describes these networks more narrowly. They`,
+      say`These deposit networks`,
       say`split one large balance into pieces at many banks,`,
       show`the twenty pieces settle, one in each slot``25%`((s) => {
         s.play(m.FadeOut(net), m.FadeOut(netLabel));
