@@ -62,9 +62,9 @@ pub struct CameraMode {
 
 /// The camera modes. Tune the values here: each command draws and checks with them.
 ///
-/// The speeds are those of a slow documentary push-in (#782): at most about 0.25 % of scale a
-/// second, or about 3 px a second at 1080p. Each half of a period is one slow move of 16 s or
-/// more, so the camera turns back at most once in 16 s, with no speed at the turn. The periods
+/// The speeds are those of a slow documentary push-in (#782, #854). Each mode moves the content,
+/// on average, at most [`MOST_SPEED`] (0.0115 units a second): a pan moves every point, a zoom
+/// moves the edges most. Each half of a period is one slow move of 16 s or more, so the camera turns back at most once in 16 s, with no speed at the turn. The periods
 /// (32 s or more, 0.03 Hz or less) are far below the 0.2 to 0.4 Hz where an oscillating zoom
 /// makes viewers sick. The amplitudes set the safe area ([`safe_area`]).
 pub const MODES: [CameraMode; 4] = [
@@ -77,9 +77,10 @@ pub const MODES: [CameraMode; 4] = [
         shift: [0.0, 0.0],
         period: 48.0,
     },
-    // A slow move from side to side: 0, +0.25, 0, -0.25, 0 units in 64 s (0.25 units is about 2 %
-    // of the width of the frame). At most 0.025 units a second: 3.3 px a second at 1080p.
-    CameraMode { name: "drift", shape: Shape::Sway, zoom: 0.0, shift: [0.25, 0.0], period: 64.0 },
+    // A slow move from side to side: 0, +0.11, 0, -0.11, 0 units in 64 s (0.11 units is about 1 %
+    // of the width of the frame). At most 0.0108 units a second: 1.46 px a second at 1080p, for
+    // every point of the content.
+    CameraMode { name: "drift", shape: Shape::Sway, zoom: 0.0, shift: [0.11, 0.0], period: 64.0 },
     // A smaller push-in: 1.00, 1.02, 1.00 in 32 s (16 s in, 16 s out). At most 0.2 % a second:
     // 1.9 px a second at the left and right edges of a 1080p frame.
     CameraMode {
@@ -92,6 +93,14 @@ pub const MODES: [CameraMode; 4] = [
     // No motion: the frames of a chapter with no camera.
     CameraMode { name: "off", shape: Shape::Still, zoom: 0.0, shift: [0.0, 0.0], period: 1.0 },
 ];
+
+/// The most mean speed of the content, in frame units a second (#854): the mean, over the points
+/// of the safe area, of the speed at which the camera that a player draws moves them. It is the
+/// speed of `push-in` (0.011 units a second on its exact curve, a little more on the Bézier keys
+/// that a player draws): 1.5 px a second at 1080p, about 1.5 arcmin a second at 3 picture
+/// heights, at the lower threshold of motion. A pan moves every point at its speed; a zoom moves
+/// the edges most and the centre not at all.
+pub const MOST_SPEED: f64 = 0.0115;
 
 /// The ease from one extreme of a raised cosine to the next (from rest to the most, or back), as the cubic Bézier of a key of the scene: the handle out of the first key
 /// (`x1`, `y1`) and the handle into the next (`x2`, `y2`). It has no speed at each key.
@@ -472,32 +481,54 @@ mod tests {
         assert!((at("breathe", 16.0).zoom - 0.02).abs() < 1e-12);
         assert!(at("breathe", 32.0).zoom.abs() < 1e-12);
         let start = mode("drift").start();
-        assert!((at("drift", start).shift[0] - 0.25).abs() < 1e-12);
-        assert!((at("drift", start + 32.0).shift[0] + 0.25).abs() < 1e-12);
+        assert!((at("drift", start).shift[0] - 0.11).abs() < 1e-12);
+        assert!((at("drift", start + 32.0).shift[0] + 0.11).abs() < 1e-12);
         assert_eq!(mode("drift").most().len(), 2);
     }
 
-    /// The speeds of a slow documentary move (#782): the drawn camera grows by at most 0.27 % a
-    /// second and moves by at most 0.026 units (3.5 px at 1080p) a second, and it turns back at
+    /// The highest mean speed of the content (in units a second) that a player draws for mode
+    /// `m`: from its keys, at each quarter of a frame at 60 fps for 200 s, the mean over a grid of
+    /// points of the safe area of the distance that the view moves each point, a second.
+    fn content_speed(m: &CameraMode) -> f64 {
+        let end = (200.0 * FPS) as i64;
+        let keys = keys(m, end, FPS);
+        let [w, h] = safe_area().half();
+        // The centres of the cells of a grid of 32 by 32 on the safe area.
+        let n = 32;
+        let at = |k: i32, half: f64| -half + 2.0 * half * (k as f64 + 0.5) / n as f64;
+        let grid: Vec<[f64; 2]> =
+            (0..n).flat_map(|i| (0..n).map(move |j| [at(i, w), at(j, h)])).collect();
+        let per_second = 4.0 * FPS;
+        let mut most = 0.0_f64;
+        let mut last = view_at(&keys, 0.0);
+        for q in 1..=end * 4 {
+            let now = view_at(&keys, q as f64 / 4.0);
+            let sum: f64 = grid
+                .iter()
+                .map(|p| {
+                    let (a, b) = (last.apply(*p), now.apply(*p));
+                    (b[0] - a[0]).hypot(b[1] - a[1])
+                })
+                .sum();
+            most = most.max(sum / grid.len() as f64 * per_second);
+            last = now;
+        }
+        most
+    }
+
+    /// One speed limit for every mode, on the content (#854): the mean speed of the points of
+    /// the safe area is at most [`MOST_SPEED`], for a pan and for a zoom. Each mode turns back at
     /// most once in 16 s.
     #[test]
-    fn the_camera_moves_slowly() {
-        let end = (200.0 * FPS) as i64;
-        for m in moving() {
-            let keys = keys(m, end, FPS);
-            let (mut zoom, mut shift) = (0.0_f64, 0.0_f64);
-            let mut last = view_at(&keys, 0.0);
-            for q in 1..=end * 4 {
-                let now = view_at(&keys, q as f64 / 4.0);
-                let per_second = 4.0 * FPS;
-                zoom = zoom.max((now.zoom - last.zoom).abs() * per_second);
-                shift = shift.max((now.shift[0] - last.shift[0]).abs() * per_second);
-                last = now;
-            }
-            assert!(zoom <= 0.0027, "{}: {zoom} a second", m.name);
-            assert!(shift <= 0.026, "{}: {shift} units a second", m.name);
-            assert!(m.period / 2.0 >= 16.0, "{}", m.name);
+    fn the_content_moves_slowly() {
+        for m in &MODES {
+            let speed = content_speed(m);
+            assert!(speed <= MOST_SPEED, "{}: {speed} units a second", m.name);
+            assert!(m.shape == Shape::Still || m.period / 2.0 >= 16.0, "{}", m.name);
         }
+        // The drift of #782 (0.25 units to each side) moves the content too fast.
+        let old = CameraMode { shift: [0.25, 0.0], ..*mode("drift") };
+        assert!(content_speed(&old) > MOST_SPEED);
     }
 
     #[test]
