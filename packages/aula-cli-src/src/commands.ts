@@ -17,7 +17,6 @@ import { DEFAULT_VOICE, m, renderChapter, type ProjectDefinition, type Voice } f
 import { chapterNames } from "@beff/aula-core/run";
 import { narrationScript, type Narration, type NarrationWait, type PlayedEmbed } from "@beff/aula-core/text";
 import { NO_PROJECT_MESSAGE, projectModules } from "@beff/aula-bundle";
-import { zipBytes } from "@beff/aula-bundle/zip";
 import {
   bedName,
   iso639Code,
@@ -67,7 +66,7 @@ import {
   wordNotes,
   wrongArgument,
 } from "@beff/aula-project";
-import { diskPath, folderOf, nameOf } from "@beff/aula-project/node";
+import { diskPath, nameOf } from "@beff/aula-project/node";
 import type {
   ClockCapability,
   EnvCapability,
@@ -78,7 +77,7 @@ import type {
   RenderCapability,
   SpawnCapability,
 } from "./capabilities.ts";
-import { createNodeBundler, nodeTree } from "./bundler.ts";
+import { nodeTree } from "./bundler.ts";
 import { assemble, ffmpeg, hasAudio, type Placed, VIDEO } from "./media.ts";
 import { narrate } from "./narrate.ts";
 import { Parsers } from "./parsers.ts";
@@ -86,7 +85,6 @@ import { printDiagnostics } from "./problems.ts";
 import { nodeTask } from "./pool-node.ts";
 import type * as checkModule from "./check-task.ts";
 import { attempt, type Pool } from "@beff/aula-project/pool";
-import { projectFiles } from "./project-zip.ts";
 import { tempFolder } from "./temp.ts";
 import { host, loadProject } from "./project.ts";
 
@@ -718,30 +716,6 @@ async function videoAudio(
   const bed = loadMusicBed(await capabilities.music(files));
   capabilities.log.out(`Music: ${bedName(files)} (seed ${JSON.stringify(project.music.seed)})`);
   return exportAudio(bed, chapters);
-}
-
-/** `aula bundle`: writes `file`, the project zip of `project`: its folder as it is, and
- * `node_modules/<name>/` for each package that it imports (project-zip.ts). The bundle run reads
- * from the root of the file system, so it finds packages as Node does. It prints the path, the
- * file count and the size. */
-export async function bundle(
-  capabilities: Capabilities<FsCapability | LogCapability>,
-  project: ProjectDefinition,
-  file: string,
-): Promise<boolean> {
-  const home = folderOf(project);
-  const root = path.parse(home).root;
-  const folder = path.relative(root, home).split(path.sep).join("/");
-  await using bundler = createNodeBundler();
-  const files = await projectFiles(capabilities, bundler, root, folder);
-  const entries = new Map<string, Uint8Array>();
-  for (const [at, from] of files)
-    entries.set(at, new Uint8Array(await capabilities.fs.readFile(path.join(root, from))));
-  const zip = zipBytes(entries);
-  await capabilities.fs.mkdir(path.dirname(file), { recursive: true });
-  await capabilities.fs.writeFile(file, zip);
-  capabilities.log.out(`${file}: ${String(files.size)} files, ${String(Math.ceil(zip.length / 1024))} kB`);
-  return true;
 }
 
 /** `aula tokens`: for each JSON line of `lines` (`{"id"?, "text"}`), one JSON line with the id and

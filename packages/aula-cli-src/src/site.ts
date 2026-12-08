@@ -1,7 +1,7 @@
 // `aula site`: a static website of the projects of a project or playlist folder. Node bundles the workspace
 // once at build time into the single canonical `WorkspaceBundle` (`bundle.json`), beside the built
 // web app (packages/aula-web-pages, in web/site/) and static media files (`media/`). The page needs
-// no server code and never loads `esbuild-wasm` unless the viewer opens a `.zip` file. The site has
+// no server code and bundles no code. The site has
 // no narrator weight file and no music stems: the page loads them from their hosts (#956). With
 // `--copy-assets` (#958), the site has the hosted files that its projects use, in `aula-assets/`, and
 // the page loads them from there: the site needs no host of aula.

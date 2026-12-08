@@ -1,8 +1,7 @@
 // `@beff/aula-bundle`: bundles TypeScript modules with esbuild (WebAssembly): from one entry module, it follows the
-// imports through the `tree` (the files of the folder that the page opened), strips the
-// types, and writes one ES module with its source map and the list of the files it read. The web
-// app runs it in the page on a folder or a zip; `aula bundle` runs it on the disk to find the
-// files of a project zip. `@beff/aula` and `@beff/aula-method` stay external: the import map
+// imports through the `tree` (the files of a folder), strips the types, and writes one ES module
+// with its source map and the list of the files it read. The `aula` command runs it on the disk
+// (`aula site`, `aula web`), and the web app runs the bundle. `@beff/aula` and `@beff/aula-method` stay external: the import map
 // (`imports`) gives each of them the URL of its module, so every bundle shares one engine. A kit
 // is a package like any other: the bundle has it.
 //
@@ -54,7 +53,7 @@ export function pathsTree(paths: Iterable<string>, read: Tree["read"]): Tree {
   return { read, list: (folder) => names(folder, true), files: (folder) => names(folder, false) };
 }
 
-/** Host-provided bundler capability (esbuild in Node, or lazy-loaded esbuild-wasm in the browser). */
+/** Host-provided bundler capability (esbuild-wasm in Node). */
 export interface Bundler {
   build(options: BuildOptions & { write: false }): Promise<BuildResult<BuildOptions & { write: false }>>;
 }

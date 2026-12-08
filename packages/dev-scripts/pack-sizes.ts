@@ -15,15 +15,9 @@ export interface PackedFile {
 /** The largest file of a package, in bytes, unless `ALLOWED` names it. */
 export const MAX_BYTES = 5_000_000;
 
-/** The files that can be over `MAX_BYTES`: the engine's WebAssembly (with SIMD), esbuild's
- * WebAssembly (the page bundles a `.zip` project), the G2P tagger of the engine, and the source
- * map of @beff/aula. */
-export const ALLOWED: readonly RegExp[] = [
-  /\/aula\.core5(-[\w-]+)?\.wasm$/,
-  /\/esbuild(-[\w-]+)?\.wasm$/,
-  /\/tagger(-[\w-]+)?\.bin$/,
-  /\.js\.map$/,
-];
+/** The files that can be over `MAX_BYTES`: the engine's WebAssembly (with SIMD), the G2P tagger
+ * of the engine, and the source map of @beff/aula. */
+export const ALLOWED: readonly RegExp[] = [/\/aula\.core5(-[\w-]+)?\.wasm$/, /\/tagger(-[\w-]+)?\.bin$/, /\.js\.map$/];
 
 /** The files of a model, a voice or the music: these come from their hosts, never from npm. */
 const HOSTED = /\.(avw|safetensors|onnx|wav|pt)$/;

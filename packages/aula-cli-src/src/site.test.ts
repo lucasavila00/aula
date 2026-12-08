@@ -20,7 +20,7 @@ import {
 import { draftSkipMessage, type Video } from "@beff/aula-project";
 import { loadEngine } from "@beff/aula-core/run";
 import type { FsCapability, HostedFilesCapability, LogCapability } from "./capabilities.ts";
-import { diskTree } from "./project-zip.ts";
+import { nodeTree } from "./bundler.ts";
 import { pageHtml, site, videoHtml } from "./site.ts";
 
 const PLAYLIST = fileURLToPath(new URL("../../../examples/playlist", import.meta.url));
@@ -112,7 +112,7 @@ test(
     expect(lines.at(-1)).toEqual(expect.stringMatching(/^.+: 2 projects, \d+ files, \d+ kB$/));
 
     // `projectModules` finds every folder with index.ts; the site drops drafts from the bundle.
-    const web = await projectModules(diskTree(capabilities([]), PLAYLIST), "playlist");
+    const web = await projectModules(nodeTree(capabilities([]), PLAYLIST), "playlist");
     expect(web).toEqual({
       _tag: "Right",
       right: [

@@ -45,7 +45,6 @@ describe("aula CLI", () => {
     expect(USAGE).toContain("aula preview <folder> <out> [<chapter>[:<line>] ...] [--include-drafts]");
     expect(USAGE).toContain("aula export <folder> <file.mp4> [--srt <file.srt>] [--include-drafts]");
     expect(USAGE).toContain("aula web <folder> [--port N] [--host H] [--include-drafts]");
-    expect(USAGE).toContain("aula bundle <folder> <file.zip> [--include-drafts]");
     expect(USAGE).toContain("aula site <folder> <out> [--title <text>] [--base <path>] [--include-drafts]");
     expect(USAGE).toContain("aula script <folder> [<chapter> ...] [--include-drafts]");
     expect(USAGE).toContain("aula timeline <folder> [<chapter> ...] [--json] [--include-drafts]");
@@ -210,7 +209,7 @@ describe("aula CLI", () => {
     });
   });
 
-  test("export and bundle file paths accept good endings and reject bad endings", () => {
+  test("export file paths accept good endings and reject bad endings", () => {
     expect(fileArgument("/work", "out/video.mp4", { extensions: [".mp4"], what: "video" })).toBe("/work/out/video.mp4");
     expect(fileArgument("/work", "/abs/clip.mp4", { extensions: [".mp4"], what: "video" })).toBe("/abs/clip.mp4");
     expect(() => fileArgument("/work", "out/video.mov", { extensions: [".mp4"], what: "video" }))
@@ -226,24 +225,24 @@ describe("aula CLI", () => {
         },
       ]
     `);
-    expect(fileArgument("/work", "share.zip", { extensions: [".zip"], what: "zip" })).toBe("/work/share.zip");
-    expect(() => fileArgument("/work", "share.tar", { extensions: [".zip"], what: "zip" }))
+    expect(fileArgument("/work", "captions.srt", { extensions: [".srt"], what: "SRT" })).toBe("/work/captions.srt");
+    expect(() => fileArgument("/work", "captions.txt", { extensions: [".srt"], what: "SRT" }))
       .toThrowErrorMatchingInlineSnapshot(`
       [
         {
           "code": "wrong-argument",
-          "hint": "Bad path: /work/share.tar",
-          "message": "The zip path must end with .zip.",
+          "hint": "Bad path: /work/captions.txt",
+          "message": "The SRT path must end with .srt.",
           "related": [],
           "severity": "error",
           "stack": [],
         },
       ]
     `);
-    expect(() => fileArgument("/work", "a.mp4", { extensions: [".zip"], what: "zip" })).toThrow(
-      "The zip path must end with .zip.",
+    expect(() => fileArgument("/work", "a.mp4", { extensions: [".srt"], what: "SRT" })).toThrow(
+      "The SRT path must end with .srt.",
     );
-    expect(() => fileArgument("/work", "a.zip", { extensions: [".mp4"], what: "video" })).toThrow(
+    expect(() => fileArgument("/work", "a.srt", { extensions: [".mp4"], what: "video" })).toThrow(
       "The video path must end with .mp4.",
     );
   });
