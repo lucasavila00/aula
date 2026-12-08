@@ -12,6 +12,7 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 aula-scene.workspace = true
+aula-texture.workspace = true
 
 [lints]
 workspace = true

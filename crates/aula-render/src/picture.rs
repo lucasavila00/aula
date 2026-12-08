@@ -1,58 +1,78 @@
-//! The pictures of a scene: each one is a PNG, JPEG, WebP or GIF file (its first frame) or an
-//! SVG file. The player decodes them when it loads the scene, and draws them through
-//! [`Pictures::draw`]. An SVG file is drawn at the size it shows with `aula_scene::svg`, whose
-//! parser the engine ran on it when `m.Image` made it. The browser draws the same files with
-//! its own decoders, so the host (`aula-project`) has already refused the files whose pixels
-//! depend on the viewer.
+//! The pictures of a scene, as textures (`aula-texture`, #896): each one is a PNG, JPEG, WebP
+//! or GIF file (its first frame) or an SVG file. The player decodes them when it loads the
+//! scene. Before the first frame at a size of the output, it plans the texture of each picture
+//! from the scene (the largest size on screen) and makes it with its mip chain. Then each draw
+//! ([`Pictures::draw`]) samples the two levels nearest to the size on screen and blends them
+//! (trilinear filtering). The render worker of the web player makes the same textures with the
+//! same code, and draws them the same way with Canvas 2D.
 
-use std::io::Cursor;
 use std::sync::Arc;
 
 use aula_scene::SceneView;
-use aula_scene::svg;
+use aula_texture::{Source, Texture, pick, plan};
 use vello_cpu::kurbo::{Affine, Rect};
-use vello_cpu::peniko::{Extend, ImageQuality, ImageSampler};
+use vello_cpu::peniko::{BlendMode, Compose, Extend, ImageQuality, ImageSampler, Mix};
 use vello_cpu::{Image, ImageSource, Pixmap, RenderContext};
 
-/// A decoded asset.
-enum Source {
-    /// Premultiplied RGBA pixels.
-    Raster(Arc<Pixmap>),
-    /// A vector picture, drawn at the size it shows.
-    Svg(Box<svg::Tree>),
-}
+/// The texture of one picture, as pixmaps of vello_cpu: level 0 first.
+struct Levels(Vec<Arc<Pixmap>>);
 
-/// A decoded picture: its source, the size it shows at in its own pixels, the pixels of a raster
-/// picture reduced by a whole factor (for the last factor that it was drawn at), and the pixels of
-/// an SVG picture (for the last size that it was drawn at).
-struct Decoded {
-    source: Source,
-    size: (f64, f64),
-    reduced: Option<(u32, Arc<Pixmap>)>,
-    drawn: Option<((u16, u16), Arc<Pixmap>)>,
-}
-
-/// The decoded pictures of a scene, by their place in it.
+/// The decoded pictures of a scene, by their place in it, and their textures for one scale of
+/// the output.
 #[derive(Default)]
 pub(crate) struct Pictures {
-    pictures: Vec<Decoded>,
+    sources: Vec<Source>,
+    /// The size of each picture in its own pixels.
+    own: Vec<(f64, f64)>,
+    /// The scale of the output (its pixels for each pixel of the scene) of the textures.
+    scale: Option<f64>,
+    textures: Vec<Option<Levels>>,
+    /// The number of textures made since the load.
+    made: usize,
 }
 
 impl Pictures {
     /// Decodes the pictures of a scene; the error names the picture and the problem.
     pub(crate) fn load(scene: &SceneView) -> Result<Pictures, String> {
-        let mut pictures = Vec::with_capacity(scene.pictures());
+        let mut pictures = Pictures::default();
         for i in 0..scene.pictures() {
             let p = scene.picture(i);
-            let source = decode(p.bytes).map_err(|e| format!("picture {i}: {e}"))?;
-            pictures.push(Decoded {
-                source,
-                size: (f64::from(p.width), f64::from(p.height)),
-                reduced: None,
-                drawn: None,
-            });
+            let source = Source::decode(p.bytes).map_err(|e| format!("picture {i}: {e}"))?;
+            pictures.sources.push(source);
+            pictures.own.push((f64::from(p.width), f64::from(p.height)));
         }
-        Ok(Pictures { pictures })
+        Ok(pictures)
+    }
+
+    /// Makes the textures for an output of `scale` pixels for each pixel of the scene, from the
+    /// plan of `scene`; nothing when they are made for that scale.
+    pub(crate) fn prepare(&mut self, scene: &SceneView, scale: f64) {
+        if self.scale == Some(scale) || self.sources.is_empty() {
+            return;
+        }
+        self.scale = Some(scale);
+        self.textures = plan(scene, scale)
+            .into_iter()
+            .zip(&self.sources)
+            .map(|(plan, source)| {
+                let texture = Texture::make(source, plan?);
+                self.made += 1;
+                Some(Levels(texture.levels.into_iter().map(|l| Arc::new(pixmap(l))).collect()))
+            })
+            .collect();
+    }
+
+    /// The number of textures made since the load.
+    #[cfg(test)]
+    pub(crate) fn made(&self) -> usize {
+        self.made
+    }
+
+    /// The size of level 0 of the texture of picture `index`.
+    #[cfg(test)]
+    pub(crate) fn size(&self, index: usize) -> Option<(u16, u16)> {
+        let levels = self.textures.get(index)?.as_ref()?;
+        levels.0.first().map(|p| (p.width(), p.height()))
     }
 
     /// Draws picture `index` with `transform` (its pixels to the output's) and `alpha`.
@@ -63,182 +83,50 @@ impl Pictures {
         transform: Affine,
         alpha: f64,
     ) {
-        let Some(picture) = self.pictures.get_mut(index) else { return };
-        let authored = picture.size;
-        let [a, b, c, d, ..] = transform.as_coeffs();
-        let (across, down) = (a.hypot(b), c.hypot(d));
-        let pixmap = match &picture.source {
-            Source::Raster(pixmap) => {
-                let (w, h) = authored;
-                let k = (across * w / f64::from(pixmap.width()))
-                    .max(down * h / f64::from(pixmap.height()));
-                let factor = if k < 0.5 { (1.0 / k).floor().min(64.0) as u32 } else { 1 };
-                if factor < 2 {
-                    pixmap.clone()
-                } else {
-                    match &picture.reduced {
-                        Some((f, p)) if *f == factor => p.clone(),
-                        _ => {
-                            let p = Arc::new(reduce(pixmap, factor));
-                            picture.reduced = Some((factor, p.clone()));
-                            p
-                        }
-                    }
-                }
-            }
-            Source::Svg(tree) => {
-                let wanted = svg::drawn_size(authored, across, down);
-                match &picture.drawn {
-                    Some((s, p)) if *s == wanted => p.clone(),
-                    _ => {
-                        let p = Arc::new(rasterize(tree, wanted));
-                        picture.drawn = Some((wanted, p.clone()));
-                        p
-                    }
-                }
-            }
+        let (Some(Some(levels)), Some(&own)) = (self.textures.get(index), self.own.get(index))
+        else {
+            return;
         };
-        let (w, h) = authored;
-        let (pw, ph) = (f64::from(pixmap.width()), f64::from(pixmap.height()));
-        let fitted = transform * Affine::scale_non_uniform(w / pw, h / ph);
+        let Some(first) = levels.0.first() else { return };
+        let [a, b, c, d, ..] = transform.as_coeffs();
+        let size = (u32::from(first.width()), u32::from(first.height()));
+        let (level, share) = pick(size, own, [a, b, c, d], levels.0.len());
         let alpha = if alpha.is_finite() { alpha.clamp(0.0, 1.0) as f32 } else { 0.0 };
-        context.set_transform(fitted);
-        context.set_paint(Image {
-            image: ImageSource::Pixmap(pixmap),
-            sampler: ImageSampler {
-                x_extend: Extend::Pad,
-                y_extend: Extend::Pad,
-                quality: ImageQuality::Medium,
-                alpha,
-            },
-        });
-        context.fill_rect(&Rect::new(0.0, 0.0, pw, ph));
-    }
-}
-
-/// Decodes a picture file, by what it starts with.
-fn decode(bytes: &[u8]) -> Result<Source, String> {
-    if bytes.starts_with(&[0x89, b'P', b'N', b'G']) {
-        let pixmap = Pixmap::from_png(Cursor::new(bytes)).map_err(|e| format!("PNG: {e}"))?;
-        return Ok(Source::Raster(Arc::new(pixmap)));
-    }
-    if bytes.starts_with(&[0xFF, 0xD8]) {
-        return jpeg(bytes).map(|p| Source::Raster(Arc::new(p)));
-    }
-    if bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"WEBP") {
-        return webp(bytes).map(|p| Source::Raster(Arc::new(p)));
-    }
-    if bytes.starts_with(b"GIF8") {
-        return gif(bytes).map(|p| Source::Raster(Arc::new(p)));
-    }
-    let tree = svg::parse(bytes).map_err(|e| format!("the SVG file {e}"))?;
-    Ok(Source::Svg(Box::new(tree)))
-}
-
-/// A pixmap of `width`×`height` pixels from straight RGBA bytes, premultiplied.
-fn pixmap(width: usize, height: usize, rgba: &[u8]) -> Result<Pixmap, String> {
-    let (w, h) = (
-        u16::try_from(width).map_err(|_| "the picture is more than 65535 pixels wide")?,
-        u16::try_from(height).map_err(|_| "the picture is more than 65535 pixels high")?,
-    );
-    let mut out = Pixmap::new(w, h);
-    for (to, from) in
-        out.data_as_u8_slice_mut().as_chunks_mut::<4>().0.iter_mut().zip(rgba.as_chunks::<4>().0)
-    {
-        let a = u32::from(from[3]);
-        for k in 0..3 {
-            to[k] = ((u32::from(from[k]) * a + 127) / 255) as u8;
+        let draw = |context: &mut RenderContext, pixmap: &Arc<Pixmap>, alpha: f32| {
+            let (pw, ph) = (f64::from(pixmap.width()), f64::from(pixmap.height()));
+            context.set_transform(transform * Affine::scale_non_uniform(own.0 / pw, own.1 / ph));
+            context.set_paint(Image {
+                image: ImageSource::Pixmap(pixmap.clone()),
+                sampler: ImageSampler {
+                    x_extend: Extend::Pad,
+                    y_extend: Extend::Pad,
+                    quality: ImageQuality::Medium,
+                    alpha,
+                },
+            });
+            context.fill_rect(&Rect::new(0.0, 0.0, pw, ph));
+        };
+        if share == 0.0 {
+            draw(context, &levels.0[level], alpha);
+            return;
         }
-        to[3] = from[3];
+        // The two levels, blended in a layer: (1 − share) × the larger one + share × the smaller
+        // one, then the layer at the opacity of the picture.
+        let share = share as f32;
+        context.push_opacity_layer(alpha);
+        draw(context, &levels.0[level], 1.0 - share);
+        context.set_blend_mode(BlendMode::new(Mix::Normal, Compose::Plus));
+        draw(context, &levels.0[level + 1], share);
+        context.set_blend_mode(BlendMode::default());
+        context.pop_layer();
     }
-    Ok(out)
 }
 
-fn jpeg(bytes: &[u8]) -> Result<Pixmap, String> {
-    let mut decoder = jpeg_decoder::Decoder::new(bytes);
-    let pixels = decoder.decode().map_err(|e| format!("JPEG: {e}"))?;
-    let info = decoder.info().ok_or("JPEG: no header")?;
-    let rgba: Vec<u8> = match info.pixel_format {
-        jpeg_decoder::PixelFormat::RGB24 => {
-            pixels.as_chunks::<3>().0.iter().flat_map(|p| [p[0], p[1], p[2], 255]).collect()
-        }
-        jpeg_decoder::PixelFormat::L8 => pixels.iter().flat_map(|&g| [g, g, g, 255]).collect(),
-        _ => return Err("JPEG: only RGB and gray files are drawn".into()),
-    };
-    pixmap(usize::from(info.width), usize::from(info.height), &rgba)
-}
-
-fn webp(bytes: &[u8]) -> Result<Pixmap, String> {
-    let mut decoder =
-        image_webp::WebPDecoder::new(Cursor::new(bytes)).map_err(|e| format!("WebP: {e}"))?;
-    let (w, h) = decoder.dimensions();
-    let size = decoder.output_buffer_size().ok_or("WebP: the picture is too large")?;
-    let mut data = vec![0; size];
-    decoder.read_image(&mut data).map_err(|e| format!("WebP: {e}"))?;
-    let rgba: Vec<u8> = if decoder.has_alpha() {
-        data
-    } else {
-        data.as_chunks::<3>().0.iter().flat_map(|p| [p[0], p[1], p[2], 255]).collect()
-    };
-    pixmap(w as usize, h as usize, &rgba)
-}
-
-/// The first frame of a GIF file, on its screen (the rest is transparent).
-fn gif(bytes: &[u8]) -> Result<Pixmap, String> {
-    let mut options = gif::DecodeOptions::new();
-    options.set_color_output(gif::ColorOutput::RGBA);
-    let mut decoder = options.read_info(Cursor::new(bytes)).map_err(|e| format!("GIF: {e}"))?;
-    let (w, h) = (usize::from(decoder.width()), usize::from(decoder.height()));
-    let frame = decoder
-        .read_next_frame()
-        .map_err(|e| format!("GIF: {e}"))?
-        .ok_or("GIF: the file has no frame")?;
-    let mut screen = vec![0u8; w * h * 4];
-    let (left, top) = (usize::from(frame.left), usize::from(frame.top));
-    let (fw, fh) = (usize::from(frame.width), usize::from(frame.height));
-    for y in 0..fh.min(h.saturating_sub(top)) {
-        let n = fw.min(w.saturating_sub(left)) * 4;
-        let from = y * fw * 4;
-        let to = ((top + y) * w + left) * 4;
-        screen[to..to + n].copy_from_slice(&frame.buffer[from..from + n]);
-    }
-    pixmap(w, h, &screen)
-}
-
-/// The SVG `tree` at `size` pixels.
-fn rasterize(tree: &svg::Tree, (w, h): (u16, u16)) -> Pixmap {
-    let target = svg::rasterize(tree, (w, h));
-    let mut out = Pixmap::new(w, h);
-    out.data_as_u8_slice_mut().copy_from_slice(target.data());
-    out
-}
-
-/// `source` with each block of `factor`×`factor` pixels averaged into one (premultiplied, so
-/// the average is exact).
-fn reduce(source: &Pixmap, factor: u32) -> Pixmap {
-    let f = factor as usize;
-    let (sw, sh) = (usize::from(source.width()), usize::from(source.height()));
-    let (w, h) = (sw.div_ceil(f).max(1), sh.div_ceil(f).max(1));
-    let mut out = Pixmap::new(w as u16, h as u16);
-    let from = source.data_as_u8_slice();
-    let to = out.data_as_u8_slice_mut();
-    for y in 0..h {
-        for x in 0..w {
-            let mut sum = [0u32; 4];
-            let mut n = 0;
-            for yy in y * f..((y + 1) * f).min(sh) {
-                for xx in x * f..((x + 1) * f).min(sw) {
-                    for k in 0..4 {
-                        sum[k] += u32::from(from[(yy * sw + xx) * 4 + k]);
-                    }
-                    n += 1;
-                }
-            }
-            for k in 0..4 {
-                to[(y * w + x) * 4 + k] = ((sum[k] + n / 2) / n) as u8;
-            }
-        }
-    }
+/// A level of a texture as a pixmap of vello_cpu (the same premultiplied RGBA bytes).
+fn pixmap(level: aula_texture::Level) -> Pixmap {
+    let side = |n: u32| u16::try_from(n).unwrap_or(u16::MAX);
+    let mut out = Pixmap::new(side(level.width), side(level.height));
+    out.data_as_u8_slice_mut().copy_from_slice(&level.pixels);
     out
 }
 
@@ -428,10 +316,6 @@ mod tests {
     /// a white circle with a black stroke in the middle.
     const LOGO: &[u8] = include_bytes!("../../../examples/image-scene/pictures/logo.svg");
 
-    /// The export's pixels of the fixture at 320×160 (resvg), which the web tests compare with
-    /// the browser's (packages/web-tests/tests/svg-picture.spec.ts).
-    const LOGO_320: &str = "../../packages/web-tests/fixtures/logo-320x160.png";
-
     /// The luminance steps between neighbours on row `y` of a `w` pixels wide frame: the largest.
     fn sharpest(frame: &[u8], w: usize, y: usize) -> u32 {
         let luma = |x: usize| {
@@ -482,21 +366,6 @@ mod tests {
     }
 
     #[test]
-    fn the_web_fixture_is_the_export_s_svg_at_320_by_160() {
-        let tree = aula_scene::svg::parse(LOGO).expect("parses");
-        let drawn = aula_scene::svg::rasterize(&tree, (320, 160));
-        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(LOGO_320);
-        if std::env::var_os("AULA_BLESS").is_some() {
-            let mut out = Pixmap::new(320, 160);
-            out.data_as_u8_slice_mut().copy_from_slice(drawn.data());
-            std::fs::write(&path, out.into_png().expect("encodes")).expect("writes");
-        }
-        let bytes = std::fs::read(&path).expect("the fixture (AULA_BLESS=1 writes it)");
-        let kept = Pixmap::from_png(std::io::Cursor::new(bytes)).expect("decodes");
-        assert_eq!(kept.data_as_u8_slice(), drawn.data(), "AULA_BLESS=1 writes it again");
-    }
-
-    #[test]
     fn an_svg_that_does_not_parse_is_an_error_that_says_so() {
         let error = Player::load(scene(
             8,
@@ -509,5 +378,246 @@ mod tests {
         .err()
         .expect("fails");
         assert!(error.starts_with("picture 0: the SVG file does not parse as SVG"), "{error}");
+    }
+
+    fn key<T>(time: f64, value: T) -> Key<T> {
+        Key { time, hold: false, value }
+    }
+
+    /// A scene of 200×200 pixels with the picture `bytes` (`own` pixels) for 100 frames: it
+    /// moves, turns, fades in and zooms from scale 0.5 at frame 0 to `most` at frame 60, then
+    /// back to 1 at frame 99.
+    fn moving(bytes: &[u8], mime: &str, own: (u32, u32), most: f32) -> Vec<u8> {
+        let file = aula_core::ImageFile {
+            path: "p".into(),
+            mime: mime.into(),
+            width: own.0,
+            height: own.1,
+            bytes: bytes.to_vec(),
+        };
+        Scene {
+            width: 200,
+            height: 200,
+            frames: 100,
+            background: [0.0; 3],
+            camera: vec![],
+            outlines: vec![],
+            clocks: vec![],
+            rates: vec![],
+            pictures: vec![Picture {
+                kind: PictureKind::of(mime),
+                width: own.0,
+                height: own.1,
+                bytes: Rc::new(file),
+            }],
+            layers: vec![Layer {
+                start: 0,
+                stop: 100,
+                chrome: false,
+                content: Content::Picture(PictureLayer {
+                    picture: 0,
+                    opacity: vec![key(0.0, 0.0), key(30.0, 1.0)],
+                    position: vec![key(0.0, [10.0, 10.0]), key(99.0, [60.0, 40.0])],
+                    rotation: vec![key(0.0, 0.0), key(99.0, 90.0)],
+                    scale: vec![
+                        key(0.0, [0.5, 0.5]),
+                        key(60.0, [most, most]),
+                        key(99.0, [1.0, 1.0]),
+                    ],
+                }),
+            }],
+        }
+        .to_bytes()
+    }
+
+    /// A scene of 128×128 pixels with the 128×128 picture `bytes` at the top left corner, from
+    /// scale 1 at frame 0 to 1/8 at frame 99.
+    fn zoom_out(bytes: &[u8]) -> Vec<u8> {
+        let file = aula_core::ImageFile {
+            path: "p".into(),
+            mime: "image/png".into(),
+            width: 128,
+            height: 128,
+            bytes: bytes.to_vec(),
+        };
+        Scene {
+            width: 128,
+            height: 128,
+            frames: 100,
+            background: [0.0; 3],
+            camera: vec![],
+            outlines: vec![],
+            clocks: vec![],
+            rates: vec![],
+            pictures: vec![Picture {
+                kind: PictureKind::Png,
+                width: 128,
+                height: 128,
+                bytes: Rc::new(file),
+            }],
+            layers: vec![Layer {
+                start: 0,
+                stop: 100,
+                chrome: false,
+                content: Content::Picture(PictureLayer {
+                    picture: 0,
+                    opacity: one(1.0),
+                    position: one([0.0, 0.0]),
+                    rotation: one(0.0),
+                    scale: vec![key(0.0, [1.0, 1.0]), key(99.0, [0.125, 0.125])],
+                }),
+            }],
+        }
+        .to_bytes()
+    }
+
+    const DIAGRAM: &[u8] = include_bytes!("../../../examples/image-scene/pictures/diagram.svg");
+
+    #[test]
+    fn a_picture_that_moves_turns_fades_and_zooms_is_made_into_a_texture_once() {
+        let mut player = Player::load(moving(LOGO, "image/svg+xml", (80, 40), 2.0)).expect("loads");
+        assert_eq!(player.pictures().made(), 0, "no texture before the first frame");
+        for k in 0..100 {
+            player.frame(k);
+        }
+        for k in (0..100).rev() {
+            player.frame(k);
+        }
+        assert_eq!(player.pictures().made(), 1);
+        // At the export's resolution (1.5 times the scene): one more texture, one time.
+        for k in 0..100 {
+            player.rgba(k, 300, 300);
+        }
+        assert_eq!(player.pictures().made(), 2);
+    }
+
+    #[test]
+    fn the_texture_is_the_largest_size_on_screen_and_no_frame_draws_it_larger() {
+        let mut player = Player::load(moving(LOGO, "image/svg+xml", (80, 40), 2.0)).expect("loads");
+        player.frame(0);
+        // Scale 2 at frame 60: 160×80 pixels.
+        assert_eq!(player.pictures().size(0), Some((160, 80)));
+        let mut sampler =
+            aula_scene::Sampler::new(moving(LOGO, "image/svg+xml", (80, 40), 2.0)).unwrap();
+        let mut most: f64 = 0.0;
+        for k in 0..100 {
+            let c = sampler.frame(k).commands;
+            if let Some(i) =
+                c.iter().position(|&w| w == aula_scene::sample::op::PICTURE).filter(|&i| i > 0)
+            {
+                let f = |j: usize| f64::from(f32::from_bits(c[i + 2 + j]));
+                let across = f(0).hypot(f(1)) * 80.0;
+                assert!(across <= 160.0 + 1e-3, "frame {k} draws {across} pixels across");
+                most = most.max(across);
+            }
+        }
+        assert!((most - 160.0).abs() < 1e-3, "{most}");
+    }
+
+    #[test]
+    fn a_png_and_an_svg_of_the_same_picture_with_the_same_draws_have_the_same_plan() {
+        let svg = Player::load(moving(LOGO, "image/svg+xml", (80, 40), 2.0)).expect("loads");
+        let drawn = aula_scene::svg::rasterize(&aula_scene::svg::parse(LOGO).unwrap(), (320, 160));
+        let mut big = Pixmap::new(320, 160);
+        big.data_as_u8_slice_mut().copy_from_slice(drawn.data());
+        let png = big.into_png().expect("encodes");
+        let raster = Player::load(moving(&png, "image/png", (80, 40), 2.0)).expect("loads");
+        let plans = |p: &Player| {
+            let scene = aula_scene::SceneView::new(p.sampler_bytes()).unwrap();
+            [1.0, 1.5, 2.25].map(|s| aula_texture::plan(&scene, s))
+        };
+        assert_eq!(plans(&svg), plans(&raster));
+        assert_eq!(plans(&svg)[1][0].map(|p| (p.width, p.height)), Some((240, 120)));
+    }
+
+    #[test]
+    fn a_picture_that_needs_more_than_the_side_limit_gets_the_limit() {
+        let player = Player::load(moving(LOGO, "image/svg+xml", (80, 40), 120.0)).expect("loads");
+        let scene = aula_scene::SceneView::new(player.sampler_bytes()).unwrap();
+        let plan = aula_texture::plan(&scene, 1.0)[0].expect("shows");
+        assert_eq!((plan.width, plan.height), (8192, 4800));
+        assert!(plan.over() && plan.needed[0] > 9599.0, "{plan:?}");
+    }
+
+    /// The mean difference of a channel between two frames of RGBA pixels.
+    fn mean(a: &[u8], b: &[u8]) -> f64 {
+        let sum: u64 = a.iter().zip(b).map(|(x, y)| u64::from(x.abs_diff(*y))).sum();
+        sum as f64 / a.len() as f64
+    }
+
+    #[test]
+    fn an_svg_at_scale_4_is_an_exact_rasterization_at_that_size() {
+        // The diagram at 4 times its size, at its place: the frame is resvg's picture at that size.
+        let tree = aula_scene::svg::parse(DIAGRAM).unwrap();
+        let size = tree.size();
+        let own = (size.width() as u32, size.height() as u32);
+        let frame = (own.0 * 4, own.1 * 4);
+        let shown = Player::load(sized(frame, DIAGRAM, "image/svg+xml", own, [0.0, 0.0], 4.0, 1.0))
+            .expect("loads")
+            .frame(0)
+            .to_vec();
+        let exact = aula_scene::svg::rasterize(&tree, (frame.0 as u16, frame.1 as u16));
+        // The exact picture over the black frame.
+        let over: Vec<u8> =
+            exact.data().as_chunks::<4>().0.iter().flat_map(|p| [p[0], p[1], p[2], 255]).collect();
+        let m = mean(&shown, &over);
+        assert!(m < 0.5, "the mean difference is {m}");
+    }
+
+    #[test]
+    fn a_raster_picture_at_a_quarter_of_its_size_is_its_mean_in_linear_light() {
+        // A 64×64 PNG of thin black and white lines, shown at 16×16: grey 188 (half the light),
+        // not 128 and not the aliased lines.
+        let mut lines = Pixmap::new(64, 64);
+        for (i, p) in lines.data_as_u8_slice_mut().as_chunks_mut::<4>().0.iter_mut().enumerate() {
+            *p = if i % 2 == 0 { [0, 0, 0, 255] } else { [255; 4] };
+        }
+        let png = lines.into_png().expect("encodes");
+        let frame =
+            Player::load(sized((16, 16), &png, "image/png", (64, 64), [0.0, 0.0], 0.25, 1.0))
+                .expect("loads")
+                .frame(0)
+                .to_vec();
+        for y in 2..14 {
+            for x in 2..14 {
+                let [r, g, b, _] = pixel(&frame, 16, x, y);
+                assert!(r.abs_diff(188) <= 2 && r == g && g == b, "{x} {y}: {r} {g} {b}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_slow_zoom_out_across_the_levels_does_not_jump() {
+        // A checker of 4-pixel squares, red and blue, 128×128, that zooms out from scale 1 at
+        // frame 0 to 1/8 at frame 99. Bilinear sampling keeps the mean of the sRGB values (128),
+        // and the levels the mean of the light (188 at level 3, where a square is half a pixel).
+        // The blend of two levels goes from one to the other a little on each frame: no frame
+        // jumps when the zoom crosses a level.
+        let mut checker = Pixmap::new(128, 128);
+        for (i, p) in checker.data_as_u8_slice_mut().as_chunks_mut::<4>().0.iter_mut().enumerate() {
+            let (x, y) = (i % 128 / 4, i / 128 / 4);
+            *p = if (x + y) % 2 == 0 { [255, 0, 0, 255] } else { [0, 0, 255, 255] };
+        }
+        let png = checker.into_png().expect("encodes");
+        let bytes = zoom_out(&png);
+        let mut player = Player::load(bytes).expect("loads");
+        let mut before: Option<f64> = None;
+        for k in 0..100 {
+            let scale = 1.0 - (1.0 - 0.125) * f64::from(k) / 99.0;
+            let side = (128.0 * scale) as usize;
+            let frame = player.frame(k).to_vec();
+            let mut sum = 0.0;
+            for y in 1..side - 1 {
+                for x in 1..side - 1 {
+                    sum += f64::from(pixel(&frame, 128, x, y)[0]);
+                }
+            }
+            let red = sum / ((side - 2) * (side - 2)) as f64;
+            if let Some(b) = before {
+                assert!((red - b).abs() < 8.0, "frame {k}: red {red} after {b}");
+            }
+            before = Some(red);
+        }
+        assert_eq!(player.pictures().made(), 1);
     }
 }

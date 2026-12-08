@@ -6,7 +6,8 @@ use std::collections::{HashMap, HashSet};
 
 use aula_core::{Mob, P, Vec2Ext};
 
-use aula_core::{FRAME_HEIGHT, FRAME_WIDTH};
+use aula_core::limits::PICTURE_SIDE;
+use aula_core::{FRAME_HEIGHT, FRAME_WIDTH, PIXEL_HEIGHT, SCALE};
 
 use crate::camera::safe_area;
 use crate::chapter::Chapter;
@@ -19,6 +20,10 @@ use crate::text::Place;
 
 /// Text nearer than this to other text is a collision.
 pub(crate) const TEXT_GAP: f64 = 0.06;
+
+/// The height in pixels of the frames of `aula export` (`VIDEO` in
+/// `packages/aula-cli-src/src/media.ts`): the check of the size of a picture plans for it.
+pub(crate) const EXPORT_HEIGHT: u32 = 720;
 /// Smallest font size.
 pub(crate) const MIN_FONT: f64 = 14.0;
 
@@ -41,6 +46,7 @@ fn layout_code(key: &str) -> &'static str {
         "arrow" => "layout-arrow",
         "overlap" => "layout-overlap",
         "shape" => "layout-shape",
+        "picture" => "picture-too-large",
         _ => unreachable!("no code for the layout key {key}"),
     }
 }
@@ -57,6 +63,9 @@ fn fix(key: &str) -> &'static str {
         "arrow" => "move the arrow or the text",
         "overlap" => "move one of the texts",
         "shape" => "move the text clear of the box, or fade the box before the caption",
+        "picture" => {
+            "show the picture smaller: aula draws it at the limit, so it is less sharp than the frame"
+        }
         _ => unreachable!("no fix for the layout key {key}"),
     }
 }
@@ -339,6 +348,7 @@ impl Chapter {
             }
         }
         self.audit_safe_area(&members, &texts, &in_text, &chrome);
+        self.audit_pictures(&members);
         let arrows: Vec<Mob> =
             members.iter().filter(|p| p.is_arrow() && p.stroke_opacity() > 0.2).cloned().collect();
         for line in &arrows {
@@ -414,6 +424,35 @@ impl Chapter {
     /// region that is out of the frame, and so not seen, is no finding. `texts` are the visible
     /// texts; `in_text` the ids of their members; `members` every member of the stage; `chrome`
     /// the ids of the chrome.
+    /// Each picture whose texture would need more than [`PICTURE_SIDE`] pixels for a side in
+    /// the export (`aula-texture`): its size on screen at the end of the move, in pixels of the
+    /// export, with the most zoom of the camera mode of the chapter.
+    fn audit_pictures(&mut self, members: &[Mob]) {
+        let zoom = 1.0 + self.camera_mode().zoom;
+        let pixels = SCALE * f64::from(EXPORT_HEIGHT) / f64::from(PIXEL_HEIGHT) * zoom;
+        for m in members {
+            let Some(file) = m.image_file() else { continue };
+            let sides = {
+                let node = m.node();
+                let Some(sub) = node.path.subpaths.first() else { continue };
+                let [Some(a), Some(b)] = [sub.curves.first(), sub.curves.get(1)] else { continue };
+                [sub.start.sub(a[2]).norm(), a[2].sub(b[2]).norm()].map(|s| s * pixels)
+            };
+            let most = sides[0].max(sides[1]);
+            if most > f64::from(PICTURE_SIDE) {
+                self.layout.keep_first(
+                    format!("picture|{}", file.path),
+                    format!(
+                        "picture too large: {} shows {:.0}×{:.0} pixels in the {EXPORT_HEIGHT}p export, more than {PICTURE_SIDE} pixels for a side",
+                        debug(&file.path),
+                        sides[0],
+                        sides[1],
+                    ),
+                );
+            }
+        }
+    }
+
     fn audit_safe_area(
         &mut self,
         members: &[Mob],

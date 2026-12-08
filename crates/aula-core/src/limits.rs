@@ -15,6 +15,9 @@ pub const GROUP_DEPTH: usize = 500;
 pub const ANIMATION_DEPTH: usize = 100;
 /// The most curves of the own path of one object. The frame is 854 pixels wide.
 pub const CURVES: usize = 100_000;
+/// The most pixels on a side of the texture of a picture (`crates/aula-texture`). A picture that
+/// needs more is drawn at this size, and `aula check` says so.
+pub const PICTURE_SIDE: u32 = 8192;
 
 /// A limit that a scene goes over: the message, the fix and the code of its error.
 #[derive(Clone, Debug, PartialEq, Eq)]

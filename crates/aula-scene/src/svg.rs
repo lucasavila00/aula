@@ -1,13 +1,10 @@
 //! The SVG pictures of a scene (`m.Image("logo.svg")`), with the feature `svg`. An SVG file is
 //! one picture. The engine parses it when `m.Image` makes it, so `aula check` reports a file
-//! that resvg cannot draw, and the export (crates/aula-render) draws it with resvg at the size
-//! it shows, with the same parser.
+//! that resvg cannot draw, and the textures of the pictures (crates/aula-texture) draw it with
+//! resvg at their size, with the same parser.
 
 pub use resvg::tiny_skia::Pixmap;
 pub use resvg::usvg::Tree;
-
-/// The largest side of a rasterized SVG, in pixels.
-pub const MAX_SIDE: f64 = 8192.0;
 
 /// The tree of the SVG file `bytes`, or why aula cannot draw it (a problem that fits after the
 /// name of the file).
@@ -22,14 +19,6 @@ pub fn parse(bytes: &[u8]) -> Result<Tree, String> {
         );
     }
     Ok(tree)
-}
-
-/// The size in pixels at which to rasterize a picture of `size` own pixels that is drawn with
-/// a transform whose first two columns have the lengths `across` and `down`: the size it shows,
-/// rounded up, from 1 to [`MAX_SIDE`].
-pub fn drawn_size((w, h): (f64, f64), across: f64, down: f64) -> (u16, u16) {
-    let side = |x: f64| if x.is_finite() { x.ceil().clamp(1.0, MAX_SIDE) as u16 } else { 1 };
-    (side(w * across), side(h * down))
 }
 
 /// `tree` stretched to `w`×`h` pixels, as premultiplied RGBA.

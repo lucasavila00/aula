@@ -120,9 +120,8 @@ dependencies = [
  "aula-core",
  "aula-engine",
  "aula-scene",
- "gif",
+ "aula-texture",
  "i_overlay",
- "image-webp",
  "jpeg-decoder",
  "vello_cpu",
  "wit-bindgen",
@@ -134,6 +133,7 @@ version = "0.1.0"
 dependencies = [
  "aula-core",
  "aula-scene",
+ "aula-texture",
 ]
 
 [[package]]
@@ -143,6 +143,18 @@ dependencies = [
  "aula-core",
  "aula-engine",
  "resvg",
+]
+
+[[package]]
+name = "aula-texture"
+version = "0.1.0"
+dependencies = [
+ "aula-core",
+ "aula-scene",
+ "gif",
+ "image-webp",
+ "jpeg-decoder",
+ "png",
 ]
 
 [[package]]

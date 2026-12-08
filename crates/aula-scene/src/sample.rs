@@ -367,6 +367,21 @@ fn push_transform(commands: &mut Vec<u32>, m: Affine) {
     commands.extend(m.map(|x| (x as f32).to_bits()));
 }
 
+/// The transform (its pixels to the frame's) and the opacity of picture layer `layer` at time
+/// `t`, in segment `seg`, under the camera `view`; none when it does not show.
+fn picture_at(scene: &SceneView, seg: &SegmentRef, t: f64, view: Affine) -> Option<(Affine, f64)> {
+    let (_, tracks) = scene.tracks(seg.data);
+    let [opacity] = numbers::<1>(scene, tracks[slot::OPACITY], t);
+    if opacity <= 0.0 {
+        return None;
+    }
+    let [x, y] = numbers::<2>(scene, tracks[slot::POSITION], t);
+    let [sx, sy] = numbers::<2>(scene, tracks[slot::SCALE], t);
+    let [degrees] = numbers::<1>(scene, tracks[slot::ROTATION], t);
+    let (sin, cos) = degrees.to_radians().sin_cos();
+    Some((mul(view, [cos * sx, sin * sx, -sin * sy, cos * sy, x, y]), opacity))
+}
+
 fn picture(
     scene: &SceneView,
     layer: &LayerRef,
@@ -375,20 +390,38 @@ fn picture(
     view: Affine,
     commands: &mut Vec<u32>,
 ) {
-    let (_, tracks) = scene.tracks(seg.data);
-    let [opacity] = numbers::<1>(scene, tracks[slot::OPACITY], t);
-    if opacity <= 0.0 {
-        return;
-    }
-    let [x, y] = numbers::<2>(scene, tracks[slot::POSITION], t);
-    let [sx, sy] = numbers::<2>(scene, tracks[slot::SCALE], t);
-    let [degrees] = numbers::<1>(scene, tracks[slot::ROTATION], t);
-    let (sin, cos) = degrees.to_radians().sin_cos();
-    let m = mul(view, [cos * sx, sin * sx, -sin * sy, cos * sy, x, y]);
+    let Some((m, opacity)) = picture_at(scene, seg, t, view) else { return };
     commands.push(op::PICTURE);
     commands.push(layer.extra);
     push_transform(commands, m);
     commands.push((opacity as f32).to_bits());
+}
+
+/// The largest scale of each picture of `scene` on the frames where it shows: for picture `i`,
+/// the most length of the first column (`a`, `b`) and of the second column (`c`, `d`) of the
+/// transforms of its [`op::PICTURE`] commands, over every frame, with the camera. So picture `i`
+/// is never shown larger than `width × reach[i][0]` by `height × reach[i][1]` pixels of the
+/// frame. A picture that never shows has `[0, 0]`. It reads the picture layers only, at each
+/// whole frame, as [`Sampler::frame`] does.
+pub fn picture_reach(scene: &SceneView) -> Vec<[f64; 2]> {
+    let mut reach = vec![[0.0f64; 2]; scene.pictures()];
+    for i in 0..scene.layers() {
+        let layer = scene.layer(i);
+        let Some(most) = reach.get_mut(layer.extra as usize).filter(|_| layer.flags & PICTURE != 0)
+        else {
+            continue;
+        };
+        for k in layer.start..layer.stop {
+            let t = f64::from(k);
+            let view = if layer.flags & CHROME != 0 { IDENTITY } else { camera_at(scene, t) };
+            let seg = segment_at(scene, &layer, t);
+            if let Some((m, _)) = picture_at(scene, &seg, t, view) {
+                most[0] = most[0].max(m[0].hypot(m[1]));
+                most[1] = most[1].max(m[2].hypot(m[3]));
+            }
+        }
+    }
+    reach
 }
 
 /// The fill and the stroke of a shape at one time: the fill red, green, blue and opacity, then
