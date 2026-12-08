@@ -57,6 +57,8 @@ export interface LocalProject {
   draft: boolean;
   /** The music of `defineProject({ music })`: false, or the seed of its bed. */
   music: Engine.Music;
+  /** The voice of `defineProject({ recommendedNarrator })`: the voice of a run that gives none. */
+  recommendedNarrator: Engine.Voice;
   /** Chapter count, the title card included. */
   chapters: number;
   /** The title of each chapter: the project title (the title card), then each heading. */
@@ -218,6 +220,7 @@ export function localProject(
     title: definition.title,
     draft: definition.draft,
     music: definition.music,
+    recommendedNarrator: definition.recommendedNarrator,
     chapters: count,
     titles: [definition.title, ...definition.chapters.map((c) => c.heading)],
     script: () => {

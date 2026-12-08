@@ -23,6 +23,7 @@ import { preview } from "../../commands.ts";
 import { nodePool } from "../../pool-node.ts";
 import { createRender } from "../../render.ts";
 import project from "./index.ts";
+import { oneNarrator } from "@beff/aula-narration";
 
 await loadEngine();
 await initG2p();
@@ -50,11 +51,11 @@ await using pool = nodePool(base, 1);
 const capabilities = Capabilities.extend(
   base,
   Capabilities.create<NarratorCapability | RenderCapability>({
-    narrator: {
+    narrator: oneNarrator({
       speak: () => Promise.reject(new Error("preview does not speak")),
       time: (words) => Promise.resolve(timing(words)),
       tryTime: (_capabilities, words) => Promise.resolve({ _tag: "Right" as const, right: timing(words) }),
-    },
+    }),
     render: createRender(Capabilities.create<PoolCapability>({ pool })),
   }),
 );

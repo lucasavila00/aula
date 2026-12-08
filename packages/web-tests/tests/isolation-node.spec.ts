@@ -1,4 +1,5 @@
-import { expect, test } from "../test.ts";
+import { expect, test } from "@playwright/test";
+
 import { idleNarrators } from "../idle-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 

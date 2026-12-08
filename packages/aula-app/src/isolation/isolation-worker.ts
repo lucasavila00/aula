@@ -1,16 +1,14 @@
 // The service worker of cross-origin isolation (#933). A static host such as GitHub Pages cannot
 // set response headers, and a page gets `SharedArrayBuffer` (WebAssembly threads) only when its
 // responses have `Cross-Origin-Opener-Policy` and `Cross-Origin-Embedder-Policy`. This worker
-// adds them to each response of the site, and leaves the requests to other origins to the
-// browser. The build writes it as `isolation.js` at the root of the
+// adds them to each response of the site. The build writes it as `isolation.js` at the root of the
 // app's output (vite.ts), and `register.ts` registers it. It keeps no cache and has no app code, so
 // an old copy of it after a deploy only adds the same headers.
 //
 // The file is a classic script: it has no import and no export.
 
-/** The headers of an isolated page. aula's pages load files of their own origin, and the hosted
- * files (#956) with CORS (`fetch`), which `require-corp` accepts. So `require-corp` blocks
- * nothing, and it works in Safari, which has no `credentialless`. */
+/** The headers of an isolated page. aula's pages load only files of their own origin, so
+ * `require-corp` blocks nothing, and it works in Safari, which has no `credentialless`. */
 const ISOLATION_HEADERS: readonly (readonly [string, string])[] = [
   ["Cross-Origin-Opener-Policy", "same-origin"],
   ["Cross-Origin-Embedder-Policy", "require-corp"],
@@ -31,7 +29,6 @@ interface RequestEvent extends Event {
 
 /** The parts of `ServiceWorkerGlobalScope` that the worker uses. */
 interface WorkerScope {
-  readonly location: { readonly origin: string };
   skipWaiting(): Promise<void>;
   readonly clients: { claim(): Promise<void> };
   addEventListener(type: "install" | "activate", listener: (event: LifeEvent) => void): void;
@@ -68,9 +65,6 @@ scope.addEventListener("activate", (event) => {
 
 scope.addEventListener("fetch", (event) => {
   const request = event.request;
-  // A file of another origin (a hosted file, #956): the browser fetches it and does the CORS
-  // check. The worker adds nothing to it.
-  if (new URL(request.url).origin !== scope.location.origin) return;
   // The browser refuses a fetch of `only-if-cached` that is not `same-origin`: leave it to the
   // browser.
   if (request.cache === "only-if-cached" && request.mode !== "same-origin") return;

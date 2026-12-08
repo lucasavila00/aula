@@ -1,5 +1,4 @@
-import type { Page } from "@playwright/test";
-import { expect, test } from "../test.ts";
+import { expect, type Page, test } from "@playwright/test";
 import { narratorSwap } from "../narrator-swap.ts";
 
 // The sound is the clock of the video (#838). The audio never stops and never starves: the audio

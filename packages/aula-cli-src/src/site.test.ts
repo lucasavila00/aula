@@ -8,23 +8,24 @@ import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
 import { NO_PROJECT_MESSAGE, projectModules, PROVIDED_IMPORTS, type WorkspaceBundle } from "@beff/aula-bundle";
-import { AULA_VOICE_HOST, AULA_VOICE_WEIGHTS, assetUrl } from "@beff/aula-narration";
+import { AULA_VOICE_WEIGHTS, musicPath, pickBed } from "@beff/aula-narration";
 import { draftSkipMessage, type Video } from "@beff/aula-project";
-import type { FsCapability, LogCapability } from "./capabilities.ts";
+import type { FsCapability, LogCapability, MusicFilesCapability, WeightsCapability } from "./capabilities.ts";
 import { diskTree } from "./project-zip.ts";
 import { pageHtml, site, videoHtml } from "./site.ts";
 
 const PLAYLIST = fileURLToPath(new URL("../../../examples/playlist", import.meta.url));
-function capabilities(lines: string[]): Capabilities<FsCapability | LogCapability> {
-  return Capabilities.create<FsCapability | LogCapability>({
+const WEIGHTS = new Uint8Array([1, 2, 3]);
+
+function capabilities(
+  lines: string[],
+): Capabilities<FsCapability | LogCapability | MusicFilesCapability | WeightsCapability> {
+  return Capabilities.create<FsCapability | LogCapability | MusicFilesCapability | WeightsCapability>({
     fs: { ...fs, existsSync, statSync, readFileSync },
     log: { out: (line) => lines.push(line), write: () => undefined, err: () => undefined },
+    weights: () => Promise.resolve(WEIGHTS),
+    musicFiles: (files) => Promise.resolve(files.map((f) => new TextEncoder().encode(`stem ${f.path}`))),
   });
-}
-
-/** The files of `out` whose name ends with `.avw`. */
-async function weightFiles(out: string): Promise<string[]> {
-  return (await fs.readdir(out, { recursive: true })).filter((name) => name.endsWith(".avw"));
 }
 
 /** A new temporary folder: `await using` removes it. */
@@ -78,11 +79,11 @@ test(
     expect(media).toEqual([]);
     expect(existsSync(path.join(out, "tree"))).toBe(false);
     expect(existsSync(path.join(out, "tree.json"))).toBe(false);
-    // The page loads the weight file from its host: the site has no copy.
-    expect(await weightFiles(out)).toEqual([]);
+    expect(await fs.readFile(path.join(out, AULA_VOICE_WEIGHTS.path))).toEqual(Buffer.from(WEIGHTS));
     const html = await fs.readFile(path.join(out, "index.html"), "utf8");
     expect(html).toContain("<title>Playlist videos</title>");
-    expect(html).toContain(assetUrl(AULA_VOICE_HOST, AULA_VOICE_WEIGHTS));
+    expect(html).toContain(AULA_VOICE_WEIGHTS.path);
+    expect(existsSync(path.join(out, "aula-voice.avw"))).toBe(false);
     expect(existsSync(path.join(out, "assets"))).toBe(true);
     expect(existsSync(path.join(out, "videos"))).toBe(false);
     expect(lines).toContain(draftSkipMessage("03-wip"));
@@ -231,7 +232,7 @@ test("a second run replaces the files of the first", async () => {
   expect(existsSync(path.join(out, "b"))).toBe(false);
 });
 
-test("a run removes the weight files and the stems of an older version, and writes none", async () => {
+test("a second run removes an older weight file name", async () => {
   await using rootFolder = await temp();
   const root = rootFolder.path;
   await using outFolder = await temp();
@@ -239,10 +240,10 @@ test("a run removes the weight files and the stems of an older version, and writ
   await write(root, { "a/index.ts": emptyProject("A") });
   await fs.writeFile(path.join(out, "aula-voice.avw"), "stale");
   await fs.writeFile(path.join(out, "aula-voice-deadbeefcafe.avw"), "stale-hash");
-  await write(out, { "music/v0.1.0/pulse-0.wav": "stale stem" });
   await site(capabilities([]), { folder: root, out, title: "T", base: null });
-  expect(await weightFiles(out)).toEqual([]);
-  expect(existsSync(path.join(out, "music"))).toBe(false);
+  expect(existsSync(path.join(out, "aula-voice.avw"))).toBe(false);
+  expect(existsSync(path.join(out, "aula-voice-deadbeefcafe.avw"))).toBe(false);
+  expect(await fs.readFile(path.join(out, AULA_VOICE_WEIGHTS.path))).toEqual(Buffer.from(WEIGHTS));
 });
 
 test("a folder with no project, a missing folder and an output inside the playlist stop the command", async () => {
@@ -276,7 +277,7 @@ test("the title and the base path go into the page, escaped", () => {
 const music = (seed: string): string =>
   `import { defineProject } from "@beff/aula";\nexport default defineProject({ music: { seed: ${JSON.stringify(seed)} }, title: "T", chapters: [] });\n`;
 
-test("a site with music beds has no stems: the page loads them from their host", async () => {
+test("the site has the stems of the beds of its projects, each one time, and no other stem", async () => {
   await using rootFolder = await temp();
   const root = rootFolder.path;
   await using outFolder = await temp();
@@ -284,9 +285,20 @@ test("a site with music beds has no stems: the page loads them from their host",
   await write(root, {
     "01-a/index.ts": music("video-22"),
     "02-b/index.ts": music("video-23"),
+    "03-c/index.ts": emptyProject("No music"),
   });
   expect(await site(capabilities([]), { folder: root, out, title: "Music", base: null })).toBe(true);
-  expect((await fs.readdir(out, { recursive: true })).filter((name) => name.endsWith(".wav"))).toEqual([]);
+  const files = [...new Map([...pickBed("video-22"), ...pickBed("video-23")].map((f) => [f.path, f])).values()];
+  const written = await fs.readdir(path.join(out, "music"), { recursive: true, withFileTypes: true });
+  expect(
+    written
+      .filter((e) => e.isFile())
+      .map((e) => path.relative(out, path.join(e.parentPath, e.name)))
+      .toSorted(),
+  ).toEqual(files.map(musicPath).toSorted());
+  for (const file of files) {
+    expect(await fs.readFile(path.join(out, musicPath(file)), "utf8")).toBe(`stem ${file.path}`);
+  }
 });
 
 const PROJECT_FONTS = fileURLToPath(new URL("../../../examples/project-fonts", import.meta.url));

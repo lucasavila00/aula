@@ -309,7 +309,8 @@ test("each chapter of the examples draws the frames of the oracle", { timeout: 9
       const drawn = renderChapter(project, index, { host: h, narration })?.value?.scene;
       const kept = renderChapter(project, index, { host: h, narration, oracle: true })?.value?.scene;
       if (drawn === undefined || kept === undefined) throw new Error(`${folder} chapter ${String(index)} did not draw`);
-      const [one, other] = [sampler.load(drawn), sampler.load(kept)];
+      using one = sampler.load(drawn);
+      using other = sampler.load(kept);
       const [info, oracleInfo] = [sceneInfo(drawn), sceneInfo(kept)];
       expect(info.frames).toBe(oracleInfo.frames);
       const oracle = Array.from({ length: oracleInfo.frames }, (_, k) => commands(other, oracleInfo, k));
@@ -319,8 +320,6 @@ test("each chapter of the examples draws the frames of the oracle", { timeout: 9
           problems.push(`${path.basename(folder)} chapter ${String(index)} frame ${String(k)}`);
         }
       }
-      one.release();
-      other.release();
     }
   }
   expect(problems).toEqual([]);

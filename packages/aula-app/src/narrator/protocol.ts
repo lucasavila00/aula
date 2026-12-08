@@ -2,6 +2,7 @@
 // the page gives to the build task. The build asks for the clock and the speech of a cue; the page
 // runs each request as a cue task on the worker pool.
 
+import type { Voice } from "@beff/aula-core";
 import type { Timing } from "@beff/aula-narration";
 
 import type { Speech } from "../capabilities.ts";
@@ -11,12 +12,14 @@ import type { Speech } from "../capabilities.ts";
  * knows the progress of the weight file's download). */
 export type NarratorProgress = { kind: "start" } | { kind: "ready" };
 
-/** Build to page: speak `words` (the words of a cue), or give their clock with no audio
- * (`time`). */
+/** Build to page: speak `words` (the words of a cue) with `voice`, or give their clock with no
+ * audio (`time`). */
 export interface SpeakRequest {
   id: number;
   kind: "speak" | "time";
   words: readonly string[];
+  /** The voice that speaks the cue. */
+  voice: Voice;
 }
 
 /** Page to build: the answer to request `id` (a speech or a clock), or the error of a cue (the app

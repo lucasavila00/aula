@@ -1,22 +1,17 @@
 import { createHash } from "node:crypto";
 import { readdirSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
-import type { Page, Route } from "@playwright/test";
+import { expect, test, type Page, type Route } from "@playwright/test";
 
-import { expect, test } from "../test.ts";
-import { assetUrl, LOCAL_ASSETS } from "../../aula-narration/src/assets.ts";
-import { AULA_VOICE_WEIGHTS } from "../../aula-narration/src/aula-voice.ts";
+import { AULA_VOICE_WEIGHTS, SERVER_WEIGHTS_PATH } from "../../aula-narration/src/aula-voice.ts";
 import { EXAMPLES } from "../examples.ts";
 import { idleNarrators } from "../idle-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 
 // The Node build, served by `aula web`: one build of the first example project, from scratch, in
 // the page. The page narrates in the browser, as the Pages build does: the aula-voice worker, with
-// its weight file from the server (`GET /aula-assets/<sha256>/aula-voice.avw`, from the CLI's asset
-// cache, which CI keeps). The server does no narration.
-/** The path of the weight file on the server of `aula web`. */
-const SERVER_WEIGHTS_PATH = assetUrl(LOCAL_ASSETS, AULA_VOICE_WEIGHTS);
-
+// its weight file from the server (`GET /models/aula-voice-<hash>.avw`, from the CLI's model cache,
+// which CI keeps). The server does no narration.
 declare global {
   interface Window {
     /** The text of each request of the build worker to the narrator worker (its words, joined
@@ -142,7 +137,7 @@ test("the page narrates with the aula-voice worker, and gets its weight file fro
   await other.unrouteAll({ behavior: "ignoreErrors" });
 });
 
-test("the server serves the weight file of the asset cache, and has no narration routes", async ({ request }) => {
+test("the server serves the weight file of the model cache, and has no narration routes", async ({ request }) => {
   // The CLI's npm package carries the build of the app (aula-cli-src/web/app/): no model file.
   const assets = readdirSync(new URL("../../aula-cli-src/web/app/assets/", import.meta.url));
   expect(assets.filter((name) => /\.(avw|safetensors|onnx)$/.test(name))).toEqual([]);

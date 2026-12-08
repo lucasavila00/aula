@@ -29,6 +29,7 @@ import {
   type MusicCapability,
   type MusicLike,
   type VoiceCapability,
+  type VoiceChoice,
   type WorkspaceCapability,
   workspaceHost,
 } from "@beff/aula-project";
@@ -58,6 +59,8 @@ export interface BuildHostEnv {
   music: MusicLike;
   /** The port to the page's narrator (narrator/port.ts). */
   narrator: MessagePort;
+  /** The player's setting of the voice, and the voices that the page can run. */
+  voices: VoiceChoice;
 }
 
 /** The build over the page's workspace: give it each message of the page. */
@@ -181,7 +184,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
   const built = localVideos(
     Capabilities.create<MusicCapability | VoiceCapability | WorkspaceCapability>({
       music: env.music,
-      voice: portNarrator(env.narrator),
+      voice: portNarrator(env.narrator, env.voices),
       workspace: { projects },
     }),
   );

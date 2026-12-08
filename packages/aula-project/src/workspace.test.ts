@@ -138,6 +138,7 @@ const listed = (name: string, folder: string, draft: boolean): LocalProject => (
   name,
   folder,
   music: false,
+  recommendedNarrator: "aula-voice",
   title: name,
   draft,
   chapters: 1,

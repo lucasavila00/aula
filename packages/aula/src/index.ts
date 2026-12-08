@@ -22,6 +22,7 @@ export {
   pronounce,
   say,
   show,
+  voices,
 } from "@beff/aula-core";
 export type {
   Asset,
@@ -51,4 +52,5 @@ export type {
   Shown,
   Lexicon,
   Theme,
+  Voice,
 } from "@beff/aula-core";

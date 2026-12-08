@@ -26,7 +26,6 @@ import { frames as bundleFrames } from "../aula-app/src/build/frames.ts";
 import { loadProjects, workspaceHost } from "../aula-project/src/workspace.ts";
 import { createAulaVoice } from "../aula-cli-src/src/aula-voice.ts";
 import { joinChapter, type ScriptCue } from "../aula-narration/src/index.ts";
-import { assetCache } from "../aula-narration/src/node.ts";
 
 /** The error of diagnostics of the project's code: their text. */
 const failure = (diagnostics: readonly Diagnostic[]): Error =>
@@ -37,7 +36,7 @@ const CLI = path.join(root, "packages/aula-cli-src/src/cli.ts");
 const out = path.join(root, ".cache/bench");
 const profiles = path.join(out, "profiles");
 const log = { out: console.log, write: (text: string) => process.stdout.write(text), err: console.error };
-const models = assetCache(process.env, os.homedir());
+const models = path.join(os.homedir(), ".cache/aula/models");
 const effects = {
   clock: { now: () => performance.now(), timeout: (s: number) => AbortSignal.timeout(s * 1000) },
   fs: { ...fs, existsSync, statSync, readFileSync },

@@ -6,14 +6,12 @@
 // the next free worker. `startApp` is the whole app.
 
 import { compileEngineModules, g2pData } from "@beff/aula-core/run";
-import { AULA_VOICE_WEIGHTS, assetUrl } from "@beff/aula-narration";
-import { bundleFrames } from "@beff/aula-project";
+import { AULA_VOICE_WEIGHTS } from "@beff/aula-narration";
+import { bundleFrames, type VoiceChoice } from "@beff/aula-project";
 
 import { runApp, type Services } from "./app.ts";
-import { keepAsset } from "./asset-cache.ts";
 import { crashOf, ForeignError, placeStack } from "./crash.ts";
 import type { FilesModule } from "./capabilities.ts";
-import { buildHosts } from "./hosts.ts";
 import type { Router } from "./route.ts";
 import { readWithProgress } from "./narrator/download.ts";
 import { serveNarrator } from "./narrator/serve.ts";
@@ -47,12 +45,8 @@ export interface Platform {
    * WebAssembly threads (`SharedArrayBuffer`). */
   crossOriginIsolated: boolean;
   /** The request for aula-voice's weight file, which the inline script in the page's head started
-   * at the first byte of the HTML (`voiceScript`, src/narrator/early.ts, written by vite.ts). */
+   * at the first byte of the HTML (`VOICE_SCRIPT`, src/splash/markup.ts, written by vite.ts). */
   aulaVoice?: Promise<Response>;
-  /** The page's Cache Storage and SubtleCrypto (src/asset-cache.ts): undefined when the page is
-   * not a secure context. */
-  caches?: CacheStorage;
-  crypto: { readonly subtle?: SubtleCrypto };
 }
 
 declare global {
@@ -67,6 +61,8 @@ const frames = bundleFrames((file, line, column) => ({ file, line, column }));
 
 const SPEAK = browserTask("cue", "speak");
 const TIME = browserTask("cue", "time");
+/** The voice setting of the page: "Use recommended", with aula-voice the one voice it runs. */
+const AULA_VOICE_ONLY: VoiceChoice = { forced: null, runnable: ["aula-voice"] };
 const OPEN_BUILD = browserTask("build", "open");
 const RENDER = browserTask("render", "take");
 
@@ -122,28 +118,22 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
       // The build lives in its worker: the task only starts it. An error goes up.
       void pool.run(
         OPEN_BUILD,
-        { port: channel.port1, narrator, folder: new URL("./", worker).href },
+        // The page runs only aula-voice (#934 adds the other voices to the player).
+        { port: channel.port1, narrator, folder: new URL("./", worker).href, voices: AULA_VOICE_ONLY },
         { affinity: "build" },
       );
       return channel.port2;
     },
     renderer: () => renderClient((message) => pool.run(RENDER, message, { affinity: "render" })),
     // The weight file (34 MB) downloads from the first byte of the HTML, in parallel with esbuild
-    // and the engine: the page reads that request here, checks the bytes, keeps them in its
-    // Cache Storage (src/asset-cache.ts), and gives them to the workers of the cues.
+    // and the engine: the page reads that request here and gives the bytes to the workers of the
+    // cues.
     weights: async (progress) => {
       const request = platform.aulaVoice;
       if (!request) throw new Error("the page has no request for aula-voice's weight file");
-      const url = new URL(assetUrl(buildHosts().voice, AULA_VOICE_WEIGHTS), platform.document.baseURI).href;
       const response = await request;
-      if (!response.ok) throw new Error(`${url}: HTTP ${String(response.status)}`);
-      const bytes = await readWithProgress(response, AULA_VOICE_WEIGHTS.bytes, progress, () =>
-        platform.performance.now(),
-      );
-      const store = { caches: platform.caches, subtle: platform.crypto.subtle };
-      const checked = await keepAsset(store, url, bytes, AULA_VOICE_WEIGHTS.sha256);
-      if (checked._tag === "Left") throw new Error(checked.left);
-      return bytes;
+      if (!response.ok) throw new Error(`${response.url}: HTTP ${String(response.status)}`);
+      return readWithProgress(response, AULA_VOICE_WEIGHTS.bytes, progress, () => platform.performance.now());
     },
     // The first cue comes after the build's first project load (and `loadEngine`): so the workers
     // of the cues start then, and the engine's first load has the network and the CPU.
@@ -152,7 +142,10 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
       const channel = new MessageChannel();
       serveNarrator(
         channel.port1,
-        { speak: (words) => pool.run(SPEAK, { words }), time: (words) => pool.run(TIME, { words }) },
+        {
+          speak: (words, spoken) => pool.run(SPEAK, { words, voice: spoken }),
+          time: (words, spoken) => pool.run(TIME, { words, voice: spoken }),
+        },
         progress,
       );
       return channel.port2;

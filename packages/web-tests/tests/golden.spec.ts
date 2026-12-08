@@ -1,9 +1,8 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-import type { Page } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
-import { expect, test } from "../test.ts";
 import { fastNarrators } from "../fast-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 

@@ -7,7 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import type { AulaVoice } from "@beff/aula-narration/node";
+import type { Narrator } from "@beff/aula-narration/node";
 import { Capabilities } from "@beff/diy";
 import { describe, expect, test } from "vitest";
 
@@ -15,6 +15,7 @@ import { defineChapter, defineProject, m, paragraph, say, show } from "@beff/aul
 
 import type { FsCapability, LogCapability, NarratorCapability } from "../capabilities.ts";
 import { check } from "../commands.ts";
+import { oneNarrator } from "@beff/aula-narration";
 
 const theme = {
   background: "#000000",
@@ -58,7 +59,7 @@ function fakeTiming(words: readonly string[]) {
   };
 }
 
-function fakeClock(): AulaVoice {
+function fakeClock(): Narrator {
   return {
     speak: () => Promise.reject(new Error("does not speak")),
     time: (words) => Promise.resolve(fakeTiming(words)),
@@ -85,7 +86,7 @@ describe("aula check timing warnings", () => {
         write: (text) => void checkOut.push(text),
         err: (line) => void checkOut.push(line),
       },
-      narrator: fakeClock(),
+      narrator: oneNarrator(fakeClock()),
     });
     expect(await check(capabilities, work, project, [])).toBe(true);
     const checkText = checkOut.join("\n");

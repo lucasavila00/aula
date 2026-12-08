@@ -53,7 +53,7 @@ const [outArg] = process.argv.slice(2);
       if (scene === undefined) throw new Error(`${folder} chapter ${String(index)} did not draw`);
       const file = `${path.basename(folder)}-${String(index)}.scene`;
       await fs.writeFile(path.join(outArg, file), scene);
-      const one = sampler.load(scene);
+      using one = sampler.load(scene);
       const frames: Record<string, string> = {};
       for (const k of sampledFrames(sceneInfo(scene).frames)) {
         const f = one.frame(k);
@@ -62,7 +62,6 @@ const [outArg] = process.argv.slice(2);
         hash.update(new Uint8Array(f.words.buffer, 4 * f.geometry, 4 * f.geometryLength));
         frames[String(k)] = hash.digest("hex");
       }
-      one.release();
       hashes[file] = frames;
     }
   }

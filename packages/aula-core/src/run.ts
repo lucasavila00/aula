@@ -207,7 +207,9 @@ export function diagnosticOf(value: unknown, chapterFile: string, host: Host): D
   const all = host.frames(thrown).filter((f) => host.name(f.file) !== undefined);
   const primary = all.findIndex((f) => f.file === chapterFile);
   const own = engineDiagnostic(thrown);
-  const at = primary >= 0 ? all[primary] : own !== undefined ? undefined : all[0];
+  // An error of a define call with no place of its own is at the caller of that call.
+  const defined = thrown instanceof AulaError && thrown.call !== undefined ? host.frames(thrown.call)[1] : undefined;
+  const at = primary >= 0 ? all[primary] : own !== undefined ? defined : all[0];
   const kit: Frame[] = (primary >= 0 ? all.slice(0, primary) : all.slice(1)).map((f) => ({
     function: f.function,
     location: { file: named(f.file), line: f.line, col: f.col },
@@ -433,16 +435,22 @@ export function fontFileProblem(bytes: Uint8Array): string | undefined {
 /** The fonts of a run with no project: the built-in faces, in the default weights. */
 const NO_FONTS: FontDefaults = { body: { weight: 400 }, heading: { weight: 700 }, mono: { weight: 400 } };
 
+/** Clears the fonts of the engine at the end of the scope (`using`), also after an error. */
+const clearedFonts = (): Disposable => ({ [Symbol.dispose]: () => engine.setFonts([], NO_FONTS) });
+
+/** The problems of the fonts of `project`: it sets them in the engine, and clears them after. */
+function fontProblems(project: FontProject, host: Host): { engine: string[]; files: Diagnostic[] } {
+  using cleared = clearedFonts();
+  return setFonts(project, host);
+}
+
 /** Runs `f` with the fonts of `project` set in the engine, and clears them after it: a run
  * depends only on its own project. A text made outside the run (at the top of a module) has the
  * fonts of no project; the chapter refuses it when the project has fonts. */
 function withFonts<T>(project: FontProject, host: Host, f: () => T): T {
+  using cleared = clearedFonts();
   setFonts(project, host);
-  try {
-    return f();
-  } finally {
-    engine.setFonts([], NO_FONTS);
-  }
+  return f();
 }
 
 /** Runs `f` with the fonts of `project` set in the engine, as a chapter run does, and clears
@@ -459,12 +467,7 @@ export function withProjectFonts<T>(project: FontProject, host: Host, f: () => T
 export function checkFonts(project: FontProject, options: ReadOptions = {}): Diagnostic[] {
   const host = options.host ?? NODE;
   const location = placeOf(project, host);
-  let problems: { engine: string[]; files: Diagnostic[] };
-  try {
-    problems = setFonts(project, host);
-  } finally {
-    engine.setFonts([], NO_FONTS);
-  }
+  const problems = fontProblems(project, host);
   return [
     ...problems.files,
     ...problems.engine.map((problem) =>

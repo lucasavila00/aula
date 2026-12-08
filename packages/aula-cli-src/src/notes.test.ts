@@ -9,6 +9,7 @@ import { expect, test } from "vitest";
 import type { FsCapability, LogCapability, NarratorCapability } from "./capabilities.ts";
 import { check } from "./commands.ts";
 import notes from "./fixtures/notes/index.ts";
+import { oneNarrator } from "@beff/aula-narration";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const FIXTURE = "packages/aula-cli-src/src/fixtures/notes";
@@ -24,14 +25,14 @@ async function checkNotes(only: readonly string[], json = false): Promise<{ ok: 
       err: (line) => void out.push(line),
     },
     // A clock of 17 characters a second, with no word times: enough for timing warnings.
-    narrator: {
+    narrator: oneNarrator({
       speak: () => Promise.reject(new Error("check does not speak")),
       time: (words) => Promise.resolve({ samples: words.join(" ").length * 6, sampleRate: 100, words: null }),
       tryTime: async (_capabilities, words) => ({
         _tag: "Right" as const,
         right: { samples: words.join(" ").length * 6, sampleRate: 100, words: null },
       }),
-    },
+    }),
   });
   const ok = await check(capabilities, ROOT, notes, only, json);
   return { ok, out };

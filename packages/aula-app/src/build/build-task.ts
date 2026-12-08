@@ -10,11 +10,9 @@
 // gives it to the page with its stack at the original places of the workspace's files.
 
 import { type Bundler, SOURCE_PREFIX } from "@beff/aula-bundle";
-import { assetUrl, stemSamples } from "@beff/aula-narration";
-import type { ModulesLike, MusicLike } from "@beff/aula-project";
+import { musicPath, stemSamples } from "@beff/aula-narration";
+import type { ModulesLike, MusicLike, VoiceChoice } from "@beff/aula-project";
 
-import { assetResponse, keepAsset } from "../asset-cache.ts";
-import { buildHosts } from "../hosts.ts";
 import { registerSourceMap } from "./frames.ts";
 import { buildHost } from "./host.ts";
 import type { FromBuild, ToBuild } from "./protocol.ts";
@@ -49,28 +47,27 @@ export interface BuildStart {
   port: MessagePort;
   /** The port to the page's narrator (narrator/port.ts). */
   narrator: MessagePort;
+  /** The player's setting of the voice, and the voices that the page can run. */
+  voices: VoiceChoice;
   /** The URL of the build's folder, `assets/<id>/`: the entry chunks `aula.js` and
-   * `aula-method.js` are in it. */
+   * `aula-method.js` are in it, and the music is two folders up. */
   folder: string;
 }
 
 /** Starts the build in this worker: it lives with the worker, on the ports of `start`. */
 export function open(_worker: unknown, start: BuildStart): Promise<void> {
   const { port, folder } = start;
-  /** The stems of the music beds, from the host of the stems (src/hosts.ts): the copy in the
-   * Cache Storage, or a download that is checked and then kept (src/asset-cache.ts). */
+  /** The stems of the music beds: files at `musicPath` from the page's root, two folders up from
+   * the build's folder. `aula web` serves them from the model cache, and `aula site` writes them
+   * there. */
   const music: MusicLike = {
     stems: async (files) => {
       const stems: Int16Array[] = [];
-      const store = { caches: typeof caches === "undefined" ? undefined : caches, subtle: crypto.subtle };
       for (const file of files) {
-        const url = new URL(assetUrl(buildHosts().music, file), folder).href;
-        const response = await assetResponse(store, url, (at) => fetch(at));
-        if (!response.ok) return { _tag: "Left", left: `${url}: HTTP ${String(response.status)}` };
-        const bytes = new Uint8Array(await response.arrayBuffer());
-        const checked = await keepAsset(store, url, bytes, file.sha256);
-        if (checked._tag === "Left") return checked;
-        stems.push(stemSamples(bytes, file.path));
+        const url = new URL(`../../${musicPath(file)}`, folder);
+        const response = await fetch(url);
+        if (!response.ok) return { _tag: "Left", left: `${url.pathname}: HTTP ${String(response.status)}` };
+        stems.push(stemSamples(new Uint8Array(await response.arrayBuffer()), file.path));
       }
       return { _tag: "Right", right: stems };
     },
@@ -89,6 +86,7 @@ export function open(_worker: unknown, start: BuildStart): Promise<void> {
     },
     music,
     narrator: start.narrator,
+    voices: start.voices,
   });
   port.addEventListener("message", (event: MessageEvent<ToBuild>) => {
     host(event.data);

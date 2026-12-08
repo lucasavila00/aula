@@ -48,10 +48,10 @@ const harness = {
   async cue(url: string, weights: string, words: string[]) {
     await using made = pool(url, 1, weights).pool;
     const task: TaskRef<
-      { words: string[] },
+      { words: string[]; voice: "aula-voice" },
       { samples: Float32Array<ArrayBuffer>; sampleRate: number; words: unknown }
     > = { module: "cue", name: "speak" };
-    const speech = await made.run(task, { words });
+    const speech = await made.run(task, { words, voice: "aula-voice" });
     const bytes = new Uint8Array(speech.samples.buffer, speech.samples.byteOffset, speech.samples.byteLength);
     return {
       sha256: await sha256(bytes),

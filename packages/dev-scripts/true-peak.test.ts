@@ -19,7 +19,7 @@ import { expect, test } from "vitest";
 
 import { joinChapter, loadMusicBed, pickBed, type Speech } from "../aula-narration/src/index.ts";
 import { aulaVoice, type FsCapability, musicStems } from "../aula-narration/src/node.ts";
-import { ASSETS, noDownload } from "./assets.ts";
+import { MODELS, noDownload } from "./assets.ts";
 import { texts } from "../aula-project/src/chapters.ts";
 import { exportAudio } from "../aula-project/src/export.ts";
 import { host, loadProject } from "../aula-project/src/node.ts";
@@ -29,7 +29,7 @@ const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const PROJECT = path.join(ROOT, "projects/01-from-request-to-video");
 
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
-const options = { fetch: noDownload, cache: ASSETS, downloading: () => undefined };
+const options = { fetch: noDownload, models: MODELS, downloading: () => undefined };
 
 test("the whole mixed audio of project 01 has a true peak of -1 dBTP or lower", { timeout: 1_800_000 }, async () => {
   await loadEngine();

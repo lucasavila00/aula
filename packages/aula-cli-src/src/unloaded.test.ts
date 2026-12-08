@@ -9,7 +9,7 @@ import { defineChapter, defineProject, m, paragraph, say, show } from "@beff/aul
 import { importUserModule } from "@beff/aula-core/run";
 import type { Theme } from "@beff/aula-core/text";
 import { britishPhonemizer, KOKORO_VOCAB, speakAulaVoice, timeAulaVoice, tryTimeAulaVoice } from "@beff/aula-narration";
-import type { AulaVoice } from "@beff/aula-narration/node";
+import type { Narrator } from "@beff/aula-narration/node";
 import { diagnosticsOf } from "@beff/aula-project";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
@@ -24,6 +24,7 @@ import type {
 import { check, preview, timeline } from "./commands.ts";
 import unloaded from "./fixtures/unloaded/index.ts";
 import { host, loadProject } from "./project.ts";
+import { oneNarrator } from "@beff/aula-narration";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -38,14 +39,14 @@ async function checkUnloaded(only: readonly string[]): Promise<{ ok: boolean; ou
       err: (line) => void out.push(line),
     },
     // A clock of 17 characters a second, with no word times.
-    narrator: {
+    narrator: oneNarrator({
       speak: () => Promise.reject(new Error("check does not speak")),
       time: (words) => Promise.resolve({ samples: words.join(" ").length * 6, sampleRate: 100, words: null }),
       tryTime: async (_capabilities, words) => ({
         _tag: "Right" as const,
         right: { samples: words.join(" ").length * 6, sampleRate: 100, words: null },
       }),
-    },
+    }),
   });
   const ok = await check(capabilities, ROOT, unloaded, only);
   return { ok, out };
@@ -76,7 +77,7 @@ const durations = (ids: readonly number[]): number[] => ids.map((token) => (toke
 
 /** A narrator that runs the real `timeAulaVoice` and `timesOfWords` pipeline on a deterministic
  * duration table, recording every cue that it timed. */
-function realPipelineNarrator(timed: string[]): AulaVoice {
+function realPipelineNarrator(timed: string[]): Narrator {
   const model = {
     speak: (ids: readonly number[]) => ({
       audio: new Float32Array(durations(ids).length * 600),
@@ -112,7 +113,7 @@ test("preview and timeline of a named chapter succeed when another chapter does 
       write: (text) => void out.push(text),
       err: (line) => void out.push(line),
     },
-    narrator: realPipelineNarrator(timed),
+    narrator: oneNarrator(realPipelineNarrator(timed)),
     render: {
       pictures: ({ out: folder, groups }) =>
         Promise.resolve(groups.map((g) => path.join(folder, g.folder, "sheet-00.png"))),
@@ -130,7 +131,7 @@ test("preview and timeline of a named chapter succeed when another chapter does 
   const timelineTimed: string[] = [];
   const timelineCaps = Capabilities.create<FsCapability | LogCapability | NarratorCapability>({
     fs: { ...fs, existsSync, statSync, readFileSync },
-    narrator: realPipelineNarrator(timelineTimed),
+    narrator: oneNarrator(realPipelineNarrator(timelineTimed)),
     log: {
       out: (line) => void timelineOut.push(line),
       write: (text) => void timelineOut.push(text),
@@ -181,7 +182,7 @@ test("parallel previews of separate chapters on one project succeed while a thir
         write: (text) => void out.push(text),
         err: (line) => void out.push(line),
       },
-      narrator: realPipelineNarrator(timed),
+      narrator: oneNarrator(realPipelineNarrator(timed)),
       render: {
         pictures: ({ out: folder, groups }) =>
           Promise.resolve(groups.map((g) => path.join(folder, g.folder, "sheet-00.png"))),
@@ -252,7 +253,7 @@ test("timeline on a chapter with an unpronounceable paragraph reports the chapte
   const project = defineProject({ music: false, title: "Silent", theme, chapters: [silent] });
   const capabilities = Capabilities.create<FsCapability | LogCapability | NarratorCapability>({
     fs: { ...fs, existsSync, statSync, readFileSync },
-    narrator: realPipelineNarrator([]),
+    narrator: oneNarrator(realPipelineNarrator([])),
     log: { out: () => undefined, write: () => undefined, err: () => undefined },
   });
   const result = await importUserModule(() => timeline(capabilities, ROOT, project, ["01-silent"]));

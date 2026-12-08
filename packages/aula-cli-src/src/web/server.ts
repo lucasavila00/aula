@@ -11,10 +11,12 @@
 // - `GET /files/<path>`: a media file (for `embed` clips, `m.Image` pictures and fonts), by its
 //   path from the folder: a file of a package is `node_modules/<name>/<path>`, wherever pnpm or
 //   npm put it. Paths with a part that starts with `.` are refused.
-// - `GET /aula-assets/<sha256>/<file>` (`LOCAL_ASSETS`): aula-voice's weight file or a stem of the
-//   pinned music library, from the CLI's asset cache, so the page works with no network. The
-//   first request downloads the file from its host and checks its SHA-256, as the first narration
-//   does. The CLI's npm package has no copy of them.
+// - `GET /models/aula-voice-<hash>.avw` (`SERVER_WEIGHTS_PATH`): aula-voice's weight file, from the
+//   CLI's model cache (hash = first 12 hex digits of its SHA-256). The first request downloads the
+//   raw model, checks it and makes the file (`aulaVoiceWeightFile`), as the first narration does.
+//   The CLI's npm package has no copy of it.
+// - `GET /music/<release>/<file>` (`musicPath`): a stem file of the pinned music library, from the
+//   CLI's model cache. The first request downloads it and checks its SHA-256.
 // - `GET /changes`: server-sent events, one `changed` event each time watched files change. The
 //   server watches the workspace folders, the bundled input folders (including kits), and any
 //   served media folders, and waits until no file changed for 0.1 seconds (reload.ts).
@@ -27,7 +29,7 @@ import type { Capabilities } from "@beff/diy";
 import { AulaError, type Either } from "@beff/aula-core/errors";
 import type { Diagnostic } from "@beff/aula-core/text";
 import type { WorkspaceBundle } from "@beff/aula-bundle";
-import { AULA_VOICE_WEIGHTS, assetUrl, LOCAL_ASSETS, MUSIC_LIBRARY, type StemFile } from "@beff/aula-narration";
+import { MUSIC_LIBRARY, musicPath, SERVER_WEIGHTS_PATH, type StemFile } from "@beff/aula-narration";
 import { Problems } from "@beff/aula-project";
 
 import { type NodeTree, nodeTree } from "../bundler.ts";
@@ -50,7 +52,7 @@ type WebCapabilities = Capabilities<
 
 /** The stem file of the pinned library at `path` from the server's root, if there is one. */
 const stemAt = (path: string): StemFile | undefined =>
-  MUSIC_LIBRARY.instruments.flatMap((i) => i.takes).find((file) => assetUrl(LOCAL_ASSETS, file) === path);
+  MUSIC_LIBRARY.instruments.flatMap((i) => i.takes).find((file) => `/${musicPath(file)}` === path);
 
 /** The change events: the open `GET /changes` streams, and the folders watched on disk. */
 interface Changes {
@@ -300,7 +302,7 @@ async function answer(
     watching.stream(response);
     return;
   }
-  if (path === assetUrl(LOCAL_ASSETS, AULA_VOICE_WEIGHTS)) {
+  if (path === SERVER_WEIGHTS_PATH) {
     send(request, response, await weights(), "application/octet-stream", 200);
     return;
   }

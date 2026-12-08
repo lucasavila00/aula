@@ -19,6 +19,7 @@ import { beforeAll, expect, test } from "vitest";
 import type { FsCapability, LogCapability, NarratorCapability } from "./capabilities.ts";
 import { check, timeline } from "./commands.ts";
 import project from "./fixtures/word-count/index.ts";
+import { oneNarrator } from "@beff/aula-narration";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -47,7 +48,7 @@ function capabilities(out: string[]): Capabilities<FsCapability | LogCapability 
   return Capabilities.create<FsCapability | LogCapability | NarratorCapability>({
     fs: { ...fs, existsSync, statSync, readFileSync },
     log: { out: (line) => void out.push(line), write: (text) => void out.push(text), err: () => undefined },
-    narrator: {
+    narrator: oneNarrator({
       speak: () => Promise.reject(new Error("check and timeline do not speak")),
       time: async (words) => {
         const timed = await tryTimeAulaVoice(storage, parts, words);
@@ -55,7 +56,7 @@ function capabilities(out: string[]): Capabilities<FsCapability | LogCapability 
         return timed.right;
       },
       tryTime: (runStorage, words) => tryTimeAulaVoice(runStorage, parts, words),
-    },
+    }),
   });
 }
 

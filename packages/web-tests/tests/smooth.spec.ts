@@ -1,4 +1,4 @@
-import { expect, test } from "../test.ts";
+import { expect, test } from "@playwright/test";
 import { fastNarrators } from "../fast-narrator.ts";
 import { mainThreadTasks, TRACE_CATEGORIES } from "../main-thread.ts";
 import { fakeNarrator } from "../narrator-swap.ts";

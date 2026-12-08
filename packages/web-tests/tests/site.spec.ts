@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { expect, test } from "@playwright/test";
 
-import { expect, test } from "../test.ts";
 import { fastNarrators } from "../fast-narrator.ts";
 import { idleNarrators } from "../idle-narrator.ts";
 import { EXAMPLES_SITE, EXAMPLES_TITLE } from "../sites.ts";

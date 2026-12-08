@@ -6,5 +6,5 @@ import { defineConfig } from "vite";
 const here = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
 
 export default defineConfig(
-  appBuild({ root: here("."), outDir: here("../aula-cli-src/web/site"), base: "./", assets: "hosts" }),
+  appBuild({ root: here("."), outDir: here("../aula-cli-src/web/site"), base: "./", weights: "beside" }),
 );

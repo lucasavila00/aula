@@ -8,20 +8,21 @@
 
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
 
 import { AULA_VOICE_FILES, aulaVoiceUrl } from "@beff/aula-narration";
-import { cachedAsset } from "@beff/aula-narration/node";
+import { aulaVoiceFolder } from "@beff/aula-narration/node";
 import { expect, test } from "vitest";
 
-import { ASSETS, noDownload } from "../../dev-scripts/assets.ts";
+import { MODELS, noDownload } from "../../dev-scripts/assets.ts";
 import { randomWeights } from "../src/fixtures.ts";
 import { load } from "../src/narrator.ts";
 
 const hex = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
 
-/** The pinned release's config.json, kept in the asset cache. Its SHA-256 is the pinned one. */
+/** The pinned release's config.json, kept in the models folder. Its SHA-256 is the pinned one. */
 async function pinnedConfig(): Promise<Uint8Array> {
-  const kept = cachedAsset(ASSETS, AULA_VOICE_FILES.config);
+  const kept = path.join(aulaVoiceFolder(MODELS), AULA_VOICE_FILES.config.path);
   if (!existsSync(kept)) await noDownload(aulaVoiceUrl(AULA_VOICE_FILES.config));
   const bytes = new Uint8Array(readFileSync(kept));
   expect(hex(bytes)).toBe(AULA_VOICE_FILES.config.sha256);

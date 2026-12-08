@@ -1,7 +1,5 @@
-import type { Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
-import { expect, test } from "../test.ts";
-import { newHostedPage } from "../hosts.ts";
 import { controlledNarrator } from "../controlled-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 
@@ -76,7 +74,7 @@ const open = async (target: Page): Promise<void> => {
 };
 
 test.beforeAll(async ({ browser }) => {
-  page = await newHostedPage(browser);
+  page = await browser.newPage();
   await open(page);
   await page.goto("/");
 });
@@ -367,7 +365,7 @@ test("an error of the narrator during a wait: the error screen shows, with no in
 test("a slow network: every file comes 300 ms late; the video plays, and the indicator goes when the sound starts", async ({
   browser,
 }) => {
-  await using slow = await newHostedPage(browser);
+  await using slow = await browser.newPage();
   await open(slow);
   await slow.route("**/*", async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 300));

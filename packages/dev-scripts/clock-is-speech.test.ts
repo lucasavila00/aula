@@ -22,7 +22,7 @@ import { expect, test } from "vitest";
 
 import { joinChapter, type Speech, timeChapter, type Timing } from "../aula-narration/src/index.ts";
 import { aulaVoice, type FsCapability } from "../aula-narration/src/node.ts";
-import { ASSETS, noDownload } from "./assets.ts";
+import { MODELS, noDownload } from "./assets.ts";
 import { texts } from "../aula-project/src/chapters.ts";
 import { host, loadProject } from "../aula-project/src/node.ts";
 
@@ -30,7 +30,7 @@ const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
 /** The download and the files of the model, as the CLI gives them. */
-const options = { fetch: noDownload, cache: ASSETS, downloading: () => undefined };
+const options = { fetch: noDownload, models: MODELS, downloading: () => undefined };
 
 /** The subfolders of `folder`, with no `node_modules` and no hidden folder. */
 const folders = (folder: string): string[] =>

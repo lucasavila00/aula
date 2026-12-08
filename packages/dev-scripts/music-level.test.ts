@@ -25,7 +25,7 @@ import { expect, test } from "vitest";
 
 import { joinChapter, loadMusicBed, musicSpans, pickBed, type Speech } from "../aula-narration/src/index.ts";
 import { aulaVoice, type FsCapability, musicStems } from "../aula-narration/src/node.ts";
-import { ASSETS, noDownload } from "./assets.ts";
+import { MODELS, noDownload } from "./assets.ts";
 import { texts } from "../aula-project/src/chapters.ts";
 import { host, loadProject } from "../aula-project/src/node.ts";
 import { bandLevels, loudness, truePeak } from "./loudness.ts";
@@ -34,7 +34,7 @@ const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const PROJECT = path.join(ROOT, "projects/01-from-request-to-video");
 
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
-const options = { fetch: noDownload, cache: ASSETS, downloading: () => undefined };
+const options = { fetch: noDownload, models: MODELS, downloading: () => undefined };
 
 /** The samples of `samples` that are in `spans`, one after the other. */
 function inside(samples: Float32Array, spans: readonly { start: number; end: number }[]): Float32Array {

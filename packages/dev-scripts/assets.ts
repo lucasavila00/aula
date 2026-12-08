@@ -1,11 +1,11 @@
-// The files that the tests read (aula issues #892, #893 and #956): aula-voice's weight file and
-// every stem, from their hosts, and the raw model of the pinned release of aula-voice
-// (`model.safetensors` and `config.json`) with its ONNX export (`model.onnx`, the reference of
-// tts-tests/test/release.test.ts), from the release. The pins (name, size, SHA-256) are the ones
-// of @beff/aula-narration (aula-voice.ts and music.ts); only the ONNX export, which aula itself
-// does not use, is pinned here.
+// The release files that the tests read (aula issues #892 and #893): the raw model of the pinned
+// release of aula-voice (`model.safetensors` and `config.json`), its ONNX export (`model.onnx`,
+// the reference of tts-tests/test/release.test.ts), and every stem of the pinned release of
+// aula-ost. The pins (release, name, size, SHA-256) are the ones of @beff/aula-narration
+// (aula-voice.ts and music.ts); only the ONNX export, which aula itself does not use, is pinned
+// here.
 //
-// `fetchAssets` puts them in the asset cache (`<cache>/<sha256>/<file>`), before the tests run: `pnpm test` runs it first
+// `fetchAssets` puts them in the models folder, before the tests run: `pnpm test` runs it first
 // (fetch-assets.ts), and so does the CI workflow. A kept file with the pinned SHA-256 is not
 // downloaded again. A download that fails, or that has another size or SHA-256, is tried again
 // after a wait that doubles each time. After the last try, the error names the file.
@@ -24,18 +24,15 @@ import type { Either } from "@beff/aula-core/errors";
 
 import {
   AULA_VOICE_FILES,
-  AULA_VOICE_HOST,
-  AULA_VOICE_WEIGHTS,
-  assetUrl,
   aulaVoiceUrl,
   type ModelFile,
-  MUSIC_HOST,
   MUSIC_LIBRARY,
+  musicUrl,
 } from "../aula-narration/src/index.ts";
-import { assetCache, cachedAsset } from "../aula-narration/src/node.ts";
+import { aulaVoiceFolder, musicFolder } from "../aula-narration/src/node.ts";
 
-/** aula's asset cache: the CLI and the tests keep the pinned files here. */
-export const ASSETS = assetCache(process.env, os.homedir());
+/** The models folder of aula's user cache: the CLI and the tests keep the release files here. */
+export const MODELS = path.join(os.homedir(), ".cache/aula/models");
 
 /** The release's ONNX export of the float32 weights (aula-voice, the release of
  * `AULA_VOICE_RELEASE`): the reference of the engine in tts-tests/test/release.test.ts. */
@@ -45,7 +42,7 @@ export const AULA_VOICE_ONNX: ModelFile = {
   sha256: "0b57a5bf9b3280101efd6adfe454b626b92b2cdde2cbfc6a33db34d6c190258a",
 };
 
-/** One pinned file: where it comes from, where it is kept, its size and its SHA-256. */
+/** One release file: where it comes from, where it is kept, its size and its SHA-256. */
 export interface Asset {
   url: string;
   file: string;
@@ -53,22 +50,25 @@ export interface Asset {
   sha256: string;
 }
 
-/** The files that the tests read, kept in the asset cache `cache`. */
-export function testAssets(cache: string): Asset[] {
-  const asset = (url: string, file: ModelFile): Asset => ({
-    url,
-    file: cachedAsset(cache, file),
-    bytes: file.bytes,
-    sha256: file.sha256,
-  });
+/** The release files that the tests read, kept in `models`. */
+export function testAssets(models: string): Asset[] {
+  const voice = aulaVoiceFolder(models);
+  const music = musicFolder(models);
   return [
-    ...[AULA_VOICE_FILES.model, AULA_VOICE_FILES.config, AULA_VOICE_ONNX].map((file) =>
-      asset(aulaVoiceUrl(file), file),
-    ),
-    asset(assetUrl(AULA_VOICE_HOST, AULA_VOICE_WEIGHTS), AULA_VOICE_WEIGHTS),
+    ...[AULA_VOICE_FILES.model, AULA_VOICE_FILES.config, AULA_VOICE_ONNX].map((file) => ({
+      url: aulaVoiceUrl(file),
+      file: path.join(voice, file.path),
+      bytes: file.bytes,
+      sha256: file.sha256,
+    })),
     ...MUSIC_LIBRARY.instruments
       .flatMap((instrument) => instrument.takes)
-      .map((file) => asset(assetUrl(MUSIC_HOST, file), file)),
+      .map((file) => ({
+        url: musicUrl(file),
+        file: path.join(music, file.path),
+        bytes: file.bytes,
+        sha256: file.sha256,
+      })),
   ];
 }
 
@@ -139,12 +139,12 @@ export async function fetchAssets(capabilities: AssetCapabilities, assets: reado
   return downloaded;
 }
 
-/** The narrator's `fetch` in the tests: the tests read only the asset cache, so a file that is
+/** The narrator's `fetch` in the tests: the tests read only the models folder, so a file that is
  * not there with its SHA-256 is an error that names it and the command that downloads it. */
 export const noDownload = (url: string): Promise<Response> =>
   Promise.reject(
     new Error(
-      `${url.split("/").at(-1) ?? url} is not in ${ASSETS} with its pinned SHA-256. ` +
+      `${url.split("/").at(-1) ?? url} is not in ${MODELS} with its pinned SHA-256. ` +
         "The tests do not download: run `node packages/dev-scripts/fetch-assets.ts` (`pnpm test` runs it first).",
     ),
   );

@@ -19,14 +19,14 @@
 // - `run` in a worker of the pool throws `task-in-task`: a task never waits for another task.
 
 import type { Capabilities, Capability } from "@beff/diy";
-import type { AulaVoice } from "@beff/aula-narration/narrator";
+import type { Narrators } from "@beff/aula-narration/narrator";
 import { createPool, poolSize, type Pool, type WorkerMessage } from "@beff/aula-project/pool";
 
 import type { FromWorker, ToWorker } from "./messages.ts";
 import { transferables } from "./transfer.ts";
 
-/** The narrator of the worker of a task (aula-voice, loaded on its first cue). */
-export type NarratorCapability = Capability<"narrator", AulaVoice>;
+/** The narrators of the worker of a task: one for each voice, loaded on its first cue. */
+export type NarratorCapability = Capability<"narrator", Pick<Narrators, "of">>;
 /** What a task of the player may use: the narrator of its worker. It has no pool. */
 export type BrowserTaskCapabilities = Capabilities<NarratorCapability>;
 

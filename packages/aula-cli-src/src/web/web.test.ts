@@ -7,7 +7,7 @@ import { Capabilities } from "@beff/diy";
 import { describe, expect, test } from "vitest";
 
 import { PROVIDED_IMPORTS } from "@beff/aula-bundle";
-import { AULA_VOICE_WEIGHTS, assetUrl, LOCAL_ASSETS, MUSIC_LIBRARY } from "@beff/aula-narration";
+import { MUSIC_LIBRARY, musicPath } from "@beff/aula-narration";
 import type {
   ClockCapability,
   FsCapability,
@@ -89,16 +89,13 @@ describe("aula web", () => {
       expect((await fetch(`${url}/files/.git/config`)).status).toBe(404);
       expect((await fetch(`${url}/files/..%2Fsecret`)).status).toBe(404);
 
-      // The weight file and a stem of the pinned music library, from the asset cache, at
-      // `/aula-assets/<sha256>/<file>`; no other path there.
+      // A stem of the pinned music library, from the model cache; no other path under music/.
       const stem = MUSIC_LIBRARY.instruments[0]?.takes[0];
       if (!stem) throw new Error("no stem");
-      const stemRes = await fetch(`${url}${assetUrl(LOCAL_ASSETS, stem)}`);
+      const stemRes = await fetch(`${url}/${musicPath(stem)}`);
       expect(stemRes.status).toBe(200);
       expect(await stemRes.text()).toBe(`stem ${stem.path}`);
-      const weightsRes = await fetch(`${url}${assetUrl(LOCAL_ASSETS, AULA_VOICE_WEIGHTS)}`);
-      expect([...new Uint8Array(await weightsRes.arrayBuffer())]).toEqual([1, 2]);
-      expect((await fetch(`${url}${LOCAL_ASSETS}${"0".repeat(64)}/${stem.path}`)).status).toBe(404);
+      expect((await fetch(`${url}/music/v0.0.0/${stem.path}`)).status).toBe(404);
 
       // Raw folder listing and /name routes are gone.
       expect((await fetch(`${url}/folders`)).status).toBe(404);

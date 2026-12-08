@@ -24,8 +24,8 @@ import {
 } from "../aula-narration/src/index.ts";
 import { words as wordsOf } from "../aula-core/src/text.ts";
 import { aulaVoiceModel } from "../aula-narration/src/aula-voice-tts.ts";
-import { aulaVoice, type FsCapability } from "../aula-narration/src/node.ts";
-import { ASSETS, noDownload } from "./assets.ts";
+import { aulaVoice, aulaVoiceFolder, type FsCapability } from "../aula-narration/src/node.ts";
+import { MODELS, noDownload } from "./assets.ts";
 
 /** Texts as the script has them: a title, a heading, and paragraphs with
  * clauses, numbers, a question and a long sentence. The last one is longer than one model call
@@ -44,8 +44,8 @@ const capabilities = Capabilities.create<FsCapability>({
   fs: { ...fs, existsSync, statSync, readFileSync },
 });
 /** The download and the files of the model, as the CLI gives them. */
-const options = { fetch: noDownload, cache: ASSETS, downloading: () => undefined };
-const weights = path.join(ASSETS, AULA_VOICE_WEIGHTS.sha256, AULA_VOICE_WEIGHTS.path);
+const options = { fetch: noDownload, models: MODELS, downloading: () => undefined };
+const weights = path.join(aulaVoiceFolder(MODELS), AULA_VOICE_WEIGHTS.path);
 
 test("aula-voice gives the same word times in the CLI and in the browser", { timeout: 600_000 }, async () => {
   const cli = aulaVoice(capabilities, options);

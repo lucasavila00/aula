@@ -5,12 +5,11 @@ import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
 
 import { Capabilities } from "@beff/diy";
+import { expect, test } from "@playwright/test";
 
-import { expect, test } from "../test.ts";
 import type * as cue from "../../aula-narration/src/cue-task.ts";
 import { CUE_TASK } from "../../aula-narration/src/node.ts";
-import { assetUrl, LOCAL_ASSETS } from "../../aula-narration/src/assets.ts";
-import { AULA_VOICE_WEIGHTS } from "../../aula-narration/src/aula-voice.ts";
+import { SERVER_WEIGHTS_PATH } from "../../aula-narration/src/aula-voice.ts";
 import { taskRef } from "../../aula-project/src/pool.ts";
 import type { LogCapability, ThreadCapability } from "../../aula-cli-src/src/capabilities.ts";
 import { nodePool } from "../../aula-cli-src/src/pool-node.ts";
@@ -56,7 +55,7 @@ async function nodeSpeech(): Promise<Hashed> {
     thread: (entry, options) => new Worker(entry, options),
   });
   await using pool = nodePool(capabilities, 1);
-  const speech = await pool.run(taskRef<typeof cue.speak>(CUE_TASK, "speak"), { words: WORDS });
+  const speech = await pool.run(taskRef<typeof cue.speak>(CUE_TASK, "speak"), { words: WORDS, voice: "aula-voice" });
   const bytes = new Uint8Array(speech.samples.buffer, speech.samples.byteOffset, speech.samples.byteLength);
   return {
     sha256: createHash("sha256").update(bytes).digest("hex"),
@@ -75,7 +74,7 @@ test("a cue of aula-voice gives the same bytes in a Node worker thread and in a 
     nodeSpeech(),
     page.evaluate(async ({ url, weights, words }) => window.poolHarness.cue(url, weights, words), {
       url: appWorker(),
-      weights: assetUrl(LOCAL_ASSETS, AULA_VOICE_WEIGHTS),
+      weights: SERVER_WEIGHTS_PATH,
       words: WORDS,
     }),
   ]);

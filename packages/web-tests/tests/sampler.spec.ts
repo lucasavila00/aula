@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { expect, test } from "../test.ts";
+import { expect, test } from "@playwright/test";
 
 // The web app (the render worker in the browser) and Node run the same sampler module
 // (crates/aula-sampler): for the same scene, they must give the same command buffers, byte for

@@ -34,7 +34,6 @@ import type { Either } from "@beff/aula-core/errors";
 import { phonemizeMany, phonemizeWithUnknowns } from "@beff/aula-core/text";
 
 import type { PhonemeTime, WordTime } from "./align.ts";
-import type { AssetFile } from "./assets.ts";
 import { keepVocab } from "./phonemize.ts";
 import {
   type CuePhonemes,
@@ -87,7 +86,11 @@ export interface Timing {
 export type NoSpokenKind = "no-phonemes" | "no-spoken";
 
 /** A file of the pinned model: its name, its size and its SHA-256. */
-export type ModelFile = AssetFile;
+export interface ModelFile {
+  path: string;
+  bytes: number;
+  sha256: string;
+}
 
 /** The release of aula-voice with the raw model (its model card is MODEL_CARD.md there). */
 export const AULA_VOICE_RELEASE = "v0.2.13";
@@ -109,20 +112,22 @@ export const AULA_VOICE_FILES = {
   },
 } as const satisfies Record<string, ModelFile>;
 
-/** The engine's weight file that is made from the raw model (`studentWeightFile` of avw.ts).
- * The conversion gives the same bytes on every machine, so its SHA-256 is pinned:
- * tts-tests/test/release.test.ts makes the file from the release's `model.safetensors` and
- * `config.json` and checks it. All its tensors are float32. The CLI and the page download this
- * file from `AULA_VOICE_HOST` (#956). */
+/** The engine's weight file that aula makes from the raw model (`studentWeightFile` of avw.ts).
+ * The conversion gives the same bytes on every machine, so its SHA-256 is pinned too: it is the
+ * file that `studentWeightFile` makes from the release's `model.safetensors` and
+ * `config.json`. All its tensors are float32. The public name carries the first 12 hex digits
+ * of that SHA-256 (`aula site`, `aula web` and the page's early fetch), so a browser that still
+ * holds an old copy for up to `max-age` never mixes it with a new app (#623). */
+const AULA_VOICE_WEIGHTS_SHA256 = "62dc1918e2c0124c673400985ff139ae98705583cc57f2b019b0cdd62c4c042f";
 export const AULA_VOICE_WEIGHTS: ModelFile = {
-  path: "aula-voice.avw",
+  path: `aula-voice-${AULA_VOICE_WEIGHTS_SHA256.slice(0, 12)}.avw`,
   bytes: 34_099_104,
-  sha256: "62dc1918e2c0124c673400985ff139ae98705583cc57f2b019b0cdd62c4c042f",
+  sha256: AULA_VOICE_WEIGHTS_SHA256,
 };
 
-/** The host of aula-voice's weight file: the GitHub Pages site of aula-voice. Its workflow
- * downloads the file from the release `models-avw-62dc1918` and checks it. */
-export const AULA_VOICE_HOST = "https://lucasavila00.github.io/aula-voice/models/aula-voice/";
+/** The path where `aula web` serves the weight file from the CLI's model cache. The page of
+ * `aula web` fetches it there: the CLI's package has no copy of the file. */
+export const SERVER_WEIGHTS_PATH = `/models/${AULA_VOICE_WEIGHTS.path}`;
 
 /** The URL of a raw file of the release. */
 export const aulaVoiceUrl = (file: ModelFile): string => `${RELEASE_URL}/${file.path}`;
