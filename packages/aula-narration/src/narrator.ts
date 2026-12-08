@@ -111,7 +111,7 @@ export function oneNarrator(given: Narrator): Narrators {
 function narrator(voice: Voice, parts: NarratorParts, reference: () => Narrator): Narrator {
   const entry = VOICES[voice];
   if (entry.family === "aula-voice") return narratorOf(() => parts.aulaVoice());
-  return phononNarrator(entry.files, {
+  return phononNarrator(voice, entry.files, {
     runtime: () => parts.phonon(),
     file: (file) => parts.file(file),
     get reference() {

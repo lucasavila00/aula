@@ -11,9 +11,12 @@
 //   sentence is an anchor: it is exact in both sounds.
 // - `time` is `speak` with no samples. A cue costs the same for its clock and for its speech, so the
 //   narrator keeps its last speeches: the speech after the clock of a cue is not made again.
+// - An error of a step goes up as `<voice>: <step> failed: <message>`, with the error as its
+//   `cause` (#990). The steps: `runtime load`, `file <name> download`, `model load`, `voice add`
+//   and `speech`.
 
 import { tts } from "@beff/aula-core/run";
-import { fault } from "@beff/aula-core/errors";
+import { fault, inStep } from "@beff/aula-core/errors";
 import type * as Raw from "phonon-tts/raw";
 
 import type { Timing } from "./aula-voice.ts";
@@ -44,19 +47,25 @@ export interface PhononParts {
   reference: Narrator;
 }
 
-/** The narrator of the Phonon voice whose files are `files`: the weights, the tokenizer, the
- * config and the voice, in this order (`VOICES`). Nothing loads before the first cue. */
-export function phononNarrator(files: readonly PinnedFile[], parts: PhononParts): Narrator {
+/** The narrator of the Phonon voice `name`, whose files are `files`: the weights, the tokenizer,
+ * the config and the voice, in this order (`VOICES`). Nothing loads before the first cue. */
+export function phononNarrator(name: string, files: readonly PinnedFile[], parts: PhononParts): Narrator {
   const [weights, tokenizer, config, voice] = files;
   if (!weights || !tokenizer || !config || !voice) return fault("a Phonon voice has four files", "report it");
+  /** Runs the step `step` of this voice: its error says the voice and the step. */
+  const step = <T>(what: string, run: () => T | Promise<T>): Promise<T> => inStep(`${name}: ${what}`, run);
   let loading: Promise<{ model: Raw.Model; voice: number }> | null = null;
   const loaded = () =>
     (loading ??= (async () => {
-      const runtime = await parts.runtime();
-      const [w, t, c, v] = await Promise.all([weights, tokenizer, config, voice].map((file) => parts.file(file)));
+      const runtime = await step("runtime load", () => parts.runtime());
+      const [w, t, c, v] = await Promise.all(
+        [weights, tokenizer, config, voice].map((file) =>
+          step(`file ${file.path.split("/").at(-1) ?? file.path} download`, () => parts.file(file)),
+        ),
+      );
       if (!w || !t || !c || !v) return fault("a file of the voice did not load", "report it");
-      const model = await runtime.Model.load(w, t, c, QUANT, LANGUAGE, REWRITES, [], "cpu");
-      return { model, voice: model.add_voice(v) };
+      const model = await step("model load", () => runtime.Model.load(w, t, c, QUANT, LANGUAGE, REWRITES, [], "cpu"));
+      return { model, voice: await step("voice add", () => model.add_voice(v)) };
     })());
   /** The model makes one sound at a time: each call waits for the one before it. An error of a
    * sound stops the narration (it is an error of the app), so the calls after it wait for good. */
@@ -67,17 +76,20 @@ export function phononNarrator(files: readonly PinnedFile[], parts: PhononParts)
     turn = mine.promise;
     await before;
     const { model, voice: index } = await loaded();
-    model.start_generation(index, text, TEMPERATURE, SEED);
-    const frames: Float32Array[] = [];
-    while (model.next_chunk() !== undefined) {
-      for (;;) {
-        const frame: unknown = await model.generation_step();
-        if (!(frame instanceof Float32Array)) break;
-        frames.push(frame);
+    const samples = await step("speech", async () => {
+      model.start_generation(index, text, TEMPERATURE, SEED);
+      const frames: Float32Array[] = [];
+      while (model.next_chunk() !== undefined) {
+        for (;;) {
+          const frame: unknown = await model.generation_step();
+          if (!(frame instanceof Float32Array)) break;
+          frames.push(frame);
+        }
       }
-    }
+      return join(frames);
+    });
     mine.resolve();
-    return join(frames);
+    return samples;
   };
   /** The last speeches, by the key of their cue. */
   const kept = new Map<string, Promise<Speech>>();

@@ -1,6 +1,8 @@
 // The worker entry of the harness of tests/pool.spec.ts: the worker side of the browser transport
-// (aula-app's serve.ts), with the test tasks (tasks.ts).
+// (aula-app's serve.ts), with the test tasks (tasks.ts), and the player's text of a crash.
 
+import { frames } from "../../aula-app/src/build/frames.ts";
+import { workerCrash } from "../../aula-app/src/crash.ts";
 import { serveWorker } from "../../aula-app/src/pool/serve.ts";
 import * as tasks from "./tasks.ts";
 
@@ -22,9 +24,6 @@ serveWorker(
       return { ...tasks };
     },
     services: () => ({}),
-    describe: (error) =>
-      error instanceof Error
-        ? { message: error.message, stack: error.stack ?? "" }
-        : { message: String(error), stack: "" },
+    describe: (error) => workerCrash(error, frames),
   },
 );

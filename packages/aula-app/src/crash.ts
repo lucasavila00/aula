@@ -1,8 +1,9 @@
 // The error screen. An error that no code handles goes up to the one handler of the page (the
 // `error` and `unhandledrejection` events of the window, and the errors of the narrator workers).
-// The handler stops the app and puts this screen in place of the page: the message, the place
-// (`file:line:col`, the original place in the user's files when the error comes from a bundle),
-// the stack and a "Reload" button. The app does not go on in a broken state.
+// The handler stops the app and puts this screen in place of the page: the message with its
+// `cause` chain (one `caused by:` line for each cause, #990), the place (`file:line:col`, the
+// original place in the user's files when the error comes from a bundle) and the stack of the
+// deepest cause, and a "Reload" button. The app does not go on in a broken state.
 
 import type { StackFrame } from "@beff/aula-core/run";
 
@@ -22,27 +23,53 @@ export function placeStack(url: string, line: number, column: number): string {
 
 /** What the error screen shows. */
 export interface Crash {
+  /** The message, then one `caused by: <message>` line for each cause. */
   message: string;
-  /** `file:line:col` of the error's top frame, or null when the error has no stack. */
+  /** `file:line:col` of the top frame of the deepest cause, or null when it has no stack. */
   place: string | null;
-  /** Each frame, `at function (file:line:col)`. */
+  /** Each frame of the deepest cause, `at function (file:line:col)`. */
   stack: string[];
 }
 
 /** `file:line:col` of `frame`. */
 const at = (frame: StackFrame): string => `${frame.file}:${String(frame.line)}:${String(frame.col)}`;
 
+/** The message of one error of the chain. */
+const messageOf = (error: unknown): string => {
+  if (!(error instanceof Error)) return String(error);
+  return error.name === "Error" || error.name === "" ? error.message : `${error.name}: ${error.message}`;
+};
+
 /** The screen's text of `error` (any thrown value), with `frames` (the frames of an error at
  * their original places). */
 export function crashOf(error: unknown, frames: (error: Error) => StackFrame[]): Crash {
-  if (!(error instanceof Error)) return { message: String(error), place: null, stack: [] };
-  const all = frames(error);
+  // The error and its causes, in order: a cause that is in the chain already ends it.
+  const chain: unknown[] = [error];
+  let last: unknown = error;
+  while (last instanceof Error && last.cause !== undefined && !chain.includes(last.cause)) {
+    last = last.cause;
+    chain.push(last);
+  }
+  const message = chain.map((link, i) => (i === 0 ? messageOf(link) : `caused by: ${messageOf(link)}`)).join("\n");
+  const deepest = chain.findLast((link) => link instanceof Error);
+  if (!(deepest instanceof Error)) return { message, place: null, stack: [] };
+  const all = frames(deepest);
   const [top] = all;
   return {
-    message: error.name === "Error" || error.name === "" ? error.message : `${error.name}: ${error.message}`,
+    message,
     place: top ? at(top) : null,
     stack: all.map((frame) => (frame.function === "" ? `at ${at(frame)}` : `at ${frame.function} (${at(frame)})`)),
   };
+}
+
+/** The crash of a worker, for the page (`describe` of the pool's worker side): the message with
+ * its cause chain, and the stack text of the deepest cause. The page shows it as a `ForeignError`. */
+export function workerCrash(
+  error: unknown,
+  frames: (error: Error) => StackFrame[],
+): { message: string; stack: string } {
+  const crash = crashOf(error, frames);
+  return { message: crash.message, stack: crash.stack.map((line) => `    ${line}`).join("\n") };
 }
 
 /** Puts the error screen of `crash` in place of the whole page; its button calls `reload`. */

@@ -140,6 +140,7 @@
           "packages/aula-cli-src/src/fixtures/pool-tasks/kinds.ts",
           "packages/aula-cli-src/src/web/server.ts",
           "packages/aula-core/src/user-code.ts",
+          "packages/aula-core/src/errors.ts",
           "packages/dev-scripts/fetch-assets.ts",
           "packages/aula-project/src/pool.ts",
           "packages/web-tests/pool-harness/tasks.ts",
