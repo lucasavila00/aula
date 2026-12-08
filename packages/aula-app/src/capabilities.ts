@@ -73,6 +73,10 @@ export interface AudioLike {
   resume(): Promise<void>;
   /** Calls `listener` after each change of the clock's state: it stops or it runs. */
   changed(listener: () => void): void;
+  /** Reads the clock's state now. A change that the browser did not tell (its event is late, or
+   * it does not come) acts as a change: the `changed` listeners and a wait of `resume` see it. The
+   * page calls it at each animation frame (#862). */
+  check(): void;
   /** The clock, in seconds: the audio time of the next sample that the audio thread makes. */
   now(): number;
   /** The audio time of the sample that the speaker plays now: the clock less the latency of the
