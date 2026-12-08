@@ -95,6 +95,8 @@ describe("the start", () => {
     // A click while it waits for the clock does not pause.
     expect(next(held, { type: "toggle", facts: facts({ clock: false }) }).kind).toBe("held");
     expect(next(held, { type: "clock", facts: facts({ now: 3 }) })).toMatchObject({ kind: "playing", at: 0 });
+    // With no change event (it comes late, or not at all), the next frame sees the clock run.
+    expect(next(held, { type: "frame", facts: facts({ now: 3 }) })).toMatchObject({ kind: "playing", at: 0 });
   });
 });
 

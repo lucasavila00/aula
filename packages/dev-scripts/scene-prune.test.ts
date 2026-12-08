@@ -14,7 +14,7 @@ import { gzipSync } from "node:zlib";
 
 import { Capabilities } from "@beff/diy";
 import { renderChapter } from "@beff/aula-core";
-import { LAYER, type SceneKey, sceneInfo, sceneLayers } from "@beff/aula-core/sampler";
+import { LAYER, SLOT, type SceneInfo, type SceneKey, sceneInfo, sceneLayers } from "@beff/aula-core/sampler";
 import { estimateNarration, narrationScript } from "@beff/aula-core/text";
 import { expect, test } from "vitest";
 
@@ -25,11 +25,11 @@ import { host, loadProject } from "../aula-project/src/node.ts";
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, readFileSync, statSync } });
 
-/** The tracks of a shape layer: their names, their error and their count of numbers (0: an
- * outline). The errors are those of the crate (`POINT_ERROR` and the others): pixels, a scale
- * factor, a colour channel (0 to 1) and an opacity (0 to 1). */
+/** The tracks of a shape layer: their names, their error and their count of numbers (0: the
+ * outlines, which `MORPH` draws). The errors are those of the crate (`POINT_ERROR` and the others):
+ * pixels, a scale factor, a colour channel (0 to 1) and an opacity (0 to 1). */
 const SHAPE = [
-  { name: "outline", error: 0.01, count: 0 },
+  { name: "outlines", error: 0, count: 0 },
   { name: "position", error: 0.01, count: 2 },
   { name: "scale", error: 0.00001, count: 2 },
   { name: "fill colour", error: 0.001, count: 3 },
@@ -37,6 +37,7 @@ const SHAPE = [
   { name: "stroke colour", error: 0.001, count: 3 },
   { name: "stroke opacity", error: 0.001, count: 1 },
   { name: "stroke width", error: 0.01, count: 1 },
+  { name: "morph", error: 0.01, count: -1 },
 ];
 /** The tracks of a picture layer. */
 const PICTURE = [
@@ -47,9 +48,12 @@ const PICTURE = [
   { name: "opacity", error: 0.001, count: 1 },
 ];
 
-/** The numbers of the value at word `at`: `count` numbers, or the points of an outline. */
-function numbers(words: Uint32Array, floats: Float32Array, at: number, count: number): number[] {
-  if (count > 0) return Array.from(floats.subarray(at, at + count));
+/** The `count` numbers at word `at`. */
+const numbers = (floats: Float32Array, at: number, count: number): number[] =>
+  Array.from(floats.subarray(at, at + count));
+
+/** The points of the outline at word `at`. */
+function outlinePoints(words: Uint32Array, floats: Float32Array, at: number): number[] {
   const out: number[] = [];
   let i = at + 1;
   for (let p = 0; p < (words[at] ?? 0); p++) {
@@ -74,6 +78,22 @@ function valueAt(keys: SceneKey[], t: number, value: (key: SceneKey) => number[]
   if (to.length !== from.length) return from;
   const w = (t - key.time) / (next.time - key.time);
   return from.map((x, i) => x + w * ((to[i] ?? x) - x));
+}
+
+/** The points of the outline that the `morph` track `keys` of a layer with `outlines` draws at time
+ * `t`, as the sampler makes it: `k + w` is the outline at share `w` between outline `k` and `k + 1`,
+ * and outlines that do not have the same points do not interpolate. */
+function drawnAt(info: SceneInfo, outlines: SceneKey[], keys: SceneKey[], t: number): number[] {
+  const { words, floats } = info;
+  const [v = 0] = valueAt(keys, t, (k) => [(words[k.value] ?? 0) + (floats[k.value + 1] ?? 0)]);
+  const k = Math.min(Math.max(0, Math.floor(v)), outlines.length - 1);
+  const points = (i: number) => outlinePoints(words, floats, outlines[i]?.value ?? 0);
+  const a = points(k);
+  const w = v - k;
+  if (w <= 0 || k === outlines.length - 1) return a;
+  const b = points(k + 1);
+  if (b.length !== a.length) return a;
+  return a.map((x, i) => x + w * ((b[i] ?? x) - x));
 }
 
 /** The holds of `keys`. */
@@ -105,15 +125,23 @@ function compare(full: Uint8Array, pruned: Uint8Array, place: string, stats: Sta
     for (const [slot, track] of tracks.entries()) {
       const [keysA, keysB] = [layer.tracks[slot] ?? [], other.tracks[slot] ?? []];
       stats.keys += keysB.length;
-      if (keysA.length === 0) continue;
+      if (keysA.length === 0 || track.count === 0) continue;
       const where = `${place}/layer ${String(i)}/${track.name}`;
       if (keysB[0]?.time !== keysA[0]?.time || keysB.at(-1)?.time !== keysA.at(-1)?.time) {
         stats.problems.push(`${where}: the first or the last key is gone`);
       }
       if (holds(keysB) !== holds(keysA)) stats.problems.push(`${where}: a hold is gone`);
       for (const { time } of keysA) {
-        const x = valueAt(keysA, time, (k) => numbers(a.words, a.floats, k.value, track.count));
-        const y = valueAt(keysB, time, (k) => numbers(b.words, b.floats, k.value, track.count));
+        const [x, y] =
+          track.count < 0
+            ? [
+                drawnAt(a, layer.tracks[SLOT.OUTLINE] ?? [], keysA, time),
+                drawnAt(b, other.tracks[SLOT.OUTLINE] ?? [], keysB, time),
+              ]
+            : [
+                valueAt(keysA, time, (k) => numbers(a.floats, k.value, track.count)),
+                valueAt(keysB, time, (k) => numbers(b.floats, k.value, track.count)),
+              ];
         if (x.length !== y.length) {
           stats.problems.push(`${where} at frame ${String(time)}: another number of values`);
           continue;

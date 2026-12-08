@@ -42,9 +42,11 @@ declare global {
  * is hidden, the system interrupts each context: its state is "interrupted" and its clock stops.
  * The interruption ends later, when the test calls `end`, and the context is then "suspended":
  * nothing starts it again. While a context is interrupted, `resume()` stays pending until the
- * context runs (WebKit, `mode` "pending") or rejects (Chromium, `mode` "reject"). */
+ * context runs (WebKit, `mode` "pending") or rejects (Chromium, `mode` "reject"). In `mode`
+ * "silent", `resume()` rejects while interrupted, and the end of the interruption sends no
+ * `statechange` and starts nothing: the page must see the change itself (WebKit, #862). */
 interface FakeAudio {
-  mode: "pending" | "reject";
+  mode: "pending" | "reject" | "silent";
   /** While set, `resume()` rejects with this message: the browser does not start the sound. */
   failure: string | null;
   /** The count of the starts of the sound, and of the audio sources that the page started. */
@@ -239,7 +241,7 @@ test.beforeAll(async ({ browser }) => {
         if (refused !== null) return Promise.reject(new DOMException(refused, "NotAllowedError"));
         if (this.interrupted) window.fakeAudio.resumesWhileInterrupted++;
         if (!this.interrupted) return super.resume();
-        if (mode === "reject") {
+        if (mode === "reject" || mode === "silent") {
           return Promise.reject(new DOMException("Cannot resume an interrupted AudioContext.", "InvalidStateError"));
         }
         return new Promise((resolve) => {
@@ -283,7 +285,7 @@ test.beforeAll(async ({ browser }) => {
           // the real context run. Only clearing the flag left the context suspended, so a
           // pending resume that waits for "running" never settled.
           context.interrupted = false;
-          void context.resume();
+          if (window.fakeAudio.mode !== "silent") void context.resume();
         }
       },
       suspend: async () => {
@@ -674,6 +676,10 @@ test("after a pause and the background, play starts the sound again (resume() pe
 
 test("after a pause and the background, play starts the sound again (resume() rejected while interrupted)", async () => {
   await playAfterTheBackground("reject");
+});
+
+test("after a pause and the background, play starts the sound again (the end of the interruption sends no event)", async () => {
+  await playAfterTheBackground("silent");
 });
 
 test("while playing, after the background, playback continues when the interruption ends (no click)", async () => {

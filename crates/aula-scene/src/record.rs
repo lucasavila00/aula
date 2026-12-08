@@ -12,6 +12,13 @@
 //!   both use the same encoding (`Encoding::joins`); else the earlier one holds until the next
 //!   frame.
 //!
+//! A span does not keep each look. Looks with the same paths and points whose points are on one
+//! straight line are a [`Line`]: the span keeps the first look and the farthest look of the line,
+//! and for each change only its place on the line and its fill and stroke. A look that is not on
+//! the line starts a new line. A straight morph (`start + w × (end − start)` for each point, with
+//! any rate function and lag) is one line, so the recording of a move does not grow with its
+//! frames (#861).
+//!
 //! Layers keep the engine's drawing order. Text is already glyph outlines, so there are no text
 //! layers or fonts. A picture ([`aula_core::Kind::Image`]) is a picture layer with the bytes of
 //! its file; its position, rotation, scale and opacity are keys from the four corners of its
@@ -234,35 +241,278 @@ impl Pool {
     }
 }
 
+/// The error that a look may have from the line of its stretch, in pixels. The engine computes
+/// the points of a straight morph as `start + w × (end − start)`, so they are on the line to
+/// within the rounding of `f64` (about 1e-13 px). The bound is far below the 0.001 px of the
+/// points of the scene ([`crate::keys::r3`]).
+pub(crate) const LINE_ERROR: f64 = 1e-5;
+
+/// The error that the paint of a look may have from the line of its stretch. The engine
+/// interpolates the colours, the opacities and the width of a straight morph on the same line
+/// as its points (`Style::lerp`).
+const PAINT_ERROR: f64 = 1e-9;
+
+/// The fill (r, g, b, opacity) and the stroke (r, g, b, opacity, width in pixels) of a look.
+pub(crate) type Paint = ([f64; 4], [f64; 5]);
+
+fn paint_of(look: &Look) -> Paint {
+    (look.fill, look.stroke)
+}
+
+/// A stretch of looks whose points are on one straight line: the look at place `w` has the
+/// points `first + (w / reach) × (far − first)`. The places are in the unit of the first step
+/// (the second look of the stretch has the place 1). A straight morph records its first look
+/// and its farthest look, and one number for each frame between them. The paint of a look on
+/// the line is also on a line, most often: `first + (w / tint) × (paint − first)`.
+pub(crate) struct Line {
+    /// The first look of the stretch (place 0).
+    pub(crate) first: Rc<Look>,
+    /// The look of the stretch farthest from the first one (place `reach`): it gives the
+    /// direction of the line. The first look while the stretch has one place.
+    pub(crate) far: Rc<Look>,
+    /// The place of `far`; 0 while the stretch has one place.
+    pub(crate) reach: f64,
+    /// The paint at place `tint`: it gives the direction of the line of the paints.
+    pub(crate) paint: Paint,
+    /// The place of `paint`; 0 while the paints of the stretch have no direction.
+    pub(crate) tint: f64,
+}
+
+/// The numbers of the paths of a look: the vertices and the handles.
+fn numbers(paths: &[Bez]) -> impl Iterator<Item = f64> + '_ {
+    paths.iter().flat_map(|b| b.v.iter().chain(&b.i).chain(&b.o)).flatten().copied()
+}
+
+impl Line {
+    fn new(look: Rc<Look>) -> Line {
+        Line { paint: paint_of(&look), tint: 0.0, first: look.clone(), far: look, reach: 0.0 }
+    }
+
+    /// The paint at place `w`.
+    pub(crate) fn paint_at(&self, w: f64) -> Paint {
+        let first = paint_of(&self.first);
+        if self.tint == 0.0 {
+            return first;
+        }
+        let s = w / self.tint;
+        let at = |a: f64, b: f64| a + s * (b - a);
+        (
+            std::array::from_fn(|k| at(first.0[k], self.paint.0[k])),
+            std::array::from_fn(|k| at(first.1[k], self.paint.1[k])),
+        )
+    }
+
+    /// Whether the paint of `look` at place `w` is on the line of the paints. The first paint
+    /// that is not the first one, at a place that is not 0, gives the line its direction.
+    fn paint_on(&mut self, look: &Look, w: f64) -> bool {
+        let paint = paint_of(look);
+        let first = paint_of(&self.first);
+        if self.tint == 0.0 && paint != first && w != 0.0 {
+            (self.paint, self.tint) = (paint, w);
+            return true;
+        }
+        let at = self.paint_at(w);
+        let near =
+            |a: &[f64], b: &[f64]| a.iter().zip(b).all(|(a, b)| (a - b).abs() <= PAINT_ERROR);
+        let on = near(&paint.0, &at.0) && near(&paint.1, &at.1);
+        if on && w.abs() > self.tint.abs() {
+            (self.paint, self.tint) = (paint, w);
+        }
+        on
+    }
+
+    /// The place of `look` on the line, if its points are on it.
+    fn place(&self, look: &Look) -> Option<f64> {
+        if look.image.is_some() || !crate::keys::same_structure(&self.first, look) {
+            return None;
+        }
+        if self.first.paths == look.paths {
+            return Some(0.0);
+        }
+        if self.reach == 0.0 {
+            // The second place of the stretch gives the direction of its line.
+            return Some(1.0);
+        }
+        let (mut dd, mut de) = (0.0, 0.0);
+        for ((a, b), l) in
+            numbers(&self.first.paths).zip(numbers(&self.far.paths)).zip(numbers(&look.paths))
+        {
+            let (d, e) = (b - a, l - a);
+            dd += d * d;
+            de += d * e;
+        }
+        let u = de / dd;
+        let on = numbers(&self.first.paths)
+            .zip(numbers(&self.far.paths))
+            .zip(numbers(&look.paths))
+            .all(|((a, b), l)| (l - (a + u * (b - a))).abs() <= LINE_ERROR);
+        on.then_some(u * self.reach)
+    }
+
+    /// The paths at place `w`: those of `first` or `far`, or new ones in `scratch`.
+    pub(crate) fn paths<'a>(&'a self, w: f64, scratch: &'a mut Vec<Bez>) -> &'a [Bez] {
+        if w == 0.0 {
+            return &self.first.paths;
+        }
+        if w == self.reach {
+            return &self.far.paths;
+        }
+        let s = w / self.reach;
+        scratch.resize_with(self.first.paths.len(), Bez::default);
+        for ((out, a), b) in scratch.iter_mut().zip(&self.first.paths).zip(&self.far.paths) {
+            let at = |p: &[Pt], q: &[Pt], out: &mut Vec<Pt>| {
+                out.clear();
+                out.extend(
+                    p.iter()
+                        .zip(q)
+                        .map(|(p, q)| [p[0] + s * (q[0] - p[0]), p[1] + s * (q[1] - p[1])]),
+                );
+            };
+            at(&a.v, &b.v, &mut out.v);
+            at(&a.i, &b.i, &mut out.i);
+            at(&a.o, &b.o, &mut out.o);
+            out.closed = a.closed;
+        }
+        scratch
+    }
+}
+
+/// The paint of a change that is on the line of its paints ([`Line::paint_at`]).
+const ON_LINE: u32 = u32::MAX;
+
 /// One change of the look of a leaf: the recorded frame, the recorded frame before it where
-/// the leaf was seen (none for the first), and the look.
+/// the leaf was seen (none for the first), the place of its points (on line `line` of the
+/// span, at place `w`), and its fill and stroke: on the line ([`ON_LINE`]), or paint `paint`
+/// of the span.
 pub(crate) struct Change {
-    pub(crate) frame: usize,
-    pub(crate) before: Option<usize>,
-    pub(crate) look: Rc<Look>,
+    pub(crate) frame: u32,
+    pub(crate) before: Option<u32>,
+    pub(crate) line: u32,
+    pub(crate) paint: u32,
+    pub(crate) w: f64,
+}
+
+/// The bytes that [`Span::see`] keeps more: those of new outlines, and those of the change
+/// and its paint.
+#[derive(Default)]
+pub(crate) struct Kept {
+    pub(crate) outline: usize,
+    pub(crate) other: usize,
 }
 
 /// A stretch of recorded frames `[start, end)` during which a leaf is on screen, with its look
-/// at each frame where it changed.
+/// at each frame where it changed. A change keeps the place of its points on a [`Line`] and
+/// its few numbers of paint, not its points: a straight morph keeps its first and its
+/// farthest look, whatever its frames.
 pub(crate) struct Span {
     pub(crate) start: usize,
     pub(crate) end: usize,
     /// The leaf's `z_index`: a new value starts a new span, in its new place.
     pub(crate) z: f64,
     pub(crate) changes: Vec<Change>,
+    /// The lines of the changes, in order: a look that is not on the last one starts a new one.
+    pub(crate) lines: Vec<Line>,
+    /// The paints of the changes that are not on the line of their paints, in order: a paint
+    /// that is not the last one is added.
+    pub(crate) paints: Vec<Paint>,
+    /// The look of the last change.
+    pub(crate) last: Rc<Look>,
     /// The last recorded frame where the leaf was seen.
     pub(crate) seen: usize,
 }
 
+/// Gives the vectors of `look` back to the pool, unless a line keeps it.
+fn recycle(look: Rc<Look>, pool: &mut Pool) {
+    if let Ok(look) = Rc::try_unwrap(look) {
+        pool.give(look);
+    }
+}
+
 impl Span {
-    /// The leaf is seen at recorded frame `f` with look `l`.
-    pub(crate) fn see(&mut self, f: usize, l: Look, pool: &mut Pool) {
-        if *self.changes.last().unwrap().look == l {
-            pool.give(l);
-        } else {
-            self.changes.push(Change { frame: f, before: Some(self.seen), look: Rc::new(l) });
+    /// A span from recorded frame `f` with first look `l`.
+    pub(crate) fn new(f: usize, z: f64, l: Look) -> Span {
+        let change = Change { frame: f as u32, before: None, line: 0, paint: ON_LINE, w: 0.0 };
+        let l = Rc::new(l);
+        Span {
+            start: f,
+            end: 0,
+            z,
+            changes: vec![change],
+            lines: vec![Line::new(l.clone())],
+            paints: Vec::new(),
+            last: l,
+            seen: f,
         }
+    }
+
+    /// The first look of the span: its cap, join and picture hold for the whole span.
+    pub(crate) fn first(&self) -> &Look {
+        &self.lines[0].first
+    }
+
+    /// The leaf is seen at recorded frame `f` with look `l`. With `every`, each new look starts
+    /// a new line (a recording that keeps every look, for tests). Gives the bytes that the span
+    /// keeps more ([`RECORDING_BYTES`]).
+    pub(crate) fn see(&mut self, f: usize, l: Look, every: bool, pool: &mut Pool) -> Kept {
+        let mut kept = Kept::default();
+        if *self.last == l {
+            pool.give(l);
+            self.seen = f;
+            return kept;
+        }
+        let l = Rc::new(l);
+        let last = self.lines.last_mut().expect("a span has a line");
+        let place = if every { None } else { last.place(&l) };
+        let w = match place {
+            Some(w) => {
+                if w.abs() > last.reach.abs() {
+                    // The first far look of a line is a new outline; a farther one takes the
+                    // place of the one before it, which has the same size.
+                    if last.reach == 0.0 {
+                        kept.outline += look_bytes(&l);
+                    }
+                    let far = std::mem::replace(&mut last.far, l.clone());
+                    last.reach = w;
+                    recycle(far, pool);
+                }
+                w
+            }
+            None => {
+                kept.outline += look_bytes(&l) + size_of::<Line>();
+                self.lines.push(Line::new(l.clone()));
+                0.0
+            }
+        };
+        let line = self.lines.last_mut().expect("a span has a line");
+        let paint = if line.paint_on(&l, w) {
+            ON_LINE
+        } else {
+            if self.paints.last() != Some(&paint_of(&l)) {
+                self.paints.push(paint_of(&l));
+                kept.other += size_of::<Paint>();
+            }
+            self.paints.len() as u32 - 1
+        };
+        let line = self.lines.len() as u32 - 1;
+        let (frame, before) = (f as u32, Some(self.seen as u32));
+        self.changes.push(Change { frame, before, line, paint, w });
+        kept.other += size_of::<Change>();
+        recycle(std::mem::replace(&mut self.last, l), pool);
         self.seen = f;
+        kept
+    }
+
+    /// The paths of change `c`, with `scratch` for paths between the ends of its line.
+    pub(crate) fn paths<'a>(&'a self, c: &Change, scratch: &'a mut Vec<Bez>) -> &'a [Bez] {
+        self.lines[c.line as usize].paths(c.w, scratch)
+    }
+
+    /// The fill and the stroke of change `c`.
+    pub(crate) fn paint(&self, c: &Change) -> Paint {
+        match c.paint {
+            ON_LINE => self.lines[c.line as usize].paint_at(c.w),
+            k => self.paints[k as usize],
+        }
     }
 }
 
@@ -272,6 +522,9 @@ pub struct Recording {
     /// Whether the document keeps every keyframe, with none left out as one that the player can
     /// interpolate (`Writer::property`). Only a test of that rule and the scene turn it on.
     pub(crate) full: bool,
+    /// Whether each new look of a leaf starts a new line, so that the recording keeps every
+    /// look ([`Span::see`]). Only the tests that compare the two recordings turn it on.
+    pub(crate) every: bool,
     /// The output time of each recorded frame, in frames (NaN on the tape of a move until
     /// its retime).
     pub(crate) times: Vec<f64>,
@@ -393,9 +646,8 @@ impl Recording {
         present.extend(drawn.iter().map(|d| (d.0, (d.2, d.1.ends))));
         self.open.retain(|id, span| {
             let s = &self.spans[*span];
-            let keep = present
-                .get(id)
-                .is_some_and(|(z, ends)| *z == s.z && *ends == s.changes[0].look.ends);
+            let keep =
+                present.get(id).is_some_and(|(z, ends)| *z == s.z && *ends == s.first().ends);
             if !keep {
                 self.spans[*span].end = f;
             }
@@ -439,20 +691,18 @@ impl Recording {
                     s
                 }
                 Some(&s) => {
-                    let before = self.spans[s].changes.len();
-                    self.spans[s].see(f, l, &mut self.pool);
-                    if self.spans[s].changes.len() > before {
+                    let kept = self.spans[s].see(f, l, self.every, &mut self.pool);
+                    if kept.outline > 0 {
                         fresh += 1;
-                        fresh_bytes += look_bytes(&self.spans[s].changes.last().unwrap().look);
                     }
+                    fresh_bytes += kept.outline + kept.other;
                     s
                 }
                 None => {
                     fresh += 1;
                     fresh_bytes += look_bytes(&l);
                     let s = self.spans.len();
-                    let change = Change { frame: f, before: None, look: Rc::new(l) };
-                    self.spans.push(Span { start: f, end: 0, z, changes: vec![change], seen: f });
+                    self.spans.push(Span::new(f, z, l));
                     self.open.insert(id, s);
                     self.of_leaf.entry(id).or_default().push(s);
                     // Above the leaf drawn just before it on this frame.
@@ -542,9 +792,8 @@ impl Recording {
             });
             if let Some(s) = existing {
                 let held = held_look(m, &mut self.pool);
-                if m.z_index() == self.spans[s].z && held.ends == self.spans[s].changes[0].look.ends
-                {
-                    self.spans[s].see(f, held, &mut self.pool);
+                if m.z_index() == self.spans[s].z && held.ends == self.spans[s].first().ends {
+                    self.spans[s].see(f, held, self.every, &mut self.pool);
                     previous = Some(s);
                     continue;
                 }
@@ -557,8 +806,7 @@ impl Recording {
             let Some(l) = look(m, &mut self.pool) else { continue };
             let z = m.z_index();
             let s = self.spans.len();
-            let change = Change { frame: f, before: None, look: Rc::new(l) };
-            self.spans.push(Span { start: f, end: 0, z, changes: vec![change], seen: f });
+            self.spans.push(Span::new(f, z, l));
             self.mobs.entry(id).or_insert_with(|| m.clone());
             self.open.insert(id, s);
             self.of_leaf.entry(id).or_default().push(s);
@@ -710,6 +958,21 @@ mod tests {
         line.shift([1.0, 1.0]);
         r.frame(std::slice::from_ref(&line));
         assert_eq!((r.spans.len(), r.breach.is_none(), r.frames()), (spans, true, 2));
+    }
+
+    #[test]
+    fn a_straight_morph_counts_two_outlines_and_one_change_for_each_frame() {
+        let mut r = Recording::new(true);
+        let points: Vec<aula_core::P> = (0..1000).map(|i| [i as f64 * 0.01, 0.0]).collect();
+        let line = aula_core::shapes::polyline(&points);
+        r.frame(std::slice::from_ref(&line));
+        let first = r.bytes;
+        for _ in 0..100 {
+            line.shift([0.01, 0.02]);
+            r.frame(std::slice::from_ref(&line));
+        }
+        assert_eq!(r.spans[0].lines.len(), 1);
+        assert_eq!(r.bytes, 2 * first + 100 * size_of::<Change>());
     }
 
     #[test]

@@ -124,8 +124,10 @@ function fakeContext(now = 16.001451247165534, sampleRate = 44_100, worklet = tr
     sources,
     modules,
     resumes,
-    setState: (next: string) => {
+    /** The browser changes the state. With `quiet`, it sends no `statechange` (WebKit, #862). */
+    setState: (next: string, quiet = false) => {
       state = next;
+      if (quiet) return;
       // A copy: a `once` listener removes itself while this loop runs.
       for (const listener of Array.from(listeners)) listener();
     },
@@ -334,6 +336,45 @@ describe("webAudio", () => {
     second?.resolve();
     await done;
     expect(audio.running()).toBe(true);
+  });
+
+  test("the interruption ends with no statechange: check() sees it, and resume asks again (#862)", async () => {
+    const fake = fakeContext();
+    fake.setState("interrupted");
+    const audio = webAudio(
+      () => fake.context,
+      () => 0,
+      fakeWorklet().worklet,
+    );
+    let changes = 0;
+    audio.changed(() => {
+      changes++;
+    });
+    const done = audio.resume();
+    await flush();
+    fake.resumes[0]?.reject(new DOMException("Cannot resume an interrupted AudioContext.", "InvalidStateError"));
+    await flush();
+    // A frame while the context stays interrupted: no change.
+    audio.check();
+    await flush();
+    expect(changes).toBe(0);
+    expect(fake.resumes).toHaveLength(1);
+    // The interruption ends, and the browser sends no event: the wait sees it at the next check.
+    fake.setState("suspended", true);
+    await flush();
+    expect(fake.resumes).toHaveLength(1);
+    audio.check();
+    await flush();
+    expect(changes).toBe(1);
+    expect(fake.resumes.map((entry) => entry.at)).toEqual(["interrupted", "suspended"]);
+    // The late event of the same change is not a second change.
+    fake.setState("suspended");
+    expect(changes).toBe(1);
+    fake.setState("running");
+    fake.resumes[1]?.resolve();
+    await done;
+    expect(audio.running()).toBe(true);
+    expect(changes).toBe(2);
   });
 
   test("concurrent resume() calls share one browser resume from the click", async () => {

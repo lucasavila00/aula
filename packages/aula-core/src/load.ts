@@ -26,7 +26,18 @@ interface CoreModule {
 declare const WebAssembly: {
   compile(bytes: Uint8Array | ArrayBuffer): Promise<CoreModule>;
   compileStreaming(source: Response): Promise<CoreModule>;
+  instantiate(module: CoreModule, imports?: Record<string, unknown>): Promise<CoreInstance>;
+  Memory: abstract new (...args: never[]) => CoreMemory;
 };
+/** An instance of a core module: its exports, which the load reads only as `unknown`. (`never`
+ * makes it fit the type of jco's `instantiateCore` where the lib has the WebAssembly types.) */
+interface CoreInstance {
+  readonly exports: Readonly<Record<string, never>>;
+}
+/** A wasm memory: its bytes now. */
+interface CoreMemory {
+  readonly buffer: ArrayBuffer;
+}
 
 /** The core wasm files of the component, by the name that jco gives them: the engine with
  * eSpeak NG plugged in (scripts/engine-build.ts). Each URL is written out, so that a bundler
@@ -77,6 +88,8 @@ export let tts: Tts = unloaded as unknown as Tts;
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the same proxy: each use throws
 export let music: Music = unloaded as unknown as Music;
 let root: Root | undefined;
+/** The memories of the core instances of the engine component: `engineMemoryBytes()` sums them. */
+const memories = new Set<CoreMemory>();
 let loading: Promise<void> | undefined;
 let data: Promise<void> | undefined;
 
@@ -99,10 +112,17 @@ export function loadEngine(): Promise<void> {
     // jco's `instantiate` gives the root, or a promise of it when the core modules come from
     // a promise, as here.
     const loaded = await Promise.resolve(
-      instantiate((path) => compile(CORE[path] ?? fault(`the engine component has no core file ${path}`)), {
-        "aula:engine/host": host,
-        "aula:engine/types": {},
-      }),
+      instantiate(
+        (path) => compile(CORE[path] ?? fault(`the engine component has no core file ${path}`)),
+        { "aula:engine/host": host, "aula:engine/types": {} },
+        async (module: CoreModule, imports?: Record<string, unknown>) => {
+          const instance = await WebAssembly.instantiate(module, imports);
+          for (const value of Object.values<unknown>(instance.exports)) {
+            if (value instanceof WebAssembly.Memory) memories.add(value);
+          }
+          return instance;
+        },
+      ),
     );
     root = loaded;
     engine = loaded.engine;
@@ -110,6 +130,16 @@ export function loadEngine(): Promise<void> {
     music = loaded.music;
   })();
   return loading;
+}
+
+/** The bytes of the wasm memories of the engine component now, all core instances together. A
+ * wasm memory does not get smaller, so after a call this is the peak of that call and of the
+ * calls before it. 0 before `loadEngine()`. For the stress bench (packages/dev-scripts/stress.ts):
+ * it is not a part of `@beff/aula`. */
+export function engineMemoryBytes(): number {
+  let sum = 0;
+  for (const memory of memories) sum += memory.buffer.byteLength;
+  return sum;
 }
 
 /** The bytes at `url`: a file in Node, else a download. */

@@ -9,9 +9,9 @@
 // - FILL (1): path id, path word, the transform a b c d e f, red, green, blue, opacity;
 // - STROKE (2): as FILL, then the width and `cap | join << 8`;
 // - PICTURE (3): the picture, the transform, the opacity.
-// A path id that is not 0 is a key of the scene: its outline is at that word of the words of the
-// scene (`SceneInfo.words`). Id 0 is an outline between keys, at that word of the frame's
-// geometry. An outline is the number of paths, then for each path the number of points, 1 when it
+// A path id that is not 0 is an outline of the scene: it is at that word of the words of the
+// scene (`SceneInfo.words`). Id 0 is an outline between two outlines of a layer (its `morph`
+// track), at that word of the frame's geometry. An outline is the number of paths, then for each path the number of points, 1 when it
 // is closed, and the points (x, y): the start, then the two handles and the end of each cubic.
 
 import { fault } from "./errors.ts";
@@ -35,7 +35,7 @@ export interface SceneInfo {
   frames: number;
   /** The colour behind everything: red, green, blue, each 0..=1. */
   background: [number, number, number];
-  /** The words of the scene: the outlines of its keys. */
+  /** The words of the scene: its outlines and the values of its keys. */
   words: Uint32Array;
   /** The same words, as numbers. */
   floats: Float32Array;
@@ -215,6 +215,7 @@ export const SLOT = {
   STROKE_COLOR: 5,
   STROKE_OPACITY: 6,
   STROKE_WIDTH: 7,
+  MORPH: 8,
 } as const;
 
 /** The flags of a layer. */
@@ -229,7 +230,10 @@ export interface SceneKey {
 }
 
 /** One layer of a scene, from the bottom: the frames where it shows (`start` to before `stop`), its
- * flags (`LAYER`) and the keys of each of its 8 tracks (`SLOT`). */
+ * flags (`LAYER`) and the keys of each of its 9 tracks (`SLOT`). The `OUTLINE` slot of a shape has
+ * its outlines (each a record with time 0, a hold, and the word of the outline); the value of a key
+ * of its `MORPH` track is two words: the outline `k` and the share `w` of the way to outline
+ * `k + 1`. */
 export interface SceneLayer {
   start: number;
   stop: number;
@@ -254,10 +258,10 @@ export function sceneLayers(bytes: Uint8Array): SceneLayer[] {
   };
   const layers: SceneLayer[] = [];
   for (let i = 0; i < head(8); i++) {
-    const at = head(14) + 80 * i;
+    const at = head(14) + 88 * i;
     const w = (k: number) => view.getUint32(at + 4 * k, true);
     const tracks: SceneKey[][] = [];
-    for (let t = 0; t < 8; t++) {
+    for (let t = 0; t < 9; t++) {
       const first = w(4 + 2 * t);
       tracks.push(Array.from({ length: w(5 + 2 * t) }, (_, k) => key(first + k)));
     }
