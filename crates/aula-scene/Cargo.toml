@@ -7,9 +7,14 @@ rust-version.workspace = true
 publish.workspace = true
 license.workspace = true
 
+[features]
+# The SVG pictures (src/svg.rs): the parser and the rasterizer of resvg.
+svg = ["dep:resvg"]
+
 [dependencies]
 aula-core.workspace = true
 aula-engine.workspace = true
+resvg = { workspace = true, optional = true }
 
 [lints]
 workspace = true

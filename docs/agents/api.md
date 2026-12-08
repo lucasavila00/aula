@@ -214,15 +214,17 @@ s.play(photo.animate.shift(m.UP).rotate(m.PI / 12));
 | --- | --- |
 | PNG, JPEG, WebP | The file, as it is. |
 | GIF | The first frame. The file is cut after it, so every viewer shows the same frame. |
-| SVG | A picture, at the size of its `width` and `height` (or its `viewBox`). |
+| SVG | One picture, with the fills, strokes and gradients of the file. Its own size is its `width` and `height` (or its `viewBox`). The export draws it again at the size it shows, so it is sharp when a move scales it. |
 
 Rules:
 
 - The path is from the chapter file, with `/`, and the file is inside the project folder. It is not a URL. A call in a rows list or in a move of a chapter finds the file; a call outside a chapter is an error.
 - `aula check` stops at the line of the call when the file is missing, is outside the project folder, has an unknown format, or is too large: a file has a maximum of 10 MB and 36 million pixels.
+- An SVG file is one picture, like a PNG: it moves, scales, rotates and fades as one object. It is not a group of shapes, so `m.Create` and `m.Write` do not draw its paths one by one. Use it for a logo or a diagram that the person gave you.
+- `aula check` parses an SVG file with resvg, the renderer of the export. A file that does not parse, or in which resvg finds nothing to draw, is an error at the line of the call.
 - Each viewer shows one still, so aula refuses a file whose picture depends on the viewer, with the fix in the message: an animated WebP, a JPEG with an EXIF orientation (turn it upright and save it again), a CMYK or 12-bit JPEG, and an SVG with a script, an animation, a `<foreignObject>`, text, an `<image>`, or a reference to another file (turn the text into paths). An animated PNG loses its animation chunks and shows its first image.
 - The picture is embedded in the scene of the chapter, so `aula web`, the Pages site, `preview` and `export` show the same file. `aula bundle` and `aula site` carry it with the project folder, as they carry the files of an [`embed`](./chapters.md#clips-between-says).
-- The preview and the export scale the picture with a bilinear filter (a box filter first, when it shrinks to less than half), and draw an SVG file at the size it shows, with resvg. The browser draws it with its own scaler, so the edges of two renderings can differ by a pixel; the same renderer gives the same pixels on each run.
+- The preview and the export scale the picture with a bilinear filter (a box filter first, when it shrinks to less than half), and draw an SVG file at the size it shows, with resvg. The web player draws an SVG file one time, at its own size times the device pixel ratio, and scales that bitmap like a PNG: a picture that shows larger than its own size is softer in the web player than in the export. The browser draws with its own scaler, so the edges of two renderings can differ by a pixel; the same renderer gives the same pixels on each run.
 - A picture is made when the chapter runs, so `aula web` reads its file in an extra pass over the chapter that runs the moves with no clock (`LocalProject.walk`), just before it draws the chapter.
 
 ## Arrows, arcs and curves
@@ -601,8 +603,8 @@ The engine is WebAssembly (wasm32): it has 4 GB of memory and a small stack. Fiv
 | `manim.mobject.three_d.three_dimensions`, `manim.mobject.three_d.polyhedra`, `manim.mobject.three_d.three_d_utils`, `ThreeDAxes`, `manim.scene.three_d_scene` | 3D. aula draws in 2D. |
 | `IN`, `OUT`, `Z_AXIS`, `Mobject(dim)`, `Mobject.depth`, `Mobject.getZ`, `Mobject.setZ`, `Mobject.matchZ`, `Mobject.matchDepth`, `Mobject.scaleToFitDepth`, `Mobject.stretchToFitDepth`, `Mobject.getZenith`, `Mobject.getNadir`, `Mobject.become(matchDepth)`, `Mobject.rotate(axis)`, `Mobject.setZIndexByZPoint3D`, `Rotate(axis)`, `VMobject.setShadeIn3d` | 3D: a point has two numbers. |
 | `manim.renderer.cairo`, `manim.scene.moving_camera_scene`, `manim.scene.zoomed_scene`, `Scene(cameraClass)`, `Scene.camera` | Cameras. A move does not move the frame. Only the camera mode of the chapter moves the content ([Camera modes](./chapters.md#camera-modes)). |
-| `manim.mobject.types.image_mobject`, `RESAMPLING_ALGORITHMS`, `manim.utils.images`, `Mobject.getImage`, `Mobject.show`, `Mobject.saveImage`, `Scene.getImage`, `Scene.show`, `VMobject.colorUsingBackgroundImage`, `VMobject.getBackgroundImage`, `VMobject.matchBackgroundImage`, `VMobject(backgroundImage)` | Images. aula has no picture object yet. |
-| `manim.mobject.svg.svg_mobject` | SVG files. aula has no picture object yet. |
+| `manim.mobject.types.image_mobject`, `RESAMPLING_ALGORITHMS`, `manim.utils.images`, `Mobject.getImage`, `Mobject.show`, `Mobject.saveImage`, `Scene.getImage`, `Scene.show`, `VMobject.colorUsingBackgroundImage`, `VMobject.getBackgroundImage`, `VMobject.matchBackgroundImage`, `VMobject(backgroundImage)` | Manim's image API. [`m.Image`](#images) is aula's picture object. |
+| `manim.mobject.svg.svg_mobject` | SVG files as groups of shapes. [`m.Image`](#images) draws an SVG file as one picture. |
 | `manim.mobject.opengl.dot_cloud`, `manim.mobject.opengl.opengl_point_cloud_mobject`, `manim.manager`, `RendererType` | The OpenGL renderer. aula records its own scene. |
 | `manim.scene.vector_space_scene` | Scene classes. Each move gets the scene `s` of its row. Use `m.NumberPlane` and the animations in a move. |
 | `Scene(renderer)`, `Scene(alwaysUpdateMobjects)`, `Scene(randomSeed)`, `Scene(skipAnimations)`, `Scene.renderer`, `Scene.render`, `Scene.setup`, `Scene.tearDown`, `Scene.construct`, `Scene.nextSection`, `manim.scene.section`, `manim.scene.scene_file_writer`, `manim.timeline` | The rows and the narration clock. A chapter is a list of rows, and the narration sets the time of each move. Refer to [Chapters](./chapters.md). |
@@ -618,7 +620,7 @@ The engine is WebAssembly (wasm32): it has 4 GB of memory and a small stack. Fiv
 | `Scene.updateMeshes` | The meshes of the OpenGL renderer. aula records its own scene. |
 | `VMobject(backgroundStrokeColor)`, `VMobject(backgroundStrokeOpacity)`, `VMobject(backgroundStrokeWidth)`, `VMobject.setBackgroundStroke`, `VMobject.setStroke(background)`, `VMobject.setStyle(backgroundStrokeColor)`, `VMobject.setStyle(backgroundStrokeWidth)`, `VMobject.setStyle(backgroundStrokeOpacity)`, `VMobject.getStrokeRgbas(background)`, `VMobject.getStrokeColor(background)`, `VMobject.getStrokeWidth(background)`, `VMobject.getStrokeOpacity(background)`, `VMobject.getStrokeColors(background)`, `VMobject.getStrokeOpacities(background)` | Background strokes. aula draws one stroke on each path: put a copy with a wider stroke behind it. |
 | `VMobject(sheenFactor)`, `VMobject(sheenDirection)`, `VMobject.setStyle(sheenFactor)`, `VMobject.setStyle(sheenDirection)`, `VMobject.setSheen`, `VMobject.setSheenDirection`, `VMobject.rotateSheenDirection`, `VMobject.getSheenFactor`, `VMobject.getSheenDirection`, `VMobject.getGradientStartAndEndPoints` | Sheen gradients. A path has one fill colour and one stroke colour. |
-| `VMobject.setStyle(backgroundImage)` | Images. aula has no picture object yet. |
+| `VMobject.setStyle(backgroundImage)` | Manim's image API. [`m.Image`](#images) is aula's picture object. |
 | `VMobject.rotate(axis)`, `VMobject(shadeIn3d)` | 3D: a point has two numbers. |
 | `VMobject.initColors`, `VMobject.applyFunction(function)` | As `Mobject.initColors` and `Mobject.applyFunction(function)` above. |
 | `VMobject.alignPoints(vmobject)`, `VMobject.pointwiseBecomePartial(vmobject)` | `Mobject` and `VMobject` are one class in aula: the parameter has the name of Manim's `Mobject` method, `mobject`. |
@@ -652,5 +654,5 @@ The engine is WebAssembly (wasm32): it has 4 GB of memory and a small stack. Fiv
 | `ManimColor.gradient` | Manim CE raises `NotImplementedError`. Use `m.colorGradient`. |
 | `binarySearch(function)` | `function` is a JavaScript keyword. The first parameter of `m.binarySearch` is `f`. |
 | `CoordinateSystem(dimension)`, `CoordinateSystem.getZAxis`, `CoordinateSystem.plotSurface`, `Axes.plotLineGraph(zValues)`, `NumberLine.rotateAboutZero(axis)`, `NumberLine.rotateAboutNumber(axis)`, `ArrowVectorField(zRange)`, `ArrowVectorField(threeDimensions)`, `StreamLines(zRange)`, `StreamLines(threeDimensions)` | 3D: a z axis, a surface, or a rotation about an axis that is not the z axis. |
-| `VectorField.getColoredBackgroundImage` | Images. aula has no picture object yet. |
+| `VectorField.getColoredBackgroundImage` | Manim's image API. [`m.Image`](#images) is aula's picture object. |
 | `StreamLines.startAnimation(lineAnimationClass)` | The flow of the stream lines is always a passing flash of `timeWidth`. aula animations are not classes that the flow can interpolate. |
