@@ -1,0 +1,184 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
+import { expect, type Page, test } from "@playwright/test";
+
+import { fastNarrators } from "../fast-narrator.ts";
+
+// The golden frames of the web player (#925): the frames of
+// packages/aula-cli-src/src/fixtures/golden-frames/frames.json, shown by the player of the site of
+// the examples, with the fast narrator (fast-narrator.ts): word i of a cue starts at 0.3·i
+// seconds, so the clock of each chapter is the clock of the export's golden frames
+// (packages/aula-cli-src/src/golden-frames.test.ts). Nothing depends on the time of the run, on
+// audio or on the fonts of the machine: the scene has its own glyphs, and the page is paused at
+// the frame.
+//
+// For each frame, the test checks two things:
+//
+// 1. The canvas of the player is its baseline of this browser (`toHaveScreenshot`), in
+//    golden.spec.ts-snapshots/. The baselines are made on Linux, by CI.
+// 2. The canvas and the export's golden frame have the same pixels, within a small bound: the
+//    player draws with Canvas 2D and the export with vello_cpu, so the edges of the shapes and the
+//    glyphs differ a little, and nothing else.
+//
+// The stage is 427×240 CSS pixels at 1 device pixel each: half of the 854×480 scene, the size of
+// the export's golden frames. `pnpm golden:update` updates the baselines
+// (docs/agents/development.md).
+
+/** One golden frame (frames.json). */
+interface Golden {
+  name: string;
+  example: string;
+  chapter: number;
+  frame: number;
+  shows: string;
+  /** The pictures (`m.Image`) that the chapter has: the page decodes them before it draws them. */
+  pictures?: number;
+}
+
+const GOLDEN = new URL("../../aula-cli-src/src/fixtures/golden-frames/", import.meta.url);
+const isGolden = (value: unknown): value is Golden =>
+  typeof value === "object" &&
+  value !== null &&
+  "name" in value &&
+  typeof value.name === "string" &&
+  "example" in value &&
+  typeof value.example === "string" &&
+  "chapter" in value &&
+  typeof value.chapter === "number" &&
+  "frame" in value &&
+  typeof value.frame === "number";
+
+const listed: unknown = JSON.parse(readFileSync(new URL("frames.json", GOLDEN), "utf8"));
+if (!Array.isArray(listed) || !listed.every(isGolden)) throw new Error("frames.json is not a list of golden frames");
+const FRAMES: Golden[] = listed;
+
+/** The size of a golden frame. */
+const WIDTH = 427;
+const HEIGHT = 240;
+
+/** Milliseconds that the fake narrator takes for each cue. */
+const SPEAK_MS = 20;
+
+/** The stage at the size of a golden frame, with nothing over the canvas. */
+const STAGE = `
+.player { width: ${String(WIDTH)}px !important; max-width: none !important; border-radius: 0 !important; }
+.stage { width: ${String(WIDTH)}px !important; height: ${String(HEIGHT)}px !important; aspect-ratio: auto !important; flex: none !important; }
+.stage > :not(canvas) { visibility: hidden !important; }
+`;
+
+// The page side: the RGBA pixels of a PNG file (base64) at its own size.
+const PAGE = `
+window.pixels = async (base64) => {
+  const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+  const image = document.createElement("img");
+  image.src = URL.createObjectURL(new Blob([bytes], { type: "image/png" }));
+  await image.decode();
+  const canvas = document.createElement("canvas");
+  canvas.width = image.naturalWidth;
+  canvas.height = image.naturalHeight;
+  const context = canvas.getContext("2d");
+  context.drawImage(image, 0, 0);
+  return [...context.getImageData(0, 0, canvas.width, canvas.height).data];
+};`;
+
+/** The pixels of the PNG file `png`, decoded by the browser. */
+const pixels = (page: Page, png: Buffer): Promise<number[]> =>
+  page.evaluate<number[]>(`window.pixels(${JSON.stringify(png.toString("base64"))})`);
+
+/** How far the pixels `shown` (RGBA, WIDTH×HEIGHT) are from the pixels `exported`: the mean
+ * difference of a channel, and the pixels that are far from every pixel of the export around them
+ * (its 3×3 pixels): more than 24 in a channel. An edge that the two renderers put a pixel apart,
+ * or blend another way, is near a pixel of the export; a moved shape, a missing glyph or another
+ * colour is not. */
+function compare(shown: readonly number[], exported: readonly number[]): { mean: number; far: number } {
+  let sum = 0;
+  let far = 0;
+  for (let y = 0; y < HEIGHT; y++) {
+    for (let x = 0; x < WIDTH; x++) {
+      const i = (y * WIDTH + x) * 4;
+      for (let k = 0; k < 3; k++) sum += Math.abs((shown[i + k] ?? 0) - (exported[i + k] ?? 0));
+      let nearest = Number.POSITIVE_INFINITY;
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const [u, v] = [Math.min(Math.max(x + dx, 0), WIDTH - 1), Math.min(Math.max(y + dy, 0), HEIGHT - 1)];
+          const j = (v * WIDTH + u) * 4;
+          let most = 0;
+          for (let k = 0; k < 3; k++) most = Math.max(most, Math.abs((shown[i + k] ?? 0) - (exported[j + k] ?? 0)));
+          nearest = Math.min(nearest, most);
+        }
+      }
+      if (nearest > 24) far++;
+    }
+  }
+  return { mean: sum / (WIDTH * HEIGHT * 3), far };
+}
+
+/** Shows frame `frame` of chapter `chapter` of the video of the page, paused. */
+async function showFrame(page: Page, chapter: number, frame: number): Promise<void> {
+  const main = page.locator("main");
+  await expect(main).toHaveAttribute("data-build", "done", { timeout: 2 * 60_000 });
+  // The start of the chapter, from its tick on the seek bar (chapter 0 starts at 0).
+  const seconds = await page.evaluate(
+    ({ index, at }) => {
+      const seek = document.querySelector<HTMLInputElement>(".seek");
+      if (!seek) throw new Error("no seek bar");
+      const tick = document.querySelectorAll<HTMLElement>(".ticks span")[index - 1];
+      if (index > 0 && !tick) throw new Error(`no tick for chapter ${String(index)}`);
+      const start = tick ? (Number.parseFloat(tick.style.left) / 100) * Number(seek.max) : 0;
+      const to = start + at / 60;
+      seek.value = String(to);
+      seek.dispatchEvent(new Event("change", { bubbles: true }));
+      return to;
+    },
+    { index: chapter, at: frame },
+  );
+  expect(seconds).toBeGreaterThan(0);
+  await expect(page.locator(".stage > canvas.frame")).toHaveAttribute("data-index", String(chapter), {
+    timeout: 60_000,
+  });
+  await expect(main).toHaveAttribute("data-build", "done", { timeout: 2 * 60_000 });
+  await expect(main).not.toHaveAttribute("data-playback", "playing");
+}
+
+test.use({ deviceScaleFactor: 1, viewport: { width: 1280, height: 720 } });
+
+for (const golden of FRAMES) {
+  test(`the player draws the golden frame ${golden.name}: ${golden.shows}`, async ({ page }) => {
+    test.setTimeout(4 * 60_000);
+    await page.addInitScript(fastNarrators, SPEAK_MS);
+    await page.addInitScript(PAGE);
+    await page.goto(`${golden.example}/`);
+    await page.addStyleTag({ content: STAGE });
+    await showFrame(page, golden.chapter, golden.frame);
+    const canvas = page.locator(".stage > canvas.frame");
+    if (golden.pictures !== undefined) {
+      await expect
+        .poll(async () => Number((await canvas.getAttribute("data-pictures")) ?? 0), { timeout: 60_000 })
+        .toBeGreaterThanOrEqual(golden.pictures);
+    }
+    expect(await canvas.boundingBox()).toEqual({
+      x: expect.any(Number),
+      y: expect.any(Number),
+      width: WIDTH,
+      height: HEIGHT,
+    });
+
+    // 1. The baseline of this browser.
+    await expect(canvas).toHaveScreenshot(`${golden.name}.png`, { threshold: 0, maxDiffPixels: 0 });
+
+    // 2. The export's golden frame.
+    const shown = await pixels(page, await canvas.screenshot());
+    const exported = await pixels(page, readFileSync(fileURLToPath(new URL(`${golden.name}.png`, GOLDEN))));
+    expect(shown).toHaveLength(WIDTH * HEIGHT * 4);
+    expect(exported).toHaveLength(WIDTH * HEIGHT * 4);
+    const { mean, far } = compare(shown, exported);
+    const share = far / (WIDTH * HEIGHT);
+    test.info().annotations.push({
+      type: "player against export",
+      description: `mean ${mean.toFixed(3)}, far ${(share * 100).toFixed(3)}%`,
+    });
+    expect(mean, "the mean difference of a channel").toBeLessThan(2.5);
+    expect(share, "the share of pixels that are far from the export's pixels around them").toBeLessThan(0.01);
+  });
+}

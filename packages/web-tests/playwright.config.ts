@@ -46,7 +46,7 @@ const GROUPS = [
       "clock.spec.ts",
     ],
   },
-  { name: "site", port: site, testMatch: ["site.spec.ts", "playback.spec.ts", "kit-logo.spec.ts"] },
+  { name: "site", port: site, testMatch: ["site.spec.ts", "playback.spec.ts", "kit-logo.spec.ts", "golden.spec.ts"] },
   { name: "base", port: base, path: BASE_PATH, testMatch: ["routes.spec.ts"] },
 ];
 
