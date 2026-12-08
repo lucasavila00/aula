@@ -1,7 +1,9 @@
 // `pnpm test`: the Rust tests, Vitest, then the narration tests (reproducibility, the same word
 // times of aula-voice in the CLI and in the browser, and the clock of each cue is the clock of
 // its speech, and the rate of the estimate), with one summary.
-// Agents and CI run this same command. Every suite runs, also after a failure.
+// Agents run this same command. Every suite runs, also after a failure.
+// `pnpm test <suite> [args]` runs one suite (rust, vitest or narration), with the args added to
+// its command: CI runs each suite in its own job.
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
@@ -17,21 +19,32 @@ const NARRATION = [
 // `cargo test --workspace` runs every crate's parallel suite and aula-bench's serial
 // alloc-peak target (`tests/alloc_peak.rs`, harness = false; #616). Do not move peak
 // asserts into unit tests.
-const suites: { name: string; command: string; args: string[]; cwd: string }[] = [
-  { name: "Rust", command: "cargo", args: ["test", "--workspace", "--locked"], cwd: root },
+const all: { id: string; name: string; command: string; args: string[]; cwd: string }[] = [
+  { id: "rust", name: "Rust", command: "cargo", args: ["test", "--workspace", "--locked"], cwd: root },
   {
+    id: "vitest",
     name: "Vitest",
     command: "pnpm",
     args: ["exec", "vitest", "run", ...NARRATION.flatMap((file) => ["--exclude", file])],
     cwd: root,
   },
   {
+    id: "narration",
     name: "Vitest (narration)",
     command: "pnpm",
     args: ["exec", "vitest", "run", ...NARRATION],
     cwd: root,
   },
 ];
+
+const [only, ...extra] = process.argv.slice(2);
+const suites =
+  only === undefined
+    ? all
+    : all.filter((suite) => suite.id === only).map((suite) => ({ ...suite, args: [...suite.args, ...extra] }));
+if (suites.length === 0) {
+  throw new Error(`pnpm test: no suite "${String(only)}"; the suites are ${all.map((s) => s.id).join(", ")}`);
+}
 
 const results: string[] = [];
 let failed = false;
