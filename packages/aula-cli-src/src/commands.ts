@@ -455,10 +455,10 @@ export async function script(
   return true;
 }
 
-/** `aula timeline`: the storyboard header, then each say and move of the chapters
- * (all when none is given) with its line, its second and its note, on the narrator's clock with
- * the waits of the narration, and the pace of each chapter and of the video. With `json`, only
- * the pace, as one JSON object. */
+/** `aula timeline`: the storyboard header, then the metaphor and the camera mode of each chapter
+ * (all when none is given) and each of its says and moves with its line, its second and its note,
+ * on the narrator's clock with the waits of the narration, and the pace of each chapter and of the
+ * video. With `json`, only the camera mode and the pace, as one JSON object. */
 export async function timeline(
   capabilities: Capabilities<FsCapability | LogCapability | NarratorCapability>,
   root: string,
@@ -517,7 +517,16 @@ export async function preview(
       const moves =
         job.text === null
           ? "title card\n"
-          : movesMarkdown(timedChapter(job.index, job.name, job.text, drawn.narration, drawn.moves));
+          : movesMarkdown(
+              timedChapter(
+                job.index,
+                job.name,
+                job.text,
+                project.chapters[job.index - 1]?.camera ?? "off",
+                drawn.narration,
+                drawn.moves,
+              ),
+            );
       await capabilities.fs.writeFile(path.join(out, "moves.md"), moves);
       job.written.push(path.join(out, "moves.md"), ...sheets);
     });
