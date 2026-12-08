@@ -44,11 +44,8 @@ function exportScenes(project: ProjectDefinition, disk: Host, narrations: readon
  * at another place has the same shape, within the error of the floats. */
 type Shape = number[];
 
-/** An object of the engine. */
-type Mobject = m.Mobject;
-
 /** The shapes of the leaves of `mobject` that have points. */
-function shapes(mobject: Mobject): Shape[] {
+function shapes(mobject: m.Mobject): Shape[] {
   const found: Shape[] = [];
   for (const leaf of mobject.familyMembersWithPoints()) {
     const points = leaf.getPoints();
@@ -73,12 +70,30 @@ const has = (list: readonly Shape[], shape: Shape): boolean => list.some((other)
 function kindShapes(
   project: ProjectDefinition,
   disk: Host,
-  everyKind: () => Record<string, Mobject>,
+  everyKind: () => Record<string, m.Mobject>,
 ): Map<string, Shape[]> {
   return withProjectFonts(project, disk, () => {
     const made = Object.entries(everyKind());
     return new Map(made.map(([kind, mobject]) => [kind, shapes(mobject)]));
   });
+}
+
+/** The `everyKind` of the example's `every-text.ts`, checked: a function that gives an object of
+ * engine objects. The example is userspace, so this package reads it at run time. */
+async function loadEveryKind(): Promise<() => Record<string, m.Mobject>> {
+  const module: unknown = await import(path.join(EXAMPLE, "every-text.ts"));
+  const make: unknown = typeof module === "object" && module !== null ? Reflect.get(module, "everyKind") : undefined;
+  if (typeof make !== "function") throw new Error("every-text.ts exports no everyKind function");
+  return () => {
+    const made: unknown = Reflect.apply(make, undefined, []);
+    if (typeof made !== "object" || made === null) throw new Error("everyKind gives no object");
+    const kinds: Record<string, m.Mobject> = {};
+    for (const [kind, mobject] of Object.entries(made)) {
+      if (!(mobject instanceof m.Mobject)) throw new Error(`everyKind: ${kind} is not an engine object`);
+      kinds[kind] = mobject;
+    }
+    return kinds;
+  };
 }
 
 test(
@@ -111,8 +126,7 @@ test(
 test("examples/project-fonts: no kind of text has a glyph of a built-in face", { timeout: 120_000 }, async () => {
   const project = await loadProject(capabilities, (url) => import(url), ROOT, EXAMPLE);
   const disk = host(capabilities, ROOT);
-  const module: unknown = await import(path.join(EXAMPLE, "every-text.ts"));
-  const everyKind = Reflect.get(module as object, "everyKind") as () => Record<string, Mobject>;
+  const everyKind = await loadEveryKind();
   await loadTex();
   if (project.theme === undefined) throw new Error("the example gives a theme");
   const { headingFont: _heading, bodyFont: _body, monoFont: _mono, ...colours } = project.theme;
