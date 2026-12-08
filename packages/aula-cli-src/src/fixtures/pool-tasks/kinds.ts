@@ -32,13 +32,11 @@ export async function nested(): Promise<string> {
     log: { out: () => undefined, write: () => undefined, err: () => undefined },
     thread: (entry, options) => new Worker(entry, options),
   });
-  const pool = nodePool(capabilities, 1);
+  await using pool = nodePool(capabilities, 1);
   try {
     await pool.run(taskRef<typeof signal>(new URL(import.meta.url), "signal"), 1);
     return "no error";
   } catch (error: unknown) {
     return error instanceof AulaError ? (error.diagnostic.code ?? "no code") : String(error);
-  } finally {
-    await pool.close();
   }
 }

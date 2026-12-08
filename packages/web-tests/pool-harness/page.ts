@@ -46,13 +46,12 @@ const harness = {
   /** The speech of `words` by the cue task of the player's pool (the worker at `url`): the hash of
    * its samples, their count, the rate and the word times. */
   async cue(url: string, weights: string, words: string[]) {
-    const { pool: made } = pool(url, 1, weights);
+    await using made = pool(url, 1, weights).pool;
     const task: TaskRef<
-      { words: string[] },
+      { words: string[]; voice: "aula-voice" },
       { samples: Float32Array<ArrayBuffer>; sampleRate: number; words: unknown }
     > = { module: "cue", name: "speak" };
-    const speech = await made.run(task, { words });
-    await made.close();
+    const speech = await made.run(task, { words, voice: "aula-voice" });
     const bytes = new Uint8Array(speech.samples.buffer, speech.samples.byteOffset, speech.samples.byteLength);
     return {
       sha256: await sha256(bytes),
@@ -63,21 +62,19 @@ const harness = {
   },
   /** The answer of a task that puts a task on the pool. */
   async nested(url: string) {
-    const { pool: made } = pool(url, 1);
-    const answer = await made.run(NESTED, undefined);
-    await made.close();
-    return answer;
+    await using made = pool(url, 1).pool;
+    return await made.run(NESTED, undefined);
   },
   /** A task whose worker dies, then a task: the error of the first, the result of the second,
    * the workers that started and the crashes. */
   async dies(url: string) {
-    const { pool: made, started, crashes } = pool(url, 1);
+    const { pool: workers, started, crashes } = pool(url, 1);
+    await using made = workers;
     const died = await made.run(DIE, undefined).then(
       () => "no error",
       (error: unknown) => (error instanceof Error ? error.message : String(error)),
     );
     const next = await made.run(SIGNAL, 4);
-    await made.close();
     return { died, next: next.samples.length, workers: started.length, crashes };
   },
 };

@@ -250,12 +250,17 @@ function ofRun(handle: RawChapter): RawChapter {
 }
 
 /** Ends the run: the engine drops its chapters and frees the content of each object that the
- * run made. A later use of one of these objects is an error. `renderChapter`, `readChapter`
- * and `checkChapter` call it when they end, also after an error: the garbage collector of the
- * host does not free the engine memory in time. */
-export function closeRun(): void {
+ * run made. A later use of one of these objects is an error. */
+function closeRun(): void {
   run += 1;
   for (const handle of chapters.splice(0)) handle.close();
+}
+
+/** The run of one pass of a chapter: disposing it ends the run (`closeRun`). `renderChapter`,
+ * `readChapter` and `checkChapter` hold it with `using`, so the run ends when they end, also after
+ * an error: the garbage collector of the host does not free the engine memory in time. */
+export function openRun(): Disposable {
+  return { [Symbol.dispose]: closeRun };
 }
 
 /** The engine handle of a Mobject; an error when its run ended. */
