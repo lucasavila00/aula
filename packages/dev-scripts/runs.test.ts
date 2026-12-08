@@ -50,3 +50,31 @@ test("an object of a run that ended is an error", () => {
   const text = readChapter(project, 1, { host });
   expect(text.ok).toBe(true);
 });
+
+test("a run that an error stops also frees its objects", () => {
+  let kept: m.Mobject | undefined;
+  const chapter = (heading: string, fail: boolean) =>
+    defineChapter({
+      heading,
+      metaphor: "two runs",
+      camera: "off",
+      rows: () => {
+        const square = (kept ?? m.Square()).shift([0.5, 0]);
+        kept = square;
+        if (fail) throw new Error("the rows stopped");
+        return [paragraph(), say`A square comes in.`, show`the square fades in``25%`((s) => s.play(m.FadeIn(square)))];
+      },
+    });
+  const project = defineProject({
+    music: false,
+    title: "Runs",
+    chapters: [chapter("First", true), chapter("Second", false)],
+  });
+  const first = readChapter(project, 1, { host });
+  expect(first.ok).toBe(false);
+  expect(first.diagnostics.map((d) => d.message)).toEqual(["the rows stopped"]);
+  const second = readChapter(project, 2, { host });
+  expect(second.diagnostics.map((d) => d.message)).toEqual([
+    `${kept?.name ?? ""}: this object was made by a run of a chapter that ended, and the engine freed it`,
+  ]);
+});

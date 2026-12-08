@@ -70,19 +70,15 @@ async function narrated(
   chapters: ScriptCue[][],
   size: number,
 ): Promise<{ chapters: NarratedChapter[]; seconds: number }> {
-  const { pool } = poolOf(size);
-  try {
-    const voice = voiceOn(pool);
-    const start = performance.now();
-    const result = await narrateScript(
-      (words) => voice.speak(words),
-      chapters,
-      () => undefined,
-    );
-    return { chapters: result, seconds: (performance.now() - start) / 1000 };
-  } finally {
-    await pool.close();
-  }
+  await using pool = poolOf(size).pool;
+  const voice = voiceOn(pool);
+  const start = performance.now();
+  const result = await narrateScript(
+    (words) => voice.speak(words),
+    chapters,
+    () => undefined,
+  );
+  return { chapters: result, seconds: (performance.now() - start) / 1000 };
 }
 
 /** The bytes of the samples of each chapter. */
@@ -122,9 +118,10 @@ test("a cue that fails stops the narration with its error, and no worker is left
   // A cue with no phonemes: the narrator cannot say it.
   const bad: ScriptCue = { ...cues[0]!, text: "…", words: ["…"] };
   const broken = [cues.slice(0, 8), [bad], cues.slice(8, 20)];
-  const { pool, ended } = poolOf(4);
-  const voice = voiceOn(pool);
-  try {
+  const { pool: workers, ended } = poolOf(4);
+  {
+    await using pool = workers;
+    const voice = voiceOn(pool);
     await expect(
       narrateScript(
         (words) => voice.speak(words),
@@ -132,8 +129,6 @@ test("a cue that fails stops the narration with its error, and no worker is left
         () => undefined,
       ),
     ).rejects.toThrow("Nothing to say");
-  } finally {
-    await pool.close();
   }
   expect(ended().length).toBeGreaterThan(0);
   expect(ended().every(Boolean)).toBe(true);
