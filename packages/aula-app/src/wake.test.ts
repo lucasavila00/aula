@@ -3,12 +3,14 @@ import { describe, expect, test } from "vitest";
 import { screenWake, type WakeHost } from "./wake.ts";
 
 /** A lock of the fake browser: it says when it is released. */
-class Sentinel extends EventTarget {
+class Sentinel extends EventTarget implements WakeLockSentinel {
   released = false;
-  readonly type = "screen";
-  onrelease = null;
-  constructor(private readonly log: string[]) {
+  readonly type: WakeLockType = "screen";
+  onrelease: WakeLockSentinel["onrelease"] = null;
+  readonly log: string[];
+  constructor(log: string[]) {
     super();
+    this.log = log;
   }
   release(): Promise<void> {
     if (!this.released) {
@@ -34,8 +36,7 @@ function page(api = true) {
       if (browser.refuse || state !== "visible") return Promise.reject(new DOMException("no", "NotAllowedError"));
       const sentinel = new Sentinel(log);
       locks.push(sentinel);
-      // The fake has the members of a sentinel that the module uses.
-      return Promise.resolve(sentinel as unknown as WakeLockSentinel);
+      return Promise.resolve(sentinel);
     },
   };
   const host: WakeHost = {
@@ -59,7 +60,9 @@ function page(api = true) {
 }
 
 /** Lets the promises of the requests settle. */
-const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+const settle = async (): Promise<void> => {
+  for (let i = 0; i < 5; i++) await Promise.resolve();
+};
 
 describe("the screen wake lock", () => {
   test("hold takes one lock, and a second hold takes no other; release releases it", async () => {

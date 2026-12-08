@@ -35,6 +35,12 @@ export interface WakeHost {
   document: Pick<Document, "visibilityState" | "addEventListener">;
 }
 
+/** Releases `sentinel`. */
+const release = (sentinel: WakeLockSentinel): void => {
+  // oxlint-disable-next-line aula/no-catch, aula/no-swallow -- a lock that does not release is no error for the viewer (#931)
+  sentinel.release().catch(() => undefined);
+};
+
 /** The screen wake lock of `host`'s page. */
 export function screenWake({ navigator, document }: WakeHost): WakeLike {
   let wanted = false;
@@ -43,25 +49,14 @@ export function screenWake({ navigator, document }: WakeHost): WakeLike {
   /** True while a request is on its way. */
   let asking = false;
 
-  /** Releases `sentinel`. A failure is not an error for the viewer. */
-  const release = (sentinel: WakeLockSentinel): void => {
-    sentinel.release().catch(() => undefined);
-  };
-
   /** Asks for a lock when the player wants one, the page is visible and no lock is held or asked
    * for. */
   const ask = (): void => {
     const api = navigator.wakeLock;
     if (!wanted || lock !== null || asking || api === undefined || document.visibilityState !== "visible") return;
     asking = true;
-    let request: Promise<WakeLockSentinel>;
-    try {
-      request = api.request("screen");
-    } catch {
-      asking = false;
-      return;
-    }
-    request.then(
+    // oxlint-disable-next-line aula/no-catch, aula/no-swallow -- a refused lock is no error for the viewer: playback continues (#931)
+    api.request("screen").then(
       (sentinel) => {
         asking = false;
         if (!wanted) {
