@@ -1,5 +1,28 @@
 # @beff/aula-cli
 
+## 0.17.0
+
+### Minor Changes
+
+- eab0799: The engine has five hard limits. A scene over one of them gets a clear error at the call, with the fix, and not a wasm trap: groups nested more than 500 levels deep, animations nested more than 100 levels deep, an object with more than 100 000 curves, a move that shows more than 20 000 shapes at one time, and a chapter whose recording is more than 1 GiB. Refer to the limits in `docs/agents/api.md`.
+- d81fb5b: A project can give its own font files, and a text can choose its font (#886, #874).
+
+  - `defineProject({ fonts: [{ family, path, weight, style }] })` gives one TTF, OTF or WOFF2 file of the project folder for each face of a family.
+  - `m.Text` and `m.MarkupText` take `font`, a family name as Manim's `font`: a family of the project, `"Nunito Sans"` (the house font) or the built-in `"Monospace"` (JetBrains Mono). Every glyph of `"Monospace"` has the same advance.
+  - `weight` and `t2w` take a number from 1 to 1000 as well as a Pango name. A project font needs a file of the exact weight. A family or a weight that has no file is an error at the call (`unknown-font`, `missing-font-weight`).
+  - The theme sets the default font of each role: `bodyFont` (every text with no `font`), `headingFont` (the cards and the docked heading) and `monoFont` (`m.Code` and `"Monospace"`). `m.Text` takes `role` (`"body"`, `"heading"` or `"mono"`). One resolver gives the face of every text: its `font`, else the theme font of its role, else the built-in face of the role.
+  - `m.Code` takes the mono role's font.
+  - `aula check` reports a font file that is missing or not a font, two files for one face, and a theme font with no file, at the `defineProject` call. It measures each text in its own font, and its missing-glyph warning uses the faces of that text.
+  - The web player, `aula site` and `aula export` read the same font files, so they draw the same glyphs.
+
+- 8069941: `aula site` gives each video its own URL (#904). It writes `<out>/<video>/index.html` for each video, where `<video>` is the name of the project. The page opens that video, ready to play. A click on a video in the list changes the URL of the page, and the back and forward buttons of the browser move between the list and the videos. Each video page has its own title and Open Graph tags (`og:title`, and `og:description` from the first paragraph of the video), so a link in a chat shows the name of the video. A name that is not a video shows the list.
+
+### Patch Changes
+
+- 698f067: The page of `aula site` no longer opens a project zip from a link (`?src=<URL of the zip>`). It ran code from any URL in the page, and nobody used it. To open a zip, click **Open a .zip file** or drop the zip on the page.
+- 86eb75e: A transform of many objects into a path of many points no longer stops `aula preview` with a wasm trap (#861). The scene stores a straight morph as its two end outlines and one number for each frame, and the sampler of the web player and the export makes the outline of each frame. A move of 301 lines into a polyline of 600 points over 6 seconds needed 9.4 GB in the recorder and a scene of 1.1 GB; it now needs about 110 MB and a scene of 11 MB, and a longer move needs about the same. The pictures do not change. The scene format is version 2: the engine and the player of one release agree.
+- 7167c2e: `aula timeline` prints the camera mode of each chapter in a `Camera:` line under its `Metaphor:` line, and `timeline --json` gives it as `camera` for each chapter. `moves.md` of `aula preview` has the same line. The text review (REVIEW.md 3.7) can now check the camera of each chapter against its metaphor from the output of `aula timeline`.
+
 ## 0.16.0
 
 ### Minor Changes
