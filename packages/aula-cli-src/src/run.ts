@@ -45,10 +45,11 @@ aula preview <folder> <out> [<chapter>[:<line>] ...] [--include-drafts]
                                           PNG pictures for review: per chapter, stills,
                                           motion stills, contact sheets and moves.md
 aula export <folder> <file.mp4> [--srt <file.srt>] [--include-drafts]
-                                          the video to send: narrated in this run, H.264 and
-                                          AAC at 1280x720 and 60 fps, with the captions as a
-                                          subtitle track; --srt also writes the captions to
-                                          that SRT file; needs ffmpeg
+                                          the video to send: narrated in this run, H.264 at
+                                          1280x720 and 60 fps and AAC-LC at 48 kHz, 256 kb/s,
+                                          mono, with the captions as a subtitle track;
+                                          --srt also writes the captions to that SRT
+                                          file; needs ffmpeg
 aula web <folder> [--port N] [--host H] [--include-drafts]
                                           the web app for a project folder (index.ts) or a
                                           playlist folder; do not point it at a monorepo root

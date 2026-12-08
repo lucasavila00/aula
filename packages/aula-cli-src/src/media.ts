@@ -8,8 +8,17 @@ import type { Capabilities } from "@beff/diy";
 import type { FsCapability, LogCapability, SpawnCapability } from "./capabilities.ts";
 import { run } from "./process.ts";
 
-/** The one format of `aula export`: H.264 at 1280×720 and 60 fps, with AAC audio. */
+/** The one format of `aula export`: H.264 at 1280×720 and 60 fps, with AAC-LC audio at 48 kHz,
+ * 256 kb/s, mono. */
 export const VIDEO = { width: 1280, height: 720, fps: 60 } as const;
+
+/** The one resample of the audio to 48 kHz, with a long filter (swresample, in every ffmpeg). A
+ * filter of 64 taps with the cutoff at 0.97 makes a tone at 11 kHz 0.12 dB weaker; 256 taps with
+ * the cutoff at 0.99 keep it. */
+const RESAMPLE = "aresample=48000:filter_size=256:phase_shift=10:cutoff=0.99";
+
+/** The audio codec of `aula export`: AAC-LC at 48 kHz, 256 kb/s, one channel. */
+const AUDIO = ["-c:a", "aac", "-b:a", "256k", "-ar", "48000", "-ac", "1"];
 
 /** Runs ffmpeg quietly with `args`; the error has ffmpeg's message. A missing ffmpeg is the
  * error `ffmpeg is not on the PATH`. */
@@ -56,8 +65,8 @@ const ffmpegColor = (color: string): string => (/^#[0-9a-fA-F]{6}$/.test(color) 
 
 /** The ffmpeg arguments that lay `placed` over the joined chapter videos (input 0) and mix their
  * sound into the narration audio (input 1). The captions are input 2, so the clips are inputs 3
- * and up. Each picture fits 1280x720 on `background`, and the
- * audio stays 24 kHz mono. */
+ * and up. Each picture fits 1280x720 on `background`. The narration and the sound of each clip
+ * are resampled to 48 kHz mono before the mix. */
 function overlayArgs(placed: readonly Placed[], background: string): string[] {
   const { width, height, fps } = VIDEO;
   const fit = [
@@ -91,21 +100,26 @@ function overlayArgs(placed: readonly Placed[], background: string): string[] {
     }
     if (clip.heard) {
       const ms = String(Math.round(clip.at * 1000));
-      graph.push(`[${String(main)}:a]aresample=24000,aformat=channel_layouts=mono,adelay=${ms}:all=1[a${String(i)}]`);
+      graph.push(`[${String(main)}:a]${RESAMPLE},aformat=channel_layouts=mono,adelay=${ms}:all=1[a${String(i)}]`);
       sounds.push(`[a${String(i)}]`);
     }
   });
   if (sounds.length > 0) {
-    graph.push(`[1:a]${sounds.join("")}amix=inputs=${String(sounds.length + 1)}:duration=first:normalize=0[mix]`);
+    graph.push(
+      `[1:a]${RESAMPLE}[narration]`,
+      `[narration]${sounds.join("")}amix=inputs=${String(sounds.length + 1)}:duration=first:normalize=0[mix]`,
+    );
+  } else {
+    graph.push(`[1:a]${RESAMPLE}[mix]`);
   }
-  const maps = [video === "0:v" ? "0:v:0" : `[${video}]`, sounds.length === 0 ? "1:a:0" : "[mix]"];
+  const maps = [video === "0:v" ? "0:v:0" : `[${video}]`, "[mix]"];
   return [...inputs, "-filter_complex", graph.join(";"), "-map", maps[0] ?? "", "-map", maps[1] ?? ""];
 }
 
 const signed = (x: number): string => `${x >= 0 ? "+" : ""}${x.toFixed(2)}`;
 
 /** Joins the chapter videos `clips` (in the folder `work`), muxes the narration audio `audio`
- * (AAC) and the captions `captions` (SRT text, as a `mov_text` subtitle track with the ISO 639-2
+ * (AAC-LC at 48 kHz, 256 kb/s, mono, resampled once from the float samples) and the captions `captions` (SRT text, as a `mov_text` subtitle track with the ISO 639-2
  * code `language` and the `default` disposition), and writes `out` with its index at the start (`+faststart`). The clips `placed` (the
  * `embed` rows) go over the picture and into the audio: with some, the video is encoded again
  * (H.264) and a picture that does not fill 16:9 sits on `background`. Checks that the video is as
@@ -131,7 +145,9 @@ export async function assemble(
   const join = ["-f", "concat", "-safe", "0", "-i", concat, "-i", options.audio, "-i", captions];
   const placed = options.placed ?? [];
   const mapped =
-    placed.length === 0 ? ["-map", "0:v:0", "-map", "1:a:0"] : overlayArgs(placed, options.background ?? "black");
+    placed.length === 0
+      ? ["-map", "0:v:0", "-map", "1:a:0", "-af", RESAMPLE]
+      : overlayArgs(placed, options.background ?? "black");
   const video =
     placed.length === 0
       ? ["-c:v", "copy"]
@@ -146,7 +162,7 @@ export async function assemble(
     "-disposition:s:0",
     "default",
   ];
-  const codecs = [...video, "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart"];
+  const codecs = [...video, ...AUDIO, "-movflags", "+faststart"];
   await ffmpeg(capabilities, [...join, ...mapped, ...subtitles, ...codecs, options.out]);
   const length = await duration(capabilities, options.out);
   const diff = length - options.seconds;

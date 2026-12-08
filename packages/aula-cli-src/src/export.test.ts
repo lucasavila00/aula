@@ -30,24 +30,39 @@ import { run as runCommand } from "./run.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
-/** A narrator that speaks each word in 0.3 seconds (7200 samples at 24 kHz), as a quiet tone. */
 const RATE = 24_000;
-const speak = (words: readonly string[]): Promise<Speech> => {
-  const samples = Float32Array.from({ length: words.length * 7200 }, (_, i) => 0.1 * Math.sin(i / 10));
-  const times = words.map((text, i) => ({ text, start: i * 0.3, end: (i + 1) * 0.3 }));
-  return Promise.resolve({ samples, sampleRate: RATE, words: times });
-};
-const narrator: AulaVoice = {
-  speak,
-  time: async (given) => {
-    const { samples, sampleRate, words } = await speak(given);
-    return { samples: samples.length, sampleRate, words };
-  },
-  tryTime: async (_capabilities, given) => {
-    const { samples, sampleRate, words } = await speak(given);
-    return { _tag: "Right", right: { samples: samples.length, sampleRate, words } };
-  },
-};
+
+/** A narrator that speaks each word in 0.3 seconds (7200 samples at 24 kHz): sample `i` of a cue
+ * is `signal(i)`. */
+function narratorOf(signal: (i: number) => number): { speak: AulaVoice["speak"]; narrator: AulaVoice } {
+  const speak = (words: readonly string[]): Promise<Speech> => {
+    const samples = Float32Array.from({ length: words.length * 7200 }, (_, i) => signal(i));
+    const times = words.map((text, i) => ({ text, start: i * 0.3, end: (i + 1) * 0.3 }));
+    return Promise.resolve({ samples, sampleRate: RATE, words: times });
+  };
+  const narrator: AulaVoice = {
+    speak,
+    time: async (given) => {
+      const { samples, sampleRate, words } = await speak(given);
+      return { samples: samples.length, sampleRate, words };
+    },
+    tryTime: async (_capabilities, given) => {
+      const { samples, sampleRate, words } = await speak(given);
+      return { _tag: "Right", right: { samples: samples.length, sampleRate, words } };
+    },
+  };
+  return { speak, narrator };
+}
+
+/** A narrator that speaks as a quiet tone. */
+const { speak, narrator } = narratorOf((i) => 0.1 * Math.sin(i / 10));
+
+/** The test signal of the audio: tones at 220 Hz, 1.5, 5, 9 and 11 kHz, each at 0.1, that rise
+ * and fall every 60 ms (1440 samples: a sound start as often as in speech). Each word of 7200
+ * samples is 5 of them, so a cue ends on silence. */
+const TONES = [220, 1500, 5000, 9000, 11_000];
+const tones = (i: number): number =>
+  Math.sin((Math.PI * i) / 1440) ** 2 * TONES.reduce((sum, f) => sum + 0.1 * Math.sin((2 * Math.PI * f * i) / RATE), 0);
 
 const chapter = defineChapter({
   heading: "One square",
@@ -101,7 +116,7 @@ function cues(srt: string): { start: number; end: number; text: string }[] {
 
 /** The streams of `file`, as ffprobe reports them. */
 async function streams(capabilities: Capabilities<SpawnCapability>, file: string): Promise<unknown> {
-  const entries = "stream=codec_type,codec_name,width,height,r_frame_rate,pix_fmt,sample_rate,channels";
+  const entries = "stream=codec_type,codec_name,profile,width,height,r_frame_rate,pix_fmt,sample_rate,channels";
   const probe = await run(capabilities, "ffprobe", [
     "-v",
     "error",
@@ -120,6 +135,66 @@ async function track(capabilities: Capabilities<SpawnCapability>, file: string):
   return read.stdout;
 }
 
+/** The resampler of the export, in ffmpeg (swresample). */
+const resample = (rate: number): string => `aresample=${String(rate)}:filter_size=256:phase_shift=10:cutoff=0.99`;
+
+/** The audio track of `file`, decoded and resampled to `rate`, as float samples (through the
+ * file `raw`). */
+async function decoded(
+  capabilities: Capabilities<FsCapability | SpawnCapability>,
+  file: string,
+  rate: number,
+  raw: string,
+): Promise<Float32Array> {
+  await ffmpeg(capabilities, ["-i", file, "-map", "0:a:0", "-af", resample(rate), "-ac", "1", "-f", "f32le", raw]);
+  const bytes = await capabilities.fs.readFile(raw);
+  return new Float32Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
+}
+
+/** The level of the tone at `frequency` Hz in `samples` (at `rate`), from `from` for `length`
+ * samples: its amplitude. */
+function level(samples: ArrayLike<number>, rate: number, frequency: number, from: number, length: number): number {
+  let re = 0;
+  let im = 0;
+  for (let i = 0; i < length; i++) {
+    const x = samples[from + i] ?? 0;
+    const phase = (2 * Math.PI * frequency * i) / rate;
+    re += x * Math.cos(phase);
+    im += x * Math.sin(phase);
+  }
+  return (2 / length) * Math.hypot(re, im);
+}
+
+const decibels = (ratio: number): number => 20 * Math.log10(ratio);
+
+/** The samples of a mono WAV file: 16-bit PCM (format 1) or 32-bit float (format 3). */
+function samplesOf(bytes: Uint8Array): Float32Array {
+  const data = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const float = data.getUint16(20, true) === 3;
+  let at = 12;
+  while (at + 8 <= bytes.length && String.fromCharCode(...bytes.subarray(at, at + 4)) !== "data") {
+    at += 8 + data.getUint32(at + 4, true);
+  }
+  const size = float ? 4 : 2;
+  const count = Math.floor(data.getUint32(at + 4, true) / size);
+  return Float32Array.from({ length: count }, (_, i) =>
+    float ? data.getFloat32(at + 8 + i * 4, true) : data.getInt16(at + 8 + i * 2, true) / 32767,
+  );
+}
+
+/** Where `reference` starts in `audio`: the shift within 10 ms of the start that gives the least
+ * difference. */
+function startOf(audio: Float32Array, reference: Float32Array): number {
+  let best = 0;
+  let least = Infinity;
+  for (let at = 0; at <= 240; at++) {
+    let sum = 0;
+    for (let i = 0; i < reference.length; i += 7) sum += ((audio[at + i] ?? 0) - (reference[i] ?? 0)) ** 2;
+    if (sum < least) [best, least] = [at, sum];
+  }
+  return best;
+}
+
 /** The subtitle stream that export writes: `mov_text`, in the narration language, on by default. */
 const SUBTITLES = {
   codec_type: "subtitle",
@@ -134,14 +209,24 @@ const media = ["ffmpeg", "ffprobe"].every((tool) => spawnSync(tool, ["-version"]
 // Outside CI it skips when ffmpeg or ffprobe is missing. In CI it always runs: the workflow
 // installs them, and a missing ffmpeg fails the test with "ffmpeg is not on the PATH".
 test.skipIf(!media && process.env["CI"] === undefined)(
-  "export writes an H.264 and AAC MP4 at 1280x720 and 60 fps, as long as the narration",
+  "export writes an H.264 and AAC-LC MP4 at 1280x720 and 60 fps, as long as the narration",
   { timeout: 120_000 },
   async () => {
     const temp = await fs.mkdtemp(path.join(os.tmpdir(), "aula-export-test-"));
     const out: string[] = [];
+    // The narrator speaks the test signal. The test keeps the narration file that the engine
+    // writes for ffmpeg: the samples of the engine's mix.
+    let mixed: Uint8Array | undefined;
+    const writeFile = async (...args: Parameters<typeof fs.writeFile>): Promise<void> => {
+      const [file, data] = args;
+      if (typeof file === "string" && file.endsWith("narration.wav") && data instanceof Uint8Array) {
+        mixed = data.slice();
+      }
+      await fs.writeFile(...args);
+    };
     const base = Capabilities.create<EnvCapability | FsCapability | LogCapability | SpawnCapability>({
       env: { variables: {}, temp, parallelism: 2 },
-      fs: { ...fs, existsSync, statSync, readFileSync },
+      fs: { ...fs, writeFile, existsSync, statSync, readFileSync },
       log: {
         out: (line) => void out.push(line),
         write: (text) => void out.push(text),
@@ -152,7 +237,7 @@ test.skipIf(!media && process.env["CI"] === undefined)(
     const capabilities = Capabilities.extend(
       base,
       Capabilities.create<MusicCapability | NarratorCapability | RenderCapability>({
-        narrator,
+        narrator: narratorOf(tones).narrator,
         music: () => Promise.reject(new Error("these projects have no music")),
         render: createRender(base, "node"),
       }),
@@ -174,10 +259,27 @@ test.skipIf(!media && process.env["CI"] === undefined)(
     expect(info).toMatchObject({
       streams: [
         { codec_type: "video", codec_name: "h264", width: 1280, height: 720, r_frame_rate: "60/1", pix_fmt: "yuv420p" },
-        { codec_type: "audio", codec_name: "aac" },
+        { codec_type: "audio", codec_name: "aac", profile: "LC", sample_rate: "48000", channels: 1 },
         SUBTITLES,
       ],
     });
+    // The audio keeps the samples of the narrator: decoded and resampled to 24 kHz, the difference
+    // is at least 42 dB below the signal (AAC at 24 kHz and 128 kb/s from 16-bit samples gives
+    // 35 dB, AAC-LC at 48 kHz and 256 kb/s gives 48 dB), and the tone at 11 kHz keeps its level
+    // within 1 dB.
+    const reference = samplesOf(mixed ?? new Uint8Array());
+    expect(reference.length).toBeGreaterThan(RATE);
+    const audio = await decoded(capabilities, file, RATE, path.join(temp, "decoded.f32"));
+    const at = startOf(audio, reference);
+    let error = 0;
+    let power = 0;
+    reference.forEach((x, i) => {
+      error += ((audio[at + i] ?? 0) - x) ** 2;
+      power += x ** 2;
+    });
+    expect(10 * Math.log10(power / error)).toBeGreaterThanOrEqual(42);
+    const top = level(audio, RATE, 11_000, at, reference.length);
+    expect(Math.abs(decibels(top / level(reference, RATE, 11_000, 0, reference.length)))).toBeLessThanOrEqual(1);
     // The narration line: the video is as long as the narration, within one frame.
     const line = out.find((l) => l.startsWith("video "));
     const [video, narration] = (line?.match(/[0-9.]+/g) ?? []).map(Number);
@@ -270,12 +372,53 @@ test.skipIf(!media && process.env["CI"] === undefined)(
     expect(await streams(capabilities, file)).toMatchObject({
       streams: [
         { codec_type: "video", codec_name: "h264", width: 1280, height: 720 },
-        { codec_type: "audio", codec_name: "aac", sample_rate: "24000", channels: 1 },
+        { codec_type: "audio", codec_name: "aac", sample_rate: "48000", channels: 1 },
         SUBTITLES,
       ],
     });
     // Two sounds with a picture of their own: each covers 1.2 s and more, so at least 4 quarters.
     expect((await greenSeconds(capabilities, file)).length).toBeGreaterThanOrEqual(8);
+    await fs.rm(temp, { recursive: true, force: true });
+  },
+);
+
+test.skipIf(!media && process.env["CI"] === undefined)(
+  "export mixes the sound of an embed clip at 48 kHz: a tone at 16 kHz stays",
+  { timeout: 240_000 },
+  async () => {
+    const temp = await fs.mkdtemp(path.join(os.tmpdir(), "aula-export-top-band-test-"));
+    const out: string[] = [];
+    const base = Capabilities.create<EnvCapability | FsCapability | LogCapability | SpawnCapability>({
+      env: { variables: {}, temp, parallelism: 2 },
+      fs: { ...fs, existsSync, statSync, readFileSync },
+      log: {
+        out: (line) => void out.push(line),
+        write: (text) => void out.push(text),
+        err: (line) => void out.push(line),
+      },
+      spawn,
+    });
+    const capabilities = Capabilities.extend(
+      base,
+      Capabilities.create<MusicCapability | NarratorCapability | RenderCapability>({
+        narrator,
+        music: () => Promise.reject(new Error("these projects have no music")),
+        render: createRender(base, "node"),
+      }),
+    );
+    // The clip is a WAV sound at 48 kHz: a tone at 16 kHz with the amplitude 0.5, for 1 second.
+    const example = await loadProject(capabilities, ROOT, path.join(ROOT, "examples/embed-top-band"));
+    const file = path.join(temp, "embed.mp4");
+    expect(await exportVideo(capabilities, ROOT, example, file)).toBe(true);
+    const rate = 48_000;
+    const audio = await decoded(capabilities, file, rate, path.join(temp, "decoded.f32"));
+    // The loudest 50 ms of the tone in the track: within 1 dB of the clip.
+    const window = rate / 20;
+    let loudest = 0;
+    for (let from = 0; from + window <= audio.length; from += window / 2) {
+      loudest = Math.max(loudest, level(audio, rate, 16_000, from, window));
+    }
+    expect(Math.abs(decibels(loudest / 0.5))).toBeLessThanOrEqual(1);
     await fs.rm(temp, { recursive: true, force: true });
   },
 );
