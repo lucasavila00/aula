@@ -9,6 +9,10 @@
 //! is an error too, because the engine does not guess a default. A key that the engine does not know
 //! is an error too: a new setting of aula-voice can change the sound (as `source_fade` did,
 //! aula-voice PR #139), so the engine must learn it before it loads such a model.
+//!
+//! One setting may vary: `aperiodic_noise` ([`Noise`]), what the aperiodic part of the head
+//! multiplies. The engine makes both kinds, so the releases before and after aula-voice issue #146
+//! both load.
 
 use crate::Error;
 use crate::json::Value;
@@ -44,6 +48,34 @@ impl Setting {
             Setting::Text(s) => value.as_str() == Some(s),
             Setting::Flag(b) => value.as_bool() == Some(b),
         }
+    }
+}
+
+/// What the aperiodic part of the head multiplies: `aperiodic_noise` of config.json (aula-voice
+/// issue #146). config.json has no such key before v0.2.12: that is [`Noise::Table`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Noise {
+    /// A fixed phase for each frame and bin, which repeats every 256 frames (`"table"`).
+    Table,
+    /// The STFT of a noise in time: sample n is hash32(NOISE_SEED + n) (`"time"`).
+    Time,
+}
+
+/// The key of [`Noise`] in `student_config`.
+const NOISE: &str = "aperiodic_noise";
+
+/// The noise of the model's settings: no key or `"table"` is [`Noise::Table`], `"time"` is
+/// [`Noise::Time`]. Another value is an error.
+fn noise(settings: &Value) -> Result<Noise, Error> {
+    match settings.get(NOISE) {
+        None => Ok(Noise::Table),
+        Some(value) => match value.as_str() {
+            Some("table") => Ok(Noise::Table),
+            Some("time") => Ok(Noise::Time),
+            _ => Err(Error::new(format!(
+                "the model's config.json has {NOISE} {value}; the engine has \"table\" or \"time\""
+            ))),
+        },
     }
 }
 
@@ -95,8 +127,9 @@ pub(crate) const NOT_USED: &[&str] = &[
 ];
 
 /// Checks the model's settings (`student_config` of its config.json) against the engine's
-/// constants, and its `vocab_size` and `head_blocks` against the weight file's header.
-pub(crate) fn check(settings: &Value, vocab: usize, head_blocks: usize) -> Result<(), Error> {
+/// constants, and its `vocab_size` and `head_blocks` against the weight file's header. Gives the
+/// model's [`Noise`].
+pub(crate) fn check(settings: &Value, vocab: usize, head_blocks: usize) -> Result<Noise, Error> {
     let Value::Object(fields) = settings else {
         return Err(Error::new("the model's config.json: student_config is not an object"));
     };
@@ -105,6 +138,7 @@ pub(crate) fn check(settings: &Value, vocab: usize, head_blocks: usize) -> Resul
         SETTINGS.iter().any(|&(k, _)| k == key)
             || header.iter().any(|&(k, _)| k == key)
             || NOT_USED.contains(&key)
+            || key == NOISE
     };
     if let Some((key, value)) = fields.iter().find(|(key, _)| !known(key)) {
         return Err(Error::new(format!(
@@ -125,7 +159,7 @@ pub(crate) fn check(settings: &Value, vocab: usize, head_blocks: usize) -> Resul
         };
         return Err(Error::new(message));
     }
-    Ok(())
+    noise(settings)
 }
 
 #[cfg(test)]
@@ -189,6 +223,19 @@ mod tests {
             check(&with(key, Some("\"any\"")), 178, 8).unwrap();
             check(&with(key, None), 178, 8).unwrap();
         }
+    }
+
+    #[test]
+    fn the_noise_is_the_table_unless_config_json_says_time() {
+        let noise = |value| check(&with("aperiodic_noise", value), 178, 8).unwrap();
+        assert_eq!(noise(None), Noise::Table);
+        assert_eq!(noise(Some("\"table\"")), Noise::Table);
+        assert_eq!(noise(Some("\"time\"")), Noise::Time);
+        assert_eq!(
+            message(&with("aperiodic_noise", Some("\"white\""))),
+            "the model's config.json has aperiodic_noise \"white\"; the engine has \"table\" or \"time\""
+        );
+        assert!(message(&with("aperiodic_noise", Some("1"))).contains("has aperiodic_noise 1;"));
     }
 
     #[test]

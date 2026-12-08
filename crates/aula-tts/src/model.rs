@@ -1,6 +1,7 @@
 //! The model: the aula-voice student. Its body (the text encoder, the duration predictor and the
 //! frame transformers) and its head (ConvNeXt with a seeded harmonic source, then an inverse STFT).
 
+use crate::config::Noise;
 use crate::fft::Plan;
 use crate::kernels::{
     Arena, BLOCK_TENSORS, StackWork, SumOrder, conv, depthwise, fill, fill_blocks, gemm,
@@ -46,6 +47,12 @@ const SEED: u32 = 20_261_203;
 const NOISE_SEED: u32 = SEED.wrapping_add(1_000_003);
 const MAX_HARMONICS: usize = 256;
 const NOISE_FRAMES: usize = 256;
+/// The samples before sample 0 in the first window of the head: frame t covers the samples from
+/// t × HOP - PAD (model.time_noise_spectrum).
+const PAD: usize = (FFT - HOP) / 2;
+/// The square root of the sum of the squared window (15 for the Hann window of 600, exact in
+/// float32): the noise in time over it has a mean power of 1 in each bin.
+const NOISE_NORM: f32 = 15.0;
 /// The end of the soft edge, as a part of the sample rate: HARMONIC_LIMIT × 2^SOURCE_FADE (a const
 /// cannot use powf, so the 2 is written out for SOURCE_FADE = 1).
 const SOURCE_TOP: f64 = HARMONIC_LIMIT * 2.0;
@@ -141,6 +148,8 @@ pub struct Scratch {
     head_inner: Vec<f32>,
     head_update: Vec<f32>,
     head_out: Vec<f32>,
+    /// The STFT of the noise in time of one frame: re, im interleaved (Noise::Time).
+    noise: Vec<f32>,
     source_wave: Vec<f32>,
     source_features: Vec<f32>,
     source_phasor: Vec<f32>,
@@ -179,6 +188,7 @@ impl Default for Scratch {
             head_inner: Vec::new(),
             head_update: Vec::new(),
             head_out: Vec::new(),
+            noise: Vec::new(),
             source_wave: Vec::new(),
             source_features: Vec::new(),
             source_phasor: Vec::new(),
@@ -216,6 +226,7 @@ impl Scratch {
             + self.head_inner.capacity()
             + self.head_update.capacity()
             + self.head_out.capacity()
+            + self.noise.capacity()
             + self.source_wave.capacity()
             + self.source_features.capacity()
             + self.source_phasor.capacity()
@@ -261,7 +272,10 @@ pub struct Model {
     forward: Vec<f32>,
     /// Start phase of harmonic k (index 0 unused), from hash32(SEED + k).
     seeded_phases: Vec<f32>,
-    /// Fixed aperiodic phase table: real and imaginary parts [NOISE_FRAMES, BINS].
+    /// What the aperiodic part multiplies (`aperiodic_noise` of config.json).
+    noise: Noise,
+    /// Fixed aperiodic phase table (Noise::Table; empty for Noise::Time): real and imaginary parts
+    /// [NOISE_FRAMES, BINS].
     noise_re: Vec<f32>,
     noise_im: Vec<f32>,
 }
@@ -332,6 +346,15 @@ fn seeded_phases() -> Vec<f32> {
         .collect()
 }
 
+/// Sample n of the aperiodic noise in time (Noise::Time; model.time_noise): hash32(NOISE_SEED + n)
+/// (n modulo 2^32), scaled to zero mean and unit variance. It depends on n only, and it does not
+/// repeat for 2^32 samples.
+fn time_noise(n: i64) -> f32 {
+    // `as u32` keeps the low 32 bits: NOISE_SEED + n modulo 2^32, also for n < 0.
+    let value = hash32((NOISE_SEED as i64 + n) as u32);
+    (((value as f64 + 0.5) / 4_294_967_296.0 - 0.5) * libm::sqrt(12.0)) as f32
+}
+
 fn noise_table() -> (Vec<f32>, Vec<f32>) {
     let mut re = vec![0.0f32; NOISE_FRAMES * BINS];
     let mut im = vec![0.0f32; NOISE_FRAMES * BINS];
@@ -378,7 +401,10 @@ impl Model {
         let conv1 = im2col_weight(&t[l.duration], 3, CHANNELS, 128);
         let conv2 = im2col_weight(&t[l.duration + 4], 3, 128, 128);
         let embed = im2col_weight(&t[l.after], HEAD_KERNEL, CHANNELS + 3, HEAD);
-        let (noise_re, noise_im) = noise_table();
+        let (noise_re, noise_im) = match w.noise {
+            Noise::Table => noise_table(),
+            Noise::Time => (Vec::new(), Vec::new()),
+        };
         let mut model = Model {
             vocab: w.vocab,
             voices: w.voices,
@@ -392,6 +418,7 @@ impl Model {
             basis: None,
             forward: forward_basis(),
             seeded_phases: seeded_phases(),
+            noise: w.noise,
             noise_re,
             noise_im,
         };
@@ -679,7 +706,7 @@ impl Model {
         }
         // Forward STFT of the source, frame for frame with the inverse STFT.
         let window: [f32; FFT] = core::array::from_fn(|i| f32::from_bits(STUDENT_WINDOW[i]));
-        let pad = (FFT - HOP) / 2;
+        let pad = PAD;
         take(&mut s.source_features, frames * BINS3);
         take(&mut s.source_phasor, frames * 2 * BINS);
         take(&mut s.segment, FFT);
@@ -734,11 +761,43 @@ impl Model {
         }
     }
 
+    /// The STFT of the noise in time over frame t of a call (model.time_noise_spectrum), into `re`
+    /// and `im` (BINS values each): the samples t × HOP - PAD .. t × HOP - PAD + FFT times the
+    /// window, through the FFT, over NOISE_NORM. Before sample 0 and after the end of the call the
+    /// noise goes on, so frame t is the same for every length of call.
+    fn time_noise_frame(&self, t: usize, s: &mut Scratch) {
+        let segment = take(&mut s.segment, FFT);
+        let first = (t * HOP) as i64 - PAD as i64;
+        for (n, value) in segment.iter_mut().enumerate() {
+            *value = time_noise(first + n as i64) * f32::from_bits(STUDENT_WINDOW[n]);
+        }
+        let spectrum = take(&mut s.spectrum, 2 * BINS);
+        self.plan.rfft(segment, spectrum, take(&mut s.fft_work, self.plan.work_size()));
+        let noise = take(&mut s.noise, 2 * BINS);
+        for k in 0..BINS {
+            noise[k] = spectrum[2 * k] / NOISE_NORM;
+            noise[BINS + k] = spectrum[2 * k + 1] / NOISE_NORM;
+        }
+    }
+
     /// The trunk's mag/phase/aperiodic into a complex spectrum [frames, re|im].
     fn combine(&self, frames: usize, s: &mut Scratch) {
         take(&mut s.complex, frames * 2 * BINS);
         for t in 0..frames {
-            let noise_t = t % NOISE_FRAMES;
+            // The noise of frame t: its re parts, then its im parts.
+            let noise: &[f32] = match self.noise {
+                Noise::Table => {
+                    let noise = take(&mut s.noise, 2 * BINS);
+                    let row = t % NOISE_FRAMES * BINS;
+                    noise[..BINS].copy_from_slice(&self.noise_re[row..row + BINS]);
+                    noise[BINS..].copy_from_slice(&self.noise_im[row..row + BINS]);
+                    noise
+                }
+                Noise::Time => {
+                    self.time_noise_frame(t, s);
+                    &s.noise[..2 * BINS]
+                }
+            };
             for k in 0..BINS {
                 let magnitude = exp(s.head_out[t * BINS3 + k].min(6.0));
                 let phase = s.head_out[t * BINS3 + BINS + k];
@@ -747,10 +806,9 @@ impl Model {
                 let pr = s.source_phasor[t * 2 * BINS + k];
                 let pi = s.source_phasor[t * 2 * BINS + BINS + k];
                 let aperiodic = exp(s.head_out[t * BINS3 + 2 * BINS + k].min(6.0));
-                s.complex[t * 2 * BINS + k] =
-                    corr_re * pr - corr_im * pi + aperiodic * self.noise_re[noise_t * BINS + k];
+                s.complex[t * 2 * BINS + k] = corr_re * pr - corr_im * pi + aperiodic * noise[k];
                 s.complex[t * 2 * BINS + BINS + k] =
-                    corr_re * pi + corr_im * pr + aperiodic * self.noise_im[noise_t * BINS + k];
+                    corr_re * pi + corr_im * pr + aperiodic * noise[BINS + k];
             }
         }
     }
@@ -828,5 +886,85 @@ impl Model {
         }
         let pad = (FFT - HOP) / 2;
         (0..frames * HOP).map(|i| wave[i + pad] / envelope[i + pad].max(1e-8)).collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// aula-voice's `model.time_noise(-150, 1000)`: sample n and its float32 bits.
+    #[test]
+    fn the_noise_in_time_is_that_of_aula_voice() {
+        for (n, bits) in [
+            (-150, 0x3e16_eef6),
+            (-1, 0xbe2a_23c8),
+            (0, 0xbf8b_5f90),
+            (1, 0xbf9b_43a2),
+            (7, 0x3eeb_b469),
+            (849, 0x3f46_1e91),
+        ] {
+            assert_eq!(time_noise(n).to_bits(), bits, "sample {n}");
+        }
+        // Zero mean and unit variance.
+        let count = 200_000;
+        let (mut sum, mut squares) = (0.0f64, 0.0f64);
+        for n in 0..count {
+            let v = time_noise(n) as f64;
+            sum += v;
+            squares += v * v;
+        }
+        let mean = sum / count as f64;
+        assert!(mean.abs() < 0.01 && (squares / count as f64 - mean * mean - 1.0).abs() < 0.01);
+    }
+
+    fn time_noise_rows(frames: usize) -> Vec<Vec<f32>> {
+        let weights = crate::weights::Weights {
+            vocab: 1,
+            voices: 1,
+            head_blocks: 0,
+            noise: Noise::Time,
+            tensors: tensor_list(1, 1, 0)
+                .iter()
+                .map(|(_, s)| vec![0.0; s.iter().product()])
+                .collect(),
+        };
+        let model = Model::new(weights, false);
+        let mut s = Scratch::default();
+        (0..frames)
+            .map(|t| {
+                model.time_noise_frame(t, &mut s);
+                s.noise[..2 * BINS].to_vec()
+            })
+            .collect()
+    }
+
+    /// aula-voice's `model.time_noise_spectrum` with the window of 600 (frame, bin, re, im).
+    #[test]
+    fn the_stft_of_the_noise_is_that_of_aula_voice() {
+        let rows = time_noise_rows(8);
+        for (t, k, re, im) in [
+            (0, 0, -0.162_643_88, 0.0),
+            (0, 1, -0.239_804_73, -1.263_452_4),
+            (3, 64, 0.727_998_1, 0.237_385_99),
+            (7, 300, -1.351_492_9, 0.0),
+            (5, 150, -0.151_290_43, -0.414_292_28),
+        ] {
+            let (got_re, got_im) = (rows[t][k], rows[t][BINS + k]);
+            assert!(
+                (got_re - re).abs() < 2e-6 && (got_im - im).abs() < 2e-6,
+                "frame {t} bin {k}: {got_re} {got_im}, aula-voice {re} {im}"
+            );
+        }
+        // Each bin has a mean power of 1.
+        let rows = time_noise_rows(400);
+        let power: f64 = rows
+            .iter()
+            .flat_map(|row| {
+                (0..BINS).map(move |k| (row[k] as f64).powi(2) + (row[BINS + k] as f64).powi(2))
+            })
+            .sum::<f64>()
+            / (400 * BINS) as f64;
+        assert!((power - 1.0).abs() < 0.02, "mean power {power}");
     }
 }
