@@ -42,8 +42,8 @@
 // the ready part and the picture holds, with no special state. Playback starts again by the same
 // rule.
 //
-// A video with music does not play before the stems of its music are loaded: the build says it
-// (`assets`), and the state is `loading` until then. The page then says "Loading music…".
+// A video with music does not play before the stems of its music are loaded: the build says how
+// many are loaded (`stems`), and the state is `loading` until then.
 //
 // The sound is the clock of the video (#838, #851). The worklet plays the samples on the audio
 // thread, and the page only sends commands: play from a position, and pause. The worklet has the
@@ -67,7 +67,10 @@
 //
 // While the viewer wants playback and the sound waits for the ready part (a click on a chapter
 // that is not built, or a late cue), the state is `waiting`: after `DELAY`, the page shows a
-// loading indicator.
+// loading indicator. The indicator names the first step that blocks the sound (`waitAt`): the build
+// of the video (no timeline yet), the load of a voice (the page tells it: `voice`), the stems of
+// the music, the drawing of a chapter, or the speech of the cues that the start needs. A build
+// that fails shows its error there.
 //
 // While the viewer wants playback, the page holds a screen wake lock (wake.ts, #931): the sound
 // plays with Web Audio and the picture on a canvas, so the system does not know that a video
@@ -88,15 +91,19 @@ import type { BuildCapability, BuildState, BuiltChapter, Place, TimelineChapter 
 import { NOT_IN_PLAYLIST_CODE } from "@beff/aula-project";
 import type { AudioCapability } from "./capabilities.ts";
 import { feed } from "./feed.ts";
+import type { VoiceLoad } from "./narrator/voice-load.ts";
 import {
   awake,
+  BUFFER,
   type Event,
   type Facts,
   IDLE,
   next,
   position as positionOf,
+  type Progress,
   shown,
   type State,
+  type Wait,
   wants,
 } from "./playback.ts";
 import { chapterAt, placeAt } from "./timeline.ts";
@@ -161,8 +168,11 @@ export interface Moment {
   waiting: boolean;
   /** True when the page shows the loading indicator: a wait longer than `DELAY` (playback.ts). */
   loading: boolean;
-  /** True while the wait is for the stems of the music: the indicator says "Loading music…". */
-  music: boolean;
+  /** What the player waits for while `waiting`, else null: the indicator names it. */
+  wait: Wait | null;
+  /** The error of the build while playback waits on it (the state `failed`), else null: the
+   * indicator shows it in place of a wait. */
+  error: string | null;
   /** The index of the chapter at the position: the chapter that loads while `waiting`. */
   chapter: number;
 }
@@ -188,11 +198,11 @@ interface Video {
   chapters: TimelineChapter[];
   duration: number;
   loaded: (Loaded | undefined)[];
-  /** True while the page shows the build's error. */
-  failed: boolean;
-  /** True when the files that the video needs before its first sound are loaded (the build's
-   * `assets`: the stems of its music). */
-  assets: boolean;
+  /** The build's error while the page shows it, else null. */
+  error: string | null;
+  /** The files that the video needs before its first sound and that are not all loaded (the
+   * build's `stems`); null when every one is loaded. */
+  stems: Progress | null;
 }
 
 /** The controls of the player. */
@@ -214,25 +224,68 @@ export interface Player {
   /** Starts the sound clock: call it inside a click. A video that plays later, out of a click,
    * then has its sound. */
   unlock(): void;
+  /** The load of a voice that the page does now, or null: a wait names it. */
+  voice(load: VoiceLoad | null): void;
   /** Advances to this animation frame: shows its picture; null before a video is chosen. */
   tick(): Moment | null;
 }
 
-/** Where the ready part from video second `from` ends: the start of the first cue that is not
- * spoken and that ends after it, or the start of the first chapter with no drawing or no audio, or
- * the end of the video. */
-function readyEnd(current: Video, from: number): number {
+/** Where the ready part from video second `from` ends, and in which chapter: the start of the
+ * first cue that is not spoken and that ends after it, or the start of the first chapter with no
+ * drawing or no audio. Null when it goes to the end of the video. */
+function blockAt(current: Video, from: number): { at: number; chapter: number } | null {
   for (let index = chapterAt(current.chapters, from); index < current.chapters.length; index++) {
     const loaded = current.loaded[index];
     const start = current.chapters[index]?.start ?? 0;
-    if (!loaded?.source.sound) return start;
+    if (!loaded?.source.sound) return { at: start, chapter: index };
     const { rate, cues } = loaded.source;
     for (const cue of cues) {
       if (start + (cue.at + cue.length) / rate <= from) continue;
-      if (!cue.spoken) return start + cue.at / rate;
+      if (!cue.spoken) return { at: start + cue.at / rate, chapter: index };
     }
   }
-  return current.duration;
+  return null;
+}
+
+/** Where the ready part from video second `from` ends: the end of the video when nothing blocks
+ * it. */
+const readyEnd = (current: Video, from: number): number => blockAt(current, from)?.at ?? current.duration;
+
+/** The sentences of the cues that a start at video second `from` needs (each cue that ends after
+ * it and starts before `BUFFER` seconds after it), and those of them that are spoken. It stops at
+ * the first chapter with no drawing. */
+function needed(current: Video, from: number): Progress {
+  const to = Math.min(from + BUFFER, current.duration);
+  const progress = { done: 0, total: 0 };
+  for (let index = chapterAt(current.chapters, from); index < current.chapters.length; index++) {
+    const loaded = current.loaded[index];
+    const start = current.chapters[index]?.start ?? 0;
+    if (!loaded || start >= to) break;
+    const { rate, cues } = loaded.source;
+    for (const cue of cues) {
+      if (start + (cue.at + cue.length) / rate <= from || start + cue.at / rate >= to) continue;
+      progress.total += cue.sentences;
+      if (cue.spoken) progress.done += cue.sentences;
+    }
+  }
+  return progress;
+}
+
+/** What a wait at video second `from` waits for: the first step that blocks the sound. The build
+ * first (no timeline), then the load of the voice (`voice`) and the stems of the music, which the
+ * drawings and the sounds need, then the end of the ready part: a chapter with no drawing, or a
+ * cue with no sound. */
+function waitAt(current: Video, from: number, voice: VoiceLoad | null): Wait {
+  if (current.chapters.length === 0) return { kind: "build" };
+  if (voice) return { kind: "voice", voice: voice.voice, received: voice.received, total: voice.total };
+  if (current.stems) return { kind: "music", ...current.stems };
+  const block = blockAt(current, from);
+  // Nothing blocks: the wait is for the end of a wait that the state did not see yet.
+  if (!block) return { kind: "speech", done: 0, total: 0 };
+  const loaded = current.loaded[block.chapter];
+  if (!loaded) return { kind: "draw", chapter: block.chapter };
+  if (!loaded.source.sound) return { kind: "music", done: 0, total: 0 };
+  return { kind: "speech", ...needed(current, from) };
 }
 
 /** The events that come from a click: each one starts the audio clock when it wants playback. */
@@ -254,6 +307,8 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
   /** The last command to the worklet, and the segments of its clock since that command. */
   let command = 0;
   let segments: Segment[] = [];
+  /** The load of a voice that the page does now (`voice`). */
+  let voiceLoad: VoiceLoad | null = null;
 
   /** The position of the sound at audio time `time`: from the last segment before it. Before the
    * first segment of the last command (on its way to the worklet), the position of the state. */
@@ -278,9 +333,10 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
       chapters: current.chapters,
       duration: current.duration,
       last: last >= 0 && current.loaded[last] !== undefined,
-      failed: current.failed,
-      assets: current.assets,
+      failed: current.error !== null,
+      stems: current.stems,
       ready: (from) => readyEnd(current, from),
+      wait: (at) => waitAt(current, at, voiceLoad),
     };
   };
 
@@ -422,7 +478,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
   /** Takes the build's new state: the timeline, the chapters and errors. */
   const update = (current: Video, build: BuildState): void => {
     current.duration = build.duration;
-    current.assets = build.assets;
+    current.stems = build.stems;
     const timeline = build.timeline;
     if (timeline.length !== current.chapters.length || !timeline.every((c, i) => same(c, current.chapters[i]))) {
       const moved = current.chapters.length > 0 && timeline.some((c, i) => c.start !== current.chapters[i]?.start);
@@ -445,9 +501,12 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     }
     if (build.errors.length > 0) {
       const missing = build.errors.find((d) => d.code === NOT_IN_PLAYLIST_CODE);
-      view.fail(missing ? "This video is not in the playlist." : "The video could not be built.", build.errors);
-    } else if (current.failed) view.recover();
-    current.failed = build.errors.length > 0;
+      current.error = missing ? "This video is not in the playlist." : "The video could not be built.";
+      view.fail(current.error, build.errors);
+    } else if (current.error !== null) {
+      current.error = null;
+      view.recover();
+    }
     view.build(build.errors.length > 0 ? "failed" : build.building ? "running" : "done");
     dispatch(current, { type: "built", facts: facts(current) });
     sync(current);
@@ -455,7 +514,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
 
   return {
     choose: (name, wanted) => {
-      const current: Video = { name, chapters: [], duration: 0, loaded: [], failed: false, assets: true };
+      const current: Video = { name, chapters: [], duration: 0, loaded: [], error: null, stems: null };
       video = current;
       view.clear();
       sound.reset();
@@ -485,6 +544,9 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     position,
     place: () => placeAt(video?.chapters ?? [], position()),
     unlock: wake,
+    voice: (load) => {
+      voiceLoad = load;
+    },
     tick: () => {
       if (!video) return null;
       const current = video;
@@ -502,8 +564,11 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
         playback: show.playback,
         caption,
         waiting: show.waiting,
-        loading: show.loading,
-        music: show.music,
+        // The load of a voice shows also while the player is paused: a pick in the menu pauses
+        // the video while the files of its voice download.
+        loading: show.loading || voiceLoad !== null,
+        wait: voiceLoad && !show.loading ? waitAt(current, now, voiceLoad) : show.wait,
+        error: show.failed ? current.error : null,
         chapter: chapterAt(current.chapters, now),
       };
     },

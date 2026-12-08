@@ -133,6 +133,7 @@
         "files": [
           "packages/aula-bundle/src/index.ts",
           "packages/aula-app/src/webaudio.ts",
+          "packages/aula-narration/src/phonon.ts",
           "packages/aula-app/src/isolation/register.ts",
           "packages/aula-cli-src/src/cli.ts",
           "packages/aula-cli-src/src/check-task.ts",

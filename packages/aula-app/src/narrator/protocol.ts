@@ -29,4 +29,6 @@ export interface SpeakRequest {
 export type NarratorAnswer =
   | ({ kind: "speech"; id: number } & Speech)
   | ({ kind: "timing"; id: number } & Timing)
-  | { kind: "error"; message: string; stack: string };
+  | { kind: "error"; message: string; stack: string }
+  /** The build no longer needs request `id`: it asked for a cue of another voice since. */
+  | { kind: "dropped"; id: number };

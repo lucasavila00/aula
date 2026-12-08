@@ -34,7 +34,7 @@ function setup() {
       timeline: [],
       duration: 0,
       errors: [],
-      assets: true,
+      stems: null,
       voice: "aula-voice" as const,
       recommended: "aula-voice" as const,
     };
@@ -52,7 +52,7 @@ const message = (scene: Uint8Array<ArrayBuffer> | null, sound: ChapterMessage["s
   sound,
   rate: 10,
   length: 2,
-  cues: [{ at: 0, length: 2, spoken: sound !== undefined }],
+  cues: [{ at: 0, length: 2, spoken: sound !== undefined, sentences: 1 }],
   embeds: [],
   captions: [],
 });

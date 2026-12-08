@@ -426,7 +426,7 @@ test("the loading indicator: none for a ready chapter; for a wait it shows, then
       seek.value = String(to);
       seek.dispatchEvent(new Event("change", { bubbles: true }));
     }, at);
-    await expect(busy).toHaveText("Loading…");
+    await expect(busy).toHaveText(/^Making the narration… \d+\/\d+ sentences$/);
     await expect(marked).toHaveCount(1);
     // The page draws no frame until the sound starts: the drawing of chapter 5 (it changes the
     // timeline) and the sound come between two frames, as with a fast narrator.
