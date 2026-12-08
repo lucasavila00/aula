@@ -60,12 +60,11 @@ async function answer(question: FilesQuestion, asked: string[]): Promise<FilesAn
       const entries = await fs.readdir(full, { withFileTypes: true });
       return { kind: "list", names: entries.filter((e) => e.isDirectory()).map((e) => e.name) };
     }
-    case "bytes": {
-      asked.push(question.path);
-      const full = diskPath(question.path);
-      return { kind: "bytes", bytes: isFile(full) ? new Uint8Array(await fs.readFile(full)) : null };
-    }
   }
+  // The last kind: "bytes".
+  asked.push(question.path);
+  const full = diskPath(question.path);
+  return { kind: "bytes", bytes: isFile(full) ? new Uint8Array(await fs.readFile(full)) : null };
 }
 
 /** The fake narrator's clock of a cue: 0.25 seconds for each word. */

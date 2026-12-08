@@ -57,70 +57,82 @@ const emptyProject = (title: string, draft = false): string =>
 
 const site0 = { folder: PLAYLIST, title: "Playlist videos", base: null };
 
-test("the site of examples/playlist: prebuilt bundle.json, no tree/ or tree.json, drafts omitted", async () => {
-  const out = await temp();
-  const lines: string[] = [];
-  expect(await site(capabilities(lines), { ...site0, out })).toBe(true);
-  const { name, projects, code, map, videos, media } = await bundleJson(out);
-  expect(name).toBe("playlist");
-  expect(videos).toEqual([
-    { name: "start-here", title: "Start Here" },
-    { name: "next-steps", title: "Next Steps" },
-  ]);
-  expect(code).toContain(JSON.stringify(PROVIDED_IMPORTS["@beff/aula"]));
-  expect(map).toContain('"tree:01-start-here/index.ts"');
-  expect(media).toEqual([]);
-  expect(existsSync(path.join(out, "tree"))).toBe(false);
-  expect(existsSync(path.join(out, "tree.json"))).toBe(false);
-  expect(await fs.readFile(path.join(out, AULA_VOICE_WEIGHTS.path))).toEqual(Buffer.from(WEIGHTS));
-  const html = await fs.readFile(path.join(out, "index.html"), "utf8");
-  expect(html).toContain("<title>Playlist videos</title>");
-  expect(html).toContain(AULA_VOICE_WEIGHTS.path);
-  expect(existsSync(path.join(out, "aula-voice.avw"))).toBe(false);
-  expect(existsSync(path.join(out, "assets"))).toBe(true);
-  expect(existsSync(path.join(out, "videos"))).toBe(false);
-  expect(lines).toContain(draftSkipMessage("03-wip"));
-  expect(lines.at(-1)).toEqual(expect.stringMatching(/^.+: 2 projects, \d+ files, \d+ kB$/));
+// It builds the site of examples/playlist (esbuild and the engine): more than the default 5
+// seconds on a CI runner.
+test(
+  "the site of examples/playlist: prebuilt bundle.json, no tree/ or tree.json, drafts omitted",
+  { timeout: 60_000 },
+  async () => {
+    const out = await temp();
+    const lines: string[] = [];
+    expect(await site(capabilities(lines), { ...site0, out })).toBe(true);
+    const { name, projects, code, map, videos, media } = await bundleJson(out);
+    expect(name).toBe("playlist");
+    expect(videos).toEqual([
+      { name: "start-here", title: "Start Here" },
+      { name: "next-steps", title: "Next Steps" },
+    ]);
+    expect(code).toContain(JSON.stringify(PROVIDED_IMPORTS["@beff/aula"]));
+    expect(map).toContain('"tree:01-start-here/index.ts"');
+    expect(media).toEqual([]);
+    expect(existsSync(path.join(out, "tree"))).toBe(false);
+    expect(existsSync(path.join(out, "tree.json"))).toBe(false);
+    expect(await fs.readFile(path.join(out, AULA_VOICE_WEIGHTS.path))).toEqual(Buffer.from(WEIGHTS));
+    const html = await fs.readFile(path.join(out, "index.html"), "utf8");
+    expect(html).toContain("<title>Playlist videos</title>");
+    expect(html).toContain(AULA_VOICE_WEIGHTS.path);
+    expect(existsSync(path.join(out, "aula-voice.avw"))).toBe(false);
+    expect(existsSync(path.join(out, "assets"))).toBe(true);
+    expect(existsSync(path.join(out, "videos"))).toBe(false);
+    expect(lines).toContain(draftSkipMessage("03-wip"));
+    expect(lines.at(-1)).toEqual(expect.stringMatching(/^.+: 2 projects, \d+ files, \d+ kB$/));
 
-  // `projectModules` finds every folder with index.ts; the site drops drafts from the bundle.
-  const web = await projectModules(diskTree(capabilities([]), PLAYLIST), "playlist");
-  expect(web).toEqual({
-    _tag: "Right",
-    right: [
+    // `projectModules` finds every folder with index.ts; the site drops drafts from the bundle.
+    const web = await projectModules(diskTree(capabilities([]), PLAYLIST), "playlist");
+    expect(web).toEqual({
+      _tag: "Right",
+      right: [
+        { module: "01-start-here/index.ts", name: "start-here" },
+        { module: "02-next-steps/index.ts", name: "next-steps" },
+        { module: "03-wip/index.ts", name: "wip" },
+      ],
+    });
+    expect(projects).toEqual([
       { module: "01-start-here/index.ts", name: "start-here" },
       { module: "02-next-steps/index.ts", name: "next-steps" },
-      { module: "03-wip/index.ts", name: "wip" },
-    ],
-  });
-  expect(projects).toEqual([
-    { module: "01-start-here/index.ts", name: "start-here" },
-    { module: "02-next-steps/index.ts", name: "next-steps" },
-  ]);
-  expect(map).not.toContain('"tree:03-wip/index.ts"');
-  await fs.rm(out, { recursive: true });
-});
+    ]);
+    expect(map).not.toContain('"tree:03-wip/index.ts"');
+    await fs.rm(out, { recursive: true });
+  },
+);
 
-test("each video of examples/playlist has its page, with its title and Open Graph tags, at the site root", async () => {
-  const out = await temp();
-  await site(capabilities([]), { ...site0, out });
-  const start = await fs.readFile(path.join(out, "start-here/index.html"), "utf8");
-  expect(start).toContain('<base href="../" />');
-  expect(start).toContain("<title>Start Here</title>");
-  expect(start).toContain('<meta property="og:title" content="Start Here" />');
-  expect(start).toContain('<meta property="og:description" content="A dot appears." />');
-  const next = await fs.readFile(path.join(out, "next-steps/index.html"), "utf8");
-  expect(next).toContain("<title>Next Steps</title>");
-  expect(next).toContain('<meta property="og:title" content="Next Steps" />');
-  expect(next).toMatch(/<meta property="og:description" content="[^"]+" \/>/);
-  // The same app as the root page: the same entry script.
-  const script = /<script type="module"[^>]*src="([^"]+)"/;
-  expect(next.match(script)?.[1]).toBe((await fs.readFile(path.join(out, "index.html"), "utf8")).match(script)?.[1]);
-  expect(existsSync(path.join(out, "wip"))).toBe(false);
-  // With a base path, the page's base is the base path.
-  await site(capabilities([]), { ...site0, out, base: "/videos/" });
-  expect(await fs.readFile(path.join(out, "start-here/index.html"), "utf8")).toContain('<base href="/videos/" />');
-  await fs.rm(out, { recursive: true });
-});
+// It builds the site of examples/playlist two times (esbuild and the engine): more than the
+// default 5 seconds on a CI runner.
+test(
+  "each video of examples/playlist has its page, with its title and Open Graph tags, at the site root",
+  { timeout: 60_000 },
+  async () => {
+    const out = await temp();
+    await site(capabilities([]), { ...site0, out });
+    const start = await fs.readFile(path.join(out, "start-here/index.html"), "utf8");
+    expect(start).toContain('<base href="../" />');
+    expect(start).toContain("<title>Start Here</title>");
+    expect(start).toContain('<meta property="og:title" content="Start Here" />');
+    expect(start).toContain('<meta property="og:description" content="A dot appears." />');
+    const next = await fs.readFile(path.join(out, "next-steps/index.html"), "utf8");
+    expect(next).toContain("<title>Next Steps</title>");
+    expect(next).toContain('<meta property="og:title" content="Next Steps" />');
+    expect(next).toMatch(/<meta property="og:description" content="[^"]+" \/>/);
+    // The same app as the root page: the same entry script.
+    const script = /<script type="module"[^>]*src="([^"]+)"/;
+    expect(next.match(script)?.[1]).toBe((await fs.readFile(path.join(out, "index.html"), "utf8")).match(script)?.[1]);
+    expect(existsSync(path.join(out, "wip"))).toBe(false);
+    // With a base path, the page's base is the base path.
+    await site(capabilities([]), { ...site0, out, base: "/videos/" });
+    expect(await fs.readFile(path.join(out, "start-here/index.html"), "utf8")).toContain('<base href="/videos/" />');
+    await fs.rm(out, { recursive: true });
+  },
+);
 
 test("sections, order, nested package overrides, and static media are preserved without shipping raw sources", async () => {
   const root = await temp();
