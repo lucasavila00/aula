@@ -5,7 +5,8 @@
 // the worker process of the pool and its task modules) with the workspace packages and @beff/aula-core inlined, plus the public
 // `@beff/aula` entry that user chapters remap to. Then it copies the files that the CLI reads
 // at run time. dist/ mirrors this package (dist/src/ has the code), so `PACKAGE` (src/package.ts)
-// holds in both.
+// holds in both. Last, it removes the copies in dist/web/ of the other files of dist/
+// (scripts/share.ts), so the package ships each file one time.
 //
 // External (the dependencies of packages/aula-cli):
 // - esbuild-wasm: it reads its esbuild.wasm next to its own module.
@@ -14,6 +15,8 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import * as esbuild from "esbuild-wasm";
+
+import { shareCopies } from "./share.ts";
 
 const PACKAGE = fileURLToPath(new URL("..", import.meta.url));
 const DIST = join(PACKAGE, "../aula-cli/dist");
@@ -73,3 +76,7 @@ for (const [name, from] of Object.entries(LICENSES)) {
 
 // Engine wasm / G2P for the public entries and the inlined core (load.ts URLs next to the chunk).
 cpSync(join(PACKAGE, "../aula-core/src/generated"), join(DIST, "src/generated"), { recursive: true });
+
+// Each file one time: the web app and the site page read the engine's files from src/generated/,
+// and the site page reads the files that it has in common with the web app from web/app/.
+shareCopies(DIST);

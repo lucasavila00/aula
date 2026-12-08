@@ -28,7 +28,7 @@ import { type LocalProject, type Video, wrongArgument } from "@beff/aula-project
 
 import type { FsCapability, LogCapability } from "./capabilities.ts";
 import { nodeTree } from "./bundler.ts";
-import { PACKAGE } from "./package.ts";
+import { PACKAGE, packageFile, sharedFiles } from "./package.ts";
 import { resolveRootProjects } from "./workspace-load.ts";
 
 /** The options of `aula site`: absolute folders, the title, the base path (null: none), and
@@ -137,12 +137,21 @@ const videosOf = (projects: readonly LocalProject[]): Video[] =>
     ...(section === undefined ? {} : { section }),
   }));
 
-/** The files of the page, as paths from its folder. */
-async function pageFiles(capabilities: Capabilities<FsCapability>): Promise<string[]> {
+/** The files of the page, as paths from its folder, each with the URL to read it from: the npm
+ * package ships a file of the page that is the same as another file of the package one time
+ * (`packageFile`). */
+async function pageFiles(capabilities: Capabilities<FsCapability>): Promise<{ file: string; from: URL }[]> {
   if (!capabilities.fs.existsSync(new URL("index.html", PAGE))) {
     fault("the site page is not built", "run `pnpm --filter aula-web-pages build`");
   }
-  return walk(capabilities, PAGE_FOLDER);
+  const shared = await sharedFiles(capabilities);
+  const own = "web/site/";
+  const elsewhere = Object.keys(shared)
+    .filter((file) => file.startsWith(own))
+    .map((file) => file.slice(own.length));
+  return [...(await walk(capabilities, PAGE_FOLDER)), ...elsewhere]
+    .toSorted()
+    .map((file) => ({ file, from: packageFile(shared, own + file) }));
 }
 
 /** The names of the videos of the site that an older run wrote in `out` (its `bundle.json`): their
@@ -219,7 +228,7 @@ export async function site(
     await capabilities.fs.mkdir(path.dirname(to), { recursive: true });
     await capabilities.fs.writeFile(to, data);
   };
-  for (const file of page) if (file !== "index.html") await copy(path.join(PAGE_FOLDER, file), path.join(out, file));
+  for (const { file, from } of page) if (file !== "index.html") await copy(from, path.join(out, file));
   // A file of a package (`node_modules/<name>/…`) is read where the tree finds the package.
   for (const file of media) await copy(tree.diskPath(file) ?? path.join(folder, file), path.join(out, "media", file));
   await capabilities.fs.writeFile(path.join(out, "index.html"), html);
