@@ -15,13 +15,13 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# Jobs in parallel: the suites of `pnpm test` (Rust, Vitest in 2 shards, and the narration tests),
-# the lint and `aula check`, and the web player in Chromium, Firefox and WebKit, each in 3 shards.
+# Jobs in parallel: the suites of `pnpm test` (Rust, Vitest, and the narration tests), the lint
+# and `aula check`, and the web player in Chromium, Firefox and WebKit, each in 2 shards.
 # Each job sets up the checkout with .github/actions/setup. The narrator here is aula-voice on
 # aula's engine (aula-tts, WebAssembly), the one narrator of the CLI.
 jobs:
-  # `pnpm test` runs its 3 suites one after the other. CI runs each suite in its own job, and
-  # Vitest in 2 shards, so the run takes the time of the longest job, not of the sum.
+  # `pnpm test` runs its 3 suites one after the other. CI runs each suite in its own job, so the
+  # run takes the time of the longest suite, not of the sum.
   rust:
     runs-on: ubuntu-24.04
     steps:
@@ -32,17 +32,12 @@ jobs:
       - run: pnpm test rust
 
   vitest:
-    name: vitest (${{ matrix.shard }}/2)
     runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/setup
       - uses: ./.github/actions/test-tools
-      - run: pnpm test vitest --shard=${{ matrix.shard }}/2
+      - run: pnpm test vitest
 
   # The narration tests: reproducibility, the same word times in the CLI and in the browser, the
   # clock of each cue, the rate of the estimate, the music level and the true peak.
@@ -107,15 +102,15 @@ jobs:
 
   # The web player in Chromium, Firefox and WebKit (the engine of Safari): every web test runs in
   # each browser. One job for each browser and shard, in parallel: Playwright runs one test at a
-  # time, so the tests of a browser are in 3 shards, each on its own runner with its own servers.
+  # time, so the tests of a browser are in 2 shards, each on its own runner with its own servers.
   web:
-    name: web (${{ matrix.browser }} ${{ matrix.shard }}/3)
+    name: web (${{ matrix.browser }} ${{ matrix.shard }}/2)
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
         browser: [chromium, firefox, webkit]
-        shard: [1, 2, 3]
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/setup
@@ -143,4 +138,4 @@ jobs:
         run: |
           sudo apt-get install -y --no-install-recommends pulseaudio
           pulseaudio --start --exit-idle-time=-1
-      - run: pnpm test:web --project='*-${{ matrix.browser }}' --shard=${{ matrix.shard }}/3
+      - run: pnpm test:web --project='*-${{ matrix.browser }}' --shard=${{ matrix.shard }}/2

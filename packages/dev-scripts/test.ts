@@ -3,7 +3,7 @@
 // its speech, and the rate of the estimate), with one summary.
 // Agents run this same command. Every suite runs, also after a failure.
 // `pnpm test <suite> [args]` runs one suite (rust, vitest or narration), with the args added to
-// its command: CI runs each suite in its own job, and Vitest in shards (`--shard=1/2`).
+// its command: CI runs each suite in its own job.
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
