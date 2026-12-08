@@ -345,18 +345,23 @@ function fontFiles(project: FontProject, host: Host): { files: FontFile[]; probl
   return { files, problems };
 }
 
-/** Sets the fonts of `project` in the engine: its font files and the theme's body font. Gives
- * the problems of the files and of the theme's fonts. */
+/** Sets the fonts of `project` in the engine: its font files and the theme's font of each role
+ * (`bodyFont`, `headingFont`, `monoFont`). Gives the problems of the files and of the theme's
+ * fonts. */
 function setFonts(project: FontProject, host: Host): string[] {
   const { files, problems } = fontFiles(project, host);
   const theme = project.theme ?? defaultTheme;
-  problems.push(...engine.setFonts(files, theme.bodyFont));
-  if (theme.headingFont !== undefined) {
-    const problem = engine.fontProblem(theme.headingFont, 700);
-    if (problem !== undefined) problems.push(`headingFont: ${problem}`);
-  }
+  const defaults = {
+    ...(theme.bodyFont === undefined ? {} : { body: theme.bodyFont }),
+    ...(theme.headingFont === undefined ? {} : { heading: theme.headingFont }),
+    ...(theme.monoFont === undefined ? {} : { mono: theme.monoFont }),
+  };
+  problems.push(...engine.setFonts(files, defaults));
   return problems;
 }
+
+/** The fonts of a run with no project: the built-in faces. */
+const NO_FONTS = {};
 
 /** Runs `f` with the fonts of `project` set in the engine, and clears them after it: a run
  * depends only on its own project. */
@@ -365,8 +370,15 @@ function withFonts<T>(project: FontProject, host: Host, f: () => T): T {
   try {
     return f();
   } finally {
-    engine.setFonts([], undefined);
+    engine.setFonts([], NO_FONTS);
   }
+}
+
+/** The number of times that the font resolver gave a built-in face (the house font or JetBrains
+ * Mono) since the engine loaded. A project whose theme gives a font to each role never
+ * reaches one: the tests of the resolver read it. */
+export function builtinFaceUses(): number {
+  return Number(engine.builtinFaceUses());
 }
 
 /** The problems of the project fonts (`defineProject({ fonts })`) and of the theme's
@@ -382,7 +394,7 @@ export function checkFonts(project: FontProject, options: ReadOptions = {}): Dia
   try {
     problems = setFonts(project, host);
   } finally {
-    engine.setFonts([], undefined);
+    engine.setFonts([], NO_FONTS);
   }
   return problems.map((problem) =>
     error(`fonts: ${problem}`, {

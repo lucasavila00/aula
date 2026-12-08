@@ -2869,14 +2869,22 @@ export function weightNumber(label: string, w: Weight): number {
 }
 const isItalic = (s: Slant): boolean => s.toUpperCase() === "ITALIC" || s.toUpperCase() === "OBLIQUE";
 
+/** The role of a text: which theme font it gets when it gives no `font`. */
+export type TextRole = "body" | "heading" | "mono";
+
 /** The options of Text and MarkupText (Manim's keyword arguments). */
 export interface TextOptions {
   /** The font family (Manim's `font`): `"Monospace"` (JetBrains Mono, weight 400 only, every
    * glyph as wide as the others), `"Nunito Sans"` (the house font), or a family of the
-   * project's fonts (`defineProject({ fonts })`). The default is the theme's `bodyFont`, else
-   * the house font. The case of the name is not significant. A family that does not exist, or
-   * a weight that it has no file for, is an error at the call. */
+   * project's fonts (`defineProject({ fonts })`). The default is the theme's font of the text's
+   * `role`, else the built-in face of the role. The case of the name is not significant. A
+   * family that does not exist, or a weight that it has no file for, is an error at the call. */
   font?: string | undefined;
+  /** The role of the text: the font that it gets when it gives no `font`. `"body"` (the
+   * default) is the theme's `bodyFont`, `"heading"` its `headingFont` (the cards and the docked
+   * heading use it), and `"mono"` its `monoFont` (as `m.Code`). With no theme font, a role
+   * gets its built-in face: the house font, or JetBrains Mono for `"mono"`. */
+  role?: TextRole;
   fontSize?: number;
   color?: Color;
   fillOpacity?: number;
@@ -2977,6 +2985,7 @@ function textGradients(
 export function Text(text: string, opts: TextOptions = {}): Mobject {
   const {
     font,
+    role = "body",
     fontSize = 48,
     color = WHITE,
     fillOpacity = 1,
@@ -2999,6 +3008,7 @@ export function Text(text: string, opts: TextOptions = {}): Mobject {
       size: fontSize,
       color,
       ...(font === undefined ? {} : { font }),
+      role,
       weight: weightNumber("Text", weight),
       italic: isItalic(slant),
       ...(lineSpacing === -1 ? {} : { lineSpacing: (1 + lineSpacing) / 1.3 }),

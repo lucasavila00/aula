@@ -400,12 +400,12 @@ impl Guest for Component {
     }
     fn set_fonts(
         files: Vec<bindings::exports::aula::engine::engine::FontFile>,
-        body: Option<String>,
+        defaults: bindings::exports::aula::engine::engine::FontDefaults,
     ) -> Vec<String> {
-        mobject::set_fonts(files, body)
+        mobject::set_fonts(files, defaults)
     }
-    fn font_problem(font: String, weight: u16) -> Option<String> {
-        mobject::font_problem(font, weight)
+    fn builtin_face_uses() -> u64 {
+        aula_core::fonts::builtin_face_uses()
     }
     fn image(
         path: String,

@@ -9,8 +9,8 @@ use crate::bindings::aula::engine::host;
 use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::exports::aula::engine::engine::{
     Animation, ArrowOptions, CapStyle, CodeBackground, CodeSettings, CodeStyle, EngineConstants,
-    FontFile, Glyph, GuestMobject, GuestTracker, JointType, Mobject, MobjectBorrow,
-    NumberLineSettings, NumberSettings, TextSettings,
+    FontDefaults, FontFile, Glyph, GuestMobject, GuestTracker, JointType, Mobject, MobjectBorrow,
+    NumberLineSettings, NumberSettings, TextRole, TextSettings,
 };
 use crate::{AnimationRes, Callback, color, hex, num, pt, pts, run, threw};
 
@@ -48,8 +48,14 @@ pub(crate) fn text(content: String, o: TextSettings) -> Result<Handle, Diagnosti
         .map(|(key, value)| Ok((key.clone(), color("Text", &format!("t2c[{key:?}]"), &value)?)))
         .collect::<Result<Vec<_>, Diagnostic>>()?;
     let line_spacing = o.line_spacing.map(|x| num("Text", "lineSpacing", x)).transpose()?;
+    let role = match o.role {
+        TextRole::Body => aula_core::text::Role::Body,
+        TextRole::Heading => aula_core::text::Role::Heading,
+        TextRole::Mono => aula_core::text::Role::Mono,
+    };
     let style = aula_core::text::TextStyle {
         font: o.font,
+        role,
         weight: o.weight,
         italic: o.italic,
         line_spacing,
@@ -66,7 +72,7 @@ fn font_error(e: aula_core::text::FontError) -> Diagnostic {
 }
 
 /// Sets the fonts of the project that runs (`set-fonts`).
-pub(crate) fn set_fonts(files: Vec<FontFile>, body: Option<String>) -> Vec<String> {
+pub(crate) fn set_fonts(files: Vec<FontFile>, defaults: FontDefaults) -> Vec<String> {
     let files = files
         .into_iter()
         .map(|f| aula_core::fonts::FontFile {
@@ -77,12 +83,12 @@ pub(crate) fn set_fonts(files: Vec<FontFile>, body: Option<String>) -> Vec<Strin
             bytes: f.bytes,
         })
         .collect();
-    aula_core::fonts::set_fonts(files, body)
-}
-
-/// Why a text in `font` and `weight` is an error (`font-problem`).
-pub(crate) fn font_problem(font: String, weight: u16) -> Option<String> {
-    aula_core::fonts::problem(&font, weight).map(|e| format!("{e}: {}", e.hint()))
+    let defaults = aula_core::fonts::Defaults {
+        body: defaults.body,
+        heading: defaults.heading,
+        mono: defaults.mono,
+    };
+    aula_core::fonts::set_fonts(files, defaults)
 }
 
 /// A picture of a file of the project (`m.Image`).
@@ -155,7 +161,7 @@ pub(crate) fn code(code: String, o: CodeSettings) -> Result<Handle, Diagnostic> 
         .into_iter()
         .map(|runs| runs.into_iter().map(|(t, c)| (t, rgb(c))).collect())
         .collect();
-    Ok(wrap(aula_core::code::code(&lines, &options)))
+    aula_core::code::code(&lines, &options).map(wrap).map_err(font_error)
 }
 
 /// A formula from glyph paths (`m.MathTex`, `m.Tex`).
@@ -703,7 +709,7 @@ impl GuestMobject for MobjectRes {
     fn set_value(&self, v: f64) -> Result<(), Diagnostic> {
         let l = label!("setValue");
         let v = num(l, "number", v)?;
-        if self.m().set_value(v) { Ok(()) } else { Err(not_a_number(l)) }
+        if self.m().set_value(v).map_err(font_error)? { Ok(()) } else { Err(not_a_number(l)) }
     }
     fn get_points(&self) -> Vec<(f64, f64)> {
         self.m().points().into_iter().map(point).collect()
@@ -773,11 +779,13 @@ pub(crate) fn decimal_number(value: f64, o: NumberSettings) -> Result<Handle, Di
         unit: o.unit,
         edge_to_fix: pt(l, "edgeToFix", o.edge_to_fix)?,
     };
-    Ok(wrap(aula_core::numbers::decimal_number(
+    aula_core::numbers::decimal_number(
         number,
         num(l, "fontSize", o.font_size)?,
         color(l, "color", &o.color)?,
-    )))
+    )
+    .map(wrap)
+    .map_err(font_error)
 }
 
 /// A number line (`m.NumberLine`).
@@ -798,7 +806,7 @@ pub(crate) fn number_line(o: NumberLineSettings) -> Result<Handle, Diagnostic> {
     let nums = |param: &str, xs: &[f64]| -> Result<Vec<f64>, Diagnostic> {
         xs.iter().enumerate().map(|(i, x)| num(l, &format!("{param}[{i}]"), *x)).collect()
     };
-    Ok(wrap(aula_core::graphing::number_line(&aula_core::graphing::NumberLineOpts {
+    aula_core::graphing::number_line(&aula_core::graphing::NumberLineOpts {
         x_range: [min, max, step],
         length: o.length.map(|x| num(l, "length", x)).transpose()?,
         unit_size: num(l, "unitSize", o.unit_size)?,
@@ -826,7 +834,9 @@ pub(crate) fn number_line(o: NumberLineSettings) -> Result<Handle, Diagnostic> {
             .numbers_to_include
             .map(|xs| nums("numbersToInclude", &xs))
             .transpose()?,
-    })))
+    })
+    .map(wrap)
+    .map_err(font_error)
 }
 
 /// Class names for `named` live as long as the instance (a few short strings).

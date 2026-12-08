@@ -10,11 +10,14 @@
 //! on the origin, so the block is left of the origin by the width of its line numbers.
 
 use crate::color::{Color, WHITE};
+use rustybuzz::Face;
+
+use crate::fonts::{FontError, code_face};
 use crate::geometry::P;
 use crate::mobject::{Kind, Mob, TextInfo};
 use crate::path::Path;
 use crate::shapes::{dot, rectangle, rounded_rectangle};
-use crate::text::{EM_PER_SIZE, glyph_style, lacking, mono, shape_line};
+use crate::text::{EM_PER_SIZE, glyph_style, lacking, shape_line};
 use crate::{LEFT, ORIGIN, RIGHT, UP};
 
 /// The background of a code block (Manim's `background`).
@@ -93,8 +96,13 @@ pub fn expand_tabs(code: &str, width: usize) -> String {
 
 /// The lines of a paragraph: one group of glyphs for each line, on baselines `step` apart.
 /// Each line is runs of coloured text; `x` gives the pen start of each line.
-fn rows(lines: &[Vec<(String, Color)>], size: f64, step: f64, x: impl Fn(&str) -> f64) -> Vec<Mob> {
-    let face = mono();
+fn rows(
+    face: &Face<'_>,
+    lines: &[Vec<(String, Color)>],
+    size: f64,
+    step: f64,
+    x: impl Fn(&str) -> f64,
+) -> Vec<Mob> {
     let scale = EM_PER_SIZE * size / face.units_per_em() as f64;
     lines
         .iter()
@@ -119,7 +127,7 @@ fn rows(lines: &[Vec<(String, Color)>], size: f64, step: f64, x: impl Fn(&str) -
 }
 
 /// A paragraph: a text of `lines` whose children are the `rows` of glyphs.
-fn paragraph(lines: &[Vec<(String, Color)>], rows: Vec<Mob>, size: f64) -> Mob {
+fn paragraph(face: &Face<'_>, lines: &[Vec<(String, Color)>], rows: Vec<Mob>, size: f64) -> Mob {
     let line_text =
         |runs: &Vec<(String, Color)>| runs.iter().map(|(t, _)| t.as_str()).collect::<String>();
     let written: Vec<String> = lines.iter().map(line_text).collect();
@@ -132,8 +140,7 @@ fn paragraph(lines: &[Vec<(String, Color)>], rows: Vec<Mob>, size: f64) -> Mob {
         number: None,
         missing: {
             let mut missing: Vec<char> = Vec::new();
-            for c in written.iter().flat_map(|t| lacking(mono(), crate::fonts::fallback(false), t))
-            {
+            for c in written.iter().flat_map(|t| lacking(face, crate::fonts::fallback(false), t)) {
                 if !missing.contains(&c) {
                     missing.push(c);
                 }
@@ -164,8 +171,10 @@ fn panel(m: &Mob, p: &Panel) -> Mob {
         .named("SurroundingRectangle")
 }
 
-/// A code block (Manim `Code`) from highlighted lines.
-pub fn code(lines: &[Vec<(String, Color)>], o: &CodeOptions) -> Mob {
+/// A code block (Manim `Code`) from highlighted lines, in the face of the mono role (the
+/// theme's `monoFont`, else JetBrains Mono).
+pub fn code(lines: &[Vec<(String, Color)>], o: &CodeOptions) -> Result<Mob, FontError> {
+    let face = code_face()?;
     let em = EM_PER_SIZE * o.font_size;
     let step = em * (1.0 + o.line_spacing);
     let empty = [vec![]];
@@ -186,7 +195,7 @@ pub fn code(lines: &[Vec<(String, Color)>], o: &CodeOptions) -> Mob {
             runs
         })
         .collect();
-    let code_rows = rows(&aligned, o.font_size, step, |_| 0.0);
+    let code_rows = rows(face, &aligned, o.font_size, step, |_| 0.0);
     let all = Mob::group(code_rows.iter().cloned());
     let center = all.get_center();
     all.shift([-center[0], -center[1]]);
@@ -197,11 +206,11 @@ pub fn code(lines: &[Vec<(String, Color)>], o: &CodeOptions) -> Mob {
             .collect();
         // Right-aligned on their glyphs, on the baselines of the code, GUTTER_GAP left of
         // the glyphs of the code (alignment glyphs included).
-        let number_rows = rows(&numbers, o.font_size, step, |_| 0.0);
+        let number_rows = rows(face, &numbers, o.font_size, step, |_| 0.0);
         for r in &number_rows {
             r.shift([-r.right(), -center[1]]);
         }
-        let p = paragraph(&numbers, number_rows, o.font_size);
+        let p = paragraph(face, &numbers, number_rows, o.font_size);
         p.shift([all.left() - GUTTER_GAP - p.right(), 0.0]);
         parts.push(p);
     }
@@ -227,7 +236,7 @@ pub fn code(lines: &[Vec<(String, Color)>], o: &CodeOptions) -> Mob {
         }
     }
     let alignment = Mob::group(alignment).stretch(0.0, 0, LEFT);
-    parts.push(paragraph(lines, code_rows, o.font_size));
+    parts.push(paragraph(face, lines, code_rows, o.font_size));
     let body = Mob::group(parts.iter().cloned().chain([alignment]));
     let background = match o.background {
         Background::Rectangle => panel(&body, &o.panel),
@@ -247,7 +256,7 @@ pub fn code(lines: &[Vec<(String, Color)>], o: &CodeOptions) -> Mob {
     };
     let block = Mob::group([]).named("Code");
     block.node_mut().children = std::iter::once(background).chain(parts).collect();
-    block
+    Ok(block)
 }
 
 #[cfg(test)]
@@ -288,7 +297,8 @@ mod tests {
         let c = code(
             &[line("let x = 1;"), vec![], line("  f(x)")],
             &options(Background::Rectangle, true),
-        );
+        )
+        .expect("the built-in mono face");
         assert_eq!(c.class_name(), "Code");
         assert_eq!(c.children().len(), 3);
         let (bg, numbers, lines) = (c.child(0), c.child(1), c.child(2));
@@ -311,7 +321,8 @@ mod tests {
 
     #[test]
     fn the_window_has_three_buttons_on_its_panel() {
-        let c = code(&[line("x")], &options(Background::Window, false));
+        let c = code(&[line("x")], &options(Background::Window, false))
+            .expect("the built-in mono face");
         assert_eq!(c.children().len(), 2);
         let bg = c.child(0);
         let buttons = bg.child(0);

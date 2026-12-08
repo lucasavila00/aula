@@ -106,7 +106,9 @@ pub(crate) fn still(
         for (i, line) in lines.iter().enumerate() {
             let size = sizes[i.min(1)];
             let color = if i == 0 { aula_core::color::WHITE } else { aula_core::color::YELLOW };
-            let mob = aula_core::text::text(line, size, color, false).shift([0.0, y]);
+            let mob = aula_core::text::text(line, size, color)
+                .expect("the renderer has no project fonts: the built-in face")
+                .shift([0.0, y]);
             crate::sheet::fill(&mut ctx, &mob, (0.0, 0.0));
             y -= 0.7;
         }

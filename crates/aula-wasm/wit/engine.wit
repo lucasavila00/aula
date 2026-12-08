@@ -292,9 +292,11 @@ interface engine {
   record text-settings {
     size: f64,
     color: color,
-    /// The family: "Nunito Sans" (the house font), "Monospace", or a family of the project
-    /// fonts (`set-fonts`). None: the body font of the project, else the house font.
+    /// The family: "Nunito Sans" (the house font), "Monospace" (the mono role), or a family
+    /// of the project fonts (`set-fonts`). None: the family of `role`.
     font: option<string>,
+    /// The role of the text: the family that it gets when `font` is none.
+    role: text-role,
     /// 1 to 1000: 400 is normal, 700 bold. The house font draws 600 and more with its
     /// semibold face; another family needs a face of this exact weight.
     weight: u16,
@@ -308,6 +310,15 @@ interface engine {
     /// True: italic, as `italic`.
     t2s: list<tuple<string, bool>>,
   }
+  /// The role of a text: which project family it gets when it names none (`set-fonts`), else
+  /// which built-in face (the house font for body and heading, JetBrains Mono for mono).
+  enum text-role { body, heading, mono }
+  /// The project's family of each role; none for the built-in face.
+  record font-defaults {
+    body: option<string>,
+    heading: option<string>,
+    mono: option<string>,
+  }
   /// A font file of the project: one face of a family.
   record font-file {
     family: string,
@@ -319,13 +330,14 @@ interface engine {
     /// A TrueType, OpenType or WOFF2 file.
     bytes: list<u8>,
   }
-  /// Sets the fonts of the project that runs, in place of the fonts set before: its font files,
-  /// and the family of a text that gives no font (none: the house font). The problems of the
-  /// files, each starting with the path of its file: a file with a problem is left out.
-  set-fonts: func(files: list<font-file>, body: option<string>) -> list<string>;
-  /// Why `text` with `font` and `weight` (upright) is an error, or none: the same message as
-  /// `text`.
-  font-problem: func(font: string, weight: u16) -> option<string>;
+  /// Sets the fonts of the project that runs, in place of the fonts set before: its font files
+  /// and its family for each role. The problems of the files and of the role families, each
+  /// starting with the path of its file or the theme field: a file with a problem is left out.
+  set-fonts: func(files: list<font-file>, defaults: font-defaults) -> list<string>;
+  /// The number of times that the font resolver gave a built-in face (the house font or
+  /// JetBrains Mono) since the engine loaded. A test reads it to prove that a project with its
+  /// own fonts never reaches a built-in face.
+  builtin-face-uses: func() -> u64;
   text: func(content: string, settings: text-settings) -> result<mobject, diagnostic>;
   /// A picture of a file of the project (Manim's `ImageMobject`), 2 units high and centred.
   /// `path` is the name of the file in messages, `mime` the media type of `bytes` (`image/png`,

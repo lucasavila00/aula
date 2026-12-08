@@ -42,7 +42,7 @@ fn the_draw_does_not_allocate_after_the_first_frame() {
     use aula_core::Color;
     use aula_core::shapes::{circle, rectangle};
     use aula_core::text::text;
-    let label = text("a label that moves", 30.0, Color::hex("#FFFFFF"), false);
+    let label = text("a label that moves", 30.0, Color::hex("#FFFFFF")).expect("the house font");
     let shapes = [
         label.clone(),
         rectangle(2.0, 1.0).set_fill(Color::hex("#FF0000"), 0.5).set_stroke(

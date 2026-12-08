@@ -1,7 +1,9 @@
 Copyright 2015 Google LLC. All Rights Reserved. (Noto Serif)
+Copyright 2022 The Noto Project Authors (https://github.com/notofonts/latin-greek-cyrillic) (Noto Sans Mono)
 
-The files in this folder are subsets of Noto Serif Regular, Bold and Italic: the printable
-ASCII characters only, with no hinting. Noto Serif has no Reserved Font Name.
+The files in this folder are subsets of Noto Serif Regular, Bold and Italic and of Noto Sans
+Mono Regular: the printable ASCII characters only, with no hinting. Noto Serif and Noto Sans
+Mono have no Reserved Font Name.
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

@@ -15,7 +15,7 @@ macro_rules! here {
 }
 
 fn label(content: &str) -> Mob {
-    text(content, 24.0, WHITE, false)
+    text(content, 24.0, WHITE).expect("the house font")
 }
 
 /// The codes of the findings of the order pass of chapter `chapter` in mode `camera`, with a

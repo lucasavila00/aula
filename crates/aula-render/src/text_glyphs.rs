@@ -34,11 +34,11 @@ fn frame() -> Vec<Mob> {
         ..TextStyle::default()
     };
     let rows = [
-        text("ʃ ɹ ɛ ɒ ː ə ð l f ˈ ˌ", 48.0, WHITE, false),
-        text(SENTENCE, 30.0, WHITE, false),
+        text("ʃ ɹ ɛ ɒ ː ə ð l f ˈ ˌ", 48.0, WHITE).expect("the house font"),
+        text(SENTENCE, 30.0, WHITE).expect("the house font"),
         text_styled(SENTENCE, 30.0, WHITE, &bold).expect("the house font"),
         text_styled(SENTENCE, 30.0, WHITE, &mixed).expect("the house font"),
-        text("ɑ\u{303} θ χ ↓ → ↗ ↘", 36.0, WHITE, false),
+        text("ɑ\u{303} θ χ ↓ → ↗ ↘", 36.0, WHITE).expect("the house font"),
     ];
     rows.into_iter().enumerate().map(|(i, row)| row.move_to([0.0, 2.8 - i as f64 * 1.45])).collect()
 }

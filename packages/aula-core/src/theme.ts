@@ -26,10 +26,13 @@ export interface Theme {
    * family of the project's fonts (`defineProject({ fonts })`) with a file of weight 700, or a
    * built-in family. The default is the house font. */
   headingFont?: string;
-  /** The font family of every text that gives no `font`: each `m.Text` of the chapters, the
-   * kicker and the docked chapter number. It needs a file of weight 400. The default is the
-   * house font. */
+  /** The default font family: the family of every text that gives no `font` (each `m.Text`,
+   * `m.MarkupText`, `m.Paragraph`, `m.DecimalNumber` and label of the chapters, the kicker and
+   * the docked chapter number). It needs a file of weight 400. The default is the house font. */
   bodyFont?: string;
+  /** The monospace font family: the family of `m.Code` and of `font: "Monospace"`. It needs a
+   * file of weight 400. The default is JetBrains Mono. */
+  monoFont?: string;
 }
 
 /** The default theme: light text on a dark frame, with an amber accent. A kit can spread it and

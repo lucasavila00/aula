@@ -16,8 +16,7 @@ use rustybuzz::ttf_parser::OutlineBuilder;
 use rustybuzz::{Face, Feature, UnicodeBuffer};
 
 use crate::color::Color;
-pub(crate) use crate::fonts::mono;
-pub use crate::fonts::{FontError, SLANT};
+pub use crate::fonts::{BOLD, FontError, Role, SLANT};
 use crate::fonts::{NORMAL, choose, fallback};
 use crate::geometry::P;
 use crate::mobject::{Kind, Mob, Style, TextInfo};
@@ -26,9 +25,6 @@ use crate::path::{Path, Subpath, straight};
 /// Frame units per em, per point of font size. Manim's `T("H", 21)` is 0.2057 units
 /// tall; Nunito Sans caps are 705/1000 em.
 pub(crate) const EM_PER_SIZE: f64 = 0.2057 / 21.0 / 0.705;
-
-/// The weight of Manim's `BOLD`: the house font draws it with its semibold face.
-pub const BOLD: u16 = 700;
 
 /// The characters of `content` that neither `face` nor `fallback` draws: they would show as
 /// a missing-glyph box. Whitespace and control characters are not drawn, so they are not
@@ -212,10 +208,10 @@ impl OutlineBuilder for Outline {
     }
 }
 
-/// Text (Manim `Text`) in the default family: glyph shapes in `color`, centred on the
-/// origin. `bold` is Manim's `BOLD`.
-pub fn text(content: &str, size: f64, color: Color, bold: bool) -> Mob {
-    text_colored(content, size, color, bold, &[])
+/// Text (Manim `Text`) of the body role, in the normal weight: glyph shapes in `color`,
+/// centred on the origin. An error when the body family of the project has no face for it.
+pub fn text(content: &str, size: f64, color: Color) -> Result<Mob, FontError> {
+    text_styled(content, size, color, &TextStyle::default())
 }
 
 /// The byte ranges of `content` that a Manim `t2c` key selects: each occurrence of the key,
@@ -245,31 +241,14 @@ pub fn t2c_ranges(key: &str, content: &str) -> Vec<(usize, usize)> {
     content.match_indices(key).map(|(i, k)| (i, i + k.len())).collect()
 }
 
-/// Text with Manim's `t2c`, in the default family: the glyphs of the characters that a key
-/// selects (see [`t2c_ranges`]) take its colour; a later key wins.
-pub fn text_colored(
-    content: &str,
-    size: f64,
-    color: Color,
-    bold: bool,
-    t2c: &[(String, Color)],
-) -> Mob {
-    let weight = if bold { BOLD } else { NORMAL };
-    let style = TextStyle { weight, t2c: t2c.to_vec(), ..TextStyle::default() };
-    // The default family always has the normal and the bold weight (`set_fonts`).
-    text_styled(content, size, color, &style).unwrap_or_else(|_| {
-        let house = TextStyle { font: Some(crate::fonts::HOUSE.into()), ..style };
-        text_styled(content, size, color, &house).expect("the house font has every weight")
-    })
-}
-
 /// The options of Manim's `Text` besides the size and the colour. Each `t2*` key selects
 /// characters as in [`t2c_ranges`], and a later key wins.
 #[derive(Clone, Debug)]
 pub struct TextStyle {
-    /// The family (Manim's `font`); none for the default family: the project's body font,
-    /// else the house font.
+    /// The family (Manim's `font`); none for the family of `role`.
     pub font: Option<String>,
+    /// The role of the text: the project family that it gets when `font` is none.
+    pub role: Role,
     /// The weight (400 normal, 700 bold) for every character that no `t2w` key selects.
     pub weight: u16,
     /// A slant for every character that no `t2s` key selects: the italic face, or a faux
@@ -289,6 +268,7 @@ impl Default for TextStyle {
     fn default() -> Self {
         TextStyle {
             font: None,
+            role: Role::Body,
             weight: NORMAL,
             italic: false,
             line_spacing: None,
@@ -323,7 +303,7 @@ pub fn text_styled(
     o: &TextStyle,
 ) -> Result<Mob, FontError> {
     let font = o.font.as_deref();
-    let base = choose(font, o.weight, o.italic)?;
+    let base = choose(font, o.role, o.weight, o.italic)?;
     let scale = EM_PER_SIZE * size / base.face.units_per_em() as f64;
     let line_height = (base.face.ascender() - base.face.descender() + base.face.line_gap()) as f64
         * scale
@@ -351,7 +331,7 @@ pub fn text_styled(
             }
             let (weight, italic) = look(run_start);
             let run = &line[run_start..end];
-            let chosen = choose(font, weight, italic)?;
+            let chosen = choose(font, o.role, weight, italic)?;
             for c in lacking(chosen.face, chosen.fallback, run) {
                 if !missing.contains(&c) {
                     missing.push(c);
@@ -390,7 +370,14 @@ pub fn text_styled(
 mod tests {
     use super::*;
     use crate::color::WHITE;
-    use crate::fonts::{FontFile, house, set_fonts};
+    use crate::fonts::{Defaults, FontFile, set_fonts};
+
+    /// Text of the body role at `size` in white, bold (weight 700) or normal.
+    fn weighted(content: &str, size: f64, bold: bool) -> Mob {
+        let weight = if bold { BOLD } else { NORMAL };
+        text_styled(content, size, WHITE, &TextStyle { weight, ..TextStyle::default() })
+            .expect("the house font")
+    }
 
     /// `text_styled` at size 21 in white, for a family that exists.
     fn styled(content: &str, style: &TextStyle) -> Mob {
@@ -400,16 +387,16 @@ mod tests {
     // Manim measurements of `Text` (Nunito Sans, size 21).
     #[test]
     fn sizes_match_manim() {
-        let h = text("H", 21.0, WHITE, false);
+        let h = text("H", 21.0, WHITE).expect("the house font");
         assert!((h.height() - 0.2057).abs() < 0.005, "H height {}", h.height());
-        let loans = text("loans", 21.0, WHITE, false);
+        let loans = text("loans", 21.0, WHITE).expect("the house font");
         assert!((loans.width() - 0.6718).abs() < 0.005, "loans width {}", loans.width());
         assert!((loans.height() - 0.2082).abs() < 0.01, "loans height {}", loans.height());
-        let title = text("A bank in two columns", 52.0, WHITE, true);
+        let title = weighted("A bank in two columns", 52.0, true);
         assert!((title.width() - 7.4908).abs() < 0.01, "title width {}", title.width());
         assert_eq!(title.text(), "Abankintwocolumns");
         assert!((title.font_size() - 52.0).abs() < 1e-9);
-        let eq = text("Hxg equity", 21.0, WHITE, false);
+        let eq = text("Hxg equity", 21.0, WHITE).expect("the house font");
         assert!((eq.width() - 1.4003).abs() < 0.005, "width {}", eq.width());
         assert!((eq.height() - 0.2607).abs() < 0.01, "height {}", eq.height());
     }
@@ -422,22 +409,25 @@ mod tests {
         assert_eq!(t2c_ranges("[-2:]", "日本へ"), vec![(3, 9)]);
         assert_eq!(t2c_ranges("[2:1]", "abc"), vec![]);
         let yellow = crate::color::YELLOW;
-        let t = text_colored("a b\nb", 21.0, WHITE, false, &[("b".into(), yellow)]);
+        let style = TextStyle { t2c: vec![("b".into(), yellow)], ..TextStyle::default() };
+        let t = styled("a b\nb", &style);
         let fills: Vec<bool> = t.children().iter().map(|g| g.fill_color() == yellow).collect();
         assert_eq!(fills, vec![false, true, true]);
     }
 
     #[test]
     fn runs_keep_the_pen_and_the_glyph_count() {
-        let plain = text("ab cd", 21.0, WHITE, false);
+        let plain = text("ab cd", 21.0, WHITE).expect("the house font");
         let style = TextStyle { t2w: vec![("cd".into(), BOLD)], ..TextStyle::default() };
         let mixed = styled("ab cd", &style);
         assert_eq!(mixed.children().len(), 4);
         assert!(mixed.width() > plain.width());
         let italic = styled("H", &TextStyle { italic: true, ..TextStyle::default() });
-        assert!(italic.width() > text("H", 21.0, WHITE, false).width());
+        assert!(italic.width() > text("H", 21.0, WHITE).expect("the house font").width());
         let spaced = styled("a\na", &TextStyle { line_spacing: Some(2.0), ..TextStyle::default() });
-        assert!(spaced.height() > text("a\na", 21.0, WHITE, false).height() * 1.5);
+        assert!(
+            spaced.height() > text("a\na", 21.0, WHITE).expect("the house font").height() * 1.5
+        );
     }
 
     /// Every non-ASCII symbol of Kokoro's token table (misaki's phonemes), and the sounds of
@@ -452,7 +442,7 @@ mod tests {
     #[test]
     fn no_symbol_draws_the_missing_glyph_box() {
         let size = |s: &str, bold| {
-            let t = text(s, 60.0, WHITE, bold);
+            let t = weighted(s, 60.0, bold);
             (t.width(), t.height())
         };
         let ipa = |a: u32, b: u32| (a..=b).filter_map(char::from_u32).collect::<String>();
@@ -476,9 +466,14 @@ mod tests {
     #[test]
     fn phoneme_symbols_have_glyphs() {
         for content in [SYMBOLS, SENTENCE] {
-            assert_eq!(text(content, 21.0, WHITE, false).missing_glyphs(), Vec::<char>::new());
+            assert_eq!(
+                text(content, 21.0, WHITE).expect("the house font").missing_glyphs(),
+                Vec::<char>::new()
+            );
             for bold in [false, true] {
-                let ps = pieces(house(bold), fallback(bold), content);
+                let weight = if bold { BOLD } else { NORMAL };
+                let face = choose(None, Role::Body, weight, false).ok().unwrap().face;
+                let ps = pieces(face, fallback(bold), content);
                 let drawn: usize = ps.iter().map(|&(a, b, _)| content[a..b].chars().count()).sum();
                 assert_eq!(drawn, content.chars().count());
                 for (a, b, f) in ps {
@@ -490,22 +485,28 @@ mod tests {
 
     #[test]
     fn fallback_glyphs_take_the_pen_and_the_weight() {
-        let glyphs = |s: &str, bold| text(s, 60.0, WHITE, bold).children().len();
+        let glyphs = |s: &str, bold| weighted(s, 60.0, bold).children().len();
         assert_eq!(glyphs("ʃ ɹ ɛ ɒ ə ð l f", false), 8);
         assert_eq!(glyphs(SENTENCE, true), SENTENCE.chars().filter(|c| *c != ' ').count());
-        let (ash, fallback_ash) = (text("a", 60.0, WHITE, false), text("ɑ", 60.0, WHITE, false));
+        let (ash, fallback_ash) = (
+            text("a", 60.0, WHITE).expect("the house font"),
+            text("ɑ", 60.0, WHITE).expect("the house font"),
+        );
         assert!((fallback_ash.height() - ash.height()).abs() < 0.1 * ash.height());
-        let word = text("fɹˈɛʃ", 60.0, WHITE, false);
-        let parts =
-            text("f", 60.0, WHITE, false).width() + text("ɹˈɛʃ", 60.0, WHITE, false).width();
+        let word = text("fɹˈɛʃ", 60.0, WHITE).expect("the house font");
+        let parts = text("f", 60.0, WHITE).expect("the house font").width()
+            + text("ɹˈɛʃ", 60.0, WHITE).expect("the house font").width();
         assert!(word.width() > parts * 0.9, "{} {}", word.width(), parts);
-        assert!(text("ɛ", 60.0, WHITE, true).width() > text("ɛ", 60.0, WHITE, false).width());
+        assert!(
+            weighted("ɛ", 60.0, true).width()
+                > text("ɛ", 60.0, WHITE).expect("the house font").width()
+        );
         assert_eq!(glyphs("ɑ\u{303}", false), 2);
     }
 
     #[test]
     fn characters_with_no_face_are_missing() {
-        let missing = |s: &str| text(s, 21.0, WHITE, false).missing_glyphs();
+        let missing = |s: &str| text(s, 21.0, WHITE).expect("the house font").missing_glyphs();
         assert_eq!(missing("a b\né日日😀"), vec!['日', '😀']);
         assert!(missing("Hello, world: ə").is_empty());
     }
@@ -529,8 +530,8 @@ mod tests {
             assert!((d - step(&mono)[0]).abs() < 1e-9, "{d}");
         }
         // The house font is proportional.
-        let house_i = text("iiiii", 21.0, WHITE, false).width();
-        let house_w = text("WWWWW", 21.0, WHITE, false).width();
+        let house_i = text("iiiii", 21.0, WHITE).expect("the house font").width();
+        let house_w = text("WWWWW", 21.0, WHITE).expect("the house font").width();
         assert!(house_w > 2.0 * house_i);
     }
 
@@ -545,10 +546,10 @@ mod tests {
             path: "fonts/NotoSerif-Regular.ttf".into(),
             bytes: SERIF.to_vec(),
         };
-        assert!(set_fonts(vec![file], None).is_empty());
+        assert!(set_fonts(vec![file], Defaults::default()).is_empty());
         let font = Some("Noto Serif".to_string());
         let serif = styled("Hamburg", &TextStyle { font: font.clone(), ..TextStyle::default() });
-        let sans = text("Hamburg", 21.0, WHITE, false);
+        let sans = text("Hamburg", 21.0, WHITE).expect("the house font");
         assert_eq!(serif.children().len(), sans.children().len());
         assert!((serif.width() - sans.width()).abs() > 0.01, "{} {}", serif.width(), sans.width());
         // The serif face lacks the IPA letters: the fallback draws them, and a character that
@@ -560,6 +561,6 @@ mod tests {
         assert_eq!(err.code(), "missing-font-weight");
         let poppins = TextStyle { font: Some("Poppins".into()), ..TextStyle::default() };
         assert_eq!(text_styled("H", 21.0, WHITE, &poppins).err().unwrap().code(), "unknown-font");
-        set_fonts(vec![], None);
+        set_fonts(vec![], Defaults::default());
     }
 }

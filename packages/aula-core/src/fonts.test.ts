@@ -43,6 +43,7 @@ const files = new Map<string, Uint8Array>([
   ["fonts/serif.ttf", fontFile("NotoSerif-Regular.ttf")],
   ["fonts/serif-bold.ttf", fontFile("NotoSerif-Bold.ttf")],
   ["fonts/serif-italic.woff2", fontFile("NotoSerif-Italic.woff2")],
+  ["fonts/mono.ttf", fontFile("NotoSansMono-Regular.ttf")],
   ["fonts/notes.txt", new TextEncoder().encode("not a font")],
 ]);
 
@@ -200,6 +201,27 @@ describe("the theme fonts", () => {
     expect(check(p).filter((d) => d.startsWith("error"))).toEqual([]);
   });
 
+  test("the mono font draws m.Code and the name Monospace", () => {
+    const fonts = [...SERIF, { family: "Mono", path: "fonts/mono.ttf" }];
+    const shapes = (t: Theme): number[][] => {
+      let blocks: Mobject[] = [];
+      const p = project(
+        () => {
+          blocks = [m.Code({ codeString: "let x = 1;" }), m.Text("let x = 1;", { font: "Monospace" })];
+          return m.VGroup(...blocks);
+        },
+        fonts,
+        t,
+      );
+      expect(check(p).filter((d) => d.startsWith("error"))).toEqual([]);
+      return blocks.map((x) => [x.width, x.height]);
+    };
+    const builtIn = shapes(theme);
+    const own = shapes({ ...theme, monoFont: "Mono" });
+    expect(own[0]).not.toEqual(builtIn[0]);
+    expect(own[1]).not.toEqual(builtIn[1]);
+  });
+
   test("the heading font draws the cards", () => {
     const plain = scene(theme);
     expect(scene({ ...theme, headingFont: "Serif" })).not.toEqual(plain);
@@ -232,7 +254,7 @@ describe("aula check of the font files", () => {
       'fonts: "fonts/notes.txt" is not a font file: aula reads TTF, OTF and WOFF2 files',
       'fonts: "fonts/serif.ttf": "Serif" weight 400 has two files: keep one',
       'fonts: bodyFont: no font family "Poppins"',
-      'fonts: headingFont: the font family "Serif" has no weight 700 (it has 400); a file of it was left out: "fonts/notes.txt" is not a font file: aula reads TTF, OTF and WOFF2 files: use a weight that "Serif" has, or give the file of this weight to defineProject({ fonts })',
+      'fonts: headingFont: "Serif" has no upright face of weight 700, the weight that it needs',
     ]);
   });
 
