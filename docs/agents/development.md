@@ -306,7 +306,7 @@ Dead code fails CI:
 
 CI runs all of these on each pull request and each push to `main`, with the Playwright tests in a second job in parallel. Push and let CI run the tests. Run them locally to debug a failure.
 
-A hang in CI fails fast. Each job of each workflow, and each long step, has `timeout-minutes`, about 2 times its longest time on `main`. Playwright has a per-test `timeout` and, in CI, a `globalTimeout`; Vitest has `testTimeout`, `hookTimeout` and `teardownTimeout` (`vitest.config.ts`): a test that hangs fails with its name in the log. Run a job that hung again by hand. A new job, step or test follows the same rule ([#951](https://github.com/lucasavila00/aula/issues/951)).
+A hang in CI fails fast. Each job of each workflow, and each long step, has `timeout-minutes`. In `ci.yml`, a run that takes more than 10 minutes fails: each job has a limit of 10 minutes or less, setup included ([#966](https://github.com/lucasavila00/aula/issues/966)). A test that needs more time is a bad test: make it faster, and do not raise the limit. Playwright has a per-test `timeout` and, in CI, a `globalTimeout`; Vitest has `testTimeout`, `hookTimeout` and `teardownTimeout` (`vitest.config.ts`): a test that hangs fails with its name in the log. Run a job that hung again by hand. A new job, step or test follows the same rule ([#951](https://github.com/lucasavila00/aula/issues/951)).
 
 No automatic retries in CI or tests: a flaky test fails, and we fix it.
 
