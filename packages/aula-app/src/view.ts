@@ -147,6 +147,8 @@ export class Page implements View {
   /** Called when the page has something to show in place of the loading splash: a picture on the
    * stage, an error or a failed build. */
   onSettled: () => void = () => undefined;
+  /** Called with the name of the video that the viewer clicks: in the list, or "Next". */
+  onViewerChoice: (name: string) => void = () => undefined;
 
   readonly document: Document;
 
@@ -183,7 +185,9 @@ export class Page implements View {
     }).observe(this.seekBar);
     this.nextButton.addEventListener("click", () => {
       const name = this.nextButton.dataset["name"];
-      if (name !== undefined) this.pick(name, true);
+      if (name === undefined) return;
+      this.onViewerChoice(name);
+      this.pick(name, true);
     });
   }
 
@@ -520,6 +524,7 @@ export class Page implements View {
     };
     for (const button of buttons) {
       button.addEventListener("click", () => {
+        this.onViewerChoice(button.dataset["name"] ?? "");
         if (button.dataset["name"] === this.selected) this.play();
         else this.select(button, true);
       });
