@@ -15,11 +15,13 @@ export * from "./vocab.ts";
 export * from "./wav.ts";
 export * from "./music.ts";
 export * from "./voices.ts";
+export { PHONON_HOST } from "./phonon-files.ts";
 export {
-  narrator,
+  narratorsOf,
   type Narrator,
   type NarratorParts,
   type Narrators,
+  type TextCue,
   oneNarrator,
   type VoiceDownload,
 } from "./narrator.ts";

@@ -50,7 +50,7 @@
     },
     "packages/aula-cli": {
       // The published @beff/aula-cli: the bundle in dist/ (built, ignored by Git) imports it.
-      "ignoreDependencies": ["esbuild-wasm"]
+      "ignoreDependencies": ["esbuild-wasm", "phonon-tts"]
     },
     "packages/aula-cli-src": {
       // The worker process of the pool: pool-node.ts starts it by its path. The task modules: a

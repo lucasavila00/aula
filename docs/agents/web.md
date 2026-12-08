@@ -110,6 +110,14 @@ In both builds, aula's engine runs the weight file, and misaki in the engine giv
 
 Each cue is a task on the page's worker pool (`packages/aula-app/src/services.ts`, [Development](./development.md#the-worker-pool)): the cue task of the CLI, on a Web Worker. A worker gets the weight file that the page downloaded when it runs its first cue. The build asks the page for the clock (`time`) and the speech (`speak`) of each cue on a port (`portNarrator` of `src/narrator/port.ts`), and the page runs each one on the pool (`serveNarrator` of `src/narrator/serve.ts`).
 
+## The voice setting
+
+The player has a voice setting ([#934](https://github.com/lucasavila00/aula/issues/934)): "Use recommended" (the default: the project's `recommendedNarrator`, else aula-voice) and "Force <voice>" for each voice that the page can run. The setting is a menu behind the cog button of the controls ("Narrator: Use recommended (<voice>)", then "Force <voice>" for each voice, grouped by model, aula-voice first); it works with the keyboard (Escape closes it and gives the focus back to the button). The choice is kept in memory only: a reload goes back to "Use recommended". For a review, the query `?video=<name>&voice=<voice>` of the page opens a video with "Force <voice>". A change does not reload the page: the build makes the video again with the new voice, from the place that plays. The build tag in the footer names the voice that plays.
+
+- **Where Phonon runs.** Only on a cross-origin isolated page. Another page runs only aula-voice, asks for no Phonon file and shows no setting.
+- **The load.** The page downloads the files of a Phonon voice when the first cue of that voice needs them, from the host of the Phonon files (or from `aula web`'s server), keeps them in Cache Storage and shares them with the workers. While the voice loads, the player shows "Loading the voice …" with a "Cancel" button. "Cancel" sets the choice to "Force aula-voice".
+- **Threads.** The first cue of a Phonon voice runs on a worker of its own with Phonon's thread build (task module `cue-threads`), so the first sentence plays sooner. The other cues run on the pool with the one-thread build, as in the CLI. Both builds give the same samples (`tests/pool.spec.ts` of web-tests). The thread build is a pnpm patch of `phonon-tts` until upstream exports it ([#968](https://github.com/lucasavila00/aula/issues/968)).
+
 ## Cross-origin isolation
 
 A narrator can use WebAssembly threads only in a cross-origin isolated page (`crossOriginIsolated` is true, so the page has `SharedArrayBuffer`). A page is isolated when its responses have two headers: `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`. Each aula page tries to be isolated, on each host ([#933](https://github.com/lucasavila00/aula/issues/933)). The code is in `packages/aula-app/src/isolation/`.

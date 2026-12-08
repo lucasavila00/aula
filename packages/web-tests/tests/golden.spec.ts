@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import type { Page } from "@playwright/test";
 
 import { expect, test } from "../test.ts";
+import { serveHosts } from "../hosts.ts";
 import { fastNarrators } from "../fast-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 
@@ -146,45 +147,66 @@ async function showFrame(page: Page, chapter: number, frame: number): Promise<vo
 
 test.use({ deviceScaleFactor: 1, viewport: { width: 1280, height: 720 } });
 
-for (const golden of FRAMES) {
-  test(`the player draws the golden frame ${golden.name}: ${golden.shows}`, async ({ page }) => {
-    test.setTimeout(4 * 60_000);
-    await fakeNarrator(page, fastNarrators, SPEAK_MS);
-    await page.addInitScript(PAGE);
-    await page.goto(`${golden.example}/`);
-    await page.addStyleTag({ content: STAGE });
-    await showFrame(page, golden.chapter, golden.frame);
-    const canvas = page.locator(".stage > canvas.frame");
-    if (golden.pictures !== undefined) {
-      const ready = async (): Promise<number> => {
-        const marks = (await canvas.getAttribute("data-textures")) ?? "";
-        const mark = marks.split(" ").find((m) => m.startsWith(`${String(golden.chapter)}:`));
-        return Number(mark?.split(":")[1] ?? 0);
-      };
-      await expect.poll(ready, { timeout: 60_000 }).toBeGreaterThanOrEqual(golden.pictures);
+/** The frames of each example, in the order of frames.json. */
+const EXAMPLES = Map.groupBy(FRAMES, (golden) => golden.example);
+
+// One page for each example: it opens the site and builds the video one time, and each frame of
+// the example is a seek on that page. The frame does not depend on what the page showed before.
+for (const [example, frames] of EXAMPLES) {
+  test.describe(example, () => {
+    test.describe.configure({ mode: "serial" });
+    let page: Page;
+
+    test.beforeAll(async ({ browser }) => {
+      page = await browser.newPage();
+      await serveHosts(page.context());
+      await fakeNarrator(page, fastNarrators, SPEAK_MS);
+      await page.addInitScript(PAGE);
+      await page.goto(`${example}/`);
+      await page.addStyleTag({ content: STAGE });
+    });
+
+    test.afterAll(async () => {
+      await page.close();
+    });
+
+    for (const golden of frames) {
+      test(`the player draws the golden frame ${golden.name}: ${golden.shows}`, async () => {
+        test.setTimeout(4 * 60_000);
+        await showFrame(page, golden.chapter, golden.frame);
+        const canvas = page.locator(".stage > canvas.frame");
+        if (golden.pictures !== undefined) {
+          const ready = async (): Promise<number> => {
+            const marks = (await canvas.getAttribute("data-textures")) ?? "";
+            const mark = marks.split(" ").find((m) => m.startsWith(`${String(golden.chapter)}:`));
+            return Number(mark?.split(":")[1] ?? 0);
+          };
+          await expect.poll(ready, { timeout: 60_000 }).toBeGreaterThanOrEqual(golden.pictures);
+        }
+        expect(await canvas.boundingBox()).toEqual({
+          x: expect.any(Number),
+          y: expect.any(Number),
+          width: WIDTH,
+          height: HEIGHT,
+        });
+
+        // 1. The baseline of this browser.
+        await expect(canvas).toHaveScreenshot(`${golden.name}.png`, { threshold: 0, maxDiffPixels: 0 });
+
+        // 2. The export's golden frame.
+        const shown = await pixels(page, await canvas.screenshot());
+        const exported = await pixels(page, readFileSync(fileURLToPath(new URL(`${golden.name}.png`, GOLDEN))));
+        expect(shown).toHaveLength(WIDTH * HEIGHT * 4);
+        expect(exported).toHaveLength(WIDTH * HEIGHT * 4);
+        const { mean, far } = compare(shown, exported);
+        const share = far / (WIDTH * HEIGHT);
+        test.info().annotations.push({
+          type: "player against export",
+          description: `mean ${mean.toFixed(3)}, far ${(share * 100).toFixed(3)}%`,
+        });
+        expect(mean, "the mean difference of a channel").toBeLessThan(2.5);
+        expect(share, "the share of pixels that are far from the export's pixels around them").toBeLessThan(0.01);
+      });
     }
-    expect(await canvas.boundingBox()).toEqual({
-      x: expect.any(Number),
-      y: expect.any(Number),
-      width: WIDTH,
-      height: HEIGHT,
-    });
-
-    // 1. The baseline of this browser.
-    await expect(canvas).toHaveScreenshot(`${golden.name}.png`, { threshold: 0, maxDiffPixels: 0 });
-
-    // 2. The export's golden frame.
-    const shown = await pixels(page, await canvas.screenshot());
-    const exported = await pixels(page, readFileSync(fileURLToPath(new URL(`${golden.name}.png`, GOLDEN))));
-    expect(shown).toHaveLength(WIDTH * HEIGHT * 4);
-    expect(exported).toHaveLength(WIDTH * HEIGHT * 4);
-    const { mean, far } = compare(shown, exported);
-    const share = far / (WIDTH * HEIGHT);
-    test.info().annotations.push({
-      type: "player against export",
-      description: `mean ${mean.toFixed(3)}, far ${(share * 100).toFixed(3)}%`,
-    });
-    expect(mean, "the mean difference of a channel").toBeLessThan(2.5);
-    expect(share, "the share of pixels that are far from the export's pixels around them").toBeLessThan(0.01);
   });
 }

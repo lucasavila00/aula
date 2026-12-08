@@ -12,6 +12,7 @@ import { chapterNarration, type Narration, type NarrationWait, type ScriptCue } 
 
 import type { WordTime } from "./align.ts";
 import type { Timing } from "./aula-voice.ts";
+import type { TextCue } from "./narrator.ts";
 import type { Speech } from "./tokens.ts";
 
 export type { ScriptCue };
@@ -148,14 +149,14 @@ export async function inScriptOrder<T, R>(
  * the audio and the narration of each chapter: `scriptAudio` joins them after the drawing gives
  * their waits. */
 export async function narrateScript(
-  speak: (words: readonly string[]) => Promise<Speech>,
+  speak: (words: readonly string[], text: TextCue) => Promise<Speech>,
   chapters: readonly (readonly ScriptCue[])[],
   speaking: (number: number, count: number, cue: ScriptCue) => void,
 ): Promise<NarratedChapter[]> {
   const cues = chapters.flat();
   const speeches = await inScriptOrder(
     cues,
-    (cue) => speak(cue.words),
+    (cue) => speak(cue.words, cue),
     (index) => {
       const cue = cues[index];
       if (cue !== undefined) speaking(index + 1, cues.length, cue);

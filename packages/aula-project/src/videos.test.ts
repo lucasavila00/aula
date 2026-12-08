@@ -5,6 +5,7 @@ import { MUSIC_LIBRARY, type ScriptCue } from "@beff/aula-narration";
 import { type Diagnostic, estimateNarration, type PlayedEmbed } from "@beff/aula-core/text";
 import { describe, expect, test } from "vitest";
 
+import type { Voice } from "@beff/aula-core";
 import type { BuildState, MusicCapability, Place, VoiceCapability } from "./video-types.ts";
 import { localVideos, type WorkspaceCapability } from "./videos.ts";
 import type { LocalProject } from "./workspace.ts";
@@ -12,6 +13,8 @@ import type { LocalProject } from "./workspace.ts";
 const cue = (text: string, kind: ScriptCue["kind"]): ScriptCue => ({
   text,
   words: text.split(" "),
+  plain: text.split(" "),
+  sentences: Uint32Array.of(0),
   kind,
   pause: 0,
 });
@@ -135,6 +138,8 @@ function setup(
   const loads = { count: 0 };
   /** The calls of the narrator, with their voice. */
   const voices: string[] = [];
+  /** The player's setting: the voice that it forces, or null to use the recommended voice. */
+  const setting: { forced: Voice | null } = { forced: null };
   const capabilities = Capabilities.create<MusicCapability | VoiceCapability | WorkspaceCapability>({
     music: {
       stems: (files) => {
@@ -151,7 +156,7 @@ function setup(
     voice: {
       effective: (recommended) => {
         voices.push(`effective ${recommended}`);
-        return recommended;
+        return setting.forced ?? recommended;
       },
       time: ({ words }, voice) => {
         voices.push(`time ${voice}`);
@@ -181,6 +186,7 @@ function setup(
     loads,
     events,
     voices,
+    setting,
     rendered,
     measured,
     timed,
@@ -260,6 +266,21 @@ describe("the app's build", () => {
     expect(voices.filter((call) => call.startsWith("time ")).length).toBeGreaterThan(0);
     expect(voices.filter((call) => call.startsWith("speak ")).length).toBeGreaterThan(0);
     expect(new Set(voices.slice(1))).toEqual(new Set(["time aula-voice", "speak aula-voice"]));
+  });
+
+  test("after a change of the voice, each cue is timed and spoken again with the new voice", async () => {
+    const { watch, voices, built, setting, script } = setup();
+    watch("demo");
+    await settle();
+    const cues = script.flat().length;
+    voices.length = 0;
+    setting.forced = "phonon/maeve";
+    built.refresh({ chapter: 0, seconds: 0 });
+    await settle();
+    // The key of a cue has its voice: no clock of aula-voice stands for the new voice.
+    expect(voices.filter((call) => call === "time phonon/maeve")).toHaveLength(cues);
+    expect(voices.filter((call) => call === "speak phonon/maeve").length).toBeGreaterThan(0);
+    expect(voices.filter((call) => call.endsWith(" aula-voice") && !call.startsWith("effective"))).toEqual([]);
   });
 
   test("lists the projects, each with its section", async () => {

@@ -247,6 +247,7 @@ mod tests {
             place: Some(at()),
             heading: "Funding".into(),
             heading_spoken: "Funding".into(),
+            heading_plain: aula_engine::words("Funding").into_iter().map(str::to_string).collect(),
             metaphor: "the sheet".into(),
             paragraphs,
         }

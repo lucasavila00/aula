@@ -16,6 +16,7 @@ import {
   HOSTS_ID,
   LOCAL_ASSETS,
   MUSIC_HOST,
+  PHONON_HOST,
 } from "@beff/aula-narration";
 import tailwindcss from "@tailwindcss/vite";
 import type { Plugin, UserConfig } from "vite";
@@ -61,7 +62,9 @@ type Assets = "server" | "hosts";
 
 /** The base URL of each family of files for `assets` (src/hosts.ts). */
 const hostsOf = (assets: Assets): Hosts =>
-  assets === "server" ? { voice: LOCAL_ASSETS, music: LOCAL_ASSETS } : { voice: AULA_VOICE_HOST, music: MUSIC_HOST };
+  assets === "server"
+    ? { voice: LOCAL_ASSETS, music: LOCAL_ASSETS, phonon: LOCAL_ASSETS }
+    : { voice: AULA_VOICE_HOST, music: MUSIC_HOST, phonon: PHONON_HOST };
 
 /** The loading splash (src/splash/): its style, its error script and its markup go into the
  * page's HTML, so it paints on the first response, before the script bundle. With them go the
@@ -82,6 +85,25 @@ function splash(assets: Assets): Plugin {
       { tag: "style", children: SPLASH_STYLE, injectTo: "head-prepend" },
       { tag: "div", attrs: { id: "splash" }, children: SPLASH_MARKUP, injectTo: "body-prepend" },
     ],
+  };
+}
+
+/** The default WebAssembly file of each build of `phonon-tts` (#934): its `init` loads
+ * `phonon_tts_bg.wasm` (no SIMD) when it gets no module. The app always gives the SIMD file
+ * (src/pool/phonon-runtime.ts), so the default is never loaded. Vite emits each file that a
+ * `new URL(…, import.meta.url)` names: the plugin removes that one name, so the build and the
+ * CLI package do not carry two files of 5 MB that no page loads. A new runtime without the name
+ * stops the build. */
+function phononSimdOnly(): Plugin {
+  const DEFAULT = "new URL('phonon_tts_bg.wasm', import.meta.url)";
+  return {
+    name: "aula-phonon-simd-only",
+    enforce: "pre",
+    transform(code, id) {
+      if (!/phonon-tts\/wasm(-threads)?\/phonon_tts\.js$/.test(id)) return null;
+      if (!code.includes(DEFAULT)) this.error(`${id} has no default WebAssembly file: check the plugin`);
+      return code.replace(DEFAULT, `(() => { throw new Error("aula gives phonon-tts its SIMD file"); })()`);
+    },
   };
 }
 
@@ -159,8 +181,9 @@ export function appBuild(options: { root: string; outDir: string; base: string; 
       "import.meta.env.AULA_BUILD_TAG": JSON.stringify(buildTag(aulaPackageVersion(), AULA_VOICE_RELEASE)),
       "import.meta.env.AULA_COMMIT_SHA": JSON.stringify(commitSha()),
     },
-    plugins: [tailwindcss(), splash(options.assets), isolationWorker(), buildFolder()],
-    worker: { format: "es" },
+    plugins: [tailwindcss(), splash(options.assets), isolationWorker(), phononSimdOnly(), buildFolder()],
+    // The thread build's helper workers (rayon's `workerHelpers.js`) import the runtime again.
+    worker: { format: "es", plugins: () => [phononSimdOnly()] },
     build: {
       outDir: options.outDir,
       emptyOutDir: true,

@@ -218,6 +218,8 @@ class Build {
   project: LocalProject | null = null;
   /** The voice that speaks the video (`VoiceLike.effective`), set at each load. */
   voice: Voice = DEFAULT_VOICE;
+  /** The project's `recommendedNarrator`, set at each load. */
+  recommended: Voice = DEFAULT_VOICE;
   titles: string[] = [];
   script: ScriptCue[][] = [];
   /** The engine's estimate of each chapter, from its text. */
@@ -552,6 +554,8 @@ class Build {
       duration,
       errors: this.musicError ? [...errorsOf(this.loop), this.musicError] : errorsOf(this.loop),
       assets: this.musicBed() !== undefined,
+      voice: this.voice,
+      recommended: this.recommended,
       warnings: this.warnings.flat(),
       chapters: this.drawings.map((drawing) => drawing?.chapter),
     };
@@ -664,6 +668,7 @@ export function localVideos(capabilities: BuildCapabilities): {
     }
     const [project, script] = result.right;
     build.project = project;
+    build.recommended = project.recommendedNarrator;
     build.voice = capabilities.voice.effective(project.recommendedNarrator);
     build.titles = project.titles;
     build.script = script;

@@ -29,6 +29,7 @@ import { HOSTS_ID, projectFiles, SITE_ASSETS } from "@beff/aula-narration";
 import { fontFileProblem, loadEngine } from "@beff/aula-core/run";
 import { type ProjectModule } from "@beff/aula-bundle";
 import { packageAssets } from "@beff/aula-bundle/assets";
+import type { Voice } from "@beff/aula-core";
 import { type LocalProject, type Video, wrongArgument } from "@beff/aula-project";
 
 import type { FsCapability, HostedFilesCapability, LogCapability } from "./capabilities.ts";
@@ -45,6 +46,8 @@ export interface SiteOptions {
   base: string | null;
   includeDrafts?: boolean;
   copyAssets?: boolean;
+  /** `--voice`: the voice of "Use recommended" in the player for each project (#934). */
+  voice?: Voice | undefined;
 }
 
 /** The folder of the built page. */
@@ -80,6 +83,15 @@ export function pageHtml(html: string, title: string, base: string | null): stri
   const titled = html.replace(/<title>[^<]*<\/title>/, () => `<title>${escapeHtml(title)}</title>`);
   if (base === null) return titled;
   return titled.replace("<head>", () => `<head>\n    <base href="${escapeHtml(base)}" />`);
+}
+
+/** The name of the meta tag of the site's voice (`--voice`): the page reads it (aula-app). */
+const VOICE_META = "aula-voice";
+
+/** `html` with the site's voice in a meta tag, when the site has one. */
+export function withVoice(html: string, voice: Voice | undefined): string {
+  if (voice === undefined) return html;
+  return html.replace(/<\/title>/, () => `</title>\n    <meta name="${VOICE_META}" content="${escapeHtml(voice)}" />`);
 }
 
 /** The element of the page's hosts (`HOSTS_ID`): its JSON is the base URL of each family of hosted
@@ -205,7 +217,7 @@ export async function site(
   capabilities: Capabilities<FsCapability | HostedFilesCapability | LogCapability>,
   options: SiteOptions,
 ): Promise<boolean> {
-  const { folder, out, title, base, includeDrafts = false, copyAssets = false } = options;
+  const { folder, out, title, base, includeDrafts = false, copyAssets = false, voice } = options;
   if (!capabilities.fs.existsSync(folder) || !(await capabilities.fs.stat(folder)).isDirectory()) {
     throw wrongArgument(`${folder} is not a folder`, "give a project or playlist folder");
   }
@@ -230,11 +242,11 @@ export async function site(
   const bundleJson = JSON.stringify({ ...workspaceBundle, videos, media });
   const page = await pageFiles(capabilities);
   const pageIndex = await capabilities.fs.readFile(path.join(PAGE_FOLDER, "index.html"), "utf8");
-  const built = copyAssets ? siteHosts(pageIndex) : pageIndex;
+  const built = withVoice(copyAssets ? siteHosts(pageIndex) : pageIndex, voice);
   const html = pageHtml(built, title, base);
   // The hosted files of the projects, from the asset cache (`pickBed` runs in the engine).
   await loadEngine();
-  const hosted = copyAssets ? projectFiles(projects) : [];
+  const hosted = copyAssets ? projectFiles(projects, voice) : [];
   const hostedBytes = copyAssets ? await capabilities.hostedFiles(hosted) : [];
   const videoPages = projects.map((project) => ({
     name: project.name,

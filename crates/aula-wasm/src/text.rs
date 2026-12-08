@@ -108,6 +108,36 @@ fn tokens_over_limit(spoken: &str) -> Option<usize> {
     (tokens > aula_g2p::MAX_TOKENS).then_some(tokens)
 }
 
+/// The error of each sentence of a narration text that is longer than
+/// [`crate::sentences::CHUNK_WORDS`] (#934): a voice that reads text speaks one sentence in each
+/// call, and aula never cuts inside a sentence. `written` is the text as written and `plain` the
+/// text of each of its words for such a voice; `place` is where the sentence is (its say).
+fn sentence_limits<'a>(
+    written: &str,
+    plain: &[String],
+    place: impl Fn(usize) -> Option<&'a aula_engine::Place>,
+) -> Vec<aula_diagnostic::Diagnostic> {
+    let words = aula_engine::words(written);
+    let limit = crate::sentences::CHUNK_WORDS;
+    crate::sentences::too_long(&words, plain)
+        .into_iter()
+        .map(|(start, count)| {
+            let quote: Vec<&str> = words[start..].iter().take(8).copied().collect();
+            let more = if words.len() - start > 8 { "…" } else { "" };
+            let mut d = aula_diagnostic::Diagnostic::error(format!(
+                "this sentence is too long to narrate: \"{}{more}\" has {count} words; a sentence has at most {limit} words",
+                quote.join(" ")
+            ))
+            .code("sentence-too-long")
+            .hint("split the sentence into shorter ones: a voice speaks each sentence in one piece");
+            if let Some(place) = place(start) {
+                d = d.at(place.clone());
+            }
+            d
+        })
+        .collect()
+}
+
 /// The narration limit of each text of chapter text `t`: its heading and its paragraphs.
 pub(crate) fn narration_limits(t: &aula_engine::ChapterText) -> Vec<aula_diagnostic::Diagnostic> {
     let mut out = Vec::new();
@@ -118,7 +148,15 @@ pub(crate) fn narration_limits(t: &aula_engine::ChapterText) -> Vec<aula_diagnos
         t.place.as_ref(),
         "make the heading shorter",
     ));
+    if out.is_empty() {
+        out.extend(sentence_limits(&t.heading, &t.heading_plain, |_| t.place.as_ref()));
+    }
     for p in &t.paragraphs {
+        let say_of = |word: usize| {
+            let index = (1..=p.says.len()).find(|&k| p.first_word(k) > word).map_or(0, |k| k - 1);
+            p.says.get(index).map(|s| &s.place).or(p.place.as_ref())
+        };
+        let sentences = || sentence_limits(&p.text(), &p.plain_words(), say_of);
         let Some(mut d) = narration_limit(
             "paragraph",
             &p.text(),
@@ -126,6 +164,7 @@ pub(crate) fn narration_limits(t: &aula_engine::ChapterText) -> Vec<aula_diagnos
             p.place.as_ref(),
             "split this paragraph into shorter ones: each paragraph is one narration cue",
         ) else {
+            out.extend(sentences());
             continue;
         };
         let longest = p.says.iter().max_by_key(|s| aula_engine::words(&s.text).len());
@@ -169,6 +208,12 @@ pub(crate) fn check_title(place: aula_engine::Place, parts: Vec<SayPart>) -> Vec
         )
     {
         out.push(d);
+    } else if let Some(d) = out
+        .is_empty()
+        .then(|| sentence_limits(&texts.text, &texts.plain, |_| Some(&place)))
+        .and_then(|d| d.into_iter().next())
+    {
+        out.push(d);
     } else if out.is_empty() && texts.text.trim().is_empty() {
         out.push(
             aula_diagnostic::Diagnostic::error("defineProject: empty title")
@@ -200,12 +245,38 @@ pub(crate) fn narration_script(
 ) -> Vec<Vec<ScriptCue>> {
     let project = crate::lexicon::project(lexicon).0;
     let title = title_texts(title, &project);
-    narration::script(&title.text, &title.spoken, &texts(t))
+    let t = texts(t);
+    // The text for a voice that reads text, in the order of the cues: the title, then the
+    // heading and the paragraphs of each chapter.
+    let mut plain = vec![vec![title.plain.clone()]];
+    for c in &t {
+        let mut cues = vec![c.heading_plain.clone()];
+        cues.extend(c.paragraphs.iter().map(aula_engine::ParagraphText::plain_words));
+        plain.push(cues);
+    }
+    narration::script(&title.text, &title.spoken, &t)
         .into_iter()
-        .map(|chapter| {
+        .zip(plain)
+        .map(|(chapter, plain)| {
             chapter
                 .into_iter()
-                .map(|line| ScriptCue {
+                .zip(plain)
+                .map(|(line, plain)| {
+                    let mut plain = crate::lexicon::plain(&plain);
+                    // A title or a heading gets a period when it has no final mark.
+                    let stop = plain.last().is_some_and(|w| !w.ends_with(['.', '!', '?']));
+                    if let (true, Some(last)) = (line.text.ends_with('.') && stop, plain.last_mut())
+                    {
+                        last.push('.');
+                    }
+                    let written = aula_engine::words(&line.text);
+                    let sentences = crate::sentences::sentence_starts(&written)
+                        .into_iter()
+                        .map(|i| i as u32)
+                        .collect();
+                    (line, plain, sentences)
+                })
+                .map(|(line, plain, sentences)| ScriptCue {
                     text: line.text,
                     words: line.words,
                     kind: match line.kind {
@@ -215,6 +286,8 @@ pub(crate) fn narration_script(
                     },
                     place: line.place,
                     pause: line.pause,
+                    plain,
+                    sentences,
                 })
                 .collect()
         })

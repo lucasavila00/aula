@@ -28,6 +28,8 @@ export const SITE_ASSETS = "aula-assets/";
 export interface Hosts {
   voice: string;
   music: string;
+  /** The files of the Phonon voices (#934). */
+  phonon: string;
 }
 
 /** The id of the element of the page's HTML that holds its `Hosts` as JSON: `<script

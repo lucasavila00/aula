@@ -58,6 +58,7 @@ aula web <folder> [--port N] [--host H] [--include-drafts]
                                           browser; --host defaults to 127.0.0.1 (use
                                           0.0.0.0 to listen on all interfaces)
 aula site <folder> <out> [--title <text>] [--base <path>] [--include-drafts] [--copy-assets]
+                         [--voice <voice>]
                                           a website of a project or playlist folder (same as
                                           aula web; do not point it at a monorepo root that
                                           also holds kits; skips draft: true unless
@@ -70,7 +71,8 @@ aula site <folder> <out> [--title <text>] [--base <path>] [--include-drafts] [--
                                           puts the voice files and the music stems that the
                                           projects use in the site, so it needs no host of
                                           aula (default: the page loads them from aula's
-                                          hosts)
+                                          hosts); --voice is the voice of "Use
+                                          recommended" in the player
 aula script <folder> [<chapter> ...] [--include-drafts] [--voice <voice>]
                                           the review script: each chapter with its length,
                                           each spoken beat and what is on screen
@@ -139,7 +141,7 @@ export function parse(argv: readonly string[], allowed: readonly string[]): Args
 const OPTIONS: Readonly<Record<string, readonly string[]>> = {
   check: ["--json", "--include-drafts", "--voice"],
   web: ["--port", "--host", "--include-drafts"],
-  site: ["--title", "--base", "--include-drafts", "--copy-assets"],
+  site: ["--title", "--base", "--include-drafts", "--copy-assets", "--voice"],
   preview: ["--include-drafts", "--voice"],
   export: ["--srt", "--include-drafts", "--voice"],
   script: ["--include-drafts", "--voice"],
@@ -297,7 +299,15 @@ export function webOptions(
 export function siteOptions(
   cwd: string,
   args: Args,
-): { folder: string; out: string; title: string; base: string | null; includeDrafts: boolean; copyAssets: boolean } {
+): {
+  folder: string;
+  out: string;
+  title: string;
+  base: string | null;
+  includeDrafts: boolean;
+  copyAssets: boolean;
+  voice: Voice | undefined;
+} {
   const [folder, out, ...more] = args.positional;
   if (folder === undefined || out === undefined || more.length > 0)
     throw wrongArgument("aula site takes a folder and an output folder", "run `aula help` for the usage");
@@ -313,6 +323,7 @@ export function siteOptions(
     base: typeof base === "string" ? base : null,
     includeDrafts: args.flags.has("--include-drafts"),
     copyAssets: args.flags.has("--copy-assets"),
+    voice: voiceOption(args.values),
   };
 }
 

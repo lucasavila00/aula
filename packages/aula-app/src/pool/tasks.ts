@@ -9,6 +9,9 @@ import type { BrowserTaskCapabilities } from "./pool-browser.ts";
  * them). */
 export interface TaskModules {
   cue: typeof import("@beff/aula-narration/cue-task");
+  /** The cue task on the worker of the thread build of Phonon (phonon-runtime.ts): the first cue
+   * of a Phonon voice on an isolated page. */
+  "cue-threads": typeof import("@beff/aula-narration/cue-task");
   build: typeof import("../build/build-task.ts");
   render: typeof import("../render/render-task.ts");
 }

@@ -14,14 +14,16 @@ import {
   assetPath,
   HOSTS_ID,
   MUSIC_HOST,
+  PHONON_HOST,
   pickBed,
   SITE_ASSETS,
+  VOICES,
 } from "@beff/aula-narration";
 import { draftSkipMessage, type Video } from "@beff/aula-project";
 import { loadEngine } from "@beff/aula-core/run";
 import type { FsCapability, HostedFilesCapability, LogCapability } from "./capabilities.ts";
 import { nodeTree } from "./bundler.ts";
-import { pageHtml, site, videoHtml } from "./site.ts";
+import { pageHtml, site, videoHtml, withVoice } from "./site.ts";
 
 const PLAYLIST = fileURLToPath(new URL("../../../examples/playlist", import.meta.url));
 /** The capabilities of a site: the files, the lines it prints in `lines`, and hosted files whose
@@ -104,7 +106,7 @@ test(
     expect(await weightFiles(out)).toEqual([]);
     const html = await fs.readFile(path.join(out, "index.html"), "utf8");
     expect(html).toContain("<title>Playlist videos</title>");
-    expect(hostsOf(html)).toEqual({ voice: AULA_VOICE_HOST, music: MUSIC_HOST });
+    expect(hostsOf(html)).toEqual({ voice: AULA_VOICE_HOST, music: MUSIC_HOST, phonon: PHONON_HOST });
     expect(existsSync(path.join(out, SITE_ASSETS))).toBe(false);
     expect(existsSync(path.join(out, "assets"))).toBe(true);
     expect(existsSync(path.join(out, "videos"))).toBe(false);
@@ -298,6 +300,7 @@ test(
       expect(hostsOf(await fs.readFile(path.join(out, page), "utf8"))).toEqual({
         voice: SITE_ASSETS,
         music: SITE_ASSETS,
+        phonon: SITE_ASSETS,
       });
     }
     expect(lines.at(-1)).toMatch(new RegExp(`: 3 projects, ${String(new Set(files).size)} files, `));
@@ -308,9 +311,29 @@ test(
     expect(hostsOf(await fs.readFile(path.join(out, "index.html"), "utf8"))).toEqual({
       voice: AULA_VOICE_HOST,
       music: MUSIC_HOST,
+      phonon: PHONON_HOST,
     });
   },
 );
+
+test("--copy-assets copies the Phonon files of a project that recommends a Phonon voice, and of --voice", async () => {
+  await using rootFolder = await temp();
+  const root = rootFolder.path;
+  await using outFolder = await temp();
+  const out = outFolder.path;
+  await write(root, {
+    "a/index.ts": emptyProject("A").replace("title:", 'recommendedNarrator: "phonon/maeve", title:'),
+  });
+  await site(capabilities([]), { folder: root, out, title: "T", base: null, copyAssets: true, voice: "phonon/hugh" });
+  const files = [
+    assetPath(AULA_VOICE_WEIGHTS),
+    ...[...VOICES["phonon/maeve"].files, ...VOICES["phonon/hugh"].files].map((file) => file.path),
+  ];
+  for (const file of files) expect(existsSync(path.join(out, SITE_ASSETS, file))).toBe(true);
+  expect(await fs.readFile(path.join(out, "a/index.html"), "utf8")).toContain(
+    '<meta name="aula-voice" content="phonon/hugh" />',
+  );
+});
 
 test("a folder with no project, a missing folder and an output inside the playlist stop the command", async () => {
   await using rootFolder = await temp();
@@ -337,6 +360,14 @@ test("the title and the base path go into the page, escaped", () => {
   expect(videoHtml(html, { title: "A & B", description: 'Say "hi" <now>.' }, null)).toBe(
     '<html><head>\n    <base href="../" />\n<title>A &amp; B</title>\n    <meta property="og:title" content="A &amp; B" />\n    <meta property="og:description" content="Say &quot;hi&quot; &lt;now&gt;." /></head></html>',
   );
+});
+
+test("--voice puts the site's voice in a meta tag of each page; with none, the page has no tag", () => {
+  const html = "<html><head>\n<title>x</title></head></html>";
+  expect(withVoice(html, "phonon/maeve")).toBe(
+    '<html><head>\n<title>x</title>\n    <meta name="aula-voice" content="phonon/maeve" /></head></html>',
+  );
+  expect(withVoice(html, undefined)).toBe(html);
 });
 
 test("a site with music beds has no stems: the page loads them from their host", async () => {

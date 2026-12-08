@@ -29,7 +29,15 @@ function setup() {
   client.build.watch("demo", { changed: (state) => states.push(state) });
   /** Sends a state of watch 1 with `chapters`, and waits for the page to take it. */
   const send = async (chapters: [number, ChapterMessage | undefined][]): Promise<BuildState | undefined> => {
-    const state = { building: true, timeline: [], duration: 0, errors: [], assets: true };
+    const state = {
+      building: true,
+      timeline: [],
+      duration: 0,
+      errors: [],
+      assets: true,
+      voice: "aula-voice" as const,
+      recommended: "aula-voice" as const,
+    };
     const data: FromBuild = { kind: "state", watch: 1, state, count: 1, chapters };
     for (const listener of listeners) listener({ data });
     for (let i = 0; i < 20; i++) await Promise.resolve();

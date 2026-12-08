@@ -1,6 +1,6 @@
 // Serves the harness of tests/pool.spec.ts on the origin of a page, under `/pool-harness/`: its
 // page and its worker, bundled with esbuild, and the engine's files, which the harness's engine
-// (`compileEngineModules`, `g2pData`) reads beside its bundle.
+// (`compileEngineModules`, `g2pData`) reads beside its bundle. The page is cross-origin isolated.
 
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
@@ -35,6 +35,10 @@ async function bundles(): Promise<Map<string, string>> {
 
 let built: Promise<Map<string, string>> | null = null;
 
+/** The headers of cross-origin isolation, as `aula web` sends them: the thread build of Phonon
+ * needs an isolated page (#934). */
+const ISOLATED = { "Cross-Origin-Opener-Policy": "same-origin", "Cross-Origin-Embedder-Policy": "require-corp" };
+
 /** Serves the harness on `page`, under `/pool-harness/` of its origin. */
 export async function serveHarness(page: Page): Promise<void> {
   built ??= bundles();
@@ -43,6 +47,7 @@ export async function serveHarness(page: Page): Promise<void> {
     const name = new URL(route.request().url()).pathname.replace(/^.*\/pool-harness\//, "");
     if (name === "index.html") {
       await route.fulfill({
+        headers: ISOLATED,
         contentType: "text/html",
         body: '<!doctype html><script type="module" src="page.js"></script>',
       });
@@ -50,12 +55,13 @@ export async function serveHarness(page: Page): Promise<void> {
     }
     const code = files.get(name);
     if (code !== undefined) {
-      await route.fulfill({ contentType: "text/javascript", body: code });
+      await route.fulfill({ headers: ISOLATED, contentType: "text/javascript", body: code });
       return;
     }
     if (name.startsWith("generated/")) {
       const body = await readFile(GENERATED + name.slice("generated/".length));
       await route.fulfill({
+        headers: ISOLATED,
         contentType: name.endsWith(".wasm") ? "application/wasm" : "application/octet-stream",
         body,
       });

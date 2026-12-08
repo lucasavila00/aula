@@ -18,7 +18,8 @@
 
 import { Capabilities } from "@beff/diy";
 
-import type { BuildCapability } from "@beff/aula-project";
+import { isVoice, type Voice } from "@beff/aula-core";
+import type { BuildCapability, VoiceChoice } from "@beff/aula-project";
 import { type BuildPort, buildClient } from "./build/client.ts";
 import { fillBuildTag } from "./build-tag.ts";
 import type { AudioCapability, FilesModule } from "./capabilities.ts";
@@ -26,6 +27,7 @@ import { type Crash, showCrash } from "./crash.ts";
 import { MARKUP } from "./markup.ts";
 import type { Router } from "./route.ts";
 import type { NarratorProgress } from "./narrator/protocol.ts";
+import type { VoiceLoad } from "./narrator/voice-load.ts";
 import { createPlayer } from "./player.ts";
 import { Splash } from "./splash/splash.ts";
 import type { RenderLike } from "./render/client.ts";
@@ -39,14 +41,17 @@ export interface Services {
   /** Whether the page is cross-origin isolated (src/isolation/), read one time at the start: the
    * one signal that says if a narrator can use WebAssembly threads (#934). */
   isolated: boolean;
+  /** The voices that this page can run (#934): each voice of the table on an isolated page, else
+   * only aula-voice. */
+  voices: readonly Voice[];
   /** `requestAnimationFrame`: the callback gets the time of the frame, in milliseconds. */
   frame(callback: (time: number) => void): void;
   audio: Capabilities<AudioCapability>["audio"];
   /** The screen wake lock: the player holds it while it plays (src/wake.ts). */
   wake: WakeLike;
   /** Starts the build (src/build/build-task.ts) on the worker pool, with the port to the narrator
-   * (`narrator`): the page's port to it. */
-  build(narrator: MessagePort): BuildPort;
+   * (`narrator`): the page's port to it, and the player's setting of the voice at the start. */
+  build(narrator: MessagePort, voices: VoiceChoice): BuildPort;
   /** The render task (src/render/render-task.ts) on the worker pool. */
   renderer(): RenderLike;
   /** The download of aula-voice's weight file, which the page's HTML started before this script
@@ -54,8 +59,15 @@ export interface Services {
   weights(progress: (received: number, total: number) => void): Promise<Uint8Array<ArrayBuffer>>;
   /** The narrator of the build: each cue is a task on the worker pool, whose workers get the
    * downloaded `weights`. The port to give to the build. `progress` gets the start of the first cue
-   * and its end. */
-  narrator(weights: Promise<Uint8Array<ArrayBuffer>>, progress: (report: NarratorProgress) => void): MessagePort;
+   * and its end. `loading` gets the load of a voice that is not aula-voice, and null when no voice
+   * loads. */
+  narrator(
+    weights: Promise<Uint8Array<ArrayBuffer>>,
+    progress: (report: NarratorProgress) => void,
+    loading: (load: VoiceLoad | null) => void,
+  ): MessagePort;
+  /** The viewer cancelled the load of a voice: its indicator goes. */
+  cancelLoad(): void;
   /** Stops every worker of the pool: an error stopped the app. */
   stop(): void;
   /** Calls `crash` with each error that went up to the page (its `error` and
@@ -92,15 +104,46 @@ export function runApp(services: Services, files: FilesModule, router?: Router):
       return bytes;
     });
   /** The list of videos and the chosen video: `send` changes it. */
-  let state: Workspace = start(router?.current() ?? null);
+  // The query of the page's URL can give the video to open (`?video=<name>`, for a build with no
+  // router: `aula web`) and the start of the voice setting (`?voice=<voice>`: "Force <voice>").
+  const query = new URL(document.URL).searchParams;
+  let state: Workspace = start(router?.current() ?? query.get("video"));
   const current = () => (state.kind === "open" ? files.files() : null);
-  const narrator = services.narrator(weights, (report) => {
-    splash.voice(report.kind === "ready" ? "done" : "start");
-  });
-  const built = buildClient(services.build(narrator), current, (stage) => {
+  const page = new Page(document, () => services.renderer());
+  /** The player's setting of the voice (#934): in memory only, so a reload goes back to "Use
+   * recommended". */
+  const asked = query.get("voice");
+  let voices: VoiceChoice = {
+    forced: isVoice(asked) && services.voices.includes(asked) ? asked : null,
+    runnable: services.voices,
+    recommended: siteVoice(document),
+  };
+  const narrator = services.narrator(
+    weights,
+    (report) => {
+      splash.voice(report.kind === "ready" ? "done" : "start");
+    },
+    (load) => {
+      page.voiceLoad(load);
+    },
+  );
+  const built = buildClient(services.build(narrator, voices), current, (stage) => {
     splash.engine(stage === "engine" ? "project" : "done");
   });
-  const page = new Page(document, () => services.renderer());
+  /** The viewer chose a voice: the build makes the video again with it, from the place that plays,
+   * with no reload. */
+  const force = (forced: Voice | null): void => {
+    voices = { ...voices, forced };
+    page.voiceSetting(voices);
+    built.voices(voices, player.place());
+  };
+  page.voiceSetting(voices);
+  page.onVoice = force;
+  // "Cancel" of the load of a voice: the choice becomes "Force aula-voice".
+  page.onCancelLoad = () => {
+    services.cancelLoad();
+    force("aula-voice");
+  };
   // The first video is drawn, or the load failed and the page shows why: the splash ends.
   page.onSettled = () => {
     splash.end();
@@ -108,7 +151,18 @@ export function runApp(services: Services, files: FilesModule, router?: Router):
   page.reads(async (path) => (await current()?.bytes(path)) ?? null);
   const all = Capabilities.create<AudioCapability | BuildCapability | WakeCapability>({
     audio: services.audio,
-    build: built.build,
+    // The build tag names the voice that speaks the video.
+    build: {
+      ...built.build,
+      watch: (name, watching) => {
+        built.build.watch(name, {
+          changed: (now) => {
+            page.playingVoice(now.voice, voices.recommended ?? now.recommended);
+            watching.changed(now);
+          },
+        });
+      },
+    },
     wake: services.wake,
   });
   const player = createPlayer(all, page);
@@ -203,4 +257,11 @@ export function runApp(services: Services, files: FilesModule, router?: Router):
   });
   page.listing(true);
   void list();
+}
+
+/** The voice of "Use recommended" that the site gives (`aula site --voice`: a meta tag of the
+ * page), or null. */
+function siteVoice(document: Document): Voice | null {
+  const given = document.querySelector('meta[name="aula-voice"]')?.getAttribute("content");
+  return isVoice(given) ? given : null;
 }

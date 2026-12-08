@@ -17,12 +17,17 @@ pub struct Say {
     /// The words that the narrator speaks: `text`, with each `pronounce` word in misaki's
     /// inline form `[word](/phonemes/)`. The same as `text` when the say has no `pronounce`.
     pub spoken: String,
+    /// The text that a voice that reads text (not phonemes) speaks for each word of `spoken`
+    /// (#934): the words of a `{ say }` reading, else the written word. aula's lexicon rules
+    /// come later (`narrationScript`).
+    pub plain: Vec<String>,
 }
 
 impl Say {
     /// A say with no `pronounce`: it is spoken as it is written.
     pub fn plain(place: Place, text: &str) -> Say {
-        Say { place, text: text.to_string(), spoken: text.to_string() }
+        let plain = words(text).into_iter().map(str::to_string).collect();
+        Say { place, text: text.to_string(), spoken: text.to_string(), plain }
     }
 }
 
@@ -38,6 +43,9 @@ pub enum SayPart {
         written: String,
         /// The phonemes that the narrator speaks, in Kokoro's token table.
         phonemes: String,
+        /// The words of a `{ say }` reading, which a voice that reads text speaks (#934). None
+        /// for a reading in phonemes: that voice says the written word.
+        said: Option<String>,
     },
 }
 
@@ -49,6 +57,9 @@ pub struct SayTexts {
     /// The text that the narrator speaks: `text` with each `pronounce` word in misaki's inline
     /// form `[word](/phonemes/)`.
     pub spoken: String,
+    /// The text that a voice that reads text speaks for each word of `spoken` (see
+    /// [`Say::plain`]).
+    pub plain: Vec<String>,
     /// The problems of the `pronounce` words: a code, a message and a hint each.
     pub problems: Vec<(&'static str, String, &'static str)>,
 }
@@ -65,7 +76,7 @@ pub fn say_texts(parts: &[SayPart]) -> SayTexts {
                 out.text.push_str(t);
                 out.spoken.push_str(t);
             }
-            SayPart::Pronounce { written, phonemes } => {
+            SayPart::Pronounce { written, phonemes, .. } => {
                 let before = out.text.chars().last();
                 let after = match parts.get(i + 1) {
                     Some(SayPart::Text(t)) => t.chars().next(),
@@ -78,7 +89,36 @@ pub fn say_texts(parts: &[SayPart]) -> SayTexts {
             }
         }
     }
+    out.plain = plain_words(&out.spoken, parts);
     out
+}
+
+/// For each word of `spoken` (the spoken text of `parts`), the text that a voice that reads
+/// text speaks: the word, with the inline form of each `pronounce` part replaced by the words
+/// of its `{ say }` reading, or by its written word. The marks around the word stay.
+fn plain_words(spoken: &str, parts: &[SayPart]) -> Vec<String> {
+    let mut readings = parts.iter().filter_map(|part| match part {
+        SayPart::Pronounce { written, phonemes, said } => {
+            Some((format!("[{written}](/{phonemes}/)"), said.clone().unwrap_or(written.clone())))
+        }
+        SayPart::Text(_) => None,
+    });
+    let mut next = readings.next();
+    words(spoken)
+        .into_iter()
+        .map(|word| {
+            let mut out = word.to_string();
+            while let Some((form, plain)) = next.take() {
+                if !out.contains(form.as_str()) {
+                    next = Some((form, plain));
+                    break;
+                }
+                out = out.replacen(form.as_str(), &plain, 1);
+                next = readings.next();
+            }
+            out
+        })
+        .collect()
 }
 
 /// The problems of one `pronounce` word: `written` must be one word, with no letter or digit
@@ -273,6 +313,11 @@ impl ParagraphText {
         self.says.iter().flat_map(|s| words(&s.spoken)).map(str::to_string).collect()
     }
 
+    /// The text that a voice that reads text speaks for each of [`ParagraphText::spoken_words`].
+    pub fn plain_words(&self) -> Vec<String> {
+        self.says.iter().flat_map(|s| s.plain.iter().cloned()).collect()
+    }
+
     /// The number of the first word of `say` number `index` in the words of the cue: the number
     /// of words of the says before it. Past the last say it is the number of words of the cue.
     pub fn first_word(&self, index: usize) -> usize {
@@ -290,6 +335,9 @@ pub struct ChapterText {
     /// The heading that the narrator speaks: `heading` with each `pronounce` word in misaki's
     /// inline form `[word](/phonemes/)`.
     pub heading_spoken: String,
+    /// The text that a voice that reads text speaks for each word of `heading_spoken` (see
+    /// [`Say::plain`]).
+    pub heading_plain: Vec<String>,
     /// The one recurring picture of the chapter.
     pub metaphor: String,
     /// The paragraphs, in order.
@@ -356,15 +404,20 @@ mod tests {
     fn say_texts_keep_the_written_word_and_speak_the_reading() {
         let parts = [
             SayPart::Text("Why ".into()),
-            SayPart::Pronounce { written: "lead".into(), phonemes: "lˈɛd".into() },
+            SayPart::Pronounce { written: "lead".into(), phonemes: "lˈɛd".into(), said: None },
             SayPart::Text(" pipes failed".into()),
         ];
         let t = say_texts(&parts);
+        assert_eq!(t.plain, ["Why", "lead", "pipes", "failed"]);
         assert_eq!(t.text, "Why lead pipes failed");
         assert_eq!(t.spoken, "Why [lead](/lˈɛd/) pipes failed");
         assert!(t.problems.is_empty());
         // Two words, and a symbol that is not in the token table.
-        let bad = [SayPart::Pronounce { written: "lead pipes".into(), phonemes: "l/d".into() }];
+        let bad = [SayPart::Pronounce {
+            written: "lead pipes".into(),
+            phonemes: "l/d".into(),
+            said: None,
+        }];
         let problems: Vec<String> = say_texts(&bad).problems.into_iter().map(|p| p.1).collect();
         assert_eq!(
             problems,
@@ -376,6 +429,22 @@ mod tests {
     }
 
     #[test]
+    fn a_text_voice_says_the_words_of_a_say_reading_and_else_the_written_word() {
+        let parts = [
+            SayPart::Text("Its ".into()),
+            SayPart::Pronounce {
+                written: "GB".into(),
+                phonemes: "ʤˈi bˈi".into(),
+                said: Some("Gee Bee".into()),
+            },
+            SayPart::Text(", not ".into()),
+            SayPart::Pronounce { written: "lead".into(), phonemes: "lˈɛd".into(), said: None },
+            SayPart::Text(".".into()),
+        ];
+        assert_eq!(say_texts(&parts).plain, ["Its", "Gee Bee,", "not", "lead."]);
+    }
+
+    #[test]
     fn the_spoken_words_are_the_words_of_the_spoken_says() {
         let p = ParagraphText {
             says: vec![
@@ -384,6 +453,7 @@ mod tests {
                     place: at(),
                     text: "It is 4 GB.".into(),
                     spoken: "It is 4 [GB](/ɡˈɪɡəbˌIts/).".into(),
+                    plain: Vec::new(),
                 },
             ],
             ..ParagraphText::default()
@@ -409,6 +479,7 @@ mod tests {
             place: Some(at()),
             heading: "A line".into(),
             heading_spoken: "A line".into(),
+            heading_plain: words("A line").into_iter().map(str::to_string).collect(),
             metaphor: String::new(),
             paragraphs: vec![
                 ParagraphText { says: vec![say("A line ends there.")], ..ParagraphText::default() },

@@ -11,6 +11,7 @@ mod convert;
 mod lexicon;
 mod mobject;
 mod music;
+mod sentences;
 mod text;
 mod tts;
 

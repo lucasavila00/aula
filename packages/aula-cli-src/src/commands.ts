@@ -63,6 +63,7 @@ import {
   projectNarrator,
   runVoice,
   twoTimelines,
+  textVoiceNotes,
   wordNotes,
   wrongArgument,
 } from "@beff/aula-project";
@@ -285,14 +286,18 @@ export async function check(
   const h = host(capabilities, root);
   const checked = checkProject(project, h, chapters);
   const cues = narrationScript(project, checked.texts);
+  const voice = runVoice(project, given);
   const timed =
     checked.errors === 0
-      ? await timeVoices(capabilities, root, project, cues, chapters, runVoice(project, given))
+      ? await timeVoices(capabilities, root, project, cues, chapters, voice)
       : { warnings: [] as Diagnostic[], unclear: null };
   const findings = [...checked.findings, ...timed.warnings];
   const warnings = checked.warnings + timed.warnings.length;
   // The clock builds the unclear lists once; the notes reuse that value (like `cues`).
-  const notes = wordNotes(cues, chapters, timed.unclear);
+  const notes = [
+    ...wordNotes(cues, chapters, timed.unclear),
+    ...(VOICES[voice].family === "aula-voice" ? [] : textVoiceNotes(cues, chapters, voice)),
+  ];
   if (json) {
     const { others, errors, open } = checked;
     const result = { name: nameOf(project), errors, warnings, openMoves: open, others, findings, notes };

@@ -35,7 +35,14 @@ const GROUPS = [
   {
     name: "node",
     port: node,
-    testMatch: ["node.spec.ts", "captions.spec.ts", "kit-logo.spec.ts", "pool.spec.ts", "isolation-node.spec.ts"],
+    testMatch: [
+      "node.spec.ts",
+      "captions.spec.ts",
+      "kit-logo.spec.ts",
+      "pool.spec.ts",
+      "isolation-node.spec.ts",
+      "voices.spec.ts",
+    ],
   },
   {
     name: "pages",
@@ -45,7 +52,6 @@ const GROUPS = [
       "workers.spec.ts",
       "smooth.spec.ts",
       "render-budget.spec.ts",
-      "sound.spec.ts",
       "sampler.spec.ts",
       "audio-ready.spec.ts",
       "clock.spec.ts",
@@ -62,6 +68,7 @@ const GROUPS = [
       "wake.spec.ts",
       "isolation.spec.ts",
       "picture-textures.spec.ts",
+      "voices-site.spec.ts",
     ],
   },
   { name: "base", port: base, path: BASE_PATH, testMatch: ["routes.spec.ts"] },
@@ -72,9 +79,10 @@ export default defineConfig({
   testDir: "tests",
   // One build from scratch: the narration takes a while.
   timeout: 5 * 60_000,
-  // In CI, one shard of one browser runs its tests in about 4 minutes: a run that hangs stops at
-  // 10 minutes. A local run of every browser takes longer: no limit there.
-  globalTimeout: process.env.CI ? 10 * 60_000 : 0,
+  // In CI, the job of one shard of one browser, setup included, fails after 10 minutes (#966). A
+  // run that hangs stops here first, with the names of its tests. A local run of every browser
+  // takes longer: no limit there.
+  globalTimeout: process.env.CI ? 8.5 * 60_000 : 0,
   workers: 1,
   reporter: [["list"]],
   // A service worker (the cross-origin isolation of #933) hides the page's requests from

@@ -3,7 +3,7 @@
 // runs each request as a cue task on the worker pool.
 
 import type { Voice } from "@beff/aula-core";
-import type { Timing } from "@beff/aula-narration";
+import type { TextCue, Timing } from "@beff/aula-narration";
 
 import type { Speech } from "../capabilities.ts";
 
@@ -20,6 +20,8 @@ export interface SpeakRequest {
   words: readonly string[];
   /** The voice that speaks the cue. */
   voice: Voice;
+  /** The text of the cue for a voice that reads text (`plain` and `sentences`). */
+  text: TextCue;
 }
 
 /** Page to build: the answer to request `id` (a speech or a clock), or the error of a cue (the app
