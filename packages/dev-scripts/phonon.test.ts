@@ -17,11 +17,11 @@ import { beforeAll, expect, test } from "vitest";
 
 import { CHUNK_WORDS, VOICES } from "../aula-narration/src/index.ts";
 import { type FsCapability, narrators } from "../aula-narration/src/node.ts";
-import { MODELS, noDownload, PHONON_TEST_VOICE } from "./assets.ts";
+import { ASSETS, noDownload, PHONON_TEST_VOICE } from "./assets.ts";
 
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
 /** The download and the files of the models, as the CLI gives them. */
-const options = { fetch: noDownload, models: MODELS, downloading: () => undefined };
+const options = { fetch: noDownload, cache: ASSETS, downloading: () => undefined };
 
 /** The SHA-256 of the samples of `x`. */
 const hash = (x: Float32Array): string => createHash("sha256").update(new Uint8Array(x.buffer)).digest("hex");
@@ -46,7 +46,7 @@ beforeAll(async () => {
 const file = (index: number): Promise<Uint8Array> => {
   const pinned = VOICES[PHONON_TEST_VOICE].files[index];
   if (!pinned) throw new Error(`the voice has no file ${String(index)}`);
-  return fs.readFile(path.join(MODELS, pinned.path));
+  return fs.readFile(path.join(ASSETS, pinned.path));
 };
 
 test(
@@ -93,7 +93,7 @@ test(
     expect(timing).toEqual({ samples: speech.samples.length, sampleRate: 24_000, words: speech.words });
     // Each word has a start, in order, inside the speech.
     const starts = speech.words.map((word) => word.start);
-    expect(starts).toEqual([...starts].sort((a, b) => a - b));
+    expect(starts).toEqual(starts.toSorted((a, b) => a - b));
     expect(starts.at(-1)).toBeLessThan(speech.samples.length / 24_000);
   },
 );

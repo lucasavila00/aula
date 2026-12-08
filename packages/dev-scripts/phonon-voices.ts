@@ -35,9 +35,6 @@ const row = (file: string): Row => {
   return found;
 };
 
-/** The revision of a Hugging Face URL: the first 12 hex digits of its commit. */
-const revision = (source: string): string => /\/resolve\/([0-9a-f]{12})/.exec(source)?.[1] ?? "";
-
 const catalogue = row("voices.jsonl");
 const answer = await fetch(catalogue.source);
 const bytes = new Uint8Array(await answer.arrayBuffer());
@@ -65,9 +62,8 @@ const english = new TextDecoder()
   .filter(isEntry)
   .filter((v) => v.locale === "en-us" || v.locale === "en-gb");
 
-/** A pinned file of the models folder: `<folder>/<revision>/<file>`. */
-const pinned = (r: Row, folder: string): string =>
-  `{ path: "${folder}/${revision(r.source)}/${r.file}", url: "${BASE}/${r.sha256}/${r.file}", bytes: ${r.bytes}, sha256: "${r.sha256}" }`;
+/** A pinned file on the host of the Phonon files (`pinned` of the written module). */
+const pinned = (r: Row): string => `pinned({ path: "${r.file}", bytes: ${r.bytes}, sha256: "${r.sha256}" })`;
 
 const id = (v: Entry): string => `phonon/${v.name.toLowerCase().replace(/\s+/g, "-")}`;
 const ids = english.map(id);
@@ -86,14 +82,21 @@ ${ids.map((v) => `  "${v}",`).join("\n")}
 writeFileSync(
   `${ROOT}/packages/aula-narration/src/phonon-files.ts`,
   `${header}
+import { type AssetFile, assetPath, assetUrl } from "./assets.ts";
 import type { PinnedFile, VoiceEntry } from "./voices.ts";
+
+/** The host of the Phonon files: the Pages site of aula-models (#956). */
+const PHONON_HOST = "${BASE}/";
+
+/** \`file\` on the host, kept in the asset cache as \`<sha256>/<file>\`. */
+const pinned = (file: AssetFile): PinnedFile => ({ ...file, path: assetPath(file), url: assetUrl(PHONON_HOST, file) });
 
 /** The files of the model: the weights, the tokenizer and the config, and its license. */
 const PHONON_MODEL_FILES = {
-  weights: ${pinned(row("model.q8.gguf"), "phonon-31m-en")},
-  tokenizer: ${pinned(row("tokenizer.json"), "phonon-31m-en")},
-  config: ${pinned(row("config.json"), "phonon-31m-en")},
-  license: ${pinned(row("LICENSE"), "phonon-31m-en")},
+  weights: ${pinned(row("model.q8.gguf"))},
+  tokenizer: ${pinned(row("tokenizer.json"))},
+  config: ${pinned(row("config.json"))},
+  license: ${pinned(row("LICENSE"))},
 } as const;
 
 /** The entry of the voice \`id\` (Phonon 31M of Gradium on the runtime \`phonon-tts\`): the files of
@@ -126,7 +129,7 @@ ${english
   .map((v) => {
     const file = row(v.filename.replace(/^voices\//, ""));
     const language = v.locale === "en-gb" ? "en-GB" : "en-US";
-    return `  "${id(v)}": phononVoice("${id(v)}", "${v.name}", "${language}", ${pinned(file, "phonon-voices")}),`;
+    return `  "${id(v)}": phononVoice("${id(v)}", "${v.name}", "${language}", ${pinned(file)}),`;
   })
   .join("\n")}
 } as const;

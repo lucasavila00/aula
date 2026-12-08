@@ -33,6 +33,7 @@ import { frames as bundleFrames } from "../aula-app/src/build/frames.ts";
 import { loadProjects, workspaceHost } from "../aula-project/src/workspace.ts";
 import { createAulaVoice } from "../aula-cli-src/src/aula-voice.ts";
 import { joinChapter } from "../aula-narration/src/index.ts";
+import { assetCache } from "../aula-narration/src/node.ts";
 
 const root = fileURLToPath(new URL("../..", import.meta.url)).replace(/\/$/, "");
 const out = path.join(root, ".cache/fps-bench");
@@ -43,7 +44,7 @@ const effects = {
   log,
   spawn,
 };
-const narrator = createAulaVoice(effects, fetch, path.join(os.homedir(), ".cache/aula/models"));
+const narrator = createAulaVoice(effects, fetch, assetCache(process.env, os.homedir()));
 /** The seconds of playback of each chapter that the browser measures. */
 const WINDOW = 6;
 /** The time of one frame of a 60 Hz display, in milliseconds. */

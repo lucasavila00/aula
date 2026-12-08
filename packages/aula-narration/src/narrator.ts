@@ -5,7 +5,7 @@
 
 import type { Capabilities } from "@beff/diy";
 import type { Voice } from "@beff/aula-core";
-import { type Either, fault } from "@beff/aula-core/errors";
+import type { Either } from "@beff/aula-core/errors";
 import { initG2p } from "@beff/aula-core/run";
 
 import {

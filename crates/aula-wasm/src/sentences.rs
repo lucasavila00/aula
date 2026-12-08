@@ -1,8 +1,8 @@
 //! aula's split of a cue for a voice that reads text (#934, ADR 03): one sentence for each call.
 //!
 //! A sentence ends at a word that ends with `.`, `!`, `?` or `…` (closing marks after it are
-//! allowed), when it is the last word of the cue or the next word starts with a capital letter
-//! or a digit. So "e.g. the" is not a cut. aula never cuts inside a sentence: a sentence of more
+//! allowed). An abbreviation ("e.g.", "U.S.", "x.") ends a sentence only when the next word starts
+//! with a capital letter or a digit. So "e.g. the" is not a cut, and "It ends. aula starts." is. aula never cuts inside a sentence: a sentence of more
 //! than [`CHUNK_WORDS`] words is the error `sentence-too-long`. The split uses only the text of
 //! the cue, so it is the same for each voice, and `aula check` finds the error with no voice.
 
@@ -25,6 +25,13 @@ fn starts_sentence(word: &str) -> bool {
     word.chars().find(|c| c.is_alphanumeric()).is_some_and(|c| c.is_uppercase() || c.is_numeric())
 }
 
+/// True when written word `word` is an abbreviation: before its final mark, it has a dot, or it
+/// is one letter.
+fn is_abbreviation(word: &str) -> bool {
+    let core = word.trim_end_matches(CLOSING).trim_end_matches(['.', '!', '?', '…']);
+    core.contains('.') || core.chars().filter(|c| c.is_alphanumeric()).count() == 1
+}
+
 /// The first word of each sentence of a cue with the written words `words`: 0, then the word
 /// after each sentence end. None for a cue with no words.
 pub(crate) fn sentence_starts(words: &[&str]) -> Vec<usize> {
@@ -34,7 +41,8 @@ pub(crate) fn sentence_starts(words: &[&str]) -> Vec<usize> {
     }
     out.push(0);
     for i in 1..words.len() {
-        if has_final_mark(words[i - 1]) && starts_sentence(words[i]) {
+        let before = words[i - 1];
+        if has_final_mark(before) && (!is_abbreviation(before) || starts_sentence(words[i])) {
             out.push(i);
         }
     }
@@ -87,6 +95,8 @@ mod tests {
         // Not at a comma, a colon or an abbreviation before a small letter.
         assert_eq!(split("First, e.g. the one: it ends."), [0]);
         assert_eq!(split("Wait… Now."), [0, 1]);
+        // A sentence that starts with a small letter.
+        assert_eq!(split("It ends. aula starts."), [0, 2]);
         assert_eq!(split(""), Vec::<usize>::new());
     }
 

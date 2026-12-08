@@ -1,8 +1,8 @@
 name: Set up a Playwright browser
 description: >
   One browser of the web tests (chromium, firefox or webkit), with its system libraries, and the
-  weight file of aula-voice for the servers of the web tests. The browser, the weight file and
-  the packages of the system libraries come from the Actions cache.
+  pinned files (aula-voice's weight file and the stems) for the web tests. The browser, the
+  pinned files and the packages of the system libraries come from the Actions cache.
 
 inputs:
   browser:
@@ -12,12 +12,15 @@ inputs:
 runs:
   using: composite
   steps:
-    # The Node server narrates and times the cues with aula-voice on aula-tts, and the web app's
-    # build puts aula-voice's weight file in the site.
+    # The Node server narrates and times the cues with aula-voice on aula-tts, and the tests serve
+    # the hosts of the weight file and the stems from the asset cache (packages/web-tests/hosts.ts).
     - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
       with:
-        path: ~/.cache/aula/models/aula-voice
-        key: aula-voice-v0.2.13-fp32-5cd8dfa5950c
+        path: ~/.cache/aula/assets
+        key: aula-assets-${{ hashFiles('packages/aula-narration/src/aula-voice.ts', 'packages/aula-narration/src/music.ts', 'packages/dev-scripts/assets.ts') }}
+    - name: Download the pinned files of the tests
+      shell: bash
+      run: node packages/dev-scripts/fetch-assets.ts
     - name: Read the Playwright version and the runner image
       id: playwright
       shell: bash

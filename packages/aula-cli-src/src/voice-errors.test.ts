@@ -29,7 +29,7 @@ test("--voice with a name that is not a voice is voice-unknown, and lists the vo
 
 test("a voice file that answers 404 is voice-download at the defineProject call", async () => {
   const fsCapability = { ...fs, existsSync, statSync, readFileSync };
-  const models = await fs.mkdtemp(path.join(os.tmpdir(), "aula-voice-download-"));
+  const cache = await fs.mkdtemp(path.join(os.tmpdir(), "aula-voice-download-"));
   const asked: string[] = [];
   const capabilities = Capabilities.create<FsCapability | LogCapability | NarratorCapability>({
     fs: fsCapability,
@@ -39,7 +39,7 @@ test("a voice file that answers 404 is voice-download at the defineProject call"
         asked.push(url);
         return Promise.resolve(new Response("not here", { status: 404 }));
       },
-      models,
+      cache,
       downloading: () => undefined,
     }),
   });
@@ -55,5 +55,5 @@ test("a voice file that answers 404 is voice-download at the defineProject call"
   await expect(checked).rejects.toThrow(/HTTP 404/);
   expect(asked.length).toBeGreaterThan(0);
   await expect(checked).rejects.toThrow(asked[0] ?? "no URL");
-  await fs.rm(models, { recursive: true, force: true });
+  await fs.rm(cache, { recursive: true, force: true });
 });

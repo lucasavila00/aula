@@ -1,10 +1,12 @@
-import { expect, test, type Frame, type Page, type Request } from "@playwright/test";
+import type { Frame, Page, Request } from "@playwright/test";
 
 import { once } from "node:events";
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { join } from "node:path";
 
+import { expect, test } from "../test.ts";
+import { HOSTED_WEIGHTS, isHosted, serveHosts } from "../hosts.ts";
 import { fastNarrators } from "../fast-narrator.ts";
 import { EXAMPLES_SITE } from "../sites.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
@@ -12,7 +14,9 @@ import { fakeNarrator } from "../narrator-swap.ts";
 // Cross-origin isolation (#933) on the site of the examples, which `vite preview` serves with no
 // isolation headers, as GitHub Pages does. The page registers the service worker `isolation.js`,
 // which adds the headers, and loads again one time. When the page cannot be isolated, it loads one
-// time, and a video plays. A fake narrator speaks silence at once (fast-narrator.ts).
+// time, and a video plays. A fake narrator speaks silence at once (fast-narrator.ts). The weight
+// file and the stems come from their hosts, another origin (#956): the worker leaves those requests
+// to the browser, which checks CORS. The tests serve the hosts from the asset cache (hosts.ts).
 //
 // The other tests block service workers (playwright.config.ts): this file allows them.
 
@@ -37,7 +41,7 @@ function loads(page: Page, count: (request: Request) => boolean = () => true): {
 function weightRequests(page: Page): string[] {
   const seen: string[] = [];
   page.on("request", (request) => {
-    if (/aula-voice-[0-9a-f]+\.avw$/.test(request.url())) seen.push(request.url());
+    if (request.url() === HOSTED_WEIGHTS) seen.push(request.url());
   });
   return seen;
 }
@@ -53,7 +57,7 @@ async function plays(frame: Page | Frame): Promise<void> {
 
 const isolated = (frame: Page | Frame): Promise<boolean> => frame.evaluate(() => crossOriginIsolated);
 
-test("on a host with no isolation headers, the page is isolated after one load again, downloads the weight file one time, and plays", async ({
+test("on a host with no isolation headers, the page is isolated after one load again, downloads the weight file one time from its host, and plays", async ({
   page,
 }) => {
   const documents = loads(page);
@@ -72,6 +76,7 @@ test("with service workers blocked, the page is not isolated, loads one time, do
 }) => {
   if (baseURL === undefined) throw new Error("the project has no baseURL");
   await using context = await browser.newContext({ serviceWorkers: "block", baseURL });
+  await serveHosts(context);
   const page = await context.newPage();
   await fakeNarrator(page, fastNarrators, SPEAK_MS);
   const documents = loads(page);
@@ -136,7 +141,7 @@ async function openIsolated(page: Page, video: string): Promise<void> {
   await page.waitForFunction(() => crossOriginIsolated, undefined, { timeout: 30_000 });
 }
 
-test("while videos with an embed clip and an m.Image play, each request of the page has the origin of the page", async ({
+test("while videos with an embed clip and an m.Image play, each request of the page goes to the origin of the page or to a host of the hosted files", async ({
   page,
   baseURL,
 }) => {
@@ -146,7 +151,7 @@ test("while videos with an embed clip and an m.Image play, each request of the p
   page.context().on("request", (request) => {
     const url = new URL(request.url());
     // A `data:` URL loads nothing. A `blob:` URL has the origin of the page that made it.
-    if (url.protocol !== "data:" && url.origin !== origin) others.push(request.url());
+    if (url.protocol !== "data:" && url.origin !== origin && !isHosted(request.url())) others.push(request.url());
   });
   await openIsolated(page, "embed-clip/");
   await plays(page);

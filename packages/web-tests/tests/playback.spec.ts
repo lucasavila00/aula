@@ -1,5 +1,7 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
+import { expect, test } from "../test.ts";
+import { newHostedPage } from "../hosts.ts";
 import { controlledNarrator } from "../controlled-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 
@@ -74,8 +76,11 @@ const open = async (target: Page): Promise<void> => {
 };
 
 test.beforeAll(async ({ browser }) => {
-  page = await browser.newPage();
+  page = await newHostedPage(browser);
   await open(page);
+  // The narrator holds every speech from the start, so no chapter is ready before the first play,
+  // however long the page takes to load.
+  hold();
   await page.goto("/");
 });
 
@@ -210,8 +215,7 @@ const playsAtOnce = async (act: () => Promise<void>): Promise<void> => {
 };
 
 test("the first play from the start: no indicator while paused; it shows while the build waits, and goes when the sound starts", async () => {
-  // The narrator holds every speech from the start: the first cue has no sound.
-  hold();
+  // The narrator holds every speech from the start (`beforeAll`): the first cue has no sound.
   await expect(page.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO })).toBeVisible({
     timeout: 60_000,
   });
@@ -365,7 +369,7 @@ test("an error of the narrator during a wait: the error screen shows, with no in
 test("a slow network: every file comes 300 ms late; the video plays, and the indicator goes when the sound starts", async ({
   browser,
 }) => {
-  await using slow = await browser.newPage();
+  await using slow = await newHostedPage(browser);
   await open(slow);
   await slow.route("**/*", async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 300));

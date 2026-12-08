@@ -1,4 +1,5 @@
 import { type ChildProcess, spawn, spawnSync, type SpawnOptions } from "node:child_process";
+import { once } from "node:events";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
@@ -22,7 +23,7 @@ import type {
 } from "./capabilities.ts";
 import { exportVideo } from "./commands.ts";
 import { theme } from "./fixtures/errors/theme.ts";
-import { ffmpeg } from "./media.ts";
+import { ffmpeg, ffmpegFed } from "./media.ts";
 import { loadProject } from "./project.ts";
 import { run } from "./process.ts";
 import { testRender } from "./fixtures/test-pool.ts";
@@ -209,6 +210,33 @@ const media = ["ffmpeg", "ffprobe"].every((tool) => spawnSync(tool, ["-version"]
 
 // Outside CI it skips when ffmpeg or ffprobe is missing. In CI it always runs: the workflow
 // installs them, and a missing ffmpeg fails the test with "ffmpeg is not on the PATH".
+/** An input of ffmpeg that fails before its first frame. */
+const failingFrames = (): Promise<void> => Promise.reject(new Error("the frame cannot be drawn"));
+
+test.skipIf(!media && process.env["CI"] === undefined)(
+  "when the input of ffmpeg throws, its error comes out and ffmpeg stops",
+  async () => {
+    const children: ChildProcess[] = [];
+    const recording = (command: string, args: readonly string[], options: SpawnOptions): ChildProcess => {
+      const child = spawn(command, args, options);
+      children.push(child);
+      return child;
+    };
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- ffmpegFed calls spawn as (command, args, options)
+    const capabilities = Capabilities.create<SpawnCapability>({ spawn: recording as typeof spawn });
+    // ffmpeg reads raw frames from its stdin: without the input's end, it waits.
+    const args = ["-f", "rawvideo", "-pix_fmt", "rgba", "-s", "2x2", "-i", "-", "-f", "null", "-"];
+    await expect(ffmpegFed(capabilities, args, failingFrames)).rejects.toThrow("the frame cannot be drawn");
+    const [child] = children;
+    if (child === undefined) throw new Error("ffmpeg did not start");
+    expect(child.pid).toBeTypeOf("number");
+    // The SIGTERM is sent; ffmpeg can catch it and exit with its own code.
+    expect(child.killed).toBe(true);
+    if (child.exitCode === null && child.signalCode === null) await once(child, "exit");
+    expect(child.exitCode !== null || child.signalCode !== null).toBe(true);
+  },
+);
+
 test.skipIf(!media && process.env["CI"] === undefined)(
   "export writes an H.264 and AAC-LC MP4 at 1280x720 and 60 fps, as long as the narration",
   { timeout: 120_000 },
