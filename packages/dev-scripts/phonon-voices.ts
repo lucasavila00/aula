@@ -3,7 +3,8 @@
 // URL of each file from the `files.tsv` of the aula-models repository (the files that its Pages
 // site serves), downloads the pinned `voices.jsonl` and checks it, and keeps the English voices of
 // the catalogue (locale en-us or en-gb; no character voices). It writes:
-// - packages/aula-core/src/phonon-voices.ts: the ids, `phonon/<name in lower case>`;
+// - packages/aula-core/src/phonon-voices.ts: the ids, `phonon/<name in lower case>`, and the name,
+//   the gender, the accent and the description of each voice, for the player's menu (#987);
 // - packages/aula-narration/src/phonon-files.ts: the pinned files of the model and of each voice.
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -46,12 +47,16 @@ interface Entry {
   name: string;
   voice_id: string;
   locale: string;
+  gender: string;
+  description: string;
 }
 /** True when `value` has the fields of a line of the catalogue. */
 function isEntry(value: unknown): value is Entry {
   if (typeof value !== "object" || value === null) return false;
   const fields: Record<string, unknown> = { ...value };
-  return ["filename", "name", "voice_id", "locale"].every((key) => typeof fields[key] === "string");
+  return ["filename", "name", "voice_id", "locale", "gender", "description"].every(
+    (key) => typeof fields[key] === "string",
+  );
 }
 
 const english = new TextDecoder()
@@ -61,6 +66,9 @@ const english = new TextDecoder()
   .map((line): unknown => JSON.parse(line))
   .filter(isEntry)
   .filter((v) => v.locale === "en-us" || v.locale === "en-gb");
+for (const v of english) {
+  if (v.gender !== "female" && v.gender !== "male") throw new Error(`${v.name} has the gender ${v.gender}`);
+}
 
 /** A pinned file on the host of the Phonon files (`pinned` of the written module). */
 const pinned = (r: Row): string => `pinned({ path: "${r.file}", bytes: ${r.bytes}, sha256: "${r.sha256}" })`;
@@ -73,10 +81,22 @@ const header = "// Written by packages/dev-scripts/phonon-voices.ts from the pin
 writeFileSync(
   `${ROOT}/packages/aula-core/src/phonon-voices.ts`,
   `${header}
+import type { VoiceInfo } from "./voices.ts";
+
 /** The ids of the Phonon voices (#934): the English voices of the catalogue, \`phonon/<name>\`. */
 export const PHONON_VOICES = [
 ${ids.map((v) => `  "${v}",`).join("\n")}
 ] as const;
+
+/** The name, the gender, the accent and the description of each Phonon voice, from the catalogue. */
+export const PHONON_VOICE_INFO: { readonly [V in (typeof PHONON_VOICES)[number]]: VoiceInfo } = {
+${english
+  .map((v) => {
+    const accent = v.locale === "en-gb" ? "British English" : "American English";
+    return `  "${id(v)}": { name: ${JSON.stringify(v.name)}, gender: "${v.gender}", accent: "${accent}", description: ${JSON.stringify(v.description)} },`;
+  })
+  .join("\n")}
+};
 `,
 );
 writeFileSync(

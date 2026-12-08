@@ -7,10 +7,43 @@
 
 /* The page's own rules, under Tailwind's utilities. */
 @layer components {
+  /* The one token set (#987): every color, radius and spacing below comes from here. The page is
+   * light and the player is dark. The contrast of each pair is on WCAG 2.2 AA: text 4.5:1 or more;
+   * icons, the seek track, the chapter gaps and the focus ring 3:1 or more. */
   :root {
+    /* page */
+    --aula-page-bg: #fff;
+    --aula-page-fg: #1d1d1f; /* 16.8:1 */
+    --aula-page-fg-2: #5f6368; /* 6.05:1: labels, numbers, build tag */
+    --aula-page-line: #e5e5ea;
+    --aula-page-hover: #f2f2f7;
+    --aula-accent: #0b57d0; /* 6.39:1 */
+    --aula-accent-soft: #e8f0fe;
+    /* player */
+    --aula-stage: #0f1318;
+    --aula-bar: #000;
+    --aula-fg: #fff; /* 21:1 on the bar */
+    --aula-fg-2: #b8bcc4; /* 11:1 on the bar: time, values in the menu */
+    --aula-track: #5b6170; /* 3.39:1 on the bar */
+    --aula-menu: #1f232a;
+    --aula-menu-hover: #2e333c;
+    --aula-caption-bg: #000000c7;
+    --aula-focus: #8ab4f8; /* 10:1 on the bar, 7.5:1 on the menu */
+    --aula-error: #b3261e;
+    /* shape and space */
+    --aula-radius-s: 6px;
+    --aula-radius-m: 8px;
+    --aula-radius-l: 12px;
+    --aula-radius-round: 999px;
+    --aula-space-1: 4px;
+    --aula-space-2: 8px;
+    --aula-space-3: 12px;
+    --aula-space-4: 16px;
+    --aula-control: 40px;
+
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    color: #1d1d1f;
-    background: #fff;
+    color: var(--aula-page-fg);
+    background: var(--aula-page-bg);
   }
   body {
     margin: 0;
@@ -20,13 +53,22 @@
   [hidden] {
     display: none !important;
   }
+  /* The focus ring of every control: 2 px, 2 px out from the control. On the light page it has
+   * the accent color, which has the contrast there; in the player it is --aula-focus. */
+  :focus-visible {
+    outline: 2px solid var(--aula-accent);
+    outline-offset: 2px;
+  }
+  .player :focus-visible {
+    outline-color: var(--aula-focus);
+  }
   nav {
     display: flex;
     flex-direction: column;
     width: 21rem;
     flex: none;
     overflow-y: auto;
-    border-right: 1px solid #e5e5ea;
+    border-right: 1px solid var(--aula-page-line);
   }
   nav > * {
     flex: none;
@@ -35,29 +77,29 @@
     font-size: 0.8rem;
     text-transform: uppercase;
     letter-spacing: 0.06em;
-    color: #6e6e73;
-    margin: 1rem;
+    color: var(--aula-page-fg-2);
+    margin: var(--aula-space-4);
   }
   /* The videos: an ordered list. The page writes the numbers, so the list has no markers. */
   nav ol {
     list-style: none;
     margin: 0;
-    padding: 0 0.5rem 1rem;
+    padding: 0 var(--aula-space-2) var(--aula-space-4);
   }
   /* A section: its heading, then its videos, a little indented. */
   nav ol ol {
-    padding: 0 0 0 0.75rem;
+    padding: 0 0 0 var(--aula-space-3);
   }
   nav h2 {
     font-size: 0.75rem;
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.06em;
-    color: #6e6e73;
-    margin: 0.75rem 0.75rem 0.25rem;
+    color: var(--aula-page-fg-2);
+    margin: var(--aula-space-3) var(--aula-space-3) var(--aula-space-1);
   }
   nav .number {
-    color: #6e6e73;
+    color: var(--aula-page-fg-2);
     font-variant-numeric: tabular-nums;
   }
   nav button.on .number {
@@ -66,9 +108,9 @@
   nav button {
     display: block;
     width: 100%;
-    padding: 0.55rem 0.75rem;
+    padding: var(--aula-space-2) var(--aula-space-3);
     border: 0;
-    border-radius: 8px;
+    border-radius: var(--aula-radius-m);
     background: none;
     text-align: left;
     font: inherit;
@@ -77,34 +119,34 @@
     color: inherit;
   }
   nav button:hover {
-    background: #f2f2f7;
+    background: var(--aula-page-hover);
   }
   nav button.on {
-    background: #e8f0fe;
-    color: #0b57d0;
+    background: var(--aula-accent-soft);
+    color: var(--aula-accent);
     font-weight: 600;
   }
   main {
     flex: 1;
     min-width: 0;
-    padding: 1.25rem 1.5rem;
+    padding: calc(var(--aula-space-4) + var(--aula-space-1)) calc(var(--aula-space-4) + var(--aula-space-2));
     overflow-y: auto;
   }
   .muted {
-    color: #6e6e73;
-    margin: 1rem;
+    color: var(--aula-page-fg-2);
+    margin: var(--aula-space-4);
   }
 
-  /* The player: the picture, then one control bar. Full screen shows both. */
+  /* The player: the picture, then the control bar. Full screen shows both. */
   .player {
     position: relative;
     display: flex;
     flex-direction: column;
     max-width: calc(72vh * 16 / 9);
-    background: #0f1318;
-    border-radius: 10px;
+    background: var(--aula-stage);
+    border-radius: var(--aula-radius-l);
     overflow: hidden;
-    color: #fff;
+    color: var(--aula-fg);
   }
   .player:fullscreen {
     max-width: none;
@@ -133,19 +175,19 @@
   /* At the end of a video: the button that chooses the next video of the list. */
   .next {
     position: absolute;
-    right: 1rem;
-    bottom: 3.5rem;
-    padding: 0.6rem 1rem;
+    right: var(--aula-space-4);
+    bottom: calc(var(--aula-control) * 2 + var(--aula-space-4));
+    padding: var(--aula-space-2) var(--aula-space-4);
     border: 0;
-    border-radius: 8px;
-    background: #fff;
-    color: #1d1d1f;
+    border-radius: var(--aula-radius-m);
+    background: var(--aula-page-bg);
+    color: var(--aula-page-fg);
     font: inherit;
     font-weight: 600;
     cursor: pointer;
   }
   .next:hover {
-    background: #e8f0fe;
+    background: var(--aula-accent-soft);
   }
   .hint {
     position: absolute;
@@ -153,26 +195,33 @@
     display: grid;
     place-items: center;
     margin: 0;
-    color: #8e8e93;
+    color: var(--aula-fg-2);
   }
-  /* Accessibility captions under the picture; not storyboard text on the frame. */
+  /* Accessibility captions under the picture; not storyboard text on the frame. The Captions
+   * submenu sets their size. */
   .caption {
     position: absolute;
     left: 50%;
-    bottom: 0.75rem;
+    bottom: var(--aula-space-4);
     transform: translateX(-50%);
     z-index: 2;
     max-width: min(92%, 36rem);
     margin: 0;
-    padding: 0.35rem 0.7rem;
-    border-radius: 4px;
-    background: #000000b8;
-    color: #fff;
-    font-size: clamp(0.85rem, 2.2vw, 1.15rem);
+    padding: var(--aula-space-1) var(--aula-space-3);
+    border-radius: var(--aula-radius-s);
+    background: var(--aula-caption-bg);
+    color: var(--aula-fg);
+    font-size: 18px;
     line-height: 1.35;
     text-align: center;
     white-space: pre-line;
     pointer-events: none;
+  }
+  .caption[data-size="small"] {
+    font-size: 15px;
+  }
+  .caption[data-size="large"] {
+    font-size: 24px;
   }
   /* The loading indicator (loading.ts): a ring and "Loading…" in the middle of the picture, while
    * the player waits for the chapter. It is empty, and hidden, when nothing loads. The ring is
@@ -185,12 +234,12 @@
     z-index: 2;
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: var(--aula-space-2);
     margin: 0;
-    padding: 0.4rem 0.8rem;
-    border-radius: 999px;
-    background: #000000b8;
-    color: #fff;
+    padding: var(--aula-space-2) var(--aula-space-3);
+    border-radius: var(--aula-radius-round);
+    background: var(--aula-caption-bg);
+    color: var(--aula-fg);
     font-size: 0.9rem;
     pointer-events: none;
   }
@@ -204,37 +253,49 @@
     width: 0.9rem;
     height: 0.9rem;
     border: 2px solid;
-    border-color: #fff #fff #ffffff4d #ffffff4d;
+    border-color: var(--aula-fg) var(--aula-fg) var(--aula-track) var(--aula-track);
     border-radius: 50%;
     animation: spin 0.9s linear infinite;
   }
-  .captions[aria-pressed="false"] {
-    opacity: 0.45;
-  }
+
+  /* The control bar: two rows on the bar color. First the seek bar, full width; then the buttons:
+   * play, mute, volume and the time on the left, captions, settings and full screen on the right. */
   .controls {
+    position: relative;
+    padding: var(--aula-space-2) var(--aula-space-3) var(--aula-space-1);
+    background: var(--aula-bar);
+  }
+  .buttons {
     display: flex;
     align-items: center;
-    gap: 0.6rem;
-    padding: 0.4rem 0.75rem;
-    background: #000;
+    gap: var(--aula-space-1);
   }
   .controls button {
     flex: none;
-    width: 2rem;
-    height: 2rem;
-    padding: 0.3rem;
+    display: grid;
+    place-items: center;
+    width: var(--aula-control);
+    height: var(--aula-control);
+    padding: 0;
     border: 0;
+    border-radius: var(--aula-radius-m);
     background: none;
     color: inherit;
     cursor: pointer;
+  }
+  .controls button:hover {
+    background: var(--aula-menu-hover);
   }
   .controls button:disabled {
     opacity: 0.4;
     cursor: default;
   }
+  .controls button:disabled:hover {
+    background: none;
+  }
   .controls svg {
-    width: 100%;
-    height: 100%;
+    width: 24px;
+    height: 24px;
     fill: currentColor;
   }
   .play .icon-pause,
@@ -246,24 +307,56 @@
   main[data-playback="starting"] .play .icon-pause {
     display: block;
   }
+  .mute .cross,
   .mute[aria-pressed="true"] .waves {
     display: none;
   }
+  .mute[aria-pressed="true"] .cross {
+    display: inline;
+  }
+  /* "Captions on": a line under the icon, a shape and not only a color. */
+  .controls .captions {
+    position: relative;
+    margin-left: auto;
+  }
+  .captions[aria-pressed="true"]::after {
+    content: "";
+    position: absolute;
+    left: var(--aula-space-3);
+    right: var(--aula-space-3);
+    bottom: var(--aula-space-1);
+    height: 2px;
+    border-radius: var(--aula-radius-round);
+    background: var(--aula-focus);
+  }
   .time {
     flex: none;
-    font-size: 0.8rem;
+    margin-left: var(--aula-space-3);
+    font-size: 13px;
     font-variant-numeric: tabular-nums;
+    color: var(--aula-fg-2);
   }
   .controls input[type="range"] {
     margin: 0;
     cursor: pointer;
-    accent-color: #fff;
+    accent-color: var(--aula-fg);
+  }
+  .volume {
+    width: 72px;
   }
   /* The seek bar is an input that shows nothing: it takes the clicks, the drags and the keys, and
      it gives the position to a screen reader. The bar and the head under it show the position.
-     The page moves them with a transform only, so a move needs no layout (view.ts). */
+     The page moves them with a transform only, so a move needs no layout (view.ts). Each chapter
+     is a segment of the bar: a 3 px gap of the bar color between two chapters. */
+  .track {
+    position: relative;
+    display: flex;
+    align-items: center;
+    height: var(--aula-space-4);
+  }
   .seek {
-    height: 4px;
+    width: 100%;
+    height: 100%;
     appearance: none;
     background: transparent;
   }
@@ -290,18 +383,30 @@
     height: 4px;
     margin-top: -2px;
     overflow: hidden;
-    border-radius: 2px;
-    background: #ffffff26;
+    border-radius: var(--aula-radius-round);
+    background: var(--aula-track);
     pointer-events: none;
     contain: strict;
   }
   .played {
     position: absolute;
     inset: 0;
-    background: #fff;
+    background: var(--aula-fg);
     transform: scaleX(0);
     transform-origin: left;
     will-change: transform;
+  }
+  .ticks {
+    position: absolute;
+    inset: 0;
+  }
+  .ticks span {
+    position: absolute;
+    top: 0;
+    width: 3px;
+    height: 100%;
+    margin-left: -1px;
+    background: var(--aula-bar);
   }
   .head {
     position: absolute;
@@ -312,51 +417,151 @@
     margin-top: -6px;
     pointer-events: none;
     border-radius: 50%;
-    background: #fff;
+    background: var(--aula-fg);
     contain: strict;
     will-change: transform;
   }
-  .volume {
-    width: 5rem;
-  }
-  /* The voice setting (#934), and the load of a voice with its "Cancel". */
-  .settings {
-    position: relative;
-  }
+
+  /* The settings menu (#987): one menu with a panel for its main rows and one for each submenu.
+   * It is always laid out, and opens and closes with its visibility, so an open or a close needs
+   * no layout. A swap of its panels changes only its own subtree. */
   .settings-menu {
     position: absolute;
-    right: 0;
-    bottom: 2.5rem;
+    right: var(--aula-space-3);
+    bottom: calc(100% + var(--aula-space-2));
     z-index: 10;
-    display: flex;
-    flex-direction: column;
-    min-width: 15rem;
-    max-height: 60vh;
+    width: 300px;
+    max-height: min(380px, 60vh);
     overflow-y: auto;
-    padding: 0.4rem 0;
-    border-radius: 8px;
-    background: rgb(28 28 30 / 0.95);
-    color: #fff;
-    font-size: 0.85rem;
+    padding: var(--aula-space-2) 0;
+    border-radius: var(--aula-radius-l);
+    background: var(--aula-menu);
+    color: var(--aula-fg);
+    font-size: 14px;
+    visibility: hidden;
+    contain: layout paint;
   }
-  .settings-menu[hidden] {
-    display: none;
+  .settings-button[aria-expanded="true"] + .settings-menu {
+    visibility: visible;
   }
   .settings-menu [role="group"] {
     display: flex;
     flex-direction: column;
   }
   .settings-group {
-    padding: 0.5rem 1rem 0.2rem;
-    color: #aeaeb2;
-    font-size: 0.75rem;
+    padding: var(--aula-space-3) var(--aula-space-4) var(--aula-space-1);
+    color: var(--aula-fg-2);
+    font-size: 12px;
+    letter-spacing: 0.04em;
     text-transform: uppercase;
   }
-  .settings-menu [role="menuitemradio"] {
+  .controls .settings-menu button {
     position: relative;
-    width: auto;
+    display: flex;
+    align-items: center;
+    gap: var(--aula-space-3);
+    box-sizing: border-box;
+    width: 100%;
     height: auto;
-    padding: 0.35rem 1rem 0.35rem 1.8rem;
+    min-height: var(--aula-control);
+    padding: 0 var(--aula-space-4);
+    border-radius: 0;
+    font: inherit;
+    text-align: left;
+  }
+  .controls .settings-menu button:hover,
+  .controls .settings-menu button:focus-visible {
+    background: var(--aula-menu-hover);
+  }
+  /* The menu clips its content: the ring of a row is inside the row. */
+  .settings-menu button:focus-visible {
+    outline-offset: -2px;
+  }
+  .settings-menu .name {
+    flex: 1;
+  }
+  .settings-menu .value {
+    color: var(--aula-fg-2);
+  }
+  .controls .settings-menu svg {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+  }
+  .settings-menu .back {
+    margin-bottom: var(--aula-space-1);
+    border-bottom: 1px solid var(--aula-menu-hover);
+    font-weight: 600;
+  }
+  .controls .settings-menu [role="menuitemradio"] {
+    padding-left: calc(var(--aula-space-4) * 2 + var(--aula-space-1));
+  }
+  .settings-menu [role="menuitemradio"][aria-checked="true"]::before {
+    /* The mark is not a part of the name of the item: aria-checked says it. */
+    content: "✓" / "";
+    position: absolute;
+    left: var(--aula-space-4);
+    color: var(--aula-focus);
+  }
+
+  /* The dialog of the voices (#987): modal, in the colors of the menu. A section for each group,
+   * and a row for each voice with its name, its gender and its description. */
+  .voices {
+    margin: auto;
+    width: min(480px, calc(100vw - var(--aula-space-4) * 2));
+    max-height: min(640px, calc(100vh - var(--aula-space-4) * 2));
+    padding: 0;
+    border: 0;
+    border-radius: var(--aula-radius-l);
+    background: var(--aula-menu);
+    color: var(--aula-fg);
+    font-size: 14px;
+  }
+  .voices[open] {
+    display: flex;
+    flex-direction: column;
+  }
+  .voices::backdrop {
+    background: var(--aula-caption-bg);
+  }
+  .voices-head {
+    display: flex;
+    align-items: center;
+    padding: var(--aula-space-2) var(--aula-space-2) var(--aula-space-2) var(--aula-space-4);
+    border-bottom: 1px solid var(--aula-menu-hover);
+  }
+  .voices h2 {
+    flex: 1;
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+  }
+  .voices-list {
+    overflow-y: auto;
+    padding-bottom: var(--aula-space-2);
+  }
+  .voices h3 {
+    margin: 0;
+    padding: var(--aula-space-3) var(--aula-space-4) var(--aula-space-1);
+    color: var(--aula-fg-2);
+    font-size: 12px;
+    font-weight: 400;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .voices button {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    box-sizing: border-box;
+    width: 100%;
+    min-height: var(--aula-control);
+    padding: var(--aula-space-2) var(--aula-space-4) var(--aula-space-2)
+      calc(var(--aula-space-4) * 2 + var(--aula-space-1));
     border: 0;
     background: none;
     color: inherit;
@@ -364,126 +569,122 @@
     text-align: left;
     cursor: pointer;
   }
-  .settings-menu [role="menuitemradio"]:hover,
-  .settings-menu [role="menuitemradio"]:focus-visible {
-    background: rgb(255 255 255 / 0.12);
-    outline: none;
+  .voices button:hover,
+  .voices button:focus-visible {
+    background: var(--aula-menu-hover);
   }
-  .settings-menu [role="menuitemradio"][aria-checked="true"]::before {
-    /* The mark is not a part of the name of the item: aria-checked says it. */
+  .voices button:focus-visible {
+    outline-offset: -2px;
+  }
+  .voices button[aria-current="true"]::before {
+    /* The mark is not a part of the name of the row: aria-current says it. */
     content: "✓" / "";
     position: absolute;
-    margin-left: -1.2rem;
+    left: var(--aula-space-4);
+    color: var(--aula-focus);
   }
+  .voices .voice-description {
+    color: var(--aula-fg-2);
+    font-size: 12px;
+  }
+  .voices .voices-close {
+    display: grid;
+    place-items: center;
+    width: var(--aula-control);
+    padding: 0;
+    border-radius: var(--aula-radius-m);
+  }
+  .voices-close svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+  }
+
+  /* The load of a voice, with its "Cancel". */
   .voice-load {
     position: absolute;
-    left: 1rem;
-    bottom: 3.5rem;
+    left: var(--aula-space-4);
+    bottom: calc(var(--aula-control) * 2 + var(--aula-space-4));
     margin: 0;
-    padding: 0.4rem 0.8rem;
-    border-radius: 8px;
-    background: rgb(0 0 0 / 0.7);
-    color: #fff;
+    padding: var(--aula-space-2) var(--aula-space-3);
+    border-radius: var(--aula-radius-m);
+    background: var(--aula-caption-bg);
+    color: var(--aula-fg);
     font-size: 0.85rem;
   }
   .voice-load[hidden] {
     display: none;
   }
   .voice-cancel {
-    margin-left: 0.5rem;
+    margin-left: var(--aula-space-2);
     border: 0;
     background: none;
-    color: #8ab4f8;
+    color: var(--aula-focus);
     font: inherit;
     cursor: pointer;
   }
 
   .error {
-    color: #b3261e;
-    margin-top: 1rem;
+    color: var(--aula-error);
+    margin-top: var(--aula-space-4);
   }
   /* The error screen (crash.ts): in place of the whole page. */
   .crash {
     margin: auto;
     max-width: 48rem;
-    padding: 2rem;
+    padding: calc(var(--aula-space-4) * 2);
     overflow-y: auto;
   }
   .crash h1 {
     font-size: 1.25rem;
     font-weight: 600;
-    margin-bottom: 1rem;
+    margin-bottom: var(--aula-space-4);
   }
   .crash .message {
-    color: #b3261e;
+    color: var(--aula-error);
     white-space: pre-wrap;
   }
   .crash .place {
     font-family: ui-monospace, monospace;
     font-size: 0.9rem;
-    margin-top: 0.5rem;
+    margin-top: var(--aula-space-2);
   }
-  .crash .stack {
-    white-space: pre-wrap;
-    font-size: 0.8rem;
-    background: #fdf1f0;
-    padding: 0.75rem;
-    border-radius: 8px;
-    color: #5c1410;
-    margin-top: 1rem;
-  }
-  .crash .reload {
-    margin-top: 1.5rem;
-    padding: 0.5rem 1.25rem;
-    border-radius: 8px;
-    background: #0b57d0;
-    color: #fff;
-  }
+  .crash .stack,
   .error pre {
     white-space: pre-wrap;
     font-size: 0.8rem;
-    background: #fdf1f0;
-    padding: 0.75rem;
-    border-radius: 8px;
-    color: #5c1410;
+    background: var(--aula-page-hover);
+    padding: var(--aula-space-3);
+    border-radius: var(--aula-radius-m);
+    color: var(--aula-error);
+  }
+  .crash .stack {
+    margin-top: var(--aula-space-4);
+  }
+  .crash .reload {
+    margin-top: calc(var(--aula-space-4) + var(--aula-space-2));
+    padding: var(--aula-space-2) calc(var(--aula-space-4) + var(--aula-space-1));
+    border-radius: var(--aula-radius-m);
+    background: var(--aula-accent);
+    color: var(--aula-page-bg);
   }
 
-  /* Chapters: ticks on the seek bar, and the list below the player. */
-  .track {
-    position: relative;
-    flex: 1;
-    display: flex;
-    align-items: center;
-  }
-  .track .seek {
-    width: 100%;
-  }
-  .ticks {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-  }
-  .ticks span {
-    position: absolute;
-    top: 50%;
-    width: 3px;
-    height: 4px;
-    margin: -2px 0 0 -1px;
-    background: #000;
-  }
+  /* The list of the chapters, below the player. */
   .chapters {
     list-style: none;
     padding: 0;
-    margin: 1rem 0 0;
+    margin: var(--aula-space-4) 0 0;
     max-width: calc(72vh * 16 / 9);
   }
   .chapters button {
     display: flex;
-    gap: 0.75rem;
+    gap: var(--aula-space-3);
     width: 100%;
-    padding: 0.4rem 0.5rem;
+    padding: var(--aula-space-1) var(--aula-space-2);
     border: 0;
-    border-radius: 6px;
+    border-radius: var(--aula-radius-s);
     background: none;
     font: inherit;
     font-size: 0.9rem;
@@ -492,7 +693,7 @@
     cursor: pointer;
   }
   .chapters button:hover {
-    background: #f2f2f7;
+    background: var(--aula-page-hover);
   }
   /* The chapter that loads: a small ring at the end of its line. */
   .chapters button[aria-busy="true"]::after {
@@ -504,23 +705,23 @@
     height: 0.8rem;
     margin-left: auto;
     border: 2px solid;
-    border-color: #0b57d0 #0b57d0 #c7c7cc #c7c7cc;
+    border-color: var(--aula-accent) var(--aula-accent) var(--aula-page-line) var(--aula-page-line);
     border-radius: 50%;
     animation: spin 0.9s linear infinite;
   }
   .chapters .at {
-    color: #0b57d0;
+    color: var(--aula-accent);
     font-variant-numeric: tabular-nums;
     min-width: 3rem;
   }
   /* Build tag: aula and aula-voice versions, and an optional Pages commit link. Outside
    * `.player`, so fullscreen hides it. */
   .build-tag {
-    margin: 1.25rem 0 0;
+    margin: calc(var(--aula-space-4) + var(--aula-space-1)) 0 0;
     max-width: calc(72vh * 16 / 9);
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     line-height: 1.2;
-    color: #8e8e93;
+    color: var(--aula-page-fg-2);
     font-variant-numeric: tabular-nums;
   }
   .build-tag a {
