@@ -39,9 +39,10 @@ test("each file of the web builds reads the same bytes after the package keeps o
   const root = pathToFileURL(`${folder.path}/`);
   const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
   const shared = await sharedFiles(capabilities, root);
-  for (const [file, text] of Object.entries(FILES)) {
-    expect(readFileSync(packageFile(shared, file, root), "utf8"), file).toBe(text);
-  }
+  const read = Object.fromEntries(
+    Object.keys(FILES).map((file) => [file, readFileSync(packageFile(shared, file, root), "utf8")]),
+  );
+  expect(read).toEqual(FILES);
   const left = (await fs.readdir(folder.path, { recursive: true, withFileTypes: true }))
     .filter((entry) => entry.isFile() && entry.name !== "shared.json")
     .map((entry) => readFileSync(path.join(entry.parentPath, entry.name), "utf8"));
