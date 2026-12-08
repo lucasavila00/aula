@@ -10,6 +10,7 @@ import { AULA_VOICE_WEIGHTS } from "@beff/aula-narration";
 import { bundleFrames, type VoiceChoice } from "@beff/aula-project";
 
 import { runApp, type Services } from "./app.ts";
+import { keepAsset } from "./asset-cache.ts";
 import { crashOf, ForeignError, placeStack } from "./crash.ts";
 import type { FilesModule } from "./capabilities.ts";
 import type { Router } from "./route.ts";
@@ -22,6 +23,13 @@ import { screenWake } from "./wake.ts";
 import { webAudio } from "./webaudio.ts";
 // oxlint-disable-next-line import/default -- Vite gives the URL of the bundled module of the worklet
 import playerWorklet from "./player-worklet.ts?worker&url";
+
+/** The early request for aula-voice's weight file (src/narrator/early.ts): the file's full URL,
+ * and its response. */
+interface AulaVoiceRequest {
+  url: string;
+  response: Promise<Response>;
+}
 
 /** The browser globals the app uses: the entry file passes `window`. */
 export interface Platform {
@@ -45,13 +53,17 @@ export interface Platform {
    * WebAssembly threads (`SharedArrayBuffer`). */
   crossOriginIsolated: boolean;
   /** The request for aula-voice's weight file, which the inline script in the page's head started
-   * at the first byte of the HTML (`VOICE_SCRIPT`, src/splash/markup.ts, written by vite.ts). */
-  aulaVoice?: Promise<Response>;
+   * at the first byte of the HTML (`voiceScript`, src/narrator/early.ts, written by vite.ts). */
+  aulaVoice?: AulaVoiceRequest;
+  /** The page's Cache Storage and SubtleCrypto (src/asset-cache.ts): undefined when the page is
+   * not a secure context. */
+  caches?: CacheStorage;
+  crypto: { readonly subtle?: SubtleCrypto };
 }
 
 declare global {
   interface Window {
-    aulaVoice?: Promise<Response>;
+    aulaVoice?: AulaVoiceRequest;
   }
 }
 
@@ -126,14 +138,20 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
     },
     renderer: () => renderClient((message) => pool.run(RENDER, message, { affinity: "render" })),
     // The weight file (34 MB) downloads from the first byte of the HTML, in parallel with esbuild
-    // and the engine: the page reads that request here and gives the bytes to the workers of the
-    // cues.
+    // and the engine: the page reads that request here, checks the bytes, keeps them in its
+    // Cache Storage (src/asset-cache.ts), and gives them to the workers of the cues.
     weights: async (progress) => {
       const request = platform.aulaVoice;
       if (!request) throw new Error("the page has no request for aula-voice's weight file");
-      const response = await request;
-      if (!response.ok) throw new Error(`${response.url}: HTTP ${String(response.status)}`);
-      return readWithProgress(response, AULA_VOICE_WEIGHTS.bytes, progress, () => platform.performance.now());
+      const response = await request.response;
+      if (!response.ok) throw new Error(`${request.url}: HTTP ${String(response.status)}`);
+      const bytes = await readWithProgress(response, AULA_VOICE_WEIGHTS.bytes, progress, () =>
+        platform.performance.now(),
+      );
+      const store = { caches: platform.caches, subtle: platform.crypto.subtle };
+      const checked = await keepAsset(store, request.url, bytes, AULA_VOICE_WEIGHTS.sha256);
+      if (checked._tag === "Left") throw new Error(checked.left);
+      return bytes;
     },
     // The first cue comes after the build's first project load (and `loadEngine`): so the workers
     // of the cues start then, and the engine's first load has the network and the CPU.

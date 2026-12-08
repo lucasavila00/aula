@@ -13,6 +13,7 @@ import { type Bundler, SOURCE_PREFIX } from "@beff/aula-bundle";
 import { musicPath, stemSamples } from "@beff/aula-narration";
 import type { ModulesLike, MusicLike, VoiceChoice } from "@beff/aula-project";
 
+import { assetResponse, keepAsset } from "../asset-cache.ts";
 import { registerSourceMap } from "./frames.ts";
 import { buildHost } from "./host.ts";
 import type { FromBuild, ToBuild } from "./protocol.ts";
@@ -59,15 +60,20 @@ export function open(_worker: unknown, start: BuildStart): Promise<void> {
   const { port, folder } = start;
   /** The stems of the music beds: files at `musicPath` from the page's root, two folders up from
    * the build's folder. `aula web` serves them from the model cache, and `aula site` writes them
-   * there. */
+   * there. Each is the copy in the Cache Storage, or a download that is checked and then kept
+   * (src/asset-cache.ts). */
   const music: MusicLike = {
     stems: async (files) => {
       const stems: Int16Array[] = [];
+      const store = { caches: typeof caches === "undefined" ? undefined : caches, subtle: crypto.subtle };
       for (const file of files) {
         const url = new URL(`../../${musicPath(file)}`, folder);
-        const response = await fetch(url);
+        const response = await assetResponse(store, url.href, (at) => fetch(at));
         if (!response.ok) return { _tag: "Left", left: `${url.pathname}: HTTP ${String(response.status)}` };
-        stems.push(stemSamples(new Uint8Array(await response.arrayBuffer()), file.path));
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        const checked = await keepAsset(store, url.href, bytes, file.sha256);
+        if (checked._tag === "Left") return checked;
+        stems.push(stemSamples(bytes, file.path));
       }
       return { _tag: "Right", right: stems };
     },

@@ -4,6 +4,8 @@ import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 
 import { AULA_VOICE_WEIGHTS } from "../../aula-narration/src/aula-voice.ts";
+import { idleNarrators } from "../idle-narrator.ts";
+import { fakeNarrator } from "../narrator-swap.ts";
 import { PROJECTS_SITE } from "../sites.ts";
 
 const ASSETS = join(PROJECTS_SITE, "assets");
@@ -49,4 +51,38 @@ test("a site has aula-voice's weight file beside its page", async ({ request }) 
   expect(response.status()).toBe(200);
   const body = await response.body();
   expect(createHash("sha256").update(body).digest("hex")).toBe(AULA_VOICE_WEIGHTS.sha256);
+});
+
+// The page checks the SHA-256 of the weight file and keeps it in Cache Storage by its URL (#961).
+// A new load takes the kept copy, with no request.
+test("the page downloads aula-voice's weight file one time, and keeps it in Cache Storage", async ({
+  page,
+  baseURL,
+}) => {
+  if (baseURL === undefined) throw new Error("the project has no baseURL");
+  const url = new URL(AULA_VOICE_WEIGHTS.path, baseURL).href;
+  await fakeNarrator(page, idleNarrators);
+  const asked: string[] = [];
+  page.on("request", (request) => {
+    if (request.url() === url) asked.push(request.url());
+  });
+  const kept = (): Promise<number> =>
+    page.evaluate(async (at) => {
+      const copy = await (await caches.open("aula-assets")).match(at);
+      return copy ? (await copy.arrayBuffer()).byteLength : 0;
+    }, url);
+  await page.goto("/");
+  await expect.poll(kept, { timeout: 120_000 }).toBe(AULA_VOICE_WEIGHTS.bytes);
+  expect(asked).toEqual([url]);
+  await page.reload();
+  // The early request of the new load has its response: the kept copy, with no request.
+  expect(
+    await page.evaluate(async () => {
+      const request: unknown = Reflect.get(window, "aulaVoice");
+      if (typeof request !== "object" || request === null) return 0;
+      const response: unknown = await Reflect.get(request, "response");
+      return response instanceof Response ? response.status : 0;
+    }),
+  ).toBe(200);
+  expect(asked).toEqual([url]);
 });
