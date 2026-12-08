@@ -183,9 +183,6 @@ type Step =
   | { kind: "measure"; chapter: number }
   | { kind: "speak"; cue: ScriptCue };
 
-/** The path `path` of a project's file, from the workspace root. */
-const fromRoot = (folder: string, path: string): string => (folder === "" ? path : `${folder}/${path}`);
-
 /** Throws when `speech` is not on the clock `timing` of `cue`: another number of samples, or
  * another start of a word. */
 function onClock(cue: ScriptCue, speech: Speech, timing: Timing): void {
@@ -464,8 +461,9 @@ class Build {
       cues: [],
       sound: undefined,
       embeds: embeds.map(({ path, image, kind, start, frames }) => ({
-        path: fromRoot(project.folder, path),
-        ...(image === undefined ? {} : { image: fromRoot(project.folder, image) }),
+        // The paths are from the root of the workspace already (`resolveAsset`).
+        path,
+        ...(image === undefined ? {} : { image }),
         kind,
         background,
         at: start,

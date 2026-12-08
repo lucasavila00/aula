@@ -27,10 +27,12 @@ import type { Capabilities } from "@beff/diy";
 import { fault } from "@beff/aula-core/errors";
 import { fontFileProblem, loadEngine } from "@beff/aula-core/run";
 import { type ProjectModule } from "@beff/aula-bundle";
+import { packageAssets } from "@beff/aula-bundle/assets";
 import { AULA_VOICE_WEIGHTS, musicPath, pickBed, type StemFile } from "@beff/aula-narration";
 import { type LocalProject, type Video, wrongArgument } from "@beff/aula-project";
 
 import type { FsCapability, LogCapability, MusicFilesCapability, WeightsCapability } from "./capabilities.ts";
+import { nodeTree } from "./bundler.ts";
 import { PACKAGE } from "./package.ts";
 import { resolveRootProjects } from "./workspace-load.ts";
 
@@ -187,10 +189,18 @@ export async function site(
       "give an output folder that is outside the root folder",
     );
   }
-  const { projects, bundle: workspaceBundle } = await resolveRootProjects(capabilities, folder, includeDrafts);
+  const { projects, bundle: workspaceBundle, inputs } = await resolveRootProjects(capabilities, folder, includeDrafts);
   if (projects.length === 0) return true;
   const videos = videosOf(projects);
-  const media = await mediaFiles(capabilities, folder, workspaceBundle.projects);
+  const tree = nodeTree(capabilities, folder);
+  const projectFolders = workspaceBundle.projects
+    .map(({ module }) => path.posix.dirname(module))
+    .map((f) => (f === "." ? "" : f));
+  const kits = await packageAssets(tree, inputs, projectFolders);
+  const media = [
+    ...(await mediaFiles(capabilities, folder, workspaceBundle.projects)),
+    ...kits.flatMap((k) => k.files),
+  ];
   const bundleJson = JSON.stringify({ ...workspaceBundle, videos, media });
   const weights = await capabilities.weights();
   const stems = musicFiles(projects);
@@ -227,7 +237,8 @@ export async function site(
     await capabilities.fs.writeFile(to, data);
   };
   for (const file of page) if (file !== "index.html") await copy(path.join(PAGE_FOLDER, file), path.join(out, file));
-  for (const file of media) await copy(path.join(folder, file), path.join(out, "media", file));
+  // A file of a package (`node_modules/<name>/…`) is read where the tree finds the package.
+  for (const file of media) await copy(tree.diskPath(file) ?? path.join(folder, file), path.join(out, "media", file));
   await capabilities.fs.writeFile(path.join(out, "index.html"), html);
   for (const video of videoPages) {
     await capabilities.fs.mkdir(path.join(out, video.name), { recursive: true });

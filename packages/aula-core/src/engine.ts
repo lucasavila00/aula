@@ -38,10 +38,11 @@ import type {
   ChapterText as RawChapterText,
   ParagraphText as RawParagraphText,
 } from "./generated/interfaces/aula-engine-types.js";
-import { fault } from "./errors.ts";
+import { AulaError, fault } from "./errors.ts";
+import { type AssetPath, type AssetUse, isAsset, isDiagnostic, ownModule, type ResolvedAsset } from "./asset.ts";
 import type { Lexicon } from "./lexicon.ts";
-import type { MediaInfo } from "./media.ts";
-import type { PlacedPicture } from "./picture.ts";
+import { probeMedia } from "./media.ts";
+import { probePicture } from "./picture.ts";
 import type { Theme } from "./theme.ts";
 import {
   getSmoothCubicBezierHandlePoints,
@@ -3084,24 +3085,31 @@ export interface ImageOptions {
   width?: number;
 }
 
-/** A picture from a file of the project (`m.Image("shot.png")`), an object of the scene like a
- * shape: it moves, scales, rotates and fades (`fadeIn`, `setOpacity`), and the frame crops it.
- * The path is from the chapter file and stays inside the project folder (no URLs). PNG, JPEG and
- * WebP are shown as they are, a GIF shows its first frame, and an SVG is a picture. It is 2 units
- * high, as wide as the file's ratio gives. `aula check` reports a missing file, an unknown
- * format and a file that is too large, at this call. A picture has no stroke. */
-export function Image(path: string, opts: ImageOptions = {}): Mobject {
+/** A picture from a file of the project or of a kit (`m.Image("shot.png")`), an object of the
+ * scene like a shape: it moves, scales, rotates and fades (`fadeIn`, `setOpacity`), and the frame
+ * crops it. A path starts at the folder of the file that has this call, and stays inside its
+ * owner root (the project folder, or the folder of a kit package). `file` can also be an
+ * `asset("…")` from another file. PNG, JPEG and WebP are shown as they are, a GIF shows its first
+ * frame, and an SVG is a picture. It is 2 units high, as wide as the file's ratio gives. `aula
+ * check` reports a missing file, an unknown format and a file that is too large, at the line that
+ * gave the path. Make it in a move, in the rows or in a card (the title card too). A picture has
+ * no stroke. */
+export function Image(file: AssetPath, opts: ImageOptions = {}): Mobject {
+  const used = new Error("m.Image");
   const { height, width } = opts;
-  if (typeof path !== "string") fault("m.Image: the path must be a string", 'm.Image("pictures/shot.png")');
   if (placing === undefined) {
     fault(
-      `m.Image(${JSON.stringify(path)}): called outside a chapter`,
-      "make the picture in the rows or in a move of a chapter, which know the project folder",
+      `m.Image(${JSON.stringify(isAsset(file) ? file.path : file)}): called outside a chapter`,
+      "make the picture in the rows, in a move or in a card, which run in a chapter; asset() can be called anywhere",
     );
   }
-  const found = placing.picture(path);
-  if (typeof found === "string") fault(found);
-  const mob = wrap(engine.image(found.path, found.mime, found.width, found.height, found.bytes));
+  const found = placing.asset(file, used, "m.Image");
+  if (isDiagnostic(found)) throw new AulaError(found);
+  const probed = probePicture(found);
+  if (typeof probed === "string") {
+    throw new AulaError(found.fail("asset-file", `m.Image: ${JSON.stringify(found.given)} ${probed}`));
+  }
+  const mob = wrap(engine.image(found.path, probed.mime, probed.width, probed.height, probed.bytes));
   if (height !== undefined) mob.scaleToFitHeight(height);
   if (width !== undefined) mob.scaleToFitWidth(width);
   return mob;
@@ -3614,9 +3622,9 @@ type RowData =
       readonly kind: "embed";
       readonly call: Call;
       readonly note: string;
-      /** The path of the file, as written. */
-      readonly path: string;
-      readonly image: string | undefined;
+      /** The file, as written: a path from the chapter file, or an asset. */
+      readonly path: AssetPath;
+      readonly image: AssetPath | undefined;
     }
   | {
       readonly kind: "show";
@@ -3759,9 +3767,10 @@ export interface ProjectFields {
 export interface ProjectFont {
   /** The name of the family, as texts give it in `font`. */
   family: string;
-  /** The TTF or OTF file, a path from the project folder. aula does not read WOFF or WOFF2
-   * files: convert them to TTF or OTF. */
-  path: string;
+  /** The TTF or OTF file: a path from the folder of the file that has the `defineProject` call
+   * (`index.ts`), or an `asset` (a kit names its own font files with it). aula does not read
+   * WOFF or WOFF2 files: convert them to TTF or OTF. */
+  path: AssetPath;
   /** The weight of this face: a Pango name or a number from 1 to 1000. The default is 400
    * (`m.NORMAL`) for a static file, and every weight of the weight axis (`wght`) for a variable
    * file; a weight given for a variable file pins the file to that weight. */
@@ -3853,7 +3862,7 @@ function checkFonts(fonts: unknown): void {
     const weight = field("weight");
     const style = field("style");
     if (typeof family !== "string" || family.trim() === "") fault(`${at}: family must be a name`, usage);
-    if (typeof path !== "string") fault(`${at}: path must be a string`, usage);
+    if (typeof path !== "string" && !isAsset(path)) fault(`${at}: path must be a path or an asset`, usage);
     if (weight !== undefined && typeof weight !== "string" && typeof weight !== "number") {
       fault(`${at}: weight must be a Pango name or a number`, usage);
     }
@@ -4040,25 +4049,25 @@ function timingText(strings: TemplateStringsArray): string {
 
 /** The options of ``embed`note`(path, options)``. */
 export interface EmbedOptions {
-  /** The picture that stays on screen while a sound plays: a PNG or JPEG file of the project
-   * folder. Without it, the picture before the clip stays. */
-  readonly image?: string;
+  /** The picture that stays on screen while a sound plays: a PNG or JPEG file, a path from the
+   * file of the call or an asset. Without it, the picture before the clip stays. */
+  readonly image?: AssetPath;
 }
 
 /** ``embed`note`(path)``: a prepared clip that plays between two `say` rows, while the
- * narration is silent. The note says what the clip shows. The `path` is a file of the project
- * folder: an MP4 (H.264, AAC) or WebM (VP8 or VP9, Opus or Vorbis) video, which fills the
+ * narration is silent. The note says what the clip shows. The `path` starts at the folder of the
+ * file that has the call (or it is an `asset`): an MP4 (H.264, AAC) or WebM (VP8 or VP9, Opus or Vorbis) video, which fills the
  * picture in 16:9 on the theme background, or a WAV (PCM) or MP3 sound, which plays over the
  * picture that stays (or over `{ image }`, a PNG or JPEG file). The clip plays after the `say`
  * above it, and the next `say` starts 0.25 s after it ends: the narration waits for it, and no
- * move runs. Write it after a `say` that ends a sentence. `aula check` gives an error at the row
- * for a file that is missing or too big (50 MB), with a format that aula does not play or a
+ * move runs. Write it after a `say` that ends a sentence. `aula check` gives an error at the line
+ * that gave the path for a file that is missing or too big (50 MB), with a format that aula does not play or a
  * header with no length. */
-export function embed(strings: TemplateStringsArray): (path: string, options?: EmbedOptions) => Row {
+export function embed(strings: TemplateStringsArray): (path: AssetPath, options?: EmbedOptions) => Row {
   const note = tagText("embed", strings);
   const usage = 'embed`note`("samples/a.wav", { image: "samples/a.png" })';
   return (path, options) => {
-    if (typeof path !== "string")
+    if (typeof path !== "string" && !isAsset(path))
       fault("embed: give the path of the file after the note", 'embed`note`("clips/demo.mp4")');
     const given: unknown = options;
     if (given !== undefined && (typeof given !== "object" || given === null)) {
@@ -4068,7 +4077,7 @@ export function embed(strings: TemplateStringsArray): (path: string, options?: E
     if (unknown !== undefined)
       fault(`embed: the options have ${JSON.stringify(unknown)}; the only option is image`, usage);
     const image: unknown = options?.image;
-    if (image !== undefined && typeof image !== "string")
+    if (image !== undefined && typeof image !== "string" && !isAsset(image))
       fault("embed: image is the path of a PNG or JPEG file", usage);
     return row("embed", (call) => ({ kind: "embed", call, note, path, image }));
   };
@@ -4281,8 +4290,9 @@ function placeIn(call: Call, slot: ChapterSlot): Location {
   return { file: slot.file, line: frame?.line ?? 0, col: frame?.col ?? 0 };
 }
 
-/** Where a chapter runs: its number (from 1), the number of chapters of the project, its file,
- * and how the host reads the frames of a call. */
+/** Where a chapter runs: its number (from 1, 0 for the title card), the number of chapters of
+ * the project, its file (the project file for the title card), how the host reads the frames of
+ * a call, and how it finds the files of the calls. `projectSlot` (run.ts) makes it. */
 export interface ChapterSlot {
   number: number;
   count: number;
@@ -4294,39 +4304,82 @@ export interface ChapterSlot {
   frames(error: Error): readonly StackFrame[];
   /** The project lexicon in the engine's form. */
   lexicon: readonly LexiconEntry[];
-  /** What the file `path` of an `embed` is (a path from the project folder), or why it cannot
-   * play: the message of the error. */
-  clip(path: string): MediaInfo | string;
-  /** The picture of the file `path` of an `m.Image` (a path from the chapter file, inside the
-   * project folder), or why it cannot be drawn: the message of the error. */
-  picture(path: string): PlacedPicture | string;
+  /** The file of `file` (an asset or a path) that `use` takes at the call `used`, or the error
+   * at the line that gave the path (`resolveAsset`). */
+  asset(file: unknown, used: Error, use: AssetUse): ResolvedAsset | Diagnostic;
 }
 
-const err = (val: string): Result<ClipFile, string> => ({ tag: "err", val });
+/** The path of a file argument as written. */
+const written = (v: AssetPath): string => (isAsset(v) ? v.path : v);
 
-/** What the engine gets for an `embed`: the kind and the length of the clip, or the problem of
- * its file. */
-function clipFile(slot: ChapterSlot, path: string, image: string | undefined): Result<ClipFile, string> {
-  const main = slot.clip(path);
-  if (typeof main === "string") return err(main);
-  if (main.kind === "image") {
-    return err(
-      `embed: ${JSON.stringify(path)} is a picture, and a picture goes with a sound: embed\`note\`("sound.wav", { image: ${JSON.stringify(path)} })`,
+/** What the engine gets for an `embed`: the resolved paths of the clip and of its image, the
+ * kind and the length of the clip, and the problems of its files (at the lines that gave the
+ * paths). With a problem, the clip is a sound of no length, as the engine takes a clip that
+ * cannot play. */
+function clipFile(
+  slot: ChapterSlot,
+  call: Call,
+  path: AssetPath,
+  image: AssetPath | undefined,
+): { path: string; image: string | undefined; file: Result<ClipFile, string>; problems: Diagnostic[] } {
+  const failed = (d: Diagnostic) => ({
+    path: written(path),
+    image: image === undefined ? undefined : written(image),
+    file: { tag: "ok", val: { kind: "sound", seconds: 0 } } as const,
+    problems: [d],
+  });
+  const main = slot.asset(path, call, "embed");
+  if (isDiagnostic(main)) {
+    if (main.code === "asset-kind" && /\.(png|jpe?g)"?$/i.test(written(path))) {
+      return failed({
+        ...main,
+        hint: `a picture goes with a sound: embed\`note\`("sound.wav", { image: ${JSON.stringify(written(path))} })`,
+      });
+    }
+    return failed(main);
+  }
+  const quoted = JSON.stringify(main.given);
+  const probed = probeMedia(main);
+  if (typeof probed === "string") return failed(main.fail("asset-file", `embed: ${quoted} ${probed}`));
+  if (probed.kind === "image") {
+    return failed(
+      main.fail(
+        "asset-kind",
+        `embed: ${quoted} is a picture, and a picture goes with a sound: embed\`note\`("sound.wav", { image: ${quoted} })`,
+      ),
     );
   }
+  let picture: string | undefined;
   if (image !== undefined) {
-    if (main.kind === "video")
-      return err(`embed: ${JSON.stringify(path)} is a video, which has its own picture: leave out { image }`);
-    const picture = slot.clip(image);
-    if (typeof picture === "string") return err(picture);
-    if (picture.kind !== "image") {
-      return err(`embed: the image ${JSON.stringify(image)} is not a PNG or JPEG file`);
+    if (probed.kind === "video") {
+      return failed(
+        main.fail("asset-kind", `embed: ${quoted} is a video, which has its own picture: leave out { image }`),
+      );
     }
+    const found = slot.asset(image, call, "embed image");
+    if (isDiagnostic(found)) return failed(found);
+    const shown = probeMedia(found);
+    if (typeof shown === "string")
+      return failed(found.fail("asset-file", `embed: ${JSON.stringify(found.given)} ${shown}`));
+    if (shown.kind !== "image") {
+      return failed(
+        found.fail("asset-kind", `embed: the image ${JSON.stringify(found.given)} is not a PNG or JPEG file`),
+      );
+    }
+    picture = found.path;
   }
-  return { tag: "ok", val: { kind: main.kind, seconds: main.seconds } };
+  return {
+    path: main.path,
+    image: picture,
+    file: { tag: "ok", val: { kind: probed.kind, seconds: probed.seconds } },
+    problems: [],
+  };
 }
 
-/** The chapter that runs: where `m.Image` looks for its file. */
+// The frames of this module are never the file that gives a path.
+ownModule(new Error("engine.ts"));
+
+/** The chapter that runs: where `m.Image` finds its file. */
 let placing: ChapterSlot | undefined;
 
 /** Runs `f` with `slot` as the chapter that runs. */
@@ -4359,8 +4412,8 @@ function write(
   slot: ChapterSlot,
   scene?: Scene,
   card?: () => void,
-): void {
-  inSlot(slot, () => writeRows(handle, chapter, rows, slot, scene, card));
+): Diagnostic[] {
+  return inSlot(slot, () => writeRows(handle, chapter, rows, slot, scene, card));
 }
 
 function writeRows(
@@ -4370,7 +4423,8 @@ function writeRows(
   slot: ChapterSlot,
   scene?: Scene,
   card?: () => void,
-): void {
+): Diagnostic[] {
+  const problems: Diagnostic[] = [];
   handle.lexicon([...slot.lexicon]);
   // A chapter of plain JavaScript can leave out `camera`, or give another value: the engine
   // says so, with the list of the modes.
@@ -4389,7 +4443,9 @@ function writeRows(
     } else if (r.kind === "say") {
       handle.say(at, [...r.parts]);
     } else if (r.kind === "embed") {
-      handle.embed(at, r.note, r.path, r.image, clipFile(slot, r.path, r.image));
+      const clip = clipFile(slot, r.call, r.path, r.image);
+      problems.push(...clip.problems);
+      handle.embed(at, r.note, clip.path, clip.image, clip.file);
     } else if (r.move === undefined) {
       handle.open(at, r.note, r.timing);
     } else {
@@ -4405,6 +4461,7 @@ function writeRows(
       }
     }
   }
+  return problems;
 }
 
 /** The findings of the paragraph checks on the complete text and on what was on screen
@@ -4477,9 +4534,9 @@ function textOf(
   slot: ChapterSlot,
 ): { text: RawChapterText; problems: Diagnostic[] } {
   const handle = ofRun(engine.Chapter.textPass(slot.number, slot.count + 1));
-  write(handle, chapter, rows, slot);
+  const files = write(handle, chapter, rows, slot);
   handle.finish();
-  return { text: handle.text(), problems: handle.problems() };
+  return { text: handle.text(), problems: [...files, ...handle.problems()] };
 }
 
 /** Reads a chapter: calls `rows` and no move. It gives the text and the text problems; the
@@ -4511,12 +4568,13 @@ export function checkRows(
   const scene = new Scene(handle, slot);
   const heading = { title: chapter.heading, chapter: slot.number, count: slot.count, theme };
   let cardScene: Scene | undefined;
-  write(handle, chapter, rows, slot, scene, () => {
+  const files = write(handle, chapter, rows, slot, scene, () => {
     cardScene = playCard(handle, slot, placeIn(chapter.call, slot), card, heading);
   });
   handle.finish();
   return {
     diagnostics: [
+      ...files,
       ...handle.problems(),
       ...handle.report(),
       ...(cardScene?.warnings ?? []),
@@ -4526,21 +4584,18 @@ export function checkRows(
   };
 }
 
-/** Checks chapter 0: the card of the project `title`, with no clock. */
-export function checkTitleCard(title: string, theme: Theme, card: Card, count: number): { diagnostics: Diagnostic[] } {
+/** Checks chapter 0: the card of the project `title`, with no clock. `slot` is the slot of the
+ * project file, and `at` the place of its `defineProject` call. */
+export function checkTitleCard(
+  title: string,
+  theme: Theme,
+  card: Card,
+  slot: ChapterSlot,
+  at: Location,
+): { diagnostics: Diagnostic[] } {
   freshSeed();
-  const handle = ofRun(engine.Chapter.orderPass(0, count + 1));
-  const slot: ChapterSlot = {
-    number: 0,
-    count,
-    source: "",
-    file: "",
-    frames: () => [],
-    lexicon: [],
-    clip: () => "no files",
-    picture: () => "a picture needs a project folder",
-  };
-  const scene = playCard(handle, slot, { file: "", line: 0, col: 0 }, card, { title, chapter: 0, count, theme });
+  const handle = ofRun(engine.Chapter.orderPass(0, slot.count + 1));
+  const scene = playCard(handle, slot, at, card, { title, chapter: 0, count: slot.count, theme });
   handle.finish();
   return { diagnostics: [...handle.report(), ...scene.warnings] };
 }
@@ -4585,10 +4640,10 @@ export interface ChapterRun {
   pace: Pace | undefined;
 }
 
-function finished(handle: RawChapter): ChapterRun {
+function finished(handle: RawChapter, files: readonly Diagnostic[] = []): ChapterRun {
   handle.finish();
   return {
-    diagnostics: [...handle.problems(), ...handle.report()],
+    diagnostics: [...files, ...handle.problems(), ...handle.report()],
     scene: handle.sceneBytes(),
     frames: handle.frames(),
     chapterSeconds: handle.chapterSeconds(),
@@ -4618,30 +4673,27 @@ export function drawRows(
   );
   const scene = new Scene(handle, slot);
   const heading = { title: chapter.heading, chapter: slot.number, count: slot.count, theme };
-  write(handle, chapter, rows, slot, scene, () => {
+  const files = write(handle, chapter, rows, slot, scene, () => {
     playCard(handle, slot, placeIn(chapter.call, slot), card, heading);
   });
-  return finished(handle);
+  return finished(handle, files);
 }
 
-/** Draws chapter 0: the card of the project `title` while the title is spoken. */
-export function drawTitle(title: string, theme: Theme, card: Card, drawing: Drawing): ChapterRun {
+/** Draws chapter 0: the card of the project `title` while the title is spoken. `slot` is the
+ * slot of the project file, and `at` the place of its `defineProject` call. */
+export function drawTitle(
+  title: string,
+  theme: Theme,
+  card: Card,
+  slot: ChapterSlot,
+  at: Location,
+  drawing: Drawing,
+): ChapterRun {
   freshSeed();
   const handle = ofRun(
     engine.Chapter.render(drawing.narration, theme.background, 0, drawing.count, drawing.lint, drawing.prune),
   );
-  const count = drawing.count - 1;
-  const slot: ChapterSlot = {
-    number: 0,
-    count,
-    source: "",
-    file: "",
-    frames: () => [],
-    lexicon: [],
-    clip: () => "no files",
-    picture: () => "a picture needs a project folder",
-  };
-  playCard(handle, slot, { file: "", line: 0, col: 0 }, card, { title, chapter: 0, count, theme });
+  playCard(handle, slot, at, card, { title, chapter: 0, count: slot.count, theme });
   return finished(handle);
 }
 
@@ -4671,19 +4723,11 @@ export interface SceneRun {
 }
 
 /** Draws `draw` as a Manim construct. `s.play` and `s.wait` run from t = 0 at 60 frames a
- * second, on a black background. There is no project, no narration and no heading. */
-export function renderScene(draw: (s: Scene) => void): SceneRun {
+ * second, on a black background. There is no project, no narration and no heading. `slot` is
+ * the slot of the run (`renderScene` in run.ts makes it): its host finds the files of
+ * `m.Image`. */
+export function drawScene(draw: (s: Scene) => void, slot: ChapterSlot): SceneRun {
   const handle = engine.Chapter.scene();
-  const slot: ChapterSlot = {
-    number: 0,
-    count: 1,
-    source: "scene",
-    file: "scene",
-    frames: () => [],
-    lexicon: [],
-    clip: () => "no files",
-    picture: () => "a picture needs a project folder",
-  };
   draw(new Scene(handle, slot));
   handle.finish();
   const trace: unknown = JSON.parse(handle.trace());

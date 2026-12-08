@@ -10,6 +10,7 @@
     "example-kit": "workspace:*",
     "@beff/aula-method": "workspace:*",
     "@beff/aula": "workspace:*",
-    "@beff/aula-core": "workspace:*"
+    "@beff/aula-core": "workspace:*",
+    "logo-kit": "workspace:*"
   }
 }

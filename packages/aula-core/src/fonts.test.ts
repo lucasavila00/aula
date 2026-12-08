@@ -262,12 +262,12 @@ describe("aula check of the font files", () => {
         { ...theme, headingFont: "Serif", bodyFont: "Poppins" },
       ),
     ).toEqual([
-      'fonts: "fonts/missing.ttf" is not a file of the project folder',
-      'fonts: "fonts/notes.txt" is not a font file: aula reads TTF and OTF files',
+      'fonts: no file "fonts/missing.ttf" (looked for fonts/missing.ttf: a path starts at the folder of the file that has the call)',
+      'fonts: "fonts/notes.txt" is not a file that aula loads (fonts/notes.txt)',
+      'fonts: "../outside.ttf" leaves its owner root, the root folder',
       'fonts: "fonts/serif.ttf": "Serif" has two files for the weight 400: keep one',
-      'fonts: "../outside.ttf" is outside the project folder ("../outside.ttf")',
       'fonts: bodyFont: no font family "Poppins"',
-      'fonts: headingFont: the font family "Serif" has no face of weight 700 (upright: 400; italic: none); a file of it was left out: "fonts/missing.ttf" is not a file of the project folder; "fonts/notes.txt" is not a font file: aula reads TTF and OTF files; "../outside.ttf" is outside the project folder ("../outside.ttf")',
+      'fonts: headingFont: the font family "Serif" has no face of weight 700 (upright: 400; italic: none); a file of it was left out: "fonts/missing.ttf" no file (looked for fonts/missing.ttf: a path starts at the folder of the file that has the call); "fonts/notes.txt" is not a file that aula loads (fonts/notes.txt); "../outside.ttf" leaves its owner root, the root folder',
     ]);
   });
 
