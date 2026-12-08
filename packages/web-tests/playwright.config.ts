@@ -1,10 +1,11 @@
 import { defineConfig, devices } from "@playwright/test";
 
-import { EXAMPLES_SITE, EXAMPLES_TITLE, PROJECTS_SITE } from "./sites.ts";
+import { BASE_PATH, BASE_SITE, EXAMPLES_SITE, EXAMPLES_TITLE, PROJECTS_SITE } from "./sites.ts";
 
 const node = 8765;
 const pages = 8766;
 const site = 8767;
+const base = 8768;
 
 // The web app in Chromium, Firefox and WebKit (the engine of Safari), in both of its builds:
 // - "node": packages/aula-web-node, served by `aula web examples` (the example projects). The
@@ -14,6 +15,8 @@ const site = 8767;
 //   in place of the narrator worker (aula-voice), so CI downloads no model.
 // - "site": the site of the examples, made by `aula site examples`. playback.spec.ts plays one
 //   example on it through each path of the player, with a fake narrator that the test controls.
+// - "base": the site of examples/playlist, served under a base path (`--base`). routes.spec.ts
+//   opens the URL of each video, and moves back and forward between the list and the videos.
 //
 // Each group runs in each browser: a project is `<group>-<browser>`, for example `pages-firefox`.
 // `--project '*-firefox'` runs all the tests in one browser. CI has one job for each browser.
@@ -44,6 +47,7 @@ const GROUPS = [
     ],
   },
   { name: "site", port: site, testMatch: ["site.spec.ts", "playback.spec.ts"] },
+  { name: "base", port: base, path: BASE_PATH, testMatch: ["routes.spec.ts"] },
 ];
 
 export default defineConfig({
@@ -54,10 +58,10 @@ export default defineConfig({
   reporter: [["list"]],
   use: { trace: "retain-on-failure" },
   projects: Object.entries(BROWSERS).flatMap(([browser, device]) =>
-    GROUPS.map(({ name, port, testMatch }) => ({
+    GROUPS.map(({ name, port, path = "/", testMatch }) => ({
       name: `${name}-${browser}`,
       testMatch,
-      use: { ...device, baseURL: `http://127.0.0.1:${String(port)}` },
+      use: { ...device, baseURL: `http://127.0.0.1:${String(port)}${path}` },
     })),
   ),
   webServer: [
@@ -81,6 +85,14 @@ export default defineConfig({
       command: `pnpm aula site examples ${EXAMPLES_SITE} --title "${EXAMPLES_TITLE}" && pnpm --dir packages/aula-web-pages exec vite preview --outDir ${EXAMPLES_SITE} --port ${String(site)} --strictPort --bypass-lock --host 127.0.0.1`,
       cwd: "../..",
       url: `http://127.0.0.1:${String(site)}/`,
+      reuseExistingServer: false,
+      stdout: "pipe",
+      timeout: 5 * 60_000,
+    },
+    {
+      command: `pnpm aula site examples/playlist ${BASE_SITE} --base ${BASE_PATH} && pnpm --dir packages/aula-web-pages exec vite preview --outDir ${BASE_SITE} --base ${BASE_PATH} --port ${String(base)} --strictPort --bypass-lock --host 127.0.0.1`,
+      cwd: "../..",
+      url: `http://127.0.0.1:${String(base)}${BASE_PATH}`,
       reuseExistingServer: false,
       stdout: "pipe",
       timeout: 5 * 60_000,
