@@ -32,6 +32,16 @@ function read(command: string, args: string[]): string {
   return done.stdout.trim();
 }
 
+/** Waits until the API knows the run `id`. `gh workflow run` prints the URL of a new run some
+ * seconds before `gh run view` and `gh run watch` find it (#927). Throws after about a minute. */
+function waitForRun(id: string): void {
+  for (let attempt = 1; attempt <= 12; attempt++) {
+    if (spawnSync("gh", ["run", "view", id, "--json", "status"], { cwd: root }).status === 0) return;
+    spawnSync("sleep", ["5"]);
+  }
+  throw new Error(`GitHub does not know run ${id} after a minute: copy its baselines later with --run ${id}`);
+}
+
 const args = process.argv.slice(2);
 const runAt = args.indexOf("--run");
 const given = runAt === -1 ? undefined : args[runAt + 1];
@@ -54,6 +64,7 @@ if (!args.includes("--export")) {
     id = /\/actions\/runs\/(\d+)/.exec(url)?.[1];
     if (id === undefined) throw new Error(`no run in the answer of gh workflow run: ${url}`);
     console.log(`The player's baselines: ${url}`);
+    waitForRun(id);
     run("gh", ["run", "watch", id, "--exit-status", "--interval", "60"]);
   }
   // gh does not write over a file: it downloads to a new folder.
