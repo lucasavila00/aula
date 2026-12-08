@@ -35,12 +35,11 @@ async function withCaps<T>(run: (capabilities: Caps, out: string[]) => Promise<T
 }
 
 test("singleton options: --include-drafts is allowed; missing folder uses the shared error", () => {
-  for (const command of ["preview", "export", "bundle", "script", "timeline"] as const) {
+  for (const command of ["preview", "export", "script", "timeline"] as const) {
     // timeline also prints its pace report as JSON; export also writes an SRT file (--srt). Each
     // command that narrates takes the voice of the run (--voice).
     const own = { timeline: ["--json"], export: ["--srt"] }[command as string] ?? [];
-    const voice = command === "bundle" ? [] : ["--voice"];
-    expect(optionsOf(command)).toEqual([...own, "--include-drafts", ...voice]);
+    expect(optionsOf(command)).toEqual([...own, "--include-drafts", "--voice"]);
     expect(() => folderArgs("/work", command, parse([], optionsOf(command)))).toThrow(
       "missing <folder>: the project folder, which has index.ts",
     );
@@ -74,8 +73,8 @@ test("resolveOneProject: a draft project needs --include-drafts", async () => {
 
 test("resolveOneProject: a playlist with more than one project is an error", async () => {
   await withCaps(async (capabilities) => {
-    await expect(resolveOneProject(capabilities, PLAYLIST, false, "bundle")).rejects.toThrow(
-      "aula bundle needs exactly one project after filtering",
+    await expect(resolveOneProject(capabilities, PLAYLIST, false, "export")).rejects.toThrow(
+      "aula export needs exactly one project after filtering",
     );
   });
 });

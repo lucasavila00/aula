@@ -2,7 +2,7 @@
 // the projects of a folder (each subfolder with `index.ts`, and the folder itself if it has one),
 // served on a listen host (default 127.0.0.1). Node bundles the workspace into the single canonical `WorkspaceBundle`
 // (`GET /bundle.json`) and watches its input folders; the browser runs the prebuilt bundle on the
-// engine and narrates with aula-voice, never loading `esbuild-wasm`.
+// engine and narrates with aula-voice.
 //
 // Routes (every `GET` route answers `HEAD` too):
 // - `GET /` and `GET /assets/<file>`: the app.

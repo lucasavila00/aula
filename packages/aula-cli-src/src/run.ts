@@ -23,8 +23,8 @@ aula: storyboard-first narrated aula videos.
 <folder> is the root: the path you pass. . means the current folder.
 A project folder (index.ts / defineProject) is a list of one; a playlist
 folder is its subprojects. Drafts are skipped unless --include-drafts.
-check, web and site run on that list; preview, export, bundle, script and
-timeline need exactly one project after filtering; tokens takes no folder.
+check, web and site run on that list; preview, export, script and timeline
+need exactly one project after filtering; tokens takes no folder.
 <chapter> is a chapter id such as 01-double-the-side. title is not a
 chapter argument. The title card is the first scene of the video. It shows
 the project title from defineProject({ music: false, title }). A check or preview of the
@@ -57,9 +57,6 @@ aula web <folder> [--port N] [--host H] [--include-drafts]
                                           --include-drafts; the page narrates in the
                                           browser; --host defaults to 127.0.0.1 (use
                                           0.0.0.0 to listen on all interfaces)
-aula bundle <folder> <file.zip> [--include-drafts]
-                                          the project zip: the project folder, and the
-                                          packages it imports, to share or host
 aula site <folder> <out> [--title <text>] [--base <path>] [--include-drafts] [--copy-assets]
                          [--voice <voice>]
                                           a website of a project or playlist folder (same as
@@ -147,7 +144,6 @@ const OPTIONS: Readonly<Record<string, readonly string[]>> = {
   site: ["--title", "--base", "--include-drafts", "--copy-assets", "--voice"],
   preview: ["--include-drafts", "--voice"],
   export: ["--srt", "--include-drafts", "--voice"],
-  bundle: ["--include-drafts"],
   script: ["--include-drafts", "--voice"],
   timeline: ["--json", "--include-drafts", "--voice"],
 };
@@ -165,7 +161,6 @@ function missingFolder(): never {
 const ARITY: Readonly<Record<string, readonly [number, number]>> = {
   preview: [1, Infinity],
   export: [1, 1],
-  bundle: [1, 1],
   script: [0, Infinity],
   timeline: [0, Infinity],
 };
@@ -209,7 +204,7 @@ export function checkOptions(
 
 /** Options for a CLI file path. */
 export interface FileArgumentOptions {
-  /** Allowed file endings. Each ending includes its dot (`.mp4`, `.zip`). */
+  /** Allowed file endings. Each ending includes its dot (`.mp4`, `.srt`). */
   extensions: readonly string[];
   /** The kind of file in the error text (`video`, `zip`). */
   what: string;
@@ -270,8 +265,6 @@ export async function run(
         srt === undefined ? undefined : fileArgument(cwd, String(srt), { extensions: [".srt"], what: "SRT" });
       return commands.exportVideo(capabilities, cwd, project, file, captions, voice);
     }
-    case "bundle":
-      return commands.bundle(capabilities, project, fileArgument(cwd, first, { extensions: [".zip"], what: "zip" }));
     case "script":
       return commands.script(capabilities, cwd, project, rest, voice);
     case "timeline":

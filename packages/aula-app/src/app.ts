@@ -129,7 +129,7 @@ export function runApp(services: Services, files: FilesModule, router?: Router):
       splash.voice(report.kind === "ready" ? "done" : "start");
     },
     (load) => {
-      page.voiceLoad(load);
+      player.voice(load);
     },
   );
   const built = buildClient(services.build(narrator, voices), current, (stage) => {
@@ -161,18 +161,18 @@ export function runApp(services: Services, files: FilesModule, router?: Router):
     player.pause();
     const pick = new AbortController();
     picking = pick;
-    page.voiceLoad({ voice, received: 0, total: 1 });
+    player.voice({ voice, received: 0, total: 1 });
     const prepared = services.prepare(
       voice,
       (share) => {
-        if (picking === pick) page.voiceLoad({ voice, received: share, total: 1 });
+        if (picking === pick) player.voice({ voice, received: share, total: 1 });
       },
       pick.signal,
     );
     void attempt(prepared).then((result) => {
       if (picking !== pick) return;
       picking = null;
-      page.voiceLoad(null);
+      player.voice(null);
       if (result._tag === "Left") {
         page.voiceSetting(voices);
         page.toast(`The voice ${voice} did not load: ${result.left.message}`);
@@ -190,7 +190,7 @@ export function runApp(services: Services, files: FilesModule, router?: Router):
     if (picking) {
       picking.abort();
       picking = null;
-      page.voiceLoad(null);
+      player.voice(null);
       page.voiceSetting(voices);
       return;
     }

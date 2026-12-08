@@ -17,11 +17,13 @@ test("the page loads the recommended Phonon voice with an indicator, and Cancel 
   await page.goto("/");
   expect(await page.evaluate(() => crossOriginIsolated)).toBe(true);
   await page.getByRole("button", { name: TITLE }).click();
-  const load = page.locator(".voice-load");
-  await expect(load).toBeVisible({ timeout: 60_000 });
-  await expect(load).toContainText("Loading the voice phonon/maeve");
-  await load.getByRole("button", { name: "Cancel" }).click();
-  await expect(load).toBeHidden();
+  // The player waits for the voice: the loading indicator says it, with "Cancel".
+  const busy = page.locator("main .player .busy");
+  await expect(busy).toHaveText(/^Loading the voice phonon\/maeve… \d+%$/, { timeout: 60_000 });
+  const cancel = page.locator("main .player .waits").getByRole("button", { name: "Cancel" });
+  await cancel.click();
+  await expect(cancel).toBeHidden();
+  await expect(busy).not.toHaveText(/^Loading the voice/);
   await page.getByRole("button", { name: "Settings" }).click();
   await expect(page.getByRole("menuitemradio", { name: "Force aula-voice" })).toHaveAttribute("aria-checked", "true");
   await page.keyboard.press("Escape");
@@ -58,7 +60,7 @@ test("the page plays the recommended Phonon voice", async ({ page }) => {
   await page.getByRole("button", { name: TITLE }).click();
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 4 * 60_000 });
   await expect(page.locator(".build-tag")).toContainText("voice phonon/maeve");
-  await expect(page.locator(".voice-load")).toBeHidden();
+  await expect(page.locator("main .player .voice-cancel")).toBeHidden();
 });
 
 /** The voice that speaks the video, as the build tag names it. */
@@ -136,8 +138,7 @@ test("a seek with a Phonon voice plays at the new place in seconds", async ({ pa
   const seek = page.getByRole("slider", { name: "Seek" });
   const target = Number(await seek.getAttribute("max")) * 0.7;
   await seek.fill(String(target));
-  const seeked = Date.now();
   await expect.poll(async () => Number(await seek.inputValue()), { timeout: 30_000 }).toBeGreaterThan(target + 0.5);
+  // The poll above is the time to play: 30 seconds at most from the seek.
   await expect(main).toHaveAttribute("data-playback", "playing");
-  expect(Date.now() - seeked).toBeLessThan(30_000);
 });

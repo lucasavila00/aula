@@ -28,8 +28,8 @@
 // and the player does not play past its start.
 //
 // A project with music needs the stems of its bed. The build loads them when it loads the
-// project, before the first play: the state says `assets: false` until they are loaded, and the
-// player waits for them (it shows "Loading music…"). The chapters have no audio before. The bed
+// project, before the first play: the state says how many are loaded (`stems`) until all are, and
+// the player waits for them (it shows "Loading music…" with that count). The chapters have no audio before. The bed
 // of the last seed stays loaded, so the next video with the same seed does not load it again.
 //
 // The build keeps only the current chapter and the next chapter drawn (`[c, c + 1]`). When the
@@ -196,6 +196,8 @@ interface Drawing {
   heard: string;
   chapter: BuiltChapter;
   keys: string[];
+  /** The sentences of each cue (at least 1). */
+  sentences: number[];
   places: CuePlace[];
   /** What the music of the chapter is made from. */
   timeline: ChapterTimeline;
@@ -274,6 +276,8 @@ class Build {
   bed: { seed: string; bed: LoadedBed } | null = null;
   /** The seed whose stems are loading. */
   loading: string | null = null;
+  /** How many stems of the bed are loaded, while they load. */
+  stems = { done: 0, total: 0 };
   /** The stems did not load: an error that each pass keeps, until an edit loads them again. */
   musicError: Diagnostic | null = null;
 
@@ -525,7 +529,8 @@ class Build {
     const count = this.script.length;
     const heard = JSON.stringify([keys, narration, waits, timeline.clips, this.music(), index, count]);
     const old = this.drawings[index];
-    const drawing: Drawing = { made, heard, chapter, keys, places, timeline };
+    const sentences = (this.script[index] ?? []).map((cue) => Math.max(1, cue.sentences.length));
+    const drawing: Drawing = { made, heard, chapter, keys, sentences, places, timeline };
     if (old?.heard === heard && old.mixer) {
       drawing.mixer = old.mixer;
       drawing.chapter = { ...chapter, cues: old.chapter.cues, sound: old.chapter.sound };
@@ -550,6 +555,7 @@ class Build {
       at: place.at,
       length: place.length,
       spoken: sounds[i]?.samples !== undefined,
+      sentences: drawing.sentences[i] ?? 1,
     }));
     const old = drawing.chapter;
     if (old.sound && old.cues.length === cues.length && old.cues.every((cue, i) => cue.spoken === cues[i]?.spoken))
@@ -597,7 +603,7 @@ class Build {
       timeline: this.script.map((_, i) => ({ title: this.titles[i] ?? "", start: starts[i] ?? 0 })),
       duration,
       errors: this.musicError ? [...errorsOf(this.loop), this.musicError] : errorsOf(this.loop),
-      assets: this.musicBed() !== undefined,
+      stems: this.musicBed() === undefined ? { ...this.stems } : null,
       voice: this.voice,
       recommended: this.recommended,
       warnings: this.warnings.flat(),
@@ -732,7 +738,8 @@ export function localVideos(capabilities: BuildCapabilities): {
     build.prune();
     // The stems of the music load with the project, in the effect of `loading`, and the loop goes
     // on while they load: the drawings and the speeches do not need them. Until they are loaded,
-    // the state says `assets: false`, and the player holds playback in its own `loading` state.
+    // the state says how many are (`stems`), and the player holds playback in its own `loading`
+    // state.
     if (project.music !== false) score(build, project.music.seed);
     send(build, { type: "loaded" });
     build.changed();
@@ -822,24 +829,35 @@ export function localVideos(capabilities: BuildCapabilities): {
 
   /** The bed of the last seed, loaded or loading: the next video with the same seed does not
    * load its stems again. */
-  let beds: { seed: string; bed: Promise<Either<string, LoadedBed>> } | null = null;
+  let beds: {
+    seed: string;
+    bed: Promise<Either<string, LoadedBed>>;
+    progress: { done: number; total: number };
+  } | null = null;
 
   /** Loads the stems of the bed of `seed` for `build`, once, while the narration runs. The player
-   * does not start before they are loaded (`assets`). When they are loaded, each drawing gets its
+   * does not start before they are loaded (`stems`). When they are loaded, each drawing gets its
    * mixer with the music. */
   const score = (build: Build, seed: string): void => {
     if (build.bed?.seed === seed || build.loading === seed || build.musicError) return;
     build.loading = seed;
     if (beds?.seed !== seed) {
-      const stems = capabilities.music.stems(pickBed(seed));
+      const files = pickBed(seed);
+      const progress = { done: 0, total: files.length };
+      const stems = capabilities.music.stems(files, (done) => {
+        progress.done = done;
+        if (current?.loading === seed) current.changed();
+      });
       beds = {
         seed,
-        bed: stems.then((files) =>
-          files._tag === "Left" ? files : { _tag: "Right", right: loadMusicBed(files.right) },
+        bed: stems.then((result) =>
+          result._tag === "Left" ? result : { _tag: "Right", right: loadMusicBed(result.right) },
         ),
+        progress,
       };
     }
     const loading = beds;
+    build.stems = loading.progress;
     void loading.bed.then((bed) => {
       // Stems that did not load: the next try loads them again.
       if (bed._tag === "Left" && beds === loading) beds = null;

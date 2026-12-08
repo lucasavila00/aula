@@ -30,7 +30,6 @@ test("a file over the limit breaks the rule, except the engine's large files", (
   expect(
     packProblems([
       file("package/dist/generated/aula.core5.wasm", 8_480_844),
-      file("package/dist/web/site/assets/esbuild-BaXVPFT2.wasm", 13_978_850),
       file("package/dist/generated/tagger.bin", 6_282_056),
       file("package/dist/src-Bdy09LOw.js.map", 7_004_570),
       file("package/dist/web/app/assets/phonon_tts_simd_bg-DvN6vjkD.wasm", 5_178_000),

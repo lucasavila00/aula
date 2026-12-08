@@ -1,7 +1,7 @@
 // The page's markup, the same in both builds. The sidebar has the videos (an ordered list, each
 // one time). Then the player (with the "Next" button at the end of a video, the loading
-// indicator, which is empty when nothing loads, the settings button with the menu of the voice,
-// and the load of a voice with its "Cancel"), the errors, the chapters and the build tag footer
+// indicator, which is empty when nothing loads, with the "Cancel" of the load of a voice, and the
+// settings button with the menu of the voice), the errors, the chapters and the build tag footer
 // (aula and aula-voice versions; filled in by the app, outside the fullscreen player).
 
 export const MARKUP = `
@@ -16,7 +16,11 @@ export const MARKUP = `
         <div class="stage">
           <p class="hint">Choose a video.</p>
           <p class="caption" hidden aria-live="polite"></p>
-          <p class="busy" role="status" aria-live="polite"></p>
+          <div class="waits">
+            <p class="busy" role="status" aria-live="polite"></p>
+            <button class="voice-cancel" hidden>Cancel</button>
+            <p class="busy voice-toast" data-wait="failed" role="alert"></p>
+          </div>
         </div>
         <div class="controls">
           <button class="play" aria-label="Play" disabled>
@@ -58,11 +62,6 @@ export const MARKUP = `
           </button>
         </div>
         <button class="next" hidden></button>
-        <p class="voice-load voice-toast" role="alert" hidden></p>
-        <p class="voice-load" role="status" aria-live="polite" hidden>
-          <span class="voice-load-text"></span>
-          <button class="voice-cancel">Cancel</button>
-        </p>
       </div>
       <div class="error" role="alert" hidden></div>
       <ol class="chapters" aria-label="Chapters"></ol>

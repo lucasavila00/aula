@@ -1,6 +1,6 @@
 # Watch the video
 
-To see what aula makes, open https://lucasavila00.github.io/aula/. The page lists the videos made with aula in its repository. Click one to play it: the page narrates it in your browser. To watch a video that you got as a `.zip` file, click **Open a .zip file**, or drop the file on the page.
+To see what aula makes, open https://lucasavila00.github.io/aula/. The page lists the videos made with aula in its repository. Click one to play it: the page narrates it in your browser.
 
 Watching the video is the goal. The agent starts `aula web` and gives you its address. Open it in your browser. The page lists the videos. Click a video to play it.
 
@@ -24,4 +24,4 @@ The work is done. You can watch it again in `aula web` at any time.
 
 To send the video to other people, ask the agent for its video file. It is one MP4 file that plays in a browser, in chat apps and in video players. The agent needs ffmpeg on the computer to make it.
 
-To send the video to people who will change it, ask the agent for its zip. The zip is the folder of the video: its script, its pictures' code and the kit that it uses. They drop the zip on https://lucasavila00.github.io/aula/, and the page plays it. If the sound does not start, they click play: a browser starts the sound only after a click on the page. Send a zip only to people who trust you: the video's code runs in their browser.
+To send the video to people who will change it, send them the folder of the video: its script, its pictures' code and the kit that it uses.

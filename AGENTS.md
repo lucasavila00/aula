@@ -4,7 +4,7 @@
 
 ## Code
 
-- A project is a folder with `index.ts` (`defineProject`), its chapter modules and its other files. Each command takes the path of the project folder. No file lists the projects, and `package.json` has no aula configuration. A project imports only its own files and packages, so `aula bundle` zips the folder with its packages. Do not add a second shape.
+- A project is a folder with `index.ts` (`defineProject`), its chapter modules and its other files. Each command takes the path of the project folder. No file lists the projects, and `package.json` has no aula configuration. A project imports only its own files and packages. Do not add a second shape.
 - The JS packages have layers: shells (the CLI and the app) do only I/O, core packages have all the logic, and userspace builds on the core. Imports go down only. [Packages](docs/agents/development.md#packages) has the role, the layer and the allowed imports of each package, and `packages/dev-scripts/boundary.test.ts` checks them. Put new logic in a core package, not in a shell.
 - Keep the engine domain-agnostic. Domain components, palettes and checks belong in userspace kits. The generic presentation of every video (the chapter card, the docked heading, the theme) belongs in `m`, the TypeScript standard library of `@beff/aula` (`m.card`, `m.theme`). The engine gives it only small hooks. Refer to [The layers](docs/agents/development.md#the-layers-engine-m-and-kits). `kit` is only an example of one: add to it only what the videos and examples need.
 - Fix defects in the engine first. When a review finds a defect, ask if the engine could prevent it with a better API, a safer default or an automatic check.

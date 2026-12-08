@@ -1,11 +1,10 @@
 {
   "name": "@beff/aula-bundle",
   "private": true,
-  "description": "The bundler of aula projects, shared by the aula command (`aula bundle`) and the web app: esbuild (WebAssembly) on a tree of files, with the workspace packages and an import map for the player's packages. `./zip` makes and reads project zips (`aula bundle`).",
+  "description": "The bundler of aula projects, shared by the aula command (`aula site`, `aula web`) and the web app: esbuild (WebAssembly) on a tree of files, with the workspace packages and an import map for the player's packages.",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./zip": "./src/zip.ts",
     "./assets": "./src/assets.ts"
   },
   "scripts": {
@@ -16,7 +15,6 @@
   "dependencies": {
     "@beff/client": "^1.0.1",
     "esbuild-wasm": "^0.28.2",
-    "fflate": "^0.8.3",
     "@beff/aula-core": "workspace:*"
   }
 }
