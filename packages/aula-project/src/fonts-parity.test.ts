@@ -19,7 +19,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { checkChapter, checkFonts, type Mobject, type ProjectDefinition, renderChapter } from "@beff/aula-core";
+import { checkChapter, checkFonts, m, type ProjectDefinition, renderChapter } from "@beff/aula-core";
 import { type Host, loadTex, withProjectFonts } from "@beff/aula-core/run";
 import { estimateNarration, type Narration, narrationScript } from "@beff/aula-core/text";
 import { expect, test } from "vitest";
@@ -40,19 +40,32 @@ function exportScenes(project: ProjectDefinition, disk: Host, narrations: readon
   });
 }
 
-/** The shape of each leaf of `mobject` that has points: its points from its first point, rounded.
- * The same glyph at another place has the same shape. */
-function shapes(mobject: Mobject): Set<string> {
-  const round = (x: number): number => Math.round(x * 1000) / 1000 + 0;
-  const found = new Set<string>();
+/** The shape of a leaf: its points from its first point, as one list of numbers. The same glyph
+ * at another place has the same shape, within the error of the floats. */
+type Shape = number[];
+
+/** An object of the engine. */
+type Mobject = m.Mobject;
+
+/** The shapes of the leaves of `mobject` that have points. */
+function shapes(mobject: Mobject): Shape[] {
+  const found: Shape[] = [];
   for (const leaf of mobject.familyMembersWithPoints()) {
     const points = leaf.getPoints();
     const first = points[0];
     if (first === undefined) continue;
-    found.add(JSON.stringify(points.map((p) => p.map((x, i) => round(x - (first[i] ?? 0))))));
+    found.push(points.flatMap((p) => p.map((x, i) => x - (first[i] ?? 0))));
   }
   return found;
 }
+
+/** True when `a` and `b` are the same shape: the same number of points, each point within
+ * 0.001. Two faces give glyphs that are much farther apart. */
+const same = (a: Shape, b: Shape): boolean =>
+  a.length === b.length && a.every((x, i) => Math.abs(x - (b[i] ?? Number.NaN)) <= 1e-3);
+
+/** True when `list` has the shape `shape`. */
+const has = (list: readonly Shape[], shape: Shape): boolean => list.some((other) => same(other, shape));
 
 /** The glyph shapes of each kind of text of `everyKind`, made with the fonts of `project`. A
  * text keeps the fonts that were set when it was made, so the objects are made and read in the
@@ -61,7 +74,7 @@ function kindShapes(
   project: ProjectDefinition,
   disk: Host,
   everyKind: () => Record<string, Mobject>,
-): Map<string, Set<string>> {
+): Map<string, Shape[]> {
   return withProjectFonts(project, disk, () => {
     const made = Object.entries(everyKind());
     return new Map(made.map(([kind, mobject]) => [kind, shapes(mobject)]));
@@ -124,15 +137,15 @@ test("examples/project-fonts: no kind of text has a glyph of a built-in face", {
   expect([...own.keys()]).toEqual([...builtIn.keys()]);
 
   for (const [kind, shapesWithFonts] of own) {
-    const plain = builtIn.get(kind) ?? new Set<string>();
-    const thirdShapes = other.get(kind) ?? new Set<string>();
+    const plain = builtIn.get(kind) ?? [];
+    const thirdShapes = other.get(kind) ?? [];
     // The glyphs of a built-in face in this kind: in the no-font run, not in the third run.
-    const faceGlyphs = [...plain].filter((shape) => !thirdShapes.has(shape));
+    const faceGlyphs = plain.filter((shape) => !has(thirdShapes, shape));
     expect(faceGlyphs.length, `${kind}: the no-font run has glyphs of a built-in face`).toBeGreaterThan(0);
-    const leaked = faceGlyphs.filter((shape) => shapesWithFonts.has(shape));
+    const leaked = faceGlyphs.filter((shape) => has(shapesWithFonts, shape));
     expect(leaked.length, `${kind}: glyphs of a built-in face with the project fonts`).toBe(0);
-    expect([...shapesWithFonts].toSorted(), `${kind}: the same shapes as with no fonts`).not.toEqual(
-      [...plain].toSorted(),
-    );
+    // The project fonts draw shapes that the built-in faces do not draw.
+    const fromFiles = shapesWithFonts.filter((shape) => !has(plain, shape));
+    expect(fromFiles.length, `${kind}: shapes of the project fonts`).toBeGreaterThan(0);
   }
 });
