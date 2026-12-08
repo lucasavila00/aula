@@ -23,6 +23,7 @@ import type {
 import { checkRoot } from "./commands.ts";
 import { checkOptions, optionsOf, parse } from "./run.ts";
 import { resolveRootProjects } from "./workspace-load.ts";
+import { oneNarrator } from "@beff/aula-narration";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const PLAYLIST = path.join(ROOT, "examples/playlist");
@@ -59,14 +60,14 @@ async function withCaps<T>(
     const capabilities = Capabilities.extend(
       base,
       Capabilities.create<NarratorCapability>({
-        narrator: {
+        narrator: oneNarrator({
           speak: () => Promise.reject(new Error("check does not speak")),
           time: (words) => Promise.resolve({ samples: words.join(" ").length * 6, sampleRate: 100, words: null }),
           tryTime: async (_capabilities, words) => ({
             _tag: "Right" as const,
             right: { samples: words.join(" ").length * 6, sampleRate: 100, words: null },
           }),
-        },
+        }),
       }),
     );
     return { ok: await run(capabilities, out, err), out, err };

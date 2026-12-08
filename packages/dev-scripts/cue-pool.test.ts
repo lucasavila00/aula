@@ -23,7 +23,7 @@ import { aulaVoice, type FsCapability } from "../aula-narration/src/node.ts";
 import { texts } from "../aula-project/src/chapters.ts";
 import { host, loadProject } from "../aula-project/src/node.ts";
 import type { Pool, PoolCapability } from "../aula-project/src/pool.ts";
-import { pooledAulaVoice } from "../aula-cli-src/src/aula-voice.ts";
+import { pooledNarrators } from "../aula-cli-src/src/aula-voice.ts";
 import type { LogCapability, ThreadCapability } from "../aula-cli-src/src/capabilities.ts";
 import { nodePool } from "../aula-cli-src/src/pool-node.ts";
 import { MODELS, noDownload } from "./assets.ts";
@@ -56,7 +56,9 @@ function poolOf(size: number): { pool: Pool; ended: () => boolean[] } {
 
 /** The narrator of the CLI on `pool`. */
 const voiceOn = (pool: Pool) =>
-  pooledAulaVoice(Capabilities.extend(files, Capabilities.create<PoolCapability>({ pool })), noDownload, MODELS);
+  pooledNarrators(Capabilities.extend(files, Capabilities.create<PoolCapability>({ pool })), noDownload, MODELS).of(
+    "aula-voice",
+  );
 
 /** The script of the example: the cues of each chapter. */
 async function script(): Promise<ScriptCue[][]> {

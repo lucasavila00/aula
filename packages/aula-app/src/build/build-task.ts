@@ -11,7 +11,7 @@
 
 import { type Bundler, SOURCE_PREFIX } from "@beff/aula-bundle";
 import { musicPath, stemSamples } from "@beff/aula-narration";
-import type { ModulesLike, MusicLike } from "@beff/aula-project";
+import type { ModulesLike, MusicLike, VoiceChoice } from "@beff/aula-project";
 
 import { registerSourceMap } from "./frames.ts";
 import { buildHost } from "./host.ts";
@@ -47,6 +47,8 @@ export interface BuildStart {
   port: MessagePort;
   /** The port to the page's narrator (narrator/port.ts). */
   narrator: MessagePort;
+  /** The player's setting of the voice, and the voices that the page can run. */
+  voices: VoiceChoice;
   /** The URL of the build's folder, `assets/<id>/`: the entry chunks `aula.js` and
    * `aula-method.js` are in it, and the music is two folders up. */
   folder: string;
@@ -84,6 +86,7 @@ export function open(_worker: unknown, start: BuildStart): Promise<void> {
     },
     music,
     narrator: start.narrator,
+    voices: start.voices,
   });
   port.addEventListener("message", (event: MessageEvent<ToBuild>) => {
     host(event.data);

@@ -3807,9 +3807,10 @@ export interface ProjectFields {
    * version of aula, the same seed gives the same bed. A new stem library can give a seed
    * another bed. */
   music: Music;
-  /** The narrator of the whole video: one of `voices`. The default is `"aula-voice"`. A page that
-   * cannot run the voice plays the video with aula-voice. */
-  voice?: Voice;
+  /** The voice that narrates the video when the run gives none: one of `voices`. The voice is a
+   * setting of each run (`aula check --voice`, `aula export --voice`, the player's settings); this
+   * field is only its default. The default of this field is `"aula-voice"`. */
+  recommendedNarrator?: Voice;
 }
 
 /** A font file of the project: one face of a family. */
@@ -3863,7 +3864,7 @@ export function defineProject<S extends string>(fields: ProjectFieldsOf<S>): Pro
   const title = spokenField("defineProject", "title", fields.title, call);
   checkMusic(fields.music);
   checkFonts(fields.fonts);
-  checkVoice(fields.voice, call);
+  checkVoice(fields.recommendedNarrator, call);
   return {
     [PROJECT]: true,
     storyboard: "",
@@ -3874,7 +3875,7 @@ export function defineProject<S extends string>(fields: ProjectFieldsOf<S>): Pro
     title: title.text,
     titleParts: title.parts,
     titleCall: title.call,
-    voice: fields.voice ?? DEFAULT_VOICE,
+    recommendedNarrator: fields.recommendedNarrator ?? DEFAULT_VOICE,
     call,
   };
 }
@@ -3898,8 +3899,8 @@ function checkMusic(music: unknown): void {
   }
 }
 
-/** Throws `voice-unknown` at the defineProject call `call` when `voice` is given and is not the id
- * of a voice. A project in JavaScript, or a bundle, has no type check: this is the same rule at
+/** Throws `voice-unknown` at the defineProject call `call` when `recommendedNarrator` is given and
+ * is not the id of a voice. A project in JavaScript, or a bundle, has no type check: this is the same rule at
  * run time. */
 function checkVoice(voice: unknown, call: Error): void {
   if (voice === undefined || isVoice(voice)) return;
@@ -3908,8 +3909,8 @@ function checkVoice(voice: unknown, call: Error): void {
     {
       severity: "error",
       code: "voice-unknown",
-      message: `defineProject: the voice ${JSON.stringify(voice)} is not a voice of aula`,
-      hint: `give one of the voices: ${list}; or leave out the voice field for "${DEFAULT_VOICE}"`,
+      message: `defineProject: the recommendedNarrator ${JSON.stringify(voice)} is not a voice of aula`,
+      hint: `give one of the voices: ${list}; or leave out recommendedNarrator for "${DEFAULT_VOICE}"`,
       stack: [],
       related: [],
     },

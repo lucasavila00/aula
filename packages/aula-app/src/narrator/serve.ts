@@ -3,6 +3,7 @@
 // in the order of their answers. A cue that fails is posted to the build as an error, which stops
 // the app with it; a failure of the pool itself goes up to the page's error handler.
 
+import type { Voice } from "@beff/aula-core";
 import type { Timing } from "@beff/aula-narration";
 import { attempt } from "@beff/aula-project/pool";
 
@@ -11,8 +12,8 @@ import type { NarratorAnswer, NarratorProgress, SpeakRequest } from "./protocol.
 
 /** The narrator of the page: each call is a cue task on the pool. */
 export interface PageVoice {
-  speak(words: readonly string[]): Promise<Speech>;
-  time(words: readonly string[]): Promise<Timing>;
+  speak(words: readonly string[], voice: Voice): Promise<Speech>;
+  time(words: readonly string[], voice: Voice): Promise<Timing>;
 }
 
 /** The message of a failed cue. */
@@ -26,16 +27,16 @@ export function serveNarrator(port: MessagePort, voice: PageVoice, progress: (re
     port.postMessage(answer, transfer);
   };
   port.addEventListener("message", (event: MessageEvent<SpeakRequest>) => {
-    const { id, kind, words } = event.data;
+    const { id, kind, words, voice: spoken } = event.data;
     const opening = first;
     first = false;
     if (opening) progress({ kind: "start" });
     const answered =
       kind === "time"
-        ? voice.time(words).then((timing) => {
+        ? voice.time(words, spoken).then((timing) => {
             post({ kind: "timing", id, ...timing });
           })
-        : voice.speak(words).then((speech) => {
+        : voice.speak(words, spoken).then((speech) => {
             post({ kind: "speech", id, ...speech }, [speech.samples.buffer]);
           });
     void attempt(answered).then((result) => {

@@ -86,6 +86,7 @@ function setup(
     title: name,
     draft: false,
     music: name === "demo" && options.music ? { seed: options.music.seed } : false,
+    recommendedNarrator: "aula-voice",
     ...(section === undefined ? {} : { section }),
     chapters: cues().length,
     titles: cues().map((c) => (c[0]?.text ?? "").slice(0, -1)),
@@ -132,6 +133,8 @@ function setup(
   const releases = new Map<string, () => void>();
   /** The count of the loads of the workspace's projects. */
   const loads = { count: 0 };
+  /** The calls of the narrator, with their voice. */
+  const voices: string[] = [];
   const capabilities = Capabilities.create<MusicCapability | VoiceCapability | WorkspaceCapability>({
     music: {
       stems: (files) => {
@@ -146,12 +149,18 @@ function setup(
       },
     },
     voice: {
-      time: (words) => {
+      effective: (recommended) => {
+        voices.push(`effective ${recommended}`);
+        return recommended;
+      },
+      time: ({ words }, voice) => {
+        voices.push(`time ${voice}`);
         events.push(`time ${words.join(" ")}`);
         timed.push(words.join(" "));
         return Promise.resolve(clockOf(words, options.rate));
       },
-      speak: async (words) => {
+      speak: async ({ words }, voice) => {
+        voices.push(`speak ${voice}`);
         const text = words.join(" ");
         await held.get(text);
         spoken.push(text);
@@ -171,6 +180,7 @@ function setup(
   return {
     loads,
     events,
+    voices,
     rendered,
     measured,
     timed,
@@ -246,6 +256,16 @@ const estimate = (i: number): number => {
 const WINDOW_01 = [...(SCRIPT[0] ?? []), ...(SCRIPT[1] ?? [])].map((c) => c.text);
 
 describe("the app's build", () => {
+  test("each cue goes to the narrator with the voice that the page picks for the project's recommendedNarrator", async () => {
+    const { watch, voices } = setup();
+    watch("demo");
+    await settle();
+    expect(voices[0]).toBe("effective aula-voice");
+    expect(voices.filter((call) => call.startsWith("time ")).length).toBeGreaterThan(0);
+    expect(voices.filter((call) => call.startsWith("speak ")).length).toBeGreaterThan(0);
+    expect(new Set(voices.slice(1))).toEqual(new Set(["time aula-voice", "speak aula-voice"]));
+  });
+
   test("lists the projects, each with its section", async () => {
     const { built } = setup();
     expect(await built.build.list()).toEqual({
@@ -652,6 +672,7 @@ describe("the app's build", () => {
           projects: () => Promise.resolve({ _tag: "Right", right: [] }),
         },
         voice: {
+          effective: (recommended) => recommended,
           time: () => Promise.reject(new Error("no voice")),
           speak: () => Promise.reject(new Error("no voice")),
         },
