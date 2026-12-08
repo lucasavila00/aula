@@ -51,16 +51,13 @@ test("the cores of /proc/cpuinfo: one for each pair of physical id and core id",
 
 describe("tasks on worker processes", () => {
   test("4 tasks on a pool of 4 run at the same time", { timeout: 60_000 }, async () => {
-    const folder = await fs.mkdtemp(path.join(os.tmpdir(), "aula-pool-barrier-"));
-    try {
-      const pool = testPool(4);
-      // Four tasks do not grow a pool of one worker (`workersToStart`): warm starts the four.
-      pool.warm(4);
-      const met = await Promise.all(["a", "b", "c", "d"].map((name) => pool.run(MEET, { folder, name, count: 4 })));
-      expect(met).toEqual([true, true, true, true]);
-    } finally {
-      await fs.rm(folder, { recursive: true, force: true });
-    }
+    await using folderFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-pool-barrier-"));
+    const folder = folderFolder.path;
+    const pool = testPool(4);
+    // Four tasks do not grow a pool of one worker (`workersToStart`): warm starts the four.
+    pool.warm(4);
+    const met = await Promise.all(["a", "b", "c", "d"].map((name) => pool.run(MEET, { folder, name, count: 4 })));
+    expect(met).toEqual([true, true, true, true]);
   });
 
   test("a module loads once for each worker, not once for each task", { timeout: 60_000 }, async () => {

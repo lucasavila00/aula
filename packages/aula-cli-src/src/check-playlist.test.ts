@@ -40,39 +40,36 @@ async function withCaps<T>(
 ): Promise<{ ok: T; out: string[]; err: string[] }> {
   const out: string[] = [];
   const err: string[] = [];
-  const work = await fs.mkdtemp(path.join(os.tmpdir(), "aula-check-playlist-"));
-  try {
-    const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability>({
-      clock: { now, timeout: () => new AbortController().signal },
-      env: { variables: {}, temp: work, parallelism },
-      fs: { ...fs, existsSync, statSync, readFileSync },
-      log: {
-        out: (line) => void out.push(line),
-        write: (text) => void out.push(text),
-        err: (line) => void err.push(line),
+  await using workFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-check-playlist-"));
+  const work = workFolder.path;
+  const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability>({
+    clock: { now, timeout: () => new AbortController().signal },
+    env: { variables: {}, temp: work, parallelism },
+    fs: { ...fs, existsSync, statSync, readFileSync },
+    log: {
+      out: (line) => void out.push(line),
+      write: (text) => void out.push(text),
+      err: (line) => void err.push(line),
+    },
+    // Unit tests omit `node`, so checkRoot stays in-process and does not call spawn.
+    spawn: () => {
+      throw new Error("check-playlist tests do not spawn");
+    },
+  });
+  const capabilities = Capabilities.extend(
+    base,
+    Capabilities.create<NarratorCapability>({
+      narrator: {
+        speak: () => Promise.reject(new Error("check does not speak")),
+        time: (words) => Promise.resolve({ samples: words.join(" ").length * 6, sampleRate: 100, words: null }),
+        tryTime: async (_capabilities, words) => ({
+          _tag: "Right" as const,
+          right: { samples: words.join(" ").length * 6, sampleRate: 100, words: null },
+        }),
       },
-      // Unit tests omit `node`, so checkRoot stays in-process and does not call spawn.
-      spawn: () => {
-        throw new Error("check-playlist tests do not spawn");
-      },
-    });
-    const capabilities = Capabilities.extend(
-      base,
-      Capabilities.create<NarratorCapability>({
-        narrator: {
-          speak: () => Promise.reject(new Error("check does not speak")),
-          time: (words) => Promise.resolve({ samples: words.join(" ").length * 6, sampleRate: 100, words: null }),
-          tryTime: async (_capabilities, words) => ({
-            _tag: "Right" as const,
-            right: { samples: words.join(" ").length * 6, sampleRate: 100, words: null },
-          }),
-        },
-      }),
-    );
-    return { ok: await run(capabilities, out, err), out, err };
-  } finally {
-    await fs.rm(work, { recursive: true, force: true });
-  }
+    }),
+  );
+  return { ok: await run(capabilities, out, err), out, err };
 }
 
 function jsonResults(out: string[]): { name: string; errors: number }[] {
@@ -179,13 +176,10 @@ test("multi list: summary uses the clock for total time", async () => {
 });
 
 test("a folder with no project uses the shared no-project message", async () => {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), "aula-check-empty-"));
-  try {
-    await fs.writeFile(path.join(root, "notes.md"), "# Notes\n");
-    await expect(withCaps((capabilities) => resolveRootProjects(capabilities, root, false))).rejects.toThrow(
-      NO_PROJECT_MESSAGE,
-    );
-  } finally {
-    await fs.rm(root, { recursive: true, force: true });
-  }
+  await using rootFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-check-empty-"));
+  const root = rootFolder.path;
+  await fs.writeFile(path.join(root, "notes.md"), "# Notes\n");
+  await expect(withCaps((capabilities) => resolveRootProjects(capabilities, root, false))).rejects.toThrow(
+    NO_PROJECT_MESSAGE,
+  );
 });

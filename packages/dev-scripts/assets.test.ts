@@ -29,17 +29,13 @@ import { AULA_VOICE_FILES, AULA_VOICE_RELEASE, MUSIC_LIBRARY, MUSIC_RELEASE } fr
 const BYTES = new TextEncoder().encode("the bytes of one release file");
 const sha256 = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
 
-/** A folder for one test, and the asset of `BYTES` in it. */
-async function setup(): Promise<{ folder: string; asset: Asset }> {
-  const folder = await fs.mkdtemp(path.join(os.tmpdir(), "aula-assets-"));
-  const asset = {
-    url: "https://example.invalid/v1/stem.wav",
-    file: path.join(folder, "v1/stem.wav"),
-    bytes: BYTES.byteLength,
-    sha256: sha256(BYTES),
-  };
-  return { folder, asset };
-}
+/** The asset of `BYTES` in `folder`. */
+const assetIn = (folder: string): Asset => ({
+  url: "https://example.invalid/v1/stem.wav",
+  file: path.join(folder, "v1/stem.wav"),
+  bytes: BYTES.byteLength,
+  sha256: sha256(BYTES),
+});
 
 /** Capabilities whose `get` gives `answers` in order (the last one again after the end), and
  * that record the URLs, the waits and the log. */
@@ -68,28 +64,29 @@ const right = (bytes: Uint8Array): Either<string, Uint8Array> => ({ _tag: "Right
 const left = (why: string): Either<string, Uint8Array> => ({ _tag: "Left", left: why });
 
 test("a missing file is downloaded, checked and kept", async () => {
-  const { folder, asset } = await setup();
+  await using folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-assets-"));
+  const asset = assetIn(folder.path);
   const { capabilities, urls, waits } = fake([right(BYTES)]);
   expect(await fetchAssets(capabilities, [asset])).toBe(1);
   expect(urls).toEqual([asset.url]);
   expect(waits).toEqual([]);
   expect(new Uint8Array(await fs.readFile(asset.file))).toEqual(BYTES);
   expect(existsSync(`${asset.file}.part`)).toBe(false);
-  await fs.rm(folder, { recursive: true });
 });
 
 test("a kept file with the pinned SHA-256 is not downloaded again", async () => {
-  const { folder, asset } = await setup();
+  await using folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-assets-"));
+  const asset = assetIn(folder.path);
   await fs.mkdir(path.dirname(asset.file), { recursive: true });
   await fs.writeFile(asset.file, BYTES);
   const { capabilities, urls } = fake([left("no network")]);
   expect(await fetchAssets(capabilities, [asset])).toBe(0);
   expect(urls).toEqual([]);
-  await fs.rm(folder, { recursive: true });
 });
 
 test("a kept file with another SHA-256 is downloaded again", async () => {
-  const { folder, asset } = await setup();
+  await using folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-assets-"));
+  const asset = assetIn(folder.path);
   await fs.mkdir(path.dirname(asset.file), { recursive: true });
   await fs.writeFile(
     asset.file,
@@ -99,21 +96,21 @@ test("a kept file with another SHA-256 is downloaded again", async () => {
   expect(await fetchAssets(capabilities, [asset])).toBe(1);
   expect(urls).toEqual([asset.url]);
   expect(new Uint8Array(await fs.readFile(asset.file))).toEqual(BYTES);
-  await fs.rm(folder, { recursive: true });
 });
 
 test("a failed or short download is tried again after a longer wait each time", async () => {
-  const { folder, asset } = await setup();
+  await using folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-assets-"));
+  const asset = assetIn(folder.path);
   const { capabilities, urls, waits } = fake([left("HTTP 503"), right(BYTES.subarray(1)), right(BYTES)]);
   expect(await fetchAssets(capabilities, [asset])).toBe(1);
   expect(urls).toEqual([asset.url, asset.url, asset.url]);
   expect(waits).toEqual([FIRST_WAIT, 2 * FIRST_WAIT]);
   expect(new Uint8Array(await fs.readFile(asset.file))).toEqual(BYTES);
-  await fs.rm(folder, { recursive: true });
 });
 
 test("a file with the wrong SHA-256 is rejected: the error names the file, and nothing is kept", async () => {
-  const { folder, asset } = await setup();
+  await using folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-assets-"));
+  const asset = assetIn(folder.path);
   const wrong = BYTES.map((b) => b ^ 1);
   const { capabilities, urls, waits } = fake([right(wrong)]);
   await expect(fetchAssets(capabilities, [asset])).rejects.toThrow(
@@ -122,16 +119,15 @@ test("a file with the wrong SHA-256 is rejected: the error names the file, and n
   expect(urls).toHaveLength(TRIES);
   expect(waits).toEqual([FIRST_WAIT, 2 * FIRST_WAIT, 4 * FIRST_WAIT]);
   expect(existsSync(asset.file)).toBe(false);
-  await fs.rm(folder, { recursive: true });
 });
 
 test("a download that always fails names the file and each failure", async () => {
-  const { folder, asset } = await setup();
+  await using folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-assets-"));
+  const asset = assetIn(folder.path);
   const { capabilities } = fake([left("HTTP 502"), left("fetch failed")]);
   await expect(fetchAssets(capabilities, [asset])).rejects.toThrow(
     "Cannot download stem.wav from https://example.invalid/v1/stem.wav after 4 tries (try 1: HTTP 502; try 2: fetch failed; try 3: fetch failed; try 4: fetch failed)",
   );
-  await fs.rm(folder, { recursive: true });
 });
 
 test("the files are the pinned release files, in their folders of the models folder", () => {

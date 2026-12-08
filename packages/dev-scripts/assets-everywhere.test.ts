@@ -63,13 +63,8 @@ test(
     expect(still).not.toEqual(render.Player.load(plain.value?.scene ?? new Uint8Array()).still(end));
 
     // `aula bundle`: the zip has the files of the kit at node_modules/logo-kit/.
-    const bundler = createNodeBundler();
-    let entries: Map<string, string>;
-    try {
-      entries = await projectFiles(capabilities, bundler, ROOT, EXAMPLE);
-    } finally {
-      await bundler.stop();
-    }
+    await using bundler = createNodeBundler();
+    const entries = await projectFiles(capabilities, bundler, ROOT, EXAMPLE);
     expect([...entries.keys()]).toEqual(
       expect.arrayContaining([
         "node_modules/logo-kit/brand/logo.svg",
@@ -82,7 +77,8 @@ test(
     const zip = zipTree(zipBytes(bytes));
 
     // The web app opens the zip: it bundles index.ts, and reads the files of the zip.
-    const modules = await fs.mkdtemp(path.join(os.tmpdir(), "aula-assets-"));
+    await using modulesFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-assets-"));
+    const modules = modulesFolder.path;
     let count = 0;
     const loader = {
       load: async (bundle: { code: string; map: string }) => {
@@ -107,19 +103,15 @@ test(
       const found = zip.bytes(file);
       return found === null ? undefined : { size: found.length, read: () => found };
     };
-    try {
-      const files = { ...zip, name: () => Promise.resolve("talk") };
-      const loaded = await loadProjects(files, workspaceHost(bundleFrames, media), loader, esbuild, player);
-      if (loaded._tag === "Left") throw new Error(loaded.left.map((d) => d.message).join("\n"));
-      const [opened] = loaded.right;
-      if (opened === undefined) throw new Error("the zip has no project");
-      narrations.forEach((narration, index) => {
-        const drawn = opened.render(index, narration);
-        if (drawn._tag === "Left") throw new Error(drawn.left.map((d) => d.message).join("\n"));
-        expect(drawn.right.scene, `chapter ${String(index)}`).toEqual(scenes[index]);
-      });
-    } finally {
-      await fs.rm(modules, { recursive: true, force: true });
-    }
+    const files = { ...zip, name: () => Promise.resolve("talk") };
+    const loaded = await loadProjects(files, workspaceHost(bundleFrames, media), loader, esbuild, player);
+    if (loaded._tag === "Left") throw new Error(loaded.left.map((d) => d.message).join("\n"));
+    const [opened] = loaded.right;
+    if (opened === undefined) throw new Error("the zip has no project");
+    narrations.forEach((narration, index) => {
+      const drawn = opened.render(index, narration);
+      if (drawn._tag === "Left") throw new Error(drawn.left.map((d) => d.message).join("\n"));
+      expect(drawn.right.scene, `chapter ${String(index)}`).toEqual(scenes[index]);
+    });
   },
 );

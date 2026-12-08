@@ -261,7 +261,7 @@ class Build {
 
   /** Drops the drawing of chapter `index`, and frees its mixer. */
   drop(index: number): void {
-    this.drawings[index]?.mixer?.dispose();
+    this.drawings[index]?.mixer?.[Symbol.dispose]();
     this.drawings[index] = undefined;
   }
 

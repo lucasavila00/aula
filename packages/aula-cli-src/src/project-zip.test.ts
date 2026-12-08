@@ -12,18 +12,18 @@ import { projectFiles } from "./project-zip.ts";
 
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
 
-/** A new folder with `files`; its path. */
-async function folder(files: Record<string, string>): Promise<string> {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), "aula-zip-"));
+/** A new temporary folder with `files` (`await using` removes it). */
+async function folder(files: Record<string, string>): Promise<fs.DisposableTempDir> {
+  const root = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-zip-"));
   for (const [file, text] of Object.entries(files)) {
-    await fs.mkdir(path.dirname(path.join(root, file)), { recursive: true });
-    await fs.writeFile(path.join(root, file), text);
+    await fs.mkdir(path.dirname(path.join(root.path, file)), { recursive: true });
+    await fs.writeFile(path.join(root.path, file), text);
   }
   return root;
 }
 
 test("a project zip: the project folder at the root, and each package it imports in node_modules", async () => {
-  const root = await folder({
+  await using rootFolder = await folder({
     "pnpm-workspace.yaml": "packages:\n  - kit\n",
     "kit/package.json": JSON.stringify({ name: "my-kit", exports: { ".": "./index.ts" } }),
     "kit/index.ts": `import { m } from "@beff/aula";\nimport { ink } from "./palette.ts";\nexport const theme = { ink, m };\n`,
@@ -46,8 +46,8 @@ test("a project zip: the project folder at the root, and each package it imports
     "projects/vault/.hidden": "x",
     "projects/other/index.ts": "export default 2;\n",
   });
+  const root = rootFolder.path;
   const files = await projectFiles(capabilities, esbuild, root, "projects/vault");
-  await fs.rm(root, { recursive: true });
   expect(Object.fromEntries(files)).toMatchInlineSnapshot(`
     {
       "chapter.ts": "projects/vault/chapter.ts",
@@ -64,13 +64,13 @@ test("a project zip: the project folder at the root, and each package it imports
 });
 
 test("a file outside the project folder that is in no package stops the zip", async () => {
-  const root = await folder({
+  await using rootFolder = await folder({
     "projects/shared.ts": "export const helper = 1;\n",
     "projects/vault/index.ts": `import { helper } from "../shared.ts";\nexport default helper;\n`,
   });
+  const root = rootFolder.path;
   const failed = projectFiles(capabilities, esbuild, root, "projects/vault");
   await expect(failed).rejects.toThrowErrorMatchingInlineSnapshot(
     `[Error: projects/vault/ imports projects/shared.ts, which is not in the project folder and not in a package: move the file into projects/vault/, or import it from a package (a kit)]`,
   );
-  await fs.rm(root, { recursive: true });
 });

@@ -38,7 +38,8 @@ describe("aula web", () => {
   });
 
   test("serves Node-built /bundle.json, blocks raw folder routes, and serves safe /files media", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "aula-web-"));
+    await using rootFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-web-"));
+    const root = rootFolder.path;
     await fs.mkdir(path.join(root, "01-demo", "pictures"), { recursive: true });
     await fs.writeFile(
       path.join(root, "01-demo", "index.ts"),
@@ -104,12 +105,12 @@ describe("aula web", () => {
     } finally {
       stop.abort();
       await running;
-      await fs.rm(root, { recursive: true, force: true });
     }
   });
 
   test("listens on --host and prints a loopback URL when binding 0.0.0.0", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "aula-web-host-"));
+    await using rootFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-web-host-"));
+    const root = rootFolder.path;
     await fs.mkdir(path.join(root, "01-demo"), { recursive: true });
     await fs.writeFile(
       path.join(root, "01-demo", "index.ts"),
@@ -139,7 +140,6 @@ describe("aula web", () => {
     } finally {
       stop.abort();
       await running;
-      await fs.rm(root, { recursive: true, force: true });
     }
   });
 });

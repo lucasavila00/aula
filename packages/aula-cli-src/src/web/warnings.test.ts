@@ -75,22 +75,19 @@ describe("aula check timing warnings", () => {
     expect(markup).not.toMatch(/class="warnings"/);
 
     const project = slowProject();
-    const work = await fs.mkdtemp(path.join(os.tmpdir(), "aula-timing-check-"));
+    await using workFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-timing-check-"));
+    const work = workFolder.path;
     const checkOut: string[] = [];
-    try {
-      const capabilities = Capabilities.create<FsCapability | LogCapability | NarratorCapability>({
-        fs: { ...fs, existsSync, statSync, readFileSync },
-        log: {
-          out: (line) => void checkOut.push(line),
-          write: (text) => void checkOut.push(text),
-          err: (line) => void checkOut.push(line),
-        },
-        narrator: fakeClock(),
-      });
-      expect(await check(capabilities, work, project, [])).toBe(true);
-    } finally {
-      await fs.rm(work, { recursive: true, force: true });
-    }
+    const capabilities = Capabilities.create<FsCapability | LogCapability | NarratorCapability>({
+      fs: { ...fs, existsSync, statSync, readFileSync },
+      log: {
+        out: (line) => void checkOut.push(line),
+        write: (text) => void checkOut.push(text),
+        err: (line) => void checkOut.push(line),
+      },
+      narrator: fakeClock(),
+    });
+    expect(await check(capabilities, work, project, [])).toBe(true);
     const checkText = checkOut.join("\n");
     expect(checkText).toMatch(/it moves slowly/);
     expect(checkText).toMatch(/:\d+:\d+/);

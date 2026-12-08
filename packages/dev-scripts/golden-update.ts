@@ -11,7 +11,7 @@
 // `pnpm golden:update --export` does only step 1. `pnpm golden:update --run <id>` copies the
 // baselines of a golden.yml run that ended, and does not start one.
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { cpSync, mkdtempDisposableSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -68,9 +68,8 @@ if (!args.includes("--export")) {
     run("gh", ["run", "watch", id, "--exit-status", "--interval", "60"]);
   }
   // gh does not write over a file: it downloads to a new folder.
-  const folder = mkdtempSync(path.join(tmpdir(), "aula-golden-"));
-  run("gh", ["run", "download", id, "--name", "golden-frames-player", "--dir", folder]);
-  for (const file of readdirSync(folder)) cpSync(path.join(folder, file), path.join(root, SNAPSHOTS, file));
-  rmSync(folder, { recursive: true });
+  using folder = mkdtempDisposableSync(path.join(tmpdir(), "aula-golden-"));
+  run("gh", ["run", "download", id, "--name", "golden-frames-player", "--dir", folder.path]);
+  for (const file of readdirSync(folder.path)) cpSync(path.join(folder.path, file), path.join(root, SNAPSHOTS, file));
 }
 console.log("Done: look at the changed files with `git status`, and commit them.");

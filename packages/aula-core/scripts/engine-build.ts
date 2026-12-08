@@ -12,7 +12,7 @@
 // `pnpm build:engine` and the package's `prepare` run it. A published package ships the built
 // components.
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempDisposableSync, rmSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -56,15 +56,12 @@ function cargo(args: string[], what: string): void {
 
 /** `socket` with `plug` plugged into the imports that it exports (crates/aula-compose). */
 function plugInto(socket: Uint8Array, plug: string): Uint8Array {
-  const dir = mkdtempSync(join(tmpdir(), "aula-compose-"));
-  try {
-    writeFileSync(join(dir, "socket.wasm"), socket);
-    const args = [join(dir, "socket.wasm"), plug, join(dir, "out.wasm")];
-    cargo(["run", "--release", "--locked", "--quiet", "-p", "aula-compose", "--", ...args], `plug ${plug} in`);
-    return readFileSync(join(dir, "out.wasm"));
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  using dirFolder = mkdtempDisposableSync(join(tmpdir(), "aula-compose-"));
+  const dir = dirFolder.path;
+  writeFileSync(join(dir, "socket.wasm"), socket);
+  const args = [join(dir, "socket.wasm"), plug, join(dir, "out.wasm")];
+  cargo(["run", "--release", "--locked", "--quiet", "-p", "aula-compose", "--", ...args], `plug ${plug} in`);
+  return readFileSync(join(dir, "out.wasm"));
 }
 
 /** Builds one component and its JS bindings. */

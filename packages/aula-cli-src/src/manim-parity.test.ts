@@ -5,7 +5,7 @@
 // DEVELOPER_DIR points at Xcode. The script writes JSON, and with a second argument the PNGs.
 
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, readdirSync } from "node:fs";
+import { mkdtempDisposableSync, readFileSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -30,8 +30,8 @@ function isReport(value: unknown): value is ParityReport {
 }
 
 function manimReport(pixels: string | undefined): ParityReport {
-  const dir = mkdtempSync(path.join(tmpdir(), "aula-manim-"));
-  const json = path.join(dir, "manim.json");
+  using dir = mkdtempDisposableSync(path.join(tmpdir(), "aula-manim-"));
+  const json = path.join(dir.path, "manim.json");
   const python = process.env["AULA_MANIM_PYTHON"] ?? "python3";
   const args = ["run", "--python", python, script, json];
   if (pixels !== undefined) args.push(pixels);
