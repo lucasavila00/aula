@@ -610,7 +610,21 @@ test("one click plays a video in the page while it narrates, stops where the nar
   expect(spoken).toContain(last);
 });
 
-/** Plays the open video, pauses it, hides the page (the system interrupts the audio), shows
+/** Plays the first video of the list from 0:00. A click on the video that is chosen already
+ * plays it on from its position. Here the list is the short video of a zip (about 11 s), so a test
+ * that went on from where the test before it paused could come to the end of the video before
+ * its last click. */
+const playFromTheStart = async (): Promise<void> => {
+  await page.evaluate(() => {
+    const bar = document.querySelector<HTMLInputElement>(".seek");
+    if (!bar) throw new Error("no seek bar");
+    bar.value = "0";
+    bar.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await videos().first().click();
+};
+
+/** Plays the first video from 0:00, pauses it, hides the page (the system interrupts the audio), shows
  * it, and clicks play while the audio is still interrupted. When the interruption ends, the
  * clock must run again and the position must move on (#394). */
 const playAfterTheBackground = async (mode: FakeAudio["mode"]): Promise<void> => {
@@ -618,7 +632,7 @@ const playAfterTheBackground = async (mode: FakeAudio["mode"]): Promise<void> =>
     window.fakeAudio.mode = chosen;
     window.fakeAudio.resumesWhileInterrupted = 0;
   }, mode);
-  await videos().first().click();
+  await playFromTheStart();
   const main = page.locator("main");
   const play = page.locator("main button.play");
   const position = () => page.getByRole("slider", { name: "Seek" }).inputValue().then(Number);
@@ -659,7 +673,7 @@ test("while playing, after the background, playback continues when the interrupt
     window.fakeAudio.mode = "pending";
     window.fakeAudio.resumesWhileInterrupted = 0;
   });
-  await videos().first().click();
+  await playFromTheStart();
   const main = page.locator("main");
   const position = () => page.getByRole("slider", { name: "Seek" }).inputValue().then(Number);
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
