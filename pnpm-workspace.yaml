@@ -6,7 +6,7 @@ packages:
 
 # jco-transpile 0.25.0 with one fix: the bindings test for JSPI once, not once for each export
 # of the engine (without JSPI, each test threw, and the load took 5 s). A build on a fork, until
-# upstream releases the fix (bytecodealliance/jco: issue and PR to be opened). To move back to
+# upstream releases the fix (bytecodealliance/jco#2630, bytecodealliance/jco#2631). To move back to
 # npm, delete this override and run `pnpm install`.
 overrides:
   "@bytecodealliance/jco-transpile": "https://github.com/lucasavila00/jco/releases/download/jco-transpile-v0.25.0-jspi-probe-once.1/bytecodealliance-jco-transpile-0.25.0.tgz"
