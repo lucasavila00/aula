@@ -152,20 +152,24 @@ describe("aula CLI", () => {
     `);
   });
 
-  test("aula site: the folders, the title (the folder's name by default) and the base path", () => {
+  test("aula site: the folders, the title (the folder's name by default), the base path and --copy-assets", () => {
     expect(options(["videos", "out"])).toEqual({
       folder: "/work/videos",
       out: "/work/out",
       title: "videos",
       base: null,
       includeDrafts: false,
+      copyAssets: false,
     });
-    expect(options(["/a/b", "out", "--title", "My videos", "--base", "/aula/", "--include-drafts"])).toEqual({
+    expect(
+      options(["/a/b", "out", "--title", "My videos", "--base", "/aula/", "--include-drafts", "--copy-assets"]),
+    ).toEqual({
       folder: "/a/b",
       out: "/work/out",
       title: "My videos",
       base: "/aula/",
       includeDrafts: true,
+      copyAssets: true,
     });
     expect(() => options(["videos"])).toThrow("aula site takes a folder and an output folder");
     expect(() => options(["a", "b", "c"])).toThrow("aula site takes a folder and an output folder");

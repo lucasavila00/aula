@@ -69,7 +69,9 @@
         // installs kit-src/ in node_modules of the fixture first).
         "src/fixtures/assets/*/index.ts",
         "src/fixtures/assets/kit-src/card.js",
-        "src/fixtures/check-playlist/theme.ts"
+        "src/fixtures/check-playlist/theme.ts",
+        // The site of the web tests' offline.spec.ts: `aula site` builds it by its folder path.
+        "src/fixtures/offline-site/index.ts"
       ],
       // @beff/client: the generated Beff validators (generated/, ignored by Git) import it.
       // asset-error-kit: assets.test.ts installs it in node_modules of its fixtures.

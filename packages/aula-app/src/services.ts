@@ -13,7 +13,7 @@ import { runApp, type Services } from "./app.ts";
 import { keepAsset } from "./asset-cache.ts";
 import { crashOf, ForeignError, placeStack } from "./crash.ts";
 import type { FilesModule } from "./capabilities.ts";
-import { buildHosts } from "./hosts.ts";
+import { pageHosts } from "./hosts.ts";
 import type { Router } from "./route.ts";
 import { readWithProgress } from "./narrator/download.ts";
 import { serveNarrator } from "./narrator/serve.ts";
@@ -125,7 +125,13 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
       void pool.run(
         OPEN_BUILD,
         // The page runs only aula-voice (#934 adds the other voices to the player).
-        { port: channel.port1, narrator, folder: new URL("./", worker).href, voices: AULA_VOICE_ONLY },
+        {
+          port: channel.port1,
+          narrator,
+          folder: new URL("./", worker).href,
+          music: pageHosts(platform.document).music,
+          voices: AULA_VOICE_ONLY,
+        },
         { affinity: "build" },
       );
       return channel.port2;
@@ -137,7 +143,7 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
     weights: async (progress) => {
       const request = platform.aulaVoice;
       if (!request) throw new Error("the page has no request for aula-voice's weight file");
-      const url = new URL(assetUrl(buildHosts().voice, AULA_VOICE_WEIGHTS), platform.document.baseURI).href;
+      const url = assetUrl(pageHosts(platform.document).voice, AULA_VOICE_WEIGHTS);
       const response = await request;
       if (!response.ok) throw new Error(`${url}: HTTP ${String(response.status)}`);
       const bytes = await readWithProgress(response, AULA_VOICE_WEIGHTS.bytes, progress, () =>

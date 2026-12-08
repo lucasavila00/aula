@@ -5,6 +5,7 @@ export * from "./align.ts";
 export * from "./assets.ts";
 export * from "./aula-voice.ts";
 export * from "./avw.ts";
+export * from "./hosted.ts";
 export * from "./run-storage.ts";
 export * from "./phonemize.ts";
 export * from "./script.ts";

@@ -19,6 +19,7 @@ import type {
   ClockCapability,
   EnvCapability,
   FsCapability,
+  HostedFilesCapability,
   LogCapability,
   MusicCapability,
   MusicFilesCapability,
@@ -31,7 +32,7 @@ import type {
 } from "./capabilities.ts";
 import { nodePool, physicalCores, WORKER_MEMORY } from "./pool-node.ts";
 import { createRender } from "./render.ts";
-import { aulaVoiceWeights, musicStemBytes, musicStemSamples, pooledNarrators } from "./aula-voice.ts";
+import { aulaVoiceWeights, hostedFileBytes, musicStemBytes, musicStemSamples, pooledNarrators } from "./aula-voice.ts";
 import { createTokens } from "./tokens.ts";
 
 // A closed output pipe (`aula preview … | head -1`) does not stop the work: the command
@@ -134,7 +135,8 @@ async function main(argv: readonly string[]): Promise<number> {
   }
   if (command === "site") {
     const { site } = await import("./site.ts");
-    return (await site(capabilities, siteOptions(cwd, args))) ? 0 : 1;
+    const hosted = Capabilities.create<HostedFilesCapability>({ hostedFiles: hostedFileBytes(base, fetch, cache) });
+    return (await site(Capabilities.extend(capabilities, hosted), siteOptions(cwd, args))) ? 0 : 1;
   }
   if (command === "check") {
     const { checkRoot } = await import("./commands.ts");

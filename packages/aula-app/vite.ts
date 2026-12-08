@@ -11,7 +11,9 @@ import {
   AULA_VOICE_HOST,
   AULA_VOICE_RELEASE,
   AULA_VOICE_WEIGHTS,
-  assetUrl,
+  assetPath,
+  type Hosts,
+  HOSTS_ID,
   LOCAL_ASSETS,
   MUSIC_HOST,
 } from "@beff/aula-narration";
@@ -49,27 +51,33 @@ const FOLDER = "aula-build-folder-id";
  * - `server`: from the server that serves the page (`LOCAL_ASSETS`): `aula web` serves them from
  *   the CLI's asset cache, so the page works with no network.
  * - `hosts`: from the host of each family (`AULA_VOICE_HOST`, `MUSIC_HOST`), which sends
- *   `Access-Control-Allow-Origin: *`. `aula site` writes no copy of them.
+ *   `Access-Control-Allow-Origin: *`. `aula site` writes no copy of them, and `aula site
+ *   --copy-assets` changes the hosts of the page to its copies (#958).
  * In both, the build has no copy of the files, so the CLI's npm package has none. Each URL holds
- * the file's SHA-256, so the browser cannot keep an old file after a new model (#623). */
+ * the file's SHA-256, so the browser cannot keep an old file after a new model (#623). The hosts
+ * are in the page's HTML (`HOSTS_ID`, src/hosts.ts), not in its scripts, so the CLI can change
+ * them. */
 type Assets = "server" | "hosts";
 
 /** The base URL of each family of files for `assets` (src/hosts.ts). */
-const hostsOf = (assets: Assets): { voice: string; music: string } =>
+const hostsOf = (assets: Assets): Hosts =>
   assets === "server" ? { voice: LOCAL_ASSETS, music: LOCAL_ASSETS } : { voice: AULA_VOICE_HOST, music: MUSIC_HOST };
 
 /** The loading splash (src/splash/): its style, its error script and its markup go into the
- * page's HTML, so it paints on the first response, before the script bundle. With them goes the
- * request for the weight file (src/narrator/early.ts), which starts in parallel with the bundle. */
+ * page's HTML, so it paints on the first response, before the script bundle. With them go the
+ * page's hosts (src/hosts.ts) and the request for the weight file (src/narrator/early.ts), which
+ * starts in parallel with the bundle. */
 function splash(assets: Assets): Plugin {
   return {
     name: "aula-splash",
     transformIndexHtml: () => [
       {
         tag: "script",
-        children: voiceScript(assetUrl(hostsOf(assets).voice, AULA_VOICE_WEIGHTS)),
+        attrs: { id: HOSTS_ID, type: "application/json" },
+        children: JSON.stringify(hostsOf(assets)),
         injectTo: "head-prepend",
       },
+      { tag: "script", children: voiceScript(assetPath(AULA_VOICE_WEIGHTS)), injectTo: "head-prepend" },
       { tag: "script", children: SPLASH_SCRIPT, injectTo: "head-prepend" },
       { tag: "style", children: SPLASH_STYLE, injectTo: "head-prepend" },
       { tag: "div", attrs: { id: "splash" }, children: SPLASH_MARKUP, injectTo: "body-prepend" },
@@ -142,7 +150,6 @@ function buildFolder(): Plugin {
  * build (#504). One Tailwind CSS build, from src/app.css. `assets` says where the page gets
  * aula-voice's weight file and the stems. */
 export function appBuild(options: { root: string; outDir: string; base: string; assets: Assets }): UserConfig {
-  const hosts = hostsOf(options.assets);
   return {
     root: options.root,
     base: options.base,
@@ -151,9 +158,6 @@ export function appBuild(options: { root: string; outDir: string; base: string; 
     define: {
       "import.meta.env.AULA_BUILD_TAG": JSON.stringify(buildTag(aulaPackageVersion(), AULA_VOICE_RELEASE)),
       "import.meta.env.AULA_COMMIT_SHA": JSON.stringify(commitSha()),
-      // The host of each family of files (src/hosts.ts).
-      "import.meta.env.AULA_VOICE_HOST": JSON.stringify(hosts.voice),
-      "import.meta.env.AULA_MUSIC_HOST": JSON.stringify(hosts.music),
     },
     plugins: [tailwindcss(), splash(options.assets), isolationWorker(), buildFolder()],
     worker: { format: "es" },

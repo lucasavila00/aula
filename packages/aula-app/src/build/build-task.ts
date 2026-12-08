@@ -14,7 +14,6 @@ import { assetUrl, stemSamples } from "@beff/aula-narration";
 import type { ModulesLike, MusicLike, VoiceChoice } from "@beff/aula-project";
 
 import { assetResponse, keepAsset } from "../asset-cache.ts";
-import { buildHosts } from "../hosts.ts";
 import { registerSourceMap } from "./frames.ts";
 import { buildHost } from "./host.ts";
 import type { FromBuild, ToBuild } from "./protocol.ts";
@@ -54,19 +53,21 @@ export interface BuildStart {
   /** The URL of the build's folder, `assets/<id>/`: the entry chunks `aula.js` and
    * `aula-method.js` are in it. */
   folder: string;
+  /** The host of the stems of the music (src/hosts.ts), as an absolute URL. */
+  music: string;
 }
 
 /** Starts the build in this worker: it lives with the worker, on the ports of `start`. */
 export function open(_worker: unknown, start: BuildStart): Promise<void> {
   const { port, folder } = start;
-  /** The stems of the music beds, from the host of the stems (src/hosts.ts): the copy in the
+  /** The stems of the music beds, from the host of the stems (`start.music`): the copy in the
    * Cache Storage, or a download that is checked and then kept (src/asset-cache.ts). */
   const music: MusicLike = {
     stems: async (files) => {
       const stems: Int16Array[] = [];
       const store = { caches: typeof caches === "undefined" ? undefined : caches, subtle: crypto.subtle };
       for (const file of files) {
-        const url = new URL(assetUrl(buildHosts().music, file), folder).href;
+        const url = assetUrl(start.music, file);
         const response = await assetResponse(store, url, (at) => fetch(at));
         if (!response.ok) return { _tag: "Left", left: `${url}: HTTP ${String(response.status)}` };
         const bytes = new Uint8Array(await response.arrayBuffer());
