@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { narratorSwap } from "../narrator-swap.ts";
 
 // The sound is the clock of the video (#838). The audio never stops and never starves: the audio
 // thread plays the sound from the samples that it has (an audio worklet, #851), and the picture
@@ -45,6 +46,7 @@ const GAP = 0.005;
 
 /** Opens the page with the fake narrator and the recorder of the sound. */
 async function recorded(page: Page): Promise<void> {
+  await page.addInitScript(narratorSwap);
   await page.addInitScript((tone: typeof TONE) => {
     window.played = [];
     window.voices = [];
@@ -91,14 +93,10 @@ async function recorded(page: Page): Promise<void> {
         // Nothing to stop.
       }
     }
-    Object.defineProperty(window, "Worker", {
-      value: new Proxy(Worker, {
-        construct: (real, args: [URL | string, WorkerOptions?]) =>
-          /\/assets\/(?:aula-voice-)?worker-[^/]*\.js$/.test(String(args[0]))
-            ? new FakeNarrator()
-            : Reflect.construct(real, args),
-      }),
-    });
+    window.aulaNarrator = (port) => {
+      // oxlint-disable-next-line unicorn/require-post-message-target-origin -- the method of the fake
+      new FakeNarrator().postMessage({ port });
+    };
     // An audio worklet on the audio thread: it gets each block of 128 samples that the graph
     // renders, with its frame, and posts them in batches.
     const TAP = `registerProcessor("tap", class extends AudioWorkletProcessor {

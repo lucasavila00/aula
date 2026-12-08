@@ -10,7 +10,8 @@ import { sceneInfo } from "@beff/aula-core/sampler";
 import type { Diagnostic } from "@beff/aula-core/text";
 
 import type { TimelineChapter, Video } from "@beff/aula-project";
-import type { FromRender, ToRender } from "./render/protocol.ts";
+import type { RenderLike } from "./render/client.ts";
+import type { ToRender } from "./render/protocol.ts";
 import type { Clip, Moment, Player, View } from "./player.ts";
 import { barStep, clock } from "./timeline.ts";
 import { diagnosticText } from "./build/protocol.ts";
@@ -37,13 +38,6 @@ const find = <T extends Element>(root: ParentNode, selector: string, kind: new (
   if (!(found instanceof kind)) throw new Error(`the page has no ${selector}`);
   return found;
 };
-
-/** The part of the render worker that the page uses. */
-export interface RenderWorker {
-  postMessage(message: ToRender, transfer: Transferable[]): void;
-  addEventListener(type: "error", listener: (event: ErrorEvent) => void): void;
-  addEventListener(type: "message", listener: (event: MessageEvent<FromRender>) => void): void;
-}
 
 export class Page implements View {
   readonly main: HTMLElement;
@@ -82,7 +76,7 @@ export class Page implements View {
   /** The canvas of the pictures, which the render worker paints. */
   readonly canvas: HTMLCanvasElement;
   /** The render worker, once the canvas is its own. */
-  private renderer: RenderWorker | null = null;
+  private renderer: RenderLike | null = null;
   /** The id of the last scene given to the render worker. */
   private scenes = 0;
   /** The loaded chapters, and the id of the scene of each. */
@@ -122,7 +116,7 @@ export class Page implements View {
 
   readonly document: Document;
 
-  constructor(document: Document, renderer?: () => RenderWorker) {
+  constructor(document: Document, renderer?: () => RenderLike) {
     this.document = document;
     this.main = find(document, "main", HTMLElement);
     this.box = find(this.main, ".player", HTMLElement);
@@ -162,14 +156,9 @@ export class Page implements View {
   }
 
   /** Gives the canvas to `worker`, and keeps its size in pixels the size of the stage. */
-  private startRenderer(worker: RenderWorker): void {
-    worker.addEventListener("error", (event) => {
-      throw new Error(`the render worker stopped: ${event.message}`);
-    });
-
-    worker.addEventListener("message", (event) => {
+  private startRenderer(worker: RenderLike): void {
+    worker.listen(({ index, id, made }) => {
       // The textures that the worker made: the web tests wait for them.
-      const { index, id, made } = event.data;
       if (this.loaded.get(index) !== id) return;
       this.textures.set(index, made);
       this.mark();
@@ -183,8 +172,8 @@ export class Page implements View {
       return { width: Math.max(1, Math.round(width * ratio)), height: Math.max(1, Math.round(height * ratio)) };
     };
     const offscreen = this.canvas.transferControlToOffscreen();
-    worker.postMessage({ kind: "canvas", canvas: offscreen, ...size() }, [offscreen]);
-    const resize = (): void => worker.postMessage({ kind: "size", ...size() }, []);
+    worker.post({ kind: "canvas", canvas: offscreen, ...size() });
+    const resize = (): void => worker.post({ kind: "size", ...size() });
     new ResizeObserver(resize).observe(this.stage);
     // A change of the device pixel ratio (a zoom of the page, a move to another screen) is a
     // change of the backing size, with no change of the CSS size.
@@ -215,14 +204,14 @@ export class Page implements View {
   }
 
   /** Posts `message` to the render worker, if there is one. */
-  private post(message: ToRender, transfer: Transferable[] = []): void {
-    this.renderer?.postMessage(message, transfer);
+  private post(message: ToRender): void {
+    this.renderer?.post(message);
   }
 
   add(index: number, scene: Uint8Array): number {
     const id = ++this.scenes;
     const copy = new Uint8Array(scene);
-    this.post({ kind: "add", index, id, scene: copy }, [copy.buffer]);
+    this.post({ kind: "add", index, id, scene: copy });
     this.loaded.set(index, id);
     this.textures.delete(index);
     this.mark();

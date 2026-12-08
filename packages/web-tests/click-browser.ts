@@ -1,7 +1,7 @@
-// An init script (`page.addInitScript(clickBrowser)`) for the tests that open a project zip, in
+// An init script (`fakeNarrator(page, clickBrowser)`, narrator-swap.ts) for the tests that open a project zip, in
 // both builds. It puts two fakes in the page:
 //
-// - The narrator: Vite's assets/aula-voice-worker-<hash>.js is a fake that answers each speech
+// - The narrator (narrator-swap.ts): a fake that answers each speech
 //   at once with silence and even word times, and each clock (`time`) with the length and the
 //   word times of its speech. CI downloads no model. The build worker is real.
 // - The sound: a browser that starts the sound only in a click, as Safari does, and as Chrome does
@@ -43,14 +43,10 @@ export function clickBrowser(): void {
       // The real worker stops: nothing to stop in the fake.
     }
   }
-  Object.defineProperty(window, "Worker", {
-    value: new Proxy(Worker, {
-      construct: (real, args: [URL | string, WorkerOptions?]) =>
-        /\/assets\/aula-voice-worker-[^/]*\.js$/.test(String(args[0]))
-          ? new FakeNarrator()
-          : Reflect.construct(real, args),
-    }),
-  });
+  window.aulaNarrator = (port) => {
+    // oxlint-disable-next-line unicorn/require-post-message-target-origin -- the method of the fake
+    new FakeNarrator().postMessage({ port });
+  };
 
   /** True during a click: from a trusted event to the end of its task. */
   let clicking = false;

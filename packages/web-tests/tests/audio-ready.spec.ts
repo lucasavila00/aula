@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { controlledNarrator } from "../controlled-narrator.ts";
+import { fakeNarrator } from "../narrator-swap.ts";
 
 // A video with music does not start before all of its audio is ready (#796): the speech and the
 // stems of its music bed. The page is the public website (the real videos of projects/, which have
@@ -16,7 +17,7 @@ test("a video does not play before the stems of its music are loaded; the indica
     const times = words.map((word, i) => ({ text: word, start: i * 0.3, end: i * 0.3 + 0.25 }));
     return { words: times, samples: Math.round(24_000 * 0.3 * Math.max(1, words.length)) };
   });
-  await page.addInitScript(controlledNarrator);
+  await fakeNarrator(page, controlledNarrator);
   const stems = Promise.withResolvers<void>();
   let asked = 0;
   await page.route("**/music/**", async (route) => {

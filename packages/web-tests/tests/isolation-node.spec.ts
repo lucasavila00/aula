@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { idleNarrators } from "../idle-narrator.ts";
+import { fakeNarrator } from "../narrator-swap.ts";
 
 // `aula web` sends the cross-origin isolation headers itself (#933): its page is isolated on its
 // first load, with no service worker and no load again. Service workers are allowed here (the
@@ -11,7 +12,7 @@ test.use({ serviceWorkers: "allow" });
 test("the page of aula web is isolated on its first load, loads one time, and no service worker controls it", async ({
   page,
 }) => {
-  await page.addInitScript(idleNarrators);
+  await fakeNarrator(page, idleNarrators);
   let documents = 0;
   page.on("request", (request) => {
     if (request.resourceType() === "document") documents += 1;

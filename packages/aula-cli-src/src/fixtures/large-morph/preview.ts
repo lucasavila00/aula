@@ -2,10 +2,10 @@
 // 0.3 s and the renderer on a worker pool of one worker: prints `{ ok, written, maxRss }` as JSON (`maxRss` in
 // bytes, the peak memory of this process). large-morph.test.ts runs it in a process of its own,
 // so the peak is the peak of the preview.
-import { spawn } from "node:child_process";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import { fileURLToPath } from "node:url";
+import { Worker } from "node:worker_threads";
 
 import { Capabilities } from "@beff/diy";
 import { initG2p, loadEngine, loadTex } from "@beff/aula-core/run";
@@ -17,7 +17,7 @@ import type {
   LogCapability,
   NarratorCapability,
   RenderCapability,
-  SpawnCapability,
+  ThreadCapability,
 } from "../../capabilities.ts";
 import { preview } from "../../commands.ts";
 import { nodePool } from "../../pool-node.ts";
@@ -36,7 +36,7 @@ const timing = (words: readonly string[]) => ({
   sampleRate: 24_000,
   words: words.map((text, i) => ({ text, start: i * 0.3, end: (i + 1) * 0.3 })),
 });
-const base = Capabilities.create<EnvCapability | FsCapability | LogCapability | SpawnCapability>({
+const base = Capabilities.create<EnvCapability | FsCapability | LogCapability | ThreadCapability>({
   env: { variables: process.env, temp: work, parallelism: 1 },
   fs: { ...fs, existsSync, statSync, readFileSync },
   log: {
@@ -44,9 +44,9 @@ const base = Capabilities.create<EnvCapability | FsCapability | LogCapability | 
     write: (text) => void out.push(text),
     err: (line) => void out.push(line),
   },
-  spawn,
+  thread: (entry, options) => new Worker(entry, options),
 });
-const pool = nodePool(base, process.execPath, 1);
+const pool = nodePool(base, 1);
 const capabilities = Capabilities.extend(
   base,
   Capabilities.create<NarratorCapability | RenderCapability>({

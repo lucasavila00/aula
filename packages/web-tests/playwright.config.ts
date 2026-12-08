@@ -33,7 +33,14 @@ const GROUPS = [
   {
     name: "node",
     port: node,
-    testMatch: ["node.spec.ts", "zip.spec.ts", "captions.spec.ts", "kit-logo.spec.ts", "isolation-node.spec.ts"],
+    testMatch: [
+      "node.spec.ts",
+      "zip.spec.ts",
+      "captions.spec.ts",
+      "kit-logo.spec.ts",
+      "pool.spec.ts",
+      "isolation-node.spec.ts",
+    ],
   },
   {
     name: "pages",
@@ -70,6 +77,9 @@ export default defineConfig({
   testDir: "tests",
   // One build from scratch: the narration takes a while.
   timeout: 5 * 60_000,
+  // In CI, one shard of one browser runs its tests in about 4 minutes: a run that hangs stops at
+  // 10 minutes. A local run of every browser takes longer: no limit there.
+  globalTimeout: process.env.CI ? 10 * 60_000 : 0,
   workers: 1,
   reporter: [["list"]],
   // A service worker (the cross-origin isolation of #933) hides the page's requests from

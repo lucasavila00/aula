@@ -1,19 +1,23 @@
-// The render worker, an entry file: it holds the sampler of each loaded chapter (the core wasm
-// module of crates/aula-sampler, @beff/aula-core/sampler) and paints the frame that the page asks
-// for on the canvas of the stage, with Canvas 2D (paint.ts). The page's thread only posts the
-// frame to show, so a long frame does not stop the controls or the sound.
+// The render task of the player's pool (src/pool/): the page runs each message of render/protocol.ts
+// as a `take` task with the affinity "render", so one worker holds the canvas of the stage. That
+// worker holds the sampler of each loaded chapter (the core wasm module of crates/aula-sampler,
+// @beff/aula-core/sampler) and paints the frame that the page asks for on the canvas, with Canvas
+// 2D (paint.ts). The page's thread only asks for the frame to show, so a long frame does not stop
+// the controls or the sound.
 //
-// The worker also makes the textures of the pictures (#896), with the Rust code of the export,
-// outside the frames: when a chapter loads, it plans each texture from the scene for the backing
-// size of the canvas (its CSS size times the device pixel ratio), and makes it with its mip chain.
-// When the backing size grows, it makes again only the textures whose planned size is now larger
-// than their level 0; until a new texture is ready, frames use the old one. When the backing size
-// gets smaller, it makes nothing: a frame takes a smaller level, and never upscales.
+// The worker also makes the textures of the pictures (#896), with the Rust code of the export: when
+// a chapter loads, it plans each texture from the scene for the backing size of the canvas (its CSS
+// size times the device pixel ratio). Each "texture" task makes one texture with its mip chain, so
+// the frames that the page asks for are painted between them (client.ts asks for these tasks while
+// a task says that more textures wait). When the backing size grows, it makes again only the
+// textures whose planned size is now larger than their level 0; until a new texture is ready,
+// frames use the old one. When the backing size gets smaller, it makes nothing: a frame takes a
+// smaller level, and never upscales.
 
 import { loadSampler, sceneInfo, type SamplerModule, type SceneSampler } from "@beff/aula-core/sampler";
 
 import { fitOf, type Fit, paint, type PaintedScene, type Scratch, type Tools } from "./paint.ts";
-import type { FromRender, ToRender } from "./protocol.ts";
+import type { Rendered, ToRender, TextureMade } from "./protocol.ts";
 
 type Image = ImageBitmap | OffscreenCanvas;
 
@@ -28,6 +32,8 @@ interface Loaded extends PaintedScene<Path2D, Image> {
   made: number;
   /** False once the chapter is dropped: its textures that are being made are closed. */
   live: boolean;
+  /** The planned size of the texture of each picture, for the canvas of the last plan. */
+  plans: ({ width: number; height: number } | null)[];
   /** The largest planned size that the texture of each picture serves: its level 0, or no limit
    * for a raster file that gave all its pixels. */
   serves: ({ width: number; height: number } | undefined)[];
@@ -38,19 +44,15 @@ let canvas: OffscreenCanvas | null = null;
 let context: OffscreenCanvasRenderingContext2D | null = null;
 /** What shows now, and what was painted last (so a frame is not painted two times). */
 let wanted: { index: number | null; frame: number } = { index: null, frame: 0 };
-/** True while a paint of the wanted frame waits in the worker's task queue. */
-let queued = false;
 let painted: { index: number | null; frame: number; chapter: Loaded | null } | null = null;
 /** The milliseconds of each paint (the last 100 000). A benchmark reads them in the worker
  * (`pnpm bench:fps`, as `aulaPaintTimes`). */
 const times: number[] = [];
 Reflect.set(self, "aulaPaintTimes", times);
-let sampler: SamplerModule | null = null;
-/** The messages that came while the sampler loads. */
-const waiting: ToRender[] = [];
-/** The chapters whose textures are planned again, in order, and whether a pass runs. */
+/** The sampler, loaded on the first task. */
+let sampler: Promise<SamplerModule> | null = null;
+/** The chapters with textures to make, in order. */
 const planning = new Set<Loaded>();
-let planner = false;
 /** The scratch canvas of the blend of two levels: it only grows. */
 let scratch: Scratch<Path2D, Image> | null = null;
 
@@ -69,12 +71,6 @@ function scratchOf(width: number, height: number): Scratch<Path2D, Image> {
 
 /** What the painter makes and computes, once the sampler is loaded. */
 let tools: Tools<Path2D, Image> | null = null;
-
-/** Posts a message to the page. */
-function tell(message: FromRender): void {
-  // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a worker's postMessage has no target origin
-  self.postMessage(message);
-}
 
 /** Paints the wanted frame, when it is not the one on the canvas. */
 function draw(): void {
@@ -112,61 +108,60 @@ function close(levels: readonly Image[] | undefined): void {
 
 /** Plans the textures of `chapter` again (after its load, or when the canvas grows). */
 function replan(chapter: Loaded): void {
-  if (chapter.info.pictures.length === 0) return;
+  if (chapter.info.pictures.length === 0 || !canvas) return;
+  const scale = fitOf(chapter.info.width, chapter.info.height, canvas.width, canvas.height).scale;
+  chapter.plans = chapter.sampler.plan(scale);
   planning.add(chapter);
-  if (!planner) {
-    planner = true;
-    void makeTextures().finally(() => {
-      planner = false;
-    });
-  }
 }
 
-/** Makes the textures that the planned chapters need: one picture at a time, each after a task
- * of the worker, so the frames that the page asks for are painted between them. */
-async function makeTextures(): Promise<void> {
+/** The first picture of `chapter` whose planned size is larger than what its texture serves. */
+function needed(chapter: Loaded): number | null {
+  for (const [i, plan] of chapter.plans.entries()) {
+    const serves = chapter.serves[i];
+    if (plan === null || (serves !== undefined && serves.width >= plan.width && serves.height >= plan.height)) continue;
+    return i;
+  }
+  return null;
+}
+
+/** Makes the next texture that a planned chapter needs, if there is one. */
+async function makeTexture(): Promise<TextureMade | null> {
   for (const chapter of planning) {
-    planning.delete(chapter);
-    if (!chapter.live || !canvas) continue;
-    const scale = fitOf(chapter.info.width, chapter.info.height, canvas.width, canvas.height).scale;
-    const plans = chapter.sampler.plan(scale);
-    for (const [i, plan] of plans.entries()) {
-      const old = chapter.textures[i];
-      const serves = chapter.serves[i];
-      if (plan === null || (serves !== undefined && serves.width >= plan.width && serves.height >= plan.height))
-        continue;
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      if (!chapter.live) break;
-      let levels;
-      try {
-        levels = chapter.sampler.texture(i, plan.width, plan.height);
-        // oxlint-disable-next-line aula/no-catch, aula/no-swallow -- a picture that does not decode does not show; the export reports the bad file
-      } catch {
-        continue;
-      }
-      const bitmaps = await Promise.all(
-        levels.map((l) => createImageBitmap(new ImageData(l.pixels, l.width, l.height))),
-      );
-      if (!chapter.live) {
-        close(bitmaps);
-        break;
-      }
-      const width = levels[0]?.width ?? 0;
-      const height = levels[0]?.height ?? 0;
-      close(old?.levels);
-      chapter.textures[i] = { levels: bitmaps, width, height };
-      // A raster file gives at most its own pixels: a larger plan would make the same texture.
-      const all = width < plan.width || height < plan.height;
-      chapter.serves[i] = all ? { width: Infinity, height: Infinity } : { width, height };
-      chapter.made += 1;
-      tell({ kind: "textures", index: chapter.index, id: chapter.id, made: chapter.made });
-      painted = null;
-      draw();
+    const i = needed(chapter);
+    const plan = i === null ? null : chapter.plans[i];
+    if (i === null || !plan) {
+      planning.delete(chapter);
+      continue;
     }
+    let levels;
+    try {
+      levels = chapter.sampler.texture(i, plan.width, plan.height);
+      // oxlint-disable-next-line aula/no-catch, aula/no-swallow -- a picture that does not decode does not show; the export reports the bad file
+    } catch {
+      chapter.serves[i] = { width: Infinity, height: Infinity };
+      return null;
+    }
+    const bitmaps = await Promise.all(levels.map((l) => createImageBitmap(new ImageData(l.pixels, l.width, l.height))));
+    if (!chapter.live) {
+      close(bitmaps);
+      return null;
+    }
+    const width = levels[0]?.width ?? 0;
+    const height = levels[0]?.height ?? 0;
+    close(chapter.textures[i]?.levels);
+    chapter.textures[i] = { levels: bitmaps, width, height };
+    // A raster file gives at most its own pixels: a larger plan would make the same texture.
+    const all = width < plan.width || height < plan.height;
+    chapter.serves[i] = all ? { width: Infinity, height: Infinity } : { width, height };
+    chapter.made += 1;
+    painted = null;
+    draw();
+    return { index: chapter.index, id: chapter.id, made: chapter.made };
   }
+  return null;
 }
 
-function take(message: ToRender, module: SamplerModule): void {
+function apply(message: ToRender, module: SamplerModule): Promise<TextureMade | null> | null {
   tools ??= {
     newPath: () => new Path2D(),
     pick: (...args) => module.pick(...args),
@@ -178,6 +173,7 @@ function take(message: ToRender, module: SamplerModule): void {
       canvas.width = message.width;
       canvas.height = message.height;
       context = canvas.getContext("2d", { alpha: false });
+      for (const chapter of chapters.values()) replan(chapter);
       break;
     case "size":
       if (canvas && (canvas.width !== message.width || canvas.height !== message.height)) {
@@ -197,6 +193,7 @@ function take(message: ToRender, module: SamplerModule): void {
         info,
         paths: new Map(),
         textures: [],
+        plans: [],
         serves: [],
         made: 0,
         live: true,
@@ -211,17 +208,13 @@ function take(message: ToRender, module: SamplerModule): void {
       drop(message.index);
       break;
     case "show":
-      // Only the last frame that the page asked for is painted: when the worker is late, the
-      // frames between are skipped, and the picture follows the audio clock.
+      // The page asks for one frame at a time, the last that it wants (client.ts): when the worker
+      // is late, the frames between are skipped, and the picture follows the audio clock.
       wanted = { index: message.index, frame: message.frame };
-      if (!queued) {
-        queued = true;
-        setTimeout(() => {
-          queued = false;
-          draw();
-        }, 0);
-      }
-      return;
+      draw();
+      return null;
+    case "texture":
+      return makeTexture();
     case "clear":
       for (const index of chapters.keys()) drop(index);
       wanted = { index: null, frame: 0 };
@@ -230,14 +223,13 @@ function take(message: ToRender, module: SamplerModule): void {
   // A change of the canvas or of the chapters: paint the wanted frame again.
   painted = null;
   draw();
+  return null;
 }
 
-self.addEventListener("message", (event: MessageEvent<ToRender>) => {
-  if (sampler) take(event.data, sampler);
-  else waiting.push(event.data);
-});
-
-void loadSampler().then((module) => {
-  sampler = module;
-  for (const message of waiting.splice(0)) take(message, module);
-});
+/** Takes one message of the page: the frame shows when the task ends. It says whether textures
+ * wait to be made (the page then asks for "texture" tasks), and the texture that it made. */
+export async function take(_worker: unknown, message: ToRender): Promise<Rendered> {
+  sampler ??= loadSampler();
+  const made = await apply(message, await sampler);
+  return { made, more: planning.size > 0 };
+}

@@ -1,12 +1,13 @@
 import { expect, test } from "@playwright/test";
 
 import { clickBrowser } from "../click-browser.ts";
+import { fakeNarrator } from "../narrator-swap.ts";
 
 // Captions under the picture while the narration plays (#738). The narrator is a fake so CI
 // downloads no model. Captions are on by default; the captions button hides them.
 
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript(clickBrowser);
+  await fakeNarrator(page, clickBrowser);
   await page.goto("/");
   await expect(page.locator("main")).toHaveAttribute("data-playback", /^(paused|idle)$/);
 });

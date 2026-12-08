@@ -46,6 +46,7 @@ describe("buildHost", () => {
       },
       player: { "@beff/aula": "https://site.test/assets/abc/aula.js" },
       music: { stems: () => Promise.reject(new Error("no music in this test")) },
+      narrator: new MessageChannel().port1,
     });
 
     send({ kind: "list", id: 1 });
@@ -117,6 +118,7 @@ describe("buildHost", () => {
       },
       player: { "@beff/aula": "https://site.test/assets/abc/aula.js" },
       music: { stems: () => Promise.reject(new Error("no music in this test")) },
+      narrator: new MessageChannel().port1,
     });
 
     send({ kind: "list", id: 2 });
@@ -154,6 +156,7 @@ describe("buildHost", () => {
       },
       player: { "@beff/aula": "https://site.test/assets/abc/aula.js" },
       music: { stems: () => Promise.reject(new Error("no music in this test")) },
+      narrator: new MessageChannel().port1,
     });
 
     send({ kind: "watch", watch: 1, name: "demo" });

@@ -125,14 +125,15 @@
           "packages/aula-app/src/webaudio.ts",
           "packages/aula-app/src/isolation/register.ts",
           "packages/aula-cli-src/src/cli.ts",
-          "packages/aula-cli-src/src/pool-protocol.ts",
           "packages/aula-cli-src/src/check-task.ts",
           "packages/aula-cli-src/src/render-task.ts",
           "packages/aula-cli-src/src/fixtures/pool-tasks/kinds.ts",
           "packages/aula-cli-src/src/web/server.ts",
           "packages/aula-core/src/user-code.ts",
           "packages/dev-scripts/fetch-assets.ts",
-          "packages/aula-project/src/pool.ts"
+          "packages/aula-project/src/pool.ts",
+          "packages/web-tests/pool-harness/tasks.ts",
+          "packages/web-tests/pool-harness/page.ts"
         ]
       }
     ]
@@ -152,75 +153,75 @@
           "error",
           {
             "name": "process",
-            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (aula-web-node, aula-web-pages) and the worker entry files (the narrator workers, the build worker) touch the browser's globals."
+            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (aula-web-node, aula-web-pages) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals."
           },
           {
             "name": "globalThis",
-            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (aula-web-node, aula-web-pages) and the worker entry files (the narrator workers, the build worker) touch the browser's globals."
+            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (aula-web-node, aula-web-pages) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals."
           },
           {
             "name": "Date",
-            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (aula-web-node, aula-web-pages) and the worker entry files (the narrator workers, the build worker) touch the browser's globals."
+            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (aula-web-node, aula-web-pages) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals."
           },
           {
             "name": "performance",
-            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (aula-web-node, aula-web-pages) and the worker entry files (the narrator workers, the build worker) touch the browser's globals."
+            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (aula-web-node, aula-web-pages) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals."
           },
           {
             "name": "window",
-            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (aula-web-node, aula-web-pages) and the worker entry files (the narrator workers, the build worker) touch the browser's globals."
+            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (aula-web-node, aula-web-pages) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals."
           },
           {
             "name": "document",
-            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (aula-web-node, aula-web-pages) and the worker entry files (the narrator workers, the build worker) touch the browser's globals."
+            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (aula-web-node, aula-web-pages) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals."
           },
           {
             "name": "fetch",
-            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (aula-web-node, aula-web-pages) and the worker entry files (the narrator workers, the build worker) touch the browser's globals."
+            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (aula-web-node, aula-web-pages) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals."
           },
           {
             "name": "requestAnimationFrame",
-            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (aula-web-node, aula-web-pages) and the worker entry files (the narrator workers, the build worker) touch the browser's globals."
+            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (aula-web-node, aula-web-pages) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals."
           },
           {
             "name": "setTimeout",
-            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (aula-web-node, aula-web-pages) and the worker entry files (the narrator workers, the build worker) touch the browser's globals."
+            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (aula-web-node, aula-web-pages) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals."
           },
           {
             "name": "setInterval",
-            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (aula-web-node, aula-web-pages) and the worker entry files (the narrator workers, the build worker) touch the browser's globals."
+            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (aula-web-node, aula-web-pages) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals."
           },
           {
             "name": "AudioContext",
-            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (aula-web-node, aula-web-pages) and the worker entry files (the narrator workers, the build worker) touch the browser's globals."
+            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (aula-web-node, aula-web-pages) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals."
           },
           {
             "name": "navigator",
-            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (aula-web-node, aula-web-pages) and the worker entry files (the narrator workers, the build worker) touch the browser's globals."
+            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (aula-web-node, aula-web-pages) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals."
           },
           {
             "name": "location",
-            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (aula-web-node, aula-web-pages) and the worker entry files (the narrator workers, the build worker) touch the browser's globals."
+            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (aula-web-node, aula-web-pages) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals."
           },
           {
             "name": "localStorage",
-            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (aula-web-node, aula-web-pages) and the worker entry files (the narrator workers, the build worker) touch the browser's globals."
+            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (aula-web-node, aula-web-pages) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals."
           },
           {
             "name": "Worker",
-            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (aula-web-node, aula-web-pages) and the worker entry files (the narrator workers, the build worker) touch the browser's globals."
+            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (aula-web-node, aula-web-pages) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals."
           },
           {
             "name": "indexedDB",
-            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (aula-web-node, aula-web-pages) and the worker entry files (the narrator workers, the build worker) touch the browser's globals."
+            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (aula-web-node, aula-web-pages) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals."
           },
           {
             "name": "crypto",
-            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (aula-web-node, aula-web-pages) and the worker entry files (the narrator workers, the build worker) touch the browser's globals."
+            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (aula-web-node, aula-web-pages) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals."
           },
           {
             "name": "self",
-            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (aula-web-node, aula-web-pages) and the worker entry files (the narrator workers, the build worker) touch the browser's globals."
+            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (aula-web-node, aula-web-pages) and the worker entry file of the pool and the task modules that need a global (the build, the render) touch the browser's globals."
           }
         ]
       }
@@ -244,12 +245,14 @@
         "packages/dev-scripts/*.ts",
         "packages/tts-tests/scripts/*.ts",
         "packages/web-tests/playwright.config.ts",
+        "packages/web-tests/tests/pool.spec.ts",
         "packages/aula-web-node/src/**/*.ts",
         "packages/aula-web-pages/src/**/*.ts",
         "packages/aula-app/vite.ts",
-        "packages/aula-app/src/narrator/aula-voice-worker.ts",
-        "packages/aula-app/src/build/build-worker.ts",
-        "packages/aula-app/src/render/render-worker.ts",
+        "packages/aula-app/src/pool/pool-worker-main.ts",
+        "packages/aula-app/src/pool/pool-worker.ts",
+        "packages/aula-app/src/build/build-task.ts",
+        "packages/aula-app/src/render/render-task.ts",
         "packages/aula-app/src/isolation/isolation-worker.ts"
       ],
       "rules": {
@@ -293,7 +296,9 @@
     {
       "files": [
         "packages/aula-cli-src/src/*-task.ts",
-        "packages/aula-narration/src/cue-task.ts"
+        "packages/aula-narration/src/cue-task.ts",
+        "packages/aula-app/src/build/build-task.ts",
+        "packages/aula-app/src/render/render-task.ts"
       ],
       "rules": {
         "no-restricted-imports": [
@@ -315,7 +320,8 @@
                 "group": [
                   "**/pool-node.ts",
                   "**/pool-worker.ts",
-                  "**/pool.ts"
+                  "**/pool.ts",
+                  "**/pool-browser.ts"
                 ],
                 "message": "A task never puts a task on the worker pool and waits for it (#938): a task module does not import the pool's Node transport or child_process."
               }

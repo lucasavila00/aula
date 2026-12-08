@@ -26,8 +26,10 @@ interface CoreModule {
 declare const WebAssembly: {
   compile(bytes: Uint8Array | ArrayBuffer): Promise<CoreModule>;
   compileStreaming(source: Response): Promise<CoreModule>;
+  promising?: (f: unknown) => unknown;
   instantiate(module: CoreModule, imports?: Record<string, unknown>): Promise<CoreInstance>;
   Memory: abstract new (...args: never[]) => CoreMemory;
+  Module: abstract new (...args: never[]) => CoreModule;
 };
 /** An instance of a core module: its exports, which the load reads only as `unknown`. (`never`
  * makes it fit the type of jco's `instantiateCore` where the lib has the WebAssembly types.) */
@@ -91,6 +93,9 @@ let root: Root | undefined;
 /** The memories of the core instances of the engine component: `engineMemoryBytes()` sums them. */
 const memories = new Set<CoreMemory>();
 let loading: Promise<void> | undefined;
+/** The compiled core modules that `loadEngine` uses: given by `useEngineModules`, or compiled by
+ * the load. */
+const modules = new Map<string, CoreModule>();
 let data: Promise<void> | undefined;
 
 /** The compiled core module at `url`: a file in Node, else a download. */
@@ -106,24 +111,75 @@ async function compile(url: URL): Promise<CoreModule> {
     : WebAssembly.compile(await response.arrayBuffer());
 }
 
-/** Loads the engine: on the first call only; every call gives the same promise. */
+/** The compiled core modules of the engine, by file name, after `loadEngine()`: a worker thread
+ * of the pool gets them (a `WebAssembly.Module` can be posted to a thread), so it does not
+ * compile them again. Undefined before the load. */
+export function engineModules(): Readonly<Record<string, unknown>> | undefined {
+  return loading === undefined || modules.size < Object.keys(CORE).length ? undefined : Object.fromEntries(modules);
+}
+
+/** Gives the compiled core modules of `engineModules()` (of another thread) to the next
+ * `loadEngine()`. A value that is not a compiled module is not used. */
+export function useEngineModules(given: Readonly<Record<string, unknown>>): void {
+  for (const [name, module] of Object.entries(given)) {
+    if (module instanceof WebAssembly.Module && Object.hasOwn(CORE, name)) modules.set(name, module);
+  }
+}
+
+let compiling: Promise<Readonly<Record<string, unknown>>> | undefined;
+
+/** Compiles the core modules of the engine with no load (one time), and gives them as
+ * `engineModules()` does: the page of the player compiles them for its pool workers, and does not
+ * load the engine itself (#939). */
+export function compileEngineModules(): Promise<Readonly<Record<string, unknown>>> {
+  compiling ??= (async () => {
+    const names = Object.keys(CORE);
+    const compiled = await Promise.all(names.map(async (name) => coreModule(name)));
+    return Object.fromEntries(names.map((name, i) => [name, compiled[i]]));
+  })();
+  return compiling;
+}
+
+/** The compiled core module `name`: the given one, else compiled now. */
+async function coreModule(name: string): Promise<CoreModule> {
+  const given = modules.get(name);
+  if (given !== undefined) return given;
+  const compiled = await compile(CORE[name] ?? fault(`the engine component has no core file ${name}`));
+  modules.set(name, compiled);
+  return compiled;
+}
+
+/** Loads the engine: on the first call only; every call gives the same promise.
+ *
+ * jco's glue tests each export of the engine with `WebAssembly.promising` and drops the result
+ * (`try { WebAssembly.promising(f) } catch {}`). Where there is no JSPI (Node 24, Firefox,
+ * Safari) each of these 185 tests throws, and a throw in the very long init function of the glue
+ * costs about 25 ms: 5 s for the load. So while the glue runs, a missing `promising` is a
+ * function that gives its argument back: the glue does the same, and the load takes about 0.1 s. */
 export function loadEngine(): Promise<void> {
   loading ??= (async () => {
+    const noJspi = WebAssembly.promising === undefined;
+    if (noJspi) WebAssembly.promising = (f) => f;
     // jco's `instantiate` gives the root, or a promise of it when the core modules come from
     // a promise, as here.
-    const loaded = await Promise.resolve(
-      instantiate(
-        (path) => compile(CORE[path] ?? fault(`the engine component has no core file ${path}`)),
-        { "aula:engine/host": host, "aula:engine/types": {} },
-        async (module: CoreModule, imports?: Record<string, unknown>) => {
-          const instance = await WebAssembly.instantiate(module, imports);
-          for (const value of Object.values<unknown>(instance.exports)) {
-            if (value instanceof WebAssembly.Memory) memories.add(value);
-          }
-          return instance;
-        },
-      ),
-    );
+    let loaded: Root;
+    try {
+      loaded = await Promise.resolve(
+        instantiate(
+          (path) => coreModule(path),
+          { "aula:engine/host": host, "aula:engine/types": {} },
+          async (module: CoreModule, imports?: Record<string, unknown>) => {
+            const instance = await WebAssembly.instantiate(module, imports);
+            for (const value of Object.values<unknown>(instance.exports)) {
+              if (value instanceof WebAssembly.Memory) memories.add(value);
+            }
+            return instance;
+          },
+        ),
+      );
+    } finally {
+      if (noJspi) delete WebAssembly.promising;
+    }
     root = loaded;
     engine = loaded.engine;
     tts = loaded.tts;
@@ -153,21 +209,58 @@ async function bytes(url: URL): Promise<Uint8Array> {
   return new Uint8Array(await response.arrayBuffer());
 }
 
+/** The names of the G2P data files, in the order of `loadG2pData`. */
+const G2P_ORDER = ["gb_gold.bin", "gb_silver.bin", "spacy_en.bin", "tagger.bin", "symbols.bin"] as const;
+/** The G2P data that `useG2pData` gave (another thread read it), by file name. */
+const givenG2p = new Map<string, Uint8Array>();
+let reading: Promise<Readonly<Record<string, Uint8Array>>> | undefined;
+
+/** Reads the G2P data files (one time), by file name. With `shared`, each file is in a
+ * `SharedArrayBuffer`, which every worker of a pool reads with no copy (a page that is
+ * cross-origin isolated); else a worker gets a copy. */
+export function g2pData(shared: boolean): Promise<Readonly<Record<string, Uint8Array>>> {
+  reading ??= (async () => {
+    const files = await Promise.all(
+      G2P_ORDER.map(async (name): Promise<[string, Uint8Array]> => {
+        const read = await bytes(G2PDATA[name] ?? fault(`the G2P data has no file ${name}`));
+        if (!shared) return [name, read];
+        const copy = new Uint8Array(new SharedArrayBuffer(read.byteLength));
+        copy.set(read);
+        return [name, copy];
+      }),
+    );
+    return Object.fromEntries(files);
+  })();
+  return reading;
+}
+
+/** Gives the G2P data of `g2pData()` (of another thread) to the next `initG2p()`. A value that is
+ * not bytes is not used. */
+export function useG2pData(given: Readonly<Record<string, unknown>>): void {
+  for (const [name, value] of Object.entries(given)) {
+    if (value instanceof Uint8Array && Object.hasOwn(G2PDATA, name)) givenG2p.set(name, value);
+  }
+}
+
+/** The bytes of the G2P data file `name`: the given ones, else read now. */
+const g2pFile = (name: string): Promise<Uint8Array> =>
+  Promise.resolve(givenG2p.get(name) ?? bytes(G2PDATA[name] ?? fault(`the G2P data has no file ${name}`)));
+
 /** Downloads the G2P's data and gives it to the engine, on the first call only: every call
  * gives the same promise. Call it after `loadEngine()` where words are read (the narrator,
  * the checks): the data is not compiled into the engine any more (#600), so the engine's G2P
  * functions fail without it. */
 export function initG2p(): Promise<void> {
   data ??= (async () => {
-    const [gold, silver, spacy, tagger, symbols] = await Promise.all([
-      bytes(G2PDATA["gb_gold.bin"] ?? fault("the G2P data has no file gb_gold.bin")),
-      bytes(G2PDATA["gb_silver.bin"] ?? fault("the G2P data has no file gb_silver.bin")),
-      bytes(G2PDATA["spacy_en.bin"] ?? fault("the G2P data has no file spacy_en.bin")),
-      bytes(G2PDATA["tagger.bin"] ?? fault("the G2P data has no file tagger.bin")),
-      bytes(G2PDATA["symbols.bin"] ?? fault("the G2P data has no file symbols.bin")),
-    ]);
+    const [gold, silver, spacy, tagger, symbols] = await Promise.all(G2P_ORDER.map(g2pFile));
     await loadEngine();
-    engine.loadG2pData(gold, silver, spacy, tagger, symbols);
+    engine.loadG2pData(
+      gold ?? fault("no G2P file gb_gold.bin"),
+      silver ?? fault("no G2P file gb_silver.bin"),
+      spacy ?? fault("no G2P file spacy_en.bin"),
+      tagger ?? fault("no G2P file tagger.bin"),
+      symbols ?? fault("no G2P file symbols.bin"),
+    );
   })();
   return data;
 }

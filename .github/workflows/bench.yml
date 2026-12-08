@@ -15,6 +15,7 @@ permissions:
 jobs:
   bench:
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       # The same setup and caches as ci.yml.
@@ -30,7 +31,10 @@ jobs:
           node-version: "24"
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+        timeout-minutes: 5
+      # About 2 minutes for the largest example; a larger project takes longer.
       - run: pnpm bench "$PROJECT"
+        timeout-minutes: 10
         env:
           PROJECT: ${{ inputs.project }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -44,13 +48,16 @@ jobs:
 
   # The Rust benchmark (crates/aula-bench) at 15 and 60 fps. The tables go to the job summary. Its
   # numbers do not fail the job: compare the summaries of two runs.
+  # No run of this job yet to time it: the limit is a guess, with room for a release build.
   engine:
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - run: rustup show active-toolchain || rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Benchmark the Rust engine
+        timeout-minutes: 25
         run: |
           for fps in 15 60; do
             echo "### aula-bench at $fps fps" >> "$GITHUB_STEP_SUMMARY"

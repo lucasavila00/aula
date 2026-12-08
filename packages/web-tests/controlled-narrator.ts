@@ -1,7 +1,7 @@
-// An init script (`page.addInitScript(controlledNarrator)`) for the playback tests. It puts two
+// An init script (`fakeNarrator(page, controlledNarrator)`, narrator-swap.ts) for the playback tests. It puts two
 // things in the page:
 //
-// - A fake in place of the narrator worker (Vite's assets/aula-voice-worker-<hash>.js). It answers
+// - A fake in place of the page's narrator (narrator-swap.ts). It answers
 //   each clock (`time`) at once, with the length and the word times of its speech. For each speech,
 //   it calls `window.narrate`, a function that the test exposes: the test can hold a speech (a
 //   slow or busy narrator) or fail it. The build worker is real. CI downloads no model.
@@ -51,14 +51,10 @@ export function controlledNarrator(): void {
       // The real worker stops: nothing to stop in the fake.
     }
   }
-  Object.defineProperty(window, "Worker", {
-    value: new Proxy(Worker, {
-      construct: (real, args: [URL | string, WorkerOptions?]) =>
-        /\/assets\/aula-voice-worker-[^/]*\.js$/.test(String(args[0]))
-          ? new FakeNarrator()
-          : Reflect.construct(real, args),
-    }),
-  });
+  window.aulaNarrator = (port) => {
+    // oxlint-disable-next-line unicorn/require-post-message-target-origin -- the method of the fake
+    new FakeNarrator().postMessage({ port });
+  };
   window.sounds = [];
   // Each start of the sound: a segment of the clock of the player's worklet where the position
   // moves, from audio time `time`.

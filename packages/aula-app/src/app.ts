@@ -1,5 +1,5 @@
 // The app, the same in both builds: the player and its page, the build of the workspace's videos
-// in the build worker, and the aula-voice worker that narrates for it. `runApp` takes the browser's services
+// on the worker pool, and the narrator of the build (cue tasks on the same pool). `runApp` takes the browser's services
 // (src/services.ts) and the entry's files module. A project zip that the viewer drops or opens
 // (src/zip.ts) takes the place of the module's files, until the module's files change.
 //
@@ -14,14 +14,14 @@
 //
 // The page's thread keeps only the DOM, the frame clock and the scheduling of the sound (the render
 // worker, src/render/, samples and paints the frames): the
-// build worker bundles, asks the narrator worker for the clock of each cue, draws the chapters on
+// build bundles, asks the narrator for the clock of each cue, draws the chapters on
 // it with the engine, asks for the speech of each cue, and gives each drawing and each cue sound
 // to the page (src/build/).
 
 import { Capabilities } from "@beff/diy";
 
 import type { BuildCapability } from "@beff/aula-project";
-import { type BuildWorker, buildClient } from "./build/client.ts";
+import { type BuildPort, buildClient } from "./build/client.ts";
 import { fillBuildTag } from "./build-tag.ts";
 import type { AudioCapability, FilesLike, FilesModule } from "./capabilities.ts";
 import { type Crash, showCrash } from "./crash.ts";
@@ -30,7 +30,8 @@ import type { Router } from "./route.ts";
 import type { NarratorProgress } from "./narrator/protocol.ts";
 import { createPlayer } from "./player.ts";
 import { Splash } from "./splash/splash.ts";
-import { Page, type RenderWorker } from "./view.ts";
+import type { RenderLike } from "./render/client.ts";
+import { Page } from "./view.ts";
 import type { WakeCapability, WakeLike } from "./wake.ts";
 import { type List, next, type Source, start, type Chosen, type Workspace, type WorkspaceEvent } from "./workspace.ts";
 import { zipFiles, zipName } from "./zip.ts";
@@ -46,16 +47,20 @@ export interface Services {
   audio: Capabilities<AudioCapability>["audio"];
   /** The screen wake lock: the player holds it while it plays (src/wake.ts). */
   wake: WakeLike;
-  /** Starts the build worker. */
-  build(): BuildWorker;
-  /** Starts the render worker (src/render/render-worker.ts). */
-  renderer(): RenderWorker;
+  /** Starts the build (src/build/build-task.ts) on the worker pool, with the port to the narrator
+   * (`narrator`): the page's port to it. */
+  build(narrator: MessagePort): BuildPort;
+  /** The render task (src/render/render-task.ts) on the worker pool. */
+  renderer(): RenderLike;
   /** The download of aula-voice's weight file, which the page's HTML started before this script
    * ran. `progress` gets the bytes that arrived and the length of the pinned file. */
   weights(progress: (received: number, total: number) => void): Promise<Uint8Array<ArrayBuffer>>;
-  /** Starts the narrator worker with the downloaded `weights`: the port to give to the build
-   * worker. `progress` gets each report of the worker's load. */
+  /** The narrator of the build: each cue is a task on the worker pool, whose workers get the
+   * downloaded `weights`. The port to give to the build. `progress` gets the start of the first cue
+   * and its end. */
   narrator(weights: Promise<Uint8Array<ArrayBuffer>>, progress: (report: NarratorProgress) => void): MessagePort;
+  /** Stops every worker of the pool: an error stopped the app. */
+  stop(): void;
   /** Calls `crash` with each error that went up to the page (its `error` and
    * `unhandledrejection` events): its message and its place. */
   onError(crash: (crash: Crash) => void): void;
@@ -80,7 +85,8 @@ export function runApp(services: Services, files: FilesModule, router?: Router):
   fillBuildTag(buildTag, typeof tag === "string" ? tag : "", typeof commit === "string" ? commit : "");
   splash.start();
   // The weight file has been downloading since the first byte of the HTML, in parallel with this
-  // script, esbuild and the engine. The narrator worker, which starts after the engine, takes it.
+  // script, esbuild and the engine. The workers of the cues, which start with the first cue of the
+  // build (after its first project load), take it.
   splash.voice("download");
   const weights = services
     .weights((received, total) => splash.voice("download", received, total))
@@ -91,26 +97,15 @@ export function runApp(services: Services, files: FilesModule, router?: Router):
   /** The files that show, their list and the chosen video: `send` changes it. */
   const opening = start<FilesLike>(router?.current() ?? null);
   let state: Workspace<FilesLike> = opening;
-  let narrated = false;
   const filesOf = (source: Source<FilesLike>): FilesLike | null =>
     source.kind === "zip" ? source.files : files.files();
   const current = (): FilesLike | null => (state.kind === "open" ? filesOf(state.source) : null);
-  const built = buildClient(
-    services.build(),
-    current,
-    () => {
-      if (state.kind === "crashed" || narrated) return;
-      narrated = true;
-      built.narrate(
-        services.narrator(weights, (report) => {
-          splash.voice(report.kind === "ready" ? "done" : "start");
-        }),
-      );
-    },
-    (stage) => {
-      splash.engine(stage === "engine" ? "project" : "done");
-    },
-  );
+  const narrator = services.narrator(weights, (report) => {
+    splash.voice(report.kind === "ready" ? "done" : "start");
+  });
+  const built = buildClient(services.build(narrator), current, (stage) => {
+    splash.engine(stage === "engine" ? "project" : "done");
+  });
   const page = new Page(document, () => services.renderer());
   // The first video is drawn, or the load failed and the page shows why: the splash ends.
   page.onSettled = () => {
@@ -138,6 +133,7 @@ export function runApp(services: Services, files: FilesModule, router?: Router):
       if (event.type !== "crashed") return;
       player.pause();
       built.stop();
+      services.stop();
       showCrash(document, event.crash, () => {
         services.reload();
       });

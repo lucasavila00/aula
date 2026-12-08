@@ -6,6 +6,7 @@ import { expect, test, type Page, type Route } from "@playwright/test";
 import { AULA_VOICE_WEIGHTS, SERVER_WEIGHTS_PATH } from "../../aula-narration/src/aula-voice.ts";
 import { EXAMPLES } from "../examples.ts";
 import { idleNarrators } from "../idle-narrator.ts";
+import { fakeNarrator } from "../narrator-swap.ts";
 
 // The Node build, served by `aula web`: one build of the first example project, from scratch, in
 // the page. The page narrates in the browser, as the Pages build does: the aula-voice worker, with
@@ -34,45 +35,26 @@ let weightRequests = 0;
  * and the seek comes before the narration. */
 const weightsHeld = Promise.withResolvers<void>();
 
-/** An init script: the real narrator worker (Vite's assets/aula-voice-worker-<hash>.js) gets a
- * relay in place of the port to the build worker. The relay keeps the words of each speech request
- * (not of a clock) in `window.spokenTexts` and passes every message on. Playwright serializes the function into the
- * page: it uses nothing from this module. */
+/** An init script (with `narratorSwap`, narrator-swap.ts): a relay between the build and the
+ * page's real narrator, which runs each cue on the worker pool. The relay keeps the words of each
+ * speech request (not of a clock) in `window.spokenTexts` and passes every message on. Playwright
+ * serializes the function into the page: it uses nothing from this module. */
 function recordSpeech(): void {
   window.spokenTexts = [];
-  Object.defineProperty(window, "Worker", {
-    value: new Proxy(Worker, {
-      construct: (real, args: [URL | string, WorkerOptions?]) => {
-        const worker: Worker = Reflect.construct(real, args);
-        if (!/\/assets\/aula-voice-worker-[^/]*\.js$/.test(String(args[0]))) return worker;
-        const post = worker.postMessage.bind(worker);
-        Object.defineProperty(worker, "postMessage", {
-          value: (message: { port?: MessagePort; weights?: ArrayBuffer }, transfer: Transferable[] = []) => {
-            const build = message.port;
-            // The page's second message is the weight file: it goes to the worker as it is.
-            if (!build) {
-              post(message, transfer);
-              return;
-            }
-            const relay = new MessageChannel();
-            build.addEventListener("message", (event: MessageEvent<{ kind: string; words: string[] }>) => {
-              if (event.data.kind === "speak") window.spokenTexts.push(event.data.words.join(" "));
-              relay.port1.postMessage(event.data);
-            });
-            relay.port1.addEventListener("message", (event: MessageEvent<{ samples?: Float32Array | number }>) => {
-              // A speech has its samples (transferred); a clock has their number.
-              const { samples } = event.data;
-              build.postMessage(event.data, samples instanceof Float32Array ? [samples.buffer] : []);
-            });
-            build.start();
-            relay.port1.start();
-            post({ port: relay.port2 }, [relay.port2]);
-          },
-        });
-        return worker;
-      },
-    }),
-  });
+  window.aulaNarrator = (build, real) => {
+    build.addEventListener("message", (event: MessageEvent<{ kind: string; words: string[] }>) => {
+      if (event.data.kind === "speak") window.spokenTexts.push(event.data.words.join(" "));
+      // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a port's postMessage has no target origin
+      real.postMessage(event.data);
+    });
+    real.addEventListener("message", (event: MessageEvent<{ samples?: Float32Array | number }>) => {
+      // A speech has its samples (transferred); a clock has their number.
+      const { samples } = event.data;
+      build.postMessage(event.data, samples instanceof Float32Array ? [samples.buffer] : []);
+    });
+    build.start();
+    real.start();
+  };
 }
 
 /** The texts that the page asked the narrator to speak since the last call. */
@@ -88,7 +70,7 @@ test.beforeAll(async ({ browser }) => {
   page.on("request", (request) => {
     requestedPaths.push(new URL(request.url()).pathname);
   });
-  await page.addInitScript(recordSpeech);
+  await fakeNarrator(page, recordSpeech);
   await page.route(`**${SERVER_WEIGHTS_PATH}`, async (route: Route) => {
     weightRequests++;
     await weightsHeld.promise;
@@ -140,11 +122,7 @@ test("the page narrates with the aula-voice worker, and gets its weight file fro
     await held.promise;
     await route.continue();
   });
-  const narrator = other.waitForEvent("worker", (worker) =>
-    /\/assets\/aula-voice-worker-[^/]*\.js$/.test(worker.url()),
-  );
   await other.goto("/");
-  await narrator;
   // The build waits for the narrator, which waits for its download (33.5 MB). The splash says so.
   await expect.poll(() => asked, { timeout: 60_000 }).toEqual([SERVER_WEIGHTS_PATH]);
   await expect(other.locator("#splash .splash-status")).toHaveText("Loading the voice…");
@@ -296,6 +274,26 @@ test("an error in a chapter shows its place, and hides once the chapter is fixed
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
 });
 
+test("a paragraph too long to narrate shows its place and its longest say, and hides once it is fixed", async () => {
+  // 2 100 more words in the second say of the first paragraph: over the narrator's 4 096 tokens.
+  const long = `say\`it owes deposits.${" and more".repeat(2100)}\`,`;
+  const source = await edit(CHAPTER, "say`it owes deposits.`,", long);
+  try {
+    const alert = page.getByRole("alert");
+    await expect(alert).toContainText("could not be built", { timeout: 60_000 });
+    await expect(alert).toContainText("this paragraph is too long to narrate");
+    await expect(alert).toContainText("split this paragraph into shorter ones");
+    // The paragraph row, and its long say.
+    await expect(alert).toContainText(/--> \S*a-bank-in-two-columns\.ts:21:\d+/);
+    await expect(alert).toContainText(/its longest say: \S*a-bank-in-two-columns\.ts:27:\d+/);
+    await expect(page.locator("main")).toHaveAttribute("data-build", "failed");
+  } finally {
+    await writeFile(CHAPTER, source);
+  }
+  await expect(page.getByRole("alert")).toBeHidden({ timeout: 60_000 });
+  await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
+});
+
 /** The error screen of `other`: it takes the place of the whole page. */
 const crashScreen = async (other: Page, message: string) => {
   const screen = other.getByRole("alert");
@@ -311,10 +309,20 @@ test("an error thrown in a build step stops the app with the error screen and it
   // A page of its own, where the build worker cannot ask the narrator for a cue: it posts each
   // request on a port. Its narrator worker is a fake that does nothing.
   const other = await browser.newPage();
-  await other.addInitScript(idleNarrators);
-  const started = other.waitForEvent("worker", (worker) =>
-    /\/assets\/[\da-f]{8}\/build-worker\.js$/.test(worker.url()),
-  );
+  await fakeNarrator(other, idleNarrators);
+  // The first two workers of the pool lose `postMessage` on their ports: the build's worker is one
+  // of them (the render task uses no port).
+  const changed: Promise<unknown>[] = [];
+  other.on("worker", (worker) => {
+    // The first two: the build and the render. A later worker (a cue) may start while the page
+    // closes.
+    if (changed.length === 2 || !/\/assets\/[\da-f]{8}\/pool-worker\.js$/.test(worker.url())) return;
+    changed.push(
+      worker.evaluate(() => {
+        Object.defineProperty(MessagePort.prototype, "postMessage", { value: undefined });
+      }),
+    );
+  });
   // The engine (the .wasm file) waits until the test changes the build worker: the build asks for
   // no cue before it.
   const engine = Promise.withResolvers<void>();
@@ -325,11 +333,9 @@ test("an error thrown in a build step stops the app with the error screen and it
   await other.goto("/");
   // With no `postMessage` on the ports, the build worker's code throws. The page builds the first
   // video when it opens: its first cue throws, with no click.
-  await (
-    await started
-  ).evaluate(() => {
-    Object.defineProperty(MessagePort.prototype, "postMessage", { value: undefined });
-  });
+  // The build and the render start when the page opens.
+  await expect.poll(() => changed.length, { timeout: 60_000 }).toBe(2);
+  await Promise.all(changed);
   engine.resolve();
   const screen = await crashScreen(other, "postMessage is not a function");
   await expect(screen.locator(".place")).toHaveText(/^at \S+:\d+:\d+$/);

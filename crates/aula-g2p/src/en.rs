@@ -25,6 +25,16 @@ fn err<T>(message: &str) -> Res<T> {
     Err(Error(message.to_string()))
 }
 
+/// A text of more than [`crate::tagger::SCRATCH_TOKENS`] tagger tokens does not fit the work
+/// space of the tagger. It is an error, not a panic: in WebAssembly a panic is a trap.
+fn fits_tagger(tokens: usize) -> Res<()> {
+    let limit = crate::tagger::SCRATCH_TOKENS;
+    if tokens > limit {
+        return Err(Error(format!("the text has {tokens} tokens; the limit is {limit}")));
+    }
+    Ok(())
+}
+
 const PRIMARY: char = 'ˈ';
 const SECONDARY: char = 'ˌ';
 const VOWELS: &str = "AIOQWYaiuæɑɒɔəɛɜɪʊʌᵻ";
@@ -1294,6 +1304,13 @@ impl G2p {
         Ok((result, tokens, features))
     }
 
+    /// The number of tagger tokens of `text`: the tokens that [`G2p::call`] gives to the
+    /// tagger. A text of more than [`crate::tagger::SCRATCH_TOKENS`] is an error.
+    pub fn token_count(&self, text: &str) -> Res<usize> {
+        let (text, _, _) = self.preprocess(text)?;
+        Ok(self.tokenizer.tokenize(&text).len())
+    }
+
     fn tokenize(
         &self,
         text: &str,
@@ -1301,6 +1318,7 @@ impl G2p {
         features: &BTreeMap<usize, Feature>,
     ) -> Res<Vec<Tok>> {
         let spacy = self.tokenizer.tokenize(text);
+        fits_tagger(spacy.len())?;
         let inputs: Vec<crate::tagger::TagInput> = spacy
             .iter()
             .map(|t| crate::tagger::TagInput {
@@ -1556,7 +1574,7 @@ impl G2p {
     }
 
     /// Phonemes of many independent texts. The tagger runs one batched matrix product across
-    /// the documents. Lexicon and eSpeak steps stay per text. Each result equals `call` of that
+    /// each group of texts that fits its work space. Lexicon and eSpeak steps stay per text. Each result equals `call` of that
     /// text alone.
     pub fn call_many(&self, texts: &[&str], fallback: &mut dyn Fallback) -> Res<Vec<String>> {
         if texts.is_empty() {
@@ -1572,9 +1590,11 @@ impl G2p {
         for text in texts {
             let (text, words_of_text, features) = self.preprocess(text)?;
             let spacy = self.tokenizer.tokenize(&text);
+            fits_tagger(spacy.len())?;
             prepared.push((text, words_of_text, features, spacy));
         }
-        let all_tags = {
+        let mut all_tags: Vec<Vec<&'static str>> = Vec::with_capacity(texts.len());
+        {
             let inputs: Vec<Vec<crate::tagger::TagInput>> = prepared
                 .iter()
                 .map(|(_, _, _, spacy)| {
@@ -1591,9 +1611,23 @@ impl G2p {
             let refs: Vec<&[crate::tagger::TagInput]> =
                 inputs.iter().map(|d| d.as_slice()).collect();
             let mut scratch = self.tag_scratch.borrow_mut();
-            let docs = self.tagger.tag_documents(&refs, &mut scratch);
-            (0..docs.len()).map(|i| docs.get(i).to_vec()).collect::<Vec<_>>()
-        };
+            // One batch holds at most SCRATCH_DOCS texts and SCRATCH_TOKENS tokens. Each text
+            // fits alone (`fits_tagger`), so each batch has at least one text.
+            let mut first = 0;
+            while first < refs.len() {
+                let (mut end, mut tokens) = (first, 0);
+                while end < refs.len()
+                    && end - first < crate::tagger::SCRATCH_DOCS
+                    && tokens + refs[end].len() <= crate::tagger::SCRATCH_TOKENS
+                {
+                    tokens += refs[end].len();
+                    end += 1;
+                }
+                let docs = self.tagger.tag_documents(&refs[first..end], &mut scratch);
+                all_tags.extend((0..docs.len()).map(|i| docs.get(i).to_vec()));
+                first = end;
+            }
+        }
         let mut out = Vec::with_capacity(texts.len());
         for ((_, words_of_text, features, spacy), tags) in prepared.into_iter().zip(all_tags) {
             let tokens = self.tokens_from_spacy(&spacy, &tags, &words_of_text, &features)?;

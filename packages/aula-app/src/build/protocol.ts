@@ -1,4 +1,5 @@
-// The messages between the page and the build worker (build-worker.ts). The build worker bundles
+// The messages between the page and the build (build-task.ts), on the port that the build task
+// gets. The build bundles
 // the projects, runs the engine, asks the narrator for the clock and the speech of each cue, and
 // keeps them. The page has
 // the files of the workspace (a folder, a zip, the server's routes), the DOM, the render worker and
@@ -57,9 +58,7 @@ export type ToBuild =
   /** The files changed, with the player at `place` of its timeline: the build starts its loop
    * there. */
   | { kind: "refresh"; place: Place }
-  | { kind: "files"; id: number; answer: FilesAnswer }
-  /** The port to the narrator worker (src/narrator/start.ts), one time when the page opens. */
-  | { kind: "narrator"; port: MessagePort };
+  | { kind: "files"; id: number; answer: FilesAnswer };
 
 /** The state of a build without its chapters (they come apart, only when they change) and without
  * its timing warnings (`aula check` and `aula preview` print those; the player does not show them). */
@@ -92,12 +91,6 @@ export type FromBuild =
       chapters: [number, ChapterMessage | undefined][];
     }
   | { kind: "files"; id: number; tree: number; question: FilesQuestion }
-  /** The first project load (and `loadEngine`) finished: the page starts the narrator worker now
-   * so its download does not compete with `esbuild` and the engine's WebAssembly. */
-  | { kind: "narrator" }
   /** A step of the load of a project: esbuild is ready, the engine is ready, the project's code
    * ran. The page's splash shows them (src/splash/). */
-  | { kind: "stage"; stage: LoadStage }
-  /** An error that went up in the build worker: the app stops with it. Its stack is at the
-   * original places of the workspace's files. */
-  | { kind: "error"; message: string; stack: string };
+  | { kind: "stage"; stage: LoadStage };

@@ -1,18 +1,29 @@
 // The worker pool of aula (#938): one pool for each process, that runs tasks of any kind on N
 // workers. This module is its core, with no platform in it: the queue, the state of each worker,
 // the task protocol, the capabilities and the rules on errors. A transport gives it workers: in
-// Node a child process (aula-cli-src's pool-node.ts); in the browser a Web Worker (#939).
+// Node a child process (aula-cli-src's pool-node.ts); in the browser a Web Worker (aula-app's
+// src/pool/pool-browser.ts, #939).
 //
 // - A task names a module and an exported function (`taskRef`), and gives one argument. The
 //   function gets the argument and the capabilities of its worker (`TaskCapabilities` of the
 //   platform), and gives a result. A worker loads a module once and keeps it.
 // - `run` gives a promise for each task. The tasks share one queue, first in, first out. The caller
 //   keeps the order of its results.
-// - The pool starts its workers on the first tasks: one for each task that waits, up to the size.
-//   A command with no task starts no worker.
+// - The pool grows by need, up to its size (`poolSize`: the cores and the free memory), on counts
+//   only (`workersToStart`): its first worker starts on the first task (or before, with `warm`),
+//   and a new one starts when more than `TASKS_PER_WORKER` tasks wait for each ready worker. The
+//   pool never shrinks: a command with no task starts no worker, and a small burst runs on one.
+// - A task goes to an idle worker that already ran a task of its module, if there is one: the
+//   parts of a kind of task (the engine, the model, the renderer) load once on each worker, on its
+//   first task of that kind.
 // - A task that throws rejects its promise with the error of the worker and its stack; the worker
 //   runs the next task. A caller stops a task with its `signal`: a task that waits leaves the queue,
 //   and the worker of a running task is stopped.
+// - A task with an `affinity` runs on the one worker of its affinity, after the tasks of that
+//   affinity before it, and that worker runs no other task. So a task kind keeps its state in its
+//   worker (the canvas of the player's render worker). The worker of an affinity is not counted in
+//   the size, and it is never recycled. When it stops, the next task of the affinity starts a new
+//   worker, with no state.
 // - A worker whose memory is at or above `recycleAt` after a task is stopped; a new one starts
 //   when a task waits (WebAssembly memory never shrinks: only the end of a worker gives it back).
 // - A worker that stops during a task fails that task. A worker that stops before it is ready
@@ -61,6 +72,9 @@ export function taskRef<F extends (capabilities: never, arg: never) => unknown>(
 export interface RunOptions {
   /** Stops the task: it fails with the reason of the signal. */
   signal?: AbortSignal;
+  /** The tasks of one affinity run on one worker of their own, in order, and that worker runs no
+   * other task. */
+  affinity?: string;
 }
 
 /** The pool of a process. Only the main process has one (`PoolCapability`). */
@@ -68,6 +82,11 @@ export interface Pool {
   readonly [POOL]: true;
   /** Runs `task` with `arg` on the next free worker: its result, or its error. */
   run<A, R>(task: TaskRef<A, R>, arg: A, options?: RunOptions): Promise<R>;
+  /** Starts workers now, up to `count` (and the size), before the tasks of the command, so that
+   * their load overlaps the other work of the command. With `prepare`, each started worker runs
+   * it first (a task with no argument that loads the parts of a kind of task); its result and its
+   * error are dropped: the real tasks give the error. */
+  warm(count: number, prepare?: TaskRef<undefined, unknown>): void;
   /** Stops every worker. A task that is not done fails. Then the pool runs no task. It ends when
    * every worker ended. */
   close(): Promise<void>;
@@ -115,7 +134,9 @@ export type WorkerEnd =
       readonly signal: string | null;
       readonly stderr: readonly string[];
     }
-  | { readonly type: "spawn-error"; readonly message: string };
+  | { readonly type: "spawn-error"; readonly message: string }
+  /** An error that no code of the worker handled (a Web Worker): the transport stopped it. */
+  | { readonly type: "error"; readonly message: string };
 
 /** One worker of a transport. */
 export interface WorkerLink {
@@ -140,7 +161,7 @@ export interface Transport {
 
 /** The options of a pool. */
 export interface PoolOptions {
-  /** The most workers: one for each CPU. */
+  /** The most workers for the tasks with no affinity (`poolSize`). */
   size: number;
   /** A worker whose memory is at or above this after a task is stopped. */
   recycleAt: number;
@@ -148,6 +169,47 @@ export interface PoolOptions {
   inWorker: boolean;
   /** Writes a line about the pool (a bad message of a worker). */
   log: (line: string) => void;
+}
+
+/** The size of a pool: one worker for each core (the second hardware thread of a core gives
+ * little to this work), and not more workers than the free memory holds at `workerMemory` bytes
+ * each. At least 1. */
+export function poolSize(cores: number, freeMemory: number, workerMemory: number): number {
+  return Math.max(1, Math.min(cores, Math.floor(freeMemory / workerMemory)));
+}
+
+/** A new worker starts only when more tasks than this wait for each ready worker: a burst that
+ * one worker clears in a few task times does not pay the load of a new worker (about 6 s). */
+export const TASKS_PER_WORKER = 4;
+
+/** The workers of a pool, by state, and the tasks that wait. */
+export interface Counts {
+  /** The tasks that wait for a worker. */
+  readonly waiting: number;
+  /** The workers that are ready: idle or running a task. */
+  readonly ready: number;
+  /** The workers that load (`warming`). */
+  readonly starting: number;
+  /** All workers that did not end (also the ones that stop). */
+  readonly live: number;
+  /** The most workers. */
+  readonly size: number;
+}
+
+/** How many workers the pool starts now, on counts only:
+ *
+ * - With tasks that wait and no worker: one.
+ * - Else enough workers for `TASKS_PER_WORKER` waiting tasks each, counting the ready and the
+ *   loading workers.
+ * - Slow start: at most as many workers load at the same time as are ready (at least 1), so a
+ *   long queue grows the pool 1, 2, 4, 8 and so on.
+ * - Never more than `size`. The pool never stops a worker to shrink. */
+export function workersToStart(counts: Counts): number {
+  const { waiting, ready, starting, live, size } = counts;
+  if (waiting === 0 || live >= size) return 0;
+  if (live === 0) return 1;
+  const wanted = Math.ceil(waiting / TASKS_PER_WORKER) - ready - starting;
+  return Math.max(0, Math.min(wanted, size - live, Math.max(1, ready) - starting));
 }
 
 /** The state of one worker. */
@@ -193,13 +255,14 @@ export interface Effects {
 /** Why a worker ended, in words. */
 const ended = (end: WorkerEnd): string => {
   if (end.type === "spawn-error") return `cannot run it: ${end.message}`;
+  if (end.type === "error") return end.message;
   return end.signal !== null ? `signal ${end.signal}` : `exit ${String(end.code)}`;
 };
 
 /** The state of a worker after `event`. */
 export function next(state: WorkerState, event: WorkerEvent): WorkerState {
   if (state.kind === "dead") return state;
-  if (event.type === "exit" || event.type === "spawn-error") {
+  if (event.type === "exit" || event.type === "spawn-error" || event.type === "error") {
     if (state.kind !== "warming") return { kind: "dead", reason: `the worker stopped (${ended(event)})` };
     const stderr = event.type === "exit" ? event.stderr : [];
     return { kind: "dead", reason: [`the worker did not start (${ended(event)})`, ...stderr].join("\n") };
@@ -243,6 +306,7 @@ interface Job {
   readonly reject: (error: Error) => void;
   readonly signal: AbortSignal | undefined;
   readonly abort: () => void;
+  readonly affinity: string | undefined;
 }
 
 /** One worker and its state. */
@@ -251,6 +315,10 @@ interface Slot {
   readonly link: WorkerLink;
   readonly done: Promise<void>;
   readonly end: () => void;
+  /** The affinity of the worker: it runs only the tasks of this affinity. */
+  readonly affinity: string | undefined;
+  /** The modules of the tasks that the worker ran: their parts are loaded. */
+  readonly modules: Set<string>;
 }
 
 /** The pool of `options.size` workers of `transport`. */
@@ -283,22 +351,46 @@ export function createPool(transport: Transport, options: PoolOptions): Pool {
   const pump = (): void => {
     failQueue();
     if (pool.kind !== "open") return;
-    for (const slot of live) {
-      if (queue.length === 0) break;
-      if (slot.state.kind !== "idle") continue;
-      const job = queue.shift();
-      if (job === undefined) break;
+    for (;;) {
+      // The first task that waits for an idle worker of its affinity (or of none).
+      let slot: Slot | undefined;
+      const index = queue.findIndex((job) => {
+        const idle = [...live].filter((s) => s.state.kind === "idle" && s.affinity === job.affinity);
+        // A worker that has the parts of this kind of task, else any idle worker.
+        slot = idle.find((s) => s.modules.has(job.request.module)) ?? idle[0];
+        return slot !== undefined;
+      });
+      const [job] = index < 0 ? [] : queue.splice(index, 1);
+      if (job === undefined || slot === undefined) break;
+      slot.modules.add(job.request.module);
       running.set(job.id, job);
       dispatch(slot, { type: "send", job: job.id });
       slot.link.send(job.request);
     }
-    const warming = [...live].filter((slot) => slot.state.kind === "warming").length;
-    let missing = queue.length - warming;
-    while (missing > 0 && live.size < size) {
-      start();
-      missing -= 1;
+    // The workers of no affinity grow by need (`workersToStart`); an affinity worker is not counted.
+    let ready = 0;
+    let starting = 0;
+    let shared = 0;
+    for (const slot of live) {
+      if (slot.affinity !== undefined) continue;
+      shared += 1;
+      if (slot.state.kind === "idle" || slot.state.kind === "running") ready += 1;
+      else if (slot.state.kind === "warming") starting += 1;
+    }
+    const waiting = queue.filter((job) => job.affinity === undefined).length;
+    const count = workersToStart({ waiting, ready, starting, live: shared, size });
+    for (let i = 0; i < count; i++) start(undefined);
+    // An affinity with a task that waits and no worker: its worker starts.
+    for (const job of queue) {
+      const { affinity } = job;
+      if (affinity === undefined) continue;
+      if ([...live].some((slot) => slot.affinity === affinity && slot.state.kind !== "retiring")) continue;
+      start(affinity);
     }
   };
+
+  /** The live workers with no affinity: the ones that `size` counts. */
+  const free = (): number => [...live].filter((slot) => slot.affinity === undefined).length;
 
   const dispatch = (slot: Slot, event: WorkerEvent): void => {
     const before = slot.state;
@@ -331,7 +423,7 @@ export function createPool(transport: Transport, options: PoolOptions): Pool {
     failQueue();
   };
 
-  const start = (): void => {
+  const start = (affinity: string | undefined): void => {
     const { promise: done, resolve: end } = Promise.withResolvers<void>();
     let slot: Slot | undefined;
     const pending: Array<(s: Slot) => void> = [];
@@ -360,12 +452,14 @@ export function createPool(transport: Transport, options: PoolOptions): Pool {
             if (message.stack !== undefined) error.stack = message.stack;
             job.reject(error);
           }
-          dispatch(s, { type: "answer", job: message.id, memory: message.memory, recycleAt });
+          // The worker of an affinity keeps its state: it is never recycled.
+          const limit = s.affinity === undefined ? recycleAt : Number.POSITIVE_INFINITY;
+          dispatch(s, { type: "answer", job: message.id, memory: message.memory, recycleAt: limit });
         }),
       bad: (text) => log(`worker: bad message: ${text}`),
       end: (event) => later((s) => dispatch(s, event)),
     });
-    slot = { state: { kind: "warming" }, link, done, end };
+    slot = { state: { kind: "warming" }, link, done, end, affinity, modules: new Set() };
     live.add(slot);
     for (const act of pending.splice(0)) act(slot);
   };
@@ -383,7 +477,7 @@ export function createPool(transport: Transport, options: PoolOptions): Pool {
           related: [],
         });
       }
-      const { signal } = runOptions;
+      const { signal, affinity } = runOptions;
       return new Promise<R>((resolve, reject) => {
         const id = nextJob++;
         const abort = (): void => {
@@ -408,6 +502,7 @@ export function createPool(transport: Transport, options: PoolOptions): Pool {
           reject,
           signal,
           abort,
+          affinity,
         };
         if (signal?.aborted) {
           abort();
@@ -417,6 +512,26 @@ export function createPool(transport: Transport, options: PoolOptions): Pool {
         queue.push(job);
         pump();
       });
+    },
+    warm(count, prepare) {
+      if (inWorker || pool.kind !== "open") return;
+      const before = free();
+      while (free() < Math.min(count, size)) start(undefined);
+      if (prepare !== undefined) {
+        for (let i = before; i < free(); i++) {
+          const id = nextJob++;
+          queue.push({
+            id,
+            request: { kind: "task", id, module: prepare.module, name: prepare.name, arg: undefined },
+            resolve: () => undefined,
+            reject: () => undefined,
+            signal: undefined,
+            abort: () => undefined,
+            affinity: undefined,
+          });
+        }
+      }
+      pump();
     },
     async close() {
       if (pool.kind === "open") pool = { kind: "closed" };
@@ -428,14 +543,21 @@ export function createPool(transport: Transport, options: PoolOptions): Pool {
   };
 }
 
+/** The module at the URL `module`: its exports by name. */
+function importModule(module: string): Promise<Record<string, unknown>> {
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a module namespace: its exports by name
+  return import(module) as Promise<Record<string, unknown>>;
+}
+
 /** The worker side of the pool: answers each task with the export `name` of its module (loaded
- * once), called with `services` (the capabilities of a task on the platform). `send` writes a message to the pool, and
+ * once with `load`; by default its URL), called with `services` (the capabilities of a task on the platform). `send` writes a message to the pool, and
  * `memory` gives the memory of the worker. It gives `false` for a `shutdown` message. A task that
  * throws answers with its message and stack. */
 export function serveTasks(
   services: unknown,
   send: (message: WorkerMessage) => void,
   memory: () => number,
+  load: (module: string) => Promise<Record<string, unknown>> = importModule,
 ): (message: ParentMessage) => Promise<boolean> {
   const modules = new Map<string, Promise<Record<string, unknown>>>();
   return async (message) => {
@@ -444,8 +566,7 @@ export function serveTasks(
     try {
       let loading = modules.get(module);
       if (loading === undefined) {
-        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a module namespace: its exports by name
-        loading = import(module) as Promise<Record<string, unknown>>;
+        loading = load(module);
         modules.set(module, loading);
       }
       const exported = (await loading)[name];

@@ -25,17 +25,22 @@ concurrency:
 # and `aula check`, and the web player in Chromium, Firefox and WebKit, each in 2 shards.
 # Each job sets up the checkout with .github/actions/setup. The narrator here is aula-voice on
 # aula's engine (aula-tts, WebAssembly), the one narrator of the CLI.
+# Time limits: each job and each long step has `timeout-minutes`, about 2 times its longest time
+# on main (#951). A hang fails there, and the step that stops the run stops it, as for any failure.
 jobs:
   # `pnpm test` runs its 3 suites one after the other. CI runs each suite in its own job, so the
   # run takes the time of the longest suite, not of the sum.
   rust:
     runs-on: ubuntu-24.04
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/setup
+        timeout-minutes: 7
         with:
           rust: "true"
       - run: pnpm test rust
+        timeout-minutes: 5
       - &stop-run-on-failure
         name: Stop the run (pull request)
         if: failure() && github.event_name == 'pull_request'
@@ -51,11 +56,15 @@ jobs:
 
   vitest:
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/setup
+        timeout-minutes: 7
       - uses: ./.github/actions/test-tools
+        timeout-minutes: 5
       - run: pnpm test vitest
+        timeout-minutes: 8
       # A golden frame of the export that changed (golden-frames.test.ts) writes its actual
       # picture, the expected one and their diff.
       - if: failure()
@@ -70,11 +79,15 @@ jobs:
   # clock of each cue, the rate of the estimate, the music level and the true peak.
   narration:
     runs-on: ubuntu-24.04
+    timeout-minutes: 7
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/setup
+        timeout-minutes: 7
       - uses: ./.github/actions/test-tools
+        timeout-minutes: 5
       - run: pnpm test narration
+        timeout-minutes: 5
       - *stop-run-on-failure
 
   # One result for all the suites of `pnpm test`: it fails when one of them fails or is cancelled.
@@ -82,6 +95,7 @@ jobs:
     if: always()
     needs: [rust, vitest, narration]
     runs-on: ubuntu-24.04
+    timeout-minutes: 2
     steps:
       - name: All the suites of pnpm test passed
         env:
@@ -94,9 +108,11 @@ jobs:
   # and checked in publish.yml, before they are published. The benchmark is bench.yml.
   lint:
     runs-on: ubuntu-24.04
+    timeout-minutes: 7
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/setup
+        timeout-minutes: 7
         with:
           rust: "true"
       # `aula check` can narrate, and narration downloads aula-voice's weight file on first use.
@@ -113,11 +129,13 @@ jobs:
       # runs the same command.
       - name: Static checks
         run: pnpm check:static
+        timeout-minutes: 3
       # Every chapter of every published project and example runs, with every check and no frames.
       # `aula check` on a playlist folder skips draft: true; check a draft by its own path.
       - run: |
           pnpm aula check projects
           pnpm aula check examples
+        timeout-minutes: 3
       - *stop-run-on-failure
 
   # The web player in Chromium, Firefox and WebKit (the engine of Safari): every web test runs in
@@ -126,6 +144,7 @@ jobs:
   web:
     name: web (${{ matrix.browser }} ${{ matrix.shard }}/2)
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     strategy:
       fail-fast: ${{ github.event_name == 'pull_request' }}
       matrix:
@@ -134,11 +153,15 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/setup
+        timeout-minutes: 7
+      # Its apt cache hit takes about 1 minute; a miss took up to 10 (.github/actions/playwright).
       - uses: ./.github/actions/playwright
+        timeout-minutes: 12
         with:
           browser: ${{ matrix.browser }}
       # `--update-snapshots=none`: a golden frame with no baseline fails, and writes none.
       - run: pnpm test:web --project='*-${{ matrix.browser }}' --shard=${{ matrix.shard }}/2 --update-snapshots=none
+        timeout-minutes: 13
       # A golden frame that changed (tests/golden.spec.ts) writes its actual picture, the expected
       # one and their diff: the reviewer sees the change in this artifact.
       - if: failure()

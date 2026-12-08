@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { clickBrowser } from "../click-browser.ts";
+import { fakeNarrator } from "../narrator-swap.ts";
 
 // A kit ships its files (#922): examples/kit-logo/talk uses the kit logo-kit, whose card draws the
 // kit's logo on the title card. The page reads the file of the kit at its path in the bundle,
@@ -10,7 +11,7 @@ import { clickBrowser } from "../click-browser.ts";
 const LOGO = "node_modules/logo-kit/brand/logo.svg";
 
 test("the title card of a video draws the logo file of its kit", async ({ page }) => {
-  await page.addInitScript(clickBrowser);
+  await fakeNarrator(page, clickBrowser);
   const read: { path: string; status: number }[] = [];
   page.on("response", (response) => {
     read.push({ path: new URL(response.url()).pathname, status: response.status() });
