@@ -18,13 +18,18 @@ import {
   type FsCapability,
   type GetCapability,
   type LogCapability,
-  MODELS,
+  ASSETS,
   noDownload,
   type SleepCapability,
   testAssets,
   TRIES,
 } from "./assets.ts";
-import { AULA_VOICE_FILES, AULA_VOICE_RELEASE, MUSIC_LIBRARY, MUSIC_RELEASE } from "../aula-narration/src/index.ts";
+import {
+  AULA_VOICE_FILES,
+  AULA_VOICE_RELEASE,
+  AULA_VOICE_WEIGHTS,
+  MUSIC_LIBRARY,
+} from "../aula-narration/src/index.ts";
 
 const BYTES = new TextEncoder().encode("the bytes of one release file");
 const sha256 = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
@@ -130,22 +135,31 @@ test("a download that always fails names the file and each failure", async () =>
   );
 });
 
-test("the files are the pinned release files, in their folders of the models folder", () => {
-  const assets = testAssets("/models");
-  const names = assets.map(({ file }) => file);
-  expect(names.slice(0, 3)).toEqual([
-    `/models/aula-voice/${AULA_VOICE_RELEASE}/model.safetensors`,
-    `/models/aula-voice/${AULA_VOICE_RELEASE}/config.json`,
-    `/models/aula-voice/${AULA_VOICE_RELEASE}/model.onnx`,
+test("the files are the pinned files, at <cache>/<sha256>/<file>, from the release or their host", () => {
+  const assets = testAssets("/cache");
+  const { model, config } = AULA_VOICE_FILES;
+  expect(assets.slice(0, 4).map(({ file }) => file)).toEqual([
+    `/cache/${model.sha256}/model.safetensors`,
+    `/cache/${config.sha256}/config.json`,
+    expect.stringMatching(/^\/cache\/[0-9a-f]{64}\/model\.onnx$/),
+    `/cache/${AULA_VOICE_WEIGHTS.sha256}/aula-voice.avw`,
   ]);
-  expect(assets[0]).toMatchObject({ sha256: AULA_VOICE_FILES.model.sha256, bytes: AULA_VOICE_FILES.model.bytes });
+  expect(assets[0]).toMatchObject({
+    url: `https://github.com/lucasavila00/aula-voice/releases/download/${AULA_VOICE_RELEASE}/model.safetensors`,
+    sha256: model.sha256,
+    bytes: model.bytes,
+  });
+  expect(assets[3]?.url).toBe(
+    `https://lucasavila00.github.io/aula-voice/models/aula-voice/${AULA_VOICE_WEIGHTS.sha256}/aula-voice.avw`,
+  );
   const stems = MUSIC_LIBRARY.instruments.flatMap((instrument) => instrument.takes);
-  expect(assets.slice(3).map(({ url }) => url.split("/").at(-1))).toEqual(stems.map((stem) => stem.path));
-  expect(names.slice(3).every((name) => name.startsWith(`/models/aula-ost/${MUSIC_RELEASE}/`))).toBe(true);
+  expect(assets.slice(4).map(({ url }) => url)).toEqual(
+    stems.map((stem) => `https://lucasavila00.github.io/aula-ost/stems/${stem.sha256}/${stem.path}`),
+  );
 });
 
 test("the tests' fetch never downloads: it names the missing file and the command", async () => {
   await expect(noDownload("https://example.invalid/v1/model.safetensors")).rejects.toThrow(
-    `model.safetensors is not in ${MODELS} with its pinned SHA-256. The tests do not download: run \`node packages/dev-scripts/fetch-assets.ts\``,
+    `model.safetensors is not in ${ASSETS} with its pinned SHA-256. The tests do not download: run \`node packages/dev-scripts/fetch-assets.ts\``,
   );
 });

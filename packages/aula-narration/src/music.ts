@@ -2,8 +2,9 @@
 //
 // The stems are a release of aula-ost (https://github.com/lucasavila00/aula-ost): WAV files, mono
 // 16-bit at the rate of the narration, all in one key, tempo and chord cycle, with loops of one
-// length. aula pins the release, and each file by name, size and SHA-256 (`MUSIC_LIBRARY`). To
-// change the library, change this one object.
+// length. aula pins each file by name, size and SHA-256 (`MUSIC_LIBRARY`), and loads it from the
+// host of the stems (`MUSIC_HOST`, #956). To change the library, change this one object, and add
+// the new stems to the host's list (aula-ost's `stems/files.json`).
 //
 // A project turns the bed on with `defineProject({ music: { seed } })`. The seed picks one take of
 // each instrument with a fixed hash (`pickBed`, in the engine). The seed has no other meaning.
@@ -19,14 +20,11 @@
 import { FPS, type MixSound, music, type MusicChapter } from "@beff/aula-core/run";
 import type { Narration, NarrationWait } from "@beff/aula-core/text";
 
+import type { AssetFile } from "./assets.ts";
 import { placeCues } from "./script.ts";
 
 /** A file of the stem library: its name in the release, its size and its SHA-256. */
-export interface StemFile {
-  path: string;
-  bytes: number;
-  sha256: string;
-}
+export type StemFile = AssetFile;
 
 /** One instrument of the library: its takes, its level in decibels (`gainDb`), and its duck
  * under speech and clips in decibels (`duckDb`). These are aula's values, not the values of the
@@ -40,9 +38,12 @@ export interface Instrument {
   takes: readonly StemFile[];
 }
 
-/** The release of aula-ost with the stems, and the stems. */
+/** The release of aula-ost with the stems: the source of the host's copies. */
 export const MUSIC_RELEASE = "v0.1.0";
-const MUSIC_URL = `https://github.com/lucasavila00/aula-ost/releases/download/${MUSIC_RELEASE}`;
+
+/** The host of the stems: the GitHub Pages site of aula-ost. Its workflow downloads the stems
+ * from the release and checks them. The CLI and the page download each stem from there. */
+export const MUSIC_HOST = "https://lucasavila00.github.io/aula-ost/stems/";
 
 /** The stem library. Each take is a WAV file: mono, 16-bit, `sampleRate`, `loopSamples`
  * samples. */
@@ -164,14 +165,6 @@ export const MUSIC_LIBRARY: {
     },
   ],
 };
-
-/** The URL of a stem file of the release. */
-export const musicUrl = (file: StemFile): string => `${MUSIC_URL}/${file.path}`;
-
-/** The path of a stem file for the web app, from the root of the page: `aula web` serves it there
- * from the model cache, and `aula site` writes it there. The release is in the path, so a new
- * library gets new URLs and the browser's HTTP cache cannot keep an old file. */
-export const musicPath = (file: StemFile): string => `music/${MUSIC_RELEASE}/${file.path}`;
 
 /** The take of each instrument of the library for `seed` (the engine's fixed hash), as files,
  * in the order of `MUSIC_LIBRARY.instruments`. Load the engine first. */

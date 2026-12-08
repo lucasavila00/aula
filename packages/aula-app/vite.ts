@@ -7,7 +7,14 @@ import { join } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 
-import { AULA_VOICE_RELEASE, AULA_VOICE_WEIGHTS, SERVER_WEIGHTS_PATH } from "@beff/aula-narration";
+import {
+  AULA_VOICE_HOST,
+  AULA_VOICE_RELEASE,
+  AULA_VOICE_WEIGHTS,
+  assetUrl,
+  LOCAL_ASSETS,
+  MUSIC_HOST,
+} from "@beff/aula-narration";
 import tailwindcss from "@tailwindcss/vite";
 import type { Plugin, UserConfig } from "vite";
 
@@ -37,28 +44,32 @@ function commitSha(): string {
  * `aula-build-folder` plugin replaces it with the build's id. */
 const FOLDER = "aula-build-folder-id";
 
-/** Where the page gets aula-voice's weight file:
- * - `server`: the page fetches it from the server that serves the page (`SERVER_WEIGHTS_PATH`:
- *   `aula web` serves it from the CLI's model cache).
- * - `beside`: the page fetches `AULA_VOICE_WEIGHTS.path` (content-hashed) from the site's own
- *   folder (`aula site` writes it there, from the CLI's model cache). A page cannot fetch a GitHub
- *   release (it sends no CORS header), so the site serves its own copy.
- * In both, the build has no copy of the file, so the CLI's npm package has none. The name carries
- * the content hash so the browser's HTTP cache cannot keep an old file after a new model (#623). */
-type Weights = "server" | "beside";
+/** Where the page gets the files that are not in the build: aula-voice's weight file and the
+ * stems of the music (#956).
+ * - `server`: from the server that serves the page (`LOCAL_ASSETS`): `aula web` serves them from
+ *   the CLI's asset cache, so the page works with no network.
+ * - `hosts`: from the host of each family (`AULA_VOICE_HOST`, `MUSIC_HOST`), which sends
+ *   `Access-Control-Allow-Origin: *`. `aula site` writes no copy of them.
+ * In both, the build has no copy of the files, so the CLI's npm package has none. Each URL holds
+ * the file's SHA-256, so the browser cannot keep an old file after a new model (#623). */
+type Assets = "server" | "hosts";
 
-/** The URL of the weight file for `weights`, as the page's HTML names it: a path from the server's
- * root, or from the page (and its `<base>`, which `aula site` writes). */
-const weightsUrl = (weights: Weights): string => (weights === "server" ? SERVER_WEIGHTS_PATH : AULA_VOICE_WEIGHTS.path);
+/** The base URL of each family of files for `assets` (src/hosts.ts). */
+const hostsOf = (assets: Assets): { voice: string; music: string } =>
+  assets === "server" ? { voice: LOCAL_ASSETS, music: LOCAL_ASSETS } : { voice: AULA_VOICE_HOST, music: MUSIC_HOST };
 
 /** The loading splash (src/splash/): its style, its error script and its markup go into the
  * page's HTML, so it paints on the first response, before the script bundle. With them goes the
  * request for the weight file (src/narrator/early.ts), which starts in parallel with the bundle. */
-function splash(weights: Weights): Plugin {
+function splash(assets: Assets): Plugin {
   return {
     name: "aula-splash",
     transformIndexHtml: () => [
-      { tag: "script", children: voiceScript(weightsUrl(weights)), injectTo: "head-prepend" },
+      {
+        tag: "script",
+        children: voiceScript(assetUrl(hostsOf(assets).voice, AULA_VOICE_WEIGHTS)),
+        injectTo: "head-prepend",
+      },
       { tag: "script", children: SPLASH_SCRIPT, injectTo: "head-prepend" },
       { tag: "style", children: SPLASH_STYLE, injectTo: "head-prepend" },
       { tag: "div", attrs: { id: "splash" }, children: SPLASH_MARKUP, injectTo: "body-prepend" },
@@ -128,9 +139,10 @@ function buildFolder(): Plugin {
  * `<id>` is the build's id (`buildFolder`). The other chunks and assets have a hash of their
  * content in their names, in `assets/`. Thus `index.html` is the only file with a fixed name, and
  * a browser that has an old copy of a file in its cache never mixes it with the files of a new
- * build (#504). One Tailwind CSS build, from src/app.css. `weights` says where the page gets
- * aula-voice's weight file. */
-export function appBuild(options: { root: string; outDir: string; base: string; weights: Weights }): UserConfig {
+ * build (#504). One Tailwind CSS build, from src/app.css. `assets` says where the page gets
+ * aula-voice's weight file and the stems. */
+export function appBuild(options: { root: string; outDir: string; base: string; assets: Assets }): UserConfig {
+  const hosts = hostsOf(options.assets);
   return {
     root: options.root,
     base: options.base,
@@ -139,8 +151,11 @@ export function appBuild(options: { root: string; outDir: string; base: string; 
     define: {
       "import.meta.env.AULA_BUILD_TAG": JSON.stringify(buildTag(aulaPackageVersion(), AULA_VOICE_RELEASE)),
       "import.meta.env.AULA_COMMIT_SHA": JSON.stringify(commitSha()),
+      // The host of each family of files (src/hosts.ts).
+      "import.meta.env.AULA_VOICE_HOST": JSON.stringify(hosts.voice),
+      "import.meta.env.AULA_MUSIC_HOST": JSON.stringify(hosts.music),
     },
-    plugins: [tailwindcss(), splash(options.weights), isolationWorker(), buildFolder()],
+    plugins: [tailwindcss(), splash(options.assets), isolationWorker(), buildFolder()],
     worker: { format: "es" },
     build: {
       outDir: options.outDir,
