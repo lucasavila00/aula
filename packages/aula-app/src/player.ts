@@ -564,8 +564,10 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
         playback: show.playback,
         caption,
         waiting: show.waiting,
-        loading: show.loading,
-        wait: show.wait,
+        // The load of a voice shows also while the player is paused: a pick in the menu pauses
+        // the video while the files of its voice download.
+        loading: show.loading || voiceLoad !== null,
+        wait: voiceLoad && !show.loading ? waitAt(current, now, voiceLoad) : show.wait,
         error: show.failed ? current.error : null,
         chapter: chapterAt(current.chapters, now),
       };

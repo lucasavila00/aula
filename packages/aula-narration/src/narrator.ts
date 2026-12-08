@@ -20,7 +20,7 @@ import { britishPhonemizer } from "./phonemize.ts";
 import type { RunStorageCapability } from "./run-storage.ts";
 import type { Speech } from "./tokens.ts";
 import { KOKORO_VOCAB } from "./vocab.ts";
-import { type PhononRuntime, phononNarrator } from "./phonon.ts";
+import { type PhononModel, type PhononRuntime, phononModel, phononNarrator } from "./phonon.ts";
 
 export type { PhononRuntime } from "./phonon.ts";
 import { type PinnedFile, VOICES } from "./voices.ts";
@@ -105,27 +105,29 @@ export function oneNarrator(given: Narrator): Narrators {
   return { of: () => given, files: () => Promise.resolve({ _tag: "Right", right: undefined }) };
 }
 
-/** The narrator of `voice`, with the files that `parts` gives. The family of the voice (`VOICES`)
- * picks the code; a voice with no word times gets them from `reference` (aula-voice). Nothing
- * loads before the first cue. */
-function narrator(voice: Voice, parts: NarratorParts, reference: () => Narrator): Narrator {
-  const entry = VOICES[voice];
-  if (entry.family === "aula-voice") return narratorOf(() => parts.aulaVoice());
-  return phononNarrator(entry.files, {
-    runtime: () => parts.phonon(),
-    file: (file) => parts.file(file),
-    get reference() {
-      return reference();
-    },
-  });
-}
-
 /** The narrators of one worker, with the files that `parts` gives: one for each voice, made on its
- * first use. */
+ * first use. The Phonon voices share one runtime and one model (`phononModel`): the runtime loads
+ * one time in a worker, and the weights are in its memory one time. */
 export function narratorsOf(parts: NarratorParts): Pick<Narrators, "of"> {
+  let runtime: Promise<PhononRuntime> | undefined;
+  const models = new Map<string, PhononModel>();
+  const modelOf = (files: readonly PinnedFile[]): PhononModel => {
+    const key = files.map((file) => file.path).join(" ");
+    const found =
+      models.get(key) ??
+      phononModel(files, { runtime: () => (runtime ??= parts.phonon()), file: (file) => parts.file(file) });
+    models.set(key, found);
+    return found;
+  };
   const made = new Map<Voice, Narrator>();
   const of = (voice: Voice): Narrator => {
-    const kept = made.get(voice) ?? narrator(voice, parts, () => of("aula-voice"));
+    const entry = VOICES[voice];
+    const voiceFile = entry.files[3];
+    const kept =
+      made.get(voice) ??
+      (entry.family === "aula-voice" || !voiceFile
+        ? narratorOf(() => parts.aulaVoice())
+        : phononNarrator(voiceFile, modelOf(entry.files.slice(0, 3)), () => of("aula-voice")));
     made.set(voice, kept);
     return kept;
   };
