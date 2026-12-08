@@ -998,7 +998,7 @@ impl Recording {
         let f = self.times.len();
         self.times.push(at as f64);
         self.end = self.end.max(at + 1);
-        if self.stopped {
+        if self.stopped || (leaves.is_empty() && self.move_held.is_empty()) {
             return;
         }
         self.dirty = true;
