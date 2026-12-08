@@ -46,7 +46,7 @@ const base = Capabilities.create<EnvCapability | FsCapability | LogCapability | 
   },
   thread: (entry, options) => new Worker(entry, options),
 });
-const pool = nodePool(base, 1);
+await using pool = nodePool(base, 1);
 const capabilities = Capabilities.extend(
   base,
   Capabilities.create<NarratorCapability | RenderCapability>({
@@ -59,5 +59,4 @@ const capabilities = Capabilities.extend(
   }),
 );
 const ok = await preview(capabilities, ROOT, project, `${work}/out`, ["01-lines-into-a-wave"]);
-await pool.close();
 console.log(JSON.stringify({ ok, out, maxRss: process.resourceUsage().maxRSS * 1024 }));

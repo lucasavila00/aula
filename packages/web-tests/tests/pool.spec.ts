@@ -54,19 +54,15 @@ async function nodeSpeech(): Promise<Hashed> {
     log: { out: () => undefined, write: () => undefined, err: () => undefined },
     thread: (entry, options) => new Worker(entry, options),
   });
-  const pool = nodePool(capabilities, 1);
-  try {
-    const speech = await pool.run(taskRef<typeof cue.speak>(CUE_TASK, "speak"), { words: WORDS });
-    const bytes = new Uint8Array(speech.samples.buffer, speech.samples.byteOffset, speech.samples.byteLength);
-    return {
-      sha256: createHash("sha256").update(bytes).digest("hex"),
-      count: speech.samples.length,
-      sampleRate: speech.sampleRate,
-      words: speech.words,
-    };
-  } finally {
-    await pool.close();
-  }
+  await using pool = nodePool(capabilities, 1);
+  const speech = await pool.run(taskRef<typeof cue.speak>(CUE_TASK, "speak"), { words: WORDS });
+  const bytes = new Uint8Array(speech.samples.buffer, speech.samples.byteOffset, speech.samples.byteLength);
+  return {
+    sha256: createHash("sha256").update(bytes).digest("hex"),
+    count: speech.samples.length,
+    sampleRate: speech.sampleRate,
+    words: speech.words,
+  };
 }
 
 test("a cue of aula-voice gives the same bytes in a Node worker thread and in a Web Worker", async ({ page }) => {

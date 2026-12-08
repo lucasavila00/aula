@@ -68,16 +68,15 @@ const { USAGE, checkOptions, folderArgs, isHelp, optionsOf, parse, run, siteOpti
 
 // The worker pool of this process: up to one worker thread for each core, started by need.
 // The cues of the narration and the chapters of a render are its tasks, and so are the projects of
-// a playlist check. It closes when the command ends.
-const pool = Capabilities.create<PoolCapability>({
-  pool: nodePool(
-    Capabilities.extend(
-      base,
-      Capabilities.create<ThreadCapability>({ thread: (entry, options) => new Worker(entry, options) }),
-    ),
-    base.env.parallelism,
+// a playlist check. It closes when the command ends, also after an error (`await using`).
+await using workerPool = nodePool(
+  Capabilities.extend(
+    base,
+    Capabilities.create<ThreadCapability>({ thread: (entry, options) => new Worker(entry, options) }),
   ),
-});
+  base.env.parallelism,
+);
+const pool = Capabilities.create<PoolCapability>({ pool: workerPool });
 const render = createRender(pool);
 // The narrator: aula-voice on WebAssembly, one cue for each task of the pool. Its weight file is
 // in ~/.cache/aula/models, and each worker loads it on its first cue.
@@ -180,7 +179,4 @@ try {
     capabilities.log.err(text.trimEnd()),
   );
   process.exitCode = 1;
-} finally {
-  // The command is done: the workers of the pool stop.
-  await pool.pool.close();
 }

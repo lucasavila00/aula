@@ -6,6 +6,7 @@ import {
   createPool,
   effects,
   next,
+  type Pool,
   PoolFailure,
   poolSize,
   type PoolState,
@@ -170,7 +171,10 @@ function fakeTransport(): {
   crash: (request: TaskRequest, message: string) => void;
   /** For each start: the workers that loaded and the workers that were ready before it. */
   starts: () => { loading: number; ready: number }[];
+  /** The workers that ended. */
+  ended: () => number;
 } {
+  let ends = 0;
   const starts: { loading: number; ready: number }[] = [];
   let readied = 0;
   const listeners: WorkerListener[] = [];
@@ -183,13 +187,17 @@ function fakeTransport(): {
         readied += 1;
         listener.message({ kind: "ready" });
       });
+      const end: WorkerListener["end"] = (event) => {
+        ends += 1;
+        listener.end(event);
+      };
       return {
         send(message) {
           if (message.kind === "task") tasks.push({ request: message, listener });
-          else queueMicrotask(() => listener.end({ type: "exit", code: 0, signal: null, stderr: [] }));
+          else queueMicrotask(() => end({ type: "exit", code: 0, signal: null, stderr: [] }));
         },
         kill() {
-          queueMicrotask(() => listener.end({ type: "exit", code: null, signal: "SIGTERM", stderr: [] }));
+          queueMicrotask(() => end({ type: "exit", code: null, signal: "SIGTERM", stderr: [] }));
         },
       };
     },
@@ -199,6 +207,7 @@ function fakeTransport(): {
     started: () => listeners.length,
     waiting: () => tasks.map((t) => t.request),
     starts: () => starts,
+    ended: () => ends,
     workerOf: (request) => {
       const task = tasks.find((t) => t.request === request);
       return task === undefined ? -1 : listeners.indexOf(task.listener);
@@ -474,4 +483,20 @@ describe("a group of tasks", () => {
     expect(await later).toBe(10);
     await pool.close();
   });
+});
+
+test("an error in the scope of a pool closes it: its workers stop, and it runs no more tasks", async () => {
+  const fake = fakeTransport();
+  let kept: Pool | undefined;
+  const work = async (): Promise<void> => {
+    await using pool = createPool(fake.transport, options);
+    kept = pool;
+    pool.warm(2);
+    await settle();
+    throw new Error("the command stopped");
+  };
+  await expect(work()).rejects.toThrow("the command stopped");
+  expect(fake.started()).toBe(2);
+  expect(fake.ended()).toBe(2);
+  await expect(kept?.run(TASK, 1)).rejects.toThrow("the worker pool is closed");
 });
