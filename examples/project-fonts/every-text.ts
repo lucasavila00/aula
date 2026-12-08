@@ -56,7 +56,7 @@ export default defineChapter({
       .arrange(m.DOWN, { buff: 0.25 })
       .scale(0.55)
       .moveTo([3.2, -1.2]);
-    barChart.scale(0.35).moveTo([-3.4, -2.8]);
+    barChart.scale(0.55).moveTo([-0.4, -2.4]);
 
     return [
       paragraph(),
