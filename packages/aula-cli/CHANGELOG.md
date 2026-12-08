@@ -1,5 +1,21 @@
 # @beff/aula-cli
 
+## 0.16.0
+
+### Minor Changes
+
+- 02b67f3: `aula export` encodes the audio as AAC-LC at 48 kHz, 256 kb/s, mono (#855). Before, it was AAC at 24 kHz and 128 kb/s, from 16-bit samples. The narration now goes to `ffmpeg` as 32-bit float samples, with no clipping and no rounding, and `ffmpeg` resamples it once to 48 kHz with a long filter. The sound of an `embed` clip is mixed at 48 kHz, so it keeps its sound above 12 kHz.
+- 48dcd27: `aula export` puts the captions into the MP4 as a subtitle track (#846): codec `mov_text`, the language of the narration (`en-GB`, as the ISO 639-2 code `eng`), and the `default` flag. The cues are the same as the captions of the web player. `export` does not write `<file>.srt` next to the MP4 now. To get an SRT file, give its path with the new option `--srt <file.srt>`. The path must end with `.srt`.
+
+### Patch Changes
+
+- 51b4815: The narrator uses aula-voice 0.2.12. Its head makes breath and /s/ from a noise in time: sample n of the noise is a hash of n (aula-voice issue #146). Before, it used a fixed table of phases that repeated every 256 frames, and the output of that table was quieter than the model asked for. The first narration downloads the new model (approximately 34 MB). The audio changes; the word times can change too.
+- a9c9fbd: The narrator uses aula-voice 0.2.13. It is the same model as 0.2.12 (arm 38), trained to step 100,000 in place of step 50,000. Only the weights change: the settings and the engine stay the same. The first narration downloads the new model (approximately 34 MB). The audio changes; the word times can change too.
+- 60941eb: The camera mode `"drift"` moves 0.11 units to each side (was 0.25), in the same 64 s. Its speed is now that of `"push-in"`: at most 0.011 units a second (1.5 px a second at 1080p). Each mode moves the content, on average, at most 0.0115 units a second: a pan moves every point, a zoom moves the edges most. The safe area does not change, so `aula check` gives the same findings.
+- 9851d4a: The narrator engine makes only the aperiodic noise in time of aula-voice v0.2.12. It no longer has the fixed noise table of the releases before v0.2.12, so the audio of those models would be wrong. The engine ignores the key `aperiodic_noise` of the model's `config.json`: v0.2.12 has it, and later exports of aula-voice do not. The audio of v0.2.12 does not change.
+- 72ba831: The web player plays all its sound through one AudioWorklet (#851). The page sends the mixed audio of each chapter and the end of the ready part to the worklet, and the worklet plays the samples. The page schedules no start or stop of a sound, so no race between the page and the audio thread can make a click. A pause, a play, a seek and a jump to a chapter are a fall and a rise of one gain in the worklet. The worklet never plays a sample at or after the end of the ready part, and it falls to silence exactly there when the narrator is late. The picture, the captions and the time follow the samples that the worklet played. So the sound has no step in Firefox when the player pauses or jumps to a chapter (#849). Firefox moves the clock of the audio in steps of about 11 ms, and before, a stop that the page scheduled near the clock could start late.
+- 4a9a410: The web player: during the fall of the sound before it plays from a different place, the time shows the new place, not the old place.
+
 ## 0.15.4
 
 ## 0.15.3

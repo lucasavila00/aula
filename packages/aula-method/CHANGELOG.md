@@ -1,5 +1,18 @@
 # @beff/aula-method
 
+## 0.16.0
+
+### Patch Changes
+
+- 51b4815: The narrator uses aula-voice 0.2.12. Its head makes breath and /s/ from a noise in time: sample n of the noise is a hash of n (aula-voice issue #146). Before, it used a fixed table of phases that repeated every 256 frames, and the output of that table was quieter than the model asked for. The first narration downloads the new model (approximately 34 MB). The audio changes; the word times can change too.
+- a9c9fbd: The narrator uses aula-voice 0.2.13. It is the same model as 0.2.12 (arm 38), trained to step 100,000 in place of step 50,000. Only the weights change: the settings and the engine stay the same. The first narration downloads the new model (approximately 34 MB). The audio changes; the word times can change too.
+- 60941eb: The camera mode `"drift"` moves 0.11 units to each side (was 0.25), in the same 64 s. Its speed is now that of `"push-in"`: at most 0.011 units a second (1.5 px a second at 1080p). Each mode moves the content, on average, at most 0.0115 units a second: a pan moves every point, a zoom moves the edges most. The safe area does not change, so `aula check` gives the same findings.
+- 9851d4a: The narrator engine makes only the aperiodic noise in time of aula-voice v0.2.12. It no longer has the fixed noise table of the releases before v0.2.12, so the audio of those models would be wrong. The engine ignores the key `aperiodic_noise` of the model's `config.json`: v0.2.12 has it, and later exports of aula-voice do not. The audio of v0.2.12 does not change.
+- Updated dependencies [51b4815]
+- Updated dependencies [a9c9fbd]
+- Updated dependencies [9851d4a]
+  - @beff/aula@0.16.0
+
 ## 0.15.4
 
 ### Patch Changes
