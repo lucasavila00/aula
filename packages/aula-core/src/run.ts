@@ -308,7 +308,7 @@ function pictureOf(host: Host, folder: string, from: string, given: string): Pla
 }
 
 /** The most bytes of one font file. */
-export const MAX_FONT_BYTES = 10 * 1024 * 1024;
+const MAX_FONT_BYTES = 10 * 1024 * 1024;
 
 /** The parts of a project that its fonts come from. */
 type FontProject = Pick<ProjectDefinition, "fonts" | "theme" | "call">;

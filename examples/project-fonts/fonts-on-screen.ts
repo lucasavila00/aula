@@ -31,7 +31,7 @@ export default defineChapter({
       }),
 
       paragraph(),
-      say`A setting name uses the built-in monospace family, and a line marks its name.`,
+      say`A setting name uses the built-in fixed-width family, and a line marks its name.`,
       show`a monospaced setting fades in and its name is underlined``50%`((s) => {
         s.play(m.FadeIn(code));
         s.play(m.Create(field));

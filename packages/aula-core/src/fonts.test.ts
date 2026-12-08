@@ -98,6 +98,9 @@ function made(make: () => Mobject, fonts: readonly ProjectFont[] = SERIF): Mobje
   return text;
 }
 
+/** The width of each glyph, in thousandths of a unit. */
+const widths = (t: Mobject): number[] => t.submobjects.map((g) => Math.round(g.width * 1000));
+
 /** The distance from the left of the first glyph to the left of the last one. */
 const span = (t: Mobject): number => (t.submobjects.at(-1)?.getLeft()[0] ?? 0) - (t.submobjects[0]?.getLeft()[0] ?? 0);
 
@@ -134,7 +137,8 @@ describe("the font of a text", () => {
     const bold = made(() => m.Text("Hamburg", { font: "serif", weight: 700, fontSize: 48 }));
     const italic = made(() => m.Text("Hamburg", { font: "Serif", slant: m.ITALIC, fontSize: 48 }));
     expect(bold.width).toBeGreaterThan(serif.width);
-    expect(Math.abs(italic.width - serif.width)).toBeGreaterThan(0.01);
+    // The italic face draws other letters: the width of each glyph changes.
+    expect(widths(italic)).not.toEqual(widths(serif));
   });
 
   test("a Monospace text gives each glyph the same advance", () => {
@@ -159,7 +163,10 @@ describe("the font of a text", () => {
 
   test("the project fonts are known only while a chapter of the project runs", () => {
     made(() => m.Text("Brand", { font: "Serif" }));
-    expect(() => m.Text("Brand", { font: "Serif" })).toThrow('no font family "Serif"');
+    // Outside the run, the family is unknown: the engine refuses the text.
+    expect(() => m.Text("Brand", { font: "Serif" })).toThrow(
+      expect.objectContaining({ payload: expect.objectContaining({ message: 'Text: no font family "Serif"' }) }),
+    );
   });
 
   test("aula check measures a text in its own font", () => {
