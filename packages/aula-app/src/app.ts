@@ -38,6 +38,9 @@ import { zipFiles, zipName } from "./zip.ts";
 /** The browser's services (src/services.ts). */
 export interface Services {
   document: Document;
+  /** Whether the page is cross-origin isolated (src/isolation/), read one time at the start: the
+   * one signal that says if a narrator can use WebAssembly threads (#934). */
+  isolated: boolean;
   /** `requestAnimationFrame`: the callback gets the time of the frame, in milliseconds. */
   frame(callback: (time: number) => void): void;
   audio: Capabilities<AudioCapability>["audio"];
