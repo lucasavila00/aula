@@ -190,20 +190,23 @@ export class Transport {
       return;
     }
     if (message.kind === "play") {
-      this.id = message.id;
       const at = Math.round(message.at * this.timeline.rate);
       // The same place (to a sample): no jump, also while the gain falls or rises.
       if (Math.abs(at - this.pos) < 1) {
+        this.id = message.id;
         this.setLimit(message.limit);
         this.want = true;
         this.jump = null;
         this.jumped = true;
       } else if (this.level === 0) {
+        this.id = message.id;
         this.place(at, message.limit);
         this.want = true;
         this.jump = null;
       } else {
-        // A play at another position: the gain falls at the old position first.
+        // A play at another position: the gain falls at the old position first. The segments of
+        // the fall keep the id of the command before: the page has no segment of this play until
+        // it plays at its place.
         this.jump = { at: message.at, limit: message.limit, id: message.id };
       }
       return;

@@ -228,7 +228,10 @@ test("a click on a ready chapter (the next one) plays at once, with no indicator
   await playsAtOnce(async () => {
     await chapters().nth(1).click();
   });
-  expect(await position()).toBeGreaterThanOrEqual(await start(1));
+  // The seek bar shows the position of the last frame, and the sound can start in less than one
+  // frame after the click.
+  const at = await start(1);
+  await expect.poll(position).toBeGreaterThanOrEqual(at);
 });
 
 test("a click on a new chapter: the indicator shows while it is made, a pause hides it, and it goes when the sound starts", async () => {
