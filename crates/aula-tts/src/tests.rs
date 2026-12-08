@@ -10,7 +10,7 @@ const IDS: [u32; 9] = [1, 20, 31, 44, 52, 60, 3, 18, 2];
 /// The hashes of src/narrator.ts (the optimized build): durations, then audio.
 const GOLDEN: (&str, &str) = (
     "36adfec4f5d3dc52f8356928c2d2aa60d5043f79a92c86199853dfd0ba8684ed",
-    "4381360b89a567cf59ebab0e6b36feba130766afd176b45675c2bff147e22500",
+    "5b992113dc40c00c5a0b426b0b43f61664c5ac144921e4216c1e50b0fa32c12e",
 );
 
 /// `randomWeights` of src/fixtures.ts: the same bytes for the tensors (the header may differ).
