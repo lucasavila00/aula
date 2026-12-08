@@ -1,0 +1,40 @@
+// The cue task of aula's worker pool (`@beff/aula-project/pool`): one cue of the narration, made
+// by the narrator of the worker (one instance of the voice for each worker, loaded on its first
+// cue). The main process splits the narration into cues and joins their results in the order of
+// the script, so the cues of a video are made in parallel. The task runs the same code on the same
+// inputs as one process does, so each cue gives the same bytes on any worker and with any pool
+// size. It uses no Node API: the browser can run it in a Web Worker (#939).
+
+import type { Capabilities, Capability } from "@beff/diy";
+import type { Either } from "@beff/aula-core/errors";
+
+import type { NoSpokenKind, Timing } from "./aula-voice.ts";
+import type { AulaVoice } from "./node.ts";
+import { processRunStorage, runStorageCapabilities } from "./run-storage.ts";
+import type { Speech } from "./tokens.ts";
+
+/** The narrator of the worker of a cue task. */
+type NarratorCapability = Capability<"narrator", AulaVoice>;
+/** What a cue task uses: the narrator of its worker. */
+type CueTaskCapabilities = Capabilities<NarratorCapability>;
+
+/** One cue: the words of a script cue (`ScriptCue.words`). */
+export interface Cue {
+  words: readonly string[];
+}
+
+/** The speech of a cue: its samples and its word times. */
+export function speak(capabilities: CueTaskCapabilities, cue: Cue): Promise<Speech> {
+  return capabilities.narrator.speak(cue.words);
+}
+
+/** The clock of a cue, with no samples. */
+export function time(capabilities: CueTaskCapabilities, cue: Cue): Promise<Timing> {
+  return capabilities.narrator.time(cue.words);
+}
+
+/** The clock of a cue for `aula check`: `Left` when it has no spoken sound. The G2P of the cue
+ * is kept in the run storage of the worker. */
+export function tryTime(capabilities: CueTaskCapabilities, cue: Cue): Promise<Either<NoSpokenKind, Timing>> {
+  return capabilities.narrator.tryTime(runStorageCapabilities(processRunStorage), cue.words);
+}

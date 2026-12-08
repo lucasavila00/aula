@@ -7,6 +7,8 @@
 //   misaki: `speak` for `aula export`, and `time` for the commands that draw with no audio. Its
 //   weight file is made from the raw model of the release (avw.ts). `aula web` serves it to its
 //   page, which narrates in the browser.
+// - The cue task (cue-task.ts, `CUE_TASK`): one cue on a worker of aula's worker pool, with the
+//   narrator of that worker.
 // The model loads on the first text; its import loads only then. The caller passes in the files
 // and the download.
 
@@ -17,6 +19,7 @@ import path from "node:path";
 
 import type { Capabilities, Capability } from "@beff/diy";
 import { fault, type Either } from "@beff/aula-core/errors";
+import { initG2p } from "@beff/aula-core/run";
 
 import {
   AULA_VOICE_FILES,
@@ -211,6 +214,8 @@ export function aulaVoice(capabilities: Capabilities<FsCapability>, options: Aul
   const parts = (): Promise<AulaVoiceParts> =>
     (loading ??= (async () => {
       const { aulaVoiceModel } = await import("./aula-voice-tts.ts");
+      // `tryTime` reads the G2P of the cue from the engine: its data loads with the model.
+      await initG2p();
       return { model: await aulaVoiceModel(await aulaVoiceWeightFile(capabilities, options)), phonemize };
     })());
   return {
@@ -219,3 +224,7 @@ export function aulaVoice(capabilities: Capabilities<FsCapability>, options: Aul
     tryTime: async (runStorage, words) => tryTimeAulaVoice(runStorage, await parts(), words),
   };
 }
+
+/** The module of the cue task (cue-task.ts) for aula's worker pool: the source in a checkout, the
+ * compiled file next to the chunk of this module in the CLI's bundle. */
+export const CUE_TASK = new URL(import.meta.url.endsWith(".ts") ? "cue-task.ts" : "cue-task.js", import.meta.url);
