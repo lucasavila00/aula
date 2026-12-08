@@ -271,7 +271,7 @@ Each process has one top-level handler: the CLI entry, the render child, the `au
 ## Checks
 
 ```bash
-pnpm test                  # release files, cargo test (incl. aula-bench's serial alloc-peak suite), Vitest, narration tests
+pnpm test                  # release files, cargo test (incl. the five allocation checks), Vitest, narration tests
 pnpm check:static          # the static checks of CI's lint job (also the pre-push hook)
 pnpm check                 # pnpm check:static, then pnpm test
 pnpm knip                  # unused files, exports, types and dependencies of the TypeScript packages
@@ -388,7 +388,21 @@ The budgets and the orders are the target, not the numbers of today. When an (a)
 
 A chapter is TypeScript, and it runs in the WebAssembly engine. So the native benchmark runs a fixed chapter on the Rust API (`crates/aula-bench/src/workload.rs`): per paragraph it makes, moves, morphs and fades text, shapes and lines. The engine has one frame rate (60 fps, the `FPS` constant). `--fps` scales the narration to match the frame count of that rate (`--fps 15` scales it by 0.25). It does not draw a frame at another rate. The default (12 paragraphs) gives 3 800 frames at 15 fps and 15 200 frames at 60 fps. To time real chapters in WebAssembly, use `pnpm bench`.
 
-The `engine` job of the Bench workflow (`gh workflow run bench.yml`) runs the benchmark at 15 and 60 fps, on demand only, and writes the tables to the job summary. It does not compare the numbers or fail on them: compare the summaries of two runs. The benchmark counts allocations with a global allocator (`crates/aula-bench/src/alloc.rs`). That module is used by the benchmark binary and by the alloc-peak test. The other `unsafe` code is the bump allocator in `crates/aula-kernels/src/arena.rs`. Peak checks must not share a process with other tests: they live in `crates/aula-bench/tests/alloc_peak.rs`, a separate Cargo test target with `harness = false` so it always runs on one thread (#616). `pnpm test` / `cargo test --workspace` run both the parallel unit tests and that suite.
+The `engine` job of the Bench workflow (`gh workflow run bench.yml`) runs the benchmark at 15 and 60 fps, on demand only, and writes the tables to the job summary. It does not compare the numbers or fail on them: compare the summaries of two runs. The benchmark counts allocations with a global allocator (`crates/aula-bench/src/alloc.rs`). The other `unsafe` code is the bump allocator in `crates/aula-kernels/src/arena.rs`.
+
+### The allocation checks
+
+The counter of an allocation check is global, so a test on another thread changes the count (#616). Thus each allocation check is its own Cargo test target with `harness = false`, in the crate that it checks: it runs as one process with one thread. There are five:
+
+| Target | Counter | What it checks |
+| --- | --- | --- |
+| `crates/aula-tts/tests/zero_alloc.rs` | `aula_bench::alloc` | One warm duration inference (`Engine::durations`) allocates nothing. |
+| `crates/aula-g2p/tests/zero_alloc.rs` | `aula_bench::alloc` | One warm `Tagger::tag` and one warm `Tagger::tag_documents` call allocate nothing. |
+| `crates/aula-bench/tests/alloc_peak.rs` | `aula_bench::alloc` | The sampler and the draw allocate nothing after the first frame (vello_cpu 0.5 makes its own buffers for each render; the test counts them apart) (#826). |
+| `crates/aula-scene/tests/lifetime_memory.rs` | its own, in the file | A paragraph that ends frees its looks: each paragraph adds only its layers to the memory of the chapter (#901). |
+| `crates/aula-scene/tests/morph_memory.rs` | its own, in the file | The recording and the scene of a morph grow with its objects and their points, not with its frames (#861). |
+
+Put a new allocation check in a new `harness = false` target of the crate that it checks (a `[[test]]` entry in its `Cargo.toml`), or in the `main` of the target of that crate that already checks the same path. Do not put it in the parallel unit tests. `pnpm test` and `cargo test --workspace` (the `rust` job of CI) run the unit tests and the five targets. The rules for allocation are in [ADR 01](../adr/01-allocation-policy.md).
 
 ## Spikes
 
