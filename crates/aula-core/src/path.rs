@@ -262,23 +262,26 @@ impl Path {
     }
 
     /// Gives `a` and `b` the same number of subpaths and of curves in each, without
-    /// changing their shapes. An empty path becomes a point at `centre_a` / `centre_b`.
+    /// changing their shapes. An empty path becomes a point at `centre_a` / `centre_b`. A
+    /// subpath that pads a path is a point, closed as the subpath of the other path that it
+    /// pairs with: in a morph, its first and last points stay equal, as in Manim, and the two
+    /// ends of the morph have the same form.
     pub(crate) fn align(a: &mut Path, b: &mut Path, centre_a: P, centre_b: P) {
         if a.subpaths.len() == b.subpaths.len()
             && a.subpaths.iter().zip(&b.subpaths).all(|(x, y)| x.curves.len() == y.curves.len())
         {
             return;
         }
-        for (path, centre) in [(&mut *a, centre_a), (&mut *b, centre_b)] {
-            if path.is_empty() {
-                path.subpaths.push(Subpath { start: centre, curves: vec![], closed: false });
-            }
-        }
-        let count = a.subpaths.len().max(b.subpaths.len());
-        for path in [&mut *a, &mut *b] {
-            let last = path.last_point().unwrap_or_default();
+        let closed = |p: &Path| p.subpaths.iter().map(|s| s.closed).collect::<Vec<bool>>();
+        let (closed_a, closed_b) = (closed(a), closed(b));
+        let count = a.subpaths.len().max(b.subpaths.len()).max(1);
+        for (path, centre, other) in
+            [(&mut *a, centre_a, &closed_b), (&mut *b, centre_b, &closed_a)]
+        {
+            let last = path.last_point().unwrap_or(centre);
             while path.subpaths.len() < count {
-                path.subpaths.push(Subpath { start: last, curves: vec![], closed: false });
+                let closed = other.get(path.subpaths.len()).copied().unwrap_or(false);
+                path.subpaths.push(Subpath { start: last, curves: vec![], closed });
             }
         }
         for (x, y) in a.subpaths.iter_mut().zip(b.subpaths.iter_mut()) {

@@ -938,7 +938,10 @@ mod tests {
                 stop: 3,
                 chrome: false,
                 content: Content::Shape(Shape {
-                    segments: vec![Segment { from: f64::NEG_INFINITY, kind: Kind::Raw(raw) }],
+                    segments: vec![Segment {
+                        from: f64::NEG_INFINITY,
+                        kind: Kind::Raw(Box::new(raw)),
+                    }],
                     cap: 1,
                     join: 1,
                 }),
@@ -1357,6 +1360,24 @@ mod tests {
             let (few, many) = (lines.bytes().len(), kept.bytes().len());
             assert!(few < many / 3, "scene {n}: {few} bytes, and {many} with every look");
         }
+    }
+
+    /// A text that morphs into a text whose glyphs have fewer contours (#901): each glyph pads
+    /// its path with closed points, so its two ends have the same form and it is declared, and
+    /// the same for the matching of shapes back. The frames are those of every look.
+    #[test]
+    fn a_text_morph_with_padded_contours_is_declared() {
+        use aula_core::anim::{Mismatches, transform, transform_matching_shapes};
+        let text = |s: &str| aula_core::text::text(s, 14.0, Color::hex("#FFFFFF")).unwrap();
+        let (mut lines, mut kept) = both(|c| {
+            let (first, back) = (text("abode dog"), text("abode dog"));
+            c.add(&first);
+            play(c, transform(&first, &text("climb kit")), 2.0);
+            play(c, transform_matching_shapes(&first, &back, &[], Mismatches::Fade), 2.0);
+        });
+        assert_same_frames(&mut lines, &mut kept);
+        let (few, many) = (lines.bytes().len(), kept.bytes().len());
+        assert!(few < many / 3, "{few} bytes, and {many} with every look");
     }
 
     /// A declared leaf that another writer changes during the animation (here an updater of
