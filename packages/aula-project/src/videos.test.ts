@@ -268,7 +268,7 @@ describe("the app's build", () => {
     expect(new Set(voices.slice(1))).toEqual(new Set(["time aula-voice", "speak aula-voice"]));
   });
 
-  test("after a change of the voice, each cue is timed and spoken again with the new voice", async () => {
+  test("after a change of the voice, each cue is spoken again with the new voice: a Phonon clock is its speech", async () => {
     const { watch, voices, built, setting, script } = setup();
     watch("demo");
     await settle();
@@ -277,9 +277,10 @@ describe("the app's build", () => {
     setting.forced = "phonon/maeve";
     built.refresh({ chapter: 0, seconds: 0 });
     await settle();
-    // The key of a cue has its voice: no clock of aula-voice stands for the new voice.
-    expect(voices.filter((call) => call === "time phonon/maeve")).toHaveLength(cues);
-    expect(voices.filter((call) => call === "speak phonon/maeve").length).toBeGreaterThan(0);
+    // The key of a cue has its voice: no clock of aula-voice stands for the new voice. The clock of
+    // a Phonon cue costs its speech, so the build asks for each speech one time and no clock.
+    expect(voices.filter((call) => call === "speak phonon/maeve")).toHaveLength(cues);
+    expect(voices.filter((call) => call === "time phonon/maeve")).toEqual([]);
     expect(voices.filter((call) => call.endsWith(" aula-voice") && !call.startsWith("effective"))).toEqual([]);
   });
 

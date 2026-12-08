@@ -97,10 +97,12 @@ import {
   timeChapter,
   type Timing,
   voiceKey,
+  VOICES,
 } from "@beff/aula-narration";
 
 import { building, errorsOf, type Facts, IDLE, type Loop, type LoopEvent, next } from "./build-loop.ts";
 import { error } from "./diagnostics.ts";
+import { attempt } from "./pool.ts";
 import type {
   BuildLike,
   BuildState,
@@ -127,6 +129,28 @@ interface WorkspaceLike {
 export type WorkspaceCapability = Capability<"workspace", WorkspaceLike>;
 
 export type BuildCapabilities = Capabilities<MusicCapability | VoiceCapability | WorkspaceCapability>;
+
+/** The answer of the narrator to a request that the build no longer needs: the voice of the
+ * request is not the voice of the build now (the viewer chose another voice). The build drops it. */
+export class DroppedCue extends Error {
+  constructor(voice: Voice) {
+    super(`the cue of the voice ${voice} was dropped`);
+    this.name = "DroppedCue";
+  }
+}
+
+/** `request`, with a dropped cue (`DroppedCue`) as undefined: the build no longer needs it. */
+async function unlessDropped<T>(request: Promise<T>): Promise<T | undefined> {
+  const result = await attempt(request);
+  if (result._tag === "Right") return result.right;
+  if (result.left instanceof DroppedCue) return undefined;
+  throw result.left;
+}
+
+/** True when the clock of a cue of `voice` costs its speech: Phonon gives the length of a sound
+ * only when it makes it (ADR 03). The build then keeps the speech of each clock, asks the clocks
+ * of a chapter all at once, and measures the other chapters only after the window is spoken. */
+const clockIsSpeech = (voice: Voice): boolean => VOICES[voice].family !== "aula-voice";
 
 /** The key of a cue with the voice `voice`: the voice key (its id and its pins, `voiceKey`) and
  * the words. A change of the voice makes each cue again, and a new pin never uses an old sound. */
@@ -181,7 +205,7 @@ interface Drawing {
 
 /** The next thing that the loop makes. */
 type Step =
-  | { kind: "time"; cue: ScriptCue }
+  | { kind: "time"; cue: ScriptCue; chapter: number }
   | { kind: "draw"; chapter: number }
   | { kind: "measure"; chapter: number }
   | { kind: "speak"; cue: ScriptCue };
@@ -369,7 +393,7 @@ class Build {
   /** The clock of the first cue of chapter `chapter` that has none, or undefined. */
   untimed(chapter: number): Step | undefined {
     const missing = (this.script[chapter] ?? []).find((cue) => !this.kept.has(keyOf(cue, this.voice)));
-    return missing ? { kind: "time", cue: missing } : undefined;
+    return missing ? { kind: "time", cue: missing, chapter } : undefined;
   }
 
   /** The next step of the measure of the chapters outside the window: a clock, or the measure of
@@ -383,11 +407,31 @@ class Build {
     return null;
   }
 
+  /** The cues of chapter `chapter` with no clock and no speech in progress, from the cue at the
+   * position (by the estimate of the chapter) to the end, then the earlier ones. */
+  unclocked(chapter: number): ScriptCue[] {
+    const cues = this.script[chapter] ?? [];
+    const estimate = this.estimates[chapter];
+    let first = 0;
+    if (chapter === this.place.chapter && estimate) {
+      const sample = this.place.seconds * estimate.sampleRate;
+      first = Math.max(
+        0,
+        estimate.cues.findIndex((cue) => cue.endFrame > sample),
+      );
+    }
+    return [...cues.slice(first), ...cues.slice(0, first)].filter((cue) => {
+      const key = keyOf(cue, this.voice);
+      return !this.kept.has(key) && !this.speaking.has(key);
+    });
+  }
+
   /** The next thing to make, in the order of the loop, with the measure of the other chapters
-   * after the cue at the position; null when the pass is done. */
+   * after the cue at the position (for a voice whose clock costs its speech, after the window);
+   * null when the pass is done. */
   next(): Step | null {
     for (const [n, [chapter, index]] of this.order().entries()) {
-      if (n === 1) {
+      if (n === 1 && !clockIsSpeech(this.voice)) {
         const measure = this.measuring();
         if (measure) return measure;
       }
@@ -669,7 +713,11 @@ export function localVideos(capabilities: BuildCapabilities): {
     const [project, script] = result.right;
     build.project = project;
     build.recommended = project.recommendedNarrator;
-    build.voice = capabilities.voice.effective(project.recommendedNarrator);
+    const voice = capabilities.voice.effective(project.recommendedNarrator);
+    // Another voice: the drawings of the old voice go at once, so its sound stops, and the player
+    // waits for the new voice.
+    if (voice !== build.voice) build.free();
+    build.voice = voice;
     build.titles = project.titles;
     build.script = script;
     build.estimates = script.map((cues) => estimateNarration(cues));
@@ -722,19 +770,49 @@ export function localVideos(capabilities: BuildCapabilities): {
     const { cue } = made;
     const { voice } = build;
     const key = keyOf(cue, voice);
-    if (made.kind === "time") {
-      const timing = await capabilities.voice.time(cue, voice);
-      build.kept.set(key, { timing, sounds: new Map() });
+    if (made.kind === "time" && clockIsSpeech(voice)) {
+      // The clock of each cue of the chapter is its speech: the build asks for them all at once,
+      // from the cue at the position, and keeps each speech with its clock. The narrator makes
+      // them in parallel, so the drawing waits for about one cue, not for the whole chapter.
+      for (const each of build.unclocked(made.chapter)) {
+        const eachKey = keyOf(each, voice);
+        const speaking = unlessDropped(
+          capabilities.voice.speak(each, voice).then((speech) => {
+            build.kept.set(eachKey, {
+              timing: { samples: speech.samples.length, sampleRate: speech.sampleRate, words: speech.words },
+              sounds: new Map(),
+              speech,
+            });
+          }),
+        ).finally(() => {
+          build.speaking.delete(eachKey);
+        });
+        build.speaking.set(eachKey, speaking);
+      }
+      const chapter = (build.script[made.chapter] ?? []).flatMap((each) => {
+        const found = build.speaking.get(keyOf(each, voice));
+        return found ? [found] : [];
+      });
+      await Promise.race([Promise.all(chapter), build.seeked.promise]);
       send(build, { type: "stepped", facts: build.facts() });
       return;
     }
-    const speaking = capabilities.voice.speak(cue, voice).then((speech) => {
+    if (made.kind === "time") {
+      const timing = await unlessDropped(capabilities.voice.time(cue, voice));
+      if (timing !== undefined) build.kept.set(key, { timing, sounds: new Map() });
+      send(build, { type: "stepped", facts: build.facts() });
+      return;
+    }
+    const speaking = unlessDropped(
+      capabilities.voice.speak(cue, voice).then((speech) => {
+        const kept = build.kept.get(key);
+        if (!kept) throw new Error(`no clock of the cue ${key}`);
+        onClock(cue, speech, kept.timing);
+        kept.speech = speech;
+        build.spoken(key);
+      }),
+    ).finally(() => {
       build.speaking.delete(key);
-      const kept = build.kept.get(key);
-      if (!kept) throw new Error(`no clock of the cue ${key}`);
-      onClock(cue, speech, kept.timing);
-      kept.speech = speech;
-      build.spoken(key);
     });
     build.speaking.set(key, speaking);
     // A seek during the speech: the loop goes on at once, and the speech is kept when it comes.
@@ -834,8 +912,8 @@ export function localVideos(capabilities: BuildCapabilities): {
         current.place = place;
         current.seeked.resolve();
         current.seeked = Promise.withResolvers();
-        const dropped = current.prune();
-        if (dropped) current.changed();
+        const pruned = current.prune();
+        if (pruned) current.changed();
         send(current, { type: "seek", facts: current.facts() });
       },
     },

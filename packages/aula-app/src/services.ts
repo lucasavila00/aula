@@ -15,6 +15,7 @@ import { compileEngineModules, g2pData } from "@beff/aula-core/run";
 import { type Voice, voices as allVoices } from "@beff/aula-core";
 import { AULA_VOICE_WEIGHTS, assetUrl, type PinnedFile, VOICES } from "@beff/aula-narration";
 import { bundleFrames } from "@beff/aula-project";
+import { attempt, type RunOptions } from "@beff/aula-project/pool";
 
 import { runApp, type Services } from "./app.ts";
 import { assetResponse, keepAsset } from "./asset-cache.ts";
@@ -81,6 +82,13 @@ const TIME = browserTask("cue", "time");
 const SPEAK_THREADS = browserTask("cue-threads", "speak");
 const TIME_THREADS = browserTask("cue-threads", "time");
 const OPEN_BUILD = browserTask("build", "open");
+
+/** The workers of the Phonon voices: each one has a copy of the model, so they are few (the memory
+ * of a page is not unbounded, and Firefox does not tell it). The first one runs the thread build. */
+const PHONON_WORKERS = ["phonon-threads", "phonon-1", "phonon-2"] as const;
+
+/** The Phonon workers for `cpus` CPUs: the thread build takes 3 of them, each other worker one. */
+const phononWorkers = (cpus: number): number => Math.max(1, Math.min(PHONON_WORKERS.length, cpus - 4));
 const RENDER = browserTask("render", "take");
 
 /** The name of each worker of the pool (in the browser's tools). */
@@ -111,16 +119,21 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
   /** Runs a cue of `spoken`, and tells the load of the voice. */
   const cue = async <R>(spoken: Voice, run: () => Promise<R>): Promise<R> => {
     loads.asked(spoken);
-    const result = await run();
-    loads.answered(spoken);
-    return result;
+    try {
+      const result = await run();
+      loads.answered(spoken);
+      return result;
+    } finally {
+      // A cue that the build dropped (another voice) or that failed: its load no longer shows.
+      loads.ended(spoken);
+    }
   };
   /** A file of a Phonon voice, from the host of the Phonon files (src/hosts.ts): the copy in the
    * Cache Storage, or a download that is checked and then kept (src/asset-cache.ts). */
-  const voiceFile = async (file: PinnedFile): Promise<ArrayBuffer | SharedArrayBuffer> => {
+  const download = async (file: PinnedFile): Promise<ArrayBuffer | SharedArrayBuffer> => {
     const url = `${pageHosts(platform.document).phonon}${file.path}`;
     const response = await assetResponse(store, url, (at) => platform.fetch(at));
-    if (!response.ok) throw new Error(`${url}: HTTP ${String(response.status)}`);
+    if (!response.ok) throw new Error(`${file.path}: HTTP ${String(response.status)}`);
     const bytes = await readWithProgress(
       response,
       file.bytes,
@@ -130,8 +143,21 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
       () => platform.performance.now(),
     );
     const checked = await keepAsset(store, url, bytes, file.sha256);
-    if (checked._tag === "Left") throw new Error(checked.left);
+    if (checked._tag === "Left") throw new Error(`${file.path}: ${checked.left}`);
     return share(bytes);
+  };
+  /** The downloads of the files, by path: one each. A failed one goes, so a later pick tries again. */
+  const downloads = new Map<string, Promise<ArrayBuffer | SharedArrayBuffer>>();
+  const voiceFile = (file: PinnedFile): Promise<ArrayBuffer | SharedArrayBuffer> => {
+    let found = downloads.get(file.path);
+    if (!found) {
+      found = download(file);
+      downloads.set(file.path, found);
+      void attempt(found).then((result) => {
+        if (result._tag === "Left") downloads.delete(file.path);
+      });
+    }
+    return found;
   };
   /** The files of each voice that is not aula-voice, by their shared name. */
   const voiceFiles = Object.fromEntries(
@@ -210,34 +236,66 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
       void weights.then(voice.resolve);
       showLoad = loading;
       const channel = new MessageChannel();
-      /** The words of the first cue of each Phonon voice: it runs on the worker of the thread
-       * build, its clock and its speech (that worker keeps the speech of the clock). */
-      const first = new Map<Voice, string>();
-      const threaded = (words: readonly string[], spoken: Voice): boolean => {
-        if (VOICES[spoken].family === "aula-voice") return false;
-        const key = JSON.stringify(words);
-        if (!first.has(spoken)) first.set(spoken, key);
-        return first.get(spoken) === key;
+      /** The cues of the Phonon voices that wait or run on each of their workers. */
+      const phononJobs = PHONON_WORKERS.slice(0, phononWorkers(platform.navigator.hardwareConcurrency ?? 2)).map(
+        () => 0,
+      );
+      /** Runs a cue of `spoken` on the pool. A Phonon cue runs on the Phonon worker with the fewest
+       * cues: the first one has the thread build, so a first sentence plays sooner. */
+      const run = <R>(
+        spoken: Voice,
+        task: (options: RunOptions, threads: boolean) => Promise<R>,
+        signal: AbortSignal,
+      ) => {
+        if (VOICES[spoken].family === "aula-voice") return task({ signal }, false);
+        const fewest = Math.min(...phononJobs);
+        const index = phononJobs.indexOf(fewest);
+        phononJobs[index] = fewest + 1;
+        return task({ signal, affinity: PHONON_WORKERS[index] ?? "phonon-threads" }, index === 0).finally(() => {
+          phononJobs[index] = (phononJobs[index] ?? 1) - 1;
+        });
       };
       serveNarrator(
         channel.port1,
         {
-          speak: (words, spoken, text) =>
+          speak: (words, spoken, text, signal) =>
             cue(spoken, () =>
-              threaded(words, spoken)
-                ? pool.run(SPEAK_THREADS, { words, voice: spoken, text }, { affinity: "phonon-threads" })
-                : pool.run(SPEAK, { words, voice: spoken, text }),
+              run(
+                spoken,
+                (options, threads) =>
+                  pool.run(threads ? SPEAK_THREADS : SPEAK, { words, voice: spoken, text }, options),
+                signal,
+              ),
             ),
-          time: (words, spoken, text) =>
+          time: (words, spoken, text, signal) =>
             cue(spoken, () =>
-              threaded(words, spoken)
-                ? pool.run(TIME_THREADS, { words, voice: spoken, text }, { affinity: "phonon-threads" })
-                : pool.run(TIME, { words, voice: spoken, text }),
+              run(
+                spoken,
+                (options, threads) => pool.run(threads ? TIME_THREADS : TIME, { words, voice: spoken, text }, options),
+                signal,
+              ),
             ),
         },
         progress,
       );
       return channel.port2;
+    },
+    prepare: async (spoken, progress, signal) => {
+      const pinned = VOICES[spoken].files;
+      const total = pinned.reduce((sum, file) => sum + file.bytes, 0);
+      const stop = new Promise<never>((_, reject) => {
+        signal.addEventListener("abort", () => {
+          reject(new Error("cancelled"));
+        });
+      });
+      const watch = loads.watch((received) => {
+        progress(received(pinned) / total);
+      });
+      try {
+        await Promise.race([Promise.all(pinned.map(voiceFile)), stop]);
+      } finally {
+        watch();
+      }
     },
     cancelLoad: () => {
       loads.cancel();
