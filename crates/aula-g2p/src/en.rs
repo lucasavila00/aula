@@ -1311,7 +1311,7 @@ impl G2p {
             .collect();
         let tags = {
             let mut scratch = self.tag_scratch.borrow_mut();
-            self.tagger.tag(&inputs, &mut scratch).to_vec()
+            self.tagger.tag_any(&inputs, &mut scratch)
         };
         self.tokens_from_spacy(&spacy, &tags, words, features)
     }
@@ -1555,8 +1555,8 @@ impl G2p {
         self.phonemes_from_tokens(tokens, fallback)
     }
 
-    /// Phonemes of many independent texts. The tagger runs one batched matrix product across
-    /// the documents. Lexicon and eSpeak steps stay per text. Each result equals `call` of that
+    /// Phonemes of many independent texts. The tagger runs batched matrix products across
+    /// the documents, in batches that fit its work space. Lexicon and eSpeak steps stay per text. Each result equals `call` of that
     /// text alone.
     pub fn call_many(&self, texts: &[&str], fallback: &mut dyn Fallback) -> Res<Vec<String>> {
         if texts.is_empty() {
@@ -1591,8 +1591,7 @@ impl G2p {
             let refs: Vec<&[crate::tagger::TagInput]> =
                 inputs.iter().map(|d| d.as_slice()).collect();
             let mut scratch = self.tag_scratch.borrow_mut();
-            let docs = self.tagger.tag_documents(&refs, &mut scratch);
-            (0..docs.len()).map(|i| docs.get(i).to_vec()).collect::<Vec<_>>()
+            self.tagger.tag_many(&refs, &mut scratch)
         };
         let mut out = Vec::with_capacity(texts.len());
         for ((_, words_of_text, features, spacy), tags) in prepared.into_iter().zip(all_tags) {
