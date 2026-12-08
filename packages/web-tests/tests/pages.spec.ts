@@ -735,7 +735,7 @@ test("an error thrown in a build step stops the app with the error screen and it
   // A page of its own, where the build worker cannot ask the narrator for a cue: it posts each
   // request on a port. So the narrator speaks no cue. The narrator starts when the page opens:
   // here its worker is a fake that does nothing, so that CI downloads no model.
-  const other = await newHostedPage(browser);
+  await using other = await newHostedPage(browser);
   await fakeNarrator(other, idleNarrators);
   // The first two workers of the pool lose `postMessage` on their ports: the build's worker is one
   // of them (the render task uses no port).
@@ -773,7 +773,6 @@ test("an error thrown in a build step stops the app with the error screen and it
   // The button loads the page again: the app is back.
   await screen.getByRole("button", { name: "Reload" }).click();
   await expect(other.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO.title })).toBeVisible();
-  await other.close();
 });
 
 test("a sound that does not start stops the app with the error screen", async () => {
@@ -858,6 +857,7 @@ async function countingPage(browser: Browser): Promise<{ other: Page; documents:
 
 test("an old page from the cache loads the page again one time", async ({ browser }) => {
   const { other, documents } = await countingPage(browser);
+  await using opened = other;
   let answered = false;
   await other.route("**/*", async (route) => {
     if (route.request().resourceType() !== "document" || answered) return route.fallback();
@@ -867,11 +867,11 @@ test("an old page from the cache loads the page again one time", async ({ browse
   await other.goto("/");
   await expect(other.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO.title })).toBeVisible();
   expect(documents).toHaveLength(2);
-  await other.close();
 });
 
 test("an old page that stays old does not load again and again", async ({ browser }) => {
   const { other, documents, checks } = await countingPage(browser);
+  await using opened = other;
   await other.route("**/*", async (route) =>
     route.request().resourceType() === "document"
       ? route.fulfill({ contentType: "text/html; charset=utf-8", body: oldPage() })
@@ -882,17 +882,16 @@ test("an old page that stays old does not load again and again", async ({ browse
   await expect.poll(() => checks.length).toBe(2);
   await other.waitForTimeout(1_000);
   expect(documents).toHaveLength(2);
-  await other.close();
 });
 
 test("a current page does not load again", async ({ browser }) => {
   const { other, documents, checks } = await countingPage(browser);
+  await using opened = other;
   await other.goto("/");
   await expect.poll(() => checks.length).toBe(1);
   await expect(other.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO.title })).toBeVisible();
   await other.waitForTimeout(1_000);
   expect(documents).toHaveLength(1);
-  await other.close();
 });
 
 test("index.html is the only file with a fixed name: the entry chunks are in the build's folder", async ({
@@ -916,18 +915,17 @@ test("index.html is the only file with a fixed name: the entry chunks are in the
   for (const entry of ["pool-worker.js", "build-task.js", "aula.js", "aula-method.js"])
     expect(existsSync(join(assets, entry)), entry).toBe(false);
   // The page starts the workers of its pool from the build's folder.
-  const other = await newHostedPage(browser);
+  await using other = await newHostedPage(browser);
   await fakeNarrator(other, idleNarrators);
   const started = other.waitForEvent("worker", (worker) => worker.url().includes("/pool-worker.js"));
   await other.goto("/");
   expect(new URL((await started).url()).pathname).toBe(`/assets/${id}/pool-worker.js`);
-  await other.close();
 });
 
 test("the sidebar renders from bundle.json before WASM loads, the cue workers wait for loadProjects, and zero esbuild requests occur", async ({
   browser,
 }) => {
-  const other = await newHostedPage(browser);
+  await using other = await newHostedPage(browser);
   // The real narrator: the workers of the pool, by name.
   await other.addInitScript(() => {
     const names: string[] = [];
@@ -978,13 +976,12 @@ test("the sidebar renders from bundle.json before WASM loads, the cue workers wa
   expect(requests.filter((p) => /esbuild/i.test(p))).toEqual([]);
   expect(requests.filter((p) => p.endsWith(".ts"))).toEqual([]);
   expect(requests.filter((p) => p.startsWith("/tree/"))).toEqual([]);
-  await other.close();
 });
 
 test("the voice download starts from the HTML, before the scripts and the engine, and happens once", async ({
   browser,
 }) => {
-  const other = await newHostedPage(browser);
+  await using other = await newHostedPage(browser);
   await fakeNarrator(other, idleNarrators);
   const weights: string[] = [];
   other.on("request", (request) => {
@@ -1018,13 +1015,12 @@ test("the voice download starts from the HTML, before the scripts and the engine
   // The narrator worker starts now, and does not ask for the file again.
   await expect(other.locator('#splash li[data-stage="voice"] .splash-detail')).toHaveText("Downloaded");
   expect(weights).toHaveLength(1);
-  await other.close();
 });
 
 test("the sidebar shows a loading status while bundle.json is in flight and hides it once videos render", async ({
   browser,
 }) => {
-  const other = await newHostedPage(browser);
+  await using other = await newHostedPage(browser);
   await fakeNarrator(other, idleNarrators);
   const bundleGate = holding();
   await other.route("**/bundle.json", async (route) => {
@@ -1037,7 +1033,6 @@ test("the sidebar shows a loading status while bundle.json is in flight and hide
   bundleGate.release();
   await expect(other.getByRole("list", { name: "Videos" }).getByRole("button")).toHaveCount(3);
   await expect(other.getByRole("navigation").getByRole("status")).toBeHidden();
-  await other.close();
 });
 
 /** The splash's line of each row, as `label: detail`. */
@@ -1087,11 +1082,10 @@ test("the splash paints from index.html before any script, and goes when the fir
 });
 
 test("a script that does not load: the splash says so, with no page behind it", async ({ browser }) => {
-  const other = await newHostedPage(browser);
+  await using other = await newHostedPage(browser);
   await other.route("**/assets/**/*.js", (route) => route.abort());
   await other.goto("/");
   await expect(other.locator("#splash")).toBeVisible();
   await expect(other.locator("#splash .splash-status")).toHaveText("The app did not load. Reload the page.");
   await expect(other.locator("#splash")).toHaveAttribute("data-failed", "");
-  await other.close();
 });

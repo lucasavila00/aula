@@ -367,7 +367,7 @@ test("an error of the narrator during a wait: the error screen shows, with no in
 test("a slow network: every file comes 300 ms late; the video plays, and the indicator goes when the sound starts", async ({
   browser,
 }) => {
-  const slow = await newHostedPage(browser);
+  await using slow = await newHostedPage(browser);
   await open(slow);
   await slow.route("**/*", async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 300));
@@ -389,5 +389,4 @@ test("a slow network: every file comes 300 ms late; the video plays, and the ind
   await expect(slow.locator("main .player .busy")).toBeEmpty({ timeout: 2_000 });
   await expect(slow.locator('main .chapters button[aria-busy="true"]')).toHaveCount(0);
   await slow.unrouteAll({ behavior: "ignoreErrors" });
-  await slow.close();
 });

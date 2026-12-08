@@ -119,7 +119,7 @@ test("lists the projects of the folder, numbered, then the open action", async (
 
 test("the page narrates with the aula-voice worker, and gets its weight file from the server", async ({ browser }) => {
   // A page of its own: its weight file waits until the test releases it.
-  const other = await browser.newPage();
+  await using other = await browser.newPage();
   const held = Promise.withResolvers<void>();
   const asked: string[] = [];
   await other.route(`**${SERVER_WEIGHTS_PATH}`, async (route) => {
@@ -140,7 +140,6 @@ test("the page narrates with the aula-voice worker, and gets its weight file fro
   const seek = other.getByRole("slider", { name: "Seek" });
   await expect.poll(async () => Number(await seek.inputValue()), { timeout: 3 * 60_000 }).toBeGreaterThan(0.5);
   await other.unrouteAll({ behavior: "ignoreErrors" });
-  await other.close();
 });
 
 test("the server serves the weight file of the asset cache, and has no narration routes", async ({ request }) => {
@@ -313,7 +312,7 @@ const crashScreen = async (other: Page, message: string) => {
 test("an error thrown in a build step stops the app with the error screen and its place", async ({ browser }) => {
   // A page of its own, where the build worker cannot ask the narrator for a cue: it posts each
   // request on a port. Its narrator worker is a fake that does nothing.
-  const other = await browser.newPage();
+  await using other = await browser.newPage();
   await fakeNarrator(other, idleNarrators);
   // The first two workers of the pool lose `postMessage` on their ports: the build's worker is one
   // of them (the render task uses no port).
@@ -345,7 +344,6 @@ test("an error thrown in a build step stops the app with the error screen and it
   const screen = await crashScreen(other, "postMessage is not a function");
   await expect(screen.locator(".place")).toHaveText(/^at \S+:\d+:\d+$/);
   await expect(screen.locator(".stack")).toContainText(/assets\/\S+\.js:\d+:\d+/);
-  await other.close();
 });
 
 test("a section: its heading above its videos, and Next chooses the next video", async () => {

@@ -181,7 +181,7 @@ test("the end of the video releases the lock", async () => {
 });
 
 test("with no Screen Wake Lock API, play and pause work, and nothing is thrown", async ({ browser }) => {
-  const bare = await newHostedPage(browser);
+  await using bare = await newHostedPage(browser);
   const errors: string[] = [];
   bare.on("pageerror", (error) => errors.push(error.message));
   await open(bare, false);
@@ -192,5 +192,4 @@ test("with no Screen Wake Lock API, play and pause work, and nothing is thrown",
   await expect(bare.locator("main")).toHaveAttribute("data-playback", "paused");
   await expect(bare.getByRole("alert")).toBeHidden();
   expect(errors).toEqual([]);
-  await bare.close();
 });

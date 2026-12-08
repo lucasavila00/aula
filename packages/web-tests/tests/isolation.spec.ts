@@ -80,7 +80,7 @@ test("with service workers blocked, the page is not isolated, loads one time, do
   baseURL,
 }) => {
   if (baseURL === undefined) throw new Error("the project has no baseURL");
-  const context = await browser.newContext({ serviceWorkers: "block", baseURL });
+  await using context = await browser.newContext({ serviceWorkers: "block", baseURL });
   await serveHosts(context);
   const page = await context.newPage();
   await fakeNarrator(page, fastNarrators, SPEAK_MS);
@@ -91,7 +91,6 @@ test("with service workers blocked, the page is not isolated, loads one time, do
   expect(await isolated(page)).toBe(false);
   expect(documents.count).toBe(1);
   expect(weights).toHaveLength(1);
-  await context.close();
 });
 
 test("in a frame of a page of another origin, the page is not isolated, loads one time, and plays", async ({
@@ -103,7 +102,7 @@ test("in a frame of a page of another origin, the page is not isolated, loads on
   // The parent page comes from a server of the test, on another port: another origin. It is a real
   // local server, not `page.route`: Chromium blocks a frame of a local address in a page that does
   // not come from a local address.
-  const server = createServer((_request, response) => {
+  await using server = createServer((_request, response) => {
     response.writeHead(200, { "Content-Type": "text/html" });
     response.end(
       `<!DOCTYPE html><iframe src="${site.href}" allow="autoplay" style="width:1200px;height:700px"></iframe>`,
@@ -123,7 +122,6 @@ test("in a frame of a page of another origin, the page is not isolated, loads on
   await plays(inner);
   expect(await isolated(inner)).toBe(false);
   expect(documents.count).toBe(1);
-  server.close();
 });
 
 test("after a hard reload, which skips the service worker, the page is not isolated, does not load again, and plays", async ({

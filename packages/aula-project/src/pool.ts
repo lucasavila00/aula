@@ -77,8 +77,10 @@ export interface RunOptions {
   affinity?: string;
 }
 
-/** The pool of a process. Only the main process has one (`PoolCapability`). */
-export interface Pool {
+/** The pool of a process. Only the main process has one (`PoolCapability`).
+ * `[Symbol.asyncDispose]` is `close`: `await using` closes the pool at the end of the scope, also
+ * after an error. */
+export interface Pool extends AsyncDisposable {
   readonly [POOL]: true;
   /** Runs `task` with `arg` on the next free worker: its result, or its error. */
   run<A, R>(task: TaskRef<A, R>, arg: A, options?: RunOptions): Promise<R>;
@@ -464,6 +466,15 @@ export function createPool(transport: Transport, options: PoolOptions): Pool {
     for (const act of pending.splice(0)) act(slot);
   };
 
+  /** Stops every worker (`Pool.close`). */
+  const close = async (): Promise<void> => {
+    if (pool.kind === "open") pool = { kind: "closed" };
+    const slots = [...live];
+    for (const slot of slots) dispatch(slot, { type: "retire" });
+    failQueue();
+    await Promise.all(slots.map((slot) => slot.done));
+  };
+
   return {
     [POOL]: true,
     run<A, R>(task: TaskRef<A, R>, arg: A, runOptions: RunOptions = {}): Promise<R> {
@@ -533,13 +544,8 @@ export function createPool(transport: Transport, options: PoolOptions): Pool {
       }
       pump();
     },
-    async close() {
-      if (pool.kind === "open") pool = { kind: "closed" };
-      const slots = [...live];
-      for (const slot of slots) dispatch(slot, { type: "retire" });
-      failQueue();
-      await Promise.all(slots.map((slot) => slot.done));
-    },
+    close,
+    [Symbol.asyncDispose]: close,
   };
 }
 

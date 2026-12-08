@@ -12,10 +12,10 @@ import type { ChapterDefinition, ChapterRun, ChapterSlot, ProjectDefinition, Sta
 import {
   checkRows,
   checkTitleCard,
-  closeRun,
   drawRows,
   drawScene,
   drawTitle,
+  openRun,
   readRows,
   type Scene,
   type SceneRun,
@@ -283,13 +283,10 @@ const isError = (d: Diagnostic): boolean => d.severity === "error";
  * diagnostic at the line of the chapter file `file`. At its end, also after an error, the
  * engine frees the chapter and the objects of the pass (`closeRun`). */
 function attempt<T extends { diagnostics: Diagnostic[] }>(file: string, host: Host, f: () => T): ChapterResult<T> {
-  try {
-    const run = runUserCode(f);
-    if (run._tag === "Left") return { ok: false, diagnostics: [diagnosticOf(run.left, file, host)] };
-    return { ok: !run.right.diagnostics.some(isError), diagnostics: run.right.diagnostics, value: run.right };
-  } finally {
-    closeRun();
-  }
+  using pass = openRun();
+  const run = runUserCode(f);
+  if (run._tag === "Left") return { ok: false, diagnostics: [diagnosticOf(run.left, file, host)] };
+  return { ok: !run.right.diagnostics.some(isError), diagnostics: run.right.diagnostics, value: run.right };
 }
 
 /** Chapter `index` (from 1) of `project`. */
