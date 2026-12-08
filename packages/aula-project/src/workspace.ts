@@ -43,8 +43,8 @@ export interface LocalProject {
   /** The name of the project folder without its order prefix: the subfolder, or the opened
    * folder or zip for a project at the root. */
   name: string;
-  /** Its folder, as a path from the workspace root ("" for a project at the root): the paths of
-   * its files (the clips of its `embed` rows) start here. */
+  /** Its folder, as a path from the workspace root ("" for a project at the root): the owner
+   * root of its files. A path of a file starts at the file that gives it (`resolveAsset`). */
   folder: string;
   /** The heading of its section, when it is in one. */
   section?: string;
@@ -95,15 +95,29 @@ interface DrawnChapter {
   warnings: Diagnostic[];
 }
 
+/** The package folder in `node_modules` of a path from the root of a tree, or undefined. */
+const installedRoot = (file: string): string | undefined =>
+  /^(.*(?:^|\/)node_modules\/(?:@[^/]+\/)?[^/]+)\//.exec(file)?.[1];
+
+/** The name of a frame's file in a workspace: its path from the root, or undefined for a URL. */
+const workspaceName = (file: string): string | undefined => (/^[a-z][a-z0-9+.-]*:/.test(file) ? undefined : file);
+
 /** The host of a workspace whose code runs from bundles: `frames` maps the bundles' frames back to
  * the workspace's files (paths from its root), and a frame in any other script (a URL) is glue.
- * There are no files to look at, so each path is taken as a file. */
-export const workspaceHost = (frames: Host["frames"], media?: Host["media"]): Host => ({
-  frames,
-  name: (file) => (/^[a-z][a-z0-9+.-]*:/.test(file) ? undefined : file),
-  exists: () => true,
-  ...(media ? { media } : {}),
-});
+ * The owner root of a file in `node_modules` is the folder of its package; any other file is in
+ * the root of the tree (a file of the project has its project folder: `resolveAsset`). `media`
+ * reads a file by its path from the root of the tree. There are no other files to look at, so
+ * each path is taken as a file. */
+export const workspaceHost = (frames: Host["frames"], media?: Host["media"]): Host => {
+  const name = workspaceName;
+  return {
+    frames,
+    name,
+    owner: (file) => (name(file) === undefined ? undefined : { root: installedRoot(file) ?? "", file }),
+    exists: () => true,
+    ...(media ? { media } : {}),
+  };
+};
 
 const propertyOf = (value: unknown, key: string): unknown =>
   typeof value === "object" && value !== null ? Reflect.get(value, key) : undefined;
@@ -214,7 +228,7 @@ export function localProject(
       return { _tag: "Right", right: { script } };
     },
     walk: (index) => {
-      if (index > 0) Engine.checkChapter(definition, index, { host });
+      Engine.checkChapter(definition, index, { host });
     },
     render: (index, narration) => {
       const run = Engine.renderChapter(definition, index, { host, narration });

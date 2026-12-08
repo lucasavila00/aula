@@ -200,6 +200,41 @@ const sum = m.Text("assets = loans + cash", { t2c: { loans: m.YELLOW } });
 card.width = 4;
 ```
 
+## Files
+
+A project and a kit name files: a picture of `m.Image`, a clip or a picture of an [`embed`](./chapters.md#clips-between-says), and a font file of `fonts`. One rule gives each file: **a path starts at the folder of the source file that gives the path.** That file has the call: `asset("…")`, `m.Image("…")`, ``embed`…`("…")`` or `defineProject`. The chapter that runs, the working directory and the project that uses a kit do not change the file.
+
+```ts
+import { asset, m } from "@beff/aula";
+
+// brand/logo.svg next to this file, in a project or in a kit package.
+export const LOGO = asset("./brand/logo.svg");
+
+// In a chapter file: the same as m.Image(asset("pictures/photo.png")).
+const photo = m.Image("pictures/photo.png", { height: 3 });
+```
+
+- `asset(path)` makes an asset: the path and the place of the call. It reads no file, so it can be at the top of a module. Pass the asset to other files as a value: a helper, a card or a kit takes the asset, and the file stays the file of the line that made it.
+- A string in `m.Image`, `embed` (the file and `image`) and `fonts` is the same as `asset(string)` at that call.
+- Each file has an **owner root**: the project folder for a file of the project, and the package folder (the folder of its `package.json`) for a file of a package. A path can use `..`, but it cannot leave its owner root. A path uses `/`. It is not a URL or an absolute path.
+- aula loads only these extensions: `mp4`, `webm`, `wav`, `mp3`, `png`, `jpg`, `jpeg`, `webp`, `gif`, `svg`, `ttf` and `otf`. A file in a `node_modules` folder or in a hidden folder (its name starts with `.`) of its owner root is refused.
+- The file has one name in each command: its path from the root of the run. A file of a package is `node_modules/<name>/<path>`, for example `node_modules/logo-kit/brand/logo.svg`. `aula check`, `preview`, `export` and `web` read the file from the disk. `aula bundle` and `aula site` carry the files of the project folder and the asset files of each package that the project imports, at the same names.
+- A kit ships its files in its package. A project replaces a kit file with a value: the kit takes an optional asset, and the project gives its own. Refer to [Files of a kit](./kits.md#files-of-a-kit).
+- The `sources` of a [`paragraph`](./chapters.md) are not files of the video: they start at the working directory, and no command loads them.
+
+`aula check` reports each problem of a file at the line that gave the path: the `asset` call, or the call that took the string. When the asset comes from another line, the error adds `used at` with the line of the `m.Image` or `embed`. A problem on the title card adds `title card of` with the line of `defineProject`. A frame in a package has its name `node_modules/<name>/<path>`.
+
+| Code | When |
+| --- | --- |
+| `asset-missing` | No file at the path. |
+| `asset-outside` | The path leaves its owner root. The message names the root. |
+| `asset-path` | A URL, an absolute path, `\`, an empty path, a file in `node_modules` or in a hidden folder, or a value that is not a string or an asset. |
+| `asset-kind` | Not an extension of the list, or the wrong kind for the call: a video in `m.Image`, a picture as a clip, a picture as a font. |
+| `asset-file` | The file is too large, or aula refuses its content. |
+| `font-file` | A font file that is not a TTF or OTF font, or that is too large. |
+
+Before 0.18, `m.Image` started at the chapter file that ran, and `embed` at the project folder. When a path has no file under the rule but has one under the old rule, the error has a note with that file: `Note: X is a file. Before 0.18 this path started at the chapter file.`
+
 ## Images
 
 `m.Image(path, { height, width })` is a picture from a file of the project, an object of the scene like a shape. It moves, scales, rotates and fades with the same calls (`shift`, `scale`, `rotate`, `m.FadeIn`, `setOpacity`, `animate`), and it is cropped like the other objects: the frame cuts what is outside it. It is 2 units high and as wide as the file's ratio gives; `height` or `width` fits it to that size. Its opacity is its fill opacity. It has no stroke.
@@ -218,12 +253,12 @@ s.play(photo.animate.shift(m.UP).rotate(m.PI / 12));
 
 Rules:
 
-- The path is from the chapter file, with `/`, and the file is inside the project folder. It is not a URL. A call in a rows list or in a move of a chapter finds the file; a call outside a chapter is an error.
-- `aula check` stops at the line of the call when the file is missing, is outside the project folder, has an unknown format, or is too large: a file has a maximum of 10 MB and 36 million pixels.
+- The path follows the rule of [Files](#files). Make `m.Image` in a move, in the rows or in a card (the title card too). `asset` can be anywhere.
+- `aula check` stops at the line that gave the path when the file is missing, has an unknown format, or is too large: a file has a maximum of 10 MB and 36 million pixels.
 - An SVG file is one picture, like a PNG: it moves, scales, rotates and fades as one object. It is not a group of shapes, so `m.Create` and `m.Write` do not draw its paths one by one. Use it for a logo or a diagram that the person gave you.
 - `aula check` parses an SVG file with resvg, the renderer of the export. A file that does not parse, or in which resvg finds nothing to draw, is an error at the line of the call.
 - Each viewer shows one still, so aula refuses a file whose picture depends on the viewer, with the fix in the message: an animated WebP, a JPEG with an EXIF orientation (turn it upright and save it again), a CMYK or 12-bit JPEG, and an SVG with a script, an animation, a `<foreignObject>`, text, an `<image>`, or a reference to another file (turn the text into paths). An animated PNG loses its animation chunks and shows its first image.
-- The picture is embedded in the scene of the chapter, so `aula web`, the Pages site, `preview` and `export` show the same file. `aula bundle` and `aula site` carry it with the project folder, as they carry the files of an [`embed`](./chapters.md#clips-between-says).
+- The picture is embedded in the scene of the chapter, so `aula web`, the Pages site, `preview` and `export` show the same file. `aula bundle` and `aula site` carry the file: refer to [Files](#files).
 - The preview and the export scale the picture with a bilinear filter (a box filter first, when it shrinks to less than half), and draw an SVG file at the size it shows, with resvg. The web player draws an SVG file one time, at its own size times the device pixel ratio, and scales that bitmap like a PNG: a picture that shows larger than its own size is softer in the web player than in the export. The browser draws with its own scaler, so the edges of two renderings can differ by a pixel; the same renderer gives the same pixels on each run.
 - A picture is made when the chapter runs, so `aula web` reads its file in an extra pass over the chapter that runs the moves with no clock (`LocalProject.walk`), just before it draws the chapter.
 
@@ -471,7 +506,7 @@ The `index.ts` of a project folder has `export default defineProject({ … })` (
 | `theme` | The colours and text sizes of the chrome. The default is `m.theme`. Refer to [Kits](./kits.md#themes). |
 | `card` | The chapter card and the docked heading. The default is `m.card`. Refer to [Kits](./kits.md#replace-the-card). |
 | `lexicon` | The words that have one reading in all of the video: a plain object (`Lexicon`) from a written word to a reading, `{ say: "…" }` or `{ phonemes: "…" }`, the same object that `pronounce` takes. The narrator speaks the reading at each use of the word in a `say`, in the title and in a heading. The default is no word. Refer to [Narration](./narration.md#the-project-lexicon). |
-| `fonts` | The font files of the project: `[{ family, path, weight?, style? }]`, one TTF or OTF file for each face (a variable file gives each weight of its axis). The default is no file. Refer to [Fonts](#fonts). |
+| `fonts` | The font files of the project: `[{ family, path, weight?, style? }]` (`path` is a string or an [`asset`](#files)), one TTF or OTF file for each face (a variable file gives each weight of its axis). The default is no file. Refer to [Fonts](#fonts). |
 | `draft` | A project that is not complete. `aula check`, `aula web` and `aula site` skip it unless you pass `--include-drafts`. The default is false. Refer to [Web app](./web.md#draft-projects). |
 | `chapters` | The chapters, in order: the default exports of their chapter modules. |
 
@@ -509,7 +544,7 @@ export default defineProject({
 
 ### Fonts
 
-A project gives its own font files in `fonts`. Each file is a TTF or OTF file of the project folder, and is one face of a family: a `family` name, a `path` from the project folder, a `weight` (a Pango name or a number) and a `style` (`"normal"`, the default, or `"italic"`). A static file has the weight 400 when it gives none. A variable file (a `wght` axis) gives every weight of its axis when it gives none, and only its `weight` when it gives one; an `ital` or `slnt` axis gives its italic faces. aula does not read WOFF, WOFF2 or TTC files: convert a WOFF2 file to TTF or OTF, or download the TTF file of the font.
+A project gives its own font files in `fonts`. Each file is a TTF or OTF file, and is one face of a family: a `family` name, a `path` (a string from `index.ts`, or an [`asset`](#files): a kit can ship its fonts), a `weight` (a Pango name or a number) and a `style` (`"normal"`, the default, or `"italic"`). A static file has the weight 400 when it gives none. A variable file (a `wght` axis) gives every weight of its axis when it gives none, and only its `weight` when it gives one; an `ital` or `slnt` axis gives its italic faces. aula does not read WOFF, WOFF2 or TTC files: convert a WOFF2 file to TTF or OTF, or download the TTF file of the font.
 
 A text names a family in `font`, and `weight` picks the face of that exact weight. An italic text (`slant: m.ITALIC`, `t2s`, `<i>`, `\textit`) needs the italic face of its weight: a project family with no italic face is an error at the text. `slant: m.OBLIQUE` asks for a faux italic, a slanted copy of the upright face. The built-in families have no italic face, so their italic is the faux italic.
 
@@ -542,7 +577,7 @@ One resolver (`crates/aula-core/src/fonts.rs`) gives the face of every text that
 
 A text keeps the fonts that were set when it was made. The fonts of the project are set only while a chapter runs, so make each text in the rows of a chapter (or in a function that they call), not at the top of a module: a chapter of a project with fonts refuses a text made outside it (`text-outside-chapter`).
 
-The files are part of the project folder: `aula web`, `aula site`, `aula export` and `aula bundle` use the same bytes, so the player and the MP4 have the same glyphs. Check the licence of a font before you add it to a project. `aula check` reports a file that is missing, too large or not a TTF or OTF font, two files for one face, and a role whose font has no face of the role's weight, at the `defineProject` call. It measures each text in the face that the resolver gives it. A face of the project has no fallback: `aula check` warns for each character that it has no glyph for (`no glyph for …`). The captions are not engine text: the player draws them with the page's font, and the MP4 has them as a subtitle track (`mov_text`) that the video player draws.
+`aula web`, `aula site`, `aula export` and `aula bundle` use the same bytes of each file, so the player and the MP4 have the same glyphs. Check the licence of a font before you add it to a project. `aula check` reports a file that is missing, too large or not a TTF or OTF font, and two files for one face at the line of the entry when its `path` is an asset, else at the `defineProject` call. It reports a role whose font has no face of the role's weight at the `defineProject` call. It measures each text in the face that the resolver gives it. A face of the project has no fallback: `aula check` warns for each character that it has no glyph for (`no glyph for …`). The captions are not engine text: the player draws them with the page's font, and the MP4 has them as a subtitle track (`mov_text`) that the video player draws.
 
 `aula check` reports lexicon problems at the `defineProject` call, and unclear-word notes in `--json` (refer to [Narration](./narration.md#words-whose-reading-is-not-clear)). Test a reading with `aula check --json`, not a library call.
 

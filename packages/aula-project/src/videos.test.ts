@@ -121,7 +121,7 @@ function setup(
         return { _tag: "Right", right: { scene, waits: [], embeds: [], background: "#000000", warnings: [] } };
       const warning: Diagnostic = { ...broke(index), severity: "warning", message: "the narration waits" };
       const embeds: PlayedEmbed[] = [
-        { path: "clips/a.mp4", image: "clips/a.png", kind: "sound", start: 0, frames: 120 },
+        { path: "01-demo/clips/a.mp4", image: "01-demo/clips/a.png", kind: "sound", start: 0, frames: 120 },
       ];
       const waits = [{ sample: 0, samples: options.wait }];
       return { _tag: "Right", right: { scene, waits, embeds, background: "#000000", warnings: [warning] } };
