@@ -1,14 +1,13 @@
 // The page of `aula web`: the built web app (packages/aula-web-node, which Vite builds into
-// web/app/).
+// web/app/). In the npm package, a file of web/app/ can be in another place of the package
+// (`packageFile`).
 
 import type { Capabilities } from "@beff/diy";
 
 import type { FsCapability } from "../capabilities.ts";
-import { PACKAGE } from "../package.ts";
+import { packageFile, sharedFiles } from "../package.ts";
 import { exists } from "../project.ts";
 import { fault } from "@beff/aula-core/errors";
-
-const APP = new URL("web/app/", PACKAGE);
 
 const KINDS = new Map([
   [".html", "text/html; charset=utf-8"],
@@ -31,7 +30,7 @@ export async function asset(
   path: string,
 ): Promise<{ body: Uint8Array; kind: string } | null> {
   const read = async (file: string): Promise<Uint8Array | null> => {
-    const url = new URL(file, APP);
+    const url = packageFile(await sharedFiles(capabilities), `web/app/${file}`);
     return exists(capabilities, url) ? capabilities.fs.readFile(url) : null;
   };
   if (path === "/") {
