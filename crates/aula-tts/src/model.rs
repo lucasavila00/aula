@@ -15,7 +15,7 @@ use crate::weights::{
 };
 
 // The head (aula-voice v0.2.0, head "convnext-src"; the window of 600 from v0.2.6; the source limit
-// of 2.5 kHz from v0.2.8). The values that config.json also has are checked against the model's
+// of 2.5 kHz from v0.2.8; the soft edge of the source from v0.2.11). The values that config.json also has are checked against the model's
 // config.json when the engine loads it (config.rs, aula issue #792).
 pub const HOP: usize = 300;
 /// The window of the head's STFT and inverse STFT (`head_fft` of config.json, aula issue #746).
@@ -36,23 +36,41 @@ pub(crate) const F0_MAX: f32 = 600.0;
 /// The band limit of the harmonic source, as a part of the sample rate: 2.5 kHz (`harmonic_limit` of
 /// config.json; 0.2083, 5 kHz, before aula-voice v0.2.8).
 pub(crate) const HARMONIC_LIMIT: f64 = 0.1042;
+/// The soft edge of the source, in octaves above the band limit (`source_fade` of config.json;
+/// aula-voice issue #138, from v0.2.11; 0 before). The harmonics go on up to HARMONIC_LIMIT × 2^1
+/// (5 kHz), at a level that falls from 1 at the limit to 0 at the end of the edge.
+pub(crate) const SOURCE_FADE: f64 = 1.0;
+/// ln(2) × SOURCE_FADE in float32: the divisor of the soft edge (model.fade_level).
+const FADE_OCTAVES: f32 = (core::f64::consts::LN_2 * SOURCE_FADE) as f32;
 const SEED: u32 = 20_261_203;
 const NOISE_SEED: u32 = SEED.wrapping_add(1_000_003);
 const MAX_HARMONICS: usize = 256;
 const NOISE_FRAMES: usize = 256;
-/// Harmonics kept at the lowest F0: ceil(limit × sample_rate / f0_min).
-const TOP_HARMONICS: usize = 51;
+/// The end of the soft edge, as a part of the sample rate: HARMONIC_LIMIT × 2^SOURCE_FADE (a const
+/// cannot use powf, so the 2 is written out for SOURCE_FADE = 1).
+const SOURCE_TOP: f64 = HARMONIC_LIMIT * 2.0;
+const _: () = assert!(SOURCE_FADE == 1.0, "SOURCE_TOP is HARMONIC_LIMIT x 2^SOURCE_FADE");
+/// Harmonics kept at the lowest F0: ceil(SOURCE_TOP × sample_rate / f0_min) (export.SourceGraph.top).
+const TOP_HARMONICS: usize = 101;
 const _: () = {
-    let top = HARMONIC_LIMIT * SAMPLE_RATE / F0_MIN as f64;
+    let top = SOURCE_TOP * SAMPLE_RATE / F0_MIN as f64;
     assert!(((TOP_HARMONICS - 1) as f64) < top && top <= TOP_HARMONICS as f64);
-    assert!(TOP_HARMONICS <= MAX_HARMONICS);
+    assert!(TOP_HARMONICS < MAX_HARMONICS);
 };
-/// First bin above the band limit plus the window's main lobe (model.source_band): the first k with
-/// k > HARMONIC_LIMIT × FFT + 2.
+/// The output band (model.source_band with 0 octaves): the first bin above the band limit plus the
+/// window's main lobe, the first k with k > HARMONIC_LIMIT × FFT + 2. From this bin, the head makes
+/// the phase itself: the phasor of the source is 1.
 const BAND_FROM: usize = 65;
 const _: () = {
     let edge = HARMONIC_LIMIT * FFT as f64 + 2.0;
     assert!(BAND_FROM as f64 > edge && (BAND_FROM - 1) as f64 <= edge);
+};
+/// The input band (model.source_band with SOURCE_FADE octaves): the first k with
+/// k > SOURCE_TOP × FFT + 2. From this bin, the features of the head have no source.
+const INPUT_BAND_FROM: usize = 128;
+const _: () = {
+    let edge = SOURCE_TOP * FFT as f64 + 2.0;
+    assert!(INPUT_BAND_FROM as f64 > edge && (INPUT_BAND_FROM - 1) as f64 <= edge);
 };
 
 /// The model's `speed` input: always 1: the durations as the model predicts them. The engine gives no
@@ -238,8 +256,9 @@ pub struct Model {
     plan: Plan,
     /// The inverse DFT as a matrix [602, 600] (only in the parity build).
     basis: Option<Vec<f32>>,
-    /// The forward DFT as a matrix [600, 602] (only in the parity build).
-    forward: Option<Vec<f32>>,
+    /// The forward DFT of the source's bins below INPUT_BAND_FROM, as the graph builds it: for each
+    /// such bin, its cos row, then its -sin row, each of FFT values (both builds).
+    forward: Vec<f32>,
     /// Start phase of harmonic k (index 0 unused), from hash32(SEED + k).
     seeded_phases: Vec<f32>,
     /// Fixed aperiodic phase table: real and imaginary parts [NOISE_FRAMES, BINS].
@@ -273,19 +292,31 @@ fn student_basis() -> Vec<f32> {
     pack(&basis, 2 * BINS, FFT)
 }
 
-/// The forward DFT as the graph builds it: columns k < 301 are cos(angle), columns 301 + k are
-/// -sin(angle); angle = ((k n) mod 600) * float32(2 pi / 600). Unpacked [FFT, 2 × BINS].
+/// The forward DFT as the graph builds it, for the bins k < INPUT_BAND_FROM: angle = ((k n) mod 600)
+/// × float32(2 pi / 600); row 2k is cos(angle), row 2k + 1 is -sin(angle), each over n. The bins
+/// from INPUT_BAND_FROM are not used: the head gets no source there.
 fn forward_basis() -> Vec<f32> {
     let step = f32::from_bits(0x3c2b_92a6);
-    let mut basis = vec![0.0f32; FFT * 2 * BINS];
-    for n in 0..FFT {
-        for k in 0..BINS {
+    let mut basis = vec![0.0f32; INPUT_BAND_FROM * 2 * FFT];
+    for k in 0..INPUT_BAND_FROM {
+        for n in 0..FFT {
             let angle = ((k * n) % FFT) as f32 * step;
-            basis[n * 2 * BINS + k] = libm::cosf(angle);
-            basis[n * 2 * BINS + BINS + k] = -libm::sinf(angle);
+            basis[2 * k * FFT + n] = libm::cosf(angle);
+            basis[(2 * k + 1) * FFT + n] = -libm::sinf(angle);
         }
     }
     basis
+}
+
+/// The level of harmonic k in the soft edge (model.fade_level): 1 up to the band limit (k <= harmonics,
+/// the number of harmonics below the limit), then a raised cosine on a log scale that falls to 0 at
+/// SOURCE_FADE octaves above the limit. In float32, as the graph.
+fn fade_level(k: f32, harmonics: f32) -> f32 {
+    if k <= harmonics {
+        return 1.0; // log(k / harmonics) <= 0: x is 0, and 0.5 + 0.5 cos(0) is exactly 1
+    }
+    let x = (libm::logf(k / harmonics) / FADE_OCTAVES).clamp(0.0, 1.0);
+    0.5 + 0.5 * libm::cosf(core::f32::consts::PI * x)
 }
 
 fn seeded_phases() -> Vec<f32> {
@@ -359,7 +390,7 @@ impl Model {
             embed,
             plan: Plan::new(FFT),
             basis: None,
-            forward: None,
+            forward: forward_basis(),
             seeded_phases: seeded_phases(),
             noise_re,
             noise_im,
@@ -371,7 +402,6 @@ impl Model {
     /// Chooses the DFT: a matrix product (parity) or the FFT.
     pub fn set_parity(&mut self, parity: bool) {
         self.basis = parity.then(student_basis);
-        self.forward = parity.then(forward_basis);
     }
 
     /// Whether the DFT is a matrix product.
@@ -386,7 +416,7 @@ impl Model {
             + self.conv2.len()
             + self.embed.len()
             + self.basis.as_ref().map_or(0, |b| b.len())
-            + self.forward.as_ref().map_or(0, |b| b.len())
+            + self.forward.len()
             + self.seeded_phases.len()
             + self.noise_re.len()
             + self.noise_im.len())
@@ -627,17 +657,22 @@ impl Model {
                 let frequency = libm::exp(knots[t] * (1.0 - weight) + knots[t + 1] * weight);
                 theta = (theta + two_pi * frequency / SAMPLE_RATE).rem_euclid(two_pi);
                 let harmonics = (HARMONIC_LIMIT * SAMPLE_RATE / frequency).max(1.0);
+                // The harmonics in the source: up to the end of the soft edge.
+                let present = (SOURCE_TOP * SAMPLE_RATE / frequency).max(1.0);
                 let theta_f = theta as f32;
                 let harmonics_f = harmonics as f32;
+                let present_f = present as f32;
                 let mut sample = 0.0f32;
                 for (k, &phase) in
                     self.seeded_phases.iter().enumerate().take(TOP_HARMONICS + 1).skip(1)
                 {
-                    let fade = (harmonics_f - (k - 1) as f32).clamp(0.0, 1.0);
-                    if fade == 0.0 {
+                    // The top harmonic faded in and out as the pitch moves, times the soft edge.
+                    let level = (present_f - (k - 1) as f32).clamp(0.0, 1.0);
+                    if level == 0.0 {
                         break;
                     }
-                    sample += fade * libm::cosf(k as f32 * theta_f + phase);
+                    let level = level * fade_level(k as f32, harmonics_f);
+                    sample += level * libm::cosf(k as f32 * theta_f + phase);
                 }
                 s.source_wave[t * HOP + i] = sample * libm::sqrtf(2.0 / harmonics_f);
             }
@@ -649,9 +684,6 @@ impl Model {
         take(&mut s.source_phasor, frames * 2 * BINS);
         take(&mut s.segment, FFT);
         take(&mut s.spectrum, 2 * BINS);
-        let work_n = self.plan.work_size();
-        take(&mut s.fft_work, work_n);
-        take(&mut s.complex, 2 * BINS);
         for t in 0..frames {
             for (n, &w) in window.iter().enumerate() {
                 let at = t * HOP + n;
@@ -659,38 +691,42 @@ impl Model {
                     if at < pad || at >= pad + samples { 0.0 } else { s.source_wave[at - pad] };
                 s.segment[n] = sample * w;
             }
-            if let Some(basis) = &self.forward {
-                // Float64 matmul as the graph (export.SourceGraph).
-                for k in 0..2 * BINS {
-                    let mut sum = 0.0f64;
-                    for n in 0..FFT {
-                        sum += s.segment[n] as f64 * basis[n * 2 * BINS + k] as f64;
+            // Float64 matmul as the graph (export.SourceGraph), in both builds: with the soft edge,
+            // the weak bins near its end have a phase that an FFT in float32 moves too far.
+            // ROWS rows at once, for speed; each row's sum is still in the order of n.
+            const ROWS: usize = 8;
+            const _: () = assert!((2 * INPUT_BAND_FROM).is_multiple_of(ROWS));
+            for first in (0..2 * INPUT_BAND_FROM).step_by(ROWS) {
+                let rows = &self.forward[first * FFT..(first + ROWS) * FFT];
+                let mut sums = [0.0f64; ROWS];
+                for n in 0..FFT {
+                    let x = s.segment[n] as f64;
+                    for (j, sum) in sums.iter_mut().enumerate() {
+                        *sum += x * rows[j * FFT + n] as f64;
                     }
-                    s.spectrum[k] = sum as f32;
                 }
-            } else {
-                // Copy the windowed frame aside so rfft can borrow the work buffers.
-                let mut frame = [0.0f32; FFT];
-                frame.copy_from_slice(&s.segment[..FFT]);
-                self.plan.rfft(&frame, &mut s.complex[..2 * BINS], &mut s.fft_work[..work_n]);
-                for k in 0..BINS {
-                    s.spectrum[k] = s.complex[2 * k];
-                    s.spectrum[BINS + k] = s.complex[2 * k + 1];
+                for (j, sum) in sums.into_iter().enumerate() {
+                    // Row 2k is the real part of bin k, row 2k + 1 its imaginary part.
+                    let (k, part) = ((first + j) / 2, (first + j) % 2);
+                    s.spectrum[part * BINS + k] = sum as f32;
                 }
             }
             for k in 0..BINS {
-                let re = s.spectrum[k];
-                let im = s.spectrum[BINS + k];
-                let mut magnitude = libm::sqrtf(re * re + im * im);
-                if k >= BAND_FROM {
-                    magnitude = 0.0;
-                }
+                // From INPUT_BAND_FROM: no source (magnitude 0, phasor 1).
+                let (re, im) = if k < INPUT_BAND_FROM {
+                    (s.spectrum[k], s.spectrum[BINS + k])
+                } else {
+                    (0.0, 0.0)
+                };
+                let magnitude = libm::sqrtf(re * re + im * im);
                 let (pr, pi) =
                     if magnitude > 1e-7 { (re / magnitude, im / magnitude) } else { (1.0, 0.0) };
                 let base = t * BINS3;
                 s.source_features[base + k] = (libm::logf(magnitude + 1e-4) + 4.0) / 5.0;
                 s.source_features[base + BINS + k] = pr;
                 s.source_features[base + 2 * BINS + k] = pi;
+                // Above the output band, the head makes the phase itself.
+                let (pr, pi) = if k >= BAND_FROM { (1.0, 0.0) } else { (pr, pi) };
                 let pb = t * 2 * BINS;
                 s.source_phasor[pb + k] = pr;
                 s.source_phasor[pb + BINS + k] = pi;

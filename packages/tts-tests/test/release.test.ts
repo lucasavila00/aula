@@ -57,10 +57,10 @@ import { load, options } from "../src/narrator.ts";
 
 /** The release's ONNX export of the float32 weights: the reference of the engine. */
 const ONNX = {
-  url: "https://github.com/lucasavila00/aula-voice/releases/download/v0.2.10/model.onnx",
+  url: "https://github.com/lucasavila00/aula-voice/releases/download/v0.2.11/model.onnx",
   path: "model.onnx",
-  bytes: 35_158_771,
-  sha256: "4c526ec0072fb4eaf224ec0480ea253e3debdd5b96811363f0fe3d953d9c7f57",
+  bytes: 35_117_755,
+  sha256: "e00405814afa6c8ac4c8eff3c984f02763928b283daf4208a943fa6298660fb4",
 };
 
 /** Real cues: a heading, and paragraphs with numbers and a question; the last one is
