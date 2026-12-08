@@ -18,17 +18,20 @@ export function diskTree(capabilities: Capabilities<FsCapability>, root: string)
     const stat = await capabilities.fs.stat(full);
     return stat.isFile() ? "file" : stat.isDirectory() ? "folder" : null;
   };
+  /** The names of the subfolders or of the files of `folder`. */
+  const names = async (folder: string, of: "file" | "folder"): Promise<string[]> => {
+    if ((await kind(folder)) !== "folder") return [];
+    const found: string[] = [];
+    for (const name of await capabilities.fs.readdir(path.join(root, folder))) {
+      if ((await kind(folder === "" ? name : `${folder}/${name}`)) === of) found.push(name);
+    }
+    return found.toSorted();
+  };
   return {
     read: async (file) =>
       (await kind(file)) === "file" ? capabilities.fs.readFile(path.join(root, file), "utf8") : null,
-    list: async (folder) => {
-      if ((await kind(folder)) !== "folder") return [];
-      const names: string[] = [];
-      for (const name of await capabilities.fs.readdir(path.join(root, folder))) {
-        if ((await kind(`${folder}/${name}`)) === "folder") names.push(name);
-      }
-      return names.toSorted();
-    },
+    list: (folder) => names(folder, "folder"),
+    files: (folder) => names(folder, "file"),
   };
 }
 

@@ -29,7 +29,7 @@ const BROWSERS = {
 };
 
 const GROUPS = [
-  { name: "node", port: node, testMatch: ["node.spec.ts", "zip.spec.ts", "captions.spec.ts"] },
+  { name: "node", port: node, testMatch: ["node.spec.ts", "zip.spec.ts", "captions.spec.ts", "kit-logo.spec.ts"] },
   {
     name: "pages",
     port: pages,
@@ -46,7 +46,7 @@ const GROUPS = [
       "clock.spec.ts",
     ],
   },
-  { name: "site", port: site, testMatch: ["site.spec.ts", "playback.spec.ts"] },
+  { name: "site", port: site, testMatch: ["site.spec.ts", "playback.spec.ts", "kit-logo.spec.ts"] },
   { name: "base", port: base, path: BASE_PATH, testMatch: ["routes.spec.ts"] },
 ];
 

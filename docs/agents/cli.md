@@ -50,8 +50,8 @@ When the folder lists more than one project, `check` prints progress on stderr: 
 - **Sources**: a paragraph check can ask if a path, from the working directory, is a file. The paragraph of `@beff/aula-method` reports each path in its `sources` that is not a file. Run `check` from the folder that the paths start from. Refer to [Kits](./kits.md#check-the-sources).
 - A chapter that does not load is an error finding, with its load error. `check` still checks the other chapters.
 - **Narration waits, slow moves, long paragraphs, fast chapters and held pictures**: when the order pass has no error, `check` times the moves and prints them. Refer to [Chapters](./chapters.md#how-long-a-move-takes).
-- **Clips**: `check` reads the header of the file of each [`embed`](./chapters.md#clips-between-says) (its format, its codec and its length), and reports at the line of the `embed` a file that is missing, outside the project folder, in a format that aula does not play, above 50 MB or with no length. It warns when the `say` above an `embed` does not end a sentence.
-- **Pictures**: `check` reads each file of an [`m.Image`](./api.md#images) and reports at the line of the call a file that is missing, outside the project folder, in a format that aula does not draw, a picture that depends on the viewer (an animated WebP, an EXIF rotation, an SVG with text or a script), above 10 MB or above 36 million pixels.
+- **Clips**: `check` reads the header of the file of each [`embed`](./chapters.md#clips-between-says) (its format, its codec and its length), and reports at the line that gave the path (refer to [Files](./api.md#files)) a file that is missing (`asset-missing`), outside its owner root (`asset-outside`), in a format that aula does not play (`asset-kind`), above 50 MB or with no length (`asset-file`). It warns when the `say` above an `embed` does not end a sentence.
+- **Pictures**: `check` reads each file of an [`m.Image`](./api.md#images) and reports at the line that gave the path, with the codes of [Files](./api.md#files), a file that is missing, outside its owner root, in a format that aula does not draw, a picture that depends on the viewer (an animated WebP, an EXIF rotation, an SVG with text or a script), above 10 MB or above 36 million pixels.
 - **Safe area**: after each move, `check` warns when a text or a shape of the content is out of the safe area: the frame less the margin of the camera modes, and clear of the docked heading by the same margin (`layout-frame`). The rule is the same for every camera mode, so the mode never changes the findings. Refer to [Chapters](./chapters.md#safe-area).
 - **Open moves**: a ``` show`note``25%` ``` with no move function runs as a hold. It is not a finding. `check` counts the open moves. With chapters, it counts only the open moves of those chapters.
 
@@ -138,7 +138,7 @@ pnpm aula bundle first-video out/first-video.zip
 The zip is the project folder, with its packages:
 
 - The files of the project folder, at the root of the zip: `index.ts`, the chapter modules, the notes and the pictures. Hidden files stay out.
-- `node_modules/<name>/` for each package that the project imports, such as its kit: the modules that the project uses, and the `package.json` of the package. The command finds them with a bundle run, so the list is always complete. A kit that is a package of a pnpm or npm workspace is there too, as a package from npm.
+- `node_modules/<name>/` for each package that the project imports, such as its kit: the modules that the project uses, the asset files of the package (the extensions of [Files](./api.md#files): its pictures, clips and fonts), and the `package.json` of the package. The command finds them with a bundle run, so the list is always complete. A kit that is a package of a pnpm or npm workspace is there too, as a package from npm.
 
 The zip has no root `package.json` and no other configuration.
 

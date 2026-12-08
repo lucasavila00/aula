@@ -79,8 +79,8 @@ export interface TileGroup {
   tiles: { name: string; frame: number; embed?: TileEmbed }[];
 }
 
-/** What a still of an `embed` row draws over its frame: the picture of a sound (a path from the
- * project folder), or the lines of the card of a video. */
+/** What a still of an `embed` row draws over its frame: the picture of a sound (its path from the
+ * root of the run), or the lines of the card of a video. */
 export interface TileEmbed {
   picture: string | undefined;
   lines: string[];

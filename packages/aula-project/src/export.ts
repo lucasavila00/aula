@@ -106,9 +106,9 @@ export function scriptSubtitles(narrations: readonly Narration[]): Subtitle[] {
 
 /** One clip of an `embed` in the whole video. */
 export interface Overlay {
-  /** The file, as written in the row (a path from the project folder). */
+  /** The file: its path from the root of the run (`resolveAsset`). */
   path: string;
-  /** The picture of a sound, as written; undefined for no picture of its own. */
+  /** The picture of a sound, from the root of the run; undefined for no picture of its own. */
   image: string | undefined;
   kind: EmbedKind;
   /** The second where the clip starts in the whole video. */

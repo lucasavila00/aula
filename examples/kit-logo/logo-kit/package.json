@@ -1,0 +1,13 @@
+{
+  "name": "logo-kit",
+  "private": true,
+  "description": "A test kit of aula that ships its own files: a logo on the cards and a font. The aula examples in ../talk and ../own-logo use it.",
+  "type": "module",
+  "exports": {
+    ".": "./card.ts"
+  },
+  "files": ["card.ts", "brand", "fonts"],
+  "dependencies": {
+    "@beff/aula": "workspace:*"
+  }
+}

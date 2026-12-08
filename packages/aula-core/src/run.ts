@@ -14,8 +14,11 @@ import {
   checkTitleCard,
   closeRun,
   drawRows,
+  drawScene,
   drawTitle,
   readRows,
+  type Scene,
+  type SceneRun,
   weightNumber,
   type Weight,
 } from "./engine.ts";
@@ -27,13 +30,20 @@ import { hasPending, takePending } from "./host.ts";
 import type { Diagnostic, Frame, Location, ChapterText, Narration } from "./text.ts";
 import { runUserCode } from "./user-code.ts";
 import { badReadings, lexiconEntries } from "./lexicon.ts";
-import { type MediaInfo, type MediaSource, probeMedia, projectPath } from "./media.ts";
+import type { MediaSource } from "./media.ts";
 import type { FontDefaults, FontFile, RoleFont } from "./generated/interfaces/aula-engine-engine.js";
-import { type PlacedPicture, probePicture } from "./picture.ts";
+import {
+  type AssetPlace,
+  type AssetUse,
+  isAsset,
+  isDiagnostic as isUnresolved,
+  ownModule,
+  resolveAsset,
+} from "./asset.ts";
 
 export { importUserModule } from "./user-code.ts";
-export { renderScene } from "./engine.ts";
 export type { Leaf, SceneRun } from "./engine.ts";
+export { ASSET_EXTENSIONS, isAssetFile } from "./asset.ts";
 /** The mixer's types of the `music` interface: the sound of a cue, and the timeline of a chapter. */
 export type { MixSound, MusicChapter } from "./generated/interfaces/aula-engine-music.js";
 
@@ -53,10 +63,20 @@ export interface Host {
    * file. The paragraph checks get it (`CheckedChapter.exists`). The CLI reads the file
    * system; the web app has no files, and gives true. */
   exists(path: string): boolean;
-  /** The file at `path` (from the working directory, as `exists`), or undefined when there is
-   * none: what an `embed` reads in its header (`probeMedia`). A host with no files gives none. */
+  /** The owner root of the source file `file` (a frame's file): the folder of its package, as a
+   * path from the root of the run ("" for the root), and `file` from the root of the run (as
+   * `name` gives it). A file of a package in `node_modules` is `node_modules/<name>/…`.
+   * Undefined for aula's own files. A host that leaves it out has each file in the root. The
+   * project folder is the owner root of the project's own files (`resolveAsset`). */
+  owner?(file: string): { root: string; file: string } | undefined;
+  /** The file at `path` (from the root of the run, as `name` gives the paths, with
+   * `node_modules/<name>/…` for a file of a package), or undefined when there is none: a picture,
+   * a clip or a font (`resolveAsset`). A host with no files gives none. */
   media?(path: string): MediaSource | undefined;
 }
+
+// The frames of this module are never the file that gives a path.
+ownModule(new Error("run.ts"));
 
 /** Frames per second of the scenes: the engine's rate (`engine.fps()`, which
  * `constants.test.ts` checks), as a value here: an import does not load the engine. */
@@ -279,47 +299,43 @@ export interface ReadOptions {
   host?: Host | undefined;
 }
 
-/** The folder of the project, as the host names it (`.` for the working directory): where the
- * path of an `embed` starts. */
-function projectFolder(project: Pick<ProjectDefinition, "call">, host: Host): string {
-  const file = definedAt(project, host).file;
-  const name = host.name(file) ?? file;
-  const slash = name.lastIndexOf("/");
-  return slash === -1 ? "." : name.slice(0, slash);
+/** The folder of a path from the root of the run ("" for the root). */
+const folderOf = (name: string): string => {
+  const at = name.lastIndexOf("/");
+  return at < 0 ? "" : name.slice(0, at);
+};
+
+/** The place of the define call of `definition` as diagnostics name it. */
+function placeOf(definition: { readonly call: Error }, host: Host): Location {
+  const frame = definedAt(definition, host);
+  return { file: host.name(frame.file) ?? frame.file, line: frame.line, col: frame.col };
 }
 
-/** The file `given` of an `embed` (a path from the project folder): what it is, or why it
- * cannot play. */
-function clipOf(host: Host, folder: string, given: string): MediaInfo | string {
-  const found = projectPath(given);
-  if ("problem" in found) return `embed: ${JSON.stringify(given)} ${found.problem}`;
-  const source = host.media?.(folder === "." ? found.path : `${folder}/${found.path}`);
-  if (source === undefined) return `embed: no file ${JSON.stringify(given)} in the project folder`;
-  const probed = probeMedia(source);
-  return typeof probed === "string" ? `embed: ${JSON.stringify(given)} ${probed}` : probed;
-}
-
-/** The folder of the chapter file `file`, from the project folder ("" for the project folder). */
-function chapterFolder(project: Pick<ProjectDefinition, "call">, file: string, host: Host): string {
-  const folder = projectFolder(project, host);
-  const name = host.name(file) ?? file;
-  const slash = name.lastIndexOf("/");
-  const dir = slash === -1 ? "." : name.slice(0, slash);
-  if (dir === folder) return "";
-  return dir.startsWith(`${folder}/`) ? dir.slice(folder.length + 1) : "";
-}
-
-/** The file `given` of an `m.Image` (a path from the chapter file, in the folder `from` of the
- * project): its picture, or why it cannot be drawn. */
-function pictureOf(host: Host, folder: string, from: string, given: string): PlacedPicture | string {
-  const found = projectPath(given, from);
-  if ("problem" in found) return `m.Image: ${JSON.stringify(given)} ${found.problem}`;
-  const source = host.media?.(folder === "." ? found.path : `${folder}/${found.path}`);
-  if (source === undefined) {
-    return `m.Image: no file ${JSON.stringify(given)} in the project folder (the path starts at the chapter file)`;
-  }
-  const probed = probePicture(source);
-  return typeof probed === "string" ? `m.Image: ${JSON.stringify(given)} ${probed}` : { ...probed, path: found.path };
+/** Where the files of a run of `project` are found: the project folder (the folder of its
+ * `index.ts`), and for chapter `index` (0 is the title card, which runs with the project file)
+ * the places that the errors name and the folders of the old rule (before 0.18) for the note of a
+ * missing file. */
+function assetPlace(
+  project: Pick<ProjectDefinition, "call">,
+  host: Host,
+  index: number,
+  chapterFrame: StackFrame,
+): AssetPlace {
+  const at = placeOf(project, host);
+  const folder = folderOf(at.file);
+  const chapterFolder = folderOf(host.name(chapterFrame.file) ?? chapterFrame.file);
+  return {
+    host,
+    project: folder,
+    related: index === 0 ? [{ label: "title card of", location: at }] : [],
+    fallback: chapterFrame,
+    legacy: (use: AssetUse) =>
+      use === "m.Image" && index > 0
+        ? { root: folder, from: chapterFolder }
+        : use === "embed" || use === "embed image"
+          ? { root: folder, from: folder }
+          : undefined,
+  };
 }
 
 /** The most bytes of one font file. */
@@ -328,29 +344,47 @@ const MAX_FONT_BYTES = 10 * 1024 * 1024;
 /** The parts of a project that its fonts come from. */
 type FontProject = Pick<ProjectDefinition, "fonts" | "theme" | "call">;
 
-/** The font files of `project` in the engine's form, read with the host. A file that the host
- * cannot read goes to the engine with its problem, so a text in its family names the file. */
-function fontFiles(project: FontProject, host: Host): FontFile[] {
-  const folder = projectFolder(project, host);
-  return project.fonts.map((font) => {
-    const read = (): FontFile["bytes"] => {
-      const found = projectPath(font.path);
-      if ("problem" in found) return { tag: "err", val: found.problem };
-      const source = host.media?.(folder === "." ? found.path : `${folder}/${found.path}`);
-      if (source === undefined) return { tag: "err", val: "is not a file of the project folder" };
-      if (source.size > MAX_FONT_BYTES) {
-        return { tag: "err", val: `is larger than ${String(MAX_FONT_BYTES / 1024 / 1024)} MB` };
-      }
-      return { tag: "ok", val: source.read() };
+/** The font files of `project` in the engine's form, read with the host, and the problem of
+ * each file that cannot be read, at the line that gave its path (`font-file`). A file that cannot
+ * be read goes to the engine with its problem, so a text in its family names the file. */
+function fontFiles(project: FontProject, host: Host): { files: FontFile[]; problems: Diagnostic[] } {
+  const place = assetPlace(project, host, -1, definedAt(project, host));
+  const problems: Diagnostic[] = [];
+  const files = project.fonts.map((font): FontFile => {
+    const found = resolveAsset(place, font.path, project.call, "fonts");
+    // A project in plain JavaScript can give any value: the engine names it as a string.
+    const given: unknown = font.path;
+    const written = typeof given === "string" ? given : isAsset(given) ? given.path : String(given);
+    const fail = (d: Diagnostic): FontFile["bytes"] => {
+      problems.push({
+        ...d,
+        code: "font-file",
+        hint: `give each face of a family one TTF or OTF file: fonts: [{ family, path, weight, style }]. ${d.hint ?? ""}`.trim(),
+      });
+      return { tag: "err", val: d.message.replace(/^fonts: /, "").replace(`${JSON.stringify(written)} `, "") };
     };
+    let bytes: FontFile["bytes"];
+    if (isUnresolved(found)) {
+      bytes = fail(found);
+    } else if (found.size > MAX_FONT_BYTES) {
+      bytes = fail(
+        found.fail(
+          "font-file",
+          `fonts: ${JSON.stringify(found.given)} is larger than ${String(MAX_FONT_BYTES / 1024 / 1024)} MB`,
+        ),
+      );
+    } else {
+      bytes = { tag: "ok", val: found.read() };
+    }
     return {
       family: font.family,
       ...(font.weight === undefined ? {} : { weight: weightNumber("defineProject", font.weight) }),
       italic: font.style === "italic",
-      path: font.path,
-      bytes: read(),
+      path: isUnresolved(found) ? written : found.path,
+      bytes,
     };
   });
+  return { files, problems };
 }
 
 /** A role in the engine's form: its family, and its weight (`fallback` when none). */
@@ -373,8 +407,13 @@ function roleFonts(theme: Theme): FontDefaults {
 
 /** Sets the fonts of `project` in the engine: its font files and the theme's font and weight of
  * each role. Gives the problems of the files and of the roles. */
-function setFonts(project: FontProject, host: Host): string[] {
-  return engine.setFonts(fontFiles(project, host), roleFonts(project.theme ?? defaultTheme));
+function setFonts(project: FontProject, host: Host): { engine: string[]; files: Diagnostic[] } {
+  const { files, problems } = fontFiles(project, host);
+  const said = new Set(
+    files.flatMap((f) => (f.bytes.tag === "err" ? [`${JSON.stringify(f.path)} ${f.bytes.val}`] : [])),
+  );
+  const found = engine.setFonts(files, roleFonts(project.theme ?? defaultTheme));
+  return { engine: found.filter((p) => !said.has(p)), files: problems };
 }
 
 /** The problem of a file that is not a TrueType or OpenType font, by its first bytes: the check
@@ -411,41 +450,63 @@ export function withProjectFonts<T>(project: FontProject, host: Host, f: () => T
  * at the text. */
 export function checkFonts(project: FontProject, options: ReadOptions = {}): Diagnostic[] {
   const host = options.host ?? NODE;
-  const frame = definedAt(project, host);
-  const location = { file: host.name(frame.file) ?? frame.file, line: frame.line, col: frame.col };
-  let problems: string[];
+  const location = placeOf(project, host);
+  let problems: { engine: string[]; files: Diagnostic[] };
   try {
     problems = setFonts(project, host);
   } finally {
     engine.setFonts([], NO_FONTS);
   }
-  return problems.map((problem) =>
-    error(`fonts: ${problem}`, {
-      location,
-      hint: "give each face of a family one TTF or OTF file of the project folder: fonts: [{ family, path, weight, style }]",
-      code: "font-file",
-    }),
-  );
+  return [
+    ...problems.files,
+    ...problems.engine.map((problem) =>
+      error(`fonts: ${problem}`, {
+        location,
+        hint: "give each face of a family one TTF or OTF file: fonts: [{ family, path, weight, style }]",
+        code: "font-file",
+      }),
+    ),
+  ];
 }
 
-/** The slot of chapter `index` (from 1) of `project`. */
-function slotOf(
+/** The slot of a run of `project`: chapter `index` (from 1), or the title card (0) with the
+ * project file as its file. Every run of a project has its slot from here, so `m.Image`, `embed`
+ * and the fonts find their files by one rule in each chapter and on the title card. */
+export function projectSlot(
   project: Pick<ProjectDefinition, "chapters" | "lexicon" | "call">,
-  chapter: ChapterDefinition,
   index: number,
   host: Host,
 ): ChapterSlot {
-  const source = definedAt(chapter, host).file;
+  const chapter = index === 0 ? undefined : project.chapters[index - 1];
+  const frame = definedAt(chapter ?? project, host);
+  const place = assetPlace(project, host, index, frame);
   return {
     number: index,
     count: project.chapters.length,
-    source,
-    file: host.name(source) ?? source,
+    source: frame.file,
+    file: host.name(frame.file) ?? frame.file,
     frames: (e) => host.frames(e),
-    lexicon: lexiconEntries(project.lexicon),
-    clip: (given) => clipOf(host, projectFolder(project, host), given),
-    picture: (given) => pictureOf(host, projectFolder(project, host), chapterFolder(project, source, host), given),
+    lexicon: chapter === undefined ? [] : lexiconEntries(project.lexicon),
+    asset: (file, used, use) => resolveAsset(place, file, used, use),
   };
+}
+
+/** Draws `draw` as a Manim construct. `s.play` and `s.wait` run from t = 0 at 60 frames a
+ * second, on a black background. There is no project, no narration and no heading. A path of
+ * `m.Image` starts at the folder of the file that has the call, inside its package (the host
+ * gives the files: by default, the file system of Node). */
+export function renderScene(draw: (s: Scene) => void, options: ReadOptions = {}): SceneRun {
+  const host = options.host ?? NODE;
+  const place: AssetPlace = { host, project: undefined, related: [], fallback: undefined };
+  return drawScene(draw, {
+    number: 0,
+    count: 1,
+    source: "scene",
+    file: "scene",
+    frames: (e) => host.frames(e),
+    lexicon: [],
+    asset: (file, used, use) => resolveAsset(place, file, used, use),
+  });
 }
 
 /** Reads chapter `index` (from 1) of `project`: its text and its text problems, with no move
@@ -458,7 +519,7 @@ export function readChapter(
   const host = options.host ?? NODE;
   const chapter = chapterOf(project, index);
   if (!("call" in chapter)) return { ok: false, diagnostics: [chapter] };
-  const slot = slotOf(project, chapter, index, host);
+  const slot = projectSlot(project, index, host);
   const run = withFonts(project, host, () => attempt(slot.source, host, () => readRows(chapter, slot)));
   return { ok: run.ok, diagnostics: run.diagnostics, value: run.value?.text };
 }
@@ -476,13 +537,15 @@ export function checkChapter(
   const card = project.card ?? defaultCard;
   const theme = project.theme ?? defaultTheme;
   if (index === 0) {
+    const slot = projectSlot(project, 0, host);
+    const at = placeOf(project, host);
     return withFonts(project, host, () =>
-      attempt("", host, () => checkTitleCard(project.title, theme, card, project.chapters.length)),
+      attempt(slot.source, host, () => checkTitleCard(project.title, theme, card, slot, at)),
     );
   }
   const chapter = chapterOf(project, index);
   if (!("call" in chapter)) return { ok: false, diagnostics: [chapter] };
-  const slot = slotOf(project, chapter, index, host);
+  const slot = projectSlot(project, index, host);
   return withFonts(project, host, () =>
     attempt(slot.source, host, () => checkRows(chapter, theme, card, slot, (p) => host.exists(p))),
   );
@@ -554,11 +617,15 @@ export function renderChapter(
   const card = project.card ?? defaultCard;
   const theme = project.theme ?? defaultTheme;
   if (index === 0) {
-    return withFonts(project, host, () => attempt("", host, () => drawTitle(project.title, theme, card, drawing)));
+    const slot = projectSlot(project, 0, host);
+    const at = placeOf(project, host);
+    return withFonts(project, host, () =>
+      attempt(slot.source, host, () => drawTitle(project.title, theme, card, slot, at, drawing)),
+    );
   }
   const chapter = chapterOf(project, index);
   if (!("call" in chapter)) return { ok: false, diagnostics: [chapter] };
-  const slot = slotOf(project, chapter, index, host);
+  const slot = projectSlot(project, index, host);
   return withFonts(project, host, () =>
     attempt(slot.source, host, () => drawRows(chapter, theme, card, slot, drawing)),
   );

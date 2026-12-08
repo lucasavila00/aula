@@ -12,6 +12,7 @@
 // `./errors`, `./run`) live in private `@beff/aula-core` only.
 export {
   m,
+  asset,
   defineChapter,
   defineProject,
   embed,
@@ -23,6 +24,8 @@ export {
   show,
 } from "@beff/aula-core";
 export type {
+  Asset,
+  AssetPath,
   Card,
   ChapterDefinition,
   ChapterFields,

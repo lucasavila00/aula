@@ -63,7 +63,7 @@ import {
   wordNotes,
   wrongArgument,
 } from "@beff/aula-project";
-import { folderOf, nameOf } from "@beff/aula-project/node";
+import { diskPath, folderOf, nameOf } from "@beff/aula-project/node";
 import type {
   ClockCapability,
   EnvCapability,
@@ -145,17 +145,17 @@ async function drawChapter(
   return { ok: true, findings: built.diagnostics, frames, waits, embeds, moves, narration: built.value.narration };
 }
 
-/** The clips of `overlays` with their files in the project `folder` (an absolute path), and what
- * ffmpeg finds in them. */
+/** The clips of `overlays` with their files (paths from `root`, the root of the run, as the host
+ * names them), and what ffmpeg finds in them. */
 async function placedClips(
-  capabilities: Capabilities<SpawnCapability>,
-  folder: string,
+  capabilities: Capabilities<FsCapability | SpawnCapability>,
+  root: string,
   overlays: readonly Overlay[],
 ): Promise<Placed[]> {
   return Promise.all(
     overlays.map(async (o) => {
-      const file = path.join(folder, o.path);
-      const picture = o.image === undefined ? undefined : path.join(folder, o.image);
+      const file = diskPath(capabilities, root, o.path);
+      const picture = o.image === undefined ? undefined : diskPath(capabilities, root, o.image);
       const video = o.kind === "video";
       return {
         file,
@@ -169,14 +169,15 @@ async function placedClips(
   );
 }
 
-/** `groups` with the pictures of its `embed` stills as files of the project `folder`. */
-const inFolder = (folder: string, groups: readonly TileGroup[]): TileGroup[] =>
+/** `groups` with the pictures of its `embed` stills as files on the disk (their paths are from
+ * `root`, the root of the run). */
+const onDisk = (capabilities: Capabilities<FsCapability>, root: string, groups: readonly TileGroup[]): TileGroup[] =>
   groups.map((group) => ({
     ...group,
     tiles: group.tiles.map((tile) => {
       const { embed } = tile;
       if (embed?.picture === undefined) return tile;
-      return { ...tile, embed: { ...embed, picture: path.join(folder, embed.picture) } };
+      return { ...tile, embed: { ...embed, picture: diskPath(capabilities, root, embed.picture) } };
     }),
   }));
 
@@ -511,7 +512,7 @@ export async function preview(
       const { out } = job;
       // The narration with its waits: the frames of the moves and paragraphs.
       const { window, stills } = pictureStills(drawn.narration, job, drawn.frames, drawn.moves, drawn.embeds);
-      const groups = inFolder(folderOf(project), pictureGroups(window, stills));
+      const groups = onDisk(capabilities, root, pictureGroups(window, stills));
       const sheets = await capabilities.render.pictures({ scene, out, groups });
       await capabilities.fs.mkdir(out, { recursive: true });
       const moves =
@@ -610,7 +611,7 @@ export async function exportVideo(
     await capabilities.fs.mkdir(path.dirname(file), { recursive: true });
     const placed = await placedClips(
       capabilities,
-      folderOf(project),
+      root,
       overlayPlan(
         drawn.map((d) => d.narration),
         drawn.map((d) => d.embeds),
