@@ -26,8 +26,8 @@ declare global {
     /** The time (`window.performance.now()`) of each speech request to the fake narrator, and of each
      * answer. */
     speakTimes: { asked: number[]; answered: number[] };
-    /** Each sound of the page: the time (`performance.now()`) when the page schedules it, and
-     * when it starts to play. */
+    /** Each start of the sound of the page: the time (`performance.now()`) when the page hears
+     * of it, and when it starts to play. */
     soundStarts: { scheduled: number; plays: number }[];
     /** Worker script URLs constructed by a test page. */
     workerUrls?: string[];
@@ -47,7 +47,7 @@ interface FakeAudio {
   mode: "pending" | "reject";
   /** While set, `resume()` rejects with this message: the browser does not start the sound. */
   failure: string | null;
-  /** The count of the audio sources that the page started. */
+  /** The count of the starts of the sound, and of the audio sources that the page started. */
   starts: number;
   /** The count of `resume()` calls made while a context was interrupted (Safari needs these). */
   resumesWhileInterrupted: number;
@@ -193,20 +193,27 @@ test.beforeAll(async ({ browser }) => {
     });
     window.speakTimes = { asked: [], answered: [] };
     window.soundStarts = [];
-    // Each sound that the page plays: the time when it starts.
-    // oxlint-disable-next-line typescript/unbound-method -- the patch calls it with the node as `this`
-    const start = AudioBufferSourceNode.prototype.start;
-    AudioBufferSourceNode.prototype.start = function (when?: number, offset?: number, duration?: number): void {
-      // The one silent sample that unlocks the sound is not a sound of the video.
-      if ((this.buffer?.length ?? 0) > 1) {
-        const scheduled = window.performance.now();
-        window.soundStarts.push({
-          scheduled,
-          plays: scheduled + Math.max(0, (when ?? 0) - this.context.currentTime) * 1000,
-        });
+    // Each start of the sound: a segment of the clock of the player's worklet where the position
+    // moves, from audio time `time`.
+    class Watched extends AudioWorkletNode {
+      constructor(context: BaseAudioContext, name: string, options?: AudioWorkletNodeOptions) {
+        super(context, name, options);
+        if (name !== "aula-player") return;
+        this.port.addEventListener(
+          "message",
+          (event: MessageEvent<{ kind: string; moving?: boolean; time: number }>) => {
+            if (event.data.kind !== "segment" || !event.data.moving) return;
+            const scheduled = window.performance.now();
+            window.fakeAudio.starts++;
+            window.soundStarts.push({
+              scheduled,
+              plays: scheduled + Math.max(0, event.data.time - context.currentTime) * 1000,
+            });
+          },
+        );
       }
-      start.call(this, when, offset, duration);
-    };
+    }
+    Object.defineProperty(window, "AudioWorkletNode", { value: Watched });
   });
   await page.addInitScript(() => {
     // Each audio context of the page, as a browser stops it in the background (FakeAudio).
