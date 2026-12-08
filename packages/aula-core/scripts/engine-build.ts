@@ -21,7 +21,7 @@ import { cargoEnv } from "./cargo-env.ts";
 import { COMPONENT_OUTPUTS } from "./components.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
-const CARGO_ENV = cargoEnv(ROOT);
+const CARGO_ENV = cargoEnv(ROOT, process.env);
 
 interface Component {
   /** The crate that is the component. */

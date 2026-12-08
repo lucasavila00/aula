@@ -15,9 +15,10 @@ import { createHash } from "node:crypto";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-/** The variables to add to the environment of a cargo command run in the checkout at `root`. */
-export function cargoEnv(root: string): Record<string, string> {
-  if ((process.env["CI"] ?? "") !== "" || (process.env["RUSTC_WRAPPER"] ?? "") !== "") return {};
+/** The variables to add to `env`, the environment of a cargo command run in the checkout at
+ * `root`. */
+export function cargoEnv(root: string, env: NodeJS.ProcessEnv): Record<string, string> {
+  if ((env["CI"] ?? "") !== "" || (env["RUSTC_WRAPPER"] ?? "") !== "") return {};
   if (spawnSync("sccache", ["--version"], { stdio: "ignore" }).status !== 0) return {};
   const dir = resolve(root);
   const id = createHash("sha256").update(dir).digest("hex").slice(0, 12);

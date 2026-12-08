@@ -5,7 +5,9 @@
     // A system program that `aula export` starts; it is not an npm package.
     "ffmpeg",
     // The Manim comparison starts uv; it is not an npm package.
-    "uv"
+    "uv",
+    // The cargo commands of the scripts use sccache when it is installed (cargo-env.ts).
+    "sccache"
   ],
   "workspaces": {
     // A command takes the project folder: no module imports a project module. In examples, a

@@ -66,7 +66,7 @@ let failed = false;
 for (const suite of steps) {
   console.log(`\n== ${suite.name}: ${suite.command} ${suite.args.join(" ")}`);
   const start = performance.now();
-  const env = suite.command === "cargo" ? { ...process.env, ...cargoEnv(root) } : process.env;
+  const env = suite.command === "cargo" ? { ...process.env, ...cargoEnv(root, process.env) } : process.env;
   const run = spawnSync(suite.command, suite.args, { cwd: suite.cwd, stdio: "inherit", env });
   const seconds = ((performance.now() - start) / 1000).toFixed(1);
   const ok = run.status === 0;

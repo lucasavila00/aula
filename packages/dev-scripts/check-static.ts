@@ -28,7 +28,7 @@ const missing = hasCargo
   : [];
 const skipComponents = missing.length > 0 && (process.env["CI"] ?? "") === "";
 const pnpm = (script: string): Command => ({ command: "pnpm", args: ["--silent", script], cwd: root });
-const rustEnv = hasCargo ? cargoEnv(root) : {};
+const rustEnv = hasCargo ? cargoEnv(root, process.env) : {};
 const cargo = (...args: string[]): Command => ({ command: "cargo", args, cwd: root, env: rustEnv });
 
 const rust: Check[] = hasCargo
@@ -42,7 +42,9 @@ const rust: Check[] = hasCargo
       {
         name: "cargo doc",
         fix: "the errors above (cargo doc --workspace --no-deps)",
-        commands: [{ ...cargo("doc", "--workspace", "--no-deps", "--locked"), env: { ...rustEnv, RUSTDOCFLAGS: "-D warnings" } }],
+        commands: [
+          { ...cargo("doc", "--workspace", "--no-deps", "--locked"), env: { ...rustEnv, RUSTDOCFLAGS: "-D warnings" } },
+        ],
       },
       { name: "cargo shear", fix: "cargo shear --fix", commands: [cargo("shear")] },
       // Each crate's README.md is made from its crate doc.
