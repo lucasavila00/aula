@@ -59,3 +59,10 @@ export function voiceKey(voice: Voice): string {
   const entry = VOICES[voice];
   return [entry.id, ...entry.files.map((file) => file.sha256.slice(0, 12))].join(":");
 }
+
+/** The most words of one sentence (#934, ADR 03). A voice that reads text speaks each sentence of
+ * a cue in its own call (the `sentences` of the script cue), and aula never cuts inside a
+ * sentence: a longer one is the error `sentence-too-long` of `aula check`. Phonon's runtime cuts a
+ * sentence only above 200 tokens, and its longest words are 9 tokens: 200 / 9, rounded down. The
+ * engine has the same constant. */
+export const CHUNK_WORDS = 22;

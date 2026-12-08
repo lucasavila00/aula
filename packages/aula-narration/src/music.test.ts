@@ -27,9 +27,30 @@ const RATE = MUSIC_LIBRARY.sampleRate;
 const hash = (x: Float32Array): string => createHash("sha256").update(new Uint8Array(x.buffer)).digest("hex");
 
 const CUES: ScriptCue[] = [
-  { text: "One heading.", words: ["One", "heading."], kind: "heading", pause: 2 },
-  { text: "First words.", words: ["First", "words."], kind: "paragraph", pause: 0.5 },
-  { text: "Second words.", words: ["Second", "words."], kind: "paragraph", pause: 0 },
+  {
+    text: "One heading.",
+    words: ["One", "heading."],
+    plain: ["One", "heading."],
+    sentences: Uint32Array.of(0),
+    kind: "heading",
+    pause: 2,
+  },
+  {
+    text: "First words.",
+    words: ["First", "words."],
+    plain: ["First", "words."],
+    sentences: Uint32Array.of(0),
+    kind: "paragraph",
+    pause: 0.5,
+  },
+  {
+    text: "Second words.",
+    words: ["Second", "words."],
+    plain: ["Second", "words."],
+    sentences: Uint32Array.of(0),
+    kind: "paragraph",
+    pause: 0,
+  },
 ];
 
 /** One second of speech for each cue, at the rate of the library. */

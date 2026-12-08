@@ -121,6 +121,7 @@ pub(crate) fn wit_text(x: &t::ChapterText) -> ChapterText {
         place: x.place.as_ref().map(location),
         heading: x.heading.clone(),
         heading_spoken: x.heading_spoken.clone(),
+        heading_plain: x.heading_plain.clone(),
         metaphor: x.metaphor.clone(),
         paragraphs: x
             .paragraphs
@@ -139,6 +140,7 @@ pub(crate) fn wit_text(x: &t::ChapterText) -> ChapterText {
                         place: location(&s.place),
                         text: s.text.clone(),
                         spoken: s.spoken.clone(),
+                        plain: s.plain.clone(),
                     })
                     .collect(),
                 moves: p
@@ -176,6 +178,7 @@ pub(crate) fn chapter_text(x: ChapterText) -> t::ChapterText {
         place: x.place.as_ref().map(place),
         heading: x.heading,
         heading_spoken: x.heading_spoken,
+        heading_plain: x.heading_plain,
         metaphor: x.metaphor,
         paragraphs: x
             .paragraphs
@@ -186,7 +189,12 @@ pub(crate) fn chapter_text(x: ChapterText) -> t::ChapterText {
                 says: p
                     .says
                     .into_iter()
-                    .map(|s| t::Say { place: place(&s.place), text: s.text, spoken: s.spoken })
+                    .map(|s| t::Say {
+                        place: place(&s.place),
+                        text: s.text,
+                        spoken: s.spoken,
+                        plain: s.plain,
+                    })
                     .collect(),
                 moves: p
                     .moves

@@ -209,6 +209,7 @@ mod tests {
             place: Some(at.clone()),
             heading: "A line".into(),
             heading_spoken: "A line".into(),
+            heading_plain: aula_engine::words("A line").into_iter().map(str::to_string).collect(),
             metaphor: String::new(),
             paragraphs: vec![ParagraphText {
                 place: Some(at),
@@ -250,6 +251,10 @@ mod tests {
                 place: Some(at.clone()),
                 heading: "A heading".into(),
                 heading_spoken: "A heading".into(),
+                heading_plain: aula_engine::words("A heading")
+                    .into_iter()
+                    .map(str::to_string)
+                    .collect(),
                 metaphor: String::new(),
                 paragraphs: (0..n).map(|_| paragraph()).collect(),
             })
@@ -330,6 +335,7 @@ mod tests {
             place: Some(at.clone()),
             heading: "Files".into(),
             heading_spoken: "[Files](/fˈIlz/)".into(),
+            heading_plain: aula_engine::words("Files").into_iter().map(str::to_string).collect(),
             metaphor: String::new(),
             paragraphs: vec![ParagraphText {
                 place: Some(at),
@@ -374,6 +380,7 @@ mod tests {
                 place: at,
                 text: "the file is 4 GB, not 3.".into(),
                 spoken: "the file is 4 [GB](/ɡˈɪɡə bˌIts/), not 3.".into(),
+                plain: Vec::new(),
             },
         ]);
         assert_eq!(cue.text, "So: the file is 4 GB, not 3.");
@@ -408,6 +415,7 @@ mod tests {
                 place: at.clone(),
                 text: "𝑥 is 4 GB.".into(),
                 spoken: "𝑥 is 4 [GB](/ɡˈɪɡə bˌIts/).".into(),
+                plain: Vec::new(),
             },
             Say::plain(at, "Then 🙂 stop."),
         ]);
@@ -454,6 +462,7 @@ mod tests {
             place: None,
             heading: String::new(),
             heading_spoken: String::new(),
+            heading_plain: vec![],
             metaphor: String::new(),
             paragraphs: vec![],
         };

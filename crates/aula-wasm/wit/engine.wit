@@ -33,7 +33,9 @@ interface types {
   /// One `say`: the next words of the narration. `text` is as written (the screen, the word
   /// times, the script); `spoken` is what the narrator speaks: `text` with each `pronounce` word
   /// in misaki's inline form `[word](/phonemes/)`.
-  record say { place: location, text: string, spoken: string }
+  /// `plain` is the text that a voice that reads text speaks for each word of `spoken` (#934):
+  /// the words of a `{ say }` reading, else the written word.
+  record say { place: location, text: string, spoken: string, plain: list<string> }
   /// One move: an open move (done false) or a move with a function (done true), after say number `say`.
   record move { place: location, note: string, timing: string, done: bool, say: u32 }
   /// What a prepared clip is: a video (with its sound), or a sound.
@@ -60,6 +62,8 @@ interface types {
     /// The heading that the narrator speaks: `heading` with each `pronounce` word and each word
     /// of the project lexicon in misaki's inline form `[word](/phonemes/)`.
     heading-spoken: string,
+    /// The text that a voice that reads text speaks for each word of `heading-spoken`.
+    heading-plain: list<string>,
     metaphor: string,
     paragraphs: list<paragraph-text>,
   }
@@ -795,7 +799,12 @@ interface engine {
   /// (`pause`: the last cue of a chapter has the gap between chapters, the video's last cue has
   /// none). No cue has silence before it: a chapter starts with its first word. The narrator
   /// speaks every cue at one speed.
-  record script-cue { text: string, words: list<string>, kind: cue-kind, place: option<string>, pause: f64 }
+  ///
+  /// A voice that reads text (not phonemes, #934) speaks `plain`: for word i, the words of its
+  /// `{ say }` reading, else the written word, after the rules of aula's lexicon (a unit, a
+  /// symbol, a file name). `sentences` is the first word of each sentence of the cue: such a
+  /// voice speaks each sentence in its own call.
+  record script-cue { text: string, words: list<string>, kind: cue-kind, place: option<string>, pause: f64, plain: list<string>, sentences: list<u32> }
   /// The narration script, one list of cues for each chapter: the title card (the title), then
   /// each chapter (its heading and paragraphs). The title is the parts of a `say` (a plain
   /// string is one part). Its words have each `pronounce` word and each word of the project

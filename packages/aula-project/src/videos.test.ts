@@ -12,6 +12,8 @@ import type { LocalProject } from "./workspace.ts";
 const cue = (text: string, kind: ScriptCue["kind"]): ScriptCue => ({
   text,
   words: text.split(" "),
+  plain: text.split(" "),
+  sentences: Uint32Array.of(0),
   kind,
   pause: 0,
 });

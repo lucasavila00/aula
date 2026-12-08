@@ -172,7 +172,7 @@ export interface Checked {
 
 /** The narration script takes a text for each chapter: a chapter that did not load counts as
  * empty, so each chapter keeps its index. */
-const EMPTY: ChapterText = { heading: "", headingSpoken: "", metaphor: "", paragraphs: [] };
+const EMPTY: ChapterText = { heading: "", headingSpoken: "", headingPlain: [], metaphor: "", paragraphs: [] };
 
 /** `check` on one project: reads every chapter (its text and text problems) and runs the text
  * rules on each chapter that loaded. With no error in chapters `only` (all when null), it runs
