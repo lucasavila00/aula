@@ -20,7 +20,9 @@ import { NO_PROJECT_MESSAGE, projectModules } from "@beff/aula-bundle";
 import { zipBytes } from "@beff/aula-bundle/zip";
 import {
   bedName,
+  iso639Code,
   loadMusicBed,
+  NARRATION_LANGUAGE,
   type NarratedChapter,
   pickBed,
   srtText,
@@ -529,20 +531,20 @@ export async function preview(
   });
 }
 
-/** The SRT path next to an MP4 export path: same stem, `.srt` ending. */
-const srtPath = (file: string): string => (file.endsWith(".mp4") ? `${file.slice(0, -4)}.srt` : `${file}.srt`);
-
 /** `aula export`: checks (it stops on an error or an open move), narrates the script with
  * the narrator, draws every chapter on the narration, in parallel, at 1280×720 and 60 fps, puts the
- * waits of the narration into its audio, and writes `file`: one H.264 and AAC MP4 file, and
- * `<file>.srt` beside it. It keeps no narration. */
+ * waits of the narration into its audio, and writes `file`: one H.264 and AAC MP4 file with the
+ * captions as a `mov_text` subtitle track in the narration language (`NARRATION_LANGUAGE`). With
+ * `srt`, it also writes the same captions to that path as an SRT file. It keeps no narration. */
 export async function exportVideo(
   capabilities: Capabilities<Draw | MusicCapability | NarratorCapability | SpawnCapability>,
   root: string,
   project: ProjectDefinition,
   file: string,
+  srt?: string,
 ): Promise<boolean> {
   const names = chapterNames(project);
+  const language = iso639Code(NARRATION_LANGUAGE);
   const checked = exportCheck(project, host(capabilities, root));
   await printChecked(capabilities, root, project, checked);
   if (checked.errors > 0) {
@@ -606,11 +608,24 @@ export async function exportVideo(
       ),
     );
     const background = (project.theme ?? m.theme).background;
-    await assemble(capabilities, { work, clips, audio, seconds: plan.seconds, out: file, placed, background });
+    const captions = srtText(scriptSubtitles(drawn.map((d) => d.narration)));
+    await assemble(capabilities, {
+      work,
+      clips,
+      audio,
+      seconds: plan.seconds,
+      out: file,
+      placed,
+      background,
+      captions,
+      language,
+    });
     capabilities.log.out(file);
-    const srt = srtPath(file);
-    await capabilities.fs.writeFile(srt, srtText(scriptSubtitles(drawn.map((d) => d.narration))), "utf8");
-    capabilities.log.out(srt);
+    if (srt !== undefined) {
+      await capabilities.fs.mkdir(path.dirname(srt), { recursive: true });
+      await capabilities.fs.writeFile(srt, captions, "utf8");
+      capabilities.log.out(srt);
+    }
     return true;
   });
 }

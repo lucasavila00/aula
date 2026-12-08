@@ -44,10 +44,11 @@ aula check <folder> [<chapter> ...] [--json] [--include-drafts]
 aula preview <folder> <out> [<chapter>[:<line>] ...] [--include-drafts]
                                           PNG pictures for review: per chapter, stills,
                                           motion stills, contact sheets and moves.md
-aula export <folder> <file.mp4> [--include-drafts]
+aula export <folder> <file.mp4> [--srt <file.srt>] [--include-drafts]
                                           the video to send: narrated in this run, H.264 and
-                                          AAC at 1280x720 and 60 fps, and <file>.srt beside
-                                          it; needs ffmpeg
+                                          AAC at 1280x720 and 60 fps, with the captions as a
+                                          subtitle track; --srt also writes the captions to
+                                          that SRT file; needs ffmpeg
 aula web <folder> [--port N] [--host H] [--include-drafts]
                                           the web app for a project folder (index.ts) or a
                                           playlist folder; do not point it at a monorepo root
@@ -97,6 +98,7 @@ const VALUED: Readonly<Record<string, { what: string; number: boolean }>> = {
   "--host": { what: "a host", number: false },
   "--title": { what: "a title", number: false },
   "--base": { what: "a base path", number: false },
+  "--srt": { what: "an SRT file path", number: false },
 };
 
 /** Parses the arguments after the command; `allowed` are its options. */
@@ -131,7 +133,7 @@ const OPTIONS: Readonly<Record<string, readonly string[]>> = {
   web: ["--port", "--host", "--include-drafts"],
   site: ["--title", "--base", "--include-drafts"],
   preview: ["--include-drafts"],
-  export: ["--include-drafts"],
+  export: ["--srt", "--include-drafts"],
   bundle: ["--include-drafts"],
   script: ["--include-drafts"],
   timeline: ["--json", "--include-drafts"],
@@ -232,18 +234,19 @@ export async function run(
   project: ProjectDefinition,
   rest: readonly string[],
   flags: ReadonlySet<string> = new Set(),
+  values: ReadonlyMap<string, number | string> = new Map(),
 ): Promise<boolean> {
   const [first = "", ...more] = rest;
   switch (command) {
     case "preview":
       return commands.preview(capabilities, cwd, project, path.resolve(cwd, first), more);
-    case "export":
-      return commands.exportVideo(
-        capabilities,
-        cwd,
-        project,
-        fileArgument(cwd, first, { extensions: [".mp4"], what: "video" }),
-      );
+    case "export": {
+      const file = fileArgument(cwd, first, { extensions: [".mp4"], what: "video" });
+      const srt = values.get("--srt");
+      const captions =
+        srt === undefined ? undefined : fileArgument(cwd, String(srt), { extensions: [".srt"], what: "SRT" });
+      return commands.exportVideo(capabilities, cwd, project, file, captions);
+    }
     case "bundle":
       return commands.bundle(capabilities, project, fileArgument(cwd, first, { extensions: [".zip"], what: "zip" }));
     case "script":

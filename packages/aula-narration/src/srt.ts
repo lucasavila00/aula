@@ -173,3 +173,25 @@ export function srtText(subs: readonly Subtitle[]): string {
       .join("\n") + "\n"
   );
 }
+
+/** The ISO 639-2 code of each primary language subtag of BCP 47. ffmpeg writes the
+ * bibliographic code (`fre`, `ger`, `chi`) in an MP4, so the table has that code. */
+const ISO_639_2: Readonly<Record<string, string>> = {
+  de: "ger",
+  en: "eng",
+  es: "spa",
+  fr: "fre",
+  hi: "hin",
+  it: "ita",
+  ja: "jpn",
+  pt: "por",
+  zh: "chi",
+};
+
+/** The ISO 639-2 code (three letters, as an MP4 track needs) of the BCP 47 tag `tag`: `en-GB` is
+ * `eng`. A tag whose language is not in the table is an error, not `und`. */
+export function iso639Code(tag: string): string {
+  const code = ISO_639_2[tag.split("-")[0]?.toLowerCase() ?? ""];
+  if (code === undefined) throw new Error(`No ISO 639-2 code for the language tag ${JSON.stringify(tag)}`);
+  return code;
+}
