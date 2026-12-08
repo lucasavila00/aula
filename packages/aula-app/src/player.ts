@@ -69,6 +69,10 @@
 // that is not built, or a late cue), the state is `waiting`: after `DELAY`, the page shows a
 // loading indicator.
 //
+// While the viewer wants playback, the page holds a screen wake lock (wake.ts, #931): the sound
+// plays with Web Audio and the picture on a canvas, so the system does not know that a video
+// plays, and it can dim or lock the screen.
+//
 // The browser can stop the audio clock (a page in the background, a call). When the clock stops
 // while playback is wanted, the player freezes at the position and asks the browser to start
 // again, and it plays when the clock runs (a return to the tab can continue with no click when
@@ -84,15 +88,26 @@ import type { BuildCapability, BuildState, BuiltChapter, Place, TimelineChapter 
 import { NOT_IN_PLAYLIST_CODE } from "@beff/aula-project";
 import type { AudioCapability } from "./capabilities.ts";
 import { feed } from "./feed.ts";
-import { type Event, type Facts, IDLE, next, position as positionOf, shown, type State, wants } from "./playback.ts";
+import {
+  awake,
+  type Event,
+  type Facts,
+  IDLE,
+  next,
+  position as positionOf,
+  shown,
+  type State,
+  wants,
+} from "./playback.ts";
 import { chapterAt, placeAt } from "./timeline.ts";
+import type { WakeCapability } from "./wake.ts";
 import type { FromProcessor } from "./worklet.ts";
 
 /** True when two timeline chapters show the same. */
 const same = (a: TimelineChapter, b: TimelineChapter | undefined): boolean =>
   a.title === b?.title && a.start === b.start;
 
-export type PlayerCapabilities = Capabilities<AudioCapability | BuildCapability>;
+export type PlayerCapabilities = Capabilities<AudioCapability | BuildCapability | WakeCapability>;
 
 /** What the player shows: the pictures, the chapters and errors. */
 export interface View {
@@ -325,6 +340,9 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     // with no click when the browser allows it).
     if (CLICKS.has(event.type) && wants(state)) wake();
     if (event.type === "clock" && state.kind === "held") void capabilities.audio.resume();
+    // The screen stays on while the viewer wants playback (#931): a pause, the end of the video,
+    // another video and an error let it sleep.
+    capabilities.wake.hold(awake(state));
   };
 
   /** Takes a message of the worklet: a segment of its clock, or a stall. A message of an older

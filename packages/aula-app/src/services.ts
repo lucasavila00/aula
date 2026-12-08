@@ -13,6 +13,7 @@ import type { FilesModule } from "./capabilities.ts";
 import type { Router } from "./route.ts";
 import { readWithProgress } from "./narrator/download.ts";
 import { narratorWorker } from "./narrator/start.ts";
+import { screenWake } from "./wake.ts";
 import { webAudio } from "./webaudio.ts";
 // oxlint-disable-next-line import/default -- Vite gives the URL of the bundled module of the worklet
 import playerWorklet from "./player-worklet.ts?worker&url";
@@ -20,6 +21,8 @@ import playerWorklet from "./player-worklet.ts?worker&url";
 /** The browser globals the app uses: the entry file passes `window`. */
 export interface Platform {
   document: Document;
+  /** `wakeLock` is undefined in a browser with no Screen Wake Lock API. */
+  navigator: { readonly wakeLock?: WakeLock };
   requestAnimationFrame(callback: (time: number) => void): number;
   AudioContext: new (options?: AudioContextOptions) => AudioContext;
   AudioWorkletNode: new (
@@ -61,6 +64,7 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
       () => platform.performance.now(),
       { url: playerWorklet, node: (context, name, options) => new AudioWorkletNode(context, name, options) },
     ),
+    wake: screenWake(platform),
     build: (): BuildWorker => new platform.Worker(worker, { type: "module", name: "build" }),
     renderer: () =>
       new Worker(new URL("./render/render-worker.ts", import.meta.url), { type: "module", name: "render" }),
