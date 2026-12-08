@@ -37,6 +37,7 @@ const GROUPS = [
       "render-budget.spec.ts",
       "sound.spec.ts",
       "sampler.spec.ts",
+      "svg-picture.spec.ts",
       "zip.spec.ts",
       "audio-ready.spec.ts",
       "clock.spec.ts",

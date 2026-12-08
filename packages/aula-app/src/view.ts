@@ -44,9 +44,14 @@ export interface RenderWorker {
   addEventListener(type: "error", listener: (event: ErrorEvent) => void): void;
 }
 
+/** The most pixels on a side of the bitmap of an SVG picture (as the export, crates/aula-scene/src/svg.rs). */
+const SVG_MAX_SIDE = 8192;
+
 /** Decodes the pictures of `scene` on the page's thread (a worker cannot decode an SVG file): an
- * ImageBitmap for each, or null for a file that does not decode. */
+ * ImageBitmap for each, or null for a file that does not decode. An SVG file is drawn at its
+ * own size times the device pixel ratio, so it is as sharp as a PNG of that size. */
 async function decodePictures(document: Document, scene: Uint8Array): Promise<(ImageBitmap | null)[]> {
+  const ratio = Math.max(1, document.defaultView?.devicePixelRatio ?? 1);
   return Promise.all(
     sceneInfo(scene).pictures.map(async (picture) => {
       const url = URL.createObjectURL(new Blob([new Uint8Array(picture.bytes)], { type: picture.mime }));
@@ -54,7 +59,13 @@ async function decodePictures(document: Document, scene: Uint8Array): Promise<(I
         const image = document.createElement("img");
         image.src = url;
         await image.decode();
-        return await createImageBitmap(image);
+        if (picture.mime !== "image/svg+xml") return await createImageBitmap(image);
+        const side = (x: number): number => Math.min(Math.max(Math.ceil(x * ratio), 1), SVG_MAX_SIDE);
+        const canvas = document.createElement("canvas");
+        canvas.width = side(picture.width);
+        canvas.height = side(picture.height);
+        canvas.getContext("2d")?.drawImage(image, 0, 0, canvas.width, canvas.height);
+        return await createImageBitmap(canvas);
         // oxlint-disable-next-line aula/no-catch, aula/no-swallow -- a picture that the browser cannot decode does not show; the export reports the bad file
       } catch {
         return null;

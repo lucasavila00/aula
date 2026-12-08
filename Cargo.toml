@@ -29,6 +29,8 @@ aula-project = { path = "crates/aula-project" }
 aula-render = { path = "crates/aula-render" }
 aula-scene = { path = "crates/aula-scene" }
 aula-tts = { path = "crates/aula-tts" }
+# SVG pictures (crates/aula-scene/src/svg.rs): no text, no raster images in the file.
+resvg = { version = "0.50", default-features = false }
 rustybuzz = "0.20"
 # Decodes the WOFF2 font files of a project (`defineProject({ fonts })`).
 woff2-patched = "0.4"
@@ -68,6 +70,15 @@ opt-level = 3
 opt-level = 3
 # The G2P parity tests tag and read about 500 texts.
 [profile.dev.package.aula-g2p]
+opt-level = 3
+# The scene tests run whole moves frame by frame: aula-scene's morph_memory test morphs 301
+# lines into a polyline of 600 points for 6 and 12 s at 60 frames a second. Unoptimized, it took
+# 6 to 10 minutes of CI.
+[profile.dev.package.aula-core]
+opt-level = 3
+[profile.dev.package.aula-engine]
+opt-level = 3
+[profile.dev.package.aula-scene]
 opt-level = 3
 
 # The highlighter of m.Code runs on a few lines of code: build it for size, not speed.

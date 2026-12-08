@@ -1,25 +1,25 @@
 //! The pictures of a scene: each one is a PNG, JPEG, WebP or GIF file (its first frame) or an
 //! SVG file. The player decodes them when it loads the scene, and draws them through
-//! [`Pictures::draw`]. The browser draws the same files with its own decoders, so the host
-//! (`aula-project`) has already refused the files whose pixels depend on the viewer.
+//! [`Pictures::draw`]. An SVG file is drawn at the size it shows with `aula_scene::svg`, whose
+//! parser the engine ran on it when `m.Image` made it. The browser draws the same files with
+//! its own decoders, so the host (`aula-project`) has already refused the files whose pixels
+//! depend on the viewer.
 
 use std::io::Cursor;
 use std::sync::Arc;
 
 use aula_scene::SceneView;
+use aula_scene::svg;
 use vello_cpu::kurbo::{Affine, Rect};
 use vello_cpu::peniko::{Extend, ImageQuality, ImageSampler};
 use vello_cpu::{Image, ImageSource, Pixmap, RenderContext};
-
-/// The largest side of a rasterized SVG, in pixels.
-const MAX_SIDE: f64 = 8192.0;
 
 /// A decoded asset.
 enum Source {
     /// Premultiplied RGBA pixels.
     Raster(Arc<Pixmap>),
     /// A vector picture, drawn at the size it shows.
-    Svg(Box<resvg::usvg::Tree>),
+    Svg(Box<svg::Tree>),
 }
 
 /// A decoded picture: its source, the size it shows at in its own pixels, the pixels of a raster
@@ -87,9 +87,7 @@ impl Pictures {
                 }
             }
             Source::Svg(tree) => {
-                let (w, h) = authored;
-                let side = |x: f64| x.ceil().clamp(1.0, MAX_SIDE) as u16;
-                let wanted = (side(w * across), side(h * down));
+                let wanted = svg::drawn_size(authored, across, down);
                 match &picture.drawn {
                     Some((s, p)) if *s == wanted => p.clone(),
                     _ => {
@@ -133,8 +131,7 @@ fn decode(bytes: &[u8]) -> Result<Source, String> {
     if bytes.starts_with(b"GIF8") {
         return gif(bytes).map(|p| Source::Raster(Arc::new(p)));
     }
-    let tree = resvg::usvg::Tree::from_data(bytes, &resvg::usvg::Options::default())
-        .map_err(|e| format!("SVG: {e}"))?;
+    let tree = svg::parse(bytes).map_err(|e| format!("the SVG file {e}"))?;
     Ok(Source::Svg(Box::new(tree)))
 }
 
@@ -209,15 +206,8 @@ fn gif(bytes: &[u8]) -> Result<Pixmap, String> {
 }
 
 /// The SVG `tree` at `size` pixels.
-fn rasterize(tree: &resvg::usvg::Tree, (w, h): (u16, u16)) -> Pixmap {
-    let mut target = resvg::tiny_skia::Pixmap::new(u32::from(w), u32::from(h))
-        .expect("a size of 1 to 8192 pixels");
-    let size = tree.size();
-    let transform = resvg::tiny_skia::Transform::from_scale(
-        f32::from(w) / size.width(),
-        f32::from(h) / size.height(),
-    );
-    resvg::render(tree, transform, &mut target.as_mut());
+fn rasterize(tree: &svg::Tree, (w, h): (u16, u16)) -> Pixmap {
+    let target = svg::rasterize(tree, (w, h));
     let mut out = Pixmap::new(w, h);
     out.data_as_u8_slice_mut().copy_from_slice(target.data());
     out
@@ -286,23 +276,36 @@ mod tests {
         scale: f32,
         opacity: f32,
     ) -> Vec<u8> {
+        sized((size, size), bytes, mime, (2, 2), position, scale, opacity)
+    }
+
+    /// As [`scene`], with a frame of `frame` pixels and a picture of `own` pixels.
+    fn sized(
+        frame: (u32, u32),
+        bytes: &[u8],
+        mime: &str,
+        own: (u32, u32),
+        position: [f32; 2],
+        scale: f32,
+        opacity: f32,
+    ) -> Vec<u8> {
         let file = aula_core::ImageFile {
             path: "p".into(),
             mime: mime.into(),
-            width: 2,
-            height: 2,
+            width: own.0,
+            height: own.1,
             bytes: bytes.to_vec(),
         };
         Scene {
-            width: size,
-            height: size,
+            width: frame.0,
+            height: frame.1,
             frames: 10,
             background: [0.0; 3],
             camera: vec![],
             pictures: vec![Picture {
                 kind: PictureKind::of(mime),
-                width: 2,
-                height: 2,
+                width: own.0,
+                height: own.1,
                 bytes: Rc::new(file),
             }],
             layers: vec![Layer {
@@ -416,5 +419,92 @@ mod tests {
         near(tl, [0, 255, 0]);
         near(tr, [128, 128, 128]);
         near(bl, [255, 0, 0]);
+    }
+
+    /// The SVG fixture of `m.Image`: 80×40, a linear gradient from #7b2ff7 to #00d4ff across, and
+    /// a white circle with a black stroke in the middle.
+    const LOGO: &[u8] = include_bytes!("../../../examples/image-scene/pictures/logo.svg");
+
+    /// The export's pixels of the fixture at 320×160 (resvg), which the web tests compare with
+    /// the browser's (packages/web-tests/tests/svg-picture.spec.ts).
+    const LOGO_320: &str = "../../packages/web-tests/fixtures/logo-320x160.png";
+
+    /// The luminance steps between neighbours on row `y` of a `w` pixels wide frame: the largest.
+    fn sharpest(frame: &[u8], w: usize, y: usize) -> u32 {
+        let luma = |x: usize| {
+            let [r, g, b, _] = pixel(frame, w, x, y);
+            (u32::from(r) * 3 + u32::from(g) * 6 + u32::from(b)) / 10
+        };
+        (1..w).map(|x| luma(x).abs_diff(luma(x - 1))).max().unwrap_or(0)
+    }
+
+    #[test]
+    fn an_svg_is_sharp_when_it_shows_large_and_keeps_its_gradient() {
+        // At scale 1: the picture at its own size.
+        let small_frame =
+            Player::load(sized((80, 40), LOGO, "image/svg+xml", (80, 40), [0.0, 0.0], 1.0, 1.0))
+                .expect("loads")
+                .frame(0)
+                .to_vec();
+        // At scale 8: drawn again at 640×320.
+        let large =
+            Player::load(sized((640, 320), LOGO, "image/svg+xml", (80, 40), [0.0, 0.0], 8.0, 1.0))
+                .expect("loads")
+                .frame(0)
+                .to_vec();
+        // The small raster scaled up 8 times, as a PNG of it: what a blurry picture is.
+        let mut small = Pixmap::new(80, 40);
+        small.data_as_u8_slice_mut().copy_from_slice(&small_frame);
+        let png = small.into_png().expect("encodes");
+        let blurry =
+            Player::load(sized((640, 320), &png, "image/png", (80, 40), [0.0, 0.0], 8.0, 1.0))
+                .expect("loads")
+                .frame(0)
+                .to_vec();
+        // The middle row crosses the stroke of the circle.
+        let (sharp, soft) = (sharpest(&large, 640, 160), sharpest(&blurry, 640, 160));
+        assert!(sharp > 2 * soft, "the edge steps {sharp} at scale 8 and {soft} scaled up");
+        // The gradient at 1/16 and 15/16 of the width, above the circle.
+        let lerp = |t: f64| {
+            let (a, b) = ([0x7b, 0x2f, 0xf7], [0x00, 0xd4, 0xff]);
+            [0, 1, 2]
+                .map(|k| (f64::from(a[k]) + (f64::from(b[k]) - f64::from(a[k])) * t).round() as u8)
+        };
+        for x in [40usize, 600] {
+            let [r, g, b, a] = pixel(&large, 640, x, 20);
+            let want = lerp((x as f64 + 0.5) / 640.0);
+            let close = [r, g, b].iter().zip(want).all(|(&got, w)| got.abs_diff(w) <= 3);
+            assert!(close && a == 255, "at x {x}: {:?}, not {want:?}", [r, g, b]);
+        }
+    }
+
+    #[test]
+    fn the_web_fixture_is_the_export_s_svg_at_320_by_160() {
+        let tree = aula_scene::svg::parse(LOGO).expect("parses");
+        let drawn = aula_scene::svg::rasterize(&tree, (320, 160));
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(LOGO_320);
+        if std::env::var_os("AULA_BLESS").is_some() {
+            let mut out = Pixmap::new(320, 160);
+            out.data_as_u8_slice_mut().copy_from_slice(drawn.data());
+            std::fs::write(&path, out.into_png().expect("encodes")).expect("writes");
+        }
+        let bytes = std::fs::read(&path).expect("the fixture (AULA_BLESS=1 writes it)");
+        let kept = Pixmap::from_png(std::io::Cursor::new(bytes)).expect("decodes");
+        assert_eq!(kept.data_as_u8_slice(), drawn.data(), "AULA_BLESS=1 writes it again");
+    }
+
+    #[test]
+    fn an_svg_that_does_not_parse_is_an_error_that_says_so() {
+        let error = Player::load(scene(
+            8,
+            b"<svg xmlns=\"http://www.w3.org/2000/svg\"><rect",
+            "image/svg+xml",
+            [0.0, 0.0],
+            4.0,
+            1.0,
+        ))
+        .err()
+        .expect("fails");
+        assert!(error.starts_with("picture 0: the SVG file does not parse as SVG"), "{error}");
     }
 }
