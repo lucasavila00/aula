@@ -3,6 +3,10 @@ import { expect, test } from "vitest";
 import type { FromWorker, ToWorker } from "./messages.ts";
 import { browserPool, browserSize } from "./pool-browser.ts";
 
+/** True for the page's listener of the messages: a function that takes a message. */
+const onMessage = (listener: unknown): listener is (event: { data: FromWorker }) => void =>
+  typeof listener === "function";
+
 /** A fake worker: the test sends its messages to the page, and sees what the page posted. */
 function fakeWorker() {
   const posted: { message: ToWorker; transfer: Transferable[] }[] = [];
@@ -13,7 +17,7 @@ function fakeWorker() {
     worker: {
       postMessage: (message: ToWorker, transfer: Transferable[]) => posted.push({ message, transfer }),
       addEventListener: (type: string, given: (event: never) => void) => {
-        if (type === "message") listener = given;
+        if (type === "message" && onMessage(given)) listener = given;
       },
       terminate: () => undefined,
     },
