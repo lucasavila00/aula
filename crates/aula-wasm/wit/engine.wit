@@ -288,56 +288,83 @@ interface engine {
   /// A formula (`name` is "MathTex" or "Tex"): one child per part, one filled glyph per
   /// path, centred on the origin.
   tex: func(name: string, parts: list<list<glyph>>, color: color) -> result<mobject, diagnostic>;
+  /// The slant of a text: `italic` needs an italic face of the family (the built-in
+  /// families draw a faux italic); `oblique` is a faux italic, a shear of the upright face.
+  enum text-slant { upright, italic, oblique }
+  /// The face that a text asks the font resolver for.
+  record face-style {
+    /// The family: "Nunito Sans" (the house font), "JetBrains Mono", "Monospace" (the family
+    /// of the mono role), or a family of the project fonts (`set-fonts`). None: the family of
+    /// `role`.
+    font: option<string>,
+    /// The role of the text: its family when `font` is none, and its weight when `weight` is
+    /// none.
+    role: text-role,
+    /// 1 to 1000: 400 is normal, 700 bold. The house font draws 600 and more with its
+    /// semibold face; another family needs a face of this exact weight. None: the weight of
+    /// the role.
+    weight: option<u16>,
+    slant: text-slant,
+  }
   /// The options of `Text`. Each `t2*` key is a substring or a slice `"[start:end]"`.
   record text-settings {
     size: f64,
     color: color,
-    /// The family: "Nunito Sans" (the house font), "Monospace" (the mono role), or a family
-    /// of the project fonts (`set-fonts`). None: the family of `role`.
-    font: option<string>,
-    /// The role of the text: the family that it gets when `font` is none.
-    role: text-role,
-    /// 1 to 1000: 400 is normal, 700 bold. The house font draws 600 and more with its
-    /// semibold face; another family needs a face of this exact weight.
-    weight: u16,
-    /// A slant: the italic face of the weight, or a faux italic.
-    italic: bool,
+    face: face-style,
     /// The distance between baselines, as a factor of the font's line height.
     line-spacing: option<f64>,
     t2c: list<tuple<string, color>>,
-    /// A weight, as `weight`.
+    /// A weight, as the weight of `face`.
     t2w: list<tuple<string, u16>>,
-    /// True: italic, as `italic`.
-    t2s: list<tuple<string, bool>>,
+    /// A slant, as the slant of `face`.
+    t2s: list<tuple<string, text-slant>>,
   }
-  /// The role of a text: which project family it gets when it names none (`set-fonts`), else
-  /// which built-in face (the house font for body and heading, JetBrains Mono for mono).
+  /// The role of a text: which project family and weight it gets when it names none
+  /// (`set-fonts`), else which built-in face (the house font for body and heading, JetBrains
+  /// Mono for mono).
   enum text-role { body, heading, mono }
-  /// The project's family of each role; none for the built-in face.
+  /// The family and the weight of a role: the family is none for the built-in face.
+  record role-font { family: option<string>, weight: u16 }
+  /// The project's family and weight of each role.
   record font-defaults {
-    body: option<string>,
-    heading: option<string>,
-    mono: option<string>,
+    body: role-font,
+    heading: role-font,
+    mono: role-font,
   }
-  /// A font file of the project: one face of a family.
+  /// A font file of the project: one face of a family, or the weights of a variable file.
   record font-file {
     family: string,
-    /// 1 to 1000: 400 is normal, 700 bold.
-    weight: u16,
+    /// 1 to 1000: 400 is normal, 700 bold. None: 400 for a static file, each weight of the
+    /// `wght` axis for a variable file.
+    weight: option<u16>,
     italic: bool,
     /// The path of the file, for messages.
     path: string,
-    /// A TrueType, OpenType or WOFF2 file.
-    bytes: list<u8>,
+    /// A TrueType or OpenType file, or why the host could not read it (the text of the
+    /// problem, after the path).
+    bytes: result<list<u8>, string>,
   }
   /// Sets the fonts of the project that runs, in place of the fonts set before: its font files
-  /// and its family for each role. The problems of the files and of the role families, each
+  /// and the family and weight of each role. The problems of the files and of the roles, each
   /// starting with the path of its file or the theme field: a file with a problem is left out.
   set-fonts: func(files: list<font-file>, defaults: font-defaults) -> list<string>;
-  /// The number of times that the font resolver gave a built-in face (the house font or
-  /// JetBrains Mono) since the engine loaded. A test reads it to prove that a project with its
-  /// own fonts never reaches a built-in face.
-  builtin-face-uses: func() -> u64;
+  /// The identity of the fonts set now: 0 when no project fonts are set. A host keys what it
+  /// keeps of shaped text by it.
+  fonts-id: func() -> u64;
+  /// The problem of a file that is not a TrueType or OpenType font, by its first four bytes:
+  /// the check of `set-fonts`. None for a font file.
+  font-file-problem: func(head: list<u8>) -> option<string>;
+  /// Text shaped by the font resolver, for the text parts of a formula: the outline of each
+  /// glyph (an SVG path in ems, y up, the pen from the origin on the baseline), the advance,
+  /// the height and the depth in ems, and the characters that the face has no glyph for.
+  record shaped-text {
+    glyphs: list<string>,
+    width: f64,
+    height: f64,
+    depth: f64,
+    missing: list<string>,
+  }
+  shape-text: func(content: string, face: face-style) -> result<shaped-text, diagnostic>;
   text: func(content: string, settings: text-settings) -> result<mobject, diagnostic>;
   /// A picture of a file of the project (Manim's `ImageMobject`), 2 units high and centred.
   /// `path` is the name of the file in messages, `mime` the media type of `bytes` (`image/png`,
@@ -365,6 +392,8 @@ interface engine {
     corner-radius: f64,
     font-size: f64,
     line-spacing: f64,
+    /// The face of the code: the mono role unless it names another family or role.
+    face: face-style,
   }
   /// Highlighted source code: the children are the background, the line numbers (when
   /// asked) and the code lines; each line's children are its glyphs. A language with no
@@ -421,8 +450,10 @@ interface engine {
     edge-to-fix: point,
     font-size: f64,
     color: color,
+    /// The face of the number: the body role unless it names another family or role.
+    face: face-style,
   }
-  /// A number in the house font, one glyph child per character.
+  /// A number in its face, one glyph child per character.
   decimal-number: func(value: f64, settings: number-settings) -> result<mobject, diagnostic>;
   /// The settings of `number-line` (Manim `NumberLine`'s keyword arguments).
   record number-line-settings {
@@ -442,6 +473,8 @@ interface engine {
     tip-height: f64,
     include-numbers: bool,
     font-size: f64,
+    /// The face of the numbers.
+    number-face: face-style,
     label-direction: point,
     line-to-number-buff: f64,
     num-decimal-places: u32,

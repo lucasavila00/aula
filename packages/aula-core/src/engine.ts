@@ -27,6 +27,8 @@ import type {
   PlayedEmbed,
   Result,
   TextRole,
+  TextSlant,
+  FaceStyle,
 } from "./generated/interfaces/aula-engine-engine.js";
 import type {
   Color,
@@ -2869,9 +2871,11 @@ function shape(make: () => RawMobject, style: StyleOptions = {}): Mobject {
 /** A text weight (Manim's `weight` and `t2w`): a Pango name (`m.NORMAL`, `m.BOLD`, `m.MEDIUM`,
  * …) or a number from 1 to 1000 (400 is `NORMAL`, 700 is `BOLD`). The house font draws 600 and
  * more with its semibold face, and a lighter weight with its regular face. A project font
- * needs a file of the exact weight. */
+ * needs a file of the exact weight (or a variable file whose weight axis has it). */
 export type Weight = string | number;
-/** A text slant (Manim's `slant` and `t2s`): `"ITALIC"` and `"OBLIQUE"` slant the glyphs. */
+/** A text slant (Manim's `slant` and `t2s`): `"ITALIC"` draws the italic face of the family (a
+ * project family with no italic file is an error; the built-in families have no italic face and
+ * draw a faux italic), and `"OBLIQUE"` slants the upright face (a faux italic). */
 export type Slant = string;
 
 /** The number of each Pango weight name. */
@@ -2902,21 +2906,45 @@ export function weightNumber(label: string, w: Weight): number {
   }
   return n;
 }
-const isItalic = (s: Slant): boolean => s.toUpperCase() === "ITALIC" || s.toUpperCase() === "OBLIQUE";
+/** The slant of the engine for a Pango slant name. */
+function slantOf(s: Slant): TextSlant {
+  const name = s.toUpperCase();
+  return name === "ITALIC" ? "italic" : name === "OBLIQUE" ? "oblique" : "upright";
+}
+
+/** The face options of a text, a number or a code block: the request to the font resolver. */
+export interface FaceOptions {
+  /** The font family (Manim's `font`): a family of the project's fonts
+   * (`defineProject({ fonts })`), `"Nunito Sans"` (the house font), `"JetBrains Mono"` (the
+   * built-in monospace face, weight 400 only), or `"Monospace"`: the family of the mono role
+   * (the theme's `monoFont`, else JetBrains Mono). The default is the theme's font of the
+   * text's `role`, else the built-in face of the role. The case of the name is not significant.
+   * A family that does not exist, or a weight or an italic that it has no file for, is an error
+   * at the call. */
+  font?: string | undefined;
+  /** The role of the text: the font and the weight that it gets when it gives none. `"body"`
+   * is the theme's `bodyFont` and `bodyWeight`, `"heading"` its `headingFont` and
+   * `headingWeight` (the cards and the docked heading use it), and `"mono"` its `monoFont` and
+   * `monoWeight` (as `m.Code`). With no theme font, a role gets its built-in face: the house
+   * font, or JetBrains Mono for `"mono"`. */
+  role?: TextRole;
+  /** The weight; the default is the weight of the role. */
+  weight?: Weight | undefined;
+  slant?: Slant;
+}
+
+/** The request to the font resolver of a text of `label` with these options. */
+export function faceStyle(label: string, o: FaceOptions, role: TextRole): FaceStyle {
+  return {
+    ...(o.font === undefined ? {} : { font: o.font }),
+    role: o.role ?? role,
+    ...(o.weight === undefined ? {} : { weight: weightNumber(label, o.weight) }),
+    slant: slantOf(o.slant ?? NORMAL),
+  };
+}
 
 /** The options of Text and MarkupText (Manim's keyword arguments). */
-export interface TextOptions {
-  /** The font family (Manim's `font`): `"Monospace"` (JetBrains Mono, weight 400 only, every
-   * glyph as wide as the others), `"Nunito Sans"` (the house font), or a family of the
-   * project's fonts (`defineProject({ fonts })`). The default is the theme's font of the text's
-   * `role`, else the built-in face of the role. The case of the name is not significant. A
-   * family that does not exist, or a weight that it has no file for, is an error at the call. */
-  font?: string | undefined;
-  /** The role of the text: the font that it gets when it gives no `font`. `"body"` (the
-   * default) is the theme's `bodyFont`, `"heading"` its `headingFont` (the cards and the docked
-   * heading use it), and `"mono"` its `monoFont` (as `m.Code`). With no theme font, a role
-   * gets its built-in face: the house font, or JetBrains Mono for `"mono"`. */
-  role?: TextRole;
+export interface TextOptions extends FaceOptions {
   fontSize?: number;
   color?: Color;
   fillOpacity?: number;
@@ -2924,8 +2952,6 @@ export interface TextOptions {
   /** Manim's `line_spacing`: -1 (the default) is the font's spacing; another value puts the
    * baselines `(1 + lineSpacing) / 1.3` times as far apart. */
   lineSpacing?: number;
-  slant?: Slant;
-  weight?: Weight;
   /** A colour for each occurrence of a substring, or for a slice `"[start:end]"` of the
    * text (spaces count). A later key wins where two overlap. */
   t2c?: Readonly<Record<string, Color>>;
@@ -3016,15 +3042,11 @@ function textGradients(
  * glyphs, one for each character that is not whitespace. */
 export function Text(text: string, opts: TextOptions = {}): Mobject {
   const {
-    font,
-    role = "body",
     fontSize = 48,
     color = WHITE,
     fillOpacity = 1,
     strokeWidth = 0,
     lineSpacing = -1,
-    slant = NORMAL,
-    weight = NORMAL,
     t2c = {},
     t2s = {},
     t2w = {},
@@ -3039,14 +3061,11 @@ export function Text(text: string, opts: TextOptions = {}): Mobject {
     engine.text(content, {
       size: fontSize,
       color,
-      ...(font === undefined ? {} : { font }),
-      role,
-      weight: weightNumber("Text", weight),
-      italic: isItalic(slant),
+      face: faceStyle("Text", opts, "body"),
       ...(lineSpacing === -1 ? {} : { lineSpacing: (1 + lineSpacing) / 1.3 }),
       t2c: Object.entries(t2c),
       t2w: Object.entries(t2w).map(([k, w]) => [k, weightNumber("Text", w)]),
-      t2s: Object.entries(t2s).map(([k, v]) => [k, isItalic(v)]),
+      t2s: Object.entries(t2s).map(([k, v]) => [k, slantOf(v)]),
     }),
   );
   textGradients(mob, content, gradient, t2g);
@@ -3100,7 +3119,9 @@ export interface CodeBackgroundConfig {
 }
 
 /** The text of Code (Manim's `paragraph_config`). */
-export interface CodeParagraphConfig {
+/** The text options of a code block: its size, its spacing, and its face (the mono role unless
+ * it names another family or role). */
+export interface CodeParagraphConfig extends FaceOptions {
   fontSize?: number;
   /** Extra space between lines, in ems: 0.5 puts the baselines 1.5 ems apart. */
   lineSpacing?: number;
@@ -3176,6 +3197,7 @@ export function Code(opts: CodeOptions): CodeMobject {
     cornerRadius: bg.cornerRadius ?? 0.2,
     fontSize: text.fontSize ?? 24,
     lineSpacing: text.lineSpacing ?? 0.5,
+    face: faceStyle("Code", text, "mono"),
   });
   return new CodeMobject(block);
 }
@@ -3427,7 +3449,9 @@ export function DashedVMobject(vmobject: Mobject, opts: DashedVMobjectOptions = 
   return wrap(engine.dashed(raw(vmobject), numDashes, dashedRatio, dashOffset, equalLengths));
 }
 /** The options of DecimalNumber and Integer (Manim's keyword arguments). */
-export interface DecimalNumberOptions {
+/** The options of DecimalNumber and Integer. The face options are those of `Text`: the body
+ * role unless the number names another family or role. */
+export interface DecimalNumberOptions extends FaceOptions {
   numDecimalPlaces?: number;
   /** A `+` before positive numbers and zero. */
   includeSign?: boolean;
@@ -3493,10 +3517,11 @@ function numberSettings(label: string, o: DecimalNumberOptions, places: number):
     edgeToFix: o.edgeToFix ?? LEFT,
     fontSize: o.fontSize ?? 48,
     color: o.color ?? WHITE,
+    face: faceStyle(label, o, "body"),
   };
 }
 
-/** A number in the house font (Manim `DecimalNumber`): `DecimalNumber(3.14159, { numDecimalPlaces: 3 })`. */
+/** A number in its face, the body role by default (Manim `DecimalNumber`): `DecimalNumber(3.14159, { numDecimalPlaces: 3 })`. */
 export function DecimalNumber(number = 0, opts: DecimalNumberOptions = {}): DecimalNumberMobject {
   const n = new DecimalNumberMobject(engine.decimalNumber(number, numberSettings("DecimalNumber", opts, 2)));
   return numberStyle(n, opts);
@@ -3734,13 +3759,16 @@ export interface ProjectFields {
 export interface ProjectFont {
   /** The name of the family, as texts give it in `font`. */
   family: string;
-  /** The TTF, OTF or WOFF2 file, a path from the project folder. */
+  /** The TTF or OTF file, a path from the project folder. aula does not read WOFF or WOFF2
+   * files: convert them to TTF or OTF. */
   path: string;
   /** The weight of this face: a Pango name or a number from 1 to 1000. The default is 400
-   * (`m.NORMAL`). */
+   * (`m.NORMAL`) for a static file, and every weight of the weight axis (`wght`) for a variable
+   * file; a weight given for a variable file pins the file to that weight. */
   weight?: Weight;
-  /** `"italic"` for the italic face of the weight. A slanted text in a family with no italic
-   * face of its weight gets a faux italic. The default is `"normal"`. */
+  /** `"italic"` for the italic face of the weight. An italic text in a project family needs an
+   * italic face of its weight: an italic file, or a variable file with an italic axis (`ital` or
+   * `slnt`). The default is `"normal"`. */
   style?: "normal" | "italic";
 }
 

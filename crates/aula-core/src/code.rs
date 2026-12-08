@@ -10,14 +10,12 @@
 //! on the origin, so the block is left of the origin by the width of its line numbers.
 
 use crate::color::{Color, WHITE};
-use rustybuzz::Face;
-
-use crate::fonts::{FontError, code_face};
+use crate::fonts::{Chosen, FontError};
 use crate::geometry::P;
 use crate::mobject::{Kind, Mob, TextInfo};
 use crate::path::Path;
 use crate::shapes::{dot, rectangle, rounded_rectangle};
-use crate::text::{EM_PER_SIZE, glyph_style, lacking, shape_line};
+use crate::text::{EM_PER_SIZE, FaceStyle, glyph_style, note_lacking, shape_line};
 use crate::{LEFT, ORIGIN, RIGHT, UP};
 
 /// The background of a code block (Manim's `background`).
@@ -47,8 +45,10 @@ pub struct Panel {
 }
 
 /// The options of [`code`].
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct CodeOptions {
+    /// The face of the code: the mono role unless it names another family or role.
+    pub face: FaceStyle,
     /// Font size of the code and the line numbers.
     pub font_size: f64,
     /// Extra space between lines, in ems (Manim's `line_spacing`: 0.5 puts baselines 1.5
@@ -95,15 +95,16 @@ pub fn expand_tabs(code: &str, width: usize) -> String {
 }
 
 /// The lines of a paragraph: one group of glyphs for each line, on baselines `step` apart.
-/// Each line is runs of coloured text; `x` gives the pen start of each line.
+/// Each line is runs of coloured text; `x` gives the pen start of each line. Each row comes
+/// with the byte index in its line of each of its glyphs.
 fn rows(
-    face: &Face<'_>,
+    face: Chosen,
     lines: &[Vec<(String, Color)>],
     size: f64,
     step: f64,
     x: impl Fn(&str) -> f64,
-) -> Vec<Mob> {
-    let scale = EM_PER_SIZE * size / face.units_per_em() as f64;
+) -> Vec<(Mob, Vec<usize>)> {
+    let em = EM_PER_SIZE * size;
     lines
         .iter()
         .enumerate()
@@ -114,20 +115,29 @@ fn rows(
                 runs.iter().flat_map(|(t, c)| std::iter::repeat_n(*c, t.len())).collect();
             let origin = [x(&text), -(row as f64) * step];
             let line = Mob::group([]).named("VGroup");
-            *line.node_mut().children_mut() = shape_line(face, &text, scale, origin)
+            let shaped = shape_line(face, &text, em, origin);
+            let at: Vec<usize> = shaped.iter().map(|(at, _)| *at).collect();
+            *line.node_mut().children_mut() = shaped
                 .into_iter()
                 .map(|(at, path)| {
                     let style = glyph_style(colors.get(at).copied().unwrap_or(WHITE));
                     Mob::new(Kind::Shape, path, style).named("VMobjectFromSVGPath")
                 })
                 .collect();
-            line
+            (line, at)
         })
         .collect()
 }
 
-/// A paragraph: a text of `lines` whose children are the `rows` of glyphs.
-fn paragraph(face: &Face<'_>, lines: &[Vec<(String, Color)>], rows: Vec<Mob>, size: f64) -> Mob {
+/// A paragraph: a text of `lines` in `face` (asked for as `style`) whose children are the
+/// `rows` of glyphs.
+fn paragraph(
+    face: Chosen,
+    style: &FaceStyle,
+    lines: &[Vec<(String, Color)>],
+    rows: Vec<Mob>,
+    size: f64,
+) -> Mob {
     let line_text =
         |runs: &Vec<(String, Color)>| runs.iter().map(|(t, _)| t.as_str()).collect::<String>();
     let written: Vec<String> = lines.iter().map(line_text).collect();
@@ -140,13 +150,13 @@ fn paragraph(face: &Face<'_>, lines: &[Vec<(String, Color)>], rows: Vec<Mob>, si
         number: None,
         missing: {
             let mut missing: Vec<char> = Vec::new();
-            for c in written.iter().flat_map(|t| lacking(face, crate::fonts::fallback(false), t)) {
-                if !missing.contains(&c) {
-                    missing.push(c);
-                }
+            for t in &written {
+                note_lacking(face, t, &mut missing);
             }
             missing
         },
+        face: style.clone(),
+        fonts: crate::fonts::fonts_id(),
     };
     let p = Mob::new(Kind::Text(info), Path::default(), glyph_style(first)).named("Paragraph");
     p.node_mut().set_children(rows);
@@ -174,7 +184,7 @@ fn panel(m: &Mob, p: &Panel) -> Mob {
 /// A code block (Manim `Code`) from highlighted lines, in the face of the mono role (the
 /// theme's `monoFont`, else JetBrains Mono).
 pub fn code(lines: &[Vec<(String, Color)>], o: &CodeOptions) -> Result<Mob, FontError> {
-    let face = code_face()?;
+    let face = o.face.choose()?;
     let em = EM_PER_SIZE * o.font_size;
     let step = em * (1.0 + o.line_spacing);
     let empty = [vec![]];
@@ -182,7 +192,6 @@ pub fn code(lines: &[Vec<(String, Color)>], o: &CodeOptions) -> Result<Mob, Font
     // Manim adds ` pA<first number>` to the first and the last line, so that the bounds of
     // every listing have an ascender and a descender, and centres these lines.
     let suffix = format!(" pA{}", o.line_numbers_from);
-    let suffix_glyphs = suffix.chars().filter(|c| !c.is_whitespace()).count();
     let last = lines.len() - 1;
     let aligned: Vec<Vec<(String, Color)>> = lines
         .iter()
@@ -195,7 +204,22 @@ pub fn code(lines: &[Vec<(String, Color)>], o: &CodeOptions) -> Result<Mob, Font
             runs
         })
         .collect();
-    let code_rows = rows(face, &aligned, o.font_size, step, |_| 0.0);
+    let shaped = rows(face, &aligned, o.font_size, step, |_| 0.0);
+    // The glyphs of the suffix: those whose characters are in it.
+    let suffix_start: Vec<usize> = aligned
+        .iter()
+        .enumerate()
+        .map(|(i, runs)| {
+            let len: usize = runs.iter().map(|(t, _)| t.len()).sum();
+            if i == 0 || i == last { len - suffix.len() } else { len }
+        })
+        .collect();
+    let first_of_suffix: Vec<usize> = shaped
+        .iter()
+        .zip(&suffix_start)
+        .map(|((_, at), &start)| at.iter().filter(|&&a| a < start).count())
+        .collect();
+    let code_rows: Vec<Mob> = shaped.into_iter().map(|(row, _)| row).collect();
     let all = Mob::group(code_rows.iter().cloned());
     let center = all.get_center();
     all.shift([-center[0], -center[1]]);
@@ -206,11 +230,12 @@ pub fn code(lines: &[Vec<(String, Color)>], o: &CodeOptions) -> Result<Mob, Font
             .collect();
         // Right-aligned on their glyphs, on the baselines of the code, GUTTER_GAP left of
         // the glyphs of the code (alignment glyphs included).
-        let number_rows = rows(face, &numbers, o.font_size, step, |_| 0.0);
+        let number_rows: Vec<Mob> =
+            rows(face, &numbers, o.font_size, step, |_| 0.0).into_iter().map(|(r, _)| r).collect();
         for r in &number_rows {
             r.shift([-r.right(), -center[1]]);
         }
-        let p = paragraph(face, &numbers, number_rows, o.font_size);
+        let p = paragraph(face, &o.face, &numbers, number_rows, o.font_size);
         p.shift([all.left() - GUTTER_GAP - p.right(), 0.0]);
         parts.push(p);
     }
@@ -222,9 +247,10 @@ pub fn code(lines: &[Vec<(String, Color)>], o: &CodeOptions) -> Result<Mob, Font
     for (i, row) in code_rows.iter().enumerate() {
         let glyphs = row.children();
         if i == 0 || i == last {
-            let at = glyphs.len() - suffix_glyphs;
-            let space = match at {
-                0 => before.unwrap_or_else(|| glyphs[at].get_center()),
+            let at = first_of_suffix[i];
+            let space = match (at, glyphs.get(at)) {
+                (0, Some(g)) => before.unwrap_or_else(|| g.get_center()),
+                (0, None) => before.unwrap_or([0.0, 0.0]),
                 _ => glyphs[at - 1].get_center(),
             };
             row.node_mut().children_mut().truncate(at);
@@ -236,7 +262,7 @@ pub fn code(lines: &[Vec<(String, Color)>], o: &CodeOptions) -> Result<Mob, Font
         }
     }
     let alignment = Mob::group(alignment).stretch(0.0, 0, LEFT);
-    parts.push(paragraph(face, lines, code_rows, o.font_size));
+    parts.push(paragraph(face, &o.face, lines, code_rows, o.font_size));
     let body = Mob::group(parts.iter().cloned().chain([alignment]));
     let background = match o.background {
         Background::Rectangle => panel(&body, &o.panel),
@@ -266,6 +292,7 @@ mod tests {
 
     fn options(background: Background, numbers: bool) -> CodeOptions {
         CodeOptions {
+            face: FaceStyle::of_role(crate::fonts::Role::Mono),
             font_size: 24.0,
             line_spacing: 0.5,
             line_numbers_from: 1,

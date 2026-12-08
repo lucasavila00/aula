@@ -11,11 +11,10 @@ export default defineChapter({
       t2w: { bold: m.BOLD },
       t2s: { italic: m.ITALIC },
     });
-    const code = m
-      .Text("classification_objective = did_win", { font: "Monospace", fontSize: 32 })
-      .shift(m.mul(m.DOWN, 1.4));
-    // The glyphs of `classification_objective`: one for each character that is not a space.
-    const field = m.Underline(m.VGroup(...code.submobjects.slice(0, 24)));
+    const name = m.Text("classification_objective", { font: "Monospace", fontSize: 32 });
+    const value = m.Text("= did_win", { font: "Monospace", fontSize: 32 });
+    const code = m.VGroup(name, value).arrange(m.RIGHT, { buff: 0.25 }).shift(m.mul(m.DOWN, 1.4));
+    const field = m.Underline(name);
 
     return [
       paragraph(),

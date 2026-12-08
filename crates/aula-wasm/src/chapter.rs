@@ -96,7 +96,20 @@ impl ChapterRes {
     ) -> Result<(), Diagnostic> {
         run(|| {
             let mut s = self.inner(call)?;
-            f(&mut s).map_err(|d| diagnostic(&d))
+            f(&mut s).map_err(|d| diagnostic(&d))?;
+            // A text made with other fonts (outside the run) would show the wrong face.
+            match s.mobjects().iter().find_map(Mob::text_of_other_fonts) {
+                Some(text) => Err(crate::convert::err_code(
+                    format!(
+                        "{call}: the text {text:?} was made outside the chapter, before the fonts of the project were set"
+                    ),
+                    Some(
+                        "make the text in the rows of the chapter, or in a function that the rows call",
+                    ),
+                    "text-outside-chapter",
+                )),
+                None => Ok(()),
+            }
         })
     }
 }

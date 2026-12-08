@@ -135,9 +135,11 @@ jobs:
         with:
           path: ~/.cache/aula/models/aula-voice
           key: aula-voice-v0.2.13-fp32-5cd8dfa5950c
-      - name: Read the Playwright version
+      - name: Read the Playwright version and the runner image
         id: playwright
-        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+          echo "image=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.cache/ms-playwright
@@ -146,12 +148,34 @@ jobs:
       - if: matrix.browser == 'chromium'
         run: pnpm exec playwright install --only-shell chromium
       - if: matrix.browser != 'chromium'
-        run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
-      # The runner has no sound server: Firefox then never starts an audio context, and no video
-      # plays. PulseAudio gives it a null output.
-      - if: matrix.browser == 'firefox'
+        run: pnpm exec playwright install ${{ matrix.browser }}
+      # The system libraries of WebKit (about 140 MB of packages) and of Firefox come from the apt
+      # mirror. Its speed changes: the download took from 20 seconds to more than 10 minutes. The
+      # cache keeps the packages (.deb files) by browser, Playwright version and runner image, so
+      # apt installs them with no download. A new runner image or Playwright version downloads
+      # them once again.
+      - if: matrix.browser != 'chromium'
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          # Only the packages: apt's lock file and partial folder are for root only.
+          path: ~/.cache/apt-archives/*.deb
+          key: apt-${{ matrix.browser }}-${{ steps.playwright.outputs.version }}-${{ steps.playwright.outputs.image }}
+      # apt keeps its packages in the cached folder. dpkg does not sync each file and the man page
+      # index is not updated: the runner is discarded after the job.
+      - if: matrix.browser != 'chromium'
+        name: Install the system libraries
         run: |
-          sudo apt-get install -y --no-install-recommends pulseaudio
-          pulseaudio --start --exit-idle-time=-1
+          mkdir -p ~/.cache/apt-archives/partial
+          printf 'Dir::Cache::Archives "%s/.cache/apt-archives/";\nAPT::Keep-Downloaded-Packages "true";\n' "$HOME" \
+            | sudo tee /etc/apt/apt.conf.d/99ci-archives
+          echo force-unsafe-io | sudo tee /etc/dpkg/dpkg.cfg.d/99ci-unsafe-io
+          sudo rm -f /var/lib/man-db/auto-update
+          pnpm exec playwright install-deps ${{ matrix.browser }}
+          # The runner has no sound server: Firefox then never starts an audio context, and no
+          # video plays. PulseAudio gives it a null output.
+          if [ "${{ matrix.browser }}" = firefox ]; then
+            sudo apt-get install -y --no-install-recommends pulseaudio
+            pulseaudio --start --exit-idle-time=-1
+          fi
       - run: pnpm test:web --project='*-${{ matrix.browser }}' --shard=${{ matrix.shard }}/2
       - *stop-run-on-failure

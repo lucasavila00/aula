@@ -285,3 +285,37 @@ test("the site has the stems of the beds of its projects, each one time, and no 
     expect(await fs.readFile(path.join(out, musicPath(file)), "utf8")).toBe(`stem ${file.path}`);
   }
 });
+
+const PROJECT_FONTS = fileURLToPath(new URL("../../../examples/project-fonts", import.meta.url));
+
+test("the site of examples/project-fonts has its four font files in media/", async () => {
+  const out = await temp();
+  expect(await site(capabilities([]), { folder: PROJECT_FONTS, out, title: "Fonts", base: null })).toBe(true);
+  const fonts = [
+    "fonts/NotoSansMono-Regular.ttf",
+    "fonts/NotoSerif-Bold.ttf",
+    "fonts/NotoSerif-Italic.ttf",
+    "fonts/NotoSerif-Regular.ttf",
+  ];
+  expect((await bundleJson(out)).media).toEqual(fonts);
+  for (const file of fonts) {
+    expect(await fs.readFile(path.join(out, "media", file))).toEqual(await fs.readFile(path.join(PROJECT_FONTS, file)));
+  }
+  // The license text is not a font file: it stays out.
+  expect(existsSync(path.join(out, "media/fonts/OFL.txt"))).toBe(false);
+  await fs.rm(out, { recursive: true });
+});
+
+test("the site finds a font file by its first bytes, not by its extension", async () => {
+  const root = await temp();
+  const out = await temp();
+  await write(root, { "index.ts": emptyProject("Fonts"), "fonts/notes.bin": "not a font" });
+  const font = await fs.readFile(path.join(PROJECT_FONTS, "fonts/NotoSerif-Regular.ttf"));
+  await fs.writeFile(path.join(root, "fonts/face.bin"), font);
+  await site(capabilities([]), { folder: root, out, title: "T", base: null });
+  expect((await bundleJson(out)).media).toEqual(["fonts/face.bin"]);
+  expect(await fs.readFile(path.join(out, "media/fonts/face.bin"))).toEqual(font);
+  expect(existsSync(path.join(out, "media/fonts/notes.bin"))).toBe(false);
+  await fs.rm(root, { recursive: true });
+  await fs.rm(out, { recursive: true });
+});

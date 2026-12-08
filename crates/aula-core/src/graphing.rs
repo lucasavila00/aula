@@ -238,6 +238,8 @@ pub struct NumberLineOpts {
     pub include_numbers: bool,
     /// The size of the numbers.
     pub font_size: f64,
+    /// The face of the numbers: the body role unless it names another family or role.
+    pub number_face: crate::text::FaceStyle,
     /// Where the numbers are, from the line.
     pub label_direction: P,
     /// The gap between the line and a number.
@@ -323,7 +325,7 @@ pub fn number_line(o: &NumberLineOpts) -> Result<Mob, crate::text::FontError> {
                 unit: None,
                 edge_to_fix: [-1.0, 0.0],
             };
-            let label = decimal_number(number, o.font_size, o.color)?;
+            let label = decimal_number(number, o.font_size, o.color, &o.number_face)?;
             label.next_to_point(
                 n2p(start, end, min, max, x),
                 o.label_direction,
@@ -340,11 +342,11 @@ pub fn number_line(o: &NumberLineOpts) -> Result<Mob, crate::text::FontError> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::color::WHITE;
 
-    fn opts() -> NumberLineOpts {
+    pub(crate) fn opts() -> NumberLineOpts {
         NumberLineOpts {
             x_range: [-7.0, 7.0, 1.0],
             length: None,
@@ -362,6 +364,7 @@ mod tests {
             tip_height: 0.35,
             include_numbers: false,
             font_size: 36.0,
+            number_face: Default::default(),
             label_direction: [0.0, -1.0],
             line_to_number_buff: 0.25,
             num_decimal_places: 0,

@@ -121,6 +121,10 @@ pub struct TextInfo {
     pub(crate) number: Option<Box<crate::numbers::Number>>,
     /// The characters that no face of the text draws: each shows as a missing-glyph box.
     pub(crate) missing: Vec<char>,
+    /// The face that the text asks for.
+    pub(crate) face: crate::text::FaceStyle,
+    /// The identity of the fonts that the text was made with ([`crate::fonts::fonts_id`]).
+    pub(crate) fonts: u64,
 }
 
 /// A picture file of the project, as an image object shows it.
@@ -1005,6 +1009,15 @@ impl Mob {
     /// box), each once, in order. Whitespace is not drawn, so it is not listed.
     pub fn missing_glyphs(&self) -> Vec<char> {
         self.text_info().map(|t| t.missing).unwrap_or_default()
+    }
+    /// The first text in this object and its parts that was made with other fonts than the
+    /// fonts set now (made outside the run of its chapter): its content.
+    pub fn text_of_other_fonts(&self) -> Option<String> {
+        let now = crate::fonts::fonts_id();
+        self.family().iter().find_map(|m| match &m.node().kind {
+            Kind::Text(t) if t.fonts != now => Some(t.content.clone()),
+            _ => None,
+        })
     }
     /// The text as written, with its whitespace, for text.
     pub fn content(&self) -> String {

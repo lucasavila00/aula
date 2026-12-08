@@ -1,5 +1,6 @@
 //! Numbers as text (Manim `DecimalNumber` and `Integer`): the value is formatted as Python's
-//! `"{:+,.Nf}"` and drawn with [`crate::text::text`] in the house font. The node is a
+//! `"{:+,.Nf}"` and drawn with [`crate::text::text_styled`] in the face that the number asks the
+//! resolver for (the body role unless it names another family or role). The node is a
 //! [`Kind::Text`] that keeps its value and format, so [`Mob::set_value`] can redraw it.
 
 use crate::color::Color;
@@ -71,8 +72,11 @@ pub fn decimal_number(
     n: Number,
     font_size: f64,
     color: Color,
+    face: &crate::text::FaceStyle,
 ) -> Result<Mob, crate::text::FontError> {
-    let m = crate::text::text(&content(&n), font_size, color)?.named("DecimalNumber");
+    let style = crate::text::TextStyle::of(face.clone());
+    let m =
+        crate::text::text_styled(&content(&n), font_size, color, &style)?.named("DecimalNumber");
     if let Kind::Text(info) = &mut m.node_mut().kind {
         info.number = Some(Box::new(n));
     }
@@ -95,7 +99,9 @@ impl Mob {
         let size = self.font_size();
         let anchor = self.critical(number.edge_to_fix);
         let old = self.children();
-        let fresh = crate::text::text(&content(&number), size, self.style().fill)?;
+        // The number keeps the face it was made with.
+        let style = crate::text::TextStyle::of(info.face.clone());
+        let fresh = crate::text::text_styled(&content(&number), size, self.style().fill, &style)?;
         let glyphs = fresh.children();
         for (i, g) in glyphs.iter().enumerate() {
             if let Some(o) = old.get(i).or(old.last()) {
@@ -144,7 +150,7 @@ mod tests {
 
     #[test]
     fn set_value_keeps_the_left_edge() {
-        let d = decimal_number(n(1.0, 2, false), 48.0, WHITE)
+        let d = decimal_number(n(1.0, 2, false), 48.0, WHITE, &Default::default())
             .expect("the house font")
             .shift([2.0, 1.0]);
         let left = d.left();

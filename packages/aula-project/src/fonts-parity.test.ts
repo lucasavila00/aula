@@ -1,16 +1,17 @@
-// The fonts of a project reach every text, in the web app, in `aula export` and in `aula check`
+// The fonts of a project reach every text, in `aula check`, in `aula export` and in the web app
 // (#886). `examples/project-fonts` gives a family to each role of its theme (body, heading and
-// mono), and its chapters have each kind of text of the engine: `m.Text`, `m.MarkupText`,
-// `m.Paragraph`, numbers, `m.Code`, a table, a number line, the title card, the chapter cards and
-// the docked heading.
+// mono). Its chapters have each kind of text of the engine (`everyKind` of `every-text.ts`), the
+// title card, the chapter cards and the docked heading.
 //
-// - No text may reach a built-in face: the font resolver counts each built-in face that it gives
-//   (`builtinFaceUses`), and the count must not move while the project is read, checked and
-//   drawn on both paths.
-// - The web app reads the files that the engine asks for (`Host.media`) as bytes, and runs the
-//   chapter again until it has them (the build worker, `packages/aula-app/src/build/host.ts`).
-//   `aula export` reads them from the file system. Both must draw the same scene, bit for bit.
-// - The same project with no fonts draws other glyphs: the scenes come from the font files.
+// - `aula check` gives no problem for the fonts and for each chapter.
+// - No text reaches a built-in face. The test makes each kind of text three times: with the
+//   project fonts, with no fonts (the built-in faces), and with a third font. A glyph shape that
+//   the no-font run has and the third run does not have is a glyph of a built-in face: lines,
+//   ticks, bars and math glyphs are the same in each run. No such shape may be in the project run.
+// - The same project with no fonts draws other scenes: the scenes come from the font files.
+//
+// The web app reads the font files as bytes, and runs a chapter again until it has them. The test
+// of that path (the same scenes as `aula export`) is packages/aula-app/src/build/fonts.test.ts.
 
 import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
@@ -18,48 +19,17 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { checkChapter, checkFonts, type ProjectDefinition, renderChapter } from "@beff/aula-core";
-import { builtinFaceUses, type Host, type MediaSource, v8Frames } from "@beff/aula-core/run";
+import { checkChapter, checkFonts, m, type ProjectDefinition, renderChapter } from "@beff/aula-core";
+import { type Host, loadTex, withProjectFonts } from "@beff/aula-core/run";
 import { estimateNarration, type Narration, narrationScript } from "@beff/aula-core/text";
 import { expect, test } from "vitest";
 
 import { texts } from "./chapters.ts";
 import { type FsCapability, host, loadProject } from "./node.ts";
-import { localProject, workspaceHost } from "./workspace.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
+const EXAMPLE = path.join(ROOT, "examples/project-fonts");
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
-
-/** The scene of each chapter of `project` on the web app's path: the files that a run asks for
- * are fetched, then the run goes again. Also the font files that it fetched. */
-function webScenes(project: ProjectDefinition, narrations: readonly Narration[]) {
-  const fetched = new Map<string, Uint8Array>();
-  const asked = new Set<string>();
-  const media = (file: string): MediaSource | undefined => {
-    asked.add(file);
-    const bytes = fetched.get(file);
-    return bytes === undefined ? undefined : { size: bytes.length, read: () => bytes };
-  };
-  const read = <T>(run: () => T): T => {
-    for (;;) {
-      const before = asked.size;
-      const result = run();
-      const missing = [...asked].filter((file) => !fetched.has(file));
-      if (missing.length === 0 && asked.size === before) return result;
-      for (const file of missing) fetched.set(file, new Uint8Array(readFileSync(path.resolve(ROOT, file))));
-    }
-  };
-  const web = localProject("fonts", "", undefined, project, workspaceHost(v8Frames, media));
-  read(() => web.script());
-  const scenes = narrations.map((narration, index) => {
-    const drawn = read(() => web.render(index, narration));
-    if (drawn._tag === "Left") throw new Error(drawn.left.map((d) => d.message).join("\n"));
-    expect(drawn.right.warnings, `chapter ${String(index)}`).toEqual([]);
-    return drawn.right.scene;
-  });
-  const fonts = [...fetched.keys()].filter((file) => /\.(ttf|woff2)$/.test(file)).map((file) => path.basename(file));
-  return { scenes, fonts: fonts.toSorted() };
-}
 
 /** The scene of each chapter of `project` on `aula export`'s path. */
 function exportScenes(project: ProjectDefinition, disk: Host, narrations: readonly Narration[]): Uint8Array[] {
@@ -70,18 +40,53 @@ function exportScenes(project: ProjectDefinition, disk: Host, narrations: readon
   });
 }
 
+/** The shape of a leaf: its points from its first point, as one list of numbers. The same glyph
+ * at another place has the same shape, within the error of the floats. */
+type Shape = number[];
+
+/** An object of the engine. */
+type Mobject = m.Mobject;
+
+/** The shapes of the leaves of `mobject` that have points. */
+function shapes(mobject: Mobject): Shape[] {
+  const found: Shape[] = [];
+  for (const leaf of mobject.familyMembersWithPoints()) {
+    const points = leaf.getPoints();
+    const first = points[0];
+    if (first === undefined) continue;
+    found.push(points.flatMap((p) => p.map((x, i) => x - (first[i] ?? 0))));
+  }
+  return found;
+}
+
+/** True when `a` and `b` are the same shape: the same number of points, each point within
+ * 0.001. Two faces give glyphs that are much farther apart. */
+const same = (a: Shape, b: Shape): boolean =>
+  a.length === b.length && a.every((x, i) => Math.abs(x - (b[i] ?? Number.NaN)) <= 1e-3);
+
+/** True when `list` has the shape `shape`. */
+const has = (list: readonly Shape[], shape: Shape): boolean => list.some((other) => same(other, shape));
+
+/** The glyph shapes of each kind of text of `everyKind`, made with the fonts of `project`. A
+ * text keeps the fonts that were set when it was made, so the objects are made and read in the
+ * same run. */
+function kindShapes(
+  project: ProjectDefinition,
+  disk: Host,
+  everyKind: () => Record<string, Mobject>,
+): Map<string, Shape[]> {
+  return withProjectFonts(project, disk, () => {
+    const made = Object.entries(everyKind());
+    return new Map(made.map(([kind, mobject]) => [kind, shapes(mobject)]));
+  });
+}
+
 test(
-  "examples/project-fonts: every text uses the project fonts, in aula check, the web app and aula export",
+  "examples/project-fonts: aula check passes, and with no fonts each chapter draws another scene",
   { timeout: 120_000 },
   async () => {
-    const project = await loadProject(
-      capabilities,
-      (url) => import(url),
-      ROOT,
-      path.join(ROOT, "examples/project-fonts"),
-    );
+    const project = await loadProject(capabilities, (url) => import(url), ROOT, EXAMPLE);
     const disk = host(capabilities, ROOT);
-    const before = builtinFaceUses();
 
     // aula check: the fonts, then each chapter (0 is the title card).
     expect(checkFonts(project, { host: disk })).toEqual([]);
@@ -89,31 +94,58 @@ test(
       const checked = checkChapter(project, index, { host: disk });
       expect(checked.diagnostics, `chapter ${String(index)}`).toEqual([]);
     }
-    const narrations = narrationScript(project, texts(project, disk)).map((cues) => estimateNarration(cues));
-    const exported = exportScenes(project, disk, narrations);
-    // The web app runs a chapter before it has the font files too: those runs are errors, and
-    // reach no built-in face either.
-    const web = webScenes(project, narrations);
-    // No text reached a built-in face.
-    expect(builtinFaceUses() - before).toBe(0);
 
-    expect(web.fonts).toEqual([
-      "NotoSansMono-Regular.ttf",
-      "NotoSerif-Bold.ttf",
-      "NotoSerif-Italic.woff2",
-      "NotoSerif-Regular.ttf",
-    ]);
-    // The same bytes: the same glyphs in both.
-    expect(web.scenes).toEqual(exported);
-
-    // With no fonts (no file, no theme font), the same chapters draw other glyphs, the title card
-    // and the plain texts too.
+    // With no fonts (no file, no theme font), the same chapters draw other glyphs: the title
+    // card and the plain texts too.
     if (project.theme === undefined) throw new Error("the example gives a theme");
     const { headingFont, bodyFont, monoFont, ...colours } = project.theme;
     expect([headingFont, bodyFont, monoFont]).toEqual(["Noto Serif", "Noto Serif", "Noto Sans Mono"]);
+    const narrations = narrationScript(project, texts(project, disk)).map((cues) => estimateNarration(cues));
+    const exported = exportScenes(project, disk, narrations);
     const builtIn: ProjectDefinition = { ...project, fonts: [], theme: colours };
     const plain = exportScenes(builtIn, disk, narrations);
     exported.forEach((scene, index) => expect(plain[index], `chapter ${String(index)}`).not.toEqual(scene));
-    expect(builtinFaceUses() - before).toBeGreaterThan(0);
   },
 );
+
+test("examples/project-fonts: no kind of text has a glyph of a built-in face", { timeout: 120_000 }, async () => {
+  const project = await loadProject(capabilities, (url) => import(url), ROOT, EXAMPLE);
+  const disk = host(capabilities, ROOT);
+  const module: unknown = await import(path.join(EXAMPLE, "every-text.ts"));
+  const everyKind = Reflect.get(module as object, "everyKind") as () => Record<string, Mobject>;
+  await loadTex();
+  if (project.theme === undefined) throw new Error("the example gives a theme");
+  const { headingFont: _heading, bodyFont: _body, monoFont: _mono, ...colours } = project.theme;
+
+  // The third font: Noto Sans Mono for each role and each face. Its glyphs are not the glyphs of
+  // a built-in face.
+  const mono = "fonts/NotoSansMono-Regular.ttf";
+  const third: ProjectDefinition = {
+    ...project,
+    fonts: [
+      { family: "Third", path: mono },
+      { family: "Third", weight: 700, path: mono },
+      { family: "Third", style: "italic", path: mono },
+    ],
+    theme: { ...colours, headingFont: "Third", bodyFont: "Third", monoFont: "Third" },
+  };
+  expect(checkFonts(third, { host: disk })).toEqual([]);
+
+  const own = kindShapes(project, disk, everyKind);
+  const builtIn = kindShapes({ ...project, fonts: [], theme: colours }, disk, everyKind);
+  const other = kindShapes(third, disk, everyKind);
+  expect([...own.keys()]).toEqual([...builtIn.keys()]);
+
+  for (const [kind, shapesWithFonts] of own) {
+    const plain = builtIn.get(kind) ?? [];
+    const thirdShapes = other.get(kind) ?? [];
+    // The glyphs of a built-in face in this kind: in the no-font run, not in the third run.
+    const faceGlyphs = plain.filter((shape) => !has(thirdShapes, shape));
+    expect(faceGlyphs.length, `${kind}: the no-font run has glyphs of a built-in face`).toBeGreaterThan(0);
+    const leaked = faceGlyphs.filter((shape) => has(shapesWithFonts, shape));
+    expect(leaked.length, `${kind}: glyphs of a built-in face with the project fonts`).toBe(0);
+    // The project fonts draw shapes that the built-in faces do not draw.
+    const fromFiles = shapesWithFonts.filter((shape) => !has(plain, shape));
+    expect(fromFiles.length, `${kind}: shapes of the project fonts`).toBeGreaterThan(0);
+  }
+});

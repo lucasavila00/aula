@@ -412,8 +412,17 @@ impl Guest for Component {
     ) -> Vec<String> {
         mobject::set_fonts(files, defaults)
     }
-    fn builtin_face_uses() -> u64 {
-        aula_core::fonts::builtin_face_uses()
+    fn fonts_id() -> u64 {
+        aula_core::fonts::fonts_id()
+    }
+    fn font_file_problem(head: Vec<u8>) -> Option<String> {
+        aula_core::fonts::sfnt(&head).err()
+    }
+    fn shape_text(
+        content: String,
+        face: bindings::exports::aula::engine::engine::FaceStyle,
+    ) -> Result<bindings::exports::aula::engine::engine::ShapedText, Diagnostic> {
+        mobject::shape_text(content, face)
     }
     fn image(
         path: String,
