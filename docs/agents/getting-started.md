@@ -7,7 +7,7 @@ This page is for the agent that makes a video. The person asks for the video and
 aula has three packages:
 
 - `@beff/aula` is the engine. Chapters and kits import it.
-- `@beff/aula-cli` is the `aula` command. It checks, writes review pictures, serves the web player (which narrates in the browser) and makes project zips.
+- `@beff/aula-cli` is the `aula` command. It checks, writes review pictures, serves the web player (which narrates in the browser).
 - `@beff/aula-method` is the production method: the skill (`SKILL.md`), the rules, the review rubric and the ``paragraph`mechanism`({ sources })`` checks.
 
 ```bash
@@ -70,7 +70,7 @@ export default defineProject({
 
 The `theme` styles the title card, the chapter cards and the docked heading. A project imports it from its kit. With no `theme`, the project has the default theme, `m.theme`. Refer to [Kits](./kits.md#themes).
 
-A project imports only the files of its own folder and packages (aula, its kit, other npm packages). Then the folder is complete: `aula bundle` zips it with its packages, and the web app plays the zip. Put the parts that two projects use in a kit.
+A project imports only the files of its own folder and packages (aula, its kit, other npm packages). Put the parts that two projects use in a kit.
 
 Write the script and the storyboard notes first, with no animation code. Each ``` show`note``25%` ``` with no function is an open move: it has no animation yet. The `` `25%` `` after the note is the timing of the move: a quarter of its `say`. Each `show` has a timing. The `camera` of the chapter is how the picture moves while the chapter plays ([Camera modes](./chapters.md#camera-modes)):
 
@@ -143,14 +143,6 @@ pnpm aula export first-video out/first-video.mp4
 ```
 
 `export` runs `check` first and stops on an error or an open move. It narrates the video in its run. Refer to [CLI](./cli.md#export).
-
-To send a video that the receiver can edit, or to host it, make its project zip:
-
-```bash
-pnpm aula bundle first-video out/first-video.zip
-```
-
-The person drops the zip on the page of `aula web` or of the [Pages site](https://lucasavila00.github.io/aula/), and the page plays it. Refer to [Web app](./web.md#project-zips).
 
 To host a playlist of videos, make a website of their folder: `pnpm aula site videos site-out`. It copies the folder with its packages, and the web app that plays it, as plain files for any static host. Refer to [CLI](./cli.md#site).
 

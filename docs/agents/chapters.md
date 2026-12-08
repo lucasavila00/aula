@@ -116,7 +116,7 @@ embed`a bell rings over a picture of the bell`("samples/bell.wav", { image: "sam
 
 Rules:
 
-- The path of the file and of `image` follows the rule of [Files](./api.md#files): it starts at the folder of the chapter file, or of the file of the `asset` call. The file is in the zip and in the site of the project, so the clip travels with the video.
+- The path of the file and of `image` follows the rule of [Files](./api.md#files): it starts at the folder of the chapter file, or of the file of the `asset` call. The file is in the site of the project, so the clip travels with the video.
 - An `embed` is below a `say` of its paragraph, and a `say` has a maximum of one `embed`. A `say` that has an `embed` has no `show`: its move would run while the clip plays. A clip does not play inside a move.
 - The clip starts where the next `say` would start, or when the move above it ends, if that is later. The narration is silent for the length of the clip and 0.25 second, and then the next `say` starts. So nothing overlaps, and nothing moves while a clip plays. The `say` above it should end a sentence: `check` warns when it does not.
 - The length of the clip is the length in the file header, rounded up to a frame (60 frames a second). Each command uses this number, so the video and the narration have the same length. A file with no length in its header is an error.

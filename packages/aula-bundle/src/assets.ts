@@ -2,8 +2,8 @@
 // fonts that a kit ships. A path of `asset`, `m.Image`, `embed` or `fonts` starts at the file that
 // gives it, and a file of a kit is a file of its package. The resolver takes only the files with
 // the extensions of `isAssetFile`, so a collector that takes every file of a package with those
-// extensions carries every file that a scene of the project can load. The zip (`aula bundle`) and
-// the site (`aula site`) use this one collector.
+// extensions carries every file that a scene of the project can load. The site (`aula site`) uses
+// this collector.
 
 import { isAssetFile } from "@beff/aula-core/asset";
 

@@ -1,5 +1,5 @@
 // The Node-side bundler capability (`Bundler`) and workspace tree (`nodeTree`) shared by
-// `aula site`, `aula web`, `aula check` (playlist roots), and `aula bundle`.
+// `aula site`, `aula web` and `aula check` (playlist roots).
 //
 // `createNodeBundler` lazily loads `esbuild-wasm` on the first build and keeps it alive until
 // `stop()` is called (`await using` calls it at the end of the scope, also after an error). `nodeTree` reads workspace files relative to `folder` (so source maps stay

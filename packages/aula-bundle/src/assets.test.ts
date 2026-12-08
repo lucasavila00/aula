@@ -1,5 +1,5 @@
 // Collected by construction (#922): each file that the resolver of `m.Image`, `embed` and the
-// fonts takes is a file that the collector of the zip and of the site takes. The test makes many
+// fonts takes is a file that the collector of the site takes. The test makes many
 // files with random names in a kit package and in a project, and resolves each one from a file of
 // the kit.
 import { type AssetUse, resolveAsset } from "@beff/aula-core/asset";

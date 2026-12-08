@@ -2,7 +2,7 @@
 
 The `aula` command is in `@beff/aula-cli`. Run it as `pnpm aula <command>`. `pnpm aula help` prints the usage.
 
-A project is a folder with `index.ts`. The root of a command is the folder argument: no config file and no search. `.` means the current folder. A project folder is a list of one; a playlist folder is the list of its subprojects (and section folders). Drafts are skipped unless `--include-drafts`. `check`, `web` and `site` run on that list; `preview`, `export`, `bundle`, `script` and `timeline` need exactly one project after filtering; `tokens` takes no folder. Refer to [Getting started](./getting-started.md#make-the-project).
+A project is a folder with `index.ts`. The root of a command is the folder argument: no config file and no search. `.` means the current folder. A project folder is a list of one; a playlist folder is the list of its subprojects (and section folders). Drafts are skipped unless `--include-drafts`. `check`, `web` and `site` run on that list; `preview`, `export`, `script` and `timeline` need exactly one project after filtering; `tokens` takes no folder. Refer to [Getting started](./getting-started.md#make-the-project).
 
 The name of a project is the name of its folder without the order prefix (digits and a hyphen, such as `01-`): `projects/01-from-request-to-video` is `from-request-to-video`. The prefix sets the order of the videos in the web app ([The order of the videos](./web.md#the-order-of-the-videos)). The commands print and use the name without the prefix.
 
@@ -23,7 +23,6 @@ Each command reads the project's modules. A result goes to the path that the com
 | [`preview <folder> <out> [<chapter>[:<line>] …] [--include-drafts]`](#preview) | PNG pictures for review: stills, motion stills and contact sheets. Needs exactly one project after filtering. |
 | [`export <folder> <file.mp4> [--srt <file.srt>] [--include-drafts]`](#export) | The video file to send: narrated in this run, H.264 and AAC at 1280 × 720 and 60 fps, with the captions as a subtitle track. It plays in browsers, chat apps and video players. Needs exactly one project after filtering. |
 | [`web <folder> [--port N] [--host H] [--include-drafts]`](./web.md) | The web app for a project or playlist folder. Pass `.` for the current folder. Do not point it at a monorepo root that also holds kits. It skips drafts unless you pass `--include-drafts`. `--host` defaults to `127.0.0.1`. Use `0.0.0.0` to listen on all interfaces. |
-| [`bundle <folder> <file.zip> [--include-drafts]`](#bundle) | The project zip: the project folder, and the packages that it imports. Send it when the receiver must edit the video. Needs exactly one project after filtering. |
 | [`script <folder> [<chapter> …] [--include-drafts]`](#script-and-timeline) | The review script: each chapter with its length, each spoken beat and what is on screen. |
 | [`timeline <folder> [<chapter> …] [--json] [--include-drafts]`](#script-and-timeline) | Prints each paragraph with its notes, each `say` and each move, with its line, its second and its note, and the [pace](#the-pace-report) of each chapter and of the video. |
 | [`tokens`](#tokens) | Kokoro v1.0's token ids of texts. For the training data of the aula-voice narrator. |
@@ -127,29 +126,6 @@ The video has the title card and each chapter in order. The captions are soft: t
 
 Requirements: `ffmpeg` on the `PATH` (aula does not install it), and the [narration requirements](./narration.md#requirements). When ffmpeg is not on the `PATH`, `export` stops before the narration, with the error `ffmpeg is not on the PATH`.
 
-## bundle
-
-`bundle` writes the project zip, to give a video to a person who edits it, or to host it. To send a video that a person only watches, use [`export`](#export). The web app opens the zip and builds the video in the browser, as it builds a folder. Refer to [Web app](./web.md#project-zips).
-
-```bash
-pnpm aula bundle first-video out/first-video.zip
-```
-
-The zip is the project folder, with its packages:
-
-- The files of the project folder, at the root of the zip: `index.ts`, the chapter modules, the notes and the pictures. Hidden files stay out.
-- `node_modules/<name>/` for each package that the project imports, such as its kit: the modules that the project uses, the asset files of the package (the extensions of [Files](./api.md#files): its pictures, clips and fonts), and the `package.json` of the package. The command finds them with a bundle run, so the list is always complete. A kit that is a package of a pnpm or npm workspace is there too, as a package from npm.
-
-The zip has no root `package.json` and no other configuration.
-
-A project imports only the files of its own folder and packages. When a project imports a file that is outside its folder and in no package, `bundle` stops and names the file.
-
-`@beff/aula` and `@beff/aula-method` are not in the zip: the web app provides them. A zip uses the engine of the web app that opens it. When the API of `@beff/aula` changes, an old zip can stop working. Its source is in the zip, so you can fix it.
-
-To edit a zip that you get, unzip it and open the folder with `aula web <folder>`.
-
-`bundle` prints the path of the zip, the file count and the size.
-
 ## site
 
 `site` makes a website of the projects of a folder, to host them. The page lists the videos in order, narrates and plays the one that you choose, and needs no server code: any static host serves it.
@@ -225,7 +201,7 @@ echo '{"id": "a", "text": "It costs $5."}' | pnpm aula tokens
 - The first command that narrates or times the video downloads the narrator's weight file (about 34 MB) into the asset cache. Those commands are `check`, `script`, `timeline`, `preview`, `export` and `aula web`. The npm package has no model file. `aula web` narrates in the browser and serves the weight file to its page. The license and the attribution of the model are in its [model card](https://github.com/lucasavila00/aula-voice/releases/download/v0.2.11/MODEL_CARD.md). When the narrator cannot load, the command stops with the error. It has no other clock.
 - A command with a Phonon voice (`--voice phonon/<name>`, or the project's `recommendedNarrator`) downloads the Phonon model (about 65 MB) and the file of the voice into the asset cache, on top of aula-voice's weight file: aula-voice gives the word times of each voice. `aula web` serves the files of each voice to its page. Refer to [Narration](./narration.md#voices).
 - The first command that needs the music of a project downloads the stems of its bed (4 files of 1.7 MB) from their host into the asset cache. Those commands are `export` and `aula web` (when the page asks for them). `aula site` writes no stems (the page loads them from the host), unless you pass `--copy-assets`. Refer to [Narration](./narration.md#the-music-bed).
-- Results go to the paths that the commands take: `preview` writes to `<out>`, `export` writes `<file.mp4>`, and `bundle` writes `<file.zip>`.
+- Results go to the paths that the commands take: `preview` writes to `<out>`, and `export` writes `<file.mp4>`.
 
 ## Diagnostics
 

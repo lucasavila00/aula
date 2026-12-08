@@ -1,8 +1,8 @@
 // Each consumer loads the same file (#922). examples/kit-logo/talk uses the kit logo-kit, which
 // ships its logo and its font. The test draws the title card and the chapter on the host of Node
-// (`aula check`, `aula preview` and `aula export` draw there), and from the zip of `aula bundle`
-// as the web app loads it (esbuild, a bundle, the files of the zip). The scenes are the same bytes,
-// and their picture is the kit's file. The still of the title card has the logo. The site and the
+// (`aula check`, `aula preview` and `aula export` draw there), and from the bundle of `aula web`
+// as the web app loads it (the prebuilt bundle, and the files that the server reads). The scenes
+// are the same bytes, and their picture is the kit's file. The still of the title card has the logo. The site and the
 // web player are in packages/aula-cli-src/src/site.test.ts and packages/web-tests.
 
 import { createHash } from "node:crypto";
@@ -13,21 +13,18 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import * as esbuild from "esbuild-wasm";
 import { expect, test } from "vitest";
 
 import { m, renderChapter } from "../aula-core/src/index.ts";
 import { sceneInfo } from "../aula-core/src/sampler.ts";
 import { estimateNarration, narrationScript } from "../aula-core/src/text.ts";
-import { SOURCE_PREFIX } from "../aula-bundle/src/index.ts";
-import { zipBytes, zipTree } from "../aula-bundle/src/zip.ts";
+import { bundleWorkspace, SOURCE_PREFIX } from "../aula-bundle/src/index.ts";
 import { frames as bundleFrames, registerSourceMap } from "../aula-app/src/build/frames.ts";
 import { texts } from "../aula-project/src/chapters.ts";
-import { loadProjects, workspaceHost } from "../aula-project/src/workspace.ts";
-import { createNodeBundler } from "../aula-cli-src/src/bundler.ts";
+import { loadBuiltProjects, workspaceHost } from "../aula-project/src/workspace.ts";
+import { createNodeBundler, nodeTree } from "../aula-cli-src/src/bundler.ts";
 import type { FsCapability } from "../aula-cli-src/src/capabilities.ts";
 import { render } from "../aula-cli-src/src/generated/aula-render.js";
-import { projectFiles } from "../aula-cli-src/src/project-zip.ts";
 import { host, loadProject } from "../aula-cli-src/src/project.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url)).replace(/\/$/, "");
@@ -38,7 +35,7 @@ const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync
 const sha = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
 
 test(
-  "the zip, the web app's load and the host of Node draw the same scenes with the kit's logo",
+  "the web app's load and the host of Node draw the same scenes with the kit's logo",
   { timeout: 120_000 },
   async () => {
     // The host of Node.
@@ -62,21 +59,13 @@ test(
     const still = render.Player.load(scenes[0] ?? new Uint8Array()).still(end);
     expect(still).not.toEqual(render.Player.load(plain.value?.scene ?? new Uint8Array()).still(end));
 
-    // `aula bundle`: the zip has the files of the kit at node_modules/logo-kit/.
+    // `aula web`: the bundle of the project folder, made on the disk.
+    const tree = nodeTree(capabilities, path.join(ROOT, EXAMPLE));
     await using bundler = createNodeBundler();
-    const entries = await projectFiles(capabilities, bundler, ROOT, EXAMPLE);
-    expect([...entries.keys()]).toEqual(
-      expect.arrayContaining([
-        "node_modules/logo-kit/brand/logo.svg",
-        "node_modules/logo-kit/fonts/NotoSansMono-Regular.ttf",
-        "node_modules/logo-kit/card.ts",
-        "brand/logo.svg",
-      ]),
-    );
-    const bytes = new Map([...entries].map(([inZip, from]) => [inZip, readFileSync(path.join(ROOT, from))]));
-    const zip = zipTree(zipBytes(bytes));
+    const bundled = await bundleWorkspace(bundler, tree, "talk");
+    if (bundled._tag === "Left") throw new Error(bundled.left.map((d) => d.message).join("\n"));
 
-    // The web app opens the zip: it bundles index.ts, and reads the files of the zip.
+    // The web app loads the bundle, and reads the files that the server reads (`/files/…`).
     await using modulesFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-assets-"));
     const modules = modulesFolder.path;
     let count = 0;
@@ -87,7 +76,7 @@ test(
         // Without its inline source map: Node would map the frames itself, to paths in this folder.
         await fs.writeFile(file, bundle.code.replace(/\n\/\/# sourceMappingURL=[^\n]*\s*$/, "\n"));
         const url = pathToFileURL(file).href;
-        // The page maps the frames of each bundle to the files of the zip, as the web app does.
+        // The page maps the frames of each bundle to the files of the project, as the web app does.
         // Node names the frames of a file: URL by its path.
         registerSourceMap(url, bundle.map, SOURCE_PREFIX);
         registerSourceMap(file, bundle.map, SOURCE_PREFIX);
@@ -100,14 +89,15 @@ test(
       "@beff/aula-method": source("packages/aula-method/src/index.ts"),
     };
     const media = (file: string) => {
-      const found = zip.bytes(file);
-      return found === null ? undefined : { size: found.length, read: () => found };
+      const at = tree.diskPath(file);
+      if (at === null || !existsSync(at)) return undefined;
+      const found = new Uint8Array(readFileSync(at));
+      return { size: found.length, read: () => found };
     };
-    const files = { ...zip, name: () => Promise.resolve("talk") };
-    const loaded = await loadProjects(files, workspaceHost(bundleFrames, media), loader, esbuild, player);
+    const loaded = await loadBuiltProjects(bundled.right.bundle, workspaceHost(bundleFrames, media), loader, player);
     if (loaded._tag === "Left") throw new Error(loaded.left.map((d) => d.message).join("\n"));
     const [opened] = loaded.right;
-    if (opened === undefined) throw new Error("the zip has no project");
+    if (opened === undefined) throw new Error("the bundle has no project");
     narrations.forEach((narration, index) => {
       const drawn = opened.render(index, narration);
       if (drawn._tag === "Left") throw new Error(drawn.left.map((d) => d.message).join("\n"));
