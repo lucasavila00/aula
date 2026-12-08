@@ -183,6 +183,19 @@ function voiceFile(
   return download(capabilities, options.fetch, options.downloading, destination, file.url, file.sha256);
 }
 
+/** The bytes of each of the pinned files `files` (`projectFiles`), in the asset cache: a missing
+ * file is downloaded from its URL and checked by its SHA-256. A file that cannot be had is an
+ * error. */
+export async function pinnedFiles(
+  capabilities: Capabilities<FsCapability>,
+  options: AulaVoiceOptions,
+  files: readonly PinnedFile[],
+): Promise<Uint8Array[]> {
+  const bytes: Uint8Array[] = [];
+  for (const file of files) bytes.push(bytesOf(await voiceFile(capabilities, options, file)));
+  return bytes;
+}
+
 /** The files that a narrator of a voice needs (`NarratorParts`), from the asset cache. */
 export function narratorParts(capabilities: Capabilities<FsCapability>, options: AulaVoiceOptions): NarratorParts {
   return {

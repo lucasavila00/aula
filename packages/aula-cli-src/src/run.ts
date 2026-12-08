@@ -60,7 +60,7 @@ aula web <folder> [--port N] [--host H] [--include-drafts]
 aula bundle <folder> <file.zip> [--include-drafts]
                                           the project zip: the project folder, and the
                                           packages it imports, to share or host
-aula site <folder> <out> [--title <text>] [--base <path>] [--include-drafts]
+aula site <folder> <out> [--title <text>] [--base <path>] [--include-drafts] [--copy-assets]
                                           a website of a project or playlist folder (same as
                                           aula web; do not point it at a monorepo root that
                                           also holds kits; skips draft: true unless
@@ -69,7 +69,11 @@ aula site <folder> <out> [--title <text>] [--base <path>] [--include-drafts]
                                           files in <out> for any static host; --title is the
                                           site's title (default: the folder's name); --base
                                           pins the site to a base path such as /aula/
-                                          (default: it works at any path)
+                                          (default: it works at any path); --copy-assets
+                                          puts the voice files and the music stems that the
+                                          projects use in the site, so it needs no host of
+                                          aula (default: the page loads them from aula's
+                                          hosts)
 aula script <folder> [<chapter> ...] [--include-drafts] [--voice <voice>]
                                           the review script: each chapter with its length,
                                           each spoken beat and what is on screen
@@ -138,7 +142,7 @@ export function parse(argv: readonly string[], allowed: readonly string[]): Args
 const OPTIONS: Readonly<Record<string, readonly string[]>> = {
   check: ["--json", "--include-drafts", "--voice"],
   web: ["--port", "--host", "--include-drafts"],
-  site: ["--title", "--base", "--include-drafts"],
+  site: ["--title", "--base", "--include-drafts", "--copy-assets"],
   preview: ["--include-drafts", "--voice"],
   export: ["--srt", "--include-drafts", "--voice"],
   bundle: ["--include-drafts"],
@@ -295,12 +299,12 @@ export function webOptions(
 }
 
 /** The options of `site`: the folder and the output folder (absolute), the title
- * (default: the name of the folder), the base path (null: the site works at any path), and
- * `--include-drafts`. */
+ * (default: the name of the folder), the base path (null: the site works at any path),
+ * `--include-drafts` and `--copy-assets`. */
 export function siteOptions(
   cwd: string,
   args: Args,
-): { folder: string; out: string; title: string; base: string | null; includeDrafts: boolean } {
+): { folder: string; out: string; title: string; base: string | null; includeDrafts: boolean; copyAssets: boolean } {
   const [folder, out, ...more] = args.positional;
   if (folder === undefined || out === undefined || more.length > 0)
     throw wrongArgument("aula site takes a folder and an output folder", "run `aula help` for the usage");
@@ -315,6 +319,7 @@ export function siteOptions(
     title: typeof title === "string" ? title : path.basename(root),
     base: typeof base === "string" ? base : null,
     includeDrafts: args.flags.has("--include-drafts"),
+    copyAssets: args.flags.has("--copy-assets"),
   };
 }
 

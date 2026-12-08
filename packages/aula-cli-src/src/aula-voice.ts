@@ -5,7 +5,7 @@
 import type { Capabilities } from "@beff/diy";
 import type { Voice } from "@beff/aula-core";
 import { fault } from "@beff/aula-core/errors";
-import { AULA_VOICE_WEIGHTS, type StemFile } from "@beff/aula-narration";
+import { AULA_VOICE_WEIGHTS, type PinnedFile, type StemFile } from "@beff/aula-narration";
 import {
   type Narrator,
   type Narrators,
@@ -18,6 +18,7 @@ import {
   type AulaVoiceOptions,
   musicStemFiles,
   musicStems,
+  pinnedFiles,
 } from "@beff/aula-narration/node";
 import type * as cue from "@beff/aula-narration/cue-task";
 import { type PoolCapability, type TaskRef, taskGroup } from "@beff/aula-project/pool";
@@ -144,4 +145,14 @@ export function musicStemBytes(
   cache: string,
 ): (files: readonly StemFile[]) => Promise<Uint8Array[]> {
   return (files) => musicStemFiles(capabilities, options(capabilities, fetch, cache, "aula-ost"), files);
+}
+
+/** The bytes of pinned files of aula's hosts, in the asset cache: the first call downloads the
+ * missing files. `aula site --copy-assets` copies them into the site. */
+export function hostedFileBytes(
+  capabilities: Capabilities<FsCapability | LogCapability>,
+  fetch: Fetch,
+  cache: string,
+): (files: readonly PinnedFile[]) => Promise<Uint8Array[]> {
+  return (files) => pinnedFiles(capabilities, options(capabilities, fetch, cache, "aula's hosts"), files);
 }
