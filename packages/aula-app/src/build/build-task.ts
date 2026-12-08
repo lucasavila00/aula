@@ -47,7 +47,7 @@ export function open(_worker: unknown, start: BuildStart): Promise<void> {
   /** The stems of the music beds, from the host of the stems (`start.music`): the copy in the
    * Cache Storage, or a download that is checked and then kept (src/asset-cache.ts). */
   const music: MusicLike = {
-    stems: async (files) => {
+    stems: async (files, loaded) => {
       const stems: Int16Array[] = [];
       const store = { caches: typeof caches === "undefined" ? undefined : caches, subtle: crypto.subtle };
       for (const file of files) {
@@ -58,6 +58,7 @@ export function open(_worker: unknown, start: BuildStart): Promise<void> {
         const checked = await keepAsset(store, url, bytes, file.sha256);
         if (checked._tag === "Left") return checked;
         stems.push(stemSamples(bytes, file.path));
+        loaded(stems.length);
       }
       return { _tag: "Right", right: stems };
     },

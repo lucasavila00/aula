@@ -12,9 +12,9 @@ import type { Diagnostic } from "@beff/aula-core/text";
 import { type Voice, voices } from "@beff/aula-core";
 import { VOICES, type VoiceFamily } from "@beff/aula-narration";
 import type { TimelineChapter, Video, VoiceChoice } from "@beff/aula-project";
-import type { VoiceLoad } from "./narrator/voice-load.ts";
 import type { RenderLike } from "./render/client.ts";
 import type { ToRender } from "./render/protocol.ts";
+import type { Wait } from "./playback.ts";
 import type { Clip, Moment, Player, View } from "./player.ts";
 import { barStep, clock } from "./timeline.ts";
 import { diagnosticText } from "./build/protocol.ts";
@@ -48,6 +48,24 @@ const MODELS: readonly { family: VoiceFamily; name: string }[] = [
   { family: "phonon", name: "Phonon 31M" },
 ];
 
+/** `done/total`, after a space; nothing when the total is not known. */
+const count = ({ done, total }: { done: number; total: number }, unit = ""): string =>
+  total > 0 ? ` ${String(done)}/${String(total)}${unit}` : "";
+
+/** The text of the loading indicator for `wait`: the step that the player waits for, with its
+ * progress when the player knows it. */
+function waitText(wait: Wait): string {
+  if (wait.kind === "build") return "Building the video…";
+  if (wait.kind === "voice") {
+    const share = wait.total > 0 ? Math.floor((100 * wait.received) / wait.total) : 0;
+    return `Loading the voice ${wait.voice}… ${String(share)}%`;
+  }
+  if (wait.kind === "music") return `Loading music…${count(wait)}`;
+  if (wait.kind === "draw")
+    return wait.chapter === 0 ? "Drawing the title card…" : `Drawing chapter ${String(wait.chapter)}…`;
+  return `Making the narration…${count(wait, " sentences")}`;
+}
+
 export class Page implements View {
   readonly main: HTMLElement;
   readonly box: HTMLElement;
@@ -62,8 +80,11 @@ export class Page implements View {
   readonly mute: HTMLButtonElement;
   readonly captions: HTMLButtonElement;
   readonly captionLine: HTMLElement;
-  /** The loading indicator on the stage: a status line, empty when nothing loads. */
+  /** The loading indicator on the stage: a status line, empty when nothing loads, and the "Cancel"
+   * of the load of a voice. */
+  readonly waits: HTMLElement;
   readonly busy: HTMLElement;
+  readonly voiceCancel: HTMLButtonElement;
   readonly volume: HTMLInputElement;
   readonly fullscreen: HTMLButtonElement;
   readonly alert: HTMLElement;
@@ -76,10 +97,6 @@ export class Page implements View {
   /** The setting that the menu shows, and the voice that the video recommends. */
   private choice: VoiceChoice = { forced: null, runnable: [] };
   private recommended: Voice = "aula-voice";
-  /** The load of a voice that is not aula-voice: a status line and its "Cancel" button. */
-  readonly voiceLoading: HTMLElement;
-  readonly voiceLoadText: HTMLElement;
-  readonly voiceCancel: HTMLButtonElement;
   /** The voice that speaks the video, in the build tag. */
   private voiceTag: HTMLElement | null = null;
   /** Called with the viewer's choice of a voice: null is "Use recommended". */
@@ -248,14 +265,6 @@ export class Page implements View {
     });
   }
 
-  /** Shows the load of a voice, with its "Cancel"; null hides it. */
-  voiceLoad(load: VoiceLoad | null): void {
-    this.voiceLoading.hidden = load === null;
-    if (load === null) return;
-    const share = load.total > 0 ? Math.floor((100 * load.received) / load.total) : 0;
-    this.voiceLoadText.textContent = `Loading the voice ${load.voice}… ${String(share)}%`;
-  }
-
   /** Names the voice that speaks the video in the build tag, and the recommended voice of the
    * video in the menu. */
   playingVoice(voice: Voice, recommended: Voice): void {
@@ -288,7 +297,9 @@ export class Page implements View {
     this.mute = find(this.box, ".mute", HTMLButtonElement);
     this.captions = find(this.box, ".captions", HTMLButtonElement);
     this.captionLine = find(this.box, ".caption", HTMLElement);
-    this.busy = find(this.box, ".busy", HTMLElement);
+    this.waits = find(this.box, ".waits", HTMLElement);
+    this.busy = find(this.waits, ".busy", HTMLElement);
+    this.voiceCancel = find(this.waits, ".voice-cancel", HTMLButtonElement);
     this.volume = find(this.box, ".volume", HTMLInputElement);
     this.fullscreen = find(this.box, ".fullscreen", HTMLButtonElement);
     this.alert = find(this.main, ".error", HTMLElement);
@@ -296,9 +307,6 @@ export class Page implements View {
     this.nextButton = find(this.box, ".next", HTMLButtonElement);
     this.settings = find(this.box, ".settings-button", HTMLButtonElement);
     this.menu = find(this.box, ".settings-menu", HTMLElement);
-    this.voiceLoading = find(this.box, ".voice-load", HTMLElement);
-    this.voiceLoadText = find(this.box, ".voice-load-text", HTMLElement);
-    this.voiceCancel = find(this.box, ".voice-cancel", HTMLButtonElement);
     this.wireMenu();
     this.voiceCancel.addEventListener("click", () => {
       this.onCancelLoad();
@@ -497,9 +505,9 @@ export class Page implements View {
     this.canvas.hidden = true;
     delete this.canvas.dataset["index"];
     this.captionText = null;
-    this.stage.replaceChildren(this.canvas, this.captionLine, this.busy);
+    this.stage.replaceChildren(this.canvas, this.captionLine, this.waits);
     this.paintCaption();
-    this.loading(null);
+    this.indicate(null);
     this.chapterList.replaceChildren();
     this.chapterButtons = [];
     this.ticks.replaceChildren();
@@ -568,22 +576,28 @@ export class Page implements View {
     this.paintCaption();
   }
 
-  /** Shows the loading indicator on the player, and marks chapter `chapter` as loading; null
-   * hides it. With `music`, it says that the music loads. The status line says it to a screen
-   * reader. The page keeps no flag of its own: each call sets every mark from `chapter`, and
-   * changes only what is different in the DOM. */
-  private loading(chapter: number | null, music = false): void {
+  /** Shows the loading indicator of `moment` (null: none): the step that the player waits for
+   * (`waitText`) and the ring on the chapter at the position, or the error of a failed build. The
+   * "Cancel" shows while a voice loads. The status line says it to a screen reader. The page keeps
+   * no flag of its own: each call sets every mark from `moment`, and changes only what is different
+   * in the DOM. */
+  private indicate(moment: Moment | null): void {
+    const wait = moment?.loading ? moment.wait : null;
+    const chapter = wait ? moment?.chapter : null;
     for (const [index, button] of this.chapterButtons.entries()) {
       this.writes.attribute(button, "aria-busy", index === chapter ? "true" : null);
     }
-    this.writes.text(this.busy, chapter === null ? "" : music ? "Loading music…" : "Loading…");
+    const error = moment?.error ?? null;
+    this.writes.text(this.busy, error ?? (wait ? waitText(wait) : ""));
+    this.writes.attribute(this.busy, "data-wait", error === null ? (wait?.kind ?? null) : "failed");
+    this.writes.hidden(this.voiceCancel, error !== null || wait?.kind !== "voice");
   }
 
   /** The controls at one animation frame, only from `moment`. While `moment.loading`, the page
-   * shows that the chapter at the position loads (playback.ts). */
+   * shows what the player waits for (playback.ts). */
   render(moment: Moment): void {
     const { now, duration, playback } = moment;
-    this.loading(moment.loading ? moment.chapter : null, moment.music);
+    this.indicate(moment);
     this.writes.attribute(this.seekBar, "max", String(duration));
     const time = `${clock(now)} / ${clock(duration)}`;
     // The value of the seek bar is for a screen reader: it changes at most once a second while the

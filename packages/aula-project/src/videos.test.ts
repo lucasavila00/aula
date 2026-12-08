@@ -68,7 +68,11 @@ function setup(
     wait?: number;
     lie?: { text: string; samples?: number; start?: number };
     /** The seed of the music of "demo", and the stems that the music capability gives. */
-    music?: { seed: string; stems: Promise<Either<string, Int16Array[]>> };
+    music?: {
+      seed: string;
+      stems: Promise<Either<string, Int16Array[]>>;
+      loaded?: (report: (done: number) => void) => void;
+    };
     /** The rate of the narrator: 10 samples a second, or the rate of the music library. */
     rate?: number;
   } = {},
@@ -142,8 +146,9 @@ function setup(
   const setting: { forced: Voice | null } = { forced: null };
   const capabilities = Capabilities.create<MusicCapability | VoiceCapability | WorkspaceCapability>({
     music: {
-      stems: (files) => {
+      stems: (files, loaded) => {
         events.push(`music ${files.map((f) => f.path).join(" ")}`);
+        options.music?.loaded?.(loaded);
         return options.music?.stems ?? Promise.reject(new Error("this project has no music"));
       },
     },
@@ -330,7 +335,7 @@ describe("the app's build", () => {
     expect(timed).toEqual(["Title."]);
     expect(spoken).toEqual([]);
     const title = state("demo").chapters[0];
-    expect(title).toMatchObject({ rate: 10, length: 20, cues: [{ at: 0, length: 20, spoken: false }] });
+    expect(title).toMatchObject({ rate: 10, length: 20, cues: [{ at: 0, length: 20, spoken: false, sentences: 1 }] });
     expect(new TextDecoder().decode(title?.scene)).toBe("scene ");
   });
 
@@ -619,12 +624,26 @@ describe("the app's build", () => {
   test("a project with music: the chapters have no audio and the assets are not loaded until its stems load", async () => {
     const stems = Promise.withResolvers<Either<string, Int16Array[]>>();
     const rate = MUSIC_LIBRARY.sampleRate;
-    const { built, watch, state, events } = setup({ music: { seed: "my-video", stems: stems.promise }, rate });
+    const progress: { report?: (done: number) => void } = {};
+    const { built, watch, state, events } = setup({
+      music: {
+        seed: "my-video",
+        stems: stems.promise,
+        loaded: (report) => {
+          progress.report = report;
+        },
+      },
+      rate,
+    });
     watch("demo");
     await Promise.all([built.idle(), settle()]);
+    const total = MUSIC_LIBRARY.instruments.length;
     const before = state("demo");
     expect(before.building).toBe(false);
-    expect(before.assets).toBe(false);
+    expect(before.stems).toEqual({ done: 0, total });
+    // Each stem that loads: the state counts it.
+    progress.report?.(1);
+    expect(state("demo").stems).toEqual({ done: 1, total });
     expect(events.filter((e) => e.startsWith("music"))).toHaveLength(1);
     expect(before.chapters.filter(Boolean).length).toBeGreaterThan(1);
     expect(before.chapters.map((c) => c?.sound)).toEqual(before.chapters.map(() => undefined));
@@ -633,7 +652,7 @@ describe("the app's build", () => {
     stems.resolve({ _tag: "Right", right: MUSIC_LIBRARY.instruments.map(() => loop) });
     await settle();
     const after = state("demo");
-    expect(after.assets).toBe(true);
+    expect(after.stems).toBeNull();
     const count = after.chapters.length;
     after.chapters.forEach((chapter, i) => {
       if (!chapter?.sound) return;
@@ -657,7 +676,7 @@ describe("the app's build", () => {
     const { built, watch, state, events } = setup();
     watch("demo");
     await Promise.all([built.idle(), settle()]);
-    expect(state("demo").assets).toBe(true);
+    expect(state("demo").stems).toBeNull();
     expect(events.filter((e) => e.startsWith("music"))).toEqual([]);
     for (const chapter of state("demo").chapters) {
       if (!chapter) continue;

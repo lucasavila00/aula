@@ -18,6 +18,8 @@ interface CueSpec {
   at: number;
   length: number;
   spoken: boolean;
+  /** The sentences of its text: 1 by default. */
+  sentences?: number;
   version?: number;
 }
 /** A drawn chapter: its length in seconds, its cues, and the version of its picture. Its audio is
@@ -100,6 +102,7 @@ function setup() {
       at: Math.round(10 * cue.at),
       length: Math.round(10 * cue.length),
       spoken: cue.spoken,
+      sentences: cue.sentences ?? 1,
     }));
     const heard = JSON.stringify([index, part.length, part.tail ?? 0, part.cues, part.music ?? 0]);
     // At 10 samples per second: silence, and a level for each spoken cue from its version (an
@@ -136,7 +139,12 @@ function setup() {
     return chapter;
   };
   /** The build's state: each chapter's length, and the chapter when it is drawn (null: not yet). */
-  const timeline = (lengths: number[], parts: (Part | null)[], building = true, assets = true): BuildState => {
+  const timeline = (
+    lengths: number[],
+    parts: (Part | null)[],
+    building = true,
+    stems: BuildState["stems"] = null,
+  ): BuildState => {
     let at = 0;
     const chapters = lengths.map((length, index) => {
       const start = at;
@@ -150,7 +158,7 @@ function setup() {
       errors: [],
       voice: "aula-voice",
       recommended: "aula-voice",
-      assets,
+      stems,
       warnings: [],
       chapters: lengths.map((_, index) => chapterOf(index, parts[index] ?? null)),
     };
@@ -718,34 +726,74 @@ describe("the player with cues", () => {
     const { player, publish, timeline, plays, audio } = setup();
     player.choose("a", true);
     // The chapter is drawn and spoken, and the stems load: no audio yet.
-    publish(timeline([4], [{ ...done(4), audio: false }], true, false));
+    publish(timeline([4], [{ ...done(4), audio: false }], true, { done: 2, total: 5 }));
     expect(plays()).toEqual([]);
-    expect(player.tick()).toMatchObject({ playback: "starting", waiting: true, loading: false, music: true });
+    const music = { kind: "music", done: 2, total: 5 };
+    expect(player.tick()).toMatchObject({ playback: "starting", waiting: true, loading: false, wait: music });
     audio.advance(0.2);
-    expect(player.tick()).toMatchObject({ playback: "starting", loading: true, music: true });
+    expect(player.tick()).toMatchObject({ playback: "starting", loading: true, wait: music });
     // The stems are loaded: the build mixes the chapter, and it plays.
     publish(timeline([4], [done(4)]));
     expect(plays()).toEqual([0]);
-    expect(player.tick()).toMatchObject({ playback: "playing", loading: false, music: false });
+    expect(player.tick()).toMatchObject({ playback: "playing", loading: false, wait: null });
   });
 
-  test("a wait for a chapter says only that it loads", () => {
+  test("a wait names the first step that blocks the sound: the build, the voice, the drawing, the speech", () => {
+    const { player, publish, timeline, audio } = setup();
+    player.choose("a", true);
+    audio.advance(0.2);
+    // No timeline yet: the build loads the project.
+    expect(player.tick()).toMatchObject({ loading: true, wait: { kind: "build" } });
+    // Chapter 1 is not drawn.
+    publish(timeline([4, 4], [done(4), null]));
+    player.seek(5);
+    audio.advance(0.2);
+    expect(player.tick()).toMatchObject({ loading: true, chapter: 1, wait: { kind: "draw", chapter: 1 } });
+    // A voice loads: the drawing waits for it.
+    player.voice({ voice: "phonon/maeve", received: 30, total: 120 });
+    expect(player.tick()).toMatchObject({
+      wait: { kind: "voice", voice: "phonon/maeve", received: 30, total: 120 },
+    });
+    player.voice(null);
+    // Chapter 1 is drawn: the start at 5 s needs its two cues to 6 s, of 2 and 3 sentences. The
+    // first one is spoken.
+    publish(
+      timeline(
+        [4, 4],
+        [
+          done(4),
+          {
+            length: 4,
+            cues: [
+              { at: 0, length: 1.5, spoken: true, sentences: 2 },
+              { at: 1.5, length: 2.5, spoken: false, sentences: 3 },
+            ],
+          },
+        ],
+      ),
+    );
+    expect(player.tick()).toMatchObject({ loading: true, wait: { kind: "speech", done: 2, total: 5 } });
+  });
+
+  test("a failed build during a wait: the indicator shows its error", () => {
     const { player, publish, timeline, audio } = setup();
     player.choose("a", true);
     publish(timeline([4], [null]));
     audio.advance(0.2);
-    expect(player.tick()).toMatchObject({ loading: true, music: false });
+    expect(player.tick()).toMatchObject({ loading: true, error: null });
+    publish({ ...timeline([4], [null], false), errors: [failure("the import failed")] });
+    expect(player.tick()).toMatchObject({ waiting: false, wait: null, error: "The video could not be built." });
   });
 
   test("stems that do not load: the build fails, and the player does not wait for them", () => {
     const { player, publish, timeline, audio } = setup();
     player.choose("a", true);
     publish({
-      ...timeline([4], [{ ...done(4), audio: false }], false, false),
+      ...timeline([4], [{ ...done(4), audio: false }], false, { done: 1, total: 5 }),
       errors: [failure("The music could not load: HTTP 404")],
     });
     audio.advance(0.2);
-    expect(player.tick()).toMatchObject({ playback: "starting", waiting: false, loading: false, music: false });
+    expect(player.tick()).toMatchObject({ playback: "starting", waiting: false, loading: false, wait: null });
   });
 
   test("the audio of a chapter plays on under the next chapter, also when the build drops the chapter", () => {
