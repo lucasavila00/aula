@@ -18,12 +18,19 @@ import type { AudioLike } from "./capabilities.ts";
 /** The time constant of a change of the output level, in seconds. */
 const SMOOTH = 0.01;
 
-/** Seconds after the clock that the audio thread can still take an event: `currentTime` is the
- * start of the block that it renders, and a block is 128 samples (3 ms at 44.1 kHz). */
+/** The smallest time after the clock at which the audio thread still takes an event on time, in
+ * seconds. */
 const MARGIN = 0.01;
 
-/** The first audio time at which an event of the page still takes effect on time. */
-const soon = (context: BaseAudioContext): number => context.currentTime + MARGIN;
+/** The margin is this many steps of the clock. The page reads `currentTime` at any moment of a
+ * step, and the audio thread takes an event only at the start of its next step: one step for the
+ * clock that the page read, one for the step that the thread renders, and one more for a late
+ * thread. */
+const STEPS = 3;
+
+/** The largest step of the clock that counts, in seconds: a margin stays shorter than the lead of
+ * the player's starts (`LEAD`, 0.1 s), so a scheduled start does not move. */
+const MAX_STEP = 0.025;
 
 /** The next `statechange` of `context`. */
 const changed = (context: AudioContext): Promise<"changed"> =>
@@ -59,6 +66,24 @@ export function webAudio(create: (options: AudioContextOptions) => AudioContext,
   /** The last time that `heard` gave: the heard time does not go back. */
   let heard = 0;
   let made: { context: AudioContext; gain: GainNode } | null = null;
+  /** The largest step of `currentTime` that the page saw, in seconds. The page's thread sees the
+   * clock of the audio thread in steps: Firefox moves it once in each 256 frames of its output
+   * (10.67 ms at 24 kHz). */
+  let step = 0;
+  /** The last reading of the clock: the audio time and the page time in seconds. */
+  let last: { audio: number; page: number } | null = null;
+  /** Reads `currentTime`, and records its step: how much more the clock moved than the page's
+   * clock since the last reading. A clock that moves in steps of `s` moves up to `s` more than
+   * the page's clock between two readings. */
+  const read = (context: BaseAudioContext): number => {
+    const audio = context.currentTime;
+    const page = clock() / 1000;
+    if (last) step = Math.min(MAX_STEP, Math.max(step, audio - last.audio - (page - last.page)));
+    last = { audio, page };
+    return audio;
+  };
+  /** The first audio time at which an event of the page still takes effect on time. */
+  const soon = (context: BaseAudioContext): number => context.currentTime + Math.max(MARGIN, STEPS * step);
   const listeners: (() => void)[] = [];
   /** One shared wait so play and the document unlock do not start two resume loops. */
   let gate: Promise<void> | null = null;
@@ -154,10 +179,10 @@ export function webAudio(create: (options: AudioContextOptions) => AudioContext,
     changed: (listener) => {
       listeners.push(listener);
     },
-    now: () => get().context.currentTime,
+    now: () => read(get().context),
     heard: () => {
       const { context } = get();
-      const now = context.currentTime;
+      const now = read(context);
       // The output timestamp: the audio time of the sample that the speaker plays at a time of the
       // page's clock. From it, the audio time that the speaker plays now. Without it, the clock
       // less the output latency.
@@ -219,23 +244,28 @@ export function webAudio(create: (options: AudioContextOptions) => AudioContext,
                 return;
               }
               // A stop with a fall from the cut on: the voice stops at the cut, and the next block
-              // falls. A fall before the cut: this voice falls to its end, past the cut, and the
-              // next block plays nothing (its start is after the fall's start).
+              // falls.
               if (cut !== null && at >= cut) return;
               stopped = true;
-              // A stop before the start: it plays nothing.
-              if (at < when) {
+              const early = soon(context);
+              // The fall starts at the stop, and not in the past: the level would drop at once.
+              const fall = Math.max(at, early);
+              // A stop before a start that the audio thread has not taken yet: the voice plays
+              // nothing. A voice with a rise is silent until its start. A block with no rise
+              // continues the block before it: it plays nothing only when the fall ends before it.
+              if (when >= early && at < when && (fade > 0 || fall + out <= when)) {
                 source.stop(at);
                 return;
               }
-              // After the rise: the fall starts from the full level, with no other event after
-              // it, so no event needs to be cancelled. Not in the past: the level would drop at
-              // once.
-              const from = Math.max(at, when + fade, soon(context));
+              // The voice can already play. The fall starts from the full level, after the rise,
+              // with no other event after it, so no event needs to be cancelled.
+              const from = fade > 0 ? Math.max(fall, when + fade) : fall;
               voice.gain.setValueAtTime(1, from);
               voice.gain.linearRampToValueAtTime(0, from + out);
-              // A later stop replaces the stop before it (the cut).
-              source.stop(from + out);
+              // A block that is cut keeps its stop at the cut: the next block continues the same
+              // fall from the same time, so the two blocks are one fall and do not play together.
+              // A later stop replaces the stop before it.
+              source.stop(cut === null ? from + out : Math.min(cut, from + out));
             },
           };
         },
