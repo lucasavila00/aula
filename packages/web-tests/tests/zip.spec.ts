@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -22,7 +22,9 @@ import { fakeNarrator } from "../narrator-swap.ts";
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 const VIDEO = { folder: "projects/03-inside-the-rust-engine", title: "Inside the Rust Engine" };
-const TEMP = mkdtempSync(join(tmpdir(), "aula-zip-"));
+/** The folder of the zips: the tests of this file share it, and it goes after the last one. */
+const FOLDER = mkdtempDisposableSync(join(tmpdir(), "aula-zip-"));
+const TEMP = FOLDER.path;
 /** The bundle of the video, made with `aula bundle` before the tests. */
 const ZIP = join(TEMP, "inside-the-rust-engine.zip");
 /** The bundle of the example with clips (`embed`): its files `clips/` and `samples/` are in the zip. */
@@ -36,6 +38,10 @@ const TWO = [
   { folder: "examples/first-video", title: "First Video" },
   { folder: "examples/bank-funding-and-solvency", title: "Bank Funding and Solvency" },
 ];
+
+test.afterAll(() => {
+  FOLDER.remove();
+});
 
 test.beforeAll(() => {
   execFileSync("node", [join(ROOT, "packages/aula-cli-src/src/cli.ts"), "bundle", VIDEO.folder, ZIP], { cwd: ROOT });
