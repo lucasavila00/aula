@@ -15,60 +15,57 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# Jobs in parallel: the unit tests, the lint and `aula check`, and the web player in Chromium,
-# Firefox and WebKit, each in 2 shards. Each job sets up the checkout with
-# .github/actions/setup. The narrator here is aula-voice on aula's engine (aula-tts, WebAssembly),
-# the one narrator of the CLI.
+# Jobs in parallel: the suites of `pnpm test` (Rust, Vitest in 2 shards, and the narration tests),
+# the lint and `aula check`, and the web player in Chromium, Firefox and WebKit, each in 3 shards.
+# Each job sets up the checkout with .github/actions/setup. The narrator here is aula-voice on
+# aula's engine (aula-tts, WebAssembly), the one narrator of the CLI.
 jobs:
-  checks:
+  # `pnpm test` runs its 3 suites one after the other. CI runs each suite in its own job, and
+  # Vitest in 2 shards, so the run takes the time of the longest job, not of the sum.
+  rust:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/setup
         with:
           rust: "true"
-      # Narration downloads aula-voice's weight file on first use, into the models folder of aula's
-      # user cache: the narration tests, the narration from the install, and the web app's build.
-      # By its release and the start of its SHA-256.
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: ~/.cache/aula/models/aula-voice
-          key: aula-voice-v0.2.13-fp32-5cd8dfa5950c
-      # The music-level test downloads the stems of one bed from the pinned release of aula-ost.
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: ~/.cache/aula/models/aula-ost
-          key: aula-ost-v0.1.0
-      # The export test runs ffmpeg and ffprobe, as `aula export` does. They are the static Linux
-      # x86-64 builds of ffmpeg 7.0.2 (johnvansickle.com) from the release b6.1.1 of
-      # github.com/eugeneware/ffmpeg-static, pinned by SHA-256
-      # and kept in the Actions cache. No apt-get: it took about 15 minutes.
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        id: ffmpeg-cache
-        with:
-          path: ~/.cache/ffmpeg
-          key: ffmpeg-b6.1.1-linux-x64-bfe8a8fc511530457b528c48d77b5737527b504a3797a9bc4866aeca69c2dffa-25d9b6ccb05e3d9de9e04e31e2506d8dd7f9f0418981965ac6df12e8d3afd067
-      - name: Install ffmpeg
-        if: steps.ffmpeg-cache.outputs.cache-hit != 'true'
+      - run: pnpm test rust
+
+  vitest:
+    name: vitest (${{ matrix.shard }}/2)
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/test-tools
+      - run: pnpm test vitest --shard=${{ matrix.shard }}/2
+
+  # The narration tests: reproducibility, the same word times in the CLI and in the browser, the
+  # clock of each cue, the rate of the estimate, the music level and the true peak.
+  narration:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/test-tools
+      - run: pnpm test narration
+
+  # One result for all the suites of `pnpm test`: it fails when one of them fails or is cancelled.
+  checks:
+    if: always()
+    needs: [rust, vitest, narration]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: All the suites of pnpm test passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
-          mkdir -p ~/.cache/ffmpeg
-          cd ~/.cache/ffmpeg
-          base=https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1
-          curl -fsSL --retry 3 -o ffmpeg.gz "$base/ffmpeg-linux-x64.gz"
-          curl -fsSL --retry 3 -o ffprobe.gz "$base/ffprobe-linux-x64.gz"
-          sha256sum -c - <<'EOF'
-          bfe8a8fc511530457b528c48d77b5737527b504a3797a9bc4866aeca69c2dffa  ffmpeg.gz
-          25d9b6ccb05e3d9de9e04e31e2506d8dd7f9f0418981965ac6df12e8d3afd067  ffprobe.gz
-          EOF
-          gunzip ffmpeg.gz ffprobe.gz
-          chmod +x ffmpeg ffprobe
-      - name: Put ffmpeg on the PATH
-        run: |
-          echo "$HOME/.cache/ffmpeg" >> "$GITHUB_PATH"
-          "$HOME/.cache/ffmpeg/ffmpeg" -hide_banner -version | head -1
-          "$HOME/.cache/ffmpeg/ffprobe" -hide_banner -version | head -1
-      # cargo test, Vitest, then the narration tests (aula-voice): the command agents run.
-      - run: pnpm test
+          echo "$RESULTS"
+          for result in $RESULTS; do [ "$result" = success ] || exit 1; done
 
   # The formatting, the lint, the crate READMEs, and `aula check`. The npm packages are packed
   # and checked in publish.yml, before they are published. The benchmark is bench.yml.
@@ -110,15 +107,15 @@ jobs:
 
   # The web player in Chromium, Firefox and WebKit (the engine of Safari): every web test runs in
   # each browser. One job for each browser and shard, in parallel: Playwright runs one test at a
-  # time, so the tests of a browser are in 2 shards, each on its own runner with its own servers.
+  # time, so the tests of a browser are in 3 shards, each on its own runner with its own servers.
   web:
-    name: web (${{ matrix.browser }} ${{ matrix.shard }}/2)
+    name: web (${{ matrix.browser }} ${{ matrix.shard }}/3)
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
         browser: [chromium, firefox, webkit]
-        shard: [1, 2]
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/setup
@@ -146,4 +143,4 @@ jobs:
         run: |
           sudo apt-get install -y --no-install-recommends pulseaudio
           pulseaudio --start --exit-idle-time=-1
-      - run: pnpm test:web --project='*-${{ matrix.browser }}' --shard=${{ matrix.shard }}/2
+      - run: pnpm test:web --project='*-${{ matrix.browser }}' --shard=${{ matrix.shard }}/3
