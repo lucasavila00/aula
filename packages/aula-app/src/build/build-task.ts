@@ -13,7 +13,7 @@ import { type Bundler, SOURCE_PREFIX } from "@beff/aula-bundle";
 import { assetUrl, stemSamples } from "@beff/aula-narration";
 import type { ModulesLike, MusicLike, VoiceChoice } from "@beff/aula-project";
 
-import { checkAsset } from "../asset-check.ts";
+import { assetResponse, keepAsset } from "../asset-cache.ts";
 import { registerSourceMap } from "./frames.ts";
 import { buildHost } from "./host.ts";
 import type { FromBuild, ToBuild } from "./protocol.ts";
@@ -60,17 +60,18 @@ export interface BuildStart {
 /** Starts the build in this worker: it lives with the worker, on the ports of `start`. */
 export function open(_worker: unknown, start: BuildStart): Promise<void> {
   const { port, folder } = start;
-  /** The stems of the music beds, from the host of the stems (`start.music`), each checked by its
-   * SHA-256 (src/asset-check.ts). */
+  /** The stems of the music beds, from the host of the stems (`start.music`): the copy in the
+   * Cache Storage, or a download that is checked and then kept (src/asset-cache.ts). */
   const music: MusicLike = {
     stems: async (files) => {
       const stems: Int16Array[] = [];
+      const store = { caches: typeof caches === "undefined" ? undefined : caches, subtle: crypto.subtle };
       for (const file of files) {
         const url = assetUrl(start.music, file);
-        const response = await fetch(url);
+        const response = await assetResponse(store, url, (at) => fetch(at));
         if (!response.ok) return { _tag: "Left", left: `${url}: HTTP ${String(response.status)}` };
         const bytes = new Uint8Array(await response.arrayBuffer());
-        const checked = await checkAsset(crypto.subtle, url, bytes, file.sha256);
+        const checked = await keepAsset(store, url, bytes, file.sha256);
         if (checked._tag === "Left") return checked;
         stems.push(stemSamples(bytes, file.path));
       }
