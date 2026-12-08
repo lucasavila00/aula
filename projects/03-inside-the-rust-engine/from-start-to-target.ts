@@ -108,7 +108,7 @@ export default defineChapter({
           s.play(m.FadeIn(panel, { shift: m.mul(m.RIGHT, 0.3) }));
         },
       ),
-      say`Begin prepares it. Interpolate runs once for each frame, with the progress from zero to one. Finish sets the end state.`,
+      say`Begin does the setup. Interpolate runs once for each frame with the progress from zero to one. Finish sets the end state.`,
       show`at the right, an amber progress bar appears with a first tick that marks begin, fills from zero to one in steps, one step for each frame, and a final tick marks finish``35%`(
         (s) => {
           s.play(m.FadeIn(bar.group), m.FadeIn(frameName));
@@ -137,7 +137,7 @@ export default defineChapter({
           s.play(m.FadeIn(start.group), m.FadeIn(startName), m.FadeIn(target.group), m.FadeIn(targetName));
         },
       ),
-      say`On begin, the morph builds a start state and a target state for every node of the tree, and gives both the same number of points.`,
+      say`On begin, the morph builds a start state and a target state for every node. It gives both the same number of points.`,
       show`each copy gets the same row of small point dots along its outline, and grey lines pair each start dot with its target dot``45%`(
         (s) => {
           s.wait();
@@ -150,7 +150,7 @@ export default defineChapter({
       ),
 
       paragraph`a fade in is a morph from a transparent copy to the node as it is.`({ sources: [ANIM] }),
-      say`A fade in starts from a transparent copy and ends on the node as it is.`,
+      say`A fade in starts from a transparent copy and ends on the node unchanged.`,
       show`the pairing lines, the dots and the faint start copy leave; the target box empties to transparent, then the progress bar fills, and the box turns from transparent to solid at the target's place as the bar fills``55%`(
         (s) => {
           s.play(...[...pairs, ...startDots, ...targetDots, start.group, startName].map((x) => m.FadeOut(x)));
@@ -178,7 +178,7 @@ export default defineChapter({
       paragraph`a rate function bends the linear progress, so the motion starts and ends slowly.`({
         sources: [RATE, ANIM],
       }),
-      say`The progress is linear. A rate function bends it.`,
+      say`The progress is linear. Each animation bends it with its own rate function.`,
       show`the progress bar slides up and thins into the x axis of a small graph, linear progress; a straight grey diagonal, and the amber S curve of smooth over it, grow from it``100%`(
         (s) => {
           s.play(

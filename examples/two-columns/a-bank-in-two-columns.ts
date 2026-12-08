@@ -31,7 +31,7 @@ export default defineChapter({
 
       paragraph(),
       say`So`,
-      say`equity is the gap between them.`,
+      say`the gap between them is equity.`,
       show`the gold equity block pulses``25%`((s) => {
         s.play(m.Indicate(sheet.block("equity")));
       }),

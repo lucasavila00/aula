@@ -167,7 +167,7 @@ export default defineChapter({
           ],
         },
       ),
-      say`The words become sound when the video plays. The narrator speaks them on the person's computer, one paragraph at a time.`,
+      say`The words become sound when the video plays. The narrator speaks them one paragraph at a time, on the person's computer.`,
       show`a teal paragraph tile goes into a blue narrator box and comes out as a green audio segment on a time line``45%`(
         (s) => {
           s.play(m.FadeIn(tile, { shift: m.DOWN }));
@@ -206,7 +206,7 @@ export default defineChapter({
           sources: ["crates/aula-engine/src/chapter.rs", "packages/aula-core/src/engine.ts", "README.md"],
         },
       ),
-      say`The engine runs the rows in order. At each say, it waits for the first word of that say.`,
+      say`The engine runs the rows in order. At each say, it waits for the first word.`,
       show`teal spans mark the words of each say above the line; a playhead runs along the line from the first tick of the first say to the first tick of the second say, and an amber move block grows from the first tick, a quarter of that way``100%`(
         (s) => {
           const first = moves[0];
@@ -230,7 +230,7 @@ export default defineChapter({
           s.play(...anims);
         },
       ),
-      say`Then the move under that say starts. It takes a quarter of the say. Nobody types a time.`,
+      say`Then the move under that say starts, and it takes a quarter of the say. Nobody types a time.`,
       show`an amber move block hangs from that tick and grows a quarter of the way to the end of the green audio, while the playhead runs on to the end of the audio``100%`(
         (s) => {
           const second = moves[1];
@@ -247,7 +247,7 @@ export default defineChapter({
       paragraph`change the words, and the ticks move; the moves move and stretch with them.`({
         sources: ["crates/aula-engine/src/chapter.rs", "packages/aula-core/src/engine.ts", "README.md"],
       }),
-      say`Change the words, and the ticks move. The moves move and stretch with them.`,
+      say`Change the words, and the ticks move. The moves shift with them and stretch.`,
       show`one word of the first say changes and its gap grows: the ticks after it and the second say shift right with their spacing kept, the first say's span and its amber move block stretch, and the second move block slides with its tick``35%`(
         (s) => {
           s.play(m.FadeOut(head));
@@ -275,7 +275,7 @@ export default defineChapter({
           ],
         },
       ),
-      say`Timeline and preview take the word times from the narrator's clock, with no audio. The browser takes them from the audio.`,
+      say`Timeline and preview need no audio, and take the word times from the narrator's clock. The browser takes them from the audio.`,
       show`a row of grey clock ticks drops in just above the white ticks, each one exactly over its white tick; a blue preview box is joined to the grey row and a blue browser window to the white row``25%`(
         (s) => {
           s.play(
@@ -296,7 +296,7 @@ export default defineChapter({
           "packages/dev-scripts/same-times.test.ts",
         ],
       }),
-      say`The narrator's clock is its speech with no sound. So the two clocks agree, and each move starts at the same time on both.`,
+      say`The narrator's clock is its speech with no sound. So the two clocks agree, and give each move the same start time.`,
       show`the say spans leave; two amber move blocks hang above from the grey ticks, each a quarter of the way from the first grey tick of its say to the first grey tick of the next, exactly as long as the blocks below``25%`(
         (s) => {
           s.play(...spans.map((sp) => m.FadeOut(sp)));
@@ -310,7 +310,7 @@ export default defineChapter({
           sources: ["packages/aula-core/src/engine.ts", "crates/aula-engine/src/chapter.rs"],
         },
       ),
-      say`A move can also set its own length, in seconds. Then the longer one wins.`,
+      say`A move can also set its own length in seconds. Then the longer one wins.`,
       show`the grey row, its blocks, the preview box, the browser and their arrows leave; the second amber move block drops down out of the way, and the first amber move block grows to the right, past the first tick of the second say``40%`(
         (s) => {
           s.play(

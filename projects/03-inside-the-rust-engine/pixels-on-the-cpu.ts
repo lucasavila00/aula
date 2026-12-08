@@ -97,7 +97,7 @@ export default defineChapter({
         s.play(m.FadeIn(box), m.FadeIn(boxName));
         s.play(m.FadeIn(layers), m.FadeIn(layersName));
       }),
-      say`and a sampler reads it in place.`,
+      say`and reads it in place with a sampler.`,
       show`the stack of layer bars and its name slide into the renderer box, and the sampler appears in it``25%`(
         (s) => {
           s.play(
@@ -110,7 +110,7 @@ export default defineChapter({
           );
         },
       ),
-      say`Ask for a frame number. The sampler gives the draw commands of that frame, and vello C P U draws them as a grid of pixels, on the processor.`,
+      say`Ask for a frame number. The sampler gives the draw commands of that frame. Vello C P U draws them on the processor, as a grid of pixels.`,
       show`a frame number tag goes into the box, and a pixel grid builds at the right, row by row, into the teal box and its label``50%`(
         (s) => {
           s.play(m.FadeIn(tag), m.FadeIn(vello));
@@ -122,7 +122,7 @@ export default defineChapter({
       ),
 
       paragraph`any frame can be drawn directly, without playing the frames before it.`({ sources: [PLAYER, SAMPLER] }),
-      say`It can draw any frame directly. It does not play the frames before it.`,
+      say`It can draw any frame directly, and it does not play the earlier frames.`,
       show`the frame number tag jumps to a later number, and the pixel grid redraws at once into the later picture, with the box moved right``25%`(
         (s) => {
           const next = frameTag(40).moveTo(tagAt);
@@ -137,12 +137,12 @@ export default defineChapter({
           sources: [PLAYER, RENDER],
         },
       ),
-      say`Drawing on the processor is the reference. The same scene gives the same pixels on every run.`,
+      say`The processor draws the reference. Every run of the same scene gives the same pixels.`,
       show`a second pixel grid draws below the first from the same tag``25%`((s) => {
         s.play(m.GrowArrow(out2));
         s.play(m.LaggedStart(...second.rows.map((r) => m.FadeIn(r)), { lagRatio: 0.35 }));
       }),
-      say`A test draws the same frames two times, and compares every pixel.`,
+      say`A test draws the same frames two times and compares every pixel.`,
       show`the two grids slide together and overlap exactly; no pixel differs``45%`((s) => {
         s.play(m.Uncreate(out2));
         s.play(second.group.animate.shift(m.sub(TOP, LOW)));
@@ -152,7 +152,7 @@ export default defineChapter({
       paragraph`the renderer also tiles review stills into contact sheets, each still with its name.`({
         sources: [SHEET, RENDER_WIT],
       }),
-      say`For review, the renderer also tiles stills into a contact sheet, each with its name.`,
+      say`The renderer also tiles named review stills into a contact sheet.`,
       show`the grids and the library names leave; six small stills fly into a three by two grid, with a short name under each``25%`(
         (s) => {
           // The library names leave with the grids, so the six still names are the labels on screen.

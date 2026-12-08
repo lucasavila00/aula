@@ -107,7 +107,7 @@ export default defineChapter({
       paragraph`the text pass gives the engine every row in order and never calls a move.`({
         sources: [RUN, ENGINE, CHAPTERS],
       }),
-      say`To read a chapter, aula calls its rows function, and gives each row to the engine, in order.`,
+      say`To read a chapter, aula calls its rows function and hands each row in turn to the engine.`,
       show`the row column stands at the left with its plugs; a violet engine box appears at the right; the tiles slide into the engine box one by one, from the top``55%`(
         (s) => {
           s.play(m.FadeIn(m.VGroup(...tiles, ...plugs)));
@@ -139,7 +139,7 @@ export default defineChapter({
       paragraph`the engine returns the chapter text, and each paragraph, say and move keeps its place.`({
         sources: [ENGINE, "packages/aula-core/src/text.ts", "crates/aula-wasm/wit/engine.wit"],
       }),
-      say`Out comes the chapter text: each paragraph, with its words and its notes.`,
+      say`The engine gives back the chapter text, which holds each paragraph with its words and its notes.`,
       show`a stack of teal paragraph blocks slides out of the bottom of the engine box``40%`((s) => {
         s.play(m.LaggedStart(...blocks.map((b) => m.FadeIn(b, { shift: m.mul(m.DOWN, 0.9) })), { lagRatio: 0.5 }));
         s.play(m.FadeIn(textName));
@@ -157,17 +157,17 @@ export default defineChapter({
         s.play(m.FadeIn(script), m.FadeIn(timeline));
         s.play(m.GrowArrow(arrow(from, left(script))), m.GrowArrow(arrow(from, left(timeline))));
       }),
-      say`The text rules of aula check run on it.`,
+      say`aula check runs its text rules on the same text,`,
       show`a third arrow leads to a blue check box``25%`((s) => {
         s.play(m.FadeIn(check));
         s.play(m.GrowArrow(arrow(from, left(check))));
       }),
-      say`And the narration starts from it.`,
+      say`and the narration starts from it.`,
       show`a green arrow leads from the teal stack to a green speaker shape``25%`((s) => {
         s.play(m.FadeIn(voice), m.FadeIn(narrate));
         s.play(m.GrowArrow(arrow(from, [voice.left() - 0.05, voice.getCenter()[1]], AUDIO)));
       }),
-      say`None of these needs animation code, so the script can be finished and narrated before any move exists.`,
+      say`None of these needs animation code, so you can finish and narrate the script before any move exists.`,
     ];
   },
 });

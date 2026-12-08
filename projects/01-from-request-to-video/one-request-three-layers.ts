@@ -217,7 +217,7 @@ export default defineChapter({
       show`the skill document goes into the agent figure``25%`((s) => {
         s.play(m.FadeOut(skill, { targetPosition: [-4.4, ROW + 0.05], scale: 0.2 }));
       }),
-      say`It gives ten steps, from the start to the watch, with their rules and reviews.`,
+      say`It has ten steps from the start to the watch, each with its rules and reviews.`,
       show`ten small grey step boxes, with no numbers, line up along the path from the agent to the browser``25%`(
         (s) => {
           s.play(m.LaggedStart(...steps.submobjects.map((b) => m.GrowFromCenter(b)), { lagRatio: 0.25 }));
@@ -235,7 +235,7 @@ export default defineChapter({
           s.play(m.LaggedStart(...slabs.map((b) => m.FadeIn(b, { shift: m.mul(m.DOWN, 0.4) })), { lagRatio: 0.4 }));
         },
       ),
-      say`The core, at the bottom, is the engine and the command line tool. It knows rows, word times and pictures.`,
+      say`The bottom layer is the core, with the engine and the command line tool. It knows rows, word times and pictures.`,
       show`the bottom slab gets the name core, and a violet engine box and a blue command line box appear in it``25%`(
         (s) => {
           s.play(m.FadeIn(coreName));
@@ -248,7 +248,7 @@ export default defineChapter({
           sources: ["README.md", "docs/agents/development.md"],
         },
       ),
-      say`The framework, aula method, sits in the middle. It adds one way to make a video: the skill, the rules for scripts and pictures, and the review rubric.`,
+      say`The middle layer is the framework, aula method. It adds one way to make a video: the skill, the rules for scripts and pictures, and the review rubric.`,
       show`the middle slab gets the name framework, and three small grey documents, skill, rules and rubric, drop into it``25%`(
         (s) => {
           s.play(m.FadeIn(frameworkName));
@@ -261,7 +261,7 @@ export default defineChapter({
           sources: ["README.md", "docs/agents/development.md"],
         },
       ),
-      say`The project, on top, belongs to the person. It holds the sources, a kit of pictures, and its own rules.`,
+      say`The top layer is the project, which belongs to the person. It holds the sources, a kit of pictures, and its own rules.`,
       show`the top slab gets the name project, and a stack of source pages and a small kit box of three shapes appear in it``40%`(
         (s) => {
           s.play(m.FadeIn(projectName));
@@ -272,7 +272,7 @@ export default defineChapter({
       paragraph`dependencies go down only, so the core stays free of any subject.`({
         sources: ["README.md", "docs/agents/development.md", "AGENTS.md", "packages/aula-method/SKILL.md"],
       }),
-      say`Each layer uses only the layers under it. The core never imports the framework. A lint rule fails on such an import.`,
+      say`Each layer imports only from the layers below. The core never imports the framework, and such an import fails a lint rule.`,
       show`grey arrows point down from project to framework and from framework to core; a red arrow starts up from core to framework and breaks``40%`(
         (s) => {
           // Fade the arrows in whole, and draw the red one at a constant rate, so no arrow shows as a dot.

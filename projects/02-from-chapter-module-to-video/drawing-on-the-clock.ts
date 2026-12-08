@@ -153,7 +153,7 @@ export default defineChapter({
       paragraph`the render pass runs each move from the first word of the say above it.`({
         sources: [RUN, ENGINE, CHAPTERS, CLOCK],
       }),
-      say`aula reads the rows again, with the word times, to make the picture.`,
+      say`aula reads the rows again to make the picture, now with the word times.`,
       show`the row column stands above the time line of one chapter, with its word ticks``50%`((s) => {
         s.play(
           m.LaggedStart(...tileGroups.map((g) => m.FadeIn(g)), { lagRatio: 0.15 }),
@@ -162,7 +162,7 @@ export default defineChapter({
           }),
         );
       }),
-      say`This time each move runs, from the first word of the say above it.`,
+      say`This time each move runs from the first word of its say.`,
       show`each amber plug drops from its show tile onto the tick of the first word of the say above it``25%`((s) => {
         s.play(
           m.LaggedStart(...[plug0, plug1].map((p, i) => p.animate.moveTo([(SAYS[i]?.x0 ?? 0) + 0.22, LINE_Y + 0.45])), {
@@ -176,7 +176,7 @@ export default defineChapter({
           sources: [ENGINE, CLOCK, "docs/agents/development.md"],
         },
       ),
-      say`A move takes a share of its say, usually a quarter. Each call to play in it is one part. The parts share that time in proportion to their run times. Then the picture holds until the next say.`,
+      say`A move takes a share of its say, usually a quarter. Each call to play in it gets a slice of that time, in proportion to its run time. Then the picture holds until the next say.`,
       show`from the first dropped plug, an amber bar grows along the time line in two equal parts, one for each play, a quarter of the way to the next say; then a thin grey hold line runs on to the tick of the next say``25%`(
         (s) => {
           s.play(m.GrowFromEdge(parts[0], m.LEFT, { rateFunc: m.linear }));
@@ -208,7 +208,7 @@ export default defineChapter({
       paragraph`check runs the moves in order with every rule, with no clock and no frames.`({
         sources: [COMMANDS, RUN, ENGINE, CLOCK],
       }),
-      say`aula check runs the moves in order with every rule, and draws no frames. It needs no word times.`,
+      say`aula check runs the moves in order with every rule. It needs no word times, and it draws no frames.`,
       show`the scene block shrinks to a thin outline; no frames come out of it``25%`((s) => {
         const outline = m
           .Rectangle({ width: AUDIO_END + 6.0, height: 0.4 })
@@ -222,7 +222,7 @@ export default defineChapter({
       paragraph`a move can give its length in seconds; when it is longer than its say, the narration waits, and preview warns at a wait of one second or more.`(
         { sources: [COMMANDS, RUN, ENGINE, CLOCK] },
       ),
-      say`A move can also give its length in seconds. If it is longer than its say, the narration waits for it.`,
+      say`A move can also give its length in seconds. A move longer than its say makes the narration wait.`,
       show`the first move's grey hold line leaves and its two amber parts stretch, in two equal parts, past the tick of the second say; the second say, with its green audio, its ticks, its plug, its bar and its hold line, slides right to the end of the bar, a gap with no audio opens, and the check outline stretches with the line``25%`(
         (s) => {
           // The move in seconds: its two parts still split its length equally.
@@ -249,10 +249,10 @@ export default defineChapter({
         s.play(m.GrowFromEdge(bracket, m.LEFT), m.FadeIn(waitName));
       }),
 
-      paragraph`a second WebAssembly component, the renderer, draws the frames of the scene as PNG files, in one Node child process for each chapter.`(
-        { sources: [RENDER, CHILD, SCENE, COMMANDS, "packages/aula-project/src/stills.ts"] },
-      ),
-      say`Preview draws the frames with a second WebAssembly component, the renderer.`,
+      paragraph`a second WebAssembly component, the renderer, draws the frames of the scene as PNG images.`({
+        sources: [RENDER, CHILD, SCENE, COMMANDS, "packages/aula-project/src/stills.ts"],
+      }),
+      say`Preview draws the frames with a second WebAssembly component, the renderer. The renderer makes each frame a PNG image.`,
       show`the red marks, the rows and the time line leave; the scene file block enters a grey renderer box, and a row of faint frame outlines, one for each frame of the scene, appears beside it toward a grey PNG files box``25%`(
         (s) => {
           s.play(m.FadeOut(m.VGroup(bracket, waitName)));
@@ -269,7 +269,10 @@ export default defineChapter({
           );
         },
       ),
-      say`Each chapter draws in its own Node child process. The renderer makes each frame a PNG image, and the process saves it as a file.`,
+      paragraph`each chapter draws in its own Node child process, which saves each image as a file.`({
+        sources: [RENDER, CHILD, SCENE, COMMANDS, "packages/aula-project/src/stills.ts"],
+      }),
+      say`Each chapter draws in its own Node child process. That process saves each image as a file.`,
       show`the renderer and PNG files pair copies into three parallel lanes, one for each chapter, inside three blue process outlines``25%`(
         (s) => {
           const up = laneGroup(top).shift([0, -LANE_GAP]);
@@ -283,7 +286,7 @@ export default defineChapter({
       paragraph`preview draws only the frames that a review needs: one at each move, and one each half second.`({
         sources: [RENDER, CHILD, COMMANDS, "packages/aula-project/src/stills.ts"],
       }),
-      say`Preview draws only the frames that a review needs: one at each move, and one each half second.`,
+      say`Preview draws only the frames that a review needs, one at each move and one each half second.`,
       show`in each lane only the frame at a move and the frames each half second fill white; the other outlines fade, never drawn``50%`(
         (s) => {
           s.play(
@@ -297,7 +300,7 @@ export default defineChapter({
       paragraph`the renderer tiles the stills and the motion frames into contact sheets for the review.`({
         sources: [CHILD, CLI, "packages/aula-method/REVIEW.md"],
       }),
-      say`Last, the renderer tiles these pictures into contact sheets, and the reviewer reads them.`,
+      say`The renderer then tiles these pictures into contact sheets for the reviewer.`,
       show`the other lanes leave; the kept frames of the middle chapter gather into that chapter's own two grid sheets, stills and motion, under a blue review label``25%`(
         (s) => {
           const others = kept.filter((f) => !midKept.includes(f));

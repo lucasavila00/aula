@@ -9,16 +9,16 @@ export default defineChapter({
     const box = m.SurroundingRectangle(label, { buff: 0.3 });
     return [
       paragraph(),
-      say`In aula, a Mobject is a thing on the screen.`,
+      say`Aula calls a thing on the screen a Mobject.`,
       show`the word Mobject writes in the centre``25%`((s) => {
         s.play(m.Write(label));
       }),
-      say`Aula's narrator reads each Mobject in the same way, and GB is Great Britain.`,
+      say`Aula's narrator reads every Mobject alike.`,
       show`a box grows around the word``25%`((s) => {
         s.play(m.Create(box));
       }),
       paragraph(),
-      say`Here the file is 4 ${pronounce("GB", { say: "gigabytes" })}: pronounce comes first.`,
+      say`GB is Great Britain. Pronounce comes first, and here the file is 4 ${pronounce("GB", { say: "gigabytes" })}.`,
       show`the box and the word fade out``25%`((s) => {
         s.play(m.FadeOut(label), m.FadeOut(box));
       }),

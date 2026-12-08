@@ -69,11 +69,11 @@ export default defineChapter({
 
     return [
       paragraph`the $250,000 cap applies per depositor, per bank, per ownership category.`({ sources: [NOTES] }),
-      say`In March twenty twenty-three, standard American`,
+      say`In March twenty twenty-three, the FDIC's standard insurance`,
       show`the date tag sets in the corner``25%`((s) => {
         s.play(m.FadeIn(date), m.FadeIn(schematic));
       }),
-      say`deposit insurance from the FDIC covered`,
+      say`covered American deposits up to`,
       show`an empty Bank A slot appears with its $250,000 cap line``25%`((s) => {
         slotA = slot(-2.6, 1.6);
         aLabel = m.Text("Bank A", { fontSize: 19, color: kit.INK }).nextTo(slotA, m.DOWN, { buff: 0.12 });
@@ -82,7 +82,7 @@ export default defineChapter({
           .nextTo(slotA.capLine(), m.LEFT, { buff: 0.15 });
         s.play(m.Create(slotA), m.FadeIn(aLabel), m.FadeIn(capLabel));
       }),
-      say`two hundred and fifty thousand dollars per depositor,`,
+      say`two hundred and fifty thousand dollars. The limit applied per depositor,`,
       show`a tall balance bar pours into a Bank A slot: below the cap line teal, above it red``25%`((s) => {
         balance = kit.chip(450 * U, kit.LIAB, { width: 1 }).moveTo([-5.6, FLOOR + 225 * U]);
         s.play(m.FadeIn(balance));
@@ -146,7 +146,7 @@ export default defineChapter({
         sources: [NOTES],
       }),
       say`The host described`,
-      say`a bank he uses raising the coverage it advertised,`,
+      say`a bank he uses that raised its advertised coverage`,
       show`one large balance bar stands at the left, tagged "Host's bank", over one slot tagged $250,000``25%`((s) => {
         s.fadeAll({ keep: [schematic] });
         bar = kit.chip(5, kit.LIAB, { width: 0.9, opacity: 0.6 }).moveTo([-5.9, -0.4]);
@@ -163,7 +163,7 @@ export default defineChapter({
         });
         s.play(m.FadeIn(bar), m.FadeIn(tag), m.Create(slots[0]), m.FadeIn(cover));
       }),
-      say`from two hundred and fifty thousand to five million dollars per account, by`,
+      say`from two hundred and fifty thousand to five million dollars per account.`,
       show`the balance splits into pieces that fill a grid of twenty small slots, one by one, as the coverage tag climbs from $250,000 to $5 million``25%`(
         (s) => {
           pieces = m
@@ -188,7 +188,7 @@ export default defineChapter({
           );
         },
       ),
-      say`spreading deposits across a network of banks.`,
+      say`It did this by spreading deposits across a network of banks.`,
       show`thin lines join the twenty slots into one network``25%`((s) => {
         // One outline around the whole grid: every slot is inside the network.
         net = m
@@ -207,19 +207,19 @@ export default defineChapter({
       }),
 
       paragraph`the network spreads the money; each bank's limit stays where it was.`({ sources: [NOTES] }),
-      say`The FDIC describes these networks more narrowly. They`,
+      say`These deposit networks`,
       say`split one large balance into pieces at many banks,`,
       show`the twenty pieces settle, one in each slot``25%`((s) => {
         s.play(m.FadeOut(net), m.FadeOut(netLabel));
       }),
-      say`each under that bank's own limit. The money is spread;`,
+      say`each under that bank's own limit. The money spreads out,`,
       show`every slot's own cap line shows, each piece sitting just under it, teal``25%`((s) => {
         s.play(
           slots.map((sl) => sl.capLine().animate.setOpacity(1)),
           pieces.animate.setColor(kit.ASSET),
         );
       }),
-      say`no bank's limit rises.`,
+      say`and no bank's limit rises.`,
       show`a level line across all twenty cap lines stays flat as the network lines fade``25%`((s) => {
         const levels = m.VGroup(
           ...floors.map((f) =>
@@ -305,7 +305,7 @@ export default defineChapter({
           );
         },
       ),
-      say`Its uninsured depositors ran, its cash drained, and`,
+      say`Its uninsured depositors ran, and its cash drained.`,
       show`the figures pull the red slabs away; the cash slice drains by the same amounts; the cushion keeps its thickness``25%`(
         (s) => {
           const carriers = people.flatMap(([key, f], i) => (runners.includes(key) ? [f, ties[i][1]] : []));
@@ -325,7 +325,7 @@ export default defineChapter({
           }
         },
       ),
-      say`regulators closed it on the tenth of March. A Federal Reserve review later named`,
+      say`Regulators closed it on the tenth of March. A Federal Reserve review later named`,
       show`a violet regulator box draws a bar across the top of both columns, shutting the bank; a March 10 tag``25%`(
         (s) => {
           sheet.block("cash").submobjects[2].setOpacity(0); // the emptied slice's name goes with it
@@ -382,7 +382,7 @@ export default defineChapter({
         const twelfth = kit.dateTag("March 12");
         s.play(m.FadeOut(mgmt), m.FadeOut(sups), m.FadeOut(lid), m.Transform(closed, twelfth));
       }),
-      say`all of its depositors would be protected, above the line as well.`,
+      say`they would protect all of its depositors, above the line as well.`,
       show`a green barrier rises over the deposit slabs still on the sheet, past the cap line; their red tops turn teal``25%`(
         (s) => {
           const base = sheet.base();
@@ -409,7 +409,7 @@ export default defineChapter({
           s.remove(u1Tie);
         },
       ),
-      say`Its shareholders were excluded.`,
+      say`The protection excluded its shareholders.`,
       show`the barrier stops at the top of the deposits; the shareholders' cushion stays outside it, unchanged and unprotected``25%`(
         (s) => {
           // Above the equity slab, inside the SVB frame: beside it, the frame edge cut the word.

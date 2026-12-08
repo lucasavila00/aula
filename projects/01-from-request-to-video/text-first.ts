@@ -220,14 +220,14 @@ export default defineChapter({
           "docs/agents/chapters.md",
         ],
       }),
-      say`The writer starts. It writes each chapter as a list of rows.`,
+      say`The writer starts, and writes each chapter as a list of rows.`,
       show`a white writer figure comes in at the left, and a code panel slides in with the rows of the first example's draft chapter: two paragraphs, three says and three shows``45%`(
         (s) => {
           s.play(m.FadeIn(writer, { shift: m.mul(m.RIGHT, 0.4) }));
           s.play(m.FadeIn(panel, { shift: m.mul(m.LEFT, 0.6) }), m.FadeIn(panelName));
         },
       ),
-      say`A say row holds the next words of the narration. A show row holds a note: what changes on the screen.`,
+      say`A say row holds the next words of the narration. A show row holds a note of what changes on the screen.`,
       show`the writer steps toward the column as the code panel turns into the row column: a grey paragraph bar, then teal say tiles and amber show tiles, each show with an empty socket``35%`(
         (s) => {
           s.play(
@@ -269,7 +269,7 @@ export default defineChapter({
           "docs/agents/kits.md",
         ],
       }),
-      say`The writer uses the framework's paragraph, not the core's.`,
+      say`The core's paragraph lacks the method's checks, so the writer uses the framework's.`,
       say`It names the one mechanism that the viewer must understand, and its sources.`,
       show`the writer pushes two small tags, mechanism and sources, from its figure onto the grey paragraph bar``40%`(
         (s) => {
@@ -277,7 +277,7 @@ export default defineChapter({
           s.play(writer.animate.moveTo(DESK));
         },
       ),
-      say`The framework warns at a paragraph with no mechanism or no sources. It also checks that each source is a file.`,
+      say`The framework warns at a paragraph with no mechanism or sources. It checks that each source is a file.`,
       show`the writer pushes only a mechanism tag onto the second paragraph bar, and the bar turns red; the writer pushes a sources tag onto it, and once the tag lands the bar turns grey again``75%`(
         (s) => {
           s.play(writer.animate.shift([0.3, 0]), pushTag(mech2));
@@ -297,7 +297,7 @@ export default defineChapter({
           ],
         },
       ),
-      say`Now the agent runs aula check. Check runs each chapter on the engine with every check. It draws no frames. An open move only holds the picture.`,
+      say`Now the agent runs aula check. Check runs each chapter on the engine with all its checks, and draws no frames. An open move keeps the picture still.`,
       show`the row column slides into the violet engine box tile by tile, and the empty sockets pass through as they are``100%`(
         (s) => {
           // The tags leave while the engine comes in, then the tiles go.
@@ -381,7 +381,7 @@ export default defineChapter({
           s.play(m.FadeIn(reviewer, { shift: m.mul(m.LEFT, 0.6) }), writer.animate.moveTo([-2.6, 0.2]));
         },
       ),
-      say`It edits nothing. It gives its findings to the writer.`,
+      say`It edits nothing, and sends the writer its findings.`,
       show`a red finding mark travels from the reviewer to one say tile, then on to the writer; the writer pushes a rewritten teal tile into that slot, and the mark leaves``100%`(
         (s) => {
           if (target === undefined || targetTile === undefined) return;
@@ -415,7 +415,7 @@ export default defineChapter({
           fail(s, mark2, reviewer2, 8);
         },
       ),
-      say`After three rounds that fail, the agent stops. It reports the open findings to the person.`,
+      say`The agent stops after three rounds that fail. It reports the open findings to the person.`,
       show`the second reviewer leaves and a third comes in, the count goes to three, and it sends a red finding mark to a tile; a white person figure appears at the bottom left, and the open red marks travel to it``25%`(
         (s) => {
           const [mark2, mark3] = failed;

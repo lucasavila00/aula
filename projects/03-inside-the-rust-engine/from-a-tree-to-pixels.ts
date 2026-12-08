@@ -51,7 +51,7 @@ export default defineChapter({
         s.play(m.FadeIn(tree));
         s.play(m.FadeIn(pic.group, { shift: m.mul(m.UP, 0.3) }));
       }),
-      say`The clock counts whole frames. Words snap to them.`,
+      say`The clock counts whole frames. The words snap onto its ticks.`,
       show`at the center, the frame grid comes back, and a white word tick slides down onto its frame tick``50%`(
         (s) => {
           s.play(m.FadeIn(grid.group), m.FadeIn(strip), m.FadeIn(word));

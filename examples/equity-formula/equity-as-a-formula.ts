@@ -28,7 +28,7 @@ export default defineChapter({
       }),
 
       paragraph(),
-      say`Move the debts across, and equity is the gap between them.`,
+      say`Move the debts across, and equity is the difference.`,
       show`the words slide to their new places; the plus turns into a minus``25%`((s) => {
         s.play(m.TransformMatchingTex(owns, gap, { pathArc: m.PI / 2 }));
       }),

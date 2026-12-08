@@ -15,19 +15,19 @@ export default defineChapter({
       }),
 
       paragraph(),
-      say`First, a video in the MP4 format.`,
+      say`First comes a video in MP4.`,
       embed`a test pattern with a tone, in MP4`("clips/demo.mp4"),
-      say`Then the same video in the WebM format.`,
+      say`Then the same video plays in WebM.`,
       embed`a test pattern with a tone, in WebM`("clips/demo.webm"),
 
       paragraph(),
-      say`A sound in the WAV format plays over a picture.`,
+      say`A WAV sound plays over a picture.`,
       embed`a green picture while a tone plays`("samples/tone.wav", { image: "samples/tone.png" }),
-      say`A sound in the MP3 format plays over a JPEG picture.`,
+      say`An MP3 sound plays over a JPEG picture.`,
       embed`a green picture while a tone plays`("samples/tone.mp3", { image: "samples/tone.jpg" }),
-      say`A sound with no picture keeps the square on the screen.`,
+      say`The square stays while a sound plays alone.`,
       embed`the square stays while a tone plays`("samples/tone.wav"),
-      say`The square moves again after the clip.`,
+      say`After the clip the square turns.`,
       show`the square turns a quarter turn``25%`((s) => {
         s.play(m.Rotate(square, Math.PI / 2));
       }),

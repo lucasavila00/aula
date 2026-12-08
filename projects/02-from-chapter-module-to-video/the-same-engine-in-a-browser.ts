@@ -180,11 +180,11 @@ export default defineChapter({
       paragraph`aula web serves the files of a folder, change events and the narrator's model file; the page does the build and the narration.`(
         { sources: [SERVER, WEB, "packages/aula-web-node/src/files.ts"] },
       ),
-      say`aula web starts a small server on your computer. The page does the build.`,
+      say`aula web starts a small local server. The build runs in the page.`,
       show`a blue server box appears at the left, and a large blue browser window at the right``40%`((s) => {
         s.play(m.FadeIn(server.group), m.FadeIn(browser.group));
       }),
-      say`The server gives the page the folder's files, tells it when a file changes, and sends the narrator's model file.`,
+      say`The server sends the files of the folder, and tells the page when one changes. It also sends the narrator's model file.`,
       show`three arrows run from the server to the browser, one after the other: files, changes and model``25%`((s) => {
         feeds.forEach((a, i) => {
           const name = feedNames[i];
@@ -197,7 +197,7 @@ export default defineChapter({
       paragraph`esbuild, built as WebAssembly, bundles the chapter modules in the page.`({
         sources: [BUNDLE, WORKSPACE],
       }),
-      say`esbuild bundles the chapter modules in the page. It is built as WebAssembly.`,
+      say`The page bundles the chapter modules with a WebAssembly build of esbuild.`,
       show`chapter tiles ride the files arrow into the browser, pass through a small grey esbuild box and merge into one grey bundle block``45%`(
         (s) => {
           // The names of the first paragraph leave; the arrows stay.
@@ -234,7 +234,7 @@ export default defineChapter({
           sources: [VIDEOS, WORKER, PLAYER, WEB, "packages/aula-app/src/view.ts"],
         },
       ),
-      say`It narrates one cue at a time in the browser, and draws a chapter when all of its cues are narrated.`,
+      say`The page narrates one cue at a time. It draws each chapter after its last cue.`,
       show`a time line of six chapter segments appears in the browser; the segments fill green from the left, one whole chapter at a time``100%`(
         (s) => {
           s.play(m.Create(line), ...outlines.map((o) => m.FadeIn(o)), m.FadeOut(engine.name));
@@ -270,14 +270,14 @@ export default defineChapter({
           s.play(m.FadeIn(seg));
         },
       ),
-      say`The page does not replace a chapter whose sound and picture did not change.`,
+      say`The page replaces only a chapter whose sound or picture changed.`,
 
       paragraph`the GitHub Pages build is the same app with no server: it lists the videos of this repository in order, plays the one that you choose, and opens a folder.`(
         {
           sources: [PAGES, PAGES_BUNDLE, WEB, "packages/aula-web-pages/src/files.ts"],
         },
       ),
-      say`The GitHub Pages build is the same app with no server. It lists the videos of this repository in order and plays the one that you choose. It can also open a folder of your own.`,
+      say`The GitHub Pages build is the same app with no server. It lists the videos of this repository in order and plays the one that you choose. It can also open your own folder.`,
       show`the server box and its arrows leave; at the left, a column of three small numbered video blocks, 1, 2 and 3, and under it a grey folder block, each connect to the browser with one arrow, and the title bar of the browser reads GitHub Pages``25%`(
         (s) => {
           s.play(m.FadeOut(server.frame), ...feeds.map((a) => m.FadeOut(a)), m.FadeOut(saveName));
@@ -309,13 +309,13 @@ export default defineChapter({
           s.play(m.FadeOut(m.VGroup(...rest)));
         },
       ),
-      say`speaks it to get the word times,`,
+      say`and speaks it to get the word times.`,
       show`at the center, the time line comes back, and its white word ticks drop into place``25%`((s) => {
         ticks.forEach((t) => t.shift([0, 0.9]).setOpacity(0));
         s.play(m.Create(recapLine), m.FadeIn(recapSeg));
         s.play(m.LaggedStart(...ticks.map((t) => t.animate.shift([0, -0.9]).setOpacity(1)), { lagRatio: 0.2 }));
       }),
-      say`and then runs each move on its word, with the same engine in Node and in the browser.`,
+      say`Then it runs each move on its word, with the same engine in Node and in the browser.`,
       show`at the right, the amber plugs drop onto the ticks, and a blue Node box and a blue browser box each hold one violet engine box``25%`(
         (s) => {
           s.play(...recapPlugs.map((pl, i) => pl.animate.moveTo([tickX[i * 3] ?? 0, recapLineY + 1.3])));

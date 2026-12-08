@@ -576,7 +576,7 @@ test("a zip made by aula bundle opens with the file button, lazily loads esbuild
 
 test("one click plays a video in the page while it narrates, stops where the narration is late, and plays to its end", async () => {
   // A slow narrator: the last paragraph of chapter 1 waits until the test releases it.
-  const last = "So equity is the gap between them.";
+  const last = "So the gap between them is equity.";
   hold(last);
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Open a .zip file" }).click();

@@ -173,7 +173,7 @@ export default defineChapter({
           sources: [CHAPTER, NARRATION],
         },
       ),
-      say`Each chapter has its own narration, from sample zero. So its clock starts at frame zero.`,
+      say`Each chapter has its own narration from sample zero. So its clock starts at frame zero.`,
       show`the strip and the grid part at a grey boundary line into two chapters, each with its own narration strip and frame grid; the second drops below the first, and each starts at a tick marked 0``25%`(
         (s) => {
           s.remove(grid.base);
@@ -186,7 +186,7 @@ export default defineChapter({
           s.play(m.Create(boundary), ...zeros.map((z) => m.FadeIn(z)));
         },
       ),
-      say`A chapter lasts as long as its narration, rounded to the nearest frame, and its words still sit on frame ticks.`,
+      say`A chapter lasts as long as its narration, rounded to the nearest frame. Its words still sit on frame ticks.`,
       show`a green line marks the end of each chapter's strip, a little off a grey frame tick; each strip end and its line slide onto the nearest frame tick``25%`(
         (s) => {
           s.play(...ends.map((e) => m.Create(e)));
@@ -203,7 +203,7 @@ export default defineChapter({
           sources: [CHAPTER],
         },
       ),
-      say`A move gets the frames of its share of the say, from the first word of the say. Each play in it gets whole frames, in proportion to its run time in Manim.`,
+      say`A move starts on the first word of its say and gets the frames of its share. Each play in it gets whole frames in proportion to its Manim run time.`,
       show`the narration strips and the second chapter leave, and the first chapter's grid grows back to full width; a thin green bar marks a say from its first word to the word tick of the next say; an amber tick marks the first word of the say, a second amber tick the end of the move's share, and the frames between them split into two amber outlines, one for each play: the first play is longer in Manim, so its outline is wider``25%`(
         (s) => {
           s.play(
@@ -248,7 +248,7 @@ export default defineChapter({
       paragraph`after the move, the engine draws still frames until the next say; a move with no animation is such a hold.`(
         { sources: [CHAPTER] },
       ),
-      say`After the move, the engine draws still frames until the next say. A move with no animation is such a hold.`,
+      say`After the move, the engine holds the picture and draws still frames until the next say. A move with no animation runs as a hold.`,
       show`an amber clock marker on the grid steps from the end tick of the move to the word tick of the next say, under a short green narration piece, one still frame at a time, and a teal film-strip frame drops under each tick that the marker passes``25%`(
         (s) => {
           s.play(

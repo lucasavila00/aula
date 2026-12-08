@@ -101,15 +101,16 @@ const pauseIcon = () => page.locator("main .play .icon-pause");
 const playIcon = () => page.locator("main .play .icon-play");
 const position = () => page.getByRole("slider", { name: "Seek" }).inputValue().then(Number);
 
-/** The start of chapter `index`, in seconds: from its tick on the seek bar. */
+/** The start of chapter `index`, in seconds: from its tick on the seek bar, to the millisecond (the tick is a CSS percentage, with a float error). */
 const start = async (index: number): Promise<number> => {
   if (index === 0) return 0;
-  return page.evaluate((at) => {
+  const seconds = await page.evaluate((at) => {
     const seek = document.querySelector<HTMLInputElement>(".seek");
     const tick = document.querySelectorAll<HTMLElement>(".ticks span")[at - 1];
     if (!seek || !tick) throw new Error("no tick for the chapter");
     return (Number.parseFloat(tick.style.left) / 100) * Number(seek.max);
   }, index);
+  return Math.round(seconds * 1000) / 1000;
 };
 
 /** Seeks to `seconds`, as the viewer does when they let go of the seek bar. */

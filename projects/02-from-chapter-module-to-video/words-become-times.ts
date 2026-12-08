@@ -218,7 +218,7 @@ export default defineChapter({
       paragraph`the narration script is a list of cues, each with silence before and after it.`({
         sources: [TEXT_TS, SCRIPT, DEVELOPMENT],
       }),
-      say`The engine makes the narration script from the text: the title, then each heading and each paragraph, one cue each.`,
+      say`The engine turns the text into the narration script. It makes one cue for the title, one for each heading and one for each paragraph.`,
       show`the teal paragraph blocks lay themselves end to end along a horizontal time line: a short title cue, a heading cue, then paragraph cues``60%`(
         (s) => {
           const landed = cues.map((c) => c.copy());
@@ -229,7 +229,7 @@ export default defineChapter({
           s.play(...names.map((n) => m.FadeIn(n)));
         },
       ),
-      say`Each cue gets a pause of silence after it.`,
+      say`Each cue ends in a pause of silence.`,
       show`small gaps of silence open after each cue, pushing the cues apart along the line``40%`((s) => {
         s.play(
           ...cues.map((c, i) => {
@@ -248,7 +248,7 @@ export default defineChapter({
         panel.moveTo([-6.3 + panel.width / 2, 0.6]);
         s.play(m.FadeIn(panel, { shift: m.DOWN }));
       }),
-      say`The command line tool and the web app both run this pipeline, with the same call to the model.`,
+      say`The command line tool and the web app both run this pipeline, with the same model call.`,
       show`the model call lines of the code panel are boxed in amber, and a blue box labelled web app slides in under the panel, with a copy of the same amber model call inside``35%`(
         (s) => {
           highlight = m.SurroundingRectangle(inferLines, { buff: 0.1 }).setStroke(CODE, { width: 3 });
@@ -270,7 +270,7 @@ export default defineChapter({
       paragraph`each cue is spoken alone, and its words become phonemes.`({
         sources: [SCRIPT, FRONT_END, G2P, AULA_VOICE],
       }),
-      say`Each cue is spoken alone. The narrator's text front end, misaki, turns its words into phonemes.`,
+      say`The narrator speaks each cue alone. Its text front end, misaki, turns the words into phonemes.`,
       show`the code panel leaves; one paragraph cue lifts off the time line into a small grey front end box, and comes out as a strip of small phoneme squares``50%`(
         (s) => {
           const spoken = cues[SPOKEN] ?? line;
@@ -282,7 +282,7 @@ export default defineChapter({
           s.play(m.ReplacementTransform(spoken, phonemes), m.FadeIn(phonemesName));
         },
       ),
-      say`misaki asks eSpeak N G for a word that it does not know.`,
+      say`misaki sends each word that it does not know to eSpeak N G.`,
 
       paragraph`a long strip of phonemes is cut into batches that fit the model, at a sentence, a clause or a word.`({
         sources: [SCRIPT, FRONT_END, G2P, AULA_VOICE],
@@ -310,7 +310,7 @@ export default defineChapter({
           sources: [AULA_VOICE, TTS, CLI_AULA_VOICE, WORKER, NARRATION],
         },
       ),
-      say`Each batch is one call to the model. It gives back the audio, and how long it speaks each phoneme.`,
+      say`Each batch goes to the model in one call. The model gives back the audio and each phoneme's length.`,
       show`each batch passes through a grey model box and comes out as a waveform, each phoneme square stretched to its own width``60%`(
         (s) => {
           s.play(
@@ -378,7 +378,7 @@ export default defineChapter({
           s.play(stored.animate.scale(4.9 / stored.width).moveTo(m.add(old.frame.getCenter(), [0, -0.1])));
         },
       ),
-      say`Speak the same text again, and the audio and the word times are the same, on every run.`,
+      say`Speak the same text again, and you get the same audio and the same word times.`,
       show`the text block of the spoken paragraph comes back to its slot on the time line; new audio with its word ticks grows from it into a second grey block labelled run 2, beside the first, equal to the first``60%`(
         (s) => {
           const x0 = SPREAD[SPOKEN] ?? 0;

@@ -101,7 +101,7 @@ test("the CLI and the browser give the same phonemes for the project lexicon and
   expect(inBrowser).toEqual(inNode);
   const paragraphs = inNode[1]?.slice(1) ?? [];
   // The project's words, the kit's words, and a pronounce that comes before the lexicon.
-  expect(paragraphs.join(" ")).toContain("[aula](/ˈWlə/)");
+  expect(paragraphs.join(" ")).toContain("[Aula](/ˈWlə/)");
   expect(paragraphs.join(" ")).toContain(`[Mobject](/${phonemize("M object")}/)`);
   expect(paragraphs.join(" ")).toContain(`[GB](/${phonemize("gigabytes")}/)`);
   // The title and the heading are spoken with the lexicon too (#491), and with their pronounce

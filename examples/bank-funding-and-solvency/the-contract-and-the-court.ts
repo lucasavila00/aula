@@ -63,7 +63,7 @@ export default defineChapter({
         zeroLine = m.Line(doc.getBottom(), rung.getTop()).setStroke(kit.LOSS, { width: 3, opacity: 1 });
         s.play(m.Create(zeroLine));
       }),
-      say`agreed not to litigate, unlike`,
+      say`agreed not to sue.`,
       show`a court track appears to the right; a gate tagged "Host's view" closes across its entrance``25%`((s) => {
         lane = m
           .RoundedRectangle({ width: 5.8, height: 0.9, cornerRadius: 0.35 })
@@ -81,7 +81,7 @@ export default defineChapter({
         s.play(m.Create(lane), m.FadeIn(court));
         s.play(m.Create(gate), m.FadeIn(gateTag));
       }),
-      say`the Argentine bondholders who held out and sued.`,
+      say`He contrasted them with Argentine bondholders who held out and sued.`,
       show`on the far side, a separate group of figures walks into a small court box of their own``25%`((s) => {
         smallCourt = m
           .RoundedRectangle({ width: 2, height: 1, cornerRadius: 0.2 })
@@ -100,7 +100,7 @@ export default defineChapter({
       paragraph`the clause did exist and was applied, but the court route was open: about 230 appeals were recorded.`({
         sources: [NOTES],
       }),
-      say`The clause was real: FINMA invoked it. But the claim that holders`,
+      say`The clause was real, and FINMA invoked it. But the host's claim about the court`,
       show`a violet FINMA arrow runs along the prospectus line into the erased rung``25%`((s) => {
         finma = kit.actor("FINMA", kit.VIOLET, null, 19).moveTo([-2.9, 1]);
         s.play(m.FadeIn(finma));
@@ -112,7 +112,7 @@ export default defineChapter({
         );
         s.play(m.Create(push));
       }),
-      say`could not go to court was too categorical. In May twenty twenty-three,`,
+      say`was too categorical. In May twenty twenty-three,`,
       show`the holdouts' side panel fades; appeal tokens leave the holders toward the gate, and as the first one approaches, the "Host's view" tag lifts off the gate and the gate opens``25%`(
         (s) => {
           // The host's gate lifts away with its tag before any appeal passes beneath.
@@ -162,7 +162,7 @@ export default defineChapter({
         sources: [NOTES],
       }),
       say`Those appeals showed only that`,
-      say`the door was open. They established`,
+      say`the door was open. They did not show`,
       show`the court track's entrance stays clear, tokens inside``25%`((s) => {
         s.play(
           m.FadeOut(finma),
@@ -172,7 +172,7 @@ export default defineChapter({
           tokens.animate.shift(m.mul(m.RIGHT, 0.6)),
         );
       }),
-      say`neither that the investors would win, nor that the write-down was unlawful. Accepting a loss clause, and losing every way to contest how it was applied,`,
+      say`that the investors would win, or that the write-down was unlawful. Accepting a loss clause`,
       show`two outcome slots appear at the far end of the track (appeal succeeds, appeal fails); the tokens stop mid-track; both slots stay empty``25%`(
         (s) => {
           slots = m
@@ -200,7 +200,7 @@ export default defineChapter({
           s.play(m.Create(slots), m.Create(feeds), m.FadeIn(outcomes), tokens.animate.moveTo(laneC));
         },
       ),
-      say`are different things.`,
+      say`does not remove every way to contest how it was applied.`,
       show`side by side: the contract route ends at the erased rung, while the court track stays open with tokens inside``25%`(
         (s) => {
           s.play(
@@ -213,8 +213,7 @@ export default defineChapter({
       paragraph`the three questions sit on different parts of the video's core objects: cash and the cushion on the balance sheet, protection in the insurance slot, investors on the claims ladder.`(
         { sources: [NOTES] },
       ),
-      say`So`,
-      say`cash, solvency and protection are separate questions. Confidence can`,
+      say`Cash, solvency and protection are separate questions. Lost confidence can`,
       show`the court chapter fades; the balance sheet, the insurance slot and the claims ladder return and spread into three equal panels; a balance pours into the slot, teal below the cap line and red above it``25%`(
         (s) => {
           const courtParts = [
@@ -269,7 +268,7 @@ export default defineChapter({
           s.play(slotFill.submobjects.map((part) => m.GrowFromEdge(part, m.DOWN)));
         },
       ),
-      say`drain the cash while the cushion still looks thick, and`,
+      say`drain the cash while the cushion still looks thick.`,
       show`the cash slice drains to zero with an equal deposit slab while the cushion keeps its thickness``25%`((s) => {
         s.play(
           sheet.to({
@@ -278,7 +277,7 @@ export default defineChapter({
           }),
         );
       }),
-      say`a rescue of the bank can still leave its investors with nothing.`,
+      say`A rescue of the bank can still leave its investors with nothing.`,
       show`the AT1 rung on the ladder empties to a red outline while the rungs around it stay whole``25%`((s) => {
         const size = ladder.rung(1).submobjects[1].fontSize;
         s.play(ladder.erase(1, "AT1", size));

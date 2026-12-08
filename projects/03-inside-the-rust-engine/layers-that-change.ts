@@ -144,7 +144,7 @@ export default defineChapter({
           ),
         );
       }),
-      say`On every frame, the recorder reads each leaf, a node that has points, and keeps its look only when the look changes.`,
+      say`On every frame, the recorder reads each leaf, a node with points. It keeps a leaf's look only when that look changes.`,
       show`under the strip, one lane for the box and one lane for each letter of the label; an amber dot appears in a lane only on the frames where that leaf changed``25%`(
         (s) => {
           s.play(...names.map((n) => m.FadeIn(n)), ...lines.map((l) => m.Create(l)));
@@ -170,7 +170,7 @@ export default defineChapter({
       paragraph`a move or a scale becomes keyframes of the layer's transform; any other change keyframes the path itself.`(
         { sources: [RECORDER] },
       ),
-      say`When a change only moves or scales the outline, the path stays fixed. The layer gets position and scale keyframes.`,
+      say`A change that only moves or scales the outline leaves the path fixed. The layer gets position and scale keyframes.`,
       show`the box slides right in the strip; its lane keeps one path icon, and an amber position keyframe dot appears on each frame of the slide``25%`(
         (s) => {
           const firstDot = keptBoxDots[0] ?? icon;
@@ -184,7 +184,7 @@ export default defineChapter({
           s.play(m.LaggedStart(...slideDots.map((d) => m.GrowFromCenter(d)), { lagRatio: 0.1 }));
         },
       ),
-      say`Any other change keyframes the path itself.`,
+      say`Any other change keyframes the path.`,
       show`the box bends into a new outline over several frames; in its lane, an amber path keyframe appears on each frame of the bend``35%`(
         (s) => {
           const bent = [6, 7].map((i) => {

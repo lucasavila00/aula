@@ -192,7 +192,7 @@ export default defineChapter({
       paragraph`a few wealthy clients can drain a bank without any mass panic, and they bring others along.`({
         sources: [NOTES],
       }),
-      say`In mid-March twenty twenty-three, discussing Credit Suisse, the host pointed out that`,
+      say`In mid-March twenty twenty-three, the host turned to Credit Suisse. He pointed out that`,
       show`the date tag and the bank name set; the balance sheet appears with a tall cash slice``25%`((s) => {
         s.play(m.FadeIn(sheet), m.FadeIn(cs), m.FadeIn(date), m.FadeIn(schematic));
       }),
@@ -226,7 +226,7 @@ export default defineChapter({
       paragraph`each withdrawal removes cash and an equal deposit; the cushion keeps its thickness; cash is what runs out.`(
         { sources: [NOTES] },
       ),
-      say`Every withdrawal takes cash from the left column and`,
+      say`Every withdrawal takes cash out of the left column, and`,
       show`the Credit Suisse and date tags fade; the pulled slabs leave with their figures and, in the same motion, the cash slice drops by their total``25%`(
         (s) => {
           [anims, leaving] = depart(
@@ -241,9 +241,9 @@ export default defineChapter({
           tidy(s, leaving);
         },
       ),
-      say`an equal deposit from the right.`,
+      say`the deposits shrink by an equal amount.`,
       show`the gaps in the right column close; both columns are now shorter by the same amount``25%`(() => {}),
-      say`Watch the cushion: it rides down, but keeps its thickness.`,
+      say`Watch the cushion. It rides down, but it keeps its thickness.`,
       show`a ruler beside the cushion shows its old height; the cushion rides down and matches the ruler exactly``25%`(
         (s) => {
           bar = sheet.cushionRuler(0.35, kit.EQUITY);
@@ -315,7 +315,7 @@ export default defineChapter({
         lossLabel = m.Text("loss", { fontSize: 19, color: kit.LOSS }).nextTo(red, m.UP, { buff: 0.1 });
         s.play(m.FadeIn(lossLabel));
       }),
-      say`it comes straight out of the cushion. A thinner cushion frightens more depositors, and`,
+      say`it comes straight out of the cushion. A thinner cushion frightens more depositors, so`,
       show`the red piece flies to the cushion, which thins by exactly that amount``25%`((s) => {
         const [, e1] = sheet.span("equity");
         const sliceTop: m.Point = [right, e1 - 3 * UNIT];
@@ -342,7 +342,7 @@ export default defineChapter({
       paragraph`isolation: rivals limit their dealings, and for any bank, funding that is not renewed drains cash like a withdrawal.`(
         { sources: [NOTES] },
       ),
-      say`The host's second point was isolation. He reported that rivals, among them`,
+      say`The host's second point was isolation. He reported that rivals`,
       show`the Credit Suisse tag returns; two violet bank boxes stand to the right, each with a pipe into its own slab of the right column``25%`(
         (s) => {
           rivals = rivalsBoxes();
@@ -353,7 +353,7 @@ export default defineChapter({
           s.play(m.FadeIn(cs), m.FadeIn(boxes), m.FadeIn(lines));
         },
       ),
-      say`Deutsche Bank and Société Générale, were limiting their dealings with Credit Suisse. For any bank,`,
+      say`were limiting their dealings with Credit Suisse, among them Deutsche Bank and Société Générale.`,
       show`the boxes take their names (Deutsche Bank, SocGen) and pull back, narrowing their pipes``25%`((s) => {
         const narrowed = rivalPipes(sheet, boxes.submobjects, 3, 0.5);
         s.play(
@@ -362,7 +362,7 @@ export default defineChapter({
           m.Transform(lines, narrowed),
         );
       }),
-      say`funding that is not renewed drains cash`,
+      say`Funding that lenders do not renew`,
       show`the pipes close; both of their slabs leave the column``25%`((s) => {
         shut = rivalPipes(sheet, boxes.submobjects, 0.5, 0.5).setOpacity(0);
         [anims, leaving] = depart(sheet, ropes, gone, ["_f1", "_f2"], loansAnd(4), liab(["_r1", "_d1"], []));
@@ -370,7 +370,7 @@ export default defineChapter({
         tidy(s, leaving);
         s.remove(lines);
       }),
-      say`just like a departing customer.`,
+      say`drains cash from any bank, just like a departing customer.`,
       show`the cash slice drops by the same amount as the two slabs``25%`((s) => {
         s.play(rivals.animate.shift(m.mul(m.RIGHT, 1.6)).setOpacity(0));
         s.remove(rivals);

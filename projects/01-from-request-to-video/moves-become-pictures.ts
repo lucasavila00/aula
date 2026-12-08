@@ -128,7 +128,7 @@ export default defineChapter({
       paragraph`after the text passes, one animator for each chapter gives each open move a function, drawn with m.`({
         sources: ["packages/aula-method/SKILL.md", "README.md", "examples/first-video/double-the-side.ts"],
       }),
-      say`Now the animators start. Each chapter gets its own animator. They all work at the same time.`,
+      say`Now the animators start. Each chapter gets one, and they all work in parallel.`,
       show`three row columns with empty sockets stand side by side, each with an animator figure under it``25%`((s) => {
         s.play(
           ...parts.map((p) => m.FadeIn(p.whole, { shift: m.mul(m.DOWN, 0.2) })),
@@ -148,7 +148,7 @@ export default defineChapter({
       paragraph`a move function draws only what its note says, and changes no words.`({
         sources: ["packages/aula-method/SKILL.md", "README.md", "examples/first-video/double-the-side.ts"],
       }),
-      say`This function makes three squares grow. It draws only what its note says. It changes no words.`,
+      say`This function makes three squares grow. It draws only what its note says, and changes no words.`,
       show`the columns move aside, and a code panel opens with one finished show row of the first example: its note and its function``25%`(
         (s) => {
           s.play(
@@ -189,7 +189,7 @@ export default defineChapter({
           ],
         },
       ),
-      say`It runs each move on its word. It records the chapter as one scene: its layers and their keys, in one binary file.`,
+      say`It runs each move on its word. It records the chapter as one scene of layers and keys, in one binary file.`,
       show`a plugged row column slides into the engine box, and a strip of three frames, one for each show tile, comes out of its right side; in the second frame one square sits out of place``35%`(
         (s) => {
           const last = m.VGroup(parts[2]?.whole ?? m.VGroup(), ...(plugs[2] ?? []));
@@ -222,7 +222,7 @@ export default defineChapter({
           );
         },
       ),
-      say`A new reviewer looks at the sheets first, with no sound, and says what each chapter shows.`,
+      say`A new reviewer looks at the sheets first, with no sound. It says what each chapter shows.`,
       show`a reviewer figure comes in beside the sheet, and a red finding mark lands on the still with the square out of place``25%`(
         (s) => {
           s.play(m.FadeIn(reviewer, { shift: m.mul(m.LEFT, 0.5) }));
@@ -245,7 +245,7 @@ export default defineChapter({
           ],
         },
       ),
-      say`A blocking finding goes back to the animator. Then one polish round fixes small defects. It does not block.`,
+      say`A blocking finding goes back to the animator. A small defect does not block, and waits for one polish round.`,
       show`the red mark travels back to the animator figure, and the marked still is drawn again with its squares in place``25%`(
         (s) => {
           const animator = animators[2] ?? reviewer;
