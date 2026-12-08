@@ -259,6 +259,37 @@ pub struct RawShape {
     pub stroke: Option<StrokeTrack>,
 }
 
+/// The bytes of the keys of a layer: its raw segments and its picture tracks
+/// ([`crate::record::RECORDING_BYTES`]). The outlines are in the pool.
+pub(crate) fn key_bytes(content: &Content) -> usize {
+    fn track<T>(t: &Track<T>) -> usize {
+        t.len() * size_of::<Key<T>>()
+    }
+    fn paint(p: &PaintTrack) -> usize {
+        track(&p.color) + track(&p.opacity)
+    }
+    match content {
+        Content::Shape(shape) => shape
+            .segments
+            .iter()
+            .map(|s| match &s.kind {
+                Kind::Raw(r) => {
+                    r.outlines.len() * size_of::<Placed>()
+                        + track(&r.morph)
+                        + track(&r.position)
+                        + track(&r.scale)
+                        + r.fill.as_ref().map_or(0, paint)
+                        + r.stroke.as_ref().map_or(0, |s| paint(&s.paint) + track(&s.width))
+                }
+                _ => size_of::<Segment>(),
+            })
+            .sum(),
+        Content::Picture(p) => {
+            track(&p.opacity) + track(&p.position) + track(&p.rotation) + track(&p.scale)
+        }
+    }
+}
+
 /// A segment of a shape layer: it draws the layer after its time `from`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Segment {
@@ -1520,12 +1551,11 @@ mod tests {
         r.record(std::slice::from_ref(&holder), None, &held);
         r.record(std::slice::from_ref(&holder), None, &held);
         r.retime(&[1.0, 2.0]);
-        // On each move frame, the real-clock updater replaces `holder`'s child via `become`.
+        // On each move frame, the real-clock updater replaces `holder`'s child.
         for at in 1..=2 {
-            let fresh = Mob::group([circle(0.2)
-                .set_fill(Color::hex("#FFFF00"), 1.0)
-                .shift([at as f64, 0.0])]);
-            holder.become_copy_of(&fresh);
+            let fresh = circle(0.2).set_fill(Color::hex("#FFFF00"), 1.0).shift([at as f64, 0.0]);
+            holder.remove(&holder.children()[0]);
+            holder.add(&fresh);
             r.real(at, &holder.family());
         }
         r.frame(std::slice::from_ref(&holder));
@@ -1548,9 +1578,9 @@ mod tests {
         r.record(std::slice::from_ref(&holder), None, &held);
         r.record(&[], None, &HashSet::new());
         r.retime(&[1.0, 2.0]);
-        let fresh =
-            Mob::group([circle(0.2).set_fill(Color::hex("#FFFF00"), 1.0).shift([1.0, 0.0])]);
-        holder.become_copy_of(&fresh);
+        let fresh = circle(0.2).set_fill(Color::hex("#FFFF00"), 1.0).shift([1.0, 0.0]);
+        holder.remove(&holder.children()[0]);
+        holder.add(&fresh);
         r.real(1, &holder.family());
         r.real(2, &[]);
         r.frame(&[]);
