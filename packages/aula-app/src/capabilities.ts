@@ -67,7 +67,8 @@ export interface FilesModule {
  * an audible click: so its level rises from 0 at its start, and falls to 0 before it stops. */
 export interface Voice {
   /** Silences it: its level falls from 1 to 0 in `fade` seconds from audio time `at` (or from the
-   * end of its rise, when that comes later), then it stops. */
+   * end of its rise, when that comes later), then it stops. With `fade` 0, it stops at the sample
+   * of `at` with no fall: another voice continues the same samples there. */
   stop(at: number, fade: number): void;
 }
 
@@ -76,7 +77,9 @@ export interface Sound {
   /** Its length, in seconds. */
   readonly duration: number;
   /** Plays from `offset` seconds into the sound, at audio time `when`. Its level rises from 0
-   * to 1 in `fade` seconds. */
+   * to 1 in `fade` seconds (0: at full level from its first sample). The samples are on the
+   * sample frames of the clock: two voices with the same first sample (`when - offset`) play each
+   * sample at the same frame. */
   start(when: number, offset: number, fade: number): Voice;
 }
 
@@ -89,8 +92,12 @@ export interface AudioLike {
   resume(): Promise<void>;
   /** Calls `listener` after each change of the clock's state: it stops or it runs. */
   changed(listener: () => void): void;
-  /** The clock, in seconds. */
+  /** The clock, in seconds: the audio time of the next sample that the audio thread makes. The
+   * player schedules the sound on it. */
   now(): number;
+  /** The audio time of the sample that the speaker plays now: the clock less the latency of the
+   * output. It does not go back. The picture follows it. */
+  heard(): number;
   /** True while the clock runs. */
   running(): boolean;
   /** Mono samples at `rate` per second. */

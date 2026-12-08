@@ -21,6 +21,8 @@ let canvas: OffscreenCanvas | null = null;
 let context: OffscreenCanvasRenderingContext2D | null = null;
 /** What shows now, and what was painted last (so a frame is not painted two times). */
 let wanted: { index: number | null; frame: number } = { index: null, frame: 0 };
+/** True while a paint of the wanted frame waits in the worker's task queue. */
+let queued = false;
 let painted: { index: number | null; frame: number; chapter: Loaded | null } | null = null;
 /** The milliseconds of each paint (the last 100 000). A benchmark reads them in the worker
  * (`pnpm bench:fps`, as `aulaPaintTimes`). */
@@ -99,8 +101,16 @@ function take(message: ToRender, module: SamplerModule): void {
       drop(message.index);
       break;
     case "show":
+      // Only the last frame that the page asked for is painted: when the worker is late, the
+      // frames between are skipped, and the picture follows the audio clock.
       wanted = { index: message.index, frame: message.frame };
-      draw();
+      if (!queued) {
+        queued = true;
+        setTimeout(() => {
+          queued = false;
+          draw();
+        }, 0);
+      }
       return;
     case "clear":
       for (const index of chapters.keys()) drop(index);

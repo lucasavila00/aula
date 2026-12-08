@@ -39,6 +39,7 @@ const GROUPS = [
       "sampler.spec.ts",
       "zip.spec.ts",
       "audio-ready.spec.ts",
+      "clock.spec.ts",
     ],
   },
   { name: "site", port: site, testMatch: ["site.spec.ts", "playback.spec.ts"] },

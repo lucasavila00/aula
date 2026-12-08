@@ -54,6 +54,10 @@ test("while a chapter plays, the page writes its DOM only when something that sh
   await main.locator(".chapters button").nth(1).click();
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   await expect(page.locator("main .caption")).toBeVisible({ timeout: 60_000 });
+  // The build is done with the chapters at the position: the window counts steady playback. A
+  // chapter that the build draws again in the window (its measured length) changes the chapter
+  // list, the picture and the time line: real changes, with their layouts.
+  await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
 
   const cdp = browserName === "chromium" ? await page.context().newCDPSession(page) : null;
   await cdp?.send("Performance.enable");

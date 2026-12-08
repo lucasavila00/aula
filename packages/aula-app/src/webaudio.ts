@@ -33,15 +33,38 @@ const changed = (context: AudioContext): Promise<"changed"> =>
 
 type Attempt = { failed: false } | { failed: true; error: unknown };
 
-export function webAudio(create: () => AudioContext): AudioLike {
+/** The sample frame of the context that is nearest to audio time `time`. */
+const frameOf = (context: BaseAudioContext, time: number): number => Math.round(time * context.sampleRate);
+
+/** The sample rate of the mixed audio of a chapter (crates/aula-engine/src/mix.rs). */
+const MIX_RATE = 24_000;
+
+/** The audio context of the page, from `create`. It plays the mix at its own rate, so no voice
+ * goes through a resampler of its own: a block that continues another one gives the same samples
+ * (the browser resamples the output of the whole graph). It has the "playback" latency: a larger
+ * buffer of the device, so a late thread of the browser does not make a gap. A browser that does
+ * not take the rate gets a context at its own rate. */
+function contextOf(create: (options: AudioContextOptions) => AudioContext): AudioContext {
+  try {
+    return create({ latencyHint: "playback", sampleRate: MIX_RATE });
+  } catch {
+    return create({ latencyHint: "playback" });
+  }
+}
+
+/** `webAudio(create, clock)`: `clock` is the page's clock in milliseconds (`performance.now`),
+ * the clock of `AudioContext.getOutputTimestamp`. */
+export function webAudio(create: (options: AudioContextOptions) => AudioContext, clock: () => number): AudioLike {
   let level = 1;
+  /** The last time that `heard` gave: the heard time does not go back. */
+  let heard = 0;
   let made: { context: AudioContext; gain: GainNode } | null = null;
   const listeners: (() => void)[] = [];
   /** One shared wait so play and the document unlock do not start two resume loops. */
   let gate: Promise<void> | null = null;
   const get = (): { context: AudioContext; gain: GainNode } => {
     if (made) return made;
-    const context = create();
+    const context = contextOf(create);
     const gain = context.createGain();
     gain.gain.value = level;
     gain.connect(context.destination);
@@ -132,6 +155,23 @@ export function webAudio(create: () => AudioContext): AudioLike {
       listeners.push(listener);
     },
     now: () => get().context.currentTime,
+    heard: () => {
+      const { context } = get();
+      const now = context.currentTime;
+      // The output timestamp: the audio time of the sample that the speaker plays at a time of the
+      // page's clock. From it, the audio time that the speaker plays now. Without it, the clock
+      // less the output latency.
+      const stamp = "getOutputTimestamp" in context ? context.getOutputTimestamp() : null;
+      const latency = ("outputLatency" in context ? context.outputLatency : 0) + context.baseLatency;
+      const at =
+        stamp?.contextTime !== undefined && stamp.performanceTime !== undefined && stamp.performanceTime > 0
+          ? stamp.contextTime + (clock() - stamp.performanceTime) / 1000
+          : now - latency;
+      // Never after the clock (a clock that stopped does not run on), never back, and never more
+      // than one second behind (a wrong timestamp).
+      heard = Math.min(now, Math.max(at, heard, now - 1));
+      return heard;
+    },
     running: () => get().context.state === "running",
     sound: (samples, rate) => {
       const { context, gain } = get();
@@ -143,22 +183,45 @@ export function webAudio(create: () => AudioContext): AudioLike {
           // A time that the audio thread passed already (the page's thread was late): an event
           // in the past takes effect at once, so the level would jump. The voice starts a little
           // later, at the same place of the sound, and still rises.
-          const when = Math.max(asked, soon(context));
+          // The first sample of the sound is on a sample frame of the context, and so is the start:
+          // two voices of the same samples that start at the same audio time of a sample give the
+          // same frame for each sample. A voice of the samples after sample `n` that starts where
+          // the voice before stops continues it sample for sample (the player's blocks).
+          const frames = context.sampleRate;
+          const first = frameOf(context, asked - offset);
+          const when = Math.max(frameOf(context, asked), Math.ceil(soon(context) * frames)) / frames;
           const source = context.createBufferSource();
           source.buffer = buffer;
           // Each voice has its own level: silent until it starts (default gain is 1, and
           // `source.start(when)` can round down by a sample before `setValueAtTime(0, when)`
           // rounds up), then it rises at the start and falls before the stop.
+          // With no rise (`fade` 0), the voice is at full level from its first sample.
           const voice = context.createGain();
-          voice.gain.value = 0;
-          voice.gain.setValueAtTime(0, when);
-          voice.gain.linearRampToValueAtTime(1, when + fade);
+          if (fade > 0) {
+            voice.gain.value = 0;
+            voice.gain.setValueAtTime(0, when);
+            voice.gain.linearRampToValueAtTime(1, when + fade);
+          }
           source.connect(voice).connect(gain);
-          source.start(when, offset + (when - asked));
+          source.start(when, (frameOf(context, when) - first) / frames);
           let stopped = false;
+          /** The audio time of a stop with no fall: a block of the same audio continues there. */
+          let cut: number | null = null;
           return {
             stop: (at, out) => {
               if (stopped) return;
+              // With no fall (`out` 0): it stops at the sample frame of `at`, where the next block
+              // of the same audio starts.
+              if (out === 0) {
+                if (cut !== null) return;
+                cut = Math.max(frameOf(context, at), Math.ceil(soon(context) * frames)) / frames;
+                source.stop(cut);
+                return;
+              }
+              // A stop with a fall from the cut on: the voice stops at the cut, and the next block
+              // falls. A fall before the cut: this voice falls to its end, past the cut, and the
+              // next block plays nothing (its start is after the fall's start).
+              if (cut !== null && at >= cut) return;
               stopped = true;
               // A stop before the start: it plays nothing.
               if (at < when) {
@@ -171,6 +234,7 @@ export function webAudio(create: () => AudioContext): AudioLike {
               const from = Math.max(at, when + fade, soon(context));
               voice.gain.setValueAtTime(1, from);
               voice.gain.linearRampToValueAtTime(0, from + out);
+              // A later stop replaces the stop before it (the cut).
               source.stop(from + out);
             },
           };

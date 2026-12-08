@@ -28,7 +28,7 @@ interface FakeSource {
   stop(when?: number): void;
 }
 
-function fakeContext(now = 16.001451247165534) {
+function fakeContext(now = 16.001451247165534, sampleRate = 44_100) {
   const gains: FakeGain[] = [];
   const sources: FakeSource[] = [];
   const listeners = new Set<() => void>();
@@ -39,7 +39,14 @@ function fakeContext(now = 16.001451247165534) {
       return state;
     },
     currentTime: now,
-    sampleRate: 44_100,
+    sampleRate,
+    baseLatency: 0.01,
+    outputLatency: 0.04,
+    /** The output timestamp of the fake: null until the test sets it. */
+    stamp: null as AudioTimestamp | null,
+    getOutputTimestamp(): AudioTimestamp {
+      return this.stamp ?? { contextTime: 0, performanceTime: 0 };
+    },
     destination: {},
     addEventListener: (type: string, listener: () => void, options?: { once?: boolean }) => {
       if (type !== "statechange") return;
@@ -121,9 +128,13 @@ const flush = async (): Promise<void> => {
 describe("webAudio", () => {
   test("a voice starts with gain 0 so no sample before setValueAtTime plays at full level (#515)", () => {
     const fake = fakeContext();
-    const audio = webAudio(() => fake.context);
+    const audio = webAudio(
+      () => fake.context,
+      () => 0,
+    );
     const sound = audio.sound(new Float32Array(24_000), 24_000);
-    const when = fake.context.currentTime + 0.1;
+    // A time on a sample frame: the voice starts there.
+    const when = (Math.round(fake.context.currentTime * 44_100) + 4410) / 44_100;
     sound.start(when, 0.25, 0.01);
 
     // gains[0] is the master gain; gains[1] is the voice's gain.
@@ -134,13 +145,135 @@ describe("webAudio", () => {
       { kind: "set", value: 0, at: when },
       { kind: "ramp", value: 1, at: when + 0.01 },
     ]);
-    expect(fake.sources[0]?.started).toEqual({ when, offset: 0.25 });
+    expect(fake.sources[0]?.started?.when).toBe(when);
+    expect(fake.sources[0]?.started?.offset).toBeCloseTo(0.25, 12);
+  });
+
+  test("the context plays at the rate of the mix with the playback latency, or at its own rate", () => {
+    const asked: AudioContextOptions[] = [];
+    const fake = fakeContext();
+    webAudio(
+      (options) => {
+        asked.push(options);
+        return fake.context;
+      },
+      () => 0,
+    ).now();
+    expect(asked).toEqual([{ latencyHint: "playback", sampleRate: 24_000 }]);
+    const refused: AudioContextOptions[] = [];
+    webAudio(
+      (options) => {
+        refused.push(options);
+        if (options.sampleRate !== undefined) throw new DOMException("no such rate", "NotSupportedError");
+        return fake.context;
+      },
+      () => 0,
+    ).now();
+    expect(refused).toEqual([{ latencyHint: "playback", sampleRate: 24_000 }, { latencyHint: "playback" }]);
+  });
+
+  test("a block that continues a voice starts at the sample frame where that voice stops, at full level", () => {
+    const rate = 24_000;
+    const fake = fakeContext(10, rate);
+    const audio = webAudio(
+      () => fake.context,
+      () => 0,
+    );
+    const samples = new Float32Array(rate * 4);
+    // The first sample of the chapter is between two frames.
+    const at = 10.2 + 0.3 / rate;
+    audio.sound(samples, rate).start(at, 0, 0.01);
+    // The same audio from sample 30 000 (1.25 s) on.
+    const cut = at + 30_000 / rate;
+    audio.sound(samples, rate).start(cut, cut - at, 0);
+    const [first, next] = fake.sources;
+    first?.stop(cut);
+    const frame = (time: number | undefined): number => (time ?? NaN) * rate;
+    expect(frame(first?.started?.when)).toBeCloseTo(Math.round(at * rate), 6);
+    expect(frame(next?.started?.when)).toBeCloseTo(Math.round(at * rate) + 30_000, 6);
+    expect((next?.started?.offset ?? NaN) * rate).toBeCloseTo(30_000, 6);
+    // No rise: the block is at full level from its first sample.
+    expect(fake.gains[2]?.gain.events).toEqual([]);
+    expect(fake.gains[2]?.gain.value).toBe(1);
+  });
+
+  test("a voice stopped with no fall stops at the sample frame of the cut, with no ramp", () => {
+    const rate = 24_000;
+    const fake = fakeContext(10, rate);
+    const audio = webAudio(
+      () => fake.context,
+      () => 0,
+    );
+    const at = 10.2 + 0.3 / rate;
+    const voice = audio.sound(new Float32Array(rate * 4), rate).start(at, 0, 0.01);
+    const cut = at + 30_000 / rate;
+    voice.stop(cut, 0);
+    expect((fake.sources[0]?.stopped ?? NaN) * rate).toBeCloseTo(Math.round(at * rate) + 30_000, 6);
+    expect(fake.gains[1]?.gain.events).toEqual([
+      { kind: "set", value: 0, at: Math.round(at * rate) / rate },
+      { kind: "ramp", value: 1, at: Math.round(at * rate) / rate + 0.01 },
+    ]);
+  });
+
+  test("a pause before the cut of a block: the voice falls at the pause, past its cut", () => {
+    const rate = 24_000;
+    const fake = fakeContext(10, rate);
+    const audio = webAudio(
+      () => fake.context,
+      () => 0,
+    );
+    const voice = audio.sound(new Float32Array(rate * 4), rate).start(10.2, 0, 0.01);
+    voice.stop(12, 0);
+    voice.stop(11, 0.01);
+    expect(fake.sources[0]?.stopped).toBeCloseTo(11.01, 9);
+    expect(fake.gains[1]?.gain.events.slice(2)).toEqual([
+      { kind: "set", value: 1, at: 11 },
+      { kind: "ramp", value: 0, at: 11.01 },
+    ]);
+    // A cut inside the fall: the voice falls to its end, past the cut.
+    const near = audio.sound(new Float32Array(rate * 4), rate).start(10.2, 0, 0.01);
+    near.stop(11.005, 0);
+    near.stop(11, 0.01);
+    expect(fake.sources[1]?.stopped).toBeCloseTo(11.01, 9);
+    // A stop after the cut changes nothing.
+    const other = audio.sound(new Float32Array(rate * 4), rate).start(10.2, 0, 0.01);
+    other.stop(11, 0);
+    other.stop(11.5, 0.01);
+    expect(fake.sources[2]?.stopped).toBe(11);
+  });
+
+  test("the heard time is the audio time at the speaker: from the output timestamp, never back", () => {
+    // No timestamp yet: the clock less the latency of the output.
+    expect(
+      webAudio(
+        () => fakeContext(10, 24_000).context,
+        () => 0,
+      ).heard(),
+    ).toBeCloseTo(10 - 0.04 - 0.01, 9);
+    const fake = fakeContext(10, 24_000);
+    let page = 5_000;
+    const audio = webAudio(
+      () => fake.context,
+      () => page,
+    );
+    // The speaker played audio time 9.9 at page time 4 980 ms: now, 20 ms later, it plays 9.92.
+    Object.assign(fake.context, { stamp: { contextTime: 9.9, performanceTime: 4_980 } });
+    expect(audio.heard()).toBeCloseTo(9.92, 9);
+    // A timestamp that lags a little does not move the time back.
+    Object.assign(fake.context, { stamp: { contextTime: 9.89, performanceTime: 4_980 } });
+    expect(audio.heard()).toBeCloseTo(9.92, 9);
+    // A clock that stopped: the heard time does not run after it.
+    page = 9_000;
+    expect(audio.heard()).toBe(10);
   });
 
   test("while interrupted, resume() calls context.resume() inside the click (Safari #394)", async () => {
     const fake = fakeContext();
     fake.setState("interrupted");
-    const audio = webAudio(() => fake.context);
+    const audio = webAudio(
+      () => fake.context,
+      () => 0,
+    );
     const done = audio.resume();
     // The unlock sample starts, then resume must ask the browser while still interrupted: Safari
     // keeps that call pending for the click. Waiting for statechange first loses the gesture.
@@ -160,7 +293,10 @@ describe("webAudio", () => {
   test("while interrupted, a rejected resume waits and tries again after the interruption", async () => {
     const fake = fakeContext();
     fake.setState("interrupted");
-    const audio = webAudio(() => fake.context);
+    const audio = webAudio(
+      () => fake.context,
+      () => 0,
+    );
     const done = audio.resume();
     await flush();
     const first = fake.resumes[0];
@@ -182,7 +318,10 @@ describe("webAudio", () => {
   test("concurrent resume() calls share one browser resume from the click", async () => {
     const fake = fakeContext();
     fake.setState("suspended");
-    const audio = webAudio(() => fake.context);
+    const audio = webAudio(
+      () => fake.context,
+      () => 0,
+    );
     const first = audio.resume();
     const second = audio.resume();
     await flush();
@@ -196,7 +335,10 @@ describe("webAudio", () => {
   test("a later resume() starts a new browser resume after an out-of-gesture wait", async () => {
     const fake = fakeContext();
     fake.setState("suspended");
-    const audio = webAudio(() => fake.context);
+    const audio = webAudio(
+      () => fake.context,
+      () => 0,
+    );
     // Drop / autoplay: resume without a gesture can hang.
     const hung = audio.resume();
     await flush();
