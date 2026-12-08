@@ -31,7 +31,7 @@ function run(cwd: string, command: string, args: readonly string[]): { status: n
 
 function git(cwd: string, ...args: string[]): void {
   const result = run(cwd, "git", args);
-  expect(result.status, result.output).toBe(0);
+  expect(result).toMatchObject({ status: 0 });
 }
 
 const CLEAN = "export const answer: number = 42;\n";
@@ -69,7 +69,7 @@ async function setup(): Promise<{ worktree: string; subfolder: string }> {
   await fs.writeFile(path.join(clone, "src/index.ts"), CLEAN);
   await fs.symlink(path.join(ROOT, "node_modules"), path.join(clone, "node_modules"));
   const install = run(clone, "pnpm", ["run", "--silent", "prepare"]);
-  expect(install.status, install.output).toBe(0);
+  expect(install).toMatchObject({ status: 0 });
   git(clone, "add", ".");
   git(clone, "commit", "--quiet", "-m", "start");
   git(clone, "remote", "add", "origin", remote);
@@ -112,6 +112,6 @@ test(
     expect(types.output).not.toContain("lint: fix with:");
 
     const clean = await push(worktree, subfolder, CLEAN);
-    expect(clean.status, clean.output).toBe(0);
+    expect(clean).toMatchObject({ status: 0 });
   },
 );
