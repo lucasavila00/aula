@@ -6,6 +6,7 @@ import { expect, test } from "vitest";
 import { AulaError } from "./errors.ts";
 import { defineProject, voices } from "./index.ts";
 import { diagnosticOf, v8Frames } from "./run.ts";
+import { runUserCode } from "./user-code.ts";
 
 test("the default voice is aula-voice", () => {
   expect(defineProject({ title: "No voice", music: false, chapters: [] }).voice).toBe("aula-voice");
@@ -15,23 +16,14 @@ test("the default voice is aula-voice", () => {
   }
 });
 
-/** What `f` throws. */
-function thrownBy(f: () => unknown): unknown {
-  try {
-    f();
-  } catch (e) {
-    return e;
-  }
-  return undefined;
-}
-
 /** A project of this file whose voice is "nope", and the frame of the line of its call. */
 // @ts-expect-error "nope" is not a voice.
 const nope = (): unknown => defineProject({ title: "Nope", music: false, chapters: [], voice: "nope" });
 const nopeLine = v8Frames(new Error("the line of nope"))[0]?.line ?? 0;
 
 test("a voice that is not in the list is voice-unknown at the defineProject call", () => {
-  const thrown = thrownBy(nope);
+  const run = runUserCode(nope);
+  const thrown = run._tag === "Left" ? run.left : undefined;
   expect(thrown).toBeInstanceOf(AulaError);
   const diagnostic = diagnosticOf(thrown, "", { frames: v8Frames, name: (file) => file, exists: () => true });
   expect(diagnostic.code).toBe("voice-unknown");
