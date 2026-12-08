@@ -117,9 +117,9 @@ test("BulletedList, Title and SingleStringMathTex", () => {
         0.5,
       ],
       "lefts": [
-        -0.655,
-        -0.655,
-        -0.655,
+        -0.683,
+        -0.683,
+        -0.683,
       ],
       "narrow": true,
       "parts": 3,

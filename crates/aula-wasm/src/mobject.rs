@@ -9,8 +9,9 @@ use crate::bindings::aula::engine::host;
 use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::exports::aula::engine::engine::{
     Animation, ArrowOptions, CapStyle, CodeBackground, CodeSettings, CodeStyle, EngineConstants,
-    FontDefaults, FontFile, Glyph, GuestMobject, GuestTracker, JointType, Mobject, MobjectBorrow,
-    NumberLineSettings, NumberSettings, TextRole, TextSettings,
+    FaceStyle, FontDefaults, FontFile, Glyph, GuestMobject, GuestTracker, JointType, Mobject,
+    MobjectBorrow, NumberLineSettings, NumberSettings, ShapedText, TextRole, TextSettings,
+    TextSlant,
 };
 use crate::{AnimationRes, Callback, color, hex, num, pt, pts, run, threw};
 
@@ -48,27 +49,77 @@ pub(crate) fn text(content: String, o: TextSettings) -> Result<Handle, Diagnosti
         .map(|(key, value)| Ok((key.clone(), color("Text", &format!("t2c[{key:?}]"), &value)?)))
         .collect::<Result<Vec<_>, Diagnostic>>()?;
     let line_spacing = o.line_spacing.map(|x| num("Text", "lineSpacing", x)).transpose()?;
-    let role = match o.role {
-        TextRole::Body => aula_core::text::Role::Body,
-        TextRole::Heading => aula_core::text::Role::Heading,
-        TextRole::Mono => aula_core::text::Role::Mono,
-    };
-    let style = aula_core::text::TextStyle {
-        font: o.font,
-        role,
-        weight: o.weight,
-        italic: o.italic,
-        line_spacing,
-        t2c,
-        t2w: o.t2w,
-        t2s: o.t2s,
-    };
+    let face = face_style("Text", o.face)?;
+    let weight = |key: &String, w: u16| weight_of("Text", &format!("t2w[{key:?}]"), w);
+    let t2w = o
+        .t2w
+        .into_iter()
+        .map(|(k, w)| Ok((k.clone(), weight(&k, w)?)))
+        .collect::<Result<_, _>>()?;
+    let mut style = aula_core::text::TextStyle::of(face);
+    style.line_spacing = line_spacing;
+    style.t2c = t2c;
+    style.t2w = t2w;
+    style.t2s = o.t2s.into_iter().map(|(k, s)| (k, slant(s))).collect();
     aula_core::text::text_styled(&content, size, c, &style).map(wrap).map_err(font_error)
 }
 
 /// The diagnostic of a text whose family or weight does not exist.
 fn font_error(e: aula_core::text::FontError) -> Diagnostic {
     crate::convert::err_code(format!("Text: {e}"), Some(&e.hint()), e.code())
+}
+
+/// A weight from 1 to 1000.
+fn weight_of(label: &str, param: &str, w: u16) -> Result<u16, Diagnostic> {
+    if (1..=1000).contains(&w) {
+        Ok(w)
+    } else {
+        Err(crate::convert::err_code(
+            format!("{label}: {param} must be a weight from 1 to 1000; got {w}"),
+            None,
+            "bad-argument",
+        ))
+    }
+}
+
+/// The slant of the engine for a slant of the interface.
+fn slant(s: TextSlant) -> aula_core::text::Slant {
+    match s {
+        TextSlant::Upright => aula_core::text::Slant::Upright,
+        TextSlant::Italic => aula_core::text::Slant::Italic,
+        TextSlant::Oblique => aula_core::text::Slant::Oblique,
+    }
+}
+
+/// The face that a text of `label` asks the resolver for.
+pub(crate) fn face_style(
+    label: &str,
+    f: FaceStyle,
+) -> Result<aula_core::text::FaceStyle, Diagnostic> {
+    Ok(aula_core::text::FaceStyle {
+        font: f.font,
+        role: match f.role {
+            TextRole::Body => aula_core::text::Role::Body,
+            TextRole::Heading => aula_core::text::Role::Heading,
+            TextRole::Mono => aula_core::text::Role::Mono,
+        },
+        weight: f.weight.map(|w| weight_of(label, "weight", w)).transpose()?,
+        slant: slant(f.slant),
+    })
+}
+
+/// The glyphs of a text part of a formula (`shape-text`).
+pub(crate) fn shape_text(content: String, face: FaceStyle) -> Result<ShapedText, Diagnostic> {
+    let face = face_style("Tex", face)?;
+    let s = aula_core::text::shape_text(&content, &face)
+        .map_err(|e| crate::convert::err_code(format!("Tex: {e}"), Some(&e.hint()), e.code()))?;
+    Ok(ShapedText {
+        glyphs: s.glyphs,
+        width: s.width,
+        height: s.height,
+        depth: s.depth,
+        missing: s.missing.into_iter().map(String::from).collect(),
+    })
 }
 
 /// Sets the fonts of the project that runs (`set-fonts`).
@@ -83,10 +134,13 @@ pub(crate) fn set_fonts(files: Vec<FontFile>, defaults: FontDefaults) -> Vec<Str
             bytes: f.bytes,
         })
         .collect();
+    let role = |r: crate::bindings::exports::aula::engine::engine::RoleFont| {
+        aula_core::fonts::RoleFont { family: r.family, weight: r.weight }
+    };
     let defaults = aula_core::fonts::Defaults {
-        body: defaults.body,
-        heading: defaults.heading,
-        mono: defaults.mono,
+        body: role(defaults.body),
+        heading: role(defaults.heading),
+        mono: role(defaults.mono),
     };
     aula_core::fonts::set_fonts(files, defaults)
 }
@@ -135,6 +189,7 @@ pub(crate) fn code(code: String, o: CodeSettings) -> Result<Handle, Diagnostic> 
         None => Ok(rgb(default)),
     };
     let options = Options {
+        face: face_style(l, o.face)?,
         font_size: num(l, "paragraphConfig.fontSize", o.font_size)?,
         line_spacing: num(l, "paragraphConfig.lineSpacing", o.line_spacing)?,
         line_numbers_from: o.line_numbers_from,
@@ -793,6 +848,7 @@ pub(crate) fn decimal_number(value: f64, o: NumberSettings) -> Result<Handle, Di
         number,
         num(l, "fontSize", o.font_size)?,
         color(l, "color", &o.color)?,
+        &face_style(l, o.face)?,
     )
     .map(wrap)
     .map_err(font_error)
@@ -836,6 +892,7 @@ pub(crate) fn number_line(o: NumberLineSettings) -> Result<Handle, Diagnostic> {
         tip_height: num(l, "tipHeight", o.tip_height)?,
         include_numbers: o.include_numbers,
         font_size: num(l, "fontSize", o.font_size)?,
+        number_face: face_style(l, o.number_face)?,
         label_direction: pt(l, "labelDirection", o.label_direction)?,
         line_to_number_buff: num(l, "lineToNumberBuff", o.line_to_number_buff)?,
         num_decimal_places: o.num_decimal_places as usize,

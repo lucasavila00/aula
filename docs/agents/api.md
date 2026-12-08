@@ -370,7 +370,7 @@ s.play(m.Succession(m.FadeIn(c, { runTime: 0.5 }), m.Wait(1), m.Indicate(c, { ru
 ## Text layouts
 
 - `m.Text(text, opts)` takes Manim's options: `font`, `fontSize`, `color`, `fillOpacity`, `strokeWidth`, `lineSpacing`, `slant` (`"ITALIC"` or `"OBLIQUE"`), `weight` (`m.BOLD`, another Pango name such as `m.MEDIUM`, or a number from 1 to 1000), `t2c`, `t2s`, `t2w`, `t2g` (a list of colours for each key), `gradient`, `tabWidth`, `height` and `width`. Each `t2*` key is a substring or a slice `"[start:end]"`.
-- `font` is a family name, as Manim's `font`: `"Monospace"` (the mono role: the theme's `monoFont`, else JetBrains Mono, weight 400, where every glyph has the same advance), `"Nunito Sans"` (the house font), or a family of the project's fonts (refer to [Fonts](#fonts)). With no `font`, a text gets the font of its `role`: `"body"` (the default), `"heading"` or `"mono"`. A family that does not exist, or a weight that the family has no file for, is an error at the call.
+- `font` is a family name, as Manim's `font`: `"Monospace"` (the family of the mono role: the theme's `monoFont`, else JetBrains Mono, where every glyph has the same advance), `"Nunito Sans"` (the house font), `"JetBrains Mono"`, or a family of the project's fonts (refer to [Fonts](#fonts)). With no `font`, a text gets the font of its `role`: `"body"` (the default), `"heading"` or `"mono"`; with no `weight`, it gets the weight of its role. A family that does not exist, or a weight or an italic that the family has no face for, is an error at the call.
 
 ```ts
 // A monospaced setting: the glyphs of the name are the first 24 submobjects.
@@ -471,7 +471,7 @@ The `index.ts` of a project folder has `export default defineProject({ … })` (
 | `theme` | The colours and text sizes of the chrome. The default is `m.theme`. Refer to [Kits](./kits.md#themes). |
 | `card` | The chapter card and the docked heading. The default is `m.card`. Refer to [Kits](./kits.md#replace-the-card). |
 | `lexicon` | The words that have one reading in all of the video: a plain object (`Lexicon`) from a written word to a reading, `{ say: "…" }` or `{ phonemes: "…" }`, the same object that `pronounce` takes. The narrator speaks the reading at each use of the word in a `say`, in the title and in a heading. The default is no word. Refer to [Narration](./narration.md#the-project-lexicon). |
-| `fonts` | The font files of the project: `[{ family, path, weight?, style? }]`, one TTF, OTF or WOFF2 file for each face. The default is no file. Refer to [Fonts](#fonts). |
+| `fonts` | The font files of the project: `[{ family, path, weight?, style? }]`, one TTF or OTF file for each face (a variable file gives each weight of its axis). The default is no file. Refer to [Fonts](#fonts). |
 | `draft` | A project that is not complete. `aula check`, `aula web` and `aula site` skip it unless you pass `--include-drafts`. The default is false. Refer to [Web app](./web.md#draft-projects). |
 | `chapters` | The chapters, in order: the default exports of their chapter modules. |
 
@@ -509,34 +509,40 @@ export default defineProject({
 
 ### Fonts
 
-A project gives its own font files in `fonts`. Each file is one face of a family: a `family` name, a `path` from the project folder, a `weight` (a Pango name or a number, default 400) and a `style` (`"normal"`, the default, or `"italic"`). A text names the family in `font`, and `weight` picks the face of that exact weight. A slanted text uses the italic face of its weight, or a faux italic when the family has none.
+A project gives its own font files in `fonts`. Each file is a TTF or OTF file of the project folder, and is one face of a family: a `family` name, a `path` from the project folder, a `weight` (a Pango name or a number) and a `style` (`"normal"`, the default, or `"italic"`). A static file has the weight 400 when it gives none. A variable file (a `wght` axis) gives every weight of its axis when it gives none, and only its `weight` when it gives one; an `ital` or `slnt` axis gives its italic faces. aula does not read WOFF, WOFF2 or TTC files: convert a WOFF2 file to TTF or OTF, or download the TTF file of the font.
 
-The theme sets the default font of each role. A project that gives all three never draws a built-in face:
+A text names a family in `font`, and `weight` picks the face of that exact weight. An italic text (`slant: m.ITALIC`, `t2s`, `<i>`, `\textit`) needs the italic face of its weight: a project family with no italic face is an error at the text. `slant: m.OBLIQUE` asks for a faux italic, a slanted copy of the upright face. The built-in families have no italic face, so their italic is the faux italic.
 
-| Role | Theme field | The texts of the role | Needs | Built-in face |
+The theme sets the font and the weight of each role. A text that gives no `font` gets the font of its role, and a text that gives no `weight` gets the weight of its role. A project that gives a font to all three roles never draws a built-in face:
+
+| Role | Theme fields | The texts of the role | Default weight | Built-in face |
 | --- | --- | --- | --- | --- |
-| body | `bodyFont` | Every text that gives no `font` and no other role: `m.Text`, `m.MarkupText`, `m.Paragraph`, `m.DecimalNumber`, `m.Integer`, the labels of tables, number lines and axes, the kicker and the docked chapter number. | weight 400 | Nunito Sans |
-| heading | `headingFont` | The big heading of the title card and the chapter cards, and the docked heading. A text joins it with `role: "heading"`. | weight 700 | Nunito Sans |
-| mono | `monoFont` | `m.Code` and every text with `font: "Monospace"` or `role: "mono"`. | weight 400 | JetBrains Mono |
+| body | `bodyFont`, `bodyWeight` | Every text that gives no other role: `m.Text`, `m.MarkupText`, `m.Paragraph`, `m.Table` entries, `m.DecimalNumber`, `m.Integer`, the numbers of number lines and axes, the text parts of `m.Tex` and `m.MathTex` (`\text`, `\textbf`, `\textit`, and so `m.Title`, `m.BulletedList`, the names of `m.BarChart`, and labels such as `getXAxisLabel("\\text{time}")`), the kicker and the docked chapter number. | 400 | Nunito Sans |
+| heading | `headingFont`, `headingWeight` | The big heading of the title card and the chapter cards, and the docked heading. A text joins it with `role: "heading"`. | 700 | Nunito Sans |
+| mono | `monoFont`, `monoWeight` | `m.Code`, `\texttt` in `m.Tex`, and every text with `font: "Monospace"` or `role: "mono"`. | 400 | JetBrains Mono |
+
+`m.DecimalNumber`, `m.Integer`, `decimalNumberConfig` of a number line, and `paragraphConfig` of `m.Code` take `font`, `role`, `weight` and `slant` too. `"Monospace"` is the name of the mono role; `"JetBrains Mono"` and `"Nunito Sans"` are the built-in families, and a text that names one of them gets it.
 
 ```ts
 export default defineProject({
   title: "Brand Video",
   music: false,
-  theme: { ...theme, headingFont: "Poppins", bodyFont: "Inter", monoFont: "JetBrains Mono NL" },
+  theme: { ...theme, headingFont: "Poppins", headingWeight: 600, bodyFont: "Inter", monoFont: "JetBrains Mono NL" },
   fonts: [
-    { family: "Poppins", weight: 700, path: "fonts/Poppins-Bold.ttf" },
-    { family: "Inter", weight: 400, path: "fonts/Inter-Regular.ttf" },
-    { family: "Inter", weight: 600, path: "fonts/Inter-SemiBold.woff2" },
-    { family: "JetBrains Mono NL", weight: 400, path: "fonts/JetBrainsMonoNL-Regular.ttf" },
+    { family: "Poppins", weight: 600, path: "fonts/Poppins-SemiBold.ttf" },
+    { family: "Inter", path: "fonts/Inter[wght].ttf" },
+    { family: "Inter", style: "italic", path: "fonts/Inter-Italic[wght].ttf" },
+    { family: "JetBrains Mono NL", path: "fonts/JetBrainsMonoNL-Regular.ttf" },
   ],
   chapters,
 });
 ```
 
-One resolver (`crates/aula-core/src/fonts.rs`) gives the face of every text that the engine shapes or measures, in the web app, in `aula export` and in `aula check`: the `font` of the text, else the theme font of its role, else the built-in face of the role. No other code reads a built-in face. `m.MathTex` and `m.Tex` are not text of a font: MathJax draws them with its TeX font.
+One resolver (`crates/aula-core/src/fonts.rs`) gives the face of every text that the engine shapes or measures, in the web app, in `aula export` and in `aula check`: the `font` of the text, else the theme font of its role, else the built-in face of the role. No other code reads a built-in face. In `m.Tex` and `m.MathTex`, MathJax lays out the formula and draws the math with its TeX font (a text font has no math glyphs); the engine draws the text parts.
 
-The files are part of the project folder: `aula web`, `aula site`, `aula export` and `aula bundle` use the same bytes, so the player and the MP4 have the same glyphs. Check the licence of a font before you add it to a project. `aula check` reports a missing file, a file that is not a font, two files for one face, and a theme font that has no file of the weight that its role needs, at the `defineProject` call. It measures each text in the face that the resolver gives it. A character that the font lacks is drawn with the fallback face, Noto Sans, as for the house font. A WOFF (version 1) or TTC file is not read.
+A text keeps the fonts that were set when it was made. The fonts of the project are set only while a chapter runs, so make each text in the rows of a chapter (or in a function that they call), not at the top of a module: a chapter of a project with fonts refuses a text made outside it (`text-outside-chapter`).
+
+The files are part of the project folder: `aula web`, `aula site`, `aula export` and `aula bundle` use the same bytes, so the player and the MP4 have the same glyphs. Check the licence of a font before you add it to a project. `aula check` reports a file that is missing, too large or not a TTF or OTF font, two files for one face, and a role whose font has no face of the role's weight, at the `defineProject` call. It measures each text in the face that the resolver gives it. A face of the project has no fallback: `aula check` warns for each character that it has no glyph for (`no glyph for …`). The captions are not engine text: the player draws them with the page's font, and the MP4 has them as a subtitle track (`mov_text`) that the video player draws.
 
 `aula check` reports lexicon problems at the `defineProject` call, and unclear-word notes in `--json` (refer to [Narration](./narration.md#words-whose-reading-is-not-clear)). Test a reading with `aula check --json`, not a library call.
 
@@ -587,19 +593,19 @@ The engine is WebAssembly (wasm32): it has 4 GB of memory and a small stack. Fiv
 - **Colours** are `"#RRGGBB"` strings: `m.BLUE` is `"#58C4DD"`, not a `ManimColor`. Every shape takes such a string. `m.ManimColor(value, alpha)` and `m.HSV` have Manim's methods (`darker`, `lighter`, `interpolate`, `toRgb`, …); `toHex()` gives the string for a shape. The colour functions (`interpolateColor`, `averageColor`, `colorGradient`, `invertColor`, `rgbToColor`, `rgbaToColor`, `randomColor`, `randomBrightColor`) give the string, not a `ManimColor`. A list `[r, g, b]` is from 0 to 1 when no number is above 1, else from 0 to 255: JavaScript has no separate integers, so `[1, 1, 1]` is white. `ManimColor.equals(other)` is Manim's `==`.
 - **Random colours** come from a seeded generator, not from Python's `random`. With no seed, the seed is 0, so each build of a video has the same colours.
 - **Space helpers** use points with two numbers. `m.rotationAboutZ` gives a 2 × 2 matrix. A complex number is `[re, im]` (`m.Complex`). `m.regularVertices(n, { radius, startAngle })` takes Manim's keyword arguments in one object.
-- **Numbers:** `DecimalNumber`, `Integer` and the numbers of `NumberLine` use the house font, not `MathTex`. The `unit` is plain text right after the number (`" kg"`, `"%"`), not LaTeX. There is no `mob_class`, `show_ellipsis`, `digit_buff_per_font_unit`, `unit_buff_per_font_unit` or `include_background_rectangle`.
+- **Numbers:** `DecimalNumber`, `Integer` and the numbers of `NumberLine` are text of the body role (the house font unless the theme or the number gives a font), not `MathTex`. The `unit` is plain text right after the number (`" kg"`, `"%"`), not LaTeX. There is no `mob_class`, `show_ellipsis`, `digit_buff_per_font_unit`, `unit_buff_per_font_unit` or `include_background_rectangle`.
 - **Graphs:** `plot` takes no `discontinuities`; use `m.ParametricFunction`. `useVectorized` has no effect. With `colorscale`, each curve between two samples has one colour, from the value at its start; Manim's Cairo renderer draws a gradient. `plotImplicitCurve` uses a uniform grid. `inputToGraphPoint` of a mobject that `plot` did not make finds the point by bisection on its path. The `"planar"` layout of `Graph` is an error: give the positions. aula computes the layouts itself, with no networkx, so the positions are not the same as in Manim; `"spring"`, `"kamada_kawai"` and `"random"` give the same positions in each build.
 - **`getVector`:** `NumberPlane.getVector(coords)` and `ArrowVectorField.getVector(point)` make an arrow, as in Manim. With no argument, they give the vector of the own path, as `getVector()` of every Mobject.
 - **Vector fields:** a function that gives a vector that is not finite gives a zero vector, with no warning. Each stream line has one colour, the colour of the field at its middle anchor; Manim colours the lines by the field at each pixel. The noise of the start points and the order of `create` come from a seeded generator, not NumPy's, so they differ from Manim but are the same in each build.
 - **Point clouds:** each point is a filled square, as Manim's Cairo camera draws it. The points of one colour, in a row, are one path, so `submobjects` of a cloud are these runs of points, then its sub-clouds.
 - **`ManimBanner`:** `create` spirals the shapes in as Manim's `SpiralIn` does, inside the animation. The letters are Manim's SVG paths.
-- **Text:** `slant: "ITALIC"` slants the glyphs of the house font: it has no italic face. In the house font, a weight from `m.SEMIBOLD` (600) up uses the semibold face; a lighter weight uses the regular face. A project font needs a file of the exact weight. `font` takes the built-in families and the project's fonts, not the fonts of the system. `lineSpacing` (not -1) puts the baselines `(1 + lineSpacing) / 1.3` times the font's spacing apart. `MarkupText` takes only `<b>`, `<i>`, `<span>` (`foreground`, `fgcolor`, `color`, `weight`, `style`) and `<gradient>`, and its colours are `#RRGGBB`. Another tag is an error.
+- **Text:** `slant: "ITALIC"` slants the glyphs of the house font: it has no italic face. In the house font, a weight from `m.SEMIBOLD` (600) up uses the semibold face; a lighter weight uses the regular face. A project font needs a face of the exact weight, and an italic text an italic face (`"OBLIQUE"` slants the upright face). `font` takes the built-in families and the project's fonts, not the fonts of the system. `lineSpacing` (not -1) puts the baselines `(1 + lineSpacing) / 1.3` times the font's spacing apart. `MarkupText` takes only `<b>`, `<i>`, `<span>` (`foreground`, `fgcolor`, `color`, `weight`, `style`) and `<gradient>`, and its colours are `#RRGGBB`. Another tag is an error.
 - **`printFamily`** returns the text. Print it with `console.log`. Each `indexLabels` label is a VGroup of an outline and the `Integer`, because aula has no background stroke.
 - **`ComplexValueTracker`** holds `[re, im]`: JavaScript has no complex numbers.
 - **`BraceLabel.shiftBrace`** replaces the brace in the group. In Manim, the old brace stays in the group.
 - **`Group`** is a `VGroup`, and `VDict` gives `vdict[key]` as `get(key)` and `set(key, value)`.
 - **`Rectangle`'s colour** is the `color` option. In Manim, `color` is also its first positional argument.
-- **Text** uses the house font, Nunito Sans, unless it gives a `font` or the theme gives a font for its role ([Fonts](#fonts)). A character that it lacks (the IPA letters, the Greek letters, four arrows) is drawn with a fallback face, Noto Sans; `aula check` warns for a character that no face has (CJK, emoji), which would be a box. `Code` uses JetBrains Mono, or the theme's `monoFont`. It has no `code_file` (read the file in the chapter), and `formatterStyle` has two of bat's themes, not the Pygments styles. `MathTex` and `Tex` use MathJax and its TeX font. They have no `tex_template` and no `tex_environment`, and `\color` is not available: colour the parts with `setColorByTex`. For lines, put `\begin{aligned} … \end{aligned}` in one part.
+- **Text** uses the house font, Nunito Sans, unless it gives a `font` or the theme gives a font for its role ([Fonts](#fonts)). A character that the house font lacks (the IPA letters, the Greek letters, four arrows) is drawn with a fallback face, Noto Sans; `aula check` warns for a character that no face has (CJK, emoji, or a character that a project font lacks), which would be a box. `Code` uses JetBrains Mono, or the theme's `monoFont`. It has no `code_file` (read the file in the chapter), and `formatterStyle` has two of bat's themes, not the Pygments styles. `MathTex` and `Tex` use MathJax and its TeX font for the math; their text parts (`\text`, the text of `Tex`) are text of the body role. They have no `tex_template` and no `tex_environment`, and `\color` is not available: colour the parts with `setColorByTex`. For lines, put `\begin{aligned} … \end{aligned}` in one part.
 - **The chrome** (the title card, the chapter cards and the docked heading) is drawn by the default card, `m.card`, with the `theme` of the project. A project can give its own card. Refer to [Kits](./kits.md#replace-the-card).
 - **`ImplicitFunction`** looks for the curve on a grid of `2 ** minDepth` cells on each side (at most `maxQuads` cells). Manim makes the grid finer near the curve.
 - **`Vector.coordinateLabel`** gives a `MathTex` matrix, not a `Matrix`.
@@ -662,7 +668,7 @@ The engine is WebAssembly (wasm32): it has 4 GB of memory and a small stack. Fiv
 | `VMobject.initColors`, `VMobject.applyFunction(function)` | As `Mobject.initColors` and `Mobject.applyFunction(function)` above. |
 | `VMobject.alignPoints(vmobject)`, `VMobject.pointwiseBecomePartial(vmobject)` | `Mobject` and `VMobject` are one class in aula: the parameter has the name of Manim's `Mobject` method, `mobject`. |
 | `Scene.addMobjectsFromAnimations`, `Scene.compileAnimations`, `Scene.compileAnimationData`, `Scene.beginAnimations`, `Scene.isCurrentAnimationFrozenFrame`, `Scene.getMovingMobjects`, `Scene.getMovingAndStaticMobjects`, `Scene.updateToTime`, `Scene.validateRunTime`, `Scene.getRunTime`, `Scene.restructureMobjects`, `Scene.getRestructuredMobjectList` | The steps inside `s.play`, `s.add` and `s.remove`. The engine does them on the narration clock: call `s.play`, `s.add` or `s.remove`. |
-| `Text(font)`, `Text(t2f)`, `Text(warnMissingFont)`, `Text.fontList`, `MarkupText(font)`, `MarkupText(warnMissingFont)`, `MarkupText.fontList`, `registerFont` | Fonts. Text uses one house font, Nunito Sans. |
+| `Text(font)`, `Text(t2f)`, `Text(warnMissingFont)`, `Text.fontList`, `MarkupText(font)`, `MarkupText(warnMissingFont)`, `MarkupText.fontList`, `registerFont` | Fonts. Text uses the house font, Nunito Sans, or the project's fonts ([Fonts](#fonts)), not the fonts of the system. |
 | `Text(disableLigatures)`, `MarkupText(disableLigatures)` | aula shapes text with no ligatures. |
 | `Text(shouldCenter)`, `MarkupText(shouldCenter)`, `SingleStringMathTex(shouldCenter)`, `Text(useSvgCache)` | The SVG file that Pango or LaTeX makes. aula has no SVG step: the text is centred. |
 | `Text.initColors`, `SingleStringMathTex.initColors` | A step of Manim's constructor. The colours are set when the mobject is made. |

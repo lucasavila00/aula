@@ -14,7 +14,7 @@
 
 use aula_core::Mob;
 use aula_core::color::WHITE;
-use aula_core::text::{BOLD, TextStyle, text, text_styled};
+use aula_core::text::{BOLD, Slant, TextStyle, text, text_styled};
 use vello_cpu::Pixmap;
 
 use crate::manim::player;
@@ -27,10 +27,10 @@ const LIMIT: u8 = 2;
 const SENTENCE: &str = "ʃˌiː kˈiːps ðə fɹˈɛʃ bɹˈɛd ˌɒn ðə tˈɒp ʃˈɛlf.";
 
 fn frame() -> Vec<Mob> {
-    let bold = TextStyle { weight: BOLD, ..TextStyle::default() };
+    let bold = TextStyle { weight: Some(BOLD), ..TextStyle::default() };
     let mixed = TextStyle {
         t2w: vec![("fɹˈɛʃ".into(), BOLD), ("ˌɒn".into(), BOLD)],
-        t2s: vec![("ʃˈɛlf".into(), true)],
+        t2s: vec![("ʃˈɛlf".into(), Slant::Italic)],
         ..TextStyle::default()
     };
     let rows = [

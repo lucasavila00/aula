@@ -1,6 +1,6 @@
 // The default theme (`m.theme`): the colours, the fonts and the text sizes of the card and the
 // docked heading, and the colour of the frame. The default theme of a project.
-import type { Color } from "./engine.ts";
+import type { Color, Weight } from "./engine.ts";
 
 /** The colours, the fonts and the text sizes of the chrome (the title card, the chapter cards and
  * the docked heading), and the colour of the frame. A project gives it to
@@ -22,17 +22,25 @@ export interface Theme {
   dockedSize: number;
   /** The font size of the docked chapter number. */
   numberSize: number;
-  /** The font family of the big heading and the docked heading, drawn `m.BOLD` (weight 700): a
-   * family of the project's fonts (`defineProject({ fonts })`) with a file of weight 700, or a
-   * built-in family. The default is the house font. */
+  /** The font family of the heading role: the big heading of the cards, the docked heading, and
+   * each text with `role: "heading"`. A family of the project's fonts
+   * (`defineProject({ fonts })`) or a built-in family. The default is the house font. */
   headingFont?: string;
-  /** The default font family: the family of every text that gives no `font` (each `m.Text`,
-   * `m.MarkupText`, `m.Paragraph`, `m.DecimalNumber` and label of the chapters, the kicker and
-   * the docked chapter number). It needs a file of weight 400. The default is the house font. */
+  /** The weight of the heading role (a Pango name or 1 to 1000): the weight of a heading text that
+   * gives none. The family needs a face of it. The default is 700 (`m.BOLD`). */
+  headingWeight?: Weight;
+  /** The font family of the body role: the family of every text that gives no `font` and no other
+   * role (each `m.Text`, `m.MarkupText`, `m.Paragraph`, `m.DecimalNumber`, the text parts of
+   * `m.Tex` and `m.MathTex`, the kicker and the docked chapter number). The default is the house
+   * font. */
   bodyFont?: string;
-  /** The monospace font family: the family of `m.Code` and of `font: "Monospace"`. It needs a
-   * file of weight 400. The default is JetBrains Mono. */
+  /** The weight of the body role. The default is 400 (`m.NORMAL`). */
+  bodyWeight?: Weight;
+  /** The font family of the mono role: the family of `m.Code`, of `\texttt` in `m.Tex`, and of
+   * `font: "Monospace"`. The default is JetBrains Mono. */
   monoFont?: string;
+  /** The weight of the mono role. The default is 400. */
+  monoWeight?: Weight;
 }
 
 /** The default theme: light text on a dark frame, with an amber accent. A kit can spread it and

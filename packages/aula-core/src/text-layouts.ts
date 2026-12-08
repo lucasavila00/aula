@@ -55,9 +55,12 @@ export function Paragraph(...args: (string | (TextOptions & { alignment?: string
   }
   const text = lines.join("\n");
   const glyphs = Text(text, textOptions).submobjects;
+  // The glyphs of each line, as the shaper gives them: a font may draw a character with no
+  // glyph, or two characters with one.
+  const { t2c: _c, t2s: _s, t2w: _w, t2g: _g, gradient: _gradient, ...face } = textOptions;
   let next = 0;
   const groups = text.split("\n").map((line) => {
-    const count = Array.from(line).filter((c) => !/\s/.test(c)).length;
+    const count = line.trim() === "" ? 0 : Text(line, face).submobjects.length;
     const group = VGroup(glyphs.slice(next, next + count));
     next += count;
     return group;
