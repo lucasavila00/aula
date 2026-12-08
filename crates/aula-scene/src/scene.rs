@@ -1048,7 +1048,7 @@ fn raw_shape(
             stroke,
         });
     }
-    let timing = KeyTiming { times, rows: &rows };
+    let timing = KeyTiming { times, rows: &rows, exact: every };
     let error = |e: f64| prune.then_some(e);
     let of_rows = |get: &dyn Fn(&Row) -> [f64; 4]| -> Vec<(usize, [f64; 4])> {
         let mut samples = Vec::new();
@@ -1198,7 +1198,7 @@ pub(crate) fn picture_layer(
         });
         places.push(place);
     }
-    let timing = KeyTiming { times, rows: &rows };
+    let timing = KeyTiming { times, rows: &rows, exact: false };
     let error = |e: f64| prune.then_some(e);
     let mut numbers = |get: &dyn Fn(&([f64; 2], f64, [f64; 2], f64)) -> [f64; 2],
                        e: f64,

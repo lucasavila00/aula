@@ -100,31 +100,49 @@ function sameForm(x: Command[], y: Command[]): boolean {
   );
 }
 
-/** Calls `f` with each number of `x` and its error, and the same number of each frame of `others`
- * (all of the same form). */
-function numbers(x: Command[], others: Command[][], f: (v: number, error: number, of: number[]) => void): void {
-  x.forEach((c, i) => {
-    c.paint.forEach((v, j) =>
+/** What a number of a command is. */
+type Part = "point" | "paint" | "opacity" | "width";
+
+/** Calls `f` with each number of `c`, what it is, and the same number of each command of `others`
+ * (all of the form of `c`). */
+function numbers(c: Command, others: Command[], f: (v: number, part: Part, of: number[]) => void): void {
+  c.paint.forEach((v, j) =>
+    f(
+      v,
+      j === 3 ? "opacity" : "paint",
+      others.map((o) => o.paint[j] ?? Number.NaN),
+    ),
+  );
+  f(
+    c.width,
+    "width",
+    others.map((o) => o.width),
+  );
+  c.paths.forEach((p, j) =>
+    p.forEach((v, k) =>
       f(
         v,
-        ERROR.paint,
-        others.map((o) => o[i]?.paint[j] ?? Number.NaN),
+        "point",
+        others.map((o) => o.paths[j]?.[k] ?? Number.NaN),
       ),
-    );
-    f(
-      c.width,
-      ERROR.width,
-      others.map((o) => o[i]?.width ?? Number.NaN),
-    );
-    c.paths.forEach((p, j) =>
-      p.forEach((v, k) =>
-        f(
-          v,
-          ERROR.point,
-          others.map((o) => o[i]?.paths[j]?.[k] ?? Number.NaN),
-        ),
-      ),
-    );
+    ),
+  );
+}
+
+/** The error of a number of a command. */
+function errorOf(part: Part): number {
+  return part === "point" ? ERROR.point : part === "width" ? ERROR.width : ERROR.paint;
+}
+
+/** Whether `x` and `y` have the same commands, paths and points, each number within its error. */
+function equal(x: Command[], y: Command[]): boolean {
+  if (!sameForm(x, y)) return false;
+  return x.every((c, i) => {
+    let same = true;
+    numbers(c, [y[i] ?? c], (v, part, [o]) => {
+      if (!(Math.abs(v - (o ?? Number.NaN)) <= errorOf(part))) same = false;
+    });
+    return same;
   });
 }
 
@@ -145,45 +163,119 @@ function endMove(drawn: Command[]): number {
   return most;
 }
 
-/** Whether frame `k` of the scene draws as the oracle: the same form, and each number within its
- * error. Between two tape frames (`between`), the scene can differ by the move of one tape frame:
- * it has as many commands as the oracle at `k`, `k - 1` or `k + 1`; a command of the form of the
- * oracle's at `k` has each number within the numbers of the frames of that form, widened by the
- * move (their spread, or how far the ends of the command move, as a part grows) and the error; a
- * command of the form of the oracle's at `k - 1` or `k + 1` is a part that shows one tape frame
- * early or late. */
+/** What it costs to leave a command with no pair (`pairs`), in pixels. */
+const SKIP = 1000;
+
+/** Whether two commands can be one leaf in two frames: the same op. */
+function kin(c: Command, d: Command): boolean {
+  return c.op === d.op;
+}
+
+/** The command of `y` that is the leaf of each command of `x` in another frame, or none: the
+ * pairs in drawing order whose cost is least. A pair of two kin commands costs the distance of
+ * their first points; a command with no pair costs `SKIP`. A layer that shows in one frame and
+ * not in the other has no pair. */
+function pairs(x: Command[], y: Command[]): (Command | undefined)[] {
+  if (x.length === y.length && x.every((c, i) => y[i] !== undefined && kin(c, y[i]))) return [...y];
+  const cost = (c: Command, d: Command) =>
+    kin(c, d)
+      ? Math.hypot((c.paths[0]?.[0] ?? 0) - (d.paths[0]?.[0] ?? 0), (c.paths[0]?.[1] ?? 0) - (d.paths[0]?.[1] ?? 0))
+      : Number.POSITIVE_INFINITY;
+  const [n, m] = [x.length, y.length];
+  const best = new Float64Array((n + 1) * (m + 1));
+  const at = (i: number, j: number) => best[i * (m + 1) + j] ?? 0;
+  const pair = (i: number, j: number) => {
+    const [c, d] = [x[i], y[j]];
+    return c === undefined || d === undefined ? Number.POSITIVE_INFINITY : cost(c, d) + at(i + 1, j + 1);
+  };
+  for (let i = n; i >= 0; i--) {
+    for (let j = m; j >= 0; j--) {
+      best[i * (m + 1) + j] =
+        i === n || j === m ? SKIP * (n - i + m - j) : Math.min(pair(i, j), SKIP + at(i + 1, j), SKIP + at(i, j + 1));
+    }
+  }
+  const out: (Command | undefined)[] = [];
+  let [i, j] = [0, 0];
+  while (i < n) {
+    if (j < m && at(i, j) === pair(i, j)) {
+      out.push(y[j]);
+      [i, j] = [i + 1, j + 1];
+    } else if (at(i, j) === SKIP + at(i + 1, j)) {
+      out.push(undefined);
+      i += 1;
+    } else {
+      j += 1;
+    }
+  }
+  return out;
+}
+
+/** Whether `c` is a part of a path that grows or shrinks between the commands `drawn` (the same
+ * leaf in the frames around it, of other forms): its paths are no more than those of the
+ * largest one, each starts as the same path of the largest one, and its last curve lies within
+ * that path, widened by how far the ends move. */
+function partBetween(c: Command, drawn: Command[]): boolean {
+  const size = (d: Command) => d.paths.reduce((n, p) => n + p.length, 0);
+  const big = drawn.reduce((a, d) => (size(d) > size(a) ? d : a));
+  if (c.paths.length > big.paths.length || size(c) > size(big)) return false;
+  const slack = endMove(drawn) + ERROR.point;
+  return c.paths.every((p, j) => {
+    const q = big.paths[j] ?? [];
+    if (p.length > q.length) return false;
+    const head = Math.max(0, p.length - 8);
+    for (let k = 0; k < head; k++) if (!(Math.abs((p[k] ?? 0) - (q[k] ?? 0)) <= ERROR.point)) return false;
+    for (let k = head; k < p.length; k++) {
+      const axis = q.filter((_, i) => i % 2 === k % 2);
+      if ((p[k] ?? 0) < Math.min(...axis) - slack || (p[k] ?? 0) > Math.max(...axis) + slack) return false;
+    }
+    return true;
+  });
+}
+
+/** Whether frame `k` of the scene draws as the oracle: the same commands, paths and points, each
+ * number within its error. Between two tape frames (`between`), the scene computes the frame at
+ * its own time, and the oracle shows the look of a tape frame: the frame can differ by the move of
+ * one tape frame. There, each command of the scene is the leaf of a command of the oracle at
+ * `k - 1`, `k` or `k + 1`, and:
+ *
+ * - with the form of one of them, each number is within the numbers of those of its form, widened
+ *   by their spread, by how far the ends of the leaf move (a part that grows), and by the error;
+ *   a leaf that one of them does not draw counts there with opacity 0 (it shows one tape frame
+ *   early or late), and its move is that of the frames `k - 2` and `k + 2` too;
+ * - else it is a part of a path between them (`partBetween`).
+ *
+ * And each command of the oracle at `k` that the scene does not draw is not drawn at `k - 1` or
+ * `k + 1` either. */
 function agrees(scene: Command[], oracle: Command[][], k: number, between: boolean): boolean {
   const at = oracle[k] ?? [];
-  let equal = sameForm(scene, at);
-  if (equal) {
-    numbers(scene, [at], (v, error, [o]) => {
-      if (!(Math.abs(v - (o ?? Number.NaN)) <= error)) equal = false;
-    });
-  }
-  if (equal || !between) return equal;
-  const frames = [oracle[k - 1], at, oracle[k + 1]].filter(
-    (n): n is Command[] => n !== undefined && n.length === scene.length,
-  );
-  if (frames.length === 0) return false;
-  return scene.every((c, i) => {
-    const drawn = frames.flatMap((n) => (n[i] === undefined ? [] : [n[i]]));
-    const near = drawn.filter((n) => sameForm([c], [n]));
-    if (near.length === 0) return false;
-    const now = at[i];
-    if (at.length === scene.length && now !== undefined && !sameForm([c], [now])) return true;
-    const ends = endMove(drawn);
+  if (equal(scene, at)) return true;
+  if (!between) return false;
+  const near = [oracle[k - 1], at, oracle[k + 1]].filter((n): n is Command[] => n !== undefined);
+  const paired = near.map((n) => pairs(scene, n));
+  const outer = [oracle[k - 2], oracle[k + 2]].flatMap((n) => (n === undefined ? [] : [pairs(scene, n)]));
+  const mine = scene.every((c, i) => {
+    const drawn = paired.flatMap((p) => (p[i] === undefined ? [] : [p[i]]));
+    if (drawn.length === 0) return false;
+    const absent = drawn.length < near.length;
+    const same = drawn.filter((d) => sameForm([c], [d]));
+    if (same.length === 0) return partBetween(c, drawn);
+    const wide = absent
+      ? [...same, ...outer.flatMap((p) => (p[i] !== undefined && sameForm([c], [p[i]]) ? [p[i]] : []))]
+      : same;
+    const ends = endMove(absent ? [...drawn, ...wide] : drawn);
     let within = true;
-    numbers(
-      [c],
-      near.map((n) => [n]),
-      (v, error, of) => {
-        const [lo, hi] = [Math.min(...of), Math.max(...of)];
-        const move = Math.max(hi - lo, error === ERROR.point ? ends : 0) + error;
-        if (v < lo - move || v > hi + move) within = false;
-      },
-    );
+    numbers(c, wide, (v, part, of) => {
+      const lo = absent && part === "opacity" ? 0 : Math.min(...of);
+      const hi = Math.max(...of);
+      const move = Math.max(hi - lo, part === "point" ? ends : 0) + errorOf(part);
+      if (v < lo - move || v > hi + move) within = false;
+    });
     return within;
   });
+  if (!mine) return false;
+  const missing = pairs(at, scene).flatMap((d, i) => (d === undefined ? [i] : []));
+  const sides = [oracle[k - 1], oracle[k + 1]].flatMap((n) => (n === undefined ? [] : [pairs(at, n)]));
+  return missing.every((i) => sides.some((p) => p[i] === undefined));
 }
 
 /** The output frames that lie between two tape frames of the oracle: next to a key whose time is
