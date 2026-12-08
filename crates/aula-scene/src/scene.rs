@@ -30,7 +30,7 @@
 //! outline that changes its shape on each frame (a transform with `path_arc`, a `path_func`, an
 //! updater that draws new points) is a new outline on each frame.
 
-use std::collections::HashSet;
+use std::borrow::Cow;
 use std::rc::Rc;
 
 use aula_core::{ImageFile, PIXEL_HEIGHT, PIXEL_WIDTH, SCALE};
@@ -320,58 +320,72 @@ fn track<T: Clone>(
 }
 
 impl Recording {
-    /// The scene of the recording, with `background` behind everything.
-    pub fn scene(&self, background: [f64; 3]) -> Scene {
+    /// The layers of the recording, from bottom to top, each with its chrome flag, and the
+    /// pictures that they name. A written layer is borrowed ([`Recording::flush`]); the layer of
+    /// a span that is not written is made now. The pictures are in the order of the layers that
+    /// name them first.
+    fn layers(&self) -> (Vec<(Cow<'_, Layer>, bool)>, Vec<Picture>) {
         let end = self.end.max(1);
-        let open: HashSet<usize> = self.open.values().copied().collect();
-        let stop_of =
-            |s: usize| if open.contains(&s) { end } else { self.shown(self.spans[s].end) };
-        let chrome: HashSet<usize> =
-            self.chrome.iter().filter_map(|id| self.of_leaf.get(id)).flatten().copied().collect();
+        let mut files: Vec<Rc<ImageFile>> = self.files.clone();
+        // The place of each file of `files` in `pictures`.
+        let mut placed: Vec<Option<u32>> = vec![None; files.len()];
         let mut pictures: Vec<Picture> = Vec::new();
+        let mut place = |k: usize, files: &[Rc<ImageFile>], placed: &mut Vec<Option<u32>>| {
+            placed.resize(files.len(), None);
+            *placed[k].get_or_insert_with(|| {
+                pictures.push(Recording::picture(&files[k]));
+                pictures.len() as u32 - 1
+            })
+        };
         let mut layers = Vec::new();
         let mut keying = Keying::default();
         let prune = !self.full;
         for &s in &self.order {
             let span = &self.spans[s];
-            let (start, stop) = (self.shown(span.start), stop_of(s));
+            let chrome = self.chrome.contains(&span.leaf);
+            if span.written {
+                let Some(layer) = &span.layer else { continue };
+                let layer = match &layer.content {
+                    Content::Picture(p) => {
+                        let at = place(p.picture as usize, &files, &mut placed);
+                        let mut layer = Layer::clone(layer);
+                        if let Content::Picture(p) = &mut layer.content {
+                            p.picture = at;
+                        }
+                        Cow::Owned(layer)
+                    }
+                    Content::Shape(_) => Cow::Borrowed(&**layer),
+                };
+                layers.push((layer, chrome));
+                continue;
+            }
+            let open = self.open.get(&span.leaf) == Some(&s);
+            let (start, stop) =
+                (self.shown(span.start), if open { end } else { self.shown(span.end) });
             if stop <= start {
                 continue;
             }
             let content = match &span.first().image {
                 Some(file) => {
-                    let at = match pictures.iter().position(|p| *p.bytes == **file) {
-                        Some(at) => at,
-                        None => {
-                            pictures.push(Picture {
-                                kind: PictureKind::of(&file.mime),
-                                width: file.width,
-                                height: file.height,
-                                bytes: file.clone(),
-                            });
-                            pictures.len() - 1
-                        }
-                    };
-                    Content::Picture(picture_layer(
-                        &mut keying,
-                        prune,
-                        at as u32,
-                        span,
-                        &self.times,
-                    ))
+                    let k = files.iter().position(|f| **f == **file).unwrap_or_else(|| {
+                        files.push(file.clone());
+                        files.len() - 1
+                    });
+                    let at = place(k, &files, &mut placed);
+                    Content::Picture(picture_layer(&mut keying, prune, at, span, &self.times))
                 }
                 None => Content::Shape(shape_layer(&mut keying, prune, span, &self.times)),
             };
-            layers.push(Layer {
-                start: start as u32,
-                stop: stop as u32,
-                chrome: chrome.contains(&s),
-                content,
-            });
+            let layer = Layer { start: start as u32, stop: stop as u32, chrome, content };
+            layers.push((Cow::Owned(layer), chrome));
         }
+        (layers, pictures)
+    }
+
+    /// The keys of the camera, in pixels.
+    fn camera_keys(&self) -> Vec<CameraKey> {
         let (cx, cy) = (PIXEL_WIDTH as f64 / 2.0, PIXEL_HEIGHT as f64 / 2.0);
-        let camera = self
-            .camera
+        self.camera
             .iter()
             .map(|k| CameraKey {
                 frame: k.frame as f64,
@@ -379,16 +393,41 @@ impl Recording {
                 scale: r4((1.0 + k.view.zoom) * 100.0) / 100.0,
                 ease: k.ease,
             })
-            .collect();
+            .collect()
+    }
+
+    /// The scene of the recording, with `background` behind everything.
+    pub fn scene(&self, background: [f64; 3]) -> Scene {
+        let (layers, pictures) = self.layers();
         Scene {
             width: PIXEL_WIDTH,
             height: PIXEL_HEIGHT,
-            frames: end as u32,
+            frames: self.end.max(1) as u32,
             background: background.map(|c| c as f32),
-            camera,
-            layers,
+            camera: self.camera_keys(),
+            layers: layers
+                .into_iter()
+                .map(|(layer, chrome)| Layer { chrome, ..layer.into_owned() })
+                .collect(),
             pictures,
         }
+    }
+
+    /// The bytes of [`Recording::scene`] ([`Scene::to_bytes`]), with no copy of the layers
+    /// that the recording wrote.
+    pub fn scene_bytes(&self, background: [f64; 3]) -> Vec<u8> {
+        let (layers, pictures) = self.layers();
+        crate::binary::bytes_of(
+            &crate::binary::Head {
+                width: PIXEL_WIDTH,
+                height: PIXEL_HEIGHT,
+                frames: self.end.max(1) as u32,
+                background: background.map(|c| c as f32),
+            },
+            &self.camera_keys(),
+            layers.iter().map(|(layer, chrome)| (&**layer, *chrome)),
+            &pictures,
+        )
     }
 }
 
@@ -477,7 +516,7 @@ fn largest_step(outlines: &[Outline]) -> f64 {
 }
 
 /// The shape layer of `span`: each look is a base outline and a transform of it.
-fn shape_layer(keying: &mut Keying, prune: bool, span: &Span, times: &[f64]) -> Shape {
+pub(crate) fn shape_layer(keying: &mut Keying, prune: bool, span: &Span, times: &[f64]) -> Shape {
     const IDENTITY: [f64; 4] = [1.0, 1.0, 0.0, 0.0];
     let mut bases: Vec<Base> = Vec::new();
     // The paths of the last base, and the paths of a change between the ends of its line.
@@ -599,7 +638,7 @@ fn shape_layer(keying: &mut Keying, prune: bool, span: &Span, times: &[f64]) -> 
 
 /// The picture layer of `span` (picture `picture`): its transform follows the corners of the
 /// picture's path.
-fn picture_layer(
+pub(crate) fn picture_layer(
     keying: &mut Keying,
     prune: bool,
     picture: u32,

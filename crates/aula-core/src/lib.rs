@@ -25,7 +25,7 @@ pub mod text;
 pub use anim::{Anim, Animation, Stage};
 pub use color::Color;
 pub use geometry::{P, Vec2Ext};
-pub use mobject::{CapStyle, Clock, ImageFile, JointType, Kind, Mob, Style};
+pub use mobject::{CapStyle, Clock, ImageFile, JointType, Kind, Mob, Style, close_run};
 pub use path::{Path, Subpath};
 
 /// Output width in pixels (Manim's `-ql`, 480p).

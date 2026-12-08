@@ -19,3 +19,9 @@ workspace = true
 name = "morph_memory"
 path = "tests/morph_memory.rs"
 harness = false
+
+# One process with one thread, for the peak of the counting allocator.
+[[test]]
+name = "lifetime_memory"
+path = "tests/lifetime_memory.rs"
+harness = false

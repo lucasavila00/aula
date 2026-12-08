@@ -37,6 +37,12 @@
 //! object on the real clock ([`aula_core::Clock::Real`]) keep their place and their look on the
 //! tape; the engine gives their looks at whole frames after the move ([`FrameSink::real`]).
 //!
+//! **Lifetime.** A leaf is known by its serial number ([`Mob::id`]): the recording keeps no
+//! node. When a span is closed and the times of its frames are final (its leaf left the stage,
+//! and its move ended), the recording writes its layer ([`crate::scene::Layer`], in `f32`) and
+//! frees its looks. So the memory of a long chapter is the layers that it wrote and the looks
+//! of the leaves on screen, not every look of the chapter.
+//!
 //! **The camera.** The camera mode of a chapter ([`aula_engine::camera`]) moves the content over
 //! the chapter. The engine gives its keys ([`FrameSink::camera`]), and the leaves of the chrome
 //! ([`FrameSink::chrome`]), which the camera does not move.
@@ -48,6 +54,9 @@ use aula_core::limits::{Breach, grouped};
 use aula_core::{ImageFile, Mob, PIXEL_HEIGHT, PIXEL_WIDTH, SCALE};
 use aula_engine::FrameSink;
 use aula_engine::camera::Key;
+
+use crate::keys::Keying;
+use crate::scene::{Content, Layer, Picture, PictureKind};
 
 pub(crate) type Pt = [f64; 2];
 
@@ -405,6 +414,8 @@ pub(crate) struct Kept {
 /// its few numbers of paint, not its points: a straight morph keeps its first and its
 /// farthest look, whatever its frames.
 pub(crate) struct Span {
+    /// The leaf ([`Mob::id`]).
+    pub(crate) leaf: usize,
     pub(crate) start: usize,
     pub(crate) end: usize,
     /// The leaf's `z_index`: a new value starts a new span, in its new place.
@@ -419,6 +430,10 @@ pub(crate) struct Span {
     pub(crate) last: Rc<Look>,
     /// The last recorded frame where the leaf was seen.
     pub(crate) seen: usize,
+    /// The span is written ([`Recording::flush`]): its looks are freed, and `layer` is its
+    /// layer (none when it shows on no output frame).
+    pub(crate) written: bool,
+    pub(crate) layer: Option<Box<Layer>>,
 }
 
 /// Gives the vectors of `look` back to the pool, unless a line keeps it.
@@ -429,11 +444,12 @@ fn recycle(look: Rc<Look>, pool: &mut Pool) {
 }
 
 impl Span {
-    /// A span from recorded frame `f` with first look `l`.
-    pub(crate) fn new(f: usize, z: f64, l: Look) -> Span {
+    /// A span of `leaf` from recorded frame `f` with first look `l`.
+    pub(crate) fn new(leaf: usize, f: usize, z: f64, l: Look) -> Span {
         let change = Change { frame: f as u32, before: None, line: 0, paint: ON_LINE, w: 0.0 };
         let l = Rc::new(l);
         Span {
+            leaf,
             start: f,
             end: 0,
             z,
@@ -442,6 +458,8 @@ impl Span {
             paints: Vec::new(),
             last: l,
             seen: f,
+            written: false,
+            layer: None,
         }
     }
 
@@ -530,13 +548,21 @@ pub struct Recording {
     pub(crate) times: Vec<f64>,
     /// The output frames: one more than the last.
     pub(crate) end: usize,
-    /// Kept alive so that node ids stay unique.
-    pub(crate) mobs: HashMap<usize, Mob>,
     pub(crate) spans: Vec<Span>,
     /// Open span of each leaf on screen at the last frame.
     pub(crate) open: HashMap<usize, usize>,
-    /// The spans of each leaf, in order.
+    /// The spans of each leaf that are not written, in order.
     pub(crate) of_leaf: HashMap<usize, Vec<usize>>,
+    /// The spans that are closed and not written yet ([`Recording::flush`]).
+    pub(crate) closed: Vec<usize>,
+    /// The picture files of the written layers, in the order of their writing: a written
+    /// picture layer names its file by its place here.
+    pub(crate) files: Vec<Rc<ImageFile>>,
+    /// The buffers of the keys of the written layers.
+    pub(crate) keying: Keying,
+    /// A move records its tape, and its retime has not come yet: the recording writes no layer
+    /// in the move.
+    pub(crate) taping: bool,
     /// Spans from bottom to top.
     pub(crate) order: Vec<usize>,
     /// The place of each span in `order`; valid unless `rank_valid` is false.
@@ -602,6 +628,7 @@ impl Recording {
             self.tape_start = f + 1;
         } else {
             self.move_held.extend(held.iter().copied());
+            self.taping = true;
         }
         if self.stopped {
             return;
@@ -615,7 +642,6 @@ impl Recording {
                     look(&m, &mut self.pool)
                 };
                 if let Some(l) = l {
-                    self.mobs.entry(m.id()).or_insert_with(|| m.clone());
                     drawn.push((m.id(), l, m.z_index()));
                 }
             }
@@ -650,6 +676,7 @@ impl Recording {
                 present.get(id).is_some_and(|(z, ends)| *z == s.z && *ends == s.first().ends);
             if !keep {
                 self.spans[*span].end = f;
+                self.closed.push(*span);
             }
             keep
         });
@@ -677,6 +704,7 @@ impl Recording {
                         && let Some(span) = self.open.remove(id)
                     {
                         self.spans[span].end = f;
+                        self.closed.push(span);
                     }
                 }
             }
@@ -702,7 +730,7 @@ impl Recording {
                     fresh += 1;
                     fresh_bytes += look_bytes(&l);
                     let s = self.spans.len();
-                    self.spans.push(Span::new(f, z, l));
+                    self.spans.push(Span::new(id, f, z, l));
                     self.open.insert(id, s);
                     self.of_leaf.entry(id).or_default().push(s);
                     // Above the leaf drawn just before it on this frame.
@@ -717,6 +745,9 @@ impl Recording {
             previous = Some(span);
         }
         self.scratch.drawn = drawn;
+        if at.is_some() && !self.taping {
+            self.flush();
+        }
         self.bytes += fresh_bytes;
         if self.bytes > RECORDING_BYTES {
             let frames = (f + 1).saturating_sub(self.tape_start).max(1);
@@ -742,6 +773,7 @@ impl Recording {
 
     /// The tape of a move ends: its last `times.len()` recorded frames get their output times.
     pub(crate) fn retime(&mut self, times: &[f64]) {
+        self.taping = false;
         self.tape_start = self.times.len();
         let from = self.times.len() - times.len();
         self.times[from..].copy_from_slice(times);
@@ -774,6 +806,7 @@ impl Recording {
             };
             if let Some(s) = spans.iter().copied().rev().find(|&s| covers(s)) {
                 self.spans[s].end = f;
+                self.closed.push(s);
                 if open_id == Some(s) {
                     self.open.remove(&id);
                 }
@@ -798,6 +831,7 @@ impl Recording {
                     continue;
                 }
                 self.spans[s].end = f;
+                self.closed.push(s);
                 if open_id == Some(s) {
                     self.open.remove(&id);
                 }
@@ -806,8 +840,7 @@ impl Recording {
             let Some(l) = look(m, &mut self.pool) else { continue };
             let z = m.z_index();
             let s = self.spans.len();
-            self.spans.push(Span::new(f, z, l));
-            self.mobs.entry(id).or_insert_with(|| m.clone());
+            self.spans.push(Span::new(id, f, z, l));
             self.open.insert(id, s);
             self.of_leaf.entry(id).or_default().push(s);
             self.move_held.insert(id);
@@ -827,6 +860,89 @@ impl Recording {
     /// Output frames recorded.
     pub fn frames(&self) -> usize {
         self.end
+    }
+
+    /// Writes the layer of each closed span whose frames have their final times and whose leaf
+    /// is not held on the real clock of a move ([`Recording::real`] can still change it), and
+    /// frees its looks.
+    pub(crate) fn flush(&mut self) {
+        let mut closed = std::mem::take(&mut self.closed);
+        closed.retain(|&s| {
+            let span = &self.spans[s];
+            if span.written {
+                return false;
+            }
+            let ready = self.open.get(&span.leaf) != Some(&s)
+                && !self.times[span.start].is_nan()
+                && !self.times[span.end].is_nan()
+                && !self.move_held.contains(&span.leaf);
+            if ready {
+                self.write(s);
+            }
+            !ready
+        });
+        self.closed = closed;
+    }
+
+    /// Writes the layer of closed span `s` and frees its looks.
+    fn write(&mut self, s: usize) {
+        let (start, stop) = (self.shown(self.spans[s].start), self.shown(self.spans[s].end));
+        let layer = (stop > start).then(|| {
+            let span = &self.spans[s];
+            let content = match &span.first().image {
+                Some(file) => {
+                    let at = self.files.iter().position(|f| **f == **file).unwrap_or_else(|| {
+                        self.files.push(file.clone());
+                        self.files.len() - 1
+                    });
+                    Content::Picture(crate::scene::picture_layer(
+                        &mut self.keying,
+                        !self.full,
+                        at as u32,
+                        span,
+                        &self.times,
+                    ))
+                }
+                None => Content::Shape(crate::scene::shape_layer(
+                    &mut self.keying,
+                    !self.full,
+                    span,
+                    &self.times,
+                )),
+            };
+            Box::new(Layer { start: start as u32, stop: stop as u32, chrome: false, content })
+        });
+        let span = &mut self.spans[s];
+        span.written = true;
+        span.layer = layer;
+        let ends = span.lines[0].first.ends;
+        span.changes = Vec::new();
+        span.lines = Vec::new();
+        span.paints = Vec::new();
+        span.last = Rc::new(Look {
+            paths: Vec::new(),
+            fill: [0.0; 4],
+            stroke: [0.0; 5],
+            ends,
+            image: None,
+        });
+        let leaf = span.leaf;
+        if let Some(spans) = self.of_leaf.get_mut(&leaf) {
+            spans.retain(|&k| k != s);
+            if spans.is_empty() {
+                self.of_leaf.remove(&leaf);
+            }
+        }
+    }
+
+    /// The picture of a scene for each file of `files`.
+    pub(crate) fn picture(file: &Rc<ImageFile>) -> Picture {
+        Picture {
+            kind: PictureKind::of(&file.mime),
+            width: file.width,
+            height: file.height,
+            bytes: file.clone(),
+        }
     }
 }
 

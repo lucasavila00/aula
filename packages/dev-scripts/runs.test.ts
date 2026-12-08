@@ -1,0 +1,52 @@
+// A run is one pass of one chapter (#901): when it ends, the engine frees the chapter and the
+// objects of the run. So one process renders many chapters in the memory of one, and an object
+// of a run that ended is an error, not a picture of freed memory.
+import { expect, test } from "vitest";
+
+import { defineChapter, defineProject, m, paragraph, readChapter, say, show } from "@beff/aula-core";
+import { engineMemoryBytes } from "@beff/aula-core/run";
+
+import { caseNamed, draw, host } from "./stress-cases.ts";
+
+test("the engine memory after 20 chapters is that after 2", { timeout: 120_000 }, () => {
+  const c = caseNamed("many-chapters");
+  if (c === undefined) throw new Error("no case many-chapters");
+  const memory: number[] = [];
+  const drawn = draw(
+    c.build(20, 0),
+    0,
+    () => 0,
+    () => memory.push(engineMemoryBytes()),
+  );
+  expect(drawn.error).toBeUndefined();
+  expect(memory).toHaveLength(20);
+  const [second, last] = [memory[1] ?? 0, memory[19] ?? 0];
+  expect(last).toBeLessThanOrEqual(1.1 * second);
+});
+
+test("an object of a run that ended is an error", () => {
+  let kept: m.Mobject | undefined;
+  const chapter = (heading: string) =>
+    defineChapter({
+      heading,
+      metaphor: "two runs",
+      camera: "off",
+      rows: () => {
+        // The second run moves the square of the first one.
+        const square = (kept ?? m.Square()).shift([0.5, 0]);
+        kept = square;
+        return [paragraph(), say`A square comes in.`, show`the square fades in``25%`((s) => s.play(m.FadeIn(square)))];
+      },
+    });
+  const project = defineProject({ music: false, title: "Runs", chapters: [chapter("First"), chapter("Second")] });
+  expect(readChapter(project, 1, { host }).ok).toBe(true);
+  const second = readChapter(project, 2, { host });
+  expect(second.ok).toBe(false);
+  expect(second.diagnostics.map((d) => d.message)).toEqual([
+    `${kept?.name ?? ""}: this object was made by a run of a chapter that ended, and the engine freed it`,
+  ]);
+  // The objects of a new run work.
+  kept = undefined;
+  const text = readChapter(project, 1, { host });
+  expect(text.ok).toBe(true);
+});

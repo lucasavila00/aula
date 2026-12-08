@@ -10,9 +10,15 @@
 //! point, and styling (`set_fill`, `set_opacity`, ...) sets the whole family. Placing
 //! and styling methods return the handle, so they chain:
 //! `T("label", 20.0).move_to([0.0, 1.0])`.
+//!
+//! **Runs.** A node gets a serial number when it is made ([`Mob::id`]), and it belongs to the
+//! run that made it: the nodes made since the last [`close_run`]. A run is one pass of one
+//! chapter. [`close_run`] frees the content of each node of the run that still lives (its
+//! points, children, updaters, target and saved state), because the host can keep a handle
+//! long after the chapter ends.
 
-use std::cell::{Ref, RefCell, RefMut};
-use std::rc::Rc;
+use std::cell::{Cell, Ref, RefCell, RefMut};
+use std::rc::{Rc, Weak};
 
 use crate::color::{Color, WHITE};
 use crate::geometry::{P, Vec2Ext};
@@ -189,6 +195,70 @@ pub struct Node {
     pub(crate) z_index: f64,
 }
 
+/// A node and its serial number ([`Mob::id`]), which does not change.
+struct Shared {
+    serial: usize,
+    node: RefCell<Node>,
+}
+
+thread_local! {
+    /// The serial number of the next node.
+    static SERIAL: Cell<usize> = const { Cell::new(1) };
+    /// The nodes of the run ([`close_run`]), and the count that was alive at the last prune.
+    static RUN: RefCell<(Vec<Weak<Shared>>, usize)> = const { RefCell::new((Vec::new(), 0)) };
+}
+
+/// A new serial number.
+fn serial() -> usize {
+    SERIAL.with(|s| {
+        let n = s.get();
+        s.set(n + 1);
+        n
+    })
+}
+
+/// Adds `m` to the nodes of the run. The list drops the nodes that died when it doubles, so
+/// it keeps no memory of a node that the run made and dropped.
+fn join_run(m: &Mob) {
+    RUN.with(|run| {
+        let (nodes, alive) = &mut *run.borrow_mut();
+        if nodes.len() >= 2 * (*alive).max(1024) {
+            nodes.retain(|w| w.strong_count() > 0);
+            *alive = nodes.len();
+        }
+        nodes.push(Rc::downgrade(&m.0));
+    });
+}
+
+/// Ends the run: frees the content of each node that the run made and that still lives (its
+/// points, its children, its updaters, its target and its saved state). The next node starts
+/// a new run. A node of a closed run draws nothing.
+pub fn close_run() {
+    let nodes = RUN.with(|run| {
+        let (nodes, alive) = &mut *run.borrow_mut();
+        *alive = 0;
+        std::mem::take(nodes)
+    });
+    for w in nodes {
+        let Some(node) = w.upgrade() else { continue };
+        // Take the content out first: its drop can run host code.
+        let content = match node.node.try_borrow_mut() {
+            Ok(mut n) => {
+                n.kind = Kind::Shape;
+                (
+                    std::mem::take(&mut n.path),
+                    std::mem::take(&mut n.children),
+                    std::mem::take(&mut n.updaters),
+                    n.target.take(),
+                    n.saved_state.take(),
+                )
+            }
+            Err(_) => continue,
+        };
+        drop(content);
+    }
+}
+
 /// A per-frame function of a node and the seconds since the last frame (Manim's
 /// `add_updater` with `dt`; ignore the time for a plain updater).
 pub(crate) type Updater = Rc<dyn Fn(&Mob, f64)>;
@@ -207,7 +277,7 @@ pub enum Clock {
 
 /// A shared handle to a node. See the module documentation.
 #[derive(Clone)]
-pub struct Mob(Rc<RefCell<Node>>);
+pub struct Mob(Rc<Shared>);
 
 impl std::fmt::Debug for Mob {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -236,7 +306,7 @@ fn axis_value(min: f64, max: f64, d: f64) -> f64 {
 impl Mob {
     /// A node of `kind` with `path` and `style`, without children.
     pub(crate) fn new(kind: Kind, path: Path, style: Style) -> Mob {
-        Mob(Rc::new(RefCell::new(Node {
+        Mob::made(Node {
             path,
             style,
             children: Vec::new(),
@@ -255,7 +325,14 @@ impl Mob {
             target: None,
             saved_state: None,
             z_index: 0.0,
-        })))
+        })
+    }
+
+    /// The handle of the new node `node`, with a serial number, in the run.
+    fn made(node: Node) -> Mob {
+        let m = Mob(Rc::new(Shared { serial: serial(), node: RefCell::new(node) }));
+        join_run(&m);
+        m
     }
 
     /// A group of `children` (Manim `VGroup(*children)`).
@@ -267,17 +344,17 @@ impl Mob {
 
     /// The node, read-only.
     pub fn node(&self) -> Ref<'_, Node> {
-        self.0.borrow()
+        self.0.node.borrow()
     }
 
     /// The node, writable. Do not hold it across calls that read the same node.
     pub(crate) fn node_mut(&self) -> RefMut<'_, Node> {
-        self.0.borrow_mut()
+        self.0.node.borrow_mut()
     }
 
-    /// A stable identity for the node while it lives.
+    /// The serial number of the node: no two nodes of one process have the same one.
     pub fn id(&self) -> usize {
-        Rc::as_ptr(&self.0) as *const () as usize
+        self.0.serial
     }
 
     // --- tree ---------------------------------------------------------------
@@ -837,7 +914,7 @@ impl Mob {
     /// A deep copy: a new node tree with the same points, styles and kinds.
     pub fn copy(&self) -> Mob {
         let n = self.node();
-        let m = Mob(Rc::new(RefCell::new(Node {
+        let m = Mob::made(Node {
             path: n.path.clone(),
             style: n.style,
             children: n.children.iter().map(Mob::copy).collect(),
@@ -848,7 +925,7 @@ impl Mob {
             target: None,
             saved_state: None,
             z_index: n.z_index,
-        })));
+        });
         drop(n);
         m
     }
