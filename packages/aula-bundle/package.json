@@ -10,7 +10,7 @@
   "scripts": {
     "prepare": "beff -p beff.json",
     "build:parsers": "beff -p beff.json",
-    "typecheck": "tsc --noEmit -p ."
+    "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
   },
   "dependencies": {
     "@beff/client": "^1.0.1",

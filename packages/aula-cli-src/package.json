@@ -10,7 +10,7 @@
     "prepare": "beff -p beff.json",
     "build:parsers": "beff -p beff.json",
     "build": "pnpm --filter aula-web-node --filter aula-web-pages build && node scripts/bundle.ts",
-    "typecheck": "tsc --noEmit -p ."
+    "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
   },
   "dependencies": {
     "@beff/aula": "workspace:*",

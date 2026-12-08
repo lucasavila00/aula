@@ -4,7 +4,7 @@
   "description": "Tests of the narrator engine (crates/aula-tts, the tts export of the aula component): adversarial inputs, golden hashes, parity with ONNX Runtime's arithmetic, the test of the release's weight file against ONNX Runtime Web (test/release.test.ts), and the scripts that compare it with ONNX Runtime Web on the model files.",
   "type": "module",
   "scripts": {
-    "typecheck": "tsc --noEmit -p ."
+    "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
   },
   "dependencies": {
     "@beff/aula-narration": "workspace:*",

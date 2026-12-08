@@ -59,7 +59,10 @@ async function setup(): Promise<{ worktree: string; subfolder: string }> {
   );
   await fs.writeFile(
     path.join(clone, "tsconfig.json"),
-    JSON.stringify({ compilerOptions: { strict: true, noEmit: true, skipLibCheck: true, types: [] }, include: ["src"] }),
+    JSON.stringify({
+      compilerOptions: { strict: true, noEmit: true, skipLibCheck: true, types: [] },
+      include: ["src"],
+    }),
   );
   await fs.writeFile(path.join(clone, ".gitignore"), "node_modules\n");
   await fs.mkdir(path.join(clone, "src"));
@@ -78,29 +81,37 @@ async function setup(): Promise<{ worktree: string; subfolder: string }> {
 }
 
 /** Commits `source` as src/index.ts in the worktree and pushes from the subfolder. */
-async function push(worktree: string, subfolder: string, source: string): Promise<{ status: number | null; output: string }> {
+async function push(
+  worktree: string,
+  subfolder: string,
+  source: string,
+): Promise<{ status: number | null; output: string }> {
   await fs.writeFile(path.join(worktree, "src/index.ts"), source);
   git(worktree, "commit", "--quiet", "--allow-empty", "-am", "change");
   return run(subfolder, "git", ["push", "--quiet", "origin", "HEAD:refs/heads/work"]);
 }
 
-test("the pre-push hook stops a push with a check error, names the check and its fix", { timeout: 60_000 }, async () => {
-  const { worktree, subfolder } = await setup();
+test(
+  "the pre-push hook stops a push with a check error, names the check and its fix",
+  { timeout: 60_000 },
+  async () => {
+    const { worktree, subfolder } = await setup();
 
-  const format = await push(worktree, subfolder, "export const answer:number=42\n");
-  expect(format.status).not.toBe(0);
-  expect(format.output).toContain("format: fix with: pnpm format");
+    const format = await push(worktree, subfolder, "export const answer:number=42\n");
+    expect(format.status).not.toBe(0);
+    expect(format.output).toContain("format: fix with: pnpm format");
 
-  const lint = await push(worktree, subfolder, "export const answer: number = 42;\ndebugger;\n");
-  expect(lint.status).not.toBe(0);
-  expect(lint.output).toContain("lint: fix with:");
-  expect(lint.output).not.toContain("format: fix with:");
+    const lint = await push(worktree, subfolder, "export const answer: number = 42;\ndebugger;\n");
+    expect(lint.status).not.toBe(0);
+    expect(lint.output).toContain("lint: fix with:");
+    expect(lint.output).not.toContain("format: fix with:");
 
-  const types = await push(worktree, subfolder, 'export const answer: number = "42";\n');
-  expect(types.status).not.toBe(0);
-  expect(types.output).toContain("typecheck: fix with:");
-  expect(types.output).not.toContain("lint: fix with:");
+    const types = await push(worktree, subfolder, 'export const answer: number = "42";\n');
+    expect(types.status).not.toBe(0);
+    expect(types.output).toContain("typecheck: fix with:");
+    expect(types.output).not.toContain("lint: fix with:");
 
-  const clean = await push(worktree, subfolder, CLEAN);
-  expect(clean.status, clean.output).toBe(0);
-});
+    const clean = await push(worktree, subfolder, CLEAN);
+    expect(clean.status, clean.output).toBe(0);
+  },
+);

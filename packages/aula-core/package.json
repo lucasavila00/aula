@@ -23,7 +23,7 @@
     "prepare": "node scripts/engine-build.ts",
     "build:engine": "node scripts/engine-build.ts",
     "build": "tsc -p tsconfig.build.json && node scripts/dist.ts",
-    "typecheck": "tsc --noEmit -p ."
+    "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
   },
   "dependencies": {
     "mathjax-full": "3.2.2"

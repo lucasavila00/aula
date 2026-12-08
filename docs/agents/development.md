@@ -270,6 +270,14 @@ Dead code fails CI:
 
 CI runs all of these on each pull request and each push to `main`, with the Playwright tests in a second job in parallel. Push and let CI run the tests. Run them locally to debug a failure.
 
+### The pre-push hook
+
+`pnpm install` installs a git pre-push hook (`.githooks/pre-push`): the `prepare` script sets `core.hooksPath` to `.githooks`. It does not replace a hooks path that another tool set: then it prints the command to install the hook by hand. Each worktree uses the hook of its own checkout.
+
+Before each push, the hook runs the fast static checks of CI's lint job on the whole repository: `pnpm format:check`, `pnpm lint`, `pnpm typecheck` and `cargo fmt --all --check`. It takes about 10 s, and about 20 s on the first run (`pnpm typecheck` keeps its incremental state in each package's `node_modules/.cache`). It runs no tests and no builds: CI runs them. If a check fails, the push stops, and the hook names each failed check and the command that fixes it (`pnpm format`, `cargo fmt --all`). Clippy (about 45 s), `cargo doc`, `cargo shear`, `pnpm diy:check` and knip run only in CI, to keep the hook short.
+
+`git push --no-verify` skips the hook. Agents must not use it: fix the error, then push.
+
 ## Benchmarks
 
 `pnpm bench [<folder>]` (`packages/dev-scripts/bench.ts`) measures one time each, on one project folder (by default the largest example in `examples/`): `aula check`; the scene build of the watch path of `aula web` (the app's project load with esbuild, the script, and `renderChapter` for every chapter, in Node, with a CPU profile; it narrates the chapters first, as the app does, outside the timing); `aula preview` of chapter 1 and of one of its lines; and the narration of chapter 1 with aula-voice on WebAssembly. For `aula preview`, the table gives the wall time of each step and the CPU and WebAssembly time of the CLI (the scene build), and of the render children that write the PNG files (Node `--cpu-prof`). The command writes the table to `$GITHUB_STEP_SUMMARY` (or to stdout), the numbers to `.cache/bench/bench.json` and the profiles to `.cache/bench/profiles/`. The workflow `.github/workflows/bench.yml` runs `pnpm bench` on one CI machine, only by hand: `gh workflow run bench.yml [-f project=<folder>]`. It uploads the JSON file and the profiles as the `bench` artifact. It keeps no history: compare the artifacts of two runs.

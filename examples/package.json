@@ -4,7 +4,7 @@
   "type": "module",
   "description": "The examples and test fixtures of aula: each folder with index.ts is one project. The kit is its own package, in ../packages/example-kit.",
   "scripts": {
-    "typecheck": "tsc --noEmit -p ."
+    "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
   },
   "dependencies": {
     "example-kit": "workspace:*",
