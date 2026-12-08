@@ -268,42 +268,49 @@ test("a run removes the weight files and the stems of an older version, and writ
   expect(existsSync(path.join(out, "music"))).toBe(false);
 });
 
-test("--copy-assets: the site has the files of aula-voice and the stems of each bed, and the page loads them from there", { timeout: 60_000 }, async () => {
-  await using rootFolder = await temp();
-  const root = rootFolder.path;
-  await using outFolder = await temp();
-  const out = outFolder.path;
-  await write(root, {
-    "a/index.ts": music("a"),
-    "b/index.ts": music("b"),
-    "c/index.ts": emptyProject("C"),
-    "d/index.ts": music("d").replace("title:", "draft: true, title:"),
-  });
-  const lines: string[] = [];
-  await site(capabilities(lines), { folder: root, out, title: "T", base: "/videos/", copyAssets: true });
-  await loadEngine();
-  const files = [AULA_VOICE_WEIGHTS, ...pickBed("a"), ...pickBed("b")].map(assetPath);
-  const kept = (await fs.readdir(path.join(out, SITE_ASSETS), { recursive: true })).filter((name) =>
-    statSync(path.join(out, SITE_ASSETS, name)).isFile(),
-  );
-  expect(kept.toSorted()).toEqual([...new Set(files)].toSorted());
-  for (const file of files) expect(await fs.readFile(path.join(out, SITE_ASSETS, file), "utf8")).toBe(file);
-  // The draft's bed is not in the site.
-  for (const stem of pickBed("d").filter((file) => !files.includes(assetPath(file))))
-    expect(existsSync(path.join(out, SITE_ASSETS, assetPath(stem)))).toBe(false);
-  for (const page of ["index.html", "a/index.html"]) {
-    expect(hostsOf(await fs.readFile(path.join(out, page), "utf8"))).toEqual({ voice: SITE_ASSETS, music: SITE_ASSETS });
-  }
-  expect(lines.at(-1)).toMatch(new RegExp(`: 3 projects, ${String(new Set(files).size)} files, `));
+test(
+  "--copy-assets: the site has the files of aula-voice and the stems of each bed, and the page loads them from there",
+  { timeout: 60_000 },
+  async () => {
+    await using rootFolder = await temp();
+    const root = rootFolder.path;
+    await using outFolder = await temp();
+    const out = outFolder.path;
+    await write(root, {
+      "a/index.ts": music("a"),
+      "b/index.ts": music("b"),
+      "c/index.ts": emptyProject("C"),
+      "d/index.ts": music("d").replace("title:", "draft: true, title:"),
+    });
+    const lines: string[] = [];
+    await site(capabilities(lines), { folder: root, out, title: "T", base: "/videos/", copyAssets: true });
+    await loadEngine();
+    const files = [AULA_VOICE_WEIGHTS, ...pickBed("a"), ...pickBed("b")].map(assetPath);
+    const kept = (await fs.readdir(path.join(out, SITE_ASSETS), { recursive: true })).filter((name) =>
+      statSync(path.join(out, SITE_ASSETS, name)).isFile(),
+    );
+    expect(kept.toSorted()).toEqual([...new Set(files)].toSorted());
+    for (const file of files) expect(await fs.readFile(path.join(out, SITE_ASSETS, file), "utf8")).toBe(file);
+    // The draft's bed is not in the site.
+    for (const stem of pickBed("d").filter((file) => !files.includes(assetPath(file))))
+      expect(existsSync(path.join(out, SITE_ASSETS, assetPath(stem)))).toBe(false);
+    for (const page of ["index.html", "a/index.html"]) {
+      expect(hostsOf(await fs.readFile(path.join(out, page), "utf8"))).toEqual({
+        voice: SITE_ASSETS,
+        music: SITE_ASSETS,
+      });
+    }
+    expect(lines.at(-1)).toMatch(new RegExp(`: 3 projects, ${String(new Set(files).size)} files, `));
 
-  // A run with no --copy-assets removes the copies, and the page loads the files from the hosts.
-  await site(capabilities([]), { folder: root, out, title: "T", base: null });
-  expect(existsSync(path.join(out, SITE_ASSETS))).toBe(false);
-  expect(hostsOf(await fs.readFile(path.join(out, "index.html"), "utf8"))).toEqual({
-    voice: AULA_VOICE_HOST,
-    music: MUSIC_HOST,
-  });
-});
+    // A run with no --copy-assets removes the copies, and the page loads the files from the hosts.
+    await site(capabilities([]), { folder: root, out, title: "T", base: null });
+    expect(existsSync(path.join(out, SITE_ASSETS))).toBe(false);
+    expect(hostsOf(await fs.readFile(path.join(out, "index.html"), "utf8"))).toEqual({
+      voice: AULA_VOICE_HOST,
+      music: MUSIC_HOST,
+    });
+  },
+);
 
 test("a folder with no project, a missing folder and an output inside the playlist stop the command", async () => {
   await using rootFolder = await temp();

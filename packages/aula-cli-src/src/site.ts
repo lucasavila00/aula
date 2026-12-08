@@ -88,7 +88,7 @@ const HOSTS = new RegExp(`(<script id="${HOSTS_ID}"[^>]*>)([^<]*)(</script>)`);
 
 /** `html` with each host of the page at `SITE_ASSETS`: the page loads the hosted files from the
  * site (`--copy-assets`). Each host is relative, so it follows the page's `<base href>`. */
-export function siteHosts(html: string): string {
+function siteHosts(html: string): string {
   const found = HOSTS.exec(html);
   if (!found) return fault("the site page has no hosts", "run `pnpm --filter aula-web-pages build`");
   const hosts: unknown = JSON.parse(found[2] ?? "");
