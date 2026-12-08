@@ -134,10 +134,12 @@ Each chapter chooses its **camera mode**, in the `camera` of `defineChapter`. Th
 
 Each mode is a **slow pulse with a fixed period**. It starts at rest on the first frame of the chapter, and it repeats until the chapter ends. Each half of a period is one slow move of 16 seconds or more, at the speed of a documentary push-in: the viewer feels the picture live, but does not watch the camera.
 
+Each mode moves the content, on average, at most 0.011 units a second (1.5 px a second at 1080p): a pan moves every point, a zoom moves the edges most. This speed is at the lower threshold of motion, so the viewer does not see the picture slide. The table gives the speed of the camera; for `"drift"`, every point of the content moves at that speed.
+
 | Mode | One period | Most | Period | Most speed (at 1080p) |
 | --- | --- | --- | --- | --- |
 | `"push-in"` | The content grows slowly from the centre of the frame, and goes back. | 4% larger (scale 1.00 → 1.04 → 1.00) | 48 seconds (24 in, 24 out) | 0.26% a second (2.5 px a second at the left and right edges) |
-| `"drift"` | The content moves slowly to the right, back, to the left, and back. | 0.25 units to each side (about 2% of the width) | 64 seconds | 0.025 units a second (3.3 px a second) |
+| `"drift"` | The content moves slowly to the right, back, to the left, and back. | 0.11 units to each side (about 1% of the width) | 64 seconds | 0.011 units a second (1.5 px a second, for every point) |
 | `"breathe"` | A smaller push-in: the content grows and goes back. | 2% larger (scale 1.00 → 1.02 → 1.00) | 32 seconds (16 in, 16 out) | 0.2% a second (1.9 px a second at the left and right edges) |
 | `"off"` | Nothing moves. The frames are the frames of a chapter with no camera. | — | — | — |
 

@@ -3548,7 +3548,7 @@ export interface Untimed {
  * content; the chrome (the card and the docked heading) does not move.
  *
  * - `"push-in"`: the content grows from 1.00 to 1.04 and back, in 48 seconds.
- * - `"drift"`: the content moves 0.25 units to the right, back, to the left and back, in 64
+ * - `"drift"`: the content moves 0.11 units to the right, back, to the left and back, in 64
  *   seconds.
  * - `"breathe"`: the content grows from 1.00 to 1.02 and back, in 32 seconds.
  * - `"off"`: no motion. */
