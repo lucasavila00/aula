@@ -44,7 +44,7 @@ Read the output of `aula timeline <project>` and the sources. Do not open the ch
    1. a passive sentence ("The file is read by the renderer");
    2. a sentence that starts with a frame, not with the main word ("It is important to note that", "In this case");
    3. a sentence with two ideas that are not related (a join of two clauses about one subject, or of a cause and its effect, is one idea);
-   4. a paragraph with two mechanisms, or with two new terms, or with a new term that its first sentence does not name.
+   4. a paragraph with two mechanisms, or with two new terms, or with a new term that its first sentence does not name;
    5. a sentence whose last content word is not its new word, when a natural order can put it last (Scripts 14.1);
    6. a long phrase or clause before the main verb (Scripts 14.2);
    7. a contrast, a question or a fragment that needs acted stress (Scripts 14.3);
