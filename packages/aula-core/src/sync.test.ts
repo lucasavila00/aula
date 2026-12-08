@@ -15,7 +15,7 @@ import {
 } from "./index.ts";
 import type { Row } from "./index.ts";
 import { FPS } from "./run.ts";
-import { KIND, LAYER, type SceneLayer, sceneLayers } from "./sampler.ts";
+import { KIND, LAYER, SLOT, type SceneLayer, sceneLayers } from "./sampler.ts";
 import { chapterNarration, narrationScript, type ScriptCue } from "./text.ts";
 
 const theme: m.Theme = {
@@ -471,7 +471,29 @@ test("a rope with alwaysRedraw fades in the second part of a move with no diagno
   expect(checkChapter(project, 1).diagnostics).toEqual([]);
 });
 
-test("real-clock updater replacing children via become records dynamic layers during a move", () => {
+test("an object that the make function of alwaysRedraw made is freed after its frame", () => {
+  let made: m.Mobject | undefined;
+  const { run } = draw(() => {
+    const ring = m.alwaysRedraw(() => {
+      made = m.Circle();
+      return made;
+    });
+    return [
+      paragraph(),
+      say`A ring is drawn again on each frame, and a copy of an old frame comes back.`,
+      show`the ring and an old frame``25%`((s) => {
+        s.add(ring);
+        s.wait();
+        if (made !== undefined) s.add(made);
+      }),
+    ];
+  });
+  expect(run.diagnostics.map((d) => d.message)).toEqual([
+    "Mobject: the make function of alwaysRedraw made this object for one frame, and the engine freed it after that frame",
+  ]);
+});
+
+test("a real-clock updater that becomes a group of the same shape moves its dot during a move", () => {
   const { run } = draw(() => [
     paragraph(),
     say`A redrawn real clock group moves across the whole move without freezing.`,
@@ -487,10 +509,13 @@ test("real-clock updater replacing children via become records dynamic layers du
   ]);
 
   expect(run.diagnostics).toEqual([]);
-  const dotLayers = sceneLayers(run.value?.scene ?? new Uint8Array()).filter((l) =>
-    l.segments.some((s) => (s.paint[3] ?? 0) > 0 || (s.flags & LAYER.FILL) !== 0),
-  );
-  // Many single-frame dot spans recorded during both the move and the hold (not frozen for the move).
-  const singleFrameSpans = dotLayers.filter((l) => l.stop - l.start === 1);
-  expect(singleFrameSpans.length).toBeGreaterThan(20);
+  // `become` keeps the dot of the holder (#901 step 5): one layer (not one for each frame), whose
+  // place moves through the move and the hold (not frozen for the move).
+  const layers = sceneLayers(run.value?.scene ?? new Uint8Array());
+  const dots = layers.filter((l) => (l.flags & LAYER.CHROME) === 0 && l.segments.some((s) => s.kind === KIND.RAW));
+  expect(dots).toHaveLength(1);
+  const end = Math.max(...layers.map((l) => l.stop));
+  expect(dots[0]?.stop).toBe(end);
+  const places = dots[0]?.segments.flatMap((s) => s.tracks[SLOT.POSITION] ?? []) ?? [];
+  expect(places.length).toBeGreaterThan(1);
 });

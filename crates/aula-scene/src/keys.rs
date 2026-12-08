@@ -68,6 +68,10 @@ pub(crate) struct Timing<'a> {
     pub(crate) times: &'a [f64],
     /// The changes of the layer, by recorded frame.
     pub(crate) rows: &'a [Row],
+    /// Whether a hold keyframe keeps the time of its recorded frame. Else it rounds up to the next
+    /// whole frame when no keyframe follows it before that frame. The recording that keeps every
+    /// look keeps the time, so a test sees where a move is compressed.
+    pub(crate) exact: bool,
 }
 
 impl Timing<'_> {
@@ -155,7 +159,7 @@ impl Keying {
             if thin {
                 continue;
             }
-            let t = if hold {
+            let t = if hold && !timing.exact {
                 let up = t.ceil();
                 if self.keys.get(i + 1).is_none_or(|k| time(k.0) > up) { up } else { t }
             } else {

@@ -31,11 +31,22 @@
 //! the last frame of each part lands on the last whole frame of the part. A key keeps the
 //! time of its frame. Layer in and out points round up to the next whole frame, and so does a
 //! hold key when no key follows it before that frame: an instant change stays on the
-//! grid. A property keeps one key for each output frame at most, and a second one only
+//! grid. The recording that keeps every look ([`Recording::oracle`]) keeps the time of a hold
+//! key of a shape, so a test sees the frames of a compressed move. A property keeps one key for each output frame at most, and a second one only
 //! where a hold needs it. A linear key that lies within a small error of the line between
 //! its kept neighbours is left out ([`crate::keys`]). The leaves of an
 //! object on the real clock ([`aula_core::Clock::Real`]) keep their place and their look on the
 //! tape; the engine gives their looks at whole frames after the move ([`FrameSink::real`]).
+//!
+//! **Declarations.** An animation that the engine can describe declares the segments of its
+//! leaves when it begins ([`FrameSink::declare`]). The recorder keeps no look of a declared leaf
+//! on the frames of its animation, only the segment. When another writer changes the leaf (its
+//! owner mark is not the animation's), the segment ends at the frame before, and the leaf is
+//! observed again (kind `raw`).
+//!
+//! **Limit.** [`RECORDING_BYTES`] bounds what the recording keeps: the looks of the spans that
+//! are not written, the outline pool and the keys of the written `raw` segments. A written span
+//! gives back the bytes of its looks.
 //!
 //! **Lifetime.** A leaf is known by its serial number ([`Mob::id`]): the recording keeps no
 //! node. When a span is closed and the times of its frames are final (its leaf left the stage,
@@ -452,6 +463,9 @@ pub(crate) struct Span {
     /// The next look starts a new stretch of observed looks, also when it is the last look: a
     /// declared animation drew the leaf until now.
     pub(crate) restart: bool,
+    /// The bytes of the looks that the span keeps ([`RECORDING_BYTES`]): [`Recording::write`]
+    /// takes them from [`Recording::bytes`] when it frees the looks.
+    pub(crate) bytes: usize,
 }
 
 /// A stretch of recorded frames of a span where a declared animation drew the leaf: from
@@ -491,6 +505,7 @@ impl Span {
             layer: None,
             decls: Vec::new(),
             restart: false,
+            bytes: 0,
         }
     }
 
@@ -565,6 +580,7 @@ impl Span {
         kept.other += size_of::<Change>();
         recycle(std::mem::replace(&mut self.last, l), pool);
         self.seen = f;
+        self.bytes += kept.outline + kept.other;
         kept
     }
 
@@ -644,7 +660,9 @@ pub struct Recording {
     pub(crate) camera: Vec<Key>,
     pub(crate) pool: Pool,
     pub(crate) scratch: Scratch,
-    /// The bytes of the looks kept so far ([`RECORDING_BYTES`]).
+    /// The bytes that the recording keeps for the limit [`RECORDING_BYTES`]: the looks of the
+    /// spans that are not written, the outline pool, the rate tables and the keys of the written
+    /// layers. A written span gives back the bytes of its looks.
     pub(crate) bytes: usize,
     /// The first recorded frame of the tape of the current move: the frames since it are the
     /// frames of the move in the error of [`RECORDING_BYTES`].
@@ -706,7 +724,9 @@ pub(crate) struct Active {
     order: usize,
     /// The first recorded frame of the part in `span`.
     start: usize,
-    /// The span that the part is in, once the recording saw the leaf on screen.
+    /// The span that the part is in: the open span of the leaf when it was declared, or the span
+    /// where the recording first saw it on screen. An animation that adds nothing to the stage
+    /// (`Uncreate`) has no walk of the stage, and its leaf can leave the stage at its end.
     span: Option<usize>,
     /// The segment.
     kind: crate::scene::Kind,
@@ -777,6 +797,12 @@ impl Recording {
     /// to within a small error (`prune`), or has every keyframe.
     pub fn new(prune: bool) -> Self {
         Recording { full: !prune, ..Recording::default() }
+    }
+
+    /// The recording that the tests compare the frames against: it takes no description of an
+    /// animation, and keeps every look and every keyframe.
+    pub fn oracle() -> Self {
+        Recording { full: true, every: true, ..Recording::default() }
     }
 
     /// Records a frame of the stage at the next whole output frame.
@@ -1170,7 +1196,7 @@ impl Recording {
                 declared: now,
                 order: self.declarations,
                 start: now,
-                span: None,
+                span: self.open.get(&id).copied(),
                 kind,
                 look,
             };
@@ -1341,6 +1367,7 @@ impl Recording {
     /// Writes the layer of closed span `s` and frees its looks.
     fn write(&mut self, s: usize) {
         let (start, stop) = (self.shown(self.spans[s].start), self.shown(self.spans[s].end));
+        let pool = self.outlines.bytes();
         let layer = (stop > start).then(|| {
             let span = &self.spans[s];
             let content = match &span.first().image {
@@ -1366,7 +1393,10 @@ impl Recording {
             };
             Box::new(Layer { start: start as u32, stop: stop as u32, chrome: false, content })
         });
+        let keys = layer.as_ref().map_or(0, |l| crate::scene::key_bytes(&l.content));
         let span = &mut self.spans[s];
+        self.bytes = (self.bytes + self.outlines.bytes().saturating_sub(pool) + keys)
+            .saturating_sub(std::mem::take(&mut span.bytes));
         span.written = true;
         span.layer = layer;
         span.decls = Vec::new();
@@ -1555,6 +1585,43 @@ mod tests {
         }
         assert_eq!(r.spans[0].lines.len(), 1);
         assert_eq!(r.bytes, 2 * first + 100 * size_of::<Change>());
+    }
+
+    /// Layers that show for the whole chapter are in a few nodes of the index, not in each block
+    /// of frames: the scene of 500 dots that stay grows little with the length of the chapter.
+    #[test]
+    fn the_index_does_not_grow_with_the_length_of_a_layer() {
+        let bytes = |frames: usize| {
+            let still = dots(500);
+            let mut r = Recording::new(true);
+            for _ in 0..frames {
+                r.frame(&still);
+            }
+            r.scene([0.0; 3]).to_bytes().len()
+        };
+        let (short, long) = (bytes(640), bytes(6400));
+        assert!(long < short + short / 10, "{short} bytes for 640 frames, {long} for 6 400");
+    }
+
+    /// The limit counts the looks of a span until the span is written, and then the outlines
+    /// and the keys of its layer (#901 step 5): an outline of f32 in the pool, not the look.
+    #[test]
+    fn a_written_span_gives_back_the_bytes_of_its_looks() {
+        let mut r = Recording::new(true);
+        let line = aula_core::shapes::polyline(&[[0.0, 0.0]]);
+        for k in 0..50 {
+            // A new outline on each frame.
+            let points: Vec<aula_core::P> =
+                (0..1000).map(|i| [i as f64 * 0.01, (i as f64 * 0.01 * k as f64).sin()]).collect();
+            line.become_points_of(&aula_core::shapes::polyline(&points));
+            r.frame(std::slice::from_ref(&line));
+        }
+        let open = r.bytes;
+        r.frame(&[]);
+        r.flush();
+        assert!(r.spans[0].written);
+        assert!(r.bytes >= r.outlines.bytes(), "{} < {}", r.bytes, r.outlines.bytes());
+        assert!(r.bytes < open * 3 / 4, "{} of {open}", r.bytes);
     }
 
     /// A leaf in two groups on the stage draws one time, at its first place, in one span: not

@@ -15,7 +15,7 @@
 //! | segments | 40 bytes each: `from` (`f64`), the kind ([`kind`]), the word where its data starts, the clock, the rate, `a` and `b` (`f64`) |
 //! | clocks | 24 bytes each: the parent ([`TIME`] for the time), the rate, `a` and `b` (`f64`) |
 //! | outlines | `u32`: the word where each outline starts, then the end of the last |
-//! | index | for each block of [`BLOCK`] frames, the first place and the count of its layers in the list after it; then the list of layers |
+//! | index | a tree over the blocks of [`BLOCK`] frames ([`SceneView::nodes`]): for each node, the first place and the count of its layers in the list after the nodes; then the list of layers |
 //! | rates | `u32`: the word where each rate table starts ([`aula_core::rate::TABLE`] `f32`) |
 //!
 //! An outline is the number of paths, then for each path the number of points and 1 when it is
@@ -31,6 +31,9 @@
 //! | [`kind::HOLD`] | the placed outline, the paint |
 //! | [`kind::TRANSFORM`] | the outline, the centre (x, y), then for each end the position (x, y), the scale (x, y) and the angle, then the paint of each end |
 //! | [`kind::MORPH`] | the placed outline of each end, the angle of the arc, the paint of each end |
+//! | [`kind::PARTIAL`] | the placed outline, the window ([`window`]) and its width (`f32`), the paint |
+//! | [`kind::BORDER_FILL`] | the placed outline, the paint of the border, the paint at the end |
+//! | [`kind::ALONG`] | the placed outline, the placed route, the centre (x, y), the paint |
 //! | [`kind::RAW`] | the flags ([`FILL`], [`STROKE`]), then 9 tracks ([`slot`]) as (first key, key count) |
 //!
 //! A value of a track of numbers is its `f32` numbers. A value of the `outline` track is a
@@ -42,10 +45,11 @@ use crate::scene::{
     CameraKey, Clock, Content, Kind, Layer, Morph, Paint, Picture, PictureKind, Place, Placed,
     RawShape, Scene, Segment, Track,
 };
+use aula_core::declare::Window;
 
 /// The version of the binary form. The reader takes only this version: the engine and the
 /// sampler of one build agree.
-pub const FORMAT: u32 = 3;
+pub const FORMAT: u32 = 4;
 
 const MAGIC: u32 = u32::from_le_bytes(*b"AULS");
 const HEADER_WORDS: usize = 30;
@@ -82,6 +86,22 @@ pub mod kind {
     pub const MORPH: u32 = 2;
     /// The observed looks, as tracks.
     pub const RAW: u32 = 3;
+    /// A part of one outline.
+    pub const PARTIAL: u32 = 4;
+    /// A border, then the fill.
+    pub const BORDER_FILL: u32 = 5;
+    /// One outline along a route.
+    pub const ALONG: u32 = 6;
+}
+
+/// The windows of a `partial` segment ([`aula_core::declare::Window`]).
+pub mod window {
+    /// The part 0 to `u`.
+    pub const CREATE: u32 = 0;
+    /// The part 0 to 1 − `u`.
+    pub const UNCREATE: u32 = 1;
+    /// A part of a fixed width that moves.
+    pub const FLASH: u32 = 2;
 }
 
 /// The tracks of a `raw` segment, by their place in its data.
@@ -114,10 +134,13 @@ fn align(n: usize) -> usize {
     n.div_ceil(8) * 8
 }
 
-/// The writer of the sections of keys, words and segments.
+/// The writer of the sections of keys, words and segments. The section of words starts with the
+/// words of the outline pool (`base` of them), which the writer does not copy: `words` follows
+/// them.
 #[derive(Default)]
 struct Writer {
     keys: Vec<u8>,
+    base: u32,
     words: Vec<u32>,
     count: u32,
     segments: Vec<u8>,
@@ -125,12 +148,17 @@ struct Writer {
 }
 
 impl Writer {
+    /// The index of the next word of the section of words.
+    fn at(&self) -> u32 {
+        self.base + self.words.len() as u32
+    }
+
     /// Writes the keys of `track`, each value with `value`; the track as (first key, count).
     fn track<T>(&mut self, track: &Track<T>, value: impl Fn(&T, &mut Vec<u32>)) -> [u32; 2] {
         let first = self.count;
         for key in track {
             self.keys.extend(key.time.to_le_bytes());
-            self.keys.extend((self.words.len() as u32).to_le_bytes());
+            self.keys.extend(self.at().to_le_bytes());
             self.keys.extend(u32::from(key.hold).to_le_bytes());
             value(&key.value, &mut self.words);
             self.count += 1;
@@ -140,7 +168,7 @@ impl Writer {
 
     /// Writes the data of a `raw` segment: its flags and its tracks.
     fn raw(&mut self, flags: u32, tracks: [[u32; 2]; TRACKS]) -> u32 {
-        let at = self.words.len() as u32;
+        let at = self.at();
         self.words.push(flags);
         self.words.extend(tracks.iter().flatten());
         at
@@ -271,7 +299,7 @@ fn raw_tracks(w: &mut Writer, s: &RawShape) -> (u32, [[u32; 2]; TRACKS]) {
 
 /// Writes segment `s` of a shape layer.
 fn segment(w: &mut Writer, s: &Segment) {
-    let at = w.words.len() as u32;
+    let at = w.at();
     match &s.kind {
         Kind::Hold { outline, paint } => {
             placed(outline, &mut w.words);
@@ -291,6 +319,30 @@ fn segment(w: &mut Writer, s: &Segment) {
             paints(paint, &mut w.words);
             w.segment(s.from, kind::MORPH, at, Some(*timing));
         }
+        Kind::Partial { outline, window, paint, timing } => {
+            placed(outline, &mut w.words);
+            let (code, width) = match window {
+                Window::Create => (window::CREATE, 0.0),
+                Window::Uncreate => (window::UNCREATE, 0.0),
+                Window::Flash(width) => (window::FLASH, *width as f32),
+            };
+            w.words.push(code);
+            float(&width, &mut w.words);
+            floats(paint, &mut w.words);
+            w.segment(s.from, kind::PARTIAL, at, Some(*timing));
+        }
+        Kind::BorderFill { outline, paint, timing } => {
+            placed(outline, &mut w.words);
+            paints(paint, &mut w.words);
+            w.segment(s.from, kind::BORDER_FILL, at, Some(*timing));
+        }
+        Kind::Along { outline, route, centre, paint, timing } => {
+            placed(outline, &mut w.words);
+            placed(route, &mut w.words);
+            floats(centre, &mut w.words);
+            floats(paint, &mut w.words);
+            w.segment(s.from, kind::ALONG, at, Some(*timing));
+        }
         Kind::Raw(raw) => {
             let (flags, tracks) = raw_tracks(w, raw);
             let at = w.raw(flags, tracks);
@@ -308,17 +360,17 @@ pub(crate) fn bytes_of<'a>(
     pools: &Pools,
     pictures_of: &[Picture],
 ) -> Vec<u8> {
-    let mut w = Writer { words: pools.outline_words.to_vec(), ..Writer::default() };
+    let mut w = Writer { base: pools.outline_words.len() as u32, ..Writer::default() };
     let mut rates: Vec<u8> = Vec::new();
     for table in pools.rates {
-        rates.extend((w.words.len() as u32).to_le_bytes());
+        rates.extend(w.at().to_le_bytes());
         w.words.extend(table.iter().map(|x| x.to_bits()));
     }
     let mut layers: Vec<u8> = Vec::new();
     let mut count: u32 = 0;
-    // The layers of each block of frames.
-    let blocks = head.frames.div_ceil(BLOCK).max(1) as usize;
-    let mut in_block: Vec<Vec<u32>> = vec![Vec::new(); blocks];
+    // The layers of each node of the tree over the blocks of frames ([`SceneView::nodes`]).
+    let leaves = head.frames.div_ceil(BLOCK).max(1).next_power_of_two() as usize;
+    let mut in_node: Vec<Vec<u32>> = vec![Vec::new(); 2 * leaves];
     for (layer, chrome) in all {
         let first = w.segment_count;
         let (flags, extra) = match &layer.content {
@@ -344,16 +396,30 @@ pub(crate) fn bytes_of<'a>(
             layers.extend(x.to_le_bytes());
         }
         if layer.stop > layer.start {
-            let (from, to) = (layer.start / BLOCK, (layer.stop - 1) / BLOCK);
-            for ids in in_block.iter_mut().take(to as usize + 1).skip(from as usize) {
-                ids.push(count);
+            // The fewest nodes whose blocks are the blocks of the layer: at most two on each
+            // level, so the index grows with the layers, not with their length.
+            let (mut l, mut r) = (
+                leaves + (layer.start / BLOCK) as usize,
+                leaves + ((layer.stop - 1) / BLOCK) as usize + 1,
+            );
+            while l < r {
+                if l & 1 == 1 {
+                    in_node[l].push(count);
+                    l += 1;
+                }
+                if r & 1 == 1 {
+                    r -= 1;
+                    in_node[r].push(count);
+                }
+                l >>= 1;
+                r >>= 1;
             }
         }
         count += 1;
     }
-    let mut index: Vec<u32> = Vec::with_capacity(2 * blocks);
+    let mut index: Vec<u32> = Vec::with_capacity(4 * leaves);
     let mut list: Vec<u32> = Vec::new();
-    for ids in &in_block {
+    for ids in &in_node {
         index.extend([list.len() as u32, ids.len() as u32]);
         list.extend(ids);
     }
@@ -383,26 +449,27 @@ pub(crate) fn bytes_of<'a>(
         clocks.extend(c.a.to_le_bytes());
         clocks.extend(c.b.to_le_bytes());
     }
-    let to_bytes = |xs: &[u32]| -> Vec<u8> { xs.iter().flat_map(|x| x.to_le_bytes()).collect() };
-    let sections: [Vec<u8>; 11] = [
-        layers,
-        camera,
-        pictures,
-        w.keys,
-        to_bytes(&w.words),
-        files,
-        w.segments,
-        clocks,
-        to_bytes(pools.outline_starts),
-        to_bytes(&index),
-        rates,
+    // Each section is written once, into the output: the words are not copied into bytes first.
+    let words = [Piece::Words(pools.outline_words), Piece::Words(&w.words)];
+    let sections: [&[Piece<'_>]; 11] = [
+        &[Piece::Bytes(&layers)],
+        &[Piece::Bytes(&camera)],
+        &[Piece::Bytes(&pictures)],
+        &[Piece::Bytes(&w.keys)],
+        &words,
+        &[Piece::Bytes(&files)],
+        &[Piece::Bytes(&w.segments)],
+        &[Piece::Bytes(&clocks)],
+        &[Piece::Words(pools.outline_starts)],
+        &[Piece::Words(&index)],
+        &[Piece::Bytes(&rates)],
     ];
     let mut offsets = [0u32; 11];
     let mut at = HEADER;
     for (k, section) in sections.iter().enumerate() {
         at = align(at);
         offsets[k] = at as u32;
-        at += section.len();
+        at += section.iter().map(Piece::len).sum::<usize>();
     }
     let header = [
         MAGIC,
@@ -417,8 +484,8 @@ pub(crate) fn bytes_of<'a>(
         camera_keys.len() as u32,
         pictures_of.len() as u32,
         w.count,
-        w.words.len() as u32,
-        sections[5].len() as u32,
+        w.at(),
+        files.len() as u32,
         w.segment_count,
         pools.clocks.len() as u32,
         pools.outline_starts.len().saturating_sub(1) as u32,
@@ -431,9 +498,37 @@ pub(crate) fn bytes_of<'a>(
     }
     for (k, section) in sections.iter().enumerate() {
         out.resize(offsets[k] as usize, 0);
-        out.extend_from_slice(section);
+        for piece in *section {
+            piece.write(&mut out);
+        }
     }
     out
+}
+
+/// A part of a section of the scene bytes.
+enum Piece<'a> {
+    /// Bytes as they are.
+    Bytes(&'a [u8]),
+    /// Words, each little-endian.
+    Words(&'a [u32]),
+}
+
+impl Piece<'_> {
+    /// Its length in bytes.
+    fn len(&self) -> usize {
+        match self {
+            Piece::Bytes(b) => b.len(),
+            Piece::Words(w) => 4 * w.len(),
+        }
+    }
+
+    /// Appends it to `out`.
+    fn write(&self, out: &mut Vec<u8>) {
+        match self {
+            Piece::Bytes(b) => out.extend_from_slice(b),
+            Piece::Words(w) => w.iter().for_each(|x| out.extend(x.to_le_bytes())),
+        }
+    }
 }
 
 /// A track of a layer: its first key and its number of keys.
@@ -695,18 +790,28 @@ impl<'a> SceneView<'a> {
         u32_at(self.bytes, self.head[at::RATES] as usize + 4 * k as usize)
     }
 
-    /// The layers that can show in the block of frames of frame `k` ([`BLOCK`]), from the
-    /// bottom: a range of [`SceneView::indexed`].
-    pub fn block(&self, k: u32) -> std::ops::Range<u32> {
+    /// The layers that can show at frame `k`, as ranges of [`SceneView::indexed`], each from the
+    /// bottom. The index is a tree over the blocks of [`BLOCK`] frames (node 1 is the root, and
+    /// node `n` has the children `2n` and `2n + 1`; the leaves are the blocks). A layer is in the
+    /// fewest nodes whose blocks are its blocks. So the layers of frame `k` are those of the leaf
+    /// of its block and of each node above it: one range for each level of the tree.
+    pub fn nodes(&self, k: u32) -> impl Iterator<Item = std::ops::Range<u32>> + '_ {
         let blocks = self.frames().div_ceil(BLOCK).max(1);
-        let block = (k / BLOCK).min(blocks - 1);
-        let at = self.head[at::INDEX] as usize + 8 * block as usize;
-        let (first, count) = (u32_at(self.bytes, at), u32_at(self.bytes, at + 4));
-        let list = 2 * blocks;
-        list + first..list + first + count
+        let leaves = blocks.next_power_of_two();
+        let list = 4 * leaves;
+        let mut node = leaves + (k / BLOCK).min(blocks - 1);
+        std::iter::from_fn(move || {
+            if node == 0 {
+                return None;
+            }
+            let at = self.head[at::INDEX] as usize + 8 * node as usize;
+            let (first, count) = (u32_at(self.bytes, at), u32_at(self.bytes, at + 4));
+            node >>= 1;
+            Some(list + first..list + first + count)
+        })
     }
 
-    /// Word `i` of the index: a layer of a block ([`SceneView::block`]).
+    /// Word `i` of the index: a layer of a node ([`SceneView::nodes`]).
     pub fn indexed(&self, i: u32) -> usize {
         u32_at(self.bytes, self.head[at::INDEX] as usize + 4 * i as usize) as usize
     }

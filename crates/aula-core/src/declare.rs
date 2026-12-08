@@ -78,6 +78,64 @@ pub enum Kind {
         /// The angle at `u` = 1, in radians.
         angle: f64,
     },
+    /// A part of the path shows: the part in `window` at `u`, counted by curve
+    /// (`Path::partial`); the style does not change.
+    Partial {
+        /// The whole path.
+        path: Path,
+        /// The style.
+        style: Style,
+        /// The part that shows.
+        window: Window,
+    },
+    /// Manim's `DrawBorderThenFill`: for `u` < 0.5 the part 0 to 2`u` of the path with style
+    /// `border`; then the whole path, with the style from `border` to `fill` (share 2`u` − 1).
+    BorderFill {
+        /// The whole path.
+        path: Path,
+        /// The style of the border.
+        border: Style,
+        /// The style at the end.
+        fill: Style,
+    },
+    /// The path moves by the point at share `u` of the length of `route`
+    /// (`Path::point_from_proportion`) less `centre`; the style does not change.
+    Along {
+        /// The path at the start.
+        path: Path,
+        /// The style.
+        style: Style,
+        /// The path that the object follows.
+        route: Path,
+        /// The centre of the object at the start.
+        centre: P,
+    },
+}
+
+/// The part of a path that a [`Kind::Partial`] shows at `u`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Window {
+    /// Manim `Create`: the part 0 to `u`.
+    Create,
+    /// Manim `Uncreate`: the part 0 to 1 − `u`.
+    Uncreate,
+    /// Manim `ShowPassingFlash`: a part of this length that moves from before the start to after
+    /// the end.
+    Flash(f64),
+}
+
+impl Window {
+    /// The part of the path at `u`: its start and its end, each 0 to 1.
+    pub fn at(self, u: f64) -> (f64, f64) {
+        match self {
+            Window::Create => (0.0, u),
+            Window::Uncreate => (0.0, 1.0 - u),
+            Window::Flash(width) => {
+                let upper = u * (1.0 + width);
+                ((upper - width).clamp(0.0, 1.0), upper.clamp(0.0, 1.0))
+            }
+        }
+    }
 }
 
 /// One leaf that a declared animation changes.
@@ -223,6 +281,13 @@ pub(crate) fn same_form(leaf: &Mob, a: &Path, b: &Path) -> bool {
             .zip(&b.subpaths)
             .all(|(x, y)| x.curves.len() == y.curves.len() && x.closed == y.closed)
         && folds(a).eq(folds(b))
+}
+
+/// Whether the recorder can draw `leaf` from its path: it is not a point cloud or a picture,
+/// and it has a curve.
+pub(crate) fn drawable(leaf: &Mob, path: &Path) -> bool {
+    !matches!(leaf.node().kind, NodeKind::Points | NodeKind::Image(_))
+        && path.subpaths.iter().any(|s| !s.curves.is_empty())
 }
 
 /// Whether a morph of `leaf` between two styles keeps its ends (cap and join).
