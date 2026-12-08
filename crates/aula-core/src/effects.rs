@@ -3,7 +3,6 @@
 //! they only change the objects frame by frame; the scene recorder samples the result.
 
 use std::f64::consts::{PI, TAU};
-use std::rc::Rc;
 
 use crate::anim::{
     Anim, Animation, Stage, UpdateFromAlpha, create, fade_in, fade_out, succession, uncreate,
@@ -12,7 +11,7 @@ use crate::color::Color;
 use crate::geometry::{P, Vec2Ext};
 use crate::mobject::{Mob, Style};
 use crate::path::Path;
-use crate::rate::{Rate, double_smooth, linear, smooth, there_and_back};
+use crate::rate::{Named, Rate, there_and_back};
 use crate::shapes::{circle, line, surrounding_rectangle};
 
 fn sub_alpha(
@@ -73,7 +72,7 @@ impl Animation for BorderThenFill {
     }
     fn interpolate(&mut self, alpha: f64, _stage: &mut Stage) {
         let count = self.members.len();
-        let rate = &*self.rate;
+        let rate = &|t| self.rate.at(t);
         let backwards = |x: f64| rate(1.0 - x);
         let rate: &dyn Fn(f64) -> f64 = if self.erase { &backwards } else { rate };
         for (i, (m, path, style)) in self.members.iter().enumerate() {
@@ -155,7 +154,7 @@ pub fn draw_border_then_fill(
     Anim::new(Box::new(BorderThenFill {
         mob: mob.clone(),
         members: vec![],
-        rate: Rc::new(double_smooth),
+        rate: Rate::Named(Named::DoubleSmooth),
         lag_ratio: 0.0,
         stroke_width: 2.0,
         outline_width: stroke_width,
@@ -188,7 +187,7 @@ fn writing(mob: &Mob, erase: bool, reverse: bool) -> BorderThenFill {
     BorderThenFill {
         mob: mob.clone(),
         members: vec![],
-        rate: Rc::new(linear),
+        rate: Rate::Named(Named::Linear),
         lag_ratio: (4.0 / (count as f64).max(1.0)).min(0.2),
         stroke_width: 1.0,
         outline_width: None,
@@ -256,7 +255,7 @@ pub fn circumscribe(mob: &Mob, o: CircumscribeOpts) -> Anim {
             group: frame,
             members: vec![],
             time_width: o.time_width,
-            rate: Rc::new(smooth),
+            rate: Rate::Named(Named::Smooth),
         })),
     }
 }
@@ -284,7 +283,7 @@ impl Animation for PassingFlash {
         self.interpolate(0.0, stage);
     }
     fn interpolate(&mut self, alpha: f64, _stage: &mut Stage) {
-        let t = (self.rate)(alpha);
+        let t = self.rate.at(alpha);
         let upper = t * (1.0 + self.time_width);
         let lower = upper - self.time_width;
         for (m, path) in &self.members {
@@ -329,7 +328,12 @@ pub fn flash(
             .set_stroke(color, line_stroke_width, 1.0)
     });
     let group = Mob::group(lines).named("Flash");
-    Anim::new(Box::new(PassingFlash { group, members: vec![], time_width, rate: Rc::new(smooth) }))
+    Anim::new(Box::new(PassingFlash {
+        group,
+        members: vec![],
+        time_width,
+        rate: Rate::Named(Named::Smooth),
+    }))
 }
 
 /// Manim `Wiggle(m)`: `mob` grows by 10 % and rocks six times by ±0.01 turns, then
@@ -345,7 +349,7 @@ pub fn wiggle(mob: &Mob) -> Anim {
             m.scale_about(1.0 + 0.1 * there_and_back(t), centre);
             m.rotate_about(0.01 * TAU * wiggle, centre);
         }),
-        rate: Rc::new(smooth),
+        rate: Rate::Named(Named::Smooth),
         run_time: 2.0,
     }))
 }

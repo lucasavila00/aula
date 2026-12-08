@@ -57,8 +57,9 @@
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
+use aula_core::declare::{Clock as DeclaredClock, Parent, Segment as DeclaredSegment};
 use aula_core::limits::{Breach, grouped};
-use aula_core::{ImageFile, Mob, PIXEL_HEIGHT, PIXEL_WIDTH, SCALE};
+use aula_core::{ImageFile, Mob, SCALE};
 use aula_engine::FrameSink;
 use aula_engine::camera::Key;
 
@@ -104,7 +105,7 @@ pub(crate) struct Look {
 }
 
 pub(crate) fn px(p: Pt) -> Pt {
-    [PIXEL_WIDTH as f64 / 2.0 + p[0] * SCALE, PIXEL_HEIGHT as f64 / 2.0 - p[1] * SCALE]
+    aula_core::declare::pixel(p)
 }
 
 pub(crate) fn sub(a: Pt, b: Pt) -> Pt {
@@ -146,12 +147,37 @@ pub(crate) fn look_of(m: &Mob, hidden: bool, pool: &mut Pool) -> Option<Look> {
         return None;
     }
     let mut paths = pool.paths();
-    let subpaths = if m.is_points() {
+    if m.is_points() {
         point_blocks(&m.points(), pool, &mut paths);
-        &[][..]
     } else {
-        &n.path.subpaths[..]
-    };
+        bez_paths(&n.path.subpaths, pool, &mut paths);
+    }
+    // A picture needs the three corners that place it.
+    if paths.is_empty() || (image.is_some() && paths[0].v.len() < 3) {
+        pool.paths.push(paths);
+        return None;
+    }
+    let c = |c: aula_core::Color| [c.r, c.g, c.b];
+    let [fr, fg, fb] = c(s.fill);
+    let [sr, sg, sb] = c(s.stroke);
+    Some(Look {
+        paths,
+        fill: [fr, fg, fb, if fill { s.fill_opacity.min(1.0) } else { 0.0 }],
+        stroke: [
+            sr,
+            sg,
+            sb,
+            if stroke { s.stroke_opacity.min(1.0) } else { 0.0 },
+            s.stroke_width * 0.01 * SCALE,
+        ],
+        ends: [cap(s.cap), join(s.joint)],
+        image,
+    })
+}
+
+/// The paths of `subpaths` in pixels, after `out`: a subpath with no curve draws nothing, and the
+/// closing curve of a closed subpath that ends on its start folds into its start vertex.
+pub(crate) fn bez_paths(subpaths: &[aula_core::Subpath], pool: &mut Pool, out: &mut Vec<Bez>) {
     for sp in subpaths {
         if sp.curves.is_empty() {
             continue;
@@ -175,29 +201,8 @@ pub(crate) fn look_of(m: &Mob, hidden: bool, pool: &mut Pool) -> Option<Look> {
             b.o.pop();
         }
         b.closed = sp.closed;
-        paths.push(b);
+        out.push(b);
     }
-    // A picture needs the three corners that place it.
-    if paths.is_empty() || (image.is_some() && paths[0].v.len() < 3) {
-        pool.paths.push(paths);
-        return None;
-    }
-    let c = |c: aula_core::Color| [c.r, c.g, c.b];
-    let [fr, fg, fb] = c(s.fill);
-    let [sr, sg, sb] = c(s.stroke);
-    Some(Look {
-        paths,
-        fill: [fr, fg, fb, if fill { s.fill_opacity.min(1.0) } else { 0.0 }],
-        stroke: [
-            sr,
-            sg,
-            sb,
-            if stroke { s.stroke_opacity.min(1.0) } else { 0.0 },
-            s.stroke_width * 0.01 * SCALE,
-        ],
-        ends: [cap(s.cap), join(s.joint)],
-        image,
-    })
 }
 
 /// The squares of a point cloud (16 control points each, [`aula_core::shapes::point_squares`])
@@ -441,6 +446,23 @@ pub(crate) struct Span {
     /// layer (none when it shows on no output frame).
     pub(crate) written: bool,
     pub(crate) layer: Option<Box<Layer>>,
+    /// The stretches of recorded frames where a declared animation drew the leaf, in order: the
+    /// span has no change in them.
+    pub(crate) decls: Vec<Decl>,
+    /// The next look starts a new stretch of observed looks, also when it is the last look: a
+    /// declared animation drew the leaf until now.
+    pub(crate) restart: bool,
+}
+
+/// A stretch of recorded frames of a span where a declared animation drew the leaf: from
+/// recorded frame `start` (the first frame of the animation) to the frame where the observed
+/// looks start again (`end`), and its segment of the scene. The segment draws the leaf at the
+/// output times after the time of frame `start - 1`, up to the time of frame `until`.
+pub(crate) struct Decl {
+    pub(crate) start: usize,
+    pub(crate) until: usize,
+    pub(crate) end: usize,
+    pub(crate) kind: crate::scene::Kind,
 }
 
 /// Gives the vectors of `look` back to the pool, unless a line keeps it.
@@ -467,6 +489,8 @@ impl Span {
             seen: f,
             written: false,
             layer: None,
+            decls: Vec::new(),
+            restart: false,
         }
     }
 
@@ -496,14 +520,15 @@ impl Span {
         {
             self.seen = self.seen.max(x as usize);
         }
-        if *self.last == l {
+        let restart = std::mem::take(&mut self.restart);
+        if *self.last == l && !restart {
             pool.give(l);
             self.seen = f;
             return kept;
         }
         let l = Rc::new(l);
         let last = self.lines.last_mut().expect("a span has a line");
-        let place = if every { None } else { last.place(&l) };
+        let place = if every || restart { None } else { last.place(&l) };
         let w = match place {
             Some(w) => {
                 if w.abs() > last.reach.abs() {
@@ -628,6 +653,66 @@ pub struct Recording {
     pub(crate) breach: Option<Breach>,
     /// True after a breach, also when the engine took it.
     pub(crate) stopped: bool,
+    /// The leaves that a declared animation of the play that runs draws, by their serial
+    /// number ([`aula_core::declare`]).
+    pub(crate) active: HashMap<usize, Active>,
+    /// The leaves that two animations of the play that runs declared from the same frame: the
+    /// recording keeps their looks.
+    pub(crate) raw: HashSet<usize>,
+    /// The clocks of the scene, in the order of their making.
+    pub(crate) clocks: Vec<SceneClock>,
+    /// The place in `clocks` of each clock of the engine.
+    pub(crate) clock_ids: HashMap<u32, u32>,
+    /// The outlines of the scene, each one time.
+    pub(crate) outlines: crate::scene::Outlines,
+    /// The tables of the rates that are not built in ([`crate::scene::Scene::rates`]).
+    pub(crate) tables: Vec<Vec<f32>>,
+    /// The rate functions of `tables`, and their numbers in the scene.
+    pub(crate) custom: Vec<(Rc<dyn Fn(f64) -> f64>, u32)>,
+    /// The declarations of the chapter so far.
+    pub(crate) declarations: usize,
+}
+
+/// What a clock of the scene follows.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum ClockParent {
+    /// Another clock of the scene.
+    Clock(u32),
+    /// The time: the clock goes from 0 to 1 over `frames` recorded frames from frame `first`.
+    Root { first: usize, frames: usize },
+}
+
+/// A clock of the scene, before the frames have their output times.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct SceneClock {
+    pub(crate) parent: ClockParent,
+    pub(crate) a: f64,
+    pub(crate) b: f64,
+    pub(crate) rate: u32,
+}
+
+/// A leaf that a declared animation draws: the animation's mark, its segment, and the part of
+/// the leaf's frames that it draws so far.
+pub(crate) struct Active {
+    /// The leaf.
+    mob: Mob,
+    /// The mark of the animation ([`Mob::owner`]).
+    token: u32,
+    /// The count of the writes of the leaf at the declaration ([`Mob::writes`]).
+    writes: u32,
+    /// The recorded frame of the declaration: the first frame of the animation.
+    declared: usize,
+    /// The place of the declaration among those of the chapter.
+    order: usize,
+    /// The first recorded frame of the part in `span`.
+    start: usize,
+    /// The span that the part is in, once the recording saw the leaf on screen.
+    span: Option<usize>,
+    /// The segment.
+    kind: crate::scene::Kind,
+    /// The look of the leaf at the start of the segment: a span that the animation opens
+    /// starts with it.
+    look: Look,
 }
 
 /// The spans from bottom to top, as a linked list: each span has the one after it and the one
@@ -787,6 +872,18 @@ impl Recording {
         let mut walk = false;
         for m in written {
             let id = m.id();
+            if self.drawn_by_declaration(m, f, false) {
+                match self.open.get(&id) {
+                    Some(&s) => {
+                        self.bind(id, s, f);
+                        continue;
+                    }
+                    None => {
+                        walk = true;
+                        break;
+                    }
+                }
+            }
             if let Some(&s) = self.open.get(&id) {
                 let span = &self.spans[s];
                 match look(m, &mut self.pool) {
@@ -846,13 +943,16 @@ impl Recording {
                 if !self.on_stage.insert(id) {
                     continue;
                 }
+                let declared = self.drawn_by_declaration(&m, f, held.contains(&id));
                 let open = self.open.get(&id).map(|&s| &self.spans[s]);
-                if let Some(span) = open.filter(|_| !all && !written.contains(&id)) {
+                if let Some(span) = open.filter(|_| declared || (!all && !written.contains(&id))) {
                     let (z, ends) = (span.z, span.first().ends);
                     drawn.push((m, None, z, ends));
                     continue;
                 }
-                let l = if held.contains(&id) {
+                let l = if declared {
+                    self.active.get(&id).map(|a| a.look.clone())
+                } else if held.contains(&id) {
                     Some(held_look(&m, &mut self.pool))
                 } else {
                     look(&m, &mut self.pool)
@@ -948,8 +1048,12 @@ impl Recording {
                 }
                 None => {
                     // A leaf whose span closed for its new order has no new look: it did not
-                    // change.
-                    let Some(l) = l.or_else(|| look(&m, &mut self.pool)) else { continue };
+                    // change, or a declared animation draws it.
+                    let l = l.or_else(|| match self.active.get(&id) {
+                        Some(a) => Some(a.look.clone()),
+                        None => look(&m, &mut self.pool),
+                    });
+                    let Some(l) = l else { continue };
                     fresh += 1;
                     fresh_bytes += look_bytes(&l);
                     let s = self.spans.len();
@@ -961,6 +1065,7 @@ impl Recording {
                     s
                 }
             };
+            self.bind(id, span, f);
             if self.rank.len() <= span {
                 self.rank.resize(span + 1, 0);
             }
@@ -970,6 +1075,146 @@ impl Recording {
         self.scratch.drawn = drawn;
         self.rank_valid = true;
         Some((fresh, fresh_bytes))
+    }
+
+    /// Whether a declared animation draws leaf `m` at recorded frame `f`: no one wrote the leaf
+    /// since the declaration, or the animation wrote it last. When another writer wrote it, or
+    /// the leaf is `held` on the real clock, the animation stops to draw it: the recording
+    /// keeps its looks from `f`.
+    fn drawn_by_declaration(&mut self, m: &Mob, f: usize, held: bool) -> bool {
+        let id = m.id();
+        let Some(a) = self.active.get(&id) else { return false };
+        if !held && (m.writes() == a.writes || m.owner() == a.token) {
+            return true;
+        }
+        let a = self.active.remove(&id).expect("an active leaf");
+        if let Some(s) = a.span.or_else(|| self.open.get(&id).copied()) {
+            self.end_part(s, a.start, f, a.kind);
+            let span = &mut self.spans[s];
+            span.restart = true;
+            span.seen = span.seen.max(f.saturating_sub(1));
+        }
+        self.pool.give(a.look);
+        false
+    }
+
+    /// The part of a declared leaf in span `s` from recorded frame `start` ends before frame
+    /// `f` (or where the span ended): the span keeps it, unless it has no frame.
+    fn end_part(&mut self, s: usize, start: usize, f: usize, kind: crate::scene::Kind) {
+        let span = &mut self.spans[s];
+        let f = if self.open.get(&span.leaf) == Some(&s) { f } else { f.min(span.end) };
+        if f > start {
+            span.decls.push(Decl { start, until: f - 1, end: f, kind });
+        }
+    }
+
+    /// Declared leaf `id` shows in span `s` at recorded frame `f`: when it showed in another
+    /// span before, its part there ends, and a new part starts in `s`.
+    fn bind(&mut self, id: usize, s: usize, f: usize) {
+        let Some(a) = self.active.get_mut(&id) else { return };
+        match a.span {
+            Some(old) if old == s => {}
+            Some(old) => {
+                let (start, kind) = (a.start, a.kind.clone());
+                a.span = Some(s);
+                a.start = f;
+                self.end_part(old, start, f, kind);
+            }
+            None => {
+                a.span = Some(s);
+                a.start = a.start.max(self.spans[s].start);
+            }
+        }
+    }
+
+    /// The animations of the play that runs declared `clocks` and `segments`, from the next
+    /// recorded frame ([`aula_core::declare`]).
+    pub(crate) fn declare(&mut self, clocks: Vec<DeclaredClock>, segments: Vec<DeclaredSegment>) {
+        let now = self.times.len();
+        for c in clocks {
+            let parent = match c.parent {
+                Parent::Frames(frames) => ClockParent::Root { first: now, frames },
+                Parent::Clock(p) => ClockParent::Clock(self.clock_ids[&p]),
+            };
+            let rate = self.rate_id(&c.rate);
+            self.clock_ids.insert(c.id, self.clocks.len() as u32);
+            self.clocks.push(SceneClock { parent, a: c.a, b: c.b, rate });
+        }
+        if self.every || self.stopped {
+            return;
+        }
+        for mut seg in segments {
+            let id = seg.leaf.id();
+            if self.raw.contains(&id) {
+                continue;
+            }
+            if let Some(old) = self.active.remove(&id) {
+                if old.declared == now {
+                    // Two animations from the same frame: the recording keeps the looks.
+                    self.raw.insert(id);
+                    self.pool.give(old.look);
+                    continue;
+                }
+                // An animation after another one (a succession): the first one ends.
+                if let Some(s) = old.span.or_else(|| self.open.get(&id).copied()) {
+                    self.end_part(s, old.start, now, old.kind);
+                }
+                self.pool.give(old.look);
+            }
+            seg.clock = self.clock_ids[&seg.clock];
+            let (kind, look) = self.segment_of(&seg);
+            let active = Active {
+                mob: seg.leaf,
+                token: seg.token,
+                writes: seg.writes,
+                declared: now,
+                order: self.declarations,
+                start: now,
+                span: None,
+                kind,
+                look,
+            };
+            self.declarations += 1;
+            self.active.insert(id, active);
+        }
+    }
+
+    /// The play whose animations declared ended at the last recorded frame: each declared leaf
+    /// that shows gets its look there, and the next frame reads every leaf.
+    pub(crate) fn played(&mut self) {
+        let Some(f) = self.times.len().checked_sub(1) else { return };
+        self.raw.clear();
+        if self.active.is_empty() {
+            return;
+        }
+        self.dirty = true;
+        // In the order of the declarations: the outlines of the scene have the same numbers on
+        // each run.
+        let mut leaves: Vec<(usize, usize)> =
+            self.active.iter().map(|(&id, a)| (a.order, id)).collect();
+        leaves.sort_unstable();
+        for (_, id) in leaves {
+            let a = self.active.remove(&id).expect("an active leaf");
+            let open = self.open.get(&id).copied();
+            match a.span.or(open) {
+                Some(s) if open == Some(s) && !self.stopped => {
+                    if f >= a.start {
+                        let decl = Decl { start: a.start, until: f, end: f, kind: a.kind };
+                        self.spans[s].decls.push(decl);
+                    }
+                    if let Some(l) = look(&a.mob, &mut self.pool) {
+                        let span = &mut self.spans[s];
+                        span.restart = true;
+                        span.seen = f;
+                        let kept = span.see(f, l, self.every, &self.lazy, &mut self.pool);
+                        self.bytes += kept.outline + kept.other;
+                    }
+                }
+                Some(s) => self.end_part(s, a.start, f, a.kind),
+                None => {}
+            }
+            self.pool.give(a.look);
+        }
     }
 
     /// The frames went over a limit: keep its error for the engine, and no more looks.
@@ -1073,12 +1318,15 @@ impl Recording {
     /// frees its looks.
     pub(crate) fn flush(&mut self) {
         let mut closed = std::mem::take(&mut self.closed);
+        // In the order of the spans: the outlines of the scene have the same numbers on each run.
+        closed.sort_unstable();
         closed.retain(|&s| {
             let span = &self.spans[s];
             if span.written {
                 return false;
             }
             let ready = self.open.get(&span.leaf) != Some(&s)
+                && !self.active.contains_key(&span.leaf)
                 && !self.times[span.start].is_nan()
                 && !self.times[span.end].is_nan()
                 && !self.move_held.contains(&span.leaf);
@@ -1110,8 +1358,8 @@ impl Recording {
                     ))
                 }
                 None => Content::Shape(crate::scene::shape_layer(
-                    &mut self.keying,
-                    !self.full,
+                    (&mut self.keying, &mut self.outlines),
+                    crate::scene::How { prune: !self.full, every: self.every },
                     span,
                     &self.times,
                 )),
@@ -1121,6 +1369,7 @@ impl Recording {
         let span = &mut self.spans[s];
         span.written = true;
         span.layer = layer;
+        span.decls = Vec::new();
         let ends = span.lines[0].first.ends;
         span.changes = Vec::new();
         span.lines = Vec::new();
@@ -1180,6 +1429,17 @@ pub(crate) fn longest_increasing(xs: &[usize]) -> Vec<bool> {
 pub struct Recorder(pub Rc<std::cell::RefCell<Recording>>);
 
 impl FrameSink for Recorder {
+    fn declares(&self) -> bool {
+        !self.0.borrow().every
+    }
+
+    fn declare(&mut self, clocks: Vec<DeclaredClock>, segments: Vec<DeclaredSegment>) {
+        self.0.borrow_mut().declare(clocks, segments);
+    }
+
+    fn played(&mut self) {
+        self.0.borrow_mut().played();
+    }
     fn frame(&mut self, mobjects: &[Mob], at: Option<i64>, held: &HashSet<usize>) {
         self.0.borrow_mut().record(mobjects, at.map(|at| at as usize), held);
     }

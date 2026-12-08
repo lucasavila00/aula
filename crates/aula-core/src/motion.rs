@@ -11,7 +11,7 @@ use crate::anim::{Anim, Animation, Morph, Stage, align_children};
 use crate::geometry::P;
 use crate::mobject::Mob;
 use crate::path::Path;
-use crate::rate::{Rate, smooth};
+use crate::rate::{Named, Rate};
 
 // --- MoveAlongPath -------------------------------------------------------------------
 
@@ -24,7 +24,7 @@ struct AlongPath {
 impl Animation for AlongPath {
     fn begin(&mut self, _stage: &mut Stage) {}
     fn interpolate(&mut self, alpha: f64, _stage: &mut Stage) {
-        self.mob.move_to(self.path.point_from_proportion((self.rate)(alpha)));
+        self.mob.move_to(self.path.point_from_proportion(self.rate.at(alpha)));
     }
     fn finish(&mut self, stage: &mut Stage) {
         self.interpolate(1.0, stage);
@@ -41,7 +41,7 @@ impl Animation for AlongPath {
 /// Manim `MoveAlongPath(mob, path)`: the centre of `mob` follows `path` by arc length.
 pub fn move_along_path(mob: &Mob, path: &Mob) -> Anim {
     let path = path.node().path.clone();
-    Anim::new(Box::new(AlongPath { mob: mob.clone(), path, rate: Rc::new(smooth) }))
+    Anim::new(Box::new(AlongPath { mob: mob.clone(), path, rate: Rate::Named(Named::Smooth) }))
 }
 
 // --- Rotate --------------------------------------------------------------------------
@@ -50,25 +50,62 @@ struct Rotation {
     mob: Mob,
     angle: f64,
     about: P,
-    start: Vec<(Mob, Path)>,
+    /// Each member, its path at the start, and its token when the rotation declared it (or 0).
+    start: Vec<(Mob, Path, u32)>,
     rate: Rate,
+    declared: bool,
 }
 
 impl Animation for Rotation {
-    fn begin(&mut self, _stage: &mut Stage) {
-        self.start =
-            self.mob.family().into_iter().map(|m| (m.clone(), m.node().path.clone())).collect();
+    fn begin(&mut self, stage: &mut Stage) {
+        let clock = stage.outbox.clock;
+        self.declared = clock.is_some();
+        // A leaf that is more than one time in the family turns the same way each time: one
+        // declaration, and one token.
+        let mut tokens: HashMap<usize, u32> = HashMap::new();
+        self.start = self
+            .mob
+            .family()
+            .into_iter()
+            .map(|m| {
+                let path = m.node().path.clone();
+                let token = match clock {
+                    Some(_) if path.is_empty() => 0,
+                    Some(_) if tokens.contains_key(&m.id()) => tokens[&m.id()],
+                    Some(clock) if crate::declare::same_form(&m, &path, &path) => {
+                        let kind = crate::declare::Kind::Rotate {
+                            path: path.clone(),
+                            style: m.style(),
+                            about: self.about,
+                            angle: self.angle,
+                        };
+                        let token = stage.outbox.segment(&m, (clock, 1.0, 0.0), &self.rate, kind);
+                        tokens.insert(m.id(), token);
+                        token
+                    }
+                    Some(_) => {
+                        self.declared = false;
+                        0
+                    }
+                    None => 0,
+                };
+                (m, path, token)
+            })
+            .collect();
     }
     fn interpolate(&mut self, alpha: f64, _stage: &mut Stage) {
-        let (s, c) = (self.angle * (self.rate)(alpha)).sin_cos();
+        let (s, c) = (self.angle * self.rate.at(alpha)).sin_cos();
         let o = self.about;
-        for (m, p) in &self.start {
+        for (m, p, token) in &self.start {
             let mut p = p.clone();
             p.map(&|q: P| {
                 let d = [q[0] - o[0], q[1] - o[1]];
                 [o[0] + d[0] * c - d[1] * s, o[1] + d[0] * s + d[1] * c]
             });
             m.node_mut().path = p;
+            if *token != 0 {
+                m.own(*token);
+            }
         }
     }
     fn finish(&mut self, stage: &mut Stage) {
@@ -81,6 +118,9 @@ impl Animation for Rotation {
         self.rate = rate;
     }
     fn set_lag_ratio(&mut self, _lag_ratio: f64) {}
+    fn declared(&self) -> bool {
+        self.declared
+    }
 }
 
 /// Manim `Rotate(mob, angle, about_point=about)`: turns along the arc.
@@ -90,7 +130,8 @@ pub fn rotate(mob: &Mob, angle: f64, about: P) -> Anim {
         angle,
         about,
         start: vec![],
-        rate: Rc::new(smooth),
+        rate: Rate::Named(Named::Smooth),
+        declared: false,
     }))
 }
 
@@ -330,7 +371,7 @@ impl ValueTracker {
             cell: self.0.clone(),
             from: 0.0,
             to: value,
-            rate: Rc::new(smooth),
+            rate: Rate::Named(Named::Smooth),
         }))
     }
     /// Manim `tracker.animate.increment_value(delta)`.
@@ -351,7 +392,7 @@ impl Animation for Track {
         self.from = self.cell.get();
     }
     fn interpolate(&mut self, alpha: f64, _stage: &mut Stage) {
-        write_tracker(&self.cell, self.from + (self.to - self.from) * (self.rate)(alpha));
+        write_tracker(&self.cell, self.from + (self.to - self.from) * self.rate.at(alpha));
     }
     fn finish(&mut self, _stage: &mut Stage) {
         write_tracker(&self.cell, self.to);

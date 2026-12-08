@@ -302,6 +302,9 @@ mod tests {
             frames: 10,
             background: [0.0; 3],
             camera: vec![],
+            outlines: vec![],
+            clocks: vec![],
+            rates: vec![],
             pictures: vec![Picture {
                 kind: PictureKind::of(mime),
                 width: own.0,

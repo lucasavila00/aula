@@ -13,19 +13,29 @@
 //! | [`op::PICTURE`] | the picture, the transform, the opacity |
 //!
 //! A path is two words: its id and the word where its outline starts (the form of
-//! [`crate::binary`]). An id that is not 0 is an outline of the scene: it is in the words of the
-//! scene, and it is the same on each frame that shows it, so a painter can keep what it made of
-//! it. Id 0 is an outline between two outlines of its layer, which this function makes from the
-//! `morph` track ([`crate::scene::Morph`]) in the geometry buffer of this frame
-//! ([`Frame::geometry`]). A fill fills all the paths of the outline with the non-zero rule; a
-//! stroke strokes each path (a miter join has the limit 10). The transform maps the pixels of the
-//! layer to the pixels of the frame: `x' = a x + c y + e`, `y' = b x + d y + f`. A picture is drawn
-//! from (0, 0) to its size in pixels.
+//! [`crate::binary`]). An id that is not 0 is outline `id - 1` of the scene: it is in the words
+//! of the scene, and it is the same on each frame that shows it, so a painter can keep what it
+//! made of it. Id 0 is an outline between two outlines, which this function makes in the
+//! geometry buffer of this frame ([`Frame::geometry`]). A fill fills all the paths of the outline
+//! with the non-zero rule; a stroke strokes each path (a miter join has the limit 10). The
+//! transform maps the points of the outline to the pixels of the frame:
+//! `x' = a x + c y + e`, `y' = b x + d y + f`. A picture is drawn from (0, 0) to its size in
+//! pixels.
+//!
+//! For each layer that shows at frame `k` (from the index of its block of frames), the sampler
+//! finds the segment at the time `k` (a binary search), and computes it ([`crate::scene::Kind`]):
+//! the progress `u` of a segment of an animation comes from its clock, and each clock is
+//! computed one time for each frame.
 //!
 //! The sampler keeps its buffers: after the first frame, a frame does not allocate
 //! ([`Sampler::new`] sizes them for the frame that needs the most).
 
-use crate::binary::{CHROME, FILL, LayerRef, PICTURE, STROKE, SceneView, TrackRef, slot};
+use aula_core::rate::{Named, table_at};
+
+use crate::binary::{
+    CHROME, FILL, LayerRef, PICTURE, STROKE, SceneView, SegmentRef, TIME, TrackRef, kind, slot,
+};
+use crate::scene::RATE_TABLE;
 
 /// The ops of the commands.
 pub mod op {
@@ -113,6 +123,9 @@ pub struct Sampler {
     bytes: Vec<u8>,
     commands: Vec<u32>,
     geometry: Vec<u32>,
+    /// The value of each clock, and the frame (`stamp`) that computed it.
+    clocks: Vec<(u32, f64)>,
+    stamp: u32,
 }
 
 /// The command buffer of one frame.
@@ -124,6 +137,34 @@ pub struct Frame<'a> {
     pub geometry: &'a [u32],
 }
 
+/// The words of the geometry that segment `seg` can need on one frame.
+fn geometry_words(scene: &SceneView, seg: &SegmentRef) -> u32 {
+    match seg.kind {
+        kind::MORPH => scene.outline_words(scene.outline(scene.word(seg.data))),
+        kind::RAW => {
+            let (_, tracks) = scene.tracks(seg.data);
+            let (outlines, morph) = (tracks[slot::OUTLINE], tracks[slot::MORPH]);
+            // A shape draws an outline between two of its outlines where its `morph` track
+            // interpolates, or holds a share that is not 0.
+            let between = (0..morph.count).any(|k| {
+                let key = scene.key(morph.first + k);
+                !key.hold || scene.float(key.value + 1) != 0.0
+            });
+            if !between {
+                return 0;
+            }
+            (0..outlines.count)
+                .map(|k| {
+                    let id = scene.word(scene.key(outlines.first + k).value);
+                    scene.outline_words(scene.outline(id))
+                })
+                .max()
+                .unwrap_or(0)
+        }
+        _ => 0,
+    }
+}
+
 impl Sampler {
     /// The sampler of the scene buffer `bytes`, or why it is not a scene of this build. It sizes
     /// its buffers for the frame with the most commands and outlines between keys.
@@ -132,24 +173,19 @@ impl Sampler {
         // The words that each layer can need on one frame, added over the layers that show
         // together (a sweep over their starts and stops).
         let mut events: Vec<(u32, i64)> = Vec::with_capacity(2 * scene.layers());
-        let mut commands_most = 0usize;
         let mut geometry: Vec<(u32, i64)> = Vec::with_capacity(2 * scene.layers());
         for i in 0..scene.layers() {
             let layer = scene.layer(i);
             events.push((layer.start, 1));
             events.push((layer.stop, -1));
-            let (outlines, morph) = (layer.tracks[slot::OUTLINE], layer.tracks[slot::MORPH]);
-            // A layer draws an outline between two of its outlines where its `morph` track
-            // interpolates, or holds a share that is not 0.
-            let between = (0..morph.count).any(|k| {
-                let key = scene.key(morph.first + k);
-                !key.hold || scene.float(key.value + 1) != 0.0
-            });
-            if layer.flags & PICTURE == 0 && between {
-                let most = (0..outlines.count)
-                    .map(|k| scene.outline_words(scene.key(outlines.first + k).value))
-                    .max()
-                    .unwrap_or(0);
+            if layer.flags & PICTURE != 0 {
+                continue;
+            }
+            let most = (layer.first..layer.first + layer.segments)
+                .map(|k| geometry_words(&scene, &scene.segment(k)))
+                .max()
+                .unwrap_or(0);
+            if most > 0 {
                 geometry.push((layer.start, i64::from(most)));
                 geometry.push((layer.stop, -i64::from(most)));
             }
@@ -164,12 +200,15 @@ impl Sampler {
             }
             most as usize
         };
-        commands_most += 4 + LAYER_WORDS * peak(&mut events);
+        let commands_most = 4 + LAYER_WORDS * peak(&mut events);
         let geometry_most = peak(&mut geometry);
+        let clocks = vec![(0, 0.0); scene.clocks()];
         Ok(Sampler {
             bytes,
             commands: Vec::with_capacity(commands_most),
             geometry: Vec::with_capacity(geometry_most),
+            clocks,
+            stamp: 0,
         })
     }
 
@@ -187,31 +226,93 @@ impl Sampler {
     pub fn frame(&mut self, k: u32) -> Frame<'_> {
         let scene = SceneView::new(&self.bytes).expect("checked in `new`");
         let t = f64::from(k);
-        let (commands, geometry) = (&mut self.commands, &mut self.geometry);
-        commands.clear();
-        geometry.clear();
-        commands.push(op::CLEAR);
-        commands.extend(scene.background().map(f32::to_bits));
+        self.stamp = self.stamp.wrapping_add(1);
+        if self.stamp == 0 {
+            self.clocks.fill((0, 0.0));
+            self.stamp = 1;
+        }
+        let mut out = Out {
+            commands: &mut self.commands,
+            geometry: &mut self.geometry,
+            clocks: Clocks { values: &mut self.clocks, stamp: self.stamp },
+        };
+        out.commands.clear();
+        out.geometry.clear();
+        out.commands.push(op::CLEAR);
+        out.commands.extend(scene.background().map(f32::to_bits));
         let camera = camera_at(&scene, t);
-        for i in 0..scene.layers() {
-            let layer = scene.layer(i);
+        for i in scene.block(k) {
+            let layer = scene.layer(scene.indexed(i));
             if k < layer.start || k >= layer.stop {
                 continue;
             }
             let view = if layer.flags & CHROME != 0 { IDENTITY } else { camera };
+            let seg = segment_at(&scene, &layer, t);
             if layer.flags & PICTURE != 0 {
-                picture(&scene, &layer, t, view, commands);
+                picture(&scene, &layer, &seg, t, view, out.commands);
             } else {
-                shape(&scene, &layer, t, view, commands, geometry);
+                shape(&scene, &layer, &seg, t, view, &mut out);
             }
         }
-        Frame { commands, geometry }
+        Frame { commands: &self.commands, geometry: &self.geometry }
     }
 
     /// The commands of the last frame of [`Sampler::frame`].
     pub fn last(&self) -> Frame<'_> {
         Frame { commands: &self.commands, geometry: &self.geometry }
     }
+}
+
+/// The buffers that one frame writes, and its clocks.
+struct Out<'a> {
+    commands: &'a mut Vec<u32>,
+    geometry: &'a mut Vec<u32>,
+    clocks: Clocks<'a>,
+}
+
+/// The values of the clocks at the time of one frame.
+struct Clocks<'a> {
+    values: &'a mut [(u32, f64)],
+    stamp: u32,
+}
+
+impl Clocks<'_> {
+    /// The value of clock `id` at time `t`.
+    fn at(&mut self, scene: &SceneView, id: u32, t: f64) -> f64 {
+        let Some(&(stamp, value)) = self.values.get(id as usize) else { return 1.0 };
+        if stamp == self.stamp {
+            return value;
+        }
+        let c = scene.clock(id);
+        let parent = if c.parent == TIME { t } else { self.at(scene, c.parent, t) };
+        let value = rate(scene, c.rate, c.a * parent - c.b);
+        self.values[id as usize] = (self.stamp, value);
+        value
+    }
+}
+
+/// Rate `id` of the scene at `x` (clamped to 0 to 1).
+fn rate(scene: &SceneView, id: u32, x: f64) -> f64 {
+    let x = x.clamp(0.0, 1.0);
+    if id & RATE_TABLE != 0 {
+        let at = scene.rate_table(id & !RATE_TABLE);
+        return table_at(|k| scene.float(at + k as u32), x);
+    }
+    Named::of(id).map_or(x, |n| n.function()(x))
+}
+
+/// The segment of `layer` at time `t`: the last one whose `from` is before `t`, or the first.
+fn segment_at(scene: &SceneView, layer: &LayerRef, t: f64) -> SegmentRef {
+    let (mut lo, mut hi) = (0, layer.segments);
+    while lo < hi {
+        let mid = (lo + hi) / 2;
+        if scene.segment(layer.first + mid).from < t {
+            lo = mid + 1;
+        } else {
+            hi = mid;
+        }
+    }
+    scene.segment(layer.first + lo.saturating_sub(1))
 }
 
 /// The transform of the camera at time `t`; the identity with no camera.
@@ -248,14 +349,22 @@ fn push_transform(commands: &mut Vec<u32>, m: Affine) {
     commands.extend(m.map(|x| (x as f32).to_bits()));
 }
 
-fn picture(scene: &SceneView, layer: &LayerRef, t: f64, view: Affine, commands: &mut Vec<u32>) {
-    let [opacity] = numbers::<1>(scene, layer.tracks[slot::OPACITY], t);
+fn picture(
+    scene: &SceneView,
+    layer: &LayerRef,
+    seg: &SegmentRef,
+    t: f64,
+    view: Affine,
+    commands: &mut Vec<u32>,
+) {
+    let (_, tracks) = scene.tracks(seg.data);
+    let [opacity] = numbers::<1>(scene, tracks[slot::OPACITY], t);
     if opacity <= 0.0 {
         return;
     }
-    let [x, y] = numbers::<2>(scene, layer.tracks[slot::POSITION], t);
-    let [sx, sy] = numbers::<2>(scene, layer.tracks[slot::SCALE], t);
-    let [degrees] = numbers::<1>(scene, layer.tracks[slot::ROTATION], t);
+    let [x, y] = numbers::<2>(scene, tracks[slot::POSITION], t);
+    let [sx, sy] = numbers::<2>(scene, tracks[slot::SCALE], t);
+    let [degrees] = numbers::<1>(scene, tracks[slot::ROTATION], t);
     let (sin, cos) = degrees.to_radians().sin_cos();
     let m = mul(view, [cos * sx, sin * sx, -sin * sy, cos * sy, x, y]);
     commands.push(op::PICTURE);
@@ -264,51 +373,147 @@ fn picture(scene: &SceneView, layer: &LayerRef, t: f64, view: Affine, commands: 
     commands.push((opacity as f32).to_bits());
 }
 
-fn shape(
-    scene: &SceneView,
-    layer: &LayerRef,
-    t: f64,
-    view: Affine,
-    commands: &mut Vec<u32>,
-    geometry: &mut Vec<u32>,
-) {
-    let paint = |color: usize, opacity: usize| {
-        let [a] = numbers::<1>(scene, layer.tracks[opacity], t);
-        (a > 0.0).then(|| (numbers::<3>(scene, layer.tracks[color], t), a))
-    };
-    let fill =
-        if layer.flags & FILL != 0 { paint(slot::FILL_COLOR, slot::FILL_OPACITY) } else { None };
-    let stroke = if layer.flags & STROKE != 0 {
-        paint(slot::STROKE_COLOR, slot::STROKE_OPACITY)
-            .map(|p| (p, numbers::<1>(scene, layer.tracks[slot::STROKE_WIDTH], t)[0]))
-            .filter(|(_, w)| *w > 0.0)
-    } else {
-        None
-    };
-    if fill.is_none() && stroke.is_none() {
-        return;
-    }
-    let [x, y] = numbers::<2>(scene, layer.tracks[slot::POSITION], t);
-    let [sx, sy] = numbers::<2>(scene, layer.tracks[slot::SCALE], t);
-    let m = mul(view, [sx, 0.0, 0.0, sy, x, y]);
-    let path = outline(scene, layer, t, geometry);
-    if let Some((color, opacity)) = fill {
+/// The fill and the stroke of a shape at one time: the fill red, green, blue and opacity, then
+/// the stroke red, green, blue, opacity and width (in the pixels of the outline).
+type Paint = [f64; 9];
+
+/// Paint `k` (9 numbers) of the data at word `at`.
+fn paint(scene: &SceneView, at: u32) -> Paint {
+    std::array::from_fn(|k| f64::from(scene.float(at + k as u32)))
+}
+
+/// `a` to `b` at `u`; `b` from `u` = 1 on.
+fn lerp(a: f64, b: f64, u: f64) -> f64 {
+    if u >= 1.0 { b } else { a + u * (b - a) }
+}
+
+/// The progress of segment `seg` at time `t`: `rate(clamp(a × clock − b))`, 1 within 1e-9 of 1.
+fn progress(scene: &SceneView, seg: &SegmentRef, t: f64, clocks: &mut Clocks) -> f64 {
+    let clock = clocks.at(scene, seg.clock, t);
+    let u = rate(scene, seg.rate, seg.a * clock - seg.b);
+    if (u - 1.0).abs() < 1e-9 { 1.0 } else { u }
+}
+
+/// The commands of a shape: outline `path` placed by `m`, with paint `p`.
+fn draw(layer: &LayerRef, path: [u32; 2], m: Affine, p: &Paint, commands: &mut Vec<u32>) {
+    let bits = |x: f64| (x as f32).to_bits();
+    if p[3] > 0.0 {
         commands.extend([op::FILL, path[0], path[1]]);
         push_transform(commands, m);
-        commands.extend(color.map(|c| (c as f32).to_bits()));
-        commands.push((opacity as f32).to_bits());
+        commands.extend([bits(p[0]), bits(p[1]), bits(p[2]), bits(p[3].min(1.0))]);
     }
-    if let Some(((color, opacity), width)) = stroke {
+    if p[7] > 0.0 && p[8] > 0.0 {
         commands.extend([op::STROKE, path[0], path[1]]);
         push_transform(commands, m);
-        commands.extend(color.map(|c| (c as f32).to_bits()));
-        commands.push((opacity as f32).to_bits());
-        commands.push((width as f32).to_bits());
+        commands.extend([bits(p[4]), bits(p[5]), bits(p[6]), bits(p[7].min(1.0)), bits(p[8])]);
         commands.push(layer.extra);
     }
 }
 
-/// The value `k + w` of the `morph` track of a layer at time `t`.
+/// The path of outline `id` of the scene.
+fn pool(scene: &SceneView, id: u32) -> [u32; 2] {
+    [id + 1, scene.outline(id)]
+}
+
+fn shape(
+    scene: &SceneView,
+    layer: &LayerRef,
+    seg: &SegmentRef,
+    t: f64,
+    view: Affine,
+    out: &mut Out,
+) {
+    let (d, f) = (seg.data, |k: u32| f64::from(scene.float(seg.data + k)));
+    match seg.kind {
+        kind::HOLD => {
+            let m = mul(view, [1.0, 0.0, 0.0, 1.0, f(1), f(2)]);
+            draw(layer, pool(scene, scene.word(d)), m, &paint(scene, d + 3), out.commands);
+        }
+        kind::TRANSFORM => {
+            let u = progress(scene, seg, t, &mut out.clocks);
+            let end = |k: u32| lerp(f(3 + k), f(8 + k), u);
+            let (centre, position, scale, angle) =
+                ([f(1), f(2)], [end(0), end(1)], [end(2), end(3)], end(4));
+            let (a, b) = (paint(scene, d + 13), paint(scene, d + 22));
+            let mut p: Paint = std::array::from_fn(|k| lerp(a[k], b[k], u));
+            // The stroke width is in the pixels of the frame, and the outline scales.
+            p[8] /= scale[0].abs().max(1e-9);
+            let (sin, cos) = angle.sin_cos();
+            let turn = [
+                cos,
+                sin,
+                -sin,
+                cos,
+                centre[0] - cos * centre[0] + sin * centre[1],
+                centre[1] - sin * centre[0] - cos * centre[1],
+            ];
+            let place = [scale[0], 0.0, 0.0, scale[1], position[0], position[1]];
+            let m = mul(view, mul(turn, place));
+            draw(layer, pool(scene, scene.word(d)), m, &p, out.commands);
+        }
+        kind::MORPH => {
+            let u = progress(scene, seg, t, &mut out.clocks);
+            let (a, b) = (paint(scene, d + 7), paint(scene, d + 16));
+            let p: Paint = std::array::from_fn(|k| lerp(a[k], b[k], u));
+            let end = |k: u32| (scene.word(d + 3 * k), [f(3 * k + 1), f(3 * k + 2)]);
+            let ((ia, at_a), (ib, at_b)) = (end(0), end(1));
+            if u == 0.0 || u >= 1.0 {
+                let (id, at) = if u == 0.0 { (ia, at_a) } else { (ib, at_b) };
+                let m = mul(view, [1.0, 0.0, 0.0, 1.0, at[0], at[1]]);
+                draw(layer, pool(scene, id), m, &p, out.commands);
+                return;
+            }
+            let arc = f(6);
+            let (wa, wb) = (scene.outline(ia), scene.outline(ib));
+            let path = between(scene, (wa, at_a), (wb, at_b), out.geometry, |p, q| {
+                if arc == 0.0 {
+                    [p[0] + u * (q[0] - p[0]), p[1] + u * (q[1] - p[1])]
+                } else {
+                    aula_core::anim::along_arc(p, q, u, arc)
+                }
+            });
+            match path {
+                Some(path) => draw(layer, path, view, &p, out.commands),
+                None => {
+                    let m = mul(view, [1.0, 0.0, 0.0, 1.0, at_a[0], at_a[1]]);
+                    draw(layer, pool(scene, ia), m, &p, out.commands);
+                }
+            }
+        }
+        _ => raw(scene, layer, d, t, view, out),
+    }
+}
+
+/// The commands of a `raw` segment whose data starts at word `data`.
+fn raw(scene: &SceneView, layer: &LayerRef, data: u32, t: f64, view: Affine, out: &mut Out) {
+    let (flags, tracks) = scene.tracks(data);
+    let mut p: Paint = [0.0; 9];
+    if flags & FILL != 0 {
+        let [a] = numbers::<1>(scene, tracks[slot::FILL_OPACITY], t);
+        if a > 0.0 {
+            let c = numbers::<3>(scene, tracks[slot::FILL_COLOR], t);
+            p[..4].copy_from_slice(&[c[0], c[1], c[2], a]);
+        }
+    }
+    if flags & STROKE != 0 {
+        let [a] = numbers::<1>(scene, tracks[slot::STROKE_OPACITY], t);
+        let [width] = numbers::<1>(scene, tracks[slot::STROKE_WIDTH], t);
+        if a > 0.0 && width > 0.0 {
+            let c = numbers::<3>(scene, tracks[slot::STROKE_COLOR], t);
+            p[4..].copy_from_slice(&[c[0], c[1], c[2], a, width]);
+        }
+    }
+    if p[3] <= 0.0 && p[7] <= 0.0 {
+        return;
+    }
+    let [x, y] = numbers::<2>(scene, tracks[slot::POSITION], t);
+    let [sx, sy] = numbers::<2>(scene, tracks[slot::SCALE], t);
+    let (path, at) = outline(scene, tracks, t, out.geometry);
+    let m = mul(view, [sx, 0.0, 0.0, sy, x + sx * at[0], y + sy * at[1]]);
+    draw(layer, path, m, &p, out.commands);
+}
+
+/// The value `k + w` of a `morph` track at time `t`.
 fn morph_at(scene: &SceneView, track: TrackRef, t: f64) -> f64 {
     let read = |key: u32| {
         let at = scene.key(key).value;
@@ -323,22 +528,51 @@ fn morph_at(scene: &SceneView, track: TrackRef, t: f64) -> f64 {
     }
 }
 
-/// The path of the outline of `layer` at `t`: the id and the word of an outline of the scene, or
-/// id 0 and the word in `geometry` of an outline between two outlines of the layer.
-fn outline(scene: &SceneView, layer: &LayerRef, t: f64, geometry: &mut Vec<u32>) -> [u32; 2] {
-    let outlines = layer.tracks[slot::OUTLINE];
-    let v = morph_at(scene, layer.tracks[slot::MORPH], t);
+/// The outline of a `raw` segment at `t`, and where its first point is: an outline of the scene,
+/// or (id 0) an outline between two outlines of the segment in `geometry`, relative to the place
+/// that this gives.
+fn outline(
+    scene: &SceneView,
+    tracks: [TrackRef; crate::binary::TRACKS],
+    t: f64,
+    geometry: &mut Vec<u32>,
+) -> ([u32; 2], [f64; 2]) {
+    let outlines = tracks[slot::OUTLINE];
+    let v = morph_at(scene, tracks[slot::MORPH], t);
     let last = outlines.count.saturating_sub(1);
     let k = (v.floor().max(0.0) as u32).min(last);
     let w = v - f64::from(k);
-    let key = outlines.first + k;
-    let a = scene.key(key).value;
+    let placed = |k: u32| {
+        let at = scene.key(outlines.first + k).value;
+        let id = scene.word(at);
+        (id, [f64::from(scene.float(at + 1)), f64::from(scene.float(at + 2))])
+    };
+    let (ia, at_a) = placed(k);
     if w <= 0.0 || k == last {
-        return [key + 1, a];
+        return (pool(scene, ia), at_a);
     }
-    let b = scene.key(key + 1).value;
+    let (ib, at_b) = placed(k + 1);
+    let lerp2 = |p: [f64; 2], q: [f64; 2]| [p[0] + w * (q[0] - p[0]), p[1] + w * (q[1] - p[1])];
+    let at = lerp2(at_a, at_b);
+    // The points relative to the place between the two places.
+    let (wa, wb) = (scene.outline(ia), scene.outline(ib));
+    match between(scene, (wa, [0.0, 0.0]), (wb, [0.0, 0.0]), geometry, lerp2) {
+        Some(path) => (path, at),
+        None => (pool(scene, ia), at_a),
+    }
+}
+
+/// The outline between the outlines at words `a` and `b` of the scene (each with the place of
+/// its first point), point by point with `f`, in `geometry`: none when the two have not the
+/// same paths and points.
+fn between(
+    scene: &SceneView,
+    (a, at_a): (u32, [f64; 2]),
+    (b, at_b): (u32, [f64; 2]),
+    geometry: &mut Vec<u32>,
+    f: impl Fn([f64; 2], [f64; 2]) -> [f64; 2],
+) -> Option<[u32; 2]> {
     let n = scene.outline_words(a);
-    // Two outlines interpolate only with the same paths and points (the rules of the keys).
     let same = n == scene.outline_words(b) && {
         let (mut i, paths) = (1, scene.word(a));
         let mut same = paths == scene.word(b);
@@ -353,23 +587,26 @@ fn outline(scene: &SceneView, layer: &LayerRef, t: f64, geometry: &mut Vec<u32>)
         same
     };
     if !same {
-        return [key + 1, a];
+        return None;
     }
     let at = geometry.len() as u32;
     let paths = scene.word(a);
     geometry.push(paths);
     let mut i = 1;
+    let point = |w: u32, at: [f64; 2]| {
+        [f64::from(scene.float(w)) + at[0], f64::from(scene.float(w + 1)) + at[1]]
+    };
     for _ in 0..paths {
         let points = scene.word(a + i);
         geometry.extend([points, scene.word(a + i + 1)]);
         i += 2;
-        for k in 0..2 * points {
-            let (p, q) = (f64::from(scene.float(a + i + k)), f64::from(scene.float(b + i + k)));
-            geometry.push(((p + w * (q - p)) as f32).to_bits());
+        for k in 0..points {
+            let q = f(point(a + i + 2 * k, at_a), point(b + i + 2 * k, at_b));
+            geometry.extend([(q[0] as f32).to_bits(), (q[1] as f32).to_bits()]);
         }
         i += 2 * points;
     }
-    [0, at]
+    Some([0, at])
 }
 
 #[cfg(test)]
@@ -459,10 +696,10 @@ mod tests {
         // 60 px per unit).
         assert_eq!(first[0].path, last[0].path);
         assert_ne!(first[0].path[0], 0);
-        assert_eq!(first[0].transform[4], 0.0);
-        assert_eq!(last[0].transform[4], 60.05);
+        let x = |c: &[Command]| c[0].transform[4];
+        assert!((x(&last) - x(&first) - 60.05).abs() < 1e-3, "{} {}", x(&first), x(&last));
         // Halfway between frames 2 and 3.
-        assert_eq!(at(&mut s, 2)[0].transform[4], 0.0);
+        assert_eq!(x(&at(&mut s, 2)), x(&first));
     }
 
     #[test]
@@ -508,7 +745,10 @@ mod tests {
 
     #[test]
     fn a_line_between_two_keys_is_in_the_geometry_of_the_frame() {
-        use crate::scene::{Content, Key as K, Layer, Morph, Path, Scene, Shape};
+        use crate::scene::{
+            Content, Key as K, Kind, Layer, Morph, PaintTrack, Path, Placed, RawShape, Scene,
+            Segment, Shape, StrokeTrack,
+        };
         let key = |time: f64, hold: bool, value| K { time, hold, value };
         let path = |x: f32| {
             vec![Path { closed: false, points: vec![[0.0, 0.0], [x, 0.0], [x, 0.0], [x, 0.0]] }]
@@ -516,6 +756,23 @@ mod tests {
         fn one<T>(value: T) -> Vec<K<T>> {
             vec![K { time: 0.0, hold: true, value }]
         }
+        let raw = RawShape {
+            outlines: vec![
+                Placed { outline: 0, at: [0.0, 0.0] },
+                Placed { outline: 1, at: [0.0, 0.0] },
+            ],
+            morph: vec![
+                key(0.0, false, Morph { k: 0, w: 0.0 }),
+                key(2.0, true, Morph { k: 1, w: 0.0 }),
+            ],
+            position: one([0.0, 0.0]),
+            scale: one([1.0, 1.0]),
+            fill: None,
+            stroke: Some(StrokeTrack {
+                paint: PaintTrack { color: one([1.0, 1.0, 1.0]), opacity: one(1.0) },
+                width: one(2.0),
+            }),
+        };
         let scene = Scene {
             width: 100,
             height: 100,
@@ -523,26 +780,15 @@ mod tests {
             background: [0.0; 3],
             camera: vec![],
             pictures: vec![],
+            outlines: vec![path(10.0), path(30.0)],
+            clocks: vec![],
+            rates: vec![],
             layers: vec![Layer {
                 start: 0,
                 stop: 3,
                 chrome: false,
                 content: Content::Shape(Shape {
-                    outlines: vec![path(10.0), path(30.0)],
-                    morph: vec![
-                        key(0.0, false, Morph { k: 0, w: 0.0 }),
-                        key(2.0, true, Morph { k: 1, w: 0.0 }),
-                    ],
-                    position: one([0.0, 0.0]),
-                    scale: one([1.0, 1.0]),
-                    fill: None,
-                    stroke: Some(crate::scene::Stroke {
-                        paint: crate::scene::Paint {
-                            color: one([1.0, 1.0, 1.0]),
-                            opacity: one(1.0),
-                        },
-                        width: one(2.0),
-                    }),
+                    segments: vec![Segment { from: f64::NEG_INFINITY, kind: Kind::Raw(raw) }],
                     cap: 1,
                     join: 1,
                 }),
@@ -578,15 +824,16 @@ mod tests {
             Key { frame: 60, view: away, ease: EASE },
         ]);
         let mut s = sampler(&recording.borrow());
-        let identity = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0];
         let at = |s: &mut Sampler, k| fills(s.frame(k));
-        assert!(at(&mut s, 10).iter().all(|c| c.transform == identity), "at rest");
+        let rest = at(&mut s, 10);
+        assert!(rest.iter().all(|c| c.transform[..4] == [1.0, 0.0, 0.0, 1.0]), "at rest");
         let moved = at(&mut s, 75);
-        assert_eq!(moved[0].transform, identity, "the chrome stays");
+        assert_eq!(moved[0].transform, rest[0].transform, "the chrome stays");
         assert_eq!(moved[1].transform[0], 1.5, "the content is 1.5 times as large");
-        // The centre (427, 240) goes 60 px to the right.
+        // The centre (427, 240) goes 60 px to the right: a point x goes to 1.5 x + e.
         let e = 427.0 + aula_core::SCALE - 1.5 * 427.0;
-        assert!((f64::from(moved[1].transform[4]) - e).abs() < 1e-3);
+        let x = f64::from(rest[1].transform[4]);
+        assert!((f64::from(moved[1].transform[4]) - (1.5 * x + e)).abs() < 1e-3);
     }
 
     #[test]
@@ -623,9 +870,10 @@ mod tests {
         assert!(Sampler::new(b"not a scene".to_vec()).is_err());
     }
 
-    /// The commands of a frame with their outlines: for each command, its op, its words after
-    /// the path (transform, paint), the structure of its outline (paths, then the points and the
-    /// closed flag of each) and its points.
+    /// The commands of a frame with their outlines: for each command, its op, its paint (the
+    /// colour and the opacity, and the width of a stroke in the pixels of the frame), the
+    /// structure of its outline (paths, then the points and the closed flag of each) and its
+    /// points in the pixels of the frame.
     type Drawn = Vec<(u32, Vec<f32>, Vec<u32>, Vec<f32>)>;
 
     fn drawn(s: &mut Sampler, k: u32) -> Drawn {
@@ -653,6 +901,7 @@ mod tests {
                 i += size;
                 continue;
             }
+            let m: Vec<f32> = c[i + 3..i + 9].iter().map(|w| f(*w)).collect();
             let words: &[u32] = if c[i + 1] == 0 { geometry } else { &scene_words };
             let at = c[i + 2] as usize;
             let (mut structure, mut points) = (vec![words[at]], vec![]);
@@ -660,11 +909,18 @@ mod tests {
             for _ in 0..words[at] {
                 let n = words[j] as usize;
                 structure.extend([words[j], words[j + 1]]);
-                points.extend(words[j + 2..j + 2 + 2 * n].iter().map(|w| f(*w)));
+                for p in words[j + 2..j + 2 + 2 * n].chunks(2) {
+                    let (x, y) = (f(p[0]), f(p[1]));
+                    points.extend([m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]]);
+                }
                 j += 2 + 2 * n;
             }
-            let rest = c[i + 3..i + size].iter().map(|w| f(*w)).collect();
-            out.push((c[i], rest, structure, points));
+            let mut paint: Vec<f32> = c[i + 9..i + 13].iter().map(|w| f(*w)).collect();
+            if c[i] == op::STROKE {
+                let scale = (m[0] * m[3] - m[1] * m[2]).abs().sqrt();
+                paint.push(f(c[i + 13]) * scale);
+            }
+            out.push((c[i], paint, structure, points));
             i += size;
         }
         out
@@ -716,8 +972,7 @@ mod tests {
 
     /// The number of outlines of the scene of `s`.
     fn outline_count(s: &Sampler) -> u32 {
-        let scene = s.scene();
-        (0..scene.layers()).map(|i| scene.layer(i).tracks[slot::OUTLINE].count).sum()
+        s.scene().outlines()
     }
 
     fn here() -> aula_engine::Place {
@@ -781,10 +1036,10 @@ mod tests {
         }
     }
 
-    /// A transform along an arc changes the shape of its outline on each frame, not on a line:
-    /// it keeps an outline for each frame, and it draws the same frames.
+    /// A transform along an arc is its two end outlines and the angle (#901): it draws the
+    /// frames of every look.
     #[test]
-    fn a_morph_along_an_arc_keeps_its_outlines() {
+    fn a_morph_along_an_arc_is_its_two_outlines() {
         use aula_core::anim::transform;
         use aula_core::shapes::circle;
         let (mut lines, mut kept) = both(|c| {
@@ -794,6 +1049,227 @@ mod tests {
             play(c, transform(&from, &to).path_arc(std::f64::consts::FRAC_PI_2), 1.0);
         });
         assert_same_frames(&mut lines, &mut kept);
-        assert!(outline_count(&lines) >= 50, "{}", outline_count(&lines));
+        assert!(outline_count(&lines) <= 3, "{}", outline_count(&lines));
+        assert!(outline_count(&kept) >= 50, "{}", outline_count(&kept));
+    }
+
+    /// The animations that declare what they do (#901) draw the frames of every look: a turn,
+    /// a lagged start of morphs with a rate, a succession on one object, a fade in and a fade
+    /// out, a rate of the project (a table), and a play of animations of different lengths.
+    #[test]
+    fn declared_animations_draw_the_frames_of_every_look() {
+        use aula_core::anim::{fade_in, fade_out, lagged_start, succession, transform};
+        use aula_core::motion::rotate;
+        use aula_core::rate::Named;
+        use aula_core::shapes::{circle, star};
+        let painted = |m: Mob| {
+            m.set_fill(Color::hex("#FF8800"), 0.7).set_stroke(Color::hex("#FFFFFF"), 3.0, 1.0)
+        };
+        let scenes: [Box<dyn Fn(&mut aula_engine::Chapter)>; 6] = [
+            Box::new(move |c| {
+                let s = painted(star(5, 1.0)).shift([1.0, 0.0]);
+                c.add(&s);
+                play(c, rotate(&s, 2.0, [0.5, 0.5]), 1.5);
+            }),
+            Box::new(move |c| {
+                let from: Vec<Mob> = (0..6)
+                    .map(|k| painted(rectangle(0.5, 0.5)).shift([k as f64 - 3.0, 0.0]))
+                    .collect();
+                for m in &from {
+                    c.add(m);
+                }
+                let anims = from
+                    .iter()
+                    .enumerate()
+                    .map(|(k, m)| {
+                        let to = painted(circle(0.3)).shift([k as f64 - 3.0, 1.5]);
+                        transform(m, &to).rate(Named::EaseOutBounce)
+                    })
+                    .collect();
+                play(c, lagged_start(anims, 0.3).rate(Named::ThereAndBack), 2.0);
+            }),
+            Box::new(move |c| {
+                let m = painted(rectangle(1.0, 1.0));
+                c.add(&m);
+                let a = painted(circle(0.5)).shift([2.0, 0.0]);
+                let b = painted(rectangle(0.5, 2.0)).shift([-2.0, 1.0]);
+                play(c, succession(vec![transform(&m, &a), transform(&m, &b)]), 2.0);
+            }),
+            Box::new(move |c| {
+                let m = painted(star(6, 1.0));
+                play(c, fade_in(&m).shift([0.0, 1.0]), 1.0);
+                play(c, fade_out(&m), 1.0);
+            }),
+            Box::new(move |c| {
+                let m = painted(rectangle(2.0, 1.0));
+                c.add(&m);
+                let to = painted(circle(1.0)).shift([1.0, -1.0]);
+                play(c, transform(&m, &to).rate(|t: f64| t * t * (3.0 - 2.0 * t) * t), 4.0);
+            }),
+            Box::new(move |c| {
+                let (a, b) = (painted(rectangle(1.0, 1.0)), painted(circle(0.5)).shift([2.0, 0.0]));
+                c.add(&a);
+                c.add(&b);
+                let anims = vec![
+                    transform(&a, &painted(circle(0.4)).shift([-2.0, 1.0])).with_run_time(1.5),
+                    rotate(&b, 1.0, [2.0, 0.0]).with_run_time(0.5),
+                ];
+                c.play(&here(), aula_engine::Play { anims, run_time: None }).unwrap();
+            }),
+        ];
+        for (n, moves) in scenes.iter().enumerate() {
+            println!("scene {n}");
+            let (mut lines, mut kept) = both(&**moves);
+            assert_same_frames(&mut lines, &mut kept);
+            let (few, many) = (lines.bytes().len(), kept.bytes().len());
+            assert!(few < many / 3, "scene {n}: {few} bytes, and {many} with every look");
+        }
+    }
+
+    /// A declared leaf that another writer changes during the animation (here an updater of
+    /// another object) is drawn as it is: the recording keeps its looks from that frame.
+    #[test]
+    fn a_declared_leaf_that_another_writer_changes_draws_as_it_is() {
+        use aula_core::anim::transform;
+        use aula_core::shapes::circle;
+        let (mut lines, mut kept) = both(|c| {
+            let m = rectangle(1.0, 1.0).set_fill(Color::hex("#00FF00"), 1.0);
+            c.add(&m);
+            let pusher = circle(0.1).set_fill(Color::hex("#FFFFFF"), 1.0).shift([3.0, 3.0]);
+            let target = m.clone();
+            pusher.add_updater(move |_, dt| {
+                if dt > 0.0 {
+                    target.shift([0.0, 0.02]);
+                }
+            });
+            c.add(&pusher);
+            play(c, transform(&m, &circle(0.5).set_fill(Color::hex("#0000FF"), 1.0)), 1.0);
+        });
+        assert_same_frames(&mut lines, &mut kept);
+    }
+
+    /// Two animations of one object in one play, and nested groups: a lagged start of a
+    /// succession and of a lagged start. The frames are those of every look.
+    #[test]
+    fn shared_objects_and_nested_groups_draw_the_frames_of_every_look() {
+        use aula_core::anim::{lagged_start, succession, transform};
+        use aula_core::motion::rotate;
+        use aula_core::shapes::{circle, star};
+        let painted = |m: Mob| {
+            m.set_fill(Color::hex("#22AAFF"), 0.6).set_stroke(Color::hex("#FFFFFF"), 2.0, 1.0)
+        };
+        let scenes: [Box<dyn Fn(&mut aula_engine::Chapter)>; 3] = [
+            Box::new(move |c| {
+                let m = painted(rectangle(1.0, 2.0));
+                c.add(&m);
+                let to = painted(star(5, 1.0)).shift([1.0, 0.0]);
+                let anims = vec![transform(&m, &to), rotate(&m, 1.0, [0.0, 0.0])];
+                c.play(&here(), aula_engine::Play { anims, run_time: Some(1.0) }).unwrap();
+            }),
+            Box::new(move |c| {
+                let ms: Vec<Mob> = (0..4)
+                    .map(|k| painted(rectangle(0.6, 0.6)).shift([k as f64 - 2.0, -1.0]))
+                    .collect();
+                for m in &ms {
+                    c.add(m);
+                }
+                let to = |k: usize, y: f64| painted(circle(0.3)).shift([k as f64 - 2.0, y]);
+                let first = succession(vec![
+                    transform(&ms[0], &to(0, 1.0)),
+                    transform(&ms[0], &to(0, 2.0)),
+                ]);
+                let inner =
+                    lagged_start((1..4).map(|k| transform(&ms[k], &to(k, 1.5))).collect(), 0.4);
+                play(c, lagged_start(vec![first, inner], 0.5), 2.0);
+            }),
+            // A leaf that is twice in the family of the group that turns and fades out.
+            Box::new(move |c| {
+                let leaf = painted(rectangle(0.5, 0.5));
+                let tile = Mob::group([painted(rectangle(1.0, 1.0)), leaf.clone()]);
+                let all = Mob::group([tile, leaf]);
+                c.add(&all);
+                play(c, rotate(&all, 1.0, [0.0, 0.0]), 1.0);
+                play(c, aula_core::anim::fade_out(&all), 1.0);
+            }),
+        ];
+        for (n, moves) in scenes.iter().enumerate() {
+            println!("scene {n}");
+            let (mut lines, mut kept) = both(&**moves);
+            assert_same_frames(&mut lines, &mut kept);
+        }
+    }
+
+    /// Each built-in rate draws the frames of every look.
+    #[test]
+    fn each_built_in_rate_draws_the_frames_of_every_look() {
+        use aula_core::anim::transform;
+        use aula_core::rate::Named;
+        use aula_core::shapes::circle;
+        let (mut lines, mut kept) = both(|c| {
+            let m = rectangle(1.0, 1.0).set_fill(Color::hex("#FF0000"), 1.0);
+            c.add(&m);
+            for (k, rate) in Named::ALL.iter().enumerate() {
+                let x = if k % 2 == 0 { 2.0 } else { -2.0 };
+                let to = circle(0.5).set_fill(Color::hex("#00FF00"), 0.5).shift([x, 0.5]);
+                play(c, transform(&m, &to).rate(*rate), 0.5);
+            }
+        });
+        assert_same_frames(&mut lines, &mut kept);
+    }
+
+    /// A scene of 1 000 layers that each show for 10 frames: the commands of a frame name only
+    /// the layers of that frame, and frames sampled in reverse order equal frames sampled in
+    /// order.
+    #[test]
+    fn a_frame_draws_only_its_layers_in_any_order_of_frames() {
+        use crate::scene::{Content, Kind, Layer, Path, Placed, Scene, Segment, Shape};
+        let square = vec![Path {
+            closed: true,
+            points: vec![[0.0, 0.0], [4.0, 0.0], [4.0, 0.0], [4.0, 0.0], [4.0, 4.0], [4.0, 4.0]],
+        }];
+        let layers = 1000u32;
+        let layer = |i: u32| Layer {
+            start: i,
+            stop: i + 10,
+            chrome: false,
+            content: Content::Shape(Shape {
+                segments: vec![Segment {
+                    from: f64::NEG_INFINITY,
+                    kind: Kind::Hold {
+                        outline: Placed { outline: 0, at: [(i % 200) as f32, (i / 200) as f32] },
+                        paint: [i as f32 / layers as f32, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+                    },
+                }],
+                cap: 1,
+                join: 1,
+            }),
+        };
+        let scene = Scene {
+            width: 854,
+            height: 480,
+            frames: layers + 10,
+            background: [0.0; 3],
+            camera: vec![],
+            layers: (0..layers).map(layer).collect(),
+            outlines: vec![square],
+            clocks: vec![],
+            rates: vec![],
+            pictures: vec![],
+        };
+        let mut s = Sampler::new(scene.to_bytes()).unwrap();
+        let frames = s.scene().frames();
+        let names = |s: &mut Sampler, k: u32| -> Vec<u32> {
+            fills(s.frame(k)).iter().map(|c| (c.color[0] * layers as f32).round() as u32).collect()
+        };
+        let forward: Vec<Vec<u32>> = (0..frames).map(|k| names(&mut s, k)).collect();
+        for (k, drawn) in forward.iter().enumerate() {
+            let k = k as u32;
+            let shows: Vec<u32> = (k.saturating_sub(9)..=k.min(layers - 1)).collect();
+            assert_eq!(drawn, &shows, "frame {k}");
+        }
+        let mut s = Sampler::new(scene.to_bytes()).unwrap();
+        for k in (0..frames).rev() {
+            assert_eq!(names(&mut s, k), forward[k as usize], "frame {k} in reverse");
+        }
     }
 }

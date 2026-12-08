@@ -153,16 +153,17 @@ test("a move that shows 20 000 shapes draws, and one more shape is an error at t
 
 test("a recording over 1 GiB is an error at the play that goes over", { timeout: 300_000 }, () => {
   let line = 0;
-  // A curve of 25 000 points that morphs on an arc for 20 s: a morph on an arc keeps one
-  // outline for each frame, about 1.4 GiB.
+  // A curve of 25 000 points that an updater turns on each frame for 20 s: the recording keeps
+  // one outline for each frame, over 1 GiB.
   const found = firstError(
     () =>
       moving((s) => {
-        const first = m.Polyline(points(25_000));
-        const second = m.Polyline(points(25_000)).rotate(Math.PI / 2);
-        s.add(first);
+        const curve = m.Polyline(points(25_000)).addUpdater((c) => {
+          c.rotate(0.01);
+        });
+        s.add(curve);
         line = here() + 1;
-        s.play(m.Transform(first, second, { pathArc: Math.PI }));
+        s.wait(20);
       }),
     20,
   );

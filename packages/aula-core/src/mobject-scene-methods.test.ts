@@ -4,7 +4,7 @@
 import { expect, test } from "vitest";
 
 import { defineProject, m, renderChapter } from "./index.ts";
-import { LAYER, SLOT, sceneInfo, sceneLayers } from "./sampler.ts";
+import { KIND, LAYER, SLOT, sceneInfo, sceneLayers } from "./sampler.ts";
 import { estimateNarration, narrationScript } from "./text.ts";
 
 const theme: m.Theme = {
@@ -443,14 +443,17 @@ test("become with matchHeight and matchCenter, matchPoints, and set", () => {
   `);
 });
 
-/** The pure red or blue fills of the layers of the scene, top first. */
+/** The pure red or blue fills of the layers of the scene, top first: the fill colour of the first
+ * segment of each layer that fills. */
 function layerFills(scene: Uint8Array): string[] {
   const { floats } = sceneInfo(scene);
   return sceneLayers(scene)
-    .filter((l) => (l.flags & LAYER.FILL) !== 0)
-    .map((l) => {
-      const at = l.tracks[SLOT.FILL_COLOR]?.[0]?.value ?? 0;
-      return [floats[at], floats[at + 1], floats[at + 2]].join();
+    .flatMap((l) => l.segments.slice(0, 1))
+    .flatMap((s) => {
+      if (s.kind !== KIND.RAW) return (s.paint[3] ?? 0) > 0 ? [s.paint.slice(0, 3).join()] : [];
+      if ((s.flags & LAYER.FILL) === 0) return [];
+      const at = s.tracks[SLOT.FILL_COLOR]?.[0]?.value ?? 0;
+      return [[floats[at], floats[at + 1], floats[at + 2]].join()];
     })
     .map((c) => (c === "1,0,0" ? "red" : c === "0,0,1" ? "blue" : ""))
     .filter((c) => c !== "")

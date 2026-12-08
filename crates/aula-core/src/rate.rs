@@ -1,11 +1,150 @@
 //! Rate functions, ported from Manim (`manim.utils.rate_functions`). Each maps the
 //! animation's linear progress 0..=1 to its eased progress.
+//!
+//! A [`Rate`] is a built-in function, known by its name ([`Named`]), or any other function (a
+//! JS function in the browser). The scene stores a built-in rate by its name, and the sampler
+//! calls the same Rust function. It stores another rate as a table of [`TABLE`] values at even
+//! points of 0 to 1 ([`Rate::table`]), and the sampler interpolates in it ([`table_at`]).
 
 use std::f64::consts::PI;
 use std::rc::Rc;
 
-/// A rate function: a built-in one, or any function (a JS function in the browser).
-pub type Rate = Rc<dyn Fn(f64) -> f64>;
+/// A rate function: a built-in one ([`Named`]), or any function (a JS function in the browser).
+#[derive(Clone)]
+pub enum Rate {
+    /// A built-in rate function.
+    Named(Named),
+    /// Any other function.
+    Custom(Rc<dyn Fn(f64) -> f64>),
+}
+
+impl std::fmt::Debug for Rate {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Rate::Named(n) => write!(f, "Rate::Named({n:?})"),
+            Rate::Custom(_) => write!(f, "Rate::Custom"),
+        }
+    }
+}
+
+impl Rate {
+    /// The value at `t`.
+    pub fn at(&self, t: f64) -> f64 {
+        match self {
+            Rate::Named(n) => n.function()(t),
+            Rate::Custom(f) => f(t),
+        }
+    }
+
+    /// The values at [`TABLE`] even points of 0 to 1: `t = k / (TABLE - 1)`.
+    pub fn table(&self) -> Vec<f32> {
+        (0..TABLE).map(|k| self.at(k as f64 / (TABLE - 1) as f64) as f32).collect()
+    }
+}
+
+impl From<Named> for Rate {
+    fn from(n: Named) -> Rate {
+        Rate::Named(n)
+    }
+}
+
+impl<F: Fn(f64) -> f64 + 'static> From<F> for Rate {
+    fn from(f: F) -> Rate {
+        Rate::Custom(Rc::new(f))
+    }
+}
+
+/// The points of the table of a rate that is not built in ([`Rate::table`]).
+pub const TABLE: usize = 4097;
+
+/// The value at `t` of a rate table ([`Rate::table`]): the line between its two points around
+/// `t`, with `t` clamped to 0..=1.
+pub fn table_at(table: impl Fn(usize) -> f32, t: f64) -> f64 {
+    let x = t.clamp(0.0, 1.0) * (TABLE - 1) as f64;
+    let k = (x.floor() as usize).min(TABLE - 2);
+    let w = x - k as f64;
+    let (a, b) = (f64::from(table(k)), f64::from(table(k + 1)));
+    a + w * (b - a)
+}
+
+macro_rules! named {
+    ($($name:ident => $f:ident),* $(,)?) => {
+        /// The built-in rate functions, in the order of `rate-name` of the engine's WIT. The
+        /// scene stores a built-in rate by its number ([`Named::id`]).
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        pub enum Named {
+            $(
+                #[doc = concat!("[`", stringify!($f), "`]")]
+                $name,
+            )*
+        }
+
+        impl Named {
+            /// Every built-in rate, in order of [`Named::id`].
+            pub const ALL: &'static [Named] = &[$(Named::$name),*];
+
+            /// The function.
+            pub fn function(self) -> fn(f64) -> f64 {
+                match self {
+                    $(Named::$name => $f,)*
+                }
+            }
+        }
+    };
+}
+
+named! {
+    Linear => linear,
+    Smooth => smooth,
+    RushInto => rush_into,
+    RushFrom => rush_from,
+    SlowInto => slow_into,
+    DoubleSmooth => double_smooth,
+    ThereAndBack => there_and_back,
+    ThereAndBackWithPause => there_and_back_with_pause,
+    EaseInSine => ease_in_sine,
+    EaseOutSine => ease_out_sine,
+    EaseInOutSine => ease_in_out_sine,
+    EaseInQuad => ease_in_quad,
+    EaseOutQuad => ease_out_quad,
+    EaseInOutQuad => ease_in_out_quad,
+    EaseInCubic => ease_in_cubic,
+    EaseOutCubic => ease_out_cubic,
+    EaseInOutCubic => ease_in_out_cubic,
+    EaseInQuart => ease_in_quart,
+    EaseOutQuart => ease_out_quart,
+    EaseInOutQuart => ease_in_out_quart,
+    EaseInQuint => ease_in_quint,
+    EaseOutQuint => ease_out_quint,
+    EaseInOutQuint => ease_in_out_quint,
+    EaseInExpo => ease_in_expo,
+    EaseOutExpo => ease_out_expo,
+    EaseInOutExpo => ease_in_out_expo,
+    EaseInCirc => ease_in_circ,
+    EaseOutCirc => ease_out_circ,
+    EaseInOutCirc => ease_in_out_circ,
+    EaseInBack => ease_in_back,
+    EaseOutBack => ease_out_back,
+    EaseInOutBack => ease_in_out_back,
+    EaseInElastic => ease_in_elastic,
+    EaseOutElastic => ease_out_elastic,
+    EaseInOutElastic => ease_in_out_elastic,
+    EaseInBounce => ease_in_bounce,
+    EaseOutBounce => ease_out_bounce,
+    EaseInOutBounce => ease_in_out_bounce,
+}
+
+impl Named {
+    /// The number of the rate in the scene: its place in [`Named::ALL`].
+    pub fn id(self) -> u32 {
+        Named::ALL.iter().position(|n| *n == self).expect("in ALL") as u32
+    }
+
+    /// The rate of number `id` ([`Named::id`]).
+    pub fn of(id: u32) -> Option<Named> {
+        Named::ALL.get(id as usize).copied()
+    }
+}
 
 fn sigmoid(x: f64) -> f64 {
     1.0 / (1.0 + (-x).exp())

@@ -26,14 +26,15 @@
 //! [`Anim::lag_ratio`] and the run time with [`Anim::with_run_time`].
 
 use std::cell::RefCell;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 use crate::color::Color;
+use crate::declare::{Kind as Declared, Outbox, same_ends, same_form};
 use crate::geometry::P;
 use crate::mobject::{Mob, Style};
 use crate::path::Path;
-use crate::rate::{Rate, linear, smooth, there_and_back};
+use crate::rate::{Named, Rate};
 
 /// Manim's `path_func`: the points at progress `t`, from the start points and the end
 /// points of one member, in order.
@@ -48,16 +49,18 @@ pub struct Stage {
     pub foreground: Vec<Mob>,
     /// The serial numbers of the members of the objects on stage ([`Stage::ids`]).
     ids: RefCell<Ids>,
+    /// What the animations declare ([`crate::declare`]).
+    pub outbox: Outbox,
 }
 
-/// The serial numbers of the members of the objects on stage, and the count of the changes of
-/// children ([`crate::mobject::structure`]) when they were found. A change of children makes
-/// them old.
+/// The serial numbers of the members of the objects on stage, each with the number of times that
+/// it is a member, and the count of the changes of children ([`crate::mobject::structure`]) when
+/// they were found. A change of children makes them old.
 #[derive(Default, Debug)]
 struct Ids {
     valid: bool,
     structure: u64,
-    set: HashSet<usize>,
+    set: HashMap<usize, u32>,
 }
 
 /// True when `m` or a member of it is in `remove`.
@@ -86,6 +89,15 @@ fn family_ids<'a>(ms: impl IntoIterator<Item = &'a Mob>) -> HashSet<usize> {
     ms.into_iter().flat_map(Mob::family).map(|m| m.id()).collect()
 }
 
+/// The serial numbers of the members of `ms`, each with the number of times that it is a member.
+fn family_counts<'a>(ms: impl IntoIterator<Item = &'a Mob>) -> HashMap<usize, u32> {
+    let mut counts = HashMap::new();
+    for m in ms.into_iter().flat_map(Mob::family) {
+        *counts.entry(m.id()).or_insert(0) += 1;
+    }
+    counts
+}
+
 impl Stage {
     /// A stage with `mobjects` on it, in drawing order.
     pub fn of(mobjects: Vec<Mob>) -> Stage {
@@ -104,12 +116,12 @@ impl Stage {
     }
 
     /// The serial numbers of every member of the objects on stage.
-    fn ids(&self) -> std::cell::Ref<'_, HashSet<usize>> {
+    fn ids(&self) -> std::cell::Ref<'_, HashMap<usize, u32>> {
         let structure = crate::mobject::structure();
         {
             let mut ids = self.ids.borrow_mut();
             if !ids.valid || ids.structure != structure {
-                ids.set = family_ids(&self.mobjects);
+                ids.set = family_counts(&self.mobjects);
                 ids.valid = true;
                 ids.structure = structure;
             }
@@ -124,16 +136,28 @@ impl Stage {
         let added: Vec<Mob> = std::iter::once(m.clone())
             .chain(self.foreground.iter().filter(|f| *f != m).cloned())
             .collect();
-        let family = family_ids(&added);
-        let on_stage = {
+        let family = family_counts(&added);
+        let (on_stage, alone) = {
             let ids = self.ids();
-            family.iter().any(|id| ids.contains(id))
+            let on_stage = family.keys().any(|id| ids.contains_key(id));
+            // Each member is on the stage only as often as in `added`: no other object holds it.
+            (on_stage, family.iter().all(|(id, n)| ids.get(id) == Some(n)))
         };
+        if on_stage && alone && self.mobjects.ends_with(&added) {
+            // `added` is already at the end, and no other object holds a member of it: the stage
+            // stays as it is (a group of animations adds an object that its animation adds
+            // again).
+            return;
+        }
         if on_stage {
+            let family: HashSet<usize> = family.into_keys().collect();
             self.mobjects = restructure(&self.mobjects, &family);
             self.ids.get_mut().valid = false;
         } else {
-            self.ids.get_mut().set.extend(family);
+            let ids = &mut self.ids.get_mut().set;
+            for (id, n) in family {
+                *ids.entry(id).or_insert(0) += n;
+            }
         }
         self.mobjects.extend(added);
     }
@@ -222,7 +246,7 @@ impl Stage {
 
     /// True when `m` is on stage, alone or inside another object.
     pub fn contains(&self, m: &Mob) -> bool {
-        self.ids().contains(&m.id())
+        self.ids().contains_key(&m.id())
     }
 }
 
@@ -271,6 +295,11 @@ pub trait Animation {
     fn depth(&self) -> usize {
         1
     }
+    /// After `begin`: true when the animation declared each leaf that it changes
+    /// ([`crate::declare`]), so the frames between `begin` and `finish` need no `interpolate`.
+    fn declared(&self) -> bool {
+        false
+    }
 }
 
 /// Manim's default run time of an animation, in seconds.
@@ -298,8 +327,8 @@ impl Anim {
         self.1.unwrap_or_else(|| self.0.default_run_time())
     }
     /// The same animation with rate function `rate`.
-    pub fn rate(mut self, rate: impl Fn(f64) -> f64 + 'static) -> Anim {
-        self.0.set_rate(Rc::new(rate));
+    pub fn rate(mut self, rate: impl Into<Rate>) -> Anim {
+        self.0.set_rate(rate.into());
         self
     }
     /// The same animation with family members staggered by `lag_ratio`.
@@ -342,6 +371,12 @@ impl Anim {
     }
 }
 
+/// The clock of member `index` of `count` with `lag_ratio` ([`sub_alpha`]): its progress is
+/// `rate(clamp(a × alpha − b))`; `(a, b)`.
+pub(crate) fn lag(index: usize, count: usize, lag_ratio: f64) -> (f64, f64) {
+    ((count.saturating_sub(1)) as f64 * lag_ratio + 1.0, index as f64 * lag_ratio)
+}
+
 /// Manim's `get_sub_alpha`: the progress of member `index` of `count`.
 fn sub_alpha(
     alpha: f64,
@@ -350,8 +385,8 @@ fn sub_alpha(
     lag_ratio: f64,
     rate: &dyn Fn(f64) -> f64,
 ) -> f64 {
-    let full = (count.saturating_sub(1)) as f64 * lag_ratio + 1.0;
-    let raw = (alpha * full - index as f64 * lag_ratio).clamp(0.0, 1.0);
+    let (full, start) = lag(index, count, lag_ratio);
+    let raw = (alpha * full - start).clamp(0.0, 1.0);
     rate(raw)
 }
 
@@ -456,6 +491,12 @@ pub(crate) struct Morph {
     pub(crate) path_arc: f64,
     path_func: Option<PathFunc>,
     suspend: bool,
+    /// The members with points at the start or at the target, by their place in `members`.
+    moving: Vec<usize>,
+    /// The token of each member of `moving` that the morph declared, or 0.
+    tokens: Vec<u32>,
+    /// It declared each member of `moving`.
+    declared: bool,
 }
 
 impl Morph {
@@ -467,7 +508,7 @@ impl Morph {
             members: vec![],
             start: vec![],
             target: vec![],
-            rate: Rc::new(smooth),
+            rate: Rate::Named(Named::Smooth),
             lag_ratio: 0.0,
             introducer: false,
             remover: false,
@@ -479,6 +520,45 @@ impl Morph {
             path_arc: 0.0,
             path_func: None,
             suspend: true,
+            moving: vec![],
+            tokens: vec![],
+            declared: false,
+        }
+    }
+
+    /// Declares each member of `moving` that has the same form at the start and at the target
+    /// on the clock that it begins on, if any. A leaf that is more than one time in the family
+    /// (a child of two groups of it) shows its last place: each frame writes it last. That
+    /// place declares it, and the others mark it with the same token.
+    fn declare(&mut self, stage: &mut Stage) {
+        self.tokens = vec![0; self.moving.len()];
+        let Some(clock) = stage.outbox.clock else { return };
+        self.declared = true;
+        let count = self.moving.len();
+        let last: HashMap<usize, usize> =
+            self.moving.iter().enumerate().map(|(k, &i)| (self.members[i].id(), k)).collect();
+        for (k, &i) in self.moving.iter().enumerate() {
+            let ((sp, ss), (tp, ts)) = (&self.start[i], &self.target[i]);
+            let m = &self.members[i];
+            if last[&m.id()] != k {
+                continue;
+            }
+            if self.path_func.is_some() || !same_form(m, sp, tp) || !same_ends(ss, ts) {
+                self.declared = false;
+                continue;
+            }
+            let (a, b) = lag(k, count, self.lag_ratio);
+            let kind = Declared::Morph {
+                start: sp.clone(),
+                end: tp.clone(),
+                from: *ss,
+                to: *ts,
+                arc: self.path_arc,
+            };
+            self.tokens[k] = stage.outbox.segment(m, (clock, a, b), &self.rate, kind);
+        }
+        for (k, &i) in self.moving.iter().enumerate() {
+            self.tokens[k] = self.tokens[last[&self.members[i].id()]];
         }
     }
 
@@ -518,14 +598,16 @@ impl Animation for Morph {
         self.target = Morph::states(&target);
         assert_eq!(self.start.len(), self.members.len(), "morph start does not match the object");
         assert_eq!(self.target.len(), self.members.len(), "morph target does not match the object");
+        self.moving = (0..self.members.len())
+            .filter(|&i| !self.start[i].0.is_empty() || !self.target[i].0.is_empty())
+            .collect();
+        self.declare(stage);
     }
 
     fn interpolate(&mut self, alpha: f64, _stage: &mut Stage) {
-        let moving: Vec<usize> = (0..self.members.len())
-            .filter(|&i| !self.start[i].0.is_empty() || !self.target[i].0.is_empty())
-            .collect();
-        for (k, &i) in moving.iter().enumerate() {
-            let mut t = sub_alpha(alpha, k, moving.len(), self.lag_ratio, &*self.rate);
+        let count = self.moving.len();
+        for (k, &i) in self.moving.iter().enumerate() {
+            let mut t = sub_alpha(alpha, k, count, self.lag_ratio, &|t| self.rate.at(t));
             if (t - 1.0).abs() < 1e-9 {
                 t = 1.0;
             }
@@ -549,10 +631,14 @@ impl Animation for Morph {
                 Path::lerp_by(sp, tp, t, |a, b, t| along_arc(a, b, t, angle))
             };
             n.style = ss.lerp(ts, t);
+            drop(n);
+            if self.tokens[k] != 0 {
+                self.members[i].own(self.tokens[k]);
+            }
         }
         // Members without points (text, groups) still take the style: a text faded with
         // `animate(.., set_opacity(0))` ends invisible.
-        let t = (self.rate)(alpha.clamp(0.0, 1.0));
+        let t = self.rate.at(alpha.clamp(0.0, 1.0));
         for i in 0..self.members.len() {
             if self.start[i].0.is_empty() && self.target[i].0.is_empty() {
                 let (_, ss) = &self.start[i];
@@ -609,10 +695,13 @@ impl Animation for Morph {
     fn set_suspend_updating(&mut self, suspend: bool) {
         self.suspend = suspend;
     }
+    fn declared(&self) -> bool {
+        self.declared
+    }
 }
 
 /// Manim's `path_along_arc`: the point from `a` to `b` at `t` on an arc of `angle`.
-fn along_arc(a: P, b: P, t: f64, angle: f64) -> P {
+pub fn along_arc(a: P, b: P, t: f64, angle: f64) -> P {
     use crate::geometry::Vec2Ext;
     let v = b.sub(a);
     let half = v.mul(0.5);
@@ -751,7 +840,7 @@ pub fn indicate(mob: &Mob, scale_factor: f64, color: Color) -> Anim {
         Box::new(Mob::copy),
         Box::new(move |m| m.copy().scale(scale_factor).set_color(color)),
     );
-    m.rate = Rc::new(there_and_back);
+    m.rate = Rate::Named(Named::ThereAndBack);
     Anim::new(Box::new(m))
 }
 
@@ -786,7 +875,7 @@ impl Animation for Partial {
     fn interpolate(&mut self, alpha: f64, _stage: &mut Stage) {
         let count = self.members.len();
         for (i, (m, full)) in self.members.iter().enumerate() {
-            let mut t = sub_alpha(alpha, i, count, self.lag_ratio, &*self.rate);
+            let mut t = sub_alpha(alpha, i, count, self.lag_ratio, &|t| self.rate.at(t));
             if self.reverse {
                 t = 1.0 - t;
             }
@@ -824,7 +913,7 @@ pub fn create(mob: &Mob) -> Anim {
     Anim::new(Box::new(Partial {
         mob: mob.clone(),
         members: vec![],
-        rate: Rc::new(smooth),
+        rate: Rate::Named(Named::Smooth),
         lag_ratio: 1.0,
         reverse: false,
         remover: false,
@@ -836,7 +925,7 @@ pub fn uncreate(mob: &Mob) -> Anim {
     Anim::new(Box::new(Partial {
         mob: mob.clone(),
         members: vec![],
-        rate: Rc::new(smooth),
+        rate: Rate::Named(Named::Smooth),
         lag_ratio: 1.0,
         reverse: true,
         remover: true,
@@ -884,22 +973,46 @@ pub(crate) struct Group {
     lag_ratio: f64,
     rate: Rate,
     depth: usize,
+    /// Each animation began on a clock and declared each of its leaves.
+    declared: bool,
+}
+
+/// The clock of an animation of `timing` in a group of length `end` whose own clock is `group`
+/// (its rate applied): [`progress`] of the time `group × end`. None when the animation has no
+/// length: it jumps.
+fn member_clock(
+    stage: &mut Stage,
+    group: Option<u32>,
+    (start, run): (f64, f64),
+    end: f64,
+) -> Option<u32> {
+    let group = group.filter(|_| run > 0.0 && end > 0.0)?;
+    Some(stage.outbox.clock(group, end / run, start / run, crate::rate::Named::Linear.into()))
 }
 
 impl Animation for Group {
     fn begin(&mut self, stage: &mut Stage) {
-        for a in &mut self.anims {
+        let parent = stage.outbox.clock;
+        let timings = timings(&self.anims, self.lag_ratio);
+        let end = group_end(&timings);
+        let group = parent.map(|p| stage.outbox.clock(p, 1.0, 0.0, self.rate.clone()));
+        self.declared = parent.is_some();
+        for (a, timing) in self.anims.iter_mut().zip(timings) {
             if let Some(m) = a.0.mobject()
                 && !stage.contains(&m)
             {
                 stage.add(&m);
             }
+            let clock = member_clock(stage, group, timing, end);
+            stage.outbox.clock = clock;
             a.0.begin(stage);
+            self.declared &= clock.is_some() && a.0.declared();
         }
+        stage.outbox.clock = parent;
     }
     fn interpolate(&mut self, alpha: f64, stage: &mut Stage) {
         let timings = timings(&self.anims, self.lag_ratio);
-        let time = (self.rate)(alpha) * group_end(&timings);
+        let time = self.rate.at(alpha) * group_end(&timings);
         for (a, timing) in self.anims.iter_mut().zip(timings) {
             a.0.interpolate(progress(time, timing), stage);
         }
@@ -924,6 +1037,9 @@ impl Animation for Group {
     fn depth(&self) -> usize {
         self.depth
     }
+    fn declared(&self) -> bool {
+        self.declared
+    }
 }
 
 /// The levels of an animation that holds `anims`.
@@ -934,7 +1050,13 @@ fn depth_of(anims: &[Anim]) -> usize {
 /// Manim `LaggedStart(*anims, lag_ratio=lag_ratio)` (Manim's default lag is 0.05).
 pub fn lagged_start(anims: Vec<Anim>, lag_ratio: f64) -> Anim {
     let depth = depth_of(&anims);
-    Anim::new(Box::new(Group { anims, lag_ratio, rate: Rc::new(linear), depth }))
+    Anim::new(Box::new(Group {
+        anims,
+        lag_ratio,
+        rate: Rate::Named(Named::Linear),
+        depth,
+        declared: false,
+    }))
 }
 
 /// Manim `AnimationGroup(*anims)`: all together, as one animation.
@@ -957,21 +1079,32 @@ pub(crate) struct Succession {
     /// Index of the next animation to finish.
     done: usize,
     depth: usize,
+    /// Its own clock (its rate applied), when it declares.
+    clock: Option<u32>,
 }
 
 impl Succession {
+    /// Begins the next animation, on its clock.
+    fn begin_next(&mut self, stage: &mut Stage) {
+        let parent = stage.outbox.clock;
+        let timings = timings(&self.anims, 1.0);
+        let i = self.begun;
+        stage.outbox.clock = member_clock(stage, self.clock, timings[i], group_end(&timings));
+        self.anims[i].0.begin(stage);
+        stage.outbox.clock = parent;
+        self.begun += 1;
+    }
+
     fn advance_to(&mut self, index: usize, stage: &mut Stage) {
         while self.done < index.min(self.anims.len()) {
             if self.begun == self.done {
-                self.anims[self.begun].0.begin(stage);
-                self.begun += 1;
+                self.begin_next(stage);
             }
             self.anims[self.done].0.finish(stage);
             self.done += 1;
         }
         if index < self.anims.len() && self.begun == index {
-            self.anims[index].0.begin(stage);
-            self.begun += 1;
+            self.begin_next(stage);
         }
     }
 }
@@ -987,6 +1120,8 @@ impl Animation for Succession {
                 stage.add(&m);
             }
         }
+        let rate = self.rate.clone();
+        self.clock = stage.outbox.clock.map(|p| stage.outbox.clock(p, 1.0, 0.0, rate));
         self.advance_to(0, stage);
     }
     fn interpolate(&mut self, alpha: f64, stage: &mut Stage) {
@@ -995,7 +1130,7 @@ impl Animation for Succession {
             return;
         }
         let timings = timings(&self.anims, 1.0);
-        let time = (self.rate)(alpha) * group_end(&timings);
+        let time = self.rate.at(alpha) * group_end(&timings);
         // The animation that runs at `time`: the first that has not ended, or the last.
         let index =
             timings.iter().position(|(start, run_time)| time < start + run_time).unwrap_or(n - 1);
@@ -1028,7 +1163,14 @@ impl Animation for Succession {
 /// Manim `Succession(*anims)`.
 pub fn succession(anims: Vec<Anim>) -> Anim {
     let depth = depth_of(&anims);
-    Anim::new(Box::new(Succession { anims, rate: Rc::new(linear), begun: 0, done: 0, depth }))
+    Anim::new(Box::new(Succession {
+        anims,
+        rate: Rate::Named(Named::Linear),
+        begun: 0,
+        done: 0,
+        depth,
+        clock: None,
+    }))
 }
 
 /// Manim `Wait`: an animation that changes nothing, for its run time.
@@ -1043,6 +1185,9 @@ impl Animation for Pause {
     }
     fn set_rate(&mut self, _rate: Rate) {}
     fn set_lag_ratio(&mut self, _lag_ratio: f64) {}
+    fn declared(&self) -> bool {
+        true
+    }
 }
 
 /// Manim `Wait()`: holds the picture for its run time ([`RUN_TIME`] when none is set).
@@ -1061,10 +1206,10 @@ pub(crate) struct UpdateFromAlpha {
 
 impl Animation for UpdateFromAlpha {
     fn begin(&mut self, _stage: &mut Stage) {
-        (self.update)(&self.mob, (self.rate)(0.0));
+        (self.update)(&self.mob, self.rate.at(0.0));
     }
     fn interpolate(&mut self, alpha: f64, _stage: &mut Stage) {
-        (self.update)(&self.mob, (self.rate)(alpha));
+        (self.update)(&self.mob, self.rate.at(alpha));
     }
     fn finish(&mut self, stage: &mut Stage) {
         self.interpolate(1.0, stage);
@@ -1086,7 +1231,7 @@ pub fn update_from_alpha(mob: &Mob, update: impl FnMut(&Mob, f64) + 'static) -> 
     Anim::new(Box::new(UpdateFromAlpha {
         mob: mob.clone(),
         update: Box::new(update),
-        rate: Rc::new(smooth),
+        rate: Rate::Named(Named::Smooth),
         run_time: RUN_TIME,
     }))
 }
@@ -1194,6 +1339,9 @@ impl Animation for TransformMatching {
         for m in &mut self.morphs {
             m.path_arc = angle;
         }
+    }
+    fn declared(&self) -> bool {
+        self.morphs.iter().all(|m| m.declared)
     }
 }
 
@@ -1336,6 +1484,7 @@ fn matching(
 mod tests {
     use super::*;
     use crate::geometry::Vec2Ext;
+    use crate::rate::linear;
     use crate::shapes::rectangle;
 
     fn play(mut a: Anim, stage: &mut Stage, frames: usize) {

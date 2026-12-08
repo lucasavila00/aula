@@ -14,7 +14,7 @@ import { gzipSync } from "node:zlib";
 
 import { Capabilities } from "@beff/diy";
 import { renderChapter } from "@beff/aula-core";
-import { LAYER, SLOT, type SceneInfo, type SceneKey, sceneInfo, sceneLayers } from "@beff/aula-core/sampler";
+import { KIND, LAYER, SLOT, type SceneInfo, type SceneKey, sceneInfo, sceneLayers } from "@beff/aula-core/sampler";
 import { estimateNarration, narrationScript } from "@beff/aula-core/text";
 import { expect, test } from "vitest";
 
@@ -52,13 +52,18 @@ const PICTURE = [
 const numbers = (floats: Float32Array, at: number, count: number): number[] =>
   Array.from(floats.subarray(at, at + count));
 
-/** The points of the outline at word `at`. */
-function outlinePoints(words: Uint32Array, floats: Float32Array, at: number): number[] {
+/** The points, in pixels, of the outline of the key `placed` of an `OUTLINE` track: an outline of
+ * the scene, relative to its first point, and the place of that point. */
+function outlinePoints({ words, floats, outlines }: SceneInfo, placed: SceneKey | undefined): number[] {
   const out: number[] = [];
+  const v = placed?.value ?? 0;
+  const at = outlines[words[v] ?? 0] ?? 0;
+  const place = [floats[v + 1] ?? 0, floats[v + 2] ?? 0];
   let i = at + 1;
   for (let p = 0; p < (words[at] ?? 0); p++) {
     const points = words[i] ?? 0;
-    out.push(...floats.subarray(i + 2, i + 2 + 2 * points));
+    const xy = floats.subarray(i + 2, i + 2 + 2 * points);
+    out.push(...Array.from(xy, (x, k) => x + (place[k % 2] ?? 0)));
     i += 2 + 2 * points;
   }
   return out;
@@ -87,7 +92,7 @@ function drawnAt(info: SceneInfo, outlines: SceneKey[], keys: SceneKey[], t: num
   const { words, floats } = info;
   const [v = 0] = valueAt(keys, t, (k) => [(words[k.value] ?? 0) + (floats[k.value + 1] ?? 0)]);
   const k = Math.min(Math.max(0, Math.floor(v)), outlines.length - 1);
-  const points = (i: number) => outlinePoints(words, floats, outlines[i]?.value ?? 0);
+  const points = (i: number) => outlinePoints(info, outlines[i]);
   const a = points(k);
   const w = v - k;
   if (w <= 0 || k === outlines.length - 1) return a;
@@ -105,8 +110,9 @@ interface Stats {
   problems: string[];
 }
 
-/** Compares the tracks of the scene `pruned` with those of `full` at each key time of `full`, and
- * adds each difference to `stats.problems`. */
+/** Compares the segments of the scene `pruned` with those of `full`: the same segments, and each
+ * track of a `RAW` one within the error of the same track of `full` at each key time of `full`.
+ * Adds each difference to `stats.problems`. */
 function compare(full: Uint8Array, pruned: Uint8Array, place: string, stats: Stats): void {
   const [a, b] = [sceneInfo(full), sceneInfo(pruned)];
   const [layersA, layersB] = [sceneLayers(full), sceneLayers(pruned)];
@@ -117,41 +123,60 @@ function compare(full: Uint8Array, pruned: Uint8Array, place: string, stats: Sta
   for (const [i, layer] of layersA.entries()) {
     const other = layersB[i];
     if (other === undefined) continue;
-    if (other.start !== layer.start || other.stop !== layer.stop || other.flags !== layer.flags) {
-      stats.problems.push(`${place}/layer ${String(i)}: another span or kind`);
+    if (
+      other.start !== layer.start ||
+      other.stop !== layer.stop ||
+      other.flags !== layer.flags ||
+      other.segments.length !== layer.segments.length
+    ) {
+      stats.problems.push(`${place}/layer ${String(i)}: another span, kind or segments`);
       continue;
     }
-    const tracks = (layer.flags & LAYER.PICTURE) === 0 ? SHAPE : PICTURE;
-    for (const [slot, track] of tracks.entries()) {
-      const [keysA, keysB] = [layer.tracks[slot] ?? [], other.tracks[slot] ?? []];
-      stats.keys += keysB.length;
-      if (keysA.length === 0 || track.count === 0) continue;
-      const where = `${place}/layer ${String(i)}/${track.name}`;
-      if (keysB[0]?.time !== keysA[0]?.time || keysB.at(-1)?.time !== keysA.at(-1)?.time) {
-        stats.problems.push(`${where}: the first or the last key is gone`);
+    for (const [j, segment] of layer.segments.entries()) {
+      const twin = other.segments[j];
+      const at = `${place}/layer ${String(i)}/segment ${String(j)}`;
+      if (twin === undefined || twin.kind !== segment.kind || twin.from !== segment.from) {
+        stats.problems.push(`${at}: another segment`);
+        continue;
       }
-      if (holds(keysB) !== holds(keysA)) stats.problems.push(`${where}: a hold is gone`);
-      for (const { time } of keysA) {
-        const [x, y] =
-          track.count < 0
-            ? [
-                drawnAt(a, layer.tracks[SLOT.OUTLINE] ?? [], keysA, time),
-                drawnAt(b, other.tracks[SLOT.OUTLINE] ?? [], keysB, time),
-              ]
-            : [
-                valueAt(keysA, time, (k) => numbers(a.floats, k.value, track.count)),
-                valueAt(keysB, time, (k) => numbers(b.floats, k.value, track.count)),
-              ];
-        if (x.length !== y.length) {
-          stats.problems.push(`${where} at frame ${String(time)}: another number of values`);
-          continue;
+      if (segment.kind !== KIND.RAW) {
+        if (twin.paint.join() !== segment.paint.join()) stats.problems.push(`${at}: another paint`);
+        continue;
+      }
+      const tracks = (layer.flags & LAYER.PICTURE) === 0 ? SHAPE : PICTURE;
+      for (const [slot, track] of tracks.entries()) {
+        const [keysA, keysB] = [segment.tracks[slot] ?? [], twin.tracks[slot] ?? []];
+        stats.keys += keysB.length;
+        if (keysA.length === 0 || track.count === 0) continue;
+        const where = `${at}/${track.name}`;
+        if (keysB[0]?.time !== keysA[0]?.time || keysB.at(-1)?.time !== keysA.at(-1)?.time) {
+          stats.problems.push(`${where}: the first or the last key is gone`);
         }
-        const miss = x.reduce((m, v, k) => Math.max(m, Math.abs(v - (y[k] ?? v))), 0);
-        stats.worst = Math.max(stats.worst, miss / track.error);
-        // An f32 number of the scene is within 1e-7 of its own size.
-        const limit = track.error + 1e-6 * Math.max(1, ...x.map(Math.abs));
-        if (miss > limit)
-          stats.problems.push(`${where} at frame ${String(time)}: ${String(miss)} is more than ${String(track.error)}`);
+        if (holds(keysB) !== holds(keysA)) stats.problems.push(`${where}: a hold is gone`);
+        for (const { time } of keysA) {
+          const [x, y] =
+            track.count < 0
+              ? [
+                  drawnAt(a, segment.tracks[SLOT.OUTLINE] ?? [], keysA, time),
+                  drawnAt(b, twin.tracks[SLOT.OUTLINE] ?? [], keysB, time),
+                ]
+              : [
+                  valueAt(keysA, time, (k) => numbers(a.floats, k.value, track.count)),
+                  valueAt(keysB, time, (k) => numbers(b.floats, k.value, track.count)),
+                ];
+          if (x.length !== y.length) {
+            stats.problems.push(`${where} at frame ${String(time)}: another number of values`);
+            continue;
+          }
+          const miss = x.reduce((m, v, k) => Math.max(m, Math.abs(v - (y[k] ?? v))), 0);
+          stats.worst = Math.max(stats.worst, miss / track.error);
+          // An f32 number of the scene is within 1e-7 of its own size.
+          const limit = track.error + 1e-6 * Math.max(1, ...x.map(Math.abs));
+          if (miss > limit)
+            stats.problems.push(
+              `${where} at frame ${String(time)}: ${String(miss)} is more than ${String(track.error)}`,
+            );
+        }
       }
     }
   }
@@ -159,7 +184,9 @@ function compare(full: Uint8Array, pruned: Uint8Array, place: string, stats: Sta
 
 /** The number of keys of the scene. */
 const countKeys = (scene: Uint8Array): number =>
-  sceneLayers(scene).reduce((n, l) => n + l.tracks.reduce((m, t) => m + t.length, 0), 0);
+  sceneLayers(scene)
+    .flatMap((l) => l.segments)
+    .reduce((n, s) => n + s.tracks.reduce((m, t) => m + t.length, 0), 0);
 
 const folders = readdirSync(path.join(ROOT, "projects"), { withFileTypes: true })
   .filter((entry) => entry.isDirectory() && existsSync(path.join(ROOT, "projects", entry.name, "index.ts")))

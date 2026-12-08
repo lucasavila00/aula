@@ -9,6 +9,7 @@ pub mod anim;
 pub mod boolean;
 pub mod code;
 pub mod color;
+pub mod declare;
 pub mod effects;
 pub mod fonts;
 pub mod geometry;

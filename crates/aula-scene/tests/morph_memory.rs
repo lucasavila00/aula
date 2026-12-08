@@ -1,4 +1,4 @@
-//! The memory of a morph of many objects (#861): the recording and the scene grow with the
+//! The memory of a morph of many objects (#861, #901): the recording and the scene grow with the
 //! objects and their points, not with the frames of the move.
 //!
 //! This test target has `harness = false`: it runs as one process with one thread, so the peak
@@ -185,9 +185,29 @@ fn the_bound_does_not_grow_with_the_frames() {
     assert!(within(short.bytes, long.bytes), "scene: {short:?} for 6 s, {long:?} for 12 s");
 }
 
+/// An arc morph of 300 lines (#901): the morph stores its two ends and the angle, so a move
+/// twice as long needs about the same memory and scene.
+fn an_arc_morph_does_not_grow_with_the_frames() {
+    let arc = |seconds: f64| {
+        measure(|c| {
+            let white = lines(300, -4.0);
+            c.add(&white);
+            let anim = replacement_transform(&white, &lines(300, 2.0)).path_arc(1.5);
+            play(c, anim, seconds);
+        })
+    };
+    let (short, long) = (arc(6.0), arc(12.0));
+    println!("arc, 6 s: {short:?}; 12 s: {long:?}");
+    let within = |a: usize, b: usize| (b as f64) < 1.1 * a as f64;
+    assert!(within(short.peak, long.peak), "peak heap: {short:?} for 6 s, {long:?} for 12 s");
+    assert!(within(short.bytes, long.bytes), "scene: {short:?} for 6 s, {long:?} for 12 s");
+}
+
 fn main() {
     the_scenes_of_the_issue_stay_under_the_bound();
     println!("test the_scenes_of_the_issue_stay_under_the_bound ... ok");
     the_bound_does_not_grow_with_the_frames();
     println!("test the_bound_does_not_grow_with_the_frames ... ok");
+    an_arc_morph_does_not_grow_with_the_frames();
+    println!("test an_arc_morph_does_not_grow_with_the_frames ... ok");
 }
