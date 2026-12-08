@@ -7,6 +7,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { unzipSync, zipSync } from "fflate";
 
 import { clickBrowser } from "../click-browser.ts";
+import { fakeNarrator } from "../narrator-swap.ts";
 
 // A project bundle (`aula bundle`) of a real video, opened in each build of the web app as a
 // person opens it: the zip with the file button and the zip dropped on the page. In each case
@@ -61,7 +62,7 @@ test.beforeAll(() => {
 });
 
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript(clickBrowser);
+  await fakeNarrator(page, clickBrowser);
   await page.goto("/");
   // The page is ready: its first video is chosen, or it has no video yet.
   await expect(page.locator("main")).toHaveAttribute("data-playback", /^(paused|idle)$/);

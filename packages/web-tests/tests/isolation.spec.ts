@@ -7,6 +7,7 @@ import { join } from "node:path";
 
 import { fastNarrators } from "../fast-narrator.ts";
 import { EXAMPLES_SITE } from "../sites.ts";
+import { fakeNarrator } from "../narrator-swap.ts";
 
 // Cross-origin isolation (#933) on the site of the examples, which `vite preview` serves with no
 // isolation headers, as GitHub Pages does. The page registers the service worker `isolation.js`,
@@ -20,7 +21,7 @@ test.use({ serviceWorkers: "allow" });
 const SPEAK_MS = 50;
 
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript(fastNarrators, SPEAK_MS);
+  await fakeNarrator(page, fastNarrators, SPEAK_MS);
 });
 
 /** The loads of the documents of `page`: each navigation request of a frame that `count` accepts. */
@@ -72,7 +73,7 @@ test("with service workers blocked, the page is not isolated, loads one time, do
   if (baseURL === undefined) throw new Error("the project has no baseURL");
   const context = await browser.newContext({ serviceWorkers: "block", baseURL });
   const page = await context.newPage();
-  await page.addInitScript(fastNarrators, SPEAK_MS);
+  await fakeNarrator(page, fastNarrators, SPEAK_MS);
   const documents = loads(page);
   const weights = weightRequests(page);
   await page.goto("first-video/");

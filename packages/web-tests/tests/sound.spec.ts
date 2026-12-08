@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { narratorSwap } from "../narrator-swap.ts";
 
 // The sound of the page has no clicks (#393). A click is a step in the waveform: a sound that
 // starts or stops at full level in the middle of its wave. The fake narrator speaks each cue as a
@@ -26,6 +27,7 @@ const TONE = { hertz: 220, level: 0.3 };
 
 test("the sound has no step when it starts, stops and jumps to another chapter", async ({ page }) => {
   test.setTimeout(4 * 60_000);
+  await page.addInitScript(narratorSwap);
   await page.addInitScript((tone: typeof TONE) => {
     window.played = [];
     /** The speech of the words `given`: a tone for each word, 0.25 s that rises and falls in 20 ms, then
@@ -71,14 +73,10 @@ test("the sound has no step when it starts, stops and jumps to another chapter",
         // Nothing to stop.
       }
     }
-    Object.defineProperty(window, "Worker", {
-      value: new Proxy(Worker, {
-        construct: (real, args: [URL | string, WorkerOptions?]) =>
-          /\/assets\/(?:aula-voice-)?worker-[^/]*\.js$/.test(String(args[0]))
-            ? new FakeNarrator()
-            : Reflect.construct(real, args),
-      }),
-    });
+    window.aulaNarrator = (port) => {
+      // oxlint-disable-next-line unicorn/require-post-message-target-origin -- the method of the fake
+      new FakeNarrator().postMessage({ port });
+    };
     // An audio worklet on the audio thread: it gets each block of 128 samples that the graph
     // renders, with its frame, and posts them in batches. (A script processor runs on the page's
     // thread, and a slow machine skips some of its blocks.)

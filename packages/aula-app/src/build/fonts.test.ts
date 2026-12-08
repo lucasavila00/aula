@@ -20,7 +20,7 @@ import { timeChapter, type Timing } from "@beff/aula-narration";
 import { texts } from "@beff/aula-project";
 import { type FsCapability, host, loadProject } from "@beff/aula-project/node";
 
-import type { WorkerMessage } from "../narrator/protocol.ts";
+import type { NarratorAnswer } from "../narrator/protocol.ts";
 import { registerSourceMap } from "./frames.ts";
 import { buildHost } from "./host.ts";
 import type { FilesAnswer, FilesQuestion, FromBuild, ToBuild } from "./protocol.ts";
@@ -80,7 +80,7 @@ function fakeNarrator(port: MessagePort): void {
   port.addEventListener("message", (event: MessageEvent<{ id: number; kind: "speak" | "time"; words: string[] }>) => {
     const { id, kind, words } = event.data;
     const timing = clock(words);
-    const reply: WorkerMessage =
+    const reply: NarratorAnswer =
       kind === "time"
         ? { kind: "timing", id, ...timing }
         : {
@@ -121,9 +121,6 @@ test(
               send(reply);
             });
             return;
-          case "narrator":
-            send({ kind: "narrator", port: channel.port1 });
-            return;
           case "listed":
             list(message);
             return;
@@ -159,6 +156,7 @@ test(
         "@beff/aula-method": pathToFileURL(path.join(ROOT, "packages/aula-method/src/index.ts")).href,
       },
       music: { stems: () => Promise.reject(new Error("the example has no music")) },
+      narrator: channel.port1,
     });
 
     send({ kind: "list", id: 1 });

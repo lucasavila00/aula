@@ -1,27 +1,26 @@
-// The page's side of the build worker (build-worker.ts): the build of the videos as the player
-// sees it (`BuildLike`), the port to the narrator worker, and the answers to the worker's
-// questions about the workspace's files.
+// The page's side of the build (build-task.ts, on its worker of the pool): the build of the videos
+// as the player sees it (`BuildLike`), and the answers to the build's questions about the
+// workspace's files, on the port that the build task got.
 //
 // The worker posts the state of the build after each change, with only the chapters that changed,
 // and in them only a new scene and a new audio: the page keeps the rest, so a chapter that did
 // not change is the same object, and an audio that did not change is the same samples (the player
-// loads only what changed). An error in the worker stops the app: the listener throws it to the
-// page's error handler (crash.ts), with its stack.
+// loads only what changed). An error of the build stops its worker: the pool gives it to the page's
+// error handler (crash.ts), with its stack.
 
 import type { BuildLike, BuildWatcher, BuiltChapter, Place, Video } from "@beff/aula-project";
 import type { Either } from "@beff/aula-core/errors";
 import type { Diagnostic } from "@beff/aula-core/text";
 
 import type { FilesLike } from "../capabilities.ts";
-import { ForeignError, placeStack } from "../crash.ts";
 import type { FilesAnswer, FilesQuestion, FromBuild, LoadStage, ToBuild } from "./protocol.ts";
 
-/** The part of the build worker that the page uses. */
-export interface BuildWorker {
+/** The page's port to the build. */
+export interface BuildPort {
   postMessage(message: ToBuild, transfer: Transferable[]): void;
   addEventListener(type: "message", listener: (event: MessageEvent<FromBuild>) => void): void;
-  addEventListener(type: "error", listener: (event: ErrorEvent) => void): void;
-  terminate(): void;
+  start(): void;
+  close(): void;
 }
 
 /** The build in the worker. */
@@ -35,17 +34,13 @@ export interface BuildClient {
   halt(): void;
   /** Stops the build for good: an error stopped the app. */
   stop(): void;
-  /** Gives the build the port to the narrator worker. */
-  narrate(port: MessagePort): void;
 }
 
-/** The build in `worker`, over the workspace's files that `files` gives now (null: none).
- * `onNarrator` runs once the worker finishes its first project load and is ready for the
- * narrator port. `onStage` gets each step of a project load (esbuild, the engine, the project). */
+/** The build at the other end of `worker`, over the workspace's files that `files` gives now
+ * (null: none). `onStage` gets each step of a project load (esbuild, the engine, the project). */
 export function buildClient(
-  worker: BuildWorker,
+  worker: BuildPort,
   files: () => FilesLike | null,
-  onNarrator: () => void,
   onStage: (stage: LoadStage) => void,
 ): BuildClient {
   const post = (message: ToBuild, transfer: Transferable[] = []): void => {
@@ -120,26 +115,12 @@ export function buildClient(
           post({ kind: "files", id: message.id, answer: reply });
         });
         return;
-      case "narrator":
-        onNarrator();
-        return;
       case "stage":
         onStage(message.stage);
         return;
-      case "error":
-        worker.terminate();
-        throw new ForeignError(message.message, message.stack);
     }
   });
-  // A worker that did not load: no stack, only its place.
-  worker.addEventListener("error", (event) => {
-    event.preventDefault();
-    worker.terminate();
-    throw new ForeignError(
-      `the build stopped: ${event.message || "its worker did not load"}`,
-      placeStack(event.filename, event.lineno, event.colno),
-    );
-  });
+  worker.start();
 
   return {
     build: {
@@ -170,10 +151,7 @@ export function buildClient(
     },
     stop: () => {
       watcher = null;
-      worker.terminate();
-    },
-    narrate: (port) => {
-      post({ kind: "narrator", port }, [port]);
+      worker.close();
     },
   };
 }

@@ -40,6 +40,7 @@ const events = (): WorkerEvent[] => [
   { type: "exit", code: 1, signal: null, stderr: ["no network"] },
   { type: "exit", code: null, signal: "SIGTERM", stderr: [] },
   { type: "spawn-error", message: "ENOENT" },
+  { type: "error", message: "Uncaught Error: boom" },
   { type: "retire" },
 ];
 
@@ -163,7 +164,10 @@ function fakeTransport(): {
   waiting: () => TaskRequest[];
   finish: (request: TaskRequest, value: unknown) => void;
   fail: (request: TaskRequest, message: string) => void;
+  /** The number of the worker that got `request`, from 0 in the order of their start. */
   workerOf: (request: TaskRequest) => number;
+  /** The worker of `request` ends with an error that no code handled. */
+  crash: (request: TaskRequest, message: string) => void;
   /** For each start: the workers that loaded and the workers that were ready before it. */
   starts: () => { loading: number; ready: number }[];
 } {
@@ -208,6 +212,11 @@ function fakeTransport(): {
       const at = tasks.findIndex((t) => t.request === request);
       const [task] = tasks.splice(at, 1);
       task?.listener.message({ kind: "fail", id: request.id, message, memory: 1 });
+    },
+    crash(request, message) {
+      const at = tasks.findIndex((t) => t.request === request);
+      const [task] = tasks.splice(at, 1);
+      task?.listener.end({ type: "error", message });
     },
   };
 }
@@ -346,6 +355,58 @@ describe("the pool with fake workers", () => {
     expect(() => pool.run(TASK, 1)).toThrow(
       expect.objectContaining({ diagnostic: expect.objectContaining({ code: "task-in-task" }) }),
     );
+  });
+
+  test("the tasks of an affinity run on one worker of their own, not counted in the size", async () => {
+    const fake = fakeTransport();
+    const pool = createPool(fake.transport, { ...options, size: 1 });
+    const pinned = [1, 2].map((n) => pool.run(TASK, n, { affinity: "render" }));
+    const free = [3, 4].map((n) => pool.run(TASK, n));
+    await settle();
+    // One worker for the affinity, and one for the other tasks (the size): one task each.
+    expect(fake.started()).toBe(2);
+    let [one, three] = fake.waiting();
+    if (one === undefined || three === undefined) throw new Error("two tasks must run");
+    expect([one.arg, three.arg]).toEqual([1, 3]);
+    const render = fake.workerOf(one);
+    expect(fake.workerOf(three)).not.toBe(render);
+    // The free worker is busy, the worker of the affinity is free: it does not take task 4.
+    fake.finish(one, 2);
+    await settle();
+    const [two] = fake.waiting().filter((r) => r.arg === 2);
+    if (two === undefined) throw new Error("task 2 must run");
+    expect(fake.workerOf(two)).toBe(render);
+    expect(fake.waiting().some((r) => r.arg === 4)).toBe(false);
+    fake.finish(two, 4);
+    fake.finish(three, 6);
+    await settle();
+    [three] = fake.waiting();
+    if (three === undefined) throw new Error("task 4 must run");
+    expect(fake.workerOf(three)).not.toBe(render);
+    fake.finish(three, 8);
+    expect(await Promise.all([...pinned, ...free])).toEqual([2, 4, 6, 8]);
+    expect(fake.started()).toBe(2);
+    await pool.close();
+  });
+
+  test("a worker that dies is replaced once, and its task fails with the reason", async () => {
+    const fake = fakeTransport();
+    const pool = createPool(fake.transport, { ...options, size: 1 });
+    const first = pool.run(TASK, 1, { affinity: "build" });
+    await settle();
+    const [request] = fake.waiting();
+    if (request === undefined) throw new Error("the task must run");
+    fake.crash(request, "Uncaught Error: boom");
+    await expect(first).rejects.toThrow("the worker stopped (Uncaught Error: boom)");
+    expect(fake.started()).toBe(1);
+    const second = pool.run(TASK, 2, { affinity: "build" });
+    await settle();
+    const [again] = fake.waiting();
+    if (again === undefined) throw new Error("the next task must run");
+    fake.finish(again, 4);
+    expect(await second).toBe(4);
+    expect(fake.started()).toBe(2);
+    await pool.close();
   });
 
   test("a closed pool fails a new task", async () => {

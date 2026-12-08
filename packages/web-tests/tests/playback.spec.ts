@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { controlledNarrator } from "../controlled-narrator.ts";
+import { fakeNarrator } from "../narrator-swap.ts";
 
 // Each path of the player, as a viewer sees it (#773): the first play, a click on a ready chapter,
 // on a chapter seen before, on a new chapter, a click while the narrator is busy, pause and resume,
@@ -69,7 +70,7 @@ const open = async (target: Page): Promise<void> => {
     const times = words.map((word, i) => ({ text: word, start: i * 0.3, end: i * 0.3 + 0.25 }));
     return { words: times, samples: Math.round(24_000 * 0.3 * Math.max(1, words.length)) };
   });
-  await target.addInitScript(controlledNarrator);
+  await fakeNarrator(target, controlledNarrator);
 };
 
 test.beforeAll(async ({ browser }) => {

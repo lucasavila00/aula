@@ -18,28 +18,22 @@ import type * as fsPromises from "node:fs/promises";
 import path from "node:path";
 
 import type { Capabilities, Capability } from "@beff/diy";
-import { fault, type Either } from "@beff/aula-core/errors";
-import { initG2p } from "@beff/aula-core/run";
+import { fault } from "@beff/aula-core/errors";
 
 import {
   AULA_VOICE_FILES,
   AULA_VOICE_RELEASE,
   AULA_VOICE_WEIGHTS,
-  type AulaVoiceParts,
   aulaVoiceUrl,
   type ModelFile,
-  type NoSpokenKind,
-  speakAulaVoice,
-  timeAulaVoice,
-  tryTimeAulaVoice,
-  type Timing,
 } from "./aula-voice.ts";
 import { MUSIC_RELEASE, musicUrl, type StemFile, stemSamples } from "./music.ts";
-import type { RunStorageCapability } from "./run-storage.ts";
 import { studentWeightFile } from "./avw.ts";
-import { britishPhonemizer } from "./phonemize.ts";
-import { type Speech, type TokenBatch, tokenBatches } from "./tokens.ts";
+import { type AulaVoice, narratorOf, phonemize } from "./narrator.ts";
+import { type TokenBatch, tokenBatches } from "./tokens.ts";
 import { KOKORO_VOCAB } from "./vocab.ts";
+
+export type { AulaVoice } from "./narrator.ts";
 
 /** The file operations of the tools: a subset of `node:fs/promises`, and `existsSync`, which
  * never throws, with `statSync` and `readFileSync` (the header of a clip, which a check reads
@@ -117,10 +111,6 @@ export interface AulaVoiceOptions {
   downloading: (file: string) => void;
 }
 
-/** The phonemizer of the narrator and of the token path: misaki, in the engine, with Kokoro's
- * token table. */
-const phonemize = britishPhonemizer(new Set(KOKORO_VOCAB.keys()));
-
 /** The token path with no model (`tokenBatches`): the token ids of each model run of a text, with
  * Kokoro v1.0's token table and misaki (in the engine). */
 export function textTokens(): (text: string) => Promise<TokenBatch[]> {
@@ -191,38 +181,11 @@ export async function musicStems(
   return bytes.map((b, i) => stemSamples(b, files[i]?.path ?? ""));
 }
 
-/** aula-voice in Node: the speech of a text, and its clock with no audio. */
-export interface AulaVoice {
-  /** The audio and the word times of `words` (the words of a cue, `ScriptCue.words`). */
-  speak(words: readonly string[]): Promise<Speech>;
-  /** The word times and the length of `words`, with no audio: the clock of `speak`. */
-  time(words: readonly string[]): Promise<Timing>;
-  /** Like `time`, as an Either: `Left` when the cue has no phonemes or no spoken sound. `aula
-   * check` branches on this so it can report `cue-no-spoken` without a catch. Pass diy
-   * `runStorage` so G2P of the same cue text can reuse a pure in-memory value. */
-  tryTime(
-    capabilities: Capabilities<RunStorageCapability>,
-    words: readonly string[],
-  ): Promise<Either<NoSpokenKind, Timing>>;
-}
-
 /** aula-voice on aula-tts, with its files in `models/aula-voice/<release>/` (`aulaVoiceWeightFile`).
- * The model loads on the first text. The browser runs the same engine on the same weight file, so
- * both give the same word times. */
+ * The model loads on the first text. The browser runs the same engine on the same weight file
+ * (`narratorOf`), so both give the same audio and the same word times. */
 export function aulaVoice(capabilities: Capabilities<FsCapability>, options: AulaVoiceOptions): AulaVoice {
-  let loading: Promise<AulaVoiceParts> | null = null;
-  const parts = (): Promise<AulaVoiceParts> =>
-    (loading ??= (async () => {
-      const { aulaVoiceModel } = await import("./aula-voice-tts.ts");
-      // `tryTime` reads the G2P of the cue from the engine: its data loads with the model.
-      await initG2p();
-      return { model: await aulaVoiceModel(await aulaVoiceWeightFile(capabilities, options)), phonemize };
-    })());
-  return {
-    speak: async (words) => speakAulaVoice(await parts(), words),
-    time: async (words) => timeAulaVoice(await parts(), words),
-    tryTime: async (runStorage, words) => tryTimeAulaVoice(runStorage, await parts(), words),
-  };
+  return narratorOf(() => aulaVoiceWeightFile(capabilities, options));
 }
 
 /** The module of the cue task (cue-task.ts) for aula's worker pool: the source in a checkout, the

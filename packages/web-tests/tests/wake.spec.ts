@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { controlledNarrator } from "../controlled-narrator.ts";
+import { fakeNarrator } from "../narrator-swap.ts";
 
 // The screen stays awake while a video plays (#931). The player plays its sound with Web Audio and
 // draws on a canvas, so the page holds a screen wake lock (the Screen Wake Lock API) while the
@@ -30,7 +31,7 @@ const open = async (target: Page, api: boolean): Promise<void> => {
     const times = words.map((word, i) => ({ text: word, start: i * 0.3, end: i * 0.3 + 0.25 }));
     return { words: times, samples: Math.round(24_000 * 0.3 * Math.max(1, words.length)) };
   });
-  await target.addInitScript(controlledNarrator);
+  await fakeNarrator(target, controlledNarrator);
   await target.addInitScript((withApi: boolean) => {
     if (!withApi) {
       Object.defineProperty(Navigator.prototype, "wakeLock", { value: undefined, configurable: true });

@@ -1,4 +1,4 @@
-// The messages between the page and the render worker (render-worker.ts). The page owns the
+// The messages between the page and the render task (render-task.ts). The page owns the
 // player's clock and posts which frame of which chapter shows; the worker samples that frame
 // (@beff/aula-core/sampler) and paints it on the canvas of the stage, which it controls. Both
 // sides are aula's code, in the same run: the messages are read as their types. The worker posts

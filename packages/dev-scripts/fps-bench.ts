@@ -277,7 +277,11 @@ async function browserRun(url: string, title: string, chapters: number, gpu: boo
     await cdp.send("HeapProfiler.collectGarbage");
     const builtHeap = (await metric("JSHeapUsedSize")) / 1e6;
     const builtMemory = residentMemory();
-    const renderer = page.workers().find((w) => /render-worker/.test(w.url()));
+    // The worker of the pool that runs the render task: it has the paint times.
+    const painting = await Promise.all(
+      page.workers().map(async (w) => (await w.evaluate("Array.isArray(self.aulaPaintTimes)")) === true),
+    );
+    const renderer = page.workers().find((_, i) => painting[i]);
     if (!renderer)
       throw new Error(
         `no render worker in ${page

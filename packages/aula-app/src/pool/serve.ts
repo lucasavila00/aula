@@ -1,0 +1,84 @@
+// The worker side of the browser transport of the worker pool (pool-browser.ts): it answers each
+// task of the page, one at a time, with the export of its task module (`serveTasks` of the core).
+// The entry file (pool-worker.ts, or a test's) gives it the worker's scope, the loader of the task
+// modules and the capabilities of a task. The page gives a shared value (the engine's modules,
+// the weight file) when the worker asks for it (`shared`).
+//
+// Its one handler: an error that no code of the worker handled (an `error` event, or a rejection)
+// goes to the page as `crash`, with its message and its stack; the page stops the worker.
+
+import { serveTasks } from "@beff/aula-project/pool";
+
+import type { FromWorker, ToWorker } from "./messages.ts";
+import { markWorker } from "./pool-browser.ts";
+import { transferables } from "./transfer.ts";
+
+/** The part of a worker's global scope (`self`) that the worker side uses. */
+export interface WorkerScope {
+  postMessage(message: FromWorker, transfer: Transferable[]): void;
+  addEventListener(type: "message", listener: (event: MessageEvent<ToWorker>) => void): void;
+  addEventListener(type: "error", listener: (event: ErrorEvent) => void): void;
+  addEventListener(type: "unhandledrejection", listener: (event: PromiseRejectionEvent) => void): void;
+  close(): void;
+}
+
+/** What the entry file gives the worker side. */
+export interface ServeOptions {
+  /** The task module `module`: its exports by name. */
+  load(module: string): Promise<Record<string, unknown>>;
+  /** The capabilities of a task, made once; `shared` gives a value of the page by its name. */
+  services(shared: (name: string) => Promise<unknown>): unknown;
+  /** The message and the stack of an error that no code handled. */
+  describe(error: unknown): { message: string; stack: string };
+}
+
+/** Serves the tasks of the page in the worker of `scope`. */
+export function serveWorker(scope: WorkerScope, options: ServeOptions): void {
+  markWorker();
+  const post = (message: FromWorker): void => {
+    scope.postMessage(message, transferables(message));
+  };
+  const crash = (error: unknown): void => {
+    post({ kind: "crash", ...options.describe(error) });
+  };
+  scope.addEventListener("error", (event) => {
+    event.preventDefault();
+    crash(event.error ?? new Error(event.message));
+  });
+  scope.addEventListener("unhandledrejection", (event) => {
+    event.preventDefault();
+    crash(event.reason);
+  });
+  const asked = new Map<string, PromiseWithResolvers<unknown>>();
+  const shared = (name: string): Promise<unknown> => {
+    let found = asked.get(name);
+    if (found === undefined) {
+      found = Promise.withResolvers<unknown>();
+      asked.set(name, found);
+      post({ kind: "want", name });
+    }
+    return found.promise;
+  };
+  const serve = serveTasks(
+    options.services(shared),
+    post,
+    () => 0,
+    (module) => options.load(module),
+  );
+  // One task at a time, in the order they came.
+  let chain = Promise.resolve(true);
+  scope.addEventListener("message", (event) => {
+    const message = event.data;
+    if (message.kind === "shared") {
+      asked.get(message.name)?.resolve(message.value);
+      return;
+    }
+    chain = chain.then(async (open) => {
+      if (!open) return false;
+      const more = await serve(message);
+      if (!more) scope.close();
+      return more;
+    });
+  });
+  post({ kind: "ready" });
+}

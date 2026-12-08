@@ -1,0 +1,90 @@
+// The code of a worker of the player's pool (pool-worker.ts imports it). The entry chunk
+// `assets/<id>/pool-worker.js` of the app's build (vite.ts), so the build task shares the modules
+// of `@beff/aula` with `assets/<id>/aula.js`, which the workspace's bundles import.
+//
+// It runs the task modules of the player (`TaskModules`): the cues of the narration (cue-task.ts of
+// @beff/aula-narration, the module of the CLI's pool), the build (build-task.ts) and the frames
+// (render-task.ts). Each task gets the narrator of this worker: aula-voice, which loads on its
+// first cue from the weight file that the page downloaded. Before the first task of a module that
+// loads the engine (the build, the cues), the worker gets the core modules that the page compiled
+// one time (`compileEngineModules`) and the G2P data that the page read one time (`g2pData`): the
+// engine of this worker loads with no download and no compile of its own.
+
+import { Capabilities } from "@beff/diy";
+import { useEngineModules, useG2pData } from "@beff/aula-core/run";
+import { narratorOf } from "@beff/aula-narration/narrator";
+
+import { frames } from "../build/frames.ts";
+import { crashOf } from "../crash.ts";
+import type { NarratorCapability } from "./pool-browser.ts";
+import type { TaskModules } from "./tasks.ts";
+import { serveWorker } from "./serve.ts";
+
+/** The task modules, by name: each loads on its first task. */
+const MODULES: { readonly [M in keyof TaskModules]: () => Promise<TaskModules[M]> } = {
+  cue: () => import("@beff/aula-narration/cue-task"),
+  build: () => import("../build/build-task.ts"),
+  render: () => import("../render/render-task.ts"),
+};
+
+const isModule = (name: string): name is keyof TaskModules => Object.hasOwn(MODULES, name);
+
+/** The task modules that load the engine. */
+const ENGINE: ReadonlySet<string> = new Set(["cue", "build"]);
+
+/** A record of values by name, or an empty one. */
+const record = (value: unknown): Readonly<Record<string, unknown>> =>
+  typeof value === "object" && value !== null ? Object.fromEntries(Object.entries(value)) : {};
+
+/** Gets the engine's files from the page, one time: set by `services`. */
+let engineFiles: () => Promise<void> = () => Promise.resolve();
+
+/** Serves the tasks of this worker. `early` are the messages that came before this module
+ * loaded (pool-worker.ts kept them): they go first to the listener of the messages. */
+export function start(early: readonly MessageEvent[]): void {
+  serveWorker(
+    {
+      postMessage: (message, transfer) => {
+        // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a worker's postMessage has no target origin
+        self.postMessage(message, { transfer });
+      },
+      addEventListener: (type: string, listener: (event: never) => void) => {
+        // The listeners of `WorkerScope` take the events of these types.
+        Reflect.apply(self.addEventListener, self, [type, listener]);
+        if (type === "message") for (const event of early) Reflect.apply(listener, undefined, [event]);
+      },
+      close: () => {
+        self.close();
+      },
+    },
+    {
+      load: async (module) => {
+        if (!isModule(module)) throw new Error(`the player's pool has no task module ${module}`);
+        if (ENGINE.has(module)) await engineFiles();
+        return { ...(await MODULES[module]()) };
+      },
+      services: (shared) => {
+        let given: Promise<void> | undefined;
+        engineFiles = () => {
+          given ??= Promise.all([shared("engine"), shared("g2p")]).then(([modules, g2p]) => {
+            useEngineModules(record(modules));
+            useG2pData(record(g2p));
+          });
+          return given;
+        };
+        return Capabilities.create<NarratorCapability>({
+          narrator: narratorOf(async () => {
+            // An ArrayBuffer (a copy for this worker) or a SharedArrayBuffer (the page is isolated).
+            // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the page shares the weight file as "weights"
+            const weights = (await shared("weights")) as ArrayBuffer | SharedArrayBuffer;
+            return new Uint8Array(weights);
+          }),
+        });
+      },
+      describe: (error) => {
+        const crash = crashOf(error, frames);
+        return { message: crash.message, stack: crash.stack.map((line) => `    ${line}`).join("\n") };
+      },
+    },
+  );
+}

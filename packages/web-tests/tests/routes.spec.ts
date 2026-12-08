@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { fastNarrators } from "../fast-narrator.ts";
 import { BASE_PATH } from "../sites.ts";
+import { fakeNarrator } from "../narrator-swap.ts";
 
 // The URL of each video (#904), on the site of examples/playlist that `aula site --base` made,
 // served under a base path (sites.ts). The page of a video opens that video, ready to play. A
@@ -20,7 +21,7 @@ const chosen = (page: Page) => page.locator("nav ol button.on");
 const button = (page: Page, title: string) => page.getByRole("button", { name: new RegExp(`^\\d+\\. ${title}$`) });
 
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript(fastNarrators, SPEAK_MS);
+  await fakeNarrator(page, fastNarrators, SPEAK_MS);
 });
 
 test("the URL of a video opens it, ready to play, and play plays it", async ({ page }) => {
