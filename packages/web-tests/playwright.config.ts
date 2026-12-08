@@ -30,7 +30,11 @@ const BROWSERS = {
 };
 
 const GROUPS = [
-  { name: "node", port: node, testMatch: ["node.spec.ts", "zip.spec.ts", "captions.spec.ts", "kit-logo.spec.ts"] },
+  {
+    name: "node",
+    port: node,
+    testMatch: ["node.spec.ts", "zip.spec.ts", "captions.spec.ts", "kit-logo.spec.ts", "isolation-node.spec.ts"],
+  },
   {
     name: "pages",
     port: pages,
@@ -55,6 +59,7 @@ const GROUPS = [
       "kit-logo.spec.ts",
       "golden.spec.ts",
       "wake.spec.ts",
+      "isolation.spec.ts",
       "picture-textures.spec.ts",
     ],
   },
@@ -67,7 +72,9 @@ export default defineConfig({
   timeout: 5 * 60_000,
   workers: 1,
   reporter: [["list"]],
-  use: { trace: "retain-on-failure" },
+  // A service worker (the cross-origin isolation of #933) hides the page's requests from
+  // `page.route`, and loads the page again one time. Only isolation.spec.ts allows it.
+  use: { trace: "retain-on-failure", serviceWorkers: "block" },
   projects: Object.entries(BROWSERS).flatMap(([browser, device]) =>
     GROUPS.map(({ name, port, path = "/", testMatch }) => ({
       name: `${name}-${browser}`,

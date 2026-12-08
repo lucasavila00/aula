@@ -10,7 +10,7 @@ aula-voice has a clock (`time`: the word times, with no audio) and a speech (`sp
 
 | Place | How it runs |
 | --- | --- |
-| CLI | aula's engine (aula-tts, in the engine's WebAssembly component), in the CLI process (`aulaVoice` of `@beff/aula-narration/node`). Its `time` asks the engine for the token lengths only. |
+| CLI | aula's engine (aula-tts, in the engine's WebAssembly component), on the CLI's [worker pool](./development.md#the-worker-pool): each cue is a task on the next free worker, and each worker loads its own instance of the model (`aulaVoice` of `@beff/aula-narration/node`) on its first cue. Its `time` asks the engine for the token lengths only. |
 | `aula web` | WebAssembly, in a worker of the page, as in a site. The server gives the page the weight file. The page uses `time` and `speak`: it draws each chapter on the clocks of its cues, then speaks the cues (refer to [Word timings](#word-timings)). |
 | A site (`aula site`) | The same engine, in a worker of the page. The page uses `time` and `speak`, as in `aula web`. |
 
@@ -20,7 +20,7 @@ No training clip is longer than 15 seconds. So the narrator cuts the phonemes of
 
 The CLI and the browser give the same word times. `packages/dev-scripts/same-times.test.ts` proves it: the CLI and the browser run the same engine (`@beff/aula-narration/tts`), and the test gives equal word times and lengths on the texts of the test, and keeps them as a snapshot. It runs in CI.
 
-The CLI commands `check`, `preview`, `timeline` and `export` use this narrator. They have no narrator option. `check`, `preview` and `timeline` use its clock (`time`); `export` narrates.
+The CLI commands `check`, `preview`, `timeline` and `export` use this narrator. They have no narrator option. `check`, `preview` and `timeline` use its clock (`time`); `export` narrates. They give all the cues of the video to the worker pool at once, so the cues are made in parallel, one worker for each CPU, and they read the results in the order of the script. Each worker runs the same WebAssembly build on the same inputs as one process and as the browser, so each cue gives the same samples and word times with any number of workers (`packages/dev-scripts/cue-pool.test.ts`). Each worker holds its own copy of the model, about 35 MB of weights. A cue that fails stops the narration with its error, and stops the other cues.
 
 ## The script
 

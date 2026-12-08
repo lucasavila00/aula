@@ -164,9 +164,11 @@ impl GuestChapter for ChapterRes {
         count: u32,
         lint: bool,
         prune: bool,
+        oracle: bool,
     ) -> Result<crate::bindings::exports::aula::engine::engine::Chapter, Diagnostic> {
         let narration = crate::convert::narration(narration);
-        let recording = Rc::new(RefCell::new(Recording::new(prune)));
+        let recording =
+            Rc::new(RefCell::new(if oracle { Recording::oracle() } else { Recording::new(prune) }));
         let options = Options { lint };
         let sink = Box::new(Recorder(recording.clone()));
         let chapter = Chapter::new(

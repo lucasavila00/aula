@@ -53,7 +53,7 @@ const PAGE_FOLDER = fileURLToPath(PAGE);
 /** What the command writes in the output folder (plus legacy `tree` / `tree.json` from older
  * builds): it removes them before writing the new site. Weight files use a content-hashed name
  * (`aula-voice-<hash>.avw`); older fixed or hashed names are removed too. */
-const WRITTEN = ["index.html", "assets", "bundle.json", "media", "music", "tree", "tree.json"];
+const WRITTEN = ["index.html", "isolation.js", "assets", "bundle.json", "media", "music", "tree", "tree.json"];
 
 /** The stem files of the beds of `projects`, each one time. */
 function musicFiles(projects: readonly LocalProject[]): StemFile[] {

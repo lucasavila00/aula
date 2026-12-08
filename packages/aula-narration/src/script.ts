@@ -121,27 +121,52 @@ export function timeChapter(cues: readonly ScriptCue[], timings: readonly Timing
   return chapterNarration(cues, spoken, rate);
 }
 
-/** Narrates the script `chapters` (the cues of each chapter) with `speak`, one cue at a time:
- * each cue is spoken alone, and `joinChapter` places it. `speaking` gets the number of each cue
- * (from 1), the number of cues and the cue, before its speech. It gives the audio and the
- * narration of each chapter: `scriptAudio` joins them after the drawing gives their waits. */
+/** Starts `make` for each item of `items` at once, and gives the results in the order of
+ * `items`, whatever order they end in. The narrator decides how many cues it makes at the same
+ * time: the CLI's narrator gives them to the worker pool (`pooledAulaVoice`). `reading` gets the
+ * index of each item before its result is read. The first failure is the error: on the pool, a cue
+ * that fails stops the other cues with its error. No rejection is left unhandled. */
+export async function inScriptOrder<T, R>(
+  items: readonly T[],
+  make: (item: T) => Promise<R>,
+  reading: (index: number) => void = () => undefined,
+): Promise<R[]> {
+  const started = items.map(make);
+  // `all` handles each rejection now: a later item may fail while an earlier one is read.
+  const all = Promise.all(started);
+  for (const [index, promise] of started.entries()) {
+    reading(index);
+    await Promise.race([promise, all]);
+  }
+  return all;
+}
+
+/** Narrates the script `chapters` (the cues of each chapter) with `speak`: each cue is spoken
+ * alone, and `joinChapter` places it. All the cues go to `speak` at once (`inScriptOrder`), so a
+ * narrator with threads makes them in parallel. `speaking` gets the number of each cue (from 1),
+ * the number of cues and the cue, in the order of the script, before its speech is read. It gives
+ * the audio and the narration of each chapter: `scriptAudio` joins them after the drawing gives
+ * their waits. */
 export async function narrateScript(
   speak: (words: readonly string[]) => Promise<Speech>,
   chapters: readonly (readonly ScriptCue[])[],
   speaking: (number: number, count: number, cue: ScriptCue) => void,
 ): Promise<NarratedChapter[]> {
-  const count = chapters.reduce((sum, c) => sum + c.length, 0);
-  let spoken = 0;
-  const narrated: NarratedChapter[] = [];
-  for (const cues of chapters) {
-    const speeches: Speech[] = [];
-    for (const cue of cues) {
-      spoken += 1;
-      speaking(spoken, count, cue);
-      speeches.push(await speak(cue.words));
-    }
-    narrated.push(joinChapter(cues, speeches));
-  }
+  const cues = chapters.flat();
+  const speeches = await inScriptOrder(
+    cues,
+    (cue) => speak(cue.words),
+    (index) => {
+      const cue = cues[index];
+      if (cue !== undefined) speaking(index + 1, cues.length, cue);
+    },
+  );
+  let at = 0;
+  const narrated = chapters.map((chapter) => {
+    const own = speeches.slice(at, at + chapter.length);
+    at += chapter.length;
+    return joinChapter(chapter, own);
+  });
   if (!narrated.some((c) => c.narration.sampleRate > 0)) throw new Error("the script has no cues");
   return narrated;
 }

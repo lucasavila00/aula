@@ -1,12 +1,14 @@
 // The DIY capabilities of the aula tools: every effect (files, time, child processes, the
 // renderer) is a service that `cli.ts` provides once and tests replace with plain fakes.
 
-import type { Capability } from "@beff/diy";
+import type { Capabilities, Capability } from "@beff/diy";
 import type { spawn } from "node:child_process";
+import type { Writable } from "node:stream";
 
 import type { StemFile } from "@beff/aula-narration";
 import type { AulaVoice } from "@beff/aula-narration/node";
 import type { TileGroup } from "@beff/aula-project";
+import type { FsCapability } from "@beff/aula-project/node";
 
 /** The file operations the tools use (@beff/aula-project defines them, so the core and the CLI
  * take the same capability). */
@@ -86,3 +88,15 @@ interface EnvLike {
   parallelism: number;
 }
 export type EnvCapability = Capability<"env", EnvLike>;
+
+/** `ffmpeg` with `args`, quiet, with `input` writing its stdin; it ends when ffmpeg ends, and its
+ * error has ffmpeg's message. A render task gets it in place of `spawn`. */
+export type FfmpegCapability = Capability<
+  "ffmpeg",
+  (args: readonly string[], input: (stdin: Writable) => Promise<void>) => Promise<void>
+>;
+
+/** What a task of the worker pool may use in Node (pool-worker.ts gives it): files, the log, the
+ * narrator of its worker and ffmpeg. It has no pool and no `spawn`, so a task cannot put a task on
+ * the pool and wait for it. */
+export type TaskCapabilities = Capabilities<FfmpegCapability | FsCapability | LogCapability | NarratorCapability>;

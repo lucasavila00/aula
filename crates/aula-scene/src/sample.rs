@@ -27,13 +27,17 @@
 //! the progress `u` of a segment of an animation comes from its clock, and each clock is
 //! computed one time for each frame.
 //!
-//! The sampler keeps its buffers: after the first frame, a frame does not allocate
-//! ([`Sampler::new`] sizes them for the frame that needs the most).
+//! The sampler keeps its buffers ([`Sampler::new`] sizes them for the frame that needs the most):
+//! after the first frame, a frame allocates only for the kinds that compute a path with the
+//! functions of `aula-core` (`partial`, `border-fill` and `along`).
 
+use aula_core::declare::Window;
+use aula_core::path::{part_piece, part_range, point_at_share};
 use aula_core::rate::{Named, table_at};
 
 use crate::binary::{
     CHROME, FILL, LayerRef, PICTURE, STROKE, SceneView, SegmentRef, TIME, TrackRef, kind, slot,
+    window,
 };
 use crate::scene::RATE_TABLE;
 
@@ -126,6 +130,8 @@ pub struct Sampler {
     /// The value of each clock, and the frame (`stamp`) that computed it.
     clocks: Vec<(u32, f64)>,
     stamp: u32,
+    /// The layers of the nodes of the index of a frame, in the order that they draw.
+    layers: Vec<u32>,
 }
 
 /// The command buffer of one frame.
@@ -140,7 +146,10 @@ pub struct Frame<'a> {
 /// The words of the geometry that segment `seg` can need on one frame.
 fn geometry_words(scene: &SceneView, seg: &SegmentRef) -> u32 {
     match seg.kind {
-        kind::MORPH => scene.outline_words(scene.outline(scene.word(seg.data))),
+        // A part of an outline has at most its paths and points.
+        kind::MORPH | kind::PARTIAL | kind::BORDER_FILL => {
+            scene.outline_words(scene.outline(scene.word(seg.data)))
+        }
         kind::RAW => {
             let (_, tracks) = scene.tracks(seg.data);
             let (outlines, morph) = (tracks[slot::OUTLINE], tracks[slot::MORPH]);
@@ -203,12 +212,14 @@ impl Sampler {
         let commands_most = 4 + LAYER_WORDS * peak(&mut events);
         let geometry_most = peak(&mut geometry);
         let clocks = vec![(0, 0.0); scene.clocks()];
+        let layers = Vec::with_capacity(scene.layers());
         Ok(Sampler {
             bytes,
             commands: Vec::with_capacity(commands_most),
             geometry: Vec::with_capacity(geometry_most),
             clocks,
             stamp: 0,
+            layers,
         })
     }
 
@@ -241,8 +252,15 @@ impl Sampler {
         out.commands.push(op::CLEAR);
         out.commands.extend(scene.background().map(f32::to_bits));
         let camera = camera_at(&scene, t);
-        for i in scene.block(k) {
-            let layer = scene.layer(scene.indexed(i));
+        // A layer is in one node of the path of the block of `k`: the lists of the nodes have no
+        // layer in common, and together they are in the drawing order once sorted.
+        self.layers.clear();
+        for range in scene.nodes(k) {
+            self.layers.extend(range.map(|i| scene.indexed(i) as u32));
+        }
+        self.layers.sort_unstable();
+        for &id in &self.layers {
+            let layer = scene.layer(id as usize);
             if k < layer.start || k >= layer.stop {
                 continue;
             }
@@ -428,14 +446,21 @@ fn progress(scene: &SceneView, seg: &SegmentRef, t: f64, clocks: &mut Clocks) ->
 }
 
 /// The commands of a shape: outline `path` placed by `m`, with paint `p`.
+/// The least opacity that a command draws, and the least width of a stroke in pixels. A segment
+/// of an animation draws a fill or a stroke as a key of the same value would: a key keeps an
+/// opacity to 0.0001 and a width to 0.01 px (`crate::keys::r2`), so less rounds to nothing. It
+/// also drops the float noise of a progress computed at another time than the engine's.
+const SHOWN: f64 = 0.00005;
+const THINNEST: f64 = 0.005;
+
 fn draw(layer: &LayerRef, path: [u32; 2], m: Affine, p: &Paint, commands: &mut Vec<u32>) {
     let bits = |x: f64| (x as f32).to_bits();
-    if p[3] > 0.0 {
+    if p[3] >= SHOWN {
         commands.extend([op::FILL, path[0], path[1]]);
         push_transform(commands, m);
         commands.extend([bits(p[0]), bits(p[1]), bits(p[2]), bits(p[3].min(1.0))]);
     }
-    if p[7] > 0.0 && p[8] > 0.0 {
+    if p[7] >= SHOWN && p[8] >= THINNEST {
         commands.extend([op::STROKE, path[0], path[1]]);
         push_transform(commands, m);
         commands.extend([bits(p[4]), bits(p[5]), bits(p[6]), bits(p[7].min(1.0)), bits(p[8])]);
@@ -513,7 +538,143 @@ fn shape(
                 }
             }
         }
+        kind::PARTIAL => {
+            let u = progress(scene, seg, t, &mut out.clocks);
+            let window = match scene.word(d + 3) {
+                window::CREATE => Window::Create,
+                window::UNCREATE => Window::Uncreate,
+                _ => Window::Flash(f(4)),
+            };
+            let placed = (scene.word(d), [f(1), f(2)]);
+            part(scene, layer, placed, window.at(u), view, &paint(scene, d + 5), out);
+        }
+        kind::BORDER_FILL => {
+            let u = progress(scene, seg, t, &mut out.clocks);
+            let placed = (scene.word(d), [f(1), f(2)]);
+            let (border, fill) = (paint(scene, d + 3), paint(scene, d + 12));
+            if u < 0.5 {
+                part(scene, layer, placed, (0.0, 2.0 * u), view, &border, out);
+            } else {
+                let p: Paint = std::array::from_fn(|k| lerp(border[k], fill[k], 2.0 * u - 1.0));
+                let m = mul(view, [1.0, 0.0, 0.0, 1.0, f(1), f(2)]);
+                draw(layer, pool(scene, scene.word(d)), m, &p, out.commands);
+            }
+        }
+        kind::ALONG => {
+            let u = progress(scene, seg, t, &mut out.clocks);
+            let route = Curves::of(scene, scene.outline(scene.word(d + 3)), [f(4), f(5)]);
+            let at = point_at_share(route.map(|(_, c)| c), u).unwrap_or([f(4), f(5)]);
+            let place = [f(1) + at[0] - f(6), f(2) + at[1] - f(7)];
+            let m = mul(view, [1.0, 0.0, 0.0, 1.0, place[0], place[1]]);
+            draw(layer, pool(scene, scene.word(d)), m, &paint(scene, d + 8), out.commands);
+        }
         _ => raw(scene, layer, d, t, view, out),
+    }
+}
+
+/// Draws the part `(from, to)` of outline `id` of the scene, whose first point is at `at`, counted
+/// by curve ([`aula_core::path::part_range`]): the whole outline, or nothing.
+fn part(
+    scene: &SceneView,
+    layer: &LayerRef,
+    (id, at): (u32, [f64; 2]),
+    (from, to): (f64, f64),
+    view: Affine,
+    p: &Paint,
+    out: &mut Out,
+) {
+    let w = scene.outline(id);
+    let total = Curves::of(scene, w, at).count();
+    let Some(range) = part_range(total, from, to) else { return };
+    if range.0 <= 0.0 && range.1 >= total as f64 {
+        let m = mul(view, [1.0, 0.0, 0.0, 1.0, at[0], at[1]]);
+        draw(layer, pool(scene, id), m, p, out.commands);
+        return;
+    }
+    // The pieces, each path open: the number of paths, then for each path its number of points,
+    // 0 (open) and its points.
+    let g = &mut *out.geometry;
+    let start = g.len();
+    g.push(0);
+    let mut path: Option<(u32, usize)> = None;
+    let point = |q: [f64; 2], g: &mut Vec<u32>| {
+        g.extend([(q[0] as f32).to_bits(), (q[1] as f32).to_bits()]);
+    };
+    for (index, (k, curve)) in Curves::of(scene, w, at).enumerate() {
+        let Some(piece) = part_piece(index, &curve, range) else { continue };
+        let head = match path {
+            Some((open, head)) if open == k => head,
+            _ => {
+                g[start] += 1;
+                let head = g.len();
+                g.extend([1, 0]);
+                point(piece[0], g);
+                path = Some((k, head));
+                head
+            }
+        };
+        g[head] += 3;
+        piece[1..].iter().for_each(|&q| point(q, g));
+    }
+    draw(layer, [0, start as u32], view, p, out.commands);
+}
+
+/// The curves of the outline at word `w` of the scene, with its first point at `at` (pixels): each
+/// with the number of its path.
+#[derive(Clone)]
+struct Curves<'a> {
+    scene: &'a SceneView<'a>,
+    /// The paths left after the one being read.
+    paths: u32,
+    /// The number of the path being read.
+    path: u32,
+    /// The curves left in the path being read.
+    curves: u32,
+    /// The word of the next point.
+    next: u32,
+    /// The end of the last curve.
+    last: [f64; 2],
+    at: [f64; 2],
+}
+
+impl<'a> Curves<'a> {
+    fn of(scene: &'a SceneView<'a>, w: u32, at: [f64; 2]) -> Curves<'a> {
+        Curves { scene, paths: scene.word(w), path: u32::MAX, curves: 0, next: w + 1, last: at, at }
+    }
+
+    fn point(&self, k: u32) -> [f64; 2] {
+        let w = self.next + 2 * k;
+        [
+            f64::from(self.scene.float(w)) + self.at[0],
+            f64::from(self.scene.float(w + 1)) + self.at[1],
+        ]
+    }
+}
+
+impl Iterator for Curves<'_> {
+    type Item = (u32, [[f64; 2]; 4]);
+
+    fn next(&mut self) -> Option<Self::Item> {
+        while self.curves == 0 {
+            if self.paths == 0 {
+                return None;
+            }
+            self.paths -= 1;
+            self.path = self.path.wrapping_add(1);
+            let points = self.scene.word(self.next);
+            self.next += 2;
+            if points == 0 {
+                continue;
+            }
+            self.last = self.point(0);
+            self.next += 2;
+            self.curves = (points - 1) / 3;
+        }
+        let c = [self.last, self.point(0), self.point(1), self.point(2)];
+        self.last = c[3];
+        self.next += 6;
+        self.curves -= 1;
+        Some((self.path, c))
     }
 }
 
@@ -821,7 +982,10 @@ mod tests {
                 stop: 3,
                 chrome: false,
                 content: Content::Shape(Shape {
-                    segments: vec![Segment { from: f64::NEG_INFINITY, kind: Kind::Raw(raw) }],
+                    segments: vec![Segment {
+                        from: f64::NEG_INFINITY,
+                        kind: Kind::Raw(Box::new(raw)),
+                    }],
                     cap: 1,
                     join: 1,
                 }),
@@ -964,8 +1128,11 @@ mod tests {
     /// every look and every key; the samplers of both.
     fn both(moves: impl Fn(&mut aula_engine::Chapter)) -> (Sampler, Sampler) {
         let make = |every: bool| {
-            let recording = Rc::new(RefCell::new(Recording::new(!every)));
-            recording.borrow_mut().every = every;
+            let recording = Rc::new(RefCell::new(if every {
+                Recording::oracle()
+            } else {
+                Recording::new(true)
+            }));
             let mut chapter =
                 aula_engine::Chapter::scene(Some(Box::new(Recorder(recording.clone()))));
             moves(&mut chapter);
@@ -984,6 +1151,10 @@ mod tests {
         assert_eq!(frames, kept.scene().frames());
         for k in 0..frames {
             let (a, b) = (drawn(lines, k), drawn(kept, k));
+            if std::env::var("DEBUG_FRAMES").is_ok() {
+                let short = |d: &Drawn| d.iter().map(|x| (x.0, x.2.clone())).collect::<Vec<_>>();
+                println!("{k}: {:?}\n    {:?}", short(&a), short(&b));
+            }
             assert_eq!(a.len(), b.len(), "frame {k}");
             for (x, y) in a.iter().zip(&b) {
                 assert_eq!((x.0, &x.2), (y.0, &y.2), "frame {k}");
@@ -1157,6 +1328,100 @@ mod tests {
             let (few, many) = (lines.bytes().len(), kept.bytes().len());
             assert!(few < many / 3, "scene {n}: {few} bytes, and {many} with every look");
         }
+    }
+
+    /// The path kinds (#901 step 4): `Create`, `Uncreate`, `Write`, `Unwrite`,
+    /// `DrawBorderThenFill`, the passing flash of `Circumscribe` and of `Flash`, and
+    /// `MoveAlongPath`, with lags and their rates. The frames are those of every look, and the
+    /// scene is much smaller.
+    #[test]
+    fn the_path_kinds_draw_the_frames_of_every_look() {
+        use aula_core::anim::{create, grow_arrow, uncreate, wait};
+        use aula_core::effects::{
+            CircumscribeOpts, Frame, circumscribe, draw_border_then_fill, flash, unwrite, write,
+        };
+        use aula_core::motion::move_along_path;
+        use aula_core::shapes::{ArrowOpts, arc, arrow, circle, star};
+        let painted = |m: Mob| {
+            m.set_fill(Color::hex("#22AA88"), 0.8).set_stroke(Color::hex("#FFEE00"), 3.0, 1.0)
+        };
+        let row = move |n: usize| {
+            Mob::group((0..n).map(|k| {
+                let m = if k % 2 == 0 { star(5, 0.4) } else { circle(0.3) };
+                painted(m).shift([k as f64 - n as f64 / 2.0, 0.0])
+            }))
+        };
+        let scenes: [Box<dyn Fn(&mut aula_engine::Chapter)>; 7] = [
+            Box::new(move |c| {
+                let g = row(5);
+                play(c, create(&g), 2.0);
+                play(c, uncreate(&g), 1.5);
+            }),
+            // An arrow that grows (a morph), waits, and is undrawn: its shaft, then its tip.
+            Box::new(move |c| {
+                let a = arrow([-2.0, -1.0], [2.0, 1.0], ArrowOpts::default());
+                play(c, grow_arrow(&a, None), 1.0);
+                play(c, wait(), 1.0);
+                play(c, uncreate(&a), 1.0);
+            }),
+            Box::new(move |c| {
+                let g = row(16);
+                play(c, write(&g, false), 2.0);
+                play(c, unwrite(&g, true), 2.0);
+            }),
+            Box::new(move |c| {
+                let g = row(3);
+                play(c, draw_border_then_fill(&g, Some(4.0), Some(Color::hex("#FF0000"))), 2.0);
+            }),
+            Box::new(move |c| {
+                let m = painted(star(5, 1.0));
+                c.add(&m);
+                let o = CircumscribeOpts {
+                    shape: Frame::Circle,
+                    fade_in: false,
+                    fade_out: false,
+                    time_width: 0.3,
+                    buff: 0.2,
+                    color: Color::hex("#FFFF00"),
+                    stroke_width: 4.0,
+                };
+                play(c, circumscribe(&m, o), 1.5);
+            }),
+            Box::new(move |c| {
+                play(c, flash([1.0, 1.0], 0.3, 12, 0.5, 3.0, Color::hex("#FFFFFF"), 1.0), 1.0);
+            }),
+            Box::new(move |c| {
+                let m = painted(star(5, 0.5));
+                c.add(&m);
+                let route = arc(2.0, 0.0, 4.0, 8);
+                play(c, move_along_path(&m, &route), 3.0);
+            }),
+        ];
+        for (n, moves) in scenes.iter().enumerate() {
+            println!("scene {n}");
+            let (mut lines, mut kept) = both(&**moves);
+            assert_same_frames(&mut lines, &mut kept);
+            let (few, many) = (lines.bytes().len(), kept.bytes().len());
+            assert!(few < many / 3, "scene {n}: {few} bytes, and {many} with every look");
+        }
+    }
+
+    /// A text that morphs into a text whose glyphs have fewer contours (#901): each glyph pads
+    /// its path with closed points, so its two ends have the same form and it is declared, and
+    /// the same for the matching of shapes back. The frames are those of every look.
+    #[test]
+    fn a_text_morph_with_padded_contours_is_declared() {
+        use aula_core::anim::{Mismatches, transform, transform_matching_shapes};
+        let text = |s: &str| aula_core::text::text(s, 14.0, Color::hex("#FFFFFF")).unwrap();
+        let (mut lines, mut kept) = both(|c| {
+            let (first, back) = (text("abode dog"), text("abode dog"));
+            c.add(&first);
+            play(c, transform(&first, &text("climb kit")), 2.0);
+            play(c, transform_matching_shapes(&first, &back, &[], Mismatches::Fade), 2.0);
+        });
+        assert_same_frames(&mut lines, &mut kept);
+        let (few, many) = (lines.bytes().len(), kept.bytes().len());
+        assert!(few < many / 3, "{few} bytes, and {many} with every look");
     }
 
     /// A declared leaf that another writer changes during the animation (here an updater of

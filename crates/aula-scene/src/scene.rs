@@ -22,7 +22,15 @@
 //! - `transform`: one outline, its place (position, scale, turn) and its paint at the two ends;
 //! - `morph`: two outlines with the same structure and the paint at the two ends: each point
 //!   goes on a line (or on an arc) from one to the other;
-//! - `raw`: the looks that the recorder observed, as tracks of keys.
+//! - `partial`: one outline, a window on its curves (`Create`, `Uncreate`, `Write`,
+//!   `ShowPassingFlash`) and one paint: the sampler draws the part of the outline in the window;
+//! - `border-fill`: one outline, the paint of its border and the paint at the end
+//!   (`DrawBorderThenFill`);
+//! - `along`: one outline and a route: the outline moves with its centre on the route
+//!   (`MoveAlongPath`);
+//! - `raw`: the looks that the recorder observed, as tracks of keys. Only a leaf that code
+//!   changes with no description (an updater, `alwaysRedraw`, an animation that JS drives, or a
+//!   second writer of a declared leaf) has this kind.
 //!
 //! A segment of an animation (the animation declared it, [`aula_core::declare`]) has a clock and
 //! the lag of its leaf: its progress `u` at a time is `rate(clamp(a × clock − b))`.
@@ -42,6 +50,7 @@ use std::borrow::Cow;
 use std::collections::HashMap;
 use std::rc::Rc;
 
+use aula_core::declare::Window;
 use aula_core::declare::{Kind as Declared, Segment as DeclaredSegment};
 use aula_core::rate::Rate;
 use aula_core::{ImageFile, PIXEL_HEIGHT, PIXEL_WIDTH, SCALE};
@@ -199,8 +208,43 @@ pub enum Kind {
         /// Its progress.
         timing: Timing,
     },
+    /// A part of one outline: the part in `window` at `u`, counted by curve.
+    Partial {
+        /// The whole outline.
+        outline: Placed,
+        /// The part that shows.
+        window: Window,
+        /// The paint.
+        paint: Paint,
+        /// Its progress.
+        timing: Timing,
+    },
+    /// Manim's `DrawBorderThenFill`: for `u` < 0.5 the part 0 to 2`u` of the outline with the
+    /// paint of the border; then the whole outline, with the paint from that of the border to the
+    /// last one (share 2`u` − 1).
+    BorderFill {
+        /// The whole outline.
+        outline: Placed,
+        /// The paint of the border and the paint at the end.
+        paint: [Paint; 2],
+        /// Its progress.
+        timing: Timing,
+    },
+    /// One outline that moves by the point at share `u` of the length of `route`, less `centre`.
+    Along {
+        /// The outline.
+        outline: Placed,
+        /// The path that the object follows, in pixels.
+        route: Placed,
+        /// The centre of the object at the start, in pixels.
+        centre: [f32; 2],
+        /// The paint.
+        paint: Paint,
+        /// Its progress.
+        timing: Timing,
+    },
     /// The observed looks of the leaf.
-    Raw(RawShape),
+    Raw(Box<RawShape>),
 }
 
 /// The observed looks of a leaf: an outline that its transform places
@@ -221,6 +265,37 @@ pub struct RawShape {
     pub fill: Option<PaintTrack>,
     /// The stroke, if some key strokes.
     pub stroke: Option<StrokeTrack>,
+}
+
+/// The bytes of the keys of a layer: its raw segments and its picture tracks
+/// ([`crate::record::RECORDING_BYTES`]). The outlines are in the pool.
+pub(crate) fn key_bytes(content: &Content) -> usize {
+    fn track<T>(t: &Track<T>) -> usize {
+        t.len() * size_of::<Key<T>>()
+    }
+    fn paint(p: &PaintTrack) -> usize {
+        track(&p.color) + track(&p.opacity)
+    }
+    match content {
+        Content::Shape(shape) => shape
+            .segments
+            .iter()
+            .map(|s| match &s.kind {
+                Kind::Raw(r) => {
+                    r.outlines.len() * size_of::<Placed>()
+                        + track(&r.morph)
+                        + track(&r.position)
+                        + track(&r.scale)
+                        + r.fill.as_ref().map_or(0, paint)
+                        + r.stroke.as_ref().map_or(0, |s| paint(&s.paint) + track(&s.width))
+                }
+                _ => size_of::<Segment>(),
+            })
+            .sum(),
+        Content::Picture(p) => {
+            track(&p.opacity) + track(&p.position) + track(&p.rotation) + track(&p.scale)
+        }
+    }
 }
 
 /// A segment of a shape layer: it draws the layer after its time `from`.
@@ -623,6 +698,41 @@ impl Recording {
                 };
                 (kind, look_of_style(a, style))
             }
+            Declared::Partial { path, style, window } => {
+                let mut a = Vec::new();
+                bez_paths(&path.subpaths, &mut self.pool, &mut a);
+                let kind = Kind::Partial {
+                    outline: self.outlines.add(&a),
+                    window: *window,
+                    paint: style_paint(style),
+                    timing,
+                };
+                (kind, look_of_style(a, style))
+            }
+            Declared::BorderFill { path, border, fill } => {
+                let mut a = Vec::new();
+                bez_paths(&path.subpaths, &mut self.pool, &mut a);
+                let kind = Kind::BorderFill {
+                    outline: self.outlines.add(&a),
+                    paint: [style_paint(border), style_paint(fill)],
+                    timing,
+                };
+                (kind, look_of_style(a, border))
+            }
+            Declared::Along { path, style, route, centre } => {
+                let (mut a, mut r) = (Vec::new(), Vec::new());
+                bez_paths(&path.subpaths, &mut self.pool, &mut a);
+                bez_paths(&route.subpaths, &mut self.pool, &mut r);
+                let kind = Kind::Along {
+                    outline: self.outlines.add(&a),
+                    route: self.outlines.add(&r),
+                    centre: px(*centre).map(|x| x as f32),
+                    paint: style_paint(style),
+                    timing,
+                };
+                self.give_paths(r);
+                (kind, look_of_style(a, style))
+            }
         };
         self.bytes += self.outlines.bytes().saturating_sub(before);
         made
@@ -933,7 +1043,7 @@ fn observed(
         let (fill, stroke) = span.paint(only);
         return Kind::Hold { outline: pool.add(paths), paint: paint_of(fill, stroke) };
     }
-    Kind::Raw(raw_shape((keying, pool), how, span, changes, times))
+    Kind::Raw(Box::new(raw_shape((keying, pool), how, span, changes, times)))
 }
 
 /// The raw shape of `changes` of `span`: each look is a base outline and a transform of it.
@@ -977,7 +1087,7 @@ fn raw_shape(
             stroke,
         });
     }
-    let timing = KeyTiming { times, rows: &rows };
+    let timing = KeyTiming { times, rows: &rows, exact: every };
     let error = |e: f64| prune.then_some(e);
     let of_rows = |get: &dyn Fn(&Row) -> [f64; 4]| -> Vec<(usize, [f64; 4])> {
         let mut samples = Vec::new();
@@ -1127,7 +1237,7 @@ pub(crate) fn picture_layer(
         });
         places.push(place);
     }
-    let timing = KeyTiming { times, rows: &rows };
+    let timing = KeyTiming { times, rows: &rows, exact: false };
     let error = |e: f64| prune.then_some(e);
     let mut numbers = |get: &dyn Fn(&([f64; 2], f64, [f64; 2], f64)) -> [f64; 2],
                        e: f64,
@@ -1449,12 +1559,11 @@ mod tests {
         r.record(std::slice::from_ref(&holder), None, &held);
         r.record(std::slice::from_ref(&holder), None, &held);
         r.retime(&[1.0, 2.0]);
-        // On each move frame, the real-clock updater replaces `holder`'s child via `become`.
+        // On each move frame, the real-clock updater replaces `holder`'s child.
         for at in 1..=2 {
-            let fresh = Mob::group([circle(0.2)
-                .set_fill(Color::hex("#FFFF00"), 1.0)
-                .shift([at as f64, 0.0])]);
-            holder.become_copy_of(&fresh);
+            let fresh = circle(0.2).set_fill(Color::hex("#FFFF00"), 1.0).shift([at as f64, 0.0]);
+            holder.remove(&holder.children()[0]);
+            holder.add(&fresh);
             r.real(at, &holder.family());
         }
         r.frame(std::slice::from_ref(&holder));
@@ -1477,9 +1586,9 @@ mod tests {
         r.record(std::slice::from_ref(&holder), None, &held);
         r.record(&[], None, &HashSet::new());
         r.retime(&[1.0, 2.0]);
-        let fresh =
-            Mob::group([circle(0.2).set_fill(Color::hex("#FFFF00"), 1.0).shift([1.0, 0.0])]);
-        holder.become_copy_of(&fresh);
+        let fresh = circle(0.2).set_fill(Color::hex("#FFFF00"), 1.0).shift([1.0, 0.0]);
+        holder.remove(&holder.children()[0]);
+        holder.add(&fresh);
         r.real(1, &holder.family());
         r.real(2, &[]);
         r.frame(&[]);

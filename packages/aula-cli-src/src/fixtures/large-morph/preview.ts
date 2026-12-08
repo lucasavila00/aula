@@ -1,5 +1,5 @@
 // `aula preview` of the fixture project under plain Node, with a narrator that says each word in
-// 0.3 s and the real render children: prints `{ ok, written, maxRss }` as JSON (`maxRss` in
+// 0.3 s and the renderer on a worker pool of one worker: prints `{ ok, written, maxRss }` as JSON (`maxRss` in
 // bytes, the peak memory of this process). large-morph.test.ts runs it in a process of its own,
 // so the peak is the peak of the preview.
 import { spawn } from "node:child_process";
@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
 import { initG2p, loadEngine, loadTex } from "@beff/aula-core/run";
+import type { PoolCapability } from "@beff/aula-project/pool";
 
 import type {
   EnvCapability,
@@ -19,6 +20,7 @@ import type {
   SpawnCapability,
 } from "../../capabilities.ts";
 import { preview } from "../../commands.ts";
+import { nodePool } from "../../pool-node.ts";
 import { createRender } from "../../render.ts";
 import project from "./index.ts";
 
@@ -35,7 +37,7 @@ const timing = (words: readonly string[]) => ({
   words: words.map((text, i) => ({ text, start: i * 0.3, end: (i + 1) * 0.3 })),
 });
 const base = Capabilities.create<EnvCapability | FsCapability | LogCapability | SpawnCapability>({
-  env: { variables: {}, temp: work, parallelism: 1 },
+  env: { variables: process.env, temp: work, parallelism: 1 },
   fs: { ...fs, existsSync, statSync, readFileSync },
   log: {
     out: (line) => void out.push(line),
@@ -44,6 +46,7 @@ const base = Capabilities.create<EnvCapability | FsCapability | LogCapability | 
   },
   spawn,
 });
+const pool = nodePool(base, process.execPath, 1);
 const capabilities = Capabilities.extend(
   base,
   Capabilities.create<NarratorCapability | RenderCapability>({
@@ -52,8 +55,9 @@ const capabilities = Capabilities.extend(
       time: (words) => Promise.resolve(timing(words)),
       tryTime: (_capabilities, words) => Promise.resolve({ _tag: "Right" as const, right: timing(words) }),
     },
-    render: createRender(base, process.execPath),
+    render: createRender(Capabilities.create<PoolCapability>({ pool })),
   }),
 );
 const ok = await preview(capabilities, ROOT, project, `${work}/out`, ["01-lines-into-a-wave"]);
+await pool.close();
 console.log(JSON.stringify({ ok, out, maxRss: process.resourceUsage().maxRSS * 1024 }));

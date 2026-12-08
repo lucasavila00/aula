@@ -17,6 +17,7 @@ import { check as rules, unclearWords, unclearWordsFrom } from "@beff/aula-core/
 import type { ChapterText, Location, Narration, ScriptCue, UnclearWord } from "@beff/aula-core/text";
 import type { Capabilities } from "@beff/diy";
 import {
+  inScriptOrder,
   processRunStorage,
   type RunStorageCapability,
   runStorageCapabilities,
@@ -62,6 +63,34 @@ function cueNoSpoken(cue: ScriptCue, index: number, names: readonly string[]): P
   ]);
 }
 
+/** The timings of the cues of chapters `only` (all when null) of `chapters`, by chapter. All the
+ * cues go to the narrator at once (`inScriptOrder`), so a narrator with threads times them in
+ * parallel. The results are read in the order of the script: the first cue with no spoken words
+ * throws Problems at its line, as one cue at a time would. */
+async function timeCues(
+  narrator: CheckClock,
+  chapters: readonly ScriptCue[][],
+  only: readonly number[] | null,
+  names: readonly string[],
+): Promise<Map<number, Timing[]>> {
+  const storage = runStorageCapabilities(processRunStorage);
+  const cues = [...chapters.entries()]
+    .filter(([index]) => only === null || only.includes(index))
+    .flatMap(([index, chapter]) => chapter.map((cue) => ({ index, cue })));
+  const timed = await inScriptOrder(cues, ({ cue }) =>
+    cue.words.length ? narrator.tryTime(storage, cue.words) : Promise.resolve(null),
+  );
+  const timings = new Map<number, Timing[]>();
+  for (const [i, { index, cue }] of cues.entries()) {
+    const time = timed[i];
+    if (time === null || time === undefined || time._tag === "Left") throw cueNoSpoken(cue, index, names);
+    const list = timings.get(index) ?? [];
+    list.push(time.right);
+    timings.set(index, list);
+  }
+  return timings;
+}
+
 /** The narration of chapters `only` (all when null) of `chapters` (the narration script) on the
  * clock of the narrator, with no audio. Throws Problems at the cue's line when a cue has no
  * spoken words. Does not phonemize the cue before `narrator.time`: that call already rejects a
@@ -72,18 +101,11 @@ export async function clock(
   only: readonly number[] | null = null,
   names: readonly string[] = [],
 ): Promise<ReadonlyMap<number, Narration>> {
-  const storage = runStorageCapabilities(processRunStorage);
+  const timings = await timeCues(narrator, chapters, only, names);
   const narrations = new Map<number, Narration>();
   for (const [index, cues] of chapters.entries()) {
     if (only !== null && !only.includes(index)) continue;
-    const timings: Timing[] = [];
-    for (const cue of cues) {
-      if (!cue.words.length) throw cueNoSpoken(cue, index, names);
-      const timed = await narrator.tryTime(storage, cue.words);
-      if (timed._tag === "Left") throw cueNoSpoken(cue, index, names);
-      timings.push(timed.right);
-    }
-    narrations.set(index, timeChapter(cues, timings));
+    narrations.set(index, timeChapter(cues, timings.get(index) ?? []));
   }
   return narrations;
 }
@@ -113,22 +135,17 @@ export async function clockWithUnclear(
   only: readonly number[] | null = null,
   names: readonly string[] = [],
 ): Promise<Clocked> {
-  const storage = runStorageCapabilities(processRunStorage);
+  const timings = await timeCues(narrator, chapters, only, names);
   const narrations = new Map<number, Narration>();
   const unclear: UnclearWord[][][] = chapters.map((cues) => cues.map(() => []));
   for (const [index, cues] of chapters.entries()) {
     if (only !== null && !only.includes(index)) continue;
-    const timings: Timing[] = [];
-    const chapterUnclear: UnclearWord[][] = [];
-    for (const cue of cues) {
-      if (!cue.words.length) throw cueNoSpoken(cue, index, names);
-      const timed = await narrator.tryTime(storage, cue.words);
-      if (timed._tag === "Left") throw cueNoSpoken(cue, index, names);
-      timings.push(timed.right);
-      chapterUnclear.push(unclearFromTiming(cue.words, timed.right));
-    }
-    narrations.set(index, timeChapter(cues, timings));
-    unclear[index] = chapterUnclear;
+    const chapterTimings = timings.get(index) ?? [];
+    narrations.set(index, timeChapter(cues, chapterTimings));
+    unclear[index] = cues.map((cue, i) => {
+      const timing = chapterTimings[i];
+      return timing === undefined ? [] : unclearFromTiming(cue.words, timing);
+    });
   }
   return { narrations, unclear };
 }

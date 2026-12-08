@@ -79,7 +79,9 @@ import { assemble, ffmpeg, hasAudio, type Placed, VIDEO } from "./media.ts";
 import { narrate } from "./narrate.ts";
 import { Parsers } from "./parsers.ts";
 import { printDiagnostics } from "./problems.ts";
-import { createCheckPool } from "./check-pool.ts";
+import { nodeTask } from "./pool-node.ts";
+import type * as checkModule from "./check-task.ts";
+import { attempt, type Pool } from "@beff/aula-project/pool";
 import { projectFiles } from "./project-zip.ts";
 import { host, loadProject } from "./project.ts";
 
@@ -321,23 +323,37 @@ async function checkCaptured(
   return { ok: await check(nested, cwd, project, only, json), lines, skipped: false };
 }
 
+/** The check task of check-task.ts. */
+const CHECK = nodeTask<typeof checkModule.check>(
+  new URL(import.meta.url.endsWith(".ts") ? "check-task.ts" : "check-task.js", import.meta.url),
+  "check",
+);
+
+/** The check of one project of a playlist on the worker pool. A task whose worker stopped is a
+ * failed check with the reason; a pool that failed stops the check of the playlist. */
+async function checkTask(pool: Pool, job: checkModule.CheckJob): Promise<CheckSlot> {
+  const ran = await attempt(pool.run(CHECK, job));
+  if (ran._tag === "Left") return { ok: false, lines: [`error: ${ran.left.message}`], skipped: false };
+  return { ...ran.right, skipped: false };
+}
+
 /** `aula check <folder>`: finds the projects in `folder` the same way as `aula web` /
  * `aula site`, skips drafts unless `includeDrafts`, loads each project with `loadProject`,
  * prints each result, and is false when any fail. Chapters need a list of one project.
  * A playlist (more than one listed project) prints progress and a short summary on stderr, and
- * checks projects at the same time up to `env.parallelism`. With `node`, a playlist uses a pool
- * of long-lived check worker processes (engine and weights load once per worker); without `node`
- * (tests), checks share this process. Results print in playlist order. */
+ * checks projects at the same time up to `env.parallelism`. With `pool`, each project of a playlist
+ * is a check task on the worker pool (check-task.ts: the engine and the narrator load once for each
+ * worker); without `pool` (tests), checks share this process. Results print in playlist order. A
+ * check task that fails (its worker stopped) is a failed project; a pool that fails stops the
+ * check. */
 export async function checkRoot(
-  capabilities: Capabilities<
-    ClockCapability | EnvCapability | FsCapability | LogCapability | NarratorCapability | SpawnCapability
-  >,
+  capabilities: Capabilities<ClockCapability | EnvCapability | FsCapability | LogCapability | NarratorCapability>,
   cwd: string,
   folder: string,
   only: readonly string[],
   json = false,
   includeDrafts = false,
-  node?: string,
+  pool?: Pool,
 ): Promise<boolean> {
   const tree = nodeTree(capabilities, folder);
   const listed = await projectModules(tree, path.basename(folder));
@@ -401,39 +417,30 @@ export async function checkRoot(
   };
 
   const jobs = loaded.map((entry, index) => ({ entry, index }));
-  // One project, or a playlist with one worker: keep the in-process path (one engine). A playlist
-  // with more workers uses a pool of long-lived check processes so each core can work.
+  // One project, or a playlist on one CPU: keep the in-process path (one engine). A playlist on
+  // more CPUs gives its projects to the worker pool, so each core can work.
   const limit = progress ? Math.max(1, capabilities.env.parallelism) : 1;
-  const usePool = progress && node !== undefined && limit > 1;
-  const pool = usePool && node !== undefined ? createCheckPool(capabilities, node, limit) : undefined;
-  try {
-    await parallel(jobs, limit, async ({ entry, index }) => {
-      // Print progress before the await so start order stays playlist order on one thread.
-      if (progress) capabilities.log.err(checkProgressLine(index + 1, loaded.length, entry.label));
-      if (entry.project.draft && !includeDrafts) {
-        slots[index] = { ok: true, lines: [draftSkipMessage(entry.label)], skipped: true };
-        flush();
-        return;
-      }
-      let slot: CheckSlot;
-      if (pool !== undefined) {
-        const ran = await pool.check({
-          cwd,
-          projectFolder: entry.projectFolder,
-          json,
-          includeDrafts: entry.project.draft,
-          label: entry.label,
-        });
-        slot = { ok: ran.ok, lines: ran.lines, skipped: false };
-      } else {
-        slot = await checkCaptured(capabilities, cwd, entry.project, only, json);
-      }
-      slots[index] = slot;
+  const tasks = progress && limit > 1 ? pool : undefined;
+  await parallel(jobs, limit, async ({ entry, index }) => {
+    // Print progress before the await so start order stays playlist order on one thread.
+    if (progress) capabilities.log.err(checkProgressLine(index + 1, loaded.length, entry.label));
+    if (entry.project.draft && !includeDrafts) {
+      slots[index] = { ok: true, lines: [draftSkipMessage(entry.label)], skipped: true };
       flush();
-    });
-  } finally {
-    await pool?.close();
-  }
+      return;
+    }
+    const slot: CheckSlot =
+      tasks === undefined
+        ? await checkCaptured(capabilities, cwd, entry.project, only, json)
+        : await checkTask(tasks, {
+            cwd,
+            projectFolder: entry.projectFolder,
+            json,
+            includeDrafts: entry.project.draft,
+          });
+    slots[index] = slot;
+    flush();
+  });
 
   // Two projects of the check with the same music bed: a warning, not an error.
   const beds = musicCollisions(projects, host(capabilities, cwd));
