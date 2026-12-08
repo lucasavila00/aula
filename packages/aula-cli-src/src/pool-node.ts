@@ -26,10 +26,10 @@ const POOL_WORKER_MARK = "aulaPoolWorker";
  * aula-voice holds about 300 MB. */
 const MEMORY_CAP = 1024 * 1024 * 1024;
 
-/** The memory of one worker at its peak, in bytes, for the size of the pool (`poolSize`): one
- * worker with the engine, the G2P data and aula-voice holds about 380 MB, and one that also renders
- * chapters about 520 MB (measured on `aula export` of examples/bank-funding-and-solvency). */
-export const WORKER_MEMORY = 512 * 1024 * 1024;
+/** The memory of one worker at its peak, in bytes, for the size of the pool (`poolSize`): in
+ * `aula export` of examples/bank-funding-and-solvency, 8 worker threads that narrate and render
+ * added about 3.0 GB to the process, about 380 MB each. */
+export const WORKER_MEMORY = 384 * 1024 * 1024;
 
 /** The cores of the machine in `/proc/cpuinfo` (Linux): the distinct pairs of `physical id` and
  * `core id`. Undefined when the text has no core ids (another system, or a CPU that does not list

@@ -16,7 +16,7 @@ The CLI does three kinds of slow work: it narrates the cues of a video, it rende
 
 5. Growth on counts only (`workersToStart`). The first task starts one worker. A new worker starts when more than 4 tasks wait for each ready worker. No more workers load at the same time than are ready (at least 1), so a long queue grows the pool 1, 2, 4, 8. The pool never shrinks. A command that narrates starts one worker at once and loads its narrator (`warm`), so its load overlaps the start of the command.
 
-6. Size by physical cores and free memory (`poolSize`): one worker for each physical core (`/proc/cpuinfo`, else the logical CPUs, and never more than `os.availableParallelism()`), and not more workers than `os.freemem()` holds at the memory of one worker. At least 1.
+6. Size by physical cores and free memory (`poolSize`): one worker for each physical core (`/proc/cpuinfo`, else the logical CPUs, and never more than `os.availableParallelism()`), and not more workers than `os.freemem()` holds at 384 MiB a worker (8 workers added about 3.0 GB in the export above). At least 1.
 
 7. Lazy loading by kind. A worker loads the parts of a kind of task (the engine, G2P and the model; or the renderer) on its first task of that kind. A task goes to an idle worker that already ran a task of its module.
 
@@ -37,6 +37,7 @@ AMD Ryzen 7 5700 (8 cores, 16 CPUs), 31 GB, Node 24.
 | Engine load without the `promising` throws | 5.0 s to 0.03 s for each process and each worker | Yes |
 | Growth on counts, size by cores, one warm worker (processes) | `timeline first-video` 1.2–1.3 s; export 1:29, 4.5 GB in all | Yes |
 | Worker threads | 1, 2, 4, 8 threads with a loaded narrator: +339, +366, +567, +880 MB to the process; one process with a loaded narrator: 320 MB more than bare Node | Yes |
+| Worker threads, growth, size, warm worker | `timeline first-video` 1.1–1.2 s; export 1:33 (8 workers, 3.8 GB in all, 883% CPU); export on 1 CPU 5:13 (1.1 GB); the same audio bytes in all runs | Yes |
 | Compile of the engine's core modules | 25 ms (so posting the compiled modules saves little time; it saves reading and compiling them again) | Yes, cheap |
 
 One worker by part, before the engine fix:
