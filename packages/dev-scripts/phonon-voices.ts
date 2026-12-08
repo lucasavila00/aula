@@ -50,11 +50,19 @@ interface Entry {
   voice_id: string;
   locale: string;
 }
+/** True when `value` has the fields of a line of the catalogue. */
+function isEntry(value: unknown): value is Entry {
+  if (typeof value !== "object" || value === null) return false;
+  const fields: Record<string, unknown> = { ...value };
+  return ["filename", "name", "voice_id", "locale"].every((key) => typeof fields[key] === "string");
+}
+
 const english = new TextDecoder()
   .decode(bytes)
   .split("\n")
   .filter((line) => line.trim() !== "")
-  .map((line) => JSON.parse(line) as Entry)
+  .map((line): unknown => JSON.parse(line))
+  .filter(isEntry)
   .filter((v) => v.locale === "en-us" || v.locale === "en-gb");
 
 /** A pinned file of the models folder: `<folder>/<revision>/<file>`. */
@@ -78,25 +86,50 @@ ${ids.map((v) => `  "${v}",`).join("\n")}
 writeFileSync(
   `${ROOT}/packages/aula-narration/src/phonon-files.ts`,
   `${header}
-import type { PinnedFile } from "./voices.ts";
+import type { PinnedFile, VoiceEntry } from "./voices.ts";
 
 /** The files of the model: the weights, the tokenizer and the config, and its license. */
-export const PHONON_MODEL = {
+export const PHONON_MODEL_FILES = {
   weights: ${pinned(row("model.q8.gguf"), "phonon-31m-en")},
   tokenizer: ${pinned(row("tokenizer.json"), "phonon-31m-en")},
   config: ${pinned(row("config.json"), "phonon-31m-en")},
   license: ${pinned(row("LICENSE"), "phonon-31m-en")},
-} as const satisfies Record<string, PinnedFile>;
+} as const;
 
-/** Each voice: its name, its locale and its file. */
-export const PHONON_VOICE_FILES = {
+/** The entry of the voice \`id\` (Phonon 31M of Gradium on the runtime \`phonon-tts\`): the files of
+ * the model and the file of the voice. */
+function phononVoice<V extends string>(
+  id: V,
+  name: string,
+  language: VoiceEntry["language"],
+  file: PinnedFile,
+): Omit<VoiceEntry, "id"> & { id: V } {
+  const { weights, tokenizer, config, license } = PHONON_MODEL_FILES;
+  return {
+    id,
+    family: "phonon",
+    language,
+    sampleRate: 24_000,
+    files: [weights, tokenizer, config, file],
+    card: {
+      name: \`Phonon 31M, voice \${name}\`,
+      source: "https://huggingface.co/gradium/phonon-31m-en",
+      license: "Apache-2.0",
+      licenseFile: license,
+    },
+  };
+}
+
+/** The entry of each voice in the table of the voices. */
+export const PHONON_VOICES = {
 ${english
   .map((v) => {
     const file = row(v.filename.replace(/^voices\//, ""));
-    return `  "${id(v)}": { name: "${v.name}", locale: "${v.locale}", file: ${pinned(file, "phonon-voices")} },`;
+    const language = v.locale === "en-gb" ? "en-GB" : "en-US";
+    return `  "${id(v)}": phononVoice("${id(v)}", "${v.name}", "${language}", ${pinned(file, "phonon-voices")}),`;
   })
   .join("\n")}
-} as const satisfies Record<string, { name: string; locale: "en-us" | "en-gb"; file: PinnedFile }>;
+} as const;
 `,
 );
 console.log(`${ids.length} voices`);
