@@ -145,8 +145,8 @@ export default defineChapter({
       paragraph`The host's bank advertised much higher coverage by spreading one balance across many banks.`({
         sources: [NOTES],
       }),
-      say`The host described`,
-      say`a bank he uses that raised its advertised coverage`,
+      say`The host uses a bank`,
+      say`that raised its advertised coverage`,
       show`one large balance bar stands at the left, tagged "Host's bank", over one slot tagged $250,000``25%`((s) => {
         s.fadeAll({ keep: [schematic] });
         bar = kit.chip(5, kit.LIAB, { width: 0.9, opacity: 0.6 }).moveTo([-5.9, -0.4]);
