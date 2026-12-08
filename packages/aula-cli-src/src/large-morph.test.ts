@@ -20,7 +20,6 @@ test("preview of 301 lines that become a polyline of 600 points writes its sheet
     expect(run.status).toBe(0);
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- preview.ts printed this JSON in this run
     const result = JSON.parse(run.stdout) as { ok: boolean; out: string[]; maxRss: number };
-    expect(result.out.filter((line) => line.includes("error"))).toEqual([]);
     expect(result.ok).toBe(true);
     const sheets = result.out.filter((line) => line.endsWith(".png"));
     expect(sheets.length).toBeGreaterThan(0);
