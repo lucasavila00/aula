@@ -53,7 +53,7 @@ export interface BuildStart {
 }
 
 /** Starts the build in this worker: it lives with the worker, on the ports of `start`. */
-export function open(_capabilities: unknown, start: BuildStart): Promise<void> {
+export function open(_worker: unknown, start: BuildStart): Promise<void> {
   const { port, folder } = start;
   /** The stems of the music beds: files at `musicPath` from the page's root, two folders up from
    * the build's folder. `aula web` serves them from the model cache, and `aula site` writes them

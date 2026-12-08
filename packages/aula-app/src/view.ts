@@ -10,6 +10,7 @@ import { sceneInfo } from "@beff/aula-core/sampler";
 import type { Diagnostic } from "@beff/aula-core/text";
 
 import type { TimelineChapter, Video } from "@beff/aula-project";
+import type { RenderLike } from "./render/client.ts";
 import type { ToRender } from "./render/protocol.ts";
 import type { Clip, Moment, Player, View } from "./player.ts";
 import { barStep, clock } from "./timeline.ts";
@@ -37,12 +38,6 @@ const find = <T extends Element>(root: ParentNode, selector: string, kind: new (
   if (!(found instanceof kind)) throw new Error(`the page has no ${selector}`);
   return found;
 };
-
-/** The part of the render worker that the page uses. */
-export interface RenderWorker {
-  postMessage(message: ToRender, transfer: Transferable[]): void;
-  addEventListener(type: "error", listener: (event: ErrorEvent) => void): void;
-}
 
 /** The most pixels on a side of the bitmap of an SVG picture (as the export, crates/aula-scene/src/svg.rs). */
 const SVG_MAX_SIDE = 8192;
@@ -113,7 +108,7 @@ export class Page implements View {
   /** The canvas of the pictures, which the render worker paints. */
   readonly canvas: HTMLCanvasElement;
   /** The render worker, once the canvas is its own. */
-  private renderer: RenderWorker | null = null;
+  private renderer: RenderLike | null = null;
   /** The id of the last scene given to the render worker. */
   private scenes = 0;
   /** The loaded chapters, and the id of the scene of each. */
@@ -152,7 +147,7 @@ export class Page implements View {
 
   readonly document: Document;
 
-  constructor(document: Document, renderer?: () => RenderWorker) {
+  constructor(document: Document, renderer?: () => RenderLike) {
     this.document = document;
     this.main = find(document, "main", HTMLElement);
     this.box = find(this.main, ".player", HTMLElement);
@@ -192,20 +187,16 @@ export class Page implements View {
   }
 
   /** Gives the canvas to `worker`, and keeps its size in pixels the size of the stage. */
-  private startRenderer(worker: RenderWorker): void {
-    worker.addEventListener("error", (event) => {
-      throw new Error(`the render worker stopped: ${event.message}`);
-    });
-
+  private startRenderer(worker: RenderLike): void {
     const size = (): { width: number; height: number } => {
       const ratio = this.document.defaultView?.devicePixelRatio ?? 1;
       const { width, height } = this.stage.getBoundingClientRect();
       return { width: Math.max(1, Math.round(width * ratio)), height: Math.max(1, Math.round(height * ratio)) };
     };
     const offscreen = this.canvas.transferControlToOffscreen();
-    worker.postMessage({ kind: "canvas", canvas: offscreen, ...size() }, [offscreen]);
+    worker.post({ kind: "canvas", canvas: offscreen, ...size() });
     new ResizeObserver(() => {
-      worker.postMessage({ kind: "size", ...size() }, []);
+      worker.post({ kind: "size", ...size() });
     }).observe(this.stage);
     this.renderer = worker;
   }
@@ -217,21 +208,21 @@ export class Page implements View {
   }
 
   /** Posts `message` to the render worker, if there is one. */
-  private post(message: ToRender, transfer: Transferable[] = []): void {
-    this.renderer?.postMessage(message, transfer);
+  private post(message: ToRender): void {
+    this.renderer?.post(message);
   }
 
   add(index: number, scene: Uint8Array): number {
     const id = ++this.scenes;
     const copy = new Uint8Array(scene);
-    this.post({ kind: "add", index, id, scene: copy }, [copy.buffer]);
+    this.post({ kind: "add", index, id, scene: copy });
     this.loaded.set(index, id);
     this.mark();
     if (this.shown === index) this.frame = -1;
     void decodePictures(this.document, scene).then((pictures) => {
       const bitmaps = pictures.filter((p) => p !== null);
       if (bitmaps.length === 0) return;
-      this.post({ kind: "pictures", index, id, pictures }, bitmaps);
+      this.post({ kind: "pictures", index, id, pictures });
       this.decoded += bitmaps.length;
       this.canvas.dataset["pictures"] = String(this.decoded);
     });

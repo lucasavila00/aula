@@ -1,18 +1,23 @@
 // The app's browser services, made from the globals that the entry file passes in (`window`):
-// time, Web Audio, the build worker (src/build/build-worker.ts: the bundles, the engine, the
-// narration, off the page's thread), the render worker (src/render/: the frames) and the aula-voice worker, which narrates for the build
-// (src/narrator/). `startApp` is the whole app.
+// time, Web Audio, and the worker pool of the page (src/pool/, #939). Each worker of the app is on
+// the pool: the build (src/build/build-task.ts: the bundles, the engine, the narration, off the
+// page's thread) and the frames (src/render/render-task.ts) are tasks with an affinity, each on a
+// worker of its own; each cue of the narration is a task (cue-task.ts of @beff/aula-narration) on
+// the next free worker. `startApp` is the whole app.
 
+import { engineFiles } from "@beff/aula-core/run";
 import { AULA_VOICE_WEIGHTS } from "@beff/aula-narration";
 import { bundleFrames } from "@beff/aula-project";
 
 import { runApp, type Services } from "./app.ts";
-import type { BuildWorker } from "./build/client.ts";
 import { crashOf, ForeignError, placeStack } from "./crash.ts";
 import type { FilesModule } from "./capabilities.ts";
 import type { Router } from "./route.ts";
 import { readWithProgress } from "./narrator/download.ts";
-import { narratorWorker } from "./narrator/start.ts";
+import { serveNarrator } from "./narrator/serve.ts";
+import { browserPool, browserSize } from "./pool/pool-browser.ts";
+import { browserTask } from "./pool/tasks.ts";
+import { renderClient } from "./render/client.ts";
 import { screenWake } from "./wake.ts";
 import { webAudio } from "./webaudio.ts";
 // oxlint-disable-next-line import/default -- Vite gives the URL of the bundled module of the worklet
@@ -21,8 +26,9 @@ import playerWorklet from "./player-worklet.ts?worker&url";
 /** The browser globals the app uses: the entry file passes `window`. */
 export interface Platform {
   document: Document;
-  /** `wakeLock` is undefined in a browser with no Screen Wake Lock API. */
-  navigator: { readonly wakeLock?: WakeLock };
+  /** `wakeLock` is undefined in a browser with no Screen Wake Lock API. `hardwareConcurrency`
+   * sets the size of the worker pool. */
+  navigator: { readonly wakeLock?: WakeLock; readonly hardwareConcurrency?: number };
   requestAnimationFrame(callback: (time: number) => void): number;
   AudioContext: new (options?: AudioContextOptions) => AudioContext;
   AudioWorkletNode: new (
@@ -53,12 +59,47 @@ declare global {
  * worker maps the frames of its own errors. */
 const frames = bundleFrames((file, line, column) => ({ file, line, column }));
 
-/** Starts the app on `platform`, with the entry's files module. `worker` is the URL of the build
- * worker: the entry chunk `assets/<id>/build-worker.js` (vite.ts), beside the entry file's chunk.
+const SPEAK = browserTask("cue", "speak");
+const TIME = browserTask("cue", "time");
+const OPEN_BUILD = browserTask("build", "open");
+const RENDER = browserTask("render", "take");
+
+/** The name of each worker of the pool (in the browser's tools). */
+const POOL_WORKER = "aula-pool";
+
+/** Starts the app on `platform`, with the entry's files module. `worker` is the URL of a worker of
+ * the pool: the entry chunk `assets/<id>/pool-worker.js` (vite.ts), beside the entry file's chunk.
  * This file's code is in a shared chunk in `assets/`, so the entry file gives the URL. `router`,
  * when the build has one, gives each video a URL (the site build, route.ts). */
 export function startApp(platform: Platform, files: FilesModule, worker: URL, router?: Router): void {
-  const { AudioContext, AudioWorkletNode, Worker } = platform;
+  const { AudioContext, AudioWorkletNode } = platform;
+  const isolated = platform.crossOriginIsolated;
+  /** The weight file of the narrator, once the page has its download. */
+  const voice = Promise.withResolvers<Uint8Array<ArrayBuffer>>();
+  const pool = browserPool({
+    worker: () => new platform.Worker(worker, { type: "module", name: POOL_WORKER }),
+    size: browserSize(platform.navigator.hardwareConcurrency),
+    // A worker asks for them on its first use: the page compiles the engine one time, and reads
+    // the weight file one time. A page that is cross-origin isolated shares the bytes with each
+    // worker (a SharedArrayBuffer); another page posts a copy to each worker that asks.
+    shared: {
+      engine: () => engineFiles(isolated),
+      weights: async () => {
+        const bytes = await voice.promise;
+        if (!isolated) return bytes.buffer;
+        const shared = new Uint8Array(new SharedArrayBuffer(bytes.byteLength));
+        shared.set(bytes);
+        return shared.buffer;
+      },
+    },
+    // A worker that stopped with an error stops the app: the error goes to the page's handler.
+    crashed: (message, stack) => {
+      throw new ForeignError(message, stack);
+    },
+    log: (line) => {
+      console.warn(`aula: ${line}`);
+    },
+  });
   const services: Services = {
     document: platform.document,
     isolated: platform.crossOriginIsolated,
@@ -69,11 +110,20 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
       { url: playerWorklet, node: (context, name, options) => new AudioWorkletNode(context, name, options) },
     ),
     wake: screenWake(platform),
-    build: (): BuildWorker => new platform.Worker(worker, { type: "module", name: "build" }),
-    renderer: () =>
-      new Worker(new URL("./render/render-worker.ts", import.meta.url), { type: "module", name: "render" }),
+    build: (narrator) => {
+      const channel = new MessageChannel();
+      // The build lives in its worker: the task only starts it. An error goes up.
+      void pool.run(
+        OPEN_BUILD,
+        { port: channel.port1, narrator, folder: new URL("./", worker).href },
+        { affinity: "build" },
+      );
+      return channel.port2;
+    },
+    renderer: () => renderClient((message) => pool.run(RENDER, message, { affinity: "render" })),
     // The weight file (34 MB) downloads from the first byte of the HTML, in parallel with esbuild
-    // and the engine: the page reads that request here and gives the bytes to the narrator worker.
+    // and the engine: the page reads that request here and gives the bytes to the workers of the
+    // cues.
     weights: async (progress) => {
       const request = platform.aulaVoice;
       if (!request) throw new Error("the page has no request for aula-voice's weight file");
@@ -81,14 +131,21 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
       if (!response.ok) throw new Error(`${response.url}: HTTP ${String(response.status)}`);
       return readWithProgress(response, AULA_VOICE_WEIGHTS.bytes, progress, () => platform.performance.now());
     },
-    // The worker starts once the build worker finishes its first project load (and `loadEngine`),
-    // so its duplicate fetch of the engine does not compete with the engine's first load.
-    narrator: (weights, progress) =>
-      narratorWorker(
-        () => new Worker(new URL("./narrator/aula-voice-worker.ts", import.meta.url), { type: "module" }),
-        weights,
+    // The first cue comes after the build's first project load (and `loadEngine`): so the workers
+    // of the cues start then, and the engine's first load has the network and the CPU.
+    narrator: (weights, progress) => {
+      void weights.then(voice.resolve);
+      const channel = new MessageChannel();
+      serveNarrator(
+        channel.port1,
+        { speak: (words) => pool.run(SPEAK, { words }), time: (words) => pool.run(TIME, { words }) },
         progress,
-      ),
+      );
+      return channel.port2;
+    },
+    stop: () => {
+      void pool.close();
+    },
     onError: (crash) => {
       platform.addEventListener("error", (event) => {
         // An error event with no Error: a script of another origin, or one that did not load.

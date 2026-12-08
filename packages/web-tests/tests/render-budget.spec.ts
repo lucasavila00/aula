@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { fastNarrators } from "../fast-narrator.ts";
+import { fakeNarrator } from "../narrator-swap.ts";
 
 // While a video plays, the page writes its DOM only on a frame where something that shows changes
 // (#837). A write of the same value costs work too: the browser does the style, the layout and the
@@ -44,7 +45,7 @@ test("while a chapter plays, the page writes its DOM only when something that sh
   browserName,
 }) => {
   test.setTimeout(4 * 60_000);
-  await page.addInitScript(fastNarrators, SPEAK_MS);
+  await fakeNarrator(page, fastNarrators, SPEAK_MS);
   await page.goto("/");
   await page.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO }).click();
   const main = page.locator("main");

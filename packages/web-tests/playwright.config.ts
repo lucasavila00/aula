@@ -33,7 +33,14 @@ const GROUPS = [
   {
     name: "node",
     port: node,
-    testMatch: ["node.spec.ts", "zip.spec.ts", "captions.spec.ts", "kit-logo.spec.ts", "isolation-node.spec.ts"],
+    testMatch: [
+      "node.spec.ts",
+      "zip.spec.ts",
+      "captions.spec.ts",
+      "kit-logo.spec.ts",
+      "pool.spec.ts",
+      "isolation-node.spec.ts",
+    ],
   },
   {
     name: "pages",

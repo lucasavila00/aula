@@ -1,0 +1,66 @@
+// Serves the harness of tests/pool.spec.ts on the origin of a page, under `/pool-harness/`: its
+// page and its worker, bundled with esbuild, and the engine's files, which the harness's engine
+// (`engineFiles`) reads beside its bundle.
+
+import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+
+import type { Page } from "@playwright/test";
+import * as esbuild from "esbuild-wasm";
+
+const here = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
+
+/** The engine's files: the core wasm files and the G2P data. */
+const GENERATED = here("../../aula-core/src/generated/");
+
+/** The bundles of the harness, by their name. */
+async function bundles(): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  for (const name of ["page", "worker"]) {
+    const result = await esbuild.build({
+      entryPoints: [here(`${name}.ts`)],
+      bundle: true,
+      format: "esm",
+      target: "es2024",
+      write: false,
+      // The engine's code reads a file in Node with node:fs: never in a page.
+      external: ["node:*"],
+    });
+    const [file] = result.outputFiles;
+    if (file === undefined) throw new Error(`esbuild gave no file for ${name}.ts`);
+    out.set(`${name}.js`, file.text);
+  }
+  return out;
+}
+
+let built: Promise<Map<string, string>> | null = null;
+
+/** Serves the harness on `page`, under `/pool-harness/` of its origin. */
+export async function serveHarness(page: Page): Promise<void> {
+  built ??= bundles();
+  const files = await built;
+  await page.route("**/pool-harness/**", async (route) => {
+    const name = new URL(route.request().url()).pathname.replace(/^.*\/pool-harness\//, "");
+    if (name === "index.html") {
+      await route.fulfill({
+        contentType: "text/html",
+        body: '<!doctype html><script type="module" src="page.js"></script>',
+      });
+      return;
+    }
+    const code = files.get(name);
+    if (code !== undefined) {
+      await route.fulfill({ contentType: "text/javascript", body: code });
+      return;
+    }
+    if (name.startsWith("generated/")) {
+      const body = await readFile(GENERATED + name.slice("generated/".length));
+      await route.fulfill({
+        contentType: name.endsWith(".wasm") ? "application/wasm" : "application/octet-stream",
+        body,
+      });
+      return;
+    }
+    await route.fulfill({ status: 404 });
+  });
+}

@@ -5,6 +5,7 @@ import { expect, test } from "@playwright/test";
 import { fastNarrators } from "../fast-narrator.ts";
 import { idleNarrators } from "../idle-narrator.ts";
 import { EXAMPLES_SITE, EXAMPLES_TITLE } from "../sites.ts";
+import { fakeNarrator } from "../narrator-swap.ts";
 
 // A site that `aula site` made of examples/ (see sites.ts), served as static files, with the real
 // narrator: the weight file comes from the site, beside its page. The page opens the prebuilt
@@ -23,7 +24,7 @@ test("the site has the title that the command was given, and a prebuilt bundle.j
   expect(readFileSync(join(EXAMPLES_SITE, "index.html"), "utf8")).toContain(`<title>${EXAMPLES_TITLE}</title>`);
   // This test asks for no speech, and a page that closes while it downloads the weight file must
   // not leave a half download for the next test.
-  await page.addInitScript(idleNarrators);
+  await fakeNarrator(page, idleNarrators);
   await page.goto("/");
   await expect(page).toHaveTitle(EXAMPLES_TITLE);
   const bundle: {
@@ -80,7 +81,7 @@ test("the page lists the videos in the order and the sections of the layout, pla
 });
 
 test("the page of a video opens that video: with no base path, its files come from the site root", async ({ page }) => {
-  await page.addInitScript(fastNarrators, 50);
+  await fakeNarrator(page, fastNarrators, 50);
   await page.goto("/next-steps/");
   await expect(page).toHaveTitle("Next Steps");
   await expect(page.locator("nav ol button.on")).toHaveText(numbered("Next Steps"));

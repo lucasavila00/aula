@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import type { BuildState } from "@beff/aula-project";
 
-import { type BuildWorker, buildClient } from "./client.ts";
+import { type BuildPort, buildClient } from "./client.ts";
 import type { ChapterMessage, FromBuild } from "./protocol.ts";
 
 /** True for the page's listener of the messages: a function that takes a message. */
@@ -12,18 +12,17 @@ const onMessage = (listener: unknown): listener is (event: { data: FromBuild }) 
 /** A fake worker: the test sends its messages to the page. */
 function setup() {
   const listeners: ((event: { data: FromBuild }) => void)[] = [];
-  const worker: BuildWorker = {
+  const worker: BuildPort = {
     postMessage: () => undefined,
-    addEventListener: (type: string, listener: (event: never) => void) => {
-      // The test sends no error.
-      if (type === "message" && onMessage(listener)) listeners.push(listener);
+    addEventListener: (_type: string, listener: (event: never) => void) => {
+      if (onMessage(listener)) listeners.push(listener);
     },
-    terminate: () => undefined,
+    start: () => undefined,
+    close: () => undefined,
   };
   const client = buildClient(
     worker,
     () => null,
-    () => undefined,
     () => undefined,
   );
   const states: BuildState[] = [];

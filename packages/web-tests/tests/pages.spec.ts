@@ -7,6 +7,7 @@ import { expect, test, type Browser, type Page, type Request } from "@playwright
 
 import { PROJECTS_SITE } from "../sites.ts";
 import { idleNarrators } from "../idle-narrator.ts";
+import { fakeNarrator } from "../narrator-swap.ts";
 
 // The public website, made as the Pages workflow makes it (`aula site projects/`, see sites.ts) and
 // served as static files. The page lists the real videos of projects/ from the prebuilt
@@ -28,7 +29,7 @@ declare global {
     /** Each start of the sound of the page: the time (`performance.now()`) when the page hears
      * of it, and when it starts to play. */
     soundStarts: { scheduled: number; plays: number }[];
-    /** Worker script URLs constructed by a test page. */
+    /** The names of the workers that a test page made. */
     workerUrls?: string[];
     /** Each text that the loading indicator showed. */
     busyShown?: string[];
@@ -139,10 +140,9 @@ test.beforeAll(async ({ browser }) => {
     return { words, samples: Math.round(24_000 * 0.3 * Math.max(1, words.length)) };
   });
   await page.addInitScript(() => {
-    // The narrators' workers (Vite's assets/worker-<hash>.js and
-    // assets/aula-voice-worker-<hash>.js) are a fake that calls `fakeNarrator`; the build worker
-    // is real. As the real narrator worker, the fake gets a port to the build worker from the
-    // page: the requests come on it, and the fake posts its answers there.
+    // The narrator is a fake that calls `fakeNarrator` (narrator-swap.ts); the build is real. The
+    // fake gets the port of the build: the requests come on it, and the fake posts its answers
+    // there.
     class FakeNarrator extends EventTarget {
       port: MessagePort | null = null;
       /** The messages before the port. */
@@ -184,14 +184,10 @@ test.beforeAll(async ({ browser }) => {
         // The real worker stops: nothing to stop in the fake.
       }
     }
-    Object.defineProperty(window, "Worker", {
-      value: new Proxy(Worker, {
-        construct: (real, args: [URL | string, WorkerOptions?]) =>
-          /\/assets\/aula-voice-worker-[^/]*\.js$/.test(String(args[0]))
-            ? new FakeNarrator()
-            : Reflect.construct(real, args),
-      }),
-    });
+    window.aulaNarrator = (port) => {
+      // oxlint-disable-next-line unicorn/require-post-message-target-origin -- the method of the fake
+      new FakeNarrator().postMessage({ port });
+    };
     window.speakTimes = { asked: [], answered: [] };
     window.soundStarts = [];
     // Each start of the sound: a segment of the clock of the player's worklet where the position
@@ -737,10 +733,9 @@ test("an error thrown in a build step stops the app with the error screen and it
   // request on a port. So the narrator speaks no cue. The narrator starts when the page opens:
   // here its worker is a fake that does nothing, so that CI downloads no model.
   const other = await browser.newPage();
-  await other.addInitScript(idleNarrators);
-  const started = other.waitForEvent("worker", (worker) =>
-    /\/assets\/[\da-f]{8}\/build-worker\.js$/.test(worker.url()),
-  );
+  await fakeNarrator(other, idleNarrators);
+  // The first worker of the pool runs the build: the page starts the build first.
+  const started = other.waitForEvent("worker", (worker) => /\/assets\/[\da-f]{8}\/pool-worker\.js$/.test(worker.url()));
   // The engine (the .wasm file) waits until the test changes the build worker: the build asks for
   // no cue before it.
   const engine = Promise.withResolvers<void>();
@@ -749,7 +744,7 @@ test("an error thrown in a build step stops the app with the error screen and it
     await route.continue();
   });
   await other.goto("/");
-  // With no `postMessage` on the ports, the build worker's code throws. The page builds the first
+  // With no `postMessage` on the ports, the build's code throws. The page builds the first
   // video when it opens: its first cue throws, with no click.
   await (
     await started
@@ -837,7 +832,7 @@ const oldPage = (): string => builtPage().replace(`./assets/${buildId()}/index.j
  * inline script's fetch of the page (`checks`). */
 async function countingPage(browser: Browser): Promise<{ other: Page; documents: Request[]; checks: string[] }> {
   const other = await browser.newPage();
-  await other.addInitScript(idleNarrators);
+  await fakeNarrator(other, idleNarrators);
   const documents: Request[] = [];
   const checks: string[] = [];
   other.on("request", (request) => {
@@ -893,44 +888,34 @@ test("index.html is the only file with a fixed name: the entry chunks are in the
 }) => {
   const id = buildId();
   const assets = join(DIST, "assets");
-  for (const entry of ["index", "build-worker", "aula", "aula-method"])
+  for (const entry of ["index", "pool-worker", "build-task", "render-task", "cue-task", "aula", "aula-method"])
     expect(existsSync(join(assets, id, `${entry}.js`)), entry).toBe(true);
   // In assets/, the build's folder and files with a hash in their names.
   for (const name of readdirSync(assets)) expect(name === id || /-[\w-]{8}\.\w+$/.test(name), name).toBe(true);
-  for (const entry of ["build-worker.js", "aula.js", "aula-method.js"])
+  for (const entry of ["pool-worker.js", "build-task.js", "aula.js", "aula-method.js"])
     expect(existsSync(join(assets, entry)), entry).toBe(false);
-  // The page starts the build worker from the build's folder.
+  // The page starts the workers of its pool from the build's folder.
   const other = await browser.newPage();
-  await other.addInitScript(idleNarrators);
-  const started = other.waitForEvent("worker", (worker) => worker.url().includes("/build-worker.js"));
+  await fakeNarrator(other, idleNarrators);
+  const started = other.waitForEvent("worker", (worker) => worker.url().includes("/pool-worker.js"));
   await other.goto("/");
-  expect(new URL((await started).url()).pathname).toBe(`/assets/${id}/build-worker.js`);
+  expect(new URL((await started).url()).pathname).toBe(`/assets/${id}/pool-worker.js`);
   await other.close();
 });
 
-test("the sidebar renders from bundle.json before WASM loads, narrator waits for loadProjects, and zero esbuild requests occur", async ({
+test("the sidebar renders from bundle.json before WASM loads, the cue workers wait for loadProjects, and zero esbuild requests occur", async ({
   browser,
 }) => {
   const other = await browser.newPage();
+  // The real narrator: the workers of the pool, by name.
   await other.addInitScript(() => {
-    const urls: string[] = [];
-    window.workerUrls = urls;
-    class IdleNarrator extends EventTarget {
-      postMessage(): void {
-        // Idle fake: CI downloads no model.
-      }
-      terminate(): void {
-        // Nothing to stop.
-      }
-    }
+    const names: string[] = [];
+    window.workerUrls = names;
     Object.defineProperty(window, "Worker", {
       value: new Proxy(Worker, {
         construct: (real, args: [URL | string, WorkerOptions?]) => {
-          const url = String(args[0]);
-          urls.push(url);
-          return /\/assets\/aula-voice-worker-[^/]*\.js$/.test(url)
-            ? new IdleNarrator()
-            : Reflect.construct(real, args);
+          names.push(args[1]?.name ?? "");
+          return Reflect.construct(real, args);
         },
       }),
     });
@@ -940,7 +925,8 @@ test("the sidebar renders from bundle.json before WASM loads, narrator waits for
     requests.push(new URL(request.url()).pathname);
   });
   // Hold every .wasm request (aula.core5.wasm): the sidebar must still populate from bundle.json,
-  // and aula-voice-worker must not start until loadBuiltProjects() finishes.
+  // and no worker of the cues may start until loadBuiltProjects() finishes: only the build and the
+  // render run.
   const wasmGate = holding();
   await other.route("**/*.wasm", async (route) => {
     await wasmGate.released;
@@ -959,21 +945,14 @@ test("the sidebar renders from bundle.json before WASM loads, narrator waits for
   await expect(other.locator('#splash li[data-stage="engine"] .splash-detail')).toHaveText("Loading the engine…");
   await expect(other.locator("#splash .splash-status")).toHaveText("Loading the engine…");
   const before = await other.evaluate(() => window.workerUrls ?? []);
-  expect(before.some((url) => /\/assets\/aula-voice-worker-[^/]*\.js$/.test(url))).toBe(false);
+  expect(before).toEqual(["aula-pool", "aula-pool"]);
   // While the engine WASM is held, chapter code has not run: no MathJax yet (#626). After the
   // engine loads, the first video is chosen paused and its build may await loadTex.
   expect(requests.filter((p) => /tex-mathjax|mathjax/i.test(p))).toEqual([]);
 
   wasmGate.release();
-  await expect
-    .poll(
-      () =>
-        other.evaluate(
-          () => (window.workerUrls ?? []).filter((url) => /\/assets\/aula-voice-worker-[^/]*\.js$/.test(url)).length,
-        ),
-      { timeout: 60_000 },
-    )
-    .toBe(1);
+  // The first cue of the build starts a third worker.
+  await expect.poll(() => other.evaluate(() => (window.workerUrls ?? []).length), { timeout: 60_000 }).toBe(3);
   expect(requests.filter((p) => p === "/bundle.json")).toHaveLength(1);
   expect(requests.filter((p) => /esbuild/i.test(p))).toEqual([]);
   expect(requests.filter((p) => p.endsWith(".ts"))).toEqual([]);
@@ -985,7 +964,7 @@ test("the voice download starts from the HTML, before the scripts and the engine
   browser,
 }) => {
   const other = await browser.newPage();
-  await other.addInitScript(idleNarrators);
+  await fakeNarrator(other, idleNarrators);
   const weights: string[] = [];
   other.on("request", (request) => {
     if (/\/aula-voice-[0-9a-f]+\.avw$/.test(new URL(request.url()).pathname)) weights.push(request.url());
@@ -1025,7 +1004,7 @@ test("the sidebar shows a loading status while bundle.json is in flight and hide
   browser,
 }) => {
   const other = await browser.newPage();
-  await other.addInitScript(idleNarrators);
+  await fakeNarrator(other, idleNarrators);
   const bundleGate = holding();
   await other.route("**/bundle.json", async (route) => {
     await bundleGate.released;

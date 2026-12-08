@@ -120,10 +120,10 @@ function buildFolder(): Plugin {
 /** A build of the app from the package in `root` (its index.html and entry file) into
  * `outDir`. The engine and the framework package are entry chunks of their own,
  * `assets/<id>/aula.js` and `assets/<id>/aula-method.js`, so the workspace's bundles import the
- * very modules that the build worker runs (@beff/aula-bundle). The build worker is an entry chunk
- * too, `assets/<id>/build-worker.js`, not a Vite worker bundle: so it shares those modules with
+ * very modules that the build task runs (@beff/aula-bundle). The worker of the pool is an entry
+ * chunk too, `assets/<id>/pool-worker.js`, not a Vite worker bundle: so it shares those modules with
  * the bundles, and the projects' code calls the engine that the worker loaded. The page's entry
- * is `assets/<id>/index.js`, beside the build worker.
+ * is `assets/<id>/index.js`, beside the worker of the pool.
  *
  * `<id>` is the build's id (`buildFolder`). The other chunks and assets have a hash of their
  * content in their names, in `assets/`. Thus `index.html` is the only file with a fixed name, and
@@ -149,7 +149,7 @@ export function appBuild(options: { root: string; outDir: string; base: string; 
       chunkSizeWarningLimit: 4096,
       modulePreload: {
         polyfill: false,
-        // `build-worker.js` is an entry chunk that runs in a Web Worker (no `document`): keep
+        // `pool-worker.js` is an entry chunk that runs in a Web Worker (no `document`): keep
         // `<link rel="modulepreload">` in HTML while skipping Vite's DOM preload helper for JS dynamic imports.
         resolveDependencies: (_filename, deps, { hostType }) => (hostType === "html" ? deps : []),
       },
@@ -158,7 +158,12 @@ export function appBuild(options: { root: string; outDir: string; base: string; 
           index: `${options.root}/index.html`,
           aula: here("../aula/src/index.ts"),
           "aula-method": here("../aula-method/src/index.ts"),
-          "build-worker": here("src/build/build-worker.ts"),
+          "pool-worker": here("src/pool/pool-worker.ts"),
+          // The task modules of the pool: they import the entry chunks, so they are entry chunks in
+          // the build's folder too (a chunk with a hashed name must not name the folder).
+          "build-task": here("src/build/build-task.ts"),
+          "render-task": here("src/render/render-task.ts"),
+          "cue-task": here("../aula-narration/src/cue-task.ts"),
         },
         preserveEntrySignatures: "exports-only",
         output: {

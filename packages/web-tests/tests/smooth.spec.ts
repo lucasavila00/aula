@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { fastNarrators } from "../fast-narrator.ts";
 import { mainThreadTasks, TRACE_CATEGORIES } from "../main-thread.ts";
+import { fakeNarrator } from "../narrator-swap.ts";
 
 // The main thread of the page stays free while a video plays and builds (#393). The page plays a
 // real video of the Pages build while its cues arrive and its chapters change: it starts at the
@@ -35,7 +36,7 @@ test("no long task on the main thread while a video plays, and its drawings and 
   // The trace of the main thread is a Chromium trace: other browsers have none.
   test.skip(browserName !== "chromium", "the main-thread trace needs Chromium");
   test.setTimeout(4 * 60_000);
-  await page.addInitScript(fastNarrators, SPEAK_MS);
+  await fakeNarrator(page, fastNarrators, SPEAK_MS);
   await page.goto("/");
   await page.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO }).click();
   // During playback the test reads the page only with CSS selectors: a query by role reads the

@@ -18,7 +18,7 @@
 
 import type { Capabilities, Capability } from "@beff/diy";
 import type { AulaVoice } from "@beff/aula-narration/narrator";
-import { createPool, type Pool, type TaskRef, type WorkerMessage } from "@beff/aula-project/pool";
+import { createPool, type Pool, type WorkerMessage } from "@beff/aula-project/pool";
 
 import type { FromWorker, ToWorker } from "./messages.ts";
 import { transferables } from "./transfer.ts";
@@ -27,32 +27,6 @@ import { transferables } from "./transfer.ts";
 export type NarratorCapability = Capability<"narrator", AulaVoice>;
 /** What a task of the player may use: the narrator of its worker. It has no pool. */
 export type BrowserTaskCapabilities = Capabilities<NarratorCapability>;
-
-/** The task modules of the player's pool, by the name that a task gives (pool-worker.ts loads
- * them). */
-export interface TaskModules {
-  cue: typeof import("@beff/aula-narration/cue-task");
-  build: typeof import("../build/build-task.ts");
-  render: typeof import("../render/render-task.ts");
-}
-
-/** The argument and the result of the export `N` of the task module `M`: never when it needs more
- * than `BrowserTaskCapabilities` (a task gets no pool). */
-type TaskOf<M extends keyof TaskModules, N extends keyof TaskModules[M]> = TaskModules[M][N] extends (
-  capabilities: BrowserTaskCapabilities,
-  arg: infer A,
-) => infer R
-  ? TaskRef<A, Awaited<R>>
-  : never;
-
-/** The task `name` of the task module `module` of the player's pool. */
-export function browserTask<M extends keyof TaskModules, N extends keyof TaskModules[M] & string>(
-  module: M,
-  name: N,
-): TaskOf<M, N> {
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the types of the argument and the result are only types
-  return { module, name } as TaskOf<M, N>;
-}
 
 /** True in a worker of the pool (`markWorker`): `run` throws `task-in-task`. */
 let inWorker = false;
@@ -67,7 +41,7 @@ export function markWorker(): void {
 export const browserSize = (cpus: number | undefined): number => Math.max(1, (cpus ?? 2) - 1);
 
 /** The part of a Web Worker that the pool uses. */
-export interface PoolWorker {
+interface PoolWorker {
   postMessage(message: ToWorker, transfer: Transferable[]): void;
   addEventListener(type: "message", listener: (event: MessageEvent<FromWorker>) => void): void;
   addEventListener(type: "error", listener: (event: ErrorEvent) => void): void;
@@ -143,7 +117,8 @@ export function browserPool(options: BrowserPoolOptions): Pool {
         worker.addEventListener("error", (event) => {
           event.preventDefault();
           const message = event.message || "the worker did not load";
-          const place = event.filename === "" ? "" : `    at ${event.filename}:${String(event.lineno)}:${String(event.colno)}`;
+          const place =
+            event.filename === "" ? "" : `    at ${event.filename}:${String(event.lineno)}:${String(event.colno)}`;
           end({ type: "error", message });
           options.crashed(message, place);
         });
@@ -162,7 +137,9 @@ export function browserPool(options: BrowserPoolOptions): Pool {
       size: Math.max(1, options.size),
       recycleAt: Number.POSITIVE_INFINITY,
       inWorker,
-      log: options.log,
+      log: (line) => {
+        options.log(line);
+      },
     },
   );
 }

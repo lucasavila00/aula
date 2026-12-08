@@ -14,7 +14,8 @@ import { narratorOf } from "@beff/aula-narration/narrator";
 
 import { frames } from "../build/frames.ts";
 import { crashOf } from "../crash.ts";
-import type { NarratorCapability, TaskModules } from "./pool-browser.ts";
+import type { NarratorCapability } from "./pool-browser.ts";
+import type { TaskModules } from "./tasks.ts";
 import { serveWorker } from "./serve.ts";
 
 /** The task modules, by name: each loads on its first task. */
@@ -26,25 +27,40 @@ const MODULES: { readonly [M in keyof TaskModules]: () => Promise<TaskModules[M]
 
 const isModule = (name: string): name is keyof TaskModules => Object.hasOwn(MODULES, name);
 
-serveWorker(self, {
-  load: async (module) => {
-    if (!isModule(module)) throw new Error(`the player's pool has no task module ${module}`);
-    return { ...(await MODULES[module]()) };
+serveWorker(
+  {
+    postMessage: (message, transfer) => {
+      // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a worker's postMessage has no target origin
+      self.postMessage(message, { transfer });
+    },
+    addEventListener: (type: string, listener: (event: never) => void) => {
+      // The listeners of `WorkerScope` take the events of these types.
+      Reflect.apply(self.addEventListener, self, [type, listener]);
+    },
+    close: () => {
+      self.close();
+    },
   },
-  services: (shared) => {
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the page shares `engineFiles` as "engine"
-    useEngineFiles(async () => (await shared("engine")) as EngineFiles);
-    return Capabilities.create<NarratorCapability>({
-      narrator: narratorOf(async () => {
-        // An ArrayBuffer (a copy for this worker) or a SharedArrayBuffer (the page is isolated).
-        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the page shares the weight file as "weights"
-        const weights = (await shared("weights")) as ArrayBuffer | SharedArrayBuffer;
-        return new Uint8Array(weights);
-      }),
-    });
+  {
+    load: async (module) => {
+      if (!isModule(module)) throw new Error(`the player's pool has no task module ${module}`);
+      return { ...(await MODULES[module]()) };
+    },
+    services: (shared) => {
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the page shares `engineFiles` as "engine"
+      useEngineFiles(async () => (await shared("engine")) as EngineFiles);
+      return Capabilities.create<NarratorCapability>({
+        narrator: narratorOf(async () => {
+          // An ArrayBuffer (a copy for this worker) or a SharedArrayBuffer (the page is isolated).
+          // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the page shares the weight file as "weights"
+          const weights = (await shared("weights")) as ArrayBuffer | SharedArrayBuffer;
+          return new Uint8Array(weights);
+        }),
+      });
+    },
+    describe: (error) => {
+      const crash = crashOf(error, frames);
+      return { message: crash.message, stack: crash.stack.map((line) => `    ${line}`).join("\n") };
+    },
   },
-  describe: (error) => {
-    const crash = crashOf(error, frames);
-    return { message: crash.message, stack: crash.stack.map((line) => `    ${line}`).join("\n") };
-  },
-});
+);

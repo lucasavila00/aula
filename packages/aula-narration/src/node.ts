@@ -30,7 +30,7 @@ import {
 import { MUSIC_RELEASE, musicUrl, type StemFile, stemSamples } from "./music.ts";
 import { studentWeightFile } from "./avw.ts";
 import { type AulaVoice, narratorOf, phonemize } from "./narrator.ts";
-import { type Speech, type TokenBatch, tokenBatches } from "./tokens.ts";
+import { type TokenBatch, tokenBatches } from "./tokens.ts";
 import { KOKORO_VOCAB } from "./vocab.ts";
 
 export type { AulaVoice } from "./narrator.ts";

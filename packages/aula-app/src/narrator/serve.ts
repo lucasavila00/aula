@@ -1,9 +1,10 @@
 // The page's narrator for the build (narrator/port.ts is the build's side): it answers each request
 // of the build on the port with a cue task on the worker pool (cue-task.ts of @beff/aula-narration),
-// in the order of the requests' answers. A cue that fails is posted to the build as an error,
-// which stops the app with it.
+// in the order of their answers. A cue that fails is posted to the build as an error, which stops
+// the app with it; a failure of the pool itself goes up to the page's error handler.
 
 import type { Timing } from "@beff/aula-narration";
+import { attempt } from "@beff/aula-project/pool";
 
 import type { Speech } from "../capabilities.ts";
 import type { NarratorAnswer, NarratorProgress, SpeakRequest } from "./protocol.ts";
@@ -15,10 +16,7 @@ export interface PageVoice {
 }
 
 /** The message of a failed cue. */
-function failure(reason: unknown): NarratorAnswer {
-  if (reason instanceof Error) return { kind: "error", message: reason.message, stack: reason.stack ?? "" };
-  return { kind: "error", message: String(reason), stack: "" };
-}
+const failure = (error: Error): NarratorAnswer => ({ kind: "error", message: error.message, stack: error.stack ?? "" });
 
 /** Answers the requests of the build on `port` with `voice`. `progress` gets `start` with the first
  * request and `ready` with its answer (the splash shows them). */
@@ -40,14 +38,10 @@ export function serveNarrator(port: MessagePort, voice: PageVoice, progress: (re
         : voice.speak(words).then((speech) => {
             post({ kind: "speech", id, ...speech }, [speech.samples.buffer]);
           });
-    void answered.then(
-      () => {
-        if (opening) progress({ kind: "ready" });
-      },
-      (reason: unknown) => {
-        post(failure(reason));
-      },
-    );
+    void attempt(answered).then((result) => {
+      if (result._tag === "Left") post(failure(result.left));
+      else if (opening) progress({ kind: "ready" });
+    });
   });
   port.start();
 }

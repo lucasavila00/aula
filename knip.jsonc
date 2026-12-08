@@ -76,6 +76,9 @@
       "ignoreDependencies": ["@beff/client", "asset-error-kit"]
     },
     "packages/web-tests": {
+      // The harness of pool.spec.ts: pool-harness/serve.ts bundles the page and the worker by their
+      // path, and the worker loads the test tasks by name.
+      "entry": ["pool-harness/page.ts", "pool-harness/worker.ts", "pool-harness/tasks.ts"],
       // The generated Beff validators (generated/, ignored by Git) import it.
       "ignoreDependencies": ["@beff/client"]
     }

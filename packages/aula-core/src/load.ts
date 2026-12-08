@@ -18,7 +18,7 @@ type Music = typeof MusicExports;
 type Root = Awaited<ReturnType<typeof instantiate>>;
 
 /** A compiled core module. */
-export interface CoreModule {
+interface CoreModule {
   readonly coreModule?: never;
 }
 /** The part of the WebAssembly API that the load uses: the lib of this package (es2024, Node)
@@ -114,7 +114,7 @@ export function engineFiles(shared: boolean): Promise<EngineFiles> {
   files ??= (async () => {
     const names = Object.keys(CORE);
     const compiled = await Promise.all(names.map(async (name) => compile(CORE[name] ?? fault(`no core file ${name}`))));
-    const data = await Promise.all(
+    const tables = await Promise.all(
       Object.entries(G2PDATA).map(async ([name, url]): Promise<[string, Uint8Array]> => {
         const read = await bytes(url);
         if (!shared) return [name, read];
@@ -125,7 +125,7 @@ export function engineFiles(shared: boolean): Promise<EngineFiles> {
     );
     return {
       modules: Object.fromEntries(names.map((name, i) => [name, compiled[i] ?? fault(`no core file ${name}`)])),
-      g2p: Object.fromEntries(data),
+      g2p: Object.fromEntries(tables),
     };
   })();
   return files;

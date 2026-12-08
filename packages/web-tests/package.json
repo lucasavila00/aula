@@ -9,9 +9,11 @@
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
   },
   "dependencies": {
-    "@beff/client": "^1.0.1"
+    "@beff/client": "^1.0.1",
+    "@beff/diy": "^0.0.36"
   },
   "devDependencies": {
-    "fflate": "^0.8.3"
+    "fflate": "^0.8.3",
+    "esbuild-wasm": "^0.28.2"
   }
 }

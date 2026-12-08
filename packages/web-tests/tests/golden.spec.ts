@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { expect, type Page, test } from "@playwright/test";
 
 import { fastNarrators } from "../fast-narrator.ts";
+import { fakeNarrator } from "../narrator-swap.ts";
 
 // The golden frames of the web player (#925): the frames of
 // packages/aula-cli-src/src/fixtures/golden-frames/frames.json, shown by the player of the site of
@@ -146,7 +147,7 @@ test.use({ deviceScaleFactor: 1, viewport: { width: 1280, height: 720 } });
 for (const golden of FRAMES) {
   test(`the player draws the golden frame ${golden.name}: ${golden.shows}`, async ({ page }) => {
     test.setTimeout(4 * 60_000);
-    await page.addInitScript(fastNarrators, SPEAK_MS);
+    await fakeNarrator(page, fastNarrators, SPEAK_MS);
     await page.addInitScript(PAGE);
     await page.goto(`${golden.example}/`);
     await page.addStyleTag({ content: STAGE });

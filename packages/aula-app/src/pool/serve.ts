@@ -59,7 +59,12 @@ export function serveWorker(scope: WorkerScope, options: ServeOptions): void {
     }
     return found.promise;
   };
-  const serve = serveTasks(options.services(shared), post, () => 0, options.load);
+  const serve = serveTasks(
+    options.services(shared),
+    post,
+    () => 0,
+    (module) => options.load(module),
+  );
   // One task at a time, in the order they came.
   let chain = Promise.resolve(true);
   scope.addEventListener("message", (event) => {
