@@ -53,14 +53,88 @@ fn title_texts(parts: Vec<SayPart>, project: &crate::lexicon::Project) -> aula_e
 
 /// True when `spoken` has a sound in Kokoro's token table (`timesOfWords`'s `isSound`): without
 /// one, the narrator has no sound to time or speak. The pad `$` is not a sound; the other
-/// symbols come from `aula_engine::PHONEMES` (from `vocab.ts`).
+/// symbols come from `aula_engine::PHONEMES` (from `vocab.ts`). A text over the narration limit
+/// counts as spoken: its own error (`limit-narration-text`) says what is wrong.
 fn has_spoken_sound(spoken: &str) -> bool {
+    if tokens_over_limit(spoken).is_some() {
+        return true;
+    }
     let Ok(phonemes) = phonemize(&crate::lexicon::apply(spoken)) else {
         return false;
     };
     phonemes.chars().any(|c| {
         c != 'ˈ' && c != 'ˌ' && (c.is_alphabetic() || c == 'ː') && aula_engine::PHONEMES.contains(c)
     })
+}
+
+/// The error of a narration text that is longer than the tagger reads at one time
+/// ([`aula_g2p::MAX_TOKENS`] tokens: words and marks). The work space of the tagger is sized
+/// once, at load, so a longer text is an error at its place, not a trap in the narrator. `what`
+/// names the text ("paragraph", "heading", "title"); `written` is the text as written, and
+/// `spoken` the text that the narrator reads. None when the text fits, or when the G2P data is
+/// not loaded (the narrator then loads it, and its own error stops a text that does not fit).
+pub(crate) fn narration_limit(
+    what: &str,
+    written: &str,
+    spoken: &str,
+    place: Option<&aula_engine::Place>,
+    hint: &str,
+) -> Option<aula_diagnostic::Diagnostic> {
+    let limit = aula_g2p::MAX_TOKENS;
+    let tokens = tokens_over_limit(spoken)?;
+    let words = aula_engine::words(written);
+    let start = words.iter().take(8).copied().collect::<Vec<_>>().join(" ");
+    let quote = if words.len() > 8 { format!("{start}…") } else { start };
+    let grouped = aula_core::limits::grouped;
+    let mut d = aula_diagnostic::Diagnostic::error(format!(
+        "this {what} is too long to narrate: \"{quote}\" has {} words and {} tokens (words and marks); the narrator reads at most {} tokens at one time",
+        grouped(words.len()),
+        grouped(tokens),
+        grouped(limit)
+    ))
+    .code("limit-narration-text")
+    .hint(hint);
+    if let Some(place) = place {
+        d = d.at(place.clone());
+    }
+    Some(d)
+}
+
+/// The number of tagger tokens of the spoken text `spoken`, when it is more than
+/// [`aula_g2p::MAX_TOKENS`]. None when it fits, or when the G2P data is not loaded.
+fn tokens_over_limit(spoken: &str) -> Option<usize> {
+    let spoken = crate::lexicon::apply(spoken);
+    let tokens = with_g2p(|g2p| g2p.token_count(&spoken)).ok()?.ok()?;
+    (tokens > aula_g2p::MAX_TOKENS).then_some(tokens)
+}
+
+/// The narration limit of each text of chapter text `t`: its heading and its paragraphs.
+pub(crate) fn narration_limits(t: &aula_engine::ChapterText) -> Vec<aula_diagnostic::Diagnostic> {
+    let mut out = Vec::new();
+    out.extend(narration_limit(
+        "heading",
+        &t.heading,
+        &t.heading_spoken,
+        t.place.as_ref(),
+        "make the heading shorter",
+    ));
+    for p in &t.paragraphs {
+        let Some(mut d) = narration_limit(
+            "paragraph",
+            &p.text(),
+            &p.spoken_words().join(" "),
+            p.place.as_ref(),
+            "split this paragraph into shorter ones: each paragraph is one narration cue",
+        ) else {
+            continue;
+        };
+        let longest = p.says.iter().max_by_key(|s| aula_engine::words(&s.text).len());
+        if let (true, Some(say)) = (p.says.len() > 1, longest) {
+            d = d.related("its longest say", say.place.clone());
+        }
+        out.push(d);
+    }
+    out
 }
 
 /// The problems of the title, at `place`: an empty title, a title with no spoken words, and the
@@ -85,7 +159,17 @@ pub(crate) fn check_title(place: aula_engine::Place, parts: Vec<SayPart>) -> Vec
             aula_diagnostic::Diagnostic::error(message).code(code).at(place.clone()).hint(hint),
         );
     }
-    if out.is_empty() && texts.text.trim().is_empty() {
+    if out.is_empty()
+        && let Some(d) = narration_limit(
+            "title",
+            &texts.text,
+            &texts.spoken,
+            Some(&place),
+            "make the title shorter",
+        )
+    {
+        out.push(d);
+    } else if out.is_empty() && texts.text.trim().is_empty() {
         out.push(
             aula_diagnostic::Diagnostic::error("defineProject: empty title")
                 .code("empty-title")
@@ -335,6 +419,10 @@ pub(crate) fn phonemize_many(texts: &[String]) -> Result<Vec<String>, Diagnostic
 ///   NG reads (`=`, `≤`) is not a word.
 pub(crate) fn unclear_words(given: &[String]) -> Result<Vec<UnclearWord>, Diagnostic> {
     let spoken = given.join(" ");
+    // A text over the narration limit has its own error (`limit-narration-text`), and no notes.
+    if tokens_over_limit(&spoken).is_some() {
+        return Ok(Vec::new());
+    }
     let parts = phonemize_with_unknowns(&crate::lexicon::apply(spoken.as_str()))?.1;
     unclear_words_from(given, &parts, None)
 }

@@ -1,14 +1,13 @@
 // Test tasks of the worker pool (pool-node.test.ts): tasks with results that do not depend on the
-// worker: typed arrays (binary frames), an error, and a task that puts a task on the pool.
+// worker: typed arrays, an error, and a task that puts a task on the pool.
 
-import { spawn } from "node:child_process";
-import os from "node:os";
+import { Worker } from "node:worker_threads";
 
 import { Capabilities } from "@beff/diy";
 import { AulaError } from "@beff/aula-core/errors";
 import { taskRef } from "@beff/aula-project/pool";
 
-import type { EnvCapability, LogCapability, SpawnCapability } from "../../capabilities.ts";
+import type { LogCapability, ThreadCapability } from "../../capabilities.ts";
 import { nodePool } from "../../pool-node.ts";
 
 /** A signal of `n` samples, and its sum: the same on any worker. */
@@ -29,12 +28,11 @@ export function fail(_worker: unknown, message: string): Promise<never> {
 
 /** Puts a task on a new pool, as a task must not: the code of the error. */
 export async function nested(): Promise<string> {
-  const capabilities = Capabilities.create<EnvCapability | LogCapability | SpawnCapability>({
-    env: { variables: process.env, temp: os.tmpdir(), parallelism: 1 },
+  const capabilities = Capabilities.create<LogCapability | ThreadCapability>({
     log: { out: () => undefined, write: () => undefined, err: () => undefined },
-    spawn,
+    thread: (entry, options) => new Worker(entry, options),
   });
-  const pool = nodePool(capabilities, process.execPath, 1);
+  const pool = nodePool(capabilities, 1);
   try {
     await pool.run(taskRef<typeof signal>(new URL(import.meta.url), "signal"), 1);
     return "no error";

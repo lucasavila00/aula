@@ -676,8 +676,9 @@ interface engine {
     /// frames of colour `background`. The narration has a cue for the heading (or the title) and
     /// for each paragraph. Each move runs once. The scene leaves out the linear keys that the
     /// sampler interpolates to within a small error (`prune`); only a test of that rule turns it
-    /// off.
-    render: static func(narration: narration, background: color, chapter: u32, count: u32, lint: bool, prune: bool) -> result<chapter, diagnostic>;
+    /// off. With `oracle`, the recording takes no description of an animation: it keeps every
+    /// look and every key (only the tests that compare the frames against it use it).
+    render: static func(narration: narration, background: color, chapter: u32, count: u32, lint: bool, prune: bool, oracle: bool) -> result<chapter, diagnostic>;
     /// A Manim construct: no narration, no heading, no docked label. The background is
     /// black. `play` and `wait` run from t = 0 at 60 frames a second. `trace` is the
     /// leaves of each frame. The scene keeps every key.

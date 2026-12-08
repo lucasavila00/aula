@@ -34,7 +34,7 @@ const length = m.norm(m.sub(b, a)); // 3
 
 ## `animate`, updaters and trackers
 
-`mob.animate`, `mob.width`, `mob.height` and `mob.submobjects` work as in Manim. `addUpdater`, `removeUpdater`, `ValueTracker` and `alwaysRedraw` work as in Manim. `removeUpdater(f)` removes the updater `f` from this node only. In a move, an updater with `dt` runs on the real clock, unless `addUpdater(f, { clock: "move" })` puts it on the clock of the move: refer to [Updaters in a move](./chapters.md#updaters-in-a-move).
+`mob.animate`, `mob.width`, `mob.height` and `mob.submobjects` work as in Manim. `addUpdater`, `removeUpdater`, `ValueTracker` and `alwaysRedraw` work as in Manim. The objects that the function of `alwaysRedraw` makes are for one frame: the engine frees them after it takes the result, and a later use of one of them is an error. `become` with an object of the same shape keeps the members of the object and takes their points and styles, as in Manim. `removeUpdater(f)` removes the updater `f` from this node only. In a move, an updater with `dt` runs on the real clock, unless `addUpdater(f, { clock: "move" })` puts it on the clock of the move: refer to [Updaters in a move](./chapters.md#updaters-in-a-move).
 
 Each node of the picture has one `m.Mobject`, so `===` compares nodes: `group.submobjects[0] === circle` is true when `circle` is the first submobject of `group`. A copy is a new node. As in Manim, `group[i]` is submobject `i` (a negative `i` counts from the end; out of range, it is undefined), `group.length` is the number of submobjects, and `for (const mob of group)` goes through the submobjects.
 
@@ -610,7 +610,7 @@ Each name has a doc comment, which your editor shows. A name that `m` does not h
 
 ## Limits
 
-The engine is WebAssembly (wasm32): it has 4 GB of memory and a small stack. Five limits stop a scene before it breaks the engine. Each is a constant, with no setting. A scene over a limit gets an error at the call that goes over it, with the size found, the limit and the fix. `aula check` and `aula preview` print it. The limits are far above real chapters.
+The engine is WebAssembly (wasm32): it has 4 GB of memory and a small stack. Six limits stop a scene before it breaks the engine. Each is a constant, with no setting. A scene over a limit gets an error at the call that goes over it, with the size found, the limit and the fix. `aula check` and `aula preview` print it. The limits are far above real chapters.
 
 | Limit | Value | Where | Error | Fix |
 | --- | --- | --- | --- | --- |
@@ -618,6 +618,7 @@ The engine is WebAssembly (wasm32): it has 4 GB of memory and a small stack. Fiv
 | Depth of nested animations | 100 | `m.AnimationGroup`, `m.Succession`, `m.LaggedStart` | `these animations are nested 101 levels deep; the limit is 100` | Give the animations to one `Succession` or one `AnimationGroup` as a flat list. |
 | Curves of one object | 100 000 | `m.Polyline`, `m.Polygon`, `setPoints`, `setPointsSmoothly` | `this Polyline has 100 001 curves; the limit is 100 000` | Draw fewer points: the frame is 854 pixels wide, and more points than pixels do not show. |
 | Shapes in one frame | 20 000 (the chapter card and the docked heading do not count) | the `s.play`, `s.wait` or `s.fadeAll` that shows them | `this move shows 20 001 shapes at one time; the limit is 20 000` | Draw many small marks as one object: one `Polyline`, or one path with many parts. |
+| Tokens of one narration text | 4 096 (words and marks, as the tagger splits them) | the `paragraph` (its longest `say` is named too), the `heading` or the title | `this paragraph is too long to narrate: "It starts here, word word word word word…" has 4 203 words and 4 204 tokens (words and marks); the narrator reads at most 4 096 tokens at one time` | Split the paragraph into shorter ones: each paragraph is one narration cue. Make a heading or a title shorter. |
 | Recording of one chapter | 1 GiB of outlines | the `s.play`, `s.wait` or `s.fadeAll` that goes over | `the recording of this chapter is over 1 GiB at this move: 1 objects change their outline on each of 1 200 frames` | Use fewer objects or fewer points in this move, or make the move shorter. A move that only shifts, scales or fades an object stores no outline for each frame. |
 
 **Objects belong to one pass of one chapter.** `renderChapter`, `readChapter` and `checkChapter` each run the rows function of the chapter again. When the pass ends, also after an error, the engine frees the chapter and each object that the pass made: the garbage collector of JavaScript does not free the memory of the engine in time. A later use of such an object is the error `<name>: this object was made by a run of a chapter that ended, and the engine freed it`. Make the objects of a chapter in its rows function, not in a module or in an earlier chapter.

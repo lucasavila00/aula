@@ -1,6 +1,6 @@
 // Serves the harness of tests/pool.spec.ts on the origin of a page, under `/pool-harness/`: its
 // page and its worker, bundled with esbuild, and the engine's files, which the harness's engine
-// (`engineFiles`) reads beside its bundle.
+// (`compileEngineModules`, `g2pData`) reads beside its bundle.
 
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";

@@ -17,6 +17,10 @@ pub mod tokenizer;
 pub use en::Error;
 pub use espeak::Espeak;
 
+/// The most tagger tokens in one text: the work space of the tagger, sized once at load. A
+/// longer text is an error.
+pub const MAX_TOKENS: usize = tagger::SCRATCH_TOKENS;
+
 /// misaki's fallback. It keeps each text that it reads.
 struct Fallback<'a> {
     espeak: &'a mut dyn Espeak,
@@ -113,6 +117,12 @@ impl G2p {
     ) -> Result<Vec<String>, Error> {
         let mut fallback = Fallback { espeak, read: Vec::new() };
         self.inner.call_many(texts, &mut fallback)
+    }
+
+    /// The number of tagger tokens of `text` (words and marks, as spaCy splits them). A text of
+    /// more than [`MAX_TOKENS`] is an error from [`Self::phonemize`].
+    pub fn token_count(&self, text: &str) -> Result<usize, Error> {
+        self.inner.token_count(text)
     }
 
     /// The words of `text` that the dictionaries cannot read, in the order of the text: each

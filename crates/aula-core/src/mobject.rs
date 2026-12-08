@@ -1228,8 +1228,15 @@ impl Mob {
     }
 
     /// Becomes a copy of `other`: points, styles, children and kind (Manim
-    /// `become`). Updaters stay.
+    /// `become`). Updaters stay. When the two families have the same shape (the same number of
+    /// children at each node), each node keeps its place and takes the points, the style and the
+    /// kind of its node of `other`: a redraw on each frame (`always_redraw`) changes the looks of
+    /// the same leaves, and makes no new nodes.
     pub fn become_copy_of(&self, other: &Mob) -> Mob {
+        if self.id() != other.id() && same_shape(self, other) {
+            take_looks(self, other);
+            return self.clone();
+        }
         let c = other.copy();
         let mut src = c.node_mut();
         let mut n = self.node_mut();
@@ -1361,10 +1368,61 @@ impl Mob {
     }
 }
 
+/// Whether the families of `a` and `b` have the same shape: the same number of children at each
+/// node, and no node of one in the other.
+fn same_shape(a: &Mob, b: &Mob) -> bool {
+    let (x, y) = (a.node(), b.node());
+    x.children().len() == y.children().len()
+        && x.children().iter().zip(y.children()).all(|(c, d)| c.id() != d.id() && same_shape(c, d))
+}
+
+/// Gives each node of the family of `a` the points, the style, the kind and the name of its node
+/// in the family of `b` (of the same shape).
+fn take_looks(a: &Mob, b: &Mob) {
+    {
+        let from = b.node();
+        let mut n = a.node_mut();
+        n.path.clone_from(&from.path);
+        n.style = from.style;
+        n.kind.clone_from(&from.kind);
+        n.name = from.name;
+    }
+    let (xs, ys) = (a.children(), b.children());
+    for (x, y) in xs.iter().zip(&ys) {
+        take_looks(x, y);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::shapes::rectangle;
+
+    /// `become_copy_of` a family of the same shape keeps the nodes and takes the looks; a family
+    /// of another shape takes copies of its children (#901 step 5).
+    #[test]
+    fn become_keeps_the_nodes_of_a_family_of_the_same_shape() {
+        let holder = Mob::group([rectangle(1.0, 1.0), rectangle(1.0, 1.0)]);
+        let kept = holder.children();
+        let other = Mob::group([rectangle(2.0, 1.0).shift([3.0, 0.0]), rectangle(1.0, 3.0)])
+            .set_fill(Color::hex("#FF0000"), 0.5);
+        holder.become_copy_of(&other);
+        assert_eq!(holder.children(), kept);
+        assert!((holder.child(0).width() - 2.0).abs() < 1e-9);
+        assert!((holder.child(0).x() - 3.0).abs() < 1e-9);
+        assert!((holder.child(1).height() - 3.0).abs() < 1e-9);
+        assert_eq!(holder.child(1).style().fill_opacity, 0.5);
+        // The looks are copies: a change of `other` does not change `holder`.
+        other.child(0).shift([1.0, 0.0]);
+        assert!((holder.child(0).x() - 3.0).abs() < 1e-9);
+
+        let three = Mob::group([rectangle(1.0, 1.0), rectangle(1.0, 1.0), rectangle(1.0, 1.0)]);
+        holder.become_copy_of(&three);
+        assert_eq!(holder.children().len(), 3);
+        assert!(
+            holder.children().iter().all(|c| !kept.contains(c) && !three.children().contains(c))
+        );
+    }
 
     #[test]
     fn next_to_with_an_aligned_edge() {

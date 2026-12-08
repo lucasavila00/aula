@@ -1,9 +1,8 @@
 import { createHash } from "node:crypto";
-import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
-import os from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { Worker } from "node:worker_threads";
 
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "@playwright/test";
@@ -12,7 +11,7 @@ import type * as cue from "../../aula-narration/src/cue-task.ts";
 import { CUE_TASK } from "../../aula-narration/src/node.ts";
 import { SERVER_WEIGHTS_PATH } from "../../aula-narration/src/aula-voice.ts";
 import { taskRef } from "../../aula-project/src/pool.ts";
-import type { EnvCapability, LogCapability, SpawnCapability } from "../../aula-cli-src/src/capabilities.ts";
+import type { LogCapability, ThreadCapability } from "../../aula-cli-src/src/capabilities.ts";
 import { nodePool } from "../../aula-cli-src/src/pool-node.ts";
 import { serveHarness } from "../pool-harness/serve.ts";
 
@@ -49,14 +48,13 @@ function appWorker(): string {
 
 const WORDS = ["The", "same", "cue,", "in", "Node", "and", "in", "the", "browser."];
 
-/** The same cue in a worker process of the CLI's pool (Node's transport). */
+/** The same cue in a worker thread of the CLI's pool (Node's transport). */
 async function nodeSpeech(): Promise<Hashed> {
-  const capabilities = Capabilities.create<EnvCapability | LogCapability | SpawnCapability>({
-    env: { variables: process.env, temp: os.tmpdir(), parallelism: 1 },
+  const capabilities = Capabilities.create<LogCapability | ThreadCapability>({
     log: { out: () => undefined, write: () => undefined, err: () => undefined },
-    spawn,
+    thread: (entry, options) => new Worker(entry, options),
   });
-  const pool = nodePool(capabilities, process.execPath, 1);
+  const pool = nodePool(capabilities, 1);
   try {
     const speech = await pool.run(taskRef<typeof cue.speak>(CUE_TASK, "speak"), { words: WORDS });
     const bytes = new Uint8Array(speech.samples.buffer, speech.samples.byteOffset, speech.samples.byteLength);
@@ -71,7 +69,7 @@ async function nodeSpeech(): Promise<Hashed> {
   }
 }
 
-test("a cue of aula-voice gives the same bytes in a Node worker process and in a Web Worker", async ({ page }) => {
+test("a cue of aula-voice gives the same bytes in a Node worker thread and in a Web Worker", async ({ page }) => {
   test.setTimeout(5 * 60_000);
   await serveHarness(page);
   await page.goto("/pool-harness/index.html");

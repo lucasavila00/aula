@@ -588,7 +588,7 @@ mod tests {
                 content: Content::Shape(Shape {
                     segments: vec![Segment {
                         from: f64::NEG_INFINITY,
-                        kind: Kind::Raw(RawShape {
+                        kind: Kind::Raw(Box::new(RawShape {
                             outlines: vec![Placed { outline: 0, at: [0.0, 0.0] }],
                             morph: vec![key(0.0, true, Morph { k: 0, w: 0.0 })],
                             position: vec![
@@ -601,7 +601,7 @@ mod tests {
                                 opacity: vec![key(0.5, false, 0.0), key(2.5, true, 1.0)],
                             }),
                             stroke: None,
-                        }),
+                        })),
                     }],
                     cap: 1,
                     join: 1,

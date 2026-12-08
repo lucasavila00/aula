@@ -5,20 +5,22 @@
 // task protocol, the errors) is the one of the CLI.
 //
 // - Shared values: a worker asks the page for a value by its name (`shared`) on its first use, for
-//   example the compiled modules of the engine (`engineFiles` of @beff/aula-core/run) or the
+//   example the compiled modules of the engine (`compileEngineModules` of @beff/aula-core/run) or the
 //   weight file of the narrator. The page makes each value once and posts it to each worker that
 //   asks. A `WebAssembly.Module` and a `SharedArrayBuffer` go with no copy; an `ArrayBuffer` is
 //   copied for each worker (a page that is not cross-origin isolated has no `SharedArrayBuffer`).
 // - A worker with an error that no code handled (an `error` event, or a rejection) is stopped: its
 //   task fails with the error, and the next task starts a new worker. `crashed` gets the message and
 //   the stack.
-// - The size is one worker for each CPU less the page's thread (`browserSize`). A browser frees
+// - The size is one worker for each CPU less the page's thread, and not more than half the device
+//   memory holds, where the browser gives it (`browserSize`). The pool grows by need up to it
+//   (`workersToStart` of the core). A browser frees
 //   the memory of a worker only when the worker ends, so no worker is recycled after a task.
 // - `run` in a worker of the pool throws `task-in-task`: a task never waits for another task.
 
 import type { Capabilities, Capability } from "@beff/diy";
 import type { AulaVoice } from "@beff/aula-narration/narrator";
-import { createPool, type Pool, type WorkerMessage } from "@beff/aula-project/pool";
+import { createPool, poolSize, type Pool, type WorkerMessage } from "@beff/aula-project/pool";
 
 import type { FromWorker, ToWorker } from "./messages.ts";
 import { transferables } from "./transfer.ts";
@@ -36,9 +38,18 @@ export function markWorker(): void {
   inWorker = true;
 }
 
-/** The size of the pool for `cpus` (`navigator.hardwareConcurrency`): one worker for each CPU
- * less the page's thread, at least 1. */
-export const browserSize = (cpus: number | undefined): number => Math.max(1, (cpus ?? 2) - 1);
+/** The size of the pool for `cpus` (`navigator.hardwareConcurrency`) and `deviceMemory`
+ * (`navigator.deviceMemory`, in GiB, where the browser gives it): one worker for each CPU less the
+ * page's thread, not more than half the memory holds, at least 1. */
+export const browserSize = (cpus: number | undefined, deviceMemory?: number): number =>
+  poolSize(
+    Math.max(1, (cpus ?? 2) - 1),
+    deviceMemory === undefined ? Number.POSITIVE_INFINITY : (deviceMemory * 2 ** 30) / 2,
+    WORKER_MEMORY,
+  );
+
+/** The memory of one worker with the engine and aula-voice loaded, in bytes: as in the CLI. */
+const WORKER_MEMORY = 384 * 1024 * 1024;
 
 /** The part of a Web Worker that the pool uses. */
 interface PoolWorker {

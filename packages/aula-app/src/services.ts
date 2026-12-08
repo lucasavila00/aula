@@ -5,7 +5,7 @@
 // worker of its own; each cue of the narration is a task (cue-task.ts of @beff/aula-narration) on
 // the next free worker. `startApp` is the whole app.
 
-import { engineFiles } from "@beff/aula-core/run";
+import { compileEngineModules, g2pData } from "@beff/aula-core/run";
 import { AULA_VOICE_WEIGHTS } from "@beff/aula-narration";
 import { bundleFrames } from "@beff/aula-project";
 
@@ -28,7 +28,7 @@ export interface Platform {
   document: Document;
   /** `wakeLock` is undefined in a browser with no Screen Wake Lock API. `hardwareConcurrency`
    * sets the size of the worker pool. */
-  navigator: { readonly wakeLock?: WakeLock; readonly hardwareConcurrency?: number };
+  navigator: { readonly wakeLock?: WakeLock; readonly hardwareConcurrency?: number; readonly deviceMemory?: number };
   requestAnimationFrame(callback: (time: number) => void): number;
   AudioContext: new (options?: AudioContextOptions) => AudioContext;
   AudioWorkletNode: new (
@@ -78,12 +78,13 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
   const voice = Promise.withResolvers<Uint8Array<ArrayBuffer>>();
   const pool = browserPool({
     worker: () => new platform.Worker(worker, { type: "module", name: POOL_WORKER }),
-    size: browserSize(platform.navigator.hardwareConcurrency),
+    size: browserSize(platform.navigator.hardwareConcurrency, platform.navigator.deviceMemory),
     // A worker asks for them on its first use: the page compiles the engine one time, and reads
-    // the weight file one time. A page that is cross-origin isolated shares the bytes with each
+    // the G2P data and the weight file one time. A page that is cross-origin isolated shares the bytes with each
     // worker (a SharedArrayBuffer); another page posts a copy to each worker that asks.
     shared: {
-      engine: () => engineFiles(isolated),
+      engine: compileEngineModules,
+      g2p: () => g2pData(isolated),
       weights: async () => {
         const bytes = await voice.promise;
         if (!isolated) return bytes.buffer;

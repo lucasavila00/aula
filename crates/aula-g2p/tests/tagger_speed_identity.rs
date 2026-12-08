@@ -76,3 +76,34 @@ fn phonemize_many_matches_one_each() {
     let many = g2p.phonemize_many(&refs, &mut espeak).unwrap();
     assert_eq!(many, alone);
 }
+
+/// More texts than one tagger batch holds (512 documents) go in batches. Each result equals
+/// `phonemize` of that text alone.
+#[test]
+fn phonemize_many_over_one_batch() {
+    let g2p = G2p::new().unwrap();
+    let mut espeak = PanicEspeak;
+    let words = gold_words(600);
+    assert_eq!(words.len(), 600);
+    let many = g2p.phonemize_many(&words, &mut espeak).unwrap();
+    let alone: Vec<String> =
+        words.iter().map(|w| g2p.phonemize(w, &mut espeak).expect(w)).collect();
+    assert_eq!(many, alone);
+}
+
+/// A text of `MAX_TOKENS` tokens is read. One more token is an error, not a panic, alone and
+/// in a batch.
+#[test]
+fn a_text_over_the_token_limit_is_an_error() {
+    let g2p = G2p::new().unwrap();
+    let mut espeak = PanicEspeak;
+    let words = gold_words(aula_g2p::MAX_TOKENS + 1);
+    let at_limit = words[..aula_g2p::MAX_TOKENS].join(" ");
+    let over = words.join(" ");
+    assert_eq!(g2p.token_count(&at_limit).unwrap(), aula_g2p::MAX_TOKENS);
+    assert_eq!(g2p.token_count(&over).unwrap(), aula_g2p::MAX_TOKENS + 1);
+    assert!(!g2p.phonemize(&at_limit, &mut espeak).unwrap().is_empty());
+    let want = format!("the text has 4097 tokens; the limit is {}", aula_g2p::MAX_TOKENS);
+    assert_eq!(g2p.phonemize(&over, &mut espeak).unwrap_err().0, want);
+    assert_eq!(g2p.phonemize_many(&["a word", &over], &mut espeak).unwrap_err().0, want);
+}

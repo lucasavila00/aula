@@ -8,12 +8,11 @@
 // It reads the weight file from the models folder and never downloads (fetch-assets.ts puts the
 // release files there). It runs the model. `pnpm test` runs it with the narration tests.
 
-import { type ChildProcess, spawn } from "node:child_process";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
-import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { Worker } from "node:worker_threads";
 
 import { Capabilities } from "@beff/diy";
 import { narrationScript, type ScriptCue } from "@beff/aula-core/text";
@@ -25,7 +24,7 @@ import { texts } from "../aula-project/src/chapters.ts";
 import { host, loadProject } from "../aula-project/src/node.ts";
 import type { Pool, PoolCapability } from "../aula-project/src/pool.ts";
 import { pooledAulaVoice } from "../aula-cli-src/src/aula-voice.ts";
-import type { EnvCapability, LogCapability, SpawnCapability } from "../aula-cli-src/src/capabilities.ts";
+import type { LogCapability, ThreadCapability } from "../aula-cli-src/src/capabilities.ts";
 import { nodePool } from "../aula-cli-src/src/pool-node.ts";
 import { MODELS, noDownload } from "./assets.ts";
 
@@ -37,22 +36,22 @@ const files = Capabilities.create<FsCapability | LogCapability>({
   log: { out: () => undefined, write: () => undefined, err: (line) => console.error(line) },
 });
 
-/** A pool of `size` worker processes, and the processes that it started. */
-function poolOf(size: number): { pool: Pool; spawned: ChildProcess[] } {
-  const spawned: ChildProcess[] = [];
+/** A pool of `size` worker threads, and whether each thread that it started ended. */
+function poolOf(size: number): { pool: Pool; ended: () => boolean[] } {
+  const threads: { done: boolean }[] = [];
   const capabilities = Capabilities.extend(
     files,
-    Capabilities.create<EnvCapability | SpawnCapability>({
-      env: { variables: process.env, temp: os.tmpdir(), parallelism: size },
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the pool calls spawn as (command, args, options)
-      spawn: ((command: string, args: readonly string[], options: { stdio: ["pipe", "pipe", "pipe"] }) => {
-        const child = spawn(command, args, options);
-        spawned.push(child);
-        return child;
-      }) as typeof spawn,
+    Capabilities.create<ThreadCapability>({
+      thread: (entry, options) => {
+        const worker = new Worker(entry, options);
+        const thread = { done: false };
+        threads.push(thread);
+        worker.once("exit", () => (thread.done = true));
+        return worker;
+      },
     }),
   );
-  return { pool: nodePool(capabilities, process.execPath, size), spawned };
+  return { pool: nodePool(capabilities, size), ended: () => threads.map((t) => t.done) };
 }
 
 /** The narrator of the CLI on `pool`. */
@@ -123,7 +122,7 @@ test("a cue that fails stops the narration with its error, and no worker is left
   // A cue with no phonemes: the narrator cannot say it.
   const bad: ScriptCue = { ...cues[0]!, text: "…", words: ["…"] };
   const broken = [cues.slice(0, 8), [bad], cues.slice(8, 20)];
-  const { pool, spawned } = poolOf(4);
+  const { pool, ended } = poolOf(4);
   const voice = voiceOn(pool);
   try {
     await expect(
@@ -136,6 +135,6 @@ test("a cue that fails stops the narration with its error, and no worker is left
   } finally {
     await pool.close();
   }
-  expect(spawned.length).toBeGreaterThan(0);
-  expect(spawned.every((child) => child.exitCode !== null || child.signalCode !== null)).toBe(true);
+  expect(ended().length).toBeGreaterThan(0);
+  expect(ended().every(Boolean)).toBe(true);
 });

@@ -164,9 +164,11 @@ impl GuestChapter for ChapterRes {
         count: u32,
         lint: bool,
         prune: bool,
+        oracle: bool,
     ) -> Result<crate::bindings::exports::aula::engine::engine::Chapter, Diagnostic> {
         let narration = crate::convert::narration(narration);
-        let recording = Rc::new(RefCell::new(Recording::new(prune)));
+        let recording =
+            Rc::new(RefCell::new(if oracle { Recording::oracle() } else { Recording::new(prune) }));
         let options = Options { lint };
         let sink = Box::new(Recorder(recording.clone()));
         let chapter = Chapter::new(
@@ -391,8 +393,12 @@ impl GuestChapter for ChapterRes {
         wit_text(self.inner.borrow().text())
     }
 
+    /// The text problems, and the narration limit of each text (`narration_limits`): a text
+    /// that the narrator cannot read stops each command at its place, before the narration.
     fn problems(&self) -> Vec<Diagnostic> {
-        self.inner.borrow().problems().iter().map(diagnostic).collect()
+        let inner = self.inner.borrow();
+        let limits = crate::text::narration_limits(inner.text());
+        inner.problems().iter().chain(&limits).map(diagnostic).collect()
     }
 
     fn report(&self) -> Vec<Diagnostic> {

@@ -1,24 +1,25 @@
-// The worker pool on worker processes (#938): tasks of any kind, run at the same time, a module
-// loaded once for each worker, errors with their stack, the end of every process at close, and the
-// rules of a worker that dies (#807: the tests of the old check pool, with fake worker processes).
+// The worker pool on worker threads (#938): tasks of any kind, run at the same time, a module
+// loaded once for each worker, errors with their stack, the end of every thread at close, and the
+// rules of a worker that dies (#807: the tests of the old check pool, with fake worker threads).
 // The check of a playlist project on a worker matches a fresh `aula check` process.
-import { type ChildProcess, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { Worker, type WorkerOptions } from "node:worker_threads";
 
 import { Capabilities } from "@beff/diy";
 import { PoolFailure, taskRef } from "@beff/aula-project/pool";
 import { describe, expect, test } from "vitest";
 
-import type { EnvCapability, LogCapability, SpawnCapability } from "./capabilities.ts";
+import type { LogCapability, SpawnCapability, ThreadCapability } from "./capabilities.ts";
 import type * as checkTask from "./check-task.ts";
 import type * as barrier from "./fixtures/pool-tasks/barrier.ts";
 import type * as counter from "./fixtures/pool-tasks/counter.ts";
 import type * as kinds from "./fixtures/pool-tasks/kinds.ts";
 import { testPool } from "./fixtures/test-pool.ts";
-import { nodePool, nodeTask } from "./pool-node.ts";
+import { nodePool, nodeTask, physicalCores } from "./pool-node.ts";
 import { run as runProcess } from "./process.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
@@ -34,11 +35,27 @@ const FAIL = nodeTask<typeof kinds.fail>(tasks("kinds"), "fail");
 const NESTED = nodeTask<typeof kinds.nested>(tasks("kinds"), "nested");
 const CHECK = nodeTask<typeof checkTask.check>(new URL("check-task.ts", import.meta.url), "check");
 
+/** One CPU of /proc/cpuinfo. */
+const cpu = (processor: number, chip: number, core: number): string =>
+  `processor\t: ${String(processor)}\nphysical id\t: ${String(chip)}\ncore id\t\t: ${String(core)}\n`;
+
+test("the cores of /proc/cpuinfo: one for each pair of physical id and core id", () => {
+  // 2 threads on each of 4 cores of one chip.
+  const one = [0, 1, 2, 3, 0, 1, 2, 3].map((core, i) => cpu(i, 0, core)).join("\n");
+  expect(physicalCores(one)).toBe(4);
+  // Two chips with the same core ids.
+  expect(physicalCores([cpu(0, 0, 0), cpu(1, 1, 0)].join("\n"))).toBe(2);
+  // No core ids (another system).
+  expect(physicalCores("processor\t: 0\nmodel name\t: ARM\n")).toBeUndefined();
+});
+
 describe("tasks on worker processes", () => {
   test("4 tasks on a pool of 4 run at the same time", { timeout: 60_000 }, async () => {
     const folder = await fs.mkdtemp(path.join(os.tmpdir(), "aula-pool-barrier-"));
     try {
       const pool = testPool(4);
+      // Four tasks do not grow a pool of one worker (`workersToStart`): warm starts the four.
+      pool.warm(4);
       const met = await Promise.all(["a", "b", "c", "d"].map((name) => pool.run(MEET, { folder, name, count: 4 })));
       expect(met).toEqual([true, true, true, true]);
     } finally {
@@ -90,23 +107,14 @@ describe("tasks on worker processes", () => {
     expect(await testPool(1).run(NESTED, undefined)).toBe("task-in-task");
   });
 
-  test("after close, no worker process is alive", { timeout: 60_000 }, async () => {
-    const spawned: ChildProcess[] = [];
-    const capabilities = Capabilities.create<EnvCapability | LogCapability | SpawnCapability>({
-      env: { variables: process.env, temp: os.tmpdir(), parallelism: 3 },
-      log: { out: () => undefined, write: () => undefined, err: () => undefined },
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the pool calls spawn as (command, args, options)
-      spawn: ((command: string, args: readonly string[], options: { stdio: ["pipe", "pipe", "pipe"] }) => {
-        const child = spawn(command, args, options);
-        spawned.push(child);
-        return child;
-      }) as typeof spawn,
-    });
-    const pool = nodePool(capabilities, process.execPath, 3);
+  test("after close, no worker thread is alive", { timeout: 60_000 }, async () => {
+    const { capabilities, ended } = threadsOf((entry, options) => new Worker(entry, options));
+    const pool = nodePool(capabilities, 3);
+    pool.warm(3);
     await Promise.all([1, 2, 3].map((n) => pool.run(SIGNAL, n)));
-    expect(spawned).toHaveLength(3);
+    expect(ended()).toHaveLength(3);
     await pool.close();
-    expect(spawned.every(ended)).toBe(true);
+    expect(ended().every(Boolean)).toBe(true);
   });
 });
 
@@ -144,52 +152,43 @@ test(
   },
 );
 
-/** A worker that sends `ready`, prints `got task` on stderr for each task, and does not answer. */
-const HANG = `
-process.stdout.write(JSON.stringify({ kind: "ready" }) + "\\n");
-require("node:readline").createInterface({ input: process.stdin }).on("line", (line) => {
-  if (JSON.parse(line).kind === "shutdown") process.exit(0);
-  process.stderr.write("got task\\n");
+/** The start of a fake worker thread: it posts `ready`. */
+const READY = `const { parentPort } = require("node:worker_threads"); parentPort.postMessage({ kind: "ready" });`;
+
+/** A worker that sends `ready`, prints `got task` for each task, and does not answer. */
+const HANG = `${READY}
+parentPort.on("message", (message) => {
+  if (message.kind === "shutdown") process.exit(0);
+  console.error("got task");
 });`;
 
 /** A worker that sends `ready` and ends with exit 3 at its first task. */
-const CRASH = `
-process.stdout.write(JSON.stringify({ kind: "ready" }) + "\\n");
-require("node:readline").createInterface({ input: process.stdin }).on("line", () => process.exit(3));`;
+const CRASH = `${READY}
+parentPort.on("message", () => process.exit(3));`;
 
 /** A worker that fails before ready. */
-const NO_START = `process.stderr.write("cannot load the engine: no memory\\n"); process.exit(1);`;
+const NO_START = `console.error("cannot load the engine: no memory"); process.exit(1);`;
 
 /** A worker that answers each task with `ok` and a memory of 2 GiB. */
-const BIG = `
-process.stdout.write(JSON.stringify({ kind: "ready" }) + "\\n");
-require("node:readline").createInterface({ input: process.stdin }).on("line", (line) => {
-  const message = JSON.parse(line);
+const BIG = `${READY}
+parentPort.on("message", (message) => {
   if (message.kind === "shutdown") process.exit(0);
-  const answer = { kind: "result", id: message.id, value: "ok", memory: 2 * 1024 ** 3 };
-  process.stdout.write(JSON.stringify(answer) + "\\n");
+  parentPort.postMessage({ kind: "result", id: message.id, value: "ok", memory: 2 * 1024 ** 3 });
 });`;
 
 const ANY = taskRef<(capabilities: unknown, arg: number) => Promise<string>>(new URL("file:///any.js"), "any");
 
-/** Capabilities whose spawn runs `scripts` in order (the last one again), and the started processes. */
-function fakeWorkers(scripts: readonly string[]): {
-  capabilities: Capabilities<EnvCapability | LogCapability | SpawnCapability>;
-  spawned: ChildProcess[];
+/** Capabilities whose threads start with `start`, whether each started thread ended, and a promise
+ * of a line of the workers' output. */
+function threadsOf(start: (entry: URL, options: WorkerOptions) => Worker): {
+  capabilities: Capabilities<LogCapability | ThreadCapability>;
+  ended: () => boolean[];
   heard: (line: string) => Promise<void>;
 } {
-  const spawned: ChildProcess[] = [];
+  const threads: { done: boolean }[] = [];
   const err: string[] = [];
   const listeners: Array<{ line: string; resolve: () => void }> = [];
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the pool calls spawn as (command, args, options)
-  const run = ((_command: string, _args: readonly string[], options: { stdio: ["pipe", "pipe", "pipe"] }) => {
-    const script = scripts[Math.min(spawned.length, scripts.length - 1)] ?? "";
-    const child = spawn(process.execPath, ["-e", script], options);
-    spawned.push(child);
-    return child;
-  }) as typeof spawn;
-  const capabilities = Capabilities.create<EnvCapability | LogCapability | SpawnCapability>({
-    env: { variables: process.env, temp: os.tmpdir(), parallelism: 1 },
+  const capabilities = Capabilities.create<LogCapability | ThreadCapability>({
     log: {
       out: () => undefined,
       write: () => undefined,
@@ -201,62 +200,63 @@ function fakeWorkers(scripts: readonly string[]): {
         }
       },
     },
-    spawn: run,
+    thread: (entry, options) => {
+      const worker = start(entry, options);
+      const thread = { done: false };
+      threads.push(thread);
+      worker.once("exit", () => (thread.done = true));
+      return worker;
+    },
   });
   const heard = (line: string): Promise<void> =>
     err.includes(line) ? Promise.resolve() : new Promise((resolve) => listeners.push({ line, resolve }));
-  return { capabilities, spawned, heard };
+  return { capabilities, ended: () => threads.map((t) => t.done), heard };
 }
 
-const ended = (child: ChildProcess): boolean => child.exitCode !== null || child.signalCode !== null;
+/** Fake worker threads that run `scripts` in order (the last one again). */
+function fakeWorkers(scripts: readonly string[]): ReturnType<typeof threadsOf> {
+  let started = 0;
+  return threadsOf((_entry, options) => {
+    const script = scripts[Math.min(started, scripts.length - 1)] ?? "";
+    started += 1;
+    return new Worker(script, { ...options, eval: true });
+  });
+}
 
-describe("the pool with fake worker processes", () => {
-  test("a worker that exits at once (/usr/bin/false): the task fails fast", { timeout: 5_000 }, async () => {
-    const spawned: ChildProcess[] = [];
-    const capabilities = Capabilities.create<EnvCapability | LogCapability | SpawnCapability>({
-      env: { variables: process.env, temp: os.tmpdir(), parallelism: 2 },
-      log: { out: () => undefined, write: () => undefined, err: () => undefined },
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the pool calls spawn as (command, args, options)
-      spawn: ((command: string, args: readonly string[], options: { stdio: ["pipe", "pipe", "pipe"] }) => {
-        const child = spawn(command, args, options);
-        spawned.push(child);
-        return child;
-      }) as typeof spawn,
-    });
-    const pool = nodePool(capabilities, "/usr/bin/false", 2);
+describe("the pool with fake worker threads", () => {
+  test("a worker whose module is not there: the task fails fast", { timeout: 5_000 }, async () => {
+    const { capabilities, ended } = threadsOf((entry, options) => new Worker(entry, options));
+    const pool = nodePool(capabilities, 2, new URL("no-such-worker.ts", import.meta.url));
     await expect(pool.run(ANY, 1)).rejects.toThrow("the worker did not start (exit 1)");
     await expect(pool.run(ANY, 1)).rejects.toThrow(PoolFailure);
     await pool.close();
-    expect(spawned).toHaveLength(1);
-    expect(spawned.every(ended)).toBe(true);
+    expect(ended()).toEqual([true]);
   });
 
   test(
-    "a worker that does not start: the error has its stderr, and no worker starts again",
+    "a worker that does not start: the error has its output, and no worker starts again",
     { timeout: 10_000 },
     async () => {
-      const { capabilities, spawned } = fakeWorkers([NO_START]);
-      const pool = nodePool(capabilities, process.execPath, 3);
+      const { capabilities, ended } = fakeWorkers([NO_START]);
+      const pool = nodePool(capabilities, 3);
       const runs = [pool.run(ANY, 1), pool.run(ANY, 2), pool.run(ANY, 3), pool.run(ANY, 4)];
       for (const run of runs) {
         await expect(run).rejects.toThrow("the worker did not start (exit 1)\ncannot load the engine: no memory");
       }
       await pool.close();
-      expect(spawned).toHaveLength(3);
-      expect(spawned.every(ended)).toBe(true);
+      expect(ended()).toEqual([true]);
     },
   );
 
-  test("close during a task: the task fails, and no process is left or started", { timeout: 10_000 }, async () => {
-    const { capabilities, spawned, heard } = fakeWorkers([HANG]);
-    const pool = nodePool(capabilities, process.execPath, 1);
+  test("close during a task: the task fails, and no thread is left or started", { timeout: 10_000 }, async () => {
+    const { capabilities, ended, heard } = fakeWorkers([HANG]);
+    const pool = nodePool(capabilities, 1);
     const run = pool.run(ANY, 1);
     await heard("got task");
     const closing = pool.close();
     await expect(run).rejects.toThrow("the task stopped: the worker pool stopped");
     await closing;
-    expect(spawned).toHaveLength(1);
-    expect(spawned.every(ended)).toBe(true);
+    expect(ended()).toEqual([true]);
     await expect(pool.run(ANY, 1)).rejects.toThrow("the worker pool is closed");
   });
 
@@ -264,27 +264,25 @@ describe("the pool with fake worker processes", () => {
     "a worker that dies during a task fails that task with the reason, and is replaced once",
     { timeout: 10_000 },
     async () => {
-      const { capabilities, spawned } = fakeWorkers([CRASH, NO_START]);
-      const pool = nodePool(capabilities, process.execPath, 1);
+      const { capabilities, ended } = fakeWorkers([CRASH, NO_START]);
+      const pool = nodePool(capabilities, 1);
       await expect(pool.run(ANY, 1)).rejects.toThrow("the worker stopped (exit 3)");
       await expect(pool.run(ANY, 1)).rejects.toThrow("the worker did not start (exit 1)");
       await pool.close();
-      expect(spawned).toHaveLength(2);
-      expect(spawned.every(ended)).toBe(true);
+      expect(ended()).toEqual([true, true]);
     },
   );
 
   test(
-    "a worker with a high RSS after a task is replaced; idle workers stop at close",
+    "a worker with high memory after a task is replaced; idle workers stop at close",
     { timeout: 10_000 },
     async () => {
-      const { capabilities, spawned } = fakeWorkers([BIG]);
-      const pool = nodePool(capabilities, process.execPath, 1);
+      const { capabilities, ended } = fakeWorkers([BIG]);
+      const pool = nodePool(capabilities, 1);
       await expect(pool.run(ANY, 1)).resolves.toBe("ok");
       await expect(pool.run(ANY, 1)).resolves.toBe("ok");
       await pool.close();
-      expect(spawned).toHaveLength(2);
-      expect(spawned.every(ended)).toBe(true);
+      expect(ended()).toEqual([true, true]);
     },
   );
 });

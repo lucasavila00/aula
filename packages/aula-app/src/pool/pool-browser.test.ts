@@ -45,8 +45,9 @@ test("a shared value is made one time and copied to each worker that asks, never
     log: () => undefined,
   });
   const task = { module: "cue", name: "speak" };
-  // The workers never say that they are ready: the tasks wait.
-  const runs = [pool.run(task, 1), pool.run(task, 2)];
+  // Two workers: one for the tasks with no affinity, one for the affinity. The workers never say
+  // that they are ready: the tasks wait.
+  const runs = [pool.run(task, 1), pool.run(task, 2, { affinity: "build" })];
   for (const fake of fakes) fake.send({ kind: "want", name: "weights" });
   for (let i = 0; i < 10; i++) await Promise.resolve();
   expect(made).toBe(1);
@@ -58,8 +59,11 @@ test("a shared value is made one time and copied to each worker that asks, never
   for (const run of runs) await expect(run).rejects.toThrow("the worker pool is closed");
 });
 
-test("the size is one worker for each CPU less the page's thread, at least 1", () => {
+test("the size is one worker for each CPU less the page's thread, in half the memory, at least 1", () => {
   expect(browserSize(8)).toBe(7);
+  expect(browserSize(8, 8)).toBe(7);
+  expect(browserSize(8, 2)).toBe(2);
   expect(browserSize(1)).toBe(1);
   expect(browserSize(undefined)).toBe(1);
+  expect(browserSize(4, 0.25)).toBe(1);
 });

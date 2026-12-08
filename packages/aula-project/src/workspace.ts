@@ -27,6 +27,9 @@ import {
   type WorkspaceBundle,
 } from "@beff/aula-bundle";
 
+/** True for the error of a title, heading or paragraph that is longer than the narrator reads at
+ * one time. */
+const isNarrationLimit = (d: Diagnostic): boolean => d.code === "limit-narration-text";
 /** The files of a workspace: a tree, and its name (the opened zip or folder). */
 export interface WorkspaceFiles extends Tree {
   name(): Promise<string>;
@@ -218,10 +221,16 @@ export function localProject(
     chapters: count,
     titles: [definition.title, ...definition.chapters.map((c) => c.heading)],
     script: () => {
+      // A text that the narrator cannot read (`limit-narration-text`) stops the script here,
+      // at its place: the narrator would fail on it with no place.
+      const limits = Engine.checkTitle(definition, { host }).filter(isNarrationLimit);
+      if (limits.length > 0) return { _tag: "Left", left: limits };
       const chapters: ChapterText[] = [];
       for (const i of definition.chapters.keys()) {
         const run = Engine.readChapter(definition, i + 1, { host });
         if (run.value === undefined) return { _tag: "Left", left: run.diagnostics };
+        const over = run.diagnostics.filter(isNarrationLimit);
+        if (over.length > 0) return { _tag: "Left", left: over };
         chapters.push(run.value);
       }
       const script = narrationScript(definition, chapters);

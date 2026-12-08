@@ -6,13 +6,14 @@
 
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync, statSync, watch } from "node:fs";
+import { Worker } from "node:worker_threads";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import { createInterface } from "node:readline";
 import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
-import type { PoolCapability } from "@beff/aula-project/pool";
+import { type PoolCapability, poolSize } from "@beff/aula-project/pool";
 
 import type {
   ClockCapability,
@@ -24,10 +25,11 @@ import type {
   NarratorCapability,
   RenderCapability,
   SpawnCapability,
+  ThreadCapability,
   WatchCapability,
   WeightsCapability,
 } from "./capabilities.ts";
-import { nodePool } from "./pool-node.ts";
+import { nodePool, physicalCores, WORKER_MEMORY } from "./pool-node.ts";
 import { createRender } from "./render.ts";
 import { aulaVoiceWeights, musicStemBytes, musicStemSamples, pooledAulaVoice } from "./aula-voice.ts";
 import { createTokens } from "./tokens.ts";
@@ -38,9 +40,18 @@ process.stdout.on("error", (e: NodeJS.ErrnoException) => {
   if (e.code !== "EPIPE") throw e;
 });
 
+/** The size of the worker pool, and the jobs at once of a playlist check: one for each core that
+ * this process may use, and not more than the free memory holds (`poolSize`). */
+function workers(): number {
+  const available = os.availableParallelism();
+  const cpuinfo = existsSync("/proc/cpuinfo") ? readFileSync("/proc/cpuinfo", "utf8") : "";
+  const cores = Math.min(available, physicalCores(cpuinfo) ?? available);
+  return poolSize(cores, os.freemem(), WORKER_MEMORY);
+}
+
 const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability>({
   clock: { now: () => performance.now(), timeout: (seconds) => AbortSignal.timeout(Math.ceil(seconds * 1000)) },
-  env: { variables: process.env, temp: os.tmpdir(), parallelism: os.availableParallelism() },
+  env: { variables: process.env, temp: os.tmpdir(), parallelism: workers() },
   fs: { ...fs, existsSync, statSync, readFileSync },
   log: {
     out: (line) => process.stdout.write(`${line}\n`),
@@ -55,11 +66,17 @@ const { host, loadProject } = await import("./project.ts");
 const { USAGE, checkOptions, folderArgs, isHelp, optionsOf, parse, run, siteOptions, webOptions } =
   await import("./run.ts");
 
-// The worker pool of this process: one worker process for each CPU, started on the first task.
+// The worker pool of this process: up to one worker thread for each core, started by need.
 // The cues of the narration and the chapters of a render are its tasks, and so are the projects of
 // a playlist check. It closes when the command ends.
 const pool = Capabilities.create<PoolCapability>({
-  pool: nodePool(base, process.execPath, base.env.parallelism),
+  pool: nodePool(
+    Capabilities.extend(
+      base,
+      Capabilities.create<ThreadCapability>({ thread: (entry, options) => new Worker(entry, options) }),
+    ),
+    base.env.parallelism,
+  ),
 });
 const render = createRender(pool);
 // The narrator: aula-voice on WebAssembly, one cue for each task of the pool. Its weight file is
@@ -78,6 +95,9 @@ const capabilities = Capabilities.extend(
   ),
 );
 
+/** The commands that narrate (or time the narration): their first tasks are cues. */
+const NARRATES = new Set(["check", "site", "preview", "export", "script", "timeline"]);
+
 /** The working directory: the CLI names files from it. */
 const cwd = process.cwd();
 
@@ -88,6 +108,8 @@ async function main(argv: readonly string[]): Promise<number> {
     return 0;
   }
   const args = parse(rest, optionsOf(command));
+  // A command that narrates starts one worker at once: its load overlaps the start of the command.
+  if (NARRATES.has(command)) narrator.warm();
   if (command === "web") {
     const options = webOptions(cwd, args);
     const { serve } = await import("./web/server.ts");
