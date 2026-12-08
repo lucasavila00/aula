@@ -233,7 +233,7 @@ impl Weights {
     }
 }
 
-/// `student_config` of a model that fits the engine, for tests: that of aula-voice v0.2.12's
+/// `student_config` of a model that fits the engine, for tests: that of aula-voice v0.2.13's
 /// config.json, without `aperiodic_noise` (the engine ignores it; the exports after aula-voice
 /// PR #160 do not have it).
 #[doc(hidden)]

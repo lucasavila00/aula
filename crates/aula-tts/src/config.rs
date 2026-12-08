@@ -82,8 +82,8 @@ pub(crate) const SETTINGS: &[(&str, Setting)] = &[
 /// (`voiced_vowels` is the vowel table, `n_fft` is the window of the labels, not of the head).
 pub(crate) const NOT_USED: &[&str] = &[
     "aperiodic_bias",
-    // v0.2.12 has "time": the engine makes only the noise in time (aula-voice issue #146). The
-    // exports after aula-voice PR #160 have no such key.
+    // v0.2.12 and v0.2.13 have "time": the engine makes only the noise in time (aula-voice issue
+    // #146). The exports after aula-voice PR #160 have no such key.
     "aperiodic_noise",
     "dropout",
     "duration_labels",
