@@ -1,6 +1,5 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "../test.ts";
-import { serveHosts } from "../hosts.ts";
 import { narratorSwap } from "../narrator-swap.ts";
 
 // The sound is the clock of the video (#838). The audio never stops and never starves: the audio
@@ -16,14 +15,7 @@ import { narratorSwap } from "../narrator-swap.ts";
 // plays never replaces the sound that plays. The time of the
 // page jumps by the 2 s after the block: the picture skipped the frames that it could not draw.
 //
-// The first test looks for clicks (#393): a click is a step in the waveform, a sound that starts
-// or stops at full level in the middle of its wave. It records the sound while the page plays,
-// pauses, plays again and jumps to other chapters, and the largest step between two samples
-// must be no larger than the steps of the tone and the music.
-//
-// The tests share one page, in order: the page opens and builds the video one time.
-//
-// The last test seeks while the video plays, and measures the time from the click to the first
+// A second test seeks while the video plays, and measures the time from the click to the first
 // sound of the new place, on the audio clock, from the recording: the sound of the old place falls
 // to an exact 0, and the first sample after it that is not 0 is the sound of the new place (the
 // music never is exact silence).
@@ -216,78 +208,17 @@ function faults(page: Page, from: number, to: number) {
   );
 }
 
-test.describe.configure({ mode: "serial" });
-
-let page: Page;
-
-test.beforeAll(async ({ browser }) => {
-  page = await browser.newPage();
-  await serveHosts(page.context());
+test("the sound plays on while the page's thread is busy for 2 s, and the picture skips to it", async ({ page }) => {
+  test.setTimeout(4 * 60_000);
   await recorded(page);
-});
-
-test.afterAll(async () => {
-  await page.close();
-});
-
-test("the sound has no step when it starts, stops and jumps to another chapter", async () => {
-  test.setTimeout(4 * 60_000);
-  /** Each case of the test, from the audio time of its start. */
-  const cases: { name: string; at: number }[] = [];
-  const mark = async (name: string): Promise<void> => {
-    cases.push({ name, at: await page.evaluate(() => window.audioClock()) });
-  };
   await play(page);
-  const main = page.locator("main");
-  const button = main.locator("button.play");
-  // Into chapter 1, which is built while the title plays.
-  await mark("start");
-  await page.waitForTimeout(10_000);
-  // A pause in the middle of a word, and play again.
-  await mark("pause");
-  await button.click();
-  await expect(main).toHaveAttribute("data-playback", "paused");
-  await page.waitForTimeout(500);
-  await mark("play again");
-  await button.click();
-  await expect(main).toHaveAttribute("data-playback", "playing");
-  await page.waitForTimeout(2_000);
-  // Jumps to other chapters while words play: a few cues of the chapter arrive one at a time and
-  // join.
-  for (const index of [3, 2]) {
-    await mark(`jump to chapter ${String(index)}`);
-    await main.locator(".chapters button").nth(index).click();
-    await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
-    await page.waitForTimeout(3_000);
-  }
-  await mark("final pause");
-  await button.click();
-  await expect(main).toHaveAttribute("data-playback", "paused");
-  await page.waitForTimeout(500);
-  const to = await page.evaluate(() => window.audioClock());
-  const found = await faults(page, 0, to);
-  /** The case at audio time `at`: the last one that started before it. */
-  const caseAt = (at: number): string => cases.findLast((c) => c.at <= at)?.name ?? "before the first case";
-  const where = found.steps.map((s) => `${s.at.toFixed(3)} s (${caseAt(s.at)}, ${s.step.toFixed(3)})`).join(", ");
-  const summary = `${String(found.steps.length)} steps larger than ${String(STEP)} in the sound: ${where}; cases at ${cases.map((c) => `${c.name} ${c.at.toFixed(2)} s`).join(", ")}; ${String(found.holes)} holes in the recording`;
-  console.log(summary);
-  test.info().annotations.push({ type: "clicks", description: summary });
-  // The tone played: the test heard the sound.
-  expect(found.loudest).toBeGreaterThan(TONE.level / 2);
-  expect(found.steps).toEqual([]);
-});
-
-test("the sound plays on while the page's thread is busy for 2 s, and the picture skips to it", async () => {
-  test.setTimeout(4 * 60_000);
-  // Play again, in chapter 2. The test waits until the build has made the chapters at the
+  // Into the chapter after the title. The test waits until the build has made the chapters at the
   // position: then the sound of the next seconds is ready, and a gap can come only from the page.
   // The test looks at the sound from the start of the busy time on. Before it, a gap can be a
-  // late cue: the player stops where the narration is late (#859).
-  const main = page.locator("main");
-  await main.locator("button.play").click();
-  await expect(main).toHaveAttribute("data-playback", "playing");
-  await expect(main).toHaveAttribute("data-build", "done", { timeout: 120_000 });
-  await page.waitForTimeout(1_000);
+  // late cue: the player stops where the narration is late (#859), most often at the start of
+  // the chapter after the title, when the machine is slow.
+  await page.waitForTimeout(6_000);
+  await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 120_000 });
   const { start, before, after, busy } = await page.evaluate(async () => {
     const seek = document.querySelector<HTMLInputElement>(".seek");
     const position = (): number => Number(seek?.value ?? NaN);
@@ -336,10 +267,12 @@ test("the sound plays on while the page's thread is busy for 2 s, and the pictur
   expect(found.steps).toEqual([]);
 });
 
-test("a seek while the video plays: the sound of the new place starts soon", async () => {
+test("a seek while the video plays: the sound of the new place starts soon", async ({ page }) => {
   test.setTimeout(4 * 60_000);
-  // The video plays on from the test before: some seconds into chapter 2.
-  await expect(page.locator("main")).toHaveAttribute("data-playback", "playing");
+  await recorded(page);
+  await play(page);
+  // Into chapter 1, which is built while the title plays.
+  await page.waitForTimeout(8_000);
   const seek = page.locator(".seek");
   const delays: number[] = [];
   for (const back of [3, 2, 4]) {

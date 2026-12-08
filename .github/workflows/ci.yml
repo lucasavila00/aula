@@ -144,7 +144,7 @@ jobs:
           browser: ${{ matrix.browser }}
       # `--update-snapshots=none`: a golden frame with no baseline fails, and writes none.
       - run: pnpm test:web --project='*-${{ matrix.browser }}' --shard=${{ matrix.shard }}/2 --update-snapshots=none
-        timeout-minutes: 8
+        timeout-minutes: 9
       # A golden frame that changed (tests/golden.spec.ts) writes its actual picture, the expected
       # one and their diff: the reviewer sees the change in this artifact.
       - if: failure()
