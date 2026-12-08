@@ -140,7 +140,9 @@ test("moves.md is the full chapter view and includes the words of each move", ()
   expect(moves).toContain("Metaphor: a sentence of bars\nCamera: drift\n");
   expect(moves).toContain("say  The narrator reads a sentence as a list of sounds.");
   expect(moves).toContain("show the sentence, then its phonemes under it");
-  expect(moves).toBe(`## 01-the-teacher\nMetaphor: a sentence of bars\n${timeline(narration, text, []).join("\n")}\n`);
+  expect(moves).toBe(
+    `## 01-the-teacher\nMetaphor: a sentence of bars\nCamera: drift\n${timeline(narration, text, []).join("\n")}\n`,
+  );
 });
 
 test("formatDuration uses seconds under a minute and min s above", () => {
