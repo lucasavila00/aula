@@ -29,6 +29,7 @@ declare const WebAssembly: {
   promising?: (f: unknown) => unknown;
   instantiate(module: CoreModule, imports?: Record<string, unknown>): Promise<CoreInstance>;
   Memory: abstract new (...args: never[]) => CoreMemory;
+  Module: abstract new (...args: never[]) => CoreModule;
 };
 /** An instance of a core module: its exports, which the load reads only as `unknown`. (`never`
  * makes it fit the type of jco's `instantiateCore` where the lib has the WebAssembly types.) */
@@ -92,6 +93,9 @@ let root: Root | undefined;
 /** The memories of the core instances of the engine component: `engineMemoryBytes()` sums them. */
 const memories = new Set<CoreMemory>();
 let loading: Promise<void> | undefined;
+/** The compiled core modules that `loadEngine` uses: given by `useEngineModules`, or compiled by
+ * the load. */
+const modules = new Map<string, CoreModule>();
 let data: Promise<void> | undefined;
 
 /** The compiled core module at `url`: a file in Node, else a download. */
@@ -105,6 +109,30 @@ async function compile(url: URL): Promise<CoreModule> {
   return response.headers.get("Content-Type") === "application/wasm"
     ? WebAssembly.compileStreaming(response)
     : WebAssembly.compile(await response.arrayBuffer());
+}
+
+/** The compiled core modules of the engine, by file name, after `loadEngine()`: a worker thread
+ * of the pool gets them (a `WebAssembly.Module` can be posted to a thread), so it does not
+ * compile them again. Undefined before the load. */
+export function engineModules(): Readonly<Record<string, unknown>> | undefined {
+  return loading === undefined || modules.size < Object.keys(CORE).length ? undefined : Object.fromEntries(modules);
+}
+
+/** Gives the compiled core modules of `engineModules()` (of another thread) to the next
+ * `loadEngine()`. A value that is not a compiled module is not used. */
+export function useEngineModules(given: Readonly<Record<string, unknown>>): void {
+  for (const [name, module] of Object.entries(given)) {
+    if (module instanceof WebAssembly.Module && Object.hasOwn(CORE, name)) modules.set(name, module);
+  }
+}
+
+/** The compiled core module `name`: the given one, else compiled now. */
+async function coreModule(name: string): Promise<CoreModule> {
+  const given = modules.get(name);
+  if (given !== undefined) return given;
+  const compiled = await compile(CORE[name] ?? fault(`the engine component has no core file ${name}`));
+  modules.set(name, compiled);
+  return compiled;
 }
 
 /** Loads the engine: on the first call only; every call gives the same promise.
@@ -124,7 +152,7 @@ export function loadEngine(): Promise<void> {
     try {
       loaded = await Promise.resolve(
         instantiate(
-          (path) => compile(CORE[path] ?? fault(`the engine component has no core file ${path}`)),
+          (path) => coreModule(path),
           { "aula:engine/host": host, "aula:engine/types": {} },
           async (module: CoreModule, imports?: Record<string, unknown>) => {
             const instance = await WebAssembly.instantiate(module, imports);

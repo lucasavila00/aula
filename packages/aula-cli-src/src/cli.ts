@@ -6,6 +6,7 @@
 
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync, statSync, watch } from "node:fs";
+import { Worker } from "node:worker_threads";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import { createInterface } from "node:readline";
@@ -24,6 +25,7 @@ import type {
   NarratorCapability,
   RenderCapability,
   SpawnCapability,
+  ThreadCapability,
   WatchCapability,
   WeightsCapability,
 } from "./capabilities.ts";
@@ -64,11 +66,17 @@ const { host, loadProject } = await import("./project.ts");
 const { USAGE, checkOptions, folderArgs, isHelp, optionsOf, parse, run, siteOptions, webOptions } =
   await import("./run.ts");
 
-// The worker pool of this process: up to one worker process for each core, started by need.
+// The worker pool of this process: up to one worker thread for each core, started by need.
 // The cues of the narration and the chapters of a render are its tasks, and so are the projects of
 // a playlist check. It closes when the command ends.
 const pool = Capabilities.create<PoolCapability>({
-  pool: nodePool(base, process.execPath, base.env.parallelism),
+  pool: nodePool(
+    Capabilities.extend(
+      base,
+      Capabilities.create<ThreadCapability>({ thread: (entry, options) => new Worker(entry, options) }),
+    ),
+    base.env.parallelism,
+  ),
 });
 const render = createRender(pool);
 // The narrator: aula-voice on WebAssembly, one cue for each task of the pool. Its weight file is

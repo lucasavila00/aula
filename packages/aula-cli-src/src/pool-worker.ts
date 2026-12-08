@@ -1,10 +1,10 @@
-#!/usr/bin/env node
-// One worker process of the worker pool (pool-node.ts): it runs one task at a time, for the life
-// of the pool. It reads the tasks on stdin and writes the answers on stdout (pool-protocol.ts).
-// Stdout is for the protocol only: other output of the process goes to stderr, which the pool
-// writes to its log. Each task gets `TaskCapabilities`: the files, the log (stderr), the narrator
-// of this worker (aula-voice, loaded on its first cue) and ffmpeg. It has no pool: `run` in this
-// process throws `task-in-task` (the pool gives this process `POOL_WORKER_MARK`).
+// One worker thread of the worker pool (pool-node.ts): it runs one task at a time, for the life
+// of the pool. It gets the tasks as messages and posts the answers; a typed array that has its own
+// buffer (the samples of a cue) is transferred, not copied. Its output goes to the log of the
+// pool. Each task gets `TaskCapabilities`: the files, the log, the narrator of this worker
+// (aula-voice, loaded on its first cue) and ffmpeg. It has no pool: `run` in this thread throws
+// `task-in-task` (its `workerData` has `POOL_WORKER_MARK`). The compiled core modules of the engine
+// come from the main thread (`workerData.engine`), so the engine is not compiled again.
 
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync, statSync } from "node:fs";
@@ -12,18 +12,15 @@ import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import type { Writable } from "node:stream";
+import { parentPort, workerData } from "node:worker_threads";
 
 import { Capabilities } from "@beff/diy";
-import { serveTasks } from "@beff/aula-project/pool";
+import { fault } from "@beff/aula-core/errors";
+import { useEngineModules } from "@beff/aula-core/run";
+import { type ParentMessage, serveTasks, type WorkerMessage } from "@beff/aula-project/pool";
 
 import type { FfmpegCapability, FsCapability, LogCapability, NarratorCapability } from "./capabilities.ts";
 import { createAulaVoice } from "./aula-voice.ts";
-import { encodeMessage, MessageReader } from "./pool-protocol.ts";
-
-/** Writes protocol bytes to stdout. */
-const protocol = process.stdout.write.bind(process.stdout);
-// A chapter module or a library that prints must not break the protocol: its text goes to stderr.
-process.stdout.write = process.stderr.write.bind(process.stderr);
 
 /** Runs ffmpeg quietly with `args`, writing `input` to its stdin; the error has ffmpeg's message. */
 async function ffmpeg(args: readonly string[], input: (stdin: Writable) => Promise<void>): Promise<void> {
@@ -69,36 +66,45 @@ const capabilities = Capabilities.extend(
   }),
 );
 
-const serve = serveTasks(
-  capabilities,
-  (message) => protocol(encodeMessage(message)),
-  () => process.memoryUsage().rss,
-);
+const port = parentPort ?? fault("pool-worker.ts runs only as a worker thread of the pool");
+const engine: unknown =
+  typeof workerData === "object" && workerData !== null ? Reflect.get(workerData, "engine") : undefined;
+if (typeof engine === "object" && engine !== null) useEngineModules(Object.fromEntries(Object.entries(engine)));
 
-protocol(encodeMessage({ kind: "ready" }));
+/** The buffers of the typed arrays in `value` that own their whole buffer: they are transferred. */
+function transferables(value: unknown, found: ArrayBuffer[] = []): ArrayBuffer[] {
+  if (ArrayBuffer.isView(value)) {
+    const { buffer } = value;
+    if (buffer instanceof ArrayBuffer && value.byteOffset === 0 && value.byteLength === buffer.byteLength) {
+      if (!found.includes(buffer)) found.push(buffer);
+    }
+  } else if (typeof value === "object" && value !== null) {
+    for (const item of Object.values(value)) transferables(item, found);
+  }
+  return found;
+}
+
+const post = (message: WorkerMessage): void =>
+  port.postMessage(message, message.kind === "result" ? transferables(message.value) : []);
+
+/** The memory of this thread: its V8 heap and its external memory (with its WebAssembly memory). */
+const memory = (): number => {
+  const usage = process.memoryUsage();
+  return usage.heapTotal + usage.external;
+};
+
+const serve = serveTasks(capabilities, post, memory);
 
 // One task at a time, in the order they came.
-const reader = new MessageReader();
 let chain = Promise.resolve(true);
-process.stdin.on("data", (chunk: Buffer) => {
-  for (const message of reader.push(chunk)) {
-    const kind: unknown = typeof message === "object" && message !== null ? Reflect.get(message, "kind") : undefined;
-    if (kind !== "task" && kind !== "shutdown") {
-      process.stderr.write(`pool worker: bad message ${JSON.stringify(message)}\n`);
-      continue;
-    }
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the pool wrote this message in the same run: it is read as its type
-    const request = message as Parameters<typeof serve>[0];
-    chain = chain.then(async (open) => {
-      if (!open) return false;
-      const more = await serve(request);
-      // An idle worker that the pool stops: its answers are all read.
-      if (!more) process.exit(0);
-      return more;
-    });
-  }
+port.on("message", (message: ParentMessage) => {
+  chain = chain.then(async (open) => {
+    if (!open) return false;
+    const more = await serve(message);
+    // The pool stops this idle worker: its answers are all posted.
+    if (!more) process.exit(0);
+    return more;
+  });
 });
-// The pool ended: the worker ends after its task.
-process.stdin.on("end", () => {
-  void chain.then(() => process.exit(0));
-});
+
+post({ kind: "ready" });
