@@ -223,7 +223,7 @@ test("the sound plays on while the page's thread is busy for 2 s, and the pictur
   const { start, before, after, busy } = await page.evaluate(async () => {
     const seek = document.querySelector<HTMLInputElement>(".seek");
     const position = (): number => Number(seek?.value ?? NaN);
-    const start = window.audioClock();
+    const began = window.audioClock();
     const old = position();
     // The page's thread is busy for 2 s: no frame, no message, no timer.
     const end = window.performance.now() + 2_000;
@@ -232,7 +232,7 @@ test("the sound plays on while the page's thread is busy for 2 s, and the pictur
     }
     await new Promise((resolve) => requestAnimationFrame(resolve));
     await new Promise((resolve) => requestAnimationFrame(resolve));
-    return { start, before: old, after: position(), busy: window.audioClock() - start };
+    return { start: began, before: old, after: position(), busy: window.audioClock() - began };
   });
   await page.waitForTimeout(3_000);
   const to = await page.evaluate(() => window.audioClock());
