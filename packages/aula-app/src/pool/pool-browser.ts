@@ -89,7 +89,8 @@ export function browserPool(options: BrowserPoolOptions): Pool {
           });
         };
         const post = (message: ToWorker): void => {
-          if (!ended) worker.postMessage(message, transferables(message));
+          // A shared value goes to each worker that asks: it is copied (or shared), never moved.
+          if (!ended) worker.postMessage(message, message.kind === "shared" ? [] : transferables(message));
         };
         worker.addEventListener("message", (event) => {
           const message = event.data;
