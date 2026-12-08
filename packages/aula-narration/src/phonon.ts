@@ -36,49 +36,88 @@ const RATE = 24_000;
 /** The speeches that the narrator keeps. */
 const KEPT = 16;
 
-/** What the narrator needs: the runtime, the bytes of a file of the voice, and the narrator of
- * aula-voice (the reference of the word times). */
+/** What the model needs: the runtime, and the bytes of a pinned file. */
 export interface PhononParts {
   runtime(): Promise<PhononRuntime>;
   file(file: PinnedFile): Promise<Uint8Array>;
-  reference: Narrator;
 }
 
-/** The narrator of the Phonon voice whose files are `files`: the weights, the tokenizer, the
- * config and the voice, in this order (`VOICES`). Nothing loads before the first cue. */
-export function phononNarrator(files: readonly PinnedFile[], parts: PhononParts): Narrator {
-  const [weights, tokenizer, config, voice] = files;
-  if (!weights || !tokenizer || !config || !voice) return fault("a Phonon voice has four files", "report it");
-  let loading: Promise<{ model: Raw.Model; voice: number }> | null = null;
-  const loaded = () =>
+/** The message of `error`, for an error of the runtime (a string, or an Error). */
+const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+
+/** The Phonon model of one process or worker: one copy of the weights for all the Phonon voices
+ * (each voice is a voice of the model, `add_voice`). It makes one sound at a time. */
+export interface PhononModel {
+  /** The index of the voice whose file is `file` in the model: the first call loads the model. */
+  voice(file: PinnedFile): Promise<number>;
+  /** The sound of `text` with the voice `voice`. */
+  sound(voice: number, text: string): Promise<Float32Array>;
+}
+
+/** The model whose files are `files`: the weights, the tokenizer and the config (`VOICES`).
+ * Nothing loads before the first voice. A failed load is an error that says what failed. */
+export function phononModel(files: readonly PinnedFile[], parts: PhononParts): PhononModel {
+  const [weights, tokenizer, config] = files;
+  if (!weights || !tokenizer || !config) return fault("a Phonon model has three files", "report it");
+  let loading: Promise<Raw.Model> | null = null;
+  const loaded = (): Promise<Raw.Model> =>
     (loading ??= (async () => {
       const runtime = await parts.runtime();
-      const [w, t, c, v] = await Promise.all([weights, tokenizer, config, voice].map((file) => parts.file(file)));
-      if (!w || !t || !c || !v) return fault("a file of the voice did not load", "report it");
-      const model = await runtime.Model.load(w, t, c, QUANT, LANGUAGE, REWRITES, [], "cpu");
-      return { model, voice: model.add_voice(v) };
-    })());
-  /** The model makes one sound at a time: each call waits for the one before it. An error of a
-   * sound stops the narration (it is an error of the app), so the calls after it wait for good. */
-  let turn: Promise<void> = Promise.resolve();
-  const sound = async (text: string): Promise<Float32Array> => {
-    const before = turn;
-    const mine = Promise.withResolvers<void>();
-    turn = mine.promise;
-    await before;
-    const { model, voice: index } = await loaded();
-    model.start_generation(index, text, TEMPERATURE, SEED);
-    const frames: Float32Array[] = [];
-    while (model.next_chunk() !== undefined) {
-      for (;;) {
-        const frame: unknown = await model.generation_step();
-        if (!(frame instanceof Float32Array)) break;
-        frames.push(frame);
+      const [w, t, c] = await Promise.all([weights, tokenizer, config].map((file) => parts.file(file)));
+      if (!w || !t || !c) return fault("a file of the Phonon model did not load", "report it");
+      try {
+        return await runtime.Model.load(w, t, c, QUANT, LANGUAGE, REWRITES, [], "cpu");
+      } catch (error) {
+        return fault(`the Phonon model did not load: ${messageOf(error)}`, "report it");
       }
-    }
-    mine.resolve();
-    return join(frames);
+    })());
+  const voices = new Map<string, Promise<number>>();
+  /** The model makes one sound at a time: each call waits for the one before it. */
+  let turn: Promise<void> = Promise.resolve();
+  return {
+    voice: (file) => {
+      let found = voices.get(file.path);
+      if (!found) {
+        found = (async () => {
+          const [model, bytes] = await Promise.all([loaded(), parts.file(file)]);
+          try {
+            return model.add_voice(bytes);
+          } catch (error) {
+            return fault(`the Phonon voice ${file.path} did not load: ${messageOf(error)}`, "report it");
+          }
+        })();
+        voices.set(file.path, found);
+      }
+      return found;
+    },
+    sound: async (voice, text) => {
+      const before = turn;
+      const mine = Promise.withResolvers<void>();
+      turn = mine.promise;
+      await before;
+      try {
+        const model = await loaded();
+        model.start_generation(voice, text, TEMPERATURE, SEED);
+        const frames: Float32Array[] = [];
+        while (model.next_chunk() !== undefined) {
+          for (;;) {
+            const frame: unknown = await model.generation_step();
+            if (!(frame instanceof Float32Array)) break;
+            frames.push(frame);
+          }
+        }
+        return join(frames);
+      } finally {
+        mine.resolve();
+      }
+    },
   };
+}
+
+/** The narrator of the Phonon voice whose file is `voice`, on `model`, with the narrator of
+ * aula-voice `reference` (the reference of the word times). */
+export function phononNarrator(voice: PinnedFile, model: PhononModel, reference: () => Narrator): Narrator {
+  const sound = async (text: string): Promise<Float32Array> => model.sound(await model.voice(voice), text);
   /** The last speeches, by the key of their cue. */
   const kept = new Map<string, Promise<Speech>>();
   const speak = (words: readonly string[], text?: TextCue): Promise<Speech> => {
@@ -86,7 +125,7 @@ export function phononNarrator(files: readonly PinnedFile[], parts: PhononParts)
     const key = JSON.stringify([words, text.plain, Array.from(text.sentences)]);
     const found = kept.get(key);
     if (found) return found;
-    const made = speech(words, text, sound, parts.reference);
+    const made = speech(words, text, sound, reference());
     kept.set(key, made);
     for (const old of kept.keys()) {
       if (kept.size <= KEPT) break;
@@ -103,7 +142,7 @@ export function phononNarrator(files: readonly PinnedFile[], parts: PhononParts)
     time,
     tryTime: async (storage, words, text) => {
       // aula-voice's check of the cue: a cue with no spoken sound is a Left for each voice.
-      const checked = await parts.reference.tryTime(storage, words, text);
+      const checked = await reference().tryTime(storage, words, text);
       if (checked._tag === "Left") return checked;
       return { _tag: "Right", right: await time(words, text) };
     },
