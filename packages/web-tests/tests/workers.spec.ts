@@ -3,8 +3,10 @@ import { join } from "node:path";
 
 import { expect, test } from "../test.ts";
 import { HOSTED_WEIGHTS } from "../hosts.ts";
+import { AULA_VOICE_WEIGHTS } from "../../aula-narration/src/aula-voice.ts";
 import { idleNarrators } from "../idle-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
+import { profileContext } from "../profile.ts";
 import { PROJECTS_SITE } from "../sites.ts";
 
 const ASSETS = join(PROJECTS_SITE, "assets");
@@ -52,6 +54,39 @@ test("the page downloads aula-voice's weight file from its host one time", async
     if (request.url() === HOSTED_WEIGHTS) asked.push(request.url());
   });
   await page.goto("/");
+  await expect(page.locator('#splash li[data-stage="voice"] .splash-detail')).toHaveText("Downloaded", {
+    timeout: 120_000,
+  });
+  expect(asked).toEqual([HOSTED_WEIGHTS]);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+// The page checks the SHA-256 of the weight file and keeps it in Cache Storage by its URL (#961).
+// A new load takes the kept copy, with no request. The test runs in a browser profile on disk
+// (profile.ts), as a viewer's browser does.
+test("the page keeps aula-voice's weight file in Cache Storage, and a new load does not download it", async ({
+  playwright,
+  browserName,
+  baseURL,
+  viewport,
+}) => {
+  if (baseURL === undefined) throw new Error("the project has no baseURL");
+  await using profile = await profileContext(playwright, browserName, { baseURL, viewport, serviceWorkers: "block" });
+  const page = await profile.context.newPage();
+  await fakeNarrator(page, idleNarrators);
+  const asked: string[] = [];
+  page.on("request", (request) => {
+    if (request.url() === HOSTED_WEIGHTS) asked.push(request.url());
+  });
+  const kept = (): Promise<number> =>
+    page.evaluate(async (url) => {
+      const copy = await (await caches.open("aula-assets")).match(url);
+      return copy ? (await copy.arrayBuffer()).byteLength : 0;
+    }, HOSTED_WEIGHTS);
+  await page.goto("/");
+  await expect.poll(kept, { timeout: 120_000 }).toBe(AULA_VOICE_WEIGHTS.bytes);
+  expect(asked).toEqual([HOSTED_WEIGHTS]);
+  await page.reload();
   await expect(page.locator('#splash li[data-stage="voice"] .splash-detail')).toHaveText("Downloaded", {
     timeout: 120_000,
   });
