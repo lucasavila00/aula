@@ -24,7 +24,9 @@ export interface IsolationPage {
 /** The parts of `ServiceWorkerContainer` that `registerIsolation` uses. */
 export interface IsolationContainer {
   readonly controller: unknown;
-  register(url: string): Promise<IsolationRegistration>;
+  /** A registration, or nothing where a tool blocks service workers (Playwright's
+   * `serviceWorkers: "block"` gives a `register` that resolves with nothing). */
+  register(url: string): Promise<IsolationRegistration | undefined>;
   addEventListener(type: "controllerchange", listener: () => void): void;
 }
 
@@ -74,7 +76,7 @@ export function registerIsolation(page: IsolationPage, download: () => void): vo
   container.addEventListener("controllerchange", reload);
   container.register(new URL("isolation.js", page.document.baseURI).href).then(
     (registration) => {
-      const worker = registration.installing ?? registration.waiting;
+      const worker = registration?.installing ?? registration?.waiting ?? null;
       if (worker === null) {
         download();
         return;

@@ -65,7 +65,7 @@ test("on a host with no isolation headers, the page is isolated after one load a
   expect(await page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
 });
 
-test("with service workers blocked, the page is not isolated, loads one time, and plays", async ({
+test("with service workers blocked, the page is not isolated, loads one time, downloads the weight file, and plays", async ({
   browser,
   baseURL,
 }) => {
@@ -74,10 +74,12 @@ test("with service workers blocked, the page is not isolated, loads one time, an
   const page = await context.newPage();
   await page.addInitScript(fastNarrators, SPEAK_MS);
   const documents = loads(page);
+  const weights = weightRequests(page);
   await page.goto("first-video/");
   await plays(page);
   expect(await isolated(page)).toBe(false);
   expect(documents.count).toBe(1);
+  expect(weights).toHaveLength(1);
   await context.close();
 });
 

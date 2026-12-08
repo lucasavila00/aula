@@ -26,11 +26,11 @@ class FakeContainer implements IsolationContainer {
   controller: unknown = null;
   registered: string[] = [];
   private readonly listeners: (() => void)[] = [];
-  private readonly registration: IsolationRegistration | null;
-  constructor(registration: IsolationRegistration | null) {
+  private readonly registration: IsolationRegistration | null | undefined;
+  constructor(registration: IsolationRegistration | null | undefined) {
     this.registration = registration;
   }
-  register(url: string): Promise<IsolationRegistration> {
+  register(url: string): Promise<IsolationRegistration | undefined> {
     this.registered.push(url);
     return this.registration === null ? Promise.reject(new Error("refused")) : Promise.resolve(this.registration);
   }
@@ -158,4 +158,11 @@ test("a page that a worker controls but that is not isolated loads again one tim
   const { page, done, download } = fakePage(container);
   registerIsolation(page, download);
   expect(done).toEqual({ reloads: 1, downloads: 0 });
+});
+
+test("a register that gives no registration (service workers blocked by a tool) downloads and does not load again", async () => {
+  const { page, done, download } = fakePage(new FakeContainer(undefined));
+  registerIsolation(page, download);
+  await settled();
+  expect(done).toEqual({ reloads: 0, downloads: 1 });
 });
