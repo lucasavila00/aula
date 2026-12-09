@@ -254,7 +254,7 @@ pub(crate) fn narration_script(
         cues.extend(c.paragraphs.iter().map(aula_engine::ParagraphText::plain_words));
         plain.push(cues);
     }
-    narration::script(&title.text, &title.spoken, &t)
+    narration::script(&title.text, &title.spoken, &t, narration::Pauses::default())
         .into_iter()
         .zip(plain)
         .map(|(chapter, plain)| {

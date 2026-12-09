@@ -52,6 +52,8 @@ pub const HEADING_PAUSE: f64 = CARD_DOCKED + MORE;
 /// cue of a chapter is at least this. It is at the end of the chapter, so a chapter starts at
 /// once when the viewer picks it.
 pub const CHAPTER_GAP: f64 = 1.5 + MORE;
+// The card docks within the pause after the title and after a heading.
+const _: () = assert!(TITLE_PAUSE >= CARD_DOCKED + 0.2 && HEADING_PAUSE >= CARD_DOCKED);
 
 /// The pauses that a project sets (`pauseBetweenParagraphsSeconds` and
 /// `pauseBetweenSentencesSeconds` of `defineProject`), in seconds from the last sound to the next
@@ -113,12 +115,18 @@ fn with_stop(text: &str, spoken: &str) -> (String, String) {
 /// `heading` and the `heading_spoken` of its chapter text. The spoken text has each `pronounce`
 /// word and each word of the project lexicon in misaki's inline form, as each `say` has. So the
 /// narrator reads a word in one way in all of the video. The words of the cue are the words of
-/// the spoken text ([`aula_engine::words`]): spoken word i is written word i.
-pub fn script(title: &str, title_spoken: &str, texts: &[ChapterText]) -> Vec<Vec<Line>> {
+/// the spoken text ([`aula_engine::words`]): spoken word i is written word i. `pauses` sets the
+/// pause after each paragraph.
+pub fn script(
+    title: &str,
+    title_spoken: &str,
+    texts: &[ChapterText],
+    pauses: Pauses,
+) -> Vec<Vec<Line>> {
     let card = |text: &str, spoken: &str, kind, place| {
         let (text, spoken) = with_stop(text, spoken);
         let words = aula_engine::words(&spoken).into_iter().map(str::to_string).collect();
-        Line::new(text, words, kind, place)
+        Line::new(text, words, kind, place, pauses)
     };
     let mut chapters = vec![vec![card(title, title_spoken, Kind::Title, None)]];
     for t in texts {
@@ -320,12 +328,6 @@ mod tests {
         assert_eq!(pauses(&[2, 1], set), [vec![2.0], vec![1.5, 3.25, 3.25], vec![1.5, 0.0]]);
         let short = Pauses { paragraphs: 0.25, sentences: 0.0 };
         assert_eq!(pauses(&[2, 1], short), [vec![2.0], vec![1.5, 0.25, 2.0], vec![1.5, 0.0]]);
-    }
-
-    #[test]
-    fn the_title_and_heading_pauses_leave_time_for_the_card_to_dock() {
-        assert!(HEADING_PAUSE >= CARD_DOCKED);
-        assert!(TITLE_PAUSE >= CARD_DOCKED + 0.2);
     }
 
     #[test]
