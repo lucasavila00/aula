@@ -35,16 +35,18 @@
 //
 // The ready parts of the video (`readyParts` of timeline.ts) are the drawn chapters with audio, less
 // the cues with no sound. Silence between cues is ready when its chapter is drawn. The player makes
-// the list once for each new state of the build, and every use reads it: the start rule, the wait,
-// the limit of the worklet and the seek bar (#1025). So the bar never shows a part as ready where a
-// seek waits. The ready part from a position goes to the end of the ready part that has it: the
-// start of the first cue with no sound after the position, or of the first chapter with no drawing,
-// or the end of the video.
-// Playback starts, and starts again after a seek, when `BUFFER` seconds after the position are
-// ready (or the rest of the video, when less is left). After that it does not wait: the narrator
-// is much faster than playback. If a cue is late (it should not be), the clock stops at the end of
-// the ready part and the picture holds, with no special state. Playback starts again by the same
-// rule.
+// the list once for each new state of the build, and every use reads it: the start rule, the hold,
+// the wait, the limit of the worklet and the seek bar (#1025). So the bar never shows a part as
+// ready where a seek waits. The ready part from a position goes to the end of the ready part that
+// has it: the start of the first cue with no sound after the position, or of the first chapter with
+// no drawing, or the end of the video.
+// Playback starts, and starts again after a seek, when `BUFFER` (2) seconds after the position
+// are ready (or the rest of the video, when less is left). The narrator can be slower than
+// playback (a Phonon voice on a slow CPU), and a chapter can be late: while it plays, playback
+// holds at the position when fewer than `BUFFER` seconds after it are ready (#1022). The hold is
+// the state `waiting`, with the loading indicator and its reason, and the sound falls to 0 in a
+// few milliseconds before the ready part ends: it never plays up to a gap. It plays again by the
+// rule of a start.
 //
 // A video with music does not play before the stems of its music are loaded: the build says how
 // many are loaded (`stems`), and the state is `loading` until then.
@@ -70,7 +72,7 @@
 // 0 at each start and falls to 0 at each stop, a seek and a pause.
 //
 // While the viewer wants playback and the sound waits for the ready part (a click on a chapter
-// that is not built, or a late cue), the state is `waiting`: after `DELAY`, the page shows a
+// that is not built, or a late cue: a hold), the state is `waiting`: after `DELAY`, the page shows a
 // loading indicator. The indicator names the first step that blocks the sound (`waitAt`): the build
 // of the video (no timeline yet), the load of a voice (the page tells it: `voice`), the stems of
 // the music, the drawing of a chapter, or the speech of the cues that the start needs. A build
@@ -320,8 +322,8 @@ function readyFrom(current: Video, from: number): number {
   return end >= Math.min(speech + BUFFER, current.duration) ? end : from;
 }
 
-/** The sentences of the cues that a start at video second `from` needs (each cue that ends after
- * it and starts before `BUFFER` seconds after it), and those of them that are spoken. It stops at
+/** The sentences of the cues that a start or a hold at video second `from` needs (each cue that
+ * ends after it and starts before `BUFFER` seconds after it), and those of them that are spoken. It stops at
  * the first chapter with no drawing. */
 function needed(current: Video, from: number): Progress {
   const to = Math.min(from + BUFFER, current.duration);
@@ -605,6 +607,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
 
   return {
     choose: (name, wanted) => {
+      const pending = video?.expected ?? null;
       const current: Video = {
         name,
         chapters: [],
@@ -613,8 +616,10 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
         error: null,
         stems: null,
         voice: null,
-        expected: null,
-        picked: false,
+        // A pick of a voice whose files still load goes on in the next video: its chapters with
+        // the voice before the pick are not ready either.
+        expected: pending,
+        picked: pending !== null,
         speeches: [],
         building: true,
         parts: [],
