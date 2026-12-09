@@ -25,6 +25,10 @@ const LOGO = "node_modules/logo-kit/brand/logo.svg";
 /** The name of a video's button: its number, then its title. */
 const numbered = (name: string): RegExp => new RegExp(`^\\d+\\. ${name.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`);
 
+/** Why a test runs in Chromium only: it makes HTTP requests, with no page, so the browser does not
+ * change its result (#1035). */
+const ONE_BROWSER = "HTTP requests only: the browser does not change the result";
+
 /** The button of the chosen video in the list. */
 const chosen = (page: Page) => page.locator("nav ol button.on");
 
@@ -54,21 +58,19 @@ test("the list page has the site's title and the splash in its HTML, and lists t
       page.getByRole("list", { name: "Videos" }).getByRole("button", { name: numbered(example.title) }),
     ).toHaveCount(1);
   }
+  await test.step("each video of the list shows its id under its title", async () => {
+    const video = page.getByRole("list", { name: "Series" }).getByRole("button", { name: numbered("Next Steps") });
+    const id = video.locator(".id");
+    await expect(id).toBeVisible();
+    await expect(id).toHaveText("next-steps");
+    // Under the title: the id starts below the top of the title's line.
+    const [button, line] = [await video.boundingBox(), await id.boundingBox()];
+    expect(line?.y ?? 0).toBeGreaterThan((button?.y ?? 0) + 4);
+  });
 });
 
-test("each video of the list shows its id under its title", async ({ page }) => {
-  await fakeNarrator(page, idleNarrators);
-  await page.goto("/");
-  const video = page.getByRole("list", { name: "Series" }).getByRole("button", { name: numbered("Next Steps") });
-  const id = video.locator(".id");
-  await expect(id).toBeVisible();
-  await expect(id).toHaveText("next-steps");
-  // Under the title: the id starts below the top of the title's line.
-  const [button, line] = [await video.boundingBox(), await id.boundingBox()];
-  expect(line?.y ?? 0).toBeGreaterThan((button?.y ?? 0) + 4);
-});
-
-test("each video has its page, with its title and its Open Graph tags", async ({ request }) => {
+test("each video has its page, with its title and its Open Graph tags", async ({ request, browserName }) => {
+  test.skip(browserName !== "chromium", ONE_BROWSER);
   const response = await request.get("/start-here/");
   expect(response.status()).toBe(200);
   expect(response.headers()["content-type"]).toMatch(/^text\/html/);
@@ -84,6 +86,14 @@ test("the URL of a video opens it; a click puts the URL and the title of the vid
 }) => {
   // A narrator that answers: the splash covers the page until the first picture of the video.
   await fakeNarrator(page, fastNarrators, 50);
+  await test.step("a video page plays its video with a fake narrator", async () => {
+    await page.goto("/next-steps/");
+    await expect(chosen(page)).toHaveAccessibleName(numbered("Next Steps"));
+    await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+    await page.locator("main .play").click();
+    await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
+    await expect(page.getByRole("alert")).toBeHidden();
+  });
   await page.goto("/embed-clip/");
   await expect(chosen(page)).toHaveAccessibleName(/Embed Clip$/);
   await expect(page).toHaveTitle("Embed Clip");
@@ -105,7 +115,9 @@ test("the URL of a video opens it; a click puts the URL and the title of the vid
 
 test("bundle.json has the workspace, the site's title, the videos and the media files; only those files are in media/", async ({
   request,
+  browserName,
 }) => {
+  test.skip(browserName !== "chromium", ONE_BROWSER);
   const response = await request.get("/bundle.json");
   expect(response.headers()["content-type"]).toBe("application/json");
   const json: {
@@ -146,7 +158,9 @@ test("bundle.json has the workspace, the site's title, the videos and the media 
 
 test("a path that is not a file of the site is 404: a name that is not a video, a missing asset, a missing file", async ({
   request,
+  browserName,
 }) => {
+  test.skip(browserName !== "chromium", ONE_BROWSER);
   for (const path of ["/nothing/", "/nothing", "/x.png", "/assets/00000000/index.js", "/isolation.jsx", "/a/b/c"]) {
     expect((await request.get(path)).status(), path).toBe(404);
   }
@@ -183,16 +197,6 @@ test("a video plays the clips of its embed rows and the file of its kit, and the
   expect(paths.filter((p) => p.endsWith(".ts"))).toEqual([]);
 });
 
-test("a video page plays its video with a fake narrator", async ({ page }) => {
-  await fakeNarrator(page, fastNarrators, 50);
-  await page.goto("/next-steps/");
-  await expect(chosen(page)).toHaveAccessibleName(numbered("Next Steps"));
-  await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 120_000 });
-  await page.locator("main .play").click();
-  await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
-  await expect(page.getByRole("alert")).toBeHidden();
-});
-
 test.describe("cross-origin isolation (#933)", () => {
   // The other tests block service workers (playwright.config.ts).
   test.use({ serviceWorkers: "allow" });
@@ -200,6 +204,9 @@ test.describe("cross-origin isolation (#933)", () => {
   test("the page is isolated: by the headers of aula web on its first load, or by the service worker of a static host after one load again", async ({
     page,
   }) => {
+    // On the static site, isolation.spec.ts makes each check of this test: the list shows, and the
+    // service worker isolates the page after one load again (#1035).
+    test.skip(test.info().project.name.startsWith("site-"), "isolation.spec.ts checks the static site");
     await fakeNarrator(page, idleNarrators);
     let documents = 0;
     page.on("request", (request) => {
