@@ -5,7 +5,7 @@
 import { compileEngineModules, g2pData } from "../../aula-core/src/load.ts";
 import { browserPool } from "../../aula-app/src/pool/pool-browser.ts";
 import { compileWasm, PHONON_WASM } from "../../aula-app/src/pool/phonon-wasm.ts";
-import type { TaskRef } from "../../aula-project/src/pool.ts";
+import type { TaskRef } from "../../aula-video/src/pool.ts";
 
 /** The hex SHA-256 of `bytes`. */
 async function sha256(bytes: Uint8Array<ArrayBuffer>): Promise<string> {

@@ -1,6 +1,6 @@
 // The pure parts of the player: times and the seek bar.
 
-import { type Place, readyEnd, type Span, type TimelineChapter } from "@beff/aula-project";
+import { type Place, readyEnd, type Span, type TimelineChapter } from "@beff/aula-video";
 
 /** `m:ss` of `seconds`. */
 export function clock(seconds: number): string {

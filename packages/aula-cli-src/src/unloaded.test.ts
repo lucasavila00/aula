@@ -5,12 +5,12 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { defineChapter, defineProject, m, paragraph, say, show } from "@beff/aula";
+import { AulaChapter, AulaVideo, m, paragraph, say, show } from "@beff/aula";
 import { importUserModule } from "@beff/aula-core/run";
 import type { Theme } from "@beff/aula-core/text";
 import { britishPhonemizer, KOKORO_VOCAB, speakAulaVoice, timingOf, tryTimeAulaVoice } from "@beff/aula-narration";
 import type { Narrator } from "@beff/aula-narration/node";
-import { diagnosticsOf } from "@beff/aula-project";
+import { diagnosticsOf } from "@beff/aula-video";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
@@ -23,7 +23,7 @@ import type {
 } from "./capabilities.ts";
 import { check, preview, timeline } from "./commands.ts";
 import unloaded from "./fixtures/unloaded/index.ts";
-import { host, loadProject } from "./project.ts";
+import { host, loadVideo } from "./video.ts";
 import { oneNarrator } from "@beff/aula-narration";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
@@ -57,7 +57,7 @@ test("check of a chapter by name: it prints the findings of that chapter, and on
   expect(await checkUnloaded(["good"])).toMatchSnapshot();
 });
 
-test("check of the whole project: it reports the chapter that does not load, and checks the others", async () => {
+test("check of the whole video: it reports the chapter that does not load, and checks the others", async () => {
   expect(await checkUnloaded([])).toMatchSnapshot();
 });
 
@@ -146,21 +146,21 @@ test("preview and timeline of a named chapter succeed when another chapter does 
 test("parallel previews of separate chapters on one project succeed while a third chapter is broken", async () => {
   await using workFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-parallel-preview-"));
   const work = workFolder.path;
-  const alpha = defineChapter({
+  const alpha = AulaChapter({
     id: "alpha",
     heading: "Alpha",
     metaphor: "a square",
     camera: "off",
     rows: () => [paragraph(), say`Alpha draws a square.`, show`square``25%`((s) => s.play(m.FadeIn(m.Square())))],
   });
-  const beta = defineChapter({
+  const beta = AulaChapter({
     id: "beta",
     heading: "Beta",
     metaphor: "a circle",
     camera: "off",
     rows: () => [paragraph(), say`Beta draws a circle.`, show`circle``25%`((s) => s.play(m.FadeIn(m.Circle())))],
   });
-  const broken = defineChapter({
+  const broken = AulaChapter({
     id: "editing",
     heading: "Editing",
     metaphor: "a draft",
@@ -169,7 +169,7 @@ test("parallel previews of separate chapters on one project succeed while a thir
       throw new ReferenceError("halfEditedSymbol is not defined");
     },
   });
-  const project = defineProject({
+  const project = AulaVideo({
     id: "parallel",
     music: false,
     title: "Parallel",
@@ -230,12 +230,12 @@ test("when a module-level error in another chapter stops loading the project, th
   const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
   const h = host(capabilities, work);
 
-  const other = await importUserModule(() => loadProject(capabilities, work, work, ["good-chapter"]));
+  const other = await importUserModule(() => loadVideo(capabilities, work, work, ["good-chapter"]));
   const otherDiag = other._tag === "Left" ? diagnosticsOf(other.left, h)[0] : undefined;
   expect(otherDiag?.message).toBe("stopped by an error in cafe-resume: wipSymbol is not defined");
   expect(otherDiag?.location?.file).toBe("editing.ts");
 
-  const own = await importUserModule(() => loadProject(capabilities, work, work, ["cafe-resume"]));
+  const own = await importUserModule(() => loadVideo(capabilities, work, work, ["cafe-resume"]));
   const ownDiag = own._tag === "Left" ? diagnosticsOf(own.left, h)[0] : undefined;
   expect(ownDiag?.message).toBe("wipSymbol is not defined");
 
@@ -252,14 +252,14 @@ test("when a module-level error in another chapter stops loading the project, th
 });
 
 test("timeline on a chapter with an unpronounceable paragraph reports the chapter, the text and the line", async () => {
-  const silent = defineChapter({
+  const silent = AulaChapter({
     id: "silent",
     heading: "Silent",
     metaphor: "a box",
     camera: "off",
     rows: () => [paragraph(), say`...`, show`box``25%`],
   });
-  const project = defineProject({ id: "silent", music: false, title: "Silent", theme, chapters: [silent] });
+  const project = AulaVideo({ id: "silent", music: false, title: "Silent", theme, chapters: [silent] });
   const capabilities = Capabilities.create<FsCapability | LogCapability | NarratorCapability>({
     fs: { ...fs, existsSync, statSync, readFileSync },
     narrator: oneNarrator(realPipelineNarrator([])),

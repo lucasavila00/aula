@@ -14,7 +14,7 @@ import { createInterface } from "node:readline";
 
 import { Capabilities } from "@beff/diy";
 import { assetCache } from "@beff/aula-narration/node";
-import { type PoolCapability, poolSize } from "@beff/aula-project/pool";
+import { type PoolCapability, poolSize } from "@beff/aula-video/pool";
 
 import type {
   ClockCapability,
@@ -64,7 +64,7 @@ const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability 
 });
 
 const { diagnosticsOf, printDiagnostics } = await import("./problems.ts");
-const { host, loadIndex } = await import("./project.ts");
+const { host, loadIndex } = await import("./video.ts");
 const { USAGE, checkOptions, folderArgs, isHelp, optionsOf, parse, run, siteOptions, webOptions } =
   await import("./run.ts");
 
@@ -168,21 +168,21 @@ async function main(argv: readonly string[]): Promise<number> {
   // The commands of one video: the video of the folder, or `--video <id>` of its series.
   const { folder: root, rest: after } = folderArgs(cwd, command, args);
   const only = command === "preview" ? after.slice(1) : command === "timeline" || command === "script" ? after : [];
-  const { isSeriesDefinition, seriesVideos } = await import("@beff/aula-core");
-  const { oneVideo } = await import("@beff/aula-project");
+  const { isAulaSeries, seriesVideos } = await import("@beff/aula-core");
+  const { oneVideo } = await import("@beff/aula-video");
   const entry = await loadIndex(capabilities, cwd, root, only);
   const video = args.values.get("--video");
-  const { project } = oneVideo(
-    seriesVideos(entry).videos.map((each) => ({ ...each, id: each.project.id, draft: each.project.draft })),
+  const { video: picked } = oneVideo(
+    seriesVideos(entry).videos.map((each) => ({ ...each, id: each.video.id, draft: each.video.draft })),
     {
       command,
       folder: relative(cwd, root) || ".",
-      series: isSeriesDefinition(entry),
+      series: isAulaSeries(entry),
       video: video === undefined ? undefined : String(video),
       includeDrafts: args.flags.has("--include-drafts"),
     },
   );
-  return (await run(capabilities, cwd, command, project, after, args.flags, args.values)) ? 0 : 1;
+  return (await run(capabilities, cwd, command, picked, after, args.flags, args.values)) ? 0 : 1;
 }
 
 try {

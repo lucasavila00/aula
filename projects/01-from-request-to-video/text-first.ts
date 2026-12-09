@@ -1,4 +1,4 @@
-import { m, defineChapter, say, show } from "@beff/aula";
+import { m, AulaChapter, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
 
@@ -126,7 +126,7 @@ function wordLines(body: m.Mobject, fractions: readonly number[]): m.Mobject {
   );
 }
 
-export default defineChapter({
+export default AulaChapter({
   id: "text-first",
   heading: "Text first",
   metaphor:
@@ -292,7 +292,7 @@ export default defineChapter({
       paragraph`aula check runs each chapter on the engine with every check and draws no frames; an open move only holds the picture.`(
         {
           sources: [
-            "packages/aula-project/src/check.ts",
+            "packages/aula-video/src/check.ts",
             "packages/aula-core/src/run.ts",
             "packages/aula-core/src/engine.ts",
           ],
@@ -341,7 +341,7 @@ export default defineChapter({
       paragraph`check needs no audio and no clock: it runs the moves in order, looks at the picture after each one, warns at a problem and counts the open moves.`(
         {
           sources: [
-            "packages/aula-project/src/check.ts",
+            "packages/aula-video/src/check.ts",
             "packages/aula-core/src/run.ts",
             "packages/aula-core/src/engine.ts",
           ],

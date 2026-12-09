@@ -1,8 +1,8 @@
-import { defineProject } from "@beff/aula";
+import { AulaVideo } from "@beff/aula";
 import { theme } from "example-kit";
 import doubleTheSide from "./double-the-side.ts";
 
-export default defineProject({
+export default AulaVideo({
   id: "first-video",
   music: false,
   title: "First Video",

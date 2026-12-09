@@ -30,7 +30,7 @@ import { loadTex } from "../aula-core/src/run.ts";
 import { sceneLayers } from "../aula-core/src/sampler.ts";
 import { type Diagnostic, type Narration, renderDiagnostic } from "../aula-core/src/text.ts";
 import { frames as bundleFrames } from "../aula-app/src/build/frames.ts";
-import { loadProjects, workspaceHost } from "../aula-project/src/workspace.ts";
+import { loadVideos, workspaceHost } from "../aula-video/src/workspace.ts";
 import { createAulaVoice } from "../aula-cli-src/src/aula-voice.ts";
 import { joinChapter } from "../aula-narration/src/index.ts";
 import { assetCache } from "../aula-narration/src/node.ts";
@@ -113,7 +113,7 @@ async function nodeBuild(folder: string): Promise<{ seconds: number[]; chapters:
     "@beff/aula": source("packages/aula/src/index.ts"),
     "@beff/aula-method": source("packages/aula-method/src/index.ts"),
   };
-  const loaded = await loadProjects(files, workspaceHost(bundleFrames), loader, esbuild, player);
+  const loaded = await loadVideos(files, workspaceHost(bundleFrames), loader, esbuild, player);
   await esbuild.stop();
   await loadTex();
   if (loaded._tag === "Left") throw failure(loaded.left);

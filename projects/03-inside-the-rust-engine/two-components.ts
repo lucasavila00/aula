@@ -1,4 +1,4 @@
-import { defineChapter, m, say, show } from "@beff/aula";
+import { AulaChapter, m, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
 
@@ -39,7 +39,7 @@ function witTag(center: m.Point, vertical: boolean): m.Mobject {
 /** A height of the boxes' middle row, `dy` above it. */
 const y = (dy: number): number => -0.5 + dy;
 
-export default defineChapter({
+export default AulaChapter({
   id: "two-components",
   heading: "Two components",
   metaphor:

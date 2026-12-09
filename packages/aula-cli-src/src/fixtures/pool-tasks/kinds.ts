@@ -5,7 +5,7 @@ import { Worker } from "node:worker_threads";
 
 import { Capabilities } from "@beff/diy";
 import { AulaError } from "@beff/aula-core/errors";
-import { taskRef } from "@beff/aula-project/pool";
+import { taskRef } from "@beff/aula-video/pool";
 
 import type { LogCapability, ThreadCapability } from "../../capabilities.ts";
 import { nodePool } from "../../pool-node.ts";

@@ -1,6 +1,6 @@
 import { beforeEach, expect, test } from "vitest";
 
-import type { Video } from "@beff/aula-project";
+import type { Video } from "@beff/aula-video";
 import { MARKUP } from "./markup.ts";
 import type { Wait } from "./playback.ts";
 import type { Moment } from "./player.ts";

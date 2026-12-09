@@ -1,8 +1,8 @@
 // The messages of the browser transport of the worker pool, besides the task protocol of the core
-// (`ParentMessage`, `WorkerMessage` of `@beff/aula-project/pool`). The page and its workers write
+// (`ParentMessage`, `WorkerMessage` of `@beff/aula-video/pool`). The page and its workers write
 // them in the same run, so each side reads them as their type (AGENTS.md).
 
-import type { ParentMessage, WorkerMessage } from "@beff/aula-project/pool";
+import type { ParentMessage, WorkerMessage } from "@beff/aula-video/pool";
 
 /** Page to worker: a task or a shutdown, or the value of a shared name that the worker asked for. */
 export type ToWorker = ParentMessage | { readonly kind: "shared"; readonly name: string; readonly value: unknown };

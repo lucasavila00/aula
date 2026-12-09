@@ -2,7 +2,7 @@
 // iteration, `tracker.animate(opts)`, and `s.bringToFront` / `s.bringToBack`.
 import { expect, test } from "vitest";
 
-import { defineProject, m, renderChapter } from "./index.ts";
+import { AulaVideo, m, renderChapter } from "./index.ts";
 import { estimateNarration, narrationScript } from "./text.ts";
 
 const theme: m.Theme = {
@@ -19,7 +19,7 @@ const theme: m.Theme = {
 /** Draws a chapter with `move` as its one move. */
 function runMove(move: (s: m.Scene) => void): void {
   // The card is a scene outside a chapter: Manim's run times hold there.
-  const project = defineProject({
+  const project = AulaVideo({
     id: "ergonomics",
     music: false,
     title: "Ergonomics",

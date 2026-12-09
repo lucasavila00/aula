@@ -7,17 +7,7 @@ import { readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import {
-  defineChapter,
-  defineProject,
-  embed,
-  m,
-  paragraph,
-  readChapter,
-  renderChapter,
-  say,
-  show,
-} from "@beff/aula-core";
+import { AulaChapter, AulaVideo, embed, m, paragraph, readChapter, renderChapter, say, show } from "@beff/aula-core";
 import type { Host } from "@beff/aula-core";
 import { v8Frames } from "@beff/aula-core/run";
 import {
@@ -29,8 +19,8 @@ import {
   narrationScript,
 } from "@beff/aula-core/text";
 
-type Project = ReturnType<typeof defineProject>;
-type Rows = ReturnType<Parameters<typeof defineChapter>[0]["rows"]>;
+type Project = ReturnType<typeof AulaVideo>;
+type Rows = ReturnType<Parameters<typeof AulaChapter>[0]["rows"]>;
 type Row = Rows[number];
 
 /** A project of a case: `timed` has the paragraphs (from 1, in each chapter) whose cue lasts
@@ -82,7 +72,7 @@ const theme: Theme = {
 const CLIPS = fileURLToPath(new URL("../../examples/embed-clip/", import.meta.url));
 
 /** The host of the cases: V8 frames, and the files of an `embed` from `examples/embed-clip`
- * (the project folder of a case is this folder, which has no clips). */
+ * (the video folder of a case is this folder, which has no clips). */
 export const host: Host = {
   frames: v8Frames,
   name: (file) => file,
@@ -97,14 +87,14 @@ export const host: Host = {
 
 /** A project of the cases with `chapters`. */
 const project = (chapters: Project["chapters"]): Project =>
-  defineProject({ id: "stress", music: false, title: "Stress", theme, chapters });
+  AulaVideo({ id: "stress", music: false, title: "Stress", theme, chapters });
 
 /** The chapters made so far: each has its own id. */
 let chapters = 0;
 
 /** A chapter of the cases. */
 const chapter = (heading: string, rows: () => Rows): Project["chapters"][number] =>
-  defineChapter({ id: `chapter-${String(++chapters)}`, heading, metaphor: "a stress case", camera: "off", rows });
+  AulaChapter({ id: `chapter-${String(++chapters)}`, heading, metaphor: "a stress case", camera: "off", rows });
 
 /** One chapter with `rows`, and its paragraphs `timed` that last `t`. */
 const one = (heading: string, timed: readonly number[], rows: () => Rows): Built => ({

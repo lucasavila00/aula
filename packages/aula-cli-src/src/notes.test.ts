@@ -49,7 +49,7 @@ test("check prints one note for each unclear word, after the findings, and it st
       `note: "Manim": no dictionary has it, and eSpeak NG says /mˈanɪm/ (2 uses, the first at ${FIXTURE}/words.ts:10)`,
       `note: "sin": the context decides its reading, and the lexicon says "sine" (1 use, at ${FIXTURE}/words.ts:10)`,
       `note: "GB": the context decides its reading, and the lexicon says "gigabytes" (1 use, at ${FIXTURE}/words.ts:16)`,
-      "4 notes: a note is not an error. Give each word its reading with pronounce or in the project lexicon",
+      "4 notes: a note is not an error. Give each word its reading with pronounce or in the video lexicon",
       "notes: 0 errors, 0 warnings, 0 open moves",
     ],
   });
@@ -60,7 +60,7 @@ test("check of a chapter by name prints only the notes of that chapter", async (
     ok: true,
     out: [
       `note: "vello": no dictionary has it, and eSpeak NG says /vˈɛlQ/ (1 use, at ${FIXTURE}/decided.ts:9)`,
-      "1 note: a note is not an error. Give each word its reading with pronounce or in the project lexicon",
+      "1 note: a note is not an error. Give each word its reading with pronounce or in the video lexicon",
       "notes: 0 errors, 0 warnings, 0 open moves",
     ],
   });

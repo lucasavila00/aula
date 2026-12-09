@@ -1,6 +1,6 @@
-import { defineChapter, embed, paragraph, say } from "@beff/aula";
+import { AulaChapter, embed, paragraph, say } from "@beff/aula";
 
-export default defineChapter({
+export default AulaChapter({
   id: "an-old-clip-path",
   heading: "An old clip path",
   metaphor: "a key to an old lock.",

@@ -1,8 +1,8 @@
-import { defineProject } from "@beff/aula";
+import { AulaVideo } from "@beff/aula";
 import { theme } from "example-kit";
 import aCupShrinks from "./a-cup-shrinks.ts";
 
-export default defineProject({
+export default AulaVideo({
   id: "one-frame-streak",
   music: false,
   title: "One Frame Streak",

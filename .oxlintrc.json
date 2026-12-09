@@ -141,7 +141,7 @@
           "packages/aula-core/src/user-code.ts",
           "packages/aula-core/src/errors.ts",
           "packages/dev-scripts/fetch-assets.ts",
-          "packages/aula-project/src/pool.ts",
+          "packages/aula-video/src/pool.ts",
           "packages/web-tests/pool-harness/tasks.ts",
           "packages/web-tests/pool-harness/page.ts"
         ]
@@ -354,7 +354,7 @@
         "packages/aula-core/**/*.ts",
         "packages/aula-cli-src/**/*.ts",
         "packages/aula-narration/**/*.ts",
-        "packages/aula-project/**/*.ts",
+        "packages/aula-video/**/*.ts",
         "packages/aula-app/**/*.ts",
         "packages/aula-web-pages/**/*.ts"
       ],
@@ -398,7 +398,7 @@
                 "message": "A task never puts a task on the worker pool and waits for it (#938): a task module does not import the pool's Node transport or child_process."
               },
               {
-                "name": "@beff/aula-project/pool",
+                "name": "@beff/aula-video/pool",
                 "message": "A task never puts a task on the worker pool and waits for it (#938): a task module does not import the pool's Node transport or child_process.",
                 "allowTypeImports": true
               }

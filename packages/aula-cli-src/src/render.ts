@@ -3,7 +3,7 @@
 // pool (render-task.ts), so that chapters render in parallel.
 
 import type { Capabilities } from "@beff/diy";
-import type { PoolCapability } from "@beff/aula-project/pool";
+import type { PoolCapability } from "@beff/aula-video/pool";
 
 import type { RenderLike } from "./capabilities.ts";
 import { nodeTask } from "./pool-node.ts";

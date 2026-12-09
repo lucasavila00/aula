@@ -5,7 +5,7 @@ import path from "node:path";
 
 import { expect, test } from "vitest";
 
-import { defineChapter, defineProject, embed, paragraph, readChapter, say, show, type Row } from "./index.ts";
+import { AulaChapter, AulaVideo, embed, paragraph, readChapter, say, show, type Row } from "./index.ts";
 import { type Host, v8Frames } from "./run.ts";
 import { type Theme } from "./text.ts";
 
@@ -23,7 +23,7 @@ const theme: Theme = {
 const EXAMPLE = new URL("../../../examples/embed-clip/", import.meta.url);
 const example = (name: string): Uint8Array => new Uint8Array(readFileSync(new URL(name, EXAMPLE)));
 
-/** The files of the project folder, by their paths from it. */
+/** The files of the video folder, by their paths from it. */
 const files = new Map<string, Uint8Array>([
   ["clips/demo.mp4", example("clips/demo.mp4")],
   ["samples/tone.wav", example("samples/tone.wav")],
@@ -50,8 +50,8 @@ const clipRows = (given: string, options?: { image: string }) => () => [
 
 /** Reads a one-chapter project with these rows: its diagnostics as `severity line: message`. */
 function diagnostics(rows: () => Row[]): string[] {
-  const chapter = defineChapter({ id: "rows", heading: "Rows", metaphor: "a sheet", camera: "off", rows });
-  const project = defineProject({ id: "rows", music: false, title: "Rows", theme, chapters: [chapter] });
+  const chapter = AulaChapter({ id: "rows", heading: "Rows", metaphor: "a sheet", camera: "off", rows });
+  const project = AulaVideo({ id: "rows", music: false, title: "Rows", theme, chapters: [chapter] });
   const result = readChapter(project, 1, { host });
   return result.diagnostics.map((d) => `${d.severity} ${String(d.location?.line)}: ${d.message}`);
 }
@@ -68,7 +68,7 @@ test("a clip after a say is read with its length, and a sound with a picture or 
   ).toEqual([]);
 });
 
-test("a file that is not in the project folder, or that is not a clip, is an error at the embed line", () => {
+test("a file that is not in the video folder, or that is not a clip, is an error at the embed line", () => {
   expect(diagnostics(clipRows("clips/missing.mp4"))).toMatchInlineSnapshot(`
     [
       "error 48: embed: no file "clips/missing.mp4" (looked for clips/missing.mp4: a path starts at the folder of the file that has the call)",
@@ -81,7 +81,7 @@ test("a file that is not in the project folder, or that is not a clip, is an err
   `);
   expect(diagnostics(clipRows("https://example.com/a.mp4"))).toMatchInlineSnapshot(`
     [
-      "error 48: embed: "https://example.com/a.mp4" is a URL: aula plays files of the project and of its packages",
+      "error 48: embed: "https://example.com/a.mp4" is a URL: aula plays files of the video and of its packages",
     ]
   `);
   expect(diagnostics(clipRows("notes.txt"))).toMatchInlineSnapshot(`

@@ -2,7 +2,7 @@
 // module that imports it (a worker, a test, a project) is ready at once. `loadEngine()` compiles
 // the core wasm files of the component and instantiates it with the host (host.ts) one time;
 // each caller gets the same promise. The engine's functions are synchronous, so the operation
-// that runs project code awaits `loadEngine()` first (`loadProject`, `loadProjects`), and so does
+// that runs project code awaits `loadEngine()` first (`loadVideo`, `loadVideos`), and so does
 // an entry file that calls the engine directly.
 
 import { instantiate } from "./generated/aula.js";

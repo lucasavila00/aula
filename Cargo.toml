@@ -26,7 +26,7 @@ aula-engine = { path = "crates/aula-engine" }
 aula-g2p = { path = "crates/aula-g2p" }
 aula-highlight = { path = "crates/aula-highlight" }
 aula-kernels = { path = "crates/aula-kernels" }
-aula-project = { path = "crates/aula-project" }
+aula-video = { path = "crates/aula-video" }
 aula-render = { path = "crates/aula-render" }
 aula-scene = { path = "crates/aula-scene" }
 aula-texture = { path = "crates/aula-texture" }

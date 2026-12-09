@@ -45,7 +45,7 @@ test("a bad pronounce in a heading names the line of the heading's say", async (
   await expect(rendered[8]).toMatchFileSnapshot("fixtures/errors/bad-heading.diagnostic.txt");
 });
 
-test("a project module whose default export defineProject did not make names the module", async () => {
+test("a project module whose default export AulaVideo did not make names the module", async () => {
   await expect(rendered[9]).toMatchFileSnapshot("fixtures/broken/diagnostic.txt");
 });
 

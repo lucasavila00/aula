@@ -105,12 +105,12 @@ const problem = (given: string): string => {
 };
 
 describe("projectPath", () => {
-  test("takes a path from the project folder and cleans it", () => {
+  test("takes a path from the video folder and cleans it", () => {
     expect(projectPath("clips/demo.mp4")).toEqual({ path: "clips/demo.mp4" });
     expect(projectPath("./clips//a/../demo.mp4")).toEqual({ path: "clips/demo.mp4" });
   });
 
-  test("starts at the folder of the chapter file when it is given, and stays inside the project folder", () => {
+  test("starts at the folder of the chapter file when it is given, and stays inside the video folder", () => {
     expect(projectPath("shot.png", "chapters/one")).toEqual({ path: "chapters/one/shot.png" });
     expect(projectPath("../pictures/shot.png", "chapters/one")).toEqual({ path: "chapters/pictures/shot.png" });
     expect("problem" in projectPath("../../../shot.png", "chapters/one")).toBe(true);
@@ -118,10 +118,10 @@ describe("projectPath", () => {
 
   test("refuses a URL, an absolute path, a path outside the folder and an empty path", () => {
     expect(problem("https://example.com/a.mp4")).toContain("is a URL");
-    expect(problem("/etc/a.mp4")).toContain("not a path from the project folder");
-    expect(problem("..\\a.mp4")).toContain("not a path from the project folder");
-    expect(problem("../a.mp4")).toContain("is outside the project folder");
-    expect(problem("a/../../b.mp4")).toContain("is outside the project folder");
+    expect(problem("/etc/a.mp4")).toContain("not a path from the video folder");
+    expect(problem("..\\a.mp4")).toContain("not a path from the video folder");
+    expect(problem("../a.mp4")).toContain("is outside the video folder");
+    expect(problem("a/../../b.mp4")).toContain("is outside the video folder");
     expect(problem("")).toContain("empty path");
     expect(problem(".")).toContain("empty path");
   });

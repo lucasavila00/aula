@@ -1,4 +1,4 @@
-import { defineProject } from "@beff/aula";
+import { AulaVideo } from "@beff/aula";
 import { lexicon, theme } from "example-kit";
 import oneRequestThreeLayers from "./one-request-three-layers.ts";
 import textFirst from "./text-first.ts";
@@ -6,7 +6,7 @@ import wordsSetTheClock from "./words-set-the-clock.ts";
 import movesBecomePictures from "./moves-become-pictures.ts";
 import watchInTheBrowser from "./watch-in-the-browser.ts";
 
-export default defineProject({
+export default AulaVideo({
   id: "from-request-to-video",
   music: { seed: "from-request-to-video" },
   title: "From Request to Video",

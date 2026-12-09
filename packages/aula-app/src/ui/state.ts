@@ -5,7 +5,7 @@
 
 import { NARRATORS, type Voice } from "@beff/aula-core";
 import { VOICES } from "@beff/aula-narration";
-import { effectiveVoice, type VoiceChoice } from "@beff/aula-project";
+import { effectiveVoice, type VoiceChoice } from "@beff/aula-video";
 
 import type { CaptionSize, KeptCaptions } from "../parsers.ts";
 import { type KeptNarrator, SETTINGS } from "../settings.ts";

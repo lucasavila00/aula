@@ -37,7 +37,7 @@ A finding that is a matter of taste, with no rule, is not a finding.
 
 ## The text review
 
-Read the output of `aula timeline <project>` and the sources. Do not open the chapter modules: the text must work as the commands print it. In a later round, the coordinator names the paragraphs that changed and gives the findings of the earlier round. Review only the changed paragraphs, and say for each earlier finding if it is fixed. A new finding on a paragraph that did not change does not block: report it as a note.
+Read the output of `aula timeline <video>` and the sources. Do not open the chapter modules: the text must work as the commands print it. In a later round, the coordinator names the paragraphs that changed and gives the findings of the earlier round. Review only the changed paragraphs, and say for each earlier finding if it is fixed. A new finding on a paragraph that did not change does not block: report it as a note.
 
 1. **Script against the sources.** For each paragraph, read its sources. Is each claim, number, date and name in a source, with nothing added? Is the attribution kept (Scripts 3)? Do open questions stay open (Scripts 4)?
 2. **Read each paragraph aloud,** at the pace of the narrator, one time. The listener hears it one time too (Scripts 5, 8 and 14). Mark:
@@ -62,12 +62,12 @@ Read the output of `aula timeline <project>` and the sources. Do not open the ch
    5. Is a note a slide (Storyboards 3, Pictures 10)?
    6. Can the kit or `m` build it, and can a viewer read it at 480p?
    7. Does the `camera` of the chapter fit its metaphor (Storyboards 8)? `aula timeline` gives it in the `Camera:` line under the `Metaphor:` line of the chapter. Code or a table to read gets `"off"`. One mode on every chapter of the video is a finding. Do not choose `"off"` because the content is near the edges: move the content into the safe area (Pictures 11).
-4. **The video:** Does the project module set `music` to a seed of its own, or to `false` only when the request asks for no music (Scripts 13)? The coordinator gives the `music` line of the project module. Is the frame correct (Scripts 9)? Does the recap only repeat (Scripts 10)? Does each symbol, word and colour keep one meaning (Storyboards 5)?
+4. **The video:** Does the video module set `music` to a seed of its own, or to `false` only when the request asks for no music (Scripts 13)? The coordinator gives the `music` line of the video module. Is the frame correct (Scripts 9)? Does the recap only repeat (Scripts 10)? Does each symbol, word and colour keep one meaning (Storyboards 5)?
 5. **Verdict:** `PASS`, or the list of findings.
 
 ## The picture review
 
-Review one chapter as soon as its animator finishes. Read the folder of `aula preview <project> <folder> <chapter>`. Each chapter folder has `moves.md`, the stills (`stills/`), the frames every 0.5 seconds (`motion/t*.png`), and the contact sheets (`stills/sheet-*.png`, `motion/sheet-*.png`). Open a still or a frame at full size when a sheet is too small to read.
+Review one chapter as soon as its animator finishes. Read the folder of `aula preview <video> <folder> <chapter>`. Each chapter folder has `moves.md`, the stills (`stills/`), the frames every 0.5 seconds (`motion/t*.png`), and the contact sheets (`stills/sheet-*.png`, `motion/sheet-*.png`). Open a still or a frame at full size when a sheet is too small to read.
 
 1. **Look first, with no narration.** Look at the contact sheets of each chapter before you read `moves.md` or the script. Write, for each chapter, what it shows in three sentences or fewer. This is the sound-off test (Storyboards 4). Those sentences are part of the review result. A report that only says that you looked at the sheets is not a pass.
 2. **Compare.** Read `moves.md` (the line, second, words and note of each move) and RULES.md. For each move: Does the picture agree with its note? Is something crowded, unreadable, a slide, a leftover, or not the metaphor? Does the picture obey its own arithmetic (Pictures 5)? Is the content inside the blue dashed line of the safe area, and clear of the docked heading (Pictures 11)? On the motion sheets, does the camera mode fit the picture (Storyboards 8)? A wrong mode is polish: give the change of the `camera`.

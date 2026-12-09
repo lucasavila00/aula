@@ -1,4 +1,4 @@
-import { defineProject } from "@beff/aula";
+import { AulaVideo } from "@beff/aula";
 import { lexicon, theme } from "example-kit";
 import rowsAreData from "./rows-are-data.ts";
 import readWithoutRunning from "./read-without-running.ts";
@@ -7,7 +7,7 @@ import drawingOnTheClock from "./drawing-on-the-clock.ts";
 import typescriptOverWebassembly from "./typescript-over-webassembly.ts";
 import theSameEngineInABrowser from "./the-same-engine-in-a-browser.ts";
 
-export default defineProject({
+export default AulaVideo({
   id: "from-chapter-module-to-video",
   music: { seed: "from-chapter-module-to-video" },
   title: "From Chapter Module to Video",
