@@ -1,8 +1,10 @@
 // The page's markup, the same in both builds. The sidebar has the videos (an ordered list, each
-// one time). Then the player (with the "Next" button at the end of a video, the loading
-// indicator, which is empty when nothing loads, with the "Cancel" of the load of a voice, and the
-// settings button with the menu of the voice), the errors, the chapters and the build tag footer
-// (aula and aula-voice versions; filled in by the app, outside the fullscreen player).
+// one time). Then the player: the stage (with the loading indicator, which is empty when nothing
+// loads, with the "Cancel" of the load of a voice and the toast of a voice that did not load), the
+// control bar (the seek bar, then a row of buttons) with the settings menu and its panels (#987),
+// the dialog of the voices that the Narrator row opens, and the "Next" button at the end of a
+// video. Then the errors, the chapters and the build tag footer (aula and aula-voice versions;
+// filled in by the app, outside the fullscreen player).
 
 export const MARKUP = `
     <nav>
@@ -15,7 +17,7 @@ export const MARKUP = `
       <div class="player">
         <div class="stage">
           <p class="hint">Choose a video.</p>
-          <p class="caption" hidden aria-live="polite"></p>
+          <p class="caption" data-size="medium" hidden aria-live="polite"></p>
           <div class="waits">
             <p class="busy" role="status" aria-live="polite"></p>
             <button class="voice-cancel" hidden>Cancel</button>
@@ -23,44 +25,76 @@ export const MARKUP = `
           </div>
         </div>
         <div class="controls">
-          <button class="play" aria-label="Play" disabled>
-            <svg class="icon-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
-            <svg class="icon-pause" viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z" /></svg>
-          </button>
           <span class="track">
             <input class="seek" type="range" aria-label="Seek" min="0" max="0" step="any" value="0" disabled />
-            <span class="bar" aria-hidden="true"><span class="played"></span></span>
+            <span class="bar" aria-hidden="true"><span class="played"></span><span class="ticks"></span></span>
             <span class="head" aria-hidden="true"></span>
-            <span class="ticks"></span>
           </span>
-          <span class="time">0:00 / 0:00</span>
-          <button class="mute" aria-label="Mute" aria-pressed="false">
-            <svg viewBox="0 0 24 24">
-              <path d="M4 9v6h4l5 5V4L8 9z" />
-              <path class="waves" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" />
-            </svg>
-          </button>
-          <button class="captions" aria-label="Captions" aria-pressed="true">
-            <svg viewBox="0 0 24 24">
-              <path d="M4 6h16v12H4z" fill="none" stroke="currentColor" stroke-width="2" />
-              <path d="M7 10h4M13 10h4M7 14h10" fill="none" stroke="currentColor" stroke-width="2" />
-            </svg>
-          </button>
-          <input class="volume" type="range" aria-label="Volume" min="0" max="1" step="0.05" value="1" />
-          <span class="settings">
-            <button class="settings-button" aria-label="Settings" aria-haspopup="menu" aria-expanded="false" aria-controls="settings-menu" hidden>
+          <div class="buttons">
+            <button class="play" aria-label="Play" disabled>
+              <svg class="icon-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
+              <svg class="icon-pause" viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z" /></svg>
+            </button>
+            <button class="mute" aria-label="Mute" aria-pressed="false">
+              <svg viewBox="0 0 24 24">
+                <path d="M4 9v6h4l5 5V4L8 9z" />
+                <path class="waves" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" />
+                <path class="cross" d="M16 9l5 6M21 9l-5 6" fill="none" stroke="currentColor" stroke-width="2" />
+              </svg>
+            </button>
+            <input class="volume" type="range" aria-label="Volume" min="0" max="1" step="0.05" value="1" />
+            <span class="time">0:00 / 0:00</span>
+            <button class="captions" aria-label="Captions" aria-pressed="true">
+              <svg viewBox="0 0 24 24">
+                <path d="M4 6h16v12H4z" fill="none" stroke="currentColor" stroke-width="2" />
+                <path d="M7 10h4M13 10h4M7 14h10" fill="none" stroke="currentColor" stroke-width="2" />
+              </svg>
+            </button>
+            <button class="settings-button" aria-label="Settings" aria-haspopup="menu" aria-expanded="false" aria-controls="settings-menu">
               <svg viewBox="0 0 24 24">
                 <path d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.4-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.7a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.4L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.4 2.5-1a7.4 7.4 0 0 0 1.7 1l.4 2.7h4l.4-2.7a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.4zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" />
               </svg>
             </button>
-            <span class="settings-menu" id="settings-menu" role="menu" aria-label="Narrator" hidden></span>
-          </span>
-          <button class="fullscreen" aria-label="Full screen">
-            <svg viewBox="0 0 24 24">
-              <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2" />
-            </svg>
-          </button>
+            <div class="settings-menu" id="settings-menu" role="menu" aria-label="Settings">
+              <div class="panel" data-panel="main">
+                <button type="button" role="menuitem" aria-haspopup="dialog" tabindex="-1" data-open="narrator" hidden>
+                  <span class="name">Narrator</span><span class="value"></span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+                </button>
+                <button type="button" role="menuitem" aria-haspopup="menu" tabindex="-1" data-open="captions">
+                  <span class="name">Captions</span><span class="value">On · Medium</span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+                </button>
+              </div>
+              <div class="panel" data-panel="captions" hidden>
+                <button type="button" role="menuitem" tabindex="-1" class="back" aria-label="Back: Captions"><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>Captions</button>
+                <div role="group" aria-label="Show">
+                  <span class="settings-group" aria-hidden="true">Show</span>
+                  <button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-show="false">Off</button>
+                  <button type="button" role="menuitemradio" tabindex="-1" aria-checked="true" data-show="true">On</button>
+                </div>
+                <div role="group" aria-label="Size">
+                  <span class="settings-group" aria-hidden="true">Size</span>
+                  <button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-size="small">Small</button>
+                  <button type="button" role="menuitemradio" tabindex="-1" aria-checked="true" data-size="medium">Medium</button>
+                  <button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-size="large">Large</button>
+                </div>
+              </div>
+            </div>
+            <button class="fullscreen" aria-label="Full screen">
+              <svg viewBox="0 0 24 24">
+                <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2" />
+              </svg>
+            </button>
+          </div>
         </div>
+        <dialog class="voices" aria-labelledby="voices-title">
+          <div class="voices-head">
+            <h2 id="voices-title">Narrator</h2>
+            <button type="button" class="voices-close" aria-label="Close">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+            </button>
+          </div>
+          <div class="voices-list"></div>
+        </dialog>
         <button class="next" hidden></button>
       </div>
       <div class="error" role="alert" hidden></div>
