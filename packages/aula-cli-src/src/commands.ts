@@ -13,7 +13,15 @@ import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
 
-import { DEFAULT_VOICE, m, renderChapter, seriesVideos, type ProjectDefinition, type Voice } from "@beff/aula-core";
+import {
+  DEFAULT_VOICE,
+  m,
+  NARRATORS,
+  renderChapter,
+  seriesVideos,
+  type ProjectDefinition,
+  type Voice,
+} from "@beff/aula-core";
 import { chapterNames } from "@beff/aula-core/run";
 import { narrationScript, type Narration, type NarrationWait, type PlayedEmbed } from "@beff/aula-core/text";
 import {
@@ -61,7 +69,7 @@ import {
   projectNarrator,
   runVoice,
   twoTimelines,
-  textVoiceNotes,
+  providerNotes,
   wordNotes,
   wrongArgument,
 } from "@beff/aula-project";
@@ -294,7 +302,7 @@ export async function check(
   // The clock builds the unclear lists once; the notes reuse that value (like `cues`).
   const notes = [
     ...wordNotes(cues, chapters, timed.unclear),
-    ...(VOICES[voice].provider === "aula" ? [] : textVoiceNotes(cues, chapters, voice)),
+    ...providerNotes(cues, chapters, NARRATORS[voice].provider),
   ];
   if (json) {
     const { others, errors, open } = checked;

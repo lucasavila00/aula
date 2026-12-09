@@ -45,6 +45,8 @@ export type {
   Leaf,
   Pronounce,
   Reading,
+  Readings,
+  TextReading,
   SceneRun,
   Untimed,
   ProjectDefinition,

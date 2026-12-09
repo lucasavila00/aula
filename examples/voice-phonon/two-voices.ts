@@ -23,7 +23,7 @@ export default defineChapter({
       show`a short blue bar fades in``25%`((s) => {
         s.play(m.FadeIn(short));
       }),
-      say`It says ${pronounce("GB", { say: "gigabytes" })} as words, and aula gives each word its time.`,
+      say`It says ${pronounce("GB", { aula: { phonemes: "ɡˈɪɡəbˌIts" }, phonon: { say: "gigabytes" } })} as words, and aula gives each word its time.`,
       show`the bar grows to the full width``50%`((s) => {
         s.play(m.Transform(short, long));
       }),

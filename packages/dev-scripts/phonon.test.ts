@@ -10,7 +10,17 @@ import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
 import { narrationScript } from "@beff/aula-core/text";
-import { defineChapter, defineProject, paragraph, readChapter, say, show } from "@beff/aula-core";
+import {
+  defineChapter,
+  defineProject,
+  type Lexicon,
+  paragraph,
+  pronounce,
+  readChapter,
+  type Row,
+  say,
+  show,
+} from "@beff/aula-core";
 import { v8Frames } from "@beff/aula-core/run";
 import * as runtime from "phonon-tts/raw";
 import { beforeAll, expect, test } from "vitest";
@@ -129,6 +139,37 @@ test(
     expect(speech.words).toHaveLength(cue.words.length);
   },
 );
+
+/** The paragraph cue of a project with the say `row` and the lexicon `lexicon`. */
+const cueOf = (row: Row, lexicon: Lexicon = {}) => {
+  const host = { frames: v8Frames, name: (name: string) => path.basename(name), exists: () => true };
+  const rows = () => [paragraph(), row, show`a hold``25%`];
+  const chapter = defineChapter({ id: "names", heading: "Names", metaphor: "a card", camera: "off", rows });
+  const project = defineProject({ id: "names", music: false, title: "Names", lexicon, chapters: [chapter] });
+  const read = readChapter(project, 1, { host });
+  if (read.value === undefined) throw new Error("the chapter did not read");
+  const cue = narrationScript(project, [read.value])[1]?.[1];
+  if (cue === undefined) throw new Error("the script has no paragraph");
+  return cue;
+};
+
+// The lexicon gives one reading for each provider (#1071): each voice speaks the reading of its own
+// provider, and only that one.
+test("each voice speaks the reading of the lexicon for its provider", { timeout: 600_000 }, async () => {
+  const lexicon: Lexicon = { aula: { Felix: { phonemes: "fˈilɪks" } }, phonon: { Felix: { say: "Fee-lix" } } };
+  const both = cueOf(say`Felix runs.`, lexicon);
+  const written = cueOf(say`Felix runs.`);
+  const aulaOnly = cueOf(say`${pronounce("Felix", { aula: { phonemes: "fˈilɪks" } })} runs.`);
+  const phononOnly = cueOf(say`Fee-lix runs.`);
+  const speak = async (voice: "aula/aula" | typeof PHONON_TEST_VOICE, cue: typeof both) =>
+    hash((await narrators(capabilities, options).of(voice).speak(cue.words, cue)).samples);
+  const aula = await Promise.all([both, aulaOnly, written].map((cue) => speak("aula/aula", cue)));
+  expect(aula[0]).toBe(aula[1]);
+  expect(aula[0]).not.toBe(aula[2]);
+  const phonon = await Promise.all([both, phononOnly, written].map((cue) => speak(PHONON_TEST_VOICE, cue)));
+  expect(phonon[0]).toBe(phonon[1]);
+  expect(phonon[0]).not.toBe(phonon[2]);
+});
 
 // A worker of the page's pool runs each cue of the Phonon voices with `narratorsOf` (#1049): a pick
 // of a second Phonon voice uses the runtime and the model that the first voice loaded, and reads

@@ -42,6 +42,8 @@ export type {
   OpenMove,
   Pronounce,
   Reading,
+  Readings,
+  TextReading,
   ProjectDefinition,
   ProjectFields,
   ProjectFieldsOf,

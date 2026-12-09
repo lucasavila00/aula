@@ -28,7 +28,7 @@ pub use narration::Narration;
 pub use pace::Pace;
 pub use screen::{Instant, Screen, Shown};
 pub use text::{
-    ChapterText, EMBED_TAIL, Embed, EmbedKind, Move, PHONEMES, ParagraphText, Place, Say, SayPart,
-    SayTexts, has_inline_form, say_texts, words,
+    ChapterText, EMBED_TAIL, Embed, EmbedKind, Move, PHONEMES, ParagraphText, Place, Readers, Say,
+    SayPart, SayTexts, has_inline_form, say_texts, words,
 };
 pub use trace::{Leaf, Trace};
