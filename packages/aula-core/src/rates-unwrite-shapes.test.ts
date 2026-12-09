@@ -32,7 +32,7 @@ function frames(move: (s: m.Scene) => void, look: () => string) {
     s.remove(camera);
     after = look();
   };
-  const project = defineProject({ music: false, title: "Frames", theme, chapters: [], card });
+  const project = defineProject({ id: "frames", music: false, title: "Frames", theme, chapters: [], card });
   const narration = estimateNarration(narrationScript(project, [])[0] ?? []);
   const drawn = renderChapter(project, 0, { narration });
   const errors = drawn.diagnostics.filter((d) => d.severity === "error").map((d) => d.message);

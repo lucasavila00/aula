@@ -1,6 +1,6 @@
-// `aula check` on a root folder: one path for a singleton project list and a multi-project list.
+// `aula check` on a folder: its `index.ts` is one video or a series, in the order of `sections`.
 // Drafts are skipped with the shared message unless `--include-drafts`; only-drafts exits 0 (#660).
-// A playlist prints progress and a short summary on stderr (#677).
+// A series prints progress and a short summary on stderr (#677).
 import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import { NO_PROJECT_MESSAGE } from "@beff/aula-bundle";
+import { noIndexMessage } from "@beff/aula-bundle";
 import { draftSkipMessage } from "@beff/aula-project";
 import type {
   ClockCapability,
@@ -26,9 +26,9 @@ import { resolveRootProjects } from "./workspace-load.ts";
 import { oneNarrator } from "@beff/aula-narration";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
-const PLAYLIST = path.join(ROOT, "examples/playlist");
-const DRAFT = path.join(PLAYLIST, "03-wip");
-const FAILING = path.join(ROOT, "packages/aula-cli-src/src/fixtures/check-playlist");
+const SERIES = path.join(ROOT, "examples/series");
+const DRAFT = path.join(SERIES, "03-wip");
+const FAILING = path.join(ROOT, "packages/aula-cli-src/src/fixtures/check-series");
 
 type Caps = Capabilities<
   ClockCapability | EnvCapability | FsCapability | LogCapability | NarratorCapability | SpawnCapability
@@ -41,7 +41,7 @@ async function withCaps<T>(
 ): Promise<{ ok: T; out: string[]; err: string[] }> {
   const out: string[] = [];
   const err: string[] = [];
-  await using workFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-check-playlist-"));
+  await using workFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-check-series-"));
   const work = workFolder.path;
   const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability>({
     clock: { now, timeout: () => new AbortController().signal },
@@ -54,7 +54,7 @@ async function withCaps<T>(
     },
     // Unit tests omit `node`, so checkRoot stays in-process and does not call spawn.
     spawn: () => {
-      throw new Error("check-playlist tests do not spawn");
+      throw new Error("check-series tests do not spawn");
     },
   });
   const capabilities = Capabilities.extend(
@@ -91,7 +91,7 @@ function jsonResults(out: string[]): { name: string; errors: number }[] {
 const checkArgs = (argv: string[]) => checkOptions("/work", parse(argv, optionsOf("check")));
 
 test("check options: required folder, chapters, --json, --include-drafts; . is the current folder", () => {
-  expect(() => checkArgs([])).toThrow("missing <folder>: the project folder, which has index.ts");
+  expect(() => checkArgs([])).toThrow("missing <folder>: the folder of an index.ts (a video or a series)");
   expect(checkArgs(["."])).toEqual({ root: "/work", only: [], json: false, includeDrafts: false });
   expect(checkArgs(["examples", "--json", "--include-drafts"])).toEqual({
     root: "/work/examples",
@@ -108,14 +108,14 @@ test("check options: required folder, chapters, --json, --include-drafts; . is t
 });
 
 test("multi list: skips drafts with the shared message and checks the rest", async () => {
-  const { ok, out, err } = await withCaps((capabilities) => checkRoot(capabilities, ROOT, PLAYLIST, [], true));
+  const { ok, out, err } = await withCaps((capabilities) => checkRoot(capabilities, ROOT, SERIES, [], true));
   expect(ok).toBe(true);
-  expect(out).toContain(draftSkipMessage("03-wip"));
+  expect(out).toContain(draftSkipMessage("wip"));
   expect(jsonResults(out).map((r) => r.name)).toEqual(["start-here", "next-steps"]);
   expect(err).toEqual([
-    "checking 1/3 01-start-here",
-    "checking 2/3 02-next-steps",
-    "checking 3/3 03-wip",
+    "checking 1/3 start-here",
+    "checking 2/3 next-steps",
+    "checking 3/3 wip",
     "2 passed, 0 failed, 1 skipped, 0.0s",
   ]);
 });
@@ -123,7 +123,7 @@ test("multi list: skips drafts with the shared message and checks the rest", asy
 test("singleton list: skips a draft project folder with the shared message and exits 0", async () => {
   const { ok, out, err } = await withCaps((capabilities) => checkRoot(capabilities, ROOT, DRAFT, [], true));
   expect(ok).toBe(true);
-  expect(out).toEqual([draftSkipMessage("03-wip")]);
+  expect(out).toEqual([draftSkipMessage("wip")]);
   expect(err).toEqual([]);
 });
 
@@ -136,28 +136,29 @@ test("singleton list: --include-drafts checks a draft project folder", async () 
 });
 
 test("multi list: --include-drafts keeps draft projects in the list", async () => {
-  const { ok: resolved } = await withCaps((capabilities) => resolveRootProjects(capabilities, PLAYLIST, true));
+  const { ok: resolved } = await withCaps((capabilities) => resolveRootProjects(capabilities, SERIES, true));
   expect(resolved.projects.map((p) => p.name)).toEqual(["start-here", "next-steps", "wip"]);
 });
 
-test("multi list: false when any project fails, drafts still skipped", async () => {
+test("a series: the order of sections, not of the folder names; false when any video fails", async () => {
   const { ok, out, err } = await withCaps((capabilities) => checkRoot(capabilities, ROOT, FAILING, [], true));
   expect(ok).toBe(false);
-  expect(out).toContain(draftSkipMessage("03-wip"));
+  expect(out).toContain(draftSkipMessage("wip"));
   const results = jsonResults(out);
-  expect(results.map((r) => r.name)).toEqual(["ok", "bad"]);
-  expect(results[0]?.errors).toBe(0);
-  expect(results[1]?.errors).toBeGreaterThan(0);
+  // 02-bad is listed before 01-ok, and 04-unlisted, which the series does not import, is not there.
+  expect(results.map((r) => r.name)).toEqual(["bad", "ok"]);
+  expect(results[0]?.errors).toBeGreaterThan(0);
+  expect(results[1]?.errors).toBe(0);
   expect(err).toEqual([
-    "checking 1/3 01-ok",
-    "checking 2/3 02-bad",
-    "checking 3/3 03-wip",
+    "checking 1/3 bad",
+    "checking 2/3 ok",
+    "checking 3/3 wip",
     "1 passed, 1 failed, 1 skipped, 0.0s",
   ]);
 });
 
 test("multi list: progress and summary stay on stderr with --json", async () => {
-  const { ok, out, err } = await withCaps((capabilities) => checkRoot(capabilities, ROOT, PLAYLIST, [], true));
+  const { ok, out, err } = await withCaps((capabilities) => checkRoot(capabilities, ROOT, SERIES, [], true));
   expect(ok).toBe(true);
   for (const line of out) {
     if (line.startsWith("{")) JSON.parse(line);
@@ -170,17 +171,29 @@ test("multi list: progress and summary stay on stderr with --json", async () => 
 test("multi list: summary uses the clock for total time", async () => {
   let calls = 0;
   const { err } = await withCaps(
-    (capabilities) => checkRoot(capabilities, ROOT, PLAYLIST, [], true),
+    (capabilities) => checkRoot(capabilities, ROOT, SERIES, [], true),
     () => (calls++ === 0 ? 0 : 4500),
   );
   expect(err.at(-1)).toBe("2 passed, 0 failed, 1 skipped, 4.5s");
 });
 
-test("a folder with no project uses the shared no-project message", async () => {
+test("a folder with no index.ts is an error that names it", async () => {
   await using rootFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-check-empty-"));
   const root = rootFolder.path;
-  await fs.writeFile(path.join(root, "notes.md"), "# Notes\n");
+  await fs.mkdir(path.join(root, "video"));
+  await fs.writeFile(path.join(root, "video", "index.ts"), "export default 1;\n");
+  const message = noIndexMessage(path.relative(ROOT, root));
+  await expect(withCaps((capabilities) => checkRoot(capabilities, ROOT, root, [], true))).rejects.toThrow(message);
   await expect(withCaps((capabilities) => resolveRootProjects(capabilities, root, false))).rejects.toThrow(
-    NO_PROJECT_MESSAGE,
+    noIndexMessage(root),
+  );
+});
+
+test("an index.ts that exports something else is an error that names the file", async () => {
+  await using rootFolder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-check-other-"));
+  const root = rootFolder.path;
+  await fs.writeFile(path.join(root, "index.ts"), "export default 1;\n");
+  await expect(withCaps((capabilities) => checkRoot(capabilities, ROOT, root, [], true))).rejects.toThrow(
+    `the default export of ${path.relative(ROOT, path.join(root, "index.ts"))} is not made by defineProject or defineSeries`,
   );
 });

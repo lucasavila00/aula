@@ -37,7 +37,14 @@ const rows = () => [paragraph(), say`The pipes are old.`, show`a hold``25%`];
 
 /** The chapter text of chapter 1 and the narration script of a one-chapter project. */
 function script(chapter: ChapterDefinition, title: Parameters<typeof defineProject>[0]["title"], lexicon?: Lexicon) {
-  const project = defineProject({ music: false, title, theme, chapters: [chapter], ...(lexicon && { lexicon }) });
+  const project = defineProject({
+    id: "video",
+    music: false,
+    title,
+    theme,
+    chapters: [chapter],
+    ...(lexicon && { lexicon }),
+  });
   const read = readChapter(project, 1, { host });
   expect(read.diagnostics).toEqual([]);
   const text = read.value;
@@ -47,6 +54,7 @@ function script(chapter: ChapterDefinition, title: Parameters<typeof defineProje
 
 test("a title and a heading with pronounce show the written text and speak the reading", () => {
   const chapter = defineChapter({
+    id: "why-lead-pipes-failed",
     heading: say`Why ${pronounce("lead", { say: "led" })} pipes failed`,
     metaphor: "a pipe under a street",
     camera: "off",
@@ -73,12 +81,14 @@ test("the title card and the chapter card draw the written text", () => {
     drawn.push(heading.title);
   };
   const chapter = defineChapter({
+    id: "why-lead-pipes-failed",
     heading: say`Why ${pronounce("lead", { say: "led" })} pipes failed`,
     metaphor: "a pipe",
     camera: "off",
     rows,
   });
   const project = defineProject({
+    id: "video",
     music: false,
     title: say`The ${pronounce("GB", { say: "Great Britain" })} story`,
     theme,
@@ -93,6 +103,7 @@ test("the title card and the chapter card draw the written text", () => {
 test("pronounce comes before the project lexicon in the title and in a heading", () => {
   const lexicon: Lexicon = { GB: { say: "gigabytes" } };
   const chapter = defineChapter({
+    id: "gb-and-gb",
     heading: say`${pronounce("GB", { say: "Great Britain" })} and GB`,
     metaphor: "a map",
     camera: "off",
@@ -106,6 +117,7 @@ test("pronounce comes before the project lexicon in the title and in a heading",
 
 test("a heading has the same spoken text and phonemes as the same words in a say row", () => {
   const chapter = defineChapter({
+    id: "why-lead-pipes-failed",
     heading: say`Why ${pronounce("lead", { say: "led" })} pipes failed.`,
     metaphor: "a pipe",
     camera: "off",
@@ -120,7 +132,7 @@ test("a heading has the same spoken text and phonemes as the same words in a say
 });
 
 test("a plain string is one part with no reading, and its script does not change", () => {
-  const chapter = defineChapter({ heading: "Summary", metaphor: "a sheet", camera: "off", rows });
+  const chapter = defineChapter({ id: "summary", heading: "Summary", metaphor: "a sheet", camera: "off", rows });
   const { project, text, cues } = script(chapter, "Pipes");
   expect(project.titleParts).toEqual([{ text: "Pipes" }]);
   expect(chapter.headingParts).toEqual([{ text: "Summary" }]);
@@ -135,6 +147,7 @@ test("a plain string is one part with no reading, and its script does not change
 
 test("the word time of a pronounce word of a title and of a heading is on its written word", () => {
   const chapter = defineChapter({
+    id: "why-lead-pipes-failed",
     heading: say`Why ${pronounce("lead", { say: "led" })} pipes failed`,
     metaphor: "a pipe",
     camera: "off",
@@ -156,6 +169,7 @@ test("the word time of a pronounce word of a title and of a heading is on its wr
 test("a title or a heading that is not a string or a say does not compile, and is a fault", () => {
   expect(() =>
     defineProject({
+      id: "video",
       music: false,
       // @ts-expect-error A show is not a title.
       title: show`a note``25%`,
@@ -175,6 +189,7 @@ test("a title or a heading that is not a string or a say does not compile, and i
 
 test("aula check: a bad pronounce of the title is an error at the line of its say", () => {
   const project = defineProject({
+    id: "video",
     music: false,
     // The say of the title is on the next line.
     title: say`The ${pronounce("lead pipes", { say: "led pipes" })} ${pronounce("GB", { phonemes: "ɡ/b" })} ${pronounce("x", { say: "" })}`,
@@ -189,11 +204,12 @@ test("aula check: a bad pronounce of the title is an error at the line of its sa
     ].map((message) => [message, "spoken-titles.test.ts", line]),
   );
   // A plain string has no problem.
-  expect(checkTitle(defineProject({ music: false, title: "Pipes", chapters: [] }), { host })).toEqual([]);
+  expect(checkTitle(defineProject({ id: "pipes", music: false, title: "Pipes", chapters: [] }), { host })).toEqual([]);
 });
 
 test("aula check: a bad pronounce of a heading is an error at the line of its say", () => {
   const chapter = defineChapter({
+    id: "the-lead-pipes-gb",
     // The say of the heading is on the next line.
     heading: say`The ${pronounce("lead pipes", { say: "led pipes" })} ${pronounce("GB", { phonemes: "ɡ/b" })}`,
     metaphor: "a pipe",
@@ -201,7 +217,7 @@ test("aula check: a bad pronounce of a heading is an error at the line of its sa
     rows,
   });
   const line = 198;
-  const project = defineProject({ music: false, title: "Pipes", theme, chapters: [chapter] });
+  const project = defineProject({ id: "pipes", music: false, title: "Pipes", theme, chapters: [chapter] });
   const read = readChapter(project, 1, { host });
   expect(read.diagnostics.map((d) => [d.message, d.location?.file, d.location?.line])).toEqual(
     [
@@ -212,19 +228,20 @@ test("aula check: a bad pronounce of a heading is an error at the line of its sa
 });
 
 test("aula check: an empty or unpronounceable title, heading or paragraph is an error at its line", () => {
-  const emptyTitle = defineProject({ music: false, title: "", chapters: [] });
+  const emptyTitle = defineProject({ id: "video", music: false, title: "", chapters: [] });
   const emptyTitleLine = 215;
   expect(checkTitle(emptyTitle, { host }).map((d) => [d.message, d.location?.file, d.location?.line])).toEqual([
     ["defineProject: empty title", "spoken-titles.test.ts", emptyTitleLine],
   ]);
 
-  const dotsTitle = defineProject({ music: false, title: "...", chapters: [] });
+  const dotsTitle = defineProject({ id: "video", music: false, title: "...", chapters: [] });
   const dotsTitleLine = 221;
   expect(checkTitle(dotsTitle, { host }).map((d) => [d.message, d.location?.file, d.location?.line])).toEqual([
     ['defineProject: title "..." has no spoken words', "spoken-titles.test.ts", dotsTitleLine],
   ]);
 
   const badChapter = defineChapter({
+    id: "dots",
     heading: "...",
     metaphor: "a pipe",
     camera: "off",
@@ -232,7 +249,11 @@ test("aula check: an empty or unpronounceable title, heading or paragraph is an 
   });
   const headingLine = 227;
   const paragraphLine = 231;
-  const read = readChapter(defineProject({ music: false, title: "Pipes", theme, chapters: [badChapter] }), 1, { host });
+  const read = readChapter(
+    defineProject({ id: "pipes", music: false, title: "Pipes", theme, chapters: [badChapter] }),
+    1,
+    { host },
+  );
   expect(read.value).toBeDefined();
   expect(
     check(read.value ?? { heading: "", headingSpoken: "", headingPlain: [], metaphor: "", paragraphs: [] }).map((d) => [

@@ -3,6 +3,7 @@ import { theme } from "example-kit";
 import aCupShrinks from "./a-cup-shrinks.ts";
 
 export default defineProject({
+  id: "one-frame-streak",
   music: false,
   title: "One Frame Streak",
   theme,

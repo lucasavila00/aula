@@ -5,6 +5,7 @@ import decided from "./decided.ts";
 import { theme } from "../errors/theme.ts";
 
 export default defineProject({
+  id: "notes",
   music: false,
   title: "Notes on Vello",
   theme,

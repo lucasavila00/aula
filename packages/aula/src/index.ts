@@ -1,5 +1,5 @@
 // `@beff/aula`: the published authoring API. A chapter module imports `m`, `defineChapter`
-// and the rows; a project module imports `defineProject`:
+// and the rows; a project module imports `defineProject`, and a series module `defineSeries`:
 //
 //   import { m, defineChapter, paragraph, say, show } from "@beff/aula";
 //   import { defineProject } from "@beff/aula";
@@ -15,6 +15,7 @@ export {
   asset,
   defineChapter,
   defineProject,
+  defineSeries,
   embed,
   loadEngine,
   paragraph,
@@ -45,6 +46,8 @@ export type {
   ProjectFields,
   ProjectFieldsOf,
   ProjectFont,
+  SeriesDefinition,
+  SeriesFields,
   Music,
   EmbedOptions,
   Row,

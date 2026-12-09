@@ -20,6 +20,7 @@ import { m, defineChapter, paragraph, say, show } from "@beff/aula";
 const tile = (center: m.Point) => m.Square({ sideLength: 1 }).setFill(m.YELLOW, { opacity: 0.5 }).moveTo(center);
 
 export default defineChapter({
+  id: "double-the-side",
   heading: "Double the side",
   metaphor: "a square tiled with unit squares.",
   camera: "push-in",
@@ -59,7 +60,7 @@ npm has three packages: `@beff/aula` (the engine), `@beff/aula-cli` (the `aula` 
 <details>
 <summary>For agents and tools</summary>
 
-- A chapter module default-exports `defineChapter({ heading, metaphor, camera, rows })`. `camera` is the camera mode: how the picture moves while the chapter plays (`"push-in"`, `"drift"`, `"breathe"` or `"off"`). Refer to [Camera modes](./docs/agents/chapters.md#camera-modes). `rows` returns a flat list: `paragraph(notes?, check?)`, ``say`text` `` and ``` show`note``25%`((s) => …) ```. Each `show` gives its timing; there is no default. Refer to [How long a move takes](./docs/agents/chapters.md#how-long-a-move-takes). A ``` show`note``25%` ``` with no function is an open move.
+- A chapter module default-exports `defineChapter({ id, heading, metaphor, camera, rows })`. `camera` is the camera mode: how the picture moves while the chapter plays (`"push-in"`, `"drift"`, `"breathe"` or `"off"`). Refer to [Camera modes](./docs/agents/chapters.md#camera-modes). `rows` returns a flat list: `paragraph(notes?, check?)`, ``say`text` `` and ``` show`note``25%`((s) => …) ```. Each `show` gives its timing; there is no default. Refer to [How long a move takes](./docs/agents/chapters.md#how-long-a-move-takes). A ``` show`note``25%` ``` with no function is an open move.
 - The text and the notes are data: aula reads them without running animation code. Animation functions run only when aula draws.
 - The text of each `say` and `show` is a tagged template on the line of the call, so `grep` gives the script and each finding is a `file:line:col` address.
 - The animation API is Manim CE in camelCase on `m` (`m.<ManimName>`). Refer to [API](./docs/agents/api.md).

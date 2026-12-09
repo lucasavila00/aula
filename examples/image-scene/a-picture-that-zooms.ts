@@ -4,6 +4,7 @@ import { m, defineChapter, paragraph, say, show } from "@beff/aula";
 // golden frames (4/3 units high: 40 pixels), and the same SVG that zooms to 4 times that size in
 // 2 seconds, with the push-in camera.
 export default defineChapter({
+  id: "a-picture-that-zooms",
   heading: "A picture that zooms",
   metaphor: "a magnifying glass over a logo.",
   camera: "push-in",

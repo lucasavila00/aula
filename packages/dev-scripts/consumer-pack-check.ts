@@ -140,6 +140,7 @@ writeFileSync(
   join(install, "chapter.ts"),
   `import { defineChapter, paragraph, say, show, m } from "@beff/aula";
 export default defineChapter({
+id: "one",
 heading: "One",
 metaphor: "a test",
 camera: "off",
@@ -157,7 +158,7 @@ writeFileSync(
   join(install, "index.ts"),
   `import { defineProject } from "@beff/aula";
 import chapter from "./chapter.ts";
-export default defineProject({ music: false, title: "Consumer", chapters: [chapter] });
+export default defineProject({ id: "consumer", music: false, title: "Consumer", chapters: [chapter] });
 `,
 );
 writeFileSync(

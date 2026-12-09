@@ -18,7 +18,7 @@
 
 import { Capabilities } from "@beff/diy";
 
-import { isVoice, type Voice } from "@beff/aula-core";
+import type { Voice } from "@beff/aula-core";
 import { VOICES } from "@beff/aula-narration";
 import { type BuildCapability, effectiveVoice, pageTitle, type VoiceChoice } from "@beff/aula-project";
 import { attempt } from "@beff/aula-project/pool";
@@ -126,7 +126,6 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
   let voices: VoiceChoice = {
     forced: null,
     runnable: services.voices,
-    recommended: siteVoice(document),
   };
   const narrator = services.narrator(
     weights,
@@ -217,7 +216,7 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
           changed: (now) => {
             voiceInUse = now.voice;
             recommended = now.recommended;
-            page.playingVoice(now.voice, voices.recommended ?? now.recommended);
+            page.playingVoice(now.voice, now.recommended);
             watching.changed(now);
           },
         });
@@ -353,11 +352,4 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
   });
   page.listing(true);
   void list();
-}
-
-/** The voice of "Use recommended" that the site gives (`aula site --voice`: a meta tag of the
- * page), or null. */
-function siteVoice(document: Document): Voice | null {
-  const given = document.querySelector('meta[name="aula-voice"]')?.getAttribute("content");
-  return isVoice(given) ? given : null;
 }

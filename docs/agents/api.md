@@ -514,6 +514,7 @@ The `index.ts` of a project folder has `export default defineProject({ … })` (
 
 ```ts
 export default defineProject({
+  id: "inside-the-rust-engine",
   title: "Inside the Rust Engine",
   music: { seed: "inside-the-rust-engine" },
   theme,
@@ -526,10 +527,10 @@ export default defineProject({
 
 ```ts
 // aula's music bed: the seed picks one bed of the library.
-export default defineProject({ title: "Inside the Rust Engine", music: { seed: "inside-the-rust-engine" }, chapters });
+export default defineProject({ id: "inside-the-rust-engine", title: "Inside the Rust Engine", music: { seed: "inside-the-rust-engine" }, chapters });
 
 // No music: the audio is the narration only.
-export default defineProject({ title: "Inside the Rust Engine", music: false, chapters });
+export default defineProject({ id: "inside-the-rust-engine", title: "Inside the Rust Engine", music: false, chapters });
 ```
 
 A project with no `music`, with `music: {}` or with an empty seed does not compile, and `defineProject` gives the same error at run time.
@@ -562,6 +563,7 @@ The theme sets the font and the weight of each role. A text that gives no `font`
 
 ```ts
 export default defineProject({
+  id: "brand-video",
   title: "Brand Video",
   music: false,
   theme: { ...theme, headingFont: "Poppins", headingWeight: 600, bodyFont: "Inter", monoFont: "JetBrains Mono NL" },

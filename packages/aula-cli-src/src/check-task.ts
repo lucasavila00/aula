@@ -1,22 +1,23 @@
-// The check task of the worker pool: `aula check` of one project of a playlist. The worker keeps
-// the engine and its narrator for its next projects. The task captures the lines that the check
-// prints, and the main process prints them in the order of the playlist.
+// The check task of the worker pool: `aula check` of one video of a series. The worker keeps the
+// engine and its narrator for its next videos. The task captures the lines that the check prints,
+// and the main process prints them in the order of the series.
 
 import { Capabilities } from "@beff/diy";
-import type { Voice } from "@beff/aula-core";
+import { seriesVideos, type Voice } from "@beff/aula-core";
 
 import type { FsCapability, LogCapability, NarratorCapability } from "./capabilities.ts";
 import { check as checkLoaded } from "./commands.ts";
 import { diagnosticsOf, printDiagnostics } from "./problems.ts";
-import { host, loadProject } from "./project.ts";
+import { host, loadIndex } from "./project.ts";
 
 /** What a check task uses of `TaskCapabilities`: the files and the narrator of its worker. */
 type CheckCapabilities = Capabilities<FsCapability | NarratorCapability>;
 
-/** One project to check. */
+/** One video to check: the video `name` (its id) of the `index.ts` of `folder`. */
 export interface CheckJob {
   cwd: string;
-  projectFolder: string;
+  folder: string;
+  name: string;
   json: boolean;
   includeDrafts: boolean;
   /** The voice of the run (`--voice`), when it gives one. */
@@ -44,7 +45,11 @@ export async function check(capabilities: CheckCapabilities, job: CheckJob): Pro
     }),
   );
   try {
-    const project = await loadProject(captured, job.cwd, job.projectFolder, []);
+    const found = seriesVideos(await loadIndex(captured, job.cwd, job.folder)).videos.find(
+      (video) => video.project.id === job.name,
+    );
+    if (found === undefined) throw new Error(`the check task got ${job.name}, which the series does not have`);
+    const { project } = found;
     if (project.draft && !job.includeDrafts) throw new Error("the check task got a draft without includeDrafts");
     return { ok: await checkLoaded(captured, job.cwd, project, [], job.json, job.voice), lines };
   } catch (error: unknown) {

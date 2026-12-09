@@ -56,8 +56,8 @@ const stems = MUSIC_LIBRARY.instruments.map((_, i) =>
 
 /** The audio of each chapter in the web app: the build of the video, with a seek to each chapter,
  * until every cue of the chapter is spoken. */
-async function webAudio(project: Parameters<typeof localProject>[3]): Promise<Float32Array[]> {
-  const local = localProject("parity", "", undefined, project, host(capabilities, ROOT));
+async function webAudio(project: Parameters<typeof localProject>[1]): Promise<Float32Array[]> {
+  const local = localProject([], project, host(capabilities, ROOT));
   const built = localVideos(
     Capabilities.create<MusicCapability | VoiceCapability | WorkspaceCapability>({
       music: { stems: () => Promise.resolve({ _tag: "Right", right: stems }) },
@@ -98,7 +98,7 @@ async function webAudio(project: Parameters<typeof localProject>[3]): Promise<Fl
 }
 
 /** The audio of each chapter of `aula export`. */
-function exportedAudio(project: Parameters<typeof localProject>[3]): Float32Array[] {
+function exportedAudio(project: Parameters<typeof localProject>[1]): Float32Array[] {
   const hosted = host(capabilities, ROOT);
   const script = narrationScript(project, texts(project, hosted));
   const chapters = script.map((cues, index) => {

@@ -1,12 +1,19 @@
-// The projects of a tree of files, as the web app runs them, in the order of the playlist
-// (`projectModules`): its `index.ts` (a project folder or a project zip), or the `index.ts` of
-// each subfolder and of each section. Each load bundles the project modules
-// afresh from the files (@beff/aula-bundle), imports the bundle with the caller's `ModulesLike`,
-// and runs the chapters on the engine with the same functions as the CLI.
+// The videos of a tree of files, as the web app runs them: the `index.ts` of its root, a video
+// (`defineProject`) or a series (`defineSeries`), in the order of `sections`. Each load bundles the
+// modules afresh from the files (@beff/aula-bundle), imports the bundle with the caller's
+// `ModulesLike`, and runs the chapters on the engine with the same functions as the CLI.
 
 import * as Engine from "@beff/aula-core";
 import type { Either } from "@beff/aula-core/errors";
-import { diagnosticOf, type Host, importUserModule, initG2p, loadEngine } from "@beff/aula-core/run";
+import {
+  chapterNames,
+  diagnosticOf,
+  type Host,
+  importUserModule,
+  initG2p,
+  loadEngine,
+  runUserCode,
+} from "@beff/aula-core/run";
 import {
   type ChapterText,
   type Diagnostic,
@@ -21,11 +28,12 @@ import {
   type Bundler,
   bundleWorkspace,
   type ImportMap,
+  INDEX,
   linkBundle,
-  LIST_MODULE,
   type Tree,
   type WorkspaceBundle,
 } from "@beff/aula-bundle";
+import { error, wrongArgument } from "./diagnostics.ts";
 
 /** True for the error of a title, heading or paragraph that is longer than the narrator reads at
  * one time. */
@@ -43,14 +51,10 @@ export interface ModulesLike {
 
 /** One project of the workspace, as the engine runs it. */
 export interface LocalProject {
-  /** The name of the project folder without its order prefix: the subfolder, or the opened
-   * folder or zip for a project at the root. */
+  /** The id of the video (`defineProject({ id })`): its URL. */
   name: string;
-  /** Its folder, as a path from the workspace root ("" for a project at the root): the owner
-   * root of its files. A path of a file starts at the file that gives it (`resolveAsset`). */
-  folder: string;
-  /** The heading of its section, when it is in one. */
-  section?: string;
+  /** The nested series that hold it, from the root down: the headings of its sections. */
+  sections: readonly Engine.SeriesSection[];
   title: string;
   /** True when `defineProject({ draft: true })`: a WIP project. Listings omit it unless
    * `--include-drafts`. */
@@ -63,6 +67,8 @@ export interface LocalProject {
   chapters: number;
   /** The title of each chapter: the project title (the title card), then each heading. */
   titles: string[];
+  /** The name of each chapter: `title`, then `NN-<id>` (`chapterNames`). */
+  names: string[];
   /** `script` after it reads the files that the texts of the chapters ask for (the clips of the
    * `embed` rows, in the web build), which the engine cannot read at once. It runs `script` once
    * when no file is missing. A host with synchronous files has none: the build calls `script`. */
@@ -127,6 +133,17 @@ export const workspaceHost = (frames: Host["frames"], media?: Host["media"]): Ho
 const propertyOf = (value: unknown, key: string): unknown =>
   typeof value === "object" && value !== null ? Reflect.get(value, key) : undefined;
 
+/** The videos of a workspace, in the order of its series, and its title: the title of the root
+ * series, or of the video. */
+export interface LoadedWorkspace {
+  title: string;
+  projects: LocalProject[];
+}
+
+/** The error of an `index.ts` whose default export is not a video or a series. */
+export const notIndexMessage = (file: string): string =>
+  `the default export of ${file} is not made by defineProject or defineSeries: write \`export default defineProject({ id, title, music, chapters })\` or \`export default defineSeries({ id, title, sections })\``;
+
 /** Loads the projects of an already-built `WorkspaceBundle` without touching any bundler. Links
  * the canonical external specifiers to `player`, imports the module through `modules`, and runs
  * the projects on the engine. `engineLoaded` is called once the engine WebAssembly is ready. */
@@ -136,31 +153,22 @@ export async function loadBuiltProjects(
   modules: ModulesLike,
   player: ImportMap,
   engineLoaded?: () => void,
-): Promise<Either<Diagnostic[], LocalProject[]>> {
+): Promise<Either<Diagnostic[], LoadedWorkspace>> {
   await loadEngine();
   await initG2p();
   engineLoaded?.();
   const code = linkBundle(bundled.code, player);
   const loaded = await importUserModule(() => modules.load({ code, map: bundled.map }));
-  if (loaded._tag === "Left") return { _tag: "Left", left: [diagnosticOf(loaded.left, LIST_MODULE, host)] };
+  if (loaded._tag === "Left") return { _tag: "Left", left: [diagnosticOf(loaded.left, INDEX, host)] };
   const exported = propertyOf(loaded.right.exports, "default");
-  if (!Array.isArray(exported)) throw new Error(`${LIST_MODULE} has no list of projects`);
-  const out = exported.map((definition: unknown, i) => {
-    const project = bundled.projects[i];
-    if (!Engine.isProjectDefinition(definition)) {
-      throw new Error(
-        `the default export of ${project?.module ?? ""} is not made by defineProject: write \`export default defineProject({ music: false, title, theme, chapters: [ … ] })\``,
-      );
-    }
-    return localProject(
-      project?.name ?? "",
-      folderOfModule(project?.module ?? "index.ts"),
-      project?.section,
-      definition,
-      host,
-    );
-  });
-  return { _tag: "Right", right: out };
+  if (!Engine.isProjectDefinition(exported) && !Engine.isSeriesDefinition(exported)) {
+    return { _tag: "Left", left: [error(notIndexMessage(INDEX), { location: { file: INDEX, line: 1, col: 0 } })] };
+  }
+  const listed = runUserCode(() => Engine.seriesVideos(exported));
+  if (listed._tag === "Left") return { _tag: "Left", left: [diagnosticOf(listed.left, INDEX, host)] };
+  const tree = listed.right;
+  const projects = tree.videos.map((video) => localProject(video.sections, video.project, host));
+  return { _tag: "Right", right: { title: tree.title, projects } };
 }
 
 /** Bundles `files` with `bundler` into a `WorkspaceBundle` and loads its projects on the engine,
@@ -173,7 +181,7 @@ export async function loadProjects(
   bundler: Bundler,
   player: ImportMap,
   engineLoaded?: () => void,
-): Promise<Either<Diagnostic[], LocalProject[]>> {
+): Promise<Either<Diagnostic[], LoadedWorkspace>> {
   const root = await files.name();
   const [bundled] = await Promise.all([
     bundleWorkspace(bundler, files, root),
@@ -186,9 +194,6 @@ export async function loadProjects(
   return loadBuiltProjects(bundled.right.bundle, host, modules, player);
 }
 
-/** The folder of a project module (a path from the root of the workspace): "" for `index.ts`. */
-const folderOfModule = (module: string): string => module.slice(0, Math.max(0, module.lastIndexOf("/")));
-
 /** The projects a root lists after draft filtering. Drafts stay out unless `includeDrafts`. */
 export function listedProjects(
   projects: readonly LocalProject[],
@@ -198,31 +203,28 @@ export function listedProjects(
   return projects.filter((project) => !project.draft);
 }
 
-/** One line when a draft project is left out without `--include-drafts`. `folder` is the project
- * folder from the workspace root (or the root folder's name when the project is at the root). */
-export function draftSkipMessage(folder: string): string {
-  return `skipping ${folder} because it is a draft (pass --include-drafts to check it)`;
+/** One line when a draft video is left out without `--include-drafts`. `name` is its id. */
+export function draftSkipMessage(name: string): string {
+  return `skipping ${name} because it is a draft (pass --include-drafts to check it)`;
 }
 
-/** One project, run on the engine, on `host`: its files are at `folder` of the workspace. */
+/** One video, run on the engine, on `host`, under the headings `sections`. */
 export function localProject(
-  name: string,
-  folder: string,
-  section: string | undefined,
+  sections: readonly Engine.SeriesSection[],
   definition: Engine.ProjectDefinition,
   host: Host,
 ): LocalProject {
   const count = definition.chapters.length + 1;
   return {
-    name,
-    folder,
-    ...(section === undefined ? {} : { section }),
+    name: definition.id,
+    sections,
     title: definition.title,
     draft: definition.draft,
     music: definition.music,
     recommendedNarrator: definition.recommendedNarrator,
     chapters: count,
     titles: [definition.title, ...definition.chapters.map((c) => c.heading)],
+    names: chapterNames(definition),
     script: () => {
       // A text that the narrator cannot read (`limit-narration-text`) stops the script here,
       // at its place: the narrator would fail on it with no place.
@@ -263,4 +265,32 @@ export function localProject(
       return { _tag: "Right", right: run.value.waits };
     },
   };
+}
+
+/** The video of a command that needs one (`preview`, `export`, `script`, `timeline`) from the
+ * videos of the `index.ts` of `folder`, in order, with their drafts: `video` (`--video <id>`)
+ * names it. A video alone needs no `--video`; a series does. A draft needs `includeDrafts`. */
+export function oneVideo<T extends { name: string; draft: boolean }>(
+  videos: readonly T[],
+  options: { command: string; folder: string; series: boolean; video: string | undefined; includeDrafts: boolean },
+): T {
+  const { command, folder, series, video, includeDrafts } = options;
+  const listed = videos.filter((each) => includeDrafts || !each.draft);
+  const names = `the videos: ${listed.map((each) => each.name).join(", ") || "none"}`;
+  if (video === undefined) {
+    const [only] = videos;
+    if (!series && only !== undefined) {
+      if (only.draft && !includeDrafts) {
+        throw wrongArgument(`aula ${command}: ${only.name} is a draft`, "pass --include-drafts to run a draft");
+      }
+      return only;
+    }
+    throw wrongArgument(`aula ${command} needs one video: ${folder}/${INDEX} is a series; give --video <name>`, names);
+  }
+  const found = videos.find((each) => each.name === video);
+  if (found === undefined) throw wrongArgument(`aula ${command}: ${folder}/${INDEX} has no video ${video}`, names);
+  if (found.draft && !includeDrafts) {
+    throw wrongArgument(`aula ${command}: ${video} is a draft`, "pass --include-drafts to run a draft");
+  }
+  return found;
 }

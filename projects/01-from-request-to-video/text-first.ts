@@ -127,6 +127,7 @@ function wordLines(body: m.Mobject, fractions: readonly number[]): m.Mobject {
 }
 
 export default defineChapter({
+  id: "text-first",
   heading: "Text first",
   metaphor:
     "the row column: a chapter's rows as a stack of tiles, grey paragraph bars, teal say tiles and amber show tiles whose sockets stay empty while only the text exists.",

@@ -76,8 +76,8 @@ function project(make: () => Mobject, fonts: readonly ProjectFont[] = SERIF, pro
       }),
     ];
   };
-  const chapter = defineChapter({ heading: "Fonts", metaphor: "a page", camera: "off", rows });
-  return defineProject({ music: false, title: "Fonts", theme: projectTheme, fonts, chapters: [chapter] });
+  const chapter = defineChapter({ id: "fonts", heading: "Fonts", metaphor: "a page", camera: "off", rows });
+  return defineProject({ id: "fonts", music: false, title: "Fonts", theme: projectTheme, fonts, chapters: [chapter] });
 }
 
 /** What `aula check` says of chapter 1 of `p`, as `severity code: message`. */

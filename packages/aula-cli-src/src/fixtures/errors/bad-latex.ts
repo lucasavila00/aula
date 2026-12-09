@@ -1,6 +1,7 @@
 import { m, defineChapter, paragraph, say, show } from "@beff/aula";
 
 export default defineChapter({
+  id: "bad-latex",
   heading: "Bad LaTeX",
   metaphor: "a formula",
   camera: "off",

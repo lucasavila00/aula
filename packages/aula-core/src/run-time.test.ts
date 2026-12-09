@@ -35,7 +35,7 @@ function timings(move: (s: m.Scene, probe: (name: string, opts?: m.AnimationOpti
     move(s, probe);
     s.remove(clock);
   };
-  const project = defineProject({ music: false, title: "Clocks", theme, chapters: [], card });
+  const project = defineProject({ id: "clocks", music: false, title: "Clocks", theme, chapters: [], card });
   const narration = estimateNarration(narrationScript(project, [])[0] ?? []);
   const drawn = renderChapter(project, 0, { narration });
   expect(drawn.diagnostics.filter((d) => d.severity === "error")).toEqual([]);

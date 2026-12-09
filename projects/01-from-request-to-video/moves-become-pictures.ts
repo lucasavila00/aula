@@ -75,6 +75,7 @@ function frame(step: number): { group: m.Mobject; outline: m.Mobject; picture: m
 const anchor = (p: m.Mobject): m.Point => (p.submobjects[0] ?? p).getCenter();
 
 export default defineChapter({
+  id: "moves-become-pictures",
   heading: "Moves become pictures",
   metaphor:
     "the socket and the plug: each empty socket of the row column gets an amber plug, a move function, and the violet engine turns the plugged column into a strip of frames.",

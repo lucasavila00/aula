@@ -4,6 +4,7 @@ import everyText from "./every-text.ts";
 import fontsOnScreen from "./fonts-on-screen.ts";
 
 export default defineProject({
+  id: "project-fonts",
   music: false,
   title: "Project Fonts",
   theme: { ...theme, headingFont: "Noto Serif", bodyFont: "Noto Serif", monoFont: "Noto Sans Mono" },

@@ -81,7 +81,13 @@ async function nodeBuild(folder: string): Promise<{ seconds: number[]; chapters:
   const at = (file: string): string => path.join(parent, file);
   const files = {
     name: () => Promise.resolve(path.basename(parent)),
-    read: async (file: string) => (existsSync(at(file)) ? fs.readFile(at(file), "utf8") : null),
+    // The root `index.ts` of the parent folder: the one video.
+    read: async (file: string) =>
+      file === "index.ts"
+        ? `export { default } from "./${path.basename(folder)}/index.ts";\n`
+        : existsSync(at(file))
+          ? fs.readFile(at(file), "utf8")
+          : null,
     list: async (sub: string) =>
       sub === ""
         ? [path.basename(folder)]
@@ -111,7 +117,7 @@ async function nodeBuild(folder: string): Promise<{ seconds: number[]; chapters:
   await esbuild.stop();
   await loadTex();
   if (loaded._tag === "Left") throw failure(loaded.left);
-  const [project] = loaded.right;
+  const [project] = loaded.right.projects;
   if (project === undefined) throw new Error(`${folder} has no index.ts`);
   const script = project.script();
   if (script._tag === "Left") throw failure(script.left);

@@ -177,6 +177,7 @@ const SPEAK_CALL = [
 ].join("\n");
 
 export default defineChapter({
+  id: "words-become-times",
   heading: "Words become times",
   metaphor:
     "the time line: a horizontal line where each cue is a green segment of audio with gaps of silence, and each word gets a white tick where it starts.",

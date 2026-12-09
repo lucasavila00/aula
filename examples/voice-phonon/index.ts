@@ -3,6 +3,7 @@ import { theme } from "example-kit";
 import twoVoices from "./two-voices.ts";
 
 export default defineProject({
+  id: "voice-phonon",
   music: false,
   title: "Another Voice",
   theme,

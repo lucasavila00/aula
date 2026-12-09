@@ -1,5 +1,5 @@
-// Each consumer loads the same file (#922). examples/kit-logo/talk uses the kit logo-kit, which
-// ships its logo and its font. The test draws the title card and the chapter on the host of Node
+// Each consumer loads the same file (#922). The video `talk` of examples/kit-logo/index.ts uses the kit
+// logo-kit, which ships its logo and its font: the series gives them. The test draws the title card and the chapter on the host of Node
 // (`aula check`, `aula preview` and `aula export` draw there), and from the bundle of `aula web`
 // as the web app loads it (the prebuilt bundle, and the files that the server reads). The scenes
 // are the same bytes, and their picture is the kit's file. The still of the title card has the logo. The site and the
@@ -15,7 +15,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import { m, renderChapter } from "../aula-core/src/index.ts";
+import { m, renderChapter, seriesVideos } from "../aula-core/src/index.ts";
 import { sceneInfo } from "../aula-core/src/sampler.ts";
 import { estimateNarration, narrationScript } from "../aula-core/src/text.ts";
 import { bundleWorkspace, SOURCE_PREFIX } from "../aula-bundle/src/index.ts";
@@ -25,10 +25,11 @@ import { loadBuiltProjects, workspaceHost } from "../aula-project/src/workspace.
 import { createNodeBundler, nodeTree } from "../aula-cli-src/src/bundler.ts";
 import type { FsCapability } from "../aula-cli-src/src/capabilities.ts";
 import { render } from "../aula-cli-src/src/generated/aula-render.js";
-import { host, loadProject } from "../aula-cli-src/src/project.ts";
+import { host, loadIndex } from "../aula-cli-src/src/project.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url)).replace(/\/$/, "");
-const EXAMPLE = "examples/kit-logo/talk";
+const EXAMPLES = "examples/kit-logo";
+const VIDEO = "talk";
 const KIT_LOGO = "examples/kit-logo/logo-kit/brand/logo.svg";
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
 
@@ -39,7 +40,9 @@ test(
   { timeout: 120_000 },
   async () => {
     // The host of Node.
-    const project = await loadProject(capabilities, ROOT, path.join(ROOT, EXAMPLE));
+    const series = await loadIndex(capabilities, ROOT, path.join(ROOT, EXAMPLES));
+    const project = seriesVideos(series).videos.find((video) => video.project.id === VIDEO)?.project;
+    if (project === undefined) throw new Error(`${EXAMPLES}/index.ts has no video ${VIDEO}`);
     const disk = host(capabilities, ROOT);
     const narrations = narrationScript(project, texts(project, disk)).map((cues) => estimateNarration(cues));
     const scenes = narrations.map((narration, index) => {
@@ -59,10 +62,10 @@ test(
     const still = render.Player.load(scenes[0] ?? new Uint8Array()).still(end);
     expect(still).not.toEqual(render.Player.load(plain.value?.scene ?? new Uint8Array()).still(end));
 
-    // `aula web`: the bundle of the project folder, made on the disk.
-    const tree = nodeTree(capabilities, path.join(ROOT, EXAMPLE));
+    // `aula web`: the bundle of the series folder, made on the disk.
+    const tree = nodeTree(capabilities, path.join(ROOT, EXAMPLES));
     await using bundler = createNodeBundler();
-    const bundled = await bundleWorkspace(bundler, tree, "talk");
+    const bundled = await bundleWorkspace(bundler, tree, EXAMPLES);
     if (bundled._tag === "Left") throw new Error(bundled.left.map((d) => d.message).join("\n"));
 
     // The web app loads the bundle, and reads the files that the server reads (`/media/…`).
@@ -96,7 +99,7 @@ test(
     };
     const loaded = await loadBuiltProjects(bundled.right.bundle, workspaceHost(bundleFrames, media), loader, player);
     if (loaded._tag === "Left") throw new Error(loaded.left.map((d) => d.message).join("\n"));
-    const [opened] = loaded.right;
+    const opened = loaded.right.projects.find((video) => video.name === VIDEO);
     if (opened === undefined) throw new Error("the bundle has no project");
     narrations.forEach((narration, index) => {
       const drawn = opened.render(index, narration);

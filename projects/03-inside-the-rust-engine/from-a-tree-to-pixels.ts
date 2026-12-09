@@ -10,6 +10,7 @@ const inside = (c: number, r: number): boolean => c >= 3 && c <= 10 && r >= 2 &&
 const labelPixel = (c: number, r: number): boolean => r === 4 && c >= 5 && c <= 8;
 
 export default defineChapter({
+  id: "from-a-tree-to-pixels",
   heading: "From a tree to pixels",
   metaphor: "the three core objects side by side: the scene tree, the frame grid and the pixel grid.",
   camera: "breathe",

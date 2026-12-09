@@ -5,9 +5,8 @@
 // (`imports`) gives each of them the URL of its module, so every bundle shares one engine. A kit
 // is a package like any other: the bundle has it.
 //
-// `projectModules` finds the projects of a tree, in the order of the playlist: its `index.ts`,
-// or the `index.ts` of each subfolder and of each section (a subfolder of project folders). The
-// order prefix of a folder name (`01-`) sets the order, and it is not part of the name.
+// A workspace is the `index.ts` of a folder and the modules that it imports: a video
+// (`defineProject`) or a series (`defineSeries`). No folder is scanned.
 //
 // esbuild strips types a little more permissively than Node's type stripping (it accepts
 // enums and parameter properties, for example). The CLI under Node, and CI, stay the
@@ -76,10 +75,6 @@ export const PROVIDED: readonly string[] = ["@beff/aula", "@beff/aula-method"];
  * `linkBundle` rewrites them to the host's concrete module URLs at load time. */
 export const PROVIDED_IMPORTS: ImportMap = Object.fromEntries(PROVIDED.map((name) => [name, `aula-provide:${name}`]));
 
-/** The synthetic entry module that imports every project in a workspace and exports them in
- * playlist order. */
-export const LIST_MODULE = "aula-projects.ts";
-
 /** Rewrites the canonical placeholder specifiers in a prebuilt bundle to `player`'s concrete
  * module URLs (e.g. `assets/<id>/aula.js` in the browser, or `@beff/aula` in Node). Neither string
  * contains newlines, so line numbers in the source map stay aligned. */
@@ -97,9 +92,7 @@ export function linkBundle(code: string, player: ImportMap): string {
 export interface WorkspaceBundle {
   /** The workspace folder or zip name. */
   name: string;
-  /** The projects of the workspace, in playlist order. */
-  projects: ProjectModule[];
-  /** Bundled ESM module for `LIST_MODULE`, with canonical `PROVIDED_IMPORTS` externals. */
+  /** Bundled ESM module of `INDEX`, with canonical `PROVIDED_IMPORTS` externals. */
   code: string;
   /** Source map JSON whose source names start with `SOURCE_PREFIX`. */
   map: string;
@@ -331,137 +324,30 @@ export async function resolvePackage(tree: Tree, specifier: string, importer: st
   return null;
 }
 
-/** One project of a tree. */
-export interface ProjectModule {
-  /** The path of its `index.ts` from the root. */
-  module: string;
-  /** Its name: the name of its folder without the order prefix (`projectName`). */
-  name: string;
-  /** The heading of its section (`sectionHeading`), when it is in one. */
-  section?: string;
-}
+/** The module of a folder: its default export is a video (`defineProject`) or a series
+ * (`defineSeries`). Each command reads it, and nothing else, to find its videos. */
+export const INDEX = "index.ts";
 
-/** The order prefix of a folder name: digits and a hyphen (`01-`, `20-`). */
-const ORDER = /^(\d+)-/;
+/** The error of a folder with no `index.ts`. */
+export const noIndexMessage = (folder: string): string =>
+  `no ${INDEX} in ${folder}: export default defineProject(...) or defineSeries(...)`;
 
-/** The name of a project from the name of its folder: without the order prefix
- * (`01-from-request-to-video` is `from-request-to-video`). */
-export const projectName = (folder: string): string => folder.replace(ORDER, "");
-
-/** The heading of a section from the name of its folder: without the order prefix, with a space
- * for each hyphen and a capital first letter (`02-basics` is "Basics"). */
-function sectionHeading(folder: string): string {
-  const words = projectName(folder).replaceAll("-", " ");
-  return words.charAt(0).toUpperCase() + words.slice(1);
-}
-
-/** -1, 0 or 1, as `a` sorts before, with or after `b`. */
-const compare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
-
-/** The order of two folder names: by the number of the order prefix, then by the name without
- * it. A name with no prefix comes after every name with a prefix. The full names break a tie. */
-function folderOrder(a: string, b: string): number {
-  const x = ORDER.exec(a)?.[1];
-  const y = ORDER.exec(b)?.[1];
-  if (x === undefined || y === undefined) {
-    if (x !== y) return x === undefined ? 1 : -1;
-  } else {
-    // Numbers of any length: without the leading zeros, a longer number is larger.
-    const [m, n] = [x.replace(/^0+/, ""), y.replace(/^0+/, "")];
-    const by = m.length - n.length || compare(m, n);
-    if (by !== 0) return by;
-  }
-  return compare(projectName(a), projectName(b)) || compare(a, b);
-}
-
-/** The subfolders of `folder` that can hold projects, in order: no `node_modules`, and no folder
- * whose name starts with `.`. */
-async function subfolders(tree: Tree, folder: string): Promise<string[]> {
-  const names = await tree.list(folder);
-  return names.filter((name) => name !== "node_modules" && !name.startsWith(".")).toSorted(folderOrder);
-}
-
-const exists = async (tree: Tree, path: string): Promise<boolean> => (await tree.read(path)) !== null;
-
-/** The projects of `tree`, whose root folder is named `root`, in the order of the playlist.
- * When the root has `index.ts` (a project folder, or a project zip), it is the one project.
- * Else each subfolder with `index.ts` is a project, and a subfolder without one, whose own
- * subfolders have `index.ts`, is a section: its projects come together, at its place. The
- * search goes no deeper. A Left names two projects with the same name. */
-export async function projectModules(tree: Tree, root: string): Promise<Either<Diagnostic[], ProjectModule[]>> {
-  if (await exists(tree, "index.ts"))
-    return { _tag: "Right", right: [{ module: "index.ts", name: projectName(root) }] };
-  const found: ProjectModule[] = [];
-  for (const folder of await subfolders(tree, "")) {
-    if (await exists(tree, `${folder}/index.ts`)) {
-      found.push({ module: `${folder}/index.ts`, name: projectName(folder) });
-      continue;
-    }
-    for (const inner of await subfolders(tree, folder)) {
-      const module = `${folder}/${inner}/index.ts`;
-      if (await exists(tree, module)) found.push({ module, name: projectName(inner), section: sectionHeading(folder) });
-    }
-  }
-  const errors: Diagnostic[] = [];
-  found.forEach((project, i) => {
-    const first = found.findIndex((other) => other.name === project.name);
-    if (first === i) return;
-    const folders = [found[first], project].map((p) => (p?.module ?? "").slice(0, -"/index.ts".length));
-    errors.push({
-      severity: "error",
-      code: "duplicate-project-name",
-      message: `two projects have the name ${project.name}: ${folders.join(" and ")}`,
-      hint: "the name of a project is its folder name without the order prefix: rename one of the folders",
-      stack: [],
-      related: [],
-    });
-  });
-  return errors.length > 0 ? { _tag: "Left", left: errors } : { _tag: "Right", right: found };
-}
-
-/** When the opened folder has no project: pass a project or playlist folder. */
-export const NO_PROJECT_MESSAGE =
-  "no project here: pass a project or playlist folder (for example: aula web . or aula web examples)";
-
-/** Bundles the given `projects` of `tree` (rooted at `root`) into one canonical `WorkspaceBundle`
- * using the host-provided `bundler`. Throws when `projects` is empty. */
-export async function bundleProjects(
-  bundler: Bundler,
-  tree: Tree,
-  root: string,
-  projects: readonly ProjectModule[],
-): Promise<Either<Diagnostic[], BundledWorkspace>> {
-  if (projects.length === 0) {
-    throw new Error(NO_PROJECT_MESSAGE);
-  }
-  const list = [
-    ...projects.map((project, i) => `import p${String(i)} from ${JSON.stringify(`./${project.module}`)};`),
-    `export default [${projects.map((_, i) => `p${String(i)}`).join(", ")}];`,
-  ].join("\n");
-  const virtual: Tree = {
-    read: (path) => (path === LIST_MODULE ? Promise.resolve(list) : tree.read(path)),
-    list: (folder) => tree.list(folder),
-  };
-  const bundled = await bundle(bundler, virtual, LIST_MODULE, PROVIDED_IMPORTS);
-  if (bundled._tag === "Left") return bundled;
-  return {
-    _tag: "Right",
-    right: {
-      bundle: { name: root, projects: [...projects], code: bundled.right.code, map: bundled.right.map },
-      inputs: bundled.right.inputs,
-    },
-  };
-}
-
-/** Bundles every project of `tree` (rooted at `root`) into one canonical `WorkspaceBundle` using
- * the host-provided `bundler`. Used by `aula site`, `aula web`, and (for `.zip` files) the browser.
- * Throws when the tree has no project (`index.ts`). */
+/** Bundles the `index.ts` of `tree` (rooted at `root`), with the modules that it imports, into
+ * one canonical `WorkspaceBundle` using the host-provided `bundler`. Used by `aula site`, `aula web`,
+ * and (for `.zip` files) the browser. Throws `noIndexMessage` when the tree has no `index.ts`. */
 export async function bundleWorkspace(
   bundler: Bundler,
   tree: Tree,
   root: string,
 ): Promise<Either<Diagnostic[], BundledWorkspace>> {
-  const listed = await projectModules(tree, root);
-  if (listed._tag === "Left") return listed;
-  return bundleProjects(bundler, tree, root, listed.right);
+  if ((await tree.read(INDEX)) === null) throw new Error(noIndexMessage(root));
+  const bundled = await bundle(bundler, tree, INDEX, PROVIDED_IMPORTS);
+  if (bundled._tag === "Left") return bundled;
+  return {
+    _tag: "Right",
+    right: {
+      bundle: { name: root, code: bundled.right.code, map: bundled.right.map },
+      inputs: bundled.right.inputs,
+    },
+  };
 }

@@ -3,4 +3,4 @@ import { defineProject } from "@beff/aula";
 import long from "./long.ts";
 import { theme } from "../errors/theme.ts";
 
-export default defineProject({ music: false, title: "Long", theme, chapters: [long] });
+export default defineProject({ id: "long-paragraph", music: false, title: "Long", theme, chapters: [long] });

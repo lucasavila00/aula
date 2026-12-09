@@ -29,11 +29,13 @@ const theme: m.Theme = {
 test("shuffle gives the same order in each run of a chapter", () => {
   const orders: string[] = [];
   const project = defineProject({
+    id: "shuffle",
     music: false,
     title: "Shuffle",
     theme,
     chapters: [
       defineChapter({
+        id: "shuffle",
         heading: "Shuffle",
         metaphor: "a deck",
         camera: "off",

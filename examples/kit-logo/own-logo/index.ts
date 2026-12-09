@@ -4,6 +4,7 @@ import { makeCard } from "logo-kit";
 import ourLogo from "./our-logo.ts";
 
 export default defineProject({
+  id: "own-logo",
   music: false,
   title: "Our Own Logo",
   theme,
