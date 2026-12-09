@@ -1251,6 +1251,31 @@ describe("the player with cues", () => {
     expect(plays()).toEqual([0, 0.3]);
   });
 
+  test("the 2 s rule goes across a chapter edge: 1 s at the end of a chapter and the first cues of the next chapter play (#1092)", () => {
+    const { player, publish, timeline, plays, audio } = setup();
+    player.choose("a", true);
+    publish(timeline([4, 4], [done(4), null]));
+    player.seek(3);
+    // Only 1 s is ready after the position: it waits.
+    expect(player.tick()).toMatchObject({ waiting: true });
+    // The next chapter is drawn, and its first 2 cues of 1 s are spoken: 3 s are ready.
+    publish(timeline([4, 4], [done(4), quarters(2)]));
+    expect(plays().at(-1)).toBe(3);
+    audio.advance(0.5);
+    expect(player.tick()).toMatchObject({ playback: "playing", waiting: false });
+  });
+
+  test("the 2 s rule does not wait for the rest of a chapter: its first cues play while its last cue is not spoken (#1092)", () => {
+    const { player, publish, timeline, plays, audio } = setup();
+    player.choose("a", true);
+    publish(timeline([4], [quarters(1)]));
+    expect(plays()).toEqual([]);
+    publish(timeline([4], [quarters(3)]));
+    expect(plays()).toEqual([0]);
+    audio.advance(0.5);
+    expect(player.tick()).toMatchObject({ playback: "playing", waiting: false });
+  });
+
   test("the picture and the time follow the sound at the speaker, and skip to it after a late frame", () => {
     const { player, publish, timeline, frames, audio } = setup();
     audio.latency = 0.2;
