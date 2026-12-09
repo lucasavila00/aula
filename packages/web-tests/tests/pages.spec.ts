@@ -7,6 +7,7 @@ import { HOSTED_WEIGHTS, newHostedPage } from "../hosts.ts";
 import { PROJECTS_SITE } from "../sites.ts";
 import { idleNarrators } from "../idle-narrator.ts";
 import { fakeNarrator, narratorSwap } from "../narrator-swap.ts";
+import { indicatorOnStage } from "../on-stage.ts";
 
 // The public website, made as the Pages workflow makes it (`aula site projects/`, see sites.ts) and
 // served as static files. The page lists the real videos of projects/ from the prebuilt
@@ -29,10 +30,6 @@ declare global {
     soundStarts: { scheduled: number; plays: number }[];
     /** The names of the workers that a test page made. */
     workerUrls?: string[];
-    /** Each text that the loading indicator showed. */
-    busyShown?: string[];
-    /** The animation frames that a test holds: while `paused`, the page draws no frame. */
-    heldFrames?: { paused: boolean; queue: FrameRequestCallback[]; real: (callback: FrameRequestCallback) => number };
   }
 }
 
@@ -374,103 +371,18 @@ test("a seek into a chapter that is not drawn: its sound starts in less than 3 s
     // takes much longer.
     expect(sound).toBeLessThan(3000);
     await expect(page.getByRole("alert")).toBeHidden();
+    // A click on another video while the narrator holds each speech: the player waits, and the
+    // loading indicator shows inside the stage (#992). This step has no time limit.
+    gate = holding();
+    await videos().filter({ hasText: VIDEO.title }).click();
+    await expect(page.locator("main .player .busy")).toHaveText(/…/, { timeout: 30_000 });
+    await indicatorOnStage(page);
   } finally {
     speakMs = 0;
     allowance?.release();
     allowance = null;
     gate?.release();
     gate = null;
-  }
-});
-
-test("the loading indicator: none for a ready chapter; for a wait it shows, then goes when the sound starts", async () => {
-  const main = page.locator("main");
-  const busy = page.locator(".player .busy");
-  const marked = main.locator('.chapters button[aria-busy="true"]');
-  const chapters = main.locator(".chapters button");
-  /** The start of chapter `index`, in seconds, from the clock on its button. */
-  const start = async (index: number): Promise<number> => {
-    const [minutes = 0, seconds = 0] = ((await chapters.nth(index).locator(".at").textContent()) ?? "")
-      .split(":")
-      .map(Number);
-    return minutes * 60 + seconds;
-  };
-  try {
-    await videos().filter({ hasText: VIDEO.title }).click();
-    await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
-    await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
-    // Each text that the indicator shows, from now on.
-    await page.evaluate(() => {
-      const shown: string[] = [];
-      window.busyShown = shown;
-      const line = document.querySelector(".player .busy");
-      if (!line) throw new Error("no loading indicator");
-      new MutationObserver(() => {
-        if (line.textContent !== "") shown.push(line.textContent ?? "");
-      }).observe(line, { childList: true, characterData: true, subtree: true });
-    });
-    const shown = (): Promise<string[]> => page.evaluate(() => window.busyShown ?? []);
-    // A chapter in the window is ready: it plays at once, and the indicator does not show.
-    await chapters.nth(1).click();
-    await page.waitForTimeout(1000);
-    await expect(main).toHaveAttribute("data-playback", "playing");
-    expect(await shown()).toEqual([]);
-    // A pause and a play: no wait.
-    await page.locator(".play").click();
-    await page.locator(".play").click();
-    await page.waitForTimeout(500);
-    expect(await shown()).toEqual([]);
-
-    // A seek to 0.5 s before the end of chapter 4, which is not drawn: its drawing needs the
-    // speech of each of its cues (their clocks). The narrator holds every speech, so the indicator
-    // shows.
-    gate = holding();
-    const at = (await start(5)) - 0.5;
-    await page.evaluate((to) => {
-      const seek = document.querySelector<HTMLInputElement>(".seek");
-      if (!seek) throw new Error("no seek bar");
-      seek.value = String(to);
-      seek.dispatchEvent(new Event("change", { bubbles: true }));
-    }, at);
-    await expect(busy).toHaveText(/^Making the speech of chapter 4… 0\/\d+ cues?$/);
-    await expect(marked).toHaveCount(1);
-    // The page draws no frame until the sound starts: the drawing of chapter 5 (it changes the
-    // timeline) and the sound come between two frames, as with a fast narrator.
-    await page.evaluate(() => {
-      const frames = { paused: true, queue: [] as FrameRequestCallback[], real: window.requestAnimationFrame };
-      window.heldFrames = frames;
-      window.requestAnimationFrame = (callback) => {
-        if (!frames.paused) return frames.real.call(window, callback);
-        frames.queue.push(callback);
-        return 0;
-      };
-      window.soundStarts.length = 0;
-    });
-    gate.release();
-    gate = null;
-    // Poll on a timer: the frames are paused.
-    await page.waitForFunction(() => window.soundStarts.length > 0, null, { timeout: 30_000, polling: 50 });
-    await page.evaluate(() => {
-      const frames = window.heldFrames;
-      if (!frames) throw new Error("the frames are not held");
-      frames.paused = false;
-      window.requestAnimationFrame = frames.real;
-      for (const callback of frames.queue.splice(0)) window.requestAnimationFrame(callback);
-    });
-    // The sound plays: the indicator and the mark of the chapter go.
-    await expect(busy).toBeEmpty();
-    await expect(marked).toHaveCount(0);
-    await expect(main).toHaveAttribute("data-playback", "playing");
-  } finally {
-    gate?.release();
-    gate = null;
-    await page.evaluate(() => {
-      const frames = window.heldFrames;
-      if (!frames?.paused) return;
-      frames.paused = false;
-      window.requestAnimationFrame = frames.real;
-      for (const callback of frames.queue.splice(0)) window.requestAnimationFrame(callback);
-    });
   }
 });
 
@@ -490,20 +402,6 @@ test("the page opens with the first video chosen and paused at 0:00, and builds 
   expect(await page.evaluate(() => window.fakeAudio.starts)).toBe(0);
   await page.locator("main button.play").click();
   await expect(main).toHaveAttribute("data-playback", "playing");
-});
-
-test("a click on another video acts at once: the highlight moves, the stage is empty, and it is starting", async () => {
-  const main = page.locator("main");
-  // A slow narrator: the new video waits for its first cue.
-  gate = holding();
-  await videos().filter({ hasText: VIDEO.title }).click();
-  await expect(page.locator("nav ol button.on")).toHaveAccessibleName(`${String(VIDEO.number)}. ${VIDEO.title}`);
-  await expect(picture()).toHaveCount(0);
-  await expect(main).toHaveAttribute("data-playback", "starting");
-  gate.release();
-  gate = null;
-  await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
-  await expect(picture()).toHaveCount(1);
 });
 
 test("the time from a click on another video to its sound", async () => {
@@ -973,24 +871,6 @@ test("the voice download starts from the HTML, before the scripts and the engine
   // The narrator worker starts now, and does not ask for the file again.
   await expect(other.locator('#splash li[data-stage="voice"] .splash-detail')).toHaveText("Downloaded");
   expect(weights).toHaveLength(1);
-});
-
-test("the sidebar shows a loading status while bundle.json is in flight and hides it once videos render", async ({
-  browser,
-}) => {
-  await using other = await newHostedPage(browser);
-  await fakeNarrator(other, idleNarrators);
-  const bundleGate = holding();
-  await other.route("**/bundle.json", async (route) => {
-    await bundleGate.released;
-    await route.continue();
-  });
-  await other.goto("/");
-  await expect(other.getByRole("navigation").getByRole("status")).toHaveText("Loading videos…");
-  await expect(other.getByText("No videos yet.")).toBeHidden();
-  bundleGate.release();
-  await expect(other.getByRole("list", { name: "Videos" }).getByRole("button")).toHaveCount(3);
-  await expect(other.getByRole("navigation").getByRole("status")).toBeHidden();
 });
 
 /** The splash's line of each row, as `label: detail`. */

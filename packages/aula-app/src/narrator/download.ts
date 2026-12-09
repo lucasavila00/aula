@@ -1,5 +1,11 @@
-// The download of the narrator's weight file, with its progress: the bytes that arrived and the
-// length of the file (the narrator worker reports both to the page's splash).
+// The downloads of the narrator's files, with their progress: the bytes that arrived and the
+// length of the file. The weight file of aula-voice reports both to the page's splash; the files of
+// a Phonon voice (#934) report them to the indicator of the load of the voice.
+
+import type { PinnedFile } from "@beff/aula-narration";
+import { attempt } from "@beff/aula-project/pool";
+
+import { type AssetStore, assetResponse, keepAsset } from "../asset-cache.ts";
 
 /** The bytes of `response`'s body. `progress` gets the bytes that arrived, and `total`, at most once
  * in `every` milliseconds by `now`, and once at the end. `total` is the length of the pinned file
@@ -41,4 +47,57 @@ export async function readWithProgress(
   }
   progress(received, total);
   return bytes;
+}
+
+/** What the downloads of the files of the Phonon voices use: the page gives its own. */
+export interface PhononDownload {
+  /** The host of the Phonon files (src/hosts.ts). */
+  host: string;
+  /** The page's Cache Storage and SubtleCrypto. */
+  store: AssetStore;
+  /** The network. */
+  fetch(url: string): Promise<Response>;
+  /** The time, in milliseconds. */
+  now(): number;
+  /** Gets the bytes of `file` that arrived. */
+  progress(file: PinnedFile, received: number): void;
+  /** The bytes for the workers: shared on an isolated page, else a buffer to copy. */
+  share(bytes: Uint8Array<ArrayBuffer>): ArrayBuffer | SharedArrayBuffer;
+}
+
+/** The files of the Phonon voices: a file is the copy in the Cache Storage, or a download that is
+ * checked and then kept (src/asset-cache.ts). A file downloads one time: each later ask gets the
+ * same bytes. A failed download goes, so a later pick tries again. It rejects with what failed: the
+ * file and the cause (`<path>: HTTP 404`). */
+export function phononFiles(download: PhononDownload): (file: PinnedFile) => Promise<ArrayBuffer | SharedArrayBuffer> {
+  const { host, store } = download;
+  const get = async (file: PinnedFile): Promise<ArrayBuffer | SharedArrayBuffer> => {
+    const url = `${host}${file.path}`;
+    const response = await assetResponse(store, url, (at) => download.fetch(at));
+    if (!response.ok) throw new Error(`${file.path}: HTTP ${String(response.status)}`);
+    const bytes = await readWithProgress(
+      response,
+      file.bytes,
+      (received) => {
+        download.progress(file, received);
+      },
+      () => download.now(),
+    );
+    const checked = await keepAsset(store, url, bytes, file.sha256);
+    if (checked._tag === "Left") throw new Error(`${file.path}: ${checked.left}`);
+    return download.share(bytes);
+  };
+  /** The downloads of the files, by path: one each. */
+  const downloads = new Map<string, Promise<ArrayBuffer | SharedArrayBuffer>>();
+  return (file) => {
+    let found = downloads.get(file.path);
+    if (!found) {
+      found = get(file);
+      downloads.set(file.path, found);
+      void attempt(found).then((result) => {
+        if (result._tag === "Left") downloads.delete(file.path);
+      });
+    }
+    return found;
+  };
 }
