@@ -108,11 +108,10 @@ pnpm aula check first-video-draft
 `check` runs every check that draws no frames, and times the moves on the narrator's clock. An open move runs as a hold, so it is not a problem. `check` prints each problem as a diagnostic, then the number of open moves. The first run that times a video downloads the model (aula-voice, about 34 MB). Refer to [CLI](./cli.md#check).
 
 ```bash
-pnpm aula script first-video-draft
 pnpm aula timeline first-video-draft
 ```
 
-`script` prints the review script (each chapter with its length, each spoken beat and what is on screen), and `timeline` prints each paragraph with its notes, and each `say` and move with its line and its second. Both use the same clock as `check`, and play no sound.
+`timeline` prints the video as text: each paragraph with its notes, and each `say` and move with its line and its second, with each finding of `check` under its row. It uses the same clock as `check`, and plays no sound. Refer to [CLI](./cli.md#timeline).
 
 ## Play it in the web player
 
@@ -132,7 +131,7 @@ pnpm aula check first-video double-the-side
 pnpm aula preview first-video /tmp/preview double-the-side
 ```
 
-`preview` runs `check` first, and prints the same warnings. It writes PNG pictures of the chapter into `/tmp/preview/double-the-side/`: one still for each move, one frame each 0.5 seconds, and contact sheets. `double-the-side:22` draws only the paragraph that holds line 22. Refer to [CLI](./cli.md#preview).
+`preview` runs the order pass of `check` first, and stops on an error. It writes only PNG pictures of the chapter into `/tmp/preview/double-the-side/`: one still for each move, one frame each 0.5 seconds, and contact sheets. `double-the-side:22` draws only the paragraph that holds line 22. Refer to [CLI](./cli.md#preview).
 
 ## Give the video to the person
 

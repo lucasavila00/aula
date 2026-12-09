@@ -266,7 +266,7 @@ export function localProject(
   };
 }
 
-/** The video of a command that needs one (`preview`, `export`, `script`, `timeline`) from the
+/** The video of a command that needs one (`preview`, `export`, `timeline`) from the
  * videos of the `index.ts` of `folder`, in order, with their drafts: `video` (`--video <id>`)
  * names it. A video alone needs no `--video`; a series does. A draft needs `includeDrafts`. */
 export function oneVideo<T extends { id: string; draft: boolean }>(

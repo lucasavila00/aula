@@ -62,8 +62,15 @@ test("check: the long paragraph is an error at its line", async () => {
   expect(text.join("\n")).toContain(`${FILE}:16`);
 });
 
-test("timeline: the long paragraph stops it with the error at its line", async () => {
-  await expect(timeline(capabilities([]), ROOT, long, [])).rejects.toMatchObject({ diagnostics: [LIMIT] });
+test("timeline: the long paragraph is its one error", async () => {
+  const out: string[] = [];
+  expect(await timeline(capabilities(out), ROOT, long, [], true)).toBe(false);
+  const model: unknown = JSON.parse(out.join(""));
+  expect(model).toMatchObject({ errors: 1 });
+  expect(out.join("")).toContain('"code": "limit-narration-text"');
+  const text: string[] = [];
+  expect(await timeline(capabilities(text), ROOT, long, [])).toBe(false);
+  expect(text.join("")).toContain(`error: ${MESSAGE}`);
 });
 
 /** The codes of the read of a one-paragraph chapter whose say has `count` words. */

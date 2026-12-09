@@ -54,7 +54,7 @@ The module has imports, plain constants (source paths, numbers) and one `export 
 ## How aula runs a chapter
 
 1. aula calls `rows` to read the chapter. Each call makes new objects and must return the same rows.
-2. To read the text (`script`, `timeline`, the text rules of `check`, the narration, the web app), aula uses the rows and calls no move.
+2. To read the text (`timeline`, the text rules of `check`, the narration, the web app), aula uses the rows and calls no move.
 3. To check the picture (`check`), aula calls the moves in list order, with no clock: the order pass. Each animation jumps to its end, and the checks look at the picture after each play.
 4. To draw (`preview`, `export`, the web app), aula calls `rows` again and each move one time, as Manim's `construct()`, from the first word of its `say` (or a lead before it), on the narration clock. aula knows the parts of a move only when it ends, so it records each part at the longest length that the part can get, and then compresses it to its final length. Refer to [How long a move takes](#how-long-a-move-takes).
 
@@ -125,7 +125,7 @@ Rules:
 - `aula check` stops at the line that gave the path when the file is not there, leaves its owner root, has a format or codec that aula does not play, is too big, and at the line of the `embed` when it is not below a `say`.
 - No settings: no gain, no offset, no sound under the narration, no sync to the words of a `say`.
 
-`script` and `timeline` print each `embed` with its file and length. `preview` shows the picture of a sound, or the held picture, and a card with the name and the length for a video. `aula web` plays the clip in the page, on the clock of the narration. `export` puts the video and the sound into the MP4 file with `ffmpeg`. Refer to [CLI](./cli.md#export).
+`timeline` prints each `embed` with its file and length. `preview` shows the picture of a sound, or the held picture, and a card with the name and the length for a video. `aula web` plays the clip in the page, on the clock of the narration. `export` puts the video and the sound into the MP4 file with `ffmpeg`. Refer to [CLI](./cli.md#export).
 
 ## Camera modes
 
@@ -235,7 +235,7 @@ Write the function of a move as Manim code. The engine multiplies all its times 
 - **Errors.** A `runTime` of a play, or the seconds of a wait, that is not a number above 0 is an error at the line of the call: `s.play: runTime must be a number above 0`.
 - **The longer one wins.** When the `say` is longer than the move, the picture holds until the `say` ends. When the move is longer (its seconds, or its parts at 0.5 seconds each), the narration waits: the audio gets silence before the next `say`, and the next `say` starts when the move ends. A wait at the end of the chapter makes the chapter longer.
 
-A wait of 1 second or more is a warning at the move: `the narration waits 2.1 s for this move`, with the hint `give its say more words, or give the move fewer parts or a smaller share`. A move with plays that runs 3 times its Manim length, or more, is a warning at the move: `this move runs 4.5 s, 4.5 times its 1.0 s in Manim: it moves slowly`. Give the move a smaller share. For a slow motion on purpose, write its run times as in Manim, as `s.play(m.Rotate(square, m.TAU), { runTime: 4 })`. `aula check` and `aula preview` print these warnings. The player does not show them.
+A wait of 1 second or more is a warning at the move: `the narration waits 2.1 s for this move`, with the hint `give its say more words, or give the move fewer parts or a smaller share`. A move with plays that runs 3 times its Manim length, or more, is a warning at the move: `this move runs 4.5 s, 4.5 times its 1.0 s in Manim: it moves slowly`. Give the move a smaller share. For a slow motion on purpose, write its run times as in Manim, as `s.play(m.Rotate(square, m.TAU), { runTime: 4 })`. `aula check` prints these warnings, and `aula timeline` prints each one under its move. The player does not show them.
 
 The same clock also gives three warnings on the density of the narration. They count the words that the narrator speaks: the words of the phonemes that the narrator gives to its model, after its text normalization. A number is its words (`1,024` is four words: "one thousand twenty-four"), a reading of `pronounce` or of the video lexicon is the words of its phonemes, and a mark alone (`—`) is no word. The seconds and the rate come from the narrator's word times. An estimate of the narration (no narrator) gives none of them.
 
@@ -271,7 +271,7 @@ show`the big square turns once, slowly``3s`((s) => {
 }),
 ```
 
-When its `say` takes 7 seconds, the first move takes 40% of it, 2.8 seconds, for 3.5 Manim seconds: the factor is 0.8. The wait gets 0.4 seconds, below the floor, so it takes 0.5 seconds. The two plays share the other 2.3 seconds as 1 to 2: 0.77 and 1.53 seconds. In whole frames at 60 frames a second, the three parts take 46, 30 and 92 frames. The second move lasts 3 seconds, and its Manim lengths add up to 3, so each run time is in seconds. Its `say` is shorter, so the narration waits for the move to end, and `preview` warns at the move.
+When its `say` takes 7 seconds, the first move takes 40% of it, 2.8 seconds, for 3.5 Manim seconds: the factor is 0.8. The wait gets 0.4 seconds, below the floor, so it takes 0.5 seconds. The two plays share the other 2.3 seconds as 1 to 2: 0.77 and 1.53 seconds. In whole frames at 60 frames a second, the three parts take 46, 30 and 92 frames. The second move lasts 3 seconds, and its Manim lengths add up to 3, so each run time is in seconds. Its `say` is shorter, so the narration waits for the move to end, and `check` warns at the move.
 
 Outside a move (the card of a kit), Manim's run times are seconds. Refer to [Run times](./api.md#run-times).
 

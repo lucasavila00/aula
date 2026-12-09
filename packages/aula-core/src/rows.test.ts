@@ -113,7 +113,7 @@ test("a say has one move at most", () => {
   );
 });
 
-test("timeline prints the chapter file and the notes under each paragraph", () => {
+test("timeline gives each row with its line, its second and the notes of each paragraph", () => {
   const text = read(() => [
     paragraph({ mechanism: "a square tiles the plane.", sources: ["notes/a.md", "notes/b.md"] }),
     say`A square with sides of one unit has an area of one.`,
@@ -123,29 +123,37 @@ test("timeline prints the chapter file and the notes under each paragraph", () =
     show`it holds``25%`,
   ]).value;
   if (text === undefined) throw new Error("the chapter did not read");
+  const rows = timeline(
+    estimateNarration(
+      narrationScript({ title: "Rows", pauseBetweenParagraphsSeconds: 2, pauseBetweenSentencesSeconds: 1 }, [
+        text,
+      ])[1] ?? [],
+    ),
+    text,
+  );
   expect(
-    timeline(
-      estimateNarration(
-        narrationScript({ title: "Rows", pauseBetweenParagraphsSeconds: 2, pauseBetweenSentencesSeconds: 1 }, [
-          text,
-        ])[1] ?? [],
-      ),
-      text,
-      [],
+    rows.map((r) =>
+      [
+        `${r.place?.file ?? ""}:${String(r.place?.line ?? 0)}`,
+        r.seconds?.toFixed(1),
+        r.kind,
+        r.text,
+        r.timing,
+        ...r.notes.map((n) => `${n.key}: ${n.values.join(", ")}`),
+      ].join(" | "),
     ),
   ).toMatchInlineSnapshot(`
     [
-      "Rows (6.5 s)  rows.test.ts",
-      "  118    1.8s paragraph",
-      "        mechanism: a square tiles the plane.",
-      "        sources: notes/a.md, notes/b.md",
-      "  119    1.8s   say  A square with sides of one unit has an area of one.",
-      "  120    1.8s   show a unit square fades in (25%)",
-      "  121    6.4s paragraph",
-      "  122    6.4s   say  So.",
-      "  123    6.4s   open it holds (25%)",
+      "rows.test.ts:118 | 1.8 | paragraph |  |  | mechanism: a square tiles the plane. | sources: notes/a.md, notes/b.md",
+      "rows.test.ts:119 | 1.8 | say | A square with sides of one unit has an area of one. | ",
+      "rows.test.ts:120 | 1.8 | show | a unit square fades in | 25%",
+      "rows.test.ts:121 | 6.4 | paragraph |  | ",
+      "rows.test.ts:122 | 6.4 | say | So. | ",
+      "rows.test.ts:123 | 6.4 | open | it holds | 25%",
     ]
   `);
+  // With no narration, every row is there with no second.
+  expect(timeline(undefined, text).map((r) => r.seconds)).toEqual(rows.map(() => undefined));
 });
 
 /** A row tag of a kit: the written text of its template. */

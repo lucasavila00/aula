@@ -1,6 +1,5 @@
 // The plan of `preview`: which chapters it draws, the folder name of each, and, after a chapter is
-// drawn, its frame window and its stills. The caller writes `moves.md` from the timed chapter
-// (the full agent view). The drawing of the PNG files is the caller's.
+// drawn, its frame window and its stills. The drawing of the PNG files is the caller's.
 
 import type { AulaVideo } from "@beff/aula-core";
 import { chapterNames, FPS } from "@beff/aula-core/run";
@@ -16,8 +15,9 @@ export interface Target {
   line: number | null;
 }
 
-/** The targets of `preview`: `<chapter>` or `<chapter>:<line>`; every chapter when none. */
-export function previewTargets(project: AulaVideo, given: readonly string[]): Target[] {
+/** The targets of `timeline` and `preview`: `<chapter>` or `<chapter>:<line>` (the paragraph that
+ * holds that line of the chapter module); every chapter, with the title card, when none. */
+export function chapterTargets(project: AulaVideo, given: readonly string[]): Target[] {
   const names = chapterNames(project);
   if (given.length === 0) return names.map((name, index) => ({ index, name, line: null }));
   return given.map((target) => {

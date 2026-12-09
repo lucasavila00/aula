@@ -72,8 +72,10 @@ test("timeline --json gives the camera mode of each chapter", async () => {
   expect(json).toMatchObject({ chapters: MODES.map((camera, i) => ({ name: CHAPTERS[i], camera })) });
 });
 
-test("timeline stops at a chapter with no camera mode", async () => {
-  await expect(timeline(capabilities([]), ROOT, project, ["no-camera"], false)).rejects.toMatchObject({
-    diagnostics: expect.arrayContaining([expect.objectContaining({ code: "chapter-no-camera" })]),
-  });
+test("timeline gives the error of a chapter with no camera mode, and exits with an error", async () => {
+  const out: string[] = [];
+  expect(await timeline(capabilities(out), ROOT, project, ["no-camera"], true)).toBe(false);
+  const json: unknown = JSON.parse(out.join(""));
+  expect(json).toMatchObject({ errors: expect.any(Number), chapters: [{ name: "no-camera" }] });
+  expect(out.join("")).toContain('"code": "chapter-no-camera"');
 });

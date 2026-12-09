@@ -1,12 +1,12 @@
-// The commands of one video (preview, export, script, timeline): they take `--video <id>` for a
+// The commands of one video (preview, export, timeline): they take `--video <id>` for a
 // video of a series. `oneVideo` (aula-video) picks it; its tests are in workspace.test.ts.
 import { expect, test } from "vitest";
 
 import { folderArgs, optionsOf, parse } from "./run.ts";
 
 test("options of one video: --video and --include-drafts; missing folder uses the shared error", () => {
-  for (const command of ["preview", "export", "script", "timeline"] as const) {
-    // timeline also prints its pace report as JSON; export also writes an SRT file (--srt). Each
+  for (const command of ["preview", "export", "timeline"] as const) {
+    // timeline also prints its model as JSON; export also writes an SRT file (--srt). Each
     // command that narrates takes the voice of the run (--voice).
     const own = { timeline: ["--json"], export: ["--srt"] }[command as string] ?? [];
     expect(optionsOf(command)).toEqual(["--video", ...own, "--include-drafts", "--voice"]);
@@ -14,11 +14,13 @@ test("options of one video: --video and --include-drafts; missing folder uses th
       "missing <folder>: the folder of an index.ts (a video or a series)",
     );
   }
-  expect(folderArgs("/work", "script", parse([".", "--include-drafts"], optionsOf("script")))).toEqual({
+  expect(folderArgs("/work", "timeline", parse([".", "--include-drafts"], optionsOf("timeline")))).toEqual({
     folder: "/work",
     rest: [],
   });
   expect(parse(["examples", "out.mp4", "--video", "talk"], optionsOf("export")).values.get("--video")).toBe("talk");
+  // `aula script` is gone: `aula timeline` is the text view.
+  expect(() => folderArgs("/work", "script", parse(["."], optionsOf("script")))).toThrow("unknown command script");
 });
 
 test("aula site has no --title and no --voice: the root index.ts gives them", () => {

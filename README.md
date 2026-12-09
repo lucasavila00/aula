@@ -66,7 +66,7 @@ npm has three packages: `@beff/aula` (the engine), `@beff/aula-cli` (the `aula` 
 - The animation API is Manim CE in camelCase on `m` (`m.<ManimName>`). Refer to [API](./docs/agents/api.md).
 - Diagnostics are messages with the fix. Refer to [CLI](./docs/agents/cli.md#diagnostics).
 - A video is one folder: `index.ts` (an `AulaVideo`), the chapter modules and the other files of the video. A series is a folder whose `index.ts` is an `AulaSeries` of videos. Each command takes the path of the root: the folder of a video or of a series. `aula site` makes a website of a series.
-- Commands: `check`, `preview`, `web`, `site`, `export`, `script`, `timeline`, and `tokens` (the token ids of texts, for the training data of the narrator).
+- Commands: `check`, `timeline`, `preview`, `web`, `site`, `export`, and `tokens` (the token ids of texts, for the training data of the narrator).
 - Kits are plain TypeScript functions. A kit adds its own checks. aula has no domain components.
 - The production steps are in the skills [`aula-video-new`](./packages/aula-method/skills/aula-video-new/SKILL.md) and [`aula-video-improve`](./packages/aula-method/skills/aula-video-improve/SKILL.md) of `@beff/aula-method`, with their shared [METHOD.md](./packages/aula-method/METHOD.md), with [RULES.md](./packages/aula-method/RULES.md) and [REVIEW.md](./packages/aula-method/REVIEW.md).
 

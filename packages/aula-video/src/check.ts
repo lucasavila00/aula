@@ -45,29 +45,27 @@ function cueLocation(place: string | undefined): Location | undefined {
   return colon > 0 && Number.isInteger(line) ? { file: place.slice(0, colon), line, col: 0 } : undefined;
 }
 
-/** A cue-no-spoken finding for `cue` in chapter `index`. */
-function cueNoSpoken(cue: ScriptCue, index: number, names: readonly string[]): Problems {
+/** The cue-no-spoken finding of `cue` in chapter `index`. */
+function cueNoSpoken(cue: ScriptCue, index: number, names: readonly string[]): Diagnostic {
   const chapter = names[index] ?? `chapter ${String(index)}`;
   const location = cueLocation(cue.place);
-  return new Problems([
-    error(`cannot narrate ${cue.kind} in ${chapter}: ${JSON.stringify(cue.text)} has no spoken words`, {
-      code: "cue-no-spoken",
-      ...(location === undefined ? {} : { location }),
-      hint: `give the ${cue.kind} words that the narrator can say`,
-    }),
-  ]);
+  return error(`cannot narrate ${cue.kind} in ${chapter}: ${JSON.stringify(cue.text)} has no spoken words`, {
+    code: "cue-no-spoken",
+    ...(location === undefined ? {} : { location }),
+    hint: `give the ${cue.kind} words that the narrator can say`,
+  });
 }
 
-/** The timings of the cues of chapters `only` (all when null) of `chapters`, by chapter. All the
- * cues go to the narrator at once (`inScriptOrder`), so a narrator with threads times them in
- * parallel. The results are read in the order of the script: the first cue with no spoken words
- * throws Problems at its line, as one cue at a time would. */
+/** The timings of the cues of chapters `only` (all when null) of `chapters`, by chapter, and the
+ * cue-no-spoken finding of each cue with no spoken words, by chapter, in the order of the script.
+ * All the cues go to the narrator at once (`inScriptOrder`), so a narrator with threads times them
+ * in parallel. */
 async function timeCues(
   narrator: CheckClock,
   chapters: readonly ScriptCue[][],
   only: readonly number[] | null,
   names: readonly string[],
-): Promise<Map<number, Timing[]>> {
+): Promise<{ timings: Map<number, Timing[]>; unspoken: Map<number, Diagnostic[]> }> {
   const storage = runStorageCapabilities(processRunStorage);
   const cues = [...chapters.entries()]
     .filter(([index]) => only === null || only.includes(index))
@@ -76,14 +74,18 @@ async function timeCues(
     cue.words.length ? narrator.tryTime(storage, cue.words, cue) : Promise.resolve(null),
   );
   const timings = new Map<number, Timing[]>();
+  const unspoken = new Map<number, Diagnostic[]>();
   for (const [i, { index, cue }] of cues.entries()) {
     const time = timed[i];
-    if (time === null || time === undefined || time._tag === "Left") throw cueNoSpoken(cue, index, names);
+    if (time === null || time === undefined || time._tag === "Left") {
+      unspoken.set(index, [...(unspoken.get(index) ?? []), cueNoSpoken(cue, index, names)]);
+      continue;
+    }
     const list = timings.get(index) ?? [];
     list.push(time.right);
     timings.set(index, list);
   }
-  return timings;
+  return { timings, unspoken };
 }
 
 /** The narration of chapters `only` (all when null) of `chapters` (the narration script) on the
@@ -96,7 +98,9 @@ export async function clock(
   only: readonly number[] | null = null,
   names: readonly string[] = [],
 ): Promise<ReadonlyMap<number, Narration>> {
-  const timings = await timeCues(narrator, chapters, only, names);
+  const { timings, unspoken } = await timeCues(narrator, chapters, only, names);
+  const first = [...unspoken.values()].flat()[0];
+  if (first !== undefined) throw new Problems([first]);
   const narrations = new Map<number, Narration>();
   for (const [index, cues] of chapters.entries()) {
     if (only !== null && !only.includes(index)) continue;
@@ -107,10 +111,13 @@ export async function clock(
 
 /** The result of the check clock: the narrations and the unclear words of each cue (one list per
  * chapter, one list per cue). The unclear lists come from the cue phonemes on each `Timing`
- * (`time` builds them once and returns them). `aula check` passes `unclear` to `wordNotes`. */
+ * (`time` builds them once and returns them). `aula check` passes `unclear` to `wordNotes`. A
+ * cue with no spoken words stops the clock: `unspoken` has its finding, by chapter, and there are
+ * no narrations. */
 export interface Clocked {
   narrations: ReadonlyMap<number, Narration>;
   unclear: ScriptUnclear;
+  unspoken: ReadonlyMap<number, Diagnostic[]>;
 }
 
 /** The unclear words of one cue from the phonemes `time` already returned. When the clock has no
@@ -130,9 +137,10 @@ export async function clockWithUnclear(
   only: readonly number[] | null = null,
   names: readonly string[] = [],
 ): Promise<Clocked> {
-  const timings = await timeCues(narrator, chapters, only, names);
+  const { timings, unspoken } = await timeCues(narrator, chapters, only, names);
   const narrations = new Map<number, Narration>();
   const unclear: UnclearWord[][][] = chapters.map((cues) => cues.map(() => []));
+  if (unspoken.size > 0) return { narrations, unclear, unspoken };
   for (const [index, cues] of chapters.entries()) {
     if (only !== null && !only.includes(index)) continue;
     const chapterTimings = timings.get(index) ?? [];
@@ -142,7 +150,7 @@ export async function clockWithUnclear(
       return timing === undefined ? [] : unclearFromTiming(cue.words, timing);
     });
   }
-  return { narrations, unclear };
+  return { narrations, unclear, unspoken };
 }
 
 /** The narration of chapter `index`. */
@@ -163,6 +171,12 @@ export interface Checked {
   /** The number of open moves (``show`note``25%` `` with no move function) of the checked chapters. */
   open: number;
   texts: ChapterText[];
+  /** The findings of the video that no chapter gives: the fonts, the lexicon and the title. */
+  video: Diagnostic[];
+  /** The findings of each checked chapter (0 is the title card), by its index. */
+  chapters: ReadonlyMap<number, readonly Diagnostic[]>;
+  /** The indexes of the chapters that did not load. */
+  unloaded: ReadonlySet<number>;
 }
 
 /** The narration script takes a text for each chapter: a chapter that did not load counts as
@@ -214,12 +228,12 @@ export function checkProject(project: AulaVideo, host: Host, only: readonly numb
   }
   const byChapter = [...unloaded, ...[...own].toSorted(([a], [b]) => a - b)];
   // The lexicon, the title and the fonts are the project's: their problems are in each check, once.
-  const reported = [
+  const video = [
     ...checkFonts(project, { host }),
     ...checkLexicon(project, { host }),
     ...checkTitle(project, { host }),
-    ...byChapter.flatMap(([index, d]) => (inScope(index) ? d : [])),
   ];
+  const reported = [...video, ...byChapter.flatMap(([index, d]) => (inScope(index) ? d : []))];
   const elsewhere = byChapter.flatMap(([index, d]) => (inScope(index) ? [] : d));
   const errors = reported.filter(isError).length;
   const otherErrors = elsewhere.filter(isError).length;
@@ -230,6 +244,9 @@ export function checkProject(project: AulaVideo, host: Host, only: readonly numb
     warnings: reported.length - errors,
     open: openCount(all, targets),
     texts: all,
+    video,
+    chapters: new Map(byChapter.filter(([index]) => inScope(index))),
+    unloaded: new Set(unloaded.keys()),
   };
 }
 

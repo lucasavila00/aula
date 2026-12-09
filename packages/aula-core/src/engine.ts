@@ -3747,7 +3747,7 @@ export interface AulaChapterFields {
 export interface AulaChapter extends Readonly<Omit<AulaChapterFields, "heading">> {
   /** The kind of the value: aula recognizes a chapter only by this tag (`isAulaChapter`). */
   readonly _tag: "AulaChapter";
-  /** The heading as written: the cards, the chapter names and `aula script` show it. */
+  /** The heading as written: the cards, the chapter names and `aula timeline` show it. */
   readonly heading: string;
   /** The parts of the heading's `say`: a plain string is one part with no reading. */
   readonly headingParts: readonly SayPart[];
@@ -3979,7 +3979,7 @@ export type AulaVideoFieldsOf<S extends string> = Omit<AulaVideoFields, "music">
 
 /** What `AulaVideo` returns: a plain object with the tag `"AulaVideo"`. */
 export interface AulaVideo extends Required<Omit<AulaVideoFields, "card" | "theme" | "title">> {
-  /** The title as written: the title card, the list of videos and `aula script` show it. */
+  /** The title as written: the title card, the list of videos and `aula timeline` show it. */
   readonly title: string;
   /** The parts of the title's `say`: a plain string is one part with no reading. */
   readonly titleParts: readonly SayPart[];
@@ -4355,7 +4355,7 @@ export interface Pronounce {
 }
 
 /** ``say`The file is 4 ${pronounce("GB", { aula: { say: "gigabytes" }, phonon: { say: "gigabytes" } })}.` ``:
- * one word that the screen, the word times and `aula script` show as `written`, and that each
+ * one word that the screen, the word times and `aula timeline` show as `written`, and that each
  * voice reads with the reading of its provider (`aula` or `phonon`). A provider with no reading
  * reads the word as written. The written part is one word, and its word time covers all of the
  * reading. Use it only for a word whose reading changes with the context. It goes in a `say`: a
@@ -4445,7 +4445,7 @@ function isSay(v: unknown): v is SayRow {
 /** ``say`text` ``: the next words of the narration. A `${…}` can only be
  * `pronounce(written, readings)`: ``say`The file is 4 ${pronounce("GB", { aula: { say: "gigabytes" } })}.` ``.
  * The written text is on the screen where aula shows the text (the cards, for a title or a
- * heading), in the word times and in `aula script`, and the narrator speaks the reading. A
+ * heading), in the word times and in `aula timeline`, and the narrator speaks the reading. A
  * `say` is a row, the `title` of `AulaVideo` or the `heading` of `AulaChapter`. */
 export function say(strings: TemplateStringsArray, ...words: readonly Pronounce[]): SayRow {
   const parts = tagParts("say", strings, words);

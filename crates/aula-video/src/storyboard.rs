@@ -8,26 +8,49 @@ use aula_engine::chapter::FPS;
 use aula_engine::narration::{frame_at, sample_at};
 use aula_engine::{ChapterText, Diagnostic, Narration, Place};
 
-/// A spoken line or an embed in the review script.
+/// The kind of a row of the timeline.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ScriptBeatKind {
+pub enum RowKind {
+    /// The start of a paragraph: its cue.
+    Paragraph,
     /// A `say` row.
     Say,
-    /// An `embed` clip between says.
+    /// A move with its function.
+    Show,
+    /// An open move: a `show` with no function.
+    Open,
+    /// An `embed`: a prepared clip between says.
     Embed,
 }
 
-/// One beat of `aula script`: its time on the engine clock, its kind, and its text.
+/// The clip of an `embed` row: its file, as written, and its length (`2.0 s`).
 #[derive(Debug, Clone, PartialEq)]
-pub struct ScriptBeat {
-    /// Seconds from the chapter start, on the frame grid of the picture.
-    pub seconds: f64,
-    /// A say, or an embed.
-    pub kind: ScriptBeatKind,
-    /// The spoken words, or the embed note.
+pub struct RowClip {
+    /// The file of the clip, as written, from the project folder.
+    pub path: String,
+    /// The length of the clip (`2.0 s`).
+    pub length: String,
+}
+
+/// One row of the timeline of a chapter: a paragraph, a `say`, a move or an `embed`, with its
+/// chapter line and its second.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TimelineRow {
+    /// What the row is.
+    pub kind: RowKind,
+    /// The chapter line of the row (a paragraph can have none).
+    pub place: Option<Place>,
+    /// Seconds from the start of the chapter, on the frame grid of the picture: none when the
+    /// chapter has no narration (an error stopped the clock).
+    pub seconds: Option<f64>,
+    /// The words of a `say`, or the note of a move or an `embed`. Empty for a paragraph.
     pub text: String,
-    /// Show/open notes of the moves of this say (empty for an embed).
-    pub on_screen: Vec<String>,
+    /// The timing of a move as written (`25%`, `2s`). Empty for the other rows.
+    pub timing: String,
+    /// The notes of a paragraph, in order. Empty for the other rows.
+    pub notes: Vec<(String, Vec<String>)>,
+    /// The clip of an `embed` row.
+    pub clip: Option<RowClip>,
 }
 
 /// The frame where each paragraph of a chapter (`text`, against its `narration`) starts: its
@@ -45,85 +68,69 @@ fn seconds_at(narration: &Narration, sample: i64) -> f64 {
     frame_at(sample, narration.sample_rate, FPS) as f64 / FPS
 }
 
-/// The review beats of a chapter: each say and each embed, with the notes of its moves.
-/// Times use the engine clock (`frame_at`, `sample_at`, and `Embed::held`).
-pub fn script_beats(narration: &Narration, text: &ChapterText) -> Vec<ScriptBeat> {
-    let mut beats = Vec::new();
-    for (n, p) in text.paragraphs.iter().enumerate() {
-        let Some(cue) = narration.cues.get(n + 1) else { break };
-        let at = |word: usize| seconds_at(narration, sample_at(cue, word));
-        for (k, say) in p.says.iter().enumerate() {
-            let on_screen: Vec<String> =
-                p.moves.iter().filter(|m| m.say == k).map(|m| m.note.clone()).collect();
-            beats.push(ScriptBeat {
-                seconds: at(p.first_word(k)),
-                kind: ScriptBeatKind::Say,
-                text: say.text.clone(),
-                on_screen,
-            });
-            for e in p.embeds.iter().filter(|e| e.say == k) {
-                beats.push(ScriptBeat {
-                    seconds: at(p.first_word(k + 1)) - e.held() as f64 / FPS,
-                    kind: ScriptBeatKind::Embed,
-                    text: e.note.clone(),
-                    on_screen: vec![],
-                });
-            }
-        }
-    }
-    beats
-}
-
-/// The timeline of a chapter (`text`, against its `narration`): its heading and file, then
-/// each paragraph with its notes, and each `say`, move and embed with its chapter line and its
-/// second after the chapter start, on the frame grid. The `narration` is the one on the clock
-/// of the picture (`Chapter::narration`), with the waits for the moves and for the clips: a
-/// clip starts before the words of the next `say` by its length and its tail. `starts` is the
-/// frame where each move started in the drawing (`Chapter::move_starts`), in order: a move
-/// with a lead starts before its `say`. A move that is not in it (the drawing stopped before
-/// it) gets the second of its `say`.
-pub fn timeline(narration: &Narration, text: &ChapterText, starts: &[i64]) -> Vec<String> {
-    let file = text.place.as_ref().map_or("", |p| p.file.as_str());
-    // Rounded as JavaScript's `toFixed(1)` rounds (a tie goes up), so `aula script` and the
-    // timeline give the same length: `{:.1}` sends a tie such as 18.25 to the even digit.
-    let tenths = (narration.seconds() * 10.0).round() / 10.0;
-    let mut out = vec![format!("{} ({tenths:.1} s)  {file}", text.heading)];
+/// The rows of a chapter (`text`): each paragraph with its notes, and each `say`, move and
+/// embed, in order, with its chapter line and, with a `narration`, its second after the chapter
+/// start on the frame grid. The `narration` is the one on the clock of the picture
+/// (`Chapter::narration`), with the waits for the moves and for the clips: a clip starts before
+/// the words of the next `say` by its length and its tail. `starts` is the frame where each move
+/// started in the drawing (`Chapter::move_starts`), in order: a move with a lead starts before
+/// its `say`. A move that is not in it (the drawing stopped before it) gets the second of its
+/// `say`. With a narration, the rows stop at the last narrated paragraph; with none (an error
+/// stopped the clock), every row is there with no second.
+pub fn timeline(
+    narration: Option<&Narration>,
+    text: &ChapterText,
+    starts: &[i64],
+) -> Vec<TimelineRow> {
+    let mut out = Vec::new();
     let mut starts = starts.iter();
     for (n, p) in text.paragraphs.iter().enumerate() {
-        let Some(cue) = narration.cues.get(n + 1) else { break };
-        let at = |word: usize| seconds_at(narration, sample_at(cue, word));
-        let line = p.place.as_ref().map_or(0, |p| p.line);
-        out.push(format!(
-            "{line:>5} {:6.1}s paragraph",
-            seconds_at(narration, cue.speech_start_frame)
-        ));
-        for (key, values) in &p.notes {
-            out.push(format!("        {key}: {}", values.join(", ")));
-        }
+        let cue = match narration {
+            Some(narration) => match narration.cues.get(n + 1) {
+                Some(cue) => Some((narration, cue)),
+                None => break,
+            },
+            None => None,
+        };
+        let at = |word: usize| cue.map(|(n, cue)| seconds_at(n, sample_at(cue, word)));
+        let row = |kind, place: &Place, seconds, text: &str| TimelineRow {
+            kind,
+            place: Some(place.clone()),
+            seconds,
+            text: text.to_string(),
+            timing: String::new(),
+            notes: vec![],
+            clip: None,
+        };
+        out.push(TimelineRow {
+            kind: RowKind::Paragraph,
+            place: p.place.clone(),
+            seconds: cue.map(|(n, cue)| seconds_at(n, cue.speech_start_frame)),
+            text: String::new(),
+            timing: String::new(),
+            notes: p.notes.clone(),
+            clip: None,
+        });
         for (k, say) in p.says.iter().enumerate() {
-            out.push(format!(
-                "{:>5} {:6.1}s   say  {}",
-                say.place.line,
-                at(p.first_word(k)),
-                say.text
-            ));
+            out.push(row(RowKind::Say, &say.place, at(p.first_word(k)), &say.text));
             for m in p.moves.iter().filter(|m| m.say == k) {
-                let state = if m.done { "show" } else { "open" };
-                let start = starts.next().map_or(at(p.first_word(k)), |&f| f as f64 / FPS);
-                out.push(format!(
-                    "{:>5} {start:6.1}s   {state} {} ({})",
-                    m.place.line, m.note, m.timing
-                ));
+                let kind = if m.done { RowKind::Show } else { RowKind::Open };
+                let start = match starts.next() {
+                    Some(&f) if cue.is_some() => Some(f as f64 / FPS),
+                    _ => at(p.first_word(k)),
+                };
+                out.push(TimelineRow {
+                    timing: m.timing.clone(),
+                    ..row(kind, &m.place, start, &m.note)
+                });
             }
             for e in p.embeds.iter().filter(|e| e.say == k) {
-                out.push(format!(
-                    "{:>5} {:6.1}s   embed {} ({}, {})",
-                    e.place.line,
-                    at(p.first_word(k + 1)) - e.held() as f64 / FPS,
-                    e.note,
-                    e.path,
-                    e.length()
-                ));
+                let start = at(p.first_word(k + 1)).map(|s| s - e.held() as f64 / FPS);
+                let clip = RowClip { path: e.path.clone(), length: e.length() };
+                out.push(TimelineRow {
+                    clip: Some(clip),
+                    ..row(RowKind::Embed, &e.place, start, &e.note)
+                });
             }
         }
     }
@@ -353,13 +360,12 @@ mod tests {
         assert_eq!(check(&chapter(vec![clip])), Vec::<Diagnostic>::new());
     }
 
-    #[test]
-    fn a_move_after_an_emoji_starts_on_the_first_word_of_its_say() {
+    /// The narration of `text` where word i of each cue starts at second i, at 1000 samples a
+    /// second.
+    fn one_word_a_second(text: &ChapterText) -> Narration {
         use crate::narration::{Spoken, narration, script};
-        let text = chapter(vec![paragraph(&["🙂 𝑥 is here.", "Then it grows."], &[(1, "x")])]);
         let lines =
-            &script("T", "T", std::slice::from_ref(&text), crate::narration::Pauses::default())[1];
-        // Word i starts at second i.
+            &script("T", "T", std::slice::from_ref(text), crate::narration::Pauses::default())[1];
         let spoken: Vec<Spoken> = lines
             .iter()
             .map(|l| Spoken {
@@ -369,147 +375,119 @@ mod tests {
                 sentences: None,
             })
             .collect();
-        let n = narration(lines, &spoken, 1000.0).unwrap();
-        let start = n.cues[1].speech_start_frame;
-        // "Then" is word 4: 4 s after the start of the speech.
-        assert_eq!(paragraph_frames(&n, &text), [frame_at(n.cues[1].start_frame, 1000.0, FPS)]);
-        let lines = timeline(&n, &text, &[]);
-        let seconds = frame_at(start + 4000, 1000.0, FPS) as f64 / FPS;
-        assert!(lines[3].contains(&format!("{seconds:6.1}s   say  Then it grows.")), "{lines:?}");
+        narration(lines, &spoken, 1000.0).unwrap()
+    }
+
+    /// A video clip of 120 frames at line 9, after say 0.
+    fn clip() -> aula_engine::Embed {
+        aula_engine::Embed {
+            place: Place::new("chapter.js", 9, 3),
+            note: "the demo plays".into(),
+            path: "clips/demo.mp4".into(),
+            image: None,
+            kind: aula_engine::EmbedKind::Video,
+            frames: 120,
+            say: 0,
+        }
     }
 
     #[test]
-    fn timeline_prints_a_move_at_the_frame_where_it_started() {
+    fn a_move_after_an_emoji_starts_on_the_first_word_of_its_say() {
+        let text = chapter(vec![paragraph(&["🙂 𝑥 is here.", "Then it grows."], &[(1, "x")])]);
+        let n = one_word_a_second(&text);
+        let start = n.cues[1].speech_start_frame;
+        assert_eq!(paragraph_frames(&n, &text), [frame_at(n.cues[1].start_frame, 1000.0, FPS)]);
+        let rows = timeline(Some(&n), &text, &[]);
+        // "Then" is word 4: 4 s after the start of the speech.
+        let seconds = frame_at(start + 4000, 1000.0, FPS) as f64 / FPS;
+        assert_eq!(rows[2].kind, RowKind::Say);
+        assert_eq!(rows[2].text, "Then it grows.");
+        assert_eq!(rows[2].seconds, Some(seconds));
+        assert_eq!((rows[3].kind, rows[3].seconds), (RowKind::Open, Some(seconds)));
+    }
+
+    #[test]
+    fn a_move_is_at_the_frame_where_it_started() {
         let text =
             chapter(vec![paragraph(&["A square joins the row."], &[(0, "a square appears")])]);
-        let lines = timeline(&estimate(&text), &text, &[126]);
-        let show = lines.iter().find(|l| l.contains("a square appears")).expect("a show line");
-        assert!(show.contains("    2.1s   open a square appears (25%)"), "{lines:?}");
+        let rows = timeline(Some(&estimate(&text)), &text, &[126]);
+        let open = rows.iter().find(|r| r.text == "a square appears").expect("a move row");
+        assert_eq!((open.kind, open.seconds), (RowKind::Open, Some(2.1)));
+        assert_eq!(open.timing, "25%");
     }
 
     #[test]
-    fn timeline_prints_the_file_and_the_notes() {
+    fn a_paragraph_row_has_its_notes() {
         let mut p = paragraph(&["A square joins the row."], &[(0, "a square appears")]);
         p.notes = vec![
             ("mechanism".into(), vec!["the row grows.".into()]),
             ("labels".into(), vec!["row".into(), "$250,000".into()]),
         ];
-        let text = chapter(vec![p]);
-        let lines = timeline(&estimate(&text), &text, &[]);
-        assert!(lines[0].starts_with("Funding ("), "{lines:?}");
-        assert!(lines[0].ends_with(")  chapter.js"), "{lines:?}");
-        assert!(lines[1].ends_with("s paragraph"), "{lines:?}");
-        assert_eq!(lines[2], "        mechanism: the row grows.");
-        assert_eq!(lines[3], "        labels: row, $250,000");
+        let text = chapter(vec![p.clone()]);
+        let rows = timeline(Some(&estimate(&text)), &text, &[]);
+        let kinds: Vec<RowKind> = rows.iter().map(|r| r.kind).collect();
+        assert_eq!(kinds, [RowKind::Paragraph, RowKind::Say, RowKind::Open]);
+        assert_eq!(rows[0].notes, p.notes);
+        assert_eq!(rows[0].text, "");
+        assert!(rows[1].notes.is_empty());
     }
 
     #[test]
-    fn script_beats_list_each_say_and_embed_on_the_engine_clock() {
-        use aula_engine::{Embed, EmbedKind};
+    fn with_no_narration_every_row_is_there_with_no_second() {
+        let text = chapter(vec![
+            paragraph(&["A square joins the row."], &[(0, "a square appears")]),
+            paragraph(&["So it grows."], &[(0, "the row grows")]),
+        ]);
+        let rows = timeline(None, &text, &[]);
+        assert_eq!(rows.len(), 6);
+        assert!(rows.iter().all(|r| r.seconds.is_none()), "{rows:?}");
+        assert_eq!(rows[5].text, "the row grows");
+    }
+
+    #[test]
+    fn an_embed_is_at_the_start_of_its_clip() {
         let mut p = paragraph(&["A square joins the row.", "Then it grows."], &[(0, "a square")]);
-        p.embeds = vec![Embed {
-            place: Place::new("chapter.js", 9, 3),
-            note: "the demo plays".into(),
-            path: "clips/demo.mp4".into(),
-            image: None,
-            kind: EmbedKind::Video,
-            frames: 120,
-            say: 0,
-        }];
+        p.embeds = vec![clip()];
         let text = chapter(vec![p]);
-        use crate::narration::{Spoken, narration, script};
-        let lines =
-            &script("T", "T", std::slice::from_ref(&text), crate::narration::Pauses::default())[1];
-        let spoken: Vec<Spoken> = lines
-            .iter()
-            .map(|l| Spoken {
-                samples: 10_000,
-                words: None,
-                starts: Some((0..l.words.len()).map(|i| i as f64).collect()),
-                sentences: None,
-            })
-            .collect();
-        let before = narration(lines, &spoken, 1000.0).unwrap();
+        let before = one_word_a_second(&text);
+        // 135 frames: 120 of the clip and 15 of the tail.
         let held = 135 * 1000 / 60;
         let next = sample_at(&before.cues[1], 5);
         let after = before.delayed(&[(next, held)]);
-        let beats = script_beats(&after, &text);
-        assert_eq!(beats.len(), 3);
-        assert_eq!(beats[0].kind, ScriptBeatKind::Say);
-        assert_eq!(beats[0].text, "A square joins the row.");
-        assert_eq!(beats[0].on_screen, ["a square"]);
-        assert_eq!(beats[1].kind, ScriptBeatKind::Embed);
-        assert_eq!(beats[1].text, "the demo plays");
-        assert!(beats[1].on_screen.is_empty());
-        assert_eq!(beats[2].kind, ScriptBeatKind::Say);
-        assert_eq!(beats[2].text, "Then it grows.");
+        let rows = timeline(Some(&after), &text, &[]);
         let start = frame_at(next, 1000.0, FPS) as f64 / FPS;
-        assert!((beats[1].seconds - start).abs() < 1e-9);
-        assert!((beats[2].seconds - (start + held as f64 / 1000.0)).abs() < 1e-9);
+        let embed = rows.iter().find(|r| r.kind == RowKind::Embed).expect("an embed row");
+        assert_eq!(embed.place.as_ref().map(|p| p.line), Some(9));
+        assert_eq!(embed.text, "the demo plays");
+        let clip = RowClip { path: "clips/demo.mp4".into(), length: "2.0 s".into() };
+        assert_eq!(embed.clip, Some(clip));
+        assert!((embed.seconds.unwrap() - start).abs() < 1e-9);
+        let say = rows.iter().find(|r| r.text == "Then it grows.").expect("the second say");
+        assert!((say.seconds.unwrap() - (start + 135.0 / 60.0)).abs() < 1e-9);
     }
 
     #[test]
-    fn script_beats_use_character_weight_when_the_cue_has_no_word_times() {
+    fn a_say_starts_at_its_first_word_by_character_weight_with_no_word_times() {
         let text = chapter(vec![paragraph(
             &["Hi there.", "Next line now."],
             &[(0, "first"), (1, "second")],
         )]);
         let n = estimate(&text);
         assert!(n.cues[1].words.is_empty());
-        let beats = script_beats(&n, &text);
-        assert_eq!(beats.len(), 2);
+        let says: Vec<f64> = timeline(Some(&n), &text, &[])
+            .into_iter()
+            .filter(|r| r.kind == RowKind::Say)
+            .filter_map(|r| r.seconds)
+            .collect();
         let cue = &n.cues[1];
         let expected = |word: usize| seconds_at(&n, sample_at(cue, word));
-        assert!((beats[0].seconds - expected(0)).abs() < 1e-9);
-        assert!((beats[1].seconds - expected(2)).abs() < 1e-9);
-        // The old TypeScript copy split by word count; the engine uses character weight.
+        assert_eq!(says, [expected(0), expected(2)]);
+        // A split by word count would give another second: the engine uses character weight.
         let word_count = aula_engine::words(&cue.text).len().max(1) as i64;
         let by_words = seconds_at(
             &n,
             cue.speech_start_frame + 2 * (cue.end_frame - cue.speech_start_frame) / word_count,
         );
-        assert!((beats[1].seconds - by_words).abs() > 1e-6, "engine weight must win");
-    }
-
-    #[test]
-    fn timeline_prints_an_embed_at_the_start_of_its_clip() {
-        use aula_engine::{Embed, EmbedKind};
-        let mut p = paragraph(&["A square joins the row.", "Then it grows."], &[(0, "a square")]);
-        p.embeds = vec![Embed {
-            place: Place::new("chapter.js", 9, 3),
-            note: "the demo plays".into(),
-            path: "clips/demo.mp4".into(),
-            image: None,
-            kind: EmbedKind::Video,
-            frames: 120,
-            say: 0,
-        }];
-        let text = chapter(vec![p]);
-        use crate::narration::{Spoken, narration, script};
-        let lines =
-            &script("T", "T", std::slice::from_ref(&text), crate::narration::Pauses::default())[1];
-        let spoken: Vec<Spoken> = lines
-            .iter()
-            .map(|l| Spoken {
-                samples: 10_000,
-                words: None,
-                starts: Some((0..l.words.len()).map(|i| i as f64).collect()),
-                sentences: None,
-            })
-            .collect();
-        let before = narration(lines, &spoken, 1000.0).unwrap();
-        // 135 frames: 120 of the clip and 15 of the tail.
-        let held = 135 * 1000 / 60;
-        let next = sample_at(&before.cues[1], 5);
-        let after = before.delayed(&[(next, held)]);
-        let lines = timeline(&after, &text, &[]);
-        let start = frame_at(next, 1000.0, FPS) as f64 / FPS;
-        let embed = lines.iter().find(|l| l.contains("embed")).expect("an embed line");
-        assert_eq!(
-            embed,
-            &format!("    9 {start:6.1}s   embed the demo plays (clips/demo.mp4, 2.0 s)")
-        );
-        let say = lines.iter().find(|l| l.contains("Then it grows.")).expect("the second say");
-        assert!(say.contains(&format!("{:6.1}s", start + 135.0 / 60.0)), "{lines:?}");
+        assert!((says[1] - by_words).abs() > 1e-6, "engine weight must win");
     }
 }

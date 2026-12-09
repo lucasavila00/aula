@@ -1,5 +1,5 @@
 // The engine's pure text rules (crates/aula-video): script, narration script, check,
-// timeline, script beats, narration estimate, and the one diagnostic text format.
+// timeline rows, narration estimate, and the one diagnostic text format.
 import { engine } from "./load.ts";
 import { type Lexicon, lexiconEntries } from "./lexicon.ts";
 import type { Diagnostic, Location, ChapterText } from "./generated/interfaces/aula-engine-types.js";
@@ -7,9 +7,9 @@ import type {
   Narration,
   Pace,
   SayPart,
-  ScriptBeat,
   ScriptCue,
   SpokenCue,
+  TimelineRow,
   UnclearWord,
 } from "./generated/interfaces/aula-engine-engine.js";
 
@@ -36,10 +36,11 @@ export type {
   PaceStretch,
   PlayedEmbed,
   SayPart,
-  ScriptBeat,
-  ScriptBeatKind,
+  RowClip,
+  RowKind,
   ScriptCue,
   SpokenCue,
+  TimelineRow,
   UnclearKind,
   UnclearWord,
 } from "./generated/interfaces/aula-engine-engine.js";
@@ -107,18 +108,17 @@ export function check(text: ChapterText): Diagnostic[] {
   return engine.check(text);
 }
 
-/** Each say and move of a chapter with its line and second, on `narration`: the narration on
- * the clock of the picture (`ChapterRun.narration`), so the waits are in it. `moves` is the
- * frame where each move started in the drawing (`ChapterRun.moves`); a move that is not in it
- * gets the second of its say. */
-export function timeline(narration: Narration, text: ChapterText, moves: readonly number[]): string[] {
+/** The rows of a chapter: each paragraph, say, move and embed, in order, with its line and, with
+ * a `narration`, its second. `narration` is the narration on the clock of the picture
+ * (`ChapterRun.narration`), so the waits are in it. `moves` is the frame where each move started
+ * in the drawing (`ChapterRun.moves`); a move that is not in it gets the second of its say. With
+ * no narration (an error stopped the clock), every row is there with no second. */
+export function timeline(
+  narration: Narration | undefined,
+  text: ChapterText,
+  moves: readonly number[] = [],
+): TimelineRow[] {
   return engine.timeline(narration, text, new Uint32Array(moves));
-}
-
-/** The review beats of a chapter: each say and each embed, with the notes of its moves.
- * Times use the same engine clock as `timeline`. */
-export function scriptBeats(narration: Narration, text: ChapterText): ScriptBeat[] {
-  return engine.scriptBeats(narration, text);
 }
 
 /** The frame where each paragraph of a chapter starts (its cue start), in order, up to the

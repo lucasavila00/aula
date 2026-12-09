@@ -6,7 +6,7 @@ It needs Node 24. Narration (aula-voice, the voice `aula/aula`) needs only Node.
 
 The package has no model file.
 The first command that narrates or times a video downloads the narrator's weight file (about 34 MB), made from aula-voice's release [v0.2.13](https://github.com/lucasavila00/aula-voice/releases/tag/v0.2.13).
-Those commands are `check`, `script`, `timeline`, `preview`, `export` and `aula web`.
+Those commands are `check`, `timeline`, `preview`, `export` and `aula web`.
 The CLI checks its SHA-256 and keeps it in `~/.cache/aula/assets/` (`AULA_CACHE` moves this folder).
 The npm package has no model and no music file.
 `aula web` narrates in the browser and serves that file to its page.
