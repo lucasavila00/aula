@@ -138,8 +138,10 @@ test("the colors of the player and of the page have the contrast of WCAG 2.2 AA"
     await page.keyboard.press("Shift");
     await element.focus();
     expect(await element.evaluate((e) => e.matches(":focus-visible"))).toBe(true);
-    const style = await element
-      .evaluate((e) => ({ width: getComputedStyle(e).outlineWidth, offset: getComputedStyle(e).outlineOffset }));
+    const style = await element.evaluate((e) => ({
+      width: getComputedStyle(e).outlineWidth,
+      offset: getComputedStyle(e).outlineOffset,
+    }));
     expect(style.width).toBe("2px");
     found.push(...(await contrasts(page, [{ name, fg: [selector, "outline-color"], bg, least: shape }])));
   };
