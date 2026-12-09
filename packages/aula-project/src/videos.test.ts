@@ -7,7 +7,7 @@ import { describe, expect, test } from "vitest";
 
 import type { Voice } from "@beff/aula-core";
 import type { BuildState, MusicCapability, Place, VoiceCapability } from "./video-types.ts";
-import { localVideos, type WorkspaceCapability } from "./videos.ts";
+import { localVideos, readyAhead, type Span, windowChapters, type WorkspaceCapability } from "./videos.ts";
 import type { LocalProject } from "./workspace.ts";
 
 const cue = (text: string, kind: ScriptCue["kind"]): ScriptCue => ({
@@ -28,14 +28,15 @@ const SCRIPT: ScriptCue[][] = [
   [cue("Two.", "heading")],
   [cue("Three.", "heading"), cue("B one.", "paragraph"), cue("B two.", "paragraph")],
 ];
-/** The narrator's clock of each cue, in samples at 10 a second: the chapters are 2, 6, 40 and
- * 10 s, and the title of the other project is 2 s. A cue with no entry is 1 s. */
+/** The narrator's clock of each cue, in samples at 10 a second: the chapters are 2, 6, 100 and
+ * 10 s (they start at 0, 2, 8 and 108 s), and the title of the other project is 2 s. A cue with no
+ * entry is 1 s. */
 const CLOCK: Readonly<Record<string, number>> = {
   "Title.": 20,
   "One.": 10,
   "A one.": 20,
   "A two.": 30,
-  "Two.": 400,
+  "Two.": 1000,
   "Three.": 20,
   "B one.": 40,
   "B two.": 40,
@@ -53,8 +54,8 @@ const broke = (index: number): Diagnostic => ({
 
 /** The clock of `words` at `rate` samples a second: its samples, and word i at i tenths of a
  * second. */
-const clockOf = (words: readonly string[], rate = 10) => ({
-  samples: ((CLOCK[words.join(" ")] ?? 10) * rate) / 10,
+const clockOf = (words: readonly string[], rate = 10, clocks: Readonly<Record<string, number>> = CLOCK) => ({
+  samples: ((clocks[words.join(" ")] ?? 10) * rate) / 10,
   sampleRate: rate,
   words: words.map((text, i) => ({ text, start: i / 10, end: (i + 1) / 10 })),
 });
@@ -75,6 +76,8 @@ function setup(
     };
     /** The rate of the narrator: 10 samples a second, or the rate of the music library. */
     rate?: number;
+    /** The chapters of "demo", and the clock of each cue in samples at 10 a second. */
+    video?: { script: ScriptCue[][]; clocks: Readonly<Record<string, number>> };
   } = {},
 ) {
   const rendered: [number, number][] = [];
@@ -84,7 +87,7 @@ function setup(
   const spoken: string[] = [];
   /** Each chapter's picture: a test edits it. */
   const pictures: string[] = [];
-  const script: ScriptCue[][] = SCRIPT.map((c) => [...c]);
+  const script: ScriptCue[][] = (options.video?.script ?? SCRIPT).map((c) => [...c]);
   const project = (name: string, cues: () => ScriptCue[][], section?: string): LocalProject => ({
     id: name,
     sections: section === undefined ? [] : [{ id: section.toLowerCase(), title: section }],
@@ -159,7 +162,7 @@ function setup(
         asked.push(text);
         await held.get(text);
         spoken.push(text);
-        const clock = clockOf(words, options.rate);
+        const clock = clockOf(words, options.rate, options.video?.clocks);
         return { samples: new Float32Array(clock.samples).fill(0.1), sampleRate: clock.sampleRate, words: clock.words };
       },
     },
@@ -189,6 +192,11 @@ function setup(
           states.set(name, state);
         },
       });
+    },
+    /** Waits until the build is idle. */
+    drained: async (): Promise<void> => {
+      await built.idle();
+      await settle();
     },
     /** The viewer seeks `name` to video second `at`. */
     seek: (name: string, place: Place): void => {
@@ -246,8 +254,8 @@ const estimate = (i: number): number => {
   return Math.round((e.endFrame * 10) / e.sampleRate);
 };
 
-/** The texts of the first two chapters (the initial active window `[0, 1]`). */
-const WINDOW_01 = [...(SCRIPT[0] ?? []), ...(SCRIPT[1] ?? [])].map((c) => c.text);
+/** The texts of the first three chapters: the window at 0:00 (chapter 3 starts at 108 s). */
+const START = [...(SCRIPT[0] ?? []), ...(SCRIPT[1] ?? []), ...(SCRIPT[2] ?? [])].map((c) => c.text);
 
 describe("the app's build", () => {
   test("each cue goes to the narrator with the voice that the page picks for the project's recommendedNarrator", async () => {
@@ -268,7 +276,7 @@ describe("the app's build", () => {
     built.refresh({ chapter: 0, seconds: 0 });
     await settle();
     // The key of a cue has its voice: no speech of aula-voice stands for the new voice.
-    expect(voices.filter((call) => call === "speak phonon/maeve")).toHaveLength(WINDOW_01.length);
+    expect(voices.filter((call) => call === "speak phonon/maeve")).toHaveLength(START.length);
     expect(voices.filter((call) => call.endsWith(" aula-voice") && !call.startsWith("effective"))).toEqual([]);
   });
 
@@ -349,7 +357,7 @@ describe("the app's build", () => {
     watch("demo");
     await settle();
     const reads = events.filter((e) => e.startsWith("read chapter") || e.startsWith("render"));
-    expect(reads).toEqual(["read chapter 0", "render 0", "read chapter 1", "render 1"]);
+    expect(reads).toEqual(["read chapter 0", "render 0", "read chapter 1", "render 1", "read chapter 2", "render 2"]);
     expect(events.filter((e) => e === "script" || e === "read script")).toEqual(["read script"]);
   });
 
@@ -414,12 +422,13 @@ describe("the app's build", () => {
     await settle();
     const worker = state("demo").timeline.map((c) => c.start);
     expect(worker[2]).not.toBe(page[2]);
-    // Second 1 of chapter 2 on the page's timeline: moves window to [2, 3] and drops [0, 1].
+    // Second 1 of chapter 2 on the page's timeline: the window is chapter 2 (chapter 3 starts
+    // 100 s later). Chapter 1 is behind the position: the build does not draw it.
     seek("demo", { chapter: 2, seconds: 1 });
     release("A one.");
     await settle();
-    expect(asked).toEqual([...WINDOW_01, "Two.", "Three.", "B one.", "B two."]);
-    expect(state("demo").chapters.map((c) => c !== undefined)).toEqual([false, false, true, true]);
+    expect(asked).toEqual(START);
+    expect(state("demo").chapters.map((c) => c !== undefined)).toEqual([true, false, true, false]);
     expect(state("demo").building).toBe(false);
   });
 
@@ -428,13 +437,13 @@ describe("the app's build", () => {
     hold("A one.");
     watch("demo");
     await settle();
-    expect(asked).toEqual(WINDOW_01);
-    // Window moves to [1, 2]: chapter 1 waits for "A one.", then chapter 2.
+    // A chapter is drawn whole: chapter 2 waits for the speeches of chapter 1.
+    expect(asked).toEqual(["Title.", "One.", "A one.", "A two."]);
     seek("demo", { chapter: 1, seconds: 3.5 });
     release("A one.");
     await settle();
-    expect(asked).toEqual([...WINDOW_01, "Two."]);
-    expect(state("demo").chapters.map((c) => c !== undefined)).toEqual([false, true, true, false]);
+    expect(asked).toEqual(START);
+    expect(state("demo").chapters.map((c) => c !== undefined)).toEqual([true, true, true, false]);
     expect(state("demo").building).toBe(false);
   });
 
@@ -442,18 +451,20 @@ describe("the app's build", () => {
     const { watch, seek, state, rendered, asked } = setup();
     watch("demo");
     await settle();
-    // Chapters 0 and 1 are drawn on their clocks (2 s and 6 s); chapters 2 and 3 have the estimate.
-    expect(asked).toEqual(WINDOW_01);
-    expect(rendered.map(([index]) => index)).toEqual([0, 1]);
-    expect(state("demo").timeline.map((c) => c.start)).toEqual([0, 2, 8, (80 + estimate(2)) / 10]);
-    expect(state("demo").duration).toBe((80 + estimate(2) + estimate(3)) / 10);
-    expect(state("demo").chapters.map((c) => c !== undefined)).toEqual([true, true, false, false]);
-    // Seeking to chapter 2 drops chapters 0 and 1, draws 2 and 3, and keeps every length.
-    seek("demo", { chapter: 2, seconds: 0 });
+    // Chapters 0 to 2 are drawn on their clocks; chapter 3 starts 108 s after the position, so it
+    // has the estimate.
+    expect(asked).toEqual(START);
+    expect(rendered.map(([index]) => index)).toEqual([0, 1, 2]);
+    expect(state("demo").timeline.map((c) => c.start)).toEqual([0, 2, 8, 108]);
+    expect(state("demo").duration).toBe(108 + estimate(3) / 10);
+    expect(state("demo").chapters.map((c) => c !== undefined)).toEqual([true, true, true, false]);
+    // A seek to chapter 3 drops chapters 0 and 1 (they end more than 30 s before), draws 3, and
+    // keeps every length.
+    seek("demo", { chapter: 3, seconds: 0 });
     await settle();
     expect(state("demo").chapters.map((c) => c !== undefined)).toEqual([false, false, true, true]);
-    expect(state("demo").timeline.map((c) => c.start)).toEqual([0, 2, 8, 48]);
-    expect(state("demo").duration).toBe(58);
+    expect(state("demo").timeline.map((c) => c.start)).toEqual([0, 2, 8, 108]);
+    expect(state("demo").duration).toBe(118);
   });
 
   test("an edit of a picture: no request to the narrator, and only that chapter is replaced", async () => {
@@ -468,7 +479,7 @@ describe("the app's build", () => {
     await settle();
     const after = state("demo");
     expect(after.building).toBe(false);
-    expect(rendered.map(([index]) => index)).toEqual([0, 1]);
+    expect(rendered.map(([index]) => index)).toEqual([0, 1, 2]);
     expect(asked).toEqual([]);
     expect(after.chapters.map((c, i) => c === before[i])).toEqual([true, false, true, true]);
     // Its audio is the same: the player does not touch the sound.
@@ -527,7 +538,7 @@ describe("the app's build", () => {
     expect(spoken).toEqual([]);
     release("A two.");
     await settle();
-    expect(spoken).toEqual(["A two.", "Two."]);
+    expect(spoken).toEqual(["A two."]);
     expect(state("demo").building).toBe(false);
   });
 
@@ -538,12 +549,12 @@ describe("the app's build", () => {
     await settle();
     expect(rendered.map(([index]) => index)).toEqual([0]);
     rendered.length = 0;
-    // The player is in chapter 2: window becomes [2, 3].
+    // The player is in chapter 2: the window is chapter 2, and chapter 0 is in the kept part.
     built.refresh({ chapter: 2, seconds: 1 });
     release("A one.");
     await settle();
-    expect(rendered.map(([index]) => index)).toEqual([2, 3]);
-    expect(asked).toEqual([...WINDOW_01, "Two.", "Three.", "B one.", "B two."]);
+    expect(rendered.map(([index]) => index)).toEqual([0, 2]);
+    expect(asked).toEqual(START);
     expect(state("demo").building).toBe(false);
   });
 
@@ -730,7 +741,7 @@ describe("the app's build", () => {
     asked.length = 0;
     watch("demo");
     await settle();
-    expect(asked).toEqual(WINDOW_01);
+    expect(asked).toEqual(START);
   });
 
   test("a halt drops the loaded projects so the next watch loads fresh ones", async () => {
@@ -756,24 +767,22 @@ describe("the app's build", () => {
     expect(state("demo").chapters.map((c, i) => c === before[i])).toEqual([true, true, true, true]);
   });
 
-  test("advancing to the next chapter drops the previous chapter, keeps the current one without redrawing, and draws the next", async () => {
+  test("a seek to a later chapter drops the chapters more than 30 s before it, keeps the others without redrawing, and draws the new one", async () => {
     const { watch, seek, state, rendered, asked } = setup();
     watch("demo");
     await settle();
-    expect(rendered.map(([index]) => index)).toEqual([0, 1]);
-    expect(state("demo").chapters.map((c) => c !== undefined)).toEqual([true, true, false, false]);
-    const chapter1 = state("demo").chapters[1];
+    expect(state("demo").chapters.map((c) => c !== undefined)).toEqual([true, true, true, false]);
+    const chapter2 = state("demo").chapters[2];
     rendered.length = 0;
     asked.length = 0;
-    // Playback enters chapter 1: window moves from [0, 1] to [1, 2].
-    seek("demo", { chapter: 1, seconds: 0 });
+    seek("demo", { chapter: 3, seconds: 0 });
     await settle();
-    expect(rendered.map(([index]) => index)).toEqual([2]);
-    expect(asked).toEqual(["Two."]);
+    expect(rendered.map(([index]) => index)).toEqual([3]);
+    expect(asked).toEqual(["Three.", "B one.", "B two."]);
     expect(state("demo").chapters[0]).toBeUndefined();
-    expect(state("demo").chapters[1]).toBe(chapter1);
-    expect(state("demo").chapters[2]).toBeDefined();
-    expect(state("demo").chapters[3]).toBeUndefined();
+    expect(state("demo").chapters[1]).toBeUndefined();
+    expect(state("demo").chapters[2]).toBe(chapter2);
+    expect(state("demo").chapters[3]).toBeDefined();
     expect(state("demo").building).toBe(false);
   });
 
@@ -793,23 +802,29 @@ describe("the app's build", () => {
     expect(state("demo").building).toBe(false);
   });
 
-  test("seeking back to a dropped chapter redraws it without calling the narrator again", async () => {
-    const { watch, seek, state, rendered, asked } = setup();
+  test("a seek back to a dropped chapter draws it at once on its kept clocks, and asks for its speech again", async () => {
+    const { watch, seek, state, rendered, asked, hold, release } = setup();
     watch("demo");
     await settle();
-    seek("demo", { chapter: 2, seconds: 0 });
+    seek("demo", { chapter: 3, seconds: 0 });
     await settle();
     expect(state("demo").chapters.map((c) => c !== undefined)).toEqual([false, false, true, true]);
     rendered.length = 0;
     asked.length = 0;
-    // Seek back to chapter 0: chapters 0 and 1 are redrawn immediately with their kept sounds.
+    const one = (SCRIPT[1] ?? []).map((c) => c.text);
+    for (const text of one) hold(text);
     seek("demo", { chapter: 0, seconds: 0 });
     await settle();
+    // Chapters 0 and 1 are drawn before their speech comes, with silence at each cue.
     expect(rendered.map(([index]) => index)).toEqual([0, 1]);
-    expect(asked).toEqual([]);
-    expect(state("demo").chapters.map((c) => c !== undefined)).toEqual([true, true, false, false]);
+    expect(asked).toEqual(["Title.", "One.", "A one.", "A two."]);
+    expect(state("demo").chapters.map((c) => c !== undefined)).toEqual([true, true, true, false]);
+    expect(heard(state("demo"), 1)).toEqual([false, false, false]);
+    for (const text of one) release(text);
+    await settle();
     expect(heard(state("demo"), 0)).toEqual([true]);
     expect(heard(state("demo"), 1)).toEqual([true, true, true]);
+    expect(state("demo").building).toBe(false);
   });
   test("a seek during a speech does not wait for it: the new chapter is drawn at once, and the speech is kept", async () => {
     const { watch, seek, state, spoken, rendered, hold, release } = setup();
@@ -826,32 +841,233 @@ describe("the app's build", () => {
     release("A one.");
     await settle();
     expect(state("demo").building).toBe(false);
-    // Back to chapter 1: the speech of "A one." was kept, so the narrator speaks it no more.
+    // Back to chapter 1: chapters 1 and 2 have the estimate, so chapter 3 starts near and chapter
+    // 1 is in the kept part. The speech of "A one." was kept: the narrator speaks it no more.
     seek("demo", { chapter: 1, seconds: 0 });
     await settle();
     expect(spoken.filter((text) => text === "A one.")).toEqual(["A one."]);
-    expect(heard(state("demo"), 1)[1]).toBe(true);
+    expect(heard(state("demo"), 1)).toEqual([true, true, true]);
   });
   test("a seek while the loop waits for a speech: the loop starts again in the new window (#805)", async () => {
     const { watch, seek, state, hold, release } = setup();
     hold("A one.");
     watch("demo");
     await settle();
-    // Chapter 3: the loop draws chapters 2 and 3 and speaks their cues. Then it has no step left,
-    // and it waits for "A one.".
+    // Chapter 2: the loop speaks and draws it. Then it has no step left, and it waits for "A one.".
     seek("demo", { chapter: 2, seconds: 0 });
     await settle();
-    expect(state("demo").chapters.map((c) => c !== undefined)).toEqual([false, false, true, true]);
+    expect(state("demo").chapters.map((c) => c !== undefined)).toEqual([true, false, true, false]);
     expect(state("demo").building).toBe(true);
-    // Chapter 1, during that wait: chapters 2 and 3 are dropped, and chapters 0 and 1 are drawn
-    // again.
+    // Chapter 0, during that wait: chapter 1 is drawn when "A one." comes.
     seek("demo", { chapter: 0, seconds: 0 });
     await settle();
     release("A one.");
     await settle();
-    expect(state("demo").chapters.map((c) => c !== undefined)).toEqual([true, true, false, false]);
+    expect(state("demo").chapters.map((c) => c !== undefined)).toEqual([true, true, true, false]);
     expect(heard(state("demo"), 1)).toEqual([true, true, true]);
     expect(state("demo").building).toBe(false);
+  });
+});
+
+/** A video of `chapters` chapters of `cues` cues ("C<i> cue <j> ..."), each cue on the clock
+ * of the estimate of its text: the timeline of the estimate is the timeline of the clocks. */
+function longVideo(chapters: number, cues = 2): { script: ScriptCue[][]; clocks: Record<string, number> } {
+  const script = Array.from({ length: chapters }, (_, i) =>
+    Array.from({ length: cues }, (__, j) =>
+      cue(
+        `C${String(i)} cue ${String(j)} has the words that take a few seconds to say.`,
+        j === 0 ? "heading" : "paragraph",
+      ),
+    ),
+  );
+  return { script, clocks: clocksOf(script) };
+}
+
+/** The clock of each cue of `script`, in samples at 10 a second: the length of its speech in the
+ * estimate of its chapter. */
+function clocksOf(script: ScriptCue[][]): Record<string, number> {
+  const clocks: Record<string, number> = {};
+  for (const chapter of script) {
+    const estimated = estimateNarration(chapter);
+    chapter.forEach((each, i) => {
+      const narrated = estimated.cues[i];
+      if (narrated)
+        clocks[each.text] = Math.round(((narrated.endFrame - narrated.speechStartFrame) * 10) / estimated.sampleRate);
+    });
+  }
+  return clocks;
+}
+
+/** The chapters of `state` as the window sees them (`Span`). */
+const spansOf = (state: BuildState): Span[] =>
+  state.timeline.map((chapter, i) => {
+    const start = chapter.start;
+    const drawn = state.chapters[i];
+    const rate = drawn?.rate ?? 1;
+    return {
+      start,
+      end: state.timeline[i + 1]?.start ?? state.duration,
+      drawn: drawn !== undefined && !drawn.stale,
+      cues: (drawn?.cues ?? []).map((c) => ({
+        start: start + c.at / rate,
+        end: start + (c.at + c.length) / rate,
+        ready: c.spoken,
+      })),
+    };
+  });
+
+/** The chapter of a cue text of `longVideo`. */
+const chapterOf = (text: string): number => Number(/^C(\d+) /.exec(text)?.[1] ?? NaN);
+
+/** The place at video second `at` of `state`. */
+const placeAt = (state: BuildState, at: number): Place => {
+  const chapter = state.timeline.findLastIndex((c) => c.start <= at);
+  return { chapter, seconds: at - (state.timeline[chapter]?.start ?? 0) };
+};
+
+/** A chapter from `start` to `end` with a cue of 1 s from each second of its start, ready or not. */
+const span = (start: number, end: number, drawn: boolean, ready: boolean[]): Span => ({
+  start,
+  end,
+  drawn,
+  cues: ready.map((each, i) => ({ start: start + i, end: start + i + 1, ready: each })),
+});
+
+describe("the window in seconds", () => {
+  test("ready ahead goes to the first cue with no speech, or the first chapter with no drawing, or the end", () => {
+    const spans = [span(0, 2, true, [true, true]), span(2, 5, true, [true, false, true]), span(5, 7, false, [false])];
+    expect(readyAhead(spans, 0, 0.5)).toBe(2.5);
+    // A cue that holds the position and has no speech: nothing is ready.
+    expect(readyAhead(spans, 1, 3.5)).toBe(0);
+    expect(readyAhead(spans, 1, 4.5)).toBe(0.5);
+    const done = [span(0, 2, true, [true, true]), span(2, 4, true, [true, true])];
+    expect(readyAhead(done, 0, 1)).toBe(3);
+  });
+
+  test("the window: the chapter at the position, and each chapter whose first cue starts before 60 s after it", () => {
+    const spans = Array.from({ length: 10 }, (_, i) => span(i * 20, i * 20 + 20, false, [false]));
+    expect(windowChapters(spans, 0, 0)).toEqual([0, 1, 2]);
+    expect(windowChapters(spans, 1, 21)).toEqual([1, 2, 3, 4]);
+    expect(windowChapters(spans, 9, 190)).toEqual([9]);
+  });
+});
+
+describe("the video on demand", () => {
+  test("start: the build stops with 60 s ready ahead, and asks for no chapter that starts after 60 s", async () => {
+    const video = longVideo(40);
+    const { watch, state, asked, drained } = setup({ video });
+    watch("demo");
+    await drained();
+    const done = state("demo");
+    expect(done.building).toBe(false);
+    const longest = Math.max(...done.timeline.map((c, i) => (done.timeline[i + 1]?.start ?? done.duration) - c.start));
+    const ahead = readyAhead(spansOf(done), 0, 0);
+    expect(ahead).toBeGreaterThanOrEqual(60);
+    expect(ahead).toBeLessThanOrEqual(60 + longest);
+    for (const text of asked) expect(done.timeline[chapterOf(text)]?.start).toBeLessThan(60);
+  });
+
+  test("order: the first request is the cue at the position, then each nearest cue with no speech", async () => {
+    const video = longVideo(40);
+    const { watch, seek, asked } = setup({ video });
+    watch("demo");
+    // The middle of cue 1 of chapter 10 by the estimate, before the first load ends.
+    const estimated = estimateNarration(video.script[10] ?? []);
+    const second = estimated.cues[1];
+    if (!second) throw new Error("no estimate");
+    seek("demo", { chapter: 10, seconds: (second.startFrame + second.endFrame) / 2 / estimated.sampleRate });
+    await settle();
+    const text = (chapter: number, index: number): string => video.script[chapter]?.[index]?.text ?? "";
+    expect(asked.slice(0, 6)).toEqual([text(10, 1), text(10, 0), text(11, 0), text(11, 1), text(12, 0), text(12, 1)]);
+  });
+
+  test("play and pause: 10 s of play makes about 10 s more, and a position that does not move asks for nothing", async () => {
+    const video = longVideo(40);
+    const { watch, seek, state, asked, drained } = setup({ video });
+    watch("demo");
+    await drained();
+    const before = new Set(asked.map(chapterOf));
+    for (let at = 1; at <= 10; at++) {
+      seek("demo", placeAt(state("demo"), at));
+      await drained();
+    }
+    const done = state("demo");
+    expect(done.building).toBe(false);
+    const added = [...new Set(asked.map(chapterOf))].filter((chapter) => !before.has(chapter));
+    const seconds = added.reduce(
+      (sum, chapter) =>
+        sum + ((done.timeline[chapter + 1]?.start ?? done.duration) - (done.timeline[chapter]?.start ?? 0)),
+      0,
+    );
+    expect(seconds).toBeGreaterThan(5);
+    expect(seconds).toBeLessThan(15);
+    const place = placeAt(done, 10);
+    expect(readyAhead(spansOf(done), place.chapter, 10)).toBeGreaterThanOrEqual(60);
+    // Paused: the position does not move.
+    const count = asked.length;
+    for (let i = 0; i < 5; i++) {
+      seek("demo", place);
+      await drained();
+    }
+    expect(asked.length).toBe(count);
+  });
+
+  test("seek: the next request is the cue at the new position, and the request in progress is not stopped", async () => {
+    const video = longVideo(80);
+    const { watch, seek, asked, spoken, hold, release } = setup({ video });
+    const held = video.script[3]?.[0]?.text ?? "";
+    hold(held);
+    watch("demo");
+    await settle();
+    const count = asked.length;
+    seek("demo", { chapter: 60, seconds: 0 });
+    await settle();
+    expect(asked[count]).toBe(video.script[60]?.[0]?.text);
+    for (const text of asked.slice(count)) expect(chapterOf(text)).toBeGreaterThanOrEqual(60);
+    release(held);
+    await settle();
+    expect(spoken).toContain(held);
+  });
+
+  test("memory: 5 minutes later, the chapters more than 30 s before have no drawing and no speech; a seek back makes them again", async () => {
+    const video = longVideo(80);
+    const { watch, seek, state, asked, hold, drained } = setup({ video });
+    watch("demo");
+    await settle();
+    for (let at = 1; at <= 300; at++) {
+      seek("demo", placeAt(state("demo"), at));
+      await drained();
+    }
+    const done = state("demo");
+    const behind = done.timeline.flatMap((_, i) => ((done.timeline[i + 1]?.start ?? done.duration) < 270 ? [i] : []));
+    expect(behind.length).toBeGreaterThan(30);
+    expect(behind.filter((i) => done.chapters[i] !== undefined)).toEqual([]);
+    // A seek back to chapter 0: it is drawn on its kept clocks before its speech comes again.
+    const first = (video.script[0] ?? []).map((c) => c.text);
+    for (const text of first) hold(text);
+    const count = asked.length;
+    seek("demo", { chapter: 0, seconds: 0 });
+    await settle();
+    expect(asked.slice(count, count + 2)).toEqual(first);
+    expect(state("demo").chapters[0]).toBeDefined();
+    expect(heard(state("demo"), 0)).toEqual([false, false]);
+  });
+
+  test("long chapter: each cue of a chapter of 3 minutes from the cue at the position, and no request for the next chapter", async () => {
+    const long = longVideo(3, 40).script;
+    const script = [[cue("Title.", "title")], long[1] ?? [], (long[2] ?? []).slice(0, 2)];
+    const video = { script, clocks: clocksOf(script) };
+    const { watch, seek, asked, events } = setup({ video });
+    watch("demo");
+    const estimated = estimateNarration(video.script[1] ?? []);
+    const at = estimated.cues[18];
+    if (!at) throw new Error("no estimate");
+    // In cue 18 of chapter 1: chapter 2 starts more than 60 s after, so it is not in the window.
+    seek("demo", { chapter: 1, seconds: (at.startFrame + at.endFrame) / 2 / estimated.sampleRate });
+    await settle();
+    const texts = (video.script[1] ?? []).map((c) => c.text);
+    expect(asked).toEqual([...texts.slice(18), ...texts.slice(0, 18)]);
+    expect(events).toContain("render 1");
   });
 });
 

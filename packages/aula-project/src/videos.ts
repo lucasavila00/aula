@@ -31,29 +31,32 @@
 // the player waits for them (it shows "Loading music…" with that count). The chapters have no audio before. The bed
 // of the last seed stays loaded, so the next video with the same seed does not load it again.
 //
-// The build keeps only the current chapter and the next chapter drawn (`[c, c + 1]`). When the
-// player moves to another chapter or seeks, drawings outside that window are dropped so the page
-// does not hold every chapter's scene in memory; seeking back to a dropped chapter draws it again
-// on its kept narration clocks and sounds.
-//
 // The state of the loop is one value (`Build.loop`), and `next` of build-loop.ts is the only
 // function that changes it: each seek, edit, halt, and the end of each load, step and speech is an
 // event. The loop runs while the build is building (`loading`, `working`, `settling`), and starts
 // when the state comes into one of them. A seek while the loop waits for its speeches gives it new
 // steps (#805).
 //
-// The build has one loop over the active window `[c, c + 1]`: chapter `c`, then chapter `c + 1`.
-// For each chapter that this pass did not draw, it asks the narrator for the speech of each of its
-// cues that has none, all at once: from the cue at the position to the end, then the earlier ones.
-// When every cue has its clock, it draws the chapter. The loop looks at the position again before
-// each request to the narrator, so a seek updates the position and drops chapters outside the new
-// window: the requests in progress end, their results are kept, and the loop continues in the new
-// window (or starts again when idle).
+// The build makes the video on demand (#1033), in a window of seconds after the position (the
+// place of the last seek or second of play, `place`):
+//
+// - The window: the chapter at the position, and each later chapter whose first cue starts before
+//   the position plus `KEEP_SECONDS`. A chapter is drawn whole: all its cues are work, also the
+//   ones before the position.
+// - The order: the cue at the position to the end of its chapter, then the earlier cues of that
+//   chapter, then the next chapters of the window.
+// - The target: the build starts no request when `KEEP_SECONDS` after the position are ready
+//   (`readyAhead`: to the first cue with no speech, or to the first chapter with no drawing), or the
+//   rest of the video. The loop looks at the position again before each request.
+// - The kept part: from `BEHIND_SECONDS` before the position to `KEEP_SECONDS` after it. Each other
+//   chapter loses its drawing, and its cues lose their speech; the build keeps their clocks and
+//   the length of the chapter. A seek back draws the chapter at once on its clocks, and asks for
+//   its speech again (a voice gives the same speech for the same words: `onClock` checks it).
 //
 // The build does not measure the chapters outside the window: a chapter has the length of the
 // engine's estimate from the text (`estimateNarration`) until it is drawn. A drawn chapter keeps
-// its exact length, even after its drawing is dropped outside the active window. The build adds
-// the lengths of the chapters as whole samples, and divides by the rate one time for each start.
+// its exact length, even after its drawing is dropped. The build adds the lengths of the chapters
+// as whole samples, and divides by the rate one time for each start.
 //
 // A seek does not wait for a speech in progress that it made useless: the loop goes on at once
 // (the drawing of the new chapter runs while the narrator ends that speech), and the build keeps
@@ -63,8 +66,8 @@
 // the key of the voice that speaks the video (`VoiceLike.effective`) and its words (with the
 // readings of `pronounce` and of the lexicons). After an edit
 // (`refresh`), it loads the workspace again and runs the loop again from the player's position.
-// It draws the active chapters again, and the narrator gets a request only for a cue with a new
-// key. A drawing whose hash matches the published one is not published again. After a pass, the
+// It draws the chapters of the kept part again, and the narrator gets a request only for a cue with
+// no speech. A drawing whose hash matches the published one is not published again. After a pass, the
 // build drops the keys that the script no longer has.
 
 import type { Capabilities, Capability } from "@beff/diy";
@@ -143,6 +146,53 @@ async function unlessDropped<T>(request: Promise<T>): Promise<T | undefined> {
  * never uses an old sound. */
 const keyOf = (cue: ScriptCue, voice: Voice): string => JSON.stringify([voiceKey(voice), cue.words, cue.sentencePause]);
 
+/** The build fills the video with every worker of the voice while less than this many seconds
+ * after the position are ready (the fast fill). */
+export const FILL_SECONDS = 20;
+/** The build makes the video to this many seconds after the position, and then it stops (the
+ * steady keep, then full). */
+export const KEEP_SECONDS = 60;
+/** The build keeps the drawings and the speech of the chapters to this many seconds before the
+ * position: a short seek back plays at once. */
+export const BEHIND_SECONDS = 30;
+
+/** A chapter as the window of the build sees it, in seconds of the video: its start and its end,
+ * and the start and the end of each cue. `drawn`: this pass drew it. `ready`: the
+ * cue has its speech in the drawing. A chapter that is not drawn has the places of the estimate
+ * (`estimateNarration`), from its start. */
+export interface Span {
+  start: number;
+  end: number;
+  drawn: boolean;
+  cues: { start: number; end: number; ready: boolean }[];
+}
+
+/** The seconds from `at` (in chapter `chapter`) to the end of the ready part there: the start of
+ * the first cue with no speech (a cue that holds `at` counts), or of the first chapter with no
+ * drawing, or the end of the video. */
+export function readyAhead(spans: readonly Span[], chapter: number, at: number): number {
+  for (const span of spans.slice(Math.max(0, chapter))) {
+    if (!span.drawn) return Math.max(span.start, at) - at;
+    const late = span.cues.find((cue) => cue.end > at && !cue.ready);
+    if (late) return Math.max(late.start, at) - at;
+  }
+  return Math.max(0, (spans.at(-1)?.end ?? at) - at);
+}
+
+/** The chapters of the window at `at` (in chapter `chapter`), in order: that chapter, and each
+ * later chapter whose first cue starts before `at` plus `KEEP_SECONDS`. */
+export function windowChapters(spans: readonly Span[], chapter: number, at: number): number[] {
+  const chapters: number[] = [];
+  for (let index = Math.max(0, chapter); index < spans.length; index++) {
+    const span = spans[index];
+    if (!span) break;
+    const first = span.cues[0]?.start ?? span.start;
+    if (index > chapter && first >= at + KEEP_SECONDS) break;
+    chapters.push(index);
+  }
+  return chapters;
+}
+
 /** A 64-bit hash over `parts`, mixing each part's length at its boundary so a large scene is
  * fingerprinted without copying or retaining it in `Drawing.made`. */
 function hashParts(parts: readonly (string | Uint8Array)[]): string {
@@ -165,8 +215,9 @@ function hashParts(parts: readonly (string | Uint8Array)[]): string {
 /** What the build keeps of one cue, by its key. */
 interface Kept {
   timing: Timing;
-  /** Its speech, once it is spoken. */
-  speech?: Speech;
+  /** Its speech, while a chapter of the kept part has the cue. Outside the kept part, the build
+   * keeps only the clock. */
+  speech?: Speech | undefined;
   /** Its sound at each place where it was published, by the waits inside it (as JSON): so a new
    * drawing with the same place gives the same samples. */
   sounds: Map<string, Float32Array<ArrayBuffer>>;
@@ -198,6 +249,27 @@ interface Drawing {
 /** The next thing that the loop makes. */
 type Step = { kind: "speak"; chapter: number } | { kind: "draw"; chapter: number };
 
+/** Throws when `speech` is not on the clock `timing` of `cue`: another number of samples, or
+ * another start of a word. The build keeps the clock of a cue when it drops its speech: a voice
+ * gives the same speech for the same words, so the speech again is on that clock. */
+function onClock(cue: ScriptCue, speech: Speech, timing: Timing): void {
+  const fail = (detail: string): never => {
+    throw new Error(`the speech of ${JSON.stringify(cue.text)} is not on its clock: ${detail}`);
+  };
+  if (speech.sampleRate !== timing.sampleRate || speech.samples.length !== timing.samples) {
+    fail(`${String(speech.samples.length)} samples, and the clock has ${String(timing.samples)}`);
+  }
+  const words = timing.words ?? [];
+  if (speech.words.length !== words.length) {
+    fail(`${String(speech.words.length)} words, and the clock has ${String(words.length)}`);
+  }
+  speech.words.forEach((word, i) => {
+    const start = words[i]?.start;
+    if (word.start !== start)
+      fail(`word ${String(i + 1)} starts at ${String(word.start)} s, and at ${String(start)} s on the clock`);
+  });
+}
+
 /** The build of the chosen video. */
 class Build {
   readonly name: string;
@@ -221,7 +293,7 @@ class Build {
   lengths: (number | undefined)[] = [];
   /** Timing warnings recorded per chapter in the latest project load. */
   warnings: Diagnostic[][] = [];
-  /** The published drawing of each chapter (only chapters in the active window are kept). */
+  /** The published drawing of each chapter (only the chapters of the kept part have one). */
   drawings: (Drawing | undefined)[] = [];
   /** The chapters that this pass drew (cleared when a chapter is dropped outside the window). */
   drawn: boolean[] = [];
@@ -292,26 +364,89 @@ class Build {
     this.watcher?.changed(this.state());
   }
 
-  /** The active chapter window: the current chapter and, when present, the next chapter. */
-  window(): number[] {
-    if (this.script.length === 0) return [];
-    const current = Math.min(Math.max(this.place.chapter, 0), this.script.length - 1);
-    return current + 1 < this.script.length ? [current, current + 1] : [current];
+  /** The chapter of the position, and the position in seconds of the build's timeline. */
+  position(starts: readonly number[] = this.seconds()): { chapter: number; at: number } {
+    const chapter = Math.min(Math.max(this.place.chapter, 0), Math.max(0, this.script.length - 1));
+    const start = starts[chapter] ?? 0;
+    const length = Math.max(0, (starts[chapter + 1] ?? start) - start);
+    return { chapter, at: start + Math.min(Math.max(this.place.seconds, 0), length) };
   }
 
-  /** Drops any drawing outside the active window; returns true when at least one drawing was
-   * dropped. */
+  /** Each chapter as the window sees it (`Span`). */
+  spans(starts: readonly number[] = this.seconds()): Span[] {
+    return this.script.map((_, index) => {
+      const start = starts[index] ?? 0;
+      const end = starts[index + 1] ?? start;
+      const drawing = this.drawings[index];
+      // A drawing of an earlier pass may have other cues (an edit): it is ready only when this pass
+      // drew it.
+      if (drawing && !drawing.stale && this.drawn[index]) {
+        const { rate } = drawing.chapter;
+        const cues = drawing.chapter.cues.map((cue) => ({
+          start: start + cue.at / rate,
+          end: start + (cue.at + cue.length) / rate,
+          ready: cue.spoken,
+        }));
+        return { start, end, drawn: true, cues };
+      }
+      const estimate = this.estimates[index];
+      const cues = (estimate?.cues ?? []).map((cue) => ({
+        start: start + cue.startFrame / (estimate?.sampleRate ?? 1),
+        end: start + cue.endFrame / (estimate?.sampleRate ?? 1),
+        ready: false,
+      }));
+      return { start, end, drawn: false, cues };
+    });
+  }
+
+  /** The chapters of the window (`windowChapters`). */
+  window(): number[] {
+    const starts = this.seconds();
+    const { chapter, at } = this.position(starts);
+    return this.script.length === 0 ? [] : windowChapters(this.spans(starts), chapter, at);
+  }
+
+  /** The chapters of the kept part: the window, and each chapter with a part from `BEHIND_SECONDS`
+   * before the position to `KEEP_SECONDS` after it. */
+  keptPart(): Set<number> {
+    const starts = this.seconds();
+    const { chapter, at } = this.position(starts);
+    const spans = this.spans(starts);
+    const kept = new Set(this.script.length === 0 ? [] : windowChapters(spans, chapter, at));
+    spans.forEach((span, index) => {
+      if (span.end > at - BEHIND_SECONDS && span.start < at + KEEP_SECONDS) kept.add(index);
+    });
+    return kept;
+  }
+
+  /** The keys of the cues of the chapters of the kept part. */
+  keptKeys(): Set<string> {
+    return new Set(
+      [...this.keptPart()].flatMap((index) => (this.script[index] ?? []).map((cue) => keyOf(cue, this.voice))),
+    );
+  }
+
+  /** Drops the drawing of each chapter outside the kept part, and the speech and the sounds of its
+   * cues: the clocks stay. Returns true when a drawing was dropped. */
   prune(): boolean {
-    const keep = this.window();
+    const keep = this.keptPart();
+    const keys = this.keptKeys();
     let dropped = false;
-    for (let i = 0; i < this.drawings.length; i++) {
-      if (keep.includes(i)) continue;
-      if (this.drawings[i] !== undefined) {
-        this.drop(i);
+    this.script.forEach((cues, index) => {
+      if (keep.has(index)) return;
+      if (this.drawings[index] !== undefined) {
+        this.drop(index);
         dropped = true;
       }
-      this.drawn[i] = false;
-    }
+      this.drawn[index] = false;
+      for (const cue of cues) {
+        const key = keyOf(cue, this.voice);
+        const kept = this.kept.get(key);
+        if (!kept || keys.has(key)) continue;
+        kept.speech = undefined;
+        kept.sounds.clear();
+      }
+    });
     return dropped;
   }
 
@@ -343,35 +478,64 @@ class Build {
     return this.samples(rate).map((sample) => sample / rate);
   }
 
-  /** The cues of chapter `chapter` with no clock and no speech in progress, from the cue at the
-   * position (by the estimate of the chapter) to the end, then the earlier ones. */
-  unclocked(chapter: number): ScriptCue[] {
-    const cues = this.script[chapter] ?? [];
-    const estimate = this.estimates[chapter];
-    let first = 0;
-    if (chapter === this.place.chapter && estimate) {
-      const sample = this.place.seconds * estimate.sampleRate;
-      first = Math.max(
-        0,
-        estimate.cues.findIndex((cue) => cue.endFrame > sample),
-      );
-    }
-    return [...cues.slice(first), ...cues.slice(0, first)].filter((cue) => {
-      const key = keyOf(cue, this.voice);
-      return !this.kept.has(key) && !this.speaking.has(key);
-    });
+  /** True when cue `cue` has a speech, or one in progress. */
+  said(cue: ScriptCue): boolean {
+    const key = keyOf(cue, this.voice);
+    return this.kept.get(key)?.speech !== undefined || this.speaking.has(key);
   }
 
-  /** The next thing to make in the active window: the speech of the cues of a chapter that is
-   * not drawn, while one has no clock, then its drawing; null when the pass is done. */
-  next(): Step | null {
-    for (const chapter of this.window()) {
-      if (this.drawn[chapter]) continue;
-      const cues = this.script[chapter] ?? [];
-      const clocked = cues.every((cue) => this.kept.has(keyOf(cue, this.voice)));
-      return { kind: clocked ? "draw" : "speak", chapter };
+  /** True when each cue of chapter `chapter` has its clock. */
+  clocked(chapter: number): boolean {
+    return (this.script[chapter] ?? []).every((cue) => this.kept.has(keyOf(cue, this.voice)));
+  }
+
+  /** The cues that the window needs, nearest to the position first: the cue at the position to the
+   * end of its chapter, then the earlier cues of that chapter, then each cue of the next chapters
+   * of the window, in order. */
+  work(): [number, number][] {
+    const starts = this.seconds();
+    const { chapter, at } = this.position(starts);
+    const spans = this.spans(starts);
+    const cues: [number, number][] = [];
+    for (const index of this.script.length === 0 ? [] : windowChapters(spans, chapter, at)) {
+      const all = (this.script[index] ?? []).map((_, cue): [number, number] => [index, cue]);
+      let first = 0;
+      if (index === chapter) {
+        const found = spans[index]?.cues.findIndex((cue) => cue.end > at) ?? -1;
+        first = found === -1 ? all.length : found;
+      }
+      cues.push(...all.slice(first), ...all.slice(0, first));
     }
-    return null;
+    return cues;
+  }
+
+  /** True when the window is full: `KEEP_SECONDS` after the position are ready, or the rest of the
+   * video. */
+  full(): boolean {
+    const starts = this.seconds();
+    const { chapter, at } = this.position(starts);
+    const end = starts.at(-1) ?? 0;
+    return readyAhead(this.spans(starts), chapter, at) >= Math.min(KEEP_SECONDS, end - at);
+  }
+
+  /** The next thing to make: the drawing of a chapter of the kept part whose cues all have their
+   * clocks, then, while the window is not full, the speech of the nearest cues with none; null
+   * when the pass is done. */
+  next(): Step | null {
+    const window = this.window();
+    const kept = this.keptPart();
+    // A chapter of the window, or a chapter of the kept part that has a drawing from an earlier
+    // pass (an edit draws it again).
+    const drawable = [...window, ...[...kept].filter((index) => !window.includes(index) && this.drawings[index])];
+    for (const chapter of drawable) {
+      if (!this.drawn[chapter] && this.clocked(chapter)) return { kind: "draw", chapter };
+    }
+    if (this.full()) return null;
+    const cue = this.work().find(([chapter, index]) => {
+      const each = this.script[chapter]?.[index];
+      return each !== undefined && !this.said(each);
+    });
+    return cue ? { kind: "speak", chapter: cue[0] } : null;
   }
 
   /** What the events of the loop know of this build. */
@@ -655,6 +819,12 @@ export function localVideos(capabilities: BuildCapabilities): {
     build.warnings = Array.from({ length: script.length }, () => []);
     build.drawn = Array.from({ length: script.length }, () => false);
     build.prune();
+    // A drawing outside the window whose cues changed: it goes, and the chapter is made again when
+    // the window gets to it.
+    const window = build.window();
+    build.drawings.forEach((drawing, index) => {
+      if (drawing && !window.includes(index) && !build.clocked(index)) build.drop(index);
+    });
     // The stems of the music load with the project, in the effect of `loading`, and the loop goes
     // on while they load: the drawings and the speeches do not need them. Until they are loaded,
     // the state says how many are (`stems`), and the player holds playback in its own `loading`
@@ -687,17 +857,29 @@ export function localVideos(capabilities: BuildCapabilities): {
       return;
     }
     const { voice } = build;
-    // The clock of each cue of the chapter is its speech: the build asks for them all at once, from
-    // the cue at the position, and keeps each speech with its clock. The narrator makes them in
-    // parallel, so the drawing waits for about one cue, not for the whole chapter.
-    for (const cue of build.unclocked(made.chapter)) {
+    // The clock of each cue is its speech: the build asks for the cues of the chapter that the
+    // window needs all at once, nearest to the position first. A speech replaces no clock: it is on
+    // the clock that the build kept.
+    const asked = build.work().flatMap(([chapter, index]) => {
+      const cue = build.script[chapter]?.[index];
+      return chapter === made.chapter && cue && !build.said(cue) ? [cue] : [];
+    });
+    const speeches = asked.map((cue) => {
       const key = keyOf(cue, voice);
       const speaking = unlessDropped(
         capabilities.voice.speak(cue, voice).then((speech) => {
+          const kept = build.kept.get(key);
+          if (kept) onClock(cue, speech, kept.timing);
+          const timing = kept?.timing ?? {
+            samples: speech.samples.length,
+            sampleRate: speech.sampleRate,
+            words: speech.words,
+          };
+          // A cue that is no longer in the kept part keeps only its clock.
           build.kept.set(key, {
-            timing: { samples: speech.samples.length, sampleRate: speech.sampleRate, words: speech.words },
-            sounds: new Map(),
-            speech,
+            timing,
+            sounds: kept?.sounds ?? new Map(),
+            speech: build.keptKeys().has(key) ? speech : undefined,
           });
           // The player counts the cues of the chapter that have their speech (`speeches`).
           if (current === build) build.spoken(key);
@@ -706,13 +888,10 @@ export function localVideos(capabilities: BuildCapabilities): {
         build.speaking.delete(key);
       });
       build.speaking.set(key, speaking);
-    }
-    const chapter = (build.script[made.chapter] ?? []).flatMap((cue) => {
-      const found = build.speaking.get(keyOf(cue, voice));
-      return found ? [found] : [];
+      return speaking;
     });
     // A seek during the speeches: the loop goes on at once, and each speech is kept when it comes.
-    await Promise.race([Promise.all(chapter), build.seeked.promise]);
+    await Promise.race([Promise.all(speeches), build.seeked.promise]);
     send(build, { type: "stepped", facts: build.facts() });
   };
 
