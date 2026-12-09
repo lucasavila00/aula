@@ -907,7 +907,7 @@ pub(crate) fn ambiguous(t: &str, before: Option<&str>) -> Option<String> {
 use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::exports::aula::engine::engine::{LexiconEntry, Pronunciation, SayPart};
 
-/// The project lexicon (`defineProject({ lexicon })`, issue #483): each written word of the
+/// The project lexicon (`AulaVideo({ lexicon })`, issue #483): each written word of the
 /// project and its phonemes. The narrator speaks a word of it as a `pronounce` word: the
 /// chapter splits each `say` at its words ([`Project::split`]), so the written word keeps its
 /// word time. It comes before the tables of this file, which do not read a word in misaki's

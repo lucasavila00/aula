@@ -1,6 +1,6 @@
-import { m, defineChapter, embed, paragraph, say, show } from "@beff/aula";
+import { m, AulaChapter, embed, paragraph, say, show } from "@beff/aula";
 
-export default defineChapter({
+export default AulaChapter({
   id: "a-clip-between-says",
   heading: "A clip between says",
   metaphor: "a square that waits while a clip plays.",

@@ -13,7 +13,7 @@
 // sends all the chapters of the new generation, and the processor cross-fades to it at its
 // position. A new generation is always safe; it costs a copy of the samples.
 
-import type { BuiltChapter, TimelineChapter } from "@beff/aula-project";
+import type { BuiltChapter, TimelineChapter } from "@beff/aula-video";
 
 import type { AudioLike } from "./capabilities.ts";
 import type { Patch } from "./worklet.ts";

@@ -1,6 +1,6 @@
-// Fonts: the font files of a project (`defineProject({ fonts })`), the `font` option of `m.Text`
+// Fonts: the font files of a project (`AulaVideo({ fonts })`), the `font` option of `m.Text`
 // and the theme's `headingFont` and `bodyFont`. The font files are the subsets of Noto Serif in
-// `examples/project-fonts/fonts/` (SIL OFL, `OFL.txt` beside them).
+// `examples/video-fonts/fonts/` (SIL OFL, `OFL.txt` beside them).
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -9,22 +9,22 @@ import { describe, expect, test } from "vitest";
 import {
   checkChapter,
   checkFonts,
-  defineChapter,
-  defineProject,
+  AulaChapter,
+  AulaVideo,
   m,
   paragraph,
   readChapter,
   renderChapter,
   say,
   show,
-  type ProjectFont,
+  type FontFile,
   type Row,
 } from "./index.ts";
 import type { Mobject } from "./engine.ts";
 import { type Host, v8Frames, withProjectFonts } from "./run.ts";
 import { estimateNarration, narrationScript, type Theme } from "./text.ts";
 
-const FONTS = new URL("../../../examples/project-fonts/fonts/", import.meta.url);
+const FONTS = new URL("../../../examples/video-fonts/fonts/", import.meta.url);
 const fontFile = (name: string): Uint8Array => new Uint8Array(readFileSync(new URL(name, FONTS)));
 
 const theme: Theme = {
@@ -38,7 +38,7 @@ const theme: Theme = {
   numberSize: 16,
 };
 
-/** The files of the project folder, by their paths from it. */
+/** The files of the video folder, by their paths from it. */
 const files = new Map<string, Uint8Array>([
   ["fonts/serif.ttf", fontFile("NotoSerif-Regular.ttf")],
   ["fonts/serif-bold.ttf", fontFile("NotoSerif-Bold.ttf")],
@@ -57,7 +57,7 @@ const host: Host = {
   },
 };
 
-const SERIF: ProjectFont[] = [
+const SERIF: FontFile[] = [
   { family: "Serif", path: "fonts/serif.ttf" },
   { family: "Serif", weight: m.BOLD, path: "fonts/serif-bold.ttf" },
   { family: "Serif", style: "italic", path: "fonts/serif-italic.ttf" },
@@ -65,7 +65,7 @@ const SERIF: ProjectFont[] = [
 
 /** A one-chapter project whose rows run `make` (with the project fonts set) and show what it
  * returns. */
-function project(make: () => Mobject, fonts: readonly ProjectFont[] = SERIF, projectTheme: Theme = theme) {
+function project(make: () => Mobject, fonts: readonly FontFile[] = SERIF, projectTheme: Theme = theme) {
   const rows = (): Row[] => {
     const shown = make();
     return [
@@ -76,8 +76,8 @@ function project(make: () => Mobject, fonts: readonly ProjectFont[] = SERIF, pro
       }),
     ];
   };
-  const chapter = defineChapter({ id: "fonts", heading: "Fonts", metaphor: "a page", camera: "off", rows });
-  return defineProject({ id: "fonts", music: false, title: "Fonts", theme: projectTheme, fonts, chapters: [chapter] });
+  const chapter = AulaChapter({ id: "fonts", heading: "Fonts", metaphor: "a page", camera: "off", rows });
+  return AulaVideo({ id: "fonts", music: false, title: "Fonts", theme: projectTheme, fonts, chapters: [chapter] });
 }
 
 /** What `aula check` says of chapter 1 of `p`, as `severity code: message`. */
@@ -99,7 +99,7 @@ interface Measured {
 const measure = (t: Mobject): Measured => ({ width: t.width, glyphs: t.submobjects.length, widths: widths(t) });
 
 /** The measures of the text that `make` gives while the chapter runs, read in the run. */
-function made(make: () => Mobject, fonts: readonly ProjectFont[] = SERIF): Measured {
+function made(make: () => Mobject, fonts: readonly FontFile[] = SERIF): Measured {
   let measured: Measured | undefined;
   const found = check(
     project(() => {
@@ -133,7 +133,7 @@ function scene(t: Theme): Uint8Array {
 }
 
 /** The messages of `checkFonts` for a project with `fonts` and the theme `t`. */
-const problems = (fonts: readonly ProjectFont[], t: Theme = theme): string[] =>
+const problems = (fonts: readonly FontFile[], t: Theme = theme): string[] =>
   checkFonts(
     project(() => m.Text("x"), fonts, t),
     { host },
@@ -283,7 +283,7 @@ describe("aula check of the font files", () => {
     ]);
   });
 
-  test("a list that is not one of fonts is an error of defineProject", () => {
+  test("a list that is not one of fonts is an error of AulaVideo", () => {
     expect(() => project(() => m.Text("x"), [{ family: "", path: "a.ttf" }])).toThrow("family must be a name");
     expect(() => project(() => m.Text("x"), [{ family: "A", path: "a.ttf", weight: 0 }])).toThrow(
       "is not a Pango weight name or a whole number from 1 to 1000",

@@ -3,7 +3,7 @@
 // a Phonon voice (#934) report them to the indicator of the load of the voice.
 
 import type { PinnedFile } from "@beff/aula-narration";
-import { attempt } from "@beff/aula-project/pool";
+import { attempt } from "@beff/aula-video/pool";
 
 import { type AssetStore, assetResponse, keepAsset } from "../asset-cache.ts";
 

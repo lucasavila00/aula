@@ -1,5 +1,5 @@
 import { type Voice, voices as allVoices } from "@beff/aula-core";
-import type { VoiceChoice } from "@beff/aula-project";
+import type { VoiceChoice } from "@beff/aula-video";
 import { beforeEach, expect, test } from "vitest";
 
 import { MARKUP } from "../markup.ts";

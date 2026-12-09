@@ -11,7 +11,7 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { PROVIDED_IMPORTS } from "@beff/aula-bundle";
 import { AULA_VOICE_WEIGHTS, assetUrl, HOSTS_ID, MUSIC_LIBRARY, SITE_ASSETS, VOICES } from "@beff/aula-narration";
 import { assetCache } from "@beff/aula-narration/node";
-import type { SiteBundleJson } from "@beff/aula-project";
+import type { SiteBundleJson } from "@beff/aula-video";
 
 /** The path of the hosted files on the server. */
 const LOCAL_ASSETS = `/${SITE_ASSETS}`;
@@ -51,12 +51,12 @@ describe("aula web", () => {
     await fs.mkdir(path.join(root, "01-demo", "pictures"), { recursive: true });
     await fs.writeFile(
       path.join(root, "01-demo", "index.ts"),
-      'import { defineProject } from "@beff/aula";\nexport default defineProject({ id: "demo", music: false, title: "Demo", chapters: [] });\n',
+      'import { AulaVideo } from "@beff/aula";\nexport default AulaVideo({ id: "demo", music: false, title: "Demo", chapters: [] });\n',
     );
     await fs.writeFile(path.join(root, "01-demo", "pictures", "a.png"), "png-bytes");
     await fs.writeFile(
       path.join(root, "index.ts"),
-      'import { defineSeries } from "@beff/aula";\nimport demo from "./01-demo/index.ts";\nexport default defineSeries({ id: "site", title: "Site", videos: [demo] });\n',
+      'import { AulaSeries } from "@beff/aula";\nimport demo from "./01-demo/index.ts";\nexport default AulaSeries({ id: "site", title: "Site", videos: [demo] });\n',
     );
 
     const lines: string[] = [];
@@ -154,7 +154,7 @@ describe("aula web", () => {
     await fs.mkdir(path.join(root, "01-demo"), { recursive: true });
     await fs.writeFile(
       path.join(root, "01-demo", "index.ts"),
-      'import { defineProject } from "@beff/aula";\nexport default defineProject({ id: "demo", music: false, title: "Demo", chapters: [] });\n',
+      'import { AulaVideo } from "@beff/aula";\nexport default AulaVideo({ id: "demo", music: false, title: "Demo", chapters: [] });\n',
     );
 
     const lines: string[] = [];

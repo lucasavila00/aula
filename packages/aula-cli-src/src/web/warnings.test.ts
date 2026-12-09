@@ -11,7 +11,7 @@ import type { Narrator } from "@beff/aula-narration/node";
 import { Capabilities } from "@beff/diy";
 import { describe, expect, test } from "vitest";
 
-import { defineChapter, defineProject, m, paragraph, say, show } from "@beff/aula";
+import { AulaChapter, AulaVideo, m, paragraph, say, show } from "@beff/aula";
 
 import type { FsCapability, LogCapability, NarratorCapability } from "../capabilities.ts";
 import { check } from "../commands.ts";
@@ -30,13 +30,13 @@ const theme = {
 
 /** A project with one slow move: a 0.3 s FadeIn on 25% of a long say (~1.5 s). */
 function slowProject() {
-  return defineProject({
+  return AulaVideo({
     id: "slow",
     music: false,
     title: "Slow",
     theme,
     chapters: [
-      defineChapter({
+      AulaChapter({
         id: "slow",
         heading: "Slow",
         metaphor: "a clock",

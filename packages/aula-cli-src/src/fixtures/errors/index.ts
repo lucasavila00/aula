@@ -1,5 +1,5 @@
 // A project of chapters that fail, one way each (runner.test.ts).
-import { defineProject } from "@beff/aula";
+import { AulaVideo } from "@beff/aula";
 import sayFirst from "./say-first.ts";
 import notFinite from "./not-finite.ts";
 import updaterThrows from "./updater-throws.ts";
@@ -11,7 +11,7 @@ import showFirst from "./show-first.ts";
 import badHeading from "./bad-heading.ts";
 import { theme } from "./theme.ts";
 
-export default defineProject({
+export default AulaVideo({
   id: "errors",
   music: false,
   title: "Errors",

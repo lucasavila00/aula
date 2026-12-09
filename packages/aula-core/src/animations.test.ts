@@ -2,7 +2,7 @@
 // Circumscribe, CE's default run times, and the rateFunc and lagRatio of s.play.
 import { expect, test } from "vitest";
 
-import { defineProject, m, renderChapter } from "./index.ts";
+import { AulaVideo, m, renderChapter } from "./index.ts";
 import { estimateNarration, narrationScript } from "./text.ts";
 
 const theme: m.Theme = {
@@ -23,7 +23,7 @@ function run(move: (s: m.Scene, log: (line: string) => void) => void): string[] 
   const card = (s: m.Scene): void => {
     move(s, (line) => lines.push(line));
   };
-  const project = defineProject({ id: "marks", music: false, title: "Marks", theme, chapters: [], card });
+  const project = AulaVideo({ id: "marks", music: false, title: "Marks", theme, chapters: [], card });
   const narration = estimateNarration(narrationScript(project, [])[0] ?? []);
   const drawn = renderChapter(project, 0, { narration });
   expect(drawn.diagnostics.filter((d) => d.severity === "error")).toEqual([]);

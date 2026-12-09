@@ -1,8 +1,8 @@
-import { defineProject } from "@beff/aula";
+import { AulaVideo } from "@beff/aula";
 import { theme } from "example-kit";
 import aClipBetweenSays from "./a-clip-between-says.ts";
 
-export default defineProject({
+export default AulaVideo({
   id: "embed-clip",
   music: false,
   title: "Embed Clip",

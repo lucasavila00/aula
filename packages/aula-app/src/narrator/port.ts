@@ -8,7 +8,7 @@
 
 import type { Voice } from "@beff/aula-core";
 import { type TextCue, VOICES } from "@beff/aula-narration";
-import { DroppedCue, effectiveVoice, type VoiceChoice, type VoiceLike } from "@beff/aula-project";
+import { DroppedCue, effectiveVoice, type VoiceChoice, type VoiceLike } from "@beff/aula-video";
 
 import type { Speech } from "../capabilities.ts";
 import { ForeignError } from "../crash.ts";

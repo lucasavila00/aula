@@ -45,7 +45,7 @@ jobs:
       # it with aula-voice on aula-tts (the CLI downloads the model on first use).
       # @beff/aula-cli (packages/aula-cli) is one bundle: the private package aula-cli-src
       # (packages/aula-cli-src/scripts/bundle.ts) bundles its sources, the private packages
-      # (@beff/aula-narration, @beff/aula-bundle, @beff/aula-project) and the web app into it.
+      # (@beff/aula-narration, @beff/aula-bundle, @beff/aula-video) and the web app into it.
       # These checks run here only, not in CI: a defect in a package stops the publish.
       - name: Pack the npm packages and check an example from the install
         timeout-minutes: 5
@@ -60,7 +60,7 @@ jobs:
           # The published CLI manifest has no development dependencies and names no private package.
           manifest=$(tar -xOzf "$RUNNER_TEMP/aula-cli.tgz" package/package.json)
           echo "$manifest"
-          ! grep -E 'devDependencies|aula-narration|aula-bundle|aula-project|aula-cli-src' <<<"$manifest"
+          ! grep -E 'devDependencies|aula-narration|aula-bundle|aula-video|aula-cli-src' <<<"$manifest"
           install="$RUNNER_TEMP/install"
           mkdir "$install"
           cp -r examples/first-video packages/example-kit "$install/"

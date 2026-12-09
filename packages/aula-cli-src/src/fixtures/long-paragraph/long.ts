@@ -1,10 +1,10 @@
-import { defineChapter, paragraph, say, show } from "@beff/aula";
+import { AulaChapter, paragraph, say, show } from "@beff/aula";
 
 /** A say of 4 200 words: more than the narrator reads at one time (4 096 tokens). */
 const words = Array.from({ length: 4200 }, () => "word").join(" ");
 const long = Object.assign([words], { raw: [words] }) as TemplateStringsArray;
 
-export default defineChapter({
+export default AulaChapter({
   id: "long",
   heading: "Long",
   metaphor: "a page",

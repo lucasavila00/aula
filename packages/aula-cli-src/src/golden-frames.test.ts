@@ -23,8 +23,8 @@ import { fileURLToPath } from "node:url";
 import { renderChapter } from "@beff/aula-core";
 import { narrationScript } from "@beff/aula-core/text";
 import { timeChapter, type Timing } from "@beff/aula-narration";
-import { texts } from "@beff/aula-project";
-import { type FsCapability, host, loadProject } from "@beff/aula-project/node";
+import { texts } from "@beff/aula-video";
+import { type FsCapability, host, loadVideo } from "@beff/aula-video/node";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
@@ -82,7 +82,7 @@ const clock = (words: readonly string[]): Timing => ({
 
 /** The scene of chapter `chapter` of the example `example`, on the clock of the fast narrator. */
 async function sceneOf(example: string, chapter: number): Promise<Uint8Array> {
-  const project = await loadProject(capabilities, (url) => import(url), ROOT, path.join(ROOT, "examples", example));
+  const project = await loadVideo(capabilities, (url) => import(url), ROOT, path.join(ROOT, "examples", example));
   const disk = host(capabilities, ROOT);
   const cues = narrationScript(project, texts(project, disk))[chapter] ?? [];
   const narration = timeChapter(

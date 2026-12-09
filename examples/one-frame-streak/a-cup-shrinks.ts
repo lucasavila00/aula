@@ -1,4 +1,4 @@
-import { m, defineChapter, say, show, paragraph } from "@beff/aula";
+import { m, AulaChapter, say, show, paragraph } from "@beff/aula";
 
 /** An open cup, `w` wide and `h` high, with its bottom centre at the origin. */
 const cup = (w: number, h = 1.1): m.Mobject =>
@@ -8,7 +8,7 @@ const cup = (w: number, h = 1.1): m.Mobject =>
 // ReplacementTransform into a cup of another shape is not, so the layer goes back to path
 // keyframes. With no hold keyframe at that switch, lottie-web draws a larger, shifted cup between
 // the two frames.
-export default defineChapter({
+export default AulaChapter({
   id: "a-cup-shrinks",
   heading: "A cup shrinks",
   metaphor: "a cup",

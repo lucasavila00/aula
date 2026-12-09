@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { expect, test } from "vitest";
 
-import { defineChapter, defineProject, paragraph, pronounce, readChapter, say, show } from "./index.ts";
+import { AulaChapter, AulaVideo, paragraph, pronounce, readChapter, say, show } from "./index.ts";
 import type { Lexicon, Row } from "./index.ts";
 import { v8Frames } from "./run.ts";
 import { narrationScript, phonemize, unclearWords, words, type Theme } from "./text.ts";
@@ -24,8 +24,8 @@ const host = { frames: v8Frames, name: (file: string) => path.basename(file), ex
 /** The unclear words of each cue of a one-chapter project with these rows: the title, the
  * heading and the first paragraph. */
 const ofProject = (rows: () => Row[], lexicon: Lexicon, title = "Words", heading = "Words") => {
-  const chapter = defineChapter({ id: "words", heading, metaphor: "a sheet", camera: "off", rows });
-  const project = defineProject({ id: "video", music: false, title, theme, lexicon, chapters: [chapter] });
+  const chapter = AulaChapter({ id: "words", heading, metaphor: "a sheet", camera: "off", rows });
+  const project = AulaVideo({ id: "video", music: false, title, theme, lexicon, chapters: [chapter] });
   const read = readChapter(project, 1, { host });
   expect(read.diagnostics).toEqual([]);
   const script = narrationScript(project, read.value === undefined ? [] : [read.value]);
@@ -50,7 +50,7 @@ test("an unknown word: no dictionary has it, so eSpeak NG reads it", () => {
     "unknown Manim",
     "unknown Manim",
   ]);
-  // The reading is the reading of the whole word, as the project lexicon takes it.
+  // The reading is the reading of the whole word, as the video lexicon takes it.
   expect(lines("Use Node.js here.")).toEqual([`unknown Node.js: ${phonemize("Node.js")}`]);
   // A code name is unknown only when a part of it is not a word.
   expect(lines("Call addUpdater with rateFunc.").map((l) => l.split(":")[0])).toEqual(["unknown rateFunc"]);
@@ -101,7 +101,7 @@ test("a word that pronounce decides is not in the list", () => {
   expect(ofRows(withPronounce)).toEqual([{ word: "Manim", kind: "unknown", reading: phonemize("Manim") }]);
 });
 
-test("a word that the project lexicon decides is not in the list", () => {
+test("a word that the video lexicon decides is not in the list", () => {
   expect(ofRows(plain)?.map((u) => u.word)).toEqual(["Manim", "GB", "Lottie", "sin", "Manim"]);
   const lexicon: Lexicon = {
     Manim: { say: "man im" },
@@ -117,7 +117,7 @@ test("a word that the project lexicon decides is not in the list", () => {
 const titleWords = (lexicon: Lexicon) =>
   ofProject(short, lexicon, "The lexicon of Manim", "Lottie in GB").map((cue) => cue.map((u) => u.word));
 
-test("the title and the headings: the project lexicon decides their words too", () => {
+test("the title and the headings: the video lexicon decides their words too", () => {
   expect(titleWords({})).toEqual([["Manim"], ["Lottie", "GB"], []]);
   const lexicon: Lexicon = { Manim: { say: "man im" }, Lottie: { say: "lotty" }, GB: { say: "Great Britain" } };
   expect(titleWords(lexicon)).toEqual([[], [], []]);

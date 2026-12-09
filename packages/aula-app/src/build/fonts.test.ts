@@ -1,6 +1,6 @@
 // The fonts of a project on the web app's path (#886): the build worker (`buildHost`) asks the page
 // for the font files as bytes, and runs a chapter again until it has them. The test drives the
-// real `buildHost` with `examples/project-fonts`: the page gives the bundle of the example, as
+// real `buildHost` with `examples/video-fonts`: the page gives the bundle of the example, as
 // `aula web` makes it, and the files from the disk, and a fake narrator gives the clock of each cue. Each chapter that the build draws must
 // be the scene of `aula export` (`renderChapter`) on the same clock, bit for bit.
 
@@ -18,8 +18,8 @@ import { renderChapter } from "@beff/aula-core";
 import { narrationScript, type ScriptCue } from "@beff/aula-core/text";
 import { bundleWorkspace, SOURCE_PREFIX, type Tree, type WorkspaceBundle } from "@beff/aula-bundle";
 import { timeChapter, type Timing } from "@beff/aula-narration";
-import { texts } from "@beff/aula-project";
-import { type FsCapability, host, loadProject } from "@beff/aula-project/node";
+import { texts } from "@beff/aula-video";
+import { type FsCapability, host, loadVideo } from "@beff/aula-video/node";
 
 import type { NarratorAnswer } from "../narrator/protocol.ts";
 import { registerSourceMap } from "./frames.ts";
@@ -27,8 +27,8 @@ import { buildHost } from "./host.ts";
 import type { FilesAnswer, FilesQuestion, FromBuild, ToBuild } from "./protocol.ts";
 
 const ROOT = fileURLToPath(new URL("../../../..", import.meta.url));
-const EXAMPLE = path.join(ROOT, "examples/project-fonts");
-const NAME = "project-fonts";
+const EXAMPLE = path.join(ROOT, "examples/video-fonts");
+const NAME = "video-fonts";
 
 /** The path on disk of `file`, a path from the workspace root (the example folder). A path in
  * `node_modules/` is looked for in each folder up from the example, as Node does. */
@@ -92,7 +92,7 @@ function fakeNarrator(port: MessagePort): void {
 }
 
 test(
-  "the web build of examples/project-fonts fetches its font files and draws the scenes of aula export",
+  "the web build of examples/video-fonts fetches its font files and draws the scenes of aula export",
   {
     timeout: 240_000,
   },
@@ -183,7 +183,7 @@ test(
 
     // aula export: the same project from the disk, on the same clock of each cue.
     const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
-    const project = await loadProject(capabilities, (url) => import(/* @vite-ignore */ url), ROOT, EXAMPLE);
+    const project = await loadVideo(capabilities, (url) => import(/* @vite-ignore */ url), ROOT, EXAMPLE);
     const disk = host(capabilities, ROOT);
     const script = narrationScript(project, texts(project, disk));
     expect(script.length).toBe(count);

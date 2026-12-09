@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import type { WorkspaceBundle } from "@beff/aula-bundle";
-import type { SiteBundleJson, Video } from "@beff/aula-project";
+import type { SiteBundleJson, Video } from "@beff/aula-video";
 
 import { siteFiles } from "./site-bundle.ts";
 

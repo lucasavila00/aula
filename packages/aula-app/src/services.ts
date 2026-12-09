@@ -14,8 +14,8 @@
 import { compileEngineModules, g2pData } from "@beff/aula-core/run";
 import { type Voice, voices as allVoices } from "@beff/aula-core";
 import { AULA_VOICE_WEIGHTS, assetUrl, VOICES } from "@beff/aula-narration";
-import { bundleFrames } from "@beff/aula-project";
-import type { RunOptions } from "@beff/aula-project/pool";
+import { bundleFrames } from "@beff/aula-video";
+import type { RunOptions } from "@beff/aula-video/pool";
 
 import { runApp, type Services } from "./app.ts";
 import { keepAsset } from "./asset-cache.ts";

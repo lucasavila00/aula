@@ -2,7 +2,7 @@
 // edge does the effects. An effect with a result (`prepare`) sends a new event with the id of its
 // pick, so the result of an old pick changes nothing.
 
-import { attempt } from "@beff/aula-project/pool";
+import { attempt } from "@beff/aula-video/pool";
 
 import { SETTINGS, writeSetting } from "../settings.ts";
 import { Writes } from "../writes.ts";

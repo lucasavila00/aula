@@ -14,21 +14,21 @@ import { bundleWorkspace, type ImportMap, INDEX, noIndexMessage, type WorkspaceB
 import {
   draftSkipMessage,
   listedProjects,
-  loadBuiltProjects,
+  loadBuiltVideos,
   type LoadedWorkspace,
-  type LocalProject,
+  type LocalVideo,
   type ModulesLike,
   Problems,
   workspaceHost,
   wrongArgument,
-} from "@beff/aula-project";
+} from "@beff/aula-video";
 
 import { createNodeBundler, nodeTree } from "./bundler.ts";
 import type { FsCapability, LogCapability } from "./capabilities.ts";
 import { tempFolder } from "./temp.ts";
 
-/** Stub for `@beff/aula-method` while reading project metadata: `loadBuiltProjects` only reads
- * `defineProject` (title, chapters, draft) and never runs chapter checks. Keeping it external
+/** Stub for `@beff/aula-method` while reading project metadata: `loadBuiltVideos` only reads
+ * `AulaVideo` (title, chapters, draft) and never runs chapter checks. Keeping it external
  * avoids importing the userspace `@beff/aula-method` package from the CLI. */
 const METHOD_STUB = "export const paragraph = () => () => ({});\n";
 
@@ -57,7 +57,7 @@ async function loadWorkspaceProjects(
       return { url, exports: (await import(url)) as unknown };
     },
   };
-  const loaded = await loadBuiltProjects(workspaceBundle, workspaceHost(v8Frames), modules, player);
+  const loaded = await loadBuiltVideos(workspaceBundle, workspaceHost(v8Frames), modules, player);
   if (loaded._tag === "Left") throw new Problems(loaded.left);
   return loaded.right;
 }
@@ -72,8 +72,8 @@ export async function resolveRootProjects(
   includeDrafts: boolean,
 ): Promise<{
   title: string;
-  loaded: LocalProject[];
-  projects: LocalProject[];
+  loaded: LocalVideo[];
+  projects: LocalVideo[];
   bundle: WorkspaceBundle;
   inputs: string[];
 }> {

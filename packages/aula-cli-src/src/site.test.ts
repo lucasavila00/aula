@@ -19,7 +19,7 @@ import {
   SITE_ASSETS,
   VOICES,
 } from "@beff/aula-narration";
-import { draftSkipMessage, type SiteBundle, type SiteBundleJson } from "@beff/aula-project";
+import { draftSkipMessage, type SiteBundle, type SiteBundleJson } from "@beff/aula-video";
 import { loadEngine } from "@beff/aula-core/run";
 import type { FsCapability, HostedFilesCapability, LogCapability } from "./capabilities.ts";
 import { contentType, pageHtml, site, videoHtml } from "./site.ts";
@@ -68,21 +68,21 @@ async function bundleJson(out: string): Promise<SiteBundle> {
 
 /** A project module that imports `lib` and puts `twice(1)` in its title. */
 const project = (id: string, lib: string, title: string): string =>
-  `import { defineProject } from "@beff/aula";\nimport { twice } from "${lib}";\nexport default defineProject({ id: "${id}", music: false, title: "${title} " + String(twice(1)), chapters: [] });\n`;
+  `import { AulaVideo } from "@beff/aula";\nimport { twice } from "${lib}";\nexport default AulaVideo({ id: "${id}", music: false, title: "${title} " + String(twice(1)), chapters: [] });\n`;
 
 const emptyProject = (id: string, title: string, draft = false): string =>
-  `import { defineProject } from "@beff/aula";\nexport default defineProject({ id: ${JSON.stringify(id)}, music: false, title: ${JSON.stringify(title)},${draft ? " draft: true," : ""} chapters: [] });\n`;
+  `import { AulaVideo } from "@beff/aula";\nexport default AulaVideo({ id: ${JSON.stringify(id)}, music: false, title: ${JSON.stringify(title)},${draft ? " draft: true," : ""} chapters: [] });\n`;
 
 /** A project with the music bed of `seed`. */
 const music = (id: string, seed: string): string =>
-  `import { defineProject } from "@beff/aula";\nexport default defineProject({ id: ${JSON.stringify(id)}, music: { seed: ${JSON.stringify(seed)} }, title: "T", chapters: [] });\n`;
+  `import { AulaVideo } from "@beff/aula";\nexport default AulaVideo({ id: ${JSON.stringify(id)}, music: { seed: ${JSON.stringify(seed)} }, title: "T", chapters: [] });\n`;
 
 /** A series module with the title `title` of the `index.ts` of each folder of `folders`, in order. */
 const series = (id: string, title: string, folders: readonly string[], more = ""): string =>
   [
-    'import { defineSeries } from "@beff/aula";',
+    'import { AulaSeries } from "@beff/aula";',
     ...folders.map((folder, i) => `import v${String(i)} from "./${folder}/index.ts";`),
-    `export default defineSeries({ id: ${JSON.stringify(id)}, title: ${JSON.stringify(title)},${more} videos: [${folders.map((_, i) => `v${String(i)}`).join(", ")}] });`,
+    `export default AulaSeries({ id: ${JSON.stringify(id)}, title: ${JSON.stringify(title)},${more} videos: [${folders.map((_, i) => `v${String(i)}`).join(", ")}] });`,
     "",
   ].join("\n");
 
@@ -433,9 +433,9 @@ test("a site with music beds has no stems: the page loads them from their host",
   expect((await fs.readdir(out, { recursive: true })).filter((name) => name.endsWith(".wav"))).toEqual([]);
 });
 
-const PROJECT_FONTS = fileURLToPath(new URL("../../../examples/project-fonts", import.meta.url));
+const PROJECT_FONTS = fileURLToPath(new URL("../../../examples/video-fonts", import.meta.url));
 
-test("the site of examples/project-fonts has its four font files in media/", async () => {
+test("the site of examples/video-fonts has its four font files in media/", async () => {
   await using outFolder = await temp();
   const out = outFolder.path;
   expect(await site(capabilities([]), { folder: PROJECT_FONTS, out, base: null })).toBe(true);

@@ -1,5 +1,5 @@
 import type { Diagnostic } from "@beff/aula-core/text";
-import type { Video } from "@beff/aula-project";
+import type { Video } from "@beff/aula-video";
 import { describe, expect, test } from "vitest";
 
 import type { Crash } from "./crash.ts";

@@ -10,7 +10,7 @@ import { sceneInfo } from "@beff/aula-core/sampler";
 import type { Diagnostic } from "@beff/aula-core/text";
 
 import { NARRATORS, type Voice } from "@beff/aula-core";
-import { readyEnd, type Span, type TimelineChapter, type Video } from "@beff/aula-project";
+import { readyEnd, type Span, type TimelineChapter, type Video } from "@beff/aula-video";
 import type { RenderLike } from "./render/client.ts";
 import type { ToRender } from "./render/protocol.ts";
 import type { Wait } from "./playback.ts";

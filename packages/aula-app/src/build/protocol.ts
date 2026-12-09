@@ -8,7 +8,7 @@
 import type { Either } from "@beff/aula-core/errors";
 import { type Diagnostic, renderDiagnostic } from "@beff/aula-core/text";
 import type { WorkspaceBundle } from "@beff/aula-bundle";
-import type { BuildState, BuiltChapter, Place, Video, VoiceChoice } from "@beff/aula-project";
+import type { BuildState, BuiltChapter, Place, Video, VoiceChoice } from "@beff/aula-video";
 
 /** A diagnostic with its text, as `renderDiagnostic` of `@beff/aula-core/text` writes it. The text
  * needs the engine, which only the build worker loads: so the build worker writes it, and the

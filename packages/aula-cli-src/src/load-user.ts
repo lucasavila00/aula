@@ -1,6 +1,6 @@
 // Loads a user TypeScript module for the CLI: registers a resolve hook that maps bare
 // `@beff/aula` and `@beff/aula/*` to this CLI's public entries, then uses native `import()` so
-// `defineProject`'s stack frames still name the chapter files. The project's installed
+// `AulaVideo`'s stack frames still name the chapter files. The project's installed
 // `@beff/aula` is for types only.
 import { existsSync } from "node:fs";
 import { register } from "node:module";
@@ -19,7 +19,7 @@ function ensureAulaResolveHook(): void {
   register(url);
 }
 
-/** A `load` for `loadProject`: remaps `@beff/aula` to the CLI, then imports `url`. */
+/** A `load` for `loadVideo`: remaps `@beff/aula` to the CLI, then imports `url`. */
 export function loadUserModule(): (url: string) => Promise<unknown> {
   ensureAulaResolveHook();
   return (url) => import(url);

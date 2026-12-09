@@ -760,19 +760,19 @@ impl Chapter {
     ) {
         let place = self.here(place);
         let hint = format!(
-            "give the chapter a camera mode, one of {}: defineChapter({{ heading, metaphor, camera: \"push-in\", rows }}); see Camera modes in the Chapters page",
+            "give the chapter a camera mode, one of {}: AulaChapter({{ heading, metaphor, camera: \"push-in\", rows }}); see Camera modes in the Chapters page",
             CameraMode::names()
         );
         match camera.map(|name| (name, CameraMode::named(name))) {
             None => self.problem(
                 "chapter-no-camera",
-                "defineChapter: the chapter has no camera mode".into(),
+                "AulaChapter: the chapter has no camera mode".into(),
                 &place,
                 &hint,
             ),
             Some((name, None)) => self.problem(
                 "chapter-bad-camera",
-                format!("defineChapter: {name:?} is not a camera mode"),
+                format!("AulaChapter: {name:?} is not a camera mode"),
                 &place,
                 &hint,
             ),
@@ -785,7 +785,7 @@ impl Chapter {
         if texts.text.trim().is_empty() {
             self.problem(
                 "empty-heading",
-                "defineChapter: empty heading".into(),
+                "AulaChapter: empty heading".into(),
                 &place,
                 "the heading is spoken first: give it a few words",
             );

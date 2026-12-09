@@ -1,4 +1,4 @@
-import { m, defineChapter, say, show } from "@beff/aula";
+import { m, AulaChapter, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
 
@@ -10,7 +10,7 @@ const RUN = "packages/aula-core/src/run.ts";
 const ENGINE = "packages/aula-core/src/engine.ts";
 const CHAPTERS = "docs/agents/chapters.md";
 const CLI = "docs/agents/cli.md";
-const COMMANDS = "packages/aula-project/src/check.ts";
+const COMMANDS = "packages/aula-video/src/check.ts";
 const RENDER = "packages/aula-cli-src/src/render.ts";
 const RENDER_TASK = "packages/aula-cli-src/src/render-task.ts";
 const CLOCK = "crates/aula-engine/src/chapter.rs";
@@ -80,7 +80,7 @@ const lane = (y: number): { renderer: ReturnType<typeof box>; png: ReturnType<ty
 const LANE_Y = -0.2;
 const LANE_GAP = 1.75;
 
-export default defineChapter({
+export default AulaChapter({
   id: "drawing-on-the-clock",
   heading: "Drawing on the clock",
   metaphor:
@@ -251,7 +251,7 @@ export default defineChapter({
       }),
 
       paragraph`a second WebAssembly component, the renderer, draws the frames of the scene as PNG images.`({
-        sources: [RENDER, RENDER_TASK, SCENE, COMMANDS, "packages/aula-project/src/stills.ts"],
+        sources: [RENDER, RENDER_TASK, SCENE, COMMANDS, "packages/aula-video/src/stills.ts"],
       }),
       say`Preview draws the frames with a second WebAssembly component, the renderer. The renderer makes each frame a PNG image.`,
       show`the red marks, the rows and the time line leave; the scene file block enters a grey renderer box, and a row of faint frame outlines, one for each frame of the scene, appears beside it toward a grey PNG files box``25%`(
@@ -271,7 +271,7 @@ export default defineChapter({
         },
       ),
       paragraph`each chapter draws in its own Node child process, which saves each image as a file.`({
-        sources: [RENDER, RENDER_TASK, SCENE, COMMANDS, "packages/aula-project/src/stills.ts"],
+        sources: [RENDER, RENDER_TASK, SCENE, COMMANDS, "packages/aula-video/src/stills.ts"],
       }),
       say`Each chapter draws in its own Node child process. That process saves each image as a file.`,
       show`the renderer and PNG files pair copies into three parallel lanes, one for each chapter, inside three blue process outlines``25%`(
@@ -285,7 +285,7 @@ export default defineChapter({
       ),
 
       paragraph`preview draws only the frames that a review needs: one at each move, and one each half second.`({
-        sources: [RENDER, RENDER_TASK, COMMANDS, "packages/aula-project/src/stills.ts"],
+        sources: [RENDER, RENDER_TASK, COMMANDS, "packages/aula-video/src/stills.ts"],
       }),
       say`Preview draws only the frames that a review needs, one at each move and one each half second.`,
       show`in each lane only the frame at a move and the frames each half second fill white; the other outlines fade, never drawn``50%`(

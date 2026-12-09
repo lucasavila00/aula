@@ -1,4 +1,4 @@
-import { m, defineChapter, say, show } from "@beff/aula";
+import { m, AulaChapter, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
 
@@ -176,7 +176,7 @@ const SPEAK_CALL = [
   "return (words) => speakAulaVoice({ model, phonemize }, words);",
 ].join("\n");
 
-export default defineChapter({
+export default AulaChapter({
   id: "words-become-times",
   heading: "Words become times",
   metaphor:

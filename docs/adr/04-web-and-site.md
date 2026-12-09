@@ -9,7 +9,7 @@ A difference between them needs a reason. These are the only differences:
 - **Live rebuild and reload.** `aula web` makes the files again after a change and tells the page with server-sent events (`/changes`). Its `bundle.json` can carry the diagnostics of the code, which the page shows; `aula site` stops with an error. It sends `Cache-Control: no-cache`. Reason: an author edits the files.
 - **Offline assets.** The pages of `aula web` load the voice and music files from `/aula-assets/`, and the server serves them from the CLI's asset cache. Reason: the author can work with no network.
 - **Cross-origin isolation.** `aula web` sends the COOP, COEP and CORP headers. A static host cannot, so the page registers the service worker `isolation.js`. The same code (`packages/aula-app/src/isolation/register.ts`) decides in the browser. Reason: a static host cannot set headers.
-- **Options of `aula site`.** `--base` and `--copy-assets`. Reason: they set how and where a site is published. The title and the voice of a site come from its `index.ts` (`defineSeries`), so `aula web` and `aula site` show the same.
+- **Options of `aula site`.** `--base` and `--copy-assets`. Reason: they set how and where a site is published. The title and the voice of a site come from its `index.ts` (`AulaSeries`), so `aula web` and `aula site` show the same.
 
 ## Why
 

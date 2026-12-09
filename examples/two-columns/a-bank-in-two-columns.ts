@@ -1,7 +1,7 @@
-import { m, defineChapter, paragraph, say, show } from "@beff/aula";
+import { m, AulaChapter, paragraph, say, show } from "@beff/aula";
 import { kit } from "example-kit";
 
-export default defineChapter({
+export default AulaChapter({
   id: "a-bank-in-two-columns",
   heading: "A bank in two columns",
   metaphor: "the bank as a two-column balance sheet.",

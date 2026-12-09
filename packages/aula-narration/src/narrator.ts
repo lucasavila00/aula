@@ -91,7 +91,7 @@ export interface Narrators {
   of(voice: Voice): Narrator;
   /** Gets the files of `voice` and of aula-voice into the models folder, and checks their size
    * and SHA-256. A Left is the file that could not be had: `aula` reports it as `voice-download`
-   * at the project's defineProject call. */
+   * at the project's AulaVideo call. */
   files(voice: Voice): Promise<Either<VoiceDownload, void>>;
 }
 

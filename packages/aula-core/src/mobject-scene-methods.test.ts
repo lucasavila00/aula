@@ -3,7 +3,7 @@
 // the scene's foreground, replace, clear and updaters.
 import { expect, test } from "vitest";
 
-import { defineProject, m, renderChapter } from "./index.ts";
+import { AulaVideo, m, renderChapter } from "./index.ts";
 import { KIND, LAYER, SLOT, sceneInfo, sceneLayers } from "./sampler.ts";
 import { estimateNarration, narrationScript } from "./text.ts";
 
@@ -21,7 +21,7 @@ const theme: m.Theme = {
 /** Draws a chapter with `move` as its one move, and gives its scene. */
 function runMove(move: (s: m.Scene) => void): Uint8Array {
   // The card is a scene outside a chapter: Manim's run times hold there.
-  const project = defineProject({ id: "methods", music: false, title: "Methods", theme, chapters: [], card: move });
+  const project = AulaVideo({ id: "methods", music: false, title: "Methods", theme, chapters: [], card: move });
   const narration = estimateNarration(narrationScript(project, [])[0] ?? []);
   const render = renderChapter(project, 0, { narration });
   if (!render.ok || render.value === undefined) throw new Error(render.diagnostics.map((d) => d.message).join("\n"));

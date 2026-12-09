@@ -665,7 +665,7 @@ interface engine {
   record unclear-word { word: string, kind: unclear-kind, reading: string }
   /// One G2P pass of a text: its phonemes, and the words that went to eSpeak NG, in text order.
   record g2p-result { phonemes: string, unknowns: list<string> }
-  /// One entry of the project lexicon (`defineProject({ lexicon })`): a written word and its
+  /// One entry of the project lexicon (`AulaVideo({ lexicon })`): a written word and its
   /// reading.
   record lexicon-entry { word: string, reading: pronunciation }
 
@@ -690,7 +690,7 @@ interface engine {
     /// The chapter header: its heading, metaphor and camera mode, before the body. The heading is
     /// the parts of a `say` (a plain string is one part), with the rules of `say`: its problems
     /// are problems of the chapter at `place`, and each word of the project lexicon is a
-    /// `pronounce` word. `place` is the line of the heading's `say`, or of `defineChapter` for a
+    /// `pronounce` word. `place` is the line of the heading's `say`, or of `AulaChapter` for a
     /// plain string. `camera` is the name of the camera mode: none, or a name that is not a mode, is
     /// a problem of the chapter.
     header: func(place: location, heading: list<say-part>, metaphor: string, camera: option<string>) -> result<_, diagnostic>;
@@ -886,7 +886,7 @@ interface engine {
   load-g2p-data: func(
     gold: list<u8>, silver: list<u8>, spacy: list<u8>, tagger: list<u8>, symbols: list<u8>,
   ) -> result<_, diagnostic>;
-  /// The problems of a project lexicon, at `place` (the `defineProject` call): a key that is
+  /// The problems of a project lexicon, at `place` (the `AulaVideo` call): a key that is
   /// not one word, a reading in words that is empty, and a reading in phonemes with a symbol
   /// that is not in Kokoro's token table or with no phonemes.
   check-lexicon: func(place: location, entries: list<lexicon-entry>) -> list<diagnostic>;

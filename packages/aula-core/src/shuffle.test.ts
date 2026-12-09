@@ -2,17 +2,7 @@
 // and the web app run the same chapter many times, and each run must draw the same picture.
 import { expect, test } from "vitest";
 
-import {
-  checkChapter,
-  defineChapter,
-  defineProject,
-  m,
-  paragraph,
-  readChapter,
-  renderChapter,
-  say,
-  show,
-} from "./index.ts";
+import { checkChapter, AulaChapter, AulaVideo, m, paragraph, readChapter, renderChapter, say, show } from "./index.ts";
 import { estimateNarration, narrationScript } from "./text.ts";
 
 const theme: m.Theme = {
@@ -28,13 +18,13 @@ const theme: m.Theme = {
 
 test("shuffle gives the same order in each run of a chapter", () => {
   const orders: string[] = [];
-  const project = defineProject({
+  const project = AulaVideo({
     id: "shuffle",
     music: false,
     title: "Shuffle",
     theme,
     chapters: [
-      defineChapter({
+      AulaChapter({
         id: "shuffle",
         heading: "Shuffle",
         metaphor: "a deck",

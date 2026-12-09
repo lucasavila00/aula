@@ -4,8 +4,8 @@ import path from "node:path";
 
 import type { Capabilities } from "@beff/diy";
 
-import type { ProjectDefinition, Voice } from "@beff/aula";
-import { voiceArgument, wrongArgument } from "@beff/aula-project";
+import type { AulaVideo, Voice } from "@beff/aula";
+import { voiceArgument, wrongArgument } from "@beff/aula-video";
 import type {
   EnvCapability,
   FsCapability,
@@ -22,14 +22,14 @@ aula: storyboard-first narrated aula videos.
 
 <folder> is the root: the path you pass. . means the current folder.
 Each command reads <folder>/index.ts and nothing else: its default export
-is one video (defineProject) or a series (defineSeries: its videos and
+is one video (AulaVideo) or a series (AulaSeries: its videos and
 nested series, in order). Drafts are skipped unless --include-drafts.
 check, web and site run on every video; preview, export, script and
 timeline need one video: on a series, give --video <id>. tokens takes no
 folder.
 <chapter> is a chapter name: the id of the chapter, such as
 double-the-side. title is not a chapter argument. The title card is the
-first scene of the video. It shows the title from defineProject({ title }).
+first scene of the video. It shows the title from AulaVideo({ title }).
 A check or preview of the whole video includes the title card.
 Each chapter module holds its script, storyboard notes and animations;
 messages name its lines (file:line:col).
@@ -157,7 +157,7 @@ function missingFolder(): never {
   throw wrongArgument("missing <folder>: the folder of an index.ts (a video or a series)");
 }
 
-/** The number of arguments after the project folder of each project command: `[min, max]`. */
+/** The number of arguments after the video folder of each project command: `[min, max]`. */
 const ARITY: Readonly<Record<string, readonly [number, number]>> = {
   preview: [1, Infinity],
   export: [1, 1],
@@ -248,7 +248,7 @@ export async function run(
   >,
   cwd: string,
   command: string,
-  project: ProjectDefinition,
+  project: AulaVideo,
   rest: readonly string[],
   flags: ReadonlySet<string> = new Set(),
   values: ReadonlyMap<string, number | string> = new Map(),

@@ -8,7 +8,7 @@ aula-voice is Kokoro v1.0's British English female voice `bf_emma`, distilled in
 
 ## Voices
 
-The voice is a setting of the run, never of the project ([#934](https://github.com/lucasavila00/aula/issues/934)). `--voice <voice>` of a command, or the voice setting of the player, gives it. Else the video's `recommendedNarrator` gives it (its own, or the one of the nearest series above it), else it is aula-voice. The voices are in one table (`VOICES` of `@beff/aula-narration`): aula-voice, and the 25 English voices of [Phonon 31M](https://huggingface.co/gradium/phonon-31m-en) (`phonon/<name>`, for example `phonon/maeve`). `examples/voice-phonon/` recommends `phonon/maeve`.
+The voice is a setting of the run, never of the video ([#934](https://github.com/lucasavila00/aula/issues/934)). `--voice <voice>` of a command, or the voice setting of the player, gives it. Else the video's `recommendedNarrator` gives it (its own, or the one of the nearest series above it), else it is aula-voice. The voices are in one table (`VOICES` of `@beff/aula-narration`): aula-voice, and the 25 English voices of [Phonon 31M](https://huggingface.co/gradium/phonon-31m-en) (`phonon/<name>`, for example `phonon/maeve`). `examples/voice-phonon/` recommends `phonon/maeve`.
 
 - **Phonon** runs on its WebAssembly runtime `phonon-tts` (pinned, with its SIMD build: Relaxed SIMD can give other bits on another CPU). Its inputs are constants (the q8 weights, the temperature 0.3 and a fixed seed), so a cue gives the same samples on each run and on each machine. Its files come from the host of aula's models, `https://lucasavila00.github.io/aula-models/phonon/<sha256>/<file>`, through the asset cache, as aula-voice's weight file does.
 - **It reads text, not phonemes.** It gets the plain words of a cue (`plain` of a script cue): a reading in words (`{ say }`) is in them, a reading in phonemes (`{ phonemes }`) is not. `aula check` with a Phonon voice gives a note for each word with a reading in phonemes.
@@ -37,7 +37,7 @@ aula puts all the silence of the narration ([#1009](https://github.com/lucasavil
 - `pacedSpeech` (`pace.ts`) cuts each sentence to its sound: from the first to the last 10 ms frame above -40 dBFS. It puts the set pause between two sentences. Each cut fades in or out over 5 ms, so it does not click.
 - The clock of a cue (`time`) is its speech without the samples (`speechNarrator`). So `time` makes the audio. The narrator keeps its last 16 speeches, so `speak` after `time` on the same worker does not make the audio again.
 
-The pause between two sentences of a paragraph is `pauseBetweenSentencesSeconds` (default 1.0), and the pause between two paragraphs is `pauseBetweenParagraphsSeconds` (default 2.0): fields of `defineProject` and of `defineSeries`. The other pauses are fixed. After the title it is 1.7 seconds, and after a heading it is 1.5 seconds: the card docks 1.0 second after the cue ends. At the end of a chapter it is at least 2.0 seconds. A pause is longer only when the narration waits for a move. `packages/dev-scripts/pauses.test.ts` measures the pauses that you hear in the audio of aula-voice and of a Phonon voice: each is within 20 ms of the set value.
+The pause between two sentences of a paragraph is `pauseBetweenSentencesSeconds` (default 1.0), and the pause between two paragraphs is `pauseBetweenParagraphsSeconds` (default 2.0): fields of `AulaVideo` and of `AulaSeries`. The other pauses are fixed. After the title it is 1.7 seconds, and after a heading it is 1.5 seconds: the card docks 1.0 second after the cue ends. At the end of a chapter it is at least 2.0 seconds. A pause is longer only when the narration waits for a move. `packages/dev-scripts/pauses.test.ts` measures the pauses that you hear in the audio of aula-voice and of a Phonon voice: each is within 20 ms of the set value.
 
 The CLI and the browser give the same word times. `packages/dev-scripts/same-times.test.ts` proves it: the CLI and the browser run the same engine (`@beff/aula-narration/tts`), and the test gives equal word times and lengths on the texts of the test, and keeps them as a snapshot. It runs in CI.
 
@@ -68,7 +68,7 @@ The engine gives the narrator the words of each cue (`words` of a script cue), a
 
 The engine knows the words of each `say`: a `say` has no space at its start or end, and the `say`s of a cue are joined with one space. So the first word of `say` k is the number of words of the `say`s before it. The `say` starts at the start of that word. After the last word of the cue, it is the end of the speech. No word has a character place, so a character outside the Basic Multilingual Plane (an emoji, `𝑥`) does not move a word ([#488](https://github.com/lucasavila00/aula/issues/488)).
 
-In the web app (`aula web` and a site), the browser's clock is the narrator's clock, and the clock of a cue is its speech, for every voice: the build asks the page for the speech of each cue (`portNarrator` of `packages/aula-app/src/narrator/port.ts`), makes the narration of the chapter from the clocks (`timeChapter`), and draws the chapter on it (`localVideos` of `packages/aula-project/src/videos.ts`). The page plays each cue sound at the place that the drawing gives it (`placeCues` and `cueSamples` of `@beff/aula-narration`). The estimate from the text (`estimateNarration`: 19.5 characters a second, the rate of the sound of aula-voice on the paragraphs of `projects/`, with the pause between sentences, and with no word times) is the length of a chapter that the build did not make. The build makes only the chapters near the position (refer to [The web app](./web.md)).
+In the web app (`aula web` and a site), the browser's clock is the narrator's clock, and the clock of a cue is its speech, for every voice: the build asks the page for the speech of each cue (`portNarrator` of `packages/aula-app/src/narrator/port.ts`), makes the narration of the chapter from the clocks (`timeChapter`), and draws the chapter on it (`localVideos` of `packages/aula-video/src/videos.ts`). The page plays each cue sound at the place that the drawing gives it (`placeCues` and `cueSamples` of `@beff/aula-narration`). The estimate from the text (`estimateNarration`: 19.5 characters a second, the rate of the sound of aula-voice on the paragraphs of `projects/`, with the pause between sentences, and with no word times) is the length of a chapter that the build did not make. The build makes only the chapters near the position (refer to [The web app](./web.md)).
 
 ## Math
 
@@ -107,12 +107,12 @@ say`The base class is ${pronounce("Mobject", { phonemes: "ˈɛm ˈɒbʤɪkt" })}
 - The written part is one word: no space, no square bracket, and no letter or digit joined to it. A mark before or after it is correct (`(GB)`, `GB,`). Its word time covers all of the reading.
 - `aula check` gives an error when the written part is not one word, when a symbol of `phonemes` is not in Kokoro's token table, or when the reading has no phonemes. `pronounce` takes only `{ say }` or `{ phonemes }`, and a `say` takes no other `${…}`: the source still shows the words that the narrator speaks.
 
-Use `pronounce` only for a word whose reading changes with the context. `pronounce` goes in a `say`, and a `say` can be a row, the `title` of `defineProject` or the `heading` of `defineChapter` ([#499](https://github.com/lucasavila00/aula/issues/499)). A plain string is the usual form of a title and of a heading. Use a `say` there only when a word needs `pronounce`:
+Use `pronounce` only for a word whose reading changes with the context. `pronounce` goes in a `say`, and a `say` can be a row, the `title` of `AulaVideo` or the `heading` of `AulaChapter` ([#499](https://github.com/lucasavila00/aula/issues/499)). A plain string is the usual form of a title and of a heading. Use a `say` there only when a word needs `pronounce`:
 
 ```ts
-import { defineChapter, defineProject, paragraph, pronounce, say } from "@beff/aula";
+import { AulaChapter, AulaVideo, paragraph, pronounce, say } from "@beff/aula";
 
-const pipes = defineChapter({
+const pipes = AulaChapter({
   id: "why-lead-pipes-failed",
   heading: say`Why ${pronounce("lead", { say: "led" })} pipes failed`,
   metaphor: "a pipe under a street",
@@ -120,30 +120,30 @@ const pipes = defineChapter({
   rows: () => [paragraph(), say`The ${pronounce("lead", { say: "led" })} pipes are old.`],
 });
 
-export default defineProject({
+export default AulaVideo({
   title: say`The ${pronounce("GB", { say: "Great Britain" })} story`,
   music: { seed: "the-gb-story" },
   chapters: [pipes],
 });
 ```
 
-The title card shows "The GB story", and the narrator says "The Great Britain story". The chapter card and the docked heading show "Why lead pipes failed", and the narrator says "Why led pipes failed". A `say` has the same rules in each place: one line, and no other `${…}` than `pronounce`. `aula check` gives the errors of a `pronounce` of the title or of a heading at the line of its `say`. A `show` or a `paragraph` is not a title or a heading: it does not compile, and it is an error when aula reads the project.
+The title card shows "The GB story", and the narrator says "The Great Britain story". The chapter card and the docked heading show "Why lead pipes failed", and the narrator says "Why led pipes failed". A `say` has the same rules in each place: one line, and no other `${…}` than `pronounce`. `aula check` gives the errors of a `pronounce` of the title or of a heading at the line of its `say`. A `show` or a `paragraph` is not a title or a heading: it does not compile, and it is an error when aula reads the video.
 
-A word that has one reading in the whole video goes in the [project lexicon](#the-project-lexicon). A word that is read badly in every video goes in the lexicon.
+A word that has one reading in the whole video goes in the [video lexicon](#the-video-lexicon). A word that is read badly in every video goes in the lexicon.
 
-How it works: a `say` keeps two texts. The written text is the text of the cue (`text` of a script cue): the word times and the script use it, and the cards show it for the title and a heading. The spoken text (`spoken` of a say) is the written text with each `pronounce` word in misaki's inline form, `[word](/phonemes/)`. A reading in words becomes phonemes when the chapter is read (the lexicon, then misaki, and only the symbols of the token table), so the spoken text has one inline form for the one written word. The lexicon does not change a word that has an inline form. The engine splits the spoken text of each `say` into words (`words` of `crates/aula-engine/src/text.rs`), and an inline form is a part of one word, also when its phonemes have spaces. These are the words of the script cue (`words`), and the narrator speaks them. So written word i and spoken word i are one pair, and `chapter-narration` puts start i on written word i. A heading has its two texts in the chapter text (`heading` and `headingSpoken`), made with the code of a `say` row (`header` of the engine). The title has its parts in the project (`titleParts`), and `narrationScript` makes its two texts. The words of the title cue and of a heading cue are the words of their spoken text. `checkTitle` of `@beff/aula` gives the problems of the title, and `aula check` calls it once for the project.
+How it works: a `say` keeps two texts. The written text is the text of the cue (`text` of a script cue): the word times and the script use it, and the cards show it for the title and a heading. The spoken text (`spoken` of a say) is the written text with each `pronounce` word in misaki's inline form, `[word](/phonemes/)`. A reading in words becomes phonemes when the chapter is read (the lexicon, then misaki, and only the symbols of the token table), so the spoken text has one inline form for the one written word. The lexicon does not change a word that has an inline form. The engine splits the spoken text of each `say` into words (`words` of `crates/aula-engine/src/text.rs`), and an inline form is a part of one word, also when its phonemes have spaces. These are the words of the script cue (`words`), and the narrator speaks them. So written word i and spoken word i are one pair, and `chapter-narration` puts start i on written word i. A heading has its two texts in the chapter text (`heading` and `headingSpoken`), made with the code of a `say` row (`header` of the engine). The title has its parts in the video (`titleParts`), and `narrationScript` makes its two texts. The words of the title cue and of a heading cue are the words of their spoken text. `checkTitle` of `@beff/aula` gives the problems of the title, and `aula check` calls it once for the video.
 
-Only `pronounce` and the project lexicon make the inline form. A `say` whose written text has the inline form (`[x](/y/)`) is an error of `aula check`: misaki would read `y` as phonemes and not say the text ([#492](https://github.com/lucasavila00/aula/issues/492)). Use `pronounce` to give a word a reading.
+Only `pronounce` and the video lexicon make the inline form. A `say` whose written text has the inline form (`[x](/y/)`) is an error of `aula check`: misaki would read `y` as phonemes and not say the text ([#492](https://github.com/lucasavila00/aula/issues/492)). Use `pronounce` to give a word a reading.
 
-### The project lexicon
+### The video lexicon
 
-Some words have one reading in all of one video, but a different reading in another video: the name `aula`, an API name (`Mobject`, `addUpdater`), a person's name, or an abbreviation that means one thing in this video (`GB` for Great Britain). Put these words in the `lexicon` of `defineProject`. Each key is a written word, and each value is a reading: `{ say: "…" }` (plain text, which goes through aula's lexicon and misaki) or `{ phonemes: "…" }` (phonemes of Kokoro's token table, as `aula tokens` shows them).
+Some words have one reading in all of one video, but a different reading in another video: the name `aula`, an API name (`Mobject`, `addUpdater`), a person's name, or an abbreviation that means one thing in this video (`GB` for Great Britain). Put these words in the `lexicon` of `AulaVideo`. Each key is a written word, and each value is a reading: `{ say: "…" }` (plain text, which goes through aula's lexicon and misaki) or `{ phonemes: "…" }` (phonemes of Kokoro's token table, as `aula tokens` shows them).
 
 ```ts
-import { defineProject } from "@beff/aula";
+import { AulaVideo } from "@beff/aula";
 import { lexicon, theme } from "example-kit";
 
-export default defineProject({
+export default AulaVideo({
   id: "inside-the-rust-engine",
   title: "Inside the Rust Engine",
   music: { seed: "inside-the-rust-engine" },
@@ -157,15 +157,15 @@ export default defineProject({
 });
 ```
 
-- **Where it applies.** Each word of every text that the narrator speaks: each `say` of every chapter, the title of the project and the heading of each chapter. The narrator speaks the reading. The word list and `aula script` show the written word, and so do the title card, the chapter cards and the docked heading. The written word keeps its word time, and its time covers all of the reading. The engine splits each `say` at the words of the lexicon (`Project::split` in `crates/aula-wasm/src/lexicon.rs`), and each one is spoken in misaki's inline form, `[word](/phonemes/)`, as a `pronounce` word is. A heading is split when the chapter is read, as a `say` row is, and the title when the narration script (`narrationScript`) is made.
+- **Where it applies.** Each word of every text that the narrator speaks: each `say` of every chapter, the title of the video and the heading of each chapter. The narrator speaks the reading. The word list and `aula script` show the written word, and so do the title card, the chapter cards and the docked heading. The written word keeps its word time, and its time covers all of the reading. The engine splits each `say` at the words of the lexicon (`Project::split` in `crates/aula-wasm/src/lexicon.rs`), and each one is spoken in misaki's inline form, `[word](/phonemes/)`, as a `pronounce` word is. A heading is split when the chapter is read, as a `say` row is, and the title when the narration script (`narrationScript`) is made.
 - **The match.** It is the match of aula's lexicon: the whole word, with marks around it (`(aula)`, `“aula”`) and a possessive (`aula's`). The case must be the same. One exception: a key that starts with a lowercase letter also matches the word with a capital first letter, for the start of a sentence (`aula` matches `Aula`). `Mobject` does not match `mobject` or `Mobjects`, and `GB` does not match `gb`.
-- **The order.** For each word, the first that has it gives the reading: `pronounce` in the `say`, then the project lexicon, then aula's lexicon (its words and its rules), then misaki's dictionaries, and then eSpeak NG. The title and the headings have the same order.
-- **Titles and headings.** A word of the title or of a heading that has one reading in all of the video goes in the project lexicon, as for a `say` row ([#491](https://github.com/lucasavila00/aula/issues/491)). When the word must have another reading only there, write the title or the heading as a `say` with `pronounce` (refer to [A reading that depends on the context](#a-reading-that-depends-on-the-context)).
-- **Kits.** A kit exports a `lexicon` object next to its `theme` (refer to [Kits](./kits.md#lexicon)). A project spreads it into its own. A key that comes later in the object replaces the earlier one, as in any JavaScript object.
-- **The same in each place.** The CLI and the browser (`aula web`, a site) read the lexicon from the project module, so they give the same phonemes (`packages/dev-scripts/same-lexicon.test.ts`).
-- **Plain data only.** The lexicon has words, not patterns or functions. A word whose reading changes with the context (a version string such as `v1.2.3`) uses `pronounce`. A class of words that all projects read badly (a unit, a form of number) gets a rule in aula's lexicon.
+- **The order.** For each word, the first that has it gives the reading: `pronounce` in the `say`, then the video lexicon, then aula's lexicon (its words and its rules), then misaki's dictionaries, and then eSpeak NG. The title and the headings have the same order.
+- **Titles and headings.** A word of the title or of a heading that has one reading in all of the video goes in the video lexicon, as for a `say` row ([#491](https://github.com/lucasavila00/aula/issues/491)). When the word must have another reading only there, write the title or the heading as a `say` with `pronounce` (refer to [A reading that depends on the context](#a-reading-that-depends-on-the-context)).
+- **Kits.** A kit exports a `lexicon` object next to its `theme` (refer to [Kits](./kits.md#lexicon)). A video spreads it into its own. A key that comes later in the object replaces the earlier one, as in any JavaScript object.
+- **The same in each place.** The CLI and the browser (`aula web`, a site) read the lexicon from the video module, so they give the same phonemes (`packages/dev-scripts/same-lexicon.test.ts`).
+- **Plain data only.** The lexicon has words, not patterns or functions. A word whose reading changes with the context (a version string such as `v1.2.3`) uses `pronounce`. A class of words that all videos read badly (a unit, a form of number) gets a rule in aula's lexicon.
 
-`aula check` gives an error at the `defineProject` call when a key is not one word (a space, a square bracket, or a mark at its start or end), when a `say` reading is empty, when a reading is not `{ say }` or `{ phonemes }`, or when a phoneme is not in Kokoro's token table. A chapter leaves out an entry with an error. Test a reading with `aula check --json` (its notes).
+`aula check` gives an error at the `AulaVideo` call when a key is not one word (a space, a square bracket, or a mark at its start or end), when a `say` reading is empty, when a reading is not `{ say }` or `{ phonemes }`, or when a phoneme is not in Kokoro's token table. A chapter leaves out an entry with an error. Test a reading with `aula check --json` (its notes).
 
 ### Words whose reading is not clear
 
@@ -177,30 +177,30 @@ The narrator reads each word, also when its reading can be wrong. `aula check` g
 ```
 note: "Lottie": no dictionary has it, and eSpeak NG says /lˈɒti/ (2 uses, the first at chapters/drawing.ts:172)
 note: "GB": the context decides its reading, and the lexicon says "gigabytes" (1 use, at chapters/files.ts:40)
-2 notes: a note is not an error. Give each word its reading with pronounce or in the project lexicon
+2 notes: a note is not an error. Give each word its reading with pronounce or in the video lexicon
 ```
 
-Each word has one note for the project, at its first use, with the number of its uses. The place is the line of the paragraph or of the heading. A word at the start of a sentence (`Lottie`, `Vello`) and the same word in lower case are one word.
+Each word has one note for the video, at its first use, with the number of its uses. The place is the line of the paragraph or of the heading. A word at the start of a sentence (`Lottie`, `Vello`) and the same word in lower case are one word.
 
-A word that `pronounce` or the project lexicon decides has no note. So to remove a note, give the word its reading:
+A word that `pronounce` or the video lexicon decides has no note. So to remove a note, give the word its reading:
 
-- In the project lexicon, when the word has one reading in the whole video. When the reading of the note is correct, copy it: `Lottie: { phonemes: "lˈɒti" }`. This entry tells the next reader that a person, or an agent, decided the reading.
+- In the video lexicon, when the word has one reading in the whole video. When the reading of the note is correct, copy it: `Lottie: { phonemes: "lˈɒti" }`. This entry tells the next reader that a person, or an agent, decided the reading.
 - With `pronounce` at that use, when the reading changes with the context (`sin`, `3:00`, `*`).
 
-The notes come from the narration script (`wordNotes` of `@beff/aula-project`). The engine reads the words of each cue (`words` of a script cue) as the narrator does, and lists the words that go to eSpeak NG (`unknown_words` of `crates/aula-g2p`). The phonemes do not change. The CLI and the browser read the same script, so they give the same notes (`packages/dev-scripts/same-lexicon.test.ts`).
+The notes come from the narration script (`wordNotes` of `@beff/aula-video`). The engine reads the words of each cue (`words` of a script cue) as the narrator does, and lists the words that go to eSpeak NG (`unknown_words` of `crates/aula-g2p`). The phonemes do not change. The CLI and the browser read the same script, so they give the same notes (`packages/dev-scripts/same-lexicon.test.ts`).
 
 ## The music bed
 
-A video can have a music bed under the narration. `music` is a required field of `defineProject`, with two forms:
+A video can have a music bed under the narration. `music` is a required field of `AulaVideo`, with two forms:
 
 ```ts
-defineProject({ title, music: { seed: "my-video" }, chapters }); // aula's music bed
-defineProject({ title, music: false, chapters }); // no music
+AulaVideo({ title, music: { seed: "my-video" }, chapters }); // aula's music bed
+AulaVideo({ title, music: false, chapters }); // no music
 ```
 
-The music is not a setting of the project. aula has one library of music, and the seed only picks a bed from it. A bed is one take of each instrument of the library: a pulse, a piano, a pad and a bass, in one key and at one tempo. The seed has no other meaning, so a change of the seed is safe: it gives another bed, and nothing else changes. Within one version of aula, the same seed gives the same bed. A new version of aula, or a new library, can give another bed for the same seed. Give each video its own seed, for example the name of its folder, and set it when you make the project. A project has no levels, instruments or other settings of the music.
+The music is not a setting of the video. aula has one library of music, and the seed only picks a bed from it. A bed is one take of each instrument of the library: a pulse, a piano, a pad and a bass, in one key and at one tempo. The seed has no other meaning, so a change of the seed is safe: it gives another bed, and nothing else changes. Within one version of aula, the same seed gives the same bed. A new version of aula, or a new library, can give another bed for the same seed. Give each video its own seed, for example the name of its folder, and set it when you make the video. A video has no levels, instruments or other settings of the music.
 
-`aula check` gives a warning when two projects that it checks have the same seed (`music-same-seed`) or get the same bed from two seeds (`music-same-bed`). The warning names the projects and their seeds. To fix it, change the seed of one project (for example, add "-2"). It skips projects with `music: false`.
+`aula check` gives a warning when two videos that it checks have the same seed (`music-same-seed`) or get the same bed from two seeds (`music-same-bed`). The warning names the videos and their seeds. To fix it, change the seed of one video (for example, add "-2"). It skips videos with `music: false`.
 
 The music is quiet, and its volume changes slowly. A pure function of the timeline of each chapter gives its level:
 
@@ -211,9 +211,9 @@ The music is quiet, and its volume changes slowly. A pure function of the timeli
 - The bed always has a dip in the voice band: a peaking filter of −3 dB at 400 Hz (Q 0.7). In each 1/3-octave band of 250 Hz to 1 kHz, the voice is at least 28 dB over the music under speech, and at least 17 dB over it at full level.
 - The bed is a loop of 35.84 seconds that joins with no gap. It starts again at the start of each chapter, and two chapters join with a crossfade of 2 seconds (equal power).
 - It comes in over 4 seconds at the start of the video. It fades out over the last 5 seconds, and the fade starts after the last word.
-- The whole mix (the narration and the music) is 2 dB lower than their own levels (`GAIN_DB` in `crates/aula-engine/src/mix.rs`). The balance does not change. The narrator speaks at about −20 LUFS, and its loud vowels have peaks up to +0.4 dBTP. With the gain, the true peak of a video is −1 dBTP or lower, and its loudness is about −22 LUFS. `packages/dev-scripts/true-peak.test.ts` checks the true peak of the whole audio of project 01.
+- The whole mix (the narration and the music) is 2 dB lower than their own levels (`GAIN_DB` in `crates/aula-engine/src/mix.rs`). The balance does not change. The narrator speaks at about −20 LUFS, and its loud vowels have peaks up to +0.4 dBTP. With the gain, the true peak of a video is −1 dBTP or lower, and its loudness is about −22 LUFS. `packages/dev-scripts/true-peak.test.ts` checks the true peak of the whole audio of video 01.
 
-These values are constants of aula, the same for every bed: a project cannot change them. The level and the duck of each instrument are in the library (`gainDb` and `duckDb` of `MUSIC_LIBRARY`); the other values are in the engine. `packages/dev-scripts/music-level.test.ts` measures the levels on a chapter of a real video. The engine makes the music (`crates/aula-engine/src/music.rs`) and mixes all the audio of a chapter (`crates/aula-engine/src/mix.rs`): the music and the speech of each cue, with every fade and duck. The audio of a chapter that is not the last is 2 seconds longer than the chapter: its music crossfades into the music of the next chapter. `aula export` and the web app mix each chapter with this one mixer, so they give the same samples (`packages/aula-project/src/mix-parity.test.ts`). The mix uses only addition, multiplication, division and square roots, with no random numbers: the same project gives the same bytes on each run. `aula export` joins the chapters (each tail on the start of the next chapter) and puts the audio into the AAC audio of the MP4. The web app plays the audio of each chapter as one buffer, and does no mixing. It loads the stems of the bed before the first play, and mixes a chapter again each time the narrator speaks one of its cues: the new audio takes the place of the old one with a short cross-fade, at the same place. The narration samples do not change. A project with `music: false` has only the narration, at the same gain.
+These values are constants of aula, the same for every bed: a video cannot change them. The level and the duck of each instrument are in the library (`gainDb` and `duckDb` of `MUSIC_LIBRARY`); the other values are in the engine. `packages/dev-scripts/music-level.test.ts` measures the levels on a chapter of a real video. The engine makes the music (`crates/aula-engine/src/music.rs`) and mixes all the audio of a chapter (`crates/aula-engine/src/mix.rs`): the music and the speech of each cue, with every fade and duck. The audio of a chapter that is not the last is 2 seconds longer than the chapter: its music crossfades into the music of the next chapter. `aula export` and the web app mix each chapter with this one mixer, so they give the same samples (`packages/aula-video/src/mix-parity.test.ts`). The mix uses only addition, multiplication, division and square roots, with no random numbers: the same video gives the same bytes on each run. `aula export` joins the chapters (each tail on the start of the next chapter) and puts the audio into the AAC audio of the MP4. The web app plays the audio of each chapter as one buffer, and does no mixing. It loads the stems of the bed before the first play, and mixes a chapter again each time the narrator speaks one of its cues: the new audio takes the place of the old one with a short cross-fade, at the same place. The narration samples do not change. A video with `music: false` has only the narration, at the same gain.
 
 The library is the release [v0.1.0 of aula-ost](https://github.com/lucasavila00/aula-ost/releases/tag/v0.1.0): 16 stems (4 takes of 4 instruments), each a WAV file (mono, 16-bit PCM, 24 kHz) of 1.7 MB, 27.5 MB in all. One bed is 4 stems, 6.9 MB. aula pins the release by its URL and the SHA-256 of each file (`MUSIC_RELEASE` and `MUSIC_LIBRARY` of `packages/aula-narration/src/music.ts`), downloads only the stems of the bed, and checks them. The music was made with Magenta RealTime 2 (Google), whose weights are under CC BY 4.0. The aula-ost repository has the generator, the licenses and the credit.
 
@@ -223,5 +223,5 @@ aula-voice gives the same samples and the same word times on each run (`packages
 
 The clock of a cue is the clock of its speech: for the same words, `time` and `speak` give the same number of samples and the same start for each word, exactly. They run the same code (`layout` of `packages/aula-narration/src/aula-voice.ts`), and `time` only leaves out the sound. The web app depends on it: it draws each chapter on the clocks, and plays the speeches at the places of the drawing. So it shows the pictures and plays the samples of `aula export`. Two checks keep it true:
 
-- `packages/dev-scripts/clock-is-speech.test.ts` runs `time` and `speak` on each cue of each project of `examples/`, and compares the samples and the word starts. For each chapter, the narration on the clocks (`timeChapter`) must be the narration of the joined speeches (`joinChapter`). `pnpm test` runs it with the narration tests, and CI runs it.
+- `packages/dev-scripts/clock-is-speech.test.ts` runs `time` and `speak` on each cue of each video of `examples/`, and compares the samples and the word starts. For each chapter, the narration on the clocks (`timeChapter`) must be the narration of the joined speeches (`joinChapter`). `pnpm test` runs it with the narration tests, and CI runs it.
 - The build of the web app compares each speech with the clock of its cue. A difference is an error that stops the app, with the text of the cue. Text uses a font that aula includes (Nunito Sans), so the frames do not depend on the fonts of the machine.

@@ -18,7 +18,7 @@
 // - The first error stops the app. No event changes the state after it.
 
 import type { Either } from "@beff/aula-core/errors";
-import { pageTitle, type Video } from "@beff/aula-project";
+import { pageTitle, type Video } from "@beff/aula-video";
 import type { Diagnostic } from "@beff/aula-core/text";
 
 import type { Crash } from "./crash.ts";

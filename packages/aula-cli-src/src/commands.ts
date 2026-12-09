@@ -3,7 +3,7 @@
 // error) and goes up to the CLI entry, which prints it. Warnings do not change the result.
 //
 // The commands take the project that the CLI entry loaded, call the project operations of
-// @beff/aula-project and print their results. `check` first runs the order pass (no clock), then
+// @beff/aula-video and print their results. `check` first runs the order pass (no clock), then
 // times the moves on the narrator's clock (`time`, no audio) with `lint: true` so it prints the
 // same timing warnings as `aula preview`. `timeline` and `preview` also draw on that clock;
 // `export` draws on the narration. Work files (the scene files) go to a temporary folder that the
@@ -13,7 +13,7 @@ import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
 
-import { DEFAULT_VOICE, m, renderChapter, seriesVideos, type ProjectDefinition, type Voice } from "@beff/aula-core";
+import { DEFAULT_VOICE, m, renderChapter, seriesVideos, type AulaVideo, type Voice } from "@beff/aula-core";
 import { chapterNames } from "@beff/aula-core/run";
 import { narrationScript, type Narration, type NarrationWait, type PlayedEmbed } from "@beff/aula-core/text";
 import {
@@ -64,8 +64,8 @@ import {
   textVoiceNotes,
   wordNotes,
   wrongArgument,
-} from "@beff/aula-project";
-import { diskPath } from "@beff/aula-project/node";
+} from "@beff/aula-video";
+import { diskPath } from "@beff/aula-video/node";
 import type {
   ClockCapability,
   CueGroupCapability,
@@ -81,9 +81,9 @@ import { assemble, ffmpeg, hasAudio, type Placed, VIDEO } from "./media.ts";
 import { narrate } from "./narrate.ts";
 import { Parsers } from "./parsers.ts";
 import { diagnosticsOf, printDiagnostics } from "./problems.ts";
-import { attempt } from "@beff/aula-project/pool";
+import { attempt } from "@beff/aula-video/pool";
 import { tempFolder } from "./temp.ts";
-import { host, loadIndex } from "./project.ts";
+import { host, loadIndex } from "./video.ts";
 
 /** The capabilities of the commands that draw frames. */
 type Draw = EnvCapability | FsCapability | LogCapability | NarratorCapability | RenderCapability;
@@ -129,7 +129,7 @@ interface Drawn {
 async function drawChapter(
   capabilities: Capabilities<FsCapability>,
   root: string,
-  project: ProjectDefinition,
+  project: AulaVideo,
   index: number,
   narration: Narration,
   scene: string,
@@ -180,7 +180,7 @@ const onDisk = (capabilities: Capabilities<FsCapability>, root: string, groups: 
   }));
 
 /** The line of one project in `check`. */
-const rowLine = (project: ProjectDefinition, r: Checked): string =>
+const rowLine = (project: AulaVideo, r: Checked): string =>
   `${project.id}: ${String(r.errors)} errors, ${String(r.warnings)} warnings, ${String(r.open)} open moves`;
 
 /** Prints the findings and the line of a checked project, with one line for the findings of the
@@ -188,7 +188,7 @@ const rowLine = (project: ProjectDefinition, r: Checked): string =>
 async function printChecked(
   capabilities: Capabilities<FsCapability | LogCapability>,
   root: string,
-  project: ProjectDefinition,
+  project: AulaVideo,
   checked: Checked,
 ): Promise<void> {
   await printDiagnostics(capabilities, root, checked.findings);
@@ -197,7 +197,7 @@ async function printChecked(
 
 /** Prints the line of a checked project, with one line for the findings of the other chapters
  * when there are some. */
-function printCounts(capabilities: Capabilities<LogCapability>, project: ProjectDefinition, checked: Checked): void {
+function printCounts(capabilities: Capabilities<LogCapability>, project: AulaVideo, checked: Checked): void {
   const { errors, warnings } = checked.others;
   if (errors + warnings > 0)
     capabilities.log.out(`other chapters: ${String(errors)} errors, ${String(warnings)} warnings`);
@@ -211,7 +211,7 @@ function printCounts(capabilities: Capabilities<LogCapability>, project: Project
 async function timeChapters(
   capabilities: Capabilities<FsCapability>,
   root: string,
-  project: ProjectDefinition,
+  project: AulaVideo,
   cues: ReturnType<typeof narrationScript>,
   only: readonly number[] | null,
   narrator: CheckClock,
@@ -241,7 +241,7 @@ async function timeChapters(
 async function timeVoices(
   capabilities: Capabilities<FsCapability | NarratorCapability>,
   root: string,
-  project: ProjectDefinition,
+  project: AulaVideo,
   cues: ReturnType<typeof narrationScript>,
   only: readonly number[] | null,
   voice: Voice,
@@ -275,7 +275,7 @@ async function timeVoices(
 export async function check(
   capabilities: Capabilities<FsCapability | LogCapability | NarratorCapability>,
   root: string,
-  project: ProjectDefinition,
+  project: AulaVideo,
   only: readonly string[],
   json = false,
   given?: Voice,
@@ -340,7 +340,7 @@ interface CheckSlot {
 async function checkCaptured(
   capabilities: Capabilities<FsCapability | NarratorCapability>,
   cwd: string,
-  project: ProjectDefinition,
+  project: AulaVideo,
   only: readonly string[],
   json: boolean,
   voice?: Voice,
@@ -391,11 +391,11 @@ export async function checkRoot(
   includeDrafts = false,
   voice?: Voice,
 ): Promise<boolean> {
-  const loaded = seriesVideos(await loadIndex(capabilities, cwd, folder, only)).videos.map(({ project }) => ({
-    label: project.id,
-    project,
+  const loaded = seriesVideos(await loadIndex(capabilities, cwd, folder, only)).videos.map(({ video }) => ({
+    label: video.id,
+    video,
   }));
-  const projects = loaded.filter((each) => includeDrafts || !each.project.draft);
+  const projects = loaded.filter((each) => includeDrafts || !each.video.draft);
   if (projects.length > 1 && only.length > 0) {
     throw wrongArgument(
       "aula check takes chapters only when the folder gives one video",
@@ -429,7 +429,7 @@ export async function checkRoot(
     }
   };
 
-  const checkOne = async (project: ProjectDefinition): Promise<CheckSlot> => {
+  const checkOne = async (project: AulaVideo): Promise<CheckSlot> => {
     const narrator = Capabilities.create<NarratorCapability>({ narrator: capabilities.cueGroup() });
     const checking = checkCaptured(Capabilities.extend(capabilities, narrator), cwd, project, only, json, voice);
     // One video: its error goes up as it is.
@@ -445,9 +445,9 @@ export async function checkRoot(
     loaded.map(async (entry, index) => {
       if (progress) capabilities.log.err(checkProgressLine(index + 1, loaded.length, entry.label));
       slots[index] =
-        entry.project.draft && !includeDrafts
+        entry.video.draft && !includeDrafts
           ? { ok: true, lines: [draftSkipMessage(entry.label)], skipped: true }
-          : await checkOne(entry.project);
+          : await checkOne(entry.video);
       flush();
     }),
   );
@@ -466,7 +466,7 @@ export async function checkRoot(
 export async function script(
   capabilities: Capabilities<FsCapability | LogCapability | NarratorCapability>,
   root: string,
-  project: ProjectDefinition,
+  project: AulaVideo,
   only: readonly string[],
   given?: Voice,
 ): Promise<boolean> {
@@ -483,7 +483,7 @@ export async function script(
 export async function timeline(
   capabilities: Capabilities<FsCapability | LogCapability | NarratorCapability>,
   root: string,
-  project: ProjectDefinition,
+  project: AulaVideo,
   only: readonly string[],
   json = false,
   given?: Voice,
@@ -503,7 +503,7 @@ export async function timeline(
 export async function preview(
   capabilities: Capabilities<Draw>,
   root: string,
-  project: ProjectDefinition,
+  project: AulaVideo,
   folder: string,
   given: readonly string[],
   voice?: Voice,
@@ -579,7 +579,7 @@ export async function preview(
 export async function exportVideo(
   capabilities: Capabilities<Draw | MusicCapability | NarratorCapability | SpawnCapability>,
   root: string,
-  project: ProjectDefinition,
+  project: AulaVideo,
   file: string,
   srt?: string,
   given?: Voice,
@@ -677,7 +677,7 @@ export async function exportVideo(
  * bed of `project`, mixed by the engine, and the chapters joined. */
 async function videoAudio(
   capabilities: Capabilities<LogCapability | MusicCapability>,
-  project: ProjectDefinition,
+  project: AulaVideo,
   narrated: readonly NarratedChapter[],
   drawn: readonly Drawn[],
 ): Promise<{ samples: Float32Array<ArrayBuffer>; sampleRate: number }> {

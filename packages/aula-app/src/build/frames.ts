@@ -1,10 +1,10 @@
 // The stack frames of an error in the browser (`Host.frames` of the app). The chapter code runs
 // from esbuild bundles, so every frame is mapped back through the bundle's source map to the
 // original file (a path from the workspace root), line and column: the engine and the diagnostics
-// then name the same places as the CLI does. @beff/aula-project reads the stack lines; this file
+// then name the same places as the CLI does. @beff/aula-video reads the stack lines; this file
 // keeps the source map of each loaded bundle.
 
-import { bundleFrames } from "@beff/aula-project";
+import { bundleFrames } from "@beff/aula-video";
 import { originalPositionFor, TraceMap } from "@jridgewell/trace-mapping";
 
 /** The source map of each loaded bundle, by its URL, with the prefix to drop from its

@@ -1,7 +1,7 @@
-import { defineChapter, m, paragraph, say, show } from "@beff/aula";
+import { AulaChapter, m, paragraph, say, show } from "@beff/aula";
 import { shot } from "./helpers/shot.ts";
 
-export default defineChapter({
+export default AulaChapter({
   id: "an-old-picture-path",
   heading: "An old picture path",
   metaphor: "a key to an old lock.",

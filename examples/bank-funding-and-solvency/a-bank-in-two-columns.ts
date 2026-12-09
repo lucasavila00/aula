@@ -1,4 +1,4 @@
-import { m, defineChapter, say, show } from "@beff/aula";
+import { m, AulaChapter, say, show } from "@beff/aula";
 
 import { kit } from "example-kit";
 import { paragraph } from "./paragraph.ts";
@@ -15,7 +15,7 @@ const slideOff = (mob: m.Mobject) => mob.animate.shift(m.mul(m.LEFT, 2.8)).setOp
 
 const reveal = (mob: m.Mobject) => mob.animate.setOpacity(1);
 
-export default defineChapter({
+export default AulaChapter({
   id: "a-bank-in-two-columns",
   heading: "A bank in two columns",
   metaphor:

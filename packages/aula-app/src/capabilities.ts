@@ -8,15 +8,15 @@
 // - The browser's services (time, sound, the narrator, modules, storage) come from src/services.ts,
 //   from the `platform` (`window`) that the entry gives to `startApp`.
 //
-// From `files` and the narrator, the video build of @beff/aula-project makes `build`, whose
-// state the player (src/player.ts) plays. Its capability types are @beff/aula-project's.
+// From `files` and the narrator, the video build of @beff/aula-video makes `build`, whose
+// state the player (src/player.ts) plays. Its capability types are @beff/aula-video's.
 
 import type { Capability } from "@beff/diy";
 import type { Either } from "@beff/aula-core/errors";
 import type { Diagnostic } from "@beff/aula-core/text";
 import type { WorkspaceBundle } from "@beff/aula-bundle";
 import type { Speech as NarrationSpeech } from "@beff/aula-narration";
-import type { Video } from "@beff/aula-project";
+import type { Video } from "@beff/aula-video";
 import type { FromProcessor, ToProcessor } from "./worklet.ts";
 
 /** The result of fetching a prebuilt workspace bundle: diagnostics on build error, or the bundle. */

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { defineChapter, defineProject, paragraph, say } from "@beff/aula";
+import { AulaChapter, AulaVideo, paragraph, say } from "@beff/aula";
 import { PROVIDED_IMPORTS, type WorkspaceBundle } from "@beff/aula-bundle";
 
 import { buildHost } from "./host.ts";
@@ -9,7 +9,7 @@ import type { FilesAnswer, FromBuild, ToBuild } from "./protocol.ts";
 
 const BUNDLE: WorkspaceBundle = {
   name: "site",
-  code: `import { defineProject } from ${JSON.stringify(PROVIDED_IMPORTS["@beff/aula"])};\nexport default defineProject({ id: "demo", music: false, title: "Demo", chapters: [] });\n`,
+  code: `import { AulaVideo } from ${JSON.stringify(PROVIDED_IMPORTS["@beff/aula"])};\nexport default AulaVideo({ id: "demo", music: false, title: "Demo", chapters: [] });\n`,
   map: '{"version":3,"sources":[],"mappings":""}',
 };
 
@@ -36,7 +36,7 @@ describe("buildHost", () => {
         load: () =>
           Promise.resolve({
             url: "blob:prebuilt",
-            exports: { default: defineProject({ id: "demo", music: false, title: "Demo", chapters: [] }) },
+            exports: { default: AulaVideo({ id: "demo", music: false, title: "Demo", chapters: [] }) },
           }),
       },
       player: { "@beff/aula": "https://site.test/assets/abc/aula.js" },
@@ -102,7 +102,7 @@ describe("buildHost", () => {
         load: () =>
           Promise.resolve({
             url: "blob:prebuilt",
-            exports: { default: defineProject({ id: "demo", music: false, title: "Demo", chapters: [] }) },
+            exports: { default: AulaVideo({ id: "demo", music: false, title: "Demo", chapters: [] }) },
           }),
       },
       player: { "@beff/aula": "https://site.test/assets/abc/aula.js" },
@@ -121,14 +121,14 @@ describe("buildHost", () => {
     ["aula-voice", 3],
     ["phonon/maeve", 2],
   ] as const)("with %s, the build has as many requests in work as the voice has workers", async (voice, count) => {
-    const chapter = defineChapter({
+    const chapter = AulaChapter({
       id: "many",
       heading: "Many",
       metaphor: "a list",
       camera: "off",
       rows: () => [paragraph(), say`One goes.`, paragraph(), say`Two goes.`, paragraph(), say`Three goes.`],
     });
-    const project = defineProject({ id: "demo", music: false, title: "Demo", chapters: [chapter] });
+    const project = AulaVideo({ id: "demo", music: false, title: "Demo", chapters: [chapter] });
     const narrator = new MessageChannel();
     /** The requests that the narrator got: each one stays in work until the test answers it. */
     const requests: { id: number; words: string[] }[] = [];

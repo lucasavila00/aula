@@ -1,0 +1,17 @@
+import { AulaVideo, pronounce, say } from "@beff/aula";
+import { lexicon, theme } from "example-kit";
+import oneReading from "./one-reading.ts";
+
+export default AulaVideo({
+  id: "video-lexicon",
+  music: false,
+  title: say`The lexicon of aula, ${pronounce("read", { say: "red" })} aloud`,
+  theme,
+  storyboard: `A small example of the video lexicon: the words that have one reading in all of the video. The kit gives the Manim names; the project adds its own words. The title and the heading use pronounce for a word whose reading changes with the context. One white Mobject label on the default background.`,
+  lexicon: {
+    ...lexicon,
+    aula: { phonemes: "ˈWlə" },
+    GB: { say: "Great Britain" },
+  },
+  chapters: [oneReading],
+});

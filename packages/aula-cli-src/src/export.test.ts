@@ -7,7 +7,7 @@ import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
-import { defineChapter, defineProject, m, paragraph, say, show } from "@beff/aula";
+import { AulaChapter, AulaVideo, m, paragraph, say, show } from "@beff/aula";
 import { iso639Code, NARRATION_LANGUAGE, type Speech } from "@beff/aula-narration";
 import type { Narrator } from "@beff/aula-narration/node";
 import { Capabilities } from "@beff/diy";
@@ -25,7 +25,7 @@ import type {
 import { exportVideo } from "./commands.ts";
 import { theme } from "./fixtures/errors/theme.ts";
 import { ffmpeg, ffmpegFed } from "./media.ts";
-import { loadProject } from "./project.ts";
+import { loadVideo } from "./video.ts";
 import { run } from "./process.ts";
 import { testRender } from "./fixtures/test-pool.ts";
 import { run as runCommand } from "./run.ts";
@@ -67,7 +67,7 @@ const TONES = [220, 1500, 5000, 9000, 11_000];
 const tones = (i: number): number =>
   Math.sin((Math.PI * i) / 1440) ** 2 * TONES.reduce((sum, f) => sum + 0.1 * Math.sin((2 * Math.PI * f * i) / RATE), 0);
 
-const chapter = defineChapter({
+const chapter = AulaChapter({
   id: "one-square",
   heading: "One square",
   metaphor: "a tile",
@@ -80,7 +80,7 @@ const chapter = defineChapter({
     }),
   ],
 });
-const project = defineProject({ id: "export", music: false, title: "Export", theme, chapters: [chapter] });
+const project = AulaVideo({ id: "export", music: false, title: "Export", theme, chapters: [chapter] });
 
 /** `spawn` with an empty PATH: no program is on it. */
 const noPath = (command: string, args: readonly string[], options: SpawnOptions): ChildProcess =>
@@ -396,7 +396,7 @@ test.skipIf(!media && process.env["CI"] === undefined)(
         render: testRender(),
       }),
     );
-    const example = await loadProject(capabilities, ROOT, path.join(ROOT, "examples/embed-clip"));
+    const example = await loadVideo(capabilities, ROOT, path.join(ROOT, "examples/embed-clip"));
     const file = path.join(temp, "out", "embed.mp4");
     expect(await exportVideo(capabilities, ROOT, example, file)).toBe(true);
     // Without --srt, export writes the MP4 and nothing else.
@@ -443,7 +443,7 @@ test.skipIf(!media && process.env["CI"] === undefined)(
       }),
     );
     // The clip is a WAV sound at 48 kHz: a tone at 16 kHz with the amplitude 0.5, for 1 second.
-    const example = await loadProject(capabilities, ROOT, path.join(ROOT, "examples/embed-top-band"));
+    const example = await loadVideo(capabilities, ROOT, path.join(ROOT, "examples/embed-top-band"));
     const file = path.join(temp, "embed.mp4");
     expect(await exportVideo(capabilities, ROOT, example, file)).toBe(true);
     const rate = 48_000;
@@ -459,7 +459,7 @@ test.skipIf(!media && process.env["CI"] === undefined)(
 );
 
 test("export stops at check on an open move", async () => {
-  const open = defineChapter({
+  const open = AulaChapter({
     id: "open",
     heading: "Open",
     metaphor: "a gap",
@@ -495,7 +495,7 @@ test("export stops at check on an open move", async () => {
   const ok = await exportVideo(
     capabilities,
     ROOT,
-    defineProject({ id: "open", music: false, title: "Open", theme, chapters: [open] }),
+    AulaVideo({ id: "open", music: false, title: "Open", theme, chapters: [open] }),
     "x.mp4",
   );
   expect(ok).toBe(false);

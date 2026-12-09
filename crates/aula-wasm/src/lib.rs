@@ -1031,7 +1031,7 @@ impl Guest for Component {
         paragraph_pause: f64,
         sentence_pause: f64,
     ) -> Vec<Vec<bindings::exports::aula::engine::engine::ScriptCue>> {
-        let pauses = aula_project::narration::Pauses {
+        let pauses = aula_video::narration::Pauses {
             paragraphs: paragraph_pause,
             sentences: sentence_pause,
         };

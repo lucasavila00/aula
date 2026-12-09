@@ -8,7 +8,7 @@
 //! and the export with vello_cpu.
 //!
 //! It is a separate crate so that this format stays apart from the engine. It knows no kit and
-//! no project: the engine component drives the chapter.
+//! no video: the engine component drives the chapter.
 
 pub mod binary;
 mod keys;

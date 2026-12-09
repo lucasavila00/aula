@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
-import { defineProject, defineChapter } from "@beff/aula";
+import { AulaVideo, AulaChapter } from "@beff/aula";
 import { chapterNames, loadEngine } from "@beff/aula-core/run";
 import type { ChapterText } from "@beff/aula-core/text";
 import {
@@ -12,7 +12,7 @@ import {
   paragraphCue,
   previewTargets,
   Problems,
-} from "@beff/aula-project";
+} from "@beff/aula-video";
 import { beforeAll, describe, expect, test } from "vitest";
 
 import { theme } from "./fixtures/errors/theme.ts";
@@ -60,7 +60,7 @@ describe("aula CLI", () => {
       [
         {
           "code": "wrong-argument",
-          "hint": "omit <chapter> to check or preview the whole project, including the title card",
+          "hint": "omit <chapter> to check or preview the whole video, including the title card",
           "message": "title is not a chapter: give a chapter id such as double-the-side",
           "related": [],
           "severity": "error",
@@ -85,8 +85,8 @@ describe("aula CLI", () => {
   });
 
   test("chapterIndexes and previewTargets reject title; a full project still includes the title card", () => {
-    const chapter = defineChapter({ id: "a", heading: "A", metaphor: "m", camera: "off", rows: () => [] });
-    const project = defineProject({ id: "t", music: false, title: "T", theme, chapters: [chapter] });
+    const chapter = AulaChapter({ id: "a", heading: "A", metaphor: "m", camera: "off", rows: () => [] });
+    const project = AulaVideo({ id: "t", music: false, title: "T", theme, chapters: [chapter] });
     expect(chapterIndexes(project, [])).toBeNull();
     expect(previewTargets(project, []).map((t) => t.index)).toEqual([0, 1]);
     expect(() => chapterIndexes(project, ["title"])).toThrow("title is not a chapter");
@@ -284,14 +284,14 @@ describe("aula CLI", () => {
   });
 
   test("a project: its id, its chapter names and its storyboard header", () => {
-    const chapter = defineChapter({
+    const chapter = AulaChapter({
       id: "who-absorbs-the-loss",
       heading: "Who absorbs the loss?",
       metaphor: "m",
       camera: "off",
       rows: () => [],
     });
-    const project = defineProject({
+    const project = AulaVideo({
       id: "demo-two-columns",
       music: false,
       title: "Démo: Two Columns",

@@ -1,6 +1,6 @@
 import { beforeEach, expect, test } from "vitest";
 
-import type { Video } from "@beff/aula-project";
+import type { Video } from "@beff/aula-video";
 import { MARKUP } from "./markup.ts";
 import type { Wait } from "./playback.ts";
 import type { Moment } from "./player.ts";
@@ -16,7 +16,14 @@ const store: SettingStore = { getItem: () => null, setItem: () => undefined, rem
 let page: Page;
 beforeEach(() => {
   document.body.innerHTML = MARKUP;
-  page = new Page(document, { settings: store });
+  // These tests use no voice: the voice edge does nothing.
+  page = new Page(document, {
+    settings: store,
+    prepare: () => Promise.resolve(),
+    cancelLoad: () => undefined,
+    expect: () => undefined,
+    useVoice: () => undefined,
+  });
 });
 
 /** A moment of a video of 40 s at 3 s that plays, with no wait; `with` changes its fields. */

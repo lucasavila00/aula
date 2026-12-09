@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { checkChapter, defineChapter, defineProject, say, show, type OpenMove } from "@beff/aula-core";
+import { checkChapter, AulaChapter, AulaVideo, say, show, type OpenMove } from "@beff/aula-core";
 
 import { theme } from "example-kit";
 import { paragraph } from "./paragraph.ts";
@@ -7,7 +7,7 @@ import { paragraph } from "./paragraph.ts";
 /** The findings of `check` on a one-paragraph chapter with these open moves, each under
  * its own say: the paragraph checks run when the chapter is checked. */
 function findings(...moves: OpenMove[]): string[] {
-  const chapter = defineChapter({
+  const chapter = AulaChapter({
     id: "a-run",
     heading: "A run",
     metaphor: "the balance sheet",
@@ -17,7 +17,7 @@ function findings(...moves: OpenMove[]): string[] {
       ...moves.flatMap((move) => [say`Savers take their money out of the bank, one after the other.`, move]),
     ],
   });
-  const project = defineProject({ id: "a-run", music: false, title: "A run", theme, chapters: [chapter] });
+  const project = AulaVideo({ id: "a-run", music: false, title: "A run", theme, chapters: [chapter] });
   return checkChapter(project, 1).diagnostics.map((d) => d.message);
 }
 
