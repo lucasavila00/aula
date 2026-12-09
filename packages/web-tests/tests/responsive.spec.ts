@@ -328,7 +328,14 @@ async function touchPage(page: Page, layout: "narrow" | "medium"): Promise<void>
   });
 
   await test.step("captions are readable at each size", async () => {
+    // Pause where a caption shows, not at the place where the menus step paused.
+    await tap(page.getByRole("button", { name: "Play", exact: true }));
+    await expect(main).toHaveAttribute("data-playback", "playing");
     await expect(page.locator(".stage .caption")).toBeVisible({ timeout: 60_000 });
+    if ((await player(page).getAttribute("data-controls")) !== "shown")
+      await player(page).tap({ position: { x: 10, y: 10 } });
+    await tap(page.getByRole("button", { name: "Pause", exact: true }));
+    await expect(main).toHaveAttribute("data-playback", "paused");
     await captions(page, layout === "narrow" ? [13, 15, 18] : [15, 18, 24], tap);
   });
 
