@@ -1,7 +1,6 @@
 import type { Page } from "@playwright/test";
 
 import { expect, test } from "../test.ts";
-import { newHostedPage } from "../hosts.ts";
 import { controlledNarrator } from "../controlled-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 
@@ -99,7 +98,7 @@ const open = async (target: Page, api: boolean): Promise<void> => {
 let page: Page;
 
 test.beforeAll(async ({ browser }) => {
-  page = await newHostedPage(browser);
+  page = await browser.newPage();
   await open(page, true);
 });
 
@@ -181,7 +180,7 @@ test("the end of the video releases the lock", async () => {
 });
 
 test("with no Screen Wake Lock API, play and pause work, and nothing is thrown", async ({ browser }) => {
-  await using bare = await newHostedPage(browser);
+  await using bare = await browser.newPage();
   const errors: string[] = [];
   bare.on("pageerror", (error) => errors.push(error.message));
   await open(bare, false);

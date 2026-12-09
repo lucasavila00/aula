@@ -1,6 +1,5 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "../test.ts";
-import { serveHosts } from "../hosts.ts";
 import { narratorSwap } from "../narrator-swap.ts";
 
 // The sound is the clock of the video (#838). The audio never stops and never starves: the audio
@@ -240,7 +239,6 @@ let page: Page;
 
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
-  await serveHosts(page.context());
   await recorded(page);
 });
 

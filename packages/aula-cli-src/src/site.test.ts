@@ -326,6 +326,27 @@ test(
   },
 );
 
+test("the hosts option: each page loads the hosted files from the given hosts, and the site has no copy of them", async () => {
+  await using rootFolder = await temp();
+  const root = rootFolder.path;
+  await using outFolder = await temp();
+  const out = outFolder.path;
+  await write(root, { "index.ts": series("s", "T", ["a"]), "a/index.ts": music("a", "a") });
+  const hosts = {
+    voice: "http://127.0.0.1:1/voice/",
+    music: "http://127.0.0.1:1/music/",
+    phonon: "http://127.0.0.1:1/phonon/",
+  };
+  await site(capabilities([]), { folder: root, out, base: null, hosts });
+  for (const page of ["index.html", "a/index.html"]) {
+    expect(hostsOf(await fs.readFile(path.join(out, page), "utf8"))).toEqual(hosts);
+  }
+  expect(existsSync(path.join(out, SITE_ASSETS))).toBe(false);
+  await expect(site(capabilities([]), { folder: root, out, base: null, hosts, copyAssets: true })).rejects.toThrow(
+    "the site has the hosted files (--copy-assets) and other hosts",
+  );
+});
+
 test("--copy-assets copies the Phonon files of the voice that a series recommends to its videos", async () => {
   await using rootFolder = await temp();
   const root = rootFolder.path;

@@ -1,53 +1,33 @@
 // The hosts of the files that the page loads from outside the site (#956): aula-voice's weight
-// file (`AULA_VOICE_HOST`) and the stems (`MUSIC_HOST`). In the tests, each request to a host gets
-// its file from the asset cache (`pnpm test` and CI fill it with fetch-assets.ts), with the
-// header of the hosts (`Access-Control-Allow-Origin: *`). So the tests do not download from the
-// hosts, and they work with no network.
-import { readFile } from "node:fs/promises";
-
-import type { Browser, BrowserContext, Page, Route } from "@playwright/test";
-
-import { type AssetFile, assetUrl } from "../aula-narration/src/assets.ts";
+// file, the stems and the files of the Phonon voices. In the tests, a local server
+// (hosts-server.ts) serves them from the asset cache (`pnpm test` and CI fill it with
+// fetch-assets.ts), with the headers of the real hosts. The sites of the web tests load the files
+// from it (build-site.ts): no download from the real hosts, and no need of a network. The server
+// is on another port: each request to it is cross-origin, as a request to a real host is. A server, not a `route`: a route turns off the HTTP cache of Chromium (#1048).
+import { assetUrl, type Hosts } from "../aula-narration/src/assets.ts";
 import { AULA_VOICE_HOST, AULA_VOICE_WEIGHTS } from "../aula-narration/src/aula-voice.ts";
-import { MUSIC_HOST, MUSIC_LIBRARY } from "../aula-narration/src/music.ts";
-import { cachedAsset } from "../aula-narration/src/node.ts";
-import { ASSETS } from "../dev-scripts/assets.ts";
+import { MUSIC_HOST } from "../aula-narration/src/music.ts";
+import { PHONON_HOST } from "../aula-narration/src/phonon-files.ts";
 
-/** The URL of aula-voice's weight file on its host. */
-export const HOSTED_WEIGHTS = assetUrl(AULA_VOICE_HOST, AULA_VOICE_WEIGHTS);
+/** The port of the hosts server. */
+export const HOSTS_PORT = 8770;
 
-/** Each hosted file, by its URL. */
-const FILES = new Map<string, AssetFile>([
-  [HOSTED_WEIGHTS, AULA_VOICE_WEIGHTS],
-  ...MUSIC_LIBRARY.instruments.flatMap((i) => i.takes).map((file) => [assetUrl(MUSIC_HOST, file), file] as const),
-]);
+/** The origin of the hosts server. */
+export const HOSTS_ORIGIN = `http://127.0.0.1:${String(HOSTS_PORT)}`;
 
-/** Whether `url` is on a host of the hosted files. */
-export const isHosted = (url: string): boolean => url.startsWith(AULA_VOICE_HOST) || url.startsWith(MUSIC_HOST);
+/** The hosts of the sites of the tests: one folder of the hosts server for each family. */
+export const TEST_HOSTS: Hosts = {
+  voice: `${HOSTS_ORIGIN}/voice/`,
+  music: `${HOSTS_ORIGIN}/music/`,
+  phonon: `${HOSTS_ORIGIN}/phonon/`,
+};
 
-/** Answers a request to a host: the file from the asset cache, or 404 for another path. */
-async function fromCache(route: Route): Promise<void> {
-  const file = FILES.get(route.request().url());
-  const headers = { "Access-Control-Allow-Origin": "*" };
-  if (!file) {
-    await route.fulfill({ status: 404, headers });
-    return;
-  }
-  await route.fulfill({
-    status: 200,
-    headers: { ...headers, "Content-Type": "application/octet-stream" },
-    body: await readFile(cachedAsset(ASSETS, file)),
-  });
-}
+/** The URL of aula-voice's weight file on the hosts of the tests. */
+export const HOSTED_WEIGHTS = assetUrl(TEST_HOSTS.voice, AULA_VOICE_WEIGHTS);
 
-/** Serves the hosts to `target` from the asset cache. */
-export async function serveHosts(target: Page | BrowserContext): Promise<void> {
-  await target.route((url) => isHosted(url.href), fromCache);
-}
+/** Whether `url` is on a host of the tests. */
+export const isHosted = (url: string): boolean => url.startsWith(`${HOSTS_ORIGIN}/`);
 
-/** A new page in a context of its own (`browser.newPage`), with the hosts served. */
-export async function newHostedPage(browser: Browser): Promise<Page> {
-  const page = await browser.newPage();
-  await serveHosts(page.context());
-  return page;
-}
+/** Whether `url` is on a real host of aula: no page of the tests asks for a file there. */
+export const isPublicHost = (url: string): boolean =>
+  [AULA_VOICE_HOST, MUSIC_HOST, PHONON_HOST].some((host) => url.startsWith(host));

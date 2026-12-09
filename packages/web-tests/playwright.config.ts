@@ -1,5 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
+import { HOSTS_ORIGIN } from "./hosts.ts";
 import { BASE_PATH, BASE_SITE, EXAMPLES_SITE, OFFLINE_SITE, PROJECTS_SITE } from "./sites.ts";
 
 const node = 8765;
@@ -25,6 +26,11 @@ const offline = 8769;
 //   opens the URL of each video, and moves back and forward between the list and the videos.
 // - "offline": the site of a project with music, made with `aula site --copy-assets`.
 //   offline.spec.ts plays it with the real narrator and the hosts of aula blocked (#958).
+//
+// The sites "pages", "site" and "base" load the hosted files (the weight file, the stems and the
+// Phonon files) from the hosts server of the tests (hosts-server.ts), on its own port: build-site.ts
+// makes them as `aula site` does, with these hosts. `aula web` and the offline site serve the files
+// themselves.
 //
 // The sites are served by `vite preview` with `appType: "mpa"` (aula-app's vite.ts): as a static
 // host, it answers a path that is not a file of the site with 404, not with a page.
@@ -113,6 +119,13 @@ export default defineConfig({
   ),
   webServer: [
     {
+      command: "node hosts-server.ts",
+      url: `${HOSTS_ORIGIN}/`,
+      reuseExistingServer: false,
+      stdout: "pipe",
+      timeout: 30_000,
+    },
+    {
       command: `pnpm aula web examples --port ${String(node)}`,
       cwd: "../..",
       url: `http://127.0.0.1:${String(node)}/`,
@@ -121,7 +134,7 @@ export default defineConfig({
       timeout: 120_000,
     },
     {
-      command: `pnpm aula site projects ${PROJECTS_SITE} && pnpm --dir packages/aula-web-pages exec vite preview --outDir ${PROJECTS_SITE} --port ${String(pages)} --strictPort --bypass-lock --host 127.0.0.1`,
+      command: `node packages/web-tests/build-site.ts projects ${PROJECTS_SITE} && pnpm --dir packages/aula-web-pages exec vite preview --outDir ${PROJECTS_SITE} --port ${String(pages)} --strictPort --bypass-lock --host 127.0.0.1`,
       cwd: "../..",
       url: `http://127.0.0.1:${String(pages)}/`,
       reuseExistingServer: false,
@@ -129,7 +142,7 @@ export default defineConfig({
       timeout: 5 * 60_000,
     },
     {
-      command: `pnpm aula site examples ${EXAMPLES_SITE} && pnpm --dir packages/aula-web-pages exec vite preview --outDir ${EXAMPLES_SITE} --port ${String(site)} --strictPort --bypass-lock --host 127.0.0.1`,
+      command: `node packages/web-tests/build-site.ts examples ${EXAMPLES_SITE} && pnpm --dir packages/aula-web-pages exec vite preview --outDir ${EXAMPLES_SITE} --port ${String(site)} --strictPort --bypass-lock --host 127.0.0.1`,
       cwd: "../..",
       url: `http://127.0.0.1:${String(site)}/`,
       reuseExistingServer: false,
@@ -137,7 +150,7 @@ export default defineConfig({
       timeout: 5 * 60_000,
     },
     {
-      command: `pnpm aula site examples/series ${BASE_SITE} --base ${BASE_PATH} && pnpm --dir packages/aula-web-pages exec vite preview --outDir ${BASE_SITE} --base ${BASE_PATH} --port ${String(base)} --strictPort --bypass-lock --host 127.0.0.1`,
+      command: `node packages/web-tests/build-site.ts examples/series ${BASE_SITE} ${BASE_PATH} && pnpm --dir packages/aula-web-pages exec vite preview --outDir ${BASE_SITE} --base ${BASE_PATH} --port ${String(base)} --strictPort --bypass-lock --host 127.0.0.1`,
       cwd: "../..",
       url: `http://127.0.0.1:${String(base)}${BASE_PATH}`,
       reuseExistingServer: false,

@@ -1,5 +1,6 @@
-// The sites that the web tests serve, each made by `aula site` (packages/aula-cli-src/src/site.ts)
-// into a folder of this package, which Git ignores.
+// The sites that the web tests serve, each made by `site` of aula-cli-src (`aula site`) into a
+// folder of this package, which Git ignores. build-site.ts makes the sites that load the hosted files
+// from the hosts server of the tests (hosts.ts).
 import { fileURLToPath } from "node:url";
 
 const here = (path: string): string => fileURLToPath(new URL(path, import.meta.url));

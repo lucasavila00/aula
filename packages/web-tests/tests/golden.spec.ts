@@ -4,7 +4,6 @@ import { fileURLToPath } from "node:url";
 import type { Page } from "@playwright/test";
 
 import { expect, test } from "../test.ts";
-import { serveHosts } from "../hosts.ts";
 import { fastNarrators } from "../fast-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 
@@ -171,7 +170,6 @@ for (const [example, frames] of EXAMPLES) {
 
     test.beforeAll(async ({ browser }) => {
       page = await browser.newPage();
-      await serveHosts(page.context());
       await fakeNarrator(page, fastNarrators, SPEAK_MS);
       await page.addInitScript(PAGE);
       await page.goto(`${example}/`);

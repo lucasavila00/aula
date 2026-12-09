@@ -1,4 +1,5 @@
-import { MUSIC_HOST, MUSIC_LIBRARY } from "../../aula-narration/src/music.ts";
+import { MUSIC_LIBRARY } from "../../aula-narration/src/music.ts";
+import { TEST_HOSTS } from "../hosts.ts";
 import { expect, test } from "../test.ts";
 import { controlledNarrator } from "../controlled-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
@@ -21,7 +22,7 @@ test("a video does not play before the stems of its music are loaded; the indica
   const stems = Promise.withResolvers<void>();
   let asked = 0;
   await page.route(
-    (url) => url.href.startsWith(MUSIC_HOST),
+    (url) => url.href.startsWith(TEST_HOSTS.music),
     async (route) => {
       asked++;
       // The first stem loads: the indicator counts it.

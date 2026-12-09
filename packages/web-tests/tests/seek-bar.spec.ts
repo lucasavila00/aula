@@ -2,7 +2,6 @@ import type { Locator, Page } from "@playwright/test";
 
 import { BUFFER } from "../../aula-app/src/playback.ts";
 import { expect, test } from "../test.ts";
-import { newHostedPage } from "../hosts.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 
 // The seek bar shows the ready parts of the video and the part that the build makes now (#1025),
@@ -64,7 +63,7 @@ const speakFreely = (): void => {
 };
 
 test.beforeAll(async ({ browser }) => {
-  page = await newHostedPage(browser);
+  page = await browser.newPage();
   await page.exposeFunction("speechGate", async () => {
     if (speakAll) return;
     const { promise, resolve } = Promise.withResolvers<void>();

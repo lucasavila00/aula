@@ -18,7 +18,8 @@
 //   of the music beds of the projects (`projectFiles`), from the CLI's asset cache.
 //
 // The page loads the narrator's weight file and the stems from their hosts (#956); with
-// `--copy-assets` (#958) and in `aula web`, from the site's `aula-assets/` (`siteHosts`).
+// `--copy-assets` (#958) and in `aula web`, from the site's `aula-assets/` (`withHosts`). The
+// `hosts` option gives other hosts: the web tests serve the files from a local server (#1048).
 
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -27,7 +28,7 @@ import type { Capabilities } from "@beff/diy";
 
 import { type Either, fault } from "@beff/aula-core/errors";
 import type { Diagnostic } from "@beff/aula-core/text";
-import { HOSTS_ID, projectFiles, SITE_ASSETS } from "@beff/aula-narration";
+import { HOSTS_ID, type Hosts, projectFiles, SITE_ASSETS } from "@beff/aula-narration";
 import { fontFileProblem, loadEngine } from "@beff/aula-core/run";
 import type { WorkspaceBundle } from "@beff/aula-bundle";
 import { packageAssets } from "@beff/aula-bundle/assets";
@@ -39,13 +40,16 @@ import { PACKAGE, packageFile, sharedFiles } from "./package.ts";
 import { resolveRootProjects } from "./workspace-load.ts";
 
 /** The options of `aula site`: absolute folders, the base path (null: none), whether draft
- * videos are included, and whether the site has the hosted files (`--copy-assets`). */
+ * videos are included, and whether the site has the hosted files (`--copy-assets`). `hosts`, not
+ * with `copyAssets`, gives the base URL of each family of hosted files in place of aula's hosts: a
+ * host must serve each file at `<host><sha256>/<file>`, with `Access-Control-Allow-Origin: *`. */
 export interface SiteOptions {
   folder: string;
   out: string;
   base: string | null;
   includeDrafts?: boolean;
   copyAssets?: boolean;
+  hosts?: Hosts;
 }
 
 /** A path of a site (`index.html`, `media/a/b.png`), to a function that reads its bytes. */
@@ -59,11 +63,11 @@ export type Resolved = Either<
 >;
 
 /** How `siteFiles` makes a site: its base path (null: none), where the page loads the hosted files
- * (`site`: from the site's `aula-assets/`), and whether the site has copies of them
- * (`--copy-assets`). */
+ * (`public`: from aula's hosts, `site`: from the site's `aula-assets/`, or from the given hosts),
+ * and whether the site has copies of them (`--copy-assets`). */
 export interface SiteFilesOptions {
   base: string | null;
-  hosts: "public" | "site";
+  hosts: "public" | "site" | Hosts;
   copyAssets: boolean;
 }
 
@@ -142,16 +146,26 @@ export const pageHtml = (html: string, siteTitle: string, base: string | null): 
  * files. */
 const HOSTS = new RegExp(`(<script id="${HOSTS_ID}"[^>]*>)([^<]*)(</script>)`);
 
-/** `html` with each host of the page at `SITE_ASSETS`: the page loads the hosted files from the
- * site (`--copy-assets`, and `aula web`, which serves them from the CLI's asset cache). Each host
- * is relative, so it follows the page's `<base href>`. */
-function siteHosts(html: string): string {
+/** `html` with the host of each family of hosted files from `host`: `SITE_ASSETS` loads them from
+ * the site (`--copy-assets`, and `aula web`, which serves them from the CLI's asset cache). A
+ * relative host follows the page's `<base href>`. */
+function withHosts(html: string, host: (family: string) => string): string {
   const found = HOSTS.exec(html);
   if (!found) return fault("the site page has no hosts", "run `pnpm --filter aula-web-pages build`");
   const hosts: unknown = JSON.parse(found[2] ?? "");
   if (typeof hosts !== "object" || hosts === null) return fault("the hosts of the site page are not an object");
-  const local = JSON.stringify(Object.fromEntries(Object.keys(hosts).map((family) => [family, SITE_ASSETS])));
-  return html.replace(HOSTS, (_, open: string, _json: string, close: string) => `${open}${local}${close}`);
+  const given = JSON.stringify(Object.fromEntries(Object.keys(hosts).map((family) => [family, host(family)])));
+  return html.replace(HOSTS, (_, open: string, _json: string, close: string) => `${open}${given}${close}`);
+}
+
+/** The page `html` with the hosts of `hosts` (`SiteFilesOptions`). */
+function pageWithHosts(html: string, hosts: SiteFilesOptions["hosts"]): string {
+  if (hosts === "public") return html;
+  if (hosts === "site") return withHosts(html, () => SITE_ASSETS);
+  return withHosts(html, (family) => {
+    const host: unknown = Reflect.get(hosts, family);
+    return typeof host === "string" ? host : fault(`no host of ${family} in the hosts option`);
+  });
 }
 
 /** The Open Graph tags of a video page: its title and, when it has one, the text of its first
@@ -252,7 +266,7 @@ export async function siteFiles(
   const page = await pageFiles(capabilities);
   for (const { file, from } of page) if (file !== "index.html") files.set(file, read(from));
   const index = await capabilities.fs.readFile(path.join(PAGE_FOLDER, "index.html"), "utf8");
-  const built = options.hosts === "site" ? siteHosts(index) : index;
+  const built = pageWithHosts(index, options.hosts);
   // A site with errors has no title: the page shows the errors.
   const title = resolved._tag === "Right" ? resolved.right.title : "aula";
   files.set("index.html", text(pageHtml(built, title, options.base)));
@@ -313,7 +327,10 @@ export async function site(
   capabilities: Capabilities<FsCapability | HostedFilesCapability | LogCapability>,
   options: SiteOptions,
 ): Promise<boolean> {
-  const { folder, out, base, includeDrafts = false, copyAssets = false } = options;
+  const { folder, out, base, includeDrafts = false, copyAssets = false, hosts } = options;
+  if (copyAssets && hosts !== undefined) {
+    throw wrongArgument("the site has the hosted files (--copy-assets) and other hosts", "give one of them");
+  }
   if (!capabilities.fs.existsSync(folder) || !(await capabilities.fs.stat(folder)).isDirectory()) {
     throw wrongArgument(`${folder} is not a folder`, "give the folder of an index.ts");
   }
@@ -329,7 +346,7 @@ export async function site(
     capabilities,
     folder,
     { _tag: "Right", right: resolved },
-    { base, hosts: copyAssets ? "site" : "public", copyAssets },
+    { base, hosts: copyAssets ? "site" : (hosts ?? "public"), copyAssets },
   );
   // The bytes of each file, before the old site goes: a file that cannot be read stops the command
   // with the old site in place.
