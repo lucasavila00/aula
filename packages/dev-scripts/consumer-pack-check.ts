@@ -4,8 +4,8 @@
 // - `tsc` passes on a chapter that uses the authoring API
 // - `await loadEngine()` then `m.Rectangle(...)` works from the packed package
 // - `import("@beff/aula/vitest")` then `m.Rectangle(...)` works (same engine singleton)
-// - `phonemize` of the packed `@beff/aula`, with no setup, gives the phonemes of the repository's
-//   engine, with and without a project lexicon
+// - `npx aula tokens .` reads a text with the lexicon of the video (a test of a reading), and
+//   `npx aula tokens` without it
 // - `npx aula check --json` on that chapter gives findings, also with an older @beff/aula version
 // It checks no list of export names: the package can add or remove exports on v0.
 // types-pack-check.ts checks that the types of the tarball match its JS.
@@ -14,8 +14,6 @@ import { mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from "n
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-
-import { phonemize } from "@beff/aula-core";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 using tempFolder = mkdtempDisposableSync(join(tmpdir(), "aula-consumer-"));
@@ -116,7 +114,13 @@ writeFileSync(
   join(install, "index.ts"),
   `import { AulaVideo } from "@beff/aula";
 import chapter from "./chapter.ts";
-export default AulaVideo({ id: "consumer", music: false, title: "Consumer", chapters: [chapter] });
+export default AulaVideo({
+id: "consumer",
+music: false,
+title: "Consumer",
+lexicon: { aula: { aula: { say: "ow la" } } },
+chapters: [chapter],
+});
 `,
 );
 
@@ -143,40 +147,34 @@ process.exit(1);
 `,
 );
 
-// The readings that the packed package must give: the same as the engine of this repository.
-const readings = [
-  { text: "The narrator reads Kokoro.", lexicon: {} },
-  { text: "aula", lexicon: { aula: { aula: { say: "ow la" } } } },
-];
-const wantReadings = await Promise.all(readings.map(async (r) => phonemize(r.text, r.lexicon)));
-if (wantReadings.some((p) => p.trim() === "")) throw new Error(`the repository's phonemize gave empty phonemes`);
-writeFileSync(
-  join(install, "assert-phonemize.mjs"),
-  `import { phonemize } from "@beff/aula";
-const readings = ${JSON.stringify(readings)};
-const want = ${JSON.stringify(wantReadings)};
-for (const [i, r] of readings.entries()) {
-const got = await phonemize(r.text, r.lexicon);
-if (typeof got !== "string" || got.trim() === "" || got !== want[i]) {
-  console.error("phonemize", JSON.stringify(r), "gave", JSON.stringify(got), "want", JSON.stringify(want[i]));
-  process.exit(1);
-}
-}
-`,
-);
-writeFileSync(
-  join(install, "reading.ts"),
-  `import { phonemize, type Lexicon } from "@beff/aula";
-const lexicon: Lexicon = { aula: { aula: { say: "ow la" } }, phonon: { aula: { say: "ow la" } } };
-export const reading: Promise<string> = phonemize("aula", lexicon);
-`,
-);
-
 run("npm", ["install", aulaTgz, cliTgz, methodTgz, "typescript@5.9.3"], install);
 run("npx", ["tsc", "-p", "."], install);
 run("node", ["assert-load-engine.mjs"], install);
 run("node", ["assert-vitest-setup.mjs"], install);
-run("node", ["assert-phonemize.mjs"], install);
+
+/** The phonemes of `text` from the packed `aula tokens`, with the arguments `args`. */
+function tokensOf(args: string[], text: string): string {
+  const r = spawnSync("npx", ["aula", "tokens", ...args], {
+    cwd: install,
+    encoding: "utf8",
+    env: process.env,
+    input: JSON.stringify({ text }) + "\n",
+  });
+  if (r.status !== 0) {
+    process.stderr.write((r.stdout ?? "") + (r.stderr ?? ""));
+    throw new Error(`aula tokens ${args.join(" ")} failed`);
+  }
+  const phonemes = [...(r.stdout ?? "").matchAll(/"phonemes":("(?:[^"\\]|\\.)*")/g)].map((match) => {
+    const value: unknown = JSON.parse(match[1] ?? '""');
+    return String(value);
+  });
+  if (phonemes.length === 0) throw new Error(`aula tokens gave no phonemes: ${r.stdout ?? ""}`);
+  return phonemes.join(" ");
+}
+// A test of a reading: with the folder, the lexicon of the video reads "aula" as "ow la".
+const read = tokensOf(["."], "aula");
+if (read !== tokensOf([], "ow la") || read === tokensOf([], "aula"))
+  throw new Error(`aula tokens . read "aula" as ${JSON.stringify(read)}, not with the lexicon of the video`);
 
 const check = spawnSync("npx", ["aula", "check", ".", "--json"], {
   cwd: install,

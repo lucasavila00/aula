@@ -19,20 +19,14 @@ import { createRequire } from "node:module";
 import path from "node:path";
 
 import type { Capabilities, Capability } from "@beff/diy";
-import type { Voice } from "@beff/aula-core";
+import type { Lexicon, Voice } from "@beff/aula-core";
 import { type Either, fault } from "@beff/aula-core/errors";
 
 import { type AssetFile, assetPath, assetUrl } from "./assets.ts";
 import { AULA_VOICE_HOST, AULA_VOICE_WEIGHTS } from "./aula-voice.ts";
 import { MUSIC_HOST, type StemFile, stemSamples } from "./music.ts";
-import {
-  type Narrator,
-  narratorsOf,
-  type NarratorParts,
-  type Narrators,
-  phonemize,
-  type VoiceDownload,
-} from "./narrator.ts";
+import { britishPhonemizer } from "./phonemize.ts";
+import { type Narrator, narratorsOf, type NarratorParts, type Narrators, type VoiceDownload } from "./narrator.ts";
 import { type PinnedFile, VOICES } from "./voices.ts";
 import { type TokenBatch, tokenBatches } from "./tokens.ts";
 import { KOKORO_VOCAB } from "./vocab.ts";
@@ -151,8 +145,11 @@ function hostedFile(
 }
 
 /** The token path with no model (`tokenBatches`): the token ids of each model run of a text, with
- * Kokoro v1.0's token table and misaki (in the engine). */
-export function textTokens(): (text: string) => Promise<TokenBatch[]> {
+ * Kokoro v1.0's token table and misaki (in the engine). With the video lexicon `lexicon`
+ * (`AulaVideo({ lexicon })`), the phonemes are the ones that the narrator reads in that video:
+ * `aula tokens <folder>` tests a reading with it (#1131). */
+export function textTokens(lexicon: Lexicon = {}): (text: string) => Promise<TokenBatch[]> {
+  const phonemize = britishPhonemizer(new Set(KOKORO_VOCAB.keys()), lexicon);
   return (text) => tokenBatches(KOKORO_VOCAB, phonemize, text);
 }
 

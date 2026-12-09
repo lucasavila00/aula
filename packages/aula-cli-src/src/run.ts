@@ -26,7 +26,7 @@ is one video (AulaVideo) or a series (AulaSeries: its videos and
 nested series, in order). Drafts are skipped unless --include-drafts.
 check, web and site run on every video; preview, export, script and
 timeline need one video: on a series, give --video <id>. tokens takes no
-folder.
+folder, or one video to read the texts with its lexicon.
 <chapter> is a chapter name: the id of the chapter, such as
 double-the-side. title is not a chapter argument. The title card is the
 first scene of the video. It shows the title from AulaVideo({ title }).
@@ -88,6 +88,10 @@ aula tokens                           Kokoro v1.0's token ids of texts, for trai
                                           data: reads JSON lines {"id"?, "text"} on
                                           stdin, writes {"id"?, "batches": [{"phonemes",
                                           "ids"}]} on stdout, one batch per model run
+aula tokens <folder> [--video <id>] [--include-drafts]
+                                          the same, with the lexicon of the video: the
+                                          phonemes that the narrator reads, to test a
+                                          reading
 
 --voice picks the narrator of the run (default: the video's recommendedNarrator, else the
 one of the nearest series above it that gives one, else aula-voice). A check with another voice than aula-voice also checks the timeline of aula-voice:
@@ -148,6 +152,7 @@ const OPTIONS: Readonly<Record<string, readonly string[]>> = {
   export: ["--video", "--srt", "--include-drafts", "--voice"],
   script: ["--video", "--include-drafts", "--voice"],
   timeline: ["--video", "--json", "--include-drafts", "--voice"],
+  tokens: ["--video", "--include-drafts"],
 };
 
 /** True for the help command. */

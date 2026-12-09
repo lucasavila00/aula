@@ -713,7 +713,10 @@ export async function tokens(
   return true;
 }
 
-/** Throws when `aula tokens` has arguments: it takes none. */
-export function tokensArgs(positional: readonly string[]): void {
-  if (positional.length > 0) throw wrongArgument("aula tokens takes no arguments", "run `aula help` for the usage");
+/** The folder of `aula tokens`, when it has one: its texts are then read with the lexicon of the
+ * video of the folder. Throws when it has more than one argument. */
+export function tokensFolder(positional: readonly string[]): string | undefined {
+  if (positional.length > 1)
+    throw wrongArgument("aula tokens takes at most one folder", "run `aula help` for the usage");
+  return positional[0];
 }

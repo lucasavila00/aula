@@ -4,6 +4,7 @@ import { phonemize as engine, words as wordsOf } from "@beff/aula-core/text";
 import { expect, test } from "vitest";
 
 import { splitPhonemes, timesOfWords, tokenize } from "./tokens.ts";
+import { textTokens } from "./node.ts";
 import { britishPhonemizer } from "./phonemize.ts";
 import { KOKORO_VOCAB } from "./vocab.ts";
 
@@ -285,4 +286,12 @@ test("two lexicons keep separate cache entries for the same text", async () => {
   expect(await withLexicon(text)).not.toBe(await plain(text));
   expect(await withLexicon(text)).toBe(await withLexicon(text));
   expect(await plain(text)).toBe(await plain(text));
+});
+
+test("the tokens of a text with the video lexicon are the reading of the narrator (aula tokens <folder>)", async () => {
+  const lexicon = { aula: { aula: { say: "ow la" } } };
+  const read = async (text: string, withLexicon: boolean): Promise<string[]> =>
+    (await textTokens(withLexicon ? lexicon : {})(text)).map((batch) => batch.phonemes);
+  expect(await read("I like aula.", true)).toEqual(await read("I like ow la.", false));
+  expect(await read("I like aula.", false)).not.toEqual(await read("I like ow la.", false));
 });
