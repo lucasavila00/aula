@@ -5,13 +5,13 @@ description: Make a new narrated explainer video with aula - write the script an
 
 # Make a new video with aula
 
-This skill makes one new video, from step 0 to step 9. Read [METHOD.md](../../METHOD.md) first (`node_modules/@beff/aula-method/METHOD.md` in a project): it has the words, the roles, the effort levels, the commands, steps 1 to 9, the briefs and the loop limits. [RULES.md](../../RULES.md) has the rules, and [REVIEW.md](../../REVIEW.md) has the review rubric. When there is a project skill, read it first.
+This skill makes one new video, from step 0 to step 9. When there is a project skill, read it first. Then read [METHOD.md](../../METHOD.md) (`node_modules/@beff/aula-method/METHOD.md` in a project): it has the shared steps and links to the rules and the review rubric.
 
 ## Step 0: start
 
 1. Read the effort level from the words of the person: "a quick draft" is `draft`, "full quality" is `full`. With no such words, the level is `normal`. Refer to [Effort](../../METHOD.md#effort).
 2. If the repository has no `package.json` with the aula packages, set it up first. Refer to [Set up a repository](../../METHOD.md#set-up-a-repository).
-3. Run `aula check <video>`. When it prints `<video> has no index.ts`, continue at step 1. When the video exists, this is the job of [aula-video-improve](../aula-video-improve/SKILL.md): follow it.
+3. Run `aula check <video>`. When it prints `<video> has no index.ts`, continue at step 1. When the video exists, follow [aula-video-improve](../aula-video-improve/SKILL.md).
 
 ## The steps
 
@@ -25,4 +25,4 @@ Do steps 1 to 9 of METHOD.md, in order, at the effort level of step 0:
 6. Polish (step 8), when the level has it.
 7. Watch (step 9).
 
-Each chapter goes to its next step when its agent finishes. At the end, give the person the video and the open findings (refer to [Loop limits](../../METHOD.md#loop-limits)). To raise the video to a higher level later, the person asks for aula-video-improve.
+At the end, give the person the video and the open findings (refer to [Loop limits](../../METHOD.md#loop-limits)). To raise the video to a higher level later, the person asks for aula-video-improve.
