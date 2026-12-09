@@ -14,14 +14,11 @@ import { Page } from "./view.ts";
 /** A store that keeps nothing: these tests change no setting. */
 const store: SettingStore = { getItem: () => null, setItem: () => undefined, removeItem: () => undefined };
 
-/** What the app gives the page: the store, and a voice that these tests do not use. */
-const outside: Outside = {
-  settings: store,
-  prepare: () => Promise.resolve(),
-  cancelLoad: () => undefined,
-  expect: () => undefined,
-  useVoice: () => undefined,
+/** What the app gives the page. These tests use no voice: a call to one fails the test. */
+const noVoice = (): never => {
+  throw new Error("view.dom.test: the page used a voice");
 };
+const outside: Outside = { settings: store, prepare: noVoice, cancelLoad: noVoice, expect: noVoice, useVoice: noVoice };
 
 let page: Page;
 beforeEach(() => {
