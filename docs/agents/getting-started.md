@@ -52,7 +52,7 @@ Run each command as `pnpm aula <command> <folder>`, such as `pnpm aula check fir
 
 ## Make a first project
 
-A project is one folder that makes one video. Its `index.ts` has a default export that comes from `defineProject`: a title, the music (`{ seed }` for aula's music bed, or `false` for none: refer to [Narration](./narration.md#the-music-bed)), a theme (optional), a storyboard header, a lexicon (optional: the words with one reading in all of the video, refer to [Narration](./narration.md#the-project-lexicon)) and the chapters in order. The folder also has the chapter modules (one module for each chapter, with any file name) and the other files of the project, such as its notes and pictures.
+A project is one folder that makes one video. Its `index.ts` has a default export that comes from `defineProject`: an `id` (the name of the video in its URL and in the commands: lowercase letters, digits and `-`), a title, the music (`{ seed }` for aula's music bed, or `false` for none: refer to [Narration](./narration.md#the-music-bed)), a theme (optional), a storyboard header, a lexicon (optional: the words with one reading in all of the video, refer to [Narration](./narration.md#the-project-lexicon)) and the chapters in order. The folder also has the chapter modules (one module for each chapter, with any file name) and the other files of the project, such as its notes and pictures.
 
 ```ts
 import { defineProject } from "@beff/aula";
@@ -120,7 +120,7 @@ pnpm aula timeline first-video-draft
 pnpm aula web
 ```
 
-`web` prints the address of a local page. Pass the project or playlist folder (or `cd` there): that path is the root, overridable with the folder argument; there is no project list file. The page lists each subfolder with `index.ts`, in the order of the folder names. For a set of videos, start each folder name with an order prefix (`01-first-video`): the page lists the videos in that order and numbers them. The prefix is not part of the name. Do not run it on a monorepo root that also holds kit packages. An open move holds the picture. Refer to [The order of the videos](./web.md#the-order-of-the-videos).
+`web` prints the address of a local page. Pass the folder of a video or of a series (or `cd` there): that path is the root. For a set of videos, add an `index.ts` with `defineSeries({ id, title, sections })` that imports each video: the page lists the videos in the order of `sections` and numbers them. Refer to [API](./api.md#a-series-defineseries). An open move holds the picture. Refer to [The order of the videos](./web.md#the-order-of-the-videos).
 
 ## Animate the moves
 
@@ -146,7 +146,7 @@ pnpm aula export first-video out/first-video.mp4
 
 `export` runs `check` first and stops on an error or an open move. It narrates the video in its run. Refer to [CLI](./cli.md#export).
 
-To host a playlist of videos, make a website of their folder: `pnpm aula site videos site-out`. It copies the folder with its packages, and the web app that plays it, as plain files for any static host. Refer to [CLI](./cli.md#site).
+To host a series of videos, make a website of its folder: `pnpm aula site videos site-out`. It copies the folder with its packages, and the web app that plays it, as plain files for any static host. Refer to [CLI](./cli.md#site).
 
 ## A project skill
 

@@ -6,7 +6,7 @@ Watching the video is the goal. The agent starts `aula web` and gives you its ad
 
 While the page loads, a splash shows what it waits for (the engine, the list of videos and the narrator download) until the first picture. When the page opens, the first video is ready, paused at 0:00: the page builds it while you look at the list. Click play to watch it. A click on another video stops the video that plays and starts the new one at once. While a video plays, the screen does not dim or lock.
 
-The list is numbered: 1., 2., 3. When a video ends, a **Next** button names the next video. Click it to watch that video: it does not start alone. A set of videos, such as a course, can have sections: each section has a heading above its videos. To change the order, ask the agent: the agent renames the folders of the videos.
+The list is numbered: 1., 2., 3. When a video ends, a **Next** button names the next video. Click it to watch that video: it does not start alone. A set of videos, such as a course, can have sections: each section has a heading above its videos. To change the order, ask the agent: the agent changes the list of the series.
 
 The narrator is aula-voice, a female British voice. Your browser speaks, in `aula web` and on the site. It starts to download the narrator (34 MB) as soon as the page opens, while the rest of the app loads. The narration is the same in both places.
 

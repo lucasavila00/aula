@@ -88,7 +88,7 @@ import { FPS } from "@beff/aula-core/run";
 import type { Diagnostic } from "@beff/aula-core/text";
 
 import type { BuildCapability, BuildState, BuiltChapter, Place, TimelineChapter } from "@beff/aula-project";
-import { NOT_IN_PLAYLIST_CODE } from "@beff/aula-project";
+import { NOT_LISTED_CODE } from "@beff/aula-project";
 import type { AudioCapability } from "./capabilities.ts";
 import { feed } from "./feed.ts";
 import type { VoiceLoad } from "./narrator/voice-load.ts";
@@ -501,8 +501,8 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
       if (chapter !== current.loaded[index]?.source) take(current, index, chapter);
     }
     if (build.errors.length > 0) {
-      const missing = build.errors.find((d) => d.code === NOT_IN_PLAYLIST_CODE);
-      current.error = missing ? "This video is not in the playlist." : "The video could not be built.";
+      const missing = build.errors.find((d) => d.code === NOT_LISTED_CODE);
+      current.error = missing ? "This video is not in the list." : "The video could not be built.";
       view.fail(current.error, build.errors);
     } else if (current.error !== null) {
       current.error = null;
