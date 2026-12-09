@@ -211,7 +211,8 @@ const waitsThenPlays = async (chapter: number, act: () => Promise<void>, busy = 
 };
 
 /** A click on `VIDEO` with the narrator held after its title: the title card plays at once, and
- * at its end the player waits for chapter 1. Then the narrator answers. */
+ * 2 s before its end the player holds for chapter 1 (#1022), with the ring on chapter 1. Then the
+ * narrator answers. */
 const firstPlay = async (): Promise<void> => {
   const before = await sounds();
   await page.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO }).click();
@@ -231,7 +232,7 @@ const playsAtOnce = async (act: () => Promise<void>): Promise<void> => {
   expect(await sawLoading(), "the indicator showed with no wait").toBe(false);
 };
 
-test("the first play from the start: no indicator while paused; the title card plays at once; the indicator shows at chapter 1 while the build waits, and goes when the sound starts", async () => {
+test("the first play from the start: no indicator while paused; the title card plays at once; the indicator and the ring show chapter 1 while the build waits, and goes when the sound starts", async () => {
   // The narrator holds every speech but the title from the start (`beforeAll`): only the title card
   // is ready.
   await expect(page.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO })).toBeVisible({
@@ -239,7 +240,7 @@ test("the first play from the start: no indicator while paused; the title card p
   });
   await expect(page.locator("#splash")).toBeHidden({ timeout: 60_000 });
   await expect(indicator()).toBeEmpty();
-  // At the end of the title card, the first cue of chapter 1 has no sound: the player waits.
+  // Chapter 1 has no drawing: 2 s before the end of the title card, the player holds.
   await firstPlay();
   await expect.poll(position, { timeout: 10_000 }).toBeGreaterThan(0.3);
   await expect(page.getByRole("alert")).toBeHidden();
