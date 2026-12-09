@@ -166,6 +166,7 @@ test("the start of each sentence of a speech reaches its cue, and the clock give
     text: "It runs. Then stops.",
     words: ["It", "runs.", "Then", "stops."],
     plain: ["It", "runs.", "Then", "stops."],
+    readers: Array.from({ length: 4 }, () => ({ aula: false, phonon: false })),
     sentences: Uint32Array.of(0, 2),
     sentencePause: 1,
     kind: "paragraph",
