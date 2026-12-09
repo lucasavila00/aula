@@ -45,8 +45,9 @@
       // The service worker of cross-origin isolation: vite.ts builds it by its path as
       // isolation.js, and the page registers it by URL.
       "entry": ["src/isolation/isolation-worker.ts"],
-      // The generated Beff validators (generated/, ignored by Git) import it.
-      "ignoreDependencies": ["@beff/client"]
+      // The generated Beff validators (generated/, ignored by Git) import @beff/client. The module
+      // `virtual:polyfills` of vite.ts imports the modules of core-js by their paths.
+      "ignoreDependencies": ["@beff/client", "core-js"]
     },
     "packages/aula-bundle": {
       // The generated Beff validators (generated/, ignored by Git) import it.

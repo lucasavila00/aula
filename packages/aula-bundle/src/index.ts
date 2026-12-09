@@ -17,6 +17,7 @@ import type { BuildOptions, BuildResult, Plugin } from "esbuild-wasm";
 import type { Either } from "@beff/aula-core/errors";
 import type { Diagnostic } from "@beff/aula-core/text";
 import { type PackageJson, Parsers } from "./parsers.ts";
+import { BROWSER_TARGETS } from "./browsers.ts";
 
 export type { PackageJson } from "./parsers.ts";
 export { Parsers } from "./parsers.ts";
@@ -206,7 +207,7 @@ export async function bundle(
       write: false,
       format: "esm",
       platform: "browser",
-      target: "es2024",
+      target: [...BROWSER_TARGETS],
       outfile: "bundle.js",
       sourcemap: "both",
       sourcesContent: false,

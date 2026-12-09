@@ -24,7 +24,8 @@ import { loadEngine } from "@beff/aula-core/run";
 import type { FsCapability, HostedFilesCapability, LogCapability } from "./capabilities.ts";
 import { contentType, pageHtml, site, videoHtml } from "./site.ts";
 
-const SERIES = fileURLToPath(new URL("../../../examples/series", import.meta.url));
+const EXAMPLES = fileURLToPath(new URL("../../../examples", import.meta.url));
+const SERIES = path.join(EXAMPLES, "series");
 /** The capabilities of a site: the files, the lines it prints in `lines`, and hosted files whose
  * bytes are their own path (the asset cache is not used). */
 function capabilities(lines: string[]): Capabilities<FsCapability | HostedFilesCapability | LogCapability> {
@@ -146,6 +147,53 @@ test(
     // With a base path, the page's base is the base path.
     await site(capabilities([]), { ...site0, out, base: "/videos/" });
     expect(await fs.readFile(path.join(out, "start-here/index.html"), "utf8")).toContain('<base href="/videos/" />');
+  },
+);
+
+// The files that `aula site examples` writes, which a static host serves (ADR 04). A path that is
+// not a file of the site is 404 by the rule of the host: aula's part is the set of files. web.test.ts
+// checks the same site on `aula web`.
+test(
+  "the site of examples: the list page, a page for each video, bundle.json, only the listed media files, and no other file",
+  { timeout: 60_000 },
+  async () => {
+    await using outFolder = await temp();
+    const out = outFolder.path;
+    expect(await site(capabilities([]), { folder: EXAMPLES, out, base: null })).toBe(true);
+    // The list page: the site's title, and the splash with its inline style, so neither waits for a file.
+    const index = await fs.readFile(path.join(out, "index.html"), "utf8");
+    expect(index).toContain("<title>Aula examples</title>");
+    expect(index).toContain('id="splash"');
+    expect(index).toMatch(/<style>[^<]*#splash\{/);
+    // The page of a video in a section.
+    const start = await fs.readFile(path.join(out, "start-here/index.html"), "utf8");
+    expect(start).toContain("<title>Start Here</title>");
+    expect(start).toContain('<meta property="og:title" content="Start Here" />');
+    expect(start).toContain('<meta property="og:description" content="A dot appears." />');
+    expect(start).toContain('<base href="../" />');
+    const { name, title, code, map, videos, media } = await bundleJson(out);
+    expect({ name, title }).toEqual({ name: "examples", title: "Aula examples" });
+    expect(code.length).toBeGreaterThan(0);
+    expect(map.length).toBeGreaterThan(0);
+    expect(videos).toContainEqual({
+      id: "start-here",
+      title: "Start Here",
+      sections: [{ id: "series", title: "Series" }],
+    });
+    // A draft is not in the site.
+    expect(videos.map((video) => video.id)).not.toContain("wip");
+    expect(existsSync(path.join(out, "wip"))).toBe(false);
+    // The clip of an embed row, and a file of a package's kit (#922).
+    expect(media).toContain("embed-clip/clips/demo.mp4");
+    expect(media).toContain("node_modules/logo-kit/brand/logo.svg");
+    // media/ has the listed files and no other file: no source, no file of .git.
+    const written = (await fs.readdir(path.join(out, "media"), { recursive: true }))
+      .filter((file) => statSync(path.join(out, "media", file)).isFile())
+      .map((file) => file.split(path.sep).join("/"));
+    expect(written.toSorted()).toEqual(media.toSorted());
+    // No file at a name that is not a video, a missing asset or a missing file.
+    const missing = ["nothing/index.html", "nothing", "x.png", "assets/00000000/index.js", "isolation.jsx", "a/b/c"];
+    expect(missing.filter((file) => existsSync(path.join(out, file)))).toEqual([]);
   },
 );
 

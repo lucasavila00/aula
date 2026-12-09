@@ -19,6 +19,14 @@ pnpm aula web examples --host 0.0.0.0 --port 4173
 
 The command prints an address to open in a browser. When the host is `0.0.0.0` or `::`, it prints a loopback URL (`http://127.0.0.1:<port>/` or `http://[::1]:<port>/`) and notes the bind address. Ctrl-C stops it.
 
+## Supported browsers
+
+The web app supports one list of browsers: Chrome and Edge 132, Firefox 134, Safari 18.2 and iOS Safari 18.2, and later versions ([#1051](https://github.com/lucasavila00/aula/issues/1051)). It is the browserslist query `last 2 years, not dead` of 2026-12, with fixed versions, in `packages/aula-bundle/src/browsers.ts`.
+
+- **Syntax.** The app's build (`vite.ts`) lowers the syntax of each bundle to the list: the page, the worker of the pool (the build, the frames and the narrators), the audio worklet and the service worker. The bundler of the projects (`aula-bundle`) lowers the projects' code to the same list.
+- **Polyfills.** The first import of the page, of the worker of the pool and of the audio worklet is `virtual:polyfills`: each core-js module of the language that a browser of the list needs (`core-js-compat`). So `using` stays in the code, and `Symbol.dispose` exists in Safari before 27.3 ([#1047](https://github.com/lucasavila00/aula/issues/1047)). The web APIs get no polyfill.
+- **The check.** `pnpm check:bundles` (CI's lint job) runs es-check on the build: a file that uses a feature above the list, which core-js cannot polyfill, stops it. Playwright's WebKit is built from WebKit `main` and is newer than the Safari of users, so the web tests cannot find such a gap. `tests/no-dispose.spec.ts` builds a video with no `Symbol.dispose`, as in Safari 27.2.
+
 ## The page
 
 The page lists the projects of the folder: the folder itself when it has `index.ts` (a project folder), and then no other project. Else it lists each subfolder that has `index.ts`, and the projects of each section, in the [order of the folder names](#the-order-of-the-videos). A package that a project imports, such as its kit, is in the `node_modules` folder of the folder or of the project. Packages above the folder are out of reach: the page reads only the files of the folder. An open move (a `show` with no move function) holds the picture.
