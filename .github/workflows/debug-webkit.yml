@@ -1,0 +1,29 @@
+name: Debug WebKit interruption (temporary)
+
+on:
+  push:
+    branches: [webkit-resume]
+
+permissions:
+  contents: read
+
+jobs:
+  pages:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        copy: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ./.github/actions/setup
+        timeout-minutes: 7
+      - uses: ./.github/actions/playwright
+        timeout-minutes: 4
+        with:
+          browser: webkit
+      - run: pnpm --filter web-tests sites
+        timeout-minutes: 2
+      - run: pnpm --filter web-tests exec playwright test --project=pages-webkit tests/pages.spec.ts --repeat-each 4 --update-snapshots=none --reporter=line
+        timeout-minutes: 14

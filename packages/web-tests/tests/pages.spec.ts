@@ -1,3 +1,4 @@
+/* oxlint-disable -- temporary debug of the WebKit interruption flake; removed before review */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Browser, Page, Request } from "@playwright/test";
@@ -166,6 +167,18 @@ test.beforeAll(async ({ browser }) => {
       constructor(context: BaseAudioContext, name: string, options?: AudioWorkletNodeOptions) {
         super(context, name, options);
         if (name !== "aula-player") return;
+        const L = (): unknown[] => ((window as any).__wlog ??= []);
+        const post = this.port.postMessage.bind(this.port);
+        (this.port as any).postMessage = (m: any, t?: any) => {
+          if (m.kind !== "audio")
+            L().push(["to", m.kind, m.id, m.at, m.limit, context.currentTime, performance.now() | 0]);
+          else L().push(["to", "audio", m.generation, m.limit, context.currentTime, performance.now() | 0]);
+          post(m, t);
+        };
+        this.port.addEventListener("message", (e: MessageEvent<any>) => {
+          const d = e.data;
+          L().push(["from", d.kind, d.id, d.time, d.at, d.moving, context.currentTime, performance.now() | 0]);
+        });
         this.port.addEventListener(
           "message",
           (event: MessageEvent<{ kind: string; moving?: boolean; time: number }>) => {
@@ -185,12 +198,22 @@ test.beforeAll(async ({ browser }) => {
   await page.addInitScript(() => {
     // Each audio context of the page, as a browser stops it in the background (FakeAudio).
     const contexts: Interruptible[] = [];
+    (window as any).__ctx = contexts;
+    (window as any).__log = [];
     let hidden = false;
     class Interruptible extends AudioContext {
       interrupted = false;
       constructor(options?: AudioContextOptions) {
         super(options);
         contexts.push(this);
+        this.addEventListener("statechange", () =>
+          (window as any).__log.push([
+            "sc",
+            Reflect.get(BaseAudioContext.prototype, "state", this),
+            this.interrupted,
+            performance.now() | 0,
+          ]),
+        );
       }
       override createBufferSource(): AudioBufferSourceNode {
         const source = super.createBufferSource();
@@ -518,7 +541,29 @@ const playAfterTheBackground = async (mode: FakeAudio["mode"]): Promise<void> =>
   await page.evaluate(() => {
     window.fakeAudio.end();
   });
-  await expect.poll(position, { timeout: 10_000 }).toBeGreaterThan(paused + 1);
+  try {
+    await expect.poll(position, { timeout: 10_000 }).toBeGreaterThan(paused + 1);
+  } catch (e) {
+    console.log(
+      "DEBUG",
+      JSON.stringify(
+        await page.evaluate(async () => ({
+          ctx: (window as any).__ctx.map((c: any) => ({
+            real: Reflect.get(BaseAudioContext.prototype, "state", c),
+            i: c.interrupted,
+            t: c.currentTime,
+          })),
+          log: (window as any).__log,
+          wlog: ((window as any).__wlog ?? []).slice(-40),
+          t2: await new Promise((r) => setTimeout(() => r((window as any).__ctx.map((c: any) => c.currentTime)), 500)),
+          main: Object.assign({}, (document.querySelector("main") as HTMLElement).dataset),
+          now: performance.now() | 0,
+        })),
+      ),
+    );
+    throw e;
+  }
+
   await expect(page.getByRole("alert")).toBeHidden();
   await play.click();
   await expect(main).toHaveAttribute("data-playback", "paused");
@@ -567,7 +612,28 @@ test("while playing, after the background, playback continues when the interrupt
   await page.evaluate(() => {
     window.fakeAudio.end();
   });
-  await expect.poll(position, { timeout: 10_000 }).toBeGreaterThan(at + 1);
+  try {
+    await expect.poll(position, { timeout: 10_000 }).toBeGreaterThan(at + 1);
+  } catch (e) {
+    console.log(
+      "DEBUG",
+      JSON.stringify(
+        await page.evaluate(async () => ({
+          ctx: (window as any).__ctx.map((c: any) => ({
+            real: Reflect.get(BaseAudioContext.prototype, "state", c),
+            i: c.interrupted,
+            t: c.currentTime,
+          })),
+          log: (window as any).__log,
+          wlog: ((window as any).__wlog ?? []).slice(-40),
+          t2: await new Promise((r) => setTimeout(() => r((window as any).__ctx.map((c: any) => c.currentTime)), 500)),
+          main: Object.assign({}, (document.querySelector("main") as HTMLElement).dataset),
+          now: performance.now() | 0,
+        })),
+      ),
+    );
+    throw e;
+  }
   await expect(page.getByRole("alert")).toBeHidden();
 });
 
