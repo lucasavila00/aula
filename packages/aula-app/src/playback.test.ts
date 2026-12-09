@@ -64,12 +64,12 @@ const states = (): State[] => {
 };
 
 describe("the start", () => {
-  test("a chosen video plays at once when 1 s is ready, and stays paused at 0:00 without play", () => {
+  test("a chosen video plays at once when 2 s are ready, and stays paused at 0:00 without play", () => {
     expect(playing()).toMatchObject({ kind: "playing", at: 0 });
     expect(next(IDLE, { type: "choose", play: false, facts: facts() })).toMatchObject({ kind: "paused", at: 0 });
   });
 
-  test("it waits until 1 s is ready after the position, or the rest of the video", () => {
+  test("it waits until 2 s are ready after the position, or the rest of the video", () => {
     const waiting = next(IDLE, { type: "choose", play: true, facts: facts({ ready: () => BUFFER - 0.5 }) });
     expect(waiting).toMatchObject({ kind: "waiting", sounded: false });
     expect(shown(waiting, 0).playback).toBe("starting");
@@ -240,6 +240,45 @@ describe("events in an unusual order", () => {
     });
     // A pause keeps the end.
     expect(next(ended, { type: "pause", facts: facts() })).toBe(ended);
+  });
+});
+
+describe("the hold (#1022)", () => {
+  test("it holds at the position when fewer than 2 s after it are ready, with the indicator after the delay", () => {
+    // Chapter 0 (to 4 s) is ready. At 1.9 s, 2.1 s are ready: it plays on.
+    const start = playing();
+    expect(next(start, { type: "frame", facts: f(1.9, 4) })).toBe(start);
+    // At 2.1 s, 1.9 s are ready: it holds there, before the sound comes to the end of the ready part.
+    const held = next(start, { type: "frame", facts: f(2.1, 4) });
+    expect(held).toMatchObject({
+      kind: "waiting",
+      at: 2.1,
+      sounded: true,
+      since: 2.1,
+      wait: { kind: "draw", chapter: 1 },
+    });
+    expect(BUFFER).toBe(2);
+    expect(shown(held, 2.1 + DELAY / 2)).toMatchObject({ playback: "playing", loading: false });
+    expect(shown(held, 2.1 + DELAY)).toMatchObject({ playback: "playing", waiting: true, loading: true });
+    // A frame with the same facts: it still waits, with the same start.
+    expect(next(held, { type: "frame", facts: f(2.5, 4) })).toMatchObject({ kind: "waiting", at: 2.1, since: 2.1 });
+  });
+
+  test("it plays again from the position when 2 s are ready, or the rest of the video", () => {
+    const held = next(playing(), { type: "frame", facts: f(2.1, 4) });
+    // The next cue makes 1.95 s ready after the position: it still waits.
+    expect(next(held, { type: "built", facts: f(3, 4.05) }).kind).toBe("waiting");
+    expect(next(held, { type: "built", facts: f(3, 4.1) })).toMatchObject({ kind: "playing", at: 2.1 });
+    // The end of the video: less than 2 s are left, and all of it is ready.
+    const end = next(playing(), { type: "seek", to: 10.5, facts: f(1, 12) });
+    expect(end).toMatchObject({ kind: "playing", at: 10.5 });
+    expect(next(end, { type: "frame", facts: facts({ now: 2, played: 11.5, ready: () => 12 }) }).kind).toBe("playing");
+  });
+
+  test("a sound that comes to the end of the video ends it", () => {
+    const end = next(playing(), { type: "seek", to: 10.5, facts: f(1, 12) });
+    const after = next(end, { type: "frame", facts: facts({ now: 3, played: 12, last: true, ready: () => 12 }) });
+    expect(after).toMatchObject({ kind: "ended", at: 12 });
   });
 });
 

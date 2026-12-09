@@ -20,8 +20,8 @@
 // - `loading`: the viewer wants playback, and the files that the video needs before its first
 //   sound are not all loaded (`Facts.stems`): the stems of its music.
 // - `waiting`: the viewer wants playback, the audio clock runs, and the ready part after the
-//   position is too short to start (no build yet, a chapter with no drawing, or a cue with no
-//   sound).
+//   position is too short to play (no build yet, a chapter with no drawing, or a cue with no
+//   sound): shorter than `BUFFER`.
 //
 // A state that waits (`loading` and `waiting`) has the reason of its wait (`Wait`): the step that
 // the player waits for, with its progress when the player knows it. The page shows the loading
@@ -33,17 +33,23 @@
 //   sound (`Facts.played`).
 // - `ended`: playback came to the end of the video.
 //
-// Playback starts, and starts again after a seek, when `BUFFER` seconds after the position are
-// ready (or the rest of the video, when less is left). After that it does not wait: if a cue is
-// late, the sound stalls at the end of the ready part (the worklet says it), and it waits.
+// Playback starts, and starts again after a seek or a hold, when `BUFFER` seconds after the
+// position are ready (or the rest of the video, when less is left). While it plays, it holds when
+// less than `BUFFER` seconds after the position are ready (#1022): a slow narrator or a chapter
+// that is not drawn yet. The hold is the state `waiting`, with the indicator and its reason. The
+// sound falls to 0 in `FADE` (worklet.ts) where it plays, before the ready part ends, so it never
+// plays up to a gap. Ready means that the worklet has the samples: the audio of the chapters that
+// the page sent and the limit (feed.ts). If the page's thread stops for longer than the ready part
+// (a hold could not come), the sound still stalls at the end of the ready part, with its fade, and
+// it waits.
 
 import type { Voice } from "@beff/aula-core";
 import type { TimelineChapter } from "@beff/aula-project";
 import { chapterAt } from "./timeline.ts";
 
-/** Playback starts, or starts again after a seek, when this many seconds are ready after the
- * position. */
-export const BUFFER = 1;
+/** Seconds of ready sound after the position: playback starts, or starts again after a seek or a
+ * hold, when this many are ready, and it holds when fewer are ready (#1022). */
+export const BUFFER = 2;
 /** Seconds of a wait before the page shows the loading indicator: a chapter that is almost ready
  * does not make it flash. */
 export const DELAY = 0.15;
@@ -182,6 +188,12 @@ interface Stopped {
   since?: number;
 }
 
+/** True when `BUFFER` seconds after video second `at` are ready, or the rest of the video. */
+const enough = (at: number, facts: Facts): boolean => {
+  const end = facts.ready(at);
+  return at < end && end >= Math.min(at + BUFFER, facts.duration);
+};
+
 /** The state of a wanted playback from a stop at `stop.at`. It ends at the end of a video that is
  * drawn. It waits for a click while the browser holds the clock, and for the files of the video
  * while they load (a build that failed does not load them: it fails). It starts when `BUFFER`
@@ -193,9 +205,7 @@ const settle = (stop: Stopped, facts: Facts): State => {
   const since = stop.since ?? facts.now;
   if (facts.stems !== null && !facts.failed)
     return { kind: "loading", at, asked, sounded, since, wait: facts.wait(at) };
-  const end = facts.ready(at);
-  const enough = at < end && end >= Math.min(at + BUFFER, facts.duration);
-  if (enough) return { kind: "playing", at, asked };
+  if (enough(at, facts)) return { kind: "playing", at, asked };
   if (facts.failed) return { kind: "failed", at, asked, sounded };
   return { kind: "waiting", at, asked, sounded, since, wait: facts.wait(at) };
 };
@@ -290,8 +300,12 @@ function step(state: State, event: Event): State {
     case "frame":
       break;
   }
-  // An animation frame.
-  if (state.kind === "playing") return follow(state, facts);
+  // An animation frame. Playback holds at the position when fewer than `BUFFER` seconds after it
+  // are ready, and it waits there for them.
+  if (state.kind === "playing") {
+    if (!enough(played, facts)) return settle(stopAt(state, played), facts);
+    return follow(state, facts);
+  }
   return follow(wants(state) ? settle(stopAt(state, state.at), facts) : state, facts);
 }
 
