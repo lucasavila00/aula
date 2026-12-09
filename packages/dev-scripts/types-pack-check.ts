@@ -1,5 +1,5 @@
 // `node packages/dev-scripts/types-pack-check.ts`: packs @beff/aula (or reuses AULA_TGZ) and
-// checks its types as a user gets them (#1070). CI runs it on each pull request.
+// checks its types as a user gets them (#1070). pack-check.sh runs it in CI and before a publish.
 // - The names that `dist/index.d.ts` exports are the names that `src/index.ts` exports, values
 //   and types.
 // - The value names of `dist/index.d.ts` are the keys of `dist/index.js`.
