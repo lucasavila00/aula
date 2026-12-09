@@ -8,7 +8,7 @@ The aula method has two reviews: the text review (step 2 of [METHOD.md](METHOD.m
 - The reviewer edits nothing. It reads, and it gives a verdict.
 - The reviewer does not open the chapter modules: the text and the pictures must work as the commands print them.
 - The coordinator gives the reviewer only these: this file, RULES.md, the project guide and the extra rubric items of the project, the sources, the last line of `aula check`, and the command output or the preview folder. In a later round, it also gives the earlier findings. It does not tell the reviewer what to find. Refer to [Briefs](METHOD.md#briefs).
-- The rules that RULES.md tags [check] and [core] are the work of `aula check`; `aula timeline` prints each of their findings under its row. These rules passed when the count line has no warnings. The reviewer does not check them again.
+- The rules that RULES.md tags [check] and [core] are the work of aula: `aula timeline` prints each of their findings under its row. These rules passed when the count line has no warnings. The reviewer does not check them again.
 
 ## Blocking and polish
 
