@@ -79,8 +79,7 @@ test("a preview that a render error stops removes its work folder", async () => 
 
 test("a project that does not load removes the folder of its loader", async () => {
   await using root = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-temp-root-"));
-  await fs.mkdir(path.join(root.path, "01-broken"));
-  await fs.writeFile(path.join(root.path, "01-broken", "index.ts"), 'throw new Error("the project stopped");\n');
+  await fs.writeFile(path.join(root.path, "index.ts"), 'throw new Error("the project stopped");\n');
   const removed: string[] = [];
   const capabilities = Capabilities.create<FsCapability | LogCapability>({
     fs: {

@@ -53,7 +53,7 @@ async function checkUnloaded(only: readonly string[]): Promise<{ ok: boolean; ou
 }
 
 test("check of a chapter by name: it prints the findings of that chapter, and only the counts of the chapter that does not load", async () => {
-  expect(await checkUnloaded(["01-good"])).toMatchSnapshot();
+  expect(await checkUnloaded(["good"])).toMatchSnapshot();
 });
 
 test("check of the whole project: it reports the chapter that does not load, and checks the others", async () => {
@@ -122,10 +122,10 @@ test("preview and timeline of a named chapter succeed when another chapter does 
   });
 
   const outDir = path.join(work, "out");
-  expect(await preview(capabilities, ROOT, unloaded, outDir, ["01-good"])).toBe(true);
+  expect(await preview(capabilities, ROOT, unloaded, outDir, ["good"])).toBe(true);
   expect(timed).toEqual(["Good.", "A square appears."]);
   expect(out).toContain("other chapters: 1 errors, 0 warnings");
-  expect(out).toContain(path.join(outDir, "01-good", "moves.md"));
+  expect(out).toContain(path.join(outDir, "good", "moves.md"));
 
   const timelineOut: string[] = [];
   const timelineTimed: string[] = [];
@@ -138,9 +138,9 @@ test("preview and timeline of a named chapter succeed when another chapter does 
       err: (line) => void timelineOut.push(line),
     },
   });
-  expect(await timeline(timelineCaps, ROOT, unloaded, ["01-good"])).toBe(true);
+  expect(await timeline(timelineCaps, ROOT, unloaded, ["good"])).toBe(true);
   expect(timelineTimed).toEqual(["Good.", "A square appears."]);
-  expect(timelineOut.join("")).toContain("## 01-good");
+  expect(timelineOut.join("")).toContain("## good");
 });
 
 test("parallel previews of separate chapters on one project succeed while a third chapter is broken", async () => {
@@ -202,13 +202,13 @@ test("parallel previews of separate chapters on one project succeed while a thir
     return { ok, out, timed };
   };
 
-  const [first, second] = await Promise.all([runPreview("01-alpha"), runPreview("02-beta")]);
+  const [first, second] = await Promise.all([runPreview("alpha"), runPreview("beta")]);
   expect(first.ok).toBe(true);
   expect(second.ok).toBe(true);
   expect(first.timed).toEqual(["Alpha.", "Alpha draws a square."]);
   expect(second.timed).toEqual(["Beta.", "Beta draws a circle."]);
-  expect(existsSync(path.join(outDir, "01-alpha", "moves.md"))).toBe(true);
-  expect(existsSync(path.join(outDir, "02-beta", "moves.md"))).toBe(true);
+  expect(existsSync(path.join(outDir, "alpha", "moves.md"))).toBe(true);
+  expect(existsSync(path.join(outDir, "beta", "moves.md"))).toBe(true);
 });
 
 test("when a module-level error in another chapter stops loading the project, the diagnostic names that chapter", async () => {
@@ -216,13 +216,12 @@ test("when a module-level error in another chapter stops loading the project, th
   const work = workFolder.path;
   await fs.writeFile(
     path.join(work, "good.ts"),
-    `export default { heading: "Good chapter", metaphor: "a box", rows: () => [] };\n`,
+    `export default { id: "good-chapter", heading: "Good chapter", metaphor: "a box", rows: () => [] };\n`,
   );
-  // The load error path reads the heading from the source and builds the chapter name with
-  // `slugOf` from run.ts (the same as `chapterNames`).
+  // The load error path reads the id of each chapter module from its source.
   await fs.writeFile(
     path.join(work, "editing.ts"),
-    `throw new ReferenceError("wipSymbol is not defined");\nexport default { heading: "Café résumé!", metaphor: "a box", rows: () => [] };\n`,
+    `throw new ReferenceError("wipSymbol is not defined");\nexport default { id: "cafe-resume", heading: "Café résumé!", metaphor: "a box", rows: () => [] };\n`,
   );
   await fs.writeFile(
     path.join(work, "index.ts"),
@@ -231,24 +230,24 @@ test("when a module-level error in another chapter stops loading the project, th
   const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
   const h = host(capabilities, work);
 
-  const other = await importUserModule(() => loadProject(capabilities, work, work, ["01-good-chapter"]));
+  const other = await importUserModule(() => loadProject(capabilities, work, work, ["good-chapter"]));
   const otherDiag = other._tag === "Left" ? diagnosticsOf(other.left, h)[0] : undefined;
-  expect(otherDiag?.message).toBe("stopped by an error in 02-cafe-resume: wipSymbol is not defined");
+  expect(otherDiag?.message).toBe("stopped by an error in cafe-resume: wipSymbol is not defined");
   expect(otherDiag?.location?.file).toBe("editing.ts");
 
-  const own = await importUserModule(() => loadProject(capabilities, work, work, ["02-cafe-resume"]));
+  const own = await importUserModule(() => loadProject(capabilities, work, work, ["cafe-resume"]));
   const ownDiag = own._tag === "Left" ? diagnosticsOf(own.left, h)[0] : undefined;
   expect(ownDiag?.message).toBe("wipSymbol is not defined");
 
   // Plain Node TypeScript syntax error in another chapter module via `cli.ts`.
   await fs.writeFile(
     path.join(work, "editing.ts"),
-    `const broken = ;\nexport default { heading: "Café résumé!", metaphor: "a box", rows: () => [] };\n`,
+    `const broken = ;\nexport default { id: "cafe-resume", heading: "Café résumé!", metaphor: "a box", rows: () => [] };\n`,
   );
   const cli = fileURLToPath(new URL("cli.ts", import.meta.url));
-  const ran = spawnSync("node", [cli, "check", work, "01-good-chapter"], { cwd: work, encoding: "utf8" });
+  const ran = spawnSync("node", [cli, "check", work, "good-chapter"], { cwd: work, encoding: "utf8" });
   expect(ran.status).toBe(1);
-  expect(ran.stderr).toContain("error: stopped by an error in 02-cafe-resume: syntax error:");
+  expect(ran.stderr).toContain("error: stopped by an error in cafe-resume: syntax error:");
   expect(ran.stderr).toContain("--> editing.ts:1");
 });
 
@@ -266,8 +265,8 @@ test("timeline on a chapter with an unpronounceable paragraph reports the chapte
     narrator: oneNarrator(realPipelineNarrator([])),
     log: { out: () => undefined, write: () => undefined, err: () => undefined },
   });
-  const result = await importUserModule(() => timeline(capabilities, ROOT, project, ["01-silent"]));
+  const result = await importUserModule(() => timeline(capabilities, ROOT, project, ["silent"]));
   const diag = result._tag === "Left" ? diagnosticsOf(result.left, host(capabilities, ROOT))[0] : undefined;
-  expect(diag?.message).toBe('cannot narrate paragraph in 01-silent: "..." has no spoken words');
+  expect(diag?.message).toBe('cannot narrate paragraph in silent: "..." has no spoken words');
   expect(diag?.location?.file).toBe("packages/aula-cli-src/src/unloaded.test.ts");
 });

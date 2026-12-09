@@ -278,12 +278,25 @@ test.afterAll(async () => {
 /** The list of videos in the sidebar. */
 const videos = () => page.getByRole("list", { name: "Videos" }).getByRole("button");
 
-test("the page lists the real videos in the order of their folders, with numbers", async () => {
-  await expect(videos()).toHaveText([
-    "1. From Request to Video",
-    "2. From Chapter Module to Video",
-    "3. Inside the Rust Engine",
-  ]);
+/** The real videos of projects/, in the order of `videos` in projects/index.ts: the name of each
+ * button (its number and its title) and the id that shows under its title. */
+const LISTED = [
+  { name: "1. From Request to Video", id: "from-request-to-video" },
+  { name: "2. From Chapter Module to Video", id: "from-chapter-module-to-video" },
+  { name: "3. Inside the Rust Engine", id: "inside-the-rust-engine" },
+];
+
+/** The list shows the real videos of projects/ in the order of the code, each with its id. */
+const expectListed = async () => {
+  await expect(videos()).toHaveCount(LISTED.length);
+  for (const [index, { name, id }] of LISTED.entries()) {
+    await expect(videos().nth(index)).toHaveAccessibleName(name);
+    await expect(videos().nth(index).locator(".id")).toHaveText(id);
+  }
+};
+
+test("the page lists the real videos in the order of videos in projects/index.ts, with numbers and their ids", async () => {
+  await expectListed();
   // Cold visit: the list needs no esbuild. (The page builds the first video when the engine loads,
   // and its chapters may load MathJax then: the test of the sidebar before the engine checks that
   // the list needs no MathJax (#626), with the engine held.)
@@ -295,7 +308,7 @@ test("the page lists the real videos; one click narrates a video and plays it wi
   await videos().filter({ hasText: VIDEO.title }).click();
   // The video is the same entry of the list, highlighted: it shows one time.
   await expect(videos().filter({ hasText: VIDEO.title })).toHaveCount(1);
-  await expect(page.locator("nav ol button.on")).toHaveText(`${String(VIDEO.number)}. ${VIDEO.title}`);
+  await expect(page.locator("nav ol button.on")).toHaveAccessibleName(`${String(VIDEO.number)}. ${VIDEO.title}`);
   await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   const position = () => page.getByRole("slider", { name: "Seek" }).inputValue().then(Number);
   await expect.poll(position, { timeout: 10_000 }).toBeGreaterThan(1);
@@ -475,7 +488,7 @@ test("the page opens with the first video chosen and paused at 0:00, and builds 
   // The site root: a test before this one chose a video, and the URL is now the video's.
   await page.goto("/");
   const main = page.locator("main");
-  await expect(page.locator("nav ol button.on")).toHaveText("1. From Request to Video");
+  await expect(page.locator("nav ol button.on")).toHaveAccessibleName("1. From Request to Video");
   await expect(main).toHaveAttribute("data-playback", "paused");
   await expect(page.locator("main button.play")).toBeEnabled();
   // The title card shows, with no click and no sound.
@@ -491,7 +504,7 @@ test("a click on another video acts at once: the highlight moves, the stage is e
   // A slow narrator: the new video waits for its first cue.
   gate = holding();
   await videos().filter({ hasText: VIDEO.title }).click();
-  await expect(page.locator("nav ol button.on")).toHaveText(`${String(VIDEO.number)}. ${VIDEO.title}`);
+  await expect(page.locator("nav ol button.on")).toHaveAccessibleName(`${String(VIDEO.number)}. ${VIDEO.title}`);
   await expect(picture()).toHaveCount(0);
   await expect(main).toHaveAttribute("data-playback", "starting");
   gate.release();
@@ -753,12 +766,8 @@ test("a page opened with a src parameter downloads nothing from it and shows the
   };
   page.on("request", listen);
   await page.goto("/?src=linked/equity-formula.zip");
-  await expect(videos()).toHaveText([
-    "1. From Request to Video",
-    "2. From Chapter Module to Video",
-    "3. Inside the Rust Engine",
-  ]);
-  await expect(page.locator("nav ol button.on")).toHaveText("1. From Request to Video");
+  await expectListed();
+  await expect(page.locator("nav ol button.on")).toHaveAccessibleName("1. From Request to Video");
   // The first video builds: its title card shows.
   await expect(picture()).toHaveCount(1, { timeout: 60_000 });
   page.off("request", listen);

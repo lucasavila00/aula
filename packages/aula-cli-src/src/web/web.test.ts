@@ -48,6 +48,10 @@ describe("aula web", () => {
       'import { defineProject } from "@beff/aula";\nexport default defineProject({ id: "demo", music: false, title: "Demo", chapters: [] });\n',
     );
     await fs.writeFile(path.join(root, "01-demo", "pictures", "a.png"), "png-bytes");
+    await fs.writeFile(
+      path.join(root, "index.ts"),
+      'import { defineSeries } from "@beff/aula";\nimport demo from "./01-demo/index.ts";\nexport default defineSeries({ id: "site", title: "Site", videos: [demo] });\n',
+    );
 
     const lines: string[] = [];
     const watched: string[] = [];
@@ -86,10 +90,9 @@ describe("aula web", () => {
       expect(bundled).toMatchObject({
         _tag: "Right",
         right: {
-          title: path.basename(root),
-          projects: [{ name: "demo", module: "01-demo/index.ts" }],
+          title: "Site",
           code: expect.stringContaining(JSON.stringify(PROVIDED_IMPORTS["@beff/aula"])),
-          videos: [{ name: "demo", title: "Demo" }],
+          videos: [{ id: "demo", title: "Demo", sections: [] }],
           media: ["01-demo/pictures/a.png"],
         },
       });
@@ -98,7 +101,7 @@ describe("aula web", () => {
       // The pages: the list and the video, each with its title.
       const index = await fetch(`${url}/`);
       expect(index.headers.get("content-type")).toBe("text/html; charset=utf-8");
-      expect(await index.text()).toContain(`<title>${path.basename(root)}</title>`);
+      expect(await index.text()).toContain("<title>Site</title>");
       expect(await (await fetch(`${url}/demo/`)).text()).toContain("<title>Demo</title>");
 
       // The media files of the list, and no other file of the folder.
