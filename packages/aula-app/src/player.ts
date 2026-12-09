@@ -559,6 +559,8 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
 
   /** Takes the build's new state: the timeline, the chapters and errors. */
   const update = (current: Video, build: BuildState): void => {
+    // The ticks of the seek bar are places on it: a new length moves them too.
+    const lengthChanged = current.duration !== build.duration;
     current.duration = build.duration;
     current.stems = build.stems;
     current.voice = build.voice;
@@ -578,6 +580,8 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
         segments = segments.map((segment) => ({ ...segment, at: segment.at + by }));
       }
       current.chapters = timeline;
+      view.chapters(timeline, current.duration);
+    } else if (lengthChanged) {
       view.chapters(timeline, current.duration);
     }
     const count = Math.max(build.chapters.length, current.loaded.length);

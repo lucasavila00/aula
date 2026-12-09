@@ -180,6 +180,8 @@ function setup() {
   const errors: string[] = [];
   /** The title of the last fail call (above the diagnostics). */
   const fails: string[] = [];
+  /** The chapters and the length of each seek bar that the view drew. */
+  const bars: { starts: number[]; duration: number }[] = [];
   /** The audio clock: the samples that the worklet made. */
   let made = 0;
   let time = 0;
@@ -284,7 +286,9 @@ function setup() {
       frames.push(frame);
     },
     clear: () => undefined,
-    chapters: () => undefined,
+    chapters: (chapters, duration) => {
+      bars.push({ starts: chapters.map((chapter) => chapter.start), duration });
+    },
     fail: (message, diagnostics) => {
       if (diagnostics === undefined) throw new Error(message);
       fails.push(message);
@@ -330,6 +334,7 @@ function setup() {
     fails,
     clips,
     wake,
+    bars,
   };
 }
 
@@ -408,6 +413,18 @@ describe("the player", () => {
     audio.advance(3);
     expect(player.position()).toBeCloseTo(5);
     expect(seeks).toEqual([]);
+  });
+
+  test("the seek bar is drawn again when only the length of the video changes: its ticks move", () => {
+    const { player, publish, timeline, bars } = setup();
+    player.choose("a", false);
+    publish(timeline([4, 4], [done(4), null]));
+    // The last chapter is measured: the starts stay, and the video is longer.
+    publish(timeline([4, 6], [done(4), null]));
+    expect(bars.slice(-2)).toEqual([
+      { starts: [0, 4], duration: 8 },
+      { starts: [0, 4], duration: 10 },
+    ]);
   });
 
   test("plays built chapters back to back and stops where the build has not reached", () => {
