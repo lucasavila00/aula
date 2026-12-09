@@ -40,16 +40,19 @@
 // The build makes the video on demand (#1033), in a window of seconds after the position (the
 // place of the last seek or second of play, `place`):
 //
-// - The window: the chapter at the position, and each later chapter whose first cue starts before
-//   the position plus `KEEP_SECONDS`. A chapter is drawn whole: all its cues are work, also the
-//   ones before the position.
+// - The window: the chapter at the position, the next chapter, and each later chapter whose first
+//   cue starts before the position plus `KEEP_SECONDS`. A chapter is drawn whole: all its cues are
+//   work, also the ones before the position.
 // - The order: the cue at the position to the end of its chapter, then the earlier cues of that
 //   chapter, then the next chapters of the window.
 // - The phases, by the seconds after the position that are ready (`readyAhead`: to the first cue
 //   with no speech, or to the first chapter with no drawing), each limited by the end of the video:
 //   less than `FILL_SECONDS`, the fast fill has one request to the narrator in work for each worker
 //   of the voice (`VoiceLike.workers`); less than `KEEP_SECONDS`, the steady keep has
-//   `KEEP_TASKS`; after that, the build starts no request. The build applies the limit, not the
+//   `KEEP_TASKS`; after that, the build starts no request. The build slows down or stops only
+//   when the next chapter is ready too (#1097): a chapter plays only when it is drawn, and its
+//   drawing needs the speech of each of its cues, so it is ready all at once. Until it is, the
+//   build has the requests of the fast fill. The build applies the limit, not the
 //   pool: no cue waits in its queue. The loop looks at the position again before each request, so
 //   a seek needs no cancel. A request in work is not stopped, and it keeps its place in the limit.
 // - The kept part: from `BEHIND_SECONDS` before the position to `KEEP_SECONDS` after it. Each other
@@ -174,15 +177,15 @@ export interface WindowSpan {
   cues: { start: number; end: number }[];
 }
 
-/** The chapters of the window at `at` (in chapter `chapter`), in order: that chapter, and each
- * later chapter whose first cue starts before `at` plus `KEEP_SECONDS`. */
+/** The chapters of the window at `at` (in chapter `chapter`), in order: that chapter, the next
+ * chapter, and each later chapter whose first cue starts before `at` plus `KEEP_SECONDS`. */
 export function windowChapters(spans: readonly WindowSpan[], chapter: number, at: number): number[] {
   const chapters: number[] = [];
   for (let index = Math.max(0, chapter); index < spans.length; index++) {
     const span = spans[index];
     if (!span) break;
     const first = span.cues[0]?.start ?? span.start;
-    if (index > chapter && first >= at + KEEP_SECONDS) break;
+    if (index > chapter + 1 && first >= at + KEEP_SECONDS) break;
     chapters.push(index);
   }
   return chapters;
@@ -523,17 +526,25 @@ class Build {
   }
 
   /** The most requests to the narrator that the build has in work now: the workers of the voice
-   * while less than `FILL_SECONDS` after the position are ready (the fast fill), `KEEP_TASKS` while
-   * less than `KEEP_SECONDS` are (the steady keep), and none after. Each target is limited by the
-   * end of the video. */
+   * while less than `FILL_SECONDS` after the position are ready or the next chapter is not ready
+   * (the fast fill), `KEEP_TASKS` while less than `KEEP_SECONDS` are (the steady keep), and none
+   * after. Each target is limited by the end of the video. */
   limit(): number {
     const starts = this.seconds();
-    const { at } = this.position(starts);
+    const { chapter, at } = this.position(starts);
     const rest = (starts.at(-1) ?? 0) - at;
     const ahead = this.ahead(starts);
-    if (ahead < Math.min(FILL_SECONDS, rest)) return this.workers;
+    if (ahead < Math.min(FILL_SECONDS, rest) || !this.playable(chapter + 1)) return this.workers;
     if (ahead < Math.min(KEEP_SECONDS, rest)) return KEEP_TASKS;
     return 0;
+  }
+
+  /** True when chapter `index` plays: it is drawn with the voice of the build, and each of its
+   * cues has its speech. True when the video has no chapter `index`. */
+  playable(index: number): boolean {
+    if (index >= this.script.length) return true;
+    const drawing = this.drawings[index];
+    return drawing !== undefined && !drawing.stale && drawing.chapter.cues.every((cue) => cue.spoken);
   }
 
   /** The next thing to make: the drawing of a chapter of the kept part whose cues all have their
