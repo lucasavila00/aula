@@ -71,6 +71,8 @@ function waitText(wait: Wait): string {
   }
   if (wait.kind === "start") return `Starting the voice ${VOICE_INFO[wait.voice].name}…`;
   if (wait.kind === "music") return `Loading music…${count(wait)}`;
+  if (wait.kind === "speak")
+    return `Making the speech of ${wait.chapter === 0 ? "the title card" : `chapter ${String(wait.chapter)}`}…${count(wait, wait.total === 1 ? " cue" : " cues")}`;
   if (wait.kind === "draw")
     return wait.chapter === 0 ? "Drawing the title card…" : `Drawing chapter ${String(wait.chapter)}…`;
   return `Making the narration…${count(wait, " sentences")}`;

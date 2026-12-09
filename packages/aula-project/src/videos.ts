@@ -629,6 +629,12 @@ class Build {
       recommended: this.recommended,
       warnings: this.warnings.flat(),
       chapters: this.drawings.map((drawing) => drawing?.chapter),
+      speeches: this.script.map((cues, index) => {
+        const drawing = this.drawings[index];
+        if (!clockIsSpeech(this.voice) || (drawing && !drawing.stale)) return null;
+        const done = cues.filter((cue) => this.kept.get(keyOf(cue, this.voice))?.speech !== undefined).length;
+        return { done, total: cues.length };
+      }),
     };
   }
 }
@@ -811,6 +817,8 @@ export function localVideos(capabilities: BuildCapabilities): {
               sounds: new Map(),
               speech,
             });
+            // The player counts the cues of the chapter that have their speech (`speeches`).
+            if (current === build) build.changed();
           }),
         ).finally(() => {
           build.speaking.delete(eachKey);
