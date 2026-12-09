@@ -98,7 +98,7 @@ function setup(
     title: name,
     draft: false,
     music: name === "demo" && options.music ? { seed: options.music.seed } : false,
-    recommendedNarrator: "aula-voice",
+    recommendedNarrator: "aula/aula",
     chapters: cues().length,
     titles: cues().map((c) => (c[0]?.text ?? "").slice(0, -1)),
     names: cues().map((_, i) => (i === 0 ? "title" : `0${String(i)}-chapter`)),
@@ -280,9 +280,9 @@ describe("the app's build", () => {
     const { watch, voices } = setup();
     watch("demo");
     await settle();
-    expect(voices[0]).toBe("effective aula-voice");
+    expect(voices[0]).toBe("effective aula/aula");
     expect(voices.filter((call) => call.startsWith("speak ")).length).toBeGreaterThan(0);
-    expect(new Set(voices.slice(1))).toEqual(new Set(["speak aula-voice"]));
+    expect(new Set(voices.slice(1))).toEqual(new Set(["speak aula/aula"]));
   });
 
   test("after a change of the voice, each cue of the window is spoken again with the new voice", async () => {
@@ -295,10 +295,10 @@ describe("the app's build", () => {
     await settle();
     // The key of a cue has its voice: no speech of aula-voice stands for the new voice.
     expect(voices.filter((call) => call === "speak phonon/maeve")).toHaveLength(START.length);
-    expect(voices.filter((call) => call.endsWith(" aula-voice") && !call.startsWith("effective"))).toEqual([]);
+    expect(voices.filter((call) => call.endsWith(" aula/aula") && !call.startsWith("effective"))).toEqual([]);
   });
 
-  test.each(["aula-voice", "phonon/maeve"] as const)(
+  test.each(["aula/aula", "phonon/maeve"] as const)(
     "with %s, the state counts the cues of each chapter that is not drawn that have their speech",
     async (voice) => {
       const { watch, setting, state, hold, release } = setup();

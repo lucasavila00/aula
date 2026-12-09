@@ -1,12 +1,16 @@
 // The table of the voices (#934): each entry meets the rules that each voice must meet.
-import { voices } from "@beff/aula-core";
+import { NARRATORS, voices } from "@beff/aula-core";
 import { expect, test } from "vitest";
 
 import { VOICES, voiceKey } from "./voices.ts";
 
-test("the table has one entry for each voice, with its own id", () => {
+test("the table has one entry for each voice, with its own id and the provider of its id", () => {
   expect(Object.keys(VOICES).toSorted()).toEqual([...voices].toSorted());
-  for (const voice of voices) expect(VOICES[voice].id).toBe(voice);
+  for (const voice of voices) {
+    expect(VOICES[voice].id).toBe(voice);
+    expect(VOICES[voice].provider).toBe(NARRATORS[voice].provider);
+    expect(voice.startsWith(`${VOICES[voice].provider}/`)).toBe(true);
+  }
 });
 
 test("each voice is 24 kHz, with a language, a license and pinned files", () => {

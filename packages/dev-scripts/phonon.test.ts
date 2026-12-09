@@ -161,9 +161,9 @@ test("each voice speaks the reading of the lexicon for its provider", { timeout:
   const written = cueOf(say`Felix runs.`);
   const aulaOnly = cueOf(say`${pronounce("Felix", { aula: { phonemes: "fˈilɪks" } })} runs.`);
   const phononOnly = cueOf(say`Fee-lix runs.`);
-  const speak = async (voice: "aula-voice" | typeof PHONON_TEST_VOICE, cue: typeof both) =>
+  const speak = async (voice: "aula/aula" | typeof PHONON_TEST_VOICE, cue: typeof both) =>
     hash((await narrators(capabilities, options).of(voice).speak(cue.words, cue)).samples);
-  const aula = await Promise.all([both, aulaOnly, written].map((cue) => speak("aula-voice", cue)));
+  const aula = await Promise.all([both, aulaOnly, written].map((cue) => speak("aula/aula", cue)));
   expect(aula[0]).toBe(aula[1]);
   expect(aula[0]).not.toBe(aula[2]);
   const phonon = await Promise.all([both, phononOnly, written].map((cue) => speak(PHONON_TEST_VOICE, cue)));

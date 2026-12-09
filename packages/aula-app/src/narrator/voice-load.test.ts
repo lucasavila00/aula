@@ -10,7 +10,7 @@ test("the load of a Phonon voice shows from its first cue to its first answer, w
   const [weights] = VOICES["phonon/maeve"].files;
   if (!weights) throw new Error("no file");
   const total = VOICES["phonon/maeve"].files.reduce((sum, file) => sum + file.bytes, 0);
-  loads.asked("aula-voice");
+  loads.asked("aula/aula");
   expect(shown).toEqual([]);
   loads.asked("phonon/maeve");
   loads.asked("phonon/maeve");

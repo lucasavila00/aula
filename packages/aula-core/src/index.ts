@@ -28,7 +28,7 @@ export { asset } from "./asset.ts";
 export type { Asset, AssetPath } from "./asset.ts";
 export { phonemize } from "./reading.ts";
 export { DEFAULT_VOICE, isVoice, NARRATORS, voices } from "./voices.ts";
-export type { Narrator, NarratorInfo, Voice } from "./voices.ts";
+export type { Narrator, NarratorInfo, Provider, Voice } from "./voices.ts";
 export type {
   Card,
   AulaChapterFields,

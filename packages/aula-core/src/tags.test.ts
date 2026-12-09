@@ -66,7 +66,7 @@ test("a hand-made object with the tag and the fields is accepted", () => {
     draft: false,
     fonts: [],
     music: false,
-    recommendedNarrator: "aula-voice",
+    recommendedNarrator: "aula/aula",
     pauseBetweenParagraphsSeconds: 2,
     pauseBetweenSentencesSeconds: 1,
     ownFields: [],

@@ -54,7 +54,7 @@ export function portNarrator(port: MessagePort, voices: () => VoiceChoice, worke
     });
   return {
     effective: (recommended) => effectiveVoice(recommended, voices()),
-    workers: (voice) => (VOICES[voice].family === "aula-voice" ? workers.aulaVoice : workers.phonon),
+    workers: (voice) => (VOICES[voice].provider === "aula" ? workers.aulaVoice : workers.phonon),
     speak: async (cue, voice): Promise<Speech> => {
       const answer = await ask(cue, voice);
       if (answer.kind === "dropped") throw new DroppedCue(voice);

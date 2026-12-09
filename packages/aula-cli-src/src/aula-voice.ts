@@ -58,7 +58,7 @@ export function createAulaVoice(
   fetch: Fetch,
   cache: string,
 ): Narrator {
-  return createNarrators(capabilities, fetch, cache).of("aula-voice");
+  return createNarrators(capabilities, fetch, cache).of("aula/aula");
 }
 
 const SPEAK = nodeTask<typeof cue.speak>(CUE_TASK, "speak");

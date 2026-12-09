@@ -1,12 +1,12 @@
 // The table of the voices (#934): one entry for each voice that a project can pick (`voices` of
-// @beff/aula-core). An entry names the family of narrator code that runs it, the language of its
-// speech, its pinned files and its card. The rest of aula does not know the family.
+// @beff/aula-core). An entry names the provider of the voice (the narrator code that runs it), the
+// language of its speech, its pinned files and its card. The rest of aula does not know the provider.
 //
 // Each voice must meet these rules (voices.test.ts checks each entry): 24,000 samples a second,
 // mono; `time` is `speak` with no samples; one start for each word of the cue; the same samples
 // on each run, in Node and in the browser.
 
-import type { Voice } from "@beff/aula-core";
+import type { Provider, Voice } from "@beff/aula-core";
 
 import { assetPath, assetUrl } from "./assets.ts";
 import { AULA_VOICE_HOST, AULA_VOICE_RELEASE, AULA_VOICE_WEIGHTS } from "./aula-voice.ts";
@@ -21,13 +21,11 @@ export interface PinnedFile {
   sha256: string;
 }
 
-/** The family of narrator code that runs a voice. */
-export type VoiceFamily = "aula-voice" | "phonon";
-
 /** One voice of the table. */
 export interface VoiceEntry {
   id: Voice;
-  family: VoiceFamily;
+  /** The provider of the voice: the narrator code that runs it, the first part of its id. */
+  provider: Provider;
   /** The language of its speech, as a BCP 47 tag: the subtitle track of `aula export`. */
   language: "en-GB" | "en-US";
   /** The samples a second of its speech: 24,000 for each voice (the rate of the mixer). */
@@ -39,9 +37,9 @@ export interface VoiceEntry {
 /** The table of the voices, by id. */
 export const VOICES: { readonly [V in Voice]: VoiceEntry & { id: V } } = {
   ...PHONON_VOICES,
-  "aula-voice": {
-    id: "aula-voice",
-    family: "aula-voice",
+  "aula/aula": {
+    id: "aula/aula",
+    provider: "aula",
     language: "en-GB",
     sampleRate: 24_000,
     files: [

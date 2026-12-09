@@ -68,10 +68,10 @@ function quietSpan(raw: Float32Array): { start: number; end: number } {
 /** The raw audio of one sentence of each voice, from its own model: aula-voice's model calls for
  * the sentence (their pads included, one after the other), or Phonon's sound. */
 async function rawSound(
-  voice: "aula-voice" | typeof PHONON_TEST_VOICE,
+  voice: "aula/aula" | typeof PHONON_TEST_VOICE,
 ): Promise<(text: string) => Promise<Float32Array>> {
   const parts = narratorParts(capabilities, options);
-  if (voice === "aula-voice") {
+  if (voice === "aula/aula") {
     await initG2p();
     const real = await aulaVoiceModel(await parts.aulaVoice());
     return async (text) => {
@@ -104,7 +104,7 @@ async function rawSound(
   return (text) => model.sound(id, text, voice);
 }
 
-test.each(["aula-voice", PHONON_TEST_VOICE] as const)(
+test.each(["aula/aula", PHONON_TEST_VOICE] as const)(
   "%s: the cut keeps the quiet sound around each sentence and changes no sample of its sound",
   { timeout: 600_000 },
   async (voice) => {
@@ -154,7 +154,7 @@ test.each(["aula-voice", PHONON_TEST_VOICE] as const)(
   },
 );
 
-test.each(["aula-voice", PHONON_TEST_VOICE] as const)(
+test.each(["aula/aula", PHONON_TEST_VOICE] as const)(
   "%s: a wait at the first word of a later sentence comes before the margin of that sentence",
   { timeout: 600_000 },
   async (voice) => {

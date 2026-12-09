@@ -160,7 +160,7 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
   /** The files of each voice that is not aula-voice, by their shared name. */
   const voiceFiles = Object.fromEntries(
     Object.values(VOICES).flatMap((entry) =>
-      entry.family === "aula-voice" ? [] : entry.files.map((file) => [voiceFileName(file), () => voiceFile(file)]),
+      entry.provider === "aula" ? [] : entry.files.map((file) => [voiceFileName(file), () => voiceFile(file)]),
     ),
   );
   /** The workers of the pool, and the Phonon workers: the build has at most this many cues of a
@@ -196,7 +196,7 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
     document: platform.document,
     isolated: platform.crossOriginIsolated,
     // Phonon runs only on an isolated page (#934, ADR 03): aula-voice is the fallback.
-    voices: isolated ? allVoices : ["aula-voice"],
+    voices: isolated ? allVoices : ["aula/aula"],
     settings: platform.localStorage,
     frame: (callback) => platform.requestAnimationFrame(callback),
     audio: webAudio(
@@ -254,7 +254,7 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
         task: (options: RunOptions, threads: boolean) => Promise<R>,
         signal: AbortSignal,
       ) => {
-        if (VOICES[spoken].family === "aula-voice") return task({ signal }, false);
+        if (VOICES[spoken].provider === "aula") return task({ signal }, false);
         const fewest = Math.min(...phononJobs);
         const index = phononJobs.indexOf(fewest);
         phononJobs[index] = fewest + 1;

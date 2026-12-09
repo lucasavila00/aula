@@ -2,10 +2,10 @@ import { expect, test } from "vitest";
 
 import { effectiveVoice } from "./voice.ts";
 
-const all = ["aula-voice", "phonon/maeve", "phonon/hugh"] as const;
+const all = ["aula/aula", "phonon/maeve", "phonon/hugh"] as const;
 
 test("the player's voice: the picked voice, then the project's, and aula-voice when the page cannot run it", () => {
   expect(effectiveVoice("phonon/hugh", { picked: null, runnable: all })).toBe("phonon/hugh");
   expect(effectiveVoice("phonon/hugh", { picked: "phonon/maeve", runnable: all })).toBe("phonon/maeve");
-  expect(effectiveVoice("phonon/hugh", { picked: null, runnable: ["aula-voice"] })).toBe("aula-voice");
+  expect(effectiveVoice("phonon/hugh", { picked: null, runnable: ["aula/aula"] })).toBe("aula/aula");
 });

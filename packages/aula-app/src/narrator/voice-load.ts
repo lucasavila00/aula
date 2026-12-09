@@ -42,7 +42,7 @@ export function voiceLoads(report: (load: VoiceLoad | null) => void) {
   };
   /** Starts the load of `voice`, if it is not aula-voice and did not answer a cue yet. */
   const load = (voice: Voice): void => {
-    if (VOICES[voice].family === "aula-voice" || ready.has(voice) || loading === voice) return;
+    if (VOICES[voice].provider === "aula" || ready.has(voice) || loading === voice) return;
     loading = voice;
     show();
   };

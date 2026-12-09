@@ -51,7 +51,7 @@ const twoVoices = (): UiState =>
     type: "kept",
     captions: { on: true, size: "medium" },
     narrator: { _tag: "recommended" },
-    runnable: ["aula-voice", "phonon/hugh"],
+    runnable: ["aula/aula", "phonon/hugh"],
   }).state;
 
 /** The kept settings of an isolated page (each voice runs): the captions at their default, and the
@@ -88,7 +88,7 @@ test("the start state: the menu closed, the captions on at medium size, the soun
     volume: 1,
     voices: { picked: null, runnable: [] },
     dialog: false,
-    recommended: "aula-voice",
+    recommended: "aula/aula",
     video: null,
     answered: [],
     picking: null,
@@ -280,9 +280,9 @@ test("a kept voice that the page cannot run: the setting is 'Use recommended', i
     type: "kept",
     captions: { on: true, size: "medium" },
     narrator: { _tag: "picked", narrator: "phonon/hugh" },
-    runnable: ["aula-voice"],
+    runnable: ["aula/aula"],
   });
-  expect(state.voices).toEqual({ picked: null, runnable: ["aula-voice"] });
+  expect(state.voices).toEqual({ picked: null, runnable: ["aula/aula"] });
   expect(keptNarrator(state)).toEqual({ _tag: "recommended" });
   expect(state.toast?.text).toBe("The voice Hugh is not available here. The video uses its recommended voice.");
   expect(effects).toEqual([[KEEP_NARRATOR, { kind: "toast timer", id: state.toast?.id, ms: TOAST_MS }]]);
@@ -304,18 +304,18 @@ test("a pick of aula-voice closes the dialog, keeps the setting and builds with 
     onMaeve(),
     { type: "settings click" },
     { type: "menu click", item: "narrator" },
-    { type: "voice click", picked: "aula-voice" },
+    { type: "voice click", picked: "aula/aula" },
   );
   expect(state.dialog).toBe(false);
-  expect(state.voices.picked).toBe("aula-voice");
+  expect(state.voices.picked).toBe("aula/aula");
   expect(state.picking).toBeNull();
   expect(effects[2]).toEqual([
     FOCUS_SETTINGS,
-    { kind: "expect", voice: "aula-voice" },
+    { kind: "expect", voice: "aula/aula" },
     KEEP_NARRATOR,
-    { kind: "use voice", choice: { picked: "aula-voice", runnable: allVoices } },
+    { kind: "use voice", choice: { picked: "aula/aula", runnable: allVoices } },
   ]);
-  expect(keptNarrator(state)).toEqual({ _tag: "picked", narrator: "aula-voice" });
+  expect(keptNarrator(state)).toEqual({ _tag: "picked", narrator: "aula/aula" });
 });
 
 test("a pick of a Phonon voice downloads its files first; the setting changes when they are here", () => {
@@ -334,13 +334,13 @@ test("a pick of a Phonon voice downloads its files first; the setting changes wh
     { kind: "use voice", choice: { picked: "phonon/hugh", runnable: allVoices } },
   ]);
   // The last pick, aula-voice, needs no download.
-  const back = reduce(ready.state, { type: "voice click", picked: "aula-voice" });
-  expect(back.state.voices.picked).toBe("aula-voice");
+  const back = reduce(ready.state, { type: "voice click", picked: "aula/aula" });
+  expect(back.state.voices.picked).toBe("aula/aula");
   expect(back.effects.map((effect) => effect.kind)).toEqual(["focus", "expect", "keep", "use voice"]);
 });
 
 test("'Use recommended' of a Phonon recommended voice downloads it, then keeps the default setting", () => {
-  const picked = after(onMaeve({ _tag: "picked", narrator: "aula-voice" }), { type: "voice click", picked: null });
+  const picked = after(onMaeve({ _tag: "picked", narrator: "aula/aula" }), { type: "voice click", picked: null });
   const id = pickId(picked.state);
   expect(picked.effects[0]).toContainEqual({ kind: "prepare", id, voice: "phonon/maeve" });
   const ready = reduce(picked.state, { type: "prepared", id });
@@ -349,7 +349,7 @@ test("'Use recommended' of a Phonon recommended voice downloads it, then keeps t
 });
 
 test("a pick whose download fails keeps the voice that played, and a toast says what failed", () => {
-  const before = onMaeve({ _tag: "picked", narrator: "aula-voice" });
+  const before = onMaeve({ _tag: "picked", narrator: "aula/aula" });
   const picked = after(before, { type: "voice click", picked: "phonon/hugh" });
   const failed = reduce(picked.state, {
     type: "prepare failed",
@@ -393,12 +393,12 @@ test("Cancel during a pick stops it, and keeps the voice that played; its result
 
 test("Cancel during the load of the recommended voice plays the video with aula-voice, and keeps no setting", () => {
   const { state, effects } = after(onMaeve(), { type: "cancel click" });
-  expect(state.voices.picked).toBe("aula-voice");
+  expect(state.voices.picked).toBe("aula/aula");
   expect(effects).toEqual([
     [
       { kind: "cancel load" },
-      { kind: "expect", voice: "aula-voice" },
-      { kind: "use voice", choice: { picked: "aula-voice", runnable: allVoices } },
+      { kind: "expect", voice: "aula/aula" },
+      { kind: "use voice", choice: { picked: "aula/aula", runnable: allVoices } },
     ],
   ]);
   // No `keep`: the stored setting stays "Use recommended", so a reload is back on it.
@@ -406,42 +406,42 @@ test("Cancel during the load of the recommended voice plays the video with aula-
 });
 
 test("the banner shows a picked voice that is not the recommended voice, until the viewer answers for the video", () => {
-  const state = onMaeve({ _tag: "picked", narrator: "aula-voice" });
-  expect(banner(state)).toEqual({ recommended: "phonon/maeve", picked: "aula-voice" });
+  const state = onMaeve({ _tag: "picked", narrator: "aula/aula" });
+  expect(banner(state)).toEqual({ recommended: "phonon/maeve", picked: "aula/aula" });
   // "Keep" hides it for this video, and keeps the setting as it is.
   const keep = reduce(state, { type: "keep click" });
   expect(banner(keep.state)).toBeNull();
   expect(keep.effects).toEqual([]);
   expect(keep.state.voices).toEqual(state.voices);
   // A reload (a new state) shows it again, and so does another video.
-  expect(banner(onMaeve({ _tag: "picked", narrator: "aula-voice" }))).not.toBeNull();
+  expect(banner(onMaeve({ _tag: "picked", narrator: "aula/aula" }))).not.toBeNull();
   const other = reduce(keep.state, { type: "video", name: "another", recommended: "phonon/maeve" }).state;
-  expect(banner(other)).toEqual({ recommended: "phonon/maeve", picked: "aula-voice" });
+  expect(banner(other)).toEqual({ recommended: "phonon/maeve", picked: "aula/aula" });
 });
 
 test("'Use <recommended>' of the banner sets 'Use recommended', and the video plays the recommended voice", () => {
   const state = after(start(), kept({ _tag: "picked", narrator: "phonon/hugh" }), {
     type: "video",
     name: "start-here",
-    recommended: "aula-voice",
+    recommended: "aula/aula",
   }).state;
-  expect(banner(state)).toEqual({ recommended: "aula-voice", picked: "phonon/hugh" });
+  expect(banner(state)).toEqual({ recommended: "aula/aula", picked: "phonon/hugh" });
   const use = reduce(state, { type: "use recommended click" });
   expect(banner(use.state)).toBeNull();
   expect(keptNarrator(use.state)).toEqual({ _tag: "recommended" });
   expect(use.effects).toEqual([
-    { kind: "expect", voice: "aula-voice" },
+    { kind: "expect", voice: "aula/aula" },
     KEEP_NARRATOR,
     { kind: "use voice", choice: { picked: null, runnable: allVoices } },
   ]);
   // The next video has no banner: the setting is "Use recommended".
-  expect(banner(reduce(use.state, { type: "video", name: "next-steps", recommended: "aula-voice" }).state)).toBeNull();
+  expect(banner(reduce(use.state, { type: "video", name: "next-steps", recommended: "aula/aula" }).state)).toBeNull();
 });
 
 test("no banner for the recommended voice, for a project with none, or for a recommended voice that the page cannot run", () => {
   expect(banner(onMaeve({ _tag: "picked", narrator: "phonon/maeve" }))).toBeNull();
   expect(banner(onMaeve())).toBeNull();
-  const none = after(start(), kept({ _tag: "picked", narrator: "aula-voice" }), {
+  const none = after(start(), kept({ _tag: "picked", narrator: "aula/aula" }), {
     type: "video",
     name: "x",
     recommended: null,
@@ -452,14 +452,14 @@ test("no banner for the recommended voice, for a project with none, or for a rec
     {
       type: "kept",
       captions: { on: true, size: "medium" },
-      narrator: { _tag: "picked", narrator: "aula-voice" },
-      runnable: ["aula-voice"],
+      narrator: { _tag: "picked", narrator: "aula/aula" },
+      runnable: ["aula/aula"],
     },
     { type: "video", name: "voice-phonon", recommended: "phonon/maeve" },
   );
   expect(banner(site.state)).toBeNull();
   // The setting and its key stay.
-  expect(site.state.voices.picked).toBe("aula-voice");
+  expect(site.state.voices.picked).toBe("aula/aula");
   expect(site.effects.flat()).toEqual([]);
 });
 

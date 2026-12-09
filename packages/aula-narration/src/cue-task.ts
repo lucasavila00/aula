@@ -47,7 +47,5 @@ export function tryTime(capabilities: CueTaskCapabilities, cue: Cue): Promise<Ei
  * worker of a command runs it before the first cue (`Pool.warm`). Each voice needs aula-voice:
  * it is the reference of the word times and the fallback of the page. */
 export async function prepare(capabilities: CueTaskCapabilities): Promise<void> {
-  await capabilities.narrator
-    .of("aula-voice")
-    .time(["Ready."], { plain: ["Ready."], sentences: [0], sentencePause: 0 });
+  await capabilities.narrator.of("aula/aula").time(["Ready."], { plain: ["Ready."], sentences: [0], sentencePause: 0 });
 }

@@ -294,7 +294,7 @@ export async function check(
   // The clock builds the unclear lists once; the notes reuse that value (like `cues`).
   const notes = [
     ...wordNotes(cues, chapters, timed.unclear),
-    ...providerNotes(cues, chapters, NARRATORS[voice].engine),
+    ...providerNotes(cues, chapters, NARRATORS[voice].provider),
   ];
   if (json) {
     const { others, errors, open } = checked;

@@ -192,14 +192,14 @@ test("a pick keeps the voice; a new page on the same store builds with it, and s
   menuItem("size:small").click();
   expect(JSON.parse(store.entries.get(SETTINGS.narrator.key) ?? "null")).toEqual({
     _tag: "picked",
-    narrator: "aula-voice",
+    narrator: "aula/aula",
   });
   // aula-voice downloads nothing.
-  expect(calls).toEqual(["expect aula-voice", "use aula-voice"]);
+  expect(calls).toEqual(["expect aula/aula", "use aula/aula"]);
   const again = fakeEdge(store);
   const ui = open(again);
   // The first build of the new page uses the kept voice: the app gives it `ui.state.voices`.
-  expect(ui.state.voices).toEqual({ picked: "aula-voice", runnable: allVoices });
+  expect(ui.state.voices).toEqual({ picked: "aula/aula", runnable: allVoices });
   expect(again.calls).toEqual([]);
   expect(currentVoice()).toBe("aula-voice (female)");
   expect(document.body.querySelector("[data-open=narrator] .value")?.textContent).toBe("aula-voice");
@@ -212,7 +212,7 @@ test("a pick keeps the voice; a new page on the same store builds with it, and s
 
 test("a pick whose download fails keeps the voice that played, and a toast says what failed until its time ends", async () => {
   const store = memory();
-  store.setItem(SETTINGS.narrator.key, '{"_tag":"picked","narrator":"aula-voice"}');
+  store.setItem(SETTINGS.narrator.key, '{"_tag":"picked","narrator":"aula/aula"}');
   const fake = fakeEdge(store);
   const { calls, downloads, timers } = fake;
   open(fake);
@@ -223,7 +223,7 @@ test("a pick whose download fails keeps the voice that played, and a toast says 
   expect(toast()).toBe("The voice Hugh did not load: abc/voice.bin: HTTP 404");
   expect(currentVoice()).toBe("aula-voice (female)");
   expect(calls.slice(2)).toEqual(["cancel load", "expect null"]);
-  expect(store.entries.get(SETTINGS.narrator.key)).toBe('{"_tag":"picked","narrator":"aula-voice"}');
+  expect(store.entries.get(SETTINGS.narrator.key)).toBe('{"_tag":"picked","narrator":"aula/aula"}');
   expect(timers.map(({ ms }) => ms)).toEqual([TOAST_MS]);
   timers[0]?.run();
   expect(toast()).toBe("");
@@ -273,7 +273,7 @@ test("'Cancel' of a pick stops its download; its later end changes nothing", asy
 test("a kept voice that the page cannot run: a toast says so, its key goes, and the menu has no Narrator row", () => {
   const store = memory();
   store.setItem(SETTINGS.narrator.key, '{"_tag":"picked","narrator":"phonon/hugh"}');
-  const ui = open(fakeEdge(store), ["aula-voice"]);
+  const ui = open(fakeEdge(store), ["aula/aula"]);
   expect(toast()).toBe("The voice Hugh is not available here. The video uses its recommended voice.");
   expect(store.entries.has(SETTINGS.narrator.key)).toBe(false);
   expect(ui.state.voices.picked).toBeNull();
@@ -282,12 +282,12 @@ test("a kept voice that the page cannot run: a toast says so, its key goes, and 
 
 test("a kept aula-voice on a page that runs only aula-voice: no toast, no banner, and the key stays", () => {
   const store = memory();
-  store.setItem(SETTINGS.narrator.key, '{"_tag":"picked","narrator":"aula-voice"}');
-  const ui = open(fakeEdge(store), ["aula-voice"]);
+  store.setItem(SETTINGS.narrator.key, '{"_tag":"picked","narrator":"aula/aula"}');
+  const ui = open(fakeEdge(store), ["aula/aula"]);
   ui.send({ type: "video", name: "voice-phonon", recommended: "phonon/maeve" });
   expect(toast()).toBe("");
   expect(document.body.querySelector<HTMLElement>(".recommend")?.hidden).toBe(true);
-  expect(store.entries.get(SETTINGS.narrator.key)).toBe('{"_tag":"picked","narrator":"aula-voice"}');
+  expect(store.entries.get(SETTINGS.narrator.key)).toBe('{"_tag":"picked","narrator":"aula/aula"}');
 });
 
 test("kept values that do not parse here: each setting is its default, with no toast, and the keys stay", () => {
@@ -310,13 +310,13 @@ test("kept values that do not parse here: each setting is its default, with no t
 
 test("the banner: 'Keep' hides it and keeps the setting; a new page shows it again; 'Use' sets 'Use recommended'", async () => {
   const store = memory();
-  store.setItem(SETTINGS.narrator.key, '{"_tag":"picked","narrator":"aula-voice"}');
+  store.setItem(SETTINGS.narrator.key, '{"_tag":"picked","narrator":"aula/aula"}');
   const ui = open(fakeEdge(store));
   ui.send({ type: "video", name: "voice-phonon", recommended: "phonon/maeve" });
   expect(banner().hidden).toBe(false);
   banner().querySelector<HTMLElement>(".recommend-keep")?.click();
   expect(banner().hidden).toBe(true);
-  expect(store.entries.get(SETTINGS.narrator.key)).toBe('{"_tag":"picked","narrator":"aula-voice"}');
+  expect(store.entries.get(SETTINGS.narrator.key)).toBe('{"_tag":"picked","narrator":"aula/aula"}');
   const fake = fakeEdge(store);
   const { calls, downloads } = fake;
   const again = open(fake);
@@ -426,7 +426,7 @@ const press = (key: string): void => {
   document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
 };
 /** The voices of a page that runs 2 voices: the menu has a Narrator row. */
-const TWO: readonly Voice[] = ["aula-voice", "phonon/hugh"];
+const TWO: readonly Voice[] = ["aula/aula", "phonon/hugh"];
 
 test("the keyboard alone opens the settings menu, turns the captions off there and closes it, with the focus on each step", () => {
   open(fakeEdge(memory()), TWO);

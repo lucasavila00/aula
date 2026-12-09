@@ -43,7 +43,7 @@ describe("buildHost", () => {
       player: { "@beff/aula": "https://site.test/assets/abc/aula.js" },
       music: { stems: () => Promise.reject(new Error("no music in this test")) },
       narrator: new MessageChannel().port1,
-      voices: { picked: null, runnable: ["aula-voice"] },
+      voices: { picked: null, runnable: ["aula/aula"] },
       workers: { aulaVoice: 1, phonon: 1 },
     });
 
@@ -74,7 +74,7 @@ describe("buildHost", () => {
       player: { "@beff/aula": "https://site.test/assets/abc/aula.js" },
       music: { stems: () => Promise.reject(new Error("no music in this test")) },
       narrator: new MessageChannel().port1,
-      voices: { picked: null, runnable: ["aula-voice"] },
+      voices: { picked: null, runnable: ["aula/aula"] },
       workers: { aulaVoice: 1, phonon: 1 },
     });
 
@@ -109,7 +109,7 @@ describe("buildHost", () => {
       player: { "@beff/aula": "https://site.test/assets/abc/aula.js" },
       music: { stems: () => Promise.reject(new Error("no music in this test")) },
       narrator: new MessageChannel().port1,
-      voices: { picked: null, runnable: ["aula-voice"] },
+      voices: { picked: null, runnable: ["aula/aula"] },
       workers: { aulaVoice: 1, phonon: 1 },
     });
 
@@ -119,7 +119,7 @@ describe("buildHost", () => {
   });
 
   test.each([
-    ["aula-voice", 3],
+    ["aula/aula", 3],
     ["phonon/maeve", 2],
   ] as const)("with %s, the build has as many requests in work as the voice has workers", async (voice, count) => {
     const chapter = AulaChapter({
@@ -154,7 +154,7 @@ describe("buildHost", () => {
       player: { "@beff/aula": "https://site.test/assets/abc/aula.js" },
       music: { stems: () => Promise.reject(new Error("no music in this test")) },
       narrator: narrator.port1,
-      voices: { picked: voice, runnable: ["aula-voice", "phonon/maeve"] },
+      voices: { picked: voice, runnable: ["aula/aula", "phonon/maeve"] },
       workers: { aulaVoice: 3, phonon: 2 },
     });
     send({ kind: "watch", watch: 1, name: "demo" });
