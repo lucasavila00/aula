@@ -13,6 +13,7 @@ import { type Voice, VOICE_INFO, type VoiceInfo, voices } from "@beff/aula-core"
 import type { TimelineChapter, Video, VoiceChoice } from "@beff/aula-project";
 import type { RenderLike } from "./render/client.ts";
 import type { ToRender } from "./render/protocol.ts";
+import type { CaptionSize, KeptCaptions } from "./parsers.ts";
 import type { Wait } from "./playback.ts";
 import type { Clip, Moment, Player, View } from "./player.ts";
 import { barStep, clock } from "./timeline.ts";
@@ -48,8 +49,7 @@ const TOAST_MS = 8000;
 const GROUPS: readonly VoiceInfo["accent"][] = ["British English", "American English"];
 
 /** The sizes of the captions, in the order of the menu; app.css gives each one its font size. */
-const SIZES = ["small", "medium", "large"] as const;
-type Size = (typeof SIZES)[number];
+const SIZES: readonly CaptionSize[] = ["small", "medium", "large"];
 
 /** The panels of the settings menu: the main panel, and a submenu for each of its rows. */
 type Panel = "main" | "captions";
@@ -112,7 +112,7 @@ export class Page implements View {
   /** The panel of the menu that shows. */
   private panel: Panel = "main";
   /** The size of the captions. */
-  private size: Size = "medium";
+  private size: CaptionSize = "medium";
   /** The setting that the menu shows, and the voice that the video recommends. */
   private choice: VoiceChoice = { forced: null, runnable: [] };
   private recommended: Voice = "aula-voice";
@@ -123,6 +123,8 @@ export class Page implements View {
   private voiceTag: HTMLElement | null = null;
   /** Called with the viewer's choice of a voice: null is "Use recommended". */
   onVoice: (forced: Voice | null) => void = () => undefined;
+  /** Called with the captions after the viewer changes them. */
+  onCaptions: (captions: KeptCaptions) => void = () => undefined;
   /** Called when the viewer cancels the load of a voice. */
   onCancelLoad: () => void = () => undefined;
   /** The buttons of the chapters, by index. */
@@ -419,9 +421,17 @@ export class Page implements View {
     });
   }
 
-  /** Shows or hides the captions: the captions button and "Show" of the menu are one setting. */
+  /** Shows or hides the captions (the viewer's change): the captions button and "Show" of the menu
+   * are one setting. */
   private showCaptions(on: boolean): void {
-    this.captions.ariaPressed = String(on);
+    this.captionSetting({ on, size: this.size });
+    this.onCaptions({ on, size: this.size });
+  }
+
+  /** Shows the captions setting `captions`. */
+  captionSetting(captions: KeptCaptions): void {
+    this.size = captions.size;
+    this.captions.ariaPressed = String(captions.on);
     this.paintCaption();
     this.paintCaptionMenu();
   }

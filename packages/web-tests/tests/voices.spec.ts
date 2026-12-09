@@ -205,10 +205,11 @@ test("a change of voice while it plays: the picture stays, and the indicator on 
   await expect(canvas).toBeVisible();
 });
 
-// The browser keeps the player's voice setting (#1024): `localStorage`, one key for the origin.
+// The browser keeps the player's settings (#1024): `localStorage`, one key for each setting.
 
-/** The key of the voice setting in `localStorage`. */
-const VOICE_KEY = "aula.voice";
+/** The keys of the settings in `localStorage`. */
+const NARRATOR_KEY = "aula.narrator";
+const CAPTIONS_KEY = "aula.captions";
 
 declare global {
   interface Window {
@@ -243,8 +244,23 @@ function recordsVoices(): void {
   };
 }
 
-/** The voice setting that the browser keeps: null when there is none. */
-const keptVoice = (page: Page) => page.evaluate((key) => localStorage.getItem(key), VOICE_KEY);
+/** The kept text of the setting `key`: null when there is none. */
+const kept = (page: Page, key: string) => page.evaluate((name) => localStorage.getItem(name), key);
+
+/** Sets the size of the captions to `size` in the settings menu, with clicks. */
+const captionSize = async (page: Page, size: string): Promise<void> => {
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("menuitem", { name: /^Captions/ }).click();
+  await page.getByRole("menuitemradio", { name: size }).click();
+  await page.keyboard.press("Escape");
+};
+
+/** Expects the captions setting of the menu: "On · Large" or "Off". */
+const captionsAre = async (page: Page, value: string): Promise<void> => {
+  await page.getByRole("button", { name: "Settings" }).click();
+  await expect(page.getByRole("menuitem", { name: /^Captions/ })).toContainText(value);
+  await page.keyboard.press("Escape");
+};
 
 test("a reload keeps the picked voice: the page builds the video one time, with that voice", async ({ page }) => {
   test.setTimeout(2 * 60_000);
@@ -252,7 +268,7 @@ test("a reload keeps the picked voice: the page builds the video one time, with 
   // examples/voice-phonon recommends phonon/maeve.
   await page.goto("/voice-phonon/");
   await pick(page, "aula-voice (female)");
-  expect(await keptVoice(page)).toBe("aula-voice");
+  expect(JSON.parse((await kept(page, NARRATOR_KEY)) ?? "null")).toEqual({ engine: "aula", voice: "aula" });
   await page.reload();
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });
   await expect(playingVoice(page)).toHaveText("voice aula-voice");
@@ -264,22 +280,61 @@ test("a reload keeps the picked voice: the page builds the video one time, with 
   await expect(voice(page, "aula-voice (female)")).toHaveAttribute("aria-current", "true");
 });
 
-test("the picked voice holds for another video of the site", async ({ page }) => {
+test("a reload keeps the captions: off, and their size", async ({ page }) => {
+  await fakeNarrator(page, recordsVoices);
+  await page.goto("/voice-phonon/");
+  await captionSize(page, "Large");
+  await page.getByRole("button", { name: "Captions" }).click();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Captions" })).toHaveAttribute("aria-pressed", "false");
+  await captionsAre(page, "Off");
+  await page.getByRole("button", { name: "Captions" }).click();
+  await captionsAre(page, "On · Large");
+  await expect(page.locator("main .player .caption")).toHaveAttribute("data-size", "large");
+});
+
+test("the settings hold for another video of the site", async ({ page }) => {
   await fakeNarrator(page, recordsVoices);
   await page.goto("/");
   await pick(page, "aula-voice (female)");
+  await captionSize(page, "Small");
   await page.goto("/voice-phonon/");
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });
   await expect(playingVoice(page)).toHaveText("voice aula-voice");
   await narrator(page);
   await expect(voice(page, "aula-voice (female)")).toHaveAttribute("aria-current", "true");
+  await page.keyboard.press("Escape");
+  await captionsAre(page, "On · Small");
 });
 
-test('"Use recommended" removes the kept voice', async ({ page }) => {
+test("a setting set back to its default removes its key", async ({ page }) => {
   await fakeNarrator(page, recordsVoices);
   await page.goto("/");
   await pick(page, "aula-voice (female)");
-  expect(await keptVoice(page)).toBe("aula-voice");
+  await captionSize(page, "Large");
+  expect(await kept(page, NARRATOR_KEY)).not.toBeNull();
+  expect(await kept(page, CAPTIONS_KEY)).not.toBeNull();
   await pick(page, "Use recommended (aula-voice)");
-  expect(await keptVoice(page)).toBeNull();
+  await captionSize(page, "Medium");
+  expect(await kept(page, NARRATOR_KEY)).toBeNull();
+  expect(await kept(page, CAPTIONS_KEY)).toBeNull();
+});
+
+test("a kept value that is not valid: the setting is its default, and its key goes", async ({ page }) => {
+  await fakeNarrator(page, recordsVoices);
+  await page.goto("/voice-phonon/");
+  await page.evaluate(
+    ([narratorKey, captionsKey]) => {
+      localStorage.setItem(narratorKey ?? "", '"phonon/hugh"');
+      localStorage.setItem(captionsKey ?? "", '{"on":false,"size":"huge"}');
+    },
+    [NARRATOR_KEY, CAPTIONS_KEY],
+  );
+  await page.reload();
+  await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });
+  expect(await kept(page, NARRATOR_KEY)).toBeNull();
+  expect(await kept(page, CAPTIONS_KEY)).toBeNull();
+  await expect(playingVoice(page)).toHaveText("voice phonon/maeve");
+  await captionsAre(page, "On · Medium");
+  await expect(page.locator(".voice-toast")).toHaveText("");
 });

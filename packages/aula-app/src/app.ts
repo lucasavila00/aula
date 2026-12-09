@@ -18,7 +18,7 @@
 
 import { Capabilities } from "@beff/diy";
 
-import { isVoice, type Voice, VOICE_INFO } from "@beff/aula-core";
+import { type Voice, VOICE_INFO } from "@beff/aula-core";
 import { VOICES } from "@beff/aula-narration";
 import { type BuildCapability, effectiveVoice, pageTitle, type VoiceChoice } from "@beff/aula-project";
 import { attempt } from "@beff/aula-project/pool";
@@ -34,6 +34,7 @@ import type { VoiceLoad } from "./narrator/voice-load.ts";
 import { createPlayer } from "./player.ts";
 import { Splash } from "./splash/splash.ts";
 import type { RenderLike } from "./render/client.ts";
+import { narrator as narratorOf, readSetting, SETTINGS, type SettingStore, writeSetting } from "./settings.ts";
 import { Page } from "./view.ts";
 import type { WakeCapability, WakeLike } from "./wake.ts";
 import { type List, next, start, type Chosen, type Workspace, type WorkspaceEvent } from "./workspace.ts";
@@ -47,10 +48,8 @@ export interface Services {
   /** The voices that this page can run (#934): each voice of the table on an isolated page, else
    * only aula-voice. */
   voices: readonly Voice[];
-  /** The player's voice setting as the browser keeps it (`localStorage`, #1024): null is "Use
-   * recommended". `read` gives the text that is kept, which can be a voice that this page cannot
-   * run. An error of the storage goes up. */
-  keptVoice: { read(): string | null; write(forced: Voice | null): void };
+  /** The store of the player's settings (src/settings.ts, #1024): the page's `localStorage`. */
+  settings: SettingStore;
   /** `requestAnimationFrame`: the callback gets the time of the frame, in milliseconds. */
   frame(callback: (time: number) => void): void;
   audio: Capabilities<AudioCapability>["audio"];
@@ -126,15 +125,21 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
   const page = new Page(document, () => services.renderer());
   /** The voice of the video that plays, for the bug report: null before its first build. */
   let voiceInUse: Voice | null = null;
-  /** The player's setting of the voice (#934), read once from the browser before the first build
-   * (#1024). A kept voice that this page cannot run is removed, and a toast says so. */
-  const kept = services.keptVoice.read();
-  const keptVoice = services.voices.find((voice) => voice === kept) ?? null;
+  // The kept settings (#1024), read once before the first build. A kept voice that this page cannot
+  // run is removed, and a toast says so.
+  page.captionSetting(readSetting(services.settings, SETTINGS.captions));
+  page.onCaptions = (captions) => {
+    writeSetting(services.settings, SETTINGS.captions, captions);
+  };
+  const kept = readSetting(services.settings, SETTINGS.narrator);
+  const known = kept === null ? null : narratorOf.voice(kept);
+  const keptVoice = services.voices.find((voice) => voice === known) ?? null;
   if (kept !== null && keptVoice === null) {
-    services.keptVoice.write(null);
-    const name = isVoice(kept) ? VOICE_INFO[kept].name : kept;
+    writeSetting(services.settings, SETTINGS.narrator, null);
+    const name = known === null ? kept.voice : VOICE_INFO[known].name;
     page.toast(`The voice ${name} is not available here. The video uses its recommended voice.`);
   }
+  /** The player's setting of the voice (#934). */
   let voices: VoiceChoice = {
     forced: keptVoice,
     runnable: services.voices,
@@ -162,7 +167,7 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
   };
   /** The viewer's pick in the dialog of the voices: the browser keeps it, and the build uses it. */
   const choose = (forced: Voice | null): void => {
-    services.keptVoice.write(forced);
+    writeSetting(services.settings, SETTINGS.narrator, forced === null ? null : narratorOf.kept(forced));
     apply(forced);
   };
   /** The pick of a voice whose files are not loaded yet, while they download. */

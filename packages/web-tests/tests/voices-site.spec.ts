@@ -27,12 +27,12 @@ test("a kept voice that the page cannot run: a toast says so, the video plays it
 }) => {
   await fakeNarrator(page, fastNarrators, 50);
   await page.goto("/");
-  await page.evaluate(() => localStorage.setItem("aula.voice", "phonon/hugh"));
+  await page.evaluate(() => localStorage.setItem("aula.narrator", '{"engine":"phonon","voice":"hugh"}'));
   await page.reload();
   await expect(page.locator(".voice-toast")).toHaveText(
     "The voice Hugh is not available here. The video uses its recommended voice.",
   );
-  expect(await page.evaluate(() => localStorage.getItem("aula.voice"))).toBeNull();
+  expect(await page.evaluate(() => localStorage.getItem("aula.narrator"))).toBeNull();
   await page.getByRole("button", { name: "Another Voice" }).click();
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });
   await expect(page.locator(".build-tag")).toContainText("voice aula-voice");
