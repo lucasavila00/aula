@@ -1,7 +1,6 @@
 import type { Page, Route } from "@playwright/test";
 
 import { expect, test } from "../test.ts";
-import { newHostedPage } from "../hosts.ts";
 import { controlledNarrator } from "../controlled-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 
@@ -50,7 +49,7 @@ const open = async (page: Page): Promise<void> => {
 };
 
 test("with no Symbol.dispose, as in Safari, the page builds a video", async ({ browser }) => {
-  await using page = await newHostedPage(browser);
+  await using page = await browser.newPage();
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await open(page);
