@@ -25,6 +25,7 @@ import { pageHosts } from "./hosts.ts";
 import type { Router } from "./route.ts";
 import { readWithProgress } from "./narrator/download.ts";
 import { serveNarrator } from "./narrator/serve.ts";
+import type { SettingStore } from "./settings.ts";
 import { voiceLoads } from "./narrator/voice-load.ts";
 import { browserPool, browserSize } from "./pool/pool-browser.ts";
 import { browserTask } from "./pool/tasks.ts";
@@ -74,6 +75,8 @@ export interface Platform {
   /** The network: the files of a Phonon voice (#934). */
   fetch(url: string): Promise<Response>;
   crypto: { readonly subtle?: SubtleCrypto };
+  /** The player's settings are kept here (src/settings.ts, #1024). An error of the storage goes up. */
+  localStorage: SettingStore;
 }
 
 declare global {
@@ -207,6 +210,7 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
     isolated: platform.crossOriginIsolated,
     // Phonon runs only on an isolated page (#934, ADR 03): aula-voice is the fallback.
     voices: isolated ? allVoices : ["aula-voice"],
+    settings: platform.localStorage,
     frame: (callback) => platform.requestAnimationFrame(callback),
     audio: webAudio(
       (options) => new AudioContext(options),

@@ -245,9 +245,10 @@ describe("events in an unusual order", () => {
 
 describe("the hold (#1022)", () => {
   test("it holds at the position when fewer than 2 s after it are ready, with the indicator after the delay", () => {
-    // Chapter 0 (to 4 s) is ready. At 1.9 s, 2.1 s are ready: it plays on.
+    // Chapter 0 (to 4 s) is ready. At 1.9 s, 2.1 s are ready: it plays on (the build gets the
+    // new place: the position moved 1 s or more).
     const start = playing();
-    expect(next(start, { type: "frame", facts: f(1.9, 4) })).toBe(start);
+    expect(next(start, { type: "frame", facts: f(1.9, 4) })).toMatchObject({ kind: "playing" });
     // At 2.1 s, 1.9 s are ready: it holds there, before the sound comes to the end of the ready part.
     const held = next(start, { type: "frame", facts: f(2.1, 4) });
     expect(held).toMatchObject({

@@ -141,7 +141,7 @@ function setup(
   /** The calls of the narrator, with their voice. */
   const voices: string[] = [];
   /** The player's setting: the voice that it forces, or null to use the recommended voice. */
-  const setting: { forced: Voice | null } = { forced: null };
+  const setting: { picked: Voice | null } = { picked: null };
   const capabilities = Capabilities.create<MusicCapability | VoiceCapability | WorkspaceCapability>({
     music: {
       stems: (files, loaded) => {
@@ -159,7 +159,7 @@ function setup(
     voice: {
       effective: (recommended) => {
         voices.push(`effective ${recommended}`);
-        return setting.forced ?? recommended;
+        return setting.picked ?? recommended;
       },
       workers: () => options.workers ?? 1,
       speak: async ({ words }, voice) => {
@@ -284,7 +284,7 @@ describe("the app's build", () => {
     watch("demo");
     await settle();
     voices.length = 0;
-    setting.forced = "phonon/maeve";
+    setting.picked = "phonon/maeve";
     built.refresh({ chapter: 0, seconds: 0 });
     await settle();
     // The key of a cue has its voice: no speech of aula-voice stands for the new voice.
@@ -296,7 +296,7 @@ describe("the app's build", () => {
     "with %s, the state counts the cues of each chapter that is not drawn that have their speech",
     async (voice) => {
       const { watch, setting, state, hold, release } = setup();
-      setting.forced = voice;
+      setting.picked = voice;
       hold("A two.");
       watch("demo");
       await settle();
@@ -315,7 +315,7 @@ describe("the app's build", () => {
     const before = state("demo").chapters[0];
     expect(before?.sound).toBeDefined();
     hold("Title.");
-    setting.forced = "phonon/maeve";
+    setting.picked = "phonon/maeve";
     built.refresh({ chapter: 0, seconds: 0 });
     await settle();
     // The new voice has no clock of the title yet: chapter 0 shows the picture of the old voice,
@@ -326,7 +326,7 @@ describe("the app's build", () => {
     expect(held?.sound).toBeUndefined();
     expect(held?.cues.every((c) => !c.spoken)).toBe(true);
     // Back to the old voice before the new one spoke: the chapter is drawn again, with its sound.
-    setting.forced = null;
+    setting.picked = null;
     built.refresh({ chapter: 0, seconds: 0 });
     await settle();
     release("Title.");
