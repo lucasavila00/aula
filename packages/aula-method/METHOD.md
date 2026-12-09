@@ -25,7 +25,7 @@ The docs give the full format: [Chapters](https://github.com/lucasavila00/aula/b
 
 - The **coordinator** starts the other agents, runs the commands of steps 0 and 9, and runs the gates.
 - The **writer** writes the texts: the video module, and in each chapter the `heading`, the `metaphor`, the `camera` and the rows, with no functions.
-- One **animator** for each chapter writes the function of each `show` of its chapter, applies the picture findings of its chapter and polishes it (steps 5, 7 and 8).
+- One **animator** for each chapter writes the function of each `show` of its chapter, applies the picture findings and the polish of its chapter (steps 5 and 7).
 - A **reviewer** is a new agent in each round, and edits nothing. Refer to [The reviewer](REVIEW.md#the-reviewer).
 
 The coordinator starts each agent with its brief (refer to [Briefs](#briefs)). It does not wait for a group of agents: each chapter goes to its next step when its agent finishes.
@@ -34,13 +34,13 @@ The roles are a default. The coordinator can also take the writer and animator r
 
 ## Effort
 
-The effort level sets the number of review rounds. Each round starts a new reviewer, so the rounds take most of the time and cost of a video. A round is the same at each level.
+The effort level sets the number of review rounds. Each round starts a new reviewer, so the rounds take most of the time and cost of a video. A round is the same at each level. After the last round, step 3 or step 7 applies its findings, and no review follows.
 
-| Level | Text review (step 2) | Picture review (step 6) | Polish (step 8) |
+| Level | Text review (step 2) | Picture review (step 6) | Polish findings (step 7) |
 | --- | --- | --- | --- |
-| `draft` | 1 round. | 1 round on each chapter. No review of the whole video. | No polish. |
-| `normal` (default) | 2 rounds at most. | 2 rounds at most on each chapter, and the review of the whole video. | Only the polish findings of the first round. |
-| `full` | 3 failed rounds at most. | 3 rounds at most on each chapter, and the review of the whole video. | Each polish finding. |
+| `draft` | 1 round. | 1 round on each chapter. No review of the whole video. | Not fixed. |
+| `normal` (default) | 1 round. | 1 round on each chapter, then the review of the whole video. | Fixed with the blocking findings. |
+| `full` | 3 failed rounds at most. | 3 rounds at most on each chapter, then the review of the whole video. | Fixed with the blocking findings. |
 
 [Loop limits](#loop-limits) tells what to do after the last round. The warnings of `aula check` and `aula preview` are not review rounds (refer to [The warnings](#the-warnings)).
 
@@ -129,23 +129,21 @@ Before the animators start, the coordinator makes one kit function for each recu
 
 **Role**: a new reviewer for each chapter, as soon as its animator finishes. Run `aula preview <video> <folder> <chapter>`. **Reads**: the contact sheets first (it opens each one with its image tool before it reads the words of a move), then `moves.md`, RULES.md and REVIEW.md. **Edits**: nothing.
 
-Follow [The picture review](REVIEW.md#the-picture-review). **Exit**: the sound-off sentences, and `PASS` or findings, each blocking or polish. With blocking findings, go to step 7. Then go to step 8 for that chapter.
+Follow [The picture review](REVIEW.md#the-picture-review). **Exit**: the sound-off sentences, and `PASS` or findings, each blocking or polish. With findings, go to step 7 for that chapter.
 
-When each chapter ended this step, and the [Effort](#effort) level has a review of the whole video, one more new reviewer reviews the whole video (refer to [The whole video](REVIEW.md#the-picture-review)). It reads the last preview folder of each chapter. Do not make a new preview of the whole video. Polish does not wait for it. A blocking finding goes to step 7 for its chapter, and a polish finding to step 8 for its chapter.
+When each chapter ended this step, and the [Effort](#effort) level has a review of the whole video, one more new reviewer reviews the whole video (refer to [The whole video](REVIEW.md#the-picture-review)). It reads the last preview folder of each chapter. Do not make a new preview of the whole video. Each of its findings goes to step 7 for its chapter.
 
 ## Step 7: apply the picture findings
 
-**Role**: the animator of the chapter. As in step 5. A finding names one move, but its rule applies to the full chapter: find each move of the chapter that breaks the same rule, and fix it in the same edit. When a finding adds an object or changes what a move shows, change the note of that move in the same edit, so that the note says what the picture shows. Do not change the narration. When no word of the narration changes, step 2 does not run again. **Exit**: step 6 again, for the changed chapters only, with the [later-round brief](#briefs), if the [Effort](#effort) level has a round left. If not, step 8.
+**Role**: the animator of the chapter. As in step 5. It fixes the blocking findings and, when the [Effort](#effort) level has them, the polish findings, in one pass. A finding names one move, but its rule applies to the full chapter: find each move of the chapter that breaks the same rule, and fix it in the same edit. When a blocking finding adds an object or changes what a move shows, change the note of that move in the same edit, so that the note says what the picture shows. A polish fix adds no object, does not change what a move shows, and adds no ideas: report a polish finding that needs more, and do not fix it. Do not change the narration, other chapters or the kit. When no word of the narration changes, step 2 does not run again. Then run one more preview of the chapter and open each new contact sheet, because the checks do not find each collision. **Exit**: each finding is fixed or reported, `aula preview` of the chapter has no findings other than the narration waits that it reported, and the report has one line for each sheet that it opened after its last preview: the file and what it shows. Then step 6 again for the chapter, with a new reviewer and the earlier blocking findings, only when there were blocking findings and the [Effort](#effort) level has a round left (only `full`).
 
 ## Step 8: polish
 
-**Role**: the animator of the chapter, as soon as the review of its chapter ends, one round. The [Effort](#effort) level gives the polish findings that it gets. **Reads**: the polish findings, and the stills and motion sheets of its chapter (`aula preview <video> <folder> <chapter>`). **Edits**: the functions of its chapter.
-
-The animator fixes only the polish findings that it gets. It adds no object and does not change what a move shows. It adds no ideas. It does not change the narration, the notes, other chapters or the kit. It reports a problem that needs a larger change, and does not fix it. Then it runs one preview of its chapter and opens each new contact sheet with its image tool, because the checks do not find each collision. Its report has one line for each sheet that it opened: the file and what it shows. Polish needs no new review. **Exit**: each polish finding is fixed or reported, and `aula preview` of the chapter has no findings, other than the narration waits that it reported.
+Step 8 is now part of step 7: the animator fixes the polish findings with the blocking findings, in one pass.
 
 ## Step 9: watch
 
-**Role**: coordinator. Run `aula web <parent>` and give its address to the person. The person watches the video in `aula web`, and approves it or asks for changes. A change starts a rewrite (refer to [Rewrites](#rewrites)). The project skill can give a different watch gate. With no person and no gate, the video is done when step 8 is done, or skipped.
+**Role**: coordinator. Run `aula web <parent>` and give its address to the person. The person watches the video in `aula web`, and approves it or asks for changes. A change starts a rewrite (refer to [Rewrites](#rewrites)). The project skill can give a different watch gate. With no person and no gate, the video is done when step 7 is done.
 
 **Share, only when the person asks**: after the person approved the video in `aula web`, run `aula export <video> <file.mp4>` and give the MP4 file to the person. It plays in browsers, chat apps and video players. Do not use `export` to check the video: step 9 is the check of the narration and the whole video.
 
@@ -175,11 +173,7 @@ For the review of the whole video, use the same brief with "the whole video" in 
 
 **Animator, findings** (step 7):
 
-> You apply the picture findings of chapter `<chapter>` of the aula video `<video>`, in `<file>`. Read step 7 of METHOD.md and do it. The blocking findings are: `<findings>`. Do only these, but apply the rule of each finding to each move of the chapter. Polish findings wait for step 8. Edit only `<file>`. Preview into `<folder>` and open each contact sheet of the chapter with your image tool. Report when the preview has no findings, and give one line for each sheet that you opened: the file and what it shows, or the defect that you found on it.
-
-**Animator, polish** (step 8, to the same animator):
-
-> The review of chapter `<chapter>` ended. Read step 8 of METHOD.md and do it. The polish findings are: `<findings>`. Fix only these, in the functions of `<file>`. Report when the preview has no findings, and give one line for each sheet that you opened: the file and what it shows, or the defect that you found on it.
+> You apply the picture findings of chapter `<chapter>` of the aula video `<video>`, in `<file>`. Read step 7 of METHOD.md and do it. The blocking findings are: `<findings>`. The polish findings are: `<findings>`. Do only these, but apply the rule of each finding to each move of the chapter. Edit only `<file>`. Preview into `<folder>` and open each contact sheet of the chapter with your image tool. Report when the preview has no findings, and give one line for each sheet that you opened: the file and what it shows, or the defect that you found on it.
 
 ## Where a finding goes
 
@@ -190,7 +184,7 @@ For the review of the whole video, use the same brief with "the whole video" in 
 | Step 6: the note or the words are wrong, or the picture cannot show the mechanism | delete the function, correct the texts (step 3), and do step 2 for that paragraph. An animator does not hide a bad script. |
 | A kit component could prevent the defect in all videos | correct the kit first, then step 7 |
 | aula could prevent it with a check or a better default | report it on aula (refer to [When aula is wrong](#when-aula-is-wrong)), then continue with step 7 |
-| A polish finding | step 8. It does not block. |
+| A polish finding | step 7, with the blocking findings, when the [Effort](#effort) level has it. It does not block. |
 
 ## When aula is wrong
 
@@ -219,9 +213,9 @@ An agent that another agent started does not ask the person and does not file. I
 
 The [Effort](#effort) table gives the number of rounds.
 
-- **Step 2**: the first round reads the full video. A later round reviews only the paragraphs that step 3 changed. With `draft` and `normal`, step 3 applies the findings of the last round, and no review follows. With `full`, a round fails when a finding repeats a finding of an earlier round. After three rounds that fail, stop. Report the open findings to the person who asked for the video. Do not animate a text that is not approved.
-- **Step 6**: with `draft` and `normal`, step 7 applies the blocking findings of the last round on a chapter, and no review follows. With `full`, when the same blocking finding stays after two rounds of step 7, open the move again: delete its function, write a new note, and go to step 2 for that paragraph. Do not try a third time. After three rounds of step 6 on a chapter, the coordinator stops and gives the open findings to the person who asked for the video. A round that writes the sound-off sentences, checks the fixes and finds no new blocking finding is a pass.
-- **Open findings**: a finding that step 3 or step 7 did not fix, and a polish finding that step 8 did not get, are open. The coordinator gives the open findings to the person with the video. It does not hide them.
+- **Step 2**: the first round reads the full video. A later round (only `full`) reviews only the paragraphs that step 3 changed. With `draft` and `normal`, step 3 applies the findings of the one round, and no review follows. With `full`, a round fails when a finding repeats a finding of an earlier round. After three rounds that fail, stop. Report the open findings to the person who asked for the video. Do not animate a text that is not approved.
+- **Step 6**: with `draft` and `normal`, step 7 applies the findings of the one round on a chapter, and no review follows. With `full`, when the same blocking finding stays after two rounds of step 7, open the move again: delete its function, write a new note, and go to step 2 for that paragraph. Do not try a third time. After three rounds of step 6 on a chapter, the coordinator stops and gives the open findings to the person who asked for the video. A round that writes the sound-off sentences, checks the fixes and finds no new blocking finding is a pass.
+- **Open findings**: a finding that step 3 or step 7 did not fix, and a polish finding at `draft`, are open. The coordinator gives the open findings to the person with the video. It does not hide them.
 
 ## Rewrites
 

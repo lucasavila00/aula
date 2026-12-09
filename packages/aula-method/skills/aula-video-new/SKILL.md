@@ -21,8 +21,7 @@ Do steps 1 to 9 of METHOD.md, in order, at the effort level of step 0:
 2. Review the text (step 2), and apply the findings (step 3), for the rounds of the level.
 3. The text gate (step 4).
 4. Animate each chapter (step 5).
-5. Review the pictures of each chapter (step 6), and apply the findings (step 7), for the rounds of the level. Then the review of the whole video, when the level has one.
-6. Polish (step 8), when the level has it.
-7. Watch (step 9).
+5. Review the pictures of each chapter (step 6), and apply the blocking and polish findings (step 7), for the rounds of the level. Then the review of the whole video, when the level has one, and step 7 for its findings.
+6. Watch (step 9).
 
 At the end, give the person the video and the open findings (refer to [Loop limits](../../METHOD.md#loop-limits)). To raise the video to a higher level later, the person asks for aula-video-improve.

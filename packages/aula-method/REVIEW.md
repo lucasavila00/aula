@@ -19,7 +19,7 @@ A **blocking** finding stops the video until it is fixed:
 - key content that a viewer cannot read;
 - an item that the project skill adds as blocking.
 
-A **polish** finding does not block: a bad transition, a small overlap, a leftover, a label that almost does not fit. The picture reviewer lists each polish defect that is cheap to fix. No other agent looks for polish findings. The animator fixes them in step 8, when the effort level has it (refer to [Effort](METHOD.md#effort)). The warnings of `aula check` and `aula preview` are not polish findings: the writer and the animator fix them in their own steps (refer to [The warnings](METHOD.md#the-warnings)).
+A **polish** finding does not block: a bad transition, a small overlap, a leftover, a label that almost does not fit. The picture reviewer lists each polish defect that is cheap to fix. No other agent looks for polish findings. The animator fixes them in step 7, with the blocking findings, when the effort level has it (refer to [Effort](METHOD.md#effort)). The warnings of `aula check` and `aula preview` are not polish findings: the writer and the animator fix them in their own steps (refer to [The warnings](METHOD.md#the-warnings)).
 
 A picture finding that adds an object, or changes what a move shows, is never polish, also when it is small. Mark it blocking.
 
