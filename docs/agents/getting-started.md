@@ -48,7 +48,7 @@ first-video-draft/
   double-the-side.ts
 ```
 
-Run each command as `pnpm aula <command> <folder>`, such as `pnpm aula check first-video` or `pnpm aula check .` from inside the video folder. In this repository, the folder [`examples`](../../examples) has this layout: run the commands of this page from the repository root, with `examples/` before the folder name (`pnpm aula check examples/first-video`, `pnpm aula web examples`). aula keeps no narration on disk. A command that makes a result, such as a video, takes the path of the result. Refer to [CLI](./cli.md#files).
+Run each command as `pnpm aula <command> <folder>`, such as `pnpm aula check first-video` or `pnpm aula check .` from inside the video folder. In this repository, the folder [`examples`](../../examples) has this layout: run the commands of this page from the repository root, with `examples/` before the folder name (`pnpm aula check examples/first-video`, `pnpm aula web examples`). A command that makes a result, such as a video, takes the path of the result. Refer to [CLI](./cli.md#files).
 
 ## Make a first video
 
@@ -105,26 +105,26 @@ Refer to [Chapters](./chapters.md) for each call, and to [RULES.md](../../packag
 pnpm aula check first-video-draft
 ```
 
-`check` runs every check that draws no frames. It runs the moves in order and checks the picture after each play. When there is no error, it times the moves on the narrator's clock (`time`, no audio) and prints the timing warnings. An open move runs as a hold, so it is not a problem. `check` prints each problem as a diagnostic, then the number of open moves. The first run that times a video downloads the model (aula-voice). Refer to [CLI](./cli.md#diagnostics).
+`check` runs every check that draws no frames, and times the moves on the narrator's clock. An open move runs as a hold, so it is not a problem. `check` prints each problem as a diagnostic, then the number of open moves. The first run that times a video downloads the model (aula-voice, about 34 MB). Refer to [CLI](./cli.md#check).
 
 ```bash
 pnpm aula script first-video-draft
 pnpm aula timeline first-video-draft
 ```
 
-`script` prints the review script (each chapter with its length, each spoken beat and what is on screen), and `timeline` prints each paragraph with its notes, and each `say` and move with its line and its second. The engine gives each say and each embed its time. Both commands use that one clock, and play no sound: the first run downloads the model (aula-voice, approximately 34 MB).
+`script` prints the review script (each chapter with its length, each spoken beat and what is on screen), and `timeline` prints each paragraph with its notes, and each `say` and move with its line and its second. Both use the same clock as `check`, and play no sound.
 
 ## Play it in the web player
 
 ```bash
-pnpm aula web
+pnpm aula web first-video-draft
 ```
 
-`web` prints the address of a local page. Pass the folder of a video or of a series (or `cd` there): that path is the root. For a set of videos, add an `index.ts` with `AulaSeries({ id, title, videos })` that imports each video: the page lists the videos in the order of `videos` and numbers them. Refer to [API](./api.md#a-series-defineseries). An open move holds the picture. Refer to [The order of the videos](./web.md#the-order-of-the-videos).
+`web` prints the address of a local page. Pass the folder of a video or of a series (`.` from inside it): that path is the root. For a set of videos, add an `index.ts` with `AulaSeries({ id, title, videos })` that imports each video: the page lists the videos in the order of `videos` and numbers them. Refer to [API](./api.md#a-series-aulaseries). An open move holds the picture. Refer to [The order of the videos](./web.md#the-order-of-the-videos).
 
 ## Animate the moves
 
-Give each `show` its move: ``` show`note``25%`((s) => { … }) ```. A move takes the share of its `say` that its timing gives, and its plays split that time in proportion to their Manim run times (refer to [Chapters](./chapters.md#how-long-a-move-takes)). Do not change the texts. Objects for the whole chapter go before `return [` in `rows`. The finished chapter of this example is in the [README](../../README.md#a-chapter). Check the types and one chapter, then look at its pictures. `tsc` finds a name that `m` does not have; `check` gives only `… is not a function`.
+Give each `show` its move: ``` show`note``25%`((s) => { … }) ```. A move takes the share of its `say` that its timing gives, and its plays split that time in proportion to their Manim run times (refer to [Chapters](./chapters.md#how-long-a-move-takes)). Do not change the texts. Objects for the whole chapter go before `return [` in `rows`. The finished chapter of this example is in the [README](../../README.md#a-chapter). Check the types and one chapter, then run `aula preview` and open each of its contact sheets (`stills/sheet-*.png`, `motion/sheet-*.png`) with your image tool (refer to [CLI](./cli.md#preview)). `tsc` finds a name that `m` does not have; `check` gives only `… is not a function`.
 
 ```bash
 pnpm exec tsc --noEmit
@@ -132,11 +132,11 @@ pnpm aula check first-video double-the-side
 pnpm aula preview first-video /tmp/preview double-the-side
 ```
 
-`preview` uses the predicted word times: it does not narrate. It prints a warning at each move that the narration waits for 1 second or more. It writes PNG pictures of the chapter into `/tmp/preview/double-the-side/`: one still for each move, one frame each 0.5 seconds, and contact sheets. `double-the-side:22` draws only the paragraph that holds line 22. Refer to [CLI](./cli.md#preview).
+`preview` runs `check` first, and prints the same warnings. It writes PNG pictures of the chapter into `/tmp/preview/double-the-side/`: one still for each move, one frame each 0.5 seconds, and contact sheets. `double-the-side:22` draws only the paragraph that holds line 22. Refer to [CLI](./cli.md#preview).
 
 ## Give the video to the person
 
-Start `pnpm aula web` and give the person its address. The person watches the video there and asks for changes. When the person likes the video, the work is done.
+Start `pnpm aula web first-video` and give the person its address. The person watches the video there and asks for changes. When the person likes the video, the work is done.
 
 To send the video, export it as one MP4 file, after the person approved it in `aula web`. `export` is only for sharing: it is not a check. To check the work, use `aula check`, `aula timeline`, `aula preview` and `aula web` (refer to [CLI](./cli.md#what-to-use-for-each-check)). The MP4 file plays in browsers, chat apps and video players:
 
@@ -146,7 +146,7 @@ pnpm aula export first-video out/first-video.mp4
 
 `export` runs `check` first and stops on an error or an open move. It narrates the video in its run. Refer to [CLI](./cli.md#export).
 
-To host a series of videos, make a website of its folder: `pnpm aula site videos site-out`. It copies the folder with its packages, and the web app that plays it, as plain files for any static host. Refer to [CLI](./cli.md#site).
+To host the videos, make a website of the folder of a video or of a series: `pnpm aula site first-video site-out`. It writes the videos with their packages, and the web app that plays them, as plain files for any static host. Refer to [CLI](./cli.md#site).
 
 ## A project skill
 

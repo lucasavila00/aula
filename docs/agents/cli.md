@@ -2,15 +2,13 @@
 
 The `aula` command is in `@beff/aula-cli`. Run it as `pnpm aula <command>`. `pnpm aula help` prints the usage.
 
-Each command reads only `<folder>/index.ts`: no config file, no search and no folder scan. `.` means the current folder. Its default export is `AulaVideo(...)` (one video) or `AulaSeries(...)` (the videos that it imports, in the order of `videos`). Refer to [API](./api.md#a-series-defineseries). With no `index.ts`, a command stops with `no index.ts in <folder>: export default AulaVideo(...) or AulaSeries(...)`. Drafts are skipped unless `--include-drafts`. `check`, `web` and `site` run on every video; `preview`, `export`, `script` and `timeline` need one video: on a series, give `--video <id>`. `tokens` takes no folder, or one video to read the texts with its lexicon. Refer to [Getting started](./getting-started.md#lay-out-the-videos).
-
-The name of a video is its `id` from `AulaVideo({ id })`. The commands print and use the id.
-
 ## Arguments
 
-- `<folder>` is the root: the path you pass, such as `.`, `first-video`, `examples/two-columns` or `projects`. It has `index.ts`: a video or a series.
-- `--video <id>` picks one video of a series for `preview`, `export`, `script` and `timeline`. On a series with no `--video`, the command stops and lists the ids.
-- `<chapter>` is a chapter name: its `id` from `AulaChapter({ id })`, such as `double-the-side`. The name has no number, so it stays when the order of `chapters` changes. It is not `title`. The title card is the first scene of the video. It shows the video title from `AulaVideo({ title })`. It is not a chapter and it has no chapter name. A `check` or `preview` of the whole video includes the title card.
+- `<folder>` is the root: the path you pass, such as `.` (the current folder), `first-video`, `examples/two-columns` or `projects`. A command reads only `<folder>/index.ts`: no config file, no search and no folder scan. Its default export is `AulaVideo(...)` (one video) or `AulaSeries(...)` (the videos that it imports, in the order of `videos`; refer to [API](./api.md#a-series-aulaseries) and [Getting started](./getting-started.md#lay-out-the-videos)). With no `index.ts`, a command stops with `no index.ts in <folder>: export default AulaVideo(...) or AulaSeries(...)`. `check`, `web` and `site` run on every video. `tokens` takes no folder, or one video to read the texts with its lexicon.
+- `--video <id>` picks one video of a series for `preview`, `export`, `script` and `timeline`: these commands need one video. On a series with no `--video`, the command stops and lists the ids. The id is the `id` of `AulaVideo({ id })`. Use `--video` for a video of a series: a command on the folder of the video itself uses only the fields of that video, so the video does not get the `theme`, `card`, `fonts`, `lexicon`, voice and pauses of its series ([API](./api.md#a-series-aulaseries)).
+- `<chapter>` is a chapter name: its `id` from `AulaChapter({ id })`, such as `double-the-side`. The name has no number, so it stays when the order of `chapters` changes. The title card is the first scene of the video, but it is not a chapter: `title` is not a chapter name. A `check` or `preview` of the whole video includes the title card.
+- `--include-drafts` keeps the videos with `draft: true`. With no flag, each command skips them.
+- `--voice <voice>` gives the voice of the run: `aula/aula` or `phonon/<name>`. With no `--voice`, the voice is the `recommendedNarrator` of the video, else of the nearest series above it that gives one, else `aula/aula`. Refer to [Narration](./narration.md#voices).
 
 A wrong chapter name gives a message that lists the chapter names that you can use. Messages name files by their paths from the working directory.
 
@@ -20,23 +18,16 @@ Each command reads the video's modules. A result goes to the path that the comma
 
 | Command | Description |
 | --- | --- |
-| [`check <folder> [<chapter> …] [--json] [--include-drafts]`](#check) | Every check that draws no frames, and a note for each word whose reading is not clear. It skips `draft: true` unless you pass `--include-drafts`. CI runs it. |
-| [`preview <folder> <out> [<chapter>[:<line>] …] [--video <id>] [--include-drafts]`](#preview) | PNG pictures for review: stills, motion stills and contact sheets. Needs one video: `--video <id>` on a series. |
-| [`export <folder> <file.mp4> [--srt <file.srt>] [--video <id>] [--include-drafts]`](#export) | The video file to send to a person, never a check: narrated in this run, H.264 and AAC at 1280 × 720 and 60 fps, with the captions as a subtitle track. It plays in browsers, chat apps and video players. Needs one video: `--video <id>` on a series. |
-| [`web <folder> [--port N] [--host H] [--include-drafts]`](./web.md) | The web app for a video or a series. Pass `.` for the current folder. Do not point it at a monorepo root that also holds kits. It skips drafts unless you pass `--include-drafts`. `--host` defaults to `127.0.0.1`. Use `0.0.0.0` to listen on all interfaces. |
-| [`script <folder> [<chapter> …] [--video <id>] [--include-drafts]`](#script-and-timeline) | The review script: each chapter with its length, each spoken beat and what is on screen. |
-| [`timeline <folder> [<chapter> …] [--json] [--video <id>] [--include-drafts]`](#script-and-timeline) | Prints each paragraph with its notes, each `say` and each move, with its line, its second and its note, and the [pace](#the-pace-report) of each chapter and of the video. |
+| [`check <folder> [<chapter> …] [--json] [--include-drafts] [--voice <voice>]`](#check) | Every check that draws no frames, and a note for each word whose reading is not clear. CI runs it. |
+| [`preview <folder> <out> [<chapter>[:<line>] …] [--video <id>] [--include-drafts] [--voice <voice>]`](#preview) | PNG pictures for review: stills, motion stills, contact sheets and `moves.md`. |
+| [`export <folder> <file.mp4> [--srt <file.srt>] [--video <id>] [--include-drafts] [--voice <voice>]`](#export) | The video file to send to a person, never a check: narrated in this run, H.264 and AAC at 1280 × 720 and 60 fps, with the captions as a subtitle track. It plays in browsers, chat apps and video players. |
+| [`web <folder> [--port N] [--host H] [--include-drafts]`](./web.md) | The web app for a video or a series. Do not point it at a monorepo root that also holds kits. `--host` defaults to `127.0.0.1`. Use `0.0.0.0` to listen on all interfaces. |
+| [`site <folder> <out> [--base <path>] [--include-drafts] [--copy-assets]`](#site) | A website of the videos of the folder, as plain files for any static host. |
+| [`script <folder> [<chapter> …] [--video <id>] [--include-drafts] [--voice <voice>]`](#script-and-timeline) | The review script: each chapter with its length, each spoken beat and what is on screen. |
+| [`timeline <folder> [<chapter> …] [--json] [--video <id>] [--include-drafts] [--voice <voice>]`](#script-and-timeline) | Prints each paragraph with its notes, each `say` and each move, with its line, its second and its note, and the [pace](#the-pace-report) of each chapter and of the video. |
 | [`tokens [<folder>] [--video <id>] [--include-drafts]`](#tokens) | Kokoro v1.0's token ids of texts. For the training data of the aula-voice narrator, and with a folder, to test a reading with the lexicon of the video. |
 
-`check`, `script`, `preview` and `timeline` do not narrate.
-`export` narrates in its run.
-After the order pass, `check` times the moves on the clock of the narrator (`time`).
-`script`, `preview` and `timeline` use the same clock.
-The narrator is aula-voice on WebAssembly.
-aula keeps no narration on disk.
-`aula web` narrates in the browser (aula-voice in a worker of the page).
-The browser keeps no narration either.
-Refer to [Narration](./narration.md#word-timings).
+`check`, `script`, `preview` and `timeline` do not narrate: they time the moves on the clock of the narrator (`time`). `export` narrates in its run, and `aula web` in the browser. aula keeps no narration on disk. A `check` with another voice than aula-voice also checks the timeline of aula-voice, because a page that cannot run the voice plays aula-voice. Refer to [Narration](./narration.md#word-timings).
 
 ## What to use for each check
 
@@ -53,7 +44,7 @@ Refer to [Narration](./narration.md#word-timings).
 
 `check` runs the text rules on each chapter that loads. When there is no error, it runs the moves of each chapter in order, with no clock (the order pass): each animation jumps to its end, and the engine checks look at the picture after each play. Then the paragraph checks of the kit run one time, with what was on screen. When there is still no error, it times the moves on the narrator's clock (`time`, no audio) with no frames (`lint: true`), and prints the timing warnings: each move that the narration waits for 1 second or more, and each move that runs 3 times its Manim length or more. Those are the same warnings as `aula preview`. It writes no files.
 
-The folder is the root. Pass `.` for the current folder. `aula check` finds the videos the same way as [`aula web`](./web.md) and `aula site`: a video, or the videos of a series and of its nested series, in the order of `videos`. The command skips drafts unless you pass `--include-drafts`. For each draft that it skips, it prints one line. It prints the result for each video that it checks. If any video fails, the exit code is 1. If every video is a draft, the exit code is 0. You can pass chapter names only when the folder is one video.
+`aula check` finds the videos the same way as [`aula web`](./web.md) and `aula site`: a video, or the videos of a series and of its nested series, in the order of `videos`. For each draft that it skips, it prints one line. It prints the result for each video that it checks. If any video fails, the exit code is 1. If every video is a draft, the exit code is 0. You can pass chapter names only when the folder is one video.
 
 When the folder lists more than one video, `check` prints progress on stderr: one line `checking N/M <id>` before each video, in the same count for drafts that it skips. At the end it prints a short summary on stderr: how many videos passed, failed and were skipped, and the total time. A single-video run does not print those lines. Progress and the summary stay on stderr so `--json` on stdout stays valid. The videos run at the same time, up to the CPU count. Each video's result still prints in the order of the series.
 
@@ -63,7 +54,7 @@ When the folder lists more than one video, `check` prints progress on stderr: on
 - **Narration waits, slow moves, long paragraphs, fast chapters and held pictures**: when the order pass has no error, `check` times the moves and prints them. Refer to [Chapters](./chapters.md#how-long-a-move-takes).
 - **Clips**: `check` reads the header of the file of each [`embed`](./chapters.md#clips-between-says) (its format, its codec and its length), and reports at the line that gave the path (refer to [Files](./api.md#files)) a file that is missing (`asset-missing`), outside its owner root (`asset-outside`), in a format that aula does not play (`asset-kind`), above 50 MB or with no length (`asset-file`). It warns when the `say` above an `embed` does not end a sentence.
 - **Pictures**: `check` reads each file of an [`m.Image`](./api.md#images) and reports at the line that gave the path, with the codes of [Files](./api.md#files), a file that is missing, outside its owner root, in a format that aula does not draw, a picture that depends on the viewer (an animated WebP, an EXIF rotation, an SVG with text or a script), above 10 MB or above 36 million pixels.
-- **Safe area**: after each move, `check` warns when a text or a shape of the content is out of the safe area: the frame less the margin of the camera modes, and clear of the docked heading by the same margin (`layout-frame`). The rule is the same for every camera mode, so the mode never changes the findings. Refer to [Chapters](./chapters.md#safe-area).
+- **Safe area**: after each move, `check` warns when a text or a shape of the content is out of the [safe area](./chapters.md#safe-area) (`layout-frame`).
 - **Open moves**: a ``` show`note``25%` ``` with no move function runs as a hold. It is not a finding. `check` counts the open moves. With chapters, it counts only the open moves of those chapters.
 
 The text rules:
@@ -90,7 +81,7 @@ note: "Lottie": no dictionary has it, and eSpeak NG says /lˈɒti/ (2 uses, the 
 
 ## preview
 
-`preview` runs `check` on its chapters and prints the findings. When there is no error, it draws the chapters on the predicted clock, with the narration waits. It does not narrate. An open move is drawn as a hold. Then it prints the narration-wait warnings: one for each move that the narration waits for 1 second or more, and the slow-move warnings: one for each move that runs 3 times its Manim length, or more. Refer to [Chapters](./chapters.md#how-long-a-move-takes).
+`preview` runs `check` on its chapters and prints the findings and the [timing warnings](./chapters.md#how-long-a-move-takes). When there is no error, it draws the chapters on the narrator's clock, with the narration waits. An open move is drawn as a hold.
 
 The pictures are PNG files of the frames of the scene, at the frames that the engine gives. aula needs no video tool.
 
@@ -123,7 +114,7 @@ pnpm aula export first-video out/first-video.mp4
 ```
 
 1. It runs `check` on the whole video and prints the findings. An error or an open move stops it, so an unfinished video is never exported.
-2. It narrates the script with aula-voice (the voice `bf_emma`), as `aula web` does. The narration is the clock of the video: each move starts on its spoken word, as in `aula web`. It makes the cues in parallel on the worker pool (up to one worker for each core), with the same bytes as one process. It prints one line for each cue, in the order of the script. It keeps no narration on disk.
+2. It narrates the script with the voice of the run, as `aula web` does. The narration is the clock of the video: each move starts on its spoken word, as in `aula web`. It makes the cues in parallel on the worker pool (up to one worker for each core), with the same bytes as one process. It prints one line for each cue, in the order of the script. It keeps no narration on disk.
 3. It draws each chapter on the narration, in parallel (one task on the worker pool for each chapter), and encodes it with `ffmpeg`. The engine records the scene at 60 fps, and the renderer samples and draws it at 60 fps. For a video with [clips](./chapters.md#clips-between-says), `ffmpeg` also lays each video, or the picture of each sound, over the chapter at the second of its `embed`, fitted to 1280 × 720 on the background of the theme, and mixes its sound into the silence of the narration (the narration and the sound of each clip are resampled to 48 kHz mono before the mix, so a clip keeps its top band). A video with no clip is encoded as before.
 4. It puts the narration waits into the audio as silence. The engine mixes the audio of each chapter (the narration, and for a video with `music: { seed }` the [music bed](./narration.md#the-music-bed) under it) and joins the chapters. The mix goes to `ffmpeg` as 32-bit float samples, with no clipping and no rounding. `ffmpeg` resamples it once from 24 kHz to 48 kHz with a long filter and encodes it as AAC-LC at 256 kb/s, mono. With music it prints `Music: <bed> (seed "<seed>")`. It prints the length of the narration, and stops when the video and the narration differ by more than one frame.
 5. It puts the captions into the MP4 as a subtitle track: the written words of the narration, on the same clock as the picture and the audio (narration waits included), the same cues as the captions of the web player. The track has the codec `mov_text` (the subtitle codec of MP4), the language of the narration, and the `default` flag. The language is `NARRATION_LANGUAGE` in `packages/aula-narration/src/aula-voice.ts` (a BCP 47 tag, `en-GB` today), as its ISO 639-2 code (`eng`). It prints the MP4 path.
@@ -149,7 +140,7 @@ pnpm aula site videos site-out --base /my-videos/
 
 The first folder is the root: a video or a series, the same folder `aula web` takes. The title of the page, the order and the sections come from its `index.ts` ([`aula web`](./web.md#the-order-of-the-videos)). `site` writes the website into the second folder. Only that folder as a whole is the output: its files and names can change. Refer to [Web app](./web.md#a-site). The first run that needs the narrator downloads the model (about 34 MB).
 
-Options: `--base <path>` is the path that the site has on its host, such as `/my-videos/`. It must start and end with `/`. With no `--base`, every URL of the site is relative to the page, so the site works in any folder of a host. `--include-drafts` keeps videos with `draft: true` in the list. `aula check` and `aula web` use the same flag. `--copy-assets` copies the voice files and the music stems that the videos use from the asset cache into `<out>/aula-assets/`, and the page loads them from there, so the site works with no network to aula's hosts. With no `--copy-assets`, the page loads them from aula's hosts. With `--copy-assets`, the site also has the Phonon files of each video that recommends a Phonon voice. To give every video of a site one voice, set `recommendedNarrator` on its series. The output folder must be outside the root folder. Files of an older run in it (the site's own files) are replaced.
+Options: `--base <path>` is the path that the site has on its host, such as `/my-videos/`. It must start and end with `/`. With no `--base`, every URL of the site is relative to the page, so the site works in any folder of a host. `--copy-assets` copies the voice files and the music stems that the videos use from the asset cache into `<out>/aula-assets/`, and the page loads them from there, so the site works with no network to aula's hosts. With no `--copy-assets`, the page loads them from aula's hosts. With `--copy-assets`, the site also has the Phonon files of each video that recommends a Phonon voice. To give every video of a site one voice, set `recommendedNarrator` on its series. The output folder must be outside the root folder. Files of an older run in it (the site's own files) are replaced.
 
 Each video has its own page, `<out>/<video>/index.html`, where `<video>` is the id of the video: its URL opens that video, ready to play. A click on a video in the list changes the URL of the page. Each video page has the title of the video and Open Graph tags (`og:title`, and `og:description` from its first paragraph). Refer to [Web app](./web.md#a-site).
 
@@ -161,7 +152,7 @@ The public website is made in this way: the Pages workflow runs `aula site proje
 
 - `script` prints the review script for people: the video title and total length, each chapter with its length, and each beat in order (the spoken words in quotes, then one `On screen:` line with the notes of that `say`; an `embed` is a beat with its note). With no chapter ids, it prints the whole video (without the title card). Redirect to a file with `> file` (no `--out` flag). The engine gives the time of each say and each embed. The CLI only writes the text.
 - `timeline` prints the storyboard header, then for each chapter (all, or the given chapter ids) its file, its metaphor (`Metaphor: …`) and its [camera mode](./chapters.md#camera-modes) (`Camera: drift`), and each paragraph with its notes, each `say` and each move, with its line, its second and its note. The seconds are on the predicted clock, with the narration waits, as in `preview`. It is the agent view: mechanism, sources and storyboard stay here. After each chapter, and at the end for the video, it prints the [pace report](#the-pace-report).
-- Both commands load the same timed chapters on the engine clock. `<chapter>` is a chapter id. It is not `title`. The title card is the first scene of the video. It is not a chapter and it has no chapter id. `preview` writes that full chapter view into `moves.md` so the picture review has the words of each move next to the stills.
+- Both commands load the same timed chapters on the engine clock. `preview` writes the view of `timeline` into `moves.md`, so the picture review has the words of each move next to the stills.
 
 ### The pace report
 
@@ -213,7 +204,7 @@ echo '{"id": "a", "text": "It costs $5."}' | pnpm aula tokens
 - Work files (the scene files, and for `export` the narration audio and the chapter videos) go to a new folder in the system's temporary folder. The command deletes it when it ends, also when an error stops it.
 - The asset cache is `~/.cache/aula/assets/<sha256>/<file>`. The variable `AULA_CACHE` moves it. The CLI downloads a file from its host only when the file is not there, and checks its SHA-256.
 - The first command that narrates or times the video downloads the narrator's weight file (about 34 MB) into the asset cache. Those commands are `check`, `script`, `timeline`, `preview`, `export` and `aula web`. The npm package has no model file. `aula web` narrates in the browser and serves the weight file to its page. The license and the attribution of the model are in its [model card](https://github.com/lucasavila00/aula-voice/releases/download/v0.2.11/MODEL_CARD.md). When the narrator cannot load, the command stops with the error. It has no other clock.
-- The voice of a run is `--voice <provider>/<voice>`: `aula/aula` (the default) or `phonon/<name>`. A command with a Phonon voice (`--voice phonon/<name>`, or the video's `recommendedNarrator`) downloads the Phonon model (about 65 MB) and the file of the voice into the asset cache, on top of aula-voice's weight file: aula-voice gives the word times of each voice. `aula web` serves the files of each voice to its page. Refer to [Narration](./narration.md#voices).
+- A command with a Phonon voice ([`--voice`](#arguments), or the video's `recommendedNarrator`) downloads the Phonon model (about 65 MB) and the file of the voice into the asset cache, on top of aula-voice's weight file: aula-voice gives the word times of each voice. `aula web` serves the files of each voice to its page. Refer to [Narration](./narration.md#voices).
 - The first command that needs the music of a video downloads the stems of its bed (4 files of 1.7 MB) from their host into the asset cache. Those commands are `export` and `aula web` (when the page asks for them). `aula site` writes no stems (the page loads them from the host), unless you pass `--copy-assets`. Refer to [Narration](./narration.md#the-music-bed).
 - Results go to the paths that the commands take: `preview` writes to `<out>`, and `export` writes `<file.mp4>`.
 
