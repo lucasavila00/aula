@@ -1029,6 +1029,27 @@ describe("the video on demand", () => {
     for (const text of asked) expect(done.timeline[chapterOf(text)]?.start).toBeLessThan(KEEP_SECONDS);
   });
 
+  test("each stopped state has 2 s ready after its place, also the state of a seek that drops chapters: the player never waits for a stopped build (#1091)", async () => {
+    const video = longVideo(40);
+    const { built, seek, drained } = setup({ video, workers: 4 });
+    const states: BuildState[] = [];
+    built.build.watch("demo", { changed: (state) => states.push(state) });
+    await drained();
+    const first = states.at(-1);
+    if (!first) throw new Error("no state");
+    // A seek far ahead: the build drops the chapters before it.
+    seek("demo", placeAt(first, first.duration / 2));
+    await drained();
+    seek("demo", placeAt(first, 10));
+    await drained();
+    const stopped = states.filter((state) => !state.building && state.timeline.length > 0);
+    expect(stopped.length).toBeGreaterThan(2);
+    for (const state of stopped) {
+      const from = (state.timeline[state.place.chapter]?.start ?? 0) + state.place.seconds;
+      expect(readyAt(state, from)).toBeGreaterThanOrEqual(Math.min(2, state.duration - from));
+    }
+  });
+
   test("the build never stops with less than 2 s ready after its place: the player would wait there with no end (#1091, #1092)", async () => {
     const video = longVideo(40);
     const { watch, seek, state, drained } = setup({ video, workers: 4 });
