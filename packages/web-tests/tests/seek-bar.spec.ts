@@ -286,7 +286,7 @@ test("a seek into a ready part plays with no wait; a seek outside a ready part w
   const out = await fresh(false);
   expect(readyFrom((await bar()).parts, out), "the chapter is not ready").toBe(out);
   await hover(out + 0.5, duration);
-  await expect(tip()).toHaveText(/^\d+:\d\d · Not made yet$/);
+  await expect(tip()).toHaveText(/^\d+:\d\d · .+ · Not made yet$/);
   // A seek there waits: the indicator shows, the stripes are on the part that the build makes, the
   // tooltip there names the step, and the slider text says that nothing is ready.
   await seek(out);
@@ -305,7 +305,7 @@ test("a seek into a ready part plays with no wait; a seek outside a ready part w
       },
       { timeout: 10_000 },
     )
-    .toMatch(/^\d+:\d\d · (Making|Drawing) .+…/);
+    .toMatch(/^\d+:\d\d · .+ · (Making|Drawing) .+…/);
   speakFreely();
   await expect(indicator()).toBeEmpty({ timeout: 30_000 });
   await expect.poll(async () => (await bar()).position, { timeout: 10_000 }).toBeGreaterThan(out + 0.3);

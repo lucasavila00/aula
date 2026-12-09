@@ -277,11 +277,15 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
     if (moment) page.render(moment);
   };
   services.frame(tick);
+  // The header shows the site's title: the title of the page's HTML until `bundle.json` gives it,
+  // and on a page with no `bundle.json`.
+  page.siteTitle(document.title);
   /** Lists the videos: from `bundle.json`, so the list shows at once, without waiting for the
    * engine. When it has diagnostics, the build lists them. */
   async function list(): Promise<void> {
     const listing = await files.files()?.listing();
     if (listing !== null && listing !== undefined) {
+      page.siteTitle(listing.title);
       send({ type: "listed", result: { _tag: "Right", right: listing.videos }, site: listing.title });
       return;
     }

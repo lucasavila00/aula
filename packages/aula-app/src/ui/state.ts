@@ -13,6 +13,55 @@ import { type KeptNarrator, SETTINGS } from "../settings.ts";
 /** The panels of the settings menu: the main panel, and a submenu for each of its rows. */
 export type Panel = "main" | "captions";
 
+/** The kind of the last pointer on the player (#1039): a pen is a mouse. */
+export type Input = "touch" | "mouse";
+
+/** The panels of the lists under the player: they fold in the narrow and medium layouts. */
+export type ListPanel = "chapters" | "videos";
+
+/** How long the controls show after the last move of a mouse, the last touch or a key. */
+export const AWAKE_MS = 3000;
+
+/** How long a toast shows. */
+export const TOAST_MS = 8000;
+
+/** The seconds of a jump of the center buttons and of the Left and Right keys. */
+export const JUMP = 10;
+
+/** The toast of a full screen whose orientation lock did not occur, and how long it shows. */
+export const TURN_TEXT = "Turn the device to fill the screen.";
+export const TURN_MS = 4000;
+
+/** The shortcut keys of the player, as `KeyboardEvent.key` in lower case. */
+const SHORTCUTS = [" ", "k", "arrowleft", "arrowright", "f", "m", "c"] as const;
+export type Shortcut = (typeof SHORTCUTS)[number];
+
+/** True when `key` (in lower case) is a shortcut key. */
+export const isShortcut = (key: string): key is Shortcut => SHORTCUTS.some((known) => known === key);
+
+/** The controls over the picture (#1039). They show while the video does not play; during play
+ * they hide `AWAKE_MS` after the last move, touch or key. Times are in milliseconds of the page's
+ * clock (`performance.now()`). */
+interface Controls {
+  /** The kind of the last pointer on the player. */
+  input: Input;
+  /** The video plays: the controls can hide. */
+  playing: boolean;
+  /** A move, a touch or a key showed them, and their time is not over. */
+  awake: boolean;
+  /** The end of their time. */
+  until: number;
+  /** A timer runs: its end sends `awake end`. One timer runs at a time: a move only moves
+   * `until`, so a move of the mouse starts no timer. */
+  timer: boolean;
+  /** The mouse is over the control bar. */
+  over: boolean;
+  /** The viewer drags the seek bar. */
+  dragging: boolean;
+  /** The keyboard focus is in the controls (`:focus-visible`): a Tab to them shows them. */
+  focused: boolean;
+}
+
 export interface UiState {
   /** The settings menu: closed, or open on a panel. A menu opens on its main panel. */
   menu: { open: false } | { open: true; panel: Panel };
@@ -43,6 +92,14 @@ export interface UiState {
   /** The last id of a pick or a toast: the result of an old pick, or the end of an old toast,
    * changes nothing. */
   ids: number;
+  /** The controls over the picture. */
+  controls: Controls;
+  /** The panels of the lists that show their list. In the wide layout both lists show (app.css). */
+  panels: Record<ListPanel, boolean>;
+  /** The browser has the full screen API: the full screen button shows, and F works. */
+  canFullscreen: boolean;
+  /** A video is chosen: the center buttons and the shortcut keys work. */
+  chosen: boolean;
 }
 
 /** An item of the Captions submenu that sets the captions. */
@@ -105,7 +162,39 @@ export type UiEvent =
   | { type: "prepared"; id: number }
   | { type: "prepare failed"; id: number; message: string }
   /** The time of the toast `id` ended. */
-  | { type: "toast expired"; id: number };
+  | { type: "toast expired"; id: number }
+  // The controls over the picture (#1039). `at` is the time of the event.
+  /** The facts of the browser, at the start: the page has no hover (a phone), and it has the full
+   * screen API. */
+  | { type: "browser"; touch: boolean; fullscreen: boolean }
+  /** A video is chosen. */
+  | { type: "chosen" }
+  /** The video plays, or not (it is paused, it waits, it ended, it failed). */
+  | { type: "playing"; playing: boolean }
+  /** A pointer went down on the player: `control` when it is on a control. */
+  | { type: "pointer down"; input: Input; control: boolean; at: number }
+  /** The mouse moved over the player, or left it. */
+  | { type: "mouse move"; at: number }
+  | { type: "mouse leave" }
+  /** The mouse is over the control bar, or not. */
+  | { type: "bar hover"; over: boolean }
+  /** A click or a tap on the picture. */
+  | { type: "stage click"; at: number }
+  /** A drag of the seek bar starts or ends. */
+  | { type: "drag"; on: boolean }
+  /** The keyboard focus came into the controls (`visible`: it is `:focus-visible`), or left them. */
+  | { type: "focus"; visible: boolean }
+  /** The time of the controls ended. */
+  | { type: "awake end"; at: number }
+  /** The center play button, and the center buttons that jump. */
+  | { type: "center play click" }
+  | { type: "jump click"; seconds: number }
+  /** A shortcut key, when the focus is not in a control, the menu or a dialog. */
+  | { type: "shortcut"; key: Shortcut; at: number }
+  /** The head of a panel of a list. */
+  | { type: "panel click"; panel: ListPanel }
+  /** Full screen started, but the screen did not turn to landscape. */
+  | { type: "lock failed" };
 
 /** What can get the focus: the settings button, an item of the menu, or the row of the voice of the
  * setting in the dialog of the voices. */
@@ -129,8 +218,16 @@ export type Effect =
   | { kind: "cancel load" }
   /** The build makes the video again with `choice`, from the place that plays. */
   | { kind: "use voice"; choice: VoiceChoice }
-  /** The toast `id` hides after its time. */
-  | { kind: "toast timer"; id: number };
+  /** The toast `id` hides after `ms`. */
+  | { kind: "toast timer"; id: number; ms: number }
+  /** The player plays or pauses. */
+  | { kind: "toggle" }
+  /** The player jumps `seconds` from its position, inside the video. */
+  | { kind: "jump"; seconds: number }
+  /** The time of the controls ends after `ms`: the event `awake end`. */
+  | { kind: "awake timer"; ms: number }
+  /** The focus leaves the controls. */
+  | { kind: "blur" };
 
 /** The result of an event: the new state, and the effects to do. */
 export interface Step {
@@ -154,7 +251,29 @@ export function start(): UiState {
     picking: null,
     toast: null,
     ids: 0,
+    controls: {
+      input: "mouse",
+      playing: false,
+      awake: false,
+      until: 0,
+      timer: false,
+      over: false,
+      dragging: false,
+      focused: false,
+    },
+    panels: { chapters: true, videos: false },
+    canFullscreen: false,
+    chosen: false,
   };
+}
+
+/** True when the controls show: while the video does not play, while the menu or the dialog is
+ * open, during a drag of the seek bar, while the mouse is over the bar or the keyboard focus is in
+ * the controls, and in their time after a move, a touch or a key. */
+export function controlsShown({ controls, menu, dialog }: UiState): boolean {
+  return (
+    !controls.playing || menu.open || dialog || controls.dragging || controls.over || controls.focused || controls.awake
+  );
 }
 
 /** The kept narrator setting of `state`. */
@@ -275,11 +394,137 @@ const answer = (state: UiState): UiState =>
     ? state
     : { ...state, answered: [...state.answered, state.video.name] };
 
-/** Shows `text` in a new toast. */
-const toast = (state: UiState, text: string): Step => {
+/** Shows `text` in a new toast for `ms`. */
+const toast = (state: UiState, text: string, ms = TOAST_MS): Step => {
   const id = state.ids + 1;
-  return { state: { ...state, ids: id, toast: { id, text } }, effects: [{ kind: "toast timer", id }] };
+  return { state: { ...state, ids: id, toast: { id, text } }, effects: [{ kind: "toast timer", id, ms }] };
 };
+
+/** The controls of `state` with `changes`. */
+const withControls = (state: UiState, changes: Partial<Controls>): UiState => ({
+  ...state,
+  controls: { ...state.controls, ...changes },
+});
+
+/** The controls show for `AWAKE_MS` from `at`. A timer starts only when none runs: a later move
+ * moves the end of their time, and the timer that runs looks at it when it ends. */
+const wake = (state: UiState, at: number): Step => {
+  const next = withControls(state, { awake: true, until: at + AWAKE_MS, timer: true });
+  return { state: next, effects: state.controls.timer ? [] : [{ kind: "awake timer", ms: AWAKE_MS }] };
+};
+
+/** The controls hide at once (when nothing else shows them). The timer that runs ends with no
+ * change. */
+const sleep = (state: UiState): UiState => withControls(state, { awake: false, until: 0 });
+
+/** The end of the timer at `at`: the controls hide when their time is over; else a timer runs to
+ * the end of their time. */
+function awakeEnd(state: UiState, at: number): Step {
+  const { until } = state.controls;
+  if (at < until) return { state, effects: [{ kind: "awake timer", ms: until - at }] };
+  return same(withControls(state, { awake: false, timer: false }));
+}
+
+/** A click or a tap on the picture. With a mouse it plays or pauses. A finger has no hover: a tap
+ * shows the controls when they are hidden, and hides them when they show (the focus leaves them
+ * too); it never plays or pauses. */
+function stageClick(state: UiState, at: number): Step {
+  if (state.controls.input === "mouse") return { state, effects: [{ kind: "toggle" }] };
+  if (!controlsShown(state)) return wake(state, at);
+  return { state: withControls(sleep(state), { focused: false }), effects: [{ kind: "blur" }] };
+}
+
+/** The action of a shortcut key: Space or K plays or pauses, Left and Right jump, F is full
+ * screen, M is mute and C is captions. Each key shows the controls for `AWAKE_MS`. */
+function shortcut(state: UiState, key: Shortcut, at: number): Step {
+  if (!state.chosen) return same(state);
+  const acted = ((): Step => {
+    switch (key) {
+      case " ":
+      case "k":
+        return { state, effects: [{ kind: "toggle" }] };
+      case "arrowleft":
+        return { state, effects: [{ kind: "jump", seconds: -JUMP }] };
+      case "arrowright":
+        return { state, effects: [{ kind: "jump", seconds: JUMP }] };
+      case "f":
+        return state.canFullscreen ? { state, effects: [{ kind: "fullscreen" }] } : same(state);
+      case "m":
+        return sound({ ...state, muted: !state.muted });
+      case "c":
+        return captions(state, { ...state.captions, on: !state.captions.on });
+      default:
+        return key satisfies never;
+    }
+  })();
+  const woken = wake(acted.state, at);
+  return { state: woken.state, effects: [...acted.effects, ...woken.effects] };
+}
+
+/** The events of the controls over the picture. */
+function controlsEvent(state: UiState, event: Extract<UiEvent, { type: ControlsEventType }>): Step {
+  switch (event.type) {
+    case "browser":
+      return same({
+        ...withControls(state, { input: event.touch ? "touch" : "mouse" }),
+        canFullscreen: event.fullscreen,
+      });
+    case "chosen":
+      return same({ ...state, chosen: true });
+    case "playing":
+      return same(withControls(state, { playing: event.playing }));
+    case "pointer down": {
+      const pointed = withControls(state, { input: event.input });
+      // A touch on a control keeps the controls for their time.
+      return event.input === "touch" && event.control ? wake(pointed, event.at) : same(pointed);
+    }
+    case "mouse move":
+      return wake(withControls(state, { input: "mouse" }), event.at);
+    case "mouse leave":
+      return same(withControls(sleep(state), { over: false }));
+    case "bar hover":
+      return same(withControls(state, { over: event.over }));
+    case "stage click":
+      return stageClick(state, event.at);
+    case "drag":
+      return same(withControls(state, { dragging: event.on }));
+    case "focus":
+      return same(withControls(state, { focused: event.visible }));
+    case "awake end":
+      return awakeEnd(state, event.at);
+    case "center play click":
+      return { state, effects: [{ kind: "toggle" }] };
+    case "jump click":
+      return { state, effects: [{ kind: "jump", seconds: event.seconds }] };
+    case "shortcut":
+      return shortcut(state, event.key, event.at);
+    case "panel click":
+      return same({ ...state, panels: { ...state.panels, [event.panel]: !state.panels[event.panel] } });
+    case "lock failed":
+      return toast(state, TURN_TEXT, TURN_MS);
+    default:
+      return event satisfies never;
+  }
+}
+
+/** The types of the events of the controls over the picture. */
+type ControlsEventType =
+  | "browser"
+  | "chosen"
+  | "playing"
+  | "pointer down"
+  | "mouse move"
+  | "mouse leave"
+  | "bar hover"
+  | "stage click"
+  | "drag"
+  | "focus"
+  | "awake end"
+  | "center play click"
+  | "jump click"
+  | "shortcut"
+  | "panel click"
+  | "lock failed";
 
 /** The setting is `picked` now: the browser keeps it, and the build uses it. */
 const choose = (state: UiState, picked: Voice | null): Step => {
@@ -407,6 +652,23 @@ export function reduce(state: UiState, event: UiEvent): Step {
       return failed(state, event.id, event.message);
     case "toast expired":
       return same(state.toast?.id === event.id ? { ...state, toast: null } : state);
+    case "browser":
+    case "chosen":
+    case "playing":
+    case "pointer down":
+    case "mouse move":
+    case "mouse leave":
+    case "bar hover":
+    case "stage click":
+    case "drag":
+    case "focus":
+    case "awake end":
+    case "center play click":
+    case "jump click":
+    case "shortcut":
+    case "panel click":
+    case "lock failed":
+      return controlsEvent(state, event);
     default:
       // A new event that `reduce` does not handle is a type error here.
       return event satisfies never;

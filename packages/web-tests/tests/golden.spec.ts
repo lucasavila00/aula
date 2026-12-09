@@ -64,11 +64,12 @@ const HEIGHT = 240;
 /** Milliseconds that the fake narrator takes for each cue. */
 const SPEAK_MS = 20;
 
-/** The stage at the size of a golden frame, with nothing over the canvas. */
+/** The player at the size of a golden frame, at a whole pixel, with nothing over the canvas: no
+ * controls (#1039). */
 const STAGE = `
-.player { width: ${String(WIDTH)}px !important; max-width: none !important; border-radius: 0 !important; }
-.stage { width: ${String(WIDTH)}px !important; height: ${String(HEIGHT)}px !important; aspect-ratio: auto !important; flex: none !important; }
-.stage > :not(canvas) { visibility: hidden !important; }
+.player { width: ${String(WIDTH)}px !important; height: ${String(HEIGHT)}px !important; max-width: none !important; margin: 0 !important; border-radius: 0 !important; }
+.stage { aspect-ratio: auto !important; }
+.stage > :not(canvas), .player > :not(.stage) { visibility: hidden !important; }
 `;
 
 // The page side: the RGBA pixels of a PNG file (base64) at its own size.
