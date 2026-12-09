@@ -1,7 +1,8 @@
 // The page's markup, the same in `aula web` and on a site. The sidebar has the videos (an ordered list, each
 // one time). Then the player: the stage (with the loading indicator, which is empty when nothing
 // loads, with the "Cancel" of the load of a voice and the toast of a voice that did not load), the
-// control bar (the seek bar, then a row of buttons) with the settings menu and its panels (#987),
+// control bar (the seek bar with its ready parts, the part that is being made and the tooltip of a
+// place, then a row of buttons) with the settings menu and its panels (#987),
 // the dialog of the voices that the Narrator row opens, and the "Next" button at the end of a
 // video. Then the errors, the chapters and the build tag footer (aula and aula-voice versions;
 // filled in by the app, outside the fullscreen player).
@@ -27,8 +28,9 @@ export const MARKUP = `
         <div class="controls">
           <span class="track">
             <input class="seek" type="range" aria-label="Seek" min="0" max="0" step="any" value="0" disabled />
-            <span class="bar" aria-hidden="true"><span class="played"></span><span class="ticks"></span></span>
+            <span class="bar" aria-hidden="true"><span class="ready"></span><span class="making" hidden></span><span class="played"></span><span class="ticks"></span></span>
             <span class="head" aria-hidden="true"></span>
+            <span class="tip" hidden></span>
           </span>
           <div class="buttons">
             <button class="play" aria-label="Play" disabled>

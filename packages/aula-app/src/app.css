@@ -24,6 +24,7 @@
     --aula-fg: #fff; /* 21:1 on the bar */
     --aula-fg-2: #b8bcc4; /* 11:1 on the bar: time, values in the menu */
     --aula-track: #5b6170; /* 3.39:1 on the bar */
+    --aula-ready: #9aa0ab; /* 7.6:1 on the bar: the ready parts of the seek bar */
     --aula-menu: #1f232a;
     --aula-menu-hover: #2e333c;
     --aula-caption-bg: #000000c7;
@@ -374,7 +375,10 @@
   /* The seek bar is an input that shows nothing: it takes the clicks, the drags and the keys, and
      it gives the position to a screen reader. The bar and the head under it show the position.
      The page moves them with a transform only, so a move needs no layout (view.ts). Each chapter
-     is a segment of the bar: a 3 px gap of the bar color between two chapters. */
+     is a segment of the bar: a 3 px gap of the bar color between two chapters. Under the played
+     part, a lighter fill shows each ready part, and moving stripes show the part that the build
+     makes now (#1025). The tooltip over the bar says the time and the state of a place in words,
+     so the color is not the only sign. */
   .track {
     position: relative;
     display: flex;
@@ -423,9 +427,47 @@
     transform-origin: left;
     will-change: transform;
   }
+  .ready,
   .ticks {
     position: absolute;
     inset: 0;
+  }
+  .ready span,
+  .making {
+    position: absolute;
+    top: 0;
+    height: 100%;
+  }
+  .ready span {
+    background: var(--aula-ready);
+  }
+  .making {
+    background: repeating-linear-gradient(
+      -45deg,
+      var(--aula-ready) 0 4px,
+      transparent 4px 8px
+    );
+    background-size: 11.32px 100%;
+    animation: making 0.8s linear infinite;
+  }
+  .making[hidden] {
+    display: none;
+  }
+  .tip {
+    position: absolute;
+    bottom: calc(100% + var(--aula-space-1));
+    z-index: 5;
+    padding: 2px var(--aula-space-2);
+    border-radius: var(--aula-radius-s);
+    background: var(--aula-menu);
+    color: var(--aula-fg);
+    font-size: 12px;
+    white-space: nowrap;
+    pointer-events: none;
+    transform: translateX(-50%);
+  }
+  .tip[hidden] {
+    display: none;
   }
   .ticks span {
     position: absolute;
@@ -796,14 +838,22 @@
   }
 }
 
+@keyframes making {
+  to {
+    background-position: 11.32px 0;
+  }
+}
+
 @keyframes spin {
   to {
     transform: rotate(360deg);
   }
 }
 
-/* With reduced motion, the rings of the loading indicator stand still: the text says it. */
+/* With reduced motion, the rings of the loading indicator and the stripes of the seek bar stand
+ * still: the text says it. */
 @media (prefers-reduced-motion: reduce) {
+  .making,
   .busy::before,
   .chapters button[aria-busy="true"]::after {
     animation: none;
