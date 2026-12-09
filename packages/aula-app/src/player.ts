@@ -100,7 +100,7 @@ import { FPS } from "@beff/aula-core/run";
 import type { Diagnostic } from "@beff/aula-core/text";
 
 import type { BuildCapability, BuildState, BuiltChapter, Place, TimelineChapter } from "@beff/aula-project";
-import { NOT_LISTED_CODE } from "@beff/aula-project";
+import { NOT_LISTED_CODE, readyEnd, readyParts, type Span } from "@beff/aula-project";
 import type { AudioCapability } from "./capabilities.ts";
 import { feed } from "./feed.ts";
 import type { VoiceLoad } from "./narrator/voice-load.ts";
@@ -118,7 +118,7 @@ import {
   type Wait,
   wants,
 } from "./playback.ts";
-import { chapterAt, makingAt, placeAt, readyEnd, readyParts, type Span } from "./timeline.ts";
+import { chapterAt, makingAt, placeAt } from "./timeline.ts";
 import type { WakeCapability } from "./wake.ts";
 import type { FromProcessor } from "./worklet.ts";
 

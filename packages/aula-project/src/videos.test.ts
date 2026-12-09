@@ -7,7 +7,8 @@ import { describe, expect, test } from "vitest";
 
 import type { Voice } from "@beff/aula-core";
 import type { BuildState, MusicCapability, Place, VoiceCapability } from "./video-types.ts";
-import { localVideos, readyAhead, type Span, windowChapters, type WorkspaceCapability } from "./videos.ts";
+import { readyEnd, readyParts } from "./ready.ts";
+import { localVideos, windowChapters, type WindowSpan, type WorkspaceCapability } from "./videos.ts";
 import type { LocalProject } from "./workspace.ts";
 
 const cue = (text: string, kind: ScriptCue["kind"]): ScriptCue => ({
@@ -905,23 +906,10 @@ function clocksOf(script: ScriptCue[][]): Record<string, number> {
   return clocks;
 }
 
-/** The chapters of `state` as the window sees them (`Span`). */
-const spansOf = (state: BuildState): Span[] =>
-  state.timeline.map((chapter, i) => {
-    const start = chapter.start;
-    const drawn = state.chapters[i];
-    const rate = drawn?.rate ?? 1;
-    return {
-      start,
-      end: state.timeline[i + 1]?.start ?? state.duration,
-      drawn: drawn !== undefined && !drawn.stale,
-      cues: (drawn?.cues ?? []).map((c) => ({
-        start: start + c.at / rate,
-        end: start + (c.at + c.length) / rate,
-        ready: c.spoken,
-      })),
-    };
-  });
+/** The seconds after video second `at` that play at once in the player: the ready rule of the
+ * seek bar (`readyParts`) on the state that the page gets. */
+const readyAt = (state: BuildState, at: number): number =>
+  readyEnd(readyParts(state.timeline, state.chapters, state.duration), at) - at;
 
 /** The chapter of a cue text of `longVideo`. */
 const chapterOf = (text: string): number => Number(/^C(\d+) /.exec(text)?.[1] ?? NaN);
@@ -932,27 +920,12 @@ const placeAt = (state: BuildState, at: number): Place => {
   return { chapter, seconds: at - (state.timeline[chapter]?.start ?? 0) };
 };
 
-/** A chapter from `start` to `end` with a cue of 1 s from each second of its start, ready or not. */
-const span = (start: number, end: number, drawn: boolean, ready: boolean[]): Span => ({
-  start,
-  end,
-  drawn,
-  cues: ready.map((each, i) => ({ start: start + i, end: start + i + 1, ready: each })),
-});
+/** A chapter from `start` to `end` with one cue of 1 s at its start. */
+const span = (start: number, end: number): WindowSpan => ({ start, end, cues: [{ start, end: start + 1 }] });
 
 describe("the window in seconds", () => {
-  test("ready ahead goes to the first cue with no speech, or the first chapter with no drawing, or the end", () => {
-    const spans = [span(0, 2, true, [true, true]), span(2, 5, true, [true, false, true]), span(5, 7, false, [false])];
-    expect(readyAhead(spans, 0, 0.5)).toBe(2.5);
-    // A cue that holds the position and has no speech: nothing is ready.
-    expect(readyAhead(spans, 1, 3.5)).toBe(0);
-    expect(readyAhead(spans, 1, 4.5)).toBe(0.5);
-    const done = [span(0, 2, true, [true, true]), span(2, 4, true, [true, true])];
-    expect(readyAhead(done, 0, 1)).toBe(3);
-  });
-
   test("the window: the chapter at the position, and each chapter whose first cue starts before 60 s after it", () => {
-    const spans = Array.from({ length: 10 }, (_, i) => span(i * 20, i * 20 + 20, false, [false]));
+    const spans = Array.from({ length: 10 }, (_, i) => span(i * 20, i * 20 + 20));
     expect(windowChapters(spans, 0, 0)).toEqual([0, 1, 2]);
     expect(windowChapters(spans, 1, 21)).toEqual([1, 2, 3, 4]);
     expect(windowChapters(spans, 9, 190)).toEqual([9]);
@@ -970,7 +943,7 @@ async function heldFill(): Promise<{ ahead: number; now: number }[]> {
   await settle();
   const steps: { ahead: number; now: number }[] = [];
   for (let i = 0; i < 200; i++) {
-    steps.push({ ahead: readyAhead(spansOf(state("demo")), 0, 0), now: work.now });
+    steps.push({ ahead: readyAt(state("demo"), 0), now: work.now });
     const next = asked.find((text) => !spoken.includes(text));
     if (next === undefined) break;
     release(next);
@@ -1010,10 +983,32 @@ describe("the video on demand", () => {
     const done = state("demo");
     expect(done.building).toBe(false);
     const longest = Math.max(...done.timeline.map((c, i) => (done.timeline[i + 1]?.start ?? done.duration) - c.start));
-    const ahead = readyAhead(spansOf(done), 0, 0);
+    const ahead = readyAt(done, 0);
     expect(ahead).toBeGreaterThanOrEqual(60);
     expect(ahead).toBeLessThanOrEqual(60 + longest);
     for (const text of asked) expect(done.timeline[chapterOf(text)]?.start).toBeLessThan(60);
+  });
+
+  test("an edit of a cue of a full window: the chapter is not ready until its new speech is in it, and the build makes it", async () => {
+    const video = longVideo(40);
+    const { built, watch, state, asked, script, hold, release, drained } = setup({ video, workers: 4 });
+    watch("demo");
+    await drained();
+    expect(readyAt(state("demo"), 0)).toBeGreaterThanOrEqual(60);
+    asked.length = 0;
+    const edited = "C1 cue 1 has other words that take a few seconds to say.";
+    hold(edited);
+    (script[1] ?? [])[1] = cue(edited, "paragraph");
+    built.refresh({ chapter: 0, seconds: 0 });
+    await settle();
+    // The old drawing plays the old speech: the player and the build see that it is not ready.
+    expect(state("demo").chapters[1]?.sound).toBeUndefined();
+    expect(readyAt(state("demo"), 0)).toBeLessThan(20);
+    expect(asked).toEqual([edited]);
+    release(edited);
+    await drained();
+    expect(heard(state("demo"), 1)).toEqual([true, true]);
+    expect(readyAt(state("demo"), 0)).toBeGreaterThanOrEqual(60);
   });
 
   test("order: the first request is the cue at the position, then each nearest cue with no speech", async () => {
@@ -1051,7 +1046,7 @@ describe("the video on demand", () => {
     expect(seconds).toBeGreaterThan(5);
     expect(seconds).toBeLessThan(15);
     const place = placeAt(done, 10);
-    expect(readyAhead(spansOf(done), place.chapter, 10)).toBeGreaterThanOrEqual(60);
+    expect(readyAt(done, 10)).toBeGreaterThanOrEqual(60);
     // Paused: the position does not move.
     const count = asked.length;
     for (let i = 0; i < 5; i++) {

@@ -100,6 +100,7 @@ import {
 
 import { building, errorsOf, type Facts, IDLE, type Loop, type LoopEvent, next } from "./build-loop.ts";
 import { error } from "./diagnostics.ts";
+import { readyEnd, readyParts } from "./ready.ts";
 import { attempt } from "./pool.ts";
 import type {
   BuildLike,
@@ -164,32 +165,18 @@ export const BEHIND_SECONDS = 30;
  * voice (`VoiceLike.workers`). */
 export const KEEP_TASKS = 1;
 
-/** A chapter as the window of the build sees it, in seconds of the video: its start and its end,
- * and the start and the end of each cue. `drawn`: this pass drew it. `ready`: the
- * cue has its speech in the drawing. A chapter that is not drawn has the places of the estimate
+/** A chapter as the window of the build sees it, in seconds of the video: its start, its end and
+ * the start and the end of each cue. A chapter that is not drawn has the places of the estimate
  * (`estimateNarration`), from its start. */
-export interface Span {
+export interface WindowSpan {
   start: number;
   end: number;
-  drawn: boolean;
-  cues: { start: number; end: number; ready: boolean }[];
-}
-
-/** The seconds from `at` (in chapter `chapter`) to the end of the ready part there: the start of
- * the first cue with no speech (a cue that holds `at` counts), or of the first chapter with no
- * drawing, or the end of the video. */
-export function readyAhead(spans: readonly Span[], chapter: number, at: number): number {
-  for (const span of spans.slice(Math.max(0, chapter))) {
-    if (!span.drawn) return Math.max(span.start, at) - at;
-    const late = span.cues.find((cue) => cue.end > at && !cue.ready);
-    if (late) return Math.max(late.start, at) - at;
-  }
-  return Math.max(0, (spans.at(-1)?.end ?? at) - at);
+  cues: { start: number; end: number }[];
 }
 
 /** The chapters of the window at `at` (in chapter `chapter`), in order: that chapter, and each
  * later chapter whose first cue starts before `at` plus `KEEP_SECONDS`. */
-export function windowChapters(spans: readonly Span[], chapter: number, at: number): number[] {
+export function windowChapters(spans: readonly WindowSpan[], chapter: number, at: number): number[] {
   const chapters: number[] = [];
   for (let index = Math.max(0, chapter); index < spans.length; index++) {
     const span = spans[index];
@@ -353,11 +340,12 @@ class Build {
     });
   }
 
-  /** Keeps each drawing for its picture only (`BuiltChapter.stale`): its mixer goes, and it has no
-   * sound and no spoken cue. The next drawing of the chapter takes its place. */
-  hold(): void {
+  /** Keeps the drawing of each chapter of `chapters` (all by default) for its picture only
+   * (`BuiltChapter.stale`): its mixer goes, and it has no sound and no spoken cue. The next drawing
+   * of the chapter takes its place. */
+  hold(chapters: readonly number[] = this.drawings.map((_, index) => index)): void {
     this.drawings.forEach((drawing, index) => {
-      if (!drawing) return;
+      if (!drawing || drawing.stale || !chapters.includes(index)) return;
       drawing.mixer?.[Symbol.dispose]();
       const cues = drawing.chapter.cues.map((cue) => ({ ...cue, spoken: false }));
       this.drawings[index] = {
@@ -382,31 +370,41 @@ class Build {
     return { chapter, at: start + Math.min(Math.max(this.place.seconds, 0), length) };
   }
 
-  /** Each chapter as the window sees it (`Span`). */
-  spans(starts: readonly number[] = this.seconds()): Span[] {
+  /** Each chapter as the window sees it (`WindowSpan`). */
+  spans(starts: readonly number[] = this.seconds()): WindowSpan[] {
     return this.script.map((_, index) => {
       const start = starts[index] ?? 0;
       const end = starts[index + 1] ?? start;
       const drawing = this.drawings[index];
-      // A drawing of an earlier pass may have other cues (an edit): it is ready only when this pass
-      // drew it.
-      if (drawing && !drawing.stale && this.drawn[index]) {
+      if (drawing && !drawing.stale) {
         const { rate } = drawing.chapter;
         const cues = drawing.chapter.cues.map((cue) => ({
           start: start + cue.at / rate,
           end: start + (cue.at + cue.length) / rate,
-          ready: cue.spoken,
         }));
-        return { start, end, drawn: true, cues };
+        return { start, end, cues };
       }
       const estimate = this.estimates[index];
+      const rate = estimate?.sampleRate ?? 1;
       const cues = (estimate?.cues ?? []).map((cue) => ({
-        start: start + cue.startFrame / (estimate?.sampleRate ?? 1),
-        end: start + cue.endFrame / (estimate?.sampleRate ?? 1),
-        ready: false,
+        start: start + cue.startFrame / rate,
+        end: start + cue.endFrame / rate,
       }));
-      return { start, end, drawn: false, cues };
+      return { start, end, cues };
     });
+  }
+
+  /** The seconds after the position that play at once: the ready rule of the player and of the
+   * seek bar (`readyParts`), on the timeline and the chapters that the page gets (`state`). */
+  ahead(starts: readonly number[] = this.seconds()): number {
+    const { at } = this.position(starts);
+    const timeline = this.script.map((_, index) => ({ title: "", start: starts[index] ?? 0 }));
+    const parts = readyParts(
+      timeline,
+      this.drawings.map((drawing) => drawing?.chapter),
+      starts.at(-1) ?? 0,
+    );
+    return readyEnd(parts, at) - at;
   }
 
   /** The chapters of the window (`windowChapters`). */
@@ -525,9 +523,9 @@ class Build {
    * end of the video. */
   limit(): number {
     const starts = this.seconds();
-    const { chapter, at } = this.position(starts);
+    const { at } = this.position(starts);
     const rest = (starts.at(-1) ?? 0) - at;
-    const ahead = readyAhead(this.spans(starts), chapter, at);
+    const ahead = this.ahead(starts);
     if (ahead < Math.min(FILL_SECONDS, rest)) return this.workers;
     if (ahead < Math.min(KEEP_SECONDS, rest)) return KEEP_TASKS;
     return 0;
@@ -836,12 +834,15 @@ export function localVideos(capabilities: BuildCapabilities): {
     build.warnings = Array.from({ length: script.length }, () => []);
     build.drawn = Array.from({ length: script.length }, () => false);
     build.prune();
-    // A drawing outside the window whose cues changed: it goes, and the chapter is made again when
-    // the window gets to it.
+    // A drawing whose cues changed: it plays its old speech, so it is not ready. In the window, it
+    // keeps its picture until the chapter is drawn again; outside, it goes, and the chapter is made
+    // again when the window gets to it.
     const window = build.window();
-    build.drawings.forEach((drawing, index) => {
-      if (drawing && !window.includes(index) && !build.clocked(index)) build.drop(index);
-    });
+    const changed = build.script
+      .map((_, index) => index)
+      .filter((index) => build.drawings[index] && !build.clocked(index));
+    build.hold(changed.filter((index) => window.includes(index)));
+    for (const chapter of changed.filter((index) => !window.includes(index))) build.drop(chapter);
     // The stems of the music load with the project, in the effect of `loading`, and the loop goes
     // on while they load: the drawings and the speeches do not need them. Until they are loaded,
     // the state says how many are (`stems`), and the player holds playback in its own `loading`
