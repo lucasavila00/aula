@@ -25,8 +25,8 @@ declare global {
     barLog: { fill: number; ahead: number; playback: string }[];
     /** Set to stop the record of `barLog`. */
     barStop: boolean;
-    /** True after the loading indicator showed, since the test started to watch it. */
-    sawBusy: boolean;
+    /** The texts of the loading indicator, with the position, since the test started to watch it. */
+    sawBusy: string[];
     /** The farthest end of a ready part that the bar showed: the narrator spoke nothing after it. */
     farthest: number;
   }
@@ -261,16 +261,19 @@ test("a slow narrator: the ready fill grows while the player waits, and playback
 
 test("a seek into a ready part plays with no wait; a seek outside a ready part waits, with the indicator and the part that is being made, in words", async () => {
   const { parts, position, duration } = await settled();
-  // A place in a ready part away from the position, with more than the buffer after it.
+  // A place in a ready part away from the position, with 5 s of ready sound after it: the test
+  // ends before playback comes to the end of the part.
   const into = [...parts.map((part) => part.start + 0.1), position + 3].find(
-    (at) => Math.abs(at - position) > 1 && readyFrom(parts, at) - at > BUFFER + 0.5,
+    (at) => Math.abs(at - position) > 1 && readyFrom(parts, at) - at > Math.max(BUFFER, 5),
   );
   if (into === undefined) throw new Error(`no ready part to seek into: ${JSON.stringify(parts)}`);
   await page.evaluate(() => {
-    window.sawBusy = false;
+    window.sawBusy = [];
     // oxlint-disable-next-line unicorn/consistent-function-scoping -- Playwright serializes this callback into the page: it can use nothing outside it
     const look = (): void => {
-      if (document.querySelector("main .busy")?.textContent) window.sawBusy = true;
+      const text = document.querySelector("main .busy")?.textContent ?? "";
+      const at = document.querySelector<HTMLInputElement>(".seek")?.value ?? "";
+      if (text !== "") window.sawBusy.push(`${text} at ${at} s`);
     };
     new MutationObserver(look).observe(document.querySelector("main") ?? document, {
       subtree: true,
@@ -281,7 +284,7 @@ test("a seek into a ready part plays with no wait; a seek outside a ready part w
   await seek(into);
   await expect.poll(async () => (await bar()).position, { timeout: 10_000 }).toBeGreaterThan(into + 0.3);
   await expect(main()).toHaveAttribute("data-playback", "playing");
-  expect(await page.evaluate(() => window.sawBusy), "the indicator showed on a seek into a ready part").toBe(false);
+  expect(await page.evaluate(() => window.sawBusy), `the indicator showed on a seek to ${String(into)} s`).toEqual([]);
 
   // A chapter that the narrator did not speak: the tooltip says that it is not made yet.
   speakAll = false;
