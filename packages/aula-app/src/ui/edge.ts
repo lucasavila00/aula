@@ -5,9 +5,11 @@ import type { Voice } from "@beff/aula-core";
 import type { VoiceChoice } from "@beff/aula-project";
 
 import type { SettingStore } from "../settings.ts";
+import type { UiDom } from "./render.ts";
+import type { FocusTarget } from "./state.ts";
 
 /** The voice of the app: the player, the build and the downloads of the voices (app.ts). */
-export interface VoiceEdge {
+interface VoiceEdge {
   /** Downloads and checks the files of `voice`. It rejects with what failed: the file and the
    * cause. */
   prepare(voice: Voice, signal: AbortSignal): Promise<void>;
@@ -19,35 +21,61 @@ export interface VoiceEdge {
   useVoice(choice: VoiceChoice): void;
 }
 
-export interface UiEdge extends VoiceEdge {
-  /** The store of the kept settings: the page's `localStorage`. */
+/** What the app gives the page: the store of the kept settings (the page's `localStorage`), and
+ * the voice. */
+export interface Outside extends VoiceEdge {
   settings: SettingStore;
-  /** Gives the focus to `element`. */
-  focus(element: HTMLElement): void;
+}
+
+export interface UiEdge extends Outside {
+  /** Moves the focus to `target`. */
+  focus(target: FocusTarget): void;
+  /** Sets the output volume, from 0 to 1. */
+  volume(level: number): void;
+  /** Puts the player in full screen, or takes it out. */
+  fullscreen(): void;
   /** Calls `then` after `ms` milliseconds: the time of a toast. */
   after(ms: number, then: () => void): void;
 }
 
-/** The edge of the page: `settings` is its `localStorage`, the timers are the ones of `window`, and
- * `voice` is the app's. */
-export function browserEdge(settings: SettingStore, window: Pick<Window, "setTimeout">, voice: VoiceEdge): UiEdge {
+/** The full screen API of the document. */
+export type FullscreenDocument = Pick<Document, "fullscreenElement" | "exitFullscreen">;
+
+/** The edge of the page on `dom`, with what the app gives (`outside`). The page gives the output of
+ * the sound (`volume`) and its timers (`after`). */
+export function browserEdge(
+  document: FullscreenDocument,
+  dom: UiDom,
+  outside: Outside,
+  page: Pick<UiEdge, "volume" | "after">,
+): UiEdge {
   return {
-    settings,
-    focus: (element) => {
+    settings: outside.settings,
+    focus: (target) => {
+      const element =
+        target === "settings"
+          ? dom.settings
+          : target === "current voice"
+            ? dom.voiceList.querySelector<HTMLElement>("[aria-current=true]")
+            : dom.items.get(target);
+      if (!element) throw new Error(`the page has no element for the focus target ${target}`);
       element.focus();
     },
-    after: (ms, then) => {
-      window.setTimeout(then, ms);
+    // The effect runs in the click: a request in a click that the browser allows does not fail.
+    fullscreen: () => {
+      void (document.fullscreenElement ? document.exitFullscreen() : dom.player.requestFullscreen());
     },
-    prepare: (spoken, signal) => voice.prepare(spoken, signal),
+    volume: page.volume,
+    after: page.after,
+    prepare: (voice, signal) => outside.prepare(voice, signal),
     cancelLoad: () => {
-      voice.cancelLoad();
+      outside.cancelLoad();
     },
-    expect: (spoken) => {
-      voice.expect(spoken);
+    expect: (voice) => {
+      outside.expect(voice);
     },
     useVoice: (choice) => {
-      voice.useVoice(choice);
+      outside.useVoice(choice);
     },
   };
 }

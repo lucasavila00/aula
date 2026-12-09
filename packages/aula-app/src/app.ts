@@ -33,7 +33,6 @@ import { createPlayer } from "./player.ts";
 import { Splash } from "./splash/splash.ts";
 import type { RenderLike } from "./render/client.ts";
 import { readSetting, SETTINGS, type SettingStore } from "./settings.ts";
-import { browserEdge } from "./ui/edge.ts";
 import { Page } from "./view.ts";
 import type { WakeCapability, WakeLike } from "./wake.ts";
 import { type Effect, type List, next, start, type Workspace, type WorkspaceEvent } from "./workspace.ts";
@@ -121,13 +120,12 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
   /** The list of videos and the chosen video: `send` changes it. */
   let state: Workspace = start(router.current());
   const current = () => (state.kind === "open" ? files.files() : null);
-  const window = document.defaultView;
-  if (window === null) throw new Error("the page has no window");
   // The UI (src/ui/) does the effects of the voice setting through the app: the downloads of a
   // pick, the player's wait for the new voice, and the build with the new setting.
   const page = new Page(
     document,
-    browserEdge(services.settings, window, {
+    {
+      settings: services.settings,
       prepare: (voice, signal) => services.prepare(voice, signal),
       cancelLoad: () => {
         services.cancelLoad();
@@ -138,7 +136,7 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
       useVoice: (choice) => {
         built.voices(choice, player.place());
       },
-    }),
+    },
     () => services.renderer(),
   );
   /** The voice of the video that plays, for the bug report: null before its first build. */

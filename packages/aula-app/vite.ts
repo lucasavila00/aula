@@ -83,7 +83,7 @@ function splash(): Plugin {
 
 /** The default WebAssembly file of each build of `phonon-tts` (#934): its `init` loads
  * `phonon_tts_bg.wasm` (no SIMD) when it gets no module. The app always gives the SIMD file
- * (src/pool/phonon-runtime.ts), so the default is never loaded. Vite emits each file that a
+ * (the page compiles it, src/pool/phonon-wasm.ts), so the default is never loaded. Vite emits each file that a
  * `new URL(…, import.meta.url)` names: the plugin removes that one name, so the build and the
  * CLI package do not carry two files of 5 MB that no page loads. A new runtime without the name
  * stops the build. */

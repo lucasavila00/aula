@@ -33,13 +33,15 @@ export function createUi(dom: UiDom, edge: UiEdge, state: UiState): Ui {
         if (effect.setting === "captions") writeSetting(edge.settings, SETTINGS.captions, shown.captions);
         else writeSetting(edge.settings, SETTINGS.narrator, keptNarrator(shown));
         return;
-      case "focus": {
-        const target =
-          effect.target === "settings" ? dom.settings : dom.voiceList.querySelector<HTMLElement>("[aria-current=true]");
-        if (target === null) throw new Error("the dialog of the voices shows no voice of the setting");
-        edge.focus(target);
+      case "focus":
+        edge.focus(effect.target);
         return;
-      }
+      case "volume":
+        edge.volume(effect.level);
+        return;
+      case "fullscreen":
+        edge.fullscreen();
+        return;
       case "expect":
         edge.expect(effect.voice);
         return;
@@ -63,10 +65,13 @@ export function createUi(dom: UiDom, edge: UiEdge, state: UiState): Ui {
       case "use voice":
         edge.useVoice(effect.choice);
         return;
-      default:
+      case "toast timer":
         edge.after(TOAST_MS, () => {
           ui.send({ type: "toast expired", id: effect.id });
         });
+        return;
+      default:
+        effect satisfies never;
     }
   };
   const ui: Ui = {
