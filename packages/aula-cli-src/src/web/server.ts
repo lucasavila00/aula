@@ -7,7 +7,8 @@
 // Routes (every `GET` route answers `HEAD` too):
 // - `GET /assets/<file>`: the app's files.
 // - Each other `GET` (`/`, `/<video>/`): the page, as a site has one for each video (#904). The
-//   page's router (aula-app's route.ts) opens the video of the path.
+//   page's router (aula-app's route.ts) opens the video of the path. A path under `/assets/`,
+//   `/media/` or `/aula-assets/`, or with a file extension, that is no file is a 404.
 // - `GET /bundle.json`: the canonical `Either<Diagnostic[], WorkspaceBundle>` JSON, cached until
 //   the watcher sees a change.
 // - `GET /media/<path>`: a media file (for `embed` clips, `m.Image` pictures and fonts), by its
@@ -354,6 +355,12 @@ async function answer(
     watching.served(target);
   };
   if (await mediaFile(capabilities, tree, path, request, response, served)) return;
+  // A path of a video (`/<video>/`) gets the page. A missing file (under a folder of files, or
+  // with an extension) is a 404, so a missing chunk does not load the page as a script.
+  if (/^\/(assets|media|aula-assets)\//.test(path) || /\.[^/]*$/.test(path)) {
+    notFound(request, response);
+    return;
+  }
   const page = await asset(capabilities, "/");
   if (page) send(request, response, page.body, page.kind, 200);
 }

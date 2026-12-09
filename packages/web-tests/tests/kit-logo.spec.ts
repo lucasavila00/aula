@@ -4,7 +4,7 @@ import { fakeNarrator } from "../narrator-swap.ts";
 
 // A kit ships its files (#922): examples/kit-logo/talk uses the kit logo-kit, whose card draws the
 // kit's logo on the title card. The page reads the file of the kit at its path in the bundle,
-// `node_modules/logo-kit/brand/logo.svg`: from `aula web examples` (`/files/…`) and from the site of
+// `node_modules/logo-kit/brand/logo.svg`: from `aula web examples` (`/media/…`) and from the site of
 // the examples (`media/…`). The narrator is a fake, so CI downloads no model.
 
 const LOGO = "node_modules/logo-kit/brand/logo.svg";
