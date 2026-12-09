@@ -21,6 +21,7 @@ import {
   ASSETS,
   noDownload,
   type SleepCapability,
+  PHONON_LONG_NAME_VOICE,
   PHONON_SECOND_VOICE,
   PHONON_TEST_VOICE,
   testAssets,
@@ -155,8 +156,12 @@ test("the files are the pinned files, at <cache>/<sha256>/<file>, from the relea
   expect(assets[3]?.url).toBe(
     `https://lucasavila00.github.io/aula-voice/models/aula-voice/${AULA_VOICE_WEIGHTS.sha256}/aula-voice.avw`,
   );
-  // The Phonon voice of the narration tests (#934): the model and the voice, from their host.
-  const phonon = [...VOICES[PHONON_TEST_VOICE].files, ...VOICES[PHONON_SECOND_VOICE].files.slice(3)];
+  // The Phonon voices of the tests (#934): the model and the voice file of each, from their host.
+  const phonon = [
+    ...VOICES[PHONON_TEST_VOICE].files,
+    ...VOICES[PHONON_SECOND_VOICE].files.slice(3),
+    ...VOICES[PHONON_LONG_NAME_VOICE].files.slice(3),
+  ];
   expect(assets.slice(4, 4 + phonon.length).map(({ url, file }) => [url, file])).toEqual(
     phonon.map((pinned) => [
       `https://lucasavila00.github.io/aula-models/phonon/${pinned.sha256}/${pinned.path.split("/").at(-1) ?? ""}`,

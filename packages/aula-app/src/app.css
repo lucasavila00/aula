@@ -457,7 +457,11 @@
     right: var(--aula-space-3);
     bottom: calc(100% + var(--aula-space-2));
     z-index: 10;
-    width: 300px;
+    /* As wide as its longest row, between a minimum and a maximum: a short value leaves no wide
+     * gap, and a long one ends with "…" in its row. */
+    width: max-content;
+    min-width: 220px;
+    max-width: min(360px, calc(100vw - var(--aula-space-3) * 2));
     max-height: min(380px, 60vh);
     overflow-y: auto;
     padding: var(--aula-space-2) 0;
@@ -495,6 +499,7 @@
     border-radius: 0;
     font: inherit;
     text-align: left;
+    white-space: nowrap;
   }
   .controls .settings-menu button:hover,
   .controls .settings-menu button:focus-visible {
@@ -504,11 +509,21 @@
   .settings-menu button:focus-visible {
     outline-offset: -2px;
   }
+  /* Each row is one line: the name and the arrow keep their size, and the value takes the rest,
+   * with "…" at its end when it is too long (its full text is the name and the tooltip of the
+   * row: view.ts). */
   .settings-menu .name {
-    flex: 1;
+    flex: none;
+    white-space: nowrap;
   }
   .settings-menu .value {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
     color: var(--aula-fg-2);
+    text-align: right;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .controls .settings-menu svg {
     flex: none;
@@ -609,6 +624,12 @@
     position: absolute;
     left: var(--aula-space-4);
     color: var(--aula-focus);
+  }
+  /* The name of a voice is one line; its description can wrap under it. */
+  .voices .voice-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .voices .voice-description {
     color: var(--aula-fg-2);
