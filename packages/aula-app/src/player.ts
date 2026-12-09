@@ -335,7 +335,6 @@ function waitAt(current: Video, from: number, voice: VoiceLoad | null): Wait {
     if (speech && speech.done < speech.total) return { kind: "speak", chapter: block.chapter, ...speech };
     return { kind: "draw", chapter: block.chapter };
   }
-  if (!loaded.source.sound) return { kind: "music", done: 0, total: 0 };
   return { kind: "speech", ...needed(current, from) };
 }
 
