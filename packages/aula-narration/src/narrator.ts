@@ -12,10 +12,10 @@ import {
   type AulaVoiceParts,
   type NoSpokenKind,
   speakAulaVoice,
-  timeAulaVoice,
   type Timing,
   tryTimeAulaVoice,
 } from "./aula-voice.ts";
+import { speechNarrator } from "./speech-narrator.ts";
 import type { Pace } from "./pace.ts";
 import { britishPhonemizer } from "./phonemize.ts";
 import type { RunStorageCapability } from "./run-storage.ts";
@@ -37,13 +37,13 @@ export interface TextCue extends Pace {
   plain: readonly string[];
 }
 
-/** A narrator: the speech of a cue, and its clock with no audio. Each family of voices gives one
+/** A narrator: the speech of a cue, and its clock (`speechNarrator`). Each family of voices gives one
  * (`narrator`). The speech has no silence before its first sound or after its last sound, and
  * `text.sentencePause` seconds from the last sound of a sentence to the first sound of the next. */
 export interface Narrator {
   /** The audio and the word times of `words` (the words of a cue, `ScriptCue.words`). */
   speak(words: readonly string[], text: TextCue): Promise<Speech>;
-  /** The word times and the length of `words`, with no audio: the clock of `speak`. */
+  /** The word times and the length of `words`: the clock of `speak`, read from its speech. */
   time(words: readonly string[], text: TextCue): Promise<Timing>;
   /** Like `time`, as an Either: `Left` when the cue has no phonemes or no spoken sound. `aula
    * check` branches on this so it can report `cue-no-spoken` without a catch. Pass diy
@@ -66,11 +66,10 @@ export function narratorOf(weights: () => Promise<Uint8Array>): Narrator {
       await initG2p();
       return { model: await aulaVoiceModel(await weights()), phonemize };
     })());
-  return {
-    speak: async (words, text) => speakAulaVoice(await parts(), words, text),
-    time: async (words, text) => timeAulaVoice(await parts(), words, text),
-    tryTime: async (runStorage, words, text) => tryTimeAulaVoice(runStorage, await parts(), words, text),
-  };
+  return speechNarrator(
+    async (words, text) => speakAulaVoice(await parts(), words, text),
+    async (runStorage, words, text) => tryTimeAulaVoice(runStorage, await parts(), words, text),
+  );
 }
 
 /** The files that a narrator loads on its first cue: aula-voice's weight file (each voice needs

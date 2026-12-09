@@ -2,7 +2,7 @@
 // preview` draws on is the clock that plays. This test runs both on the same texts:
 // - the CLI's narrator (`aulaVoice` of node.ts: the weight file from aula-voice's release)
 //   and the browser's parts (the same engine, aula-tts, and the same phonemizer, misaki). The word
-//   times and the length must be equal, `time` must be `speak` without the samples, and the word
+//   times and the length must be equal (`time` is `speak` without the samples), and the word
 //   times are kept as a snapshot. The times come from the model's own durations (`alignWords`).
 // It reads the weight file from the models folder and never downloads (fetch-assets.ts puts the
 // release files there). It runs the model. `pnpm test` runs it with the narration tests, after
@@ -20,7 +20,7 @@ import {
   britishPhonemizer,
   KOKORO_VOCAB,
   speakAulaVoice,
-  timeAulaVoice,
+  timingOf,
 } from "../aula-narration/src/index.ts";
 import { words as wordsOf } from "../aula-core/src/text.ts";
 import { aulaVoiceModel } from "../aula-narration/src/aula-voice-tts.ts";
@@ -60,16 +60,10 @@ test("aula-voice gives the same word times in the CLI and in the browser", { tim
     const words = wordsOf(text);
     // Each text is paced as one sentence: the pace is the same in the CLI and in the browser.
     const cue = { plain: words, sentences: [0], sentencePause: 1 };
-    const [a, b] = [await cli.time(words, cue), await timeAulaVoice(parts, words, cue)];
-    expect({ text, clock: b }).toEqual({ text, clock: a });
-    // `time` is `speak` without the samples. `cue` on the clock is only for `aula check` notes.
+    const a = await cli.time(words, cue);
+    // `time` is `speak` without the samples, in the CLI and in the browser.
     const spoken = await speakAulaVoice(parts, words, cue);
-    expect({
-      samples: spoken.samples.length,
-      sampleRate: spoken.sampleRate,
-      words: spoken.words,
-      spoken: spoken.spoken,
-    }).toEqual({ samples: a.samples, sampleRate: a.sampleRate, words: a.words, spoken: a.spoken });
+    expect({ text, clock: timingOf(spoken) }).toEqual({ text, clock: a });
     // Each word is inside the speech, and the words are in order.
     let last = 0;
     for (const word of a.words ?? []) {

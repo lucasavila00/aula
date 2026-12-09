@@ -26,7 +26,6 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 /** A fake model: each token lasts one frame. */
 const model: AulaVoiceModel = {
   speak: (ids) => ({ audio: new Float32Array(ids.length * 300).fill(0.25), durations: ids.map(() => 1) }),
-  durations: (ids) => ids.map(() => 1),
 };
 const parts = { model, phonemize: britishPhonemizer(new Set(KOKORO_VOCAB.keys())) };
 const storage = runStorageCapabilities(processRunStorage);

@@ -26,7 +26,6 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 /** A fake model: each token lasts 10 frames (0.125 s). The words come from the real G2P. */
 const model: AulaVoiceModel = {
   speak: (ids) => ({ audio: new Float32Array(ids.length * 3000).fill(0.25), durations: ids.map(() => 10) }),
-  durations: (ids) => ids.map(() => 10),
 };
 const parts = { model, phonemize: britishPhonemizer(new Set(KOKORO_VOCAB.keys())) };
 

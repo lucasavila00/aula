@@ -3,23 +3,21 @@
 // workers (node.ts) and the player's workers give the runtime and the bytes of the files.
 //
 // - One call of the runtime for each sentence of the cue (the `sentences` of the script cue), with
-//   its `plain` words joined with one space. Each sound is cut to its first and last 10 ms frame
-//   above -40 dBFS, and the sounds go one after the other with `sentencePause` between them
-//   (pace.ts, #1009). The inputs of the runtime are constants, so a cue gives the same samples on
-//   each run.
+//   its `plain` words joined with one space. The sounds go to the one path of every voice
+//   (`pacedSpeech` of pace.ts, #1009). The inputs of the runtime are constants, so a cue gives the
+//   same samples on each run.
 // - Phonon gives no word times. aula-voice speaks the same cue (the reference), and `warp` of the
 //   engine maps the start of each word of the reference to the Phonon speech. The start of each
 //   sentence is an anchor: it is exact in both sounds.
-// - `time` is `speak` with no samples. A cue costs the same for its clock and for its speech, so the
-//   narrator keeps its last speeches: the speech after the clock of a cue is not made again.
+// - `time` is `speak` with no samples, as for each voice (`speechNarrator`).
 
 import { tts } from "@beff/aula-core/run";
 import { fault, inStep } from "@beff/aula-core/errors";
 import type * as Raw from "phonon-tts/raw";
 
-import type { Timing } from "./aula-voice.ts";
 import type { Narrator, TextCue } from "./narrator.ts";
-import { cutSpans, placeSpans, type Span, soundSpan } from "./pace.ts";
+import { speechNarrator } from "./speech-narrator.ts";
+import { pacedSpeech, sentenceRanges } from "./pace.ts";
 import type { Speech } from "./tokens.ts";
 import type { PinnedFile } from "./voices.ts";
 
@@ -35,8 +33,6 @@ const TEMPERATURE = 0.3;
 const SEED = 4_242_424_242_424_242n;
 /** The samples a second of the speech. */
 const RATE = 24_000;
-/** The speeches that the narrator keeps. */
-const KEPT = 16;
 
 /** What the model needs: the runtime, and the bytes of a pinned file. */
 export interface PhononParts {
@@ -128,34 +124,16 @@ export function phononNarrator(
   reference: () => Narrator,
 ): Narrator {
   const sound = async (text: string): Promise<Float32Array> => model.sound(await model.voice(voice, name), text, name);
-  /** The last speeches, by the key of their cue. */
-  const kept = new Map<string, Promise<Speech>>();
-  const speak = (words: readonly string[], text: TextCue): Promise<Speech> => {
-    const key = JSON.stringify([words, text.plain, Array.from(text.sentences), text.sentencePause]);
-    const found = kept.get(key);
-    if (found) return found;
-    const made = speech(words, text, sound, reference());
-    kept.set(key, made);
-    for (const old of kept.keys()) {
-      if (kept.size <= KEPT) break;
-      kept.delete(old);
-    }
-    return made;
-  };
-  const time = async (words: readonly string[], text: TextCue): Promise<Timing> => {
-    const { samples, sampleRate, words: times } = await speak(words, text);
-    return { samples: samples.length, sampleRate, words: times };
-  };
-  return {
-    speak,
-    time,
-    tryTime: async (storage, words, text) => {
+  const narrator: Narrator = speechNarrator(
+    (words, text) => speech(words, text, sound, reference()),
+    async (storage, words, text) => {
       // aula-voice's check of the cue: a cue with no spoken sound is a Left for each voice.
       const checked = await reference().tryTime(storage, words, text);
       if (checked._tag === "Left") return checked;
-      return { _tag: "Right", right: await time(words, text) };
+      return { _tag: "Right", right: await narrator.time(words, text) };
     },
-  };
+  );
+  return narrator;
 }
 
 /** The samples of `frames`, one after the other. */
@@ -169,33 +147,22 @@ function join(frames: readonly Float32Array[]): Float32Array {
   return out;
 }
 
-/** The speech of a cue: each sentence by `sound`, cut to its sound (`soundSpan`) and paced
- * (`placeSpans`), and the start of each word from the speech of the reference by the warp. */
+/** The speech of a cue: each sentence by `sound`, paced (`pacedSpeech`), and the start of each word
+ * from the speech of the reference by the warp. */
 async function speech(
   words: readonly string[],
   text: TextCue,
   sound: (text: string) => Promise<Float32Array>,
   reference: Narrator,
 ): Promise<Speech> {
-  const starts = Array.from(text.sentences);
-  const sentences = starts.map((start, k) => text.plain.slice(start, starts[k + 1] ?? text.plain.length).join(" "));
-  const pieces = await Promise.all(sentences.map((sentence) => sound(sentence)));
-  // Each piece is cut to its sound, so the pieces go one after the other: the spans are on the
-  // pieces joined.
-  const spans: Span[] = [];
-  let offset = 0;
-  for (const [k, piece] of pieces.entries()) {
-    const span = soundSpan(piece, RATE);
-    if (!span) throw new Error(`the voice gave no sound for the sentence ${JSON.stringify(sentences[k] ?? "")}`);
-    spans.push({ start: offset + span.start, end: offset + span.end });
-    offset += piece.length;
-  }
-  const { at, length } = placeSpans(spans, Math.round(text.sentencePause * RATE));
-  const samples = cutSpans(join(pieces), RATE, spans, at, length);
+  const ranges = sentenceRanges(text.sentences, text.plain.length);
+  const sentences = ranges.map(([first, end]) => text.plain.slice(first, end).join(" "));
+  const sounds = await Promise.all(sentences.map((sentence) => sound(sentence)));
+  const { samples, starts } = pacedSpeech(sounds, RATE, text.sentencePause, sentences);
   const said = await reference.speak(words, text);
   const marks = said.words.map((word) => Math.min(Math.round(word.start * RATE), said.samples.length));
-  // The start of each sentence is the start of its sound in both speeches.
-  const anchors = starts.slice(1).map((start, k): [number, number] => [marks[start] ?? 0, at[k + 1] ?? 0]);
+  // The start of each sentence is the start of its first sound in both speeches.
+  const anchors = ranges.slice(1).map(([first], k): [number, number] => [marks[first] ?? 0, starts[k + 1] ?? 0]);
   const warped = tts.warp(said.samples, samples, Uint32Array.from(marks), anchors);
   return {
     samples,

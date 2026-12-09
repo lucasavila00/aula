@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { defineChapter, defineProject, m, paragraph, say, show } from "@beff/aula";
 import { importUserModule } from "@beff/aula-core/run";
 import type { Theme } from "@beff/aula-core/text";
-import { britishPhonemizer, KOKORO_VOCAB, speakAulaVoice, timeAulaVoice, tryTimeAulaVoice } from "@beff/aula-narration";
+import { britishPhonemizer, KOKORO_VOCAB, speakAulaVoice, timingOf, tryTimeAulaVoice } from "@beff/aula-narration";
 import type { Narrator } from "@beff/aula-narration/node";
 import { diagnosticsOf } from "@beff/aula-project";
 import { Capabilities } from "@beff/diy";
@@ -75,21 +75,20 @@ const phonemize = britishPhonemizer(new Set(KOKORO_VOCAB.keys()));
 
 const durations = (ids: readonly number[]): number[] => ids.map((token) => (token === 0 ? 20 : 2));
 
-/** A narrator that runs the real `timeAulaVoice` and `timesOfWords` pipeline on a deterministic
+/** A narrator that runs the real `speakAulaVoice` and `timesOfWords` pipeline on a deterministic
  * duration table, recording every cue that it timed. */
 function realPipelineNarrator(timed: string[]): Narrator {
   const model = {
     speak: (ids: readonly number[]) => ({
-      audio: new Float32Array(durations(ids).length * 600),
+      audio: new Float32Array(durations(ids).length * 600).fill(0.25),
       durations: durations(ids),
     }),
-    durations: (ids: readonly number[]) => durations(ids),
   };
   return {
     speak: (words, text) => speakAulaVoice({ model, phonemize }, words, text),
-    time: (words, text) => {
+    time: async (words, text) => {
       timed.push(words.join(" "));
-      return timeAulaVoice({ model, phonemize }, words, text);
+      return timingOf(await speakAulaVoice({ model, phonemize }, words, text));
     },
     tryTime: (capabilities, words, text) => {
       timed.push(words.join(" "));

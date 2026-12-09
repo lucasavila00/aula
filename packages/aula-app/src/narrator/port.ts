@@ -1,8 +1,8 @@
 // The narrator of the build (src/build/): the page's narrator, over the port that the page gives
 // to the build task. The build posts each request on the port, and the page posts the answers
 // there (serve.ts): it runs each request as a cue task on the worker pool. A request is a speech
-// (`speak`) or the clock of a cue with no audio (`time`, `timeAulaVoice`): the clock of a cue is
-// the clock of its speech, so the build draws a chapter on it before its sound. An error of the
+// (`speak`) or the clock of a cue (`time`): the clock of a cue is read from its speech, so the
+// build draws a chapter on it before its sound. An error of the
 // narrator stops the app: the port's listener throws it to the error handler of the build's
 // worker, which gives it to the page.
 
