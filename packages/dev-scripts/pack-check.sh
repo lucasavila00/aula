@@ -15,6 +15,8 @@
 #   and `aula check` works, also under version skew;
 # - types-pack-check.ts: the types of the tarball match its JS.
 # `aula timeline` narrates with aula-voice: the CLI downloads the model on first use.
+# `grep -q` stops reading early and fails a pipe under pipefail, so the checks send grep to
+# /dev/null.
 set -euo pipefail
 
 if [ $# -ne 1 ]; then
@@ -55,7 +57,7 @@ node packages/dev-scripts/pack-sizes-check.ts "$out/aula.tgz" "$out/aula-cli.tgz
 # "MIT AND GPL-3.0-or-later".
 license() { tar -xOzf "$out/$1.tgz" package/package.json | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).license'; }
 for package in aula aula-cli; do
-  tar -tzf "$out/$package.tgz" | grep -q '^package/dist/licenses/espeak-ng-COPYING.txt$'
+  tar -tzf "$out/$package.tgz" | grep -x 'package/dist/licenses/espeak-ng-COPYING.txt' > /dev/null
   [ "$(license "$package")" = "MIT AND GPL-3.0-or-later" ]
 done
 [ "$(license aula-method)" = "MIT" ]
