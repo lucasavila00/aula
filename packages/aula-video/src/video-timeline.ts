@@ -28,7 +28,7 @@ import { projectNarrator } from "./voice.ts";
 
 /** One row of the timeline of a chapter: a paragraph, a `say`, a move (`show`, or `open` when it
  * has no function) or an `embed`, with the findings and the unclear words that it owns. */
-export interface TimelineRow {
+export interface ChapterRow {
   kind: EngineRow["kind"];
   line: number;
   col: number;
@@ -61,7 +61,7 @@ export interface ChapterTimeline {
   /** The findings and the notes of the chapter that no row owns. */
   findings: Diagnostic[];
   notes: WordNote[];
-  rows: TimelineRow[];
+  rows: ChapterRow[];
   /** The pace of the chapter, or null: not timed, not counted, or only one paragraph. */
   pace: Pace | null;
   /** `<chapter>:<line>`: the line whose paragraph the rows are. */
@@ -206,7 +206,7 @@ function stillName(row: EngineRow): string | undefined {
 }
 
 /** The model row of an engine row, with no findings yet. */
-export function timelineRow(row: EngineRow): TimelineRow {
+export function timelineRow(row: EngineRow): ChapterRow {
   const still = stillName(row);
   return {
     kind: row.kind,
@@ -224,7 +224,7 @@ export function timelineRow(row: EngineRow): TimelineRow {
 }
 
 /** The rows of paragraph `cue` (1 is the first) of `rows`: from its paragraph row to the next. */
-function paragraphRows(rows: readonly TimelineRow[], cue: number): TimelineRow[] {
+function paragraphRows(rows: readonly ChapterRow[], cue: number): ChapterRow[] {
   let k = 0;
   return rows.filter((row) => {
     if (row.kind === "paragraph") k += 1;

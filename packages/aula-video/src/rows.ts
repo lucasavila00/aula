@@ -4,7 +4,7 @@
 import { renderDiagnostic, type Location, type Pace, type PaceStretch } from "@beff/aula-core/text";
 import type { Diagnostic } from "./diagnostics.ts";
 import { noteLine, notesLine, type WordNote } from "./notes.ts";
-import type { ChapterTimeline, TimelineRow, VideoTimeline } from "./video-timeline.ts";
+import type { ChapterTimeline, ChapterRow, VideoTimeline } from "./video-timeline.ts";
 
 /** Storyboard header: `# <title>`, then the project's storyboard. */
 function storyboardHeader(title: string, storyboard: string): string {
@@ -18,7 +18,7 @@ const secondsText = (seconds: number | null): string =>
 
 /** The lines of one row: its line, its second, its kind and its text, and the notes of a
  * paragraph. */
-function rowLines(row: TimelineRow): string[] {
+function rowLines(row: ChapterRow): string[] {
   const head = `${String(row.line).padStart(5)} ${secondsText(row.seconds)}`;
   if (row.kind === "paragraph")
     return [`${head} paragraph`, ...(row.notes ?? []).map(([key, values]) => `        ${key}: ${values.join(", ")}`)];

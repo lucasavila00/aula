@@ -212,12 +212,12 @@ interface ChapterTimeline {
   seconds: number | null; // null when the chapter is not timed
   findings: Diagnostic[]; // the findings and the notes that no row owns
   notes: WordNote[];
-  rows: TimelineRow[];
+  rows: ChapterRow[];
   pace: Pace | null;
   line?: number; // `<chapter>:<line>`: the line whose paragraph the rows are
 }
 
-interface TimelineRow {
+interface ChapterRow {
   kind: "paragraph" | "say" | "show" | "open" | "embed";
   line: number;
   col: number;

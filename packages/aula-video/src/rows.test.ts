@@ -193,10 +193,10 @@ test("a finding is under its row with no source block, and with its place only w
     [
       "   12       -   show the sentence, then its phonemes under it (25%)",
       "              warning: on the show line",
-      "               = hint: a hint",
+      "                = hint: a hint",
       "              warning: inside the move function",
       "                --> chapter.ts:14:3",
-      "                = hint: a hint",
+      "                 = hint: a hint",
       "   20       - paragraph",
     ].join("\n"),
   );

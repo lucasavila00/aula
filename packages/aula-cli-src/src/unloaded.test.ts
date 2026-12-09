@@ -297,10 +297,10 @@ test("timeline on a chapter with an unpronounceable paragraph prints the error u
   });
   expect(await timeline(capabilities, ROOT, project, ["silent"])).toBe(false);
   const lines = out.join("").split("\n");
-  const paragraphRow = lines.findIndex((line) => / +- paragraph$/.test(line));
-  expect(paragraphRow).toBeGreaterThan(0);
-  expect(lines[paragraphRow + 1]).toBe(
-    '              error: cannot narrate paragraph in silent: "..." has no spoken words',
-  );
+  // The three rows are on one line of this file: the error goes to the last of them.
+  const rows = lines.filter((line) => /^ +\d+ +- /.test(line));
+  expect(rows.map((line) => line.replace(/^ +\d+ +- +/, ""))).toEqual(["paragraph", "say  ...", "open box (25%)"]);
+  const open = lines.indexOf(rows[2] ?? "");
+  expect(lines[open + 1]).toBe('              error: paragraph "..." has no spoken words');
   expect(lines.at(-2)).toMatch(/^silent: 1 errors, \d+ warnings, 1 open moves$/);
 });
