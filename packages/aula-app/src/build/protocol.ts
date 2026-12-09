@@ -49,6 +49,8 @@ export type ToBuild =
   /** The player's setting of the voice changed, with the player at `place`: the build makes the
    * video again with the new effective voice, from there (#934). */
   | { kind: "voices"; voices: VoiceChoice; place: Place }
+  /** The rate of the player's sound (its first play): the build mixes each chapter at it. */
+  | { kind: "rate"; rate: number }
   | { kind: "files"; id: number; answer: FilesAnswer };
 
 /** The state of a build without its chapters (they come apart, only when they change) and without

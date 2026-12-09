@@ -32,6 +32,9 @@ export interface BuildClient {
   /** The player's setting of the voice is now `voices`, with the player at `place`: the build makes
    * the video again with the new effective voice. */
   voices(voices: VoiceChoice, place: Place): void;
+  /** The rate of the player's sound, at its first play (`AudioLike.rate`): the build mixes each
+   * chapter at it. */
+  rate(rate: number): void;
   /** Stops the build for good: an error stopped the app. */
   stop(): void;
 }
@@ -141,6 +144,9 @@ export function buildClient(
     },
     voices: (voices, place) => {
       post({ kind: "voices", voices, place });
+    },
+    rate: (rate) => {
+      post({ kind: "rate", rate });
     },
     stop: () => {
       watcher = null;

@@ -80,6 +80,8 @@ function setup(
     rate?: number;
     /** The workers of the voice: 1 by default, so the requests come one at a time. */
     workers?: number;
+    /** The rate of the player's sound: 24 kHz by default; null: the player gives none. */
+    soundRate?: number | null;
     /** The chapters of "demo", and the clock of each cue in samples at 10 a second. */
     video?: { script: ScriptCue[][]; clocks: Readonly<Record<string, number>> };
   } = {},
@@ -184,7 +186,9 @@ function setup(
       },
     },
   });
-  const built = localVideos(capabilities, 24_000);
+  const built = localVideos(capabilities);
+  const soundRate = options.soundRate === undefined ? 24_000 : options.soundRate;
+  if (soundRate !== null) built.rate(soundRate);
   /** The last state of each watched video. */
   const states = new Map<string, BuildState>();
   /** The count of the states that the build gave. */
@@ -624,6 +628,28 @@ describe("the app's build", () => {
     ]);
   });
 
+  test("before the player gives the rate of its sound (its first play), no chapter has sound; then the chapter at the position has it first; another rate is an error", async () => {
+    const { built, watch, state, drained } = setup({ soundRate: null });
+    watch("demo");
+    await drained();
+    const drawn = state("demo").chapters.map((c) => c !== undefined);
+    expect(drawn.filter(Boolean).length).toBeGreaterThan(1);
+    expect(state("demo").chapters.map((c) => c?.sound)).toEqual(drawn.map(() => undefined));
+    built.rate(48_000);
+    await settle();
+    expect(state("demo").chapters.map((c) => c?.sound !== undefined)).toEqual(drawn.map((d, i) => d && i === 0));
+    for (let i = 0; i < drawn.length; i++) await new Promise((resolve) => setTimeout(resolve, 0));
+    await settle();
+    const after = state("demo").chapters;
+    expect(after.map((c) => c?.sound !== undefined)).toEqual(drawn);
+    expect(after.map((c) => c?.soundRate)).toEqual(drawn.map((d) => (d ? 48_000 : undefined)));
+    // The same rate again: nothing changes. Another rate: an error.
+    built.rate(48_000);
+    expect(() => {
+      built.rate(44_100);
+    }).toThrow("The sound of the player went from 48000 to 44100 samples a second.");
+  });
+
   test("a project with music: the chapters have no audio and the assets are not loaded until its stems load", async () => {
     const stems = Promise.withResolvers<Either<string, Int16Array[]>>();
     const rate = MUSIC_LIBRARY.sampleRate;
@@ -737,8 +763,8 @@ describe("the app's build", () => {
           workers: () => 1,
         },
       }),
-      24_000,
     );
+    empty.rate(24_000);
     empty.build.watch("any", { changed: (state) => states.set("any", state) });
     await expect(Promise.all([empty.idle(), settle()])).resolves.toEqual([undefined, undefined]);
     const done = states.get("any");

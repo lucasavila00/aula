@@ -266,6 +266,9 @@ function setup() {
       },
       check: () => undefined,
       rate: () => MIX,
+      made: (listener) => {
+        listener(MIX);
+      },
       now: () => time,
       heard: () => Math.max(0, time - audio.latency),
       running: () => clock === "running",

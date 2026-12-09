@@ -1,8 +1,7 @@
-// Web Audio as the `audio` capability: one context, made on first use (the build asks for its rate
-// when the page starts: the context is suspended until a click resumes it), one audio worklet
-// node that makes all the sound of the player (worklet.ts, #851), and one gain for the volume.
-// The entry file passes in how to make the context and the node, and the URL of the worklet's
-// module. The page talks to the node on its port: the messages that the page sends
+// Web Audio as the `audio` capability: one context, made on first use (inside a click), one audio
+// worklet node that makes all the sound of the player (worklet.ts, #851), and one gain for the
+// volume. The entry file passes in how to make the context and the node, and the URL of the
+// worklet's module. The page talks to the node on its port: the messages that the page sends
 // before the module loads wait, in order, and go to the node when it exists.
 //
 // The browser or the system can stop the context at any time: a page in the background, a call,
@@ -57,6 +56,8 @@ export function webAudio(
   let made: { context: AudioContext; gain: GainNode } | null = null;
   const listeners: (() => void)[] = [];
   const hearers: ((message: FromProcessor) => void)[] = [];
+  /** The listeners of `made`, until the context exists. */
+  const makers: ((rate: number) => void)[] = [];
   /** The node of the player, when its module loaded. Until then, the messages wait in `queue`. */
   let node: AudioWorkletNode | null = null;
   const queue: { message: ToProcessor; transfer: ArrayBuffer[] }[] = [];
@@ -112,6 +113,7 @@ export function webAudio(
     made = { context, gain };
     // A failure goes up to the page's error handler.
     void load(context, audioWorklet, gain);
+    for (const listener of makers.splice(0)) listener(context.sampleRate);
     return made;
   };
   const run = async (): Promise<void> => {
@@ -226,9 +228,11 @@ export function webAudio(
     listen: (listener) => {
       hearers.push(listener);
     },
-    // The build asks for it when it starts, before a click: the context starts suspended, and a
-    // click resumes it.
     rate: () => get().context.sampleRate,
+    made: (listener) => {
+      if (made) listener(made.context.sampleRate);
+      else makers.push(listener);
+    },
     volume: (value) => {
       level = value;
       // A change of level in one step is a click too: it goes there in a few milliseconds.

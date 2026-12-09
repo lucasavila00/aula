@@ -58,8 +58,6 @@ export interface BuildHostEnv {
   voices: VoiceChoice;
   /** The workers of the page that speak the cues of each family of voices. */
   workers: NarratorWorkers;
-  /** The rate of the page's sound: the build mixes each chapter at it. */
-  rate: number;
 }
 
 /** The build over the page's workspace: give it each message of the page. */
@@ -170,7 +168,6 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       voice: portNarrator(env.narrator, () => voices, env.workers),
       workspace: { projects },
     }),
-    env.rate,
   );
 
   /** The chapters that the page has of the current watch. */
@@ -242,6 +239,9 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       case "voices":
         voices = message.voices;
         built.refresh(message.place);
+        return;
+      case "rate":
+        built.rate(message.rate);
         return;
       case "files": {
         const answer = answers.get(message.id);

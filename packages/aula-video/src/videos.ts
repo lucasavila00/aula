@@ -250,9 +250,10 @@ type Step = { kind: "speak"; cue: ScriptCue } | { kind: "draw"; chapter: number 
 /** The build of the chosen video. */
 class Build {
   readonly name: string;
-  /** The rate of the player's sound: each chapter is mixed at it. */
-  readonly soundRate: number;
-  constructor(name: string, soundRate: number) {
+  /** The rate of the player's sound: each chapter is mixed at it. Null until the player gives it
+   * (its first play): until then the chapters have no sound. */
+  soundRate: number | null;
+  constructor(name: string, soundRate: number | null) {
     this.name = name;
     this.soundRate = soundRate;
   }
@@ -595,7 +596,7 @@ class Build {
     const chapter: BuiltChapter = {
       scene,
       rate: narration.sampleRate,
-      soundRate: this.soundRate,
+      soundRate: this.soundRate ?? 0,
       length,
       cues: [],
       sound: undefined,
@@ -622,7 +623,8 @@ class Build {
     } else {
       this.drop(index);
       const bed = this.musicBed();
-      if (bed !== undefined) drawing.mixer = chapterMixer(bed, timeline, index, count, this.soundRate);
+      if (bed !== undefined && this.soundRate !== null)
+        drawing.mixer = chapterMixer(bed, timeline, index, count, this.soundRate);
     }
     this.drawings[index] = this.mixed(drawing);
     this.changed();
@@ -647,7 +649,7 @@ class Build {
       return drawing;
     const spoken = sounds.flatMap(({ at, samples }) => (samples ? [{ at, samples }] : []));
     const sound = drawing.mixer?.mix(spoken);
-    return { ...drawing, chapter: { ...drawing.chapter, cues, sound } };
+    return { ...drawing, chapter: { ...drawing.chapter, cues, sound, soundRate: this.soundRate ?? 0 } };
   }
 
   /** Gives each drawing its mixer, with the music of the loaded bed, and its audio. The chapter
@@ -659,13 +661,19 @@ class Build {
   async scored(watched: () => boolean): Promise<void> {
     const bed = this.musicBed();
     if (bed === undefined) return;
+    const rate = this.soundRate;
+    // No sound before the player gives its rate: the state says that the stems are loaded.
+    if (rate === null) {
+      this.changed();
+      return;
+    }
     const window = this.window();
     const rest = [...this.drawings.keys()].filter((index) => !window.includes(index));
     for (const index of [...window, ...rest]) {
       if (!watched()) return;
       const drawing = this.drawings[index];
       if (!drawing || drawing.mixer || drawing.stale) continue;
-      drawing.mixer = chapterMixer(bed, drawing.timeline, index, this.script.length, this.soundRate);
+      drawing.mixer = chapterMixer(bed, drawing.timeline, index, this.script.length, rate);
       this.drawings[index] = this.mixed(drawing);
       this.changed();
       await new Promise((resolve) => setTimeout(resolve, 0));
@@ -715,12 +723,13 @@ class Build {
 }
 
 /** The build over the projects of `capabilities.workspace`. It mixes the sound of each chapter at
- * `rate` samples per second: the rate of the player's sound (#1110). */
-export function localVideos(
-  capabilities: BuildCapabilities,
-  rate: number,
-): {
+ * the rate of the player's sound (`rate`, #1110): the chapters have no sound before it. */
+export function localVideos(capabilities: BuildCapabilities): {
   build: BuildLike;
+  /** The rate of the player's sound, in samples per second: the player gives it at its first play,
+   * when it makes its audio context. A page makes no audio context before a click: the build
+   * mixes no sound before. Another rate after it is an error. */
+  rate(value: number): void;
   /** Files changed, with the player at `place` of its timeline: the kept projects are dropped, and
    * the build loads them again and runs its loop again from that place. */
   refresh(place: Place): void;
@@ -735,6 +744,8 @@ export function localVideos(
 } {
   /** The build of the chosen video. */
   let current: Build | null = null;
+  /** The rate of the player's sound: null until the player gives it. */
+  let soundRate: number | null = null;
   /** True after `stop`: no build runs again. */
   let stopped = false;
   /** The projects of the last load: `list` loads them again, `refresh` drops them. */
@@ -961,6 +972,21 @@ export function localVideos(
       send(current, { type: "halt" });
     },
     idle: () => current?.done ?? Promise.resolve(),
+    rate: (value) => {
+      if (soundRate !== null) {
+        if (soundRate !== value) {
+          throw new Error(
+            `The sound of the player went from ${String(soundRate)} to ${String(value)} samples a second.`,
+          );
+        }
+        return;
+      }
+      soundRate = value;
+      const build = current;
+      if (!build) return;
+      build.soundRate = value;
+      void build.scored(() => current === build);
+    },
     build: {
       list: async () => {
         const projects = await loadVideos();
@@ -979,7 +1005,7 @@ export function localVideos(
             current.watcher = null;
             send(current, { type: "halt" });
           }
-          current = new Build(name, rate);
+          current = new Build(name, soundRate);
           send(current, { type: "refresh" });
         }
         current.watcher = watcher;

@@ -205,7 +205,7 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
       { url: playerWorklet, node: (context, name, options) => new AudioWorkletNode(context, name, options) },
     ),
     wake: screenWake(platform),
-    build: (narrator, voices, rate) => {
+    build: (narrator, voices) => {
       const channel = new MessageChannel();
       // The build lives in its worker: the task only starts it. An error goes up.
       void pool.run(
@@ -217,7 +217,6 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
           music: hosts.music,
           voices,
           workers,
-          rate,
         },
         { affinity: "build" },
       );

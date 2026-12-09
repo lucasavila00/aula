@@ -21,6 +21,9 @@ function audioAt(rate: number): { audio: AudioLike; sent: ToProcessor[] } {
     listen: () => undefined,
     volume: () => undefined,
     rate: () => rate,
+    made: (listener) => {
+      listener(rate);
+    },
   };
   return { audio, sent };
 }

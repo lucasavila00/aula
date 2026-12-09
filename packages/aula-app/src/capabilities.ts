@@ -71,8 +71,11 @@ export interface AudioLike {
   volume(level: number): void;
   /** The rate of the audio context: the rate of the device. The build mixes the sound at this
    * rate, so the processor plays its samples as they are, and neither the browser nor the system
-   * resamples them (#1110). */
+   * resamples them (#1110). It makes the context. */
   rate(): number;
+  /** Calls `listener` with the rate of the audio context when the page makes it (its first use),
+   * or at once when it exists. */
+  made(listener: (rate: number) => void): void;
 }
 export type AudioCapability = Capability<"audio", AudioLike>;
 

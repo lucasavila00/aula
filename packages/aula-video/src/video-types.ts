@@ -69,7 +69,8 @@ export interface BuiltChapter {
   /** The samples per second of the narration: the unit of `length` and of the places of the
    * cues. */
   rate: number;
-  /** The samples per second of `sound`: the rate of the player's sound (`localVideos`). */
+  /** The samples per second of `sound`: the rate of the player's sound (`localVideos`); 0 before
+   * the player gives it (then the chapter has no sound). */
   soundRate: number;
   /** The samples of the chapter, with its waits. */
   length: number;
