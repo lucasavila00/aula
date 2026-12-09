@@ -1,5 +1,85 @@
 # @beff/aula
 
+## 0.18.0
+
+### Minor Changes
+
+- 5d01300: One rule for every file that a project or a kit names (#922): a path starts at the folder of the source file that gives the path. This applies to `m.Image`, to `embed` (the file and `image`) and to `fonts`.
+
+  - `asset("./brand/logo.svg")` is new. It makes a file value at the line of the call, and you can pass it to another file. `m.Image`, `embed` and `fonts` take a string or an asset.
+  - A kit ships its own files: a logo, pictures, fonts. `aula bundle`, `aula site` and `aula web` carry the asset files of each package that a project imports, at `node_modules/<name>/<path>`. A project replaces a kit file with its own asset (refer to `examples/kit-logo`).
+  - A picture on the title card works (`heading.chapter === 0` in a card). The title card runs with the project file, so each error of a card has a place.
+  - Each file error is at the line that gave the path, with `used at` and `title card of` lines and the frames of the kit. The codes are `asset-missing`, `asset-outside`, `asset-path`, `asset-kind`, `asset-file` and `font-file`.
+
+  What breaks:
+
+  | Call                                             | Before                          | Now                              | Breaks when                               |
+  | ------------------------------------------------ | ------------------------------- | -------------------------------- | ----------------------------------------- |
+  | `m.Image("x")` in a chapter file                 | From the chapter file           | The same                         | Never                                     |
+  | `m.Image("x")` in a helper file, a card or a kit | From the chapter file that runs | From the file of the call        | The file of the call is in another folder |
+  | `` embed`…`("x") `` and `{ image }`              | From the project folder         | From the chapter file            | The chapter file is in a subfolder        |
+  | `fonts: [{ path: "x" }]`                         | From the project folder         | From `index.ts`: the same folder | Never                                     |
+
+  How to find it: run `aula check`. When a path has no file under the new rule but has one under the old rule, the error (`asset-missing`) gives the old file in its hint: `Note: X is a file. Before 0.18 this path started at the chapter file` (or `at the project folder` for an `embed`). To fix it, correct the path from the file of the call, or make the asset in the file next to the picture with `asset("./x")` and pass it.
+
+- d09e696: Every folder has an `index.ts`. A group of videos is `defineSeries` (#1003).
+
+  - Each command reads only `<folder>/index.ts`. With no `index.ts`, it stops: `no index.ts in <folder>: export default defineProject(...) or defineSeries(...)`. There is no folder scan, no order prefix and no section folder.
+  - `defineSeries({ id, title, videos, recommendedNarrator?, theme?, card?, fonts?, lexicon? })` lists its videos and nested series in order. A video uses its own value of each optional field, else the value of the nearest series above it, as a whole value.
+  - `defineProject`, `defineSeries({ id, title, videos })` and `defineChapter` need an `id`: lowercase letters and digits, in words joined by one `-`. It is the URL of a video, its name in `aula check` and in `--video`, and the chapter name (`double-the-side`, with no number; a chapter id is not `title`). The title is a display string only.
+  - `preview`, `export`, `script` and `timeline` take `--video <id>` on a series.
+  - `aula site --title` and `--voice` are removed: the title and the voice come from `index.ts`.
+  - The web app shows the id of each video under its title.
+
+  To migrate: add an `id` to each `defineProject` (its folder name without the number prefix keeps its URL) and to each `defineChapter`. A chapter name loses its `NN-` number: `01-double-the-side` is now `double-the-side`. Add an `index.ts` with `defineSeries({ id, title, videos })` that imports and lists the videos of a folder.
+
+- 9d966a3: The pauses of the narration are the set values, for every voice (#1009). A pause is the time from the last sound of one speech to the first sound of the next. Each voice cuts the silence before its first sound and after its last sound, and aula puts all the silence.
+
+  - `defineProject` and `defineSeries` have two new optional fields. `pauseBetweenParagraphsSeconds` (default 2.0) is the pause between two paragraphs. `pauseBetweenSentencesSeconds` (default 1.0) is the pause between two sentences of a paragraph. A video uses its own value, then the value of the nearest series, then the default. A value below 0, or a value that is not a finite number, is the error `pause-invalid` at the define call.
+  - The fixed pauses are 0.5 s longer: 1.7 s after the title, 1.5 s after a heading, and at least 2.0 s at the end of a chapter. The card still docks inside them.
+  - All voices use one path: a voice makes the audio of each sentence, and aula cuts each sentence to its sound (the first to the last 10 ms frame above -40 dBFS) and puts the set pause between them. The clock of a cue (`time`) is its speech without the samples, for each voice. So `aula check`, `aula preview` and `aula timeline` now make the speech of each cue too, and take longer.
+  - A video is longer than before: about 1 s more for each paragraph, and about 0.5 s more for each sentence.
+
+- 0602fdc: The 25 English voices of Phonon 31M (`phonon/<name>`, for example `phonon/maeve`) narrate next to aula-voice (#934).
+
+  - `defineProject({ recommendedNarrator: "phonon/maeve" })` gives the voice of a run that gives none. `--voice` of `check`, `preview`, `script`, `timeline` and `export`, and the voice setting of the player ("Use recommended", "Force <voice>"), choose the voice of the run.
+  - The player runs Phonon on a cross-origin isolated page, and loads it when it is needed, with a loading indicator and "Cancel". The first cue of a Phonon voice runs on Phonon's thread build. The build tag names the voice that plays.
+  - A sentence of a `say` has at most 22 words: a longer one is the error `sentence-too-long` of `aula check`.
+  - Phonon gives no word times: aula-voice gives them, through a time warp of the two sounds.
+
+- 1d6912f: Pictures are textures (#896). The player and the export draw every picture (PNG, JPEG, WebP, GIF and SVG) through one texture mechanism, in Rust, which both use:
+
+  - Before playback, aula finds the largest size of each picture on screen in the chapter, from the recorded scene. It makes one texture at that size, and a mip chain from it (1/2, 1/4 and smaller), in linear light with premultiplied alpha.
+  - Each frame draws the picture from the two levels nearest to its size on screen and blends them (trilinear filtering). A move, a turn, a fade, a zoom or a scale makes no new pixels.
+  - A picture is never shown larger than its texture. Only a raster file shown larger than its own pixels is stretched.
+  - A texture side is at most 8192 pixels. `aula check` says when a picture needs more (`picture-too-large`).
+
+  So a zoomed SVG is sharp in the player, a large photo shown small uses less memory, and the player and the export give the same picture.
+
+### Patch Changes
+
+- 2a39ed3: A narration text that is too long for the narrator is now an error at its place, not a crash of the engine (#944). The limit is 4 096 tokens (words and marks) in one paragraph, heading or title. `aula check`, `aula export`, `aula timeline` and the web player give the error `limit-narration-text` at the line of the paragraph, with its longest `say`, a quote of its start, its length, the limit and the fix: split the paragraph into shorter ones. Many short texts in one call (more than 512 words of one paragraph, read one at a time) no longer crash the engine.
+- 6d162e5: The engine loads in about 0.03 s, not 5 s, in Node, Firefox and Safari (no JSPI): jco's glue no longer throws once for each export while it loads.
+
+  The worker pool of the CLI (#938) uses worker threads, and grows by need:
+
+  - It starts one worker on the first task, and a new one only when more than 4 tasks wait for each ready worker. A small project runs on one worker: `aula timeline` of a small project takes about 1.2 s, not 11.5 s.
+  - Its size is one worker for each physical core, and not more workers than the free memory holds.
+  - A command that narrates starts one worker at once and loads its narrator.
+  - The threads share the compiled engine: a second worker adds about 80 MB, not 320 MB.
+
+- d82ffae: The worker pool and the run of a chapter close with `await using` and `using`. When an error stops a command, the command also stops its workers (#941).
+- f76a441: The scene stores each animation one time, and the sampler computes each frame from it (#901, step 3). A move, a scale, a fade, a change of colour and a morph of one outline into another are stored as segments with their clocks, not as a key for each frame. A built-in rate function is stored by its name; a rate function of a chapter is stored as a table of its values. Long morphs of many lines and grids of many dots now render in a few seconds and in less memory.
+- e18c388: The scene stores `Create`, `Uncreate`, `Write`, `Unwrite`, `DrawBorderThenFill`, `ShowPassingFlash`, `Circumscribe`, `Flash` and `MoveAlongPath` one time, and the sampler computes each frame from them (#901, step 4). A long `Create` of a large curve, and a `Write` or a morph of a long text, now render in a few seconds and in less memory. A text that morphs into a text whose letters have fewer contours is stored as a morph, not as a look for each frame.
+
+  An `alwaysRedraw` keeps its objects from frame to frame, and frees the objects that its function made after each frame (#901, step 5). A long `alwaysRedraw` of a large curve now ends with the error of the recording limit in a few seconds, and does not fill the memory. An object that the function of `alwaysRedraw` made is for one frame only: a later use of it is an error. `become` with an object of the same shape keeps the members of the object, as in Manim.
+
+  A scene with many objects that stay on screen for a long chapter is much smaller: the index of the layers of each frame no longer grows with the length of each layer. A scene file of an older version does not load: render the chapter again.
+
+- f9c8ac0: The engine frees the memory of a chapter when the chapter ends. `renderChapter`, `readChapter` and `checkChapter` drop the chapter and free the objects that it made, also after an error. So `aula export` and `aula web` render many chapters in one process in the memory of one chapter. A chapter that uses an object of an earlier chapter gets a clear error: make the objects of a chapter in its rows function. In a chapter, the recording writes the layer of an object when the object leaves the stage, and frees its frames (#901).
+
+  A frame now costs the objects that change on it, not all the objects on the stage. A chapter with many plays of one object among many renders in linear time: 1 000 words that each change colour take 2 s, not more than 180 s. `aula check` compares a text again only when it or the text or shape next to it changed.
+
 ## 0.17.0
 
 ### Minor Changes
