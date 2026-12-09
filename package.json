@@ -18,6 +18,7 @@
     "diy:check": "diy-cli -p diy.json",
     "knip": "knip",
     "check:static": "node packages/dev-scripts/check-static.ts",
+    "check:bundles": "node packages/dev-scripts/check-bundles.ts",
     "check": "pnpm check:static && pnpm test"
   },
   "devDependencies": {
