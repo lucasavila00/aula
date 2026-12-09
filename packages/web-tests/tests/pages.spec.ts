@@ -352,12 +352,8 @@ test("a seek into a chapter that is not drawn: its sound starts in less than 3 s
       },
       minutes * 60 + seconds,
     );
-    // The player waits for the chapter: the loading indicator shows, inside the stage.
-    await expect(page.locator("main .player .busy")).toHaveText(/…/);
-    await indicatorOnStage(page);
     // The page posted the seek to the build worker before the narrator answers the speeches in
-    // progress. The time counts from here: the test held the narrator since the seek.
-    const answered = await page.evaluate(() => window.performance.now());
+    // progress.
     gate.release();
     gate = null;
     await expect
@@ -366,8 +362,8 @@ test("a seek into a chapter that is not drawn: its sound starts in less than 3 s
         timeout: 30_000,
       })
       .toBeGreaterThan(0);
-    const sound = await page.evaluate((from) => (window.soundStarts[0]?.plays ?? Infinity) - from, answered);
-    const line = `A seek to second ${to.toFixed(1)} of ${max.toFixed(1)}: the sound starts ${String(Math.round(sound))} ms after the seek (less ${String(Math.round(answered - at))} ms that the test held the narrator).`;
+    const sound = await page.evaluate((seekAt) => (window.soundStarts[0]?.plays ?? Infinity) - seekAt, at);
+    const line = `A seek to second ${to.toFixed(1)} of ${max.toFixed(1)}: the sound starts ${String(Math.round(sound))} ms after the seek.`;
     console.log(line);
     test.info().annotations.push({ type: "seek to sound", description: line });
     // The speeches of the chapter of 300 ms each, on the workers in parallel, and its drawing:
@@ -375,6 +371,12 @@ test("a seek into a chapter that is not drawn: its sound starts in less than 3 s
     // takes much longer.
     expect(sound).toBeLessThan(3000);
     await expect(page.getByRole("alert")).toBeHidden();
+    // A click on another video while the narrator holds each speech: the player waits, and the
+    // loading indicator shows inside the stage (#992). This step has no time limit.
+    gate = holding();
+    await videos().filter({ hasText: VIDEO.title }).click();
+    await expect(page.locator("main .player .busy")).toHaveText(/…/, { timeout: 30_000 });
+    await indicatorOnStage(page);
   } finally {
     speakMs = 0;
     allowance?.release();
