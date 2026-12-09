@@ -25,6 +25,7 @@ fn spoken_warnings(n: usize, spoken: Option<usize>, speech: f64, length: f64) ->
     let at = |seconds: f64| (seconds * rate) as i64;
     let text = sentence(n);
     let cue = |text: &str, spoken: Option<usize>, start: f64, end: f64| Cue {
+        sentences: vec![],
         text: text.into(),
         spoken,
         start_frame: at(start),
@@ -117,6 +118,7 @@ fn held_warnings(speech: f64, timed: bool) -> Vec<Diagnostic> {
         end_frame: at(2.0 + speech + 1.0),
         cues: vec![
             Cue {
+                sentences: vec![],
                 text: "A heading.".into(),
                 spoken: Some(2),
                 start_frame: 0,
@@ -125,6 +127,7 @@ fn held_warnings(speech: f64, timed: bool) -> Vec<Diagnostic> {
                 words: vec![],
             },
             Cue {
+                sentences: vec![],
                 text: text.into(),
                 spoken: Some(4),
                 start_frame: at(2.0),

@@ -1,6 +1,7 @@
 import { expect, test } from "../test.ts";
 import { controlledNarrator } from "../controlled-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
+import { press } from "../controls.ts";
 
 // The player makes the video on demand (#1033): about 60 s after the position, and more as the
 // position moves. The page is the site of projects/ with the real build and a slow fake narrator
@@ -29,7 +30,7 @@ test("the build makes about 60 s after the position, stops while the position do
   const seek = page.getByRole("slider", { name: "Seek" });
   const sum = (): number => asked.reduce((total, seconds) => total + seconds, 0);
   await page.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO }).click();
-  await page.getByRole("button", { name: "Pause" }).first().click();
+  await press(page.getByRole("button", { name: "Pause" }).first());
   await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
   const start = Number(await seek.inputValue());
   const duration = Number(await seek.getAttribute("max"));

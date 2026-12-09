@@ -579,16 +579,25 @@ interface engine {
     /// The width of a frame in pixels.
     pixel-width: u32,
     white: color, black: color, yellow: color,
+    /// Seconds of a voice's audio that each sentence of a speech keeps before its first sound.
+    lead-margin: f64,
+    /// Seconds of a voice's audio that each sentence of a speech keeps after its last sound.
+    trail-margin: f64,
   }
   constants: func() -> engine-constants;
 
   /// One spoken word of a cue and the audio sample where it starts. Word i of a cue is word i
   /// of its text (`words`).
   record narration-word { text: string, start-frame: u32 }
+  /// Where one sentence of a cue starts: its first word (word i of the cue's text) and the audio
+  /// sample where the samples of the sentence start, before its first sound. A wait for that
+  /// word goes there.
+  record narration-sentence { word: u32, start-frame: u32 }
   /// One cue of a narration (the title, a chapter heading or a paragraph), in audio samples:
   /// where it starts (any silence before its speech included), where its speech starts and
-  /// ends, its words (none in an estimate), and `spoken`, the number of words that the narrator
-  /// spoke after its text normalization (none in an estimate).
+  /// ends, its words (none in an estimate), `spoken`, the number of words that the narrator
+  /// spoke after its text normalization (none in an estimate), and where each sentence starts
+  /// (an estimate has its first sentence only).
   record narration-cue {
     text: string,
     start-frame: u32,
@@ -596,6 +605,7 @@ interface engine {
     end-frame: u32,
     words: list<narration-word>,
     spoken: option<u32>,
+    sentences: list<narration-sentence>,
   }
   /// The narration of one chapter (`chapter-narration`), or its estimate from the script
   /// (`estimate-narration`): its cues in audio samples from the chapter start, and the length of
@@ -821,7 +831,10 @@ interface engine {
   /// of the cue's `words` in seconds from the start of the speech, as many as the words (none
   /// for a clock with no word times: an estimate), and the number of words that the narrator
   /// spoke after its text normalization ("1,024" is four words; none in an estimate).
-  record spoken-cue { samples: u32, starts: option<list<f64>>, words: option<u32> }
+  /// `sentences` is the start of the samples of each sentence of the cue (`sentences` of its
+  /// script cue) in seconds from the start of the speech, before the first sound of the
+  /// sentence (none in an estimate).
+  record spoken-cue { samples: u32, starts: option<list<f64>>, words: option<u32>, sentences: option<list<f64>> }
   /// The narration of a chapter from its script cues and the speech of its first cues
   /// (`spoken[i]` speaks `cues[i]`; fewer make a prefix), at `sample-rate`: each cue is its
   /// speech and its pause. The caller puts the samples of each speech at its

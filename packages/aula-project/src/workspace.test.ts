@@ -65,6 +65,7 @@ describe("loadBuiltProjects", () => {
       name: "course",
       code: `import { defineProject } from ${JSON.stringify(PROVIDED_IMPORTS["@beff/aula"])};\nexport default defineProject({ id: "intro", music: false, title: "Intro", chapters: [] });\n`,
       map: '{"version":3,"sources":[],"mappings":""}',
+      packages: [],
     };
     const seen: string[] = [];
     let engineCalled = false;
@@ -114,6 +115,7 @@ describe("loadBuiltProjects", () => {
       name: "course",
       code: `import { defineProject } from ${JSON.stringify(PROVIDED_IMPORTS["@beff/aula"])};\nexport default defineProject({ id: "wip", music: false, title: "WIP", draft: true, chapters: [] });\n`,
       map: '{"version":3,"sources":[],"mappings":""}',
+      packages: [],
     };
     const loaded = await loadBuiltProjects(
       bundle,
@@ -133,7 +135,12 @@ describe("loadBuiltProjects", () => {
   });
 
   test("an index.ts that exports something else is a diagnostic that names the file", async () => {
-    const bundle: WorkspaceBundle = { name: "course", code: "", map: '{"version":3,"sources":[],"mappings":""}' };
+    const bundle: WorkspaceBundle = {
+      name: "course",
+      code: "",
+      map: '{"version":3,"sources":[],"mappings":""}',
+      packages: [],
+    };
     const loaded = await loadBuiltProjects(
       bundle,
       workspaceHost(() => []),
@@ -166,6 +173,19 @@ const listed = (name: string, draft: boolean): LocalProject => ({
   names: ["title"],
   script: () => ({ _tag: "Right", right: { script: [] } }),
   render: () => ({ _tag: "Left", left: [] }),
+});
+
+describe("workspaceHost", () => {
+  test("the owner root of a file is the folder of its package, as in the host of Node (#1072)", () => {
+    const host = workspaceHost(() => [], undefined, ["kit", "talk/kit"]);
+    const owner = (file: string) => host.owner?.(file);
+    expect(owner("kit/card.ts")).toEqual({ root: "kit", file: "kit/card.ts" });
+    expect(owner("talk/kit/brand/a.ts")).toEqual({ root: "talk/kit", file: "talk/kit/brand/a.ts" });
+    expect(owner("talk/index.ts")).toEqual({ root: "", file: "talk/index.ts" });
+    expect(owner("kitten/a.ts")).toEqual({ root: "", file: "kitten/a.ts" });
+    expect(owner("node_modules/lib/a.js")).toEqual({ root: "node_modules/lib", file: "node_modules/lib/a.js" });
+    expect(owner("https://pages.test/assets/aula.js")).toBeUndefined();
+  });
 });
 
 describe("listedProjects", () => {

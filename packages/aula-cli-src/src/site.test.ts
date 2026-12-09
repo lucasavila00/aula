@@ -5,7 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { expect, test } from "vitest";
+import { afterAll, expect, test } from "vitest";
 
 import { noIndexMessage, PROVIDED_IMPORTS } from "@beff/aula-bundle";
 import {
@@ -19,9 +19,13 @@ import {
   SITE_ASSETS,
   VOICES,
 } from "@beff/aula-narration";
-import { draftSkipMessage, type SiteBundle, type SiteBundleJson } from "@beff/aula-project";
-import { loadEngine } from "@beff/aula-core/run";
+import { draftSkipMessage, type SiteBundle, type SiteBundleJson, texts } from "@beff/aula-project";
+import { loadIndex } from "@beff/aula-project/node";
+import { renderChapter, seriesVideos } from "@beff/aula-core";
+import { type Host, loadEngine, loadTex } from "@beff/aula-core/run";
+import { estimateNarration, narrationScript } from "@beff/aula-core/text";
 import type { FsCapability, HostedFilesCapability, LogCapability } from "./capabilities.ts";
+import { host } from "./project.ts";
 import { contentType, pageHtml, site, videoHtml } from "./site.ts";
 
 const EXAMPLES = fileURLToPath(new URL("../../../examples", import.meta.url));
@@ -88,16 +92,31 @@ const series = (id: string, title: string, folders: readonly string[], more = ""
 
 const site0 = { folder: SERIES, base: null };
 
+/** The site of examples/series with no base path, built one time for the two tests that read
+ * it: its folder, the lines it printed, and the result of `site`. The tests do not change it. */
+let seriesSite: Promise<{ out: string; lines: string[]; ok: boolean }> | undefined;
+const seriesFolder = await temp();
+afterAll(async () => {
+  await seriesFolder[Symbol.asyncDispose]();
+});
+function builtSeries(): Promise<{ out: string; lines: string[]; ok: boolean }> {
+  seriesSite ??= (async () => {
+    const out = seriesFolder.path;
+    const lines: string[] = [];
+    const ok = await site(capabilities(lines), { ...site0, out });
+    return { out, lines, ok };
+  })();
+  return seriesSite;
+}
+
 // It builds the site of examples/series (esbuild and the engine): more than the default 5
 // seconds on a CI runner.
 test(
   "the site of examples/series: prebuilt bundle.json, no tree/ or tree.json, drafts omitted",
   { timeout: 60_000 },
   async () => {
-    await using outFolder = await temp();
-    const out = outFolder.path;
-    const lines: string[] = [];
-    expect(await site(capabilities(lines), { ...site0, out })).toBe(true);
+    const { out, lines, ok } = await builtSeries();
+    expect(ok).toBe(true);
     const { name, code, map, videos, media } = await bundleJson(out);
     expect(name).toBe("series");
     expect(videos).toEqual([
@@ -122,15 +141,13 @@ test(
   },
 );
 
-// It builds the site of examples/series two times (esbuild and the engine): more than the
+// It builds the site of examples/series with a base path (esbuild and the engine): more than the
 // default 5 seconds on a CI runner.
 test(
   "each video of examples/series has its page, with its title and Open Graph tags, at the site root",
   { timeout: 60_000 },
   async () => {
-    await using outFolder = await temp();
-    const out = outFolder.path;
-    await site(capabilities([]), { ...site0, out });
+    const { out } = await builtSeries();
     const start = await fs.readFile(path.join(out, "start-here/index.html"), "utf8");
     expect(start).toContain('<base href="../" />');
     expect(start).toContain("<title>Start Here</title>");
@@ -145,8 +162,11 @@ test(
     expect(next.match(script)?.[1]).toBe((await fs.readFile(path.join(out, "index.html"), "utf8")).match(script)?.[1]);
     expect(existsSync(path.join(out, "wip"))).toBe(false);
     // With a base path, the page's base is the base path.
-    await site(capabilities([]), { ...site0, out, base: "/videos/" });
-    expect(await fs.readFile(path.join(out, "start-here/index.html"), "utf8")).toContain('<base href="/videos/" />');
+    await using baseFolder = await temp();
+    await site(capabilities([]), { ...site0, out: baseFolder.path, base: "/videos/" });
+    expect(await fs.readFile(path.join(baseFolder.path, "start-here/index.html"), "utf8")).toContain(
+      '<base href="/videos/" />',
+    );
   },
 );
 
@@ -185,7 +205,11 @@ test(
     expect(existsSync(path.join(out, "wip"))).toBe(false);
     // The clip of an embed row, and a file of a package's kit (#922).
     expect(media).toContain("embed-clip/clips/demo.mp4");
-    expect(media).toContain("node_modules/logo-kit/brand/logo.svg");
+    // The kit is linked from examples/node_modules to kit-logo/logo-kit: its files have their real
+    // paths, one time each, in a sorted list (#1072).
+    expect(media).toContain("kit-logo/logo-kit/brand/logo.svg");
+    expect(media.filter((file) => file.startsWith("node_modules/logo-kit/"))).toEqual([]);
+    expect(media).toEqual([...new Set(media)].toSorted());
     // media/ has the listed files and no other file: no source, no file of .git.
     const written = (await fs.readdir(path.join(out, "media"), { recursive: true }))
       .filter((file) => statSync(path.join(out, "media", file)).isFile())
@@ -467,22 +491,136 @@ test("the site finds a font file by its first bytes, not by its extension", asyn
   expect(existsSync(path.join(out, "media/fonts/notes.bin"))).toBe(false);
 });
 
-// A kit ships its files (#922): the site carries the asset files of each package that a project
-// imports, at their paths in the bundle (`node_modules/<name>/…`), as `media/` does for the files
-// of the folder. The series examples/kit-logo gives the kit's card and font to its videos.
-test("the site of examples/kit-logo carries the logo and the font of the kit", { timeout: 60_000 }, async () => {
+/** Each file of the site in `out`, by its path, with its bytes. */
+async function siteBytes(out: string): Promise<Map<string, Buffer>> {
+  const found = new Map<string, Buffer>();
+  for (const file of (await fs.readdir(out, { recursive: true })).toSorted()) {
+    const at = path.join(out, file);
+    if (statSync(at).isFile()) found.set(file.split(path.sep).join("/"), await fs.readFile(at));
+  }
+  return found;
+}
+
+// A kit ships its files (#922). Each file has one name: its real path from the root, after the
+// links (#1072). The series examples/kit-logo gives the kit's card and font to its videos, and its
+// kit logo-kit is a link from examples/node_modules to kit-logo/logo-kit, a folder in the root.
+test(
+  "the site of examples/kit-logo has each file of its linked kit one time, at the name that aula check gives it",
+  { timeout: 120_000 },
+  async () => {
+    await using outFolder = await temp();
+    const out = outFolder.path;
+    const folder = fileURLToPath(new URL("../../../examples/kit-logo", import.meta.url));
+    expect(await site(capabilities([]), { folder, out, base: null })).toBe(true);
+    const { media, packages } = await bundleJson(out);
+    expect(media).toEqual([
+      "logo-kit/brand/logo.svg",
+      "logo-kit/fonts/NotoSansMono-Regular.ttf",
+      "own-logo/brand/logo.svg",
+      "talk/brand/logo.svg",
+    ]);
+    expect(packages).toEqual(["logo-kit"]);
+    const written = [...(await siteBytes(out)).keys()].filter((file) => file.startsWith("media/"));
+    expect(written).toEqual(media.map((file) => `media/${file}`));
+    for (const file of media) {
+      expect(await fs.readFile(path.join(out, "media", file))).toEqual(await fs.readFile(path.join(folder, file)));
+    }
+
+    // `aula check` in the folder: the host of Node names each file that the videos read.
+    await loadTex();
+    const disk = host(capabilities([]), folder);
+    const asked = new Set<string>();
+    const reading: Host = {
+      ...disk,
+      media: (file) => {
+        asked.add(file);
+        return disk.media?.(file);
+      },
+    };
+    const kitLogo = await loadIndex(capabilities([]), (url) => import(url), folder, folder);
+    for (const { project: video } of seriesVideos(kitLogo).videos) {
+      narrationScript(video, texts(video, reading)).forEach((cues, index) => {
+        const drawn = renderChapter(video, index, { host: reading, narration: estimateNarration(cues) });
+        expect(drawn.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+      });
+    }
+    expect([...asked].toSorted()).toEqual([
+      "logo-kit/brand/logo.svg",
+      "logo-kit/fonts/NotoSansMono-Regular.ttf",
+      "own-logo/brand/logo.svg",
+    ]);
+
+    // The same bytes on each run.
+    await using againFolder = await temp();
+    expect(await site(capabilities([]), { folder, out: againFolder.path, base: null })).toBe(true);
+    expect(await siteBytes(againFolder.path)).toEqual(await siteBytes(out));
+  },
+);
+
+/** A video that imports the linked kit `kit`. */
+const kitVideo = (id: string): string =>
+  `import { defineProject } from "@beff/aula";\nimport { logo } from "kit";\nexport default defineProject({ id: "${id}", music: false, title: "Video " + String(logo !== undefined), chapters: [] });\n`;
+
+// A `file:` kit in the root, which 2 videos of a series use: node_modules/kit is a link to ./kit.
+test("a linked kit that 2 videos use: each file of the kit has one path in media/ and in bundle.json", async () => {
+  await using rootFolder = await temp();
+  const root = rootFolder.path;
   await using outFolder = await temp();
   const out = outFolder.path;
-  const folder = fileURLToPath(new URL("../../../examples/kit-logo", import.meta.url));
-  expect(await site(capabilities([]), { folder, out, base: null })).toBe(true);
-  const { media } = await bundleJson(out);
-  for (const file of ["node_modules/logo-kit/brand/logo.svg", "node_modules/logo-kit/fonts/NotoSansMono-Regular.ttf"]) {
-    expect(media).toContain(file);
-    expect(await fs.readFile(path.join(out, "media", file))).toEqual(
-      await fs.readFile(path.join(folder, "logo-kit", file.slice("node_modules/logo-kit/".length))),
-    );
+  await write(root, {
+    "package.json": JSON.stringify({ name: "videos", private: true, dependencies: { kit: "file:./kit" } }),
+    "kit/package.json": JSON.stringify({ name: "kit", private: true, type: "module", exports: "./index.ts" }),
+    "kit/index.ts": `import { asset } from "@beff/aula";\nexport const logo = asset("./brand/logo.svg");\n`,
+    "kit/brand/logo.svg": '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>',
+    "one/index.ts": kitVideo("one"),
+    "two/index.ts": kitVideo("two"),
+    "index.ts": `import { defineSeries } from "@beff/aula";\nimport one from "./one/index.ts";\nimport two from "./two/index.ts";\nexport default defineSeries({ id: "kits", title: "Kits", videos: [one, two] });\n`,
+  });
+  await fs.mkdir(path.join(root, "node_modules"));
+  await fs.symlink("../kit", path.join(root, "node_modules", "kit"));
+  expect(await site(capabilities([]), { folder: root, out, base: null })).toBe(true);
+  const { media, packages, videos } = await bundleJson(out);
+  expect(videos.map((each) => each.id)).toEqual(["one", "two"]);
+  expect(media).toEqual(["kit/brand/logo.svg"]);
+  expect(packages).toEqual(["kit"]);
+  const written = [...(await siteBytes(out)).keys()].filter((file) => file.startsWith("media/"));
+  expect(written).toEqual(["media/kit/brand/logo.svg"]);
+});
+
+// A video is a series of one (#1072): a root that exports a video and a root that is a series of
+// that one video go through the same code path, so their sites have the same `bundle.json` shape,
+// the same videos and the same media.
+test("a root that exports a video and a root that is a series of that video give the same bundle.json shape and media", async () => {
+  const video = `import { defineProject } from "@beff/aula";\nexport default defineProject({ id: "solo", music: false, title: "Solo", chapters: [] });\n`;
+  const picture = '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>';
+  await using videoRoot = await temp();
+  await write(videoRoot.path, { "index.ts": video, "pictures/a.svg": picture });
+  await using seriesRoot = await temp();
+  await write(seriesRoot.path, {
+    "video.ts": video,
+    "index.ts": `import { defineSeries } from "@beff/aula";\nimport solo from "./video.ts";\nexport default defineSeries({ id: "solos", title: "Solo", videos: [solo] });\n`,
+    "pictures/a.svg": picture,
+  });
+  const sites = [];
+  for (const root of [videoRoot.path, seriesRoot.path]) {
+    await using outFolder = await temp();
+    expect(await site(capabilities([]), { folder: root, out: outFolder.path, base: null })).toBe(true);
+    const json: SiteBundleJson = JSON.parse(await fs.readFile(path.join(outFolder.path, "bundle.json"), "utf8"));
+    const files = (await fs.readdir(outFolder.path, { recursive: true }))
+      .filter((file) => !file.startsWith("assets") && statSync(path.join(outFolder.path, file)).isFile())
+      .map((file) => file.split(path.sep).join("/"))
+      .toSorted();
+    sites.push({ json, files });
   }
-  expect(media).toContain("talk/brand/logo.svg");
+  const [one, ofOne] = sites;
+  if (one?.json._tag !== "Right" || ofOne?.json._tag !== "Right") throw new Error("a site has diagnostics");
+  expect(Object.keys(ofOne.json.right).toSorted()).toEqual(Object.keys(one.json.right).toSorted());
+  expect(ofOne.json.right.videos).toEqual(one.json.right.videos);
+  expect(one.json.right.videos).toEqual([{ id: "solo", title: "Solo", sections: [] }]);
+  expect(ofOne.json.right.title).toBe(one.json.right.title);
+  expect(ofOne.json.right.media).toEqual(one.json.right.media);
+  expect(one.json.right.media).toEqual(["pictures/a.svg"]);
+  expect(ofOne.files).toEqual(one.files);
 });
 
 test("each file of the built page, and each kind of media file, has a content type", async () => {

@@ -113,7 +113,11 @@ test("the mute button is pressed while muted, and the slider shows the volume", 
 
 test("a click on a control or an item of the menu is an event; a click out of the menu and its button is an 'outside click'", () => {
   const events: UiEvent[] = [];
-  listen(dom, (event) => events.push(event));
+  listen(
+    dom,
+    (event) => events.push(event),
+    () => 0,
+  );
   dom.settings.click();
   item("captions").click();
   item("size:large").click();
@@ -139,7 +143,11 @@ test("a click on a control or an item of the menu is an event; a click out of th
 
 test("a move of the volume slider is an event with its value", () => {
   const events: UiEvent[] = [];
-  listen(dom, (event) => events.push(event));
+  listen(
+    dom,
+    (event) => events.push(event),
+    () => 0,
+  );
   dom.volume.value = "0.25";
   dom.volume.dispatchEvent(new Event("input", { bubbles: true }));
   expect(events).toEqual([{ type: "volume", value: 0.25 }]);
@@ -154,7 +162,11 @@ const press = (target: HTMLElement, key: string): boolean => {
 
 test("Down and Up on the settings button are events, with no scroll of the page; other keys are none", () => {
   const events: UiEvent[] = [];
-  listen(dom, (event) => events.push(event));
+  listen(
+    dom,
+    (event) => events.push(event),
+    () => 0,
+  );
   expect(press(dom.settings, "ArrowDown")).toBe(true);
   expect(press(dom.settings, "ArrowUp")).toBe(true);
   expect(press(dom.settings, "ArrowLeft")).toBe(false);
@@ -166,7 +178,11 @@ test("Down and Up on the settings button are events, with no scroll of the page;
 
 test("a key in the menu is an event with the item that has the focus; Tab keeps its default action; other keys are none", () => {
   const events: UiEvent[] = [];
-  listen(dom, (event) => events.push(event));
+  listen(
+    dom,
+    (event) => events.push(event),
+    () => 0,
+  );
   panel("captions").hidden = false;
   item("show:on").focus();
   expect(press(item("show:on"), "ArrowUp")).toBe(true);
@@ -177,7 +193,8 @@ test("a key in the menu is an event with the item that has the focus; Tab keeps 
   // No item has the focus.
   dom.settings.focus();
   press(dom.menu, "End");
-  expect(events).toEqual([
+  // The focus in the menu is an event too (the keyboard focus in the controls).
+  expect(events.filter((event) => event.type !== "focus")).toEqual([
     { type: "menu key", key: "ArrowUp", at: "show:on" },
     { type: "menu key", key: "Escape", at: "show:on" },
     { type: "menu key", key: "Tab", at: "show:on" },
@@ -264,7 +281,11 @@ test("the toast shows its text, and is empty with none", () => {
 test("a click on a voice, on 'Close', on the banner or on 'Cancel' is an event", () => {
   render(dom, onMaeve("aula/aula"), new Writes());
   const events: UiEvent[] = [];
-  listen(dom, (event) => events.push(event));
+  listen(
+    dom,
+    (event) => events.push(event),
+    () => 0,
+  );
   row("Hugh (male)").click();
   row("Use recommended (Maeve)").click();
   dom.dialog.querySelector<HTMLElement>(".voices-close")?.click();
@@ -279,6 +300,157 @@ test("a click on a voice, on 'Close', on the banner or on 'Cancel' is an event",
     { type: "use recommended click" },
     { type: "keep click" },
     { type: "cancel click" },
+  ]);
+});
+
+/** The state of a video that plays, with `changes` to its controls. */
+const playingWith = (changes: Partial<UiState["controls"]> = {}): UiState => {
+  const base = start();
+  return { ...base, chosen: true, controls: { ...base.controls, playing: true, ...changes } };
+};
+
+test("the player shows or hides its controls from the state, and names the kind of its input", () => {
+  const writes = new Writes();
+  render(dom, start(), writes);
+  expect(dom.player.getAttribute("data-controls")).toBe("shown");
+  expect(dom.player.getAttribute("data-input")).toBe("mouse");
+  render(dom, playingWith({ input: "touch" }), writes);
+  expect(dom.player.getAttribute("data-controls")).toBe("hidden");
+  expect(dom.player.getAttribute("data-input")).toBe("touch");
+  render(dom, playingWith({ input: "touch", awake: true, until: 3000, timer: true }), writes);
+  expect(dom.player.getAttribute("data-controls")).toBe("shown");
+});
+
+test("a move of the mouse while the controls show writes nothing to the DOM", () => {
+  const writes = new Writes();
+  render(dom, playingWith({ awake: true, until: 3000, timer: true }), writes);
+  const observer = new MutationObserver(() => undefined);
+  observer.observe(document.body, { subtree: true, attributes: true, childList: true, characterData: true });
+  for (let at = 100; at < 2000; at += 100)
+    render(dom, playingWith({ awake: true, until: at + 3000, timer: true }), writes);
+  expect(observer.takeRecords()).toEqual([]);
+  observer.disconnect();
+});
+
+test("the center buttons work once a video is chosen; the full screen button shows only where the browser has the API", () => {
+  const writes = new Writes();
+  render(dom, start(), writes);
+  expect([dom.centerPlay.disabled, dom.back.disabled, dom.forward.disabled]).toEqual([true, true, true]);
+  expect(dom.fullscreen.hidden).toBe(true);
+  render(dom, state({ chosen: true, canFullscreen: true }), writes);
+  expect([dom.centerPlay.disabled, dom.back.disabled, dom.forward.disabled]).toEqual([false, false, false]);
+  expect(dom.fullscreen.hidden).toBe(false);
+});
+
+test("the head of a panel says if its list shows, and the panel folds", () => {
+  const writes = new Writes();
+  const head = (list: "chapters" | "videos") => dom.lists.get(list);
+  render(dom, start(), writes);
+  expect(head("chapters")?.toggle.getAttribute("aria-expanded")).toBe("true");
+  expect(head("chapters")?.panel.getAttribute("data-open")).toBe("true");
+  expect(head("videos")?.toggle.getAttribute("aria-expanded")).toBe("false");
+  expect(head("videos")?.panel.getAttribute("data-open")).toBe("false");
+  render(dom, state({ panels: { chapters: false, videos: true } }), writes);
+  expect(head("chapters")?.panel.getAttribute("data-open")).toBe("false");
+  expect(head("videos")?.toggle.getAttribute("aria-expanded")).toBe("true");
+});
+
+/** A pointer event `type` of the kind `pointerType`. */
+const pointer = (type: string, pointerType: string, bubbles = true): PointerEvent =>
+  new PointerEvent(type, { pointerType, bubbles });
+
+test("the pointers on the player are events: a mouse moves, hovers the bar and leaves; a pointer down says its kind and if it is on a control; a finger sends no move", () => {
+  const events: UiEvent[] = [];
+  listen(
+    dom,
+    (event) => events.push(event),
+    () => 7,
+  );
+  dom.stage.dispatchEvent(pointer("pointermove", "mouse"));
+  dom.stage.dispatchEvent(pointer("pointermove", "touch"));
+  dom.bar.dispatchEvent(pointer("pointerenter", "mouse", false));
+  dom.bar.dispatchEvent(pointer("pointerleave", "mouse", false));
+  dom.player.dispatchEvent(pointer("pointerleave", "mouse", false));
+  dom.player.dispatchEvent(pointer("pointerleave", "touch", false));
+  dom.centerPlay.dispatchEvent(pointer("pointerdown", "touch"));
+  dom.stage.dispatchEvent(pointer("pointerdown", "pen"));
+  dom.seek.dispatchEvent(pointer("pointerdown", "mouse"));
+  document.dispatchEvent(pointer("pointerup", "mouse"));
+  expect(events).toEqual([
+    { type: "mouse move", at: 7 },
+    { type: "bar hover", over: true },
+    { type: "bar hover", over: false },
+    { type: "mouse leave" },
+    { type: "pointer down", input: "touch", control: true, at: 7 },
+    { type: "pointer down", input: "mouse", control: false, at: 7 },
+    // The seek bar sees its pointer first, then the player.
+    { type: "drag", on: true },
+    { type: "pointer down", input: "mouse", control: true, at: 7 },
+    { type: "drag", on: false },
+  ]);
+});
+
+test("a click on the picture, on a center button or on the head of a panel is an event", () => {
+  render(dom, state({ chosen: true }), new Writes());
+  const events: UiEvent[] = [];
+  listen(
+    dom,
+    (event) => events.push(event),
+    () => 7,
+  );
+  dom.stage.click();
+  dom.centerPlay.click();
+  dom.back.click();
+  dom.forward.click();
+  dom.lists.get("videos")?.toggle.click();
+  dom.lists.get("chapters")?.toggle.click();
+  expect(events.filter((event) => event.type !== "outside click")).toEqual([
+    { type: "stage click", at: 7 },
+    { type: "center play click" },
+    { type: "jump click", seconds: -10 },
+    { type: "jump click", seconds: 10 },
+    { type: "panel click", panel: "videos" },
+    { type: "panel click", panel: "chapters" },
+  ]);
+});
+
+test("a shortcut key on the page is an event, with no default action; in a control, with a modifier, or another key, it is none", () => {
+  const events: UiEvent[] = [];
+  listen(
+    dom,
+    (event) => events.push(event),
+    () => 7,
+  );
+  expect(press(document.body, " ")).toBe(true);
+  expect(press(document.body, "K")).toBe(true);
+  expect(press(document.body, "ArrowLeft")).toBe(true);
+  expect(press(document.body, "ArrowRight")).toBe(true);
+  expect(press(document.body, "f")).toBe(true);
+  expect(press(document.body, "m")).toBe(true);
+  expect(press(document.body, "c")).toBe(true);
+  expect(press(document.body, "x")).toBe(false);
+  expect(press(dom.mute, " ")).toBe(false);
+  expect(press(dom.seek, "ArrowLeft")).toBe(false);
+  const control = new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true, cancelable: true });
+  document.body.dispatchEvent(control);
+  expect(control.defaultPrevented).toBe(false);
+  expect(events).toEqual(
+    [" ", "k", "arrowleft", "arrowright", "f", "m", "c"].map((key) => ({ type: "shortcut", key, at: 7 })),
+  );
+});
+
+test("the keyboard focus in the controls is an event, and so is its exit", () => {
+  const events: UiEvent[] = [];
+  listen(
+    dom,
+    (event) => events.push(event),
+    () => 7,
+  );
+  dom.settings.focus();
+  dom.settings.blur();
+  expect(events).toEqual([
+    { type: "focus", visible: true },
+    { type: "focus", visible: false },
   ]);
 });
 

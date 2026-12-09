@@ -15,6 +15,7 @@ const cue = (text: string, words: { text: string; startFrame: number }[], endFra
       speechStartFrame: words[0]?.startFrame ?? 0,
       endFrame,
       words,
+      sentences: [],
     },
   ],
 });
@@ -47,6 +48,7 @@ test("two cues give two blocks", () => {
         startFrame: 0,
         speechStartFrame: 0,
         endFrame: 5,
+        sentences: [],
         words: [{ text: "One.", startFrame: 0 }],
       },
       {
@@ -54,6 +56,7 @@ test("two cues give two blocks", () => {
         startFrame: 10,
         speechStartFrame: 10,
         endFrame: 15,
+        sentences: [],
         words: [{ text: "Two.", startFrame: 10 }],
       },
     ],
@@ -138,6 +141,7 @@ test("an earlier block ends 1 ms before the next start when cues overlap", () =>
         startFrame: 0,
         speechStartFrame: 0,
         endFrame: 15,
+        sentences: [],
         words: [{ text: "Hi.", startFrame: 0 }],
       },
       {
@@ -145,6 +149,7 @@ test("an earlier block ends 1 ms before the next start when cues overlap", () =>
         startFrame: 10,
         speechStartFrame: 10,
         endFrame: 20,
+        sentences: [],
         words: [{ text: "There.", startFrame: 10 }],
       },
     ],

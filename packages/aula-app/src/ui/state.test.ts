@@ -3,13 +3,19 @@ import { expect, test } from "vitest";
 
 import type { KeptNarrator } from "../settings.ts";
 import {
+  AWAKE_MS,
   banner,
+  controlsShown,
   type Effect,
   type ItemId,
   items,
+  JUMP,
   keptNarrator,
   reduce,
   start,
+  TOAST_MS,
+  TURN_MS,
+  TURN_TEXT,
   type UiEvent,
   type UiState,
 } from "./state.ts";
@@ -74,7 +80,7 @@ const fail = (state: UiState): UiState => {
   return reduce(picked, { type: "prepare failed", id: pickId(picked), message: "x" }).state;
 };
 
-test("the start state: the menu closed, the captions on at medium size, the sound on at full volume, 'Use recommended' with no runnable voice", () => {
+test("the start state: the menu closed, the captions on at medium size, the sound on at full volume, 'Use recommended' with no runnable voice, the controls shown, the Chapters panel open and the Videos panel folded", () => {
   expect(start()).toEqual({
     menu: { open: false },
     captions: { on: true, size: "medium" },
@@ -88,6 +94,19 @@ test("the start state: the menu closed, the captions on at medium size, the soun
     picking: null,
     toast: null,
     ids: 0,
+    controls: {
+      input: "mouse",
+      playing: false,
+      awake: false,
+      until: 0,
+      timer: false,
+      over: false,
+      dragging: false,
+      focused: false,
+    },
+    panels: { chapters: true, videos: false },
+    canFullscreen: false,
+    chosen: false,
   });
 });
 
@@ -266,7 +285,7 @@ test("a kept voice that the page cannot run: the setting is 'Use recommended', i
   expect(state.voices).toEqual({ picked: null, runnable: ["aula/aula"] });
   expect(keptNarrator(state)).toEqual({ _tag: "recommended" });
   expect(state.toast?.text).toBe("The voice Hugh is not available here. The video uses its recommended voice.");
-  expect(effects).toEqual([[KEEP_NARRATOR, { kind: "toast timer", id: state.toast?.id }]]);
+  expect(effects).toEqual([[KEEP_NARRATOR, { kind: "toast timer", id: state.toast?.id, ms: TOAST_MS }]]);
 });
 
 test("the Narrator row opens the dialog on the voice of the setting; Escape closes it, and the focus goes back", () => {
@@ -343,7 +362,7 @@ test("a pick whose download fails keeps the voice that played, and a toast says 
   expect(failed.effects).toEqual([
     { kind: "cancel load" },
     { kind: "expect", voice: null },
-    { kind: "toast timer", id: failed.state.toast?.id },
+    { kind: "toast timer", id: failed.state.toast?.id, ms: TOAST_MS },
   ]);
 });
 
@@ -470,4 +489,212 @@ test("reduce does not change the state that it gets", () => {
   ] as const)
     reduce(state, event);
   expect(state).toEqual(copy);
+});
+
+// The controls over the picture (#1039), with a fake clock: `Clock` keeps the state, the time and
+// the timer of the controls. An `awake timer` effect sets the timer; `to` moves the time and ends
+// the timer when its time comes, as the browser does.
+
+class Clock {
+  state: UiState;
+  now = 0;
+  /** The end of the timer that runs, or null. */
+  private end: number | null = null;
+  /** The effects of each event, other than the timer. */
+  readonly effects: Effect[] = [];
+
+  constructor(state: UiState) {
+    this.state = state;
+  }
+
+  /** Gives `event` to the state: a timer effect sets the timer. */
+  send(event: UiEvent): this {
+    const next = reduce(this.state, event);
+    this.state = next.state;
+    for (const effect of next.effects) {
+      if (effect.kind === "awake timer") {
+        if (this.end !== null) throw new Error("a second timer started while one runs");
+        this.end = this.now + effect.ms;
+      } else this.effects.push(effect);
+    }
+    return this;
+  }
+
+  /** Moves the time to `ms`, and ends the timer on its way. */
+  to(ms: number): this {
+    while (this.end !== null && this.end <= ms) {
+      this.now = this.end;
+      this.end = null;
+      this.send({ type: "awake end", at: this.now });
+    }
+    this.now = ms;
+    return this;
+  }
+
+  /** The controls show. */
+  get shown(): boolean {
+    return controlsShown(this.state);
+  }
+}
+
+/** A page with a mouse and full screen, where a video is chosen and plays. */
+const playing = (touch = false): Clock =>
+  new Clock(start())
+    .send({ type: "browser", touch, fullscreen: true })
+    .send({ type: "chosen" })
+    .send({ type: "playing", playing: true });
+
+test("the controls show while the video does not play; during play they show for 3 s after the last move of the mouse", () => {
+  const clock = new Clock(start());
+  expect(clock.shown).toBe(true);
+  clock.send({ type: "playing", playing: true });
+  expect(clock.shown).toBe(false);
+  clock.send({ type: "mouse move", at: 0 });
+  expect(clock.shown).toBe(true);
+  clock.to(AWAKE_MS - 1);
+  expect(clock.shown).toBe(true);
+  clock.to(AWAKE_MS);
+  expect(clock.shown).toBe(false);
+  // A pause shows them, with no move.
+  clock.send({ type: "playing", playing: false });
+  expect(clock.shown).toBe(true);
+});
+
+test("a move while the controls show moves the end of their time, with no new timer", () => {
+  const clock = playing().send({ type: "mouse move", at: 0 });
+  // Many moves: one timer runs (the clock throws on a second one).
+  for (let at = 100; at <= 2000; at += 100) clock.to(at).send({ type: "mouse move", at });
+  // The first timer ends at 3 s; the last move was at 2 s, so they show until 5 s.
+  clock.to(AWAKE_MS + 1999);
+  expect(clock.shown).toBe(true);
+  clock.to(AWAKE_MS + 2000);
+  expect(clock.shown).toBe(false);
+  // After the end, a move starts a new timer.
+  clock.send({ type: "mouse move", at: clock.now });
+  expect(clock.shown).toBe(true);
+  expect(clock.state.controls.timer).toBe(true);
+});
+
+test("the mouse leaves the player: the controls hide at once, and the end of the old timer changes nothing", () => {
+  const clock = playing().send({ type: "mouse move", at: 0 });
+  clock.to(1000).send({ type: "mouse leave" });
+  expect(clock.shown).toBe(false);
+  clock.to(AWAKE_MS);
+  expect(clock.shown).toBe(false);
+  expect(clock.state.controls.timer).toBe(false);
+});
+
+test("during play the controls stay while the mouse is over the bar, the menu or the dialog is open, the seek bar is dragged or the keyboard focus is in them", () => {
+  const cases: [string, UiEvent, UiEvent][] = [
+    ["over the bar", { type: "bar hover", over: true }, { type: "bar hover", over: false }],
+    ["the menu", { type: "settings click" }, { type: "settings click" }],
+    ["a drag", { type: "drag", on: true }, { type: "drag", on: false }],
+    ["the keyboard focus", { type: "focus", visible: true }, { type: "focus", visible: false }],
+  ];
+  for (const [name, on, off] of cases) {
+    const clock = playing().send({ type: "mouse move", at: 0 }).send(on);
+    clock.to(10 * AWAKE_MS);
+    expect([name, clock.shown]).toEqual([name, true]);
+    clock.send(off);
+    expect([name, clock.shown]).toEqual([name, false]);
+  }
+  const dialog = playing().send({ type: "settings click" }).send({ type: "menu click", item: "narrator" });
+  expect(dialog.state.dialog).toBe(true);
+  expect(dialog.shown).toBe(true);
+  // A focus that is not `:focus-visible` (a click of the mouse) does not keep them.
+  expect(playing().send({ type: "focus", visible: false }).shown).toBe(false);
+});
+
+test("a click of the mouse on the picture plays or pauses; a tap shows the controls when they hide and hides them when they show, and never plays or pauses", () => {
+  const mouse = playing().send({ type: "stage click", at: 0 });
+  expect(mouse.effects).toEqual([{ kind: "toggle" }]);
+  const touch = playing(true);
+  expect(touch.state.controls.input).toBe("touch");
+  touch.send({ type: "pointer down", input: "touch", control: false, at: 0 }).send({ type: "stage click", at: 0 });
+  expect(touch.shown).toBe(true);
+  touch.to(500).send({ type: "pointer down", input: "touch", control: false, at: 500 });
+  touch.send({ type: "stage click", at: 500 });
+  expect(touch.shown).toBe(false);
+  // The tap that hides them takes the focus out of them.
+  expect(touch.effects).toEqual([{ kind: "blur" }]);
+  touch.to(1000).send({ type: "stage click", at: 1000 });
+  expect(touch.shown).toBe(true);
+  touch.to(1000 + AWAKE_MS);
+  expect(touch.shown).toBe(false);
+});
+
+test("a touch on a control keeps the controls for 3 s more; a mouse that points takes the input back", () => {
+  const clock = playing(true).send({ type: "stage click", at: 0 });
+  clock.to(2000).send({ type: "pointer down", input: "touch", control: true, at: 2000 });
+  clock.to(2000 + AWAKE_MS - 1);
+  expect(clock.shown).toBe(true);
+  clock.to(2000 + AWAKE_MS);
+  expect(clock.shown).toBe(false);
+  clock.send({ type: "pointer down", input: "mouse", control: false, at: clock.now });
+  expect(clock.state.controls.input).toBe("mouse");
+  expect(clock.shown).toBe(false);
+  clock.send({ type: "mouse move", at: clock.now });
+  expect(clock.shown).toBe(true);
+});
+
+test("the center buttons: play or pause, and jumps of 10 s back and forward", () => {
+  const clock = playing(true)
+    .send({ type: "center play click" })
+    .send({ type: "jump click", seconds: -JUMP })
+    .send({ type: "jump click", seconds: JUMP });
+  expect(clock.effects).toEqual([{ kind: "toggle" }, { kind: "jump", seconds: -10 }, { kind: "jump", seconds: 10 }]);
+});
+
+test("the shortcut keys: Space and K play or pause, Left and Right jump 10 s, F is full screen, M is mute, C is captions; each shows the controls for 3 s", () => {
+  const keys: [Extract<UiEvent, { type: "shortcut" }>["key"], Effect[]][] = [
+    [" ", [{ kind: "toggle" }]],
+    ["k", [{ kind: "toggle" }]],
+    ["arrowleft", [{ kind: "jump", seconds: -10 }]],
+    ["arrowright", [{ kind: "jump", seconds: 10 }]],
+    ["f", [{ kind: "fullscreen" }]],
+    ["m", [{ kind: "volume", level: 0 }]],
+    ["c", KEEP],
+  ];
+  for (const [shortcut, effects] of keys) {
+    const clock = playing().send({ type: "shortcut", key: shortcut, at: 0 });
+    expect([shortcut, clock.effects, clock.shown]).toEqual([shortcut, effects, true]);
+    clock.to(AWAKE_MS);
+    expect([shortcut, clock.shown]).toEqual([shortcut, false]);
+  }
+  const keyed = playing().send({ type: "shortcut", key: "m", at: 0 }).send({ type: "shortcut", key: "c", at: 0 });
+  expect(keyed.state.muted).toBe(true);
+  expect(keyed.state.captions.on).toBe(false);
+});
+
+test("the shortcut keys do nothing before a video is chosen; F does nothing where the browser has no full screen", () => {
+  const none = new Clock(start()).send({ type: "shortcut", key: " ", at: 0 });
+  expect(none.effects).toEqual([]);
+  expect(none.state.controls.timer).toBe(false);
+  const noScreen = new Clock(start())
+    .send({ type: "browser", touch: true, fullscreen: false })
+    .send({ type: "chosen" })
+    .send({ type: "shortcut", key: "f", at: 0 });
+  expect(noScreen.effects).toEqual([]);
+  expect(noScreen.state.canFullscreen).toBe(false);
+});
+
+test("the heads of the panels fold and open their lists: Chapters starts open, Videos folded", () => {
+  const { state } = after(
+    start(),
+    { type: "panel click", panel: "chapters" },
+    { type: "panel click", panel: "videos" },
+  );
+  expect(state.panels).toEqual({ chapters: false, videos: true });
+  expect(reduce(state, { type: "panel click", panel: "videos" }).state.panels).toEqual({
+    chapters: false,
+    videos: false,
+  });
+});
+
+test("full screen with no turn of the screen: a toast says to turn the device, for 4 s", () => {
+  const { state, effects } = after(start(), { type: "fullscreen click" }, { type: "lock failed" });
+  expect(effects).toEqual([[{ kind: "fullscreen" }], [{ kind: "toast timer", id: state.toast?.id, ms: TURN_MS }]]);
+  expect(state.toast?.text).toBe(TURN_TEXT);
+  const id = state.toast?.id ?? 0;
+  expect(reduce(state, { type: "toast expired", id }).state.toast).toBeNull();
 });

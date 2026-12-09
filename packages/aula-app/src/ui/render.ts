@@ -7,9 +7,14 @@ import { NARRATORS, type Voice, voices } from "@beff/aula-core";
 import type { Writes } from "../writes.ts";
 import {
   banner,
+  controlsShown,
+  type Input,
+  isShortcut,
   type ItemId,
   isItem,
   ITEMS,
+  JUMP,
+  type ListPanel,
   MENU_KEYS,
   type MenuKey,
   type Panel,
@@ -19,8 +24,20 @@ import {
 
 /** The elements of the page that the UI writes and listens to. */
 export interface UiDom {
-  /** The player: it goes into full screen. */
+  /** The player: it goes into full screen. Its `data-controls` shows or hides the controls over
+   * the picture, and its `data-input` is the kind of the last pointer (app.css). */
   player: HTMLElement;
+  /** The picture, the control bar and its seek bar. */
+  stage: HTMLElement;
+  bar: HTMLElement;
+  seek: HTMLInputElement;
+  /** The center buttons of touch: play or pause, back 10 s and forward 10 s. */
+  center: HTMLElement;
+  centerPlay: HTMLButtonElement;
+  back: HTMLButtonElement;
+  forward: HTMLButtonElement;
+  /** The panels of the lists, and the button of the head of each. */
+  lists: ReadonlyMap<ListPanel, { panel: HTMLElement; toggle: HTMLButtonElement }>;
   /** The captions button. */
   captions: HTMLButtonElement;
   /** The mute button, the volume slider and the full screen button. */
@@ -56,14 +73,28 @@ const find = <T extends Element>(root: ParentNode, selector: string, kind: new (
   return found;
 };
 
-/** The elements of the UI in the player `player` (the markup of markup.ts). */
-export function uiDom(player: HTMLElement): UiDom {
+/** The elements of the UI in `root` (the markup of markup.ts). */
+export function uiDom(root: ParentNode): UiDom {
+  const player = find(root, ".player", HTMLElement);
   const menu = find(player, ".settings-menu", HTMLElement);
+  const center = find(player, ".center", HTMLElement);
+  const list = (panel: ListPanel) => {
+    const box = find(root, `.panel[data-list=${panel}]`, HTMLElement);
+    return [panel, { panel: box, toggle: find(box, ".panel-toggle", HTMLButtonElement) }] as const;
+  };
   const panels: Panel[] = ["main", "captions"];
   const box = find(player, ".recommend", HTMLElement);
   const dialog = find(player, "dialog.voices", HTMLDialogElement);
   return {
     player,
+    stage: find(player, ".stage", HTMLElement),
+    bar: find(player, ".controls", HTMLElement),
+    seek: find(player, ".controls .seek", HTMLInputElement),
+    center,
+    centerPlay: find(center, ".center-play", HTMLButtonElement),
+    back: find(center, ".back10", HTMLButtonElement),
+    forward: find(center, ".forward10", HTMLButtonElement),
+    lists: new Map([list("chapters"), list("videos")]),
     captions: find(player, ".controls .captions", HTMLButtonElement),
     mute: find(player, ".controls .mute", HTMLButtonElement),
     volume: find(player, ".controls .volume", HTMLInputElement),
@@ -239,6 +270,24 @@ export function render(dom: UiDom, state: UiState, writes: Writes): void {
   if (!state.dialog && dom.dialog.open) dom.dialog.close();
   paintBanner(writes, dom.banner, banner(state));
   writes.text(dom.toast, state.toast?.text ?? "");
+  paintControls(dom, state, writes);
+}
+
+/** The controls over the picture: shown or hidden (one attribute, written only when it changes, so
+ * a move of the mouse writes nothing), the kind of the input, the center buttons, the full screen
+ * button, and the panels of the lists. */
+function paintControls(dom: UiDom, state: UiState, writes: Writes): void {
+  writes.attribute(dom.player, "data-controls", controlsShown(state) ? "shown" : "hidden");
+  writes.attribute(dom.player, "data-input", state.controls.input);
+  for (const button of [dom.centerPlay, dom.back, dom.forward])
+    writes.attribute(button, "disabled", state.chosen ? null : "");
+  // A browser that does not allow full screen (an iPhone) has no button.
+  writes.hidden(dom.fullscreen, !state.canFullscreen);
+  for (const [id, { panel, toggle }] of dom.lists) {
+    const open = String(state.panels[id]);
+    writes.attribute(toggle, "aria-expanded", open);
+    writes.attribute(panel, "data-open", open);
+  }
 }
 
 /** The voice of the row `id` of the dialog: "" is "Use recommended". */
@@ -260,11 +309,21 @@ const itemOf = (element: Element | null): ItemId | null => {
   return id;
 };
 
-/** Sends a `UiEvent` for each event of the viewer on `dom`. A key of the menu that the state
- * handles does not do its default action (a scroll of the page), apart from Tab, which moves the
- * focus out of the menu. */
-export function listen(dom: UiDom, send: (event: UiEvent) => void): void {
+/** The kind of the input of `event`: a pen is a mouse. */
+const inputOf = (event: PointerEvent): Input => (event.pointerType === "touch" ? "touch" : "mouse");
+
+/** True when `target` is in a control, a field, the menu or a dialog: there a key is its own, not
+ * a shortcut. */
+const ownsKeys = (target: EventTarget | null): boolean =>
+  target instanceof Element && target.closest("button, input, select, textarea, a, [role=menu], dialog") !== null;
+
+/** Sends a `UiEvent` for each event of the viewer on `dom`; `now` is the time of the page's clock,
+ * in milliseconds. A key of the menu that the state handles does not do its default action (a
+ * scroll of the page), apart from Tab, which moves the focus out of the menu. A shortcut key does
+ * not do its default action either. */
+export function listen(dom: UiDom, send: (event: UiEvent) => void, now: () => number): void {
   const document = dom.player.ownerDocument;
+  listenControls(dom, send, now);
   dom.captions.addEventListener("click", () => {
     send({ type: "captions click" });
   });
@@ -329,4 +388,68 @@ export function listen(dom: UiDom, send: (event: UiEvent) => void): void {
   dom.cancel.addEventListener("click", () => {
     send({ type: "cancel click" });
   });
+}
+
+/** The events of the controls over the picture (#1039): the pointers, the clicks and the taps, the
+ * center buttons, the drag of the seek bar, the keyboard focus, the shortcut keys and the heads of
+ * the panels. */
+function listenControls(dom: UiDom, send: (event: UiEvent) => void, now: () => number): void {
+  const document = dom.player.ownerDocument;
+  const controls = (target: EventTarget | null): boolean =>
+    target instanceof Node && (dom.bar.contains(target) || dom.center.contains(target));
+  dom.player.addEventListener("pointerdown", (event) => {
+    send({ type: "pointer down", input: inputOf(event), control: controls(event.target), at: now() });
+  });
+  // A finger sends no move and no leave: only a mouse shows the controls by a move.
+  dom.player.addEventListener("pointermove", (event) => {
+    if (inputOf(event) === "mouse") send({ type: "mouse move", at: now() });
+  });
+  dom.player.addEventListener("pointerleave", (event) => {
+    if (inputOf(event) === "mouse") send({ type: "mouse leave" });
+  });
+  dom.bar.addEventListener("pointerenter", (event) => {
+    if (inputOf(event) === "mouse") send({ type: "bar hover", over: true });
+  });
+  dom.bar.addEventListener("pointerleave", (event) => {
+    if (inputOf(event) === "mouse") send({ type: "bar hover", over: false });
+  });
+  // A click on a button of the picture ("Cancel" of the load of a voice) is that button's own.
+  dom.stage.addEventListener("click", (event) => {
+    if (event.target instanceof Element && event.target.closest("button") !== null) return;
+    send({ type: "stage click", at: now() });
+  });
+  dom.seek.addEventListener("pointerdown", () => {
+    send({ type: "drag", on: true });
+  });
+  document.addEventListener("pointerup", () => {
+    send({ type: "drag", on: false });
+  });
+  dom.player.addEventListener("focusin", (event) => {
+    const { target } = event;
+    send({ type: "focus", visible: controls(target) && target instanceof Element && target.matches(":focus-visible") });
+  });
+  dom.player.addEventListener("focusout", (event) => {
+    if (!controls(event.relatedTarget)) send({ type: "focus", visible: false });
+  });
+  dom.centerPlay.addEventListener("click", () => {
+    send({ type: "center play click" });
+  });
+  dom.back.addEventListener("click", () => {
+    send({ type: "jump click", seconds: -JUMP });
+  });
+  dom.forward.addEventListener("click", () => {
+    send({ type: "jump click", seconds: JUMP });
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey || ownsKeys(event.target)) return;
+    const key = event.key.toLowerCase();
+    if (!isShortcut(key)) return;
+    event.preventDefault();
+    send({ type: "shortcut", key, at: now() });
+  });
+  for (const [panel, { toggle }] of dom.lists) {
+    toggle.addEventListener("click", () => {
+      send({ type: "panel click", panel });
+    });
+  }
 }

@@ -9,7 +9,7 @@ use crate::bindings::aula::engine::types::{
     Say, Severity,
 };
 use crate::bindings::exports::aula::engine::engine::{
-    Instant, Narration, NarrationCue, NarrationWord, Screen, Shown,
+    Instant, Narration, NarrationCue, NarrationSentence, NarrationWord, Screen, Shown,
 };
 
 /// An error with `message`, `hint` and a stable `code`.
@@ -244,6 +244,14 @@ pub(crate) fn narration(x: Narration) -> n::Narration {
                     .map(|w| n::Word { text: w.text, start_frame: w.start_frame.into() })
                     .collect(),
                 spoken: c.spoken.map(|n| n as usize),
+                sentences: c
+                    .sentences
+                    .into_iter()
+                    .map(|s| n::Sentence {
+                        word: s.word as usize,
+                        start_frame: s.start_frame.into(),
+                    })
+                    .collect(),
             })
             .collect(),
     }
@@ -269,6 +277,14 @@ pub(crate) fn narration_record(x: n::Narration) -> Narration {
                     .map(|w| NarrationWord { text: w.text, start_frame: frame(w.start_frame) })
                     .collect(),
                 spoken: c.spoken.map(|n| n as u32),
+                sentences: c
+                    .sentences
+                    .into_iter()
+                    .map(|s| NarrationSentence {
+                        word: s.word as u32,
+                        start_frame: frame(s.start_frame),
+                    })
+                    .collect(),
             })
             .collect(),
     }

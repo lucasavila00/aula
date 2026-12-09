@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 
 import { expect, test } from "../test.ts";
+import { press } from "../controls.ts";
 
 // The one test that downloads a Phonon voice (#1049), on the isolated page of `aula web examples`,
 // with the real narrators: examples/voice-phonon recommends phonon/maeve. The rules of the voice
@@ -13,7 +14,7 @@ const playingVoice = (page: Page) => page.locator(".build-tag .playing-voice");
 
 /** Picks the voice `name` in the dialog of the voices, from the Narrator row of the settings menu. */
 const pick = async (page: Page, name: string): Promise<void> => {
-  await page.getByRole("button", { name: "Settings" }).click();
+  await press(page.getByRole("button", { name: "Settings" }));
   await page.getByRole("menuitem", { name: /^Narrator/ }).click();
   const dialog = page.getByRole("dialog", { name: "Narrator" });
   await expect(dialog).toBeVisible();
@@ -43,7 +44,7 @@ test("the recommended Phonon voice downloads, plays and seeks; a pick of a secon
     await expect.poll(async () => Number(await seek.inputValue()), { timeout: 30_000 }).toBeGreaterThan(target + 0.5);
     // The poll above is the time to play: 30 seconds at most from the seek.
     await expect(main).toHaveAttribute("data-playback", "playing");
-    await page.locator("main .play").click();
+    await press(page.locator("main .play"));
     await expect(main).toHaveAttribute("data-playback", "paused");
   });
   await test.step("a pick of Hugh downloads his voice file; the workers keep the runtime and the model, and the build ends in 2 minutes", async () => {

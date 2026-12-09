@@ -1,0 +1,14 @@
+import { expect, test } from "vitest";
+
+import { compileEngineModules } from "./load.ts";
+
+// The page of the player compiles each core file of the engine for its pool workers (#939). A
+// file of the list that the engine build did not write stops the page: here it is an error.
+test("each core file of the engine component compiles", { timeout: 30_000 }, async () => {
+  const modules = Object.values(await compileEngineModules());
+  expect(modules.length).toBeGreaterThan(0);
+  // The lib of this package has no WebAssembly types: the tag of a compiled module.
+  expect(modules.map((module) => Object.prototype.toString.call(module))).toEqual(
+    modules.map(() => "[object WebAssembly.Module]"),
+  );
+});

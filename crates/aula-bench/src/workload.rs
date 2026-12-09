@@ -42,6 +42,7 @@ const SENTENCES: [&str; 3] = [
 fn narration(paragraphs: usize, stretch: f64) -> Narration {
     let sample = |seconds: f64| (seconds * stretch * RATE) as i64;
     let heading = Cue {
+        sentences: vec![],
         text: "A request reaches the server.".into(),
         spoken: None,
         start_frame: 0,
@@ -60,6 +61,7 @@ fn narration(paragraphs: usize, stretch: f64) -> Narration {
             .collect();
         let end = at + 0.3 + words.len() as f64 * WORD;
         cues.push(Cue {
+            sentences: vec![],
             text,
             spoken: None,
             start_frame: sample(at),

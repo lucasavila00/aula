@@ -46,6 +46,16 @@ export type {
 export type { Theme } from "./theme.ts";
 export type { Lexicon } from "./lexicon.ts";
 
+// The engine's margins of a speech (`engine.constants()`), as values here, so a voice paces its
+// speech without the engine. `constants.test.ts` checks that they are the engine's.
+/** Seconds of a voice's audio that each sentence of a speech keeps before its first sound (the
+ * first 10 ms frame above -40 dBFS), so a soft onset is not cut (#1075). Silence fills it where
+ * the audio is shorter. */
+export const LEAD_MARGIN = 0.15;
+/** Seconds of a voice's audio that each sentence of a speech keeps after its last sound, so the
+ * decay of the last sound is not cut (#1075). */
+export const TRAIL_MARGIN = 0.2;
+
 /** `# <title>` and each chapter's Markdown, with the chapter line of each heading and paragraph:
  * for people to read. */
 export function scriptMarkdown(title: string, texts: readonly ChapterText[]): string {

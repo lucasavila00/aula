@@ -3,6 +3,7 @@ import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "../test.ts";
 import { clickBrowser } from "../click-browser.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
+import { press } from "../controls.ts";
 
 // The settings menu of the player keeps each row on one line (#1026), on the isolated page of
 // `aula web examples`, which runs every voice. The narrator is a fake that answers at once, so CI
@@ -10,10 +11,10 @@ import { fakeNarrator } from "../narrator-swap.ts";
 // values of the rows come from a kept setting: the values, their names and their tooltips are
 // tested with no browser (src/ui/ of aula-app, #1049). Only the layout needs a browser.
 
-/** The narrowest width of the page where the control bar of the player fits next to the list of
- * videos (its buttons need about 370 px, and the list is 21rem wide), and a desktop width. */
+/** The narrowest width of the page (a phone, #1039: there the menu is a bottom sheet), and a
+ * desktop width. */
 const WIDTHS = [
-  { name: "the narrowest width", viewport: { width: 800, height: 600 } },
+  { name: "the narrowest width", viewport: { width: 360, height: 740 } },
   { name: "a desktop width", viewport: { width: 1280, height: 800 } },
 ];
 
@@ -27,7 +28,7 @@ const ready = async (page: Page): Promise<void> => {
 
 /** Opens the settings menu with a click. */
 const openMenu = async (page: Page): Promise<Locator> => {
-  await page.getByRole("button", { name: "Settings" }).click();
+  await press(page.getByRole("button", { name: "Settings" }));
   const menu = page.getByRole("menu", { name: "Settings" });
   await expect(menu).toBeVisible();
   return menu;
