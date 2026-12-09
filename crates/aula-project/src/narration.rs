@@ -30,8 +30,9 @@ pub struct Line {
     pub place: Option<String>,
     /// Seconds of silence after it ([`TITLE_PAUSE`], [`HEADING_PAUSE`], or the pause between
     /// paragraphs of [`Pauses`]), from its last sound to the first sound of the next cue. The last
-    /// cue of a chapter has at least [`CHAPTER_GAP`], and the last cue of the video has none. No
-    /// cue has silence before it: a chapter starts with its first sound.
+    /// cue of a chapter has at least [`CHAPTER_GAP`], and the last cue of the video has none. The
+    /// margins of each speech ([`LEAD_MARGIN`], [`TRAIL_MARGIN`]) are part of the pause, so a
+    /// pause shorter than the two margins is heard as the two margins.
     pub pause: f64,
     /// The first word of each sentence ([`crate::sentences::sentence_starts`] of the written
     /// words): the narrator puts `sentence_pause` seconds between two sentences, from the last
@@ -54,6 +55,20 @@ pub const HEADING_PAUSE: f64 = CARD_DOCKED + 0.5;
 /// cue of a chapter is at least this. It is at the end of the chapter, so a chapter starts at
 /// once when the viewer picks it.
 pub const CHAPTER_GAP: f64 = 2.0;
+
+/// Seconds of the voice's audio that each sentence keeps before its first sound (the first 10 ms
+/// frame above -40 dBFS), so that a soft onset (/h/, /f/, /s/, a breath) is not cut (#1075).
+/// Where the audio is shorter, silence fills it. So each speech starts with exactly this before
+/// its first sound.
+pub const LEAD_MARGIN: f64 = 0.15;
+/// Seconds of the voice's audio that each sentence keeps after its last sound, so that the decay
+/// of the last sound is not cut (#1075). Each speech ends with exactly this after its last sound.
+pub const TRAIL_MARGIN: f64 = 0.2;
+
+/// The samples of `seconds` at `sample_rate`, as the narrator counts them (`Math.round`).
+fn samples_of(seconds: f64, sample_rate: f64) -> i64 {
+    (seconds * sample_rate).round() as i64
+}
 
 /// The pauses that a project sets (`pauseBetweenParagraphsSeconds` and
 /// `pauseBetweenSentencesSeconds` of `defineProject`), in seconds from the last sound to the next
@@ -157,7 +172,8 @@ pub fn script(
 /// What the narrator spoke for one cue: the length of the speech and the start of each word.
 #[derive(Clone, Debug)]
 pub struct Spoken {
-    /// Audio samples of the speech, with no silence around it.
+    /// Audio samples of the speech: [`LEAD_MARGIN`] before its first sound and [`TRAIL_MARGIN`]
+    /// after its last sound.
     pub samples: i64,
     /// Seconds from the start of the speech to the start of each word of the cue
     /// ([`Line::words`]), in order. None in an estimate: it has no word times.
@@ -170,10 +186,14 @@ pub struct Spoken {
 /// The narration of a chapter from its script `lines` and the speech of each line (`spoken[i]`
 /// speaks the words of `lines[i]`; the caller gives as many). Start i is the start of written
 /// word i ([`aula_engine::words`] of the text). Each cue is its speech and its pause, one
-/// after the other from sample 0; the audio ends after the pause of the last cue.
+/// after the other from sample 0; the audio ends after the pause of the last cue. The pause is
+/// from the last sound of a speech to the first sound of the next, so the silence after the
+/// samples of a speech is the pause less the two margins ([`TRAIL_MARGIN`] of this speech and
+/// [`LEAD_MARGIN`] of the next), and never less than none.
 /// The caller puts the samples of each speech at its `speech_start_frame`. A speech with
 /// another number of starts than its words is an error.
 pub fn narration(lines: &[Line], spoken: &[Spoken], sample_rate: f64) -> Result<Narration, String> {
+    let margins = samples_of(LEAD_MARGIN, sample_rate) + samples_of(TRAIL_MARGIN, sample_rate);
     let mut at = 0i64;
     let mut cues = Vec::new();
     for (line, speech) in lines.iter().zip(spoken) {
@@ -207,7 +227,7 @@ pub fn narration(lines: &[Line], spoken: &[Spoken], sample_rate: f64) -> Result<
             end_frame: end,
             words,
         });
-        at = end + (line.pause * sample_rate).floor() as i64;
+        at = end + ((line.pause * sample_rate).floor() as i64 - margins).max(0);
     }
     Ok(Narration { sample_rate, end_frame: at, cues })
 }
@@ -220,14 +240,18 @@ pub(crate) const CHARS_PER_SECOND: f64 = 19.5;
 pub(crate) const ESTIMATE_RATE: f64 = 100.0;
 
 /// The narration of a chapter estimated from its script `lines`, without running the narrator:
-/// each cue speaks `CHARS_PER_SECOND`, with its pause between two sentences, and no word times. The web app uses it for
+/// each cue speaks `CHARS_PER_SECOND`, with its pause between two sentences and its two margins
+/// ([`LEAD_MARGIN`], [`TRAIL_MARGIN`]), and no word times. The web app uses it for
 /// the length of a chapter until the chapter is narrated; the tests use it as a fixed clock.
 pub fn estimate(lines: &[Line]) -> Narration {
     let spoken: Vec<Spoken> = lines
         .iter()
         .map(|line| {
             let pauses = line.sentences.len().saturating_sub(1) as f64 * line.sentence_pause;
-            let seconds = line.text.chars().count() as f64 / CHARS_PER_SECOND + pauses;
+            let seconds = line.text.chars().count() as f64 / CHARS_PER_SECOND
+                + pauses
+                + LEAD_MARGIN
+                + TRAIL_MARGIN;
             Spoken { samples: (seconds * ESTIMATE_RATE).round() as i64, words: None, starts: None }
         })
         .collect();
@@ -336,16 +360,21 @@ mod tests {
     fn the_estimate_starts_at_once_and_has_one_speed() {
         let n = estimate(&[line("Next.", Kind::Heading), line("A line.", Kind::Paragraph)]);
         // The heading at once: 5 characters at CHARS_PER_SECOND (a heading has the speed of a
-        // paragraph), then the pause after a heading (1.5 s).
+        // paragraph) and the two margins, then the pause after a heading (1.5 s) from its last
+        // sound to the next first sound.
+        let margins = LEAD_MARGIN + TRAIL_MARGIN;
         assert_eq!(n.cues[0].start_frame, 0);
         assert_eq!(n.cues[0].speech_start_frame, 0);
-        assert_eq!(n.cues[0].end_frame, (5.0 / CHARS_PER_SECOND * 100.0f64).round() as i64);
+        assert_eq!(
+            n.cues[0].end_frame,
+            ((5.0 / CHARS_PER_SECOND + margins) * 100.0f64).round() as i64
+        );
         assert_eq!(
             n.cues[1].end_frame - n.cues[1].speech_start_frame,
-            (7.0 / CHARS_PER_SECOND * 100.0f64).round() as i64
+            ((7.0 / CHARS_PER_SECOND + margins) * 100.0f64).round() as i64
         );
-        assert_eq!(n.cues[1].start_frame, n.cues[0].end_frame + 150);
-        assert_eq!(n.end_frame, n.cues[1].end_frame + 200);
+        assert_eq!(n.cues[1].start_frame, n.cues[0].end_frame + 150 - 35);
+        assert_eq!(n.end_frame, n.cues[1].end_frame + 200 - 35);
     }
 
     #[test]
@@ -354,8 +383,8 @@ mod tests {
         assert_eq!(one.sentences, [0, 2, 5]);
         one.sentence_pause = 0.75;
         let n = estimate(&[one]);
-        // 29 characters, and two pauses of 0.75 s.
-        let seconds = 29.0 / CHARS_PER_SECOND + 1.5;
+        // 29 characters, two pauses of 0.75 s, and the two margins.
+        let seconds = 29.0 / CHARS_PER_SECOND + 1.5 + LEAD_MARGIN + TRAIL_MARGIN;
         assert_eq!(n.cues[0].end_frame, (seconds * 100.0f64).round() as i64);
     }
 
@@ -369,13 +398,32 @@ mod tests {
         let n = narration(&lines, &spoken, 1000.0).unwrap();
         let starts: Vec<(i64, i64, i64)> =
             n.cues.iter().map(|c| (c.start_frame, c.speech_start_frame, c.end_frame)).collect();
-        assert_eq!(starts, [(0, 0, 1000), (2500, 2500, 4500)]);
-        assert_eq!(n.cues[1].words[1].start_frame, 3000);
-        assert_eq!(n.end_frame, 6500);
+        // Each speech has its two margins (150 and 200 samples at 1000 a second), so the silence
+        // after a speech is its pause less 350 samples: 1.5 s after the heading.
+        assert_eq!(starts, [(0, 0, 1000), (2150, 2150, 4150)]);
+        assert_eq!(n.cues[1].words[1].start_frame, 2650);
+        assert_eq!(n.end_frame, 4150 + 1650);
         // A prefix is the start of the whole narration.
         let prefix = narration(&lines, &spoken[..1], 1000.0).unwrap();
         assert_eq!(prefix.cues.len(), 1);
-        assert_eq!(prefix.end_frame, 2500);
+        assert_eq!(prefix.end_frame, 2150);
+    }
+
+    #[test]
+    fn the_last_sound_and_the_next_first_sound_are_the_pause_apart() {
+        // Speeches of 150 + 500 + 200 samples at 1000 a second: the sound is samples 150 to 650.
+        let spoken = || Spoken { samples: 850, words: None, starts: Some(vec![0.15, 0.4]) };
+        for (pause, heard) in [(2.0, 2.0), (1.0, 1.0), (0.35, 0.35), (0.25, 0.35), (0.0, 0.35)] {
+            let mut first = line("A line.", Kind::Paragraph);
+            first.pause = pause;
+            let lines = [first, line("A line.", Kind::Paragraph)];
+            let n = narration(&lines, &[spoken(), spoken()], 1000.0).unwrap();
+            let last_sound = n.cues[0].speech_start_frame + 650;
+            let next_sound = n.cues[1].speech_start_frame + 150;
+            assert_eq!(n.cues[1].words[0].start_frame, next_sound);
+            // A pause shorter than the two margins is heard as the two margins.
+            assert_eq!(next_sound - last_sound, (heard * 1000.0f64).round() as i64, "{pause}");
+        }
     }
 
     #[test]

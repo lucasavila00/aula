@@ -1,8 +1,14 @@
 // The pace of a cue (#1009), the same for each voice: a voice makes the audio of each sentence of a
-// cue, and `pacedSpeech` cuts each one to its sound (`soundSpan`: from the first to the last 10 ms
-// frame above -40 dBFS) and puts the set pause between two sentences. So a speech has no silence
-// before its first sound or after its last sound, and the engine puts the pause between two cues
+// cue, and `pacedSpeech` finds its sound (`soundSpan`: from the first to the last 10 ms frame above
+// -40 dBFS). It keeps a fixed margin of the audio around the sound (#1075): `LEAD_MARGIN` before
+// the first sound and `TRAIL_MARGIN` after the last sound, so a soft onset or the decay of the last
+// sound is not cut. Silence fills a margin where the audio is shorter. It puts the set pause from
+// the last sound of a sentence to the first sound of the next: the two margins are part of it. So
+// each speech has exactly `LEAD_MARGIN` before its first sound and `TRAIL_MARGIN` after its last
+// sound, for each voice, and the engine puts the pause between two cues in the same way
 // (`chapterNarration`).
+
+import { LEAD_MARGIN, TRAIL_MARGIN } from "@beff/aula-core/text";
 
 import type { WordTime } from "./align.ts";
 
@@ -36,7 +42,8 @@ export function sentenceRanges(sentences: ArrayLike<number>, count: number): [nu
   return starts.map((start, k) => [start, starts[k + 1] ?? count]);
 }
 
-/** A cue, paced: its samples, and the place of the first sound of each sentence in them. */
+/** A cue, paced: its samples, and the place of the first sound of each sentence in them (the first
+ * is at `LEAD_MARGIN`). */
 export interface Paced {
   samples: Float32Array<ArrayBuffer>;
   /** The sample of the first sound of each sentence. */
@@ -46,10 +53,13 @@ export interface Paced {
 }
 
 /** The speech of a cue from the audio of each of its sentences (`sounds[k]`, at `rate`): each sound
- * cut to its span of sound (`soundSpan`), one after the other with `pause` seconds between them,
- * with a fade of 5 ms at each cut. `times[k]`, when given, is the time of each word of sentence k
- * in `sounds[k]`: each moves with its sentence, and stays inside its span. A sentence with no
- * sound is an error that names it (`texts[k]`). */
+ * kept from `LEAD_MARGIN` before its span of sound (`soundSpan`) to `TRAIL_MARGIN` after it, with
+ * silence where the audio is shorter, one after the other with `pause` seconds from the last sound
+ * of one to the first sound of the next. A pause shorter than the two margins is the two margins.
+ * The outer 10 ms of each margin fade in or out, so the cut does not click; no sample of a span
+ * changes. `times[k]`, when given, is the time of each word of sentence k in `sounds[k]`: each
+ * moves with its sentence, and stays inside its span. A sentence with no sound is an error that
+ * names it (`texts[k]`). */
 export function pacedSpeech(
   sounds: readonly Float32Array[],
   rate: number,
@@ -62,24 +72,28 @@ export function pacedSpeech(
     if (!span) throw new Error(`the voice gave no sound for the sentence ${JSON.stringify(texts[k] ?? "")}`);
     return span;
   });
-  const gap = Math.round(pause * rate);
+  const lead = Math.round(LEAD_MARGIN * rate);
+  const trail = Math.round(TRAIL_MARGIN * rate);
+  const gap = Math.max(0, Math.round(pause * rate) - lead - trail);
   const starts: number[] = [];
   let length = 0;
   for (const [k, span] of spans.entries()) {
     if (k > 0) length += gap;
-    starts.push(length);
-    length += span.end - span.start;
+    starts.push(length + lead);
+    length += lead + span.end - span.start + trail;
   }
   const samples = new Float32Array(length);
-  const fade = Math.round(rate / 200);
+  const fade = frameOf(rate);
   for (const [k, span] of spans.entries()) {
-    const at = starts[k] ?? 0;
-    const size = span.end - span.start;
-    samples.set((sounds[k] ?? new Float32Array()).subarray(span.start, span.end), at);
-    const edge = Math.min(fade, Math.floor(size / 2));
-    for (let i = 0; i < edge; i++) {
-      samples[at + i] = (samples[at + i] ?? 0) * (i / edge);
-      samples[at + size - 1 - i] = (samples[at + size - 1 - i] ?? 0) * (i / edge);
+    const sound = sounds[k] ?? new Float32Array();
+    const at = (starts[k] ?? 0) - lead;
+    const from = Math.max(0, span.start - lead);
+    const to = Math.min(sound.length, span.end + trail);
+    samples.set(sound.subarray(from, to), at + from - (span.start - lead));
+    const end = at + lead + span.end - span.start + trail;
+    for (let i = 0; i < fade; i++) {
+      samples[at + i] = (samples[at + i] ?? 0) * (i / fade);
+      samples[end - 1 - i] = (samples[end - 1 - i] ?? 0) * (i / fade);
     }
   }
   const words =
