@@ -47,8 +47,8 @@ const LIMIT = {
   code: "limit-narration-text",
   message: MESSAGE,
   hint: "split this paragraph into shorter ones: each paragraph is one narration cue",
-  location: { file: expect.stringContaining("long.ts") as unknown, line: 15 },
-  related: [{ label: "its longest say", location: { line: 17 } }],
+  location: { file: expect.stringContaining("long.ts") as unknown, line: 16 },
+  related: [{ label: "its longest say", location: { line: 18 } }],
 };
 
 test("check: the long paragraph is an error at its line", async () => {
@@ -59,7 +59,7 @@ test("check: the long paragraph is an error at its line", async () => {
   const text: string[] = [];
   expect(await check(capabilities(text), ROOT, long, [])).toBe(false);
   expect(text.join("\n")).toContain(MESSAGE);
-  expect(text.join("\n")).toContain(`${FILE}:15`);
+  expect(text.join("\n")).toContain(`${FILE}:16`);
 });
 
 test("timeline: the long paragraph stops it with the error at its line", async () => {

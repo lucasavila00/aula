@@ -59,5 +59,5 @@ const capabilities = Capabilities.extend(
     render: createRender(Capabilities.create<PoolCapability>({ pool })),
   }),
 );
-const ok = await preview(capabilities, ROOT, project, `${work}/out`, ["01-lines-into-a-wave"]);
+const ok = await preview(capabilities, ROOT, project, `${work}/out`, ["lines-into-a-wave"]);
 console.log(JSON.stringify({ ok, out, maxRss: process.resourceUsage().maxRSS * 1024 }));

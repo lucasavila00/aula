@@ -24,13 +24,14 @@ import {
   renderChapter,
   type Row,
   say,
+  seriesVideos,
   show,
 } from "@beff/aula-core";
 import { type Host, loadTex, v8Frames, withProjectFonts } from "@beff/aula-core/run";
 import { sceneInfo } from "@beff/aula-core/sampler";
 import { type Diagnostic, estimateNarration, narrationScript } from "@beff/aula-core/text";
 import { texts } from "@beff/aula-project";
-import { loadProject as loadNodeProject } from "@beff/aula-project/node";
+import { loadIndex, loadProject as loadNodeProject } from "@beff/aula-project/node";
 import { beforeAll, describe, expect, test } from "vitest";
 
 import type { FsCapability } from "./capabilities.ts";
@@ -58,6 +59,15 @@ const THIS = "packages/aula-cli-src/src/assets.test.ts";
 /** The project of an example folder, as `aula check` loads it. */
 const example = (folder: string): Promise<ProjectDefinition> =>
   loadNodeProject(capabilities, (url) => import(url), ROOT, path.join(ROOT, folder));
+
+/** The video `id` of the series of an example folder, with the fields that its series gives, as
+ * `aula check <folder> --video <id>` loads it. */
+async function exampleVideo(folder: string, id: string): Promise<ProjectDefinition> {
+  const root = await loadIndex(capabilities, (url) => import(url), ROOT, path.join(ROOT, folder));
+  const found = seriesVideos(root).videos.find((each) => each.project.id === id);
+  if (found === undefined) throw new Error(`${folder} has no video ${id}`);
+  return found.project;
+}
 
 /** The SHA-256 of each picture in the scene of chapter `index` of `project`, drawn on an estimated
  * narration. */
@@ -87,7 +97,8 @@ describe("a kit ships its files", () => {
   const KIT = "examples/kit-logo/logo-kit/brand/logo.svg";
 
   test("the title card and a chapter card draw the file of the kit, not the project's file with the same path", async () => {
-    const talk = await example("examples/kit-logo/talk");
+    // The series examples/kit-logo gives `talk` the card and the fonts of the kit.
+    const talk = await exampleVideo("examples/kit-logo", "talk");
     expect(checkFonts(talk, { host: disk })).toEqual([]);
     for (const index of [0, 1]) {
       expect(errors(talk, index), `chapter ${String(index)}`).toEqual([]);
@@ -97,7 +108,7 @@ describe("a kit ships its files", () => {
   });
 
   test("a project replaces the file of the kit with an asset of its own", async () => {
-    const own = await example("examples/kit-logo/own-logo");
+    const own = await exampleVideo("examples/kit-logo", "own-logo");
     for (const index of [0, 1]) {
       expect(errors(own, index), `chapter ${String(index)}`).toEqual([]);
       expect(pictures(own, index), `chapter ${String(index)}`).toEqual([
@@ -342,7 +353,7 @@ const glyphs = (project: ProjectDefinition, family: string): number[][] =>
 
 describe("fonts", () => {
   test("a font that a kit gives as an asset draws the text in its family", async () => {
-    const talk = await example("examples/kit-logo/talk");
+    const talk = await exampleVideo("examples/kit-logo", "talk");
     const fonts = await example("examples/project-fonts");
     // The kit's file is a copy of the mono file of examples/project-fonts.
     expect(fileSha("examples/kit-logo/logo-kit/fonts/NotoSansMono-Regular.ttf")).toEqual(
