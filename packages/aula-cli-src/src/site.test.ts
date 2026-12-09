@@ -485,6 +485,42 @@ test("the site of examples/kit-logo carries the logo and the font of the kit", {
   expect(media).toContain("talk/brand/logo.svg");
 });
 
+// A video is a series of one (#1072): a root that exports a video and a root that is a series of
+// that one video go through the same code path, so their sites have the same `bundle.json` shape,
+// the same videos and the same media.
+test("a root that exports a video and a root that is a series of that video give the same bundle.json shape and media", async () => {
+  const video = `import { defineProject } from "@beff/aula";\nexport default defineProject({ id: "solo", music: false, title: "Solo", chapters: [] });\n`;
+  const picture = '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>';
+  await using videoRoot = await temp();
+  await write(videoRoot.path, { "index.ts": video, "pictures/a.svg": picture });
+  await using seriesRoot = await temp();
+  await write(seriesRoot.path, {
+    "video.ts": video,
+    "index.ts": `import { defineSeries } from "@beff/aula";\nimport solo from "./video.ts";\nexport default defineSeries({ id: "solos", title: "Solo", videos: [solo] });\n`,
+    "pictures/a.svg": picture,
+  });
+  const sites = [];
+  for (const root of [videoRoot.path, seriesRoot.path]) {
+    await using outFolder = await temp();
+    expect(await site(capabilities([]), { folder: root, out: outFolder.path, base: null })).toBe(true);
+    const json: SiteBundleJson = JSON.parse(await fs.readFile(path.join(outFolder.path, "bundle.json"), "utf8"));
+    const files = (await fs.readdir(outFolder.path, { recursive: true }))
+      .filter((file) => !file.startsWith("assets") && statSync(path.join(outFolder.path, file)).isFile())
+      .map((file) => file.split(path.sep).join("/"))
+      .toSorted();
+    sites.push({ json, files });
+  }
+  const [one, ofOne] = sites;
+  if (one?.json._tag !== "Right" || ofOne?.json._tag !== "Right") throw new Error("a site has diagnostics");
+  expect(Object.keys(ofOne.json.right).toSorted()).toEqual(Object.keys(one.json.right).toSorted());
+  expect(ofOne.json.right.videos).toEqual(one.json.right.videos);
+  expect(one.json.right.videos).toEqual([{ id: "solo", title: "Solo", sections: [] }]);
+  expect(ofOne.json.right.title).toBe(one.json.right.title);
+  expect(ofOne.json.right.media).toEqual(one.json.right.media);
+  expect(one.json.right.media).toEqual(["pictures/a.svg"]);
+  expect(ofOne.files).toEqual(one.files);
+});
+
 test("each file of the built page, and each kind of media file, has a content type", async () => {
   const page = fileURLToPath(new URL("../web/site/", import.meta.url));
   const files = (await fs.readdir(page, { recursive: true, withFileTypes: true })).filter((entry) => entry.isFile());
