@@ -289,6 +289,24 @@ describe("the app's build", () => {
     expect(voices.filter((call) => call.endsWith(" aula-voice") && !call.startsWith("effective"))).toEqual([]);
   });
 
+  test("for a Phonon voice, the state counts the cues of each chapter that is not drawn that have their speech", async () => {
+    const { watch, built, setting, state, hold, release, script } = setup();
+    watch("demo");
+    await settle();
+    // aula-voice: its clocks cost no speech.
+    expect(state("demo").speeches.every((speech) => speech === null)).toBe(true);
+    hold("Title.");
+    setting.forced = "phonon/maeve";
+    built.refresh({ chapter: 0, seconds: 0 });
+    await settle();
+    // Every cue of chapter 0 but the held one has its speech: the drawing waits for that one.
+    const total = script[0]?.length ?? 0;
+    expect(state("demo").speeches[0]).toEqual({ done: total - 1, total });
+    release("Title.");
+    await settle();
+    expect(state("demo").speeches[0]).toBeNull();
+  });
+
   test("after a change of the voice, the drawings of the old voice keep their picture with no sound until the new voice draws them", async () => {
     const { watch, built, setting, state, hold, release } = setup();
     watch("demo");

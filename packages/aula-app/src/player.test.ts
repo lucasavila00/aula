@@ -167,6 +167,7 @@ function setup() {
       stems,
       warnings: [],
       chapters: lengths.map((_, index) => chapterOf(index, parts[index] ?? null)),
+      speeches: lengths.map(() => null),
     };
   };
   const seeks: Place[] = [];
@@ -835,6 +836,45 @@ describe("the player with cues", () => {
     player.tick();
     expect(player.tick()).toMatchObject({ playback: "playing", waiting: false, wait: null });
     expect(player.tick()?.now).toBeGreaterThan(at + 0.2);
+  });
+
+  test("a chapter that waits for the speech of its cues (a Phonon clock) names the speech, then the drawing", () => {
+    const { player, publish, timeline, audio } = setup();
+    player.choose("a", true);
+    publish({ ...timeline([4, 4], [done(4), null]), speeches: [null, { done: 3, total: 8 }] });
+    player.seek(5);
+    audio.advance(0.2);
+    expect(player.tick()).toMatchObject({ loading: true, wait: { kind: "speak", chapter: 1, done: 3, total: 8 } });
+    // Every cue has its speech: the engine draws the chapter.
+    publish({ ...timeline([4, 4], [done(4), null]), speeches: [null, { done: 8, total: 8 }] });
+    expect(player.tick()).toMatchObject({ loading: true, wait: { kind: "draw", chapter: 1 } });
+  });
+
+  test("a pick in a silence (a title card) waits for the speech of the new voice after it, then plays once", () => {
+    const { player, publish, timeline, audio } = setup();
+    const title: Part = { length: 2, cues: [] };
+    player.choose("a", true);
+    publish(timeline([2, 4], [title, done(4)]));
+    audio.advance(1);
+    player.tick();
+    player.expect("phonon/hugh");
+    // The new voice draws the title card and chapter 1, and its first cue is not spoken: the
+    // silence of the title card is ready, but the speech after it is not.
+    publish({ ...timeline([2, 4], [stale(title), stale(done(4))]), voice: "phonon/hugh" });
+    publish({
+      ...timeline([2, 4], [title, { length: 4, cues: [{ at: 0, length: 4, spoken: false, sentences: 2 }] }]),
+      voice: "phonon/hugh",
+    });
+    audio.advance(0.5);
+    expect(player.tick()).toMatchObject({ waiting: true, loading: true, wait: { kind: "speech", done: 0, total: 2 } });
+    // The first cue is spoken: it plays, and it does not wait again.
+    publish({ ...timeline([2, 4], [title, done(4, 1)]), voice: "phonon/hugh" });
+    audio.advance(0.1);
+    player.tick();
+    expect(player.tick()).toMatchObject({ playback: "playing", waiting: false });
+    audio.advance(2);
+    player.tick();
+    expect(player.tick()).toMatchObject({ playback: "playing", waiting: false });
   });
 
   test("a pick that stops (Cancel, a failed download) plays the old voice on, from the position", () => {

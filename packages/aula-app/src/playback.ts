@@ -67,7 +67,10 @@ export interface Progress {
  * - `start`: the files of `voice` are here, and a worker starts it: it loads the runtime and the
  *   model, and makes the first answer.
  * - `music`: the stems of the music load.
- * - `draw`: chapter `chapter` has no drawing.
+ * - `speak`: chapter `chapter` has no drawing, and the narrator makes the speech of its cues,
+ *   which the drawing needs for their clocks (a voice whose clock is its speech: Phonon): `done`
+ *   of `total` cues.
+ * - `draw`: chapter `chapter` has no drawing (the engine draws it).
  * - `speech`: the narrator makes the speech of the cues that playback needs: `done` of `total`
  *   sentences. */
 export type Wait =
@@ -75,6 +78,7 @@ export type Wait =
   | { kind: "voice"; voice: Voice; received: number; total: number }
   | { kind: "start"; voice: Voice }
   | ({ kind: "music" } & Progress)
+  | ({ kind: "speak"; chapter: number } & Progress)
   | { kind: "draw"; chapter: number }
   | ({ kind: "speech" } & Progress);
 
