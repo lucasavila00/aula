@@ -13,12 +13,15 @@ import { NARRATORS, type NarratorInfo, type Voice, voices } from "@beff/aula-cor
 import { readyEnd, type Span, type TimelineChapter, type Video, type VoiceChoice } from "@beff/aula-project";
 import type { RenderLike } from "./render/client.ts";
 import type { ToRender } from "./render/protocol.ts";
-import type { CaptionSize, KeptCaptions } from "./parsers.ts";
 import type { Wait } from "./playback.ts";
 import type { Clip, Moment, Player, View } from "./player.ts";
 import { barStep, clock } from "./timeline.ts";
 import { diagnosticText } from "./build/protocol.ts";
 import { Writes } from "./writes.ts";
+import type { UiEdge } from "./ui/edge.ts";
+import { listen, rowValue, uiDom } from "./ui/render.ts";
+import { start as startState, type UiEvent } from "./ui/state.ts";
+import { createUi, type Ui } from "./ui/ui.ts";
 
 /** Seconds that a playing clip can differ from the player's clock before the page seeks it. */
 const DRIFT = 0.25;
@@ -50,9 +53,6 @@ const GROUPS: readonly { language: NarratorInfo["language"]; heading: string }[]
   { language: "en-gb", heading: "British English" },
   { language: "en-us", heading: "American English" },
 ];
-
-/** The sizes of the captions, in the order of the menu; app.css gives each one its font size. */
-const SIZES: readonly CaptionSize[] = ["small", "medium", "large"];
 
 /** The panels of the settings menu: the main panel, and a submenu for each of its rows. */
 type Panel = "main" | "captions";
@@ -117,7 +117,6 @@ export class Page implements View {
   readonly ticks: HTMLElement;
   readonly time: HTMLElement;
   readonly mute: HTMLButtonElement;
-  readonly captions: HTMLButtonElement;
   readonly captionLine: HTMLElement;
   /** The loading indicator on the stage: a status line, empty when nothing loads, and the "Cancel"
    * of the load of a voice. */
@@ -138,8 +137,8 @@ export class Page implements View {
   readonly voiceDialog: HTMLDialogElement;
   /** The panel of the menu that shows. */
   private panel: Panel = "main";
-  /** The size of the captions. */
-  private size: CaptionSize = "medium";
+  /** The UI state of the controls (src/ui/, #1049): the captions. */
+  private readonly ui: Ui;
   /** The setting that the menu shows, and the voice that the video recommends. */
   private choice: VoiceChoice = { picked: null, runnable: [] };
   private recommended: Voice = "aula-voice";
@@ -150,8 +149,6 @@ export class Page implements View {
   private voiceTag: HTMLElement | null = null;
   /** Called with the viewer's choice of a voice: null is "Use recommended". */
   onVoice: (picked: Voice | null) => void = () => undefined;
-  /** Called with the captions after the viewer changes them. */
-  onCaptions: (captions: KeptCaptions) => void = () => undefined;
   /** Called when the viewer cancels the load of a voice. */
   onCancelLoad: () => void = () => undefined;
   /** The banner of a picked voice that is not the voice that the video recommends (#1038), above
@@ -201,10 +198,6 @@ export class Page implements View {
   private selected: string | null = null;
   /** The list of videos, in order. */
   private listed: readonly Video[] = [];
-  /** Chooses a button of the list: it plays or stays paused. */
-  private select: (button: HTMLButtonElement, play: boolean) => void = () => undefined;
-  /** Plays the chosen video (`wire` sets it). */
-  private play: () => void = () => undefined;
   /** The clip of the `embed` row that shows now. */
   private clip: { key: string; element: HTMLElement; media: HTMLMediaElement } | null = null;
   /** The blob URL of each clip file that was read. */
@@ -220,7 +213,8 @@ export class Page implements View {
   /** Called when the page has something to show in place of the loading splash: a picture on the
    * stage, an error or a failed build. */
   onSettled: () => void = () => undefined;
-  /** Called with the name of the video that the viewer clicks: in the list, or "Next". */
+  /** Called with the name of the video that the viewer clicks: in the list, or "Next". The app
+   * chooses it (`pick`). */
   onViewerChoice: (name: string) => void = () => undefined;
 
   readonly document: Document;
@@ -298,21 +292,11 @@ export class Page implements View {
     );
     // A short value, as the Captions row has: "Auto · <name>" for "Use recommended", else the
     // name of the voice. The word "recommended" is in the dialog, where there is room for it.
-    this.rowValue(
-      "narrator",
+    rowValue(
+      this.writes,
+      this.find(this.panelOf("main"), "[data-open=narrator]"),
       this.choice.picked === null ? `Auto · ${recommended}` : NARRATORS[this.choice.picked].name,
     );
-  }
-
-  /** Shows `value` in the row `open` of the main panel of the menu. The row is one line: a value
-   * that is too long ends with "…" (app.css), so the full text is the name of the row and its
-   * tooltip: "Narrator: Auto · aula-voice". */
-  private rowValue(open: "narrator" | "captions", value: string): void {
-    const row = this.find(this.panelOf("main"), `[data-open=${open}]`);
-    const name = row.querySelector(".name")?.textContent ?? "";
-    this.writes.text(this.find(row, ".value"), value);
-    this.writes.attribute(row, "aria-label", `${name}: ${value}`);
-    this.writes.attribute(row, "title", `${name}: ${value}`);
   }
 
   /** Opens the dialog of the voices, with the focus on the voice of the setting. It is modal: the
@@ -354,20 +338,6 @@ export class Page implements View {
       if (this.document.activeElement === this.document.body || this.voiceDialog.contains(this.document.activeElement))
         this.settings.focus();
     });
-  }
-
-  /** The Captions submenu and row from the captions button and the size: the checked items, and
-   * the value "On · Medium" or "Off". */
-  private paintCaptionMenu(): void {
-    const on = this.captions.ariaPressed !== "false";
-    const panel = this.panelOf("captions");
-    for (const item of panel.querySelectorAll<HTMLElement>("[data-show]"))
-      item.ariaChecked = String(item.dataset["show"] === String(on));
-    for (const item of panel.querySelectorAll<HTMLElement>("[data-size]"))
-      item.ariaChecked = String(item.dataset["size"] === this.size);
-    const size = this.size.charAt(0).toUpperCase() + this.size.slice(1);
-    this.rowValue("captions", on ? `On · ${size}` : "Off");
-    this.writes.attribute(this.captionLine, "data-size", this.size);
   }
 
   /** The items of the panel that shows, in order. */
@@ -439,15 +409,11 @@ export class Page implements View {
     this.menu.addEventListener("click", (event) => {
       const target = event.target instanceof Element ? event.target.closest("[role^=menuitem]") : null;
       if (!(target instanceof HTMLButtonElement)) return;
-      const { open, show, size } = target.dataset;
+      // The UI takes a click on an item of the Captions submenu (`listen`).
+      const { open } = target.dataset;
       if (open === "narrator") this.openVoices();
       else if (open === "captions") this.showPanel(open, "checked");
       else if (target.classList.contains("back")) back();
-      else if (show !== undefined) this.showCaptions(show === "true");
-      else if (size !== undefined) {
-        this.size = SIZES.find((s) => s === size) ?? "medium";
-        this.showCaptions(true);
-      }
     });
     this.menu.addEventListener("keydown", (event) => {
       const items = this.items();
@@ -478,19 +444,10 @@ export class Page implements View {
     });
   }
 
-  /** Shows or hides the captions (the viewer's change): the captions button and "Show" of the menu
-   * are one setting. */
-  private showCaptions(on: boolean): void {
-    this.captionSetting({ on, size: this.size });
-    this.onCaptions({ on, size: this.size });
-  }
-
-  /** Shows the captions setting `captions`. */
-  captionSetting(captions: KeptCaptions): void {
-    this.size = captions.size;
-    this.captions.ariaPressed = String(captions.on);
+  /** Gives `event` to the UI, and shows the caption line of its new state. */
+  send(event: UiEvent): void {
+    this.ui.send(event);
     this.paintCaption();
-    this.paintCaptionMenu();
   }
 
   /** Shows `text` in the toast for a few seconds. */
@@ -555,7 +512,7 @@ export class Page implements View {
     if (this.voiceTag.textContent !== text) this.voiceTag.textContent = text;
   }
 
-  constructor(document: Document, renderer?: () => RenderLike) {
+  constructor(document: Document, edge: UiEdge, renderer?: () => RenderLike) {
     this.document = document;
     this.main = find(document, "main", HTMLElement);
     this.box = find(this.main, ".player", HTMLElement);
@@ -570,7 +527,6 @@ export class Page implements View {
     this.ticks = find(this.box, ".ticks", HTMLElement);
     this.time = find(this.box, ".time", HTMLElement);
     this.mute = find(this.box, ".mute", HTMLButtonElement);
-    this.captions = find(this.box, ".captions", HTMLButtonElement);
     this.captionLine = find(this.box, ".caption", HTMLElement);
     this.waits = find(this.box, ".waits", HTMLElement);
     this.busy = find(this.waits, ".busy", HTMLElement);
@@ -593,7 +549,11 @@ export class Page implements View {
     });
     this.wireMenu();
     this.wireVoices();
-    this.paintCaptionMenu();
+    const dom = uiDom(this.box);
+    this.ui = createUi(dom, edge, startState());
+    listen(dom, (event) => {
+      this.send(event);
+    });
     this.voiceCancel.addEventListener("click", () => {
       this.onCancelLoad();
     });
@@ -612,7 +572,6 @@ export class Page implements View {
       const name = this.nextButton.dataset["id"];
       if (name === undefined) return;
       this.onViewerChoice(name);
-      this.pick(name, true);
     });
   }
 
@@ -853,10 +812,9 @@ export class Page implements View {
     if (state === "failed") this.onSettled();
   }
 
-  /** Shows or hides the caption line from the latest text and the captions button. */
+  /** Shows or hides the caption line from the latest text and the captions of the UI state. */
   private paintCaption(): void {
-    const on = this.captions.ariaPressed !== "false";
-    const text = on ? (this.captionText ?? "") : "";
+    const text = this.ui.state.captions.on ? (this.captionText ?? "") : "";
     this.writes.hidden(this.captionLine, text === "");
     this.writes.text(this.captionLine, text);
   }
@@ -1003,11 +961,10 @@ export class Page implements View {
     }
   }
 
-  /** The list of videos, in order; a click on one calls `choose` with its name, to play. A click on
-   * the chosen video plays it. Each video shows its number (its place in the list, across the
+  /** The list of videos, in order; a click on one calls `onViewerChoice` with its name. Each video shows its number (its place in the list, across the
    * sections), its title and, under it, its id; a list of one video shows no number. The videos of
    * a section come under its heading, and a section in a section is indented a little more. */
-  videos(videos: readonly Video[], choose: (name: string, play: boolean) => void): void {
+  videos(videos: readonly Video[]): void {
     const nav = find(this.document, "nav", HTMLElement);
     find(nav, ":scope > .loading", HTMLElement).hidden = true;
     find(nav, ":scope > .empty", HTMLElement).hidden = videos.length > 0;
@@ -1029,19 +986,9 @@ export class Page implements View {
       button.classList.toggle("on", video.id === this.selected);
       return button;
     });
-    this.select = (button, play) => {
-      this.selected = button.dataset["id"] ?? null;
-      for (const other of buttons) other.classList.toggle("on", other === button);
-      this.playButton.disabled = false;
-      this.seekBar.disabled = false;
-      this.nextVideo();
-      choose(button.dataset["id"] ?? "", play);
-    };
     for (const button of buttons) {
       button.addEventListener("click", () => {
         this.onViewerChoice(button.dataset["id"] ?? "");
-        if (button.dataset["id"] === this.selected) this.play();
-        else this.select(button, true);
       });
     }
     // The items of the list: a video, or a section with its heading and its own list of videos.
@@ -1085,11 +1032,16 @@ export class Page implements View {
     this.nextVideo();
   }
 
-  /** Chooses the video `name` of the list, to play or paused at 0:00. */
-  pick(name: string, play: boolean): void {
+  /** Shows the video `name` as the chosen one: its button in the list is highlighted, the
+   * controls work, and "Next" names the video after it. */
+  pick(name: string): void {
+    this.selected = name;
     for (const button of find(this.document, "nav", HTMLElement).querySelectorAll(":scope > ol button")) {
-      if (button instanceof HTMLButtonElement && button.dataset["id"] === name) this.select(button, play);
+      if (button instanceof HTMLButtonElement) button.classList.toggle("on", button.dataset["id"] === name);
     }
+    this.playButton.disabled = false;
+    this.seekBar.disabled = false;
+    this.nextVideo();
   }
 
   /** Connects the controls to `player`. `level` sets the output volume. */
@@ -1101,9 +1053,6 @@ export class Page implements View {
     };
     this.onChapter = (start) => {
       player.chapter(start);
-    };
-    this.play = () => {
-      player.play();
     };
     const toggle = (): void => {
       player.toggle();
@@ -1137,9 +1086,6 @@ export class Page implements View {
     this.mute.addEventListener("click", () => {
       this.mute.ariaPressed = this.mute.ariaPressed === "true" ? "false" : "true";
       loudness();
-    });
-    this.captions.addEventListener("click", () => {
-      this.showCaptions(this.captions.ariaPressed === "false");
     });
     this.volume.addEventListener("input", () => {
       this.mute.ariaPressed = "false";

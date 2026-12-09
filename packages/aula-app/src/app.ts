@@ -2,8 +2,8 @@
 // on the worker pool, and the narrator of the build (cue tasks on the same pool). `runApp` takes the browser's services
 // (src/services.ts) and the entry's files module.
 //
-// The list of videos and the chosen video are one state (src/workspace.ts): each event goes
-// through its function `next`, and the effects here follow the change of state.
+// The list of videos, the chosen video and the video of the URL are one state (src/workspace.ts):
+// each event goes through its function `next`, and `send` here runs the effects that it gives.
 //
 // The page opens with the first video of the list (or the video of its URL) chosen and
 // paused at 0:00: its build runs, so the first-use work (the engine, the narrator) is done
@@ -20,7 +20,7 @@ import { Capabilities } from "@beff/diy";
 
 import { NARRATORS, type Voice } from "@beff/aula-core";
 import { VOICES } from "@beff/aula-narration";
-import { type BuildCapability, effectiveVoice, pageTitle, type VoiceChoice } from "@beff/aula-project";
+import { type BuildCapability, effectiveVoice, type VoiceChoice } from "@beff/aula-project";
 import { attempt } from "@beff/aula-project/pool";
 import { type BuildPort, buildClient } from "./build/client.ts";
 import { fillBuildTag } from "./build-tag.ts";
@@ -35,9 +35,10 @@ import { createPlayer } from "./player.ts";
 import { Splash } from "./splash/splash.ts";
 import type { RenderLike } from "./render/client.ts";
 import { readSetting, SETTINGS, type SettingStore, writeSetting } from "./settings.ts";
+import { browserEdge } from "./ui/edge.ts";
 import { Page } from "./view.ts";
 import type { WakeCapability, WakeLike } from "./wake.ts";
-import { type List, next, start, type Chosen, type Workspace, type WorkspaceEvent } from "./workspace.ts";
+import { type Effect, type List, next, start, type Workspace, type WorkspaceEvent } from "./workspace.ts";
 
 /** The browser's services (src/services.ts). */
 export interface Services {
@@ -122,15 +123,12 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
   /** The list of videos and the chosen video: `send` changes it. */
   let state: Workspace = start(router.current());
   const current = () => (state.kind === "open" ? files.files() : null);
-  const page = new Page(document, () => services.renderer());
+  const page = new Page(document, browserEdge(services.settings), () => services.renderer());
   /** The voice of the video that plays, for the bug report: null before its first build. */
   let voiceInUse: Voice | null = null;
   // The kept settings (#1024), read once before the first build. A kept voice that this page cannot
   // run is removed, and a toast says so.
-  page.captionSetting(readSetting(services.settings, SETTINGS.captions));
-  page.onCaptions = (captions) => {
-    writeSetting(services.settings, SETTINGS.captions, captions);
-  };
+  page.send({ type: "kept", captions: readSetting(services.settings, SETTINGS.captions) });
   const setting = readSetting(services.settings, SETTINGS.narrator);
   /** `VoiceChoice.picked` of the kept setting: a voice that this page runs, else "Use recommended". */
   let keptPick: VoiceChoice["picked"] = null;
@@ -297,56 +295,77 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
    * of the error screen again. */
   const later: Crash[] = [];
   let reported: (() => void) | null = null;
-  /** Gives `event` to the workspace, and runs the effects of the change. */
+  /** Runs `effect` of an event of the workspace. */
+  const run = (effect: Effect): void => {
+    switch (effect.kind) {
+      case "refresh":
+        // After an edit, the build makes its chapters again, from the chapter that plays.
+        page.forgetClips();
+        built.refresh(player.place());
+        return;
+      case "show":
+        show(effect.list);
+        return;
+      case "choose":
+        page.pick(effect.name);
+        player.choose(effect.name, effect.play);
+        return;
+      case "play":
+        player.play();
+        return;
+      case "push":
+        router.push(effect.name);
+        return;
+      case "title":
+        document.title = effect.text;
+        return;
+      case "later":
+        later.push(effect.crash);
+        reported?.();
+        return;
+      default: {
+        // An error went up: playback, the builds and the frame loop stop, and the error screen takes
+        // the place of the page. The first error wins.
+        player.pause();
+        built.stop();
+        services.stop();
+        const first = effect.crash;
+        reported = showCrash(document, first, {
+          reload: () => {
+            services.reload();
+          },
+          report: () =>
+            bugReport({
+              tag,
+              commit,
+              url: document.URL,
+              voice: `${voiceInUse ?? "none yet"} (setting: ${voices.picked ?? "recommended"})`,
+              browser: services.browser,
+              crash: first,
+              later,
+            }),
+          copy: (text) => services.copy(text),
+        });
+      }
+    }
+  };
+  /** Gives `event` to the workspace, and runs its effects. */
   const send = (event: WorkspaceEvent): void => {
-    const before = state;
-    const after = next(before, event);
-    state = after;
-    if (before.kind === "crashed") {
-      if (event.type !== "crashed") return;
-      later.push(event.crash);
-      reported?.();
-      return;
-    }
-    if (after.kind === "crashed") {
-      // An error went up: playback, the builds and the frame loop stop, and the error screen takes
-      // the place of the page. The first error wins.
-      if (event.type !== "crashed") return;
-      player.pause();
-      built.stop();
-      services.stop();
-      const first = event.crash;
-      reported = showCrash(document, first, {
-        reload: () => {
-          services.reload();
-        },
-        report: () =>
-          bugReport({
-            tag,
-            commit,
-            url: document.URL,
-            voice: `${voiceInUse ?? "none yet"} (setting: ${voices.picked ?? "recommended"})`,
-            browser: services.browser,
-            crash: first,
-            later,
-          }),
-        copy: (text) => services.copy(text),
-      });
-      return;
-    }
-    if (event.type === "module changed") {
-      // After an edit, the build makes its chapters again, from the chapter that plays.
-      page.forgetClips();
-      built.refresh(player.place());
-    }
-    if (after.list !== before.list) show(after.list, after.chosen);
-    if (event.type === "chose") player.choose(event.name, event.play);
+    const step = next(state, event);
+    state = step.state;
+    for (const effect of step.effects) run(effect);
   };
   // The one handler of the page: an error that went up stops the app.
   services.onError((crash) => {
     send({ type: "crashed", crash });
   });
-  follow(router);
+  // A click on a video chooses it, and back and forward choose the video of the URL.
+  page.onViewerChoice = (name) => {
+    send({ type: "chose", name });
+  };
+  router.changed(() => {
+    send({ type: "url changed", name: router.current() });
+  });
   page.wire(player, (level) => {
     all.audio.volume(level);
   });
@@ -364,56 +383,23 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
     if (moment) page.render(moment);
   };
   services.frame(tick);
-  /** The site's title, from `bundle.json`: null while it is not known. */
-  let siteTitle: string | null = null;
-  /** The title of the page follows its URL, as each page of a site has its own (`pageTitle`, as
-   * `aula site` writes it in the page). */
-  function retitle(): void {
-    if (siteTitle === null || state.kind !== "open" || state.list.kind !== "listed") return;
-    const name = router.current();
-    document.title = pageTitle(siteTitle, state.list.videos.find((video) => video.id === name) ?? null);
-  }
   /** Lists the videos: from `bundle.json`, so the list shows at once, without waiting for the
    * engine. When it has diagnostics, the build lists them. */
   async function list(): Promise<void> {
     const listing = await files.files()?.listing();
     if (listing !== null && listing !== undefined) {
-      siteTitle = listing.title;
-      send({ type: "listed", result: { _tag: "Right", right: listing.videos } });
-      retitle();
+      send({ type: "listed", result: { _tag: "Right", right: listing.videos }, site: listing.title });
       return;
     }
-    send({ type: "listed", result: await built.build.list() });
+    send({ type: "listed", result: await built.build.list(), site: null });
   }
-  /** Shows the list that came, and chooses the `chosen` video in it: the player watches it. */
-  function show(listed: List, chosen: Chosen): void {
-    if (listed.kind === "loading") return;
+  /** Shows the list that came. */
+  function show(listed: Exclude<List, { kind: "loading" }>): void {
     if (listed.kind === "failed") page.fail("The videos could not load.", listed.errors);
     const videos = listed.kind === "listed" ? listed.videos : [];
     splash.videos(videos.length);
     if (videos.length === 0) splash.end();
-    page.videos(videos, (name, play) => {
-      send({ type: "chose", name, play });
-    });
-    if (chosen.kind === "chosen") page.pick(chosen.name, chosen.play);
-  }
-  /** The URL follows the viewer's choice of a video, and back and forward choose the video of the
-   * URL, paused. */
-  function follow(urls: Router): void {
-    page.onViewerChoice = (name) => {
-      if (state.kind === "open") urls.push(name);
-      retitle();
-    };
-    urls.changed(() => {
-      retitle();
-      if (state.kind !== "open" || state.list.kind !== "listed") return;
-      const { videos } = state.list;
-      const name = urls.current();
-      const target = videos.some((video) => video.id === name) ? name : videos[0]?.id;
-      if (target === undefined || target === null) return;
-      if (state.chosen.kind === "chosen" && state.chosen.name === target) return;
-      page.pick(target, false);
-    });
+    page.videos(videos);
   }
   files.files()?.watch(() => {
     send({ type: "module changed" });

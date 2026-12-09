@@ -38,6 +38,8 @@ interface Part {
   music?: number;
   /** A drawing of the voice before a change: its picture, with no audio. */
   stale?: boolean;
+  /** Its captions, in chapter-local seconds. */
+  captions?: { start: number; end: number; text: string }[];
 }
 /** A chapter of `seconds` with one spoken cue over all of it, with version `version` of its sound
  * and picture. */
@@ -138,7 +140,7 @@ function setup() {
         at: Math.round(10 * at),
         seconds,
       })),
-      captions: [],
+      captions: part.captions ?? [],
       stale: part.stale ?? false,
     };
     built.set(key, chapter);
@@ -351,7 +353,31 @@ const near = (values: readonly number[], expected: readonly number[]): void => {
   for (const [i, value] of values.entries()) expect(value).toBeCloseTo(expected[i] ?? NaN, 6);
 };
 
+/** A chapter of 4 s with two captions: "<text> one" from 0 to 1.5 s, and "<text> two" from 2 to 4 s. */
+const captioned = (text: string): Part => ({
+  ...done(4),
+  captions: [
+    { start: 0, end: 1.5, text: `${text} one` },
+    { start: 2, end: 4, text: `${text} two` },
+  ],
+});
+
 describe("the player", () => {
+  test("the caption of a frame is the text of the caption at the position, in its chapter; none between two", () => {
+    const { player, publish, timeline, audio } = setup();
+    player.choose("a", true);
+    publish(timeline([4, 4], [captioned("A"), captioned("B")], false));
+    audio.advance(1);
+    expect(player.tick()?.caption).toBe("A one");
+    audio.advance(0.7);
+    expect(player.tick()?.caption).toBeNull();
+    audio.advance(1);
+    expect(player.tick()?.caption).toBe("A two");
+    player.seek(5);
+    audio.advance(0.1);
+    expect(player.tick()?.caption).toBe("B one");
+  });
+
   test("a clip of an embed row shows over the picture while the position is in its time, and plays with the clock", () => {
     const { player, publish, timeline, clips, audio } = setup();
     const part: Part = {

@@ -1,22 +1,17 @@
-import type { Page } from "@playwright/test";
-
 import { expect, test } from "../test.ts";
 import { clickBrowser } from "../click-browser.ts";
 import { EXAMPLES } from "../examples.ts";
-import { fastNarrators } from "../fast-narrator.ts";
 import { idleNarrators } from "../idle-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 
 // The output that `aula web` and `aula site` share (ADR 04), in a browser: this file runs on `aula
 // web examples` (the node group) and on the site that `aula site examples` made, on a static server
-// with no fallback to a page (the site group). The list, the URL of each video, the media files in
-// the page, and the isolation of the page. The HTTP answers and the files (the paths, the titles,
-// the Open Graph tags, `bundle.json`, `media/`, the 404 of an unknown path, the splash, the
-// headers) need no browser: web.test.ts and site.test.ts of aula-cli-src check them. The narrator
-// is a fake, so CI downloads no model.
-
-const [first] = EXAMPLES;
-if (!first) throw new Error("no example project");
+// with no fallback to a page (the site group). The list, the media files in the page, and the
+// isolation of the page. The HTTP answers and the files (the paths, the titles, the Open Graph
+// tags, `bundle.json`, `media/`, the 404 of an unknown path, the splash, the headers) need no
+// browser: web.test.ts and site.test.ts of aula-cli-src check them. The URL of each video and the
+// title of the page are rules of the workspace (aula-app's workspace.test.ts); routes.spec.ts
+// keeps one test of them in a browser. The narrator is a fake, so CI downloads no model.
 
 /** The title of the site: the title of the defineSeries of examples/index.ts. */
 const SITE_TITLE = "Aula examples";
@@ -26,9 +21,6 @@ const LOGO = "node_modules/logo-kit/brand/logo.svg";
 
 /** The name of a video's button: its number, then its title. */
 const numbered = (name: string): RegExp => new RegExp(`^\\d+\\. ${name.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`);
-
-/** The button of the chosen video in the list. */
-const chosen = (page: Page) => page.locator("nav ol button.on");
 
 test("the list page lists the videos in the order and the sections of the layout", async ({ page }) => {
   await fakeNarrator(page, idleNarrators);
@@ -57,38 +49,6 @@ test("the list page lists the videos in the order and the sections of the layout
     const [button, line] = [await video.boundingBox(), await id.boundingBox()];
     expect(line?.y ?? 0).toBeGreaterThan((button?.y ?? 0) + 4);
   });
-});
-
-test("the URL of a video opens it; a click puts the URL and the title of the video in the page, and back returns to the list", async ({
-  warmPage: page,
-}) => {
-  // A narrator that answers: the splash covers the page until the first picture of the video.
-  await fakeNarrator(page, fastNarrators, 50);
-  await test.step("a video page plays its video with a fake narrator", async () => {
-    await page.goto("/next-steps/");
-    await expect(chosen(page)).toHaveAccessibleName(numbered("Next Steps"));
-    await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 120_000 });
-    await page.locator("main .play").click();
-    await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
-    await expect(page.getByRole("alert")).toBeHidden();
-  });
-  await page.goto("/embed-clip/");
-  await expect(chosen(page)).toHaveAccessibleName(/Embed Clip$/);
-  await expect(page).toHaveTitle("Embed Clip");
-  await page.getByRole("button", { name: numbered(first.title) }).click();
-  await expect(page).toHaveURL((url) => url.pathname === `/${first.name}/`);
-  await expect(chosen(page)).toHaveAccessibleName(new RegExp(`${first.title}$`));
-  await expect(page).toHaveTitle(first.title);
-  await page.goBack();
-  await expect(page).toHaveURL((url) => url.pathname === "/embed-clip/");
-  await expect(chosen(page)).toHaveAccessibleName(/Embed Clip$/);
-  await expect(page).toHaveTitle("Embed Clip");
-  await page.goto("/");
-  await page.getByRole("button", { name: numbered("Next Steps") }).click();
-  await expect(page).toHaveTitle("Next Steps");
-  await page.goBack();
-  await expect(page).toHaveURL((url) => url.pathname === "/");
-  await expect(page).toHaveTitle(SITE_TITLE);
 });
 
 test("a video plays the clips of its embed rows and the file of its kit, and the page fetches no esbuild and no .ts source", async ({
