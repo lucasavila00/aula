@@ -1,6 +1,6 @@
 # Narration
 
-aula speaks the script with one narrator: [aula-voice](https://github.com/lucasavila00/aula-voice), on WebAssembly, on every machine. The narration is the clock of the chapters.
+The narration is the clock of the chapters. The default narrator is [aula-voice](https://github.com/lucasavila00/aula-voice), on WebAssembly, on every machine. The other voices are in [Voices](#voices).
 
 The design of the voices (the voice of a run, the fallback to aula-voice, the word times and the split of the text) is in [ADR 03: Voices](../adr/03-voices.md).
 
@@ -44,28 +44,23 @@ The pause between two sentences of a paragraph is `pauseBetweenSentencesSeconds`
 
 The CLI and the browser give the same word times. `packages/dev-scripts/same-times.test.ts` proves it: the CLI and the browser run the same engine (`@beff/aula-narration/tts`), and the test gives equal word times and lengths on the texts of the test, and keeps them as a snapshot. It runs in CI.
 
-The CLI commands `check`, `preview`, `timeline` and `export` use this narrator. They have no narrator option. `check`, `preview` and `timeline` use its clock (`time`); `export` narrates. They give all the cues of the video to the worker pool at once, so the cues are made in parallel (the pool grows to one worker for each core when many cues wait), and they read the results in the order of the script. Each worker runs the same WebAssembly build on the same inputs as one process and as the browser, so each cue gives the same samples and word times with any number of workers (`packages/dev-scripts/cue-pool.test.ts`). Each worker holds its own copy of the model and the G2P data: the first worker adds about 340 MB to the process, each other one about 80 MB. A cue that fails stops the narration with its error, and stops the other cues.
+The CLI commands `check`, `preview`, `script` and `timeline` use the clock (`time`), and `export` narrates. `--voice` gives the voice of the run ([Voices](#voices)). They give all the cues of the video to the worker pool at once, so the cues are made in parallel (the pool grows to one worker for each core when many cues wait), and they read the results in the order of the script. Each worker runs the same WebAssembly build on the same inputs as one process and as the browser, so each cue gives the same samples and word times with any number of workers (`packages/dev-scripts/cue-pool.test.ts`). Each worker holds its own copy of the model and the G2P data: the first worker adds about 340 MB to the process, each other one about 80 MB. A cue that fails stops the narration with its error, and stops the other cues.
 
 ## The script
 
 The narration speaks the title, then for each chapter its heading and its paragraphs. A paragraph is its `say` texts joined with one space. A heading without a final mark ends with a period.
 
-aula keeps no narration on disk:
-
-- `aula web` narrates a cue when it is needed. The browser keeps the clock and the speech of the cues of the chosen video while the page is open, and writes nothing. Refer to [Web](./web.md).
+aula keeps no narration on disk. `aula web` narrates a cue when it is needed, and the browser keeps the clock and the speech of the cues of the chosen video only while the page is open ([Web](./web.md)).
 
 ## Requirements
 
-- The first narration or clock downloads the weight file of aula-voice (about 34 MB) into the asset cache. `check`, `preview` and `timeline` use the clock; `export` and `aula web` narrate. Refer to [CLI](./cli.md#files).
-- Narration needs only Node.
-
-You need no API key.
+Narration needs only Node, and no API key. The first narration or clock downloads the weight file of aula-voice (about 34 MB) into the asset cache ([CLI](./cli.md#files)).
 
 ## Word timings
 
 aula gives each word of a `say` a start time. The engine starts the move of each `say` on the first word of that `say`. The move takes the share of the `say` that its timing gives (`` `25%` ``), or its seconds (`` `3s` ``), and then the picture holds until the first word of the next `say`. When a move is longer than its `say`, the narration waits: aula puts silence into the audio before the next `say` (`withWaits` of `@beff/aula-narration`). A wait for the first word of a sentence goes at the start of the samples of that sentence, before its margin. So the silence never comes between a soft onset and its word ([#1084](https://github.com/lucasavila00/aula/issues/1084)). An `embed` clip goes there in the same way. Refer to [Chapters](./chapters.md#how-long-a-move-takes).
 
-`aula check`, `aula preview` and `aula timeline` use the clock of the narrator (`time`), and play no sound. aula-voice's clock is its speech without the samples. The word times come from these durations (`alignWords`). Each phoneme gets the frames of its own token. Kokoro's durations are one token late against its audio, so aula-voice learned durations that are corrected: the frames of each token hold its own sound, the first pad holds the silence before the speech, and the last pad the silence after it ([aula-voice#81](https://github.com/lucasavila00/aula-voice/issues/81): a forced aligner puts the words at these times).
+The word times come from these durations (`alignWords`). Each phoneme gets the frames of its own token. Kokoro's durations are one token late against its audio, so aula-voice learned durations that are corrected: the frames of each token hold its own sound, the first pad holds the silence before the speech, and the last pad the silence after it ([aula-voice#81](https://github.com/lucasavila00/aula-voice/issues/81): a forced aligner puts the words at these times).
 
 The engine gives the narrator the words of each cue (`words` of a script cue), and the narrator gives the start of each word, in the same order (`starts`). The words come from one word splitter: `words` of `crates/aula-engine/src/text.rs`. A word is a run with no space. The narrator does not split the text. It joins the words with one space and phonemizes the whole cue in context, so the prosody is the prosody of the training data. Then it reads each word alone and aligns it to the spoken sounds (`alignWords`). A narrator that gives another number of starts than the words of the cue is an error.
 
@@ -171,7 +166,7 @@ export default AulaVideo({
 - **The same in each place.** The CLI and the browser (`aula web`, a site) read the lexicon from the video module, so they give the same phonemes (`packages/dev-scripts/same-lexicon.test.ts`).
 - **Plain data only.** The lexicon has words, not patterns or functions. A word whose reading changes with the context (a version string such as `v1.2.3`) uses `pronounce`. A class of words that all projects read badly (a unit, a form of number) gets a rule in aula's lexicon.
 
-`aula check` gives an error at the `AulaVideo` call when a key of the lexicon is not `aula` or `phonon` (the flat lexicon of before #1071), when a key of a table is not one word (a space, a square bracket, or a mark at its start or end), when a `say` reading is empty, when an `aula` reading is not `{ say }` or `{ phonemes }`, when a `phonon` reading is not `{ say }`, or when a phoneme is not in Kokoro's token table. A chapter leaves out an entry with an error. Test a reading with `aula check --json` (its notes).
+`aula check` gives an error at the `AulaVideo` call when a key of the lexicon is not `aula` or `phonon` (the flat lexicon of before #1071), when a key of a table is not one word (a space, a square bracket, or a mark at its start or end), when a `say` reading is empty, when an `aula` reading is not `{ say }` or `{ phonemes }`, when a `phonon` reading is not `{ say }`, or when a phoneme is not in Kokoro's token table. A chapter leaves out an entry with an error. Test a reading with `aula check --json` (its notes), or with `await phonemize("Felix", lexicon)` of `@beff/aula`: it gives the phonemes that the narrator reads.
 
 ### Words whose reading is not clear
 

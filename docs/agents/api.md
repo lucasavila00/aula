@@ -507,7 +507,7 @@ The `index.ts` of a video folder has `export default AulaVideo({ … })` (refer 
 | `storyboard` | The storyboard header: recurring objects, symbols and colour rules. Optional. |
 | `theme` | The colours and text sizes of the chrome. The default is `m.theme`. Refer to [Kits](./kits.md#themes). |
 | `card` | The chapter card and the docked heading. The default is `m.card`. Refer to [Kits](./kits.md#replace-the-card). |
-| `lexicon` | The words that have one reading in all of the video (`Lexicon`): one table for each provider of voices, `{ aula: { word: reading }, phonon: { word: reading } }`. An `aula` reading is `{ say: "…" }` or `{ phonemes: "…" }`; a `phonon` reading is `{ say: "…" }` (Phonon reads text). Each voice speaks the reading of its provider at each use of the word in a `say`, in the title and in a heading, and a provider with no reading says the word as written. The default is no word. Refer to [Narration](./narration.md#the-video-lexicon). |
+| `lexicon` | The words that have one reading in all of the video (`Lexicon`): one table for each provider of voices, `{ aula: { word: reading }, phonon: { word: reading } }`. The default is no word. Refer to [Narration](./narration.md#the-video-lexicon). |
 | `fonts` | The font files of the video: `[{ family, path, weight?, style? }]` (`path` is a string or an [`asset`](#files)), one TTF or OTF file for each face (a variable file gives each weight of its axis). The default is no file. Refer to [Fonts](#fonts). |
 | `draft` | A video that is not complete. `aula check`, `aula web` and `aula site` skip it unless you pass `--include-drafts`. The default is false. Refer to [Web app](./web.md#draft-videos). |
 | `recommendedNarrator` | The voice of a run that gives none (`--voice`, or the player's setting), for example `"phonon/maeve"`. The default is `"aula/aula"` (the model aula-voice). A video has no other voice field: the voice is a setting of the run. Refer to [Narration](./narration.md#voices). |
@@ -529,27 +529,7 @@ export default AulaVideo({
 });
 ```
 
-`music` has two forms, and no other:
-
-```ts
-// aula's music bed: the seed picks one bed of the library.
-export default AulaVideo({ id: "inside-the-rust-engine", title: "Inside the Rust Engine", music: { seed: "inside-the-rust-engine" }, chapters });
-
-// No music: the audio is the narration only.
-export default AulaVideo({ id: "inside-the-rust-engine", title: "Inside the Rust Engine", music: false, chapters });
-```
-
 A video with no `music`, with `music: {}` or with an empty seed does not compile, and `AulaVideo` gives the same error at run time.
-
-A word of the title whose reading changes with the context takes `pronounce` in a `say`. The title card shows "The GB story", and the narrator says "The Great Britain story":
-
-```ts
-export default AulaVideo({
-  title: say`The ${pronounce("GB", { aula: { say: "Great Britain" }, phonon: { say: "Great Britain" } })} story`,
-  music: { seed: "the-gb-story" },
-  chapters,
-});
-```
 
 ### Fonts
 
@@ -588,8 +568,6 @@ One resolver (`crates/aula-core/src/fonts.rs`) gives the face of every text that
 A text keeps the fonts that were set when it was made. The fonts of the video are set only while a chapter runs, so make each text in the rows of a chapter (or in a function that they call), not at the top of a module: a chapter of a video with fonts refuses a text made outside it (`text-outside-chapter`).
 
 `aula web`, `aula site` and `aula export` use the same bytes of each file, so the player and the MP4 have the same glyphs. Check the licence of a font before you add it to a video. `aula check` reports a file that is missing, too large or not a TTF or OTF font, and two files for one face at the line of the entry when its `path` is an asset, else at the `AulaVideo` call. It reports a role whose font has no face of the role's weight at the `AulaVideo` call. It measures each text in the face that the resolver gives it. A face of the video has no fallback: `aula check` warns for each character that it has no glyph for (`no glyph for …`). The captions are not engine text: the player draws them with the page's font, and the MP4 has them as a subtitle track (`mov_text`) that the video player draws.
-
-`aula check` reports lexicon problems at the `AulaVideo` call, and unclear-word notes in `--json` (refer to [Narration](./narration.md#words-whose-reading-is-not-clear)). Test a reading with `aula check --json`, or with `await phonemize("Felix", lexicon)` of `@beff/aula`: it gives the phonemes that the narrator reads.
 
 ## A series: `AulaSeries`
 

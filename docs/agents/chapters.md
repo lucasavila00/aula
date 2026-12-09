@@ -64,7 +64,7 @@ Each command calls `rows` and the moves again: `check`, `preview`, `export` and 
 
 aula draws these for every video. A chapter does not draw them. The default card, `m.card`, draws them, and a video can replace it (refer to [Kits](./kits.md#replace-the-card)).
 
-- The title card is chapter 0. It shows the title of the video while the narration speaks it. The cards show the written text of a title or a heading that is a `say`, and the narrator speaks the reading of each `pronounce`.
+- The title card is chapter 0. It shows the title of the video while the narration speaks it.
 - Each chapter starts with its chapter card: the `heading` of `AulaChapter` and the chapter number, such as `01 / 05`.
 - After the card, the heading and the number dock at the top-left, and stay there while the chapter plays. Keep the picture below them.
 
@@ -74,9 +74,9 @@ The `theme` of the video gives their colours and text sizes. The card gives thei
 
 | Call | Description |
 | --- | --- |
-| `AulaChapter({ id, heading, metaphor, camera, rows })` | The chapter heading, the metaphor (the one picture that the chapter is built on), the camera mode (`"push-in"`, `"drift"`, `"breathe"` or `"off"`, refer to [Camera modes](#camera-modes)), and `rows`: a function with no parameters that makes the objects of the chapter and returns the rows. The heading is a plain string (the usual form), or a ``say`…` `` when a word needs `pronounce`: ``heading: say`Why ${pronounce("lead", { aula: { say: "led" }, phonon: { say: "led" } })} pipes failed` ``. The cards show the written text ("Why lead pipes failed"), and the narrator speaks the reading. |
+| `AulaChapter({ id, heading, metaphor, camera, rows })` | The chapter heading, the metaphor (the one picture that the chapter is built on), the camera mode (`"push-in"`, `"drift"`, `"breathe"` or `"off"`, refer to [Camera modes](#camera-modes)), and `rows`: a function with no parameters that makes the objects of the chapter and returns the rows. The heading is a plain string, or a ``say`…` `` when a word needs `pronounce` ([Narration](./narration.md#a-reading-that-depends-on-the-context)). |
 | `paragraph(notes?, check?, { lead }?)` | Starts a paragraph: one narration cue and one visual idea. `notes`, `check` and `lead` are for kits and frameworks. Refer to [Paragraphs](#paragraphs). |
-| ``say`text` `` | The next words of the narration. The says of a paragraph are joined with one space. A `${…}` in it can only be `pronounce(written, readings)`: one word that the narrator reads differently, with one reading for each provider of voices. The narrator speaks it; accessibility subtitles (the captions of the exported MP4 and the web captions) show the written words. A `say` can also be the `heading` of `AulaChapter` or the `title` of `AulaVideo`, and then the cards show its written text. Refer to [Narration](./narration.md#a-reading-that-depends-on-the-context). |
+| ``say`text` `` | The next words of the narration. The says of a paragraph are joined with one space. A `${…}` in it can only be `pronounce(written, readings)`: one word that the narrator reads differently. The captions show the written word. Refer to [Narration](./narration.md#a-reading-that-depends-on-the-context). |
 | ``` show`note``25%`((s) => { … }) ``` | A move. The note says what changes on screen. The timing after it gives the length of the move. The function changes the picture. The move belongs to the `say` above it. A `say` has a maximum of one `show`. Refer to [How long a move takes](#how-long-a-move-takes). |
 | ``` show`note``3s`((s) => { … }) ``` | A move of 3 seconds. Use seconds only when a share of the `say` does not fit. |
 | ``` show`note``25%` ``` | An open move: no animation yet. It runs as a hold. `aula check` counts the open moves. |
