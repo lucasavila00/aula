@@ -16,7 +16,7 @@ import type { ToRender } from "./render/protocol.ts";
 import type { CaptionSize, KeptCaptions } from "./parsers.ts";
 import type { Wait } from "./playback.ts";
 import type { Clip, Moment, Player, View } from "./player.ts";
-import { barStep, clock } from "./timeline.ts";
+import { barStep, clock, readyEnd, type Span } from "./timeline.ts";
 import { diagnosticText } from "./build/protocol.ts";
 import { Writes } from "./writes.ts";
 
@@ -78,6 +78,25 @@ function waitText(wait: Wait): string {
   return `Making the narration…${count(wait, " sentences")}`;
 }
 
+/** The state of video second `at` in words, for the tooltip of the seek bar: "Ready" in a ready
+ * part, what the build makes in the part that it makes now, else "Not made yet". */
+export function placeState(moment: Pick<Moment, "ready" | "making">, at: number): string {
+  if (readyEnd(moment.ready, at) > at) return "Ready";
+  const { making } = moment;
+  if (making && making.start <= at && at < making.end) return waitText(making.wait);
+  return "Not made yet";
+}
+
+/** A part of the video as text, in seconds: "start-end". */
+const span = ({ start, end }: Span): string => `${start.toFixed(3)}-${end.toFixed(3)}`;
+
+/** The text of the seek slider for a screen reader: the position, the length, and how far the
+ * ready sound goes from the position. */
+export function seekText(now: number, duration: number, ready: number): string {
+  const state = ready > now ? `ready to ${clock(ready)}` : "not ready";
+  return `${clock(now)} of ${clock(duration)}, ${state}`;
+}
+
 export class Page implements View {
   readonly main: HTMLElement;
   readonly box: HTMLElement;
@@ -87,6 +106,11 @@ export class Page implements View {
   /** The played part of the seek bar, and its head: the position that shows. */
   readonly played: HTMLElement;
   readonly head: HTMLElement;
+  /** The ready parts on the seek bar, the part that the build makes now, and the tooltip of the
+   * place under the pointer (#1025). */
+  readonly ready: HTMLElement;
+  readonly making: HTMLElement;
+  readonly tip: HTMLElement;
   readonly ticks: HTMLElement;
   readonly time: HTMLElement;
   readonly mute: HTMLButtonElement;
@@ -138,6 +162,12 @@ export class Page implements View {
   private track = { width: 0, pixels: 0 };
   /** The share of the seek bar that shows as played, from 0 to 1. */
   private share = 0;
+  /** The ready parts and the length that the seek bar shows. */
+  private readyShown: { parts: readonly Span[]; duration: number } | null = null;
+  /** The video second under the pointer on the seek bar, or null: the tooltip shows it. */
+  private hover: number | null = null;
+  /** The moment of the last frame: the tooltip reads it. */
+  private moment: Moment | null = null;
   /** The position and the playback state of the last frame, and the time text that shows. */
   private last = { now: 0, playback: "", time: "" };
   /** The canvas of the pictures, which the render worker paints. */
@@ -494,6 +524,9 @@ export class Page implements View {
     this.seekBar = find(this.box, ".seek", HTMLInputElement);
     this.played = find(this.box, ".played", HTMLElement);
     this.head = find(this.box, ".head", HTMLElement);
+    this.ready = find(this.box, ".bar .ready", HTMLElement);
+    this.making = find(this.box, ".bar .making", HTMLElement);
+    this.tip = find(this.box, ".track .tip", HTMLElement);
     this.ticks = find(this.box, ".ticks", HTMLElement);
     this.time = find(this.box, ".time", HTMLElement);
     this.mute = find(this.box, ".mute", HTMLButtonElement);
@@ -717,6 +750,10 @@ export class Page implements View {
     this.chapterList.replaceChildren();
     this.chapterButtons = [];
     this.ticks.replaceChildren();
+    this.readyShown = null;
+    this.moment = null;
+    this.paintReady(null);
+    this.paintTip();
     this.alert.hidden = true;
   }
 
@@ -818,7 +855,11 @@ export class Page implements View {
     )
       this.writes.value(this.seekBar, String(now));
     this.last = { now, playback, time };
+    this.writes.attribute(this.seekBar, "aria-valuetext", seekText(now, duration, moment.readyEnd));
     if (!this.dragging) this.paintBar(duration > 0 ? now / duration : 0);
+    this.moment = moment;
+    this.paintReady(moment);
+    this.paintTip();
     this.writes.text(this.time, time);
     this.writes.attribute(this.main, "data-playback", playback);
     // The name of the play button says what a press does, as its icon shows.
@@ -841,6 +882,55 @@ export class Page implements View {
     // The head stays on the bar, as the thumb of a range input does: its left edge goes from 0 to
     // the width less its own width (12 px, app.css).
     this.writes.style(this.head, "transform", `translateX(${String(shown * Math.max(0, width - 12))}px)`);
+  }
+
+  /** Shows the ready parts of `moment` on the seek bar (only when the list or the length changes),
+   * and the part that the build makes now; null: none. The ready parts are one gradient, and the
+   * part that is being made a clip of its stripes, so a change needs no layout: the bar changes
+   * while the video plays. Each one keeps its parts in seconds in `data-span` ("start-end", the
+   * parts apart with a space). */
+  private paintReady(moment: Moment | null): void {
+    const ready = moment?.ready ?? [];
+    const making = moment?.making ?? null;
+    const duration = moment?.duration ?? 0;
+    const share = (seconds: number): number => (duration > 0 ? (100 * seconds) / duration : 0);
+    if (this.readyShown?.parts !== ready || this.readyShown.duration !== duration) {
+      this.readyShown = { parts: ready, duration };
+      const stops = ready.map(
+        (part) =>
+          `transparent ${String(share(part.start))}%, var(--aula-ready) ${String(share(part.start))}% ${String(share(part.end))}%, transparent ${String(share(part.end))}%`,
+      );
+      this.writes.style(
+        this.ready,
+        "background-image",
+        stops.length > 0 ? `linear-gradient(to right, ${stops.join(", ")})` : "none",
+      );
+      this.writes.attribute(this.ready, "data-span", ready.map((part) => span(part)).join(" "));
+    }
+    this.writes.attribute(this.making, "data-span", making ? span(making) : null);
+    if (making)
+      this.writes.style(
+        this.making,
+        "clip-path",
+        `inset(0 ${String(100 - share(making.end))}% 0 ${String(share(making.start))}%)`,
+      );
+  }
+
+  /** Shows the tooltip of the place under the pointer on the seek bar: its time and its state in
+   * words. Hidden when the pointer is not on the bar, or before the video has a length. */
+  private paintTip(): void {
+    const moment = this.moment;
+    const at = this.hover;
+    if (at === null || !moment || moment.duration <= 0) {
+      this.writes.hidden(this.tip, true);
+      return;
+    }
+    const seconds = at * moment.duration;
+    this.writes.text(this.tip, `${clock(seconds)} · ${placeState(moment, seconds)}`);
+    const half = 40;
+    const x = Math.min(Math.max(at * this.track.width, half), Math.max(half, this.track.width - half));
+    this.writes.style(this.tip, "left", `${String(Math.round(x))}px`);
+    this.writes.hidden(this.tip, false);
   }
 
   /** Names the video after the chosen one on the "Next" button; none: the button stays hidden. */
@@ -986,6 +1076,16 @@ export class Page implements View {
     });
     this.seekBar.addEventListener("change", () => {
       player.seek(Number(this.seekBar.value));
+    });
+    // The tooltip follows the pointer on the seek bar: the share of the bar under it.
+    this.seekBar.addEventListener("pointermove", (event) => {
+      const box = this.seekBar.getBoundingClientRect();
+      this.hover = box.width > 0 ? Math.min(Math.max((event.clientX - box.left) / box.width, 0), 1) : null;
+      this.paintTip();
+    });
+    this.seekBar.addEventListener("pointerleave", () => {
+      this.hover = null;
+      this.paintTip();
     });
     this.mute.addEventListener("click", () => {
       this.mute.ariaPressed = this.mute.ariaPressed === "true" ? "false" : "true";
