@@ -172,6 +172,10 @@ test("the server sends a prebuilt /bundle.json and safe /media files, and the pa
     expect(response.headers()["content-type"]).toBe("text/html; charset=utf-8");
     expect(await response.text()).toBe(root);
   }
+  // A missing file is a 404, not the page.
+  for (const path of ["/assets/x.js", "/aula-assets/x", "/x.js"]) {
+    expect((await request.get(path)).status()).toBe(404);
+  }
 });
 
 test("the URL of a video opens it, and a click puts the URL of the video in the history", async ({ browser }) => {

@@ -266,7 +266,7 @@ The routes of `aula web` (each `GET` route also answers `HEAD`):
 
 | Route                 | Description                                                                                                           |
 | --------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `GET /` and any other path | The page: the web app. A path that is no route below opens the page too, so `/<video>/` opens that video, as on a site. |
+| `GET /` and any other path | The page: the web app. A path that is no route below opens the page too, so `/<video>/` opens that video, as on a site. A missing file (under `/assets/`, `/media/` or `/aula-assets/`, or with an extension) is a 404. |
 | `GET /assets/<file>`  | The files of the page. The entry chunks are in `/assets/<id>/<file>`.                                                 |
 | `GET /bundle.json`           | The prebuilt `WorkspaceBundle` (or diagnostics), cached until watched files change.                                   |
 | `GET /media/<path>`          | A static media file of the folder of `aula web`, by its path from that folder. A path with a part that starts with `.` is refused. |
