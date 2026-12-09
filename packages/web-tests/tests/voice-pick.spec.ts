@@ -44,11 +44,8 @@ function slowModel(): void {
         for (const message of queue) real.postMessage(message);
       });
     });
-    // The answers go back as copies: the samples of a speech can be in shared memory, which a
-    // message cannot transfer (Firefox).
-    real.addEventListener("message", ({ data }: MessageEvent<unknown>) => {
-      // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a MessagePort
-      port.postMessage(data);
+    real.addEventListener("message", ({ data }: MessageEvent<{ kind: string; samples?: Float32Array }>) => {
+      port.postMessage(data, data.kind === "speech" && data.samples ? [data.samples.buffer] : []);
     });
     port.start();
     real.start();
