@@ -84,12 +84,7 @@ async function recorded(page: Page): Promise<void> {
         if (!port) return;
         port.addEventListener(
           "message",
-          ({ data: { id, kind, words: given } }: MessageEvent<{ id: number; kind: string; words: string[] }>) => {
-            if (kind === "time") {
-              const { words, samples, rate } = speech(given);
-              port.postMessage({ kind: "timing", id, samples: samples.length, sampleRate: rate, words });
-              return;
-            }
+          ({ data: { id, words: given } }: MessageEvent<{ id: number; words: string[] }>) => {
             setTimeout(() => {
               const { words, samples, rate } = speech(given);
               port.postMessage({ kind: "speech", id, samples, sampleRate: rate, words }, [samples.buffer]);

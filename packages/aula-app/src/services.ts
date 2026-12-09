@@ -87,9 +87,7 @@ declare global {
 const frames = bundleFrames((file, line, column) => ({ file, line, column }));
 
 const SPEAK = browserTask("cue", "speak");
-const TIME = browserTask("cue", "time");
 const SPEAK_THREADS = browserTask("cue-threads", "speak");
-const TIME_THREADS = browserTask("cue-threads", "time");
 const OPEN_BUILD = browserTask("build", "open");
 
 /** The workers of the Phonon voices: each one has a copy of the model, so they are few (the memory
@@ -277,14 +275,6 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
                 spoken,
                 (options, threads) =>
                   pool.run(threads ? SPEAK_THREADS : SPEAK, { words, voice: spoken, text }, options),
-                signal,
-              ),
-            ),
-          time: (words, spoken, text, signal) =>
-            cue(spoken, () =>
-              run(
-                spoken,
-                (options, threads) => pool.run(threads ? TIME_THREADS : TIME, { words, voice: spoken, text }, options),
                 signal,
               ),
             ),

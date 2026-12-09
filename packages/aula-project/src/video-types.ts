@@ -6,7 +6,7 @@ import type { Capability } from "@beff/diy";
 import type { Either } from "@beff/aula-core/errors";
 import type { Diagnostic, ScriptCue } from "@beff/aula-core/text";
 import type { SeriesSection, Voice } from "@beff/aula-core";
-import type { Speech, StemFile, Subtitle, Timing } from "@beff/aula-narration";
+import type { Speech, StemFile, Subtitle } from "@beff/aula-narration";
 
 export type { Subtitle };
 
@@ -109,11 +109,10 @@ export interface BuildState {
   warnings: Diagnostic[];
   /** Each drawn chapter, by index; undefined before it is drawn. */
   chapters: (BuiltChapter | undefined)[];
-  /** For a voice whose clock is its speech (Phonon), each chapter that is not drawn (or drawn with
-   * the voice before a change), by index: `done` of its `total` cues have their speech. The
-   * drawing of the chapter waits for every one, so the player names this wait: the speech, not
-   * the drawing. Null for a drawn chapter, and for each chapter of aula-voice (its clocks cost no
-   * speech). */
+  /** Each chapter that is not drawn (or drawn with the voice before a change), by index: `done` of
+   * its `total` cues have their speech. The clock of a cue is its speech, so the drawing of the
+   * chapter waits for every one, and the player names this wait: the speech, not the drawing. Null
+   * for a drawn chapter. */
   speeches: ({ done: number; total: number } | null)[];
 }
 
@@ -145,13 +144,11 @@ export type BuildCapability = Capability<"build", BuildLike>;
 export type VoiceCue = Pick<ScriptCue, "words" | "plain" | "sentences">;
 
 /** The narrator of the build: the voices in the workers of the page (aula-app's narrator/port.ts).
- * `time` is the clock of a cue with no audio: the length and the word times of its speech. */
+ * The clock of a cue is its speech: the length and the word times of its samples. */
 export interface VoiceLike {
   /** The voice that speaks a video whose project recommends `recommended`: the setting of the
    * player, and aula-voice when the page cannot run the voice. */
   effective(recommended: Voice): Voice;
-  /** The clock of `cue` with `voice`. */
-  time(cue: VoiceCue, voice: Voice): Promise<Timing>;
   /** The audio and the word times of `cue` with `voice`. */
   speak(cue: VoiceCue, voice: Voice): Promise<Speech>;
 }

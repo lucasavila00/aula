@@ -5,8 +5,8 @@
 // fake that a second init script sets), and the page's narrator gets no request. So the workers
 // of the cues never start, and CI downloads no model. The build and the render are real.
 //
-// The fake gets the port of the build (the requests `{ id, kind: "speak" | "time", words }`, and
-// it answers `timing`, `speech` or `error`), and the page's own narrator port (`real`), which a
+// The fake gets the port of the build (the requests `{ id, words }`, and it answers `speech` or
+// `error`), and the page's own narrator port (`real`), which a
 // relay can use.
 //
 // Playwright serializes each init script into the page: it uses nothing from this module.

@@ -28,14 +28,8 @@ export function controlledNarrator(): void {
       // The page's second message is the weight file: the fake needs no model.
       if (!port) return;
       this.port = port;
-      port.addEventListener("message", (event: MessageEvent<{ id: number; kind: string; words: string[] }>) => {
-        const { id, kind, words } = event.data;
-        if (kind === "time") {
-          const times = words.map((word, i) => ({ text: word, start: i * 0.3, end: i * 0.3 + 0.25 }));
-          const samples = Math.round(24_000 * 0.3 * Math.max(1, words.length));
-          port.postMessage({ kind: "timing", id, samples, sampleRate: 24_000, words: times });
-          return;
-        }
+      port.addEventListener("message", (event: MessageEvent<{ id: number; words: string[] }>) => {
+        const { id, words } = event.data;
         void window.narrate(words).then((answer) => {
           if ("error" in answer) {
             port.postMessage({ kind: "error", message: answer.error, stack: "" });

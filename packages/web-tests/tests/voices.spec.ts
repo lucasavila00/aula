@@ -165,16 +165,10 @@ function phononNeverAnswers(): void {
   window.aulaNarrator = (port) => {
     port.addEventListener(
       "message",
-      ({
-        data: { id, kind, words, voice: asked },
-      }: MessageEvent<{ id: number; kind: string; words: string[]; voice: string }>) => {
+      ({ data: { id, words, voice: asked } }: MessageEvent<{ id: number; words: string[]; voice: string }>) => {
         if (asked !== "aula-voice") return;
         const times = words.map((text, i) => ({ text, start: i * 0.3, end: i * 0.3 + 0.25 }));
         const samples = Math.round(24_000 * 0.3 * Math.max(1, words.length));
-        if (kind === "time") {
-          port.postMessage({ kind: "timing", id, samples, sampleRate: 24_000, words: times });
-          return;
-        }
         const sound = new Float32Array(samples);
         port.postMessage({ kind: "speech", id, samples: sound, sampleRate: 24_000, words: times }, [sound.buffer]);
       },

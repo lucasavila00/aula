@@ -189,10 +189,9 @@ class FakeNarrator extends EventTarget {
   postMessage({ port }) {
     // The page's second message is the weight file: the fake needs no model.
     if (!port) return;
-    port.addEventListener("message", ({ data: { id, kind, words: given } }) => {
+    port.addEventListener("message", ({ data: { id, words: given } }) => {
       const { words, samples } = speech(given);
-      if (kind === "time") port.postMessage({ kind: "timing", id, samples: samples.length, sampleRate: 24000, words });
-      else port.postMessage({ kind: "speech", id, samples, sampleRate: 24000, words }, [samples.buffer]);
+      port.postMessage({ kind: "speech", id, samples, sampleRate: 24000, words }, [samples.buffer]);
     });
     port.start();
   }
