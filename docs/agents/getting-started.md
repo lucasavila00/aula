@@ -105,13 +105,13 @@ Refer to [Chapters](./chapters.md) for each call, and to [RULES.md](../../packag
 pnpm aula check first-video-draft
 ```
 
-`check` runs every check that draws no frames, and times the moves on the narrator's clock. An open move runs as a hold, so it is not a problem. `check` prints each problem as a diagnostic, then the number of open moves. The first run that times a video downloads the model (aula-voice, about 34 MB). Refer to [CLI](./cli.md#check).
+`check` is the gate: it runs every check that draws no frames, and times the moves on the narrator's clock. An open move runs as a hold, so it is not a problem. `check` prints each problem as a diagnostic, then the number of open moves. The first run that times a video downloads the model (aula-voice, about 34 MB). Refer to [CLI](./cli.md#check).
 
 ```bash
 pnpm aula timeline first-video-draft
 ```
 
-`timeline` prints the video as text: each paragraph with its notes, and each `say` and move with its line and its second, with each finding of `check` under its row. It uses the same clock as `check`, and plays no sound. Refer to [CLI](./cli.md#timeline).
+`timeline` is the view of the agent: it prints the video as text, each paragraph with its notes, and each `say` and move with its line and its second, with each finding of `check` under its row. It uses the same clock as `check`, and plays no sound. Refer to [CLI](./cli.md#timeline).
 
 ## Play it in the web player
 
@@ -119,7 +119,7 @@ pnpm aula timeline first-video-draft
 pnpm aula web first-video-draft
 ```
 
-`web` prints the address of a local page. Pass the folder of a video or of a series (`.` from inside it): that path is the root. For a set of videos, add an `index.ts` with `AulaSeries({ id, title, videos })` that imports each video: the page lists the videos in the order of `videos` and numbers them. Refer to [API](./api.md#a-series-aulaseries). An open move holds the picture. Refer to [The order of the videos](./web.md#the-order-of-the-videos).
+`web` is for the person only: it prints the address of a local page, where the person reads and listens to the script. Give the person this address, not `timeline` output. Do not use `web` to check the work: read `timeline`. Pass the folder of a video or of a series (`.` from inside it): that path is the root. For a set of videos, add an `index.ts` with `AulaSeries({ id, title, videos })` that imports each video: the page lists the videos in the order of `videos` and numbers them. Refer to [API](./api.md#a-series-aulaseries). An open move holds the picture. Refer to [The order of the videos](./web.md#the-order-of-the-videos).
 
 ## Animate the moves
 
@@ -137,7 +137,7 @@ pnpm aula preview first-video /tmp/preview double-the-side
 
 Start `pnpm aula web first-video` and give the person its address. The person watches the video there and asks for changes. When the person likes the video, the work is done.
 
-To send the video, export it as one MP4 file, after the person approved it in `aula web`. `export` is only for sharing: it is not a check. To check the work, use `aula check`, `aula timeline`, `aula preview` and `aula web` (refer to [CLI](./cli.md#what-to-use-for-each-check)). The MP4 file plays in browsers, chat apps and video players:
+To send the video, export it as one MP4 file, after the person approved it in `aula web`. `export` is only for sharing: it is not a check. To check the work, use `aula timeline`, `aula check` and `aula preview`; the person watches in `aula web` (refer to [CLI](./cli.md#what-to-use-for-each-check)). The MP4 file plays in browsers, chat apps and video players:
 
 ```bash
 pnpm aula export first-video out/first-video.mp4

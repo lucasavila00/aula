@@ -46,28 +46,31 @@ The effort level sets the number of review rounds. Each round starts a new revie
 
 ## The commands
 
-| Command | Use |
-| --- | --- |
-| `aula check <folder> [<chapter> …] [--include-drafts]` | The gate: every check that draws no frames, and the [warnings](#the-warnings) on the narrator's clock, on every video of the folder. Only the findings, then the count line `<name>: N errors, M warnings, T open moves`. With chapters, it prints only the findings of those chapters, and N, M and T count only those chapters: one line `other chapters: N errors, M warnings` counts the others. A `note:` line names a word whose reading is not clear: a note is not a finding. `--json` prints it all as one JSON object. |
-| `aula timeline <folder> [<chapter>[:<line>] …] [--include-drafts]` | The video as text: the storyboard header, each chapter file, metaphor and camera mode, each paragraph with its notes, each `say` and move with its line, its second and its note, the findings of `check` and the notes under their rows, the pace, and the count line of `check`. `<chapter>:<line>` prints only the paragraph that holds that line. |
-| `aula preview <folder> <out> [<chapter>[:<line>] …] [--include-drafts]` | The pictures: for each chapter, a folder with one still for each move (its end state, just before the next move, named by its line: `stills/L0131.png`), one frame each 0.5 seconds and contact sheets. `<chapter>:<line>` draws only the paragraph that holds that line. An error stops it. It prints the paths of the sheets and the count line: run `timeline` to see the findings. |
-| `aula web <folder>` | A local page that plays each video of `<folder>`, in the order of its series, with its narration. When a file changes, it builds the video again and replaces the chapters that changed. A move with no animation holds its picture. The person watches the video here. It prints no warnings. |
-| `aula export <folder> <file.mp4> [--include-drafts]` | The video as one MP4 file (H.264 and AAC, 1280 × 720, 60 fps) that plays everywhere. It runs `check` first and stops on an error or an open move, then narrates the video. It needs `ffmpeg` on the `PATH`. Only to give a file to a person. Never to check the work: use the command for the check. |
+The skill uses four commands, each with one job.
 
-Refer to [CLI](https://github.com/lucasavila00/aula/blob/main/docs/agents/cli.md) for each option.
+| Command | Job |
+| --- | --- |
+| `aula timeline <folder> [<chapter>[:<line>] …] [--include-drafts]` | **The view of the agent**: read the video here. The storyboard header, each chapter file, metaphor and camera mode, each paragraph with its notes, each `say` and move with its line, its second and its note, the findings (with the [warnings](#the-warnings)) and the notes under their rows, the pace, and the count line `<name>: N errors, M warnings, T open moves`. `<chapter>:<line>` prints only the paragraph that holds that line. |
+| `aula check <folder> [<chapter> …] [--include-drafts]` | **The gate**: the same findings as `timeline`, with no rows, then the same count line. It runs on every video of the folder: use it for "is it clean?" and in CI. With chapters, it prints only the findings of those chapters, and the count line counts only those chapters: one line `other chapters: N errors, M warnings` counts the others. A `note:` line names a word whose reading is not clear: a note is not a finding. `--json` prints it all as one JSON object. |
+| `aula preview <folder> <out> [<chapter>[:<line>] …] [--include-drafts]` | **The pictures**, for the image tool: for each chapter, a folder with one still for each move (its end state, just before the next move, named by its line: `stills/L0131.png`), one frame each 0.5 seconds and contact sheets. `<chapter>:<line>` draws only the paragraph that holds that line. An error stops it. It prints the paths of the sheets and the count line, not the findings. |
+| `aula web <folder>` | **For the person only**: a local page that plays each video of `<folder>`, in the order of its series, with its narration. The person watches and listens here. When a file changes, it builds the video again and replaces the chapters that changed. A move with no animation holds its picture. It prints no findings. The agent gives the person its address, and does not use it to check. |
+
+`aula export <folder> <file.mp4> [--include-drafts]` writes the video as one MP4 file (H.264 and AAC, 1280 × 720, 60 fps) that plays everywhere. Use it only to give a file to a person (refer to [What to use for each check](#what-to-use-for-each-check)). It runs `check` first and stops on an error or an open move, then narrates the video. It needs `ffmpeg` on the `PATH`.
+
+Refer to [CLI](https://github.com/lucasavila00/aula/blob/main/docs/agents/cli.md) for each option. Run the commands as `pnpm aula <command>` (or with the package runner of the repository), in the folder of `package.json`. Do not write wait loops around them.
 
 ### What to use for each check
 
-`aula export` is the slowest command: it narrates the whole video, draws each frame at 60 fps and encodes the file. It shows nothing that the commands of this table do not show: `check`, `preview`, `export` and `aula web` draw the same picture, and `export` and `aula web` use the same mixer.
+| To check | Use |
+| --- | --- |
+| the text, the moves in time order, and each finding at its row | `aula timeline` |
+| is it clean? (errors, open moves, timing warnings) | `aula check` |
+| the pictures | `aula preview` (stills, motion stills, contact sheets) |
+| the narration and the whole video, with sound | the person, in `aula web` (step 9) |
 
-| To check | Use | Not |
-| --- | --- | --- |
-| is it clean? (errors, open moves, timing warnings) | `aula check` | `export` |
-| the text, the moves in time order, and each finding at its row | `aula timeline` | `export` |
-| the pictures | `aula preview` (stills, motion stills, contact sheets) | `export` |
-| the narration and the whole video, with sound | the person, in `aula web` (step 9) | `export` |
+Keep the two audiences apart. The agent reads `timeline` and opens the `preview` pictures. The person watches and listens in `aula web`. Do not give the person `timeline` output. Do not use `aula web` to check the work.
 
-Run the commands as `pnpm aula <command>` (or with the package runner of the repository), in the folder of `package.json`. Do not write wait loops around them.
+Never use `aula export` to check. It is the slowest command: it narrates the whole video, draws each frame at 60 fps and encodes the file. It shows nothing that the commands of this table do not show: `check`, `preview`, `export` and `aula web` draw the same picture, and `export` and `aula web` use the same mixer.
 
 ### What costs context
 
@@ -82,7 +85,7 @@ The only cost is what an agent reads into its context: each picture that it open
 
 ### The warnings
 
-When the order pass has no error, `aula check` and `aula timeline` time the moves on the narrator's clock and print these warnings: `timeline` prints each one under its row. These rules passed when the count line has no warnings. They are not review findings: the writer and the animator fix them in their own steps, at each effort level. Refer to [How long a move takes](https://github.com/lucasavila00/aula/blob/main/docs/agents/chapters.md#how-long-a-move-takes).
+When the order pass has no error, `aula timeline` times the moves on the narrator's clock and prints these warnings, each one under its row (`aula check` prints the same warnings). These rules passed when the count line has no warnings. They are not review findings: the writer and the animator fix them in their own steps, at each effort level. Refer to [How long a move takes](https://github.com/lucasavila00/aula/blob/main/docs/agents/chapters.md#how-long-a-move-takes).
 
 | Warning | Who | Fix |
 | --- | --- | --- |
@@ -137,7 +140,7 @@ Each step gives its role, its goal, the reason and its exit. The exit is the res
 2. The frame is `m.FRAME_WIDTH` by `m.FRAME_HEIGHT` (about 14.2 by 8 units), with the origin at the center. Keep the content in the safe area, below the docked heading (Pictures 11). Objects for the whole chapter go before the `return [` of `rows`. An object that one move makes and a later move uses is a `let` before `return [`.
 3. Write the plays as in Manim. The timing after the note gives the length of the move, and a `runTime` or a wait only changes the share of its part. To start a move on a later word, split its `say` at that word into two adjacent `say` rows. Change the share when the motion is too fast or too slow on the motion sheets. Do not change the words or the notes. If a note cannot be drawn, stop and report it (refer to [Where a finding goes](#where-a-finding-goes)).
 4. `tsc --noEmit` finds a name that `m` or a mobject does not have. `aula check` gives only `… is not a function` for it.
-5. Run `aula timeline <video> <chapter>` and fix each finding under its row. Then run `aula preview <video> <folder> <chapter>:<line>` (one paragraph) or `<chapter>` (the chapter), and open the still of the line (`stills/L<line>.png`). Run the two after each change. Open the contact sheets `sheet-*.png` of `stills/` and `motion/` in the chapter folder with your image tool (in Claude Code: `Read` on the PNG), as [What costs context](#what-costs-context) plans them. The file names are in [preview](https://github.com/lucasavila00/aula/blob/main/docs/agents/cli.md#preview). A line about a sheet proves that you read its pixels; a file name alone proves only the tool call, and a line that you could write with no picture ("looks fine") does not count.
+5. After each change, run `aula timeline <video> <chapter>` for the findings, and fix each finding under its row. Then run `aula preview <video> <folder> <chapter>:<line>` (one paragraph) or `<chapter>` (the chapter) for the pictures, and open the still of the line (`stills/L<line>.png`). Open the contact sheets `sheet-*.png` of `stills/` and `motion/` in the chapter folder with your image tool (in Claude Code: `Read` on the PNG), as [What costs context](#what-costs-context) plans them. The file names are in [preview](https://github.com/lucasavila00/aula/blob/main/docs/agents/cli.md#preview). A line about a sheet proves that you read its pixels; a file name alone proves only the tool call, and a line that you could write with no picture ("looks fine") does not count.
 
 **Exit**: `tsc --noEmit` has no error in the chapter module, the count line of `aula timeline <video> <chapter>` has no open move and no findings, other than the narration waits that the animator reported, and the report has one line for each contact sheet that it opened after its last preview: the file and what it shows, or the defect on it. A report with no such line is not done. Then step 6 for that chapter, also when other animators did not finish.
 
