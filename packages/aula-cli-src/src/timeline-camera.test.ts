@@ -54,7 +54,7 @@ function capabilities(out: string[]): Capabilities<FsCapability | LogCapability 
 }
 
 const MODES = ["push-in", "drift", "breathe", "off"] as const;
-const CHAPTERS = MODES.map((mode, i) => `0${String(i + 1)}-camera-${mode}`);
+const CHAPTERS = MODES.map((mode) => `camera-${mode}`);
 
 test("timeline prints the camera mode of each chapter under its metaphor", async () => {
   const out: string[] = [];
@@ -74,7 +74,7 @@ test("timeline --json gives the camera mode of each chapter", async () => {
 });
 
 test("timeline stops at a chapter with no camera mode", async () => {
-  await expect(timeline(capabilities([]), ROOT, project, ["05-no-camera"], false)).rejects.toMatchObject({
+  await expect(timeline(capabilities([]), ROOT, project, ["no-camera"], false)).rejects.toMatchObject({
     diagnostics: expect.arrayContaining([expect.objectContaining({ code: "chapter-no-camera" })]),
   });
 });
