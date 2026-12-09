@@ -145,6 +145,7 @@ export function delayNarration(narration: Narration, waits: readonly NarrationWa
       speechStartFrame: shift(cue.speechStartFrame),
       endFrame: shift(cue.endFrame),
       words: cue.words.map((word) => ({ text: word.text, startFrame: shift(word.startFrame) })),
+      sentences: cue.sentences.map((sentence) => ({ word: sentence.word, startFrame: shift(sentence.startFrame) })),
     })),
   };
 }

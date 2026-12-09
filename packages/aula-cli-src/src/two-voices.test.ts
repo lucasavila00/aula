@@ -28,7 +28,7 @@ test("check with another voice gives the cues of both voices before either clock
         speak: () => Promise.reject(new Error("check does not speak")),
         time: () => Promise.reject(new Error("check uses tryTime")),
         tryTime: (_storage, words) => {
-          const timing: Timing = { samples: words.join(" ").length * 6, sampleRate: 100, words: null };
+          const timing: Timing = { samples: words.join(" ").length * 6, sampleRate: 100, words: null, sentences: null };
           const { promise, resolve } = Promise.withResolvers<{ _tag: "Right"; right: Timing }>();
           held.push({ voice, end: () => resolve({ _tag: "Right", right: timing }) });
           return promise;

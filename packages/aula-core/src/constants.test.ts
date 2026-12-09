@@ -1,10 +1,11 @@
-// The constants of engine.ts and run.ts are values, so an import does not load the engine. They
-// must be the engine's own.
+// The constants of engine.ts, run.ts and text.ts are values, so an import does not load the
+// engine. They must be the engine's own.
 import { expect, test } from "vitest";
 
 import * as E from "./engine.ts";
 import { engine, loadEngine } from "./load.ts";
 import { FPS } from "./run.ts";
+import { LEAD_MARGIN, TRAIL_MARGIN } from "./text.ts";
 
 test("the constants are the engine's", async () => {
   await loadEngine();
@@ -25,6 +26,8 @@ test("the constants are the engine's", async () => {
     white: E.WHITE,
     black: E.BLACK,
     yellow: E.PURE_YELLOW,
+    leadMargin: LEAD_MARGIN,
+    trailMargin: TRAIL_MARGIN,
   }).toEqual(c);
   expect(FPS).toBe(engine.fps());
 });

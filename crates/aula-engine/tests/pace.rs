@@ -25,6 +25,7 @@ fn cue(text: &str, spoken: Option<usize>, starts: &[f64], end: f64) -> Cue {
         .map(|(text, &s)| Word { text: text.into(), start_frame: at(s) })
         .collect();
     Cue {
+        sentences: vec![],
         text: text.into(),
         spoken,
         start_frame: at(starts[0]),

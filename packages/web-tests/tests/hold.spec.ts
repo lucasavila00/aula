@@ -83,7 +83,9 @@ test("a slow narrator: the player holds with the indicator, and the sound has no
           const { words, samples, rate } = speech(given);
           setTimeout(
             () => {
-              port.postMessage({ kind: "speech", id, samples, sampleRate: rate, words }, [samples.buffer]);
+              port.postMessage({ kind: "speech", id, samples, sampleRate: rate, words, sentences: null }, [
+                samples.buffer,
+              ]);
             },
             (1000 * narrator.slow * samples.length) / rate,
           );

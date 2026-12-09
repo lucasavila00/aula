@@ -148,7 +148,9 @@ test.beforeAll(async ({ browser }) => {
             return;
           }
           const samples = new Float32Array(answer.samples);
-          this.post({ kind: "speech", id, samples, sampleRate: 24_000, words: answer.words }, [samples.buffer]);
+          this.post({ kind: "speech", id, samples, sampleRate: 24_000, words: answer.words, sentences: null }, [
+            samples.buffer,
+          ]);
         });
       }
       terminate(): void {

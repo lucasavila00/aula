@@ -60,6 +60,7 @@ const CUES: ScriptCue[] = [
 const timings: Timing[] = CUES.map(() => ({
   samples: RATE,
   sampleRate: RATE,
+  sentences: null,
   words: [
     { text: "a", start: 0, end: 0.5 },
     { text: "b", start: 0.5, end: 1 },

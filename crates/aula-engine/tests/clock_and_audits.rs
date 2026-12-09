@@ -34,6 +34,7 @@ fn meta() -> Narration {
 /// [`meta`] with the paragraph cue `text`: its 7 words start at the same samples.
 fn meta_of(text: &str) -> Narration {
     let cue = |text: &str, start_frame, speech_start_frame, end_frame, words| Cue {
+        sentences: vec![],
         text: text.into(),
         spoken: None,
         start_frame,

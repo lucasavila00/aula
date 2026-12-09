@@ -15,6 +15,7 @@ test("scriptSubtitles offsets chapters like clipPlan starts", () => {
         startFrame: 0,
         speechStartFrame: 0,
         endFrame: 10,
+        sentences: [],
         words: [{ text: "One.", startFrame: 0 }],
       },
     ],
@@ -28,6 +29,7 @@ test("scriptSubtitles offsets chapters like clipPlan starts", () => {
         startFrame: 0,
         speechStartFrame: 0,
         endFrame: 10,
+        sentences: [],
         words: [{ text: "Two.", startFrame: 0 }],
       },
     ],
@@ -48,6 +50,7 @@ test("web delayNarration captions match export delayed narration times", () => {
         startFrame: 0,
         speechStartFrame: 0,
         endFrame: 10,
+        sentences: [],
         words: [
           { text: "Wait", startFrame: 0 },
           { text: "then", startFrame: 3 },

@@ -41,17 +41,17 @@ function narratorOf(signal: (i: number) => number): { speak: Narrator["speak"]; 
   const speak = (words: readonly string[]): Promise<Speech> => {
     const samples = Float32Array.from({ length: words.length * 7200 }, (_, i) => signal(i));
     const times = words.map((text, i) => ({ text, start: i * 0.3, end: (i + 1) * 0.3 }));
-    return Promise.resolve({ samples, sampleRate: RATE, words: times });
+    return Promise.resolve({ samples, sampleRate: RATE, sentences: null, words: times });
   };
   const narrator: Narrator = {
     speak,
     time: async (given) => {
       const { samples, sampleRate, words } = await speak(given);
-      return { samples: samples.length, sampleRate, words };
+      return { samples: samples.length, sampleRate, words, sentences: null };
     },
     tryTime: async (_capabilities, given) => {
       const { samples, sampleRate, words } = await speak(given);
-      return { _tag: "Right", right: { samples: samples.length, sampleRate, words } };
+      return { _tag: "Right", right: { samples: samples.length, sampleRate, words, sentences: null } };
     },
   };
   return { speak, narrator };
