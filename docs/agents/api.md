@@ -589,7 +589,7 @@ A text keeps the fonts that were set when it was made. The fonts of the video ar
 
 `aula web`, `aula site` and `aula export` use the same bytes of each file, so the player and the MP4 have the same glyphs. Check the licence of a font before you add it to a video. `aula check` reports a file that is missing, too large or not a TTF or OTF font, and two files for one face at the line of the entry when its `path` is an asset, else at the `AulaVideo` call. It reports a role whose font has no face of the role's weight at the `AulaVideo` call. It measures each text in the face that the resolver gives it. A face of the video has no fallback: `aula check` warns for each character that it has no glyph for (`no glyph for …`). The captions are not engine text: the player draws them with the page's font, and the MP4 has them as a subtitle track (`mov_text`) that the video player draws.
 
-`aula check` reports lexicon problems at the `AulaVideo` call, and unclear-word notes in `--json` (refer to [Narration](./narration.md#words-whose-reading-is-not-clear)). Test a reading with `aula check --json`, or with `await phonemize("Felix", lexicon)` of `@beff/aula`: it gives the phonemes that the narrator reads.
+`aula check` reports lexicon problems at the `AulaVideo` call, and unclear-word notes in `--json` (refer to [Narration](./narration.md#words-whose-reading-is-not-clear)). Test a reading with `aula tokens <folder>` (refer to [Test a reading](./narration.md#test-a-reading)).
 
 ## A series: `AulaSeries`
 

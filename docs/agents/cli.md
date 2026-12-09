@@ -2,7 +2,7 @@
 
 The `aula` command is in `@beff/aula-cli`. Run it as `pnpm aula <command>`. `pnpm aula help` prints the usage.
 
-Each command reads only `<folder>/index.ts`: no config file, no search and no folder scan. `.` means the current folder. Its default export is `AulaVideo(...)` (one video) or `AulaSeries(...)` (the videos that it imports, in the order of `videos`). Refer to [API](./api.md#a-series-defineseries). With no `index.ts`, a command stops with `no index.ts in <folder>: export default AulaVideo(...) or AulaSeries(...)`. Drafts are skipped unless `--include-drafts`. `check`, `web` and `site` run on every video; `preview`, `export`, `script` and `timeline` need one video: on a series, give `--video <id>`. `tokens` takes no folder. Refer to [Getting started](./getting-started.md#lay-out-the-videos).
+Each command reads only `<folder>/index.ts`: no config file, no search and no folder scan. `.` means the current folder. Its default export is `AulaVideo(...)` (one video) or `AulaSeries(...)` (the videos that it imports, in the order of `videos`). Refer to [API](./api.md#a-series-defineseries). With no `index.ts`, a command stops with `no index.ts in <folder>: export default AulaVideo(...) or AulaSeries(...)`. Drafts are skipped unless `--include-drafts`. `check`, `web` and `site` run on every video; `preview`, `export`, `script` and `timeline` need one video: on a series, give `--video <id>`. `tokens` takes no folder, or one video to read the texts with its lexicon. Refer to [Getting started](./getting-started.md#lay-out-the-videos).
 
 The name of a video is its `id` from `AulaVideo({ id })`. The commands print and use the id.
 
@@ -26,7 +26,7 @@ Each command reads the video's modules. A result goes to the path that the comma
 | [`web <folder> [--port N] [--host H] [--include-drafts]`](./web.md) | The web app for a video or a series. Pass `.` for the current folder. Do not point it at a monorepo root that also holds kits. It skips drafts unless you pass `--include-drafts`. `--host` defaults to `127.0.0.1`. Use `0.0.0.0` to listen on all interfaces. |
 | [`script <folder> [<chapter> …] [--video <id>] [--include-drafts]`](#script-and-timeline) | The review script: each chapter with its length, each spoken beat and what is on screen. |
 | [`timeline <folder> [<chapter> …] [--json] [--video <id>] [--include-drafts]`](#script-and-timeline) | Prints each paragraph with its notes, each `say` and each move, with its line, its second and its note, and the [pace](#the-pace-report) of each chapter and of the video. |
-| [`tokens`](#tokens) | Kokoro v1.0's token ids of texts. For the training data of the aula-voice narrator. |
+| [`tokens [<folder>] [--video <id>] [--include-drafts]`](#tokens) | Kokoro v1.0's token ids of texts. For the training data of the aula-voice narrator, and with a folder, to test a reading with the lexicon of the video. |
 
 `check`, `script`, `preview` and `timeline` do not narrate.
 `export` narrates in its run.
@@ -205,6 +205,8 @@ echo '{"id": "a", "text": "It costs $5."}' | pnpm aula tokens
 - An input line is `{"id"?: string, "text": string}`. The output line repeats the `id`, if there is one. Blank lines are skipped.
 - `batches` has one item for each model run of the text: its phonemes, and their token ids without the pad token 0 at the two ends. Most texts are one batch.
 - A line that is not valid stops the command with exit code 1.
+
+`aula tokens <folder> [--video <id>] [--include-drafts]` reads the texts with the lexicon of the video of the folder: it gives the phonemes that the narrator reads in that video. Use it to test a reading (refer to [Test a reading](./narration.md#test-a-reading)).
 
 ## Files
 
