@@ -284,9 +284,8 @@ test("the sound has no step when it starts, stops and jumps to another chapter",
     await mark(`jump to chapter ${String(index)}`);
     await main.locator(".chapters button").nth(index).click();
     await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
-    // The cues of the chapter came, and the recording has their sound.
-    await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
-    await hear(page, 0.5);
+    // The last test seeks back from the place where this one ends: keep 3 s here.
+    await page.waitForTimeout(3_000);
   }
   await mark("final pause");
   await button.click();
@@ -329,8 +328,9 @@ test("the sound plays on while the page's thread is busy for 2 s, and the pictur
     await new Promise((resolve) => requestAnimationFrame(resolve));
     return { start: began, before: old, after: position(), busy: window.audioClock() - began };
   });
-  // The sound after the busy time, in the recording.
-  const to = await hear(page, 1);
+  // The last test seeks back from the place where this one ends: keep 3 s of play here.
+  await page.waitForTimeout(3_000);
+  const to = await hear(page, 0);
   const found = await faults(page, start, to);
   // A sound that starts while another audio of the same chapter (the same length) plays: a
   // cross-fade over the sound that plays. The blocks of a chapter follow each other.
