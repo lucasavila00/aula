@@ -125,7 +125,7 @@ async function nodeBuild(folder: string): Promise<{ seconds: number[]; chapters:
   const narrations: Narration[] = [];
   for (const chapter of script.right.script) {
     const speeches = [];
-    for (const cue of chapter) speeches.push(await narrator.speak(cue.words));
+    for (const cue of chapter) speeches.push(await narrator.speak(cue.words, cue));
     narrations.push(joinChapter(chapter, speeches).narration);
   }
   const seconds: number[] = [];

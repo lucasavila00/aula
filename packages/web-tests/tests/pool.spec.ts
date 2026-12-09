@@ -71,7 +71,7 @@ async function nodeSpeech(voice: "aula-voice" | "phonon/maeve" = "aula-voice"): 
     thread: (entry, options) => new Worker(entry, options),
   });
   await using pool = nodePool(capabilities, 1);
-  const text = { plain: WORDS, sentences: [0] };
+  const text = { plain: WORDS, sentences: [0], sentencePause: 1 };
   const speech = await pool.run(taskRef<typeof cue.speak>(CUE_TASK, "speak"), { words: WORDS, voice, text });
   const bytes = new Uint8Array(speech.samples.buffer, speech.samples.byteOffset, speech.samples.byteLength);
   return {

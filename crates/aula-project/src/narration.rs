@@ -28,10 +28,17 @@ pub struct Line {
     pub kind: Kind,
     /// The chapter line of its `header` or `paragraph` row (`file:line`), none for the title.
     pub place: Option<String>,
-    /// Seconds of silence after it ([`TITLE_PAUSE`], [`HEADING_PAUSE`], [`PARAGRAPH_PAUSE`]).
-    /// The last cue of a chapter has at least [`CHAPTER_GAP`], and the last cue of the video
-    /// has none. No cue has silence before it: a chapter starts with its first word.
+    /// Seconds of silence after it ([`TITLE_PAUSE`], [`HEADING_PAUSE`], or the pause between
+    /// paragraphs of [`Pauses`]), from its last sound to the first sound of the next cue. The last
+    /// cue of a chapter has at least [`CHAPTER_GAP`], and the last cue of the video has none. No
+    /// cue has silence before it: a chapter starts with its first sound.
     pub pause: f64,
+    /// The first word of each sentence ([`crate::sentences::sentence_starts`] of the written
+    /// words): the narrator puts `sentence_pause` seconds between two sentences, from the last
+    /// sound of one to the first sound of the next.
+    pub sentences: Vec<usize>,
+    /// Seconds between two sentences of the cue (the pause between sentences of [`Pauses`]).
+    pub sentence_pause: f64,
 }
 
 /// The `m.card` of `@beff/aula-core` docks the heading 1.0 second after the heading cue ends
@@ -39,32 +46,56 @@ pub struct Line {
 /// that: if it does, the narration waits for the card. So the pause after a heading, and after
 /// the title, is at least this.
 const CARD_DOCKED: f64 = 1.0;
-/// Seconds of silence after the title: the card docks, then the docked title holds 0.2 s.
-pub const TITLE_PAUSE: f64 = CARD_DOCKED + 0.2;
-/// Seconds of silence after a heading: the first word comes when the card is docked.
-pub const HEADING_PAUSE: f64 = CARD_DOCKED;
-/// Seconds of silence after a paragraph in a chapter.
-pub const PARAGRAPH_PAUSE: f64 = 1.0;
+/// Seconds of silence after the title: the card docks, then the docked title holds 0.7 s.
+pub const TITLE_PAUSE: f64 = CARD_DOCKED + 0.7;
+/// Seconds of silence after a heading: the card docks, then 0.5 s before the first word.
+pub const HEADING_PAUSE: f64 = CARD_DOCKED + 0.5;
 /// Seconds of silence at the end of a chapter, before the next chapter: the pause of the last
 /// cue of a chapter is at least this. It is at the end of the chapter, so a chapter starts at
 /// once when the viewer picks it.
-pub const CHAPTER_GAP: f64 = 1.5;
+pub const CHAPTER_GAP: f64 = 2.0;
+
+/// The pauses that a project sets (`pauseBetweenParagraphsSeconds` and
+/// `pauseBetweenSentencesSeconds` of `defineProject`), in seconds from the last sound to the next
+/// first sound.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Pauses {
+    /// Between two paragraphs of a chapter.
+    pub paragraphs: f64,
+    /// Between two sentences of a cue: the narrator puts it ([`Line::words`] are spoken as one).
+    pub sentences: f64,
+}
+
+#[cfg(test)]
+impl Default for Pauses {
+    /// The defaults of `defineProject`.
+    fn default() -> Pauses {
+        Pauses { paragraphs: 2.0, sentences: 1.0 }
+    }
+}
 
 impl Line {
-    fn new(text: String, words: Vec<String>, kind: Kind, place: Option<String>) -> Line {
+    fn new(
+        text: String,
+        words: Vec<String>,
+        kind: Kind,
+        place: Option<String>,
+        pauses: Pauses,
+    ) -> Line {
         let pause = match kind {
             Kind::Title => TITLE_PAUSE,
             Kind::Heading => HEADING_PAUSE,
-            Kind::Paragraph => PARAGRAPH_PAUSE,
+            Kind::Paragraph => pauses.paragraphs,
         };
-        Line { text, words, kind, place, pause }
+        let sentences = crate::sentences::sentence_starts(&aula_engine::words(&text));
+        Line { text, words, kind, place, pause, sentences, sentence_pause: pauses.sentences }
     }
 
     /// A cue that is spoken as it is written.
     #[cfg(test)]
     fn plain(text: String, kind: Kind, place: Option<String>) -> Line {
         let words = aula_engine::words(&text).into_iter().map(str::to_string).collect();
-        Line::new(text, words, kind, place)
+        Line::new(text, words, kind, place, Pauses::default())
     }
 }
 
@@ -86,19 +117,31 @@ fn with_stop(text: &str, spoken: &str) -> (String, String) {
 /// `heading` and the `heading_spoken` of its chapter text. The spoken text has each `pronounce`
 /// word and each word of the project lexicon in misaki's inline form, as each `say` has. So the
 /// narrator reads a word in one way in all of the video. The words of the cue are the words of
-/// the spoken text ([`aula_engine::words`]): spoken word i is written word i.
-pub fn script(title: &str, title_spoken: &str, texts: &[ChapterText]) -> Vec<Vec<Line>> {
+/// the spoken text ([`aula_engine::words`]): spoken word i is written word i. `pauses` sets the
+/// pause after each paragraph.
+pub fn script(
+    title: &str,
+    title_spoken: &str,
+    texts: &[ChapterText],
+    pauses: Pauses,
+) -> Vec<Vec<Line>> {
     let card = |text: &str, spoken: &str, kind, place| {
         let (text, spoken) = with_stop(text, spoken);
         let words = aula_engine::words(&spoken).into_iter().map(str::to_string).collect();
-        Line::new(text, words, kind, place)
+        Line::new(text, words, kind, place, pauses)
     };
     let mut chapters = vec![vec![card(title, title_spoken, Kind::Title, None)]];
     for t in texts {
         let place = |p: &Option<aula_engine::Place>| p.as_ref().map(ToString::to_string);
         let mut lines = vec![card(&t.heading, &t.heading_spoken, Kind::Heading, place(&t.place))];
         for p in &t.paragraphs {
-            lines.push(Line::new(p.text(), p.spoken_words(), Kind::Paragraph, place(&p.place)));
+            lines.push(Line::new(
+                p.text(),
+                p.spoken_words(),
+                Kind::Paragraph,
+                place(&p.place),
+                pauses,
+            ));
         }
         chapters.push(lines);
     }
@@ -169,22 +212,22 @@ pub fn narration(lines: &[Line], spoken: &[Spoken], sample_rate: f64) -> Result<
     Ok(Narration { sample_rate, end_frame: at, cues })
 }
 
-/// Characters per second of the aula-voice narrator: its clock (`time`) on the 106
-/// paragraphs of `projects/` (15,277 characters in 868 seconds, aula-voice 0.2.10).
-/// `packages/dev-scripts/estimate-rate.test.ts` measures it again on each run, and fails when the
-/// estimate is more than 2 % from the narrator.
-pub(crate) const CHARS_PER_SECOND: f64 = 17.6;
+/// Characters per second of the sound of the aula-voice narrator: its clock (`time`) on the
+/// paragraphs of `projects/`, with no pause between sentences. `packages/dev-scripts/estimate-rate.test.ts`
+/// measures it again on each run, and fails when the estimate is more than 2 % from the narrator.
+pub(crate) const CHARS_PER_SECOND: f64 = 19.5;
 /// Audio samples per second of the estimate.
 pub(crate) const ESTIMATE_RATE: f64 = 100.0;
 
 /// The narration of a chapter estimated from its script `lines`, without running the narrator:
-/// each cue speaks `CHARS_PER_SECOND`, with no word times. The web app uses it for
+/// each cue speaks `CHARS_PER_SECOND`, with its pause between two sentences, and no word times. The web app uses it for
 /// the length of a chapter until the chapter is narrated; the tests use it as a fixed clock.
 pub fn estimate(lines: &[Line]) -> Narration {
     let spoken: Vec<Spoken> = lines
         .iter()
         .map(|line| {
-            let seconds = line.text.chars().count() as f64 / CHARS_PER_SECOND;
+            let pauses = line.sentences.len().saturating_sub(1) as f64 * line.sentence_pause;
+            let seconds = line.text.chars().count() as f64 / CHARS_PER_SECOND + pauses;
             Spoken { samples: (seconds * ESTIMATE_RATE).round() as i64, words: None, starts: None }
         })
         .collect();
@@ -219,7 +262,7 @@ mod tests {
                 embeds: vec![],
             }],
         };
-        let chapters = script("Lines!", "Lines!", &[text]);
+        let chapters = script("Lines!", "Lines!", &[text], Pauses::default());
         let texts: Vec<Vec<&str>> =
             chapters.iter().map(|c| c.iter().map(|l| l.text.as_str()).collect()).collect();
         assert_eq!(
@@ -230,12 +273,13 @@ mod tests {
         assert_eq!(chapters[1][0].place.as_deref(), Some("a.ts:4"));
         assert_eq!(chapters[0][0].place, None);
         // The title card is a chapter of its own: its pause is the gap between chapters.
-        assert_eq!(chapters[0][0].pause, 1.5);
+        assert_eq!(chapters[0][0].pause, CHAPTER_GAP);
         assert_eq!(chapters[1][1].pause, 0.0);
     }
 
-    /// The pauses of each cue of a script of `chapters` (the paragraph count of each chapter).
-    fn pauses(chapters: &[usize]) -> Vec<Vec<f64>> {
+    /// The pauses of each cue of a script of `chapters` (the paragraph count of each chapter),
+    /// with the pauses `set`.
+    fn pauses(chapters: &[usize], set: Pauses) -> Vec<Vec<f64>> {
         use aula_engine::{ParagraphText, Place, Say};
         let at = Place::new("a.ts", 4, 3);
         let paragraph = || ParagraphText {
@@ -259,7 +303,7 @@ mod tests {
                 paragraphs: (0..n).map(|_| paragraph()).collect(),
             })
             .collect();
-        script("Title", "Title", &texts)
+        script("Title", "Title", &texts, set)
             .iter()
             .map(|c| c.iter().map(|l| l.pause).collect())
             .collect()
@@ -270,16 +314,29 @@ mod tests {
         // The title card, a chapter of two paragraphs, a chapter of only a heading, and a last
         // chapter of one paragraph: the last cue of each chapter has the gap between chapters,
         // and the last cue of the video has none.
-        assert_eq!(pauses(&[2, 0, 1]), [vec![1.5], vec![1.0, 1.0, 1.5], vec![1.5], vec![1.0, 0.0]]);
+        let set = Pauses::default();
+        assert_eq!(
+            pauses(&[2, 0, 1], set),
+            [vec![2.0], vec![1.5, 2.0, 2.0], vec![2.0], vec![1.5, 0.0]]
+        );
         // A video whose last chapter is only a heading.
-        assert_eq!(pauses(&[1, 0]), [vec![1.5], vec![1.0, 1.5], vec![0.0]]);
+        assert_eq!(pauses(&[1, 0], set), [vec![2.0], vec![1.5, 2.0], vec![0.0]]);
+    }
+
+    #[test]
+    fn a_paragraph_has_the_set_pause_and_the_other_cues_keep_theirs() {
+        let set = Pauses { paragraphs: 3.25, sentences: 0.0 };
+        // The pause of the last cue of a chapter is at least the gap between chapters.
+        assert_eq!(pauses(&[2, 1], set), [vec![2.0], vec![1.5, 3.25, 3.25], vec![1.5, 0.0]]);
+        let short = Pauses { paragraphs: 0.25, sentences: 0.0 };
+        assert_eq!(pauses(&[2, 1], short), [vec![2.0], vec![1.5, 0.25, 2.0], vec![1.5, 0.0]]);
     }
 
     #[test]
     fn the_estimate_starts_at_once_and_has_one_speed() {
         let n = estimate(&[line("Next.", Kind::Heading), line("A line.", Kind::Paragraph)]);
         // The heading at once: 5 characters at CHARS_PER_SECOND (a heading has the speed of a
-        // paragraph), then a 1.0 s pause.
+        // paragraph), then the pause after a heading (1.5 s).
         assert_eq!(n.cues[0].start_frame, 0);
         assert_eq!(n.cues[0].speech_start_frame, 0);
         assert_eq!(n.cues[0].end_frame, (5.0 / CHARS_PER_SECOND * 100.0f64).round() as i64);
@@ -287,8 +344,19 @@ mod tests {
             n.cues[1].end_frame - n.cues[1].speech_start_frame,
             (7.0 / CHARS_PER_SECOND * 100.0f64).round() as i64
         );
-        assert_eq!(n.cues[1].start_frame, n.cues[0].end_frame + 100);
-        assert_eq!(n.end_frame, n.cues[1].end_frame + 100);
+        assert_eq!(n.cues[1].start_frame, n.cues[0].end_frame + 150);
+        assert_eq!(n.end_frame, n.cues[1].end_frame + 200);
+    }
+
+    #[test]
+    fn the_estimate_has_the_pause_between_sentences() {
+        let mut one = line("It runs. Then it stops. Done.", Kind::Paragraph);
+        assert_eq!(one.sentences, [0, 2, 5]);
+        one.sentence_pause = 0.75;
+        let n = estimate(&[one]);
+        // 29 characters, and two pauses of 0.75 s.
+        let seconds = 29.0 / CHARS_PER_SECOND + 1.5;
+        assert_eq!(n.cues[0].end_frame, (seconds * 100.0f64).round() as i64);
     }
 
     #[test]
@@ -301,13 +369,13 @@ mod tests {
         let n = narration(&lines, &spoken, 1000.0).unwrap();
         let starts: Vec<(i64, i64, i64)> =
             n.cues.iter().map(|c| (c.start_frame, c.speech_start_frame, c.end_frame)).collect();
-        assert_eq!(starts, [(0, 0, 1000), (2000, 2000, 4000)]);
-        assert_eq!(n.cues[1].words[1].start_frame, 2500);
-        assert_eq!(n.end_frame, 5000);
+        assert_eq!(starts, [(0, 0, 1000), (2500, 2500, 4500)]);
+        assert_eq!(n.cues[1].words[1].start_frame, 3000);
+        assert_eq!(n.end_frame, 6500);
         // A prefix is the start of the whole narration.
         let prefix = narration(&lines, &spoken[..1], 1000.0).unwrap();
         assert_eq!(prefix.cues.len(), 1);
-        assert_eq!(prefix.end_frame, 2000);
+        assert_eq!(prefix.end_frame, 2500);
     }
 
     #[test]
@@ -346,7 +414,7 @@ mod tests {
             }],
         };
         // The heading has a reading (`pronounce` or the project lexicon).
-        let chapters = script("Sizes", "Sizes", &[text]);
+        let chapters = script("Sizes", "Sizes", &[text], Pauses::default());
         assert_eq!(chapters[0][0].words, ["Sizes."]);
         assert_eq!(chapters[1][0].text, "Files.");
         assert_eq!(chapters[1][0].words, ["[Files](/fˈIlz/)."]);
@@ -440,7 +508,8 @@ mod tests {
 
     #[test]
     fn a_title_with_a_pronounce_word_shows_the_written_word_and_ends_with_a_stop() {
-        let chapters = script("The GB story", "The [GB](/ɡɹˈAt bɹˈɪtᵊn/) story", &[]);
+        let chapters =
+            script("The GB story", "The [GB](/ɡɹˈAt bɹˈɪtᵊn/) story", &[], Pauses::default());
         let title = &chapters[0][0];
         assert_eq!(title.text, "The GB story.");
         assert_eq!(title.words, ["The", "[GB](/ɡɹˈAt bɹˈɪtᵊn/)", "story."]);
@@ -466,7 +535,7 @@ mod tests {
             metaphor: String::new(),
             paragraphs: vec![],
         };
-        let chapters = script("", "", &[empty]);
+        let chapters = script("", "", &[empty], Pauses::default());
         assert_eq!(chapters[0][0].text, "");
         assert!(chapters[0][0].words.is_empty());
         assert_eq!(chapters[1][0].text, "");

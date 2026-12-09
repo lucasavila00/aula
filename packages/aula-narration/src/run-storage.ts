@@ -12,18 +12,10 @@ export interface CuePhonemes {
   alonePhonemes: string[];
 }
 
-/** Vocab-filtered cue and alone phonemes from one `CuePhonemes` value. */
-export interface FilteredCuePhonemes {
-  cue: string;
-  alone: readonly string[];
-}
-
 /** In-memory store of pure cue-text → G2P values. Lives for the process; no disk. */
 export interface RunStorage {
   /** Cue spoken text (`words.join(" ")`) → G2P of that text. */
   readonly cuePhonemes: Map<string, CuePhonemes>;
-  /** Same spoken text → Kokoro-vocab-filtered cue and alone phonemes. */
-  readonly filteredCue: Map<string, FilteredCuePhonemes>;
 }
 
 export type RunStorageCapability = Capability<"runStorage", RunStorage>;
@@ -31,7 +23,6 @@ export type RunStorageCapability = Capability<"runStorage", RunStorage>;
 /** In-memory `RunStorage`. May stay for the life of the process. */
 export class InMemoryRunStorage implements RunStorage {
   readonly cuePhonemes = new Map<string, CuePhonemes>();
-  readonly filteredCue = new Map<string, FilteredCuePhonemes>();
 }
 
 /** Process-lifetime store for `aula check`. Pure cue-text keys only. Dies with the process. */

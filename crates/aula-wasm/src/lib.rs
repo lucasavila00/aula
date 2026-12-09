@@ -1028,8 +1028,14 @@ impl Guest for Component {
         title: Vec<bindings::exports::aula::engine::engine::SayPart>,
         lexicon: Vec<bindings::exports::aula::engine::engine::LexiconEntry>,
         texts: Vec<bindings::aula::engine::types::ChapterText>,
+        paragraph_pause: f64,
+        sentence_pause: f64,
     ) -> Vec<Vec<bindings::exports::aula::engine::engine::ScriptCue>> {
-        text::narration_script(title, lexicon, texts)
+        let pauses = aula_project::narration::Pauses {
+            paragraphs: paragraph_pause,
+            sentences: sentence_pause,
+        };
+        text::narration_script(title, lexicon, texts, pauses)
     }
     fn chapter_narration(
         cues: Vec<bindings::exports::aula::engine::engine::ScriptCue>,

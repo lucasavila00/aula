@@ -1,6 +1,7 @@
 // defineSeries (#1003): a group of videos in order, with one look and one voice. A video uses each
-// of `recommendedNarrator`, `theme`, `card`, `fonts` and `lexicon` that it does not give itself
-// from the nearest series above it that gives it: the whole value, with no merge.
+// of `recommendedNarrator`, `theme`, `card`, `fonts`, `lexicon` and the two pauses (#1009) that it
+// does not give itself from the nearest series above it that gives it: the whole value, with no
+// merge.
 import { expect, test } from "vitest";
 
 import { AulaError } from "./errors.ts";
@@ -125,6 +126,47 @@ test("a recommendedNarrator that is not a voice is voice-unknown at the defineSe
   expect(diagnostic.code).toBe("voice-unknown");
   expect(diagnostic.message).toContain("defineSeries");
   expect(diagnostic.location?.line).toBe(line - 2);
+});
+
+test("the pauses of a video are its own, else of the nearest series, else 2.0 s and 1.0 s", () => {
+  const root = defineSeries({
+    id: "root",
+    title: "Root",
+    pauseBetweenParagraphsSeconds: 3,
+    pauseBetweenSentencesSeconds: 0.5,
+    videos: [
+      video("plain"),
+      video("own", { pauseBetweenParagraphsSeconds: 0, pauseBetweenSentencesSeconds: 1.25 }),
+      defineSeries({ id: "inner", title: "Inner", pauseBetweenSentencesSeconds: 0.75, videos: [video("nested")] }),
+    ],
+  });
+  const pauses = (id: string): [number, number] => {
+    const project = of(root, id);
+    return [project.pauseBetweenParagraphsSeconds, project.pauseBetweenSentencesSeconds];
+  };
+  expect(pauses("plain")).toEqual([3, 0.5]);
+  expect(pauses("own")).toEqual([0, 1.25]);
+  expect(pauses("nested")).toEqual([3, 0.75]);
+  const alone = video("alone");
+  expect([alone.pauseBetweenParagraphsSeconds, alone.pauseBetweenSentencesSeconds]).toEqual([2, 1]);
+});
+
+test("a pause that is below 0 or not a finite number is pause-invalid at the define call", () => {
+  for (const value of [-0.5, Number.NaN, Number.POSITIVE_INFINITY, "1"]) {
+    const makes: (() => unknown)[] = [
+      // @ts-expect-error a pause is a number.
+      () => video("v", { pauseBetweenSentencesSeconds: value }),
+      // @ts-expect-error a pause is a number.
+      () => defineSeries({ id: "s", title: "S", pauseBetweenParagraphsSeconds: value, videos: [video("v")] }),
+    ];
+    for (const make of makes) {
+      const run = runUserCode(make);
+      const thrown = run._tag === "Left" ? run.left : undefined;
+      expect(thrown).toBeInstanceOf(AulaError);
+      const diagnostic = diagnosticOf(thrown, "", { frames: v8Frames, name: (file) => file, exists: () => true });
+      expect(diagnostic.code).toBe("pause-invalid");
+    }
+  }
 });
 
 test("an id is required, lowercase letters and digits in words joined by one -, for a video, a series and a chapter; a chapter is not title", () => {
