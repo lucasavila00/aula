@@ -1031,10 +1031,16 @@ test("the splash paints from index.html before any script, and goes when the fir
   await expect(page.locator('#splash li[data-stage="engine"] .splash-detail')).toHaveText("Loading the engine…");
   await expect(page.locator('#splash li[data-stage="videos"] .splash-detail')).toHaveText("3 videos");
   // The page behind the splash is laid out already: the header and the player do not move when
-  // the splash goes. (The chapters come before the first picture, under the splash, and the
-  // Videos panel is under them: #1039.)
+  // the splash goes. (Under the splash, the chapters come before the first picture, and the Videos
+  // panel is under them; the first scene gives the player its aspect ratio, so its height: #1039.)
   const laidOut = page.locator(".site-header, main .player");
-  const boxes = () => laidOut.evaluateAll((all) => all.map((element) => element.getBoundingClientRect().toJSON()));
+  const boxes = () =>
+    laidOut.evaluateAll((all) =>
+      all.map((element) => {
+        const { x, y, width } = element.getBoundingClientRect();
+        return { x, y, width };
+      }),
+    );
   const before = await boxes();
   expect(before).toHaveLength(2);
   await expect(splash).not.toHaveAttribute("data-state", "done");
