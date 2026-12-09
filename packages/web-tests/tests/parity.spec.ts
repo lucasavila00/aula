@@ -10,6 +10,10 @@ import { EXAMPLES_SITE } from "../sites.ts";
 // allowed difference in the files: the pages of `aula web` load the hosted files from the server's
 // `aula-assets/`, so the element of the hosts (`HOSTS_ID`) differs.
 
+/** Why a test runs in Chromium only: it makes HTTP requests and reads files, with no page, so the
+ * browser does not change its result (#1035). */
+const ONE_BROWSER = "HTTP requests and files only: the browser does not change the result";
+
 /** The element of the hosts of a page. */
 const HOSTS = new RegExp(`<script id="${HOSTS_ID}"[^>]*>[^<]*</script>`);
 
@@ -29,7 +33,9 @@ async function files(folder: string): Promise<string[]> {
 
 test("each file of the site of examples has the same bytes on aula web, apart from the hosts of the pages", async ({
   request,
+  browserName,
 }) => {
+  test.skip(browserName !== "chromium", ONE_BROWSER);
   test.setTimeout(3 * 60_000);
   const paths = await files(EXAMPLES_SITE);
   expect(paths).toContain("index.html");
