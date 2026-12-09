@@ -1,5 +1,12 @@
 # @beff/aula-method
 
+## 0.19.2
+
+### Patch Changes
+
+- Updated dependencies [a1d3b93]
+  - @beff/aula@0.19.2
+
 ## 0.19.1
 
 ### Patch Changes
