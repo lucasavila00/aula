@@ -5,24 +5,14 @@
 // fetch-assets.ts runs before any Vitest suite.
 // Agents run this same command. Every suite runs, also after a failure.
 // `pnpm test <suite> [args]` runs one suite (rust, vitest or narration), with the args added to
-// its command: CI runs each suite in its own job.
+// its command: CI runs each suite in its own job. The narration tests are the "narration" project
+// of vitest.config.ts; the vitest suite runs the "node" and "dom" projects.
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 import { cargoEnv } from "../aula-core/scripts/cargo-env.ts";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
-const NARRATION = [
-  "packages/aula-cli-src/src/reproducibility.test.ts",
-  "packages/aula-cli-src/src/check-pool.test.ts",
-  "packages/dev-scripts/same-times.test.ts",
-  "packages/dev-scripts/clock-is-speech.test.ts",
-  "packages/dev-scripts/estimate-rate.test.ts",
-  "packages/dev-scripts/music-level.test.ts",
-  "packages/dev-scripts/true-peak.test.ts",
-  "packages/dev-scripts/cue-pool.test.ts",
-  "packages/dev-scripts/phonon.test.ts",
-];
 // `cargo test --workspace` runs every crate's parallel suite and aula-bench's serial
 // alloc-peak target (`tests/alloc_peak.rs`, harness = false; #616). Do not move peak
 // asserts into unit tests.
@@ -32,14 +22,14 @@ const all: { id: string; name: string; command: string; args: string[]; cwd: str
     id: "vitest",
     name: "Vitest",
     command: "pnpm",
-    args: ["exec", "vitest", "run", ...NARRATION.flatMap((file) => ["--exclude", file])],
+    args: ["exec", "vitest", "run", "--project", "node", "--project", "dom"],
     cwd: root,
   },
   {
     id: "narration",
     name: "Vitest (narration)",
     command: "pnpm",
-    args: ["exec", "vitest", "run", ...NARRATION],
+    args: ["exec", "vitest", "run", "--project", "narration"],
     cwd: root,
   },
 ];

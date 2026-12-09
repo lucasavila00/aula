@@ -5,6 +5,7 @@ import { MARKUP } from "./markup.ts";
 import type { Wait } from "./playback.ts";
 import type { Moment } from "./player.ts";
 import type { SettingStore } from "./settings.ts";
+import type { Outside } from "./ui/edge.ts";
 import { Page } from "./view.ts";
 
 // The render of the page from the state of the player (#1049): `Page.render(moment)` at each
@@ -13,17 +14,16 @@ import { Page } from "./view.ts";
 /** A store that keeps nothing: these tests change no setting. */
 const store: SettingStore = { getItem: () => null, setItem: () => undefined, removeItem: () => undefined };
 
+/** What the app gives the page. These tests use no voice: a call to one fails the test. */
+const noVoice = (): never => {
+  throw new Error("view.dom.test: the page used a voice");
+};
+const outside: Outside = { settings: store, prepare: noVoice, cancelLoad: noVoice, expect: noVoice, useVoice: noVoice };
+
 let page: Page;
 beforeEach(() => {
   document.body.innerHTML = MARKUP;
-  // These tests use no voice: the voice edge does nothing.
-  page = new Page(document, {
-    settings: store,
-    prepare: () => Promise.resolve(),
-    cancelLoad: () => undefined,
-    expect: () => undefined,
-    useVoice: () => undefined,
-  });
+  page = new Page(document, outside);
 });
 
 /** A moment of a video of 40 s at 3 s that plays, with no wait; `with` changes its fields. */
