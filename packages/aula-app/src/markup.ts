@@ -21,7 +21,7 @@ export const MARKUP = `
           <div class="waits">
             <p class="busy" role="status" aria-live="polite"></p>
             <button class="voice-cancel" hidden>Cancel</button>
-            <p class="busy voice-toast" data-wait="failed" role="alert"></p>
+            <p class="voice-toast" role="alert"></p>
           </div>
         </div>
         <div class="controls">
