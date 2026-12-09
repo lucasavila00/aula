@@ -906,7 +906,7 @@ pub(crate) fn ambiguous(t: &str, before: Option<&str>) -> Option<String> {
 
 use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::exports::aula::engine::engine::{
-    LexiconEntry, Pronunciation, Readings, SayPart,
+    LexiconEntry, Pronunciation, SayPart, WordReadings,
 };
 
 /// The project lexicon (`defineProject({ lexicon })`, issue #483): each written word of the
@@ -1073,7 +1073,7 @@ pub(crate) fn say_parts(
             ));
             continue;
         };
-        let Readings { aula, phonon } = reading;
+        let WordReadings { aula, phonon } = reading;
         let phonemes = aula.map(reading_phonemes).transpose()?;
         let said = phonon.map(|w| w.trim().to_string());
         out.push(aula_engine::SayPart::Pronounce { written: part.text, phonemes, said });
@@ -1086,7 +1086,7 @@ pub(crate) fn say_parts(
 pub(crate) fn project(entries: Vec<LexiconEntry>) -> (Project, Vec<(String, String, String)>) {
     let mut words = Vec::new();
     let mut problems = Vec::new();
-    for LexiconEntry { word, reading: Readings { aula, phonon } } in entries {
+    for LexiconEntry { word, reading: WordReadings { aula, phonon } } in entries {
         if !is_project_key(&word) {
             problems.push((
                 "lexicon-key".into(),
@@ -1274,15 +1274,15 @@ mod project_tests {
     fn an_entry_with_a_problem_is_left_out() {
         use super::project;
         use crate::bindings::exports::aula::engine::engine::{
-            LexiconEntry, Pronunciation, Readings,
+            LexiconEntry, Pronunciation, WordReadings,
         };
         let entry = |w: &str, r: Pronunciation| LexiconEntry {
             word: w.into(),
-            reading: Readings { aula: Some(r), phonon: None },
+            reading: WordReadings { aula: Some(r), phonon: None },
         };
         let phonon = |w: &str, r: &str| LexiconEntry {
             word: w.into(),
-            reading: Readings { aula: None, phonon: Some(r.into()) },
+            reading: WordReadings { aula: None, phonon: Some(r.into()) },
         };
         let (lexicon, problems) = project(vec![
             entry("aula", Pronunciation::Phonemes("ˈWlə".into())),

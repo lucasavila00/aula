@@ -660,10 +660,10 @@ interface engine {
   /// The readings of one word, one for each provider (#1071). `aula`: the reading of the voices
   /// of `aula`. `phonon`: the words that the voices of Phonon say (they read text). A provider
   /// with no reading reads the word as written.
-  record readings { aula: option<pronunciation>, phonon: option<string> }
+  record word-readings { aula: option<pronunciation>, phonon: option<string> }
   /// One part of a `say` text: plain text (no readings), or one written word and its readings
   /// (`pronounce`).
-  record say-part { text: string, reading: option<readings> }
+  record say-part { text: string, reading: option<word-readings> }
   /// Why the reading of a word is not clear. `ambiguous`: the context decides its reading, and
   /// aula's lexicon gives it one reading. `unknown`: no dictionary has it, so eSpeak NG guesses
   /// its phonemes.
@@ -676,7 +676,7 @@ interface engine {
   record g2p-result { phonemes: string, unknowns: list<string> }
   /// One entry of the project lexicon (`defineProject({ lexicon })`): a written word and its
   /// readings.
-  record lexicon-entry { word: string, reading: readings }
+  record lexicon-entry { word: string, reading: word-readings }
 
   /// One narration chapter being built: the rows of the chapter format.
   resource chapter {

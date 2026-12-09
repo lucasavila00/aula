@@ -5,7 +5,7 @@ import type { Reading, TextReading } from "./engine.ts";
 import type {
   LexiconEntry,
   Pronunciation as RawReading,
-  Readings as RawReadings,
+  WordReadings as RawReadings,
 } from "./generated/interfaces/aula-engine-engine.js";
 
 /** The project lexicon: one table for each provider of voices. Each key is a written word, and
