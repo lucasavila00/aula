@@ -161,6 +161,11 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
   const built = buildClient(services.build(narrator, page.uiState.voices), current, (stage) => {
     splash.engine(stage === "engine" ? "project" : "done");
   });
+  // The build mixes the sound at the rate of the audio context (#1110): it gets the rate when the
+  // page makes the context, on its first use.
+  services.audio.made((rate) => {
+    built.rate(rate);
+  });
   // The first video is drawn, or the load failed and the page shows why: the splash ends.
   page.onSettled = () => {
     splash.end();

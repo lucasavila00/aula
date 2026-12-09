@@ -80,6 +80,8 @@ function setup(
     rate?: number;
     /** The workers of the voice: 1 by default, so the requests come one at a time. */
     workers?: number;
+    /** The rate of the player's sound: 24 kHz by default; null: the player gives none. */
+    soundRate?: number | null;
     /** The chapters of "demo", and the clock of each cue in samples at 10 a second. */
     video?: { script: ScriptCue[][]; clocks: Readonly<Record<string, number>> };
   } = {},
@@ -185,14 +187,19 @@ function setup(
     },
   });
   const built = localVideos(capabilities);
+  const soundRate = options.soundRate === undefined ? 24_000 : options.soundRate;
+  if (soundRate !== null) built.rate(soundRate);
   /** The last state of each watched video. */
   const states = new Map<string, BuildState>();
+  /** Each state that the build gave, in order. */
+  const history: BuildState[] = [];
   /** The count of the states that the build gave. */
   const published = { count: 0 };
   return {
     loads,
     work,
     published,
+    history,
     events,
     voices,
     setting,
@@ -208,6 +215,7 @@ function setup(
         changed: (state) => {
           published.count++;
           states.set(name, state);
+          history.push(state);
         },
       });
     },
@@ -246,7 +254,7 @@ const places = (state: BuildState, index: number): [number, number][] =>
 
 /** A sample of 0.1 in the engine's mix: at the gain of the mix. */
 const mixed = (): number => {
-  using mixer = music.ChapterMix.silent(1);
+  using mixer = music.ChapterMix.silent(1, 24_000);
   return mixer.mix([{ at: 0, samples: new Float32Array([0.1]) }])[0] ?? 0;
 };
 
@@ -624,11 +632,38 @@ describe("the app's build", () => {
     ]);
   });
 
+  test("before the player gives the rate of its sound (its first play), no chapter has sound; then the chapter at the position has it first; another rate is an error", async () => {
+    const { built, watch, state, drained, history: states } = setup({ soundRate: null });
+    watch("demo");
+    await drained();
+    const drawn = state("demo").chapters.map((c) => c !== undefined);
+    expect(drawn.filter(Boolean).length).toBeGreaterThan(1);
+    expect(state("demo").chapters.map((c) => c?.sound)).toEqual(drawn.map(() => undefined));
+    expect(state("demo").building).toBe(false);
+    states.length = 0;
+    built.rate(48_000);
+    // The first state with sound has the chapter at the position, and the build works while it
+    // mixes.
+    await drained();
+    const first = states.find((s) => s.chapters.some((c) => c?.sound !== undefined));
+    expect(first?.chapters.map((c) => c?.sound !== undefined)).toEqual(drawn.map((d, i) => d && i === 0));
+    expect(first?.building).toBe(true);
+    expect(state("demo").building).toBe(false);
+    const after = state("demo").chapters;
+    expect(after.map((c) => c?.sound !== undefined)).toEqual(drawn);
+    expect(after.map((c) => c?.soundRate)).toEqual(drawn.map((d) => (d ? 48_000 : undefined)));
+    // The same rate again: nothing changes. Another rate: an error.
+    built.rate(48_000);
+    expect(() => {
+      built.rate(44_100);
+    }).toThrow("The sound of the player went from 48000 to 44100 samples a second.");
+  });
+
   test("a project with music: the chapters have no audio and the assets are not loaded until its stems load", async () => {
     const stems = Promise.withResolvers<Either<string, Int16Array[]>>();
     const rate = MUSIC_LIBRARY.sampleRate;
     const progress: { report?: (done: number) => void } = {};
-    const { built, watch, state, events } = setup({
+    const { built, watch, state, events, history } = setup({
       music: {
         seed: "my-video",
         stems: stems.promise,
@@ -650,13 +685,26 @@ describe("the app's build", () => {
     expect(events.filter((e) => e.startsWith("music"))).toHaveLength(1);
     expect(before.chapters.filter(Boolean).length).toBeGreaterThan(1);
     expect(before.chapters.map((c) => c?.sound)).toEqual(before.chapters.map(() => undefined));
-    // The stems come: each drawn chapter gets its audio, the speech and the music mixed.
+    // The stems come: the chapter at the position gets its audio first, with no wait for the
+    // mixes of the other chapters.
     const loop = Int16Array.from({ length: 1000 }, (_, i) => ((i * 37) % 2000) - 1000);
+    history.length = 0;
     stems.resolve({ _tag: "Right", right: MUSIC_LIBRARY.instruments.map(() => loop) });
     await settle();
+    await built.idle();
+    await settle();
+    const first = history.find((s) => s.chapters.some((c) => c?.sound !== undefined));
+    expect(first?.chapters.map((c) => c?.sound !== undefined)).toEqual(
+      before.chapters.map((c, i) => c !== undefined && i === 0),
+    );
+    // The build works while it mixes.
+    expect(first?.building).toBe(true);
+    // Then each drawn chapter gets its audio, the speech and the music mixed.
     const after = state("demo");
+    expect(after.building).toBe(false);
     expect(after.stems).toBeNull();
     const count = after.chapters.length;
+    expect(after.chapters.map((c) => c?.sound !== undefined)).toEqual(before.chapters.map((c) => c !== undefined));
     after.chapters.forEach((chapter, i) => {
       if (!chapter?.sound) return;
       // 2 seconds more than the chapter, for the crossfade, except in the last one.
@@ -730,6 +778,7 @@ describe("the app's build", () => {
         },
       }),
     );
+    empty.rate(24_000);
     empty.build.watch("any", { changed: (state) => states.set("any", state) });
     await expect(Promise.all([empty.idle(), settle()])).resolves.toEqual([undefined, undefined]);
     const done = states.get("any");

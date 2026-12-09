@@ -66,12 +66,17 @@ export interface BuiltChapter {
   /** The bytes of the scene, which the sampler reads (@beff/aula-core/sampler). 60 frames a
    * second. */
   scene: Uint8Array<ArrayBuffer>;
+  /** The samples per second of the narration: the unit of `length` and of the places of the
+   * cues. */
   rate: number;
+  /** The samples per second of `sound`: the rate of the player's sound (`localVideos`); 0 before
+   * the player gives it (then the chapter has no sound). */
+  soundRate: number;
   /** The samples of the chapter, with its waits. */
   length: number;
   cues: Cue[];
   /** The audio of the chapter, mixed by the engine (`chapterMixer` of @beff/aula-narration): the
-   * speech of each spoken cue and the music, with every fade and duck. Mono samples at `rate`. It
+   * speech of each spoken cue and the music, with every fade and duck. Mono samples at `soundRate`. It
    * starts at sample 0 of the chapter, and it is 2 seconds longer than the chapter when the music
    * crossfades into the next chapter. A new spoken cue gives a new mix. Undefined while the stems
    * of the music load. */

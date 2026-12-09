@@ -116,7 +116,7 @@ test(
       `music-level: duck after the heading ${afterHeading.toFixed(1)} dB, in the pauses (median of ${String(between.length)}) ${median.toFixed(1)} dB`,
     );
 
-    using mixer = bed.mixer(timeline, 1, 3);
+    using mixer = bed.mixer(timeline, 1, 3, 24_000);
     const mixed = mixer.mix([{ at: 0, samples }]);
     const peak = truePeak(mixed);
     console.log(`music-level: true peak ${peak.toFixed(2)} dBTP`);

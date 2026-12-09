@@ -318,15 +318,10 @@ describe("the processor of the player's sound", () => {
     expect(out.slice(60, 100)).toEqual(Array.from({ length: 40 }, () => 0.5));
   });
 
-  test("another output rate: the processor resamples, with no step and the clock of the video", () => {
-    const { send, run, out, received } = processor(3 * RATE);
-    const tone = toneOf(30, 0.5);
-    send(audio(1, [{ index: 0, start: 0, from: 0, samples: chapterOf(3000, 0, tone) }], 3));
-    send({ kind: "play", id: 1, at: 0.5, limit: 3 });
-    run(3000);
-    expect(largest(out)).toBeLessThan(0.02);
-    expect(segments(received)).toEqual([{ kind: "segment", id: 1, generation: 1, time: 0, at: 0.5, moving: true }]);
-    // One second of output is one second of the video: sample 600 of the output is sample 700.
-    expect(out[600]).toBeCloseTo(tone(700), 6);
+  test("audio at another rate than the output is an error: the processor does not resample", () => {
+    const { send } = processor(3 * RATE);
+    expect(() => {
+      send(audio(1, [level(100)], 0.1));
+    }).toThrow("The sound has 1000 samples a second, and the audio context plays 3000.");
   });
 });

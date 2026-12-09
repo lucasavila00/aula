@@ -7,6 +7,19 @@
 //! sounds one at a time (the narrator speaks one cue after the other), and mixes the chapter again
 //! when a sound comes. The samples before the first new sound do not change.
 //!
+//! The mixer gives the audio at the rate that its caller asks for (issue #1110). The export asks
+//! for the rate of the narration (24 kHz), and resamples the video's audio once. The web app asks
+//! for the rate of its audio context, the rate of the device: then neither the browser nor the
+//! system resamples the sound. Each output sample is the resample ([`crate::resample`], the
+//! export's filter) of the music and of the sound of its cue, so a new sound changes only the
+//! samples of its cue, and the mixer resamples only those samples again. The speech is silent at
+//! both ends of a cue, so this is the resample of the whole mix, as the export makes it.
+//!
+//! A mix at another rate resamples the whole chapter the first time (about 2 ms a second of
+//! audio in the browser). The web app mixes in steps ([`ChapterMix::start`], [`ChapterMix::step`],
+//! [`ChapterMix::finish`]): between two steps its worker takes the messages of the page. The steps
+//! give the same samples as [`ChapterMix::mix`].
+//!
 //! The music of a chapter that is not the last is [`crate::music::TAIL`] seconds longer than the
 //! chapter: it crossfades into the music of the next chapter. [`join`] puts the chapters one after
 //! the other and adds each tail to the start of the next chapter.
@@ -17,14 +30,18 @@
 //! Each sample is a sum of `f32` values in a fixed order, times the gain, so every machine gives
 //! the same bits.
 
-use crate::music::{Bed, Chapter, decibels};
+use std::cell::RefCell;
+
+use crate::music::{Bed, Chapter, RATE, decibels};
+use crate::resample::Resampler;
 
 /// The gain of the mix, in decibels. The narrator (aula-voice) speaks at about -20 LUFS, and the
 /// loud vowels of its speech have a true peak of up to +0.4 dBTP. At this gain, the true peak of
 /// a video is -1 dBTP or lower (ITU-R BS.1770) and its loudness is about -22 LUFS (issue #824).
 pub const GAIN_DB: f64 = -2.0;
 
-/// The sound of one cue: its first sample in the chapter, and its samples.
+/// The sound of one cue: its first sample in the chapter, and its samples, at the rate of the
+/// narration.
 #[derive(Clone, Copy, Debug)]
 pub struct Sound<'a> {
     /// The sample of the chapter where the sound starts.
@@ -33,37 +50,121 @@ pub struct Sound<'a> {
     pub samples: &'a [f32],
 }
 
+/// The sounds of one place of the mix at the output rate: one sound, or the sum of the sounds
+/// whose samples overlap. Its output samples are `first` to `end`.
+#[derive(Clone, Debug, PartialEq)]
+struct Group {
+    /// The input sample where the sounds start.
+    at: usize,
+    /// The sum of the sounds, from `at`.
+    samples: Vec<f32>,
+    first: usize,
+    end: usize,
+}
+
+/// The last mix at the output rate: its groups, and its samples before the gain.
+#[derive(Clone, Debug)]
+struct Last {
+    groups: Vec<Group>,
+    out: Vec<f32>,
+}
+
+/// A mix in steps: the output samples that it resamples again, and the place of the next step.
+#[derive(Clone, Debug)]
+struct Job {
+    groups: Vec<Group>,
+    out: Vec<f32>,
+    /// The output samples to resample again: from, to, and the index of their group (none: only
+    /// the music).
+    work: Vec<(usize, usize, Option<usize>)>,
+    /// The next work, and its first output sample.
+    next: usize,
+    from: usize,
+}
+
 /// The music of one chapter, made one time, and the length of the chapter.
 #[derive(Clone, Debug)]
 pub struct ChapterMix {
-    /// The music: the chapter's samples, then its tail. Silence when the project has no music.
+    /// The music at the rate of the narration: the chapter's samples, then its tail. Silence when
+    /// the project has no music.
     music: Vec<f32>,
-    /// The samples of the chapter, with its waits, without the tail.
+    /// The samples of the chapter with its waits, without the tail, at the rate of the narration.
     length: usize,
+    /// The resampler to the output rate: none at the rate of the narration.
+    resampler: Option<Resampler>,
+    /// The last mix at the output rate: a place whose sounds did not change keeps its samples.
+    last: RefCell<Option<Last>>,
+    /// The mix in steps that `start` began.
+    job: RefCell<Option<Job>>,
+}
+
+/// The parts of `spans` (sorted, apart) that are not in `holes` (sorted, apart).
+fn without(spans: &[(usize, usize)], holes: &[(usize, usize)]) -> Vec<(usize, usize)> {
+    let mut out = Vec::new();
+    for &(mut from, to) in spans {
+        for &(hole_from, hole_to) in holes {
+            if hole_to <= from || hole_from >= to {
+                continue;
+            }
+            if hole_from > from {
+                out.push((from, hole_from));
+            }
+            from = from.max(hole_to);
+        }
+        if from < to {
+            out.push((from, to));
+        }
+    }
+    out
 }
 
 impl ChapterMix {
-    /// The mix of `chapter` with the music of `bed`. An error when the chapter's rate is not the
-    /// rate of the bed.
-    pub fn new(bed: &Bed, chapter: &Chapter) -> Result<ChapterMix, String> {
-        Ok(ChapterMix { music: bed.chapter(chapter)?, length: chapter.length as usize })
+    /// The mix of `chapter` with the music of `bed`, at `rate` samples per second. An error when
+    /// the chapter's rate is not the rate of the bed, or when the mixer cannot resample to `rate`.
+    pub fn new(bed: &Bed, chapter: &Chapter, rate: u32) -> Result<ChapterMix, String> {
+        ChapterMix::at(bed.chapter(chapter)?, chapter.length as usize, rate)
     }
 
-    /// The mix of a chapter of `length` samples with no music.
-    pub fn silent(length: u32) -> ChapterMix {
-        ChapterMix { music: vec![0.0; length as usize], length: length as usize }
+    /// The mix of a chapter of `length` samples with no music, at `rate` samples per second.
+    pub fn silent(length: u32, rate: u32) -> Result<ChapterMix, String> {
+        ChapterMix::at(vec![0.0; length as usize], length as usize, rate)
     }
 
-    /// The samples of the chapter with its waits, without the tail.
+    fn at(music: Vec<f32>, length: usize, rate: u32) -> Result<ChapterMix, String> {
+        let resampler =
+            if f64::from(rate) == RATE { None } else { Some(Resampler::new(RATE as u32, rate)?) };
+        Ok(ChapterMix {
+            music,
+            length,
+            resampler,
+            last: RefCell::new(None),
+            job: RefCell::new(None),
+        })
+    }
+
+    /// The samples of the chapter with its waits, without the tail, at the rate of the narration.
     pub fn length(&self) -> usize {
         self.length
     }
 
-    /// The audio of the chapter: its music, with each of `sounds` added at its place, at
-    /// [`GAIN_DB`]. It has the length of the music: the chapter, and its tail. An error when a
-    /// sound ends after the chapter.
+    /// The audio of the chapter at the output rate: its music, with each of `sounds` added at its
+    /// place, at [`GAIN_DB`]. It has the length of the music: the chapter, and its tail. An error
+    /// when a sound ends after the chapter.
+    ///
+    /// At another rate, each output sample is the resample of the music and of the sound of its
+    /// place (the sounds whose output samples it is in), with no other sound: so a new sound
+    /// changes only the output samples of its place, and a place whose sound did not change keeps
+    /// its samples. A sound starts and ends in silence (the narrator's margins), so this is the
+    /// resample of the whole mix, as the export makes it.
     pub fn mix(&self, sounds: &[Sound]) -> Result<Vec<f32>, String> {
-        let mut out = self.music.clone();
+        self.start(sounds)?;
+        self.step(usize::MAX)?;
+        self.finish()
+    }
+
+    /// Starts the mix of `sounds` (see [`ChapterMix::mix`]): [`ChapterMix::step`] resamples it,
+    /// and [`ChapterMix::finish`] gives it. A mix that was started and not finished is dropped.
+    pub fn start(&self, sounds: &[Sound]) -> Result<(), String> {
         for sound in sounds {
             let at = sound.at as usize;
             let end = at + sound.samples.len();
@@ -73,15 +174,132 @@ impl ChapterMix {
                     self.length
                 ));
             }
-            for (value, sample) in out[at..end].iter_mut().zip(sound.samples) {
-                *value += *sample;
+        }
+        let Some(r) = &self.resampler else {
+            let mut out = self.music.clone();
+            for sound in sounds {
+                let at = sound.at as usize;
+                for (value, sample) in
+                    out[at..at + sound.samples.len()].iter_mut().zip(sound.samples)
+                {
+                    *value += *sample;
+                }
+            }
+            *self.job.borrow_mut() =
+                Some(Job { groups: Vec::new(), out, work: Vec::new(), next: 0, from: 0 });
+            return Ok(());
+        };
+        let groups = self.groups(r, sounds);
+        let total = r.length(self.music.len());
+        let (out, old) = match self.last.borrow_mut().take() {
+            Some(Last { groups, out }) => (out, Some(groups)),
+            None => (vec![0.0; total], None),
+        };
+        let places: Vec<(usize, usize)> = groups.iter().map(|g| (g.first, g.end)).collect();
+        let kept = |g: &Group| old.as_ref().is_some_and(|old| old.contains(g));
+        let changed: Vec<(usize, usize)> = match &old {
+            Some(old) => {
+                old.iter().filter(|g| !groups.contains(g)).map(|g| (g.first, g.end)).collect()
+            }
+            None => vec![(0, total)],
+        };
+        let mut work: Vec<(usize, usize, Option<usize>)> =
+            without(&changed, &places).into_iter().map(|(from, to)| (from, to, None)).collect();
+        for (index, group) in groups.iter().enumerate() {
+            if !kept(group) {
+                work.push((group.first, group.end, Some(index)));
             }
         }
-        let gain = decibels(GAIN_DB) as f32;
-        for value in &mut out {
-            *value *= gain;
+        let from = work.first().map_or(0, |w| w.0);
+        *self.job.borrow_mut() = Some(Job { groups, out, work, next: 0, from });
+        Ok(())
+    }
+
+    /// Resamples up to `samples` output samples of the started mix, and gives how many it
+    /// resampled: fewer than `samples` when the mix is done. An error when no mix was started.
+    pub fn step(&self, samples: usize) -> Result<usize, String> {
+        let mut job = self.job.borrow_mut();
+        let Some(job) = job.as_mut() else { return Err("no mix was started".to_string()) };
+        let Some(r) = &self.resampler else { return Ok(0) };
+        let mut left = samples;
+        while left > 0 {
+            let Some(&(_, to, group)) = job.work.get(job.next) else { break };
+            let end = to.min(job.from.saturating_add(left));
+            let group = group.and_then(|i| job.groups.get(i));
+            let part = self.place(r, group, job.from, end);
+            job.out[job.from..end].copy_from_slice(&part);
+            left -= end - job.from;
+            job.from = end;
+            if end == to {
+                job.next += 1;
+                job.from = job.work.get(job.next).map_or(0, |w| w.0);
+            }
         }
-        Ok(out)
+        Ok(samples - left)
+    }
+
+    /// The audio of the started mix, after its last step. An error when no mix was started, or
+    /// when it has steps to do.
+    pub fn finish(&self) -> Result<Vec<f32>, String> {
+        let job = self.job.borrow_mut().take().ok_or("no mix was started")?;
+        if job.next < job.work.len() {
+            return Err("the mix has steps to do".to_string());
+        }
+        let gain = decibels(GAIN_DB) as f32;
+        let gained = job.out.iter().map(|value| value * gain).collect();
+        if self.resampler.is_some() {
+            *self.last.borrow_mut() = Some(Last { groups: job.groups, out: job.out });
+        }
+        Ok(gained)
+    }
+
+    /// The sounds as groups, in the order of their places: the sounds whose samples overlap are
+    /// one group, their sum.
+    fn groups(&self, r: &Resampler, sounds: &[Sound]) -> Vec<Group> {
+        let mut sorted: Vec<&Sound> = sounds.iter().filter(|s| !s.samples.is_empty()).collect();
+        sorted.sort_by_key(|s| s.at);
+        let mut groups: Vec<Group> = Vec::new();
+        for sound in sorted {
+            let at = sound.at as usize;
+            let end = at + sound.samples.len();
+            match groups.last_mut() {
+                Some(group) if at < group.at + group.samples.len() => {
+                    let length = (end - group.at).max(group.samples.len());
+                    group.samples.resize(length, 0.0);
+                    for (value, sample) in
+                        group.samples[at - group.at..].iter_mut().zip(sound.samples)
+                    {
+                        *value += *sample;
+                    }
+                }
+                _ => groups.push(Group { at, samples: sound.samples.to_vec(), first: 0, end: 0 }),
+            }
+        }
+        for group in &mut groups {
+            group.first = r.first(group.at);
+            group.end = r.first(group.at + group.samples.len());
+        }
+        groups
+    }
+
+    /// Output samples `from` to `to`: the resample of the music and the sounds of `group`.
+    fn place(&self, r: &Resampler, group: Option<&Group>, from: usize, to: usize) -> Vec<f32> {
+        let (start, end) = r.reads(from, to - from);
+        let start = start.max(0) as usize;
+        let end = (end.max(0) as usize).min(self.music.len());
+        if start >= end {
+            return r.resample(&[], 0, from, to - from);
+        }
+        let mut input = self.music[start..end].to_vec();
+        if let Some(group) = group {
+            for (i, sample) in group.samples.iter().enumerate() {
+                let n = group.at + i;
+                if (start..end).contains(&n) {
+                    input[n - start] += *sample;
+                }
+            }
+        }
+        r.resample(&input, start as isize, from, to - from)
     }
 }
 
@@ -129,7 +347,7 @@ mod tests {
     #[test]
     fn a_silent_chapter_is_its_sounds_at_the_gain() {
         let g = decibels(GAIN_DB) as f32;
-        let mix = ChapterMix::silent(10);
+        let mix = ChapterMix::silent(10, RATE as u32).unwrap();
         let out = mix
             .mix(&[
                 Sound { at: 2, samples: &[0.5, 0.25] },
@@ -147,7 +365,7 @@ mod tests {
         let timeline =
             chapter(300, false, false, vec![Span { start: 50, end: 150, kind: SpanKind::Speech }]);
         let music = bed.chapter(&timeline).unwrap();
-        let mix = ChapterMix::new(&bed, &timeline).unwrap();
+        let mix = ChapterMix::new(&bed, &timeline, RATE as u32).unwrap();
         let speech: Vec<f32> = (0..100).map(|i| i as f32 / 200.0).collect();
         let out = mix.mix(&[Sound { at: 50, samples: &speech }]).unwrap();
         assert_eq!(out.len(), 300 + (TAIL * RATE) as usize);
@@ -161,19 +379,59 @@ mod tests {
     #[test]
     fn a_new_sound_changes_only_its_samples() {
         // The web app mixes a chapter again when a sound comes: the samples before it are the
-        // same bits, so the player can change the mix with no click.
+        // same bits, so the player can change the mix with no click. At another rate too: the
+        // mixer resamples each sound into the output samples of its own place.
         let bed = bed();
-        let mix = ChapterMix::new(&bed, &chapter(400, true, false, vec![])).unwrap();
-        let one = [0.1f32; 50];
-        let two = [0.2f32; 80];
-        let before = mix.mix(&[Sound { at: 0, samples: &one }]).unwrap();
-        let after =
-            mix.mix(&[Sound { at: 0, samples: &one }, Sound { at: 200, samples: &two }]).unwrap();
-        for n in 0..before.len() {
-            if (200..280).contains(&n) {
-                continue;
+        let timeline = chapter(4000, true, false, vec![]);
+        let one: Vec<f32> = (0..500).map(|i| (i as f32 * 0.37).sin() * 0.1).collect();
+        let two: Vec<f32> = (0..800).map(|i| (i as f32 * 0.91).sin() * 0.2).collect();
+        for rate in [24_000u32, 48_000, 44_100] {
+            let mix = ChapterMix::new(&bed, &timeline, rate).unwrap();
+            let before = mix.mix(&[Sound { at: 0, samples: &one }]).unwrap();
+            let sounds = [Sound { at: 0, samples: &one }, Sound { at: 2000, samples: &two }];
+            let after = mix.mix(&sounds).unwrap();
+            // The first output sample at or after input sample `n`.
+            let first = |n: u64| (n * u64::from(rate)).div_ceil(RATE as u64) as usize;
+            let changed = first(2000)..first(2800);
+            assert_eq!(after.len(), first(4000 + (TAIL * RATE) as u64));
+            for n in 0..before.len() {
+                if !changed.contains(&n) {
+                    assert_eq!(before[n].to_bits(), after[n].to_bits(), "{rate}: {n}");
+                }
             }
-            assert_eq!(before[n].to_bits(), after[n].to_bits(), "{n}");
+            // The mixer keeps the resampled sounds of its last mix: a new mixer gives the same bits.
+            let fresh = ChapterMix::new(&bed, &timeline, rate).unwrap().mix(&sounds).unwrap();
+            assert_eq!(fresh, after, "{rate}");
+        }
+    }
+
+    #[test]
+    fn a_mix_in_steps_is_the_mix() {
+        let bed = bed();
+        let timeline = chapter(4000, true, false, vec![]);
+        let one: Vec<f32> = (0..500).map(|i| (i as f32 * 0.37).sin() * 0.1).collect();
+        let two: Vec<f32> = (0..800).map(|i| (i as f32 * 0.91).sin() * 0.2).collect();
+        let first = [Sound { at: 0, samples: &one }];
+        let both = [Sound { at: 0, samples: &one }, Sound { at: 2000, samples: &two }];
+        for rate in [24_000u32, 48_000, 44_100] {
+            let whole = ChapterMix::new(&bed, &timeline, rate).unwrap();
+            let steps = ChapterMix::new(&bed, &timeline, rate).unwrap();
+            assert!(steps.step(1).is_err());
+            for sounds in [&first[..], &both[..]] {
+                let want = whole.mix(sounds).unwrap();
+                steps.start(sounds).unwrap();
+                let mut count = 0;
+                while steps.step(333).unwrap() == 333 {
+                    count += 1;
+                }
+                assert!(rate == 24_000 || count > 0, "{rate}");
+                assert_eq!(steps.finish().unwrap(), want, "{rate}");
+            }
+            // A mix with steps to do does not finish.
+            if rate != 24_000 {
+                steps.start(&first).unwrap();
+                assert!(steps.finish().is_err(), "{rate}");
+            }
         }
     }
 
@@ -183,7 +441,7 @@ mod tests {
         let g = decibels(GAIN_DB);
         assert!((g - 10f64.powf(GAIN_DB / 20.0)).abs() < 1e-12);
         assert!(g < 1.0);
-        let mix = ChapterMix::silent(2);
+        let mix = ChapterMix::silent(2, RATE as u32).unwrap();
         let out = mix.mix(&[Sound { at: 0, samples: &[1.0, -0.5] }]).unwrap();
         assert_eq!(out[1] / out[0], -0.5);
     }

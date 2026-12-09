@@ -240,6 +240,9 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
         voices = message.voices;
         built.refresh(message.place);
         return;
+      case "rate":
+        built.rate(message.rate);
+        return;
       case "files": {
         const answer = answers.get(message.id);
         answers.delete(message.id);

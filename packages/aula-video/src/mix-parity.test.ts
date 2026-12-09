@@ -70,6 +70,7 @@ async function webAudio(project: Parameters<typeof localProject>[1]): Promise<Fl
       workspace: { projects: () => Promise.resolve({ _tag: "Right", right: [local] }) },
     }),
   );
+  built.rate(24_000);
   const audio: Float32Array[] = [];
   let last: BuildState | null = null;
   built.build.watch(local.id, {

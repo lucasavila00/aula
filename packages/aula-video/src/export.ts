@@ -54,7 +54,8 @@ export function exportAudio(
 ): { chapters: Float32Array<ArrayBuffer>[]; samples: Float32Array<ArrayBuffer>; sampleRate: number } {
   const parts = chapters.map(({ narrated, waits, embeds }, index) => {
     const timeline = chapterTimeline(narrated.narration, waits, embeds);
-    using mixer = chapterMixer(bed, timeline, index, chapters.length);
+    // At the rate of the narration: the export resamples the video's audio once (media.ts).
+    using mixer = chapterMixer(bed, timeline, index, chapters.length, narrated.narration.sampleRate);
     return {
       samples: mixer.mix([{ at: 0, samples: withWaits(narrated.samples, waits) }]),
       length: chapterLength(timeline),

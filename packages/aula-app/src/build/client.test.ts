@@ -53,6 +53,7 @@ const message = (scene: Uint8Array<ArrayBuffer> | null, sound: ChapterMessage["s
   scene,
   sound,
   rate: 10,
+  soundRate: 10,
   length: 2,
   cues: [{ at: 0, length: 2, spoken: sound !== undefined, sentences: 1 }],
   embeds: [],

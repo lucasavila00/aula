@@ -9,6 +9,8 @@
 // - The samples: each chapter has its first sample on the video timeline. The processor adds the
 //   tail of a chapter to the start of the chapters after it, as `join` of mix.rs does: each output
 //   sample is the sample of `aula export`.
+// - The rate: the build mixes the sound at the rate of the audio context (webaudio.ts, #1110), so
+//   the processor writes the samples as they are. Audio at another rate is an error.
 // - The limit: the processor never plays a sample at or after the limit. A new spoken cue changes
 //   only the samples from its start, at or after the limit, so the page never changes a sample
 //   that the processor can play. An edit that changes a sample before the limit is a new
@@ -105,15 +107,6 @@ class Timeline {
     return sum;
   }
 
-  /** The video at position `pos` (in samples): the sample, or a line between two samples when the
-   * output has another rate. */
-  read(pos: number): number {
-    const i = Math.floor(pos);
-    const a = this.sample(i);
-    const f = pos - i;
-    return f === 0 ? a : a + (this.sample(i + 1) - a) * f;
-  }
-
   /** Puts `patch` into its chapter. */
   patch({ index, start, from, samples }: Patch): void {
     const old = this.chapters.find((chapter) => chapter.index === index);
@@ -151,7 +144,7 @@ export class Transport {
   private readonly fade: number;
   /** Output samples of the cross-fade of two generations. */
   private readonly cross: number;
-  private timeline = new Timeline(0, 24_000);
+  private timeline: Timeline;
   private fading: Fading[] = [];
   /** The read position, in samples of the timeline. */
   private pos = 0;
@@ -178,6 +171,7 @@ export class Transport {
     this.out = rate;
     this.fade = Math.max(1, Math.round(FADE * rate));
     this.cross = Math.max(1, Math.round(CROSS * rate));
+    this.timeline = new Timeline(0, rate);
   }
 
   /** Takes a message of the page. Each play gets a segment of the clock with its id, where it
@@ -216,8 +210,13 @@ export class Transport {
 
   /** Takes the audio of a message. */
   private audio(message: Extract<ToProcessor, { kind: "audio" }>): void {
-    // A new generation, or the first audio at another rate (the timeline had no audio yet).
-    if (message.generation !== this.timeline.generation || message.rate !== this.timeline.rate) {
+    if (message.rate !== this.out) {
+      throw new Error(
+        `The sound has ${String(message.rate)} samples a second, and the audio context plays ${String(this.out)}.`,
+      );
+    }
+    // A new generation.
+    if (message.generation !== this.timeline.generation) {
       const old = this.timeline;
       // The old generation fades out where it plays, and the new one fades in there.
       if (this.level > 0) {
@@ -269,7 +268,6 @@ export class Transport {
   /** Fills `output` with the next samples, whose first sample is at sample frame `frame`. */
   render(output: Float32Array, frame: number): void {
     this.clean();
-    const step = this.timeline.rate / this.out;
     for (let i = 0; i < output.length; i++) {
       if (this.jump && this.level === 0) {
         const { at, limit, id } = this.jump;
@@ -280,7 +278,7 @@ export class Transport {
       }
       // Output samples to the limit: the gain is never more than they allow, so it is 0 at the
       // limit.
-      const remaining = Math.floor((this.limit - this.pos) / step);
+      const remaining = this.limit - this.pos;
       if (this.want && !this.jump && remaining > 0) {
         // A rise, or a fall that ends at the limit. A limit that came nearer than a fall (it
         // should not) makes a fall at the normal slope.
@@ -288,8 +286,8 @@ export class Transport {
       } else this.level = Math.max(this.level - 1, 0);
       const moving = this.level > 0;
       const stalls = !moving && this.want && !this.jump;
-      // At the limit (less than one step before it, with another output rate): there exactly.
-      const there = stalls && Math.abs(this.limit - this.pos) < step;
+      // At the limit: there exactly.
+      const there = stalls && this.limit === this.pos;
       if (there) this.pos = this.limit;
       if (moving !== this.moving || this.jumped) {
         this.moving = moving;
@@ -305,8 +303,8 @@ export class Transport {
       }
       let value = 0;
       if (moving) {
-        value = (this.timeline.read(this.pos) * this.level) / this.fade;
-        this.pos += step;
+        value = (this.timeline.sample(this.pos) * this.level) / this.fade;
+        this.pos += 1;
       } else if (stalls && !this.stalled) {
         this.stalled = true;
         this.post({
@@ -318,10 +316,9 @@ export class Transport {
       }
       if (moving) this.stalled = false;
       for (const fading of this.fading) {
-        const crossStep = fading.timeline.rate / this.out;
         const share = fading.left / this.cross;
-        value = value * (1 - share) + fading.timeline.read(fading.pos) * fading.gain * share;
-        fading.pos += crossStep;
+        value = value * (1 - share) + fading.timeline.sample(fading.pos) * fading.gain * share;
+        fading.pos += 1;
         fading.left--;
       }
       if (this.fading.length > 0) this.fading = this.fading.filter((f) => f.left > 0);

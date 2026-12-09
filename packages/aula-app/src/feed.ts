@@ -18,9 +18,6 @@ import type { BuiltChapter, TimelineChapter } from "@beff/aula-video";
 import type { AudioLike } from "./capabilities.ts";
 import type { Patch } from "./worklet.ts";
 
-/** The rate of the mix when no chapter gives one (crates/aula-engine/src/mix.rs). */
-const MIX_RATE = 24_000;
-
 /** A chapter that the processor has: the build's chapter, and its first sample on the video. */
 interface Sent {
   source: BuiltChapter;
@@ -32,10 +29,11 @@ interface Wanted extends Sent {
   samples: Float32Array<ArrayBuffer>;
 }
 
-/** The samples of chapter `now` that can differ from the samples of `old`, in samples of the
- * chapter: from the first new spoken cue to the end of the last one. The mix does not change the
- * samples outside the new sounds. All of the chapter when the cues are not the same cues (an
- * edit), or when no cue is new. */
+/** The samples of the sound of chapter `now` that can differ from the samples of `old`: from the
+ * first new spoken cue to the end of the last one. The mix does not change the samples outside the
+ * new sounds (also at another rate: crates/aula-engine/src/mix.rs). All of the chapter when the
+ * cues are not the same cues (an edit), or when no cue is new. The places of the cues are at the
+ * rate of the narration (`rate`), and the samples of the sound at `soundRate`. */
 function changed(old: BuiltChapter | undefined, now: BuiltChapter, length: number): { from: number; to: number } {
   const all = { from: 0, to: length };
   if (!old) return all;
@@ -50,7 +48,9 @@ function changed(old: BuiltChapter | undefined, now: BuiltChapter, length: numbe
       to = Math.max(to, cue.at + cue.length);
     }
   }
-  return from === Infinity ? all : { from, to };
+  if (from === Infinity) return all;
+  const scale = now.soundRate / now.rate;
+  return { from: Math.floor(from * scale), to: Math.min(length, Math.ceil(to * scale)) };
 }
 
 /** The feed of the processor. */
@@ -88,12 +88,17 @@ export function feed(audio: AudioLike): Feed {
   return {
     sync: (timeline, loaded, from, next) => {
       const wanted = new Map<number, Wanted>();
-      let rate = MIX_RATE;
+      // The processor plays the samples as they are: the build mixed them at the rate of the sound.
+      const rate = audio.rate();
       for (const [index, source] of loaded.entries()) {
         const samples = source?.sound;
         if (!source || !samples) continue;
-        rate = source.rate;
-        wanted.set(index, { source, samples, start: Math.round((timeline[index]?.start ?? 0) * source.rate) });
+        if (source.soundRate !== rate) {
+          throw new Error(
+            `The sound of chapter ${String(index + 1)} has ${String(source.soundRate)} samples a second, and the player plays ${String(rate)}.`,
+          );
+        }
+        wanted.set(index, { source, samples, start: Math.round((timeline[index]?.start ?? 0) * rate) });
       }
       let renew = fresh || shift !== 0;
       const patches: { index: number; from: number }[] = [];
