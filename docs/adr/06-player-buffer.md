@@ -6,13 +6,15 @@ The web player plays a video while the build makes it. The narrator can be slowe
 
 ## Decision
 
-1. **One start rule: 2 s ready.** The player plays when 2 s after the position are ready, across chapter edges. It holds when fewer are ready. The same rule applies after a pick of a voice, after a seek and in a title card. There is no other start rule. The pick rule of #1027 waited for the speech of the next chapter. The build did not make that chapter, and the player waited with no end and no error (#1091).
+1. **All music first.** The music is a small, fast download, so the player loads all the music of the video before it starts. Then the 2 s rule applies.
 
-2. **A chapter is all or nothing.** A chapter is ready only when it is drawn, and its drawing needs the speech of every cue. So the next chapter becomes ready all at once, not second by second.
+2. **One start rule: 2 s ready.** The player plays when 2 s after the position are ready, across chapter edges. It holds when fewer are ready. The same rule applies after a pick of a voice, after a seek and in a title card. After the music, there is no other start rule. The pick rule of #1027 waited for the speech of the next chapter. The build did not make that chapter, and the player waited with no end and no error (#1091).
 
-3. **The build: seconds ready and the next chapter.** The build uses every worker of the voice until more than 20 s after the position are ready and the next chapter is ready. Then it uses 1 worker. It stops when more than 180 s are ready and the next chapter is ready. The next chapter is the first chapter after the chapter at the position. The window of the build always holds it. The window and the stop use one number, 180 s: the build keeps the chapters from 30 s before the position to 180 s after it. That is about 20 MB of sound for each copy (mono, 24 kHz, 4 bytes a sample); the pictures are scenes, not frames.
+3. **A chapter is all or nothing.** A chapter is ready only when it is drawn, and its drawing needs the speech of every cue. So the next chapter becomes ready all at once, not second by second.
 
-4. **A stopped build that the player waits for is an error.** When the build stops with less than 2 s ready after its place while the player waits there, the player throws, and the page shows the error screen. It never waits with no end.
+4. **The build: seconds ready and the next chapter.** The build uses every worker of the voice until more than 20 s after the position are ready and the next chapter is ready. Then it uses 1 worker. It stops when more than 180 s are ready and the next chapter is ready. The next chapter is the first chapter after the chapter at the position. The window of the build always holds it. The window and the stop use one number, 180 s: the build keeps the chapters from 30 s before the position to 180 s after it. That is about 20 MB of sound for each copy (mono, 24 kHz, 4 bytes a sample); the pictures are scenes, not frames.
+
+5. **A stopped build that the player waits for is an error.** When the build stops with less than 2 s ready after its place while the player waits there, the player throws, and the page shows the error screen. It never waits with no end.
 
 ## Rejected options
 

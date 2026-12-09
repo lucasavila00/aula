@@ -195,6 +195,6 @@ The page (`packages/aula-web-pages`) loads the files from the hosts. On `aula we
 
 The page keeps each file in Cache Storage by its URL (`packages/aula-app/src/asset-cache.ts`, [#961](https://github.com/lucasavila00/aula/issues/961)). A host such as GitHub Pages sends `max-age=600` and a new ETag after each deploy, so the HTTP cache alone downloads the files again. The page checks the SHA-256 of a download before it keeps it (`packages/aula-app/src/asset-check.ts`). A wrong file is an error. The URL holds the SHA-256, so a kept copy is never old, and a new model gets a new URL (#623). A page that is not a secure context (for example `aula web` on a LAN address over http) has no Cache Storage and no SubtleCrypto: it uses the network only, and does not check.
 
-The build loads the stems of the bed of the chosen video before its first play (only the stems that its seed picks), and the player waits for them. Refer to [Narration](./narration.md#the-music-bed).
+The build loads all the stems of the bed of the chosen video before its first play (only the stems that its seed picks), and the player waits for them: the music is a small, fast download, so it comes first, and then the 2 s rule applies ([ADR 06](../adr/06-player-buffer.md)). Refer to [Narration](./narration.md#the-music-bed).
 
 A site that must work with no outside host is #958.
