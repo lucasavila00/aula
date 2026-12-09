@@ -13,6 +13,7 @@ import { type Voice, VOICE_INFO, type VoiceInfo, voices } from "@beff/aula-core"
 import type { TimelineChapter, Video, VoiceChoice } from "@beff/aula-project";
 import type { RenderLike } from "./render/client.ts";
 import type { ToRender } from "./render/protocol.ts";
+import type { CaptionSize, KeptCaptions } from "./parsers.ts";
 import type { Wait } from "./playback.ts";
 import type { Clip, Moment, Player, View } from "./player.ts";
 import { barStep, clock } from "./timeline.ts";
@@ -48,8 +49,7 @@ const TOAST_MS = 8000;
 const GROUPS: readonly VoiceInfo["accent"][] = ["British English", "American English"];
 
 /** The sizes of the captions, in the order of the menu; app.css gives each one its font size. */
-const SIZES = ["small", "medium", "large"] as const;
-type Size = (typeof SIZES)[number];
+const SIZES: readonly CaptionSize[] = ["small", "medium", "large"];
 
 /** The panels of the settings menu: the main panel, and a submenu for each of its rows. */
 type Panel = "main" | "captions";
@@ -112,9 +112,9 @@ export class Page implements View {
   /** The panel of the menu that shows. */
   private panel: Panel = "main";
   /** The size of the captions. */
-  private size: Size = "medium";
+  private size: CaptionSize = "medium";
   /** The setting that the menu shows, and the voice that the video recommends. */
-  private choice: VoiceChoice = { forced: null, runnable: [] };
+  private choice: VoiceChoice = { picked: null, runnable: [] };
   private recommended: Voice = "aula-voice";
   /** The toast of a voice that did not load (a pick in the menu): empty when none shows. */
   readonly voiceToast: HTMLElement;
@@ -122,7 +122,9 @@ export class Page implements View {
   /** The voice that speaks the video, in the build tag. */
   private voiceTag: HTMLElement | null = null;
   /** Called with the viewer's choice of a voice: null is "Use recommended". */
-  onVoice: (forced: Voice | null) => void = () => undefined;
+  onVoice: (picked: Voice | null) => void = () => undefined;
+  /** Called with the captions after the viewer changes them. */
+  onCaptions: (captions: KeptCaptions) => void = () => undefined;
   /** Called when the viewer cancels the load of a voice. */
   onCancelLoad: () => void = () => undefined;
   /** The buttons of the chapters, by index. */
@@ -204,11 +206,11 @@ export class Page implements View {
    * page can run: its name, its gender and its description. The row of the setting has
    * `aria-current`. The Narrator row of the menu shows the voice of the setting. */
   private paintVoices(): void {
-    const row = (forced: Voice | null, label: string, description: string): HTMLButtonElement => {
+    const row = (picked: Voice | null, label: string, description: string): HTMLButtonElement => {
       const button = this.document.createElement("button");
       button.type = "button";
-      button.dataset["voice"] = forced ?? "";
-      if (this.choice.forced === forced) button.ariaCurrent = "true";
+      button.dataset["voice"] = picked ?? "";
+      if (this.choice.picked === picked) button.ariaCurrent = "true";
       const name = this.document.createElement("span");
       name.className = "voice-name";
       name.textContent = label;
@@ -218,7 +220,7 @@ export class Page implements View {
       if (description !== "") {
         const text = this.document.createElement("span");
         text.className = "voice-description";
-        text.id = `voice-description-${forced ?? ""}`.replace("/", "-");
+        text.id = `voice-description-${picked ?? ""}`.replace("/", "-");
         text.textContent = description;
         button.setAttribute("aria-describedby", text.id);
         button.append(text);
@@ -256,7 +258,7 @@ export class Page implements View {
     // name of the voice. The word "recommended" is in the dialog, where there is room for it.
     this.rowValue(
       "narrator",
-      this.choice.forced === null ? `Auto · ${recommended}` : VOICE_INFO[this.choice.forced].name,
+      this.choice.picked === null ? `Auto · ${recommended}` : VOICE_INFO[this.choice.picked].name,
     );
   }
 
@@ -434,9 +436,17 @@ export class Page implements View {
     });
   }
 
-  /** Shows or hides the captions: the captions button and "Show" of the menu are one setting. */
+  /** Shows or hides the captions (the viewer's change): the captions button and "Show" of the menu
+   * are one setting. */
   private showCaptions(on: boolean): void {
-    this.captions.ariaPressed = String(on);
+    this.captionSetting({ on, size: this.size });
+    this.onCaptions({ on, size: this.size });
+  }
+
+  /** Shows the captions setting `captions`. */
+  captionSetting(captions: KeptCaptions): void {
+    this.size = captions.size;
+    this.captions.ariaPressed = String(captions.on);
     this.paintCaption();
     this.paintCaptionMenu();
   }
