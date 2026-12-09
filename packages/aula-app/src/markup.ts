@@ -28,7 +28,7 @@ export const MARKUP = `
         <div class="controls">
           <span class="track">
             <input class="seek" type="range" aria-label="Seek" min="0" max="0" step="any" value="0" disabled />
-            <span class="bar" aria-hidden="true"><span class="ready"></span><span class="making" hidden></span><span class="played"></span><span class="ticks"></span></span>
+            <span class="bar" aria-hidden="true"><span class="ready"></span><span class="making"></span><span class="played"></span><span class="ticks"></span></span>
             <span class="head" aria-hidden="true"></span>
             <span class="tip" hidden></span>
           </span>

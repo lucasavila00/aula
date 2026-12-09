@@ -87,6 +87,9 @@ export function placeState(moment: Pick<Moment, "ready" | "making">, at: number)
   return "Not made yet";
 }
 
+/** A part of the video as text, in seconds: "start-end". */
+const span = ({ start, end }: Span): string => `${start.toFixed(3)}-${end.toFixed(3)}`;
+
 /** The text of the seek slider for a screen reader: the position, the length, and how far the
  * ready sound goes from the position. */
 export function seekText(now: number, duration: number, ready: number): string {
@@ -737,10 +740,9 @@ export class Page implements View {
     this.chapterList.replaceChildren();
     this.chapterButtons = [];
     this.ticks.replaceChildren();
-    this.ready.replaceChildren();
     this.readyShown = null;
     this.moment = null;
-    this.writes.hidden(this.making, true);
+    this.paintReady(null);
     this.paintTip();
     this.alert.hidden = true;
   }
@@ -871,26 +873,35 @@ export class Page implements View {
   }
 
   /** Shows the ready parts of `moment` on the seek bar (only when the list or the length changes),
-   * and the part that the build makes now. */
-  private paintReady(moment: Moment): void {
-    const { ready, making, duration } = moment;
-    const share = (seconds: number): string => `${String(duration > 0 ? (100 * seconds) / duration : 0)}%`;
+   * and the part that the build makes now; null: none. The ready parts are one gradient, and the
+   * part that is being made a clip of its stripes, so a change needs no layout: the bar changes
+   * while the video plays. Each one keeps its parts in seconds in `data-span` ("start-end", the
+   * parts apart with a space). */
+  private paintReady(moment: Moment | null): void {
+    const ready = moment?.ready ?? [];
+    const making = moment?.making ?? null;
+    const duration = moment?.duration ?? 0;
+    const share = (seconds: number): number => (duration > 0 ? (100 * seconds) / duration : 0);
     if (this.readyShown?.parts !== ready || this.readyShown.duration !== duration) {
       this.readyShown = { parts: ready, duration };
-      this.ready.replaceChildren(
-        ...ready.map((part) => {
-          const span = this.document.createElement("span");
-          span.style.left = share(part.start);
-          span.style.width = share(part.end - part.start);
-          return span;
-        }),
+      const stops = ready.map(
+        (part) =>
+          `transparent ${String(share(part.start))}%, var(--aula-ready) ${String(share(part.start))}% ${String(share(part.end))}%, transparent ${String(share(part.end))}%`,
       );
+      this.writes.style(
+        this.ready,
+        "background-image",
+        stops.length > 0 ? `linear-gradient(to right, ${stops.join(", ")})` : "none",
+      );
+      this.writes.attribute(this.ready, "data-span", ready.map((part) => span(part)).join(" "));
     }
-    this.writes.hidden(this.making, making === null);
-    if (making) {
-      this.writes.style(this.making, "left", share(making.start));
-      this.writes.style(this.making, "width", share(making.end - making.start));
-    }
+    this.writes.attribute(this.making, "data-span", making ? span(making) : null);
+    if (making)
+      this.writes.style(
+        this.making,
+        "clip-path",
+        `inset(0 ${String(100 - share(making.end))}% 0 ${String(share(making.start))}%)`,
+      );
   }
 
   /** Shows the tooltip of the place under the pointer on the seek bar: its time and its state in

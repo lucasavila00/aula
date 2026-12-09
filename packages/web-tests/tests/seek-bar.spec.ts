@@ -99,25 +99,33 @@ interface Span {
   end: number;
 }
 
+/** The parts that the bar keeps in `data-span` of `selector`, in seconds ("start-end", apart with
+ * a space). Playwright serializes it into the page: it uses nothing from this module. */
+function spans(selector: string): { start: number; end: number }[] {
+  const text = document.querySelector(selector)?.getAttribute("data-span") ?? "";
+  return text
+    .split(" ")
+    .filter((part) => part !== "")
+    .map((part) => {
+      const [start = 0, end = 0] = part.split("-").map(Number);
+      return { start, end };
+    });
+}
+
 /** What the seek bar shows: the ready parts, the part that is being made (or null), the length
- * and the position. The parts are CSS percentages of the bar. */
-const bar = (): Promise<{ parts: Span[]; making: Span | null; duration: number; position: number }> =>
-  page.evaluate(() => {
-    const seek = document.querySelector<HTMLInputElement>(".seek");
-    const making = document.querySelector<HTMLElement>(".bar .making");
-    if (!seek || !making) throw new Error("no seek bar");
-    const duration = Number(seek.max);
-    const span = (element: HTMLElement): { start: number; end: number } => {
-      const start = (Number.parseFloat(element.style.left) / 100) * duration;
-      return { start, end: start + (Number.parseFloat(element.style.width) / 100) * duration };
-    };
-    return {
-      parts: [...document.querySelectorAll<HTMLElement>(".bar .ready span")].map((element) => span(element)),
-      making: making.hidden ? null : span(making),
-      duration,
-      position: Number(seek.value),
-    };
-  });
+ * and the position. */
+const bar = async (): Promise<{ parts: Span[]; making: Span | null; duration: number; position: number }> => {
+  const [parts, making, seek] = await Promise.all([
+    page.evaluate(spans, ".bar .ready"),
+    page.evaluate(spans, ".bar .making"),
+    page.evaluate(() => {
+      const input = document.querySelector<HTMLInputElement>(".seek");
+      if (!input) throw new Error("no seek bar");
+      return { duration: Number(input.max), position: Number(input.value) };
+    }),
+  ]);
+  return { parts, making: making[0] ?? null, ...seek };
+};
 
 /** The ready parts once the build is done and the bar shows its last state: two reads of the bar,
  * 500 ms apart, are the same. */
@@ -195,10 +203,9 @@ test("a slow narrator: the ready fill grows while the player waits, and playback
   await page.evaluate(() => {
     window.farthest = 0;
     const farthest = (): void => {
-      const duration = Number(document.querySelector<HTMLInputElement>(".seek")?.max ?? 0);
-      for (const element of document.querySelectorAll<HTMLElement>(".bar .ready span")) {
-        const end = ((Number.parseFloat(element.style.left) + Number.parseFloat(element.style.width)) / 100) * duration;
-        window.farthest = Math.max(window.farthest, end);
+      const text = document.querySelector(".bar .ready")?.getAttribute("data-span") ?? "";
+      for (const part of text.split(" ")) {
+        window.farthest = Math.max(window.farthest, Number(part.split("-")[1] ?? 0));
       }
       requestAnimationFrame(farthest);
     };
@@ -209,14 +216,12 @@ test("a slow narrator: the ready fill grows while the player waits, and playback
     window.barLog = [];
     window.barStop = false;
     const record = (): void => {
-      const input = document.querySelector<HTMLInputElement>(".seek");
-      const duration = Number(input?.max ?? 0);
-      const position = Number(input?.value ?? 0);
+      const position = Number(document.querySelector<HTMLInputElement>(".seek")?.value ?? 0);
+      const text = document.querySelector(".bar .ready")?.getAttribute("data-span") ?? "";
       let fill = 0;
       let ahead = 0;
-      for (const element of document.querySelectorAll<HTMLElement>(".bar .ready span")) {
-        const start = (Number.parseFloat(element.style.left) / 100) * duration;
-        const end = start + (Number.parseFloat(element.style.width) / 100) * duration;
+      for (const part of text.split(" ").filter((each) => each !== "")) {
+        const [start = 0, end = 0] = part.split("-").map(Number);
         fill += end - start;
         if (start <= position + 1e-6 && position < end) ahead = end - position;
       }
@@ -227,7 +232,7 @@ test("a slow narrator: the ready fill grows while the player waits, and playback
   });
   // No chapter is drawn: the player waits, and the bar shows the part that is being made.
   await expect(indicator()).toHaveText(/…/, { timeout: 60_000 });
-  await expect(page.locator("main .bar .making")).toBeVisible();
+  await expect(page.locator("main .bar .making")).toHaveAttribute("data-span", /^[\d.]+-[\d.]+$/);
   clocks.resolve();
   // The narrator speaks one cue at a time, until the sound starts.
   await expect
