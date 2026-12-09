@@ -29,15 +29,24 @@ export async function ffmpeg(capabilities: Capabilities<SpawnCapability>, args: 
 }
 
 /** Runs ffmpeg quietly with `args`, writing `input` to its stdin; the error has ffmpeg's message.
- * When `input` throws, ffmpeg stops (`using`: SIGTERM) and the error of `input` comes out. */
+ * When `input` throws, ffmpeg stops and the error of `input` comes out. */
 export async function ffmpegFed(
   capabilities: Capabilities<SpawnCapability>,
   args: readonly string[],
   input: (stdin: Writable) => Promise<void>,
 ): Promise<void> {
-  using child = capabilities.spawn("ffmpeg", ["-hide_banner", "-loglevel", "error", "-nostdin", "-y", ...args], {
+  const child = capabilities.spawn("ffmpeg", ["-hide_banner", "-loglevel", "error", "-nostdin", "-y", ...args], {
     stdio: ["pipe", "ignore", "pipe"],
   });
+  // When `input` throws, ffmpeg stops. ffmpeg that waits on a read of its stdin does not stop on a
+  // SIGTERM alone: the end of its stdin wakes the read. The SIGTERM comes first, so ffmpeg takes
+  // that end as a stop and does not finish the output file. After a normal exit, both do nothing.
+  using stop = {
+    [Symbol.dispose]: () => {
+      child.kill();
+      child.stdin.destroy();
+    },
+  };
   let stderr = "";
   child.stderr.setEncoding("utf8");
   child.stderr.on("data", (d: string) => (stderr += d));
