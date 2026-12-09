@@ -67,6 +67,7 @@ test("the light style, the window and the options of the panel and the text", ()
 test("a language with no grammar is an error at the Code call", () => {
   let call: Error | undefined;
   const chapter = defineChapter({
+    id: "code",
     heading: "Code",
     metaphor: "a listing",
     camera: "off",
@@ -78,7 +79,13 @@ test("a language with no grammar is an error at the Code call", () => {
   });
   const theme = { background: "#000000", heading: m.WHITE, accent: m.YELLOW, docked: m.WHITE };
   const sizes = { headingSize: 52, kickerSize: 20, dockedSize: 24, numberSize: 16 };
-  const project = defineProject({ music: false, title: "Code", theme: { ...theme, ...sizes }, chapters: [chapter] });
+  const project = defineProject({
+    id: "code",
+    music: false,
+    title: "Code",
+    theme: { ...theme, ...sizes },
+    chapters: [chapter],
+  });
   const host = { frames: v8Frames, name: (file: string) => path.basename(file), exists: () => true };
   const { ok, diagnostics } = readChapter(project, 1, { host });
   expect(ok).toBe(false);

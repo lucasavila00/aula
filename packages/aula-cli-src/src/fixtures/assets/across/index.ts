@@ -5,6 +5,7 @@ import { theme } from "../../errors/theme.ts";
 import { asAsset, asString, madeElsewhere } from "./chapters.ts";
 
 export default defineProject({
+  id: "across",
   music: false,
   title: "Across files",
   theme,

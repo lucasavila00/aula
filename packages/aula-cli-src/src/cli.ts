@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // `aula`: storyboard-first narrated aula videos. Every command except `tokens` takes a folder
-// argument (the root). A project folder has `index.ts`. `check`, `web` and `site` also take a
-// playlist folder. Pass `.` for the current folder. This entry point builds the capabilities once
+// argument (the root), and reads its `index.ts`: a video or a series. Pass `.` for the current
+// folder. This entry point builds the capabilities once
 // and runs one command.
 
 import { spawn } from "node:child_process";
@@ -9,6 +9,7 @@ import { existsSync, readFileSync, statSync, watch } from "node:fs";
 import { Worker } from "node:worker_threads";
 import * as fs from "node:fs/promises";
 import os from "node:os";
+import { relative } from "node:path";
 import { createInterface } from "node:readline";
 
 import { Capabilities } from "@beff/diy";
@@ -41,7 +42,7 @@ process.stdout.on("error", (e: NodeJS.ErrnoException) => {
   if (e.code !== "EPIPE") throw e;
 });
 
-/** The size of the worker pool, and the jobs at once of a playlist check: one for each core that
+/** The size of the worker pool, and the jobs at once of a series check: one for each core that
  * this process may use, and not more than the free memory holds (`poolSize`). */
 function workers(): number {
   const available = os.availableParallelism();
@@ -63,13 +64,13 @@ const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability 
 });
 
 const { diagnosticsOf, printDiagnostics } = await import("./problems.ts");
-const { host, loadProject } = await import("./project.ts");
+const { host, loadIndex } = await import("./project.ts");
 const { USAGE, checkOptions, folderArgs, isHelp, optionsOf, parse, run, siteOptions, webOptions } =
   await import("./run.ts");
 
 // The worker pool of this process: up to one worker thread for each core, started by need.
 // The cues of the narration and the chapters of a render are its tasks, and so are the projects of
-// a playlist check. It closes when the command ends, also after an error (`await using`).
+// a series check. It closes when the command ends, also after an error (`await using`).
 await using workerPool = nodePool(
   Capabilities.extend(
     base,
@@ -165,12 +166,23 @@ async function main(argv: readonly string[]): Promise<number> {
       ? 0
       : 1;
   }
-  // Singleton commands: one project after the shared root resolver and draft filter.
+  // The commands of one video: the video of the folder, or `--video <id>` of its series.
   const { folder: root, rest: after } = folderArgs(cwd, command, args);
-  const { resolveOneProject } = await import("./workspace-load.ts");
-  const { folder } = await resolveOneProject(capabilities, root, args.flags.has("--include-drafts"), command);
   const only = command === "preview" ? after.slice(1) : command === "timeline" || command === "script" ? after : [];
-  const project = await loadProject(capabilities, cwd, folder, only);
+  const { isSeriesDefinition, seriesVideos } = await import("@beff/aula-core");
+  const { oneVideo } = await import("@beff/aula-project");
+  const entry = await loadIndex(capabilities, cwd, root, only);
+  const video = args.values.get("--video");
+  const { project } = oneVideo(
+    seriesVideos(entry).videos.map((each) => ({ ...each, id: each.project.id, draft: each.project.draft })),
+    {
+      command,
+      folder: relative(cwd, root) || ".",
+      series: isSeriesDefinition(entry),
+      video: video === undefined ? undefined : String(video),
+      includeDrafts: args.flags.has("--include-drafts"),
+    },
+  );
   return (await run(capabilities, cwd, command, project, after, args.flags, args.values)) ? 0 : 1;
 }
 

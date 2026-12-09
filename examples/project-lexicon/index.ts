@@ -3,6 +3,7 @@ import { lexicon, theme } from "example-kit";
 import oneReading from "./one-reading.ts";
 
 export default defineProject({
+  id: "project-lexicon",
   music: false,
   title: say`The lexicon of aula, ${pronounce("read", { say: "red" })} aloud`,
   theme,

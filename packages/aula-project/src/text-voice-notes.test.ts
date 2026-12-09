@@ -13,6 +13,7 @@ const host = { frames: v8Frames, name: (file: string) => path.basename(file), ex
 
 test("a word with a reading in phonemes gets one note for a text voice, with its uses", () => {
   const chapter = defineChapter({
+    id: "pipes",
     heading: "Pipes",
     metaphor: "a pipe",
     camera: "off",
@@ -23,7 +24,7 @@ test("a word with a reading in phonemes gets one note for a text voice, with its
       show`a hold``25%`,
     ],
   });
-  const project = defineProject({ music: false, title: "Pipes", chapters: [chapter] });
+  const project = defineProject({ id: "pipes", music: false, title: "Pipes", chapters: [chapter] });
   const read = readChapter(project, 1, { host });
   if (read.value === undefined) throw new Error("the chapter did not read");
   const notes = textVoiceNotes(narrationScript(project, [read.value]), null, "phonon/maeve");

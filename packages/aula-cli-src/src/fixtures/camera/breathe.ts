@@ -1,6 +1,7 @@
 import { m, defineChapter, paragraph, say, show } from "@beff/aula";
 
 export default defineChapter({
+  id: "camera-breathe",
   heading: "Camera breathe",
   metaphor: "a square for breathe",
   camera: "breathe",

@@ -18,7 +18,7 @@
 
 import { Capabilities } from "@beff/diy";
 
-import { isVoice, type Voice, VOICE_INFO } from "@beff/aula-core";
+import { type Voice, VOICE_INFO } from "@beff/aula-core";
 import { VOICES } from "@beff/aula-narration";
 import { type BuildCapability, effectiveVoice, pageTitle, type VoiceChoice } from "@beff/aula-project";
 import { attempt } from "@beff/aula-project/pool";
@@ -127,7 +127,6 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
   let voices: VoiceChoice = {
     forced: null,
     runnable: services.voices,
-    recommended: siteVoice(document),
   };
   const narrator = services.narrator(
     weights,
@@ -217,7 +216,7 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
           changed: (now) => {
             voiceInUse = now.voice;
             recommended = now.recommended;
-            page.playingVoice(now.voice, voices.recommended ?? now.recommended);
+            page.playingVoice(now.voice, now.recommended);
             watching.changed(now);
           },
         });
@@ -304,7 +303,7 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
   function retitle(): void {
     if (siteTitle === null || state.kind !== "open" || state.list.kind !== "listed") return;
     const name = router.current();
-    document.title = pageTitle(siteTitle, state.list.videos.find((video) => video.name === name) ?? null);
+    document.title = pageTitle(siteTitle, state.list.videos.find((video) => video.id === name) ?? null);
   }
   /** Lists the videos: from `bundle.json`, so the list shows at once, without waiting for the
    * engine. When it has diagnostics, the build lists them. */
@@ -342,7 +341,7 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
       if (state.kind !== "open" || state.list.kind !== "listed") return;
       const { videos } = state.list;
       const name = urls.current();
-      const target = videos.some((video) => video.name === name) ? name : videos[0]?.name;
+      const target = videos.some((video) => video.id === name) ? name : videos[0]?.id;
       if (target === undefined || target === null) return;
       if (state.chosen.kind === "chosen" && state.chosen.name === target) return;
       page.pick(target, false);
@@ -353,11 +352,4 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
   });
   page.listing(true);
   void list();
-}
-
-/** The voice of "Use recommended" that the site gives (`aula site --voice`: a meta tag of the
- * page), or null. */
-function siteVoice(document: Document): Voice | null {
-  const given = document.querySelector('meta[name="aula-voice"]')?.getAttribute("content");
-  return isVoice(given) ? given : null;
 }

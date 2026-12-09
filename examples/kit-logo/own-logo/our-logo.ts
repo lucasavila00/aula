@@ -1,6 +1,7 @@
 import { m, defineChapter, paragraph, say, show } from "@beff/aula";
 
 export default defineChapter({
+  id: "our-own-logo",
   heading: "Our own logo",
   metaphor: "a stamp that the project brings.",
   camera: "off",

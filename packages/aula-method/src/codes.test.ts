@@ -18,11 +18,13 @@ const theme: m.Theme = {
 
 test("a paragraph with no mechanism has code method-no-mechanism", () => {
   const project = defineProject({
+    id: "a-project",
     music: false,
     title: "A project",
     theme,
     chapters: [
       defineChapter({
+        id: "two-squares",
         heading: "Two squares",
         metaphor: "a square",
         camera: "off",
@@ -43,11 +45,13 @@ test("a paragraph with no mechanism has code method-no-mechanism", () => {
 
 test("a missing source path has code method-missing-source", () => {
   const project = defineProject({
+    id: "a-project",
     music: false,
     title: "A project",
     theme,
     chapters: [
       defineChapter({
+        id: "two-squares",
         heading: "Two squares",
         metaphor: "a square",
         camera: "off",

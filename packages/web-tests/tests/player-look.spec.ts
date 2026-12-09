@@ -133,12 +133,15 @@ test("the colors of the player and of the page have the contrast of WCAG 2.2 AA"
   // The focus ring: on the bar, in the menu and on the page. A key before the focus makes it a
   // keyboard focus, which shows the ring.
   const ring = async (selector: string, bg: string, name: string): Promise<void> => {
+    // The first match, as `contrasts` takes it: the sidebar has more than one video that is not chosen.
+    const element = page.locator(selector).first();
     await page.keyboard.press("Shift");
-    await page.locator(selector).focus();
-    expect(await page.locator(selector).evaluate((e) => e.matches(":focus-visible"))).toBe(true);
-    const style = await page
-      .locator(selector)
-      .evaluate((e) => ({ width: getComputedStyle(e).outlineWidth, offset: getComputedStyle(e).outlineOffset }));
+    await element.focus();
+    expect(await element.evaluate((e) => e.matches(":focus-visible"))).toBe(true);
+    const style = await element.evaluate((e) => ({
+      width: getComputedStyle(e).outlineWidth,
+      offset: getComputedStyle(e).outlineOffset,
+    }));
     expect(style.width).toBe("2px");
     found.push(...(await contrasts(page, [{ name, fg: [selector, "outline-color"], bg, least: shape }])));
   };

@@ -1,6 +1,7 @@
 import { defineChapter } from "@beff/aula";
 
 export default defineChapter({
+  id: "broken",
   heading: "Broken",
   metaphor: "a square",
   camera: "off",

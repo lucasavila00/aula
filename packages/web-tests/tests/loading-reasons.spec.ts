@@ -1,3 +1,5 @@
+import type { Locator } from "@playwright/test";
+
 import { expect, test } from "../test.ts";
 import { fastNarrators } from "../fast-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
@@ -10,7 +12,7 @@ import { indicatorOnStage } from "../on-stage.ts";
 // The music (audio-ready.spec.ts), the narration (pages.spec.ts) and the load of a voice
 // (voices.spec.ts) have their own tests.
 //
-// The splash stays while no chapter is drawn: the test clicks under it (`dispatchEvent`).
+// The splash stays while no chapter is drawn: the test clicks under it (`clickUnder`).
 
 declare global {
   interface Window {
@@ -20,6 +22,21 @@ declare global {
 }
 
 const VIDEO = "Bank Funding and Solvency";
+
+// https://github.com/microsoft/playwright/issues/43967: in Playwright's Firefox build 1572, a read
+// of `ariaLabelledByElements` in Playwright's world and then in the page's world crashes the page.
+// It still crashes on Playwright 1.65.2, which has that build. `locator.dispatchEvent` resolves a
+// role locator with a name in the page's world, after `toBeVisible` resolved it in Playwright's
+// world. Firefox build 1575 has the fix: with a Playwright that has it,
+// `locator.dispatchEvent("click")` can come back.
+
+/** Clicks `target` under the splash: the page dispatches a click event on the element that the
+ * locator finds. */
+async function clickUnder(target: Locator): Promise<void> {
+  await target.evaluate((element) => {
+    element.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, composed: true }));
+  });
+}
 
 /** A fake narrator that gives each clock when `window.clockGate` resolves, and speaks silence at
  * once. Playwright serializes it into the page: it uses nothing from this module. */
@@ -54,7 +71,7 @@ test("a slow build: the indicator says that the video is built", async ({ page }
   await page.goto("/");
   const video = page.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO });
   await expect(video).toBeVisible({ timeout: 60_000 });
-  await video.dispatchEvent("click");
+  await clickUnder(video);
   await expect(page.locator("main .player .busy")).toHaveText("Building the video…");
   await indicatorOnStage(page);
   engine.resolve();
@@ -68,11 +85,11 @@ test("a chapter that is not drawn: the indicator names it", async ({ page }) => 
   await page.goto("/");
   const video = page.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO });
   await expect(video).toBeVisible({ timeout: 60_000 });
-  await video.dispatchEvent("click");
+  await clickUnder(video);
   const busy = page.locator("main .player .busy");
   await expect(busy).toHaveText("Drawing the title card…", { timeout: 60_000 });
   const chapter = page.getByRole("list", { name: "Chapters" }).getByRole("button").nth(2);
-  await chapter.dispatchEvent("click");
+  await clickUnder(chapter);
   await expect(busy).toHaveText("Drawing chapter 2…");
   await expect(chapter).toHaveAttribute("aria-busy", "true");
   await indicatorOnStage(page);

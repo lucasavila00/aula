@@ -47,12 +47,13 @@ test("a preview that a render error stops removes its work folder", async () => 
   await using temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-temp-preview-"));
   await using out = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-temp-out-"));
   const chapter = defineChapter({
+    id: "square",
     heading: "Square",
     metaphor: "a square",
     camera: "off",
     rows: () => [paragraph(), say`A square appears.`, show`square``25%`((s) => s.play(m.FadeIn(m.Square())))],
   });
-  const project = defineProject({ music: false, title: "Temp", theme, chapters: [chapter] });
+  const project = defineProject({ id: "temp", music: false, title: "Temp", theme, chapters: [chapter] });
   const capabilities = Capabilities.create<
     EnvCapability | FsCapability | LogCapability | NarratorCapability | RenderCapability
   >({

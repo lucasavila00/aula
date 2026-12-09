@@ -13,7 +13,6 @@ import {
   previewTargets,
   Problems,
 } from "@beff/aula-project";
-import { nameOf } from "@beff/aula-project/node";
 import { beforeAll, describe, expect, test } from "vitest";
 
 import { theme } from "./fixtures/errors/theme.ts";
@@ -39,18 +38,15 @@ const check = (argv: string[]) => checkOptions("/work", parse(argv, optionsOf("c
 describe("aula CLI", () => {
   test("USAGE uses <chapter> only and requires <folder> except tokens", () => {
     expect(USAGE).toContain("aula check <folder> [<chapter> ...] [--json] [--include-drafts]");
-    expect(USAGE).toContain(
-      "a playlist prints\n                                          progress and a short summary on stderr, and checks\n                                          projects at the same time up to the CPU count with\n                                          a pool of long-lived check workers",
-    );
-    expect(USAGE).toContain("aula preview <folder> <out> [<chapter>[:<line>] ...] [--include-drafts]");
-    expect(USAGE).toContain("aula export <folder> <file.mp4> [--srt <file.srt>] [--include-drafts]");
+    expect(USAGE).toContain("aula preview <folder> <out> [<chapter>[:<line>] ...] [--video <id>]");
+    expect(USAGE).toContain("aula export <folder> <file.mp4> [--video <id>] [--srt <file.srt>]");
     expect(USAGE).toContain("aula web <folder> [--port N] [--host H] [--include-drafts]");
-    expect(USAGE).toContain("aula site <folder> <out> [--title <text>] [--base <path>] [--include-drafts]");
-    expect(USAGE).toContain("aula script <folder> [<chapter> ...] [--include-drafts]");
-    expect(USAGE).toContain("aula timeline <folder> [<chapter> ...] [--json] [--include-drafts]");
+    expect(USAGE).toContain("aula site <folder> <out> [--base <path>] [--include-drafts] [--copy-assets]");
+    expect(USAGE).toContain("aula script <folder> [<chapter> ...] [--video <id>] [--include-drafts]");
+    expect(USAGE).toContain("aula timeline <folder> [<chapter> ...] [--video <id>] [--json]");
     expect(USAGE).toContain("aula tokens");
     expect(USAGE).toContain(". means the current folder");
-    expect(USAGE).toContain("title is not a\nchapter argument");
+    expect(USAGE).toContain("title is not a chapter argument");
     expect(USAGE).not.toMatch(/\[<folder>\]/);
     expect(USAGE).not.toMatch(/\| title/);
     expect(USAGE).not.toContain("cwd when omitted");
@@ -89,8 +85,8 @@ describe("aula CLI", () => {
   });
 
   test("chapterIndexes and previewTargets reject title; a full project still includes the title card", () => {
-    const chapter = defineChapter({ heading: "A", metaphor: "m", camera: "off", rows: () => [] });
-    const project = defineProject({ music: false, title: "T", theme, chapters: [chapter] });
+    const chapter = defineChapter({ id: "a", heading: "A", metaphor: "m", camera: "off", rows: () => [] });
+    const project = defineProject({ id: "t", music: false, title: "T", theme, chapters: [chapter] });
     expect(chapterIndexes(project, [])).toBeNull();
     expect(previewTargets(project, []).map((t) => t.index)).toEqual([0, 1]);
     expect(() => chapterIndexes(project, ["title"])).toThrow("title is not a chapter");
@@ -156,21 +152,17 @@ describe("aula CLI", () => {
     `);
   });
 
-  test("aula site: the folders, the title (the folder's name by default), the base path and --copy-assets", () => {
+  test("aula site: the folders, the base path and --copy-assets", () => {
     expect(options(["videos", "out"])).toEqual({
       folder: "/work/videos",
       out: "/work/out",
-      title: "videos",
       base: null,
       includeDrafts: false,
       copyAssets: false,
     });
-    expect(
-      options(["/a/b", "out", "--title", "My videos", "--base", "/aula/", "--include-drafts", "--copy-assets"]),
-    ).toEqual({
+    expect(options(["/a/b", "out", "--base", "/aula/", "--include-drafts", "--copy-assets"])).toEqual({
       folder: "/a/b",
       out: "/work/out",
-      title: "My videos",
       base: "/aula/",
       includeDrafts: true,
       copyAssets: true,
@@ -182,7 +174,7 @@ describe("aula CLI", () => {
   });
 
   test("aula web: required folder, port and host (127.0.0.1 by default); . is the current folder", () => {
-    expect(() => web([])).toThrow("missing <folder>: the project folder, which has index.ts");
+    expect(() => web([])).toThrow("missing <folder>: the folder of an index.ts (a video or a series)");
     expect(web(["."])).toEqual({ root: "/work", port: 0, host: "127.0.0.1", includeDrafts: false });
     expect(web(["examples", "--port", "8080"])).toEqual({
       root: "/work/examples",
@@ -291,11 +283,22 @@ describe("aula CLI", () => {
     `);
   });
 
-  test("a project: its folder name, its chapter names and its storyboard header", () => {
-    const chapter = defineChapter({ heading: "Who absorbs the loss?", metaphor: "m", camera: "off", rows: () => [] });
-    const project = defineProject({ music: false, title: "Démo: Two Columns", theme, chapters: [chapter] });
-    expect(nameOf(project)).toBe("src");
-    expect(chapterNames(project)).toEqual(["title", "01-who-absorbs-the-loss"]);
+  test("a project: its id, its chapter names and its storyboard header", () => {
+    const chapter = defineChapter({
+      id: "who-absorbs-the-loss",
+      heading: "Who absorbs the loss?",
+      metaphor: "m",
+      camera: "off",
+      rows: () => [],
+    });
+    const project = defineProject({
+      id: "demo-two-columns",
+      music: false,
+      title: "Démo: Two Columns",
+      theme,
+      chapters: [chapter],
+    });
+    expect(chapterNames(project)).toEqual(["title", "who-absorbs-the-loss"]);
     expect(header(project)).toBe("# Démo: Two Columns\n");
   });
 

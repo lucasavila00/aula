@@ -20,7 +20,7 @@ import path from "node:path";
 import readline from "node:readline";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { loadTex, slugOf } from "../aula-core/src/run.ts";
+import { loadTex } from "../aula-core/src/run.ts";
 import { type Diagnostic, type Narration, renderDiagnostic } from "../aula-core/src/text.ts";
 import { frames as bundleFrames } from "../aula-app/src/build/frames.ts";
 import { loadProjects, workspaceHost } from "../aula-project/src/workspace.ts";
@@ -154,7 +154,7 @@ function previewSteps(run: { seconds: number; lines: [string, number][] }): Reco
  * first, outside the timing), with a CPU profile of the renders. Also the script's cues. */
 async function sceneBuild(
   folder: string,
-): Promise<{ chapters: number; steps: Record<string, number>; cpu: Cpu; script: ScriptCue[][] }> {
+): Promise<{ chapters: number; names: string[]; steps: Record<string, number>; cpu: Cpu; script: ScriptCue[][] }> {
   const esbuild = await import("esbuild-wasm");
   await using stopped = { [Symbol.asyncDispose]: () => esbuild.stop() };
   const modules = path.join(out, "modules");
@@ -164,7 +164,13 @@ async function sceneBuild(
   const at = (file: string): string => path.join(parent, file);
   const files = {
     name: () => Promise.resolve(path.basename(parent)),
-    read: async (file: string) => (existsSync(at(file)) ? fs.readFile(at(file), "utf8") : null),
+    // The root `index.ts` of the parent folder: the one video.
+    read: async (file: string) =>
+      file === "index.ts"
+        ? `export { default } from "./${path.basename(folder)}/index.ts";\n`
+        : existsSync(at(file))
+          ? fs.readFile(at(file), "utf8")
+          : null,
     list: async (sub: string) => (sub === "" ? [path.basename(folder)] : existsSync(at(sub)) ? folders(at(sub)) : []),
     watch: () => undefined,
   };
@@ -189,7 +195,7 @@ async function sceneBuild(
   await loadTex();
   if (loaded._tag === "Left") throw failure(loaded.left);
   const load = since(start);
-  const [project] = loaded.right;
+  const [project] = loaded.right.projects;
   if (project === undefined) throw new Error(`${folder} has no index.ts`);
   start = performance.now();
   const script = project.script();
@@ -221,6 +227,7 @@ async function sceneBuild(
   await fs.writeFile(path.join(profiles, "scene-build.cpuprofile"), JSON.stringify(profile));
   return {
     chapters: project.chapters,
+    names: project.names,
     steps: {
       "project load (esbuild bundles)": load,
       "script (readChapter)": read,
@@ -231,11 +238,14 @@ async function sceneBuild(
   };
 }
 
-/** Chapter 1 of the script: its name, the line of its first paragraph, and its cues. */
-function firstChapter(script: readonly ScriptCue[][]): { name: string; line: number; cues: ScriptCue[] } {
+/** Chapter 1 of the script: its name (`names`), the line of its first paragraph, and its cues. */
+function firstChapter(
+  script: readonly ScriptCue[][],
+  names: readonly string[],
+): { name: string; line: number; cues: ScriptCue[] } {
   const chapter = script[1] ?? [];
   const place = chapter.find((cue) => cue.kind === "paragraph")?.place ?? "";
-  return { name: `01-${slugOf(chapter[0]?.text ?? "")}`, line: Number(place.split(":").at(-1)), cues: chapter };
+  return { name: names[1] ?? "", line: Number(place.split(":").at(-1)), cues: chapter };
 }
 
 /** Narrates `cues` with the narrator.
@@ -257,7 +267,7 @@ await fs.mkdir(profiles, { recursive: true });
 
 const check = await aula(["check", project]);
 const built = await sceneBuild(project);
-const chapter = firstChapter(built.script);
+const chapter = firstChapter(built.script, built.names);
 const previews: { target: string; seconds: number; steps: Record<string, number>; cpu: Roles }[] = [];
 for (const [what, target] of [
   ["chapter", chapter.name],

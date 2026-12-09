@@ -5,17 +5,18 @@ import type { Capability } from "@beff/diy";
 
 import type { Either } from "@beff/aula-core/errors";
 import type { Diagnostic, ScriptCue } from "@beff/aula-core/text";
-import type { Voice } from "@beff/aula-core";
+import type { SeriesSection, Voice } from "@beff/aula-core";
 import type { Speech, StemFile, Subtitle, Timing } from "@beff/aula-narration";
 
 export type { Subtitle };
 
 /** One video the page lists: a project. */
 export interface Video {
-  name: string;
+  /** Its id (`defineProject({ id })`): its URL. */
+  id: string;
   title: string;
-  /** The heading of its section, when it is in one. */
-  section?: string;
+  /** The nested series that hold it, from the root down: the headings of its sections. */
+  sections: SeriesSection[];
 }
 
 /** One chapter of the player's timeline: the title card or a chapter. */

@@ -7,10 +7,10 @@ const here = (path: string): string => fileURLToPath(new URL(path, import.meta.u
 /** The real videos of this repository, as the public website has them: `aula site projects/`. */
 export const PROJECTS_SITE = here("site/projects");
 
-/** The example projects, with their section: `aula site examples/`. */
+/** The example videos, as examples/index.ts lists them: `aula site examples/`. */
 export const EXAMPLES_SITE = here("site/examples");
 
-/** The playlist of two videos, as a host serves it under a base path: `aula site examples/playlist
+/** The series of two videos, as a host serves it under a base path: `aula site examples/series
  * --base /videos/`. */
 export const BASE_SITE = here("site/base");
 

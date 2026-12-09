@@ -4,6 +4,7 @@ import aPictureThatZooms from "./a-picture-that-zooms.ts";
 import picturesInAScene from "./pictures-in-a-scene.ts";
 
 export default defineProject({
+  id: "image-scene",
   music: false,
   title: "Image Scene",
   theme,

@@ -3,4 +3,10 @@ import { defineProject } from "@beff/aula";
 import { theme } from "../../errors/theme.ts";
 import one from "./chapters/one.ts";
 
-export default defineProject({ music: false, title: "A chapter in a subfolder", theme, chapters: [one] });
+export default defineProject({
+  id: "subfolder",
+  music: false,
+  title: "A chapter in a subfolder",
+  theme,
+  chapters: [one],
+});

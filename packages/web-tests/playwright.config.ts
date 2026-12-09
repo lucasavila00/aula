@@ -13,7 +13,7 @@ const offline = 8769;
 // - "node": `aula web examples`. shared.spec.ts, parity.spec.ts (each file of the site of the
 //   examples has the same bytes on `aula web`), and what only `aula web` does: the live edits and
 //   the files of its asset cache (node.spec.ts: the page narrates with the real aula-voice worker,
-//   with the weight file from the server; voices.spec.ts; pool.spec.ts; captions.spec.ts).
+//   with the weight file from the server; voices.spec.ts and voice-pick.spec.ts; pool.spec.ts; captions.spec.ts).
 // - "pages": the site of projects/, as the public website has it. Its tests put a fake narrator in
 //   place of the narrator worker (aula-voice), so CI downloads no model.
 // - "site": the site of the examples, made by `aula site examples`. shared.spec.ts;
@@ -21,7 +21,7 @@ const offline = 8769;
 //   narrator that the test controls; wake.spec.ts checks the screen wake lock of the player there;
 //   isolation.spec.ts the service worker of a static host, and voices-site.spec.ts the voices of
 //   a page with no isolation.
-// - "base": the site of examples/playlist, served under a base path (`--base`). routes.spec.ts
+// - "base": the site of examples/series, served under a base path (`--base`). routes.spec.ts
 //   opens the URL of each video, and moves back and forward between the list and the videos.
 // - "offline": the site of a project with music, made with `aula site --copy-assets`.
 //   offline.spec.ts plays it with the real narrator and the hosts of aula blocked (#958).
@@ -50,6 +50,7 @@ const GROUPS = [
       "captions.spec.ts",
       "pool.spec.ts",
       "voices.spec.ts",
+      "voice-pick.spec.ts",
     ],
   },
   {
@@ -87,8 +88,9 @@ const GROUPS = [
 
 export default defineConfig({
   testDir: "tests",
-  // One build from scratch: the narration takes a while.
-  timeout: 5 * 60_000,
+  // A stuck test fails after 1 minute. The slowest test with no limit of its own takes about 40 s
+  // in CI; a test that needs more (a build from scratch, a long playback) sets its own limit.
+  timeout: 60_000,
   // In CI, the job of one shard of one browser, setup included, fails after 10 minutes (#966). A
   // run that hangs stops here first, with the names of its tests. A local run of every browser
   // takes longer: no limit there.
@@ -131,7 +133,7 @@ export default defineConfig({
       timeout: 5 * 60_000,
     },
     {
-      command: `pnpm aula site examples/playlist ${BASE_SITE} --base ${BASE_PATH} && pnpm --dir packages/aula-web-pages exec vite preview --outDir ${BASE_SITE} --base ${BASE_PATH} --port ${String(base)} --strictPort --bypass-lock --host 127.0.0.1`,
+      command: `pnpm aula site examples/series ${BASE_SITE} --base ${BASE_PATH} && pnpm --dir packages/aula-web-pages exec vite preview --outDir ${BASE_SITE} --base ${BASE_PATH} --port ${String(base)} --strictPort --bypass-lock --host 127.0.0.1`,
       cwd: "../..",
       url: `http://127.0.0.1:${String(base)}${BASE_PATH}`,
       reuseExistingServer: false,

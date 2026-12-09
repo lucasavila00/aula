@@ -68,6 +68,7 @@ function chapterTile(center: m.Point): m.Mobject {
 }
 
 export default defineChapter({
+  id: "rows-are-data",
   heading: "Rows are data",
   metaphor:
     "the row column: a chapter's rows as a vertical stack of tiles, grey paragraph bars, teal say tiles and amber show tiles, each show tile with a socket that holds a function plug or stays empty.",

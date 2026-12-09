@@ -38,6 +38,14 @@ export function asset(path: string): Asset {
   return Object.freeze(made);
 }
 
+/** The asset of `path` as the call `call` gives it: a string path that a define call takes
+ * (`defineSeries({ fonts })`) keeps the folder of the file of that call when it goes to another
+ * call. */
+export function assetAt(path: string, call: Error): Asset {
+  const made: Asset & { readonly [ASSET]: true } = { path, call, [ASSET]: true };
+  return Object.freeze(made);
+}
+
 /** True for a value that `asset` made. */
 export function isAsset(value: unknown): value is Asset {
   return typeof value === "object" && value !== null && ASSET in value;

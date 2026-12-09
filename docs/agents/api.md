@@ -501,8 +501,9 @@ The `index.ts` of a project folder has `export default defineProject({ … })` (
 
 | Field | What it gives |
 | --- | --- |
+| `id` | Required. The name of the video: its URL, its line in `aula check` and its `--video` name. A URL-safe slug: lowercase letters, digits and `-`, such as `"first-video"`. A missing or bad id is an error at the `defineProject` call. The author owns the stability of the URL: aula never makes, changes or suggests an id, and has no redirect. |
 | `music` | Required. The music bed under the narration: `{ seed: "…" }` for aula's music, or `false` for no music. Refer to [Narration](./narration.md#the-music-bed). |
-| `title` | The title card (chapter 0): a plain string (the usual form), or a ``say`…` `` when a word needs `pronounce`. The title card shows the written text, and the narrator speaks the reading. Refer to [Narration](./narration.md#a-reading-that-depends-on-the-context). |
+| `title` | A display string only: aula derives no name from it, and titles can repeat. The title card (chapter 0): a plain string (the usual form), or a ``say`…` `` when a word needs `pronounce`. The title card shows the written text, and the narrator speaks the reading. Refer to [Narration](./narration.md#a-reading-that-depends-on-the-context). |
 | `storyboard` | The storyboard header: recurring objects, symbols and colour rules. Optional. |
 | `theme` | The colours and text sizes of the chrome. The default is `m.theme`. Refer to [Kits](./kits.md#themes). |
 | `card` | The chapter card and the docked heading. The default is `m.card`. Refer to [Kits](./kits.md#replace-the-card). |
@@ -510,10 +511,11 @@ The `index.ts` of a project folder has `export default defineProject({ … })` (
 | `fonts` | The font files of the project: `[{ family, path, weight?, style? }]` (`path` is a string or an [`asset`](#files)), one TTF or OTF file for each face (a variable file gives each weight of its axis). The default is no file. Refer to [Fonts](#fonts). |
 | `draft` | A project that is not complete. `aula check`, `aula web` and `aula site` skip it unless you pass `--include-drafts`. The default is false. Refer to [Web app](./web.md#draft-projects). |
 | `recommendedNarrator` | The voice of a run that gives none (`--voice`, or the player's setting), for example `"phonon/maeve"`. The default is aula-voice. A project has no other voice field: the voice is a setting of the run. Refer to [Narration](./narration.md#voices). |
-| `chapters` | The chapters, in order: the default exports of their chapter modules. |
+| `chapters` | The chapters, in order: the default exports of their chapter modules. Each chapter has a required `id` (`defineChapter({ id, … })`), a URL-safe slug; two chapters of one video with one id are an error that names both. |
 
 ```ts
 export default defineProject({
+  id: "inside-the-rust-engine",
   title: "Inside the Rust Engine",
   music: { seed: "inside-the-rust-engine" },
   theme,
@@ -526,10 +528,10 @@ export default defineProject({
 
 ```ts
 // aula's music bed: the seed picks one bed of the library.
-export default defineProject({ title: "Inside the Rust Engine", music: { seed: "inside-the-rust-engine" }, chapters });
+export default defineProject({ id: "inside-the-rust-engine", title: "Inside the Rust Engine", music: { seed: "inside-the-rust-engine" }, chapters });
 
 // No music: the audio is the narration only.
-export default defineProject({ title: "Inside the Rust Engine", music: false, chapters });
+export default defineProject({ id: "inside-the-rust-engine", title: "Inside the Rust Engine", music: false, chapters });
 ```
 
 A project with no `music`, with `music: {}` or with an empty seed does not compile, and `defineProject` gives the same error at run time.
@@ -562,6 +564,7 @@ The theme sets the font and the weight of each role. A text that gives no `font`
 
 ```ts
 export default defineProject({
+  id: "brand-video",
   title: "Brand Video",
   music: false,
   theme: { ...theme, headingFont: "Poppins", headingWeight: 600, bodyFont: "Inter", monoFont: "JetBrains Mono NL" },
@@ -582,6 +585,32 @@ A text keeps the fonts that were set when it was made. The fonts of the project 
 `aula web`, `aula site` and `aula export` use the same bytes of each file, so the player and the MP4 have the same glyphs. Check the licence of a font before you add it to a project. `aula check` reports a file that is missing, too large or not a TTF or OTF font, and two files for one face at the line of the entry when its `path` is an asset, else at the `defineProject` call. It reports a role whose font has no face of the role's weight at the `defineProject` call. It measures each text in the face that the resolver gives it. A face of the project has no fallback: `aula check` warns for each character that it has no glyph for (`no glyph for …`). The captions are not engine text: the player draws them with the page's font, and the MP4 has them as a subtitle track (`mov_text`) that the video player draws.
 
 `aula check` reports lexicon problems at the `defineProject` call, and unclear-word notes in `--json` (refer to [Narration](./narration.md#words-whose-reading-is-not-clear)). Test a reading with `aula check --json`, not a library call.
+
+## A series: `defineSeries`
+
+A group of videos is a series, with one voice and one look. Its `index.ts` has `export default defineSeries({ … })`. It lists everything it plays: it imports each video and each nested series, and puts them in `videos`, in order. A series in a series is a section with a heading in the web app. Refer to [Web app](./web.md#the-order-of-the-videos).
+
+```ts
+import { defineSeries } from "@beff/aula";
+import startHere from "./start-here/index.ts";
+import nextSteps from "./next-steps/index.ts";
+
+export default defineSeries({
+  id: "course",
+  title: "A Course",
+  recommendedNarrator: "phonon/maeve",
+  videos: [startHere, nextSteps],
+});
+```
+
+| Field | What it gives |
+| --- | --- |
+| `id` | Required. A URL-safe slug, as the `id` of a video. Two sections of one series with one id are an error that names both. |
+| `title` | Required. The title of the site, or the heading of the section. A display string only. |
+| `videos` | Required. Videos and nested series, in order: default exports of `defineProject` and `defineSeries`. |
+| `recommendedNarrator`, `theme`, `card`, `fonts`, `lexicon` | Optional. The same fields as `defineProject`. A string `path` of `fonts` starts at the folder of the series file. |
+
+A video uses each of these five fields that it gives itself. For each other one, it uses the value of the nearest series above it that gives it, as a whole value: there is no merge (a video with its own `lexicon` gets no word of the series lexicon). A video that a command runs from its own folder uses only its own fields. Two videos of one series with one id, or one video two times, are an error.
 
 ## What `m` has
 

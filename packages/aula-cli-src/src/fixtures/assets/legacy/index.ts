@@ -5,4 +5,4 @@ import { theme } from "../../errors/theme.ts";
 import clip from "./chapters/clip.ts";
 import picture from "./picture.ts";
 
-export default defineProject({ music: false, title: "Old paths", theme, chapters: [clip, picture] });
+export default defineProject({ id: "legacy", music: false, title: "Old paths", theme, chapters: [clip, picture] });

@@ -9,18 +9,13 @@ import { MUSIC_HOST, pickBed } from "./music.ts";
 import { type PinnedFile, VOICES } from "./voices.ts";
 
 /** The hosted files of `projects`, sorted by path, each one time: the files of aula-voice (a page
- * that cannot run a voice plays aula-voice), of the `recommendedNarrator` of each project and of
- * `voice` (`aula site --voice`), and the stems of the bed of each project with music. Load the engine first (`pickBed`). */
+ * that cannot run a voice plays aula-voice), of the `recommendedNarrator` of each project, and the
+ * stems of the bed of each project with music. Load the engine first (`pickBed`). */
 export function projectFiles(
   projects: readonly Pick<ProjectDefinition, "music" | "recommendedNarrator">[],
-  voice?: Voice,
 ): PinnedFile[] {
   const files = new Map<string, PinnedFile>();
-  const voices = new Set([
-    DEFAULT_VOICE,
-    ...projects.map((project) => project.recommendedNarrator),
-    ...(voice === undefined ? [] : [voice]),
-  ]);
+  const voices = new Set<Voice>([DEFAULT_VOICE, ...projects.map((project) => project.recommendedNarrator)]);
   for (const each of voices) for (const file of VOICES[each].files) files.set(file.path, file);
   for (const project of projects) {
     if (project.music === false) continue;

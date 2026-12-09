@@ -1,6 +1,6 @@
-// Load the projects of a workspace the same way `aula site` / `aula web` / `aula check` do: from
-// an already-built `WorkspaceBundle`, with `@beff/aula-method` stubbed so chapter checks never run.
-// One resolver turns a root folder into the project list; draft filtering is shared.
+// Load the videos of a workspace the same way `aula site` and `aula web` do: from an already-built
+// `WorkspaceBundle` of its `index.ts`, with `@beff/aula-method` stubbed so chapter checks never run.
+// One resolver turns a root folder into the list of videos; draft filtering is shared.
 
 import { existsSync } from "node:fs";
 import os from "node:os";
@@ -10,17 +10,12 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Capabilities } from "@beff/diy";
 
 import { v8Frames } from "@beff/aula-core/run";
-import {
-  bundleProjects,
-  bundleWorkspace,
-  type ImportMap,
-  NO_PROJECT_MESSAGE,
-  type WorkspaceBundle,
-} from "@beff/aula-bundle";
+import { bundleWorkspace, type ImportMap, INDEX, noIndexMessage, type WorkspaceBundle } from "@beff/aula-bundle";
 import {
   draftSkipMessage,
   listedProjects,
   loadBuiltProjects,
+  type LoadedWorkspace,
   type LocalProject,
   type ModulesLike,
   Problems,
@@ -37,11 +32,11 @@ import { tempFolder } from "./temp.ts";
  * avoids importing the userspace `@beff/aula-method` package from the CLI. */
 const METHOD_STUB = "export const paragraph = () => () => ({});\n";
 
-/** Loads the projects of an already-built `WorkspaceBundle`. */
+/** Loads the videos of an already-built `WorkspaceBundle`. */
 async function loadWorkspaceProjects(
   capabilities: Capabilities<FsCapability>,
   workspaceBundle: WorkspaceBundle,
-): Promise<LocalProject[]> {
+): Promise<LoadedWorkspace> {
   await using scratch = await tempFolder(capabilities, path.join(os.tmpdir(), "aula-workspace-"));
   let count = 0;
   const method = path.join(scratch.path, "aula-method.mjs");
@@ -67,78 +62,32 @@ async function loadWorkspaceProjects(
   return loaded.right;
 }
 
-/** Folder label for a skip line: path from the workspace root, or the root's name when the
- * project is at the root. */
-function projectFolderLabel(root: string, project: LocalProject): string {
-  return project.folder === "" ? path.basename(root) : project.folder;
-}
-
-/** The projects of `root` after draft filtering: one shared path for check / web / site. Prints a
- * skip line for each draft left out. Throws `NO_PROJECT_MESSAGE` when the root has no project at
- * all. An empty `projects` with skip lines means every project was a draft. */
+/** The videos of the `index.ts` of `root` after draft filtering: one shared path for web and site.
+ * Prints a skip line for each draft left out. Throws `noIndexMessage` when the root has no
+ * `index.ts`. An empty `projects` with skip lines means every video was a draft. The bundle keeps
+ * the drafts, and the page leaves them out unless `includeDrafts`. */
 export async function resolveRootProjects(
   capabilities: Capabilities<FsCapability | LogCapability>,
   root: string,
   includeDrafts: boolean,
 ): Promise<{
+  title: string;
   loaded: LocalProject[];
   projects: LocalProject[];
   bundle: WorkspaceBundle;
   inputs: string[];
 }> {
+  if (!capabilities.fs.existsSync(path.join(root, INDEX))) throw wrongArgument(noIndexMessage(root));
   const tree = nodeTree(capabilities, root);
-  const name = path.basename(root);
   await using bundler = createNodeBundler();
-  const bundled = await bundleWorkspace(bundler, tree, name);
+  const bundled = await bundleWorkspace(bundler, tree, path.basename(root));
   if (bundled._tag === "Left") throw new Problems(bundled.left);
-  let bundle = bundled.right.bundle;
-  const inputs = bundled.right.inputs;
-  const loaded = await loadWorkspaceProjects(capabilities, bundle);
-  if (loaded.length === 0) throw new Error(NO_PROJECT_MESSAGE);
+  const { inputs } = bundled.right;
+  const bundle = includeDrafts ? { ...bundled.right.bundle, includeDrafts: true } : bundled.right.bundle;
+  const { title, projects: loaded } = await loadWorkspaceProjects(capabilities, bundle);
   const projects = listedProjects(loaded, { includeDrafts });
   for (const project of loaded) {
-    if (project.draft && !includeDrafts) {
-      capabilities.log.out(draftSkipMessage(projectFolderLabel(root, project)));
-    }
+    if (project.draft && !includeDrafts) capabilities.log.out(draftSkipMessage(project.id));
   }
-  if (projects.length !== loaded.length) {
-    const keep = new Set(projects.map((project) => project.name));
-    const filtered = bundle.projects.filter((project) => keep.has(project.name));
-    if (filtered.length > 0) {
-      const rebundled = await bundleProjects(bundler, tree, name, filtered);
-      if (rebundled._tag === "Left") throw new Problems(rebundled.left);
-      bundle = rebundled.right.bundle;
-    } else {
-      bundle = { ...bundle, projects: [], code: "export default [];\n", map: "{}" };
-    }
-  }
-  if (includeDrafts) bundle = { ...bundle, includeDrafts: true };
-  return { loaded, projects, bundle, inputs };
-}
-
-/** Absolute folder of one listed project under `root`. */
-function projectFolderOf(root: string, project: LocalProject): string {
-  return project.folder === "" ? root : path.join(root, project.folder);
-}
-
-/** Resolves `root` for a singleton command: after draft filtering there must be exactly one
- * project. Prints the shared skip lines. */
-export async function resolveOneProject(
-  capabilities: Capabilities<FsCapability | LogCapability>,
-  root: string,
-  includeDrafts: boolean,
-  command: string,
-): Promise<{ folder: string; project: LocalProject }> {
-  const { projects } = await resolveRootProjects(capabilities, root, includeDrafts);
-  if (projects.length === 1) {
-    const project = projects[0];
-    if (project === undefined) throw new Error("resolveOneProject: missing project");
-    return { folder: projectFolderOf(root, project), project };
-  }
-  throw wrongArgument(
-    `aula ${command} needs exactly one project after filtering`,
-    projects.length === 0
-      ? "pass a project folder, or pass --include-drafts when the project is a draft"
-      : "pass a project folder, not a playlist folder with more than one project",
-  );
+  return { title, loaded, projects, bundle, inputs };
 }

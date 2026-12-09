@@ -41,7 +41,7 @@ import {
   resolveAsset,
 } from "./asset.ts";
 
-export { importUserModule } from "./user-code.ts";
+export { importUserModule, runUserCode } from "./user-code.ts";
 export type { Leaf, SceneRun } from "./engine.ts";
 export { ASSET_EXTENSIONS, isAssetFile } from "./asset.ts";
 /** The mixer's types of the `music` interface: the sound of a cue, and the timeline of a chapter. */
@@ -101,19 +101,10 @@ export { loadTex } from "./tex.ts";
 /** The name of chapter 0, the title card. */
 export const TITLE = "title";
 
-/** The slug of a title or heading: lower-case words joined by `-`. */
-export function slugOf(text: string): string {
-  return text
-    .normalize("NFKD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
-}
-
-/** The chapter names of a project in narration order: the title card, then `NN-<heading slug>`. */
+/** The chapter names of a project in narration order: the title card, then the id of each
+ * chapter. */
 export function chapterNames(project: Pick<ProjectDefinition, "chapters">): string[] {
-  return [TITLE, ...project.chapters.map((c, i) => `${String(i + 1).padStart(2, "0")}-${slugOf(c.heading)}`)];
+  return [TITLE, ...project.chapters.map((c) => c.id)];
 }
 
 /** The hint of a wrong name: `tsc` names the name and its line. */
@@ -583,7 +574,7 @@ export function checkLexicon(
   return [...shapes, ...engine.checkLexicon(location, lexiconEntries(project.lexicon))];
 }
 
-/** The problems of the `pronounce` words of the project title (``defineProject({ title: say`…` })``),
+/** The problems of the `pronounce` words of the project title (``defineProject({ id: "video", title: say`…` })``),
  * at the line of its `say`: the problems that a `say` row with the same text gives (the written
  * part is not one word, a phoneme is not in Kokoro's token table, the reading has no
  * phonemes). `aula check` gives them once for the project. A plain string has none. */

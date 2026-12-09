@@ -5,7 +5,7 @@ import { describe, expect, test } from "vitest";
 import type { Crash } from "./crash.ts";
 import { next, type Open, start, type Workspace, type WorkspaceEvent } from "./workspace.ts";
 
-const video = (name: string): Video => ({ name, title: name });
+const video = (name: string): Video => ({ id: name, title: name, sections: [] });
 const TWO = [video("a"), video("b")];
 const ONE = [video("a")];
 const BROKE: Diagnostic[] = [

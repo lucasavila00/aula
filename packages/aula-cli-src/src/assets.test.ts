@@ -133,10 +133,11 @@ describe("a path starts at the file of the call", () => {
  * is the folder of this file. */
 const projectOf = (rows: () => Row[]): ProjectDefinition =>
   defineProject({
+    id: "errors",
     music: false,
     title: "Errors",
     theme,
-    chapters: [defineChapter({ heading: "Errors", metaphor: "a list of faults.", camera: "off", rows })],
+    chapters: [defineChapter({ id: "errors", heading: "Errors", metaphor: "a list of faults.", camera: "off", rows })],
   });
 
 /** A project whose one move runs `move`. */

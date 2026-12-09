@@ -4,16 +4,16 @@
 //
 // The map:
 // - `index.html` and `assets/`: the web app (packages/aula-web-pages, built into web/site/).
-//   `index.html` has the site's title (default: the name of the folder), and `<base>` with a base
+//   `index.html` has the site's title (the title of the root `index.ts`), and `<base>` with a base
 //   path.
-// - `<video>/index.html` for each video (#904), where `<video>` is the name of the project: the same
+// - `<video>/index.html` for each video (#904), where `<video>` is the id of the video: the same
 //   page, with a `<base href>` at the site root (`../`, or the `--base` path), the video's title
 //   and its Open Graph tags. The app opens the video of its URL (aula-app's route.ts).
 // - `bundle.json`: a `SiteBundleJson` of @beff/aula-project: the canonical `WorkspaceBundle`, the
 //   site's title, the list of its videos (so the page lists them before the engine loads) and the
 //   paths of its static media files. In `aula web`, the diagnostics of the code, when it has any.
-// - `media/`: only the static media files (clips, pictures and fonts) of the projects and their
-//   kits, never `.ts` sources or other files.
+// - `media/`: only the static media files (clips, pictures and fonts) of the folder and of the
+//   packages that it imports, never `.ts` sources or other files.
 // - `aula-assets/<sha256>/<file>`, only with `--copy-assets`: the files of the voices and the stems
 //   of the music beds of the projects (`projectFiles`), from the CLI's asset cache.
 //
@@ -29,9 +29,8 @@ import { type Either, fault } from "@beff/aula-core/errors";
 import type { Diagnostic } from "@beff/aula-core/text";
 import { HOSTS_ID, projectFiles, SITE_ASSETS } from "@beff/aula-narration";
 import { fontFileProblem, loadEngine } from "@beff/aula-core/run";
-import { type ProjectModule, type WorkspaceBundle } from "@beff/aula-bundle";
+import type { WorkspaceBundle } from "@beff/aula-bundle";
 import { packageAssets } from "@beff/aula-bundle/assets";
-import type { Voice } from "@beff/aula-core";
 import { type LocalProject, pageTitle, type SiteBundleJson, type Video, wrongArgument } from "@beff/aula-project";
 
 import type { FsCapability, HostedFilesCapability, LogCapability } from "./capabilities.ts";
@@ -39,36 +38,31 @@ import { nodeTree } from "./bundler.ts";
 import { PACKAGE, packageFile, sharedFiles } from "./package.ts";
 import { resolveRootProjects } from "./workspace-load.ts";
 
-/** The options of `aula site`: absolute folders, the title, the base path (null: none), whether
- * draft projects are included, and whether the site has the hosted files (`--copy-assets`). */
+/** The options of `aula site`: absolute folders, the base path (null: none), whether draft
+ * videos are included, and whether the site has the hosted files (`--copy-assets`). */
 export interface SiteOptions {
   folder: string;
   out: string;
-  title: string;
   base: string | null;
   includeDrafts?: boolean;
   copyAssets?: boolean;
-  /** `--voice`: the voice of "Use recommended" in the player for each project (#934). */
-  voice?: Voice | undefined;
 }
 
 /** A path of a site (`index.html`, `media/a/b.png`), to a function that reads its bytes. */
 export type SiteFiles = ReadonlyMap<string, () => Promise<Uint8Array>>;
 
-/** The projects of a folder, as `resolveRootProjects` gives them, or the diagnostics of its
- * code. */
+/** The videos of a folder and its title, as `resolveRootProjects` gives them, or the diagnostics
+ * of its code. */
 export type Resolved = Either<
   Diagnostic[],
-  { projects: LocalProject[]; bundle: WorkspaceBundle; inputs: readonly string[] }
+  { title: string; projects: LocalProject[]; bundle: WorkspaceBundle; inputs: readonly string[] }
 >;
 
-/** How `siteFiles` makes a site: its title, its base path (null: none), the voice of "Use
- * recommended" (`--voice`), where the page loads the hosted files (`site`: from the site's
- * `aula-assets/`), and whether the site has copies of them (`--copy-assets`). */
+/** How `siteFiles` makes a site: its base path (null: none), where the page loads the hosted files
+ * (`site`: from the site's `aula-assets/`), and whether the site has copies of them
+ * (`--copy-assets`). */
 export interface SiteFilesOptions {
-  title: string;
   base: string | null;
-  voice?: Voice | undefined;
   hosts: "public" | "site";
   copyAssets: boolean;
 }
@@ -144,15 +138,6 @@ function setTitle(html: string, title: string, base: string | null): string {
 export const pageHtml = (html: string, siteTitle: string, base: string | null): string =>
   setTitle(html, pageTitle(siteTitle, null), base);
 
-/** The name of the meta tag of the site's voice (`--voice`): the page reads it (aula-app). */
-const VOICE_META = "aula-voice";
-
-/** `html` with the site's voice in a meta tag, when the site has one. */
-export function withVoice(html: string, voice: Voice | undefined): string {
-  if (voice === undefined) return html;
-  return html.replace(/<\/title>/, () => `</title>\n    <meta name="${VOICE_META}" content="${escapeHtml(voice)}" />`);
-}
-
 /** The element of the page's hosts (`HOSTS_ID`): its JSON is the base URL of each family of hosted
  * files. */
 const HOSTS = new RegExp(`(<script id="${HOSTS_ID}"[^>]*>)([^<]*)(</script>)`);
@@ -217,18 +202,12 @@ async function walk(capabilities: Capabilities<FsCapability>, folder: string, fr
   return found;
 }
 
-/** The static media files inside the projects of `folder`, as sorted workspace-relative paths. */
-async function mediaFiles(
-  capabilities: Capabilities<FsCapability>,
-  folder: string,
-  projects: readonly ProjectModule[],
-): Promise<string[]> {
-  const folders = projects.map(({ module }) => path.posix.dirname(module));
-  const inProject = (file: string): boolean => folders.some((own) => own === "." || file.startsWith(`${own}/`));
+/** The static media files of `folder`, the folder of the root `index.ts`, as sorted
+ * workspace-relative paths. */
+async function mediaFiles(capabilities: Capabilities<FsCapability>, folder: string): Promise<string[]> {
   await loadEngine();
   const media: string[] = [];
   for (const file of await walk(capabilities, folder)) {
-    if (!inProject(file)) continue;
     if (MEDIA_FILE.test(file)) media.push(file);
     else if (fontFileProblem(await capabilities.fs.readFile(path.join(folder, file))) === undefined) media.push(file);
   }
@@ -237,11 +216,7 @@ async function mediaFiles(
 
 /** The `videos` list of `bundle.json` from loaded projects (drafts already filtered). */
 const videosOf = (projects: readonly LocalProject[]): Video[] =>
-  projects.map(({ name: projectName, title, section }) => ({
-    name: projectName,
-    title,
-    ...(section === undefined ? {} : { section }),
-  }));
+  projects.map(({ id, title, sections }) => ({ id, title, sections: [...sections] }));
 
 /** The files of the page, as paths from its folder, each with the URL to read it from: the npm
  * package ships a file of the page that is the same as another file of the package one time
@@ -277,8 +252,10 @@ export async function siteFiles(
   const page = await pageFiles(capabilities);
   for (const { file, from } of page) if (file !== "index.html") files.set(file, read(from));
   const index = await capabilities.fs.readFile(path.join(PAGE_FOLDER, "index.html"), "utf8");
-  const built = withVoice(options.hosts === "site" ? siteHosts(index) : index, options.voice);
-  files.set("index.html", text(pageHtml(built, options.title, options.base)));
+  const built = options.hosts === "site" ? siteHosts(index) : index;
+  // A site with errors has no title: the page shows the errors.
+  const title = resolved._tag === "Right" ? resolved.right.title : "aula";
+  files.set("index.html", text(pageHtml(built, title, options.base)));
   if (resolved._tag === "Left") {
     const json: SiteBundleJson = resolved;
     files.set("bundle.json", text(JSON.stringify(json)));
@@ -286,31 +263,24 @@ export async function siteFiles(
   }
   const { projects, bundle, inputs } = resolved.right;
   const tree = nodeTree(capabilities, folder);
-  const projectFolders = bundle.projects
-    .map(({ module }) => path.posix.dirname(module))
-    .map((f) => (f === "." ? "" : f));
-  const kits = await packageAssets(tree, inputs, projectFolders);
-  const media = [...(await mediaFiles(capabilities, folder, bundle.projects)), ...kits.flatMap((k) => k.files)];
+  // Each file of the folder of `index.ts` is its own; the packages that it imports have theirs.
+  const kits = await packageAssets(tree, inputs, [""]);
+  const media = [...(await mediaFiles(capabilities, folder)), ...kits.flatMap((k) => k.files)];
   const json: SiteBundleJson = {
     _tag: "Right",
-    right: { ...bundle, title: options.title, videos: videosOf(projects), media },
+    right: { ...bundle, title, videos: videosOf(projects), media },
   };
   files.set("bundle.json", text(JSON.stringify(json)));
   for (const project of projects) {
-    const html = videoHtml(
-      built,
-      options.title,
-      { title: project.title, description: firstParagraph(project) },
-      options.base,
-    );
-    files.set(`${project.name}/index.html`, text(html));
+    const html = videoHtml(built, title, { title: project.title, description: firstParagraph(project) }, options.base);
+    files.set(`${project.id}/index.html`, text(html));
   }
   // A file of a package (`node_modules/<name>/…`) is read where the tree finds the package.
   for (const file of media) files.set(`media/${file}`, read(tree.diskPath(file) ?? path.join(folder, file)));
   if (options.copyAssets) {
     // The hosted files of the projects, from the asset cache (`pickBed` runs in the engine).
     await loadEngine();
-    for (const file of projectFiles(projects, options.voice)) {
+    for (const file of projectFiles(projects)) {
       files.set(`${SITE_ASSETS}${file.path}`, async () => {
         const [bytes] = await capabilities.hostedFiles([file]);
         return bytes ?? fault(`no bytes of ${file.path}`);
@@ -329,7 +299,7 @@ async function olderVideos(capabilities: Capabilities<FsCapability>, out: string
     await capabilities.fs.readFile(file, "utf8"),
   );
   return (parsed.right?.videos ?? parsed.videos ?? [])
-    .map((video) => video.name)
+    .map((video) => video.id)
     .filter((name) => name !== "" && !/[\\/]|^\.\.?$/.test(name));
 }
 
@@ -343,9 +313,9 @@ export async function site(
   capabilities: Capabilities<FsCapability | HostedFilesCapability | LogCapability>,
   options: SiteOptions,
 ): Promise<boolean> {
-  const { folder, out, title, base, includeDrafts = false, copyAssets = false, voice } = options;
+  const { folder, out, base, includeDrafts = false, copyAssets = false } = options;
   if (!capabilities.fs.existsSync(folder) || !(await capabilities.fs.stat(folder)).isDirectory()) {
-    throw wrongArgument(`${folder} is not a folder`, "give a project or playlist folder");
+    throw wrongArgument(`${folder} is not a folder`, "give the folder of an index.ts");
   }
   if (inside(folder, out) || inside(out, folder)) {
     throw wrongArgument(
@@ -359,7 +329,7 @@ export async function site(
     capabilities,
     folder,
     { _tag: "Right", right: resolved },
-    { title, base, voice, hosts: copyAssets ? "site" : "public", copyAssets },
+    { base, hosts: copyAssets ? "site" : "public", copyAssets },
   );
   // The bytes of each file, before the old site goes: a file that cannot be read stops the command
   // with the old site in place.
@@ -390,7 +360,7 @@ export async function site(
   }
   const copied = [...files.keys()].filter((file) => file.startsWith("media/") || file.startsWith(SITE_ASSETS));
   capabilities.log.out(
-    `${out}: ${String(resolved.bundle.projects.length)} projects, ${String(copied.length)} files, ${String(Math.ceil(bytes / 1024))} kB`,
+    `${out}: ${String(resolved.projects.length)} videos, ${String(copied.length)} files, ${String(Math.ceil(bytes / 1024))} kB`,
   );
   return true;
 }

@@ -56,8 +56,8 @@ const stems = MUSIC_LIBRARY.instruments.map((_, i) =>
 
 /** The audio of each chapter in the web app: the build of the video, with a seek to each chapter,
  * until every cue of the chapter is spoken. */
-async function webAudio(project: Parameters<typeof localProject>[3]): Promise<Float32Array[]> {
-  const local = localProject("parity", "", undefined, project, host(capabilities, ROOT));
+async function webAudio(project: Parameters<typeof localProject>[1]): Promise<Float32Array[]> {
+  const local = localProject([], project, host(capabilities, ROOT));
   const built = localVideos(
     Capabilities.create<MusicCapability | VoiceCapability | WorkspaceCapability>({
       music: { stems: () => Promise.resolve({ _tag: "Right", right: stems }) },
@@ -74,7 +74,7 @@ async function webAudio(project: Parameters<typeof localProject>[3]): Promise<Fl
   );
   const audio: Float32Array[] = [];
   let last: BuildState | null = null;
-  built.build.watch("parity", {
+  built.build.watch(local.id, {
     changed: (state) => {
       last = state;
       state.chapters.forEach((chapter, i) => {
@@ -90,7 +90,7 @@ async function webAudio(project: Parameters<typeof localProject>[3]): Promise<Fl
   await idle();
   const count = (last as BuildState | null)?.timeline.length ?? 0;
   for (let chapter = 0; chapter < count; chapter++) {
-    built.build.seek("parity", { chapter, seconds: 0 });
+    built.build.seek(local.id, { chapter, seconds: 0 });
     await idle();
   }
   expect(audio.filter(Boolean)).toHaveLength(count);
@@ -98,7 +98,7 @@ async function webAudio(project: Parameters<typeof localProject>[3]): Promise<Fl
 }
 
 /** The audio of each chapter of `aula export`. */
-function exportedAudio(project: Parameters<typeof localProject>[3]): Float32Array[] {
+function exportedAudio(project: Parameters<typeof localProject>[1]): Float32Array[] {
   const hosted = host(capabilities, ROOT);
   const script = narrationScript(project, texts(project, hosted));
   const chapters = script.map((cues, index) => {

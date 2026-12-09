@@ -13,7 +13,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("captions show the spoken words while audio plays, and the toggle hides them", async ({ page }) => {
-  const video = page.getByRole("list", { name: "Playlist" }).getByRole("button", { name: /Start Here/ });
+  const video = page.getByRole("list", { name: "Series" }).getByRole("button", { name: /Start Here/ });
   await video.click();
   await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   const caption = page.locator(".stage .caption");
@@ -27,7 +27,7 @@ test("captions show the spoken words while audio plays, and the toggle hides the
 test("the keyboard alone opens the settings menu, turns the captions off there and closes it (#987)", async ({
   page,
 }) => {
-  const video = page.getByRole("list", { name: "Playlist" }).getByRole("button", { name: /Start Here/ });
+  const video = page.getByRole("list", { name: "Series" }).getByRole("button", { name: /Start Here/ });
   await video.click();
   const caption = page.locator(".stage .caption");
   await expect(caption).toBeVisible({ timeout: 60_000 });

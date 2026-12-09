@@ -7,17 +7,13 @@ import { siteFiles } from "./site-bundle.ts";
 
 const BUNDLE: WorkspaceBundle = {
   name: "videos",
-  projects: [
-    { name: "a", module: "01-a/index.ts" },
-    { name: "b", module: "02-s/03-b/index.ts", section: "S" },
-  ],
   code: "export default [];\n",
   map: '{"version":3,"sources":[],"mappings":""}',
 };
 
 const VIDEOS: Video[] = [
-  { name: "a", title: "A" },
-  { name: "b", title: "B", section: "S" },
+  { id: "a", title: "A", sections: [] },
+  { id: "b", title: "B", sections: [{ id: "s", title: "S" }] },
 ];
 
 const RIGHT: SiteBundleJson = {

@@ -48,7 +48,13 @@ async function browser(): Promise<ScriptCue[][]> {
   const at = (file: string): string => path.join(parent, file);
   const files = {
     name: () => Promise.resolve(path.basename(parent)),
-    read: async (file: string) => (existsSync(at(file)) ? fs.readFile(at(file), "utf8") : null),
+    // The root `index.ts` of the parent folder: the one video.
+    read: async (file: string) =>
+      file === "index.ts"
+        ? `export { default } from "./${path.basename(EXAMPLE)}/index.ts";\n`
+        : existsSync(at(file))
+          ? fs.readFile(at(file), "utf8")
+          : null,
     list: async (sub: string) => {
       if (sub === "") return [path.basename(EXAMPLE)];
       if (!existsSync(at(sub))) return [];
@@ -74,7 +80,7 @@ async function browser(): Promise<ScriptCue[][]> {
   };
   const loaded = await loadProjects(files, workspaceHost(bundleFrames), loader, esbuild, player);
   if (loaded._tag === "Left") throw new Error(loaded.left.map((d) => d.message).join("\n"));
-  const [project] = loaded.right;
+  const [project] = loaded.right.projects;
   if (project === undefined) throw new Error(`${EXAMPLE} has no index.ts`);
   const script = project.script();
   if (script._tag === "Left") throw new Error(script.left.map((d) => d.message).join("\n"));

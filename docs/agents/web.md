@@ -2,10 +2,10 @@
 
 This page is the technical reference. For how the person watches the video, refer to [Watch the video](../humans/watch.md).
 
-The web app builds and plays the video of a project in the browser: the projects of a folder (the folder itself if it has `index.ts`, else each subfolder with `index.ts` and each [section](#the-order-of-the-videos)). It has two builds of the same app:
+The web app builds and plays the videos of a folder in the browser: the video or the [series](#the-order-of-the-videos) of its `index.ts`. It has two builds of the same app:
 
-- **`aula web <folder>`** serves it for a folder on your computer. The folder is the root. Pass `.` for the current folder. That folder must be a project (`index.ts`) or a playlist of project folders. Do not point it at a monorepo root that also holds kit packages. The server bundles the projects in Node and serves media files, file-change events, and the narrator model file. The page narrates in the browser.
-- **A site** (`aula site`, [a website of a playlist folder](#a-site-of-a-playlist-folder)) runs fully in the browser, on any static host. It serves the files that `aula site` wrote, without loading `esbuild-wasm` on cold load. MathJax is loaded with a memoized dynamic `import()` (`loadTex`) before chapter script/walk runs, so a cold visit does not download it. The public website (https://lucasavila00.github.io/aula/) is the site of the real videos of this repository.
+- **`aula web <folder>`** serves it for a folder on your computer. The folder is the root. Pass `.` for the current folder. That folder must have an `index.ts`: a video or a series. The server bundles the projects in Node and serves media files, file-change events, and the narrator model file. The page narrates in the browser.
+- **A site** (`aula site`, [a site](#a-site)) runs fully in the browser, on any static host. It serves the files that `aula site` wrote, without loading `esbuild-wasm` on cold load. MathJax is loaded with a memoized dynamic `import()` (`loadTex`) before chapter script/walk runs, so a cold visit does not download it. The public website (https://lucasavila00.github.io/aula/) is the site of the real videos of this repository.
 
 
 ```bash
@@ -54,35 +54,43 @@ One click builds and plays the video in the page:
 - The screen stays awake while you want playback ([#931](https://github.com/lucasavila00/aula/issues/931)). The page plays its sound with Web Audio and draws on a canvas, so the system does not know that a video plays. So the page holds a screen wake lock (the Screen Wake Lock API, `src/wake.ts`) from a play to a pause, to the end of the video, to another video or to an error. The browser releases the lock when the page is hidden: when the page is visible again and the video still plays, the page takes a new lock. A browser with no API, or one that refuses the lock (no permission, low battery, an insecure origin), plays as before, with no error. In an `iframe` of another origin, the lock needs `allow="screen-wake-lock"` on the `iframe`.
 - The browser or the system can stop the sound: a page in the background, a call, another app. Then the audio clock stops, and the position stays. While playback is wanted, the player asks the browser to start the clock again on that stop, and plays when the clock runs (so a return to the tab can continue with no click when the browser allows it). A click on play, on the picture, on a chapter or on the seek bar also starts the clock again. During an interruption, that start calls `resume()` so Safari can keep the call for the gesture, and the page keeps that same call until it settles (a new call after an await is outside the gesture). A later click starts a new unlock when an earlier out-of-gesture start is still waiting. A sound that the browser does not start is an error: the page shows it.
 - When the build fails, the page shows the diagnostic with the `file:line:col` of the file, as the CLI does.
-- When the chosen project name is not in the playlist (a draft that the list skipped, a rename, a removal, or an empty playlist), the page shows "This video is not in the playlist" and keeps running. It does not crash. Choose another video in the list, or pass `--include-drafts` when the video is a draft. An empty playlist shows "No videos yet."
+- When the chosen video id is not in the list (a draft that the list skipped, a changed id, a removal, or an empty list), the page shows "This video is not in the list" and keeps running. It does not crash. Choose another video in the list, or pass `--include-drafts` when the video is a draft. An empty list shows "No videos yet."
 - Any other error stops the app: an error of the page, of a build step, of a cue or of a worker of the pool. The page stops playback and the builds, and shows an error screen in place of the whole page: the message, the `file:line:col` where it is known, the stack and a **Reload** button. Refer to [Errors](./development.md#errors).
 
 ## The order of the videos
 
-The folder names give the order of the videos. The page makes the numbers.
+The `index.ts` of the folder gives the videos and their order. A series lists everything it plays: it imports each video and each nested series, and puts them in `videos`. The page makes the numbers.
+
+```ts
+// course/index.ts
+import { defineSeries } from "@beff/aula";
+import startHere from "./start-here/index.ts";
+import basics from "./basics/index.ts"; // defineSeries({ id: "basics", title: "Basics", videos: [rows, moves] })
+import extras from "./extras/index.ts";
+
+export default defineSeries({ id: "course", title: "A Course", videos: [startHere, basics, extras] });
+```
 
 ```
-course/
-  01-start-here/index.ts              1. Start Here
-  02-basics/                          BASICS
-    01-rows/index.ts                  2. Rows
-    02-moves/index.ts                 3. Moves
-  03-engine/                          ENGINE
-    01-scene-tree/index.ts            4. A Tree of Shared Nodes
-  extras/index.ts                     5. Extras
+A Course
+1. Start Here
+BASICS
+  2. Rows
+  3. Moves
+4. Extras
 ```
 
-- **Prefix.** A folder name can start with an order prefix: digits and a hyphen (`01-`, `20-`). It is optional.
-- **Order.** In each folder, the videos and the sections are sorted by the number of the prefix, then by the name without the prefix. A folder with no prefix comes after all the folders with a prefix, in name order. Gaps are fine (`10-`, `20-`, `30-`): to put a video between two others, use a free number, or rename the folders with `git mv`.
-- **Name.** The name of a project is the name of its folder without the prefix: `01-from-request-to-video/` is `from-request-to-video`. So a change of order does not change the name: not in `aula check`, not in the URL of a video. Two projects of one folder with the same name are an error that names the two folders.
-- **Sections.** A section is a subfolder with no `index.ts` that has one subfolder or more with `index.ts`. Its heading is its folder name without the prefix, with a space for each hyphen and a capital first letter (`02-basics` gives "Basics"). The search goes one level deep only, and it skips `node_modules` and the folders whose name starts with `.`.
-- **Numbers.** The number of a video is its place in the whole list. It continues across the sections, and it is not the prefix. Do not write a number in the title: the page adds it.
+- **Order.** The order of `videos` is the order of the list. No folder name and no file name changes it.
+- **Name.** The name of a video is its `id` (`defineProject({ id })`): a URL-safe slug, lowercase letters, digits and `-`. It is the URL of the video and its name in `aula check` and `--video`. Two videos of one series with one id are an error that names both ids and both titles. One video two times in a series is an error too. The title is a display string: titles can repeat.
+- **Sections.** A nested series is a section: its `title` is the heading, and its videos come under it. A series in a series is indented a little more.
+- **Numbers.** The number of a video is its place in the whole list. It continues across the sections. Do not write a number in the title: the page adds it.
+- **Ids in the list.** The list shows the id of each video under its title, in small text.
 
-`@beff/aula-bundle` (`projectModules`) finds the projects in this order inside the folder you opened. There is no config file and no separate project list: the folder argument is the root. Point `aula web` and `aula site` at that project or playlist folder; do not point them at a parent that also contains kits (`packages/<kit>/index.ts` would look like a project). A folder rename shows without a restart, as other edits do.
+The root is the folder argument. Point `aula web` and `aula site` at the folder of a video or of a series. A change to a series file shows without a restart, as other edits do.
 
 ## Draft projects
 
-A draft is a video that is not complete: `defineProject({ draft: true, … })`. `aula check`, `aula web` and `aula site` find the projects in the root folder. A project folder gives one project. A playlist folder gives the projects in its subfolders. These commands skip each draft unless you pass `--include-drafts`. For each draft that they skip, they print one line: `skipping <folder> because it is a draft (pass --include-drafts to check it)`. If the page still has a draft's name selected (a stale tab or an old choice), it shows "This video is not in the playlist" and keeps running. Examples named `*-draft` (animatics in the docs) are finished fixtures. They are not drafts. They have no `draft: true`.
+A draft is a video that is not complete: `defineProject({ draft: true, … })`. `aula check`, `aula web` and `aula site` skip each draft of the root `index.ts` unless you pass `--include-drafts`. For each draft that they skip, they print one line: `skipping <id> because it is a draft (pass --include-drafts to check it)`. If the page still has a draft's id selected (a stale tab or an old choice), it shows "This video is not in the list" and keeps running. Examples named `*-draft` (animatics in the docs) are finished fixtures. They are not drafts. They have no `draft: true`.
 
 The page accepts some TypeScript that Node does not run. `aula check` and CI are the authority on what a chapter can contain.
 
@@ -130,15 +138,15 @@ A narrator can use WebAssembly threads only in a cross-origin isolated page (`cr
 - **The fallback.** The page cannot always be isolated: a private window of Firefox, a hard reload (it skips the service worker), a failed registration, a browser with no service workers, or a page in a frame of another site (that site must be isolated and give `allow="cross-origin-isolated"`: aula does not try). Then the page loads one time and runs as it is. It never fails for this reason, and never loads again two times.
 - **The signal.** The app reads `crossOriginIsolated` one time at the start, from the entry file, as `isolated` of its services (`src/services.ts`). It is the one value that says if a narrator can use threads. aula-tts has one thread and does not use it.
 
-## A site of a playlist folder
+## A site
 
-`aula site <folder> <out>` makes a website of a playlist folder, as plain files, for any static host ([`site`](./cli.md#site)). The public website is one: the Pages workflow runs `aula site projects/` on each push to `main`, so the page lists every project of `projects/`, in the [order of the folder names](#the-order-of-the-videos). A new real video in `projects/` is on the page after the next build, with no other change. The examples of `examples/` are not on the page.
+`aula site <folder> <out>` makes a website of a video or a series, as plain files, for any static host ([`site`](./cli.md#site)). The public website is one: the Pages workflow runs `aula site projects/` on each push to `main`, so the page lists the videos of `projects/index.ts`, in the [order of its `videos`](#the-order-of-the-videos). A new real video is on the page after it is added to `projects/index.ts`. The examples of `examples/` are not on the page.
 
-Only the output folder as a whole is the output. Its files and names can change (for example #956 moved the narrator weight file and the stems to their hosts). Deploy or host that folder; do not depend on a particular file name inside it. The command sets the page title (`--title`) and, with `--base`, the `<base>` of the page. No raw `.ts` source tree is copied.
+Only the output folder as a whole is the output. Its files and names can change (for example #956 moved the narrator weight file and the stems to their hosts). Deploy or host that folder; do not depend on a particular file name inside it. The page title is the title of the root `index.ts`. With `--base`, the command sets the `<base>` of the page. No raw `.ts` source tree is copied.
 
-The browser bundles no code. `aula site` bundles the workspace once in Node with the same helper as `aula web` and builds the same video list for the same folder (`site.test.ts` checks it for `examples/playlist/`). The page opens the site at start, renders the sidebar, and chooses the first video, paused at 0:00.
+The browser bundles no code. `aula site` bundles the workspace once in Node with the same helper as `aula web` and builds the same video list for the same folder (`site.test.ts` checks it for `examples/series/`). The page opens the site at start, renders the sidebar, and chooses the first video, paused at 0:00.
 
-Each video has its own URL: `<site>/<video>/`, where `<video>` is the name of the project (the folder name without its order prefix). `aula site` writes `<out>/<video>/index.html` for each video. It is the same app, with a `<base href>` at the site root (`../`, or the `--base` path), so it works under any base path on any static host, with no server rewrite. Its `<title>` and `og:title` are the title of the video, and its `og:description` is the first paragraph of the video, so a link in a chat shows the name of the video.
+Each video has its own URL: `<site>/<video>/`, where `<video>` is the id of the video. aula never makes, changes or redirects an id: the author keeps the URL of a video stable. `aula site` writes `<out>/<video>/index.html` for each video. It is the same app, with a `<base href>` at the site root (`../`, or the `--base` path), so it works under any base path on any static host, with no server rewrite. Its `<title>` and `og:title` are the title of the video, and its `og:description` is the first paragraph of the video, so a link in a chat shows the name of the video.
 
 - The page of a video opens that video, ready to play. The browser starts the sound only after a click, so the video waits for a click on play.
 - A click on a video (in the list, or on **Next**) changes the URL of the page to the URL of that video. The back and forward buttons of the browser move between the list and the videos. The list (the site root) chooses the first video, paused.

@@ -193,6 +193,7 @@ const columnParts = (column: ReturnType<typeof rowColumn>): m.Mobject[] =>
   column.tiles.flatMap((t) => [t.body, t.words, t.socket].filter((x): x is m.Mobject => x !== undefined));
 
 export default defineChapter({
+  id: "watch-in-the-browser",
   heading: "Watch in the browser",
   metaphor:
     "the browser window: a blue window with a play bar of chapter blocks, grey until it is built; green fills a block in steps, one for each narrated cue (a heading or a paragraph), and a full block is a chapter that the page drew.",

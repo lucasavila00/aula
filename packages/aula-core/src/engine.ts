@@ -39,7 +39,15 @@ import type {
   ParagraphText as RawParagraphText,
 } from "./generated/interfaces/aula-engine-types.js";
 import { AulaError, fault } from "./errors.ts";
-import { type AssetPath, type AssetUse, isAsset, isDiagnostic, ownModule, type ResolvedAsset } from "./asset.ts";
+import {
+  type AssetPath,
+  type AssetUse,
+  assetAt,
+  isAsset,
+  isDiagnostic,
+  ownModule,
+  type ResolvedAsset,
+} from "./asset.ts";
 import type { Lexicon } from "./lexicon.ts";
 import { probeMedia } from "./media.ts";
 import { probePicture } from "./picture.ts";
@@ -3718,6 +3726,10 @@ export type CameraMode = "push-in" | "drift" | "breathe" | "off";
 
 /** The fields of `defineChapter`: one chapter of a project. */
 export interface ChapterFields {
+  /** The id of the chapter: lowercase letters and digits, in words joined by one `-`, unique in
+   * its project, and not `title` (the name of the title card). It is the chapter name of the
+   * commands. aula never makes or changes an id. */
+  id: string;
   /** The `##` heading, spoken first: a plain string (the usual form), or a ``say`…` `` when a word
    * needs `pronounce`. The cards show the written text, and the narrator speaks the reading. */
   heading: string | SayRow;
@@ -3748,6 +3760,20 @@ export interface ChapterDefinition extends Readonly<Omit<ChapterFields, "heading
  * Makes no engine call. */
 export function defineChapter(fields: ChapterFields): ChapterDefinition {
   const call = new Error("defineChapter");
+  checkId("defineChapter", fields.id, call);
+  if (fields.id === TITLE_ID) {
+    throw new AulaError(
+      {
+        severity: "error",
+        code: "id-invalid",
+        message: `defineChapter: the id "${TITLE_ID}" is the name of the title card`,
+        hint: "give the chapter another id",
+        stack: [],
+        related: [],
+      },
+      call,
+    );
+  }
   const heading = spokenField("defineChapter", "heading", fields.heading, call);
   return { ...fields, heading: heading.text, headingParts: heading.parts, headingCall: heading.call, call };
 }
@@ -3774,10 +3800,82 @@ function spokenField(
 }
 
 const PROJECT = Symbol("aula.project");
+const SERIES = Symbol("aula.series");
+const OWN = Symbol("aula.own");
+
+/** The fields that a series gives to its videos: a video that gives one uses its own. */
+const SERIES_FIELDS = ["recommendedNarrator", "theme", "card", "fonts", "lexicon"] as const;
+
+/** A field that a series gives to its videos. */
+type SeriesField = (typeof SERIES_FIELDS)[number];
+
+/** An id: lowercase letters and digits, in words joined by one `-`. */
+const ID_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/** The name of the title card in the commands: no chapter has this id. */
+const TITLE_ID = "title";
+
+/** Throws `id-invalid` at the define call `call` when `id` is not lowercase letters and digits,
+ * in words joined by one `-`. */
+function checkId(name: string, id: unknown, call: Error): void {
+  if (typeof id === "string" && ID_SLUG.test(id)) return;
+  throw new AulaError(
+    {
+      severity: "error",
+      code: "id-invalid",
+      message:
+        id === undefined
+          ? `${name}: the id is required`
+          : `${name}: the id ${JSON.stringify(id)} is not lowercase letters and digits, in words joined by one "-"`,
+      hint: 'give an id of lowercase letters and digits, in words joined by one "-", for example id: "bank-funding"',
+      stack: [],
+      related: [],
+    },
+    call,
+  );
+}
+
+/** Throws `id-duplicate` at the define call `call` when two of `items` (the ids and the titles
+ * of the entries of `field`) have one id. An undefined item is skipped. */
+function checkUnique(
+  name: string,
+  field: string,
+  items: readonly ({ id: string; title: string } | undefined)[],
+  call: Error,
+): void {
+  const seen = new Map<string, string>();
+  for (const item of items) {
+    if (item === undefined) continue;
+    const first = seen.get(item.id);
+    if (first !== undefined) {
+      throw new AulaError(
+        {
+          severity: "error",
+          code: "id-duplicate",
+          message: `${name}: two ${field} have the id ${JSON.stringify(item.id)}: ${JSON.stringify(first)} and ${JSON.stringify(item.title)}`,
+          hint: "give each one its own id",
+          stack: [],
+          related: [],
+        },
+        call,
+      );
+    }
+    seen.set(item.id, item.title);
+  }
+}
+
+/** True for a value that defineChapter made. */
+const isChapter = (v: unknown): v is ChapterDefinition =>
+  typeof v === "object" && v !== null && typeof Reflect.get(v, "id") === "string" && "headingParts" in v;
 
 /** The fields of `defineProject`: one project. */
 export interface ProjectFields {
-  /** The project title: the title card (chapter 0). The name of the project is its folder name.
+  /** The id of the video: lowercase letters and digits, in words joined by one `-`. It is the name of
+   * the video: its URL (`/<id>/`), its line in `aula check` and its `--video` name. aula never
+   * makes or changes an id. */
+  id: string;
+  /** The project title: the title card (chapter 0). Only a display string for people: aula derives
+   * nothing from it.
    * A plain string (the usual form), or a ``say`…` `` when a word needs `pronounce`. The title card
    * shows the written text, and the narrator speaks the reading. */
   title: string | SayRow;
@@ -3857,6 +3955,8 @@ export interface ProjectDefinition extends Required<Omit<ProjectFields, "card" |
   /** The card that the project gives, if any. */
   readonly card?: Card;
   readonly [PROJECT]: true;
+  /** The fields of `SERIES_FIELDS` that the project gives itself: a series gives it the others. */
+  readonly [OWN]: readonly SeriesField[];
   /** The defineProject call: its second frame is the project module (`definedAt` in
    * the run helpers). */
   readonly call: Error;
@@ -3866,12 +3966,20 @@ export interface ProjectDefinition extends Required<Omit<ProjectFields, "card" |
  * project, in the `index.ts` of its folder. Makes no engine call. */
 export function defineProject<S extends string>(fields: ProjectFieldsOf<S>): ProjectDefinition {
   const call = new Error("defineProject");
+  checkId("defineProject", fields.id, call);
   const title = spokenField("defineProject", "title", fields.title, call);
   checkMusic(fields.music);
-  checkFonts(fields.fonts);
-  checkVoice(fields.recommendedNarrator, call);
+  checkFonts("defineProject", fields.fonts);
+  checkVoice("defineProject", fields.recommendedNarrator, call);
+  checkUnique(
+    "defineProject",
+    "chapters",
+    (fields.chapters as readonly unknown[]).map((c) => (isChapter(c) ? { id: c.id, title: c.heading } : undefined)),
+    call,
+  );
   return {
     [PROJECT]: true,
+    [OWN]: SERIES_FIELDS.filter((field) => fields[field] !== undefined),
     storyboard: "",
     lexicon: {},
     draft: false,
@@ -3907,14 +4015,14 @@ function checkMusic(music: unknown): void {
 /** Throws `voice-unknown` at the defineProject call `call` when `recommendedNarrator` is given and
  * is not the id of a voice. A project in JavaScript, or a bundle, has no type check: this is the same rule at
  * run time. */
-function checkVoice(voice: unknown, call: Error): void {
+function checkVoice(name: string, voice: unknown, call: Error): void {
   if (voice === undefined || isVoice(voice)) return;
   const list = voices.map((v) => JSON.stringify(v)).join(", ");
   throw new AulaError(
     {
       severity: "error",
       code: "voice-unknown",
-      message: `defineProject: the recommendedNarrator ${JSON.stringify(voice)} is not a voice of aula`,
+      message: `${name}: the recommendedNarrator ${JSON.stringify(voice)} is not a voice of aula`,
       hint: `give one of the voices: ${list}; or leave out recommendedNarrator for "${DEFAULT_VOICE}"`,
       stack: [],
       related: [],
@@ -3925,12 +4033,12 @@ function checkVoice(voice: unknown, call: Error): void {
 
 /** Faults when `fonts` is not a list of `{ family, path, weight?, style? }`. A project in
  * JavaScript, or a bundle, has no type check: this is the same rule at run time. */
-function checkFonts(fonts: unknown): void {
+function checkFonts(name: string, fonts: unknown): void {
   if (fonts === undefined) return;
   const usage = 'fonts: [{ family: "Poppins", weight: 700, path: "fonts/Poppins-Bold.ttf" }]';
-  if (!Array.isArray(fonts)) fault("defineProject: fonts must be a list", usage);
+  if (!Array.isArray(fonts)) fault(`${name}: fonts must be a list`, usage);
   for (const [i, font] of (fonts as readonly unknown[]).entries()) {
-    const at = `defineProject: fonts[${String(i)}]`;
+    const at = `${name}: fonts[${String(i)}]`;
     const field = (key: string): unknown =>
       typeof font === "object" && font !== null ? Reflect.get(font, key) : undefined;
     const family = field("family");
@@ -3942,7 +4050,7 @@ function checkFonts(fonts: unknown): void {
     if (weight !== undefined && typeof weight !== "string" && typeof weight !== "number") {
       fault(`${at}: weight must be a Pango name or a number`, usage);
     }
-    if (weight !== undefined) weightNumber("defineProject", weight);
+    if (weight !== undefined) weightNumber(name, weight);
     if (style !== undefined && style !== "normal" && style !== "italic") {
       fault(`${at}: style must be "normal" or "italic"`, usage);
     }
@@ -3952,6 +4060,152 @@ function checkFonts(fonts: unknown): void {
 /** True for a value that defineProject made. */
 export function isProjectDefinition(v: unknown): v is ProjectDefinition {
   return typeof v === "object" && v !== null && PROJECT in v;
+}
+
+/** The fields of `defineSeries`: a group of videos, with one look and one voice. */
+export interface SeriesFields {
+  /** The id of the series: lowercase letters and digits, in words joined by one `-`. It is unique
+   * among the series of one `videos` list. */
+  id: string;
+  /** The site title (the root series) or the heading of the section (a nested series): a plain
+   * string, for people. */
+  title: string;
+  /** Videos and nested series, in order. */
+  videos: readonly (ProjectDefinition | SeriesDefinition)[];
+  /** The voice of its videos that give none (`defineProject({ recommendedNarrator })`). */
+  recommendedNarrator?: Voice;
+  /** The theme of its videos that give none. */
+  theme?: Theme;
+  /** The card of its videos that give none. */
+  card?: Card;
+  /** The font files of its videos that give none: a path starts at the folder of the file that
+   * has the `defineSeries` call. */
+  fonts?: readonly ProjectFont[];
+  /** The words of its videos that give none. */
+  lexicon?: Lexicon;
+}
+
+/** What `defineSeries` returns. */
+export interface SeriesDefinition extends Readonly<SeriesFields> {
+  readonly [SERIES]: true;
+  /** The defineSeries call. */
+  readonly call: Error;
+}
+
+const SERIES_KEYS = new Set(["id", "title", "videos", ...SERIES_FIELDS]);
+
+/** `export default defineSeries({ id, title, videos, … })`: a group of videos, in the `index.ts`
+ * of its folder. Each entry of `videos` is a video or a nested series. A video uses each field of
+ * `SERIES_FIELDS` that it does not give itself from the nearest series above it that gives it: the
+ * whole value, with no merge. Makes no engine call. */
+export function defineSeries(fields: SeriesFields): SeriesDefinition {
+  const call = new Error("defineSeries");
+  checkId("defineSeries", fields.id, call);
+  if (typeof fields.title !== "string" || fields.title.trim() === "") {
+    fault("defineSeries: the title must be a string that is not empty", 'title: "Aula examples"');
+  }
+  for (const key of Object.keys(fields)) {
+    if (!SERIES_KEYS.has(key)) {
+      fault(
+        `defineSeries: a series has no field ${key}`,
+        `give only ${[...SERIES_KEYS].join(", ")}; the other fields belong to each video`,
+      );
+    }
+  }
+  const videosOrSeries: unknown = fields.videos;
+  if (!Array.isArray(videosOrSeries) || videosOrSeries.length === 0) {
+    fault("defineSeries: videos must be a list of videos and series", "videos: [firstVideo, otherSeries]");
+  }
+  // seriesVideos checks the ids of the videos across the whole tree; here, the nested series.
+  const series = (videosOrSeries as readonly unknown[]).map((entry, i) => {
+    if (isProjectDefinition(entry)) return undefined;
+    if (isSeriesDefinition(entry)) return { id: entry.id, title: entry.title };
+    return fault(
+      `defineSeries: videos[${String(i)}] is not made by defineProject or defineSeries`,
+      "import the default export of the index.ts of the video or of the series",
+    );
+  });
+  checkUnique("defineSeries", "series", series, call);
+  checkFonts("defineSeries", fields.fonts);
+  checkVoice("defineSeries", fields.recommendedNarrator, call);
+  // A path of a font starts at the file of this call, also when a video of another folder uses it.
+  const fonts = fields.fonts?.map((font) =>
+    typeof font.path === "string" ? { ...font, path: assetAt(font.path, call) } : font,
+  );
+  return { ...fields, ...(fonts === undefined ? {} : { fonts }), [SERIES]: true, call };
+}
+
+/** True for a value that defineSeries made. */
+export function isSeriesDefinition(v: unknown): v is SeriesDefinition {
+  return typeof v === "object" && v !== null && SERIES in v;
+}
+
+/** A nested series that holds a video: its id and its title (the heading of its section). */
+export interface SeriesSection {
+  id: string;
+  title: string;
+}
+
+/** One video of a series: its project with the fields of its series, and the nested series that
+ * hold it, from the root down (the root is not one). */
+export interface SeriesVideo {
+  project: ProjectDefinition;
+  sections: readonly SeriesSection[];
+}
+
+/** The videos of `root` (the default export of an `index.ts`), in the order of `videos`, and
+ * its title. A video alone is a list of one, with only its own fields. Two videos with one id, or
+ * the same video two times, throw `id-duplicate` at the defineProject call of the second. */
+export function seriesVideos(root: ProjectDefinition | SeriesDefinition): {
+  title: string;
+  videos: SeriesVideo[];
+} {
+  if (isProjectDefinition(root)) return { title: root.title, videos: [{ project: root, sections: [] }] };
+  const videos: SeriesVideo[] = [];
+  const seen = new Map<string, ProjectDefinition>();
+  const visit = (
+    series: SeriesDefinition,
+    given: Partial<Pick<ProjectDefinition, SeriesField>>,
+    headings: readonly SeriesSection[],
+  ): void => {
+    const here = { ...given };
+    for (const field of SERIES_FIELDS) {
+      if (series[field] !== undefined) Object.assign(here, { [field]: series[field] });
+    }
+    for (const entry of series.videos) {
+      if (isSeriesDefinition(entry)) {
+        visit(entry, here, [...headings, { id: entry.id, title: entry.title }]);
+        continue;
+      }
+      const first = seen.get(entry.id);
+      if (first !== undefined) {
+        throw new AulaError(
+          {
+            severity: "error",
+            code: "id-duplicate",
+            message:
+              first === entry
+                ? `defineSeries: the video ${JSON.stringify(entry.id)} is two times in the series`
+                : `defineSeries: two videos have the id ${JSON.stringify(entry.id)}: ${JSON.stringify(first.title)} and ${JSON.stringify(entry.title)}`,
+            hint: "list each video one time, and give each video its own id",
+            stack: [],
+            related: [],
+          },
+          entry.call,
+        );
+      }
+      seen.set(entry.id, entry);
+      const inherited = Object.fromEntries(
+        SERIES_FIELDS.filter((field) => !entry[OWN].includes(field) && here[field] !== undefined).map((field) => [
+          field,
+          here[field],
+        ]),
+      );
+      videos.push({ project: { ...entry, ...inherited }, sections: headings });
+    }
+  };
+  visit(root, {}, []);
+  return { title: root.title, videos };
 }
 
 /** True while a move runs: a row made then is an error. */

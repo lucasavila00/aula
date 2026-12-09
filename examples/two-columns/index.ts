@@ -3,6 +3,7 @@ import { theme } from "example-kit";
 import aBankInTwoColumns from "./a-bank-in-two-columns.ts";
 
 export default defineProject({
+  id: "two-columns",
   music: false,
   title: "Two Columns",
   theme,

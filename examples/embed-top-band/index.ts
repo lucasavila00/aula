@@ -3,6 +3,7 @@ import { theme } from "example-kit";
 import aHighTone from "./a-high-tone.ts";
 
 export default defineProject({
+  id: "embed-top-band",
   music: false,
   title: "Embed Top Band",
   theme,

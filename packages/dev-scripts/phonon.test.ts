@@ -104,12 +104,13 @@ test(
   async () => {
     const host = { frames: v8Frames, name: (name: string) => path.basename(name), exists: () => true };
     const chapter = defineChapter({
+      id: "units",
       heading: "Units",
       metaphor: "a pipe",
       camera: "off",
       rows: () => [paragraph(), say`It takes 50 ms. Then it stops.`, show`a hold``25%`],
     });
-    const project = defineProject({ music: false, title: "Pipes", chapters: [chapter] });
+    const project = defineProject({ id: "pipes", music: false, title: "Pipes", chapters: [chapter] });
     const read = readChapter(project, 1, { host });
     if (read.value === undefined) throw new Error("the chapter did not read");
     const cue = narrationScript(project, [read.value])[1]?.[1];

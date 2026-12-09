@@ -84,6 +84,7 @@ function arrowTip(tip: m.Point, direction: m.Point, color: m.Color): m.Mobject {
 }
 
 export default defineChapter({
+  id: "one-request-three-layers",
   heading: "One request, three layers",
   metaphor:
     "the layer stack: three grey slabs, core at the bottom, framework in the middle, project on top, with the person on the left and the browser window on the right.",

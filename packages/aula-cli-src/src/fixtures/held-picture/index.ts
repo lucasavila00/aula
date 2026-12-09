@@ -4,6 +4,7 @@ import held from "./held.ts";
 import { theme } from "../errors/theme.ts";
 
 export default defineProject({
+  id: "held-picture",
   music: false,
   title: "Held picture",
   theme,

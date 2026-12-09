@@ -115,7 +115,7 @@ jobs:
         run: pnpm check:static
         timeout-minutes: 3
       # Every chapter of every published project and example runs, with every check and no frames.
-      # `aula check` on a playlist folder skips draft: true; check a draft by its own path.
+      # `aula check` on a series skips draft: true; check a draft with --include-drafts.
       - run: |
           pnpm aula check projects
           pnpm aula check examples

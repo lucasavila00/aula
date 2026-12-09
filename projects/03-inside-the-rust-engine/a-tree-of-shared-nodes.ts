@@ -35,6 +35,7 @@ function slot(name: string, center: m.Point): m.Mobject {
 }
 
 export default defineChapter({
+  id: "a-tree-of-shared-nodes",
   heading: "A tree of shared nodes",
   metaphor:
     "the scene tree: a group node with leaf nodes under it, joined by grey lines, next to the teal box and label that it draws.",

@@ -3,6 +3,7 @@ import { theme } from "example-kit";
 import aClipBetweenSays from "./a-clip-between-says.ts";
 
 export default defineProject({
+  id: "embed-clip",
   music: false,
   title: "Embed Clip",
   theme,

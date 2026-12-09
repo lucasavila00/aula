@@ -2,6 +2,7 @@ import { m, defineChapter, paragraph, say, show } from "@beff/aula";
 import { kit } from "example-kit";
 
 export default defineChapter({
+  id: "equity-as-a-formula",
   heading: "Equity as a formula",
   metaphor: "the balance sheet as one line of algebra.",
   camera: "push-in",

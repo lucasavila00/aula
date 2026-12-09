@@ -13,4 +13,4 @@ const card: m.Card = (s, heading) => {
   m.card(s, heading);
 };
 
-export default defineProject({ music: false, title: "A title logo", theme, card, chapters: [] });
+export default defineProject({ id: "title-logo", music: false, title: "A title logo", theme, card, chapters: [] });
