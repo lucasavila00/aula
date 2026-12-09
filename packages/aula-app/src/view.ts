@@ -887,11 +887,13 @@ export class Page implements View {
     let open: { id: string; list: HTMLOListElement }[] = [];
     buttons.forEach((button, index) => {
       const item = element("li");
-      // The id tells two videos with one title apart. The name of the button stays its number
-      // and its title.
+      // The id tells two videos with one title apart. It shows under the title, and it is the
+      // description of the button: the name of the button stays its number and its title.
       const id = element("span", "id");
       id.setAttribute("aria-hidden", "true");
+      id.id = `video-id-${String(index)}`;
       id.textContent = button.dataset["id"] ?? "";
+      button.setAttribute("aria-describedby", id.id);
       button.append(id);
       item.append(button);
       const sections = videos[index]?.sections ?? [];

@@ -84,7 +84,7 @@ BASICS
 - **Name.** The name of a video is its `id` (`defineProject({ id })`): lowercase letters and digits, in words joined by one `-`. It is the URL of the video and its name in `aula check` and `--video`. Two videos of one series with one id are an error that names both ids and both titles. One video two times in a series is an error too. The title is a display string: titles can repeat.
 - **Sections.** A nested series is a section: its `title` is the heading, and its videos come under it. A series in a series is indented a little more.
 - **Numbers.** The number of a video is its place in the whole list. It continues across the sections. Do not write a number in the title: the page adds it.
-- **Ids in the list.** The list shows the id of each video under its title, in small text.
+- **Ids in the list.** The list shows the id of each video under its title, in small text. The id is the description of the button (`aria-describedby`); the name of the button is its number and its title.
 
 The root is the folder argument. Point `aula web` and `aula site` at the folder of a video or of a series. A change to a series file shows without a restart, as other edits do.
 
