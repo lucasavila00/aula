@@ -9,8 +9,11 @@ import { type Clip, createPlayer, type Moment, type View } from "./player.ts";
 import type { WakeCapability } from "./wake.ts";
 import { FADE, type FromProcessor, type ToProcessor, Transport } from "./worklet.ts";
 
-/** The output rate of the fake audio: 1000 samples a second. The mix of the fake build has 10. */
+/** The output rate of the fake audio: 1000 samples a second. */
 const OUT = 1000;
+/** The rate of the fake build's mix: the output rate, as each browser gives a context at the
+ * rate of the mix (webaudio.ts), so the processor plays the samples as they are. */
+const MIX = OUT;
 
 /** One cue of a drawn chapter, at 10 samples a second: its start and its length in seconds,
  * whether it is spoken, and the version of its sound (an edit makes a new one). */
@@ -106,38 +109,38 @@ function setup() {
     const scene = scenes.get(picture) ?? new Uint8Array(1);
     scenes.set(picture, scene);
     const cues = part.cues.map((cue) => ({
-      at: Math.round(10 * cue.at),
-      length: Math.round(10 * cue.length),
+      at: Math.round(MIX * cue.at),
+      length: Math.round(MIX * cue.length),
       spoken: cue.spoken,
       sentences: cue.sentences ?? 1,
     }));
     const heard = JSON.stringify([index, part.length, part.tail ?? 0, part.cues, part.music ?? 0]);
-    // At 10 samples per second: silence, and a level for each spoken cue from its version (an
+    // At the output rate (`MIX`), as in a browser: silence, and a level for each spoken cue from its version (an
     // edit makes another sound).
     let sound = sounds.get(heard);
     if (!sound) {
-      sound = new Float32Array(Math.round(10 * (part.length + (part.tail ?? 0)))).fill(part.music ?? 0);
+      sound = new Float32Array(Math.round(MIX * (part.length + (part.tail ?? 0)))).fill(part.music ?? 0);
       for (const [i, cue] of part.cues.entries()) {
         if (cue.spoken)
           sound.fill(
             (part.music ?? 0) + 0.1 * (i + 1) + 0.01 * (cue.version ?? 0),
-            Math.round(10 * cue.at),
-            Math.round(10 * (cue.at + cue.length)),
+            Math.round(MIX * cue.at),
+            Math.round(MIX * (cue.at + cue.length)),
           );
       }
       sounds.set(heard, sound);
     }
     const chapter: BuiltChapter = {
       scene,
-      rate: 10,
-      length: Math.round(10 * part.length),
+      rate: MIX,
+      length: Math.round(MIX * part.length),
       cues,
       sound: part.audio === false || part.stale ? undefined : sound,
       embeds: (part.clips ?? []).map(({ at, seconds, path }) => ({
         path,
         kind: "video" as const,
         background: "#000000",
-        at: Math.round(10 * at),
+        at: Math.round(MIX * at),
         seconds,
       })),
       captions: part.captions ?? [],
@@ -1239,14 +1242,20 @@ describe("the player with cues", () => {
     // the same generation, and the sound plays on.
     expect(audios().map((m) => [m.generation, m.chapters.map((c) => c.from)])).toEqual([
       [1, [0]],
-      [1, [20]],
+      [1, [2 * MIX]],
     ]);
     expect(plays()).toEqual([0]);
     expect(player.tick()?.now).toBeCloseTo(0.5);
     audio.advance(3.6);
     expect(player.tick()).toMatchObject({ now: 4, playback: "ended" });
-    // No step but the rise, the fall at the end and the line between the two cues.
-    expect(largest(out)).toBeLessThanOrEqual(0.2 / F + 1e-6);
+    // No step but the rise, the fall at the end, and the one step of the fake mix from the first
+    // cue (0.1) to the second (0.2).
+    const steps = out.flatMap((value, i) => {
+      const step = value - (out[i - 1] ?? 0);
+      return i > 0 && Math.abs(step) > 0.2 / F + 1e-6 ? [step] : [];
+    });
+    expect(steps).toHaveLength(1);
+    expect(steps[0]).toBeCloseTo(0.1, 6);
   });
 
   test("cues spoken one after the other while the chapter plays: each from its place, in the same generation", () => {
@@ -1260,7 +1269,7 @@ describe("the player with cues", () => {
     player.tick();
     expect(audios().map((m) => [m.generation, m.chapters.map((c) => c.from), m.limit])).toEqual([
       [1, [0], 3],
-      [1, [30], 4],
+      [1, [3 * MIX], 4],
     ]);
     expect(plays()).toEqual([0]);
     audio.advance(3.6);
@@ -1340,7 +1349,7 @@ describe("the player with cues", () => {
           [1, 0],
         ],
       ],
-      [1, [[1, 20]]],
+      [1, [[1, 2 * MIX]]],
     ]);
   });
 

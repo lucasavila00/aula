@@ -86,6 +86,7 @@ const GROUPS = [
       "voices-site.spec.ts",
       "seek-bar.spec.ts",
       "no-dispose.spec.ts",
+      "audio-render.spec.ts",
     ],
   },
   { name: "base", port: base, path: BASE_PATH, testMatch: ["routes.spec.ts"] },
