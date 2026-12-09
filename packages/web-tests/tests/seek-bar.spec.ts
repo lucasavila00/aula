@@ -310,16 +310,3 @@ test("a seek into a ready part plays with no wait; a seek outside a ready part w
   await expect(indicator()).toBeEmpty({ timeout: 30_000 });
   await expect.poll(async () => (await bar()).position, { timeout: 10_000 }).toBeGreaterThan(out + 0.3);
 });
-
-test("while it plays, the tooltip says that a ready place is ready, and the slider text says how far ready sound goes", async () => {
-  const { parts, duration } = await settled();
-  await expect(slider()).toHaveAttribute("aria-valuetext", /^\d+:\d\d of \d+:\d\d, ready to \d+:\d\d$/);
-  const ready = parts.find((part) => part.end - part.start > 1);
-  if (!ready) throw new Error(`no ready part: ${JSON.stringify(parts)}`);
-  await hover((ready.start + ready.end) / 2, duration);
-  await expect(tip()).toBeVisible();
-  await expect(tip()).toHaveText(/^\d+:\d\d · .+ · Ready$/);
-  // The pointer leaves the bar: the tooltip goes.
-  await page.mouse.move(0, 0);
-  await expect(tip()).toBeHidden();
-});

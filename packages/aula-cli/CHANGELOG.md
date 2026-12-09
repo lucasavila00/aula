@@ -1,5 +1,91 @@
 # @beff/aula-cli
 
+## 0.18.0
+
+### Minor Changes
+
+- e07e1ee: The web player is cross-origin isolated on each host (#933), so a narrator can use WebAssembly threads (`SharedArrayBuffer`).
+
+  - `aula web` sends the headers `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Embedder-Policy: require-corp` and `Cross-Origin-Resource-Policy: same-origin` on each response. Its page is isolated on its first load.
+  - `aula site` writes `isolation.js` beside `index.html`: a small service worker that adds the same headers on a static host, such as GitHub Pages. On the first visit, the page loads again one time. The weight file downloads one time.
+  - When the page cannot be isolated (a hard reload, a private window of Firefox, a page in a frame of another site), the page loads one time and plays as before.
+  - A page loads only files of its own origin. A chapter cannot name a URL: `m.Image`, `embed` and `asset` refuse it (`asset-path`).
+
+- d09e696: Every folder has an `index.ts`. A group of videos is `defineSeries` (#1003).
+
+  - Each command reads only `<folder>/index.ts`. With no `index.ts`, it stops: `no index.ts in <folder>: export default defineProject(...) or defineSeries(...)`. There is no folder scan, no order prefix and no section folder.
+  - `defineSeries({ id, title, videos, recommendedNarrator?, theme?, card?, fonts?, lexicon? })` lists its videos and nested series in order. A video uses its own value of each optional field, else the value of the nearest series above it, as a whole value.
+  - `defineProject`, `defineSeries({ id, title, videos })` and `defineChapter` need an `id`: lowercase letters and digits, in words joined by one `-`. It is the URL of a video, its name in `aula check` and in `--video`, and the chapter name (`double-the-side`, with no number; a chapter id is not `title`). The title is a display string only.
+  - `preview`, `export`, `script` and `timeline` take `--video <id>` on a series.
+  - `aula site --title` and `--voice` are removed: the title and the voice come from `index.ts`.
+  - The web app shows the id of each video under its title.
+
+  To migrate: add an `id` to each `defineProject` (its folder name without the number prefix keeps its URL) and to each `defineChapter`. A chapter name loses its `NN-` number: `01-double-the-side` is now `double-the-side`. Add an `index.ts` with `defineSeries({ id, title, videos })` that imports and lists the videos of a folder.
+
+- 3530e71: The web player no longer opens a project zip, and the `aula bundle` command is gone: its zip had no other reader. To share a video, send the MP4 of `aula export`, or host a website made with `aula site`.
+- 9235b45: The CLI has one worker pool (#938), and it makes the cues of a video in parallel on it (#935). The pool has one worker process for each CPU. It starts a worker when a task waits, and it stops its workers when the command ends.
+
+  - `aula check`, `preview`, `timeline`, `script` and `export` give all the cues of the video to the pool at once. Each worker loads its own copy of the narrator (the same WebAssembly build as the browser), so each cue gives the same samples and word times as before, with any number of workers. Each worker holds its own copy of the model: about 35 MB of weights for aula-voice. A cue that fails stops the narration with its error, and stops the other cues.
+  - The chapters of `preview` and `export` render as tasks on the same pool, in place of one new process for each chapter.
+  - The projects of a playlist `aula check` are tasks on the same pool, in place of the check workers.
+
+- 0602fdc: The 25 English voices of Phonon 31M (`phonon/<name>`, for example `phonon/maeve`) narrate next to aula-voice (#934).
+
+  - `defineProject({ recommendedNarrator: "phonon/maeve" })` gives the voice of a run that gives none. `--voice` of `check`, `preview`, `script`, `timeline` and `export`, and the voice setting of the player ("Use recommended", "Force <voice>"), choose the voice of the run.
+  - The player runs Phonon on a cross-origin isolated page, and loads it when it is needed, with a loading indicator and "Cancel". The first cue of a Phonon voice runs on Phonon's thread build. The build tag names the voice that plays.
+  - A sentence of a `say` has at most 22 words: a longer one is the error `sentence-too-long` of `aula check`.
+  - Phonon gives no word times: aula-voice gives them, through a time warp of the two sounds.
+
+- 8ea35a2: Player: a new look (#987). The control bar has two rows: the seek bar, with a gap between the chapters, then the buttons. One settings menu holds the narrator and the captions (show and size). The Narrator row opens a dialog of the voices, in groups by accent, each with its name, its gender and its description. The colors pass WCAG 2.2 AA, and every control has a focus ring.
+- 6d162e5: The engine loads in about 0.03 s, not 5 s, in Node, Firefox and Safari (no JSPI): jco's glue no longer throws once for each export while it loads.
+
+  The worker pool of the CLI (#938) uses worker threads, and grows by need:
+
+  - It starts one worker on the first task, and a new one only when more than 4 tasks wait for each ready worker. A small project runs on one worker: `aula timeline` of a small project takes about 1.2 s, not 11.5 s.
+  - Its size is one worker for each physical core, and not more workers than the free memory holds.
+  - A command that narrates starts one worker at once and loads its narrator.
+  - The threads share the compiled engine: a second worker adds about 80 MB, not 320 MB.
+
+- d06df15: `aula site --copy-assets` puts the voice files and the music stems that the projects use into the site, in `aula-assets/` (#958). The page loads them from the site, so the site works with no network to aula's hosts. The page still checks the SHA-256 of each file. With no `--copy-assets`, the page loads them from aula's hosts, as before.
+- e5d216e: `aula web` serves the same structure as `aula site`: each video is at `/<video>/`, and back and forward move between videos. `?video=<name>` is gone. Media files are at `/media/<path>` (was `/files/<path>`).
+
+### Patch Changes
+
+- 520b954: The player keeps aula-voice's weight file and the stems of the music in the browser's Cache Storage, by their URL, after it checks their SHA-256. A new load, or a load after a deploy of the site, does not download them again (#961).
+- fe92ade: Player: playback starts when 2 seconds of sound are ready, and it holds when fewer than 2 seconds are ready ahead of the position. The hold shows the loading indicator with its reason, and the sound fades out where it plays: it never plays up to a gap. A voice pick that still loads goes on in the next video that you choose.
+- 1efa69f: Web app: it supports one list of browsers (Chrome and Edge 132, Firefox 134, Safari 18.2, and later). The build lowers the syntax to it and adds the polyfills that it needs, in the page and in its workers. The app no longer stops on Safari 27.2 with `Object is not disposable` (#1047).
+- 14f2876: The web player runs its workers on the worker pool of the CLI (#939): the build, the frames and each cue of the narration are tasks on Web Workers, with the same pool core and the same cue task as `aula export`. The page compiles the engine one time for all its workers. A cue gives the same bytes in the player and in the CLI.
+- 24f044a: Player: the error screen says what failed. Each step of a Phonon voice names the voice and the step (`phonon/zoey: runtime load failed: thread pool start failed: …`), and the screen shows each `cause` of the error, also for an error in a worker (#990). The screen also has a "Copy a bug report" button, and the same report in a closed "Bug report" block: the aula version, the page, the voice, the browser and the errors (#991).
+- c6b6bb9: When the frames for ffmpeg fail (for example, a renderer error), ffmpeg stops too (`using`). Before, it waited on its open input in the worker (#963). The download of a voice file removes its temporary folder, and a run clears its project fonts, with `using` (#941).
+- 14afdb0: The commands free their resources with `using` and `await using`. When an error stops a command, the command also removes its temporary folders and stops its bundler (#941).
+- f5e91b7: The player's loading indicator says what the player waits for: "Building the video…", "Loading the voice <voice>… <n>%" (with "Cancel"), "Loading music… <done>/<total>", "Drawing chapter <n>…" or "Making the narration… <done>/<total> sentences". A build that fails during a wait shows its error there (#986).
+- 2a39ed3: A narration text that is too long for the narrator is now an error at its place, not a crash of the engine (#944). The limit is 4 096 tokens (words and marks) in one paragraph, heading or title. `aula check`, `aula export`, `aula timeline` and the web player give the error `limit-narration-text` at the line of the paragraph, with its longest `say`, a quote of its start, its length, the limit and the fix: split the paragraph into shorter ones. Many short texts in one call (more than 512 words of one paragraph, read one at a time) no longer crash the engine.
+- 35285f7: Voices: one table, `NARRATORS`, keyed by the voice id (`"aula-voice"`, `"phonon/hugh"`), holds the facts of each voice: its engine, its language, its name, its gender and its description (#1040). The ids do not change. The player's dialog of the voices groups the voices by the language of this table. The kept narrator setting of the player (`aula.narrator`) changes from `{ _tag: "picked", engine, language, voice }` to `{ _tag: "picked", narrator: "phonon/hugh" }`. The player ignores a kept id that is not in the table, and the key stays. A setting of the old shape is ignored too, so the player uses the recommended voice until you pick a voice again.
+- e1b954f: Player: after a pick of a voice, playback starts when the new voice has the chapter of the place and the start of the next chapter. Before, a pick in the title card could start, play the rest of the title card, and wait again for the speech of chapter 1.
+- d82ffae: The worker pool and the run of a chapter close with `await using` and `using`. When an error stops a command, the command also stops its workers (#941).
+- f76a441: The scene stores each animation one time, and the sampler computes each frame from it (#901, step 3). A move, a scale, a fade, a change of colour and a morph of one outline into another are stored as segments with their clocks, not as a key for each frame. A built-in rate function is stored by its name; a rate function of a chapter is stored as a table of its values. Long morphs of many lines and grids of many dots now render in a few seconds and in less memory.
+- e18c388: The scene stores `Create`, `Uncreate`, `Write`, `Unwrite`, `DrawBorderThenFill`, `ShowPassingFlash`, `Circumscribe`, `Flash` and `MoveAlongPath` one time, and the sampler computes each frame from them (#901, step 4). A long `Create` of a large curve, and a `Write` or a morph of a long text, now render in a few seconds and in less memory. A text that morphs into a text whose letters have fewer contours is stored as a morph, not as a look for each frame.
+
+  An `alwaysRedraw` keeps its objects from frame to frame, and frees the objects that its function made after each frame (#901, step 5). A long `alwaysRedraw` of a large curve now ends with the error of the recording limit in a few seconds, and does not fill the memory. An object that the function of `alwaysRedraw` made is for one frame only: a later use of it is an error. `become` with an object of the same shape keeps the members of the object, as in Manim.
+
+  A scene with many objects that stay on screen for a long chapter is much smaller: the index of the layers of each frame no longer grows with the length of each layer. A scene file of an older version does not load: render the chapter again.
+
+- f9c8ac0: The engine frees the memory of a chapter when the chapter ends. `renderChapter`, `readChapter` and `checkChapter` drop the chapter and free the objects that it made, also after an error. So `aula export` and `aula web` render many chapters in one process in the memory of one chapter. A chapter that uses an object of an earlier chapter gets a clear error: make the objects of a chapter in its rows function. In a chapter, the recording writes the layer of an object when the object leaves the stage, and frees its frames (#901).
+
+  A frame now costs the objects that change on it, not all the objects on the stage. A chapter with many plays of one object among many renders in linear time: 1 000 words that each change colour take 2 s, not more than 180 s. `aula check` compares a text again only when it or the text or shape next to it changed.
+
+- a0d00b3: A render task frees the scene of its chapter with `using`. The sampler of a scene has `[Symbol.dispose]`, so `using` frees it, also after an error (#941).
+- 9775b64: The player keeps the screen awake while a video plays (#931). The player draws on a canvas and plays its sound with Web Audio, so the system did not know that a video played: it dimmed the screen, locked it or started the screen saver. Now the page holds a screen wake lock (the Screen Wake Lock API) while you want playback, in `aula web`, in a site of `aula site` and in a site in an `iframe` (the `iframe` needs `allow="screen-wake-lock"` when it is of another origin). A pause, the end of the video and an error release it. When the page is visible again and the video still plays, the page takes a new lock. A browser with no API, or one that refuses the lock, plays as before, with no error.
+- f7d8aa6: Player: the seek bar shows the parts of the video that are ready (a lighter fill), and moving stripes on the part that the build makes now. A seek into a ready part plays at once. The tooltip of the bar gives the time and the state of a place ("Ready", the step of the build, or "Not made yet"), and the text of the slider says how far the ready sound goes from the position.
+- 0f151a1: Player: each row of the settings menu is one line. The Narrator row shows "Auto · <name>" for "Use recommended" and the name alone for a voice that you picked, as the Captions row shows "On · Medium". The menu is as wide as its longest row, up to a maximum; a value that is too long ends with "…", and its full text is the name and the tooltip of the row. In the dialog of the voices, the name of each voice stays on one line.
+- a279e9d: Player: the id under the title of each video in the list is the description of its button (`aria-describedby`). The name of the button stays its number and its title.
+- 2045add: The player makes the video on demand (#1033). While less than 20 s after the position are ready, the build has one speech in work for each worker of the voice. From 20 s to 60 s, it has one. Then it stops, also while the video is paused. It keeps the chapters from 30 s before the position to 60 s after it, and drops the drawing and the audio of the others. The page asks the narrator only for speeches: the clock of a cue is its speech for every voice, and the build measures no chapter outside the window.
+- 18a0900: Player: a pick of a voice is one wait. The sound of the old voice stops at once, and the player waits at its place until the new voice speaks there; then playback goes on. Before, it played a bit of the old voice between two waits. The indicator names each step: "Loading the voice Hugh… n%", then "Starting the voice Hugh…" (the model loads), then the drawing and the speech. It no longer stays at "100%". The indicator and the toast show the name of the voice, not its id. A Phonon voice picked on the page of a video in `aula web` or in `aula site --copy-assets` loads its files from the site root again (it got HTTP 404).
+- 7489a48: Player: after a pick of a voice, playback goes on when 1 second of the new voice's speech after the place is ready. A pick in a silence (a title card) no longer plays the silence and then waits a second time. With a Phonon voice, the wait for a chapter says "Making the speech of chapter N… k/n cues" while the narrator makes the speech of its cues (their clocks), and "Drawing chapter N…" only for the drawing itself.
+- d370f42: Player: the loading indicator shows in the middle of the stage again: the stage's CSS put it above the picture, out of view, so a seek or a change of voice showed a black or frozen stage with no reason. After a change of voice, each chapter keeps the picture of the old voice, with no sound, until the new voice draws it: the player waits, and the indicator says "Drawing chapter <n>…".
+- ff65e61: `aula web`: a missing file (under `/assets/`, `/media/` or `/aula-assets/`, or with a file extension) is a 404 again, not the page.
+- 11ffcf3: `aula web` serves the files that `aula site` writes, made by one function (#999). Each video page of `aula web` has the title and the Open Graph tags of the video, and the page title follows the video that you choose, in `aula web` and on a site. `aula web` serves only the media files of the site (clips, pictures, fonts and the files of kits), and answers a path that is not a file of the site with 404. The page of a site gets `bundle.json` as `{ "_tag": "Right", "right": … }`, with the site's title.
+
 ## 0.17.0
 
 ### Minor Changes

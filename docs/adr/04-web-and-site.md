@@ -13,4 +13,4 @@ A difference between them needs a reason. These are the only differences:
 
 ## Why
 
-A difference with no reason costs time: a bug shows in one and not in the other, and a test of one does not cover the other. One function for the files removes the copies; a test (`packages/web-tests/tests/parity.spec.ts`) checks that `aula web` serves the same bytes as `aula site` writes.
+A difference with no reason costs time: a bug shows in one and not in the other, and a test of one does not cover the other. One function for the files removes the copies; a test (`packages/aula-cli-src/src/web/web.test.ts`) checks that `aula web` serves the same bytes as `aula site` writes.

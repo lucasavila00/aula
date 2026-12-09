@@ -5,7 +5,7 @@ import { describe, expect, test } from "vitest";
 import type { BuildCapability, BuildState, BuildWatcher, BuiltChapter, Place } from "@beff/aula-project";
 import { NOT_LISTED_CODE } from "@beff/aula-project";
 import type { AudioCapability } from "./capabilities.ts";
-import { type Clip, createPlayer, type View } from "./player.ts";
+import { type Clip, createPlayer, type Moment, type View } from "./player.ts";
 import type { WakeCapability } from "./wake.ts";
 import { FADE, type FromProcessor, type ToProcessor, Transport } from "./worklet.ts";
 
@@ -38,6 +38,8 @@ interface Part {
   music?: number;
   /** A drawing of the voice before a change: its picture, with no audio. */
   stale?: boolean;
+  /** Its captions, in chapter-local seconds. */
+  captions?: { start: number; end: number; text: string }[];
 }
 /** A chapter of `seconds` with one spoken cue over all of it, with version `version` of its sound
  * and picture. */
@@ -138,7 +140,7 @@ function setup() {
         at: Math.round(10 * at),
         seconds,
       })),
-      captions: [],
+      captions: part.captions ?? [],
       stale: part.stale ?? false,
     };
     built.set(key, chapter);
@@ -351,7 +353,31 @@ const near = (values: readonly number[], expected: readonly number[]): void => {
   for (const [i, value] of values.entries()) expect(value).toBeCloseTo(expected[i] ?? NaN, 6);
 };
 
+/** A chapter of 4 s with two captions: "<text> one" from 0 to 1.5 s, and "<text> two" from 2 to 4 s. */
+const captioned = (text: string): Part => ({
+  ...done(4),
+  captions: [
+    { start: 0, end: 1.5, text: `${text} one` },
+    { start: 2, end: 4, text: `${text} two` },
+  ],
+});
+
 describe("the player", () => {
+  test("the caption of a frame is the text of the caption at the position, in its chapter; none between two", () => {
+    const { player, publish, timeline, audio } = setup();
+    player.choose("a", true);
+    publish(timeline([4, 4], [captioned("A"), captioned("B")], false));
+    audio.advance(1);
+    expect(player.tick()?.caption).toBe("A one");
+    audio.advance(0.7);
+    expect(player.tick()?.caption).toBeNull();
+    audio.advance(1);
+    expect(player.tick()?.caption).toBe("A two");
+    player.seek(5);
+    audio.advance(0.1);
+    expect(player.tick()?.caption).toBe("B one");
+  });
+
   test("a clip of an embed row shows over the picture while the position is in its time, and plays with the clock", () => {
     const { player, publish, timeline, clips, audio } = setup();
     const part: Part = {
@@ -605,6 +631,44 @@ describe("the player", () => {
     audio.set("running");
     publish(timeline([4, 4, 4], [null, null, done(4)]));
     expect(player.tick()?.waiting).toBe(true);
+  });
+
+  test("the indicator of a click on a new chapter: it shows after the delay, a pause hides it, a play shows it again, and the sound ends it; a pause and a play of a ready part and the end show none", () => {
+    const { player, publish, timeline, audio } = setup();
+    player.choose("a", true);
+    publish(timeline([4, 4, 4], [done(4), done(4), null]));
+    audio.advance(1);
+    expect(player.tick()).toMatchObject({ playback: "playing", loading: false });
+    // A pause and a play of a ready part: no wait, and the position holds while paused.
+    player.pause();
+    const at = player.tick()?.now ?? 0;
+    audio.advance(1);
+    expect(player.tick()).toMatchObject({ playback: "paused", now: at, waiting: false, loading: false });
+    player.play();
+    audio.advance(0.3);
+    expect(player.tick()).toMatchObject({ playback: "playing", waiting: false, loading: false });
+    // A click on chapter 2, which is not drawn.
+    player.chapter(8);
+    expect(player.tick()).toMatchObject({ waiting: true, loading: false, chapter: 2 });
+    audio.advance(0.2);
+    expect(player.tick()).toMatchObject({
+      playback: "playing",
+      loading: true,
+      chapter: 2,
+      wait: { kind: "draw", chapter: 2 },
+    });
+    player.pause();
+    expect(player.tick()).toMatchObject({ playback: "paused", waiting: false, loading: false, wait: null });
+    player.play();
+    expect(player.tick()).toMatchObject({ playback: "playing", waiting: true, loading: false });
+    audio.advance(0.2);
+    expect(player.tick()).toMatchObject({ loading: true, chapter: 2 });
+    publish(timeline([4, 4, 4], [done(4), done(4), done(4)]));
+    audio.advance(0.1);
+    expect(player.tick()).toMatchObject({ playback: "playing", waiting: false, loading: false, wait: null });
+    // The end of the video.
+    audio.advance(4);
+    expect(player.tick()).toMatchObject({ playback: "ended", waiting: false, loading: false, wait: null });
   });
 
   test("a late cue is a wait", () => {
@@ -884,6 +948,85 @@ describe("the player with cues", () => {
     audio.advance(3.5);
     player.tick();
     expect(player.tick()).toMatchObject({ playback: "playing", waiting: false, chapter: 1 });
+  });
+
+  test("a pick of a voice while it plays is one wait with no gap: its steps in order (download, start, speech, drawing), at the position and playing; then no other wait", () => {
+    const { player, publish, timeline, audio } = setup();
+    player.choose("a", true);
+    publish(timeline([4, 4, 4], [done(4), done(4), done(4)], false));
+    audio.advance(1);
+    player.tick();
+    const at = player.tick()?.now ?? 0;
+    /** Each frame from the pick on. */
+    const frames: Moment[] = [];
+    /** Lets the clock run for `seconds`, with a frame at each 50 ms. */
+    const run = (seconds: number): void => {
+      for (let left = seconds; left > 1e-9; left -= 0.05) {
+        audio.advance(0.05);
+        const moment = player.tick();
+        if (moment) frames.push(moment);
+      }
+    };
+    const hugh = (parts: (Part | null)[], speeches: BuildState["speeches"]): BuildState => ({
+      ...timeline([4, 4, 4], parts),
+      voice: "phonon/hugh",
+      speeches,
+    });
+    player.expect("phonon/hugh");
+    player.voice({ voice: "phonon/hugh", step: "download", received: 0, total: 100 });
+    run(0.3);
+    player.voice({ voice: "phonon/hugh", step: "download", received: 60, total: 100 });
+    run(0.3);
+    player.voice({ voice: "phonon/hugh", step: "start" });
+    run(0.3);
+    // The build has the new voice: the cues of chapter 0 get their speech, then it is drawn.
+    player.voice(null);
+    publish(hugh([stale(done(4)), stale(done(4)), stale(done(4))], [{ done: 0, total: 2 }, null, null]));
+    run(0.3);
+    publish(hugh([stale(done(4)), stale(done(4)), stale(done(4))], [{ done: 1, total: 2 }, null, null]));
+    run(0.3);
+    publish(hugh([stale(done(4)), stale(done(4)), stale(done(4))], [{ done: 2, total: 2 }, null, null]));
+    run(0.3);
+    publish(hugh([done(4, 1), stale(done(4)), stale(done(4))], [null, { done: 0, total: 1 }, null]));
+    run(0.3);
+    publish(hugh([done(4, 1), done(4, 1), done(4, 1)], [null, null, null]));
+    run(3);
+    const wait = frames.slice(
+      0,
+      frames.findIndex((frame) => !frame.waiting),
+    );
+    // The indicator shows from the delay to the sound, with no gap, and the viewer wants playback.
+    expect(wait.length).toBeGreaterThan(20);
+    expect(wait.filter((frame) => !frame.loading).length).toBeLessThanOrEqual(3);
+    expect(wait.slice(3).every((frame) => frame.loading)).toBe(true);
+    expect(wait.every((frame) => frame.playback === "playing")).toBe(true);
+    // The position does not move during the wait.
+    for (const frame of wait) expect(frame.now).toBeCloseTo(at, 1);
+    // Each step of the wait, in order.
+    const steps = wait
+      .map((frame) => {
+        const step = frame.wait;
+        if (!step) return "none";
+        if (step.kind === "voice") return `voice ${String(step.received)}/${String(step.total)}`;
+        if (step.kind === "speak") return `speak ${String(step.chapter)} ${String(step.done)}/${String(step.total)}`;
+        if (step.kind === "draw") return `draw ${String(step.chapter)}`;
+        return step.kind;
+      })
+      .filter((step, i, all) => all[i - 1] !== step);
+    expect(steps).toEqual([
+      "voice 0/100",
+      "voice 60/100",
+      "start",
+      "speak 0 0/2",
+      "speak 0 1/2",
+      "draw 0",
+      "speak 1 0/1",
+    ]);
+    // Then it plays on from the position, with no other wait.
+    const after = frames.slice(wait.length);
+    expect(after.length).toBeGreaterThan(20);
+    expect(after.every((frame) => !frame.waiting && frame.playback === "playing")).toBe(true);
+    expect(after.at(-1)?.now).toBeGreaterThan(at + 2);
   });
 
   test("a pick whose files still load goes on in the next video: its chapters with the old voice do not play", () => {

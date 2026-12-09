@@ -349,13 +349,17 @@
     margin: var(--aula-space-4);
   }
 
-  /* The player: the picture, with the controls over its bottom. Its box has the aspect ratio of
-   * the scene; in a box of another shape (full screen, the short layout) the render worker fits
-   * the picture inside it, with bars of the stage color. */
+  /* The player: the banner of #1038 in the flow above the picture, then the picture, with the
+   * controls over its bottom. The picture has the aspect ratio of the scene; in a box of another
+   * shape (full screen, the short layout) the render worker fits the picture inside it, with bars
+   * of the stage color. The picture, the center buttons, the control bar and "Next" are in one
+   * cell of the grid: the cell is the box of the ones that are absolute. */
   .player {
     position: relative;
     z-index: 5;
-    aspect-ratio: var(--aula-ratio);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
     background: var(--aula-stage);
     border-radius: var(--aula-radius-l);
     overflow: hidden;
@@ -384,8 +388,10 @@
       width: 100vw;
       height: 100dvh;
       margin: 0;
-      aspect-ratio: auto;
       border-radius: 0;
+    }
+    main > .player .stage {
+      aspect-ratio: auto;
     }
     main > .side {
       position: static;
@@ -400,12 +406,72 @@
     width: 100vw;
     height: 100vh;
     margin: 0;
-    aspect-ratio: auto;
     border-radius: 0;
   }
+  .player:fullscreen .stage {
+    aspect-ratio: auto;
+  }
+  .recommend {
+    grid-row: 1;
+    grid-column: 1;
+  }
+  .stage,
+  .center,
+  .controls,
+  .next {
+    grid-row: 2;
+    grid-column: 1;
+  }
+  /* The banner of a picked voice that is not the voice that the video recommends (#1038): a row
+   * above the stage, on the bar color, with its two buttons. It never covers the picture. */
+  .recommend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--aula-space-2);
+    padding: var(--aula-space-2) var(--aula-space-3);
+    background: var(--aula-bar);
+    font-size: 0.9rem;
+  }
+  .recommend-text {
+    flex: 1;
+    margin: 0;
+  }
+  .recommend button {
+    padding: var(--aula-space-1) var(--aula-space-3);
+    border: 0;
+    border-radius: var(--aula-radius-m);
+    background: var(--aula-menu);
+    color: var(--aula-fg);
+    font: inherit;
+    cursor: pointer;
+  }
+  .recommend .recommend-use {
+    background: var(--aula-page-bg);
+    color: var(--aula-page-fg);
+    font-weight: 600;
+  }
+  @media (hover: hover) {
+    .recommend button:hover {
+      background: var(--aula-menu-hover);
+    }
+    .recommend .recommend-use:hover {
+      background: var(--aula-accent-soft);
+    }
+  }
+  /* On a phone the text wraps, and the two buttons are on their own row, each half of the width. */
+  @media (width < 600px) {
+    .recommend-text {
+      flex-basis: 100%;
+    }
+    .recommend button {
+      flex: 1;
+      min-height: var(--aula-control);
+    }
+  }
   .stage {
-    position: absolute;
-    inset: 0;
+    position: relative;
+    aspect-ratio: var(--aula-ratio);
     cursor: pointer;
   }
   .stage > div,
@@ -484,8 +550,7 @@
       font-size: 18px;
     }
   }
-  .player[data-controls="shown"] .caption,
-  .player:has(:focus-visible) .caption {
+  .player[data-controls="shown"] .caption {
     transform: translate(-50%, calc(var(--aula-space-4) - var(--aula-bar-height)));
   }
   /* On a phone the picture is low: between the bar and the buttons in the middle there is no room
@@ -571,14 +636,15 @@
   .center {
     transition: opacity 150ms;
   }
-  /* The controls hide during play (view.ts sets data-controls), unless the keyboard focus is in
-   * them. A hidden control takes no click and no tap. */
-  .player[data-controls="hidden"]:not(:has(:focus-visible)) :is(.controls, .center) {
+  /* The controls hide during play: the UI state (src/ui/) sets data-controls, and keeps them while
+   * the keyboard focus is in them. A hidden control takes no click and no tap. The page writes
+   * data-controls only when it changes: a move of the mouse writes nothing. */
+  .player[data-controls="hidden"] :is(.controls, .center) {
     opacity: 0;
     pointer-events: none;
   }
-  .player:fullscreen[data-controls="hidden"]:not(:has(:focus-visible)),
-  .player:fullscreen[data-controls="hidden"]:not(:has(:focus-visible)) .stage {
+  .player:fullscreen[data-controls="hidden"],
+  .player:fullscreen[data-controls="hidden"] .stage {
     cursor: none;
   }
   .player:fullscreen .controls {
@@ -667,7 +733,7 @@
   .player[data-input="touch"] .controls .play {
     display: none;
   }
-  .player:has(.busy:not(:empty)) .center {
+  .player[data-loading] .center {
     visibility: hidden;
   }
   .center button {

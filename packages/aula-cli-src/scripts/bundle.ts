@@ -32,7 +32,6 @@ await esbuild.build({
     // The worker process of the worker pool, and the task modules that its workers load: each
     // one next to the chunk of the module that names it.
     "src/pool-worker.ts",
-    "src/check-task.ts",
     "src/render-task.ts",
     { in: join(PACKAGE, "../aula-narration/src/cue-task.ts"), out: "cue-task" },
     { in: join(AULA, "index.ts"), out: "aula" },

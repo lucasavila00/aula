@@ -7,7 +7,9 @@ import { press } from "../controls.ts";
 
 // The settings menu of the player keeps each row on one line (#1026), on the isolated page of
 // `aula web examples`, which runs every voice. The narrator is a fake that answers at once, so CI
-// downloads no model. The page opens on its first video, whose project recommends aula-voice.
+// downloads no model. The page opens on its first video, whose project recommends aula-voice. The
+// values of the rows come from a kept setting: the values, their names and their tooltips are
+// tested with no browser (src/ui/ of aula-app, #1049). Only the layout needs a browser.
 
 /** The narrowest width of the page (a phone, #1039: there the menu is a bottom sheet), and a
  * desktop width. */
@@ -19,10 +21,8 @@ const WIDTHS = [
 /** The Narrator row of the open settings menu `menu`. */
 const narrator = (menu: Locator): Locator => menu.getByRole("menuitem", { name: /^Narrator/ });
 
-/** Opens the page, and waits for the splash to go: the player is ready. */
-const open = async (page: Page): Promise<void> => {
-  await fakeNarrator(page, clickBrowser);
-  await page.goto("/");
+/** Waits for the splash to go: the player is ready. */
+const ready = async (page: Page): Promise<void> => {
   await expect(page.locator("main")).toHaveAttribute("data-playback", /^(paused|idle)$/);
 };
 
@@ -32,13 +32,6 @@ const openMenu = async (page: Page): Promise<Locator> => {
   const menu = page.getByRole("menu", { name: "Settings" });
   await expect(menu).toBeVisible();
   return menu;
-};
-
-/** Picks the voice `name` (its row in the dialog of the voices), from the Narrator row. */
-const pick = async (page: Page, name: string): Promise<void> => {
-  const menu = await openMenu(page);
-  await menu.getByRole("menuitem", { name: /^Narrator/ }).click();
-  await page.getByRole("dialog", { name: "Narrator" }).getByRole("button", { name, exact: true }).click();
 };
 
 /** For each element of `selector` that shows on the page: its text, and true when it is one line
@@ -70,62 +63,48 @@ const oneLine = async (page: Page, menu: Locator): Promise<void> => {
   expect(new Set(heights).size).toBe(1);
 };
 
-/** Puts the voice setting back to "Use recommended", from the Narrator row. */
-const recommended = async (page: Page): Promise<void> => {
-  await pick(page, "Use recommended (aula-voice)");
-  const menu = await openMenu(page);
-  await expect(narrator(menu)).toHaveAccessibleName("Narrator: Auto · aula-voice", { timeout: 60_000 });
-  await page.keyboard.press("Escape");
+/** At each width, each row of the settings menu is one line, with the value `value` in the
+ * Narrator row. */
+const eachWidth = async (page: Page, value: string): Promise<void> => {
+  for (const { name, viewport } of WIDTHS) {
+    await test.step(`at ${name}, each row of the settings menu is one line, with "${value}" in the Narrator row`, async () => {
+      await page.setViewportSize(viewport);
+      const menu = await openMenu(page);
+      await expect(narrator(menu).locator(".value")).toHaveText(value);
+      await oneLine(page, menu);
+      await page.keyboard.press("Escape");
+    });
+  }
 };
 
-// One page for each width and for the ellipsis (#1035): `setViewportSize` between the widths, and
-// the style of a narrow menu last, as it stays on the page.
+// One page for each value of the Narrator row: "Use recommended", then a kept voice with the
+// longest name, Elodie-Rose. The style of a narrow menu stays on the page: the ellipsis is last on
+// the first page, and the reload takes the style away.
 test("each row of the settings menu is one line at each width, and a value too long for its row ends with an ellipsis", async ({
   page,
 }) => {
   const [narrowest] = WIDTHS;
   if (!narrowest) throw new Error("no width");
   await page.setViewportSize(narrowest.viewport);
-  await open(page);
-  for (const [index, { name, viewport }] of WIDTHS.entries()) {
-    await test.step(`at ${name}, each row of the settings menu is one line, with each value of the Narrator row`, async () => {
-      await page.setViewportSize(viewport);
-      // The step before forced a voice: back to "Use recommended".
-      if (index > 0) await recommended(page);
-      // "Use recommended": "Auto · <name>".
-      let menu = await openMenu(page);
-      await expect(narrator(menu)).toHaveAccessibleName("Narrator: Auto · aula-voice");
-      await expect(narrator(menu).locator(".value")).toHaveText("Auto · aula-voice");
-      await oneLine(page, menu);
-      await page.keyboard.press("Escape");
-      // A picked voice: its name. Then the voice with the longest name.
-      for (const [row, value] of [
-        ["Hugh (male)", "Hugh"],
-        ["Elodie-Rose (female)", "Elodie-Rose"],
-      ] as const) {
-        await pick(page, row);
-        menu = await openMenu(page);
-        await expect(narrator(menu)).toHaveAccessibleName(`Narrator: ${value}`, { timeout: 60_000 });
-        await expect(narrator(menu).locator(".value")).toHaveText(value);
-        await oneLine(page, menu);
-        await page.keyboard.press("Escape");
-      }
-      // The dialog of the voices: the name of each voice is one line; its description can wrap.
-      menu = await openMenu(page);
-      await narrator(menu).click();
-      await expect(page.getByRole("dialog", { name: "Narrator" })).toBeVisible();
-      for (const [text, single] of await lines(page, ".voices .voice-name"))
-        expect(single, `"${text}" is one line`).toBe(true);
-      await page.keyboard.press("Escape");
-      await expect(page.getByRole("dialog", { name: "Narrator" })).toBeHidden();
-    });
-  }
+  await fakeNarrator(page, clickBrowser);
+  await page.goto("/");
+  await ready(page);
+  // "Use recommended": "Auto · <name>".
+  await eachWidth(page, "Auto · aula-voice");
+  await test.step("the name of each voice in the dialog of the voices is one line; its description can wrap", async () => {
+    const menu = await openMenu(page);
+    await narrator(menu).click();
+    await expect(page.getByRole("dialog", { name: "Narrator" })).toBeVisible();
+    for (const [text, single] of await lines(page, ".voices .voice-name"))
+      expect(single, `"${text}" is one line`).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog", { name: "Narrator" })).toBeHidden();
+  });
   await test.step("a value too long for its row ends with an ellipsis, and the name of the row has its full text", async () => {
-    await recommended(page);
     // A menu narrower than its rows: the value of the Narrator row does not fit.
     await page.addStyleTag({ content: ".settings-menu { max-width: 150px !important; min-width: 0 !important; }" });
     const menu = await openMenu(page);
-    const row = menu.getByRole("menuitem", { name: /^Narrator/ });
+    const row = narrator(menu);
     const value = row.locator(".value");
     await expect(value).toHaveText("Auto · aula-voice");
     expect(
@@ -135,7 +114,11 @@ test("each row of the settings menu is one line at each width, and a value too l
       })),
     ).toEqual({ cut: true, overflow: "ellipsis" });
     await expect(row).toHaveAccessibleName("Narrator: Auto · aula-voice");
-    await expect(row).toHaveAttribute("title", "Narrator: Auto · aula-voice");
     await oneLine(page, menu);
   });
+  // A kept voice: its name.
+  await page.evaluate(() => localStorage.setItem("aula.narrator", '{"_tag":"picked","narrator":"phonon/elodie-rose"}'));
+  await page.reload();
+  await ready(page);
+  await eachWidth(page, "Elodie-Rose");
 });

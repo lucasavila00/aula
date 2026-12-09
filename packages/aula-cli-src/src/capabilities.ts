@@ -65,6 +65,11 @@ export type RenderCapability = Capability<"render", RenderLike>;
  * project's voice. */
 export type NarratorCapability = Capability<"narrator", Narrators>;
 
+/** The narrators of a new cue group (`group` of src/aula-voice.ts): a cue that fails stops only
+ * the cues of its group. The series check gives one group to each video, so a failed cue fails
+ * only its video. */
+export type CueGroupCapability = Capability<"cueGroup", () => Narrators>;
+
 /** The samples of stem files of the pinned music library (src/aula-voice.ts): from the model
  * cache. The first call downloads each file and checks its SHA-256. */
 export type MusicCapability = Capability<"music", (files: readonly StemFile[]) => Promise<Int16Array[]>>;

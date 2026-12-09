@@ -23,8 +23,10 @@ const temp = tempFolder.path;
 
 /** The published value exports of `@beff/aula` (types are erased). */
 const AULA_EXPORTS = [
+  "asset",
   "defineChapter",
   "defineProject",
+  "defineSeries",
   "embed",
   "loadEngine",
   "m",
@@ -33,6 +35,7 @@ const AULA_EXPORTS = [
   "pronounce",
   "say",
   "show",
+  "voices",
 ].toSorted();
 
 /** The published value exports of `@beff/aula-method`. */

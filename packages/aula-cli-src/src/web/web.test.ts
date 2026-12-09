@@ -1,13 +1,17 @@
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { describe, expect, test } from "vitest";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
 import { PROVIDED_IMPORTS } from "@beff/aula-bundle";
-import { AULA_VOICE_WEIGHTS, assetUrl, MUSIC_LIBRARY, SITE_ASSETS, VOICES } from "@beff/aula-narration";
+import { AULA_VOICE_WEIGHTS, assetUrl, HOSTS_ID, MUSIC_LIBRARY, SITE_ASSETS, VOICES } from "@beff/aula-narration";
+import { assetCache } from "@beff/aula-narration/node";
+import type { SiteBundleJson } from "@beff/aula-project";
 
 /** The path of the hosted files on the server. */
 const LOCAL_ASSETS = `/${SITE_ASSETS}`;
@@ -20,6 +24,8 @@ import type {
   WatchCapability,
   WeightsCapability,
 } from "../capabilities.ts";
+import { aulaVoiceWeights, hostedFileBytes, musicStemBytes } from "../aula-voice.ts";
+import { site } from "../site.ts";
 import { openHost, serve, sitePath } from "./server.ts";
 
 describe("aula web", () => {
@@ -182,5 +188,183 @@ describe("aula web", () => {
       stop.abort();
       await running;
     }
+  });
+});
+
+/** The example projects: `aula web examples`. */
+const EXAMPLES = fileURLToPath(new URL("../../../../examples", import.meta.url));
+/** The built page of the CLI's npm package (aula-web-pages builds it). */
+const PAGE_ASSETS = fileURLToPath(new URL("../../web/site/assets/", import.meta.url));
+/** The asset cache, where packages/dev-scripts/fetch-assets.ts puts the weight file. */
+const CACHE = assetCache(process.env, os.homedir());
+/** The element of the hosts of a page: the one part of a page that differs from `aula site`. */
+const HOSTS = new RegExp(`<script id="${HOSTS_ID}"[^>]*>[^<]*</script>`);
+
+/** The server's `fetch`: a file that is not in the asset cache is an error that names it. */
+const noDownload = (url: string): Promise<Response> =>
+  Promise.reject(
+    new Error(
+      `${url.split("/").at(-1) ?? url} is not in ${CACHE} with its pinned SHA-256. ` +
+        "The tests do not download: run `node packages/dev-scripts/fetch-assets.ts` (`pnpm test` runs it first).",
+    ),
+  );
+
+/** The path of `file` (a path of a site) as a URL path. */
+const urlOf = (file: string): string => `/${file.split("/").map(encodeURIComponent).join("/")}`;
+
+// `aula web examples`, as a browser or `curl` gets it (ADR 04): the routes, the headers, and the
+// files, which are the files of `aula site examples`. The files of the asset cache are real.
+describe("aula web examples", () => {
+  const lines: string[] = [];
+  const stop = new AbortController();
+  let running: Promise<void> | undefined;
+  let url = "";
+  let written: fs.DisposableTempDir | undefined;
+  /** The folder of `aula site examples`. */
+  /** The HTTP status of each route, one request at a time (a POST sends a text to speak). */
+  const statuses = async (
+    routes: readonly string[],
+    method: "GET" | "HEAD" | "POST",
+  ): Promise<Record<string, number>> => {
+    const result: Record<string, number> = {};
+    for (const route of routes) {
+      const init: RequestInit = method === "POST" ? { method, body: '{"text":"A bank."}' } : { method };
+      result[route] = (await fetch(`${url}${route}`, init)).status;
+    }
+    return result;
+  };
+  const out = (): string => {
+    if (written === undefined) throw new Error("the site of examples is not written");
+    return written.path;
+  };
+
+  // It builds the site of examples two times (esbuild and the engine), for `aula site` and for the
+  // server: more than the default 10 seconds of a hook on a CI runner.
+  beforeAll(async () => {
+    const base = Capabilities.create<FsCapability | LogCapability>({
+      fs: { ...fs, existsSync, statSync, readFileSync },
+      log: { out: (line) => lines.push(line), write: () => undefined, err: (line) => lines.push(line) },
+    });
+    const capabilities = Capabilities.extend(
+      base,
+      Capabilities.create<
+        ClockCapability | MusicFilesCapability | HostedFilesCapability | WatchCapability | WeightsCapability
+      >({
+        clock: { now: () => 0, timeout: () => new AbortController().signal },
+        watch: () => ({ close: () => undefined }),
+        weights: aulaVoiceWeights(base, noDownload, CACHE),
+        musicFiles: musicStemBytes(base, noDownload, CACHE),
+        hostedFiles: hostedFileBytes(base, noDownload, CACHE),
+      }),
+    );
+    written = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-web-examples-"));
+    if (!(await site(capabilities, { folder: EXAMPLES, out: written.path, base: null }))) {
+      throw new Error(`aula site examples failed: ${lines.join("\n")}`);
+    }
+    running = serve(capabilities, { root: EXAMPLES, port: 0, stop: stop.signal });
+    const start = lines.length;
+    while (lines.length === start) await new Promise((r) => setTimeout(r, 10));
+    const open = /http:\/\/127\.0\.0\.1:\d+/.exec(lines.at(-1) ?? "")?.[0];
+    if (open === undefined) throw new Error(`aula web printed no URL: ${lines.join("\n")}`);
+    url = open;
+    // The server makes its files once, at its start: the tests wait for them here.
+    const bundle = await fetch(`${url}/bundle.json`, { method: "HEAD" });
+    if (!bundle.ok) throw new Error(`aula web: bundle.json is HTTP ${String(bundle.status)}: ${lines.join("\n")}`);
+  }, 60_000);
+
+  afterAll(async () => {
+    stop.abort();
+    await running;
+    await written?.[Symbol.asyncDispose]();
+  });
+
+  test("each file of the site of examples has the same bytes on aula web, apart from the hosts of the pages", async () => {
+    const paths = (await fs.readdir(out(), { recursive: true }))
+      .filter((file) => statSync(path.join(out(), file)).isFile())
+      .map((file) => file.split(path.sep).join("/"));
+    expect(paths).toContain("index.html");
+    expect(paths).toContain("bundle.json");
+    /** How the served file compares with the written file. */
+    const compare = async (file: string): Promise<string> => {
+      const response = await fetch(`${url}${urlOf(file)}`);
+      if (response.status !== 200) return `HTTP ${String(response.status)}`;
+      const served = Buffer.from(await response.arrayBuffer());
+      const own = await fs.readFile(path.join(out(), ...file.split("/")));
+      if (!file.endsWith(".html")) return served.equals(own) ? "same" : "other bytes";
+      const page = (bytes: Buffer): string => bytes.toString("utf8").replace(HOSTS, "");
+      if (!HOSTS.test(served.toString("utf8"))) return "no hosts";
+      return page(served) === page(own) ? "same" : "other bytes";
+    };
+    const results: Record<string, string> = {};
+    for (const file of paths) results[file] = await compare(file);
+    expect(results).toEqual(Object.fromEntries(paths.map((file) => [file, "same"])));
+  });
+
+  test("the list page and the page of each video are HTML, with their titles and Open Graph tags", async () => {
+    const index = await fetch(`${url}/`);
+    expect(index.status).toBe(200);
+    expect(index.headers.get("content-type")).toBe("text/html; charset=utf-8");
+    const html = await index.text();
+    expect(html).toContain("<title>Aula examples</title>");
+    // The splash is in the HTML and its style is inline: neither waits for a file.
+    expect(html).toContain('id="splash"');
+    expect(html).toMatch(/<style>[^<]*#splash\{/);
+    const video = await fetch(`${url}/start-here/`);
+    expect(video.status).toBe(200);
+    expect(video.headers.get("content-type")).toBe("text/html; charset=utf-8");
+    const page = await video.text();
+    expect(page).toContain("<title>Start Here</title>");
+    expect(page).toContain('<meta property="og:title" content="Start Here" />');
+    expect(page).toContain('<meta property="og:description" content="A dot appears." />');
+    expect(page).toContain('<base href="../" />');
+  });
+
+  test("bundle.json is JSON with the workspace; each media file of its list is served, and no other file of the folder", async () => {
+    const response = await fetch(`${url}/bundle.json`);
+    expect(response.headers.get("content-type")).toBe("application/json");
+    const json: SiteBundleJson = JSON.parse(await response.text());
+    if (json._tag === "Left") throw new Error("bundle.json of examples has diagnostics");
+    const { name, title, media } = json.right;
+    expect({ name, title }).toEqual({ name: "examples", title: "Aula examples" });
+    expect(media).toContain("embed-clip/clips/demo.mp4");
+    expect(media).toContain("node_modules/logo-kit/brand/logo.svg");
+    const listed = media.map((file) => urlOf(`media/${file}`));
+    expect(await statuses(listed, "HEAD")).toEqual(Object.fromEntries(listed.map((route) => [route, 200])));
+    const others = ["/media/embed-clip/index.ts", "/media/.git/config", "/media/..%2Fexamples%2Fpackage.json"];
+    expect(await statuses(others, "GET")).toEqual(Object.fromEntries(others.map((route) => [route, 404])));
+  });
+
+  test("a path that is not a file of the site is 404: a name that is not a video, a missing asset, a missing file", async () => {
+    const others = ["/nothing/", "/nothing", "/x.png", "/assets/00000000/index.js", "/isolation.jsx", "/a/b/c"];
+    expect(await statuses(others, "GET")).toEqual(Object.fromEntries(others.map((route) => [route, 404])));
+  });
+
+  test("each answer has the headers of cross-origin isolation (#933): the page is isolated on its first load", async () => {
+    const script = /<script type="module"[^>]*src="([^"]+)"/.exec(await (await fetch(`${url}/`)).text())?.[1];
+    if (script === undefined) throw new Error("the list page has no module script");
+    const routes = ["/", "/start-here/", "/bundle.json", `/${script.replace(/^\.?\//, "")}`, "/nothing/"];
+    const isolation: Record<string, (string | null)[]> = {};
+    for (const route of routes) {
+      const { headers } = await fetch(`${url}${route}`);
+      isolation[route] = [
+        "cross-origin-opener-policy",
+        "cross-origin-embedder-policy",
+        "cross-origin-resource-policy",
+      ].map((name) => headers.get(name));
+    }
+    expect(isolation).toEqual(
+      Object.fromEntries(routes.map((route) => [route, ["same-origin", "require-corp", "same-origin"]])),
+    );
+  });
+
+  test("the server serves the weight file of the asset cache, and has no narration routes", async () => {
+    // The CLI's npm package carries the build of the app (web/site/): no model file.
+    expect(readdirSync(PAGE_ASSETS).filter((name) => /\.(avw|safetensors|onnx)$/.test(name))).toEqual([]);
+    const response = await fetch(`${url}${assetUrl(`/${SITE_ASSETS}`, AULA_VOICE_WEIGHTS)}`);
+    expect(response.status).toBe(200);
+    const body = new Uint8Array(await response.arrayBuffer());
+    expect(body.length).toBe(AULA_VOICE_WEIGHTS.bytes);
+    expect(createHash("sha256").update(body).digest("hex")).toBe(AULA_VOICE_WEIGHTS.sha256);
+    expect(await statuses(["/speak", "/time"], "POST")).toEqual({ "/speak": 404, "/time": 404 });
   });
 });

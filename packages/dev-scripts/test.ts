@@ -1,6 +1,6 @@
 // `pnpm test`: the release files that the tests read (fetch-assets.ts: it downloads only the
-// missing ones), the Rust tests, Vitest, then the narration tests (reproducibility, the same word
-// times of aula-voice in the CLI and in the browser, and the clock of each cue is the clock of
+// missing ones), the Rust tests, Vitest, then the narration tests (reproducibility, the series
+// check on the pool, the same word times of aula-voice in the CLI and in the browser, and the clock of each cue is the clock of
 // its speech, and the rate of the estimate), with one summary. The tests never download:
 // fetch-assets.ts runs before any Vitest suite.
 // Agents run this same command. Every suite runs, also after a failure.
@@ -14,6 +14,7 @@ import { cargoEnv } from "../aula-core/scripts/cargo-env.ts";
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const NARRATION = [
   "packages/aula-cli-src/src/reproducibility.test.ts",
+  "packages/aula-cli-src/src/check-pool.test.ts",
   "packages/dev-scripts/same-times.test.ts",
   "packages/dev-scripts/clock-is-speech.test.ts",
   "packages/dev-scripts/estimate-rate.test.ts",

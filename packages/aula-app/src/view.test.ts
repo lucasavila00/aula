@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { placeState, seekText } from "./view.ts";
+import { placeLabel, placeState, seekText } from "./view.ts";
 
 describe("the seek bar in words (#1025)", () => {
   const moment = {
@@ -17,6 +17,18 @@ describe("the seek bar in words (#1025)", () => {
     expect(placeState(moment, 7)).toBe("Making the speech of chapter 1… 1/3 cues");
     expect(placeState(moment, 9)).toBe("Not made yet");
     expect(placeState({ ...moment, making: null }, 7)).toBe("Not made yet");
+  });
+
+  test("the label of the seek bar gives the time of a place, the title of its chapter and its state (#1039)", () => {
+    const chapters = [
+      { title: "Title", start: 0 },
+      { title: "The bundle", start: 10 },
+    ];
+    expect(placeLabel(moment, chapters, 1)).toBe("0:01 · Title · Ready");
+    expect(placeLabel(moment, chapters, 13)).toBe("0:13 · The bundle · Ready");
+    expect(placeLabel(moment, chapters, 9)).toBe("0:09 · Title · Not made yet");
+    // Before the chapters are known, the label has no chapter.
+    expect(placeLabel(moment, [], 9)).toBe("0:09 · Not made yet");
   });
 
   test("the slider text says how far ready sound goes from the position", () => {

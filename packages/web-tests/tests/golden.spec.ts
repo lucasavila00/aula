@@ -67,7 +67,8 @@ const SPEAK_MS = 20;
 /** The player at the size of a golden frame, at a whole pixel, with nothing over the canvas: no
  * controls (#1039). */
 const STAGE = `
-.player { width: ${String(WIDTH)}px !important; height: ${String(HEIGHT)}px !important; max-width: none !important; margin: 0 !important; aspect-ratio: auto !important; border-radius: 0 !important; }
+.player { width: ${String(WIDTH)}px !important; height: ${String(HEIGHT)}px !important; max-width: none !important; margin: 0 !important; border-radius: 0 !important; }
+.stage { aspect-ratio: auto !important; }
 .stage > :not(canvas), .player > :not(.stage) { visibility: hidden !important; }
 `;
 

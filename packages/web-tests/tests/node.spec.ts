@@ -1,5 +1,3 @@
-import { createHash } from "node:crypto";
-import { readdirSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import type { Page, Route } from "@playwright/test";
 
@@ -14,8 +12,8 @@ import { press } from "../controls.ts";
 // What only `aula web` does (ADR 04): its live edits and its offline assets. One build of the first
 // example project, from scratch, in the page, which narrates with the aula-voice worker, with its
 // weight file from the server (`GET /aula-assets/<sha256>/aula-voice.avw`, from the CLI's asset
-// cache, which CI keeps). The server does no narration. shared.spec.ts tests what `aula web` and
-// `aula site` share.
+// cache, which CI keeps). web.test.ts of aula-cli-src checks the routes and the files of the server
+// over HTTP. shared.spec.ts tests what `aula web` and `aula site` share in a browser.
 /** The path of the weight file on the server of `aula web`. */
 const SERVER_WEIGHTS_PATH = assetUrl(`/${SITE_ASSETS}`, AULA_VOICE_WEIGHTS);
 
@@ -102,24 +100,6 @@ const scenes = () =>
     .getAttribute("data-scenes")
     .then((s) => (s ?? "").split(" ").filter(Boolean));
 const chapters = () => page.getByRole("list", { name: "Chapters" }).getByRole("button");
-
-test("the server serves the weight file of the asset cache, and has no narration routes", async ({
-  request,
-  browserName,
-}) => {
-  test.skip(browserName !== "chromium", "HTTP requests and files only: the browser does not change the result");
-  // The CLI's npm package carries the build of the app (aula-cli-src/web/site/): no model file.
-  const assets = readdirSync(new URL("../../aula-cli-src/web/site/assets/", import.meta.url));
-  expect(assets.filter((name) => /\.(avw|safetensors|onnx)$/.test(name))).toEqual([]);
-  const response = await request.get(SERVER_WEIGHTS_PATH);
-  expect(response.status()).toBe(200);
-  const body = await response.body();
-  expect(body.length).toBe(AULA_VOICE_WEIGHTS.bytes);
-  expect(createHash("sha256").update(body).digest("hex")).toBe(AULA_VOICE_WEIGHTS.sha256);
-  for (const route of ["/speak", "/time"]) {
-    expect((await request.post(route, { data: { text: "A bank." } })).status()).toBe(404);
-  }
-});
 
 test("one click plays; a seek into an unbuilt chapter builds and plays it", async () => {
   await test.step("the page narrates with the aula-voice worker, and gets its weight file from the server", async () => {

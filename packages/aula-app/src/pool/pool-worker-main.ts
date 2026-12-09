@@ -7,11 +7,14 @@
 // (render-task.ts). Each task gets the narrators of this worker: aula-voice, which loads on its
 // first cue from the weight file that the page downloaded, and each Phonon voice (#934), which
 // loads on its first cue from the files that the page downloaded (`voiceFileName`). The worker of
-// the module `cue-threads` runs Phonon's thread build; the others its one-thread build. Before the first task of a module that
+// the module `cue-threads` runs Phonon's thread build; the others its one-thread build. The page
+// compiles each build one time and posts the module (phonon-wasm.ts). Before the first task of a module that
 // loads the engine (the build, the cues), the worker gets the core modules that the page compiled
 // one time (`compileEngineModules`) and the G2P data that the page read one time (`g2pData`): the
 // engine of this worker loads with no download and no compile of its own.
 
+// oxlint-disable-next-line import/no-unassigned-import -- the polyfills of the supported browsers (vite.ts), first
+import "virtual:polyfills";
 import { Capabilities } from "@beff/diy";
 import { useEngineModules, useG2pData } from "@beff/aula-core/run";
 import { narratorsOf } from "@beff/aula-narration/narrator";
@@ -24,6 +27,7 @@ import type { TaskModules } from "./tasks.ts";
 import { voiceFileName } from "./voice-files.ts";
 import { serveWorker } from "./serve.ts";
 import { oneThreadRuntime, threadRuntime } from "./phonon-runtime.ts";
+import { PHONON_WASM, sharedModule } from "./phonon-wasm.ts";
 
 /** The task modules, by name: each loads on its first task. */
 const MODULES: { readonly [M in keyof TaskModules]: () => Promise<TaskModules[M]> } = {
@@ -90,10 +94,15 @@ export function start(early: readonly MessageEvent[]): void {
           });
           return given;
         };
+        /** The compiled module of a build of Phonon, from the page. */
+        const compiled = (name: string) => async () => sharedModule(await shared(name), name);
         const parts = {
           aulaVoice: async () => bytesOf(await shared("weights")),
           file: async (file: PinnedFile) => bytesOf(await shared(voiceFileName(file))),
-          phonon: () => (threads ? threadRuntime(navigator.hardwareConcurrency) : oneThreadRuntime()),
+          phonon: () =>
+            threads
+              ? threadRuntime(compiled(PHONON_WASM.threads), navigator.hardwareConcurrency)
+              : oneThreadRuntime(compiled(PHONON_WASM.one)),
         };
         return Capabilities.create<NarratorCapability>({ narrator: narratorsOf(parts) });
       },

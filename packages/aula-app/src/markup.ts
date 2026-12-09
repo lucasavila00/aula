@@ -4,7 +4,8 @@
 // aula-voice versions; filled in by the app, outside the fullscreen player). app.css lays them
 // out for each width.
 //
-// The player is the picture with the controls over it: the stage (with the loading indicator,
+// The player is the banner of a picked voice that is not the voice that the video recommends
+// (#1038), then the picture with the controls over it: the stage (with the loading indicator,
 // which is empty when nothing loads, with the "Cancel" of the load of a voice and the toast), the
 // center buttons of touch, the control bar (the seek bar with its ready parts, the part that is
 // being made and the label of a place, then a row of buttons)
@@ -15,6 +16,11 @@ export const MARKUP = `
     <header class="site-header"><p class="site-title"></p></header>
     <main data-build="idle" data-playback="idle">
       <div class="player" data-controls="shown" data-input="mouse">
+        <div class="recommend" role="status" hidden>
+          <p class="recommend-text"></p>
+          <button type="button" class="recommend-use"></button>
+          <button type="button" class="recommend-keep"></button>
+        </div>
         <div class="stage">
           <p class="hint">Choose a video.</p>
           <p class="caption" data-size="medium" hidden aria-live="polite"></p>
@@ -25,14 +31,14 @@ export const MARKUP = `
           </div>
         </div>
         <div class="center">
-          <button class="back10" aria-label="Back 10 seconds">
+          <button class="back10" aria-label="Back 10 seconds" disabled>
             <svg viewBox="0 0 24 24"><path d="M12 5V2L7 6l5 4V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z" /><text x="12" y="16.5" text-anchor="middle">10</text></svg>
           </button>
           <button class="center-play" aria-label="Play" disabled>
             <svg class="icon-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
             <svg class="icon-pause" viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z" /></svg>
           </button>
-          <button class="forward10" aria-label="Forward 10 seconds">
+          <button class="forward10" aria-label="Forward 10 seconds" disabled>
             <svg viewBox="0 0 24 24"><path d="M12 5V2l5 4-5 4V7a6 6 0 1 0 6 6h2a8 8 0 1 1-8-8z" /><text x="12" y="16.5" text-anchor="middle">10</text></svg>
           </button>
         </div>
@@ -70,25 +76,25 @@ export const MARKUP = `
             </button>
             <div class="settings-menu" id="settings-menu" role="menu" aria-label="Settings">
               <div class="panel" data-panel="main">
-                <button type="button" role="menuitem" aria-haspopup="dialog" tabindex="-1" data-open="narrator" hidden>
+                <button type="button" role="menuitem" aria-haspopup="dialog" tabindex="-1" data-open="narrator" data-item="narrator" hidden>
                   <span class="name">Narrator</span><span class="value"></span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
                 </button>
-                <button type="button" role="menuitem" aria-haspopup="menu" tabindex="-1" data-open="captions">
+                <button type="button" role="menuitem" aria-haspopup="menu" tabindex="-1" data-open="captions" data-item="captions">
                   <span class="name">Captions</span><span class="value">On · Medium</span><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
                 </button>
               </div>
               <div class="panel" data-panel="captions" hidden>
-                <button type="button" role="menuitem" tabindex="-1" class="back" aria-label="Back: Captions"><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>Captions</button>
+                <button type="button" role="menuitem" tabindex="-1" class="back" data-item="back" aria-label="Back: Captions"><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>Captions</button>
                 <div role="group" aria-label="Show">
                   <span class="settings-group" aria-hidden="true">Show</span>
-                  <button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-show="false">Off</button>
-                  <button type="button" role="menuitemradio" tabindex="-1" aria-checked="true" data-show="true">On</button>
+                  <button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-item="show:off">Off</button>
+                  <button type="button" role="menuitemradio" tabindex="-1" aria-checked="true" data-item="show:on">On</button>
                 </div>
                 <div role="group" aria-label="Size">
                   <span class="settings-group" aria-hidden="true">Size</span>
-                  <button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-size="small">Small</button>
-                  <button type="button" role="menuitemradio" tabindex="-1" aria-checked="true" data-size="medium">Medium</button>
-                  <button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-size="large">Large</button>
+                  <button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-item="size:small">Small</button>
+                  <button type="button" role="menuitemradio" tabindex="-1" aria-checked="true" data-item="size:medium">Medium</button>
+                  <button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-item="size:large">Large</button>
                 </div>
               </div>
             </div>
@@ -116,13 +122,13 @@ export const MARKUP = `
       </div>
       <div class="error" role="alert" hidden></div>
       <aside class="side">
-        <section class="panel" data-open="true" aria-labelledby="chapters-name">
+        <section class="panel" data-list="chapters" data-open="true" aria-labelledby="chapters-name">
           <h2 class="panel-head">
             <span class="panel-name" id="chapters-name">Chapters</span><button type="button" class="panel-toggle" aria-expanded="true" aria-controls="chapter-list">Chapters</button>
           </h2>
           <ol class="chapters" id="chapter-list" aria-label="Chapters"></ol>
         </section>
-        <nav class="panel" data-open="false" aria-labelledby="videos-name">
+        <nav class="panel" data-list="videos" data-open="false" aria-labelledby="videos-name">
           <h2 class="panel-head">
             <span class="panel-name" id="videos-name">Videos</span><button type="button" class="panel-toggle" aria-expanded="false" aria-controls="video-list">Videos</button>
           </h2>
