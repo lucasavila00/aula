@@ -30,11 +30,14 @@ const hash = (x: Float32Array): string => createHash("sha256").update(new Uint8A
 const LONG =
   "In March twenty twenty-three, the FDIC's standard insurance covered American deposits up to two hundred and fifty thousand dollars. The limit applied per depositor, per insured bank, per ownership category. Above that line, money was uninsured.";
 /** The start of each word of the Phonon speech of `LONG`, in seconds, by MMS_FA (torchaudio, with
- * "FDIC's" as its letters said): the speech is the same on each run, so the times hold. */
+ * "FDIC's" as its letters said): the speech is the same on each run, so the times hold. Each
+ * sentence of the speech is the same sound since #1009, only at a new place (cut to its sound,
+ * with 1 s between sentences): MMS_FA on the new speech moves the words of each sentence by one
+ * amount (-0.144 s, +0.193 s and +0.472 s), so each time is its first time, moved by that. */
 const ALIGNED = [
-  0.16, 0.3, 0.581, 0.941, 1.902, 2.063, 2.964, 3.364, 3.925, 4.225, 4.626, 5.146, 5.287, 5.427, 5.667, 5.988, 6.088,
-  6.388, 6.749, 7.95, 8.07, 8.331, 8.751, 8.871, 9.872, 10.113, 10.533, 11.094, 11.314, 11.695, 12.956, 13.277, 13.517,
-  14.218, 14.478, 14.638,
+  0.016, 0.156, 0.437, 0.797, 1.758, 1.919, 2.82, 3.22, 3.781, 4.081, 4.482, 5.002, 5.143, 5.283, 5.523, 5.844, 5.944,
+  6.244, 6.605, 8.143, 8.263, 8.524, 8.944, 9.064, 10.065, 10.306, 10.726, 11.287, 11.507, 11.888, 13.428, 13.749,
+  13.989, 14.69, 14.95, 15.11,
 ];
 
 beforeAll(async () => {

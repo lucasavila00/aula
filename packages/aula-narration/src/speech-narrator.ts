@@ -2,6 +2,7 @@
 // voice paces it with `pacedSpeech` of pace.ts) and its check for `aula check`. The clock of a cue
 // (`time`) is read from its speech, so a cue costs the same for its clock and for its speech: the
 // narrator keeps its last speeches, and the speech after the clock of a cue is not made again.
+// `speak` gives a copy of the kept samples, so a caller can transfer it to another thread.
 
 import type { Timing } from "./aula-voice.ts";
 import type { Narrator, TextCue } from "./narrator.ts";
@@ -22,7 +23,8 @@ export function speechNarrator(
   tryTime: Narrator["tryTime"],
 ): Narrator {
   const kept = new Map<string, Promise<Speech>>();
-  const speak = (words: readonly string[], text: TextCue): Promise<Speech> => {
+  /** The kept speech of the cue: its samples stay with the narrator. */
+  const speech = (words: readonly string[], text: TextCue): Promise<Speech> => {
     const key = JSON.stringify([words, text.plain, Array.from(text.sentences), text.sentencePause]);
     const found = kept.get(key);
     if (found) return found;
@@ -35,8 +37,13 @@ export function speechNarrator(
     return made;
   };
   return {
-    speak,
-    time: async (words, text) => timingOf(await speak(words, text)),
+    // A copy of the samples: a caller can transfer them to another thread, and the kept ones must
+    // stay for the next call.
+    speak: async (words, text) => {
+      const made = await speech(words, text);
+      return { ...made, samples: made.samples.slice() };
+    },
+    time: async (words, text) => timingOf(await speech(words, text)),
     tryTime,
   };
 }
