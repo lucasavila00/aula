@@ -343,6 +343,9 @@ test.skipIf(!media && process.env["CI"] === undefined)(
 
 const near = (a: number | undefined, b: number): boolean => Math.abs((a ?? 999) - b) <= 12;
 
+/** A video with the embed rows of examples/embed-clip and a short say between two clips. */
+const EMBED_ROWS = fileURLToPath(new URL("./fixtures/embed-rows", import.meta.url));
+
 /** The seconds (every quarter) where the centre pixel of the frame of `file` is the green of the
  * pictures of `examples/embed-clip` (RGB 45, 106, 79, within the rounding of the encoder). */
 async function greenSeconds(
@@ -396,7 +399,8 @@ test.skipIf(!media && process.env["CI"] === undefined)(
         render: testRender(),
       }),
     );
-    const example = await loadProject(capabilities, ROOT, path.join(ROOT, "examples/embed-clip"));
+    // The embed rows of examples/embed-clip, with short says and no animation.
+    const example = await loadProject(capabilities, ROOT, EMBED_ROWS);
     const file = path.join(temp, "out", "embed.mp4");
     expect(await exportVideo(capabilities, ROOT, example, file)).toBe(true);
     // Without --srt, export writes the MP4 and nothing else.
