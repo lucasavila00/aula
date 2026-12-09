@@ -89,6 +89,11 @@ export interface BuiltChapter {
 export interface BuildState {
   /** True while the build runs. */
   building: boolean;
+  /** The position of the build: the place of the last seek, or of the player at the last edit or
+   * change of the voice. The build makes the video in a window after it. When the build stops
+   * (`building` false, no errors), `BUFFER` seconds after it are ready: else the player waits
+   * there for a build that does nothing. */
+  place: Place;
   /** The chapters, with their start seconds: a chapter that is not drawn has the length of the
    * engine's estimate from its text. */
   timeline: TimelineChapter[];

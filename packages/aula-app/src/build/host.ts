@@ -202,6 +202,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     // does not show them; `aula check` and `aula preview` print them.
     const texts = {
       building: state.building,
+      place: state.place,
       timeline: state.timeline,
       duration: state.duration,
       errors: shown(state.errors),

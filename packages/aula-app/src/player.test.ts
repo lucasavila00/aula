@@ -146,6 +146,7 @@ function setup() {
     built.set(key, chapter);
     return chapter;
   };
+  const seeks: Place[] = [];
   /** The build's state: each chapter's length, and the chapter when it is drawn (null: not yet). */
   const timeline = (
     lengths: number[],
@@ -161,6 +162,8 @@ function setup() {
     });
     return {
       building,
+      // The build is at the place that the player gave it last.
+      place: seeks.at(-1) ?? { chapter: 0, seconds: 0 },
       timeline: chapters,
       duration: at,
       errors: [],
@@ -172,7 +175,6 @@ function setup() {
       speeches: lengths.map(() => null),
     };
   };
-  const seeks: Place[] = [];
   const shown: (number | null)[] = [];
   /** The frame of each `show`. */
   const frames: number[] = [];
@@ -907,7 +909,7 @@ describe("the player with cues", () => {
     expect(player.tick()).toMatchObject({ waiting: false, wait: null });
   });
 
-  test("a pick of a voice is one wait at the position: the old voice stops at once, and it plays when the new voice has drawn the chapter and the next one", () => {
+  test("a pick of a voice is one wait at the position: the old voice stops at once, and it plays when 2 s of the new voice are ready", () => {
     const { player, publish, timeline, audio } = setup();
     player.choose("a", true);
     publish(timeline([4, 4], [done(4), done(4)]));
@@ -932,18 +934,14 @@ describe("the player with cues", () => {
     expect(player.tick()).toMatchObject({ waiting: true, loading: true, wait: { kind: "draw", chapter: 0 } });
     // The position did not move during the wait.
     expect(player.tick()?.now).toBeCloseTo(at, 1);
-    // Chapter 0 is drawn, and 3 seconds of it are left: the wait goes on until the new voice
-    // draws chapter 1 too, so that no second wait comes at its start.
+    // Chapter 0 is drawn, and 3 seconds of it are left: 2 s are ready, so it plays. It does not
+    // wait for chapter 1.
     publish({ ...timeline([4, 4], [done(4, 1), stale(done(4))]), voice: "phonon/hugh" });
-    audio.advance(0.5);
-    player.tick();
-    expect(player.tick()).toMatchObject({ waiting: true, loading: true, wait: { kind: "draw", chapter: 1 } });
-    expect(player.tick()?.now).toBeCloseTo(at, 1);
-    publish({ ...timeline([4, 4], [done(4, 1), done(4, 1)]), voice: "phonon/hugh" });
     audio.advance(0.5);
     player.tick();
     expect(player.tick()).toMatchObject({ playback: "playing", waiting: false, wait: null });
     expect(player.tick()?.now).toBeGreaterThan(at + 0.2);
+    publish({ ...timeline([4, 4], [done(4, 1), done(4, 1)]), voice: "phonon/hugh" });
     // It plays into chapter 1 with no wait.
     audio.advance(3.5);
     player.tick();
@@ -1013,20 +1011,55 @@ describe("the player with cues", () => {
         return step.kind;
       })
       .filter((step, i, all) => all[i - 1] !== step);
-    expect(steps).toEqual([
-      "voice 0/100",
-      "voice 60/100",
-      "start",
-      "speak 0 0/2",
-      "speak 0 1/2",
-      "draw 0",
-      "speak 1 0/1",
-    ]);
+    expect(steps).toEqual(["voice 0/100", "voice 60/100", "start", "speak 0 0/2", "speak 0 1/2", "draw 0"]);
     // Then it plays on from the position, with no other wait.
     const after = frames.slice(wait.length);
     expect(after.length).toBeGreaterThan(20);
     expect(after.every((frame) => !frame.waiting && frame.playback === "playing")).toBe(true);
     expect(after.at(-1)?.now).toBeGreaterThan(at + 2);
+  });
+
+  test("a pick of a voice in a long chapter plays when 2 s are ready: it does not wait for the next chapter, which the build does not make yet (#1091)", () => {
+    const { player, publish, timeline, audio } = setup();
+    // A title card of 3 s, a chapter of 84 s and one of 70 s.
+    const lengths = [3, 84, 70];
+    player.choose("a", true);
+    publish(timeline(lengths, [done(3), done(84), null]));
+    player.seek(28);
+    audio.advance(0.5);
+    player.tick();
+    expect(player.tick()).toMatchObject({ playback: "playing", waiting: false });
+    player.expect("phonon/hugh");
+    publish({ ...timeline(lengths, [stale(done(3)), stale(done(84)), null]), voice: "phonon/hugh" });
+    // The new voice made chapter 1: about 60 s are ready after the position, so the build stops
+    // and does not make chapter 2 yet.
+    publish({ ...timeline(lengths, [stale(done(3)), done(84, 1), null], false), voice: "phonon/hugh" });
+    audio.advance(0.5);
+    player.tick();
+    expect(player.tick()).toMatchObject({ playback: "playing", waiting: false, wait: null });
+  });
+
+  test("a build that stops with less than 2 s ready after its place, while the player waits there, is an error: no wait with no end (#1091)", () => {
+    const { player, publish, timeline, audio } = setup();
+    player.choose("a", true);
+    publish(timeline([4, 4], [done(4), null]));
+    player.seek(5);
+    audio.advance(0.5);
+    expect(player.tick()).toMatchObject({ waiting: true });
+    expect(() => {
+      publish(timeline([4, 4], [done(4), null], false));
+    }).toThrow("the build stopped with 0.00 s ready after its place (5.00 s of 8.00 s)");
+  });
+
+  test("a stopped build whose place is ready is no error: a state that left the build before a seek", () => {
+    const { player, publish, timeline, audio } = setup();
+    player.choose("a", true);
+    publish(timeline([4, 4], [done(4), null]));
+    player.seek(5);
+    audio.advance(0.5);
+    expect(player.tick()).toMatchObject({ waiting: true });
+    publish({ ...timeline([4, 4], [done(4), null], false), place: { chapter: 0, seconds: 0 } });
+    expect(player.tick()).toMatchObject({ waiting: true });
   });
 
   test("a pick whose files still load goes on in the next video: its chapters with the old voice do not play", () => {

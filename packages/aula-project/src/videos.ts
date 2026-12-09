@@ -696,6 +696,7 @@ class Build {
     const duration = starts.pop() ?? 0;
     return {
       building: building(this.loop),
+      place: { ...this.place },
       timeline: this.script.map((_, i) => ({ title: this.titles[i] ?? "", start: starts[i] ?? 0 })),
       duration,
       errors: this.musicError ? [...errorsOf(this.loop), this.musicError] : errorsOf(this.loop),

@@ -82,8 +82,11 @@
 // A pick of a voice in the menu is one wait at the position (`expect`): the sound of the old voice
 // stops at once, and no chapter is ready until the build's state has the new voice. The indicator
 // names the download of the voice and its start (`voice`), then the drawing and the speech. Then
-// playback goes on, when `BUFFER` seconds of the new voice's speech after the position are ready:
-// a start in a silence (a title card) does not play the silence and then wait for the speech.
+// playback goes on by the rule of every start: when `BUFFER` seconds after the position are ready.
+// The build makes the video by the same rule (`readyParts`), so it never stops while the player
+// waits. A state of the build that stops with less than `BUFFER` seconds ready after its place is a
+// defect: the player throws it, and the page shows the error screen (`stopped`). It never waits
+// for a build that does nothing.
 //
 // While the viewer wants playback, the page holds a screen wake lock (wake.ts, #931): the sound
 // plays with Web Audio and the picture on a canvas, so the system does not know that a video
@@ -235,10 +238,6 @@ interface Video {
   /** The voice that the viewer picked while the build's state has another one (`Player.expect`),
    * else null. Until the build's state has it, no chapter is ready: they have the old voice. */
   expected: Voice | null;
-  /** True from a pick of a voice to the next start of playback: that start needs the chapter at
-   * the position and `BUFFER` seconds of the speech of the next chapter in the new voice
-   * (`readyFrom`). So the wait of a pick is the only wait: none follows at the next chapter. */
-  picked: boolean;
   /** The build's `speeches`: for each chapter that is not drawn, the cues that have their speech,
    * for a voice whose clock is its speech. */
   speeches: (Progress | null)[];
@@ -292,37 +291,6 @@ export interface Player {
 /** Where the ready part from video second `from` ends (`readyEnd` on the ready parts). */
 const readyAt = (current: Video, from: number): number => readyEnd(current.parts, from);
 
-/** Where the speech from video second `from` starts: `from` in a cue, else the start of the next
- * cue. The start of the first chapter with no drawing (its cues are not known), or the end of the
- * video when no cue follows. */
-function speechAt(current: Video, from: number): number {
-  for (let index = chapterAt(current.chapters, from); index < current.chapters.length; index++) {
-    const loaded = current.loaded[index];
-    const start = current.chapters[index]?.start ?? 0;
-    if (!loaded) return Math.max(start, from);
-    const { rate, cues } = loaded.source;
-    for (const cue of cues) {
-      if (start + (cue.at + cue.length) / rate <= from) continue;
-      return Math.max(start + cue.at / rate, from);
-    }
-  }
-  return current.duration;
-}
-
-/** Where the ready part from video second `from` ends, for a start there. After a pick of a voice
- * (`Video.picked`), the new voice makes the chapter at `from` and then the next one, and the
- * speech of a chapter can take longer than the rest of the chapter before it (a title card has
- * seconds). So the ready part counts only when it goes `BUFFER` seconds into the speech of the
- * next chapter (`speechAt` its start), or to the end of the video: else it ends at `from`, and the
- * start waits. One wait, and no second wait at the next chapter. */
-function readyFrom(current: Video, from: number): number {
-  const end = readyAt(current, from);
-  if (!current.picked) return end;
-  const following = current.chapters[chapterAt(current.chapters, from) + 1]?.start ?? current.duration;
-  const speech = speechAt(current, Math.max(from, Math.min(following, current.duration)));
-  return end >= Math.min(speech + BUFFER, current.duration) ? end : from;
-}
-
 /** The sentences of the cues that a start or a hold at video second `from` needs (each cue that
  * ends after it and starts before `BUFFER` seconds after it), and those of them that are spoken. It stops at
  * the first chapter with no drawing. */
@@ -368,8 +336,7 @@ function waitAt(current: Video, from: number, voice: VoiceLoad | null): Wait {
     return { kind: "draw", chapter: block.chapter };
   }
   if (!loaded.source.sound) return { kind: "music", done: 0, total: 0 };
-  // After a pick, the start waits for the speech where the ready part ends (`readyFrom`).
-  return { kind: "speech", ...needed(current, current.picked ? speechAt(current, end) : from) };
+  return { kind: "speech", ...needed(current, from) };
 }
 
 /** The events that come from a click: each one starts the audio clock when it wants playback. */
@@ -419,7 +386,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
       last: last >= 0 && current.loaded[last] !== undefined,
       failed: current.error !== null,
       stems: current.stems,
-      ready: (from) => readyFrom(current, from),
+      ready: (from) => readyAt(current, from),
       wait: (at) => waitAt(current, at, voiceLoad),
     };
   };
@@ -463,7 +430,6 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
   const dispatch = (current: Video, event: Event): void => {
     const old = state;
     state = next(old, event);
-    if (state.kind === "playing") current.picked = false;
     // The sound follows the state: it stops when playback stops, and it plays from the position of
     // each new start. A stall and a new state of the build do not start it again: the worklet
     // plays on when the ready part grows.
@@ -561,6 +527,26 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     current.loaded[index] = { source: chapter, frames, fps: FPS };
   };
 
+  /** Throws when the build stopped (no errors, no files that load) with less than `BUFFER` seconds
+   * ready after its place, while the player waits: the build would never make the rest, and the
+   * player would wait for it with no end. The check is at the place of the build, on the timeline
+   * of the same state: a state that left the build before a seek does not count. */
+  const stopped = (current: Video, build: BuildState): void => {
+    if (state.kind !== "waiting" || build.building || build.errors.length > 0 || build.stems !== null) return;
+    // The state of the build has the old voice: its chapters are not ready yet.
+    if (current.expected !== null) return;
+    const chapter = current.chapters[build.place.chapter];
+    if (!chapter) return;
+    const end = current.chapters[build.place.chapter + 1]?.start ?? current.duration;
+    const at = chapter.start + Math.min(Math.max(build.place.seconds, 0), Math.max(0, end - chapter.start));
+    if (at >= current.duration) return;
+    const ready = readyAt(current, at);
+    if (ready >= Math.min(at + BUFFER, current.duration)) return;
+    throw new Error(
+      `the build stopped with ${(ready - at).toFixed(2)} s ready after its place (${at.toFixed(2)} s of ${current.duration.toFixed(2)} s), and the player waits for ${String(BUFFER)} s: it would wait with no end`,
+    );
+  };
+
   /** Takes the build's new state: the timeline, the chapters and errors. */
   const update = (current: Video, build: BuildState): void => {
     // The ticks of the seek bar are places on it: a new length moves them too.
@@ -605,6 +591,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     view.build(build.errors.length > 0 ? "failed" : build.building ? "running" : "done");
     dispatch(current, { type: "built", facts: facts(current) });
     sync(current);
+    stopped(current, build);
   };
 
   return {
@@ -621,7 +608,6 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
         // A pick of a voice whose files still load goes on in the next video: its chapters with
         // the voice before the pick are not ready either.
         expected: pending,
-        picked: pending !== null,
         speeches: [],
         building: true,
         parts: [],
@@ -662,7 +648,6 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
       if (!video) return;
       const current = video;
       current.expected = voice === null || voice === current.voice ? null : voice;
-      current.picked = current.expected !== null;
       refresh(current);
       dispatch(current, { type: "voice", facts: facts(current) });
       sync(current);

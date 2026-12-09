@@ -31,6 +31,7 @@ function setup() {
   const send = async (chapters: [number, ChapterMessage | undefined][]): Promise<BuildState | undefined> => {
     const state = {
       building: true,
+      place: { chapter: 0, seconds: 0 },
       timeline: [],
       duration: 0,
       errors: [],
