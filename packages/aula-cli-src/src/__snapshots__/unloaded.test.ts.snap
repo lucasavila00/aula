@@ -5,9 +5,9 @@ exports[`check of a chapter by name: it prints the findings of that chapter, and
   "ok": true,
   "out": [
     "warning: the good chapter ran
-  --> packages/aula-cli-src/src/fixtures/unloaded/good.ts:12:9
+  --> packages/aula-cli-src/src/fixtures/unloaded/good.ts:13:9
    |
-12 |       s.warn("fixture-good-ran", "the good chapter ran");
+13 |       s.warn("fixture-good-ran", "the good chapter ran");
    |         ^
 ",
     "other chapters: 1 errors, 0 warnings",
@@ -21,16 +21,16 @@ exports[`check of the whole project: it reports the chapter that does not load, 
   "ok": false,
   "out": [
     "error: m.Nothing is not a function
- --> packages/aula-cli-src/src/fixtures/unloaded/broken.ts:9:11
-  |
-9 |     throw new TypeError("m.Nothing is not a function");
-  |           ^
-  = hint: run tsc: it finds wrong names before aula runs
+  --> packages/aula-cli-src/src/fixtures/unloaded/broken.ts:10:11
+   |
+10 |     throw new TypeError("m.Nothing is not a function");
+   |           ^
+   = hint: run tsc: it finds wrong names before aula runs
 ",
     "warning: the good chapter ran
-  --> packages/aula-cli-src/src/fixtures/unloaded/good.ts:12:9
+  --> packages/aula-cli-src/src/fixtures/unloaded/good.ts:13:9
    |
-12 |       s.warn("fixture-good-ran", "the good chapter ran");
+13 |       s.warn("fixture-good-ran", "the good chapter ran");
    |         ^
 ",
     "unloaded: 1 errors, 1 warnings, 0 open moves",
