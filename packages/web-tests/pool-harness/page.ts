@@ -102,10 +102,11 @@ const harness = {
   },
   /** The speech of one sentence of a Phonon voice, by the cue task of the player's pool with the
    * one-thread build (`cue`, on two workers at the same time) and with the thread build
-   * (`cue-threads`, on its own worker). `files` gives the URL of each file of the voice by its
+   * (`cue-threads`, on its own worker). Each worker has its affinity, as the Phonon workers of the
+   * player's page have. `files` gives the URL of each file of the voice by its
    * shared name. With it: the workers that started, and the compiles of each build by the page. */
   async phonon(url: string, weights: string, files: Record<string, string>, voice: string, words: string[]) {
-    const { pool: workers, started, compiles } = pool(url, 2, weights, files);
+    const { pool: workers, started, compiles } = pool(url, 1, weights, files);
     await using made = workers;
     type Run = TaskRef<
       { words: string[]; voice: string; text: { plain: string[]; sentences: number[]; sentencePause: number } },
@@ -115,7 +116,7 @@ const harness = {
     const one: Run = { module: "cue", name: "speak" };
     const threads: Run = { module: "cue-threads", name: "speak" };
     const [single, second] = await Promise.all(
-      [made.run(one, cue), made.run(one, cue)].map(async (run) => hash(await run)),
+      ["phonon-1", "phonon-2"].map(async (affinity) => hash(await made.run(one, cue, { affinity }))),
     );
     const threaded = await hash(await made.run(threads, cue, { affinity: "phonon-threads" }));
     return { single, second, threaded, isolated: crossOriginIsolated, workers: started.length, compiles };
