@@ -1,0 +1,238 @@
+// The series check on the worker pool (#1068): the main process checks every video at the same
+// time, and each cue is one task of the pool.
+// - On a pool that holds each task, every cue of both videos is in the pool before any task
+//   ends, and each task is one cue: so every worker has work until the last cue.
+// - On a real pool of 1 and of 4 workers, two times each, the stdout is the same bytes, and the
+//   same as the one-video checks in the order of the series.
+// - A cue that fails fails only its video: the other video prints its normal result.
+// It reads aula-voice's files from the asset cache and never downloads (fetch-assets.ts puts them
+// there). The real pool runs the model. `pnpm test` runs it with the narration tests.
+
+import { existsSync, readFileSync, statSync } from "node:fs";
+import * as fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { Capabilities } from "@beff/diy";
+import { draftSkipMessage } from "@beff/aula-project";
+import { assetCache, CUE_TASK } from "@beff/aula-narration/node";
+import {
+  createPool,
+  type Pool,
+  type PoolCapability,
+  type TaskRequest,
+  type Transport,
+  type WorkerListener,
+} from "@beff/aula-project/pool";
+import { expect, onTestFinished, test } from "vitest";
+
+import { pooledNarrators } from "./aula-voice.ts";
+import type {
+  ClockCapability,
+  CueGroupCapability,
+  EnvCapability,
+  FsCapability,
+  LogCapability,
+} from "./capabilities.ts";
+import { checkRoot } from "./commands.ts";
+import { testPool } from "./fixtures/test-pool.ts";
+
+const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
+const SERIES = path.join(ROOT, "examples/series");
+const VIDEOS = ["01-start-here", "02-next-steps", "03-wip"].map((folder) => path.join(SERIES, folder));
+const ASSETS = assetCache(process.env, os.homedir());
+
+/** The narrator's `fetch`: a file that is not in the asset cache is an error that names it. The
+ * same as `noDownload` of packages/dev-scripts/assets.ts, which a shell package cannot import. */
+const noDownload = (url: string): Promise<Response> =>
+  Promise.reject(
+    new Error(
+      `${url.split("/").at(-1) ?? url} is not in ${ASSETS} with its pinned SHA-256. ` +
+        "The tests do not download: run `node packages/dev-scripts/fetch-assets.ts` (`pnpm test` runs it first).",
+    ),
+  );
+
+const files = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, statSync, readFileSync } });
+
+/** `aula check <folder>` on `pool`, with the narrators of the CLI: its stdout, stderr and result. */
+async function checkOn(
+  pool: Pool,
+  folder: string,
+  includeDrafts = false,
+): Promise<{ ok: boolean; out: string[]; err: string[] }> {
+  const out: string[] = [];
+  const err: string[] = [];
+  const log = Capabilities.create<LogCapability>({
+    log: {
+      out: (line) => void out.push(line),
+      write: (text) => void out.push(text),
+      err: (line) => void err.push(line),
+    },
+  });
+  const narrators = pooledNarrators(
+    Capabilities.extend(Capabilities.extend(files, log), Capabilities.create<PoolCapability>({ pool })),
+    noDownload,
+    ASSETS,
+  );
+  const capabilities = Capabilities.extend(
+    Capabilities.extend(files, log),
+    Capabilities.create<ClockCapability | CueGroupCapability | EnvCapability>({
+      clock: { now: () => 0, timeout: () => new AbortController().signal },
+      env: { variables: {}, temp: os.tmpdir(), parallelism: 4 },
+      cueGroup: () => narrators.group(),
+    }),
+  );
+  const ok = await checkRoot(capabilities, ROOT, folder, [], false, includeDrafts);
+  return { ok, out, err };
+}
+
+/** The answer of a fake worker to a task: its result, or its error. */
+type Reply = { kind: "result"; value: unknown } | { kind: "fail"; message: string };
+
+/** The answer of a fake cue worker: a clock of the cue from the length of its words. */
+function cueReply(request: TaskRequest): Reply {
+  const words: unknown = Reflect.get(Object(request.arg), "words");
+  if (!Array.isArray(words)) return { kind: "fail", message: "the task is not a cue" };
+  const timing = { samples: words.join(" ").length * 6, sampleRate: 100, words: null };
+  if (request.name === "tryTime") return { kind: "result", value: { _tag: "Right", right: timing } };
+  if (request.name === "time") return { kind: "result", value: timing };
+  return { kind: "fail", message: `check does not run ${request.name}` };
+}
+
+/** The worker `listener` answers `request` with `reply`. */
+function answerTask(listener: WorkerListener, request: TaskRequest, reply: Reply): void {
+  listener.message(
+    reply.kind === "result"
+      ? { kind: "result", id: request.id, value: reply.value, memory: 1 }
+      : { kind: "fail", id: request.id, message: reply.message, memory: 1 },
+  );
+}
+
+/** The most workers of a fake pool: more than the cues of the series, so no task waits for a worker. */
+const FAKE_WORKERS = 256;
+
+/** A pool on the core of the pool, with fake workers. A worker answers each task with
+ * `answer(task)` at once, or holds it (`undefined`) until `release`. `sent` has every task that a
+ * worker got, `held` the tasks that wait for `release`. */
+function fakePool(answer: (request: TaskRequest) => Reply | undefined): {
+  pool: Pool;
+  sent: TaskRequest[];
+  held: () => number;
+  release: () => void;
+} {
+  const sent: TaskRequest[] = [];
+  const held: { request: TaskRequest; listener: WorkerListener }[] = [];
+  const transport: Transport = {
+    start(listener) {
+      queueMicrotask(() => listener.message({ kind: "ready" }));
+      return {
+        send(message) {
+          if (message.kind === "shutdown") {
+            queueMicrotask(() => listener.end({ type: "exit", code: 0, signal: null, stderr: [] }));
+            return;
+          }
+          sent.push(message);
+          const reply = answer(message);
+          if (reply === undefined) held.push({ request: message, listener });
+          else queueMicrotask(() => answerTask(listener, message, reply));
+        },
+        kill() {
+          queueMicrotask(() => listener.end({ type: "exit", code: null, signal: "SIGTERM", stderr: [] }));
+        },
+      };
+    },
+  };
+  const pool = createPool(transport, {
+    size: FAKE_WORKERS,
+    recycleAt: Number.POSITIVE_INFINITY,
+    inWorker: false,
+    log: () => undefined,
+  });
+  pool.warm(FAKE_WORKERS);
+  onTestFinished(() => pool.close());
+  return {
+    pool,
+    sent,
+    held: () => held.length,
+    release: () => {
+      for (const { request, listener } of held.splice(0)) answerTask(listener, request, cueReply(request));
+    },
+  };
+}
+
+/** One cue task as a text: its task and its argument. */
+const cueKey = (request: TaskRequest): string => JSON.stringify([request.module, request.name, request.arg]);
+
+/** The cue tasks of the one-video check of `folder` on a fake pool, and its stdout. */
+async function oneVideo(folder: string): Promise<{ cues: string[]; out: string[] }> {
+  const fake = fakePool(cueReply);
+  const { ok, out } = await checkOn(fake.pool, folder);
+  expect(ok).toBe(true);
+  return { cues: fake.sent.map(cueKey), out };
+}
+
+/** Waits until `held()` is `count`, or about 30 seconds passed. */
+async function heldReaches(held: () => number, count: number): Promise<void> {
+  for (let wait = 0; wait < 3000 && held() < count; wait++) {
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+}
+
+test("a series: every cue of every video is in the pool before any task ends", { timeout: 60_000 }, async () => {
+  const first = await oneVideo(VIDEOS[0] ?? "");
+  const second = await oneVideo(VIDEOS[1] ?? "");
+  const all = [...first.cues, ...second.cues].toSorted();
+  expect(first.cues.length).toBeGreaterThan(0);
+  expect(second.cues.length).toBeGreaterThan(0);
+
+  const fake = fakePool(() => undefined);
+  const checking = checkOn(fake.pool, SERIES);
+  await heldReaches(fake.held, all.length);
+  // No task ended: the pool holds each one. Each task is one cue of the cue task module.
+  expect(fake.held()).toBe(all.length);
+  expect(fake.sent.map(cueKey).toSorted()).toEqual(all);
+  expect(new Set(fake.sent.map((request) => request.module))).toEqual(new Set([CUE_TASK.href]));
+  fake.release();
+  const { ok, out } = await checking;
+  expect(ok).toBe(true);
+  expect(fake.sent).toHaveLength(all.length);
+  expect(out).toEqual([...first.out, ...second.out, draftSkipMessage("wip")]);
+});
+
+test("a series: a cue that fails fails only its video", { timeout: 60_000 }, async () => {
+  const first = await oneVideo(VIDEOS[0] ?? "");
+  const second = await oneVideo(VIDEOS[1] ?? "");
+  const failing = first.cues.find((cue) => !second.cues.includes(cue));
+  if (failing === undefined) throw new Error("the first video has no cue of its own");
+  const fake = fakePool((request) =>
+    cueKey(request) === failing ? { kind: "fail", message: "the cue failed" } : cueReply(request),
+  );
+  const { ok, out, err } = await checkOn(fake.pool, SERIES);
+  expect(ok).toBe(false);
+  // The first video prints the error of its cue; the second its normal result.
+  const failed = out.slice(0, out.length - second.out.length - 1);
+  expect(failed.join("\n")).toContain("the cue failed");
+  expect(out.slice(failed.length)).toEqual([...second.out, draftSkipMessage("wip")]);
+  expect(err.at(-1)).toBe("1 passed, 1 failed, 1 skipped, 0.0s");
+});
+
+test(
+  "a series on a real pool of 1 and of 4 workers: the same bytes each time, and the same as each video",
+  { timeout: 300_000 },
+  async () => {
+    const pool = testPool(4);
+    const each: string[] = [];
+    for (const video of VIDEOS) {
+      const { ok, out } = await checkOn(pool, video, true);
+      expect(ok).toBe(true);
+      each.push(...out);
+    }
+    const expected = each.join("\n");
+    for (const size of [1, 4, 1, 4]) {
+      const { ok, out } = await checkOn(testPool(size), SERIES, true);
+      expect(ok).toBe(true);
+      expect(out.join("\n")).toBe(expected);
+    }
+  },
+);
