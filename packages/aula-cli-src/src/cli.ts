@@ -174,7 +174,7 @@ async function main(argv: readonly string[]): Promise<number> {
   const entry = await loadIndex(capabilities, cwd, root, only);
   const video = args.values.get("--video");
   const { project } = oneVideo(
-    seriesVideos(entry).videos.map((each) => ({ ...each, name: each.project.id, draft: each.project.draft })),
+    seriesVideos(entry).videos.map((each) => ({ ...each, id: each.project.id, draft: each.project.draft })),
     {
       command,
       folder: relative(cwd, root) || ".",

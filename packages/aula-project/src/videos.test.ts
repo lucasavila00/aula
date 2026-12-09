@@ -88,7 +88,7 @@ function setup(
   const pictures: string[] = [];
   const script: ScriptCue[][] = SCRIPT.map((c) => [...c]);
   const project = (name: string, cues: () => ScriptCue[][], section?: string): LocalProject => ({
-    name,
+    id: name,
     sections: section === undefined ? [] : [{ id: section.toLowerCase(), title: section }],
     title: name,
     draft: false,
@@ -323,8 +323,8 @@ describe("the app's build", () => {
     expect(await built.build.list()).toEqual({
       _tag: "Right",
       right: [
-        { name: "demo", title: "demo", sections: [] },
-        { name: "other", title: "other", sections: [{ id: "extras", title: "Extras" }] },
+        { id: "demo", title: "demo", sections: [] },
+        { id: "other", title: "other", sections: [{ id: "extras", title: "Extras" }] },
       ],
     });
   });
@@ -645,8 +645,8 @@ describe("the app's build", () => {
     expect(done.chapters).toEqual([]);
     expect(done.errors).toMatchObject([
       {
-        code: "not-in-playlist",
-        message: "This video is not in the playlist (gone).",
+        code: "not-listed",
+        message: "This video is not in the list (gone).",
       },
     ]);
   });
@@ -729,7 +729,7 @@ describe("the app's build", () => {
     expect(after.chapters[1]?.sound?.subarray(0, 30)).toEqual(before.chapters[1]?.sound?.subarray(0, 30));
   });
 
-  test("an empty playlist is a build error for any chosen name", async () => {
+  test("an empty list is a build error for any chosen name", async () => {
     const states = new Map<string, BuildState>();
     const empty = localVideos(
       Capabilities.create<MusicCapability | VoiceCapability | WorkspaceCapability>({
@@ -750,8 +750,8 @@ describe("the app's build", () => {
     expect(done?.building).toBe(false);
     expect(done?.errors).toMatchObject([
       {
-        code: "not-in-playlist",
-        message: "This video is not in the playlist (any).",
+        code: "not-listed",
+        message: "This video is not in the list (any).",
       },
     ]);
   });

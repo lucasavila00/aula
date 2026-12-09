@@ -2,7 +2,7 @@
 
 ## Context
 
-aula does slow work in parallel: it narrates cues, renders chapters, checks the projects of a playlist, and in the web player it builds the video and draws its frames. A worker that narrates holds the engine, the G2P data and the model. WebAssembly memory does not get smaller while its worker lives. The CLI runs in Node. The player runs in a browser page.
+aula does slow work in parallel: it narrates cues, renders chapters, checks the projects of a series, and in the web player it builds the video and draws its frames. A worker that narrates holds the engine, the G2P data and the model. WebAssembly memory does not get smaller while its worker lives. The CLI runs in Node. The player runs in a browser page.
 
 ## Decision
 

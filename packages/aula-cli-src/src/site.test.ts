@@ -81,7 +81,7 @@ const series = (id: string, title: string, folders: readonly string[], more = ""
   [
     'import { defineSeries } from "@beff/aula";',
     ...folders.map((folder, i) => `import v${String(i)} from "./${folder}/index.ts";`),
-    `export default defineSeries({ id: ${JSON.stringify(id)}, title: ${JSON.stringify(title)},${more} sections: [${folders.map((_, i) => `v${String(i)}`).join(", ")}] });`,
+    `export default defineSeries({ id: ${JSON.stringify(id)}, title: ${JSON.stringify(title)},${more} videos: [${folders.map((_, i) => `v${String(i)}`).join(", ")}] });`,
     "",
   ].join("\n");
 
@@ -100,8 +100,8 @@ test(
     const { name, code, map, videos, media } = await bundleJson(out);
     expect(name).toBe("series");
     expect(videos).toEqual([
-      { name: "start-here", title: "Start Here", sections: [] },
-      { name: "next-steps", title: "Next Steps", sections: [] },
+      { id: "start-here", title: "Start Here", sections: [] },
+      { id: "next-steps", title: "Next Steps", sections: [] },
     ]);
     expect(code).toContain(JSON.stringify(PROVIDED_IMPORTS["@beff/aula"]));
     expect(map).toContain('"tree:01-start-here/index.ts"');
@@ -178,10 +178,10 @@ test("nested sections, the order of the code, nested package overrides, and stat
   expect(title).toBe("My videos");
   const basics = { id: "basics", title: "Basics" };
   expect(videos).toEqual([
-    { name: "last", title: "Last 2", sections: [] },
-    { name: "first", title: "First 3", sections: [basics] },
-    { name: "second", title: "Second 3", sections: [basics, { id: "deeper", title: "Deeper" }] },
-    { name: "intro", title: "Intro 2", sections: [] },
+    { id: "last", title: "Last 2", sections: [] },
+    { id: "first", title: "First 3", sections: [basics] },
+    { id: "second", title: "Second 3", sections: [basics, { id: "deeper", title: "Deeper" }] },
+    { id: "intro", title: "Intro 2", sections: [] },
   ]);
   expect(existsSync(path.join(out, "unlisted"))).toBe(false);
   expect(await fs.readFile(path.join(out, "media/02-basics/01-first/pictures/fig.png"), "utf8")).toBe("png-data");
@@ -204,7 +204,7 @@ test("two videos with one id are an error that names both titles", async () => {
     "b/index.ts": emptyProject("same", "Beta"),
   });
   await expect(site(capabilities([]), { folder: root, out: outFolder.path, base: null })).rejects.toThrow(
-    'two sections have the id "same": "Alpha" and "Beta"',
+    'two videos have the id "same": "Alpha" and "Beta"',
   );
 });
 
@@ -222,7 +222,7 @@ test("draft: true videos stay out of the site list", async () => {
   await site(capabilities(lines), { folder: root, out, base: null });
   expect(lines).toContain(draftSkipMessage("wip"));
   const { videos } = await bundleJson(out);
-  expect(videos).toEqual([{ name: "done", title: "Done", sections: [] }]);
+  expect(videos).toEqual([{ id: "done", title: "Done", sections: [] }]);
   expect(existsSync(path.join(out, "wip"))).toBe(false);
 });
 
@@ -239,7 +239,7 @@ test("only drafts: skip lines and no site files, --include-drafts keeps them", a
   const kept: string[] = [];
   expect(await site(capabilities(kept), { folder: root, out, base: null, includeDrafts: true })).toBe(true);
   expect(kept.some((line) => line.includes("skipping"))).toBe(false);
-  expect((await bundleJson(out)).videos).toEqual([{ name: "wip", title: "WIP", sections: [] }]);
+  expect((await bundleJson(out)).videos).toEqual([{ id: "wip", title: "WIP", sections: [] }]);
 });
 
 test("a second run replaces the files of the first", async () => {
@@ -258,7 +258,7 @@ test("a second run replaces the files of the first", async () => {
   await write(root, { "index.ts": series("s", "T", ["a"]) });
   await site(capabilities([]), { folder: root, out, base: null });
   const parsed = await bundleJson(out);
-  expect(parsed.videos).toEqual([{ name: "a", title: "A", sections: [] }]);
+  expect(parsed.videos).toEqual([{ id: "a", title: "A", sections: [] }]);
   expect(parsed.media).toEqual([]);
   expect(existsSync(path.join(out, "media/b/pictures/old.png"))).toBe(false);
   expect(existsSync(path.join(out, "a/index.html"))).toBe(true);

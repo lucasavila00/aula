@@ -13,7 +13,6 @@ import {
   previewTargets,
   Problems,
 } from "@beff/aula-project";
-import { nameOf } from "@beff/aula-project/node";
 import { beforeAll, describe, expect, test } from "vitest";
 
 import { theme } from "./fixtures/errors/theme.ts";
@@ -299,8 +298,7 @@ describe("aula CLI", () => {
       theme,
       chapters: [chapter],
     });
-    expect(nameOf(project)).toBe("demo-two-columns");
-    expect(chapterNames(project)).toEqual(["title", "01-who-absorbs-the-loss"]);
+    expect(chapterNames(project)).toEqual(["title", "who-absorbs-the-loss"]);
     expect(header(project)).toBe("# Démo: Two Columns\n");
   });
 

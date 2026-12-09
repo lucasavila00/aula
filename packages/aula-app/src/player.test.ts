@@ -3,7 +3,7 @@ import type { Diagnostic } from "@beff/aula-core/text";
 import { describe, expect, test } from "vitest";
 
 import type { BuildCapability, BuildState, BuildWatcher, BuiltChapter, Place } from "@beff/aula-project";
-import { NOT_IN_PLAYLIST_CODE } from "@beff/aula-project";
+import { NOT_LISTED_CODE } from "@beff/aula-project";
 import type { AudioCapability } from "./capabilities.ts";
 import { type Clip, createPlayer, type View } from "./player.ts";
 import type { WakeCapability } from "./wake.ts";
@@ -690,15 +690,15 @@ describe("the player", () => {
     expect(errors).toEqual([]);
   });
 
-  test("a not-in-playlist error shows a clear message and does not look like a build crash", () => {
+  test("a not-listed error shows a clear message and does not look like a build crash", () => {
     const { player, publish, timeline, errors, fails } = setup();
     player.choose("gone", false);
     publish({
       ...timeline([], [], false),
-      errors: [{ ...failure("This video is not in the playlist (gone)."), code: NOT_IN_PLAYLIST_CODE }],
+      errors: [{ ...failure("This video is not in the list (gone)."), code: NOT_LISTED_CODE }],
     });
-    expect(fails).toEqual(["This video is not in the playlist."]);
-    expect(errors).toEqual(["This video is not in the playlist (gone)."]);
+    expect(fails).toEqual(["This video is not in the list."]);
+    expect(errors).toEqual(["This video is not in the list (gone)."]);
   });
 });
 
