@@ -69,56 +69,72 @@ const oneLine = async (page: Page, menu: Locator): Promise<void> => {
   expect(new Set(heights).size).toBe(1);
 };
 
-for (const { name, viewport } of WIDTHS) {
-  test(`at ${name}, each row of the settings menu is one line, with each value of the Narrator row`, async ({
-    page,
-  }) => {
-    await page.setViewportSize(viewport);
-    await open(page);
-    // "Use recommended": "Auto · <name>".
-    let menu = await openMenu(page);
-    await expect(narrator(menu)).toHaveAccessibleName("Narrator: Auto · aula-voice");
-    await expect(narrator(menu).locator(".value")).toHaveText("Auto · aula-voice");
-    await oneLine(page, menu);
-    await page.keyboard.press("Escape");
-    // A picked voice: its name. Then the voice with the longest name.
-    for (const [row, value] of [
-      ["Hugh (male)", "Hugh"],
-      ["Elodie-Rose (female)", "Elodie-Rose"],
-    ] as const) {
-      await pick(page, row);
-      menu = await openMenu(page);
-      await expect(narrator(menu)).toHaveAccessibleName(`Narrator: ${value}`, { timeout: 60_000 });
-      await expect(narrator(menu).locator(".value")).toHaveText(value);
-      await oneLine(page, menu);
-      await page.keyboard.press("Escape");
-    }
-    // The dialog of the voices: the name of each voice is one line; its description can wrap.
-    menu = await openMenu(page);
-    await narrator(menu).click();
-    await expect(page.getByRole("dialog", { name: "Narrator" })).toBeVisible();
-    for (const [text, single] of await lines(page, ".voices .voice-name"))
-      expect(single, `"${text}" is one line`).toBe(true);
-  });
-}
+/** Puts the voice setting back to "Use recommended", from the Narrator row. */
+const recommended = async (page: Page): Promise<void> => {
+  await pick(page, "Use recommended (aula-voice)");
+  const menu = await openMenu(page);
+  await expect(narrator(menu)).toHaveAccessibleName("Narrator: Auto · aula-voice", { timeout: 60_000 });
+  await page.keyboard.press("Escape");
+};
 
-test("a value too long for its row ends with an ellipsis, and the name of the row has its full text", async ({
+// One page for each width and for the ellipsis (#1035): `setViewportSize` between the widths, and
+// the style of a narrow menu last, as it stays on the page.
+test("each row of the settings menu is one line at each width, and a value too long for its row ends with an ellipsis", async ({
   page,
 }) => {
+  const [narrowest] = WIDTHS;
+  if (!narrowest) throw new Error("no width");
+  await page.setViewportSize(narrowest.viewport);
   await open(page);
-  // A menu narrower than its rows: the value of the Narrator row does not fit.
-  await page.addStyleTag({ content: ".settings-menu { max-width: 150px !important; min-width: 0 !important; }" });
-  const menu = await openMenu(page);
-  const row = menu.getByRole("menuitem", { name: /^Narrator/ });
-  const value = row.locator(".value");
-  await expect(value).toHaveText("Auto · aula-voice");
-  expect(
-    await value.evaluate((element) => ({
-      cut: element.scrollWidth > element.clientWidth,
-      overflow: getComputedStyle(element).textOverflow,
-    })),
-  ).toEqual({ cut: true, overflow: "ellipsis" });
-  await expect(row).toHaveAccessibleName("Narrator: Auto · aula-voice");
-  await expect(row).toHaveAttribute("title", "Narrator: Auto · aula-voice");
-  await oneLine(page, menu);
+  for (const [index, { name, viewport }] of WIDTHS.entries()) {
+    await test.step(`at ${name}, each row of the settings menu is one line, with each value of the Narrator row`, async () => {
+      await page.setViewportSize(viewport);
+      // The step before forced a voice: back to "Use recommended".
+      if (index > 0) await recommended(page);
+      // "Use recommended": "Auto · <name>".
+      let menu = await openMenu(page);
+      await expect(narrator(menu)).toHaveAccessibleName("Narrator: Auto · aula-voice");
+      await expect(narrator(menu).locator(".value")).toHaveText("Auto · aula-voice");
+      await oneLine(page, menu);
+      await page.keyboard.press("Escape");
+      // A picked voice: its name. Then the voice with the longest name.
+      for (const [row, value] of [
+        ["Hugh (male)", "Hugh"],
+        ["Elodie-Rose (female)", "Elodie-Rose"],
+      ] as const) {
+        await pick(page, row);
+        menu = await openMenu(page);
+        await expect(narrator(menu)).toHaveAccessibleName(`Narrator: ${value}`, { timeout: 60_000 });
+        await expect(narrator(menu).locator(".value")).toHaveText(value);
+        await oneLine(page, menu);
+        await page.keyboard.press("Escape");
+      }
+      // The dialog of the voices: the name of each voice is one line; its description can wrap.
+      menu = await openMenu(page);
+      await narrator(menu).click();
+      await expect(page.getByRole("dialog", { name: "Narrator" })).toBeVisible();
+      for (const [text, single] of await lines(page, ".voices .voice-name"))
+        expect(single, `"${text}" is one line`).toBe(true);
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog", { name: "Narrator" })).toBeHidden();
+    });
+  }
+  await test.step("a value too long for its row ends with an ellipsis, and the name of the row has its full text", async () => {
+    await recommended(page);
+    // A menu narrower than its rows: the value of the Narrator row does not fit.
+    await page.addStyleTag({ content: ".settings-menu { max-width: 150px !important; min-width: 0 !important; }" });
+    const menu = await openMenu(page);
+    const row = menu.getByRole("menuitem", { name: /^Narrator/ });
+    const value = row.locator(".value");
+    await expect(value).toHaveText("Auto · aula-voice");
+    expect(
+      await value.evaluate((element) => ({
+        cut: element.scrollWidth > element.clientWidth,
+        overflow: getComputedStyle(element).textOverflow,
+      })),
+    ).toEqual({ cut: true, overflow: "ellipsis" });
+    await expect(row).toHaveAccessibleName("Narrator: Auto · aula-voice");
+    await expect(row).toHaveAttribute("title", "Narrator: Auto · aula-voice");
+    await oneLine(page, menu);
+  });
 });

@@ -296,15 +296,14 @@ const expectListed = async () => {
   }
 };
 
-test("the page lists the real videos in the order of videos in projects/index.ts, with numbers and their ids", async () => {
-  await expectListed();
-  // Cold visit: the list needs no esbuild. (The page builds the first video when the engine loads,
-  // and its chapters may load MathJax then: the test of the sidebar before the engine checks that
-  // the list needs no MathJax (#626), with the engine held.)
-  expect(siteRequests.filter((p) => /esbuild/i.test(p))).toEqual([]);
-});
-
 test("the page lists the real videos; one click narrates a video and plays it without loading esbuild", async () => {
+  await test.step("the page lists the real videos in the order of videos in projects/index.ts, with numbers and their ids", async () => {
+    await expectListed();
+    // Cold visit: the list needs no esbuild. (The page builds the first video when the engine
+    // loads, and its chapters may load MathJax then: the test of the sidebar before the engine
+    // checks that the list needs no MathJax (#626), with the engine held.)
+    expect(siteRequests.filter((p) => /esbuild/i.test(p))).toEqual([]);
+  });
   await expect(videos().filter({ hasText: VIDEO.title })).toHaveCount(1);
   await videos().filter({ hasText: VIDEO.title }).click();
   // The video is the same entry of the list, highlighted: it shows one time.
