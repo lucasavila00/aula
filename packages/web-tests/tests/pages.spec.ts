@@ -59,6 +59,7 @@ interface FakeAudio {
 }
 
 test.describe.configure({ mode: "serial" });
+const t0 = Date.now();
 
 let page: Page;
 /** Request pathnames observed on the main `page`. */
@@ -97,6 +98,9 @@ const LATE_VIDEO = "Inside the Rust Engine";
 
 test.beforeAll(async ({ browser }) => {
   page = await newHostedPage(browser);
+  page.on("console", (message) => {
+    if (message.text().startsWith("AUD")) console.log("PAGE", Date.now() - t0, message.text());
+  });
   page.on("request", (request) => {
     siteRequests.push(new URL(request.url()).pathname);
   });
@@ -215,6 +219,9 @@ test.beforeAll(async ({ browser }) => {
         super(options);
         contexts.push(this);
         this.addEventListener("statechange", () =>
+          console.log("AUD statechange", Reflect.get(BaseAudioContext.prototype, "state", this), this.interrupted),
+        );
+        this.addEventListener("statechange", () =>
           (window as any).__log.push([
             "sc",
             Reflect.get(BaseAudioContext.prototype, "state", this),
@@ -236,7 +243,21 @@ test.beforeAll(async ({ browser }) => {
         const { failure: refused, mode } = window.fakeAudio;
         if (refused !== null) return Promise.reject(new DOMException(refused, "NotAllowedError"));
         if (this.interrupted) window.fakeAudio.resumesWhileInterrupted++;
-        if (!this.interrupted) return super.resume();
+        if (!this.interrupted) {
+          const n = ((window as any).__resumes = ((window as any).__resumes ?? 0) + 1);
+          console.log(
+            "AUD resume",
+            n,
+            Reflect.get(BaseAudioContext.prototype, "state", this),
+            new Error().stack?.split("\n").slice(1, 4).join(" | "),
+          );
+          const p = super.resume();
+          p.then(
+            () => console.log("AUD resumed", n, Reflect.get(BaseAudioContext.prototype, "state", this)),
+            (e) => console.log("AUD resume failed", n, String(e)),
+          );
+          return p;
+        }
         if (mode === "reject" || mode === "silent") {
           return Promise.reject(new DOMException("Cannot resume an interrupted AudioContext.", "InvalidStateError"));
         }
@@ -265,6 +286,7 @@ test.beforeAll(async ({ browser }) => {
       starts: 0,
       resumesWhileInterrupted: 0,
       hide: async () => {
+        console.log("AUD hide");
         hidden = true;
         document.dispatchEvent(new Event("visibilitychange"));
         for (const context of contexts) context.interrupted = true;
@@ -275,6 +297,7 @@ test.beforeAll(async ({ browser }) => {
         document.dispatchEvent(new Event("visibilitychange"));
       },
       end: () => {
+        console.log("AUD end");
         for (const context of contexts) {
           if (!context.interrupted) continue;
           // Match Safari: ending the interruption lets the click's pending resume finish and
@@ -524,7 +547,6 @@ const snap = () =>
     now: performance.now() | 0,
   }));
 const probes: [number, number | string][] = [];
-const t0 = Date.now();
 const probed = (read: () => Promise<number>) => async (): Promise<number> => {
   probes.push([Date.now() - t0, "start"]);
   const value = await read();

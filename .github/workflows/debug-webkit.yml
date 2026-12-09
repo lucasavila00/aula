@@ -25,7 +25,7 @@ jobs:
           browser: webkit
       - run: pnpm --filter web-tests sites
         timeout-minutes: 2
-      - run: pnpm --filter web-tests exec playwright test --project=pages-webkit tests/pages.spec.ts --repeat-each 4 --global-timeout 1080000 --trace retain-on-failure --update-snapshots=none --reporter=line
+      - run: pnpm --filter web-tests exec playwright test --project=pages-webkit tests/pages.spec.ts -g "background" --repeat-each 15 --global-timeout 1080000 --trace retain-on-failure --update-snapshots=none --reporter=line
         timeout-minutes: 19
       - if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
