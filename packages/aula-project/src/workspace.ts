@@ -85,10 +85,6 @@ export interface LocalProject {
   script(): Either<Diagnostic[], { script: ScriptCue[][] }>;
   /** Chapter `index` drawn against its narration; a Left has the diagnostics. */
   render(index: number, narration: Narration): Either<Diagnostic[], DrawnChapter>;
-  /** The waits of chapter `index` on its narration, from the engine's pass with no frames (the
-   * pass of `aula check` and `aula timeline`): the same waits as `render`, with no scene. A Left
-   * has the diagnostics. */
-  measure(index: number, narration: Narration): Either<Diagnostic[], NarrationWait[]>;
 }
 
 /** A chapter drawn against its narration. */
@@ -258,11 +254,6 @@ export function localProject(
           warnings: diagnostics,
         },
       };
-    },
-    measure: (index, narration) => {
-      const run = Engine.renderChapter(definition, index, { host, narration, lint: true });
-      if (!run.ok || run.value === undefined) return { _tag: "Left", left: run.diagnostics };
-      return { _tag: "Right", right: run.value.waits };
     },
   };
 }

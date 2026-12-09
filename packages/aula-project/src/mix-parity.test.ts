@@ -63,11 +63,8 @@ async function webAudio(project: Parameters<typeof localProject>[1]): Promise<Fl
       music: { stems: () => Promise.resolve({ _tag: "Right", right: stems }) },
       voice: {
         effective: (recommended) => recommended,
-        time: ({ words }) => {
-          const { samples, sampleRate, words: times } = speak(words);
-          return Promise.resolve({ samples: samples.length, sampleRate, words: times });
-        },
         speak: ({ words }) => Promise.resolve(speak(words)),
+        workers: () => 1,
       },
       workspace: { projects: () => Promise.resolve({ _tag: "Right", right: [local] }) },
     }),

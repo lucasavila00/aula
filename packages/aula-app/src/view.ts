@@ -10,13 +10,13 @@ import { sceneInfo } from "@beff/aula-core/sampler";
 import type { Diagnostic } from "@beff/aula-core/text";
 
 import { type Voice, VOICE_INFO, type VoiceInfo, voices } from "@beff/aula-core";
-import type { TimelineChapter, Video, VoiceChoice } from "@beff/aula-project";
+import { readyEnd, type Span, type TimelineChapter, type Video, type VoiceChoice } from "@beff/aula-project";
 import type { RenderLike } from "./render/client.ts";
 import type { ToRender } from "./render/protocol.ts";
 import type { CaptionSize, KeptCaptions } from "./parsers.ts";
 import type { Wait } from "./playback.ts";
 import type { Clip, Moment, Player, View } from "./player.ts";
-import { barStep, clock, readyEnd, type Span } from "./timeline.ts";
+import { barStep, clock } from "./timeline.ts";
 import { diagnosticText } from "./build/protocol.ts";
 import { Writes } from "./writes.ts";
 
@@ -821,13 +821,15 @@ export class Page implements View {
   }
 
   /** Shows the loading indicator of `moment` (null: none): the step that the player waits for
-   * (`waitText`) and the ring on the chapter at the position, or the error of a failed build. The
+   * (`waitText`) and the ring on the chapter that it waits for (where the ready part ends, the
+   * chapter that the text names), else on the chapter at the position, or the error of a failed
+   * build. The
    * "Cancel" shows while a voice loads. The status line says it to a screen reader. The page keeps
    * no flag of its own: each call sets every mark from `moment`, and changes only what is different
    * in the DOM. */
   private indicate(moment: Moment | null): void {
     const wait = moment?.loading ? moment.wait : null;
-    const chapter = wait ? moment?.chapter : null;
+    const chapter = wait ? ("chapter" in wait ? wait.chapter : moment?.chapter) : null;
     for (const [index, button] of this.chapterButtons.entries()) {
       this.writes.attribute(button, "aria-busy", index === chapter ? "true" : null);
     }

@@ -112,6 +112,19 @@ describe("the rules, for each state and each event", () => {
     expect(next(working, { type: "loaded" })).toBe(working);
   });
 
+  test("at the limit of the workers: the loop waits for a speech, and a speech that frees a worker starts the next request", () => {
+    const working: Loop = { kind: "working", errors: OLD };
+    // The limit is reached: no step can start, and the speeches are in work.
+    const full = next(working, { type: "stepped", facts: facts(false, true) });
+    expect(full).toEqual({ kind: "settling", errors: OLD });
+    // A speech ends: a worker is free, and a request can start.
+    expect(next(full, { type: "spoken", facts: facts(true, true) })).toEqual(working);
+    // A speech ends and the window is full: the loop waits for the other speeches.
+    expect(next(full, { type: "spoken", facts: facts(false, true) })).toEqual(full);
+    // The same errors: the page gets no new state.
+    expect(errorsOf(next(IDLE, { type: "seek", facts: facts(false, false) }))).toBe(errorsOf(IDLE));
+  });
+
   test("in `settling`, a seek with a step left starts the steps again (#805), and only the end of the wait ends the pass", () => {
     const settling: Loop = { kind: "settling", errors: OLD };
     const working: Loop = { kind: "working", errors: OLD };
