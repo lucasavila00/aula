@@ -131,7 +131,7 @@ pnpm aula check first-video double-the-side
 pnpm aula preview first-video /tmp/preview double-the-side
 ```
 
-`preview` runs `check` first, and prints the same warnings. It writes PNG pictures of the chapter into `/tmp/preview/double-the-side/`: one still for each move, one frame each 0.5 seconds, and contact sheets. `double-the-side:22` draws only the paragraph that holds line 22. Refer to [CLI](./cli.md#preview).
+`preview` runs the order pass of `check` first, and stops on an error. It writes only PNG pictures of the chapter into `/tmp/preview/double-the-side/`: one still for each move, one frame each 0.5 seconds, and contact sheets. `double-the-side:22` draws only the paragraph that holds line 22. Refer to [CLI](./cli.md#preview).
 
 ## Give the video to the person
 
