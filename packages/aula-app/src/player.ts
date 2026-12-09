@@ -367,7 +367,6 @@ function waitAt(current: Video, from: number, voice: VoiceLoad | null): Wait {
     if (speech && speech.done < speech.total) return { kind: "speak", chapter: block.chapter, ...speech };
     return { kind: "draw", chapter: block.chapter };
   }
-  if (!loaded.source.sound) return { kind: "music", done: 0, total: 0 };
   // After a pick, the start waits for the speech where the ready part ends (`readyFrom`).
   return { kind: "speech", ...needed(current, current.picked ? speechAt(current, end) : from) };
 }

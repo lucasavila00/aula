@@ -666,7 +666,7 @@ describe("the app's build", () => {
     });
   });
 
-  test("a video built again with the stems of its seed loaded: no state waits for them (#1060)", async () => {
+  test("the music is one download at the start of each build: a video built again loads all its stems again, and no chapter has audio before (#1099)", async () => {
     const loop = Int16Array.from({ length: 1000 }, (_, i) => ((i * 37) % 2000) - 1000);
     const { built, watch, state, events, drained } = setup({
       music: {
@@ -680,14 +680,19 @@ describe("the app's build", () => {
     expect(state("demo").stems).toBeNull();
     watch("other");
     await drained();
-    // The viewer chooses the video again: its build starts again, with the bed of the seed.
+    // The viewer chooses the video again: its build starts again, and loads all the stems again.
     const states: BuildState[] = [];
     built.build.watch("demo", { changed: (changed) => states.push(changed) });
     await drained();
-    expect(states.filter((changed) => changed.timeline.length > 0).length).toBeGreaterThan(0);
-    expect(states.map((changed) => changed.stems)).toEqual(states.map(() => null));
+    const total = MUSIC_LIBRARY.instruments.length;
+    for (const changed of states)
+      if (changed.stems !== null) {
+        expect(changed.stems.total).toBe(total);
+        expect(changed.chapters.every((chapter) => chapter?.sound === undefined)).toBe(true);
+      }
+    expect(states.at(-1)?.stems).toBeNull();
     expect(states.at(-1)?.chapters.some((chapter) => chapter?.sound !== undefined)).toBe(true);
-    expect(events.filter((e) => e.startsWith("music"))).toHaveLength(1);
+    expect(events.filter((e) => e.startsWith("music"))).toHaveLength(2);
   });
 
   test("stems that do not load are an error of the build", async () => {

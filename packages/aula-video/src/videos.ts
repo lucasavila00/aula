@@ -28,8 +28,8 @@
 //
 // A project with music needs the stems of its bed. The build loads them when it loads the
 // project, before the first play: the state says how many are loaded (`stems`) until all are, and
-// the player waits for them (it shows "Loading music…" with that count). The chapters have no audio before. The bed
-// of the last seed stays loaded, so the next video with the same seed does not load it again.
+// the player waits for them (it shows "Loading music…" with that count). The chapters have no audio before. The
+// music is one download at the start of each video: all its stems, and no other rule (ADR 06).
 //
 // The state of the loop is one value (`Build.loop`), and `next` of build-loop.ts is the only
 // function that changes it: each seek, edit, halt, and the end of each load, step and speech is an
@@ -923,64 +923,30 @@ export function localVideos(capabilities: BuildCapabilities): {
     send(build, { type: "stepped", facts: build.facts() });
   };
 
-  /** The bed of the last seed, loaded or loading: the next video with the same seed does not
-   * load its stems again. */
-  let beds: {
-    seed: string;
-    bed: Promise<Either<string, LoadedBed>>;
-    progress: { done: number; total: number };
-    /** The bed, once it is loaded. */
-    loaded: LoadedBed | null;
-  } | null = null;
-
-  /** Loads the stems of the bed of `seed` for `build`, once, while the narration runs. The player
-   * does not start before they are loaded (`stems`). When they are loaded, each drawing gets its
-   * mixer with the music. */
+  /** Loads all the stems of the bed of `seed` for `build`, one time, while the narration runs:
+   * the music is one download at the start. The player does not start before they are loaded
+   * (`stems`). When they are loaded, each drawing gets its mixer with the music. */
   const score = (build: Build, seed: string): void => {
     if (build.bed?.seed === seed || build.loading === seed || build.musicError) return;
     build.loading = seed;
-    if (beds?.seed !== seed) {
-      const files = pickBed(seed);
-      const progress = { done: 0, total: files.length };
-      const stems = capabilities.music.stems(files, (done) => {
-        progress.done = done;
-        if (current?.loading === seed) current.changed();
+    const files = pickBed(seed);
+    build.stems = { done: 0, total: files.length };
+    void capabilities.music
+      .stems(files, (done) => {
+        build.stems = { done, total: files.length };
+        if (build.loading === seed) build.changed();
+      })
+      .then((stems) => {
+        if (build.loading !== seed) return;
+        build.loading = null;
+        if (stems._tag === "Left") {
+          build.musicError = error(`The music could not load: ${stems.left}`, { code: "music-load" });
+          build.changed();
+          return;
+        }
+        build.bed = { seed, bed: loadMusicBed(stems.right) };
+        build.scored();
       });
-      const entry: NonNullable<typeof beds> = {
-        seed,
-        bed: stems.then((result) => {
-          if (result._tag === "Left") return result;
-          entry.loaded = loadMusicBed(result.right);
-          return { _tag: "Right", right: entry.loaded };
-        }),
-        progress,
-        loaded: null,
-      };
-      beds = entry;
-    }
-    const loading = beds;
-    // A bed that is already loaded: the build has it at once, and its state never waits for it
-    // (#1060).
-    if (loading.loaded) {
-      build.loading = null;
-      build.bed = { seed, bed: loading.loaded };
-      build.scored();
-      return;
-    }
-    build.stems = loading.progress;
-    void loading.bed.then((bed) => {
-      // Stems that did not load: the next try loads them again.
-      if (bed._tag === "Left" && beds === loading) beds = null;
-      if (build.loading !== seed) return;
-      build.loading = null;
-      if (bed._tag === "Left") {
-        build.musicError = error(`The music could not load: ${bed.left}`, { code: "music-load" });
-        build.changed();
-        return;
-      }
-      build.bed = { seed, bed: bed.right };
-      build.scored();
-    });
   };
 
   return {
