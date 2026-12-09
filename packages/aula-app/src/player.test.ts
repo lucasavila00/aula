@@ -837,6 +837,26 @@ describe("the player with cues", () => {
     expect(player.tick()?.now).toBeGreaterThan(at + 0.2);
   });
 
+  test("a pick whose files still load goes on in the next video: its chapters with the old voice do not play", () => {
+    const { player, publish, timeline, audio, plays } = setup();
+    player.choose("a", false);
+    publish(timeline([4], [done(4)]));
+    player.expect("phonon/hugh");
+    player.voice({ voice: "phonon/hugh", step: "download", received: 10, total: 100 });
+    // Another video, while the files of the voice download: the build speaks it with the old voice.
+    player.choose("b", true);
+    publish(timeline([4], [done(4)]));
+    audio.advance(0.5);
+    expect(player.tick()).toMatchObject({ playback: "starting", waiting: true, wait: { kind: "voice" } });
+    expect(plays()).toEqual([]);
+    // The build has the new voice: it plays.
+    player.voice(null);
+    publish({ ...timeline([4], [done(4)]), voice: "phonon/hugh" });
+    player.tick();
+    expect(player.tick()).toMatchObject({ playback: "playing", waiting: false });
+    expect(plays()).toEqual([0]);
+  });
+
   test("a pick that stops (Cancel, a failed download) plays the old voice on, from the position", () => {
     const { player, publish, timeline, audio } = setup();
     player.choose("a", true);
@@ -968,21 +988,36 @@ describe("the player with cues", () => {
   test("cues spoken one after the other while the chapter plays: each from its place, in the same generation", () => {
     const { player, publish, timeline, plays, audios, audio } = setup();
     player.choose("a", true);
-    publish(timeline([4], [quarters(2)]));
-    audio.advance(0.3);
-    player.tick();
     publish(timeline([4], [quarters(3)]));
     audio.advance(0.3);
     player.tick();
     publish(timeline([4], [quarters(4)]));
+    audio.advance(0.3);
+    player.tick();
     expect(audios().map((m) => [m.generation, m.chapters.map((c) => c.from), m.limit])).toEqual([
-      [1, [0], 2],
-      [1, [20], 3],
+      [1, [0], 3],
       [1, [30], 4],
     ]);
     expect(plays()).toEqual([0]);
     audio.advance(3.6);
     expect(player.tick()).toMatchObject({ playback: "ended" });
+  });
+
+  test("a narrator that is late: playback holds at the position when fewer than 2 s are ready (#1022)", () => {
+    const { player, publish, timeline, plays, audio } = setup();
+    player.choose("a", true);
+    publish(timeline([4], [quarters(2)]));
+    expect(plays()).toEqual([0]);
+    // At 0.3 s, 1.7 s are ready after the position: it holds there, and the indicator names the
+    // speech after the delay.
+    audio.advance(0.3);
+    expect(player.tick()).toMatchObject({ playback: "playing", waiting: true, loading: false });
+    audio.advance(0.2);
+    expect(player.tick()).toMatchObject({ waiting: true, loading: true, wait: { kind: "speech" } });
+    // The next cue: 2.7 s are ready, and it plays again from the place of the hold.
+    publish(timeline([4], [quarters(3)]));
+    expect(player.tick()).toMatchObject({ playback: "playing", waiting: false });
+    expect(plays()).toEqual([0, 0.3]);
   });
 
   test("the picture and the time follow the sound at the speaker, and skip to it after a late frame", () => {

@@ -36,11 +36,13 @@
 // The ready part from a position goes to the start of the first cue with no sound at or after the
 // position (a cue that contains the position counts), or to the start of the first chapter with
 // no drawing, or to the end of the video. Silence between cues is ready when its chapter is drawn.
-// Playback starts, and starts again after a seek, when `BUFFER` seconds after the position are
-// ready (or the rest of the video, when less is left). After that it does not wait: the narrator
-// is much faster than playback. If a cue is late (it should not be), the clock stops at the end of
-// the ready part and the picture holds, with no special state. Playback starts again by the same
-// rule.
+// Playback starts, and starts again after a seek, when `BUFFER` (2) seconds after the position
+// are ready (or the rest of the video, when less is left). The narrator can be slower than
+// playback (a Phonon voice on a slow CPU), and a chapter can be late: while it plays, playback
+// holds at the position when fewer than `BUFFER` seconds after it are ready (#1022). The hold is
+// the state `waiting`, with the loading indicator and its reason, and the sound falls to 0 in a
+// few milliseconds before the ready part ends: it never plays up to a gap. It plays again by the
+// rule of a start. The start and the hold read the same ready part (`readyEnd`).
 //
 // A video with music does not play before the stems of its music are loaded: the build says how
 // many are loaded (`stems`), and the state is `loading` until then.
@@ -66,7 +68,7 @@
 // 0 at each start and falls to 0 at each stop, a seek and a pause.
 //
 // While the viewer wants playback and the sound waits for the ready part (a click on a chapter
-// that is not built, or a late cue), the state is `waiting`: after `DELAY`, the page shows a
+// that is not built, or a late cue: a hold), the state is `waiting`: after `DELAY`, the page shows a
 // loading indicator. The indicator names the first step that blocks the sound (`waitAt`): the build
 // of the video (no timeline yet), the load of a voice (the page tells it: `voice`), the stems of
 // the music, the drawing of a chapter, or the speech of the cues that the start needs. A build
@@ -271,8 +273,8 @@ function blockAt(current: Video, from: number): { at: number; chapter: number } 
  * it. */
 const readyEnd = (current: Video, from: number): number => blockAt(current, from)?.at ?? current.duration;
 
-/** The sentences of the cues that a start at video second `from` needs (each cue that ends after
- * it and starts before `BUFFER` seconds after it), and those of them that are spoken. It stops at
+/** The sentences of the cues that a start or a hold at video second `from` needs (each cue that
+ * ends after it and starts before `BUFFER` seconds after it), and those of them that are spoken. It stops at
  * the first chapter with no drawing. */
 function needed(current: Video, from: number): Progress {
   const to = Math.min(from + BUFFER, current.duration);
@@ -548,7 +550,9 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
         error: null,
         stems: null,
         voice: null,
-        expected: null,
+        // A pick of a voice whose files still load goes on in the next video: its chapters with
+        // the voice before the pick are not ready either.
+        expected: video?.expected ?? null,
       };
       video = current;
       view.clear();
