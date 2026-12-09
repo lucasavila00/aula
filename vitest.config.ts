@@ -31,6 +31,10 @@ export default defineConfig({
     testTimeout: 5_000,
     hookTimeout: 10_000,
     teardownTimeout: 10_000,
+    // Each worker keeps its modules from file to file (Vitest's "Improving Performance" guide):
+    // the engine, the G2P data and MathJax load one time for each worker, not for each file
+    // (`loadEngine`, `initG2p` and `loadTex` keep their promise).
+    isolate: false,
     projects: [
       {
         extends: true,
