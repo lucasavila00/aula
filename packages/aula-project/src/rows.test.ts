@@ -166,7 +166,7 @@ test("script and timeline reject title with the shared chapter error", async () 
     tryTime: () => Promise.reject(new Error("title is not a chapter")),
   };
   await expect(loadTimed(project, host, narrator, ["title"])).rejects.toThrow(
-    "title is not a chapter: give a chapter id such as 01-double-the-side",
+    "title is not a chapter: give a chapter id such as double-the-side",
   );
 });
 

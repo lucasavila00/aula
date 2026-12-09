@@ -1,5 +1,5 @@
-// `pnpm bench [<folder>]`: one measurement of each, on one project folder (default: the largest
-// example in examples/):
+// `pnpm bench [<folder>]`: one measurement of each, on the folder of one video (default:
+// examples/bank-funding-and-solvency, the largest example):
 // - `aula check`;
 // - the scene build of the watch path (`aula web`): the app's project load (the esbuild bundle of
 //   the project module), the script, and `renderChapter` for every chapter, in this
@@ -54,20 +54,8 @@ async function folders(folder: string): Promise<string[]> {
   return entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name);
 }
 
-/** The example project with the most chapter code: `examples/<name>`, a folder with index.ts. */
-async function largestProject(): Promise<string> {
-  const sizes: [string, number][] = [];
-  for (const name of await folders(path.join(root, "examples"))) {
-    const folder = path.join(root, "examples", name);
-    if (!existsSync(path.join(folder, "index.ts"))) continue;
-    const files = await fs.readdir(folder, { recursive: true });
-    const stats = await Promise.all(files.filter((f) => f.endsWith(".ts")).map((f) => fs.stat(path.join(folder, f))));
-    sizes.push([`examples/${name}`, stats.reduce((sum, s) => sum + s.size, 0)]);
-  }
-  const [largest] = sizes.toSorted((a, b) => b[1] - a[1]);
-  if (largest === undefined) throw new Error("examples/ has no project");
-  return largest[0];
-}
+/** The video of a bench with no folder: the largest example, named by its folder. */
+const DEFAULT_PROJECT = "examples/bank-funding-and-solvency";
 
 const since = (start: number): number => (performance.now() - start) / 1000;
 
@@ -261,7 +249,7 @@ async function narrate(cues: ScriptCue[]): Promise<{ seconds: number; audioSecon
   return { seconds: since(start), audioSeconds: narrated.samples.length / narrated.narration.sampleRate };
 }
 
-const project = process.argv[2] || (await largestProject());
+const project = process.argv[2] || DEFAULT_PROJECT;
 await fs.rm(out, { recursive: true, force: true });
 await fs.mkdir(profiles, { recursive: true });
 

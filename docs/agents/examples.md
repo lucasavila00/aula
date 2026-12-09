@@ -18,10 +18,10 @@ The examples are in [`examples`](../../examples). Each folder with `index.ts` is
 
 | Chapter | Kit components and engine features |
 | --- | --- |
-| `01-a-bank-in-two-columns` | `BalanceSheet` and its moves, `Stream` (dots that flow along a pipe), `travel`, `figure`, `padlock`, `ruler`, and the `schematic units` note. |
-| `02-how-a-run-feeds-itself` | A feedback loop: withdrawals drain cash, a fire sale makes a loss, and equity absorbs it. `rope` ties depositors to their deposits with updaters. `actor` is an institution that acts on the picture. |
-| `03-insured-up-to-a-line` | `Slot`: insurance slots with a cap line, and contents that overflow above it. |
-| `04-who-absorbs-the-loss` | `Ladder`: the order of claims. `document` and `erased` show a contract and a written-down claim. |
-| `05-the-contract-and-the-court` | An open question stays open (an undecided slot), and the closing `recap` of the core objects at a readable size. |
+| `a-bank-in-two-columns` | `BalanceSheet` and its moves, `Stream` (dots that flow along a pipe), `travel`, `figure`, `padlock`, `ruler`, and the `schematic units` note. |
+| `how-a-run-feeds-itself` | A feedback loop: withdrawals drain cash, a fire sale makes a loss, and equity absorbs it. `rope` ties depositors to their deposits with updaters. `actor` is an institution that acts on the picture. |
+| `insured-up-to-a-line` | `Slot`: insurance slots with a cap line, and contents that overflow above it. |
+| `who-absorbs-the-loss` | `Ladder`: the order of claims. `document` and `erased` show a contract and a written-down claim. |
+| `the-contract-and-the-court` | An open question stays open (an undecided slot), and the closing `recap` of the core objects at a readable size. |
 
 The chapters are good models for agents: read the chapter and its storyboard notes together. They follow the rules of the aula method ([RULES.md](../../packages/aula-method/RULES.md)) and, for the bank project, of its guide ([GUIDE.md](../../examples/bank-funding-and-solvency/GUIDE.md)). The other projects give their colours in their storyboard header.
