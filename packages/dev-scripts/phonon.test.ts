@@ -75,6 +75,7 @@ test(
       .speak(words, { plain: words, sentences, sentencePause: 1 });
     expect(speech.words.map((word) => word.text)).toEqual(words);
     const off = speech.words.map((word, i) => Math.abs(word.start - (ALIGNED[i] ?? 0)));
+    console.log("SCRATCH", JSON.stringify(speech.words.map((w, i) => [w.text, w.start.toFixed(3), ALIGNED[i]])), speech.samples.length);
     expect(Math.max(...off)).toBeLessThan(0.12);
   },
 );

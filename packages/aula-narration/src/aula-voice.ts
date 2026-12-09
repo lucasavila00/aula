@@ -262,7 +262,11 @@ async function layout(
 }
 
 /** Speaks `words` (the words of a cue) at the pace `pace`, and times each of them. */
-export async function speakAulaVoice(parts: AulaVoiceParts, given: readonly string[], pace: SentencePace): Promise<Speech> {
+export async function speakAulaVoice(
+  parts: AulaVoiceParts,
+  given: readonly string[],
+  pace: SentencePace,
+): Promise<Speech> {
   const laid = await layout(unusedRunStorage(), parts, given, pace, false);
   if (laid._tag === "Left") throwNoSpoken(laid.left, given.join(" "));
   const { samples, words, spoken } = laid.right;
