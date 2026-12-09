@@ -8,14 +8,9 @@ import type { Voice } from "@beff/aula-core";
 import type { Either } from "@beff/aula-core/errors";
 import { initG2p } from "@beff/aula-core/run";
 
-import {
-  type AulaVoiceParts,
-  type NoSpokenKind,
-  speakAulaVoice,
-  timeAulaVoice,
-  type Timing,
-  tryTimeAulaVoice,
-} from "./aula-voice.ts";
+import { type AulaVoiceParts, type NoSpokenKind, speakAulaVoice, type Timing, tryTimeAulaVoice } from "./aula-voice.ts";
+import { speechNarrator } from "./speech-narrator.ts";
+import type { Pace } from "./pace.ts";
 import { britishPhonemizer } from "./phonemize.ts";
 import type { RunStorageCapability } from "./run-storage.ts";
 import type { Speech } from "./tokens.ts";
@@ -29,27 +24,28 @@ import { type PinnedFile, VOICES } from "./voices.ts";
  * token table. */
 export const phonemize = britishPhonemizer(new Set(KOKORO_VOCAB.keys()));
 
-/** The text of a cue for a voice that reads text (#934): `plain` and `sentences` of the script
- * cue. aula-voice reads the phonemes of `words` and does not use it. */
-export interface TextCue {
+/** The text of a cue beside its words: `plain`, `sentences` and `sentencePause` of the script
+ * cue. A voice that reads text (#934) speaks `plain`; aula-voice reads the phonemes of `words`.
+ * Each voice paces the sentences (`Pace`). */
+export interface TextCue extends Pace {
   plain: readonly string[];
-  sentences: ArrayLike<number>;
 }
 
-/** A narrator: the speech of a cue, and its clock with no audio. Each family of voices gives one
- * (`narrator`). A voice that reads text needs `text`. */
+/** A narrator: the speech of a cue, and its clock (`speechNarrator`). Each family of voices gives one
+ * (`narrator`). The speech has no silence before its first sound or after its last sound, and
+ * `text.sentencePause` seconds from the last sound of a sentence to the first sound of the next. */
 export interface Narrator {
   /** The audio and the word times of `words` (the words of a cue, `ScriptCue.words`). */
-  speak(words: readonly string[], text?: TextCue): Promise<Speech>;
-  /** The word times and the length of `words`, with no audio: the clock of `speak`. */
-  time(words: readonly string[], text?: TextCue): Promise<Timing>;
+  speak(words: readonly string[], text: TextCue): Promise<Speech>;
+  /** The word times and the length of `words`: the clock of `speak`, read from its speech. */
+  time(words: readonly string[], text: TextCue): Promise<Timing>;
   /** Like `time`, as an Either: `Left` when the cue has no phonemes or no spoken sound. `aula
    * check` branches on this so it can report `cue-no-spoken` without a catch. Pass diy
    * `runStorage` so G2P of the same cue text can reuse a pure in-memory value. */
   tryTime(
     capabilities: Capabilities<RunStorageCapability>,
     words: readonly string[],
-    text?: TextCue,
+    text: TextCue,
   ): Promise<Either<NoSpokenKind, Timing>>;
 }
 
@@ -64,11 +60,10 @@ export function narratorOf(weights: () => Promise<Uint8Array>): Narrator {
       await initG2p();
       return { model: await aulaVoiceModel(await weights()), phonemize };
     })());
-  return {
-    speak: async (words) => speakAulaVoice(await parts(), words),
-    time: async (words) => timeAulaVoice(await parts(), words),
-    tryTime: async (runStorage, words) => tryTimeAulaVoice(runStorage, await parts(), words),
-  };
+  return speechNarrator(
+    async (words, text) => speakAulaVoice(await parts(), words, text),
+    async (runStorage, words, text) => tryTimeAulaVoice(runStorage, await parts(), words, text),
+  );
 }
 
 /** The files that a narrator loads on its first cue: aula-voice's weight file (each voice needs

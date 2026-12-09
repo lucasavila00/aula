@@ -76,7 +76,7 @@ async function narrated(
   const voice = voiceOn(pool);
   const start = performance.now();
   const result = await narrateScript(
-    (words) => voice.speak(words),
+    (words, text) => voice.speak(words, text),
     chapters,
     () => undefined,
   );
@@ -100,7 +100,7 @@ test(
     const one = await narrated(chapters, 1);
     const four = await narrated(chapters, 4);
     const inProcess = await narrateScript(
-      (words) => here.speak(words),
+      (words, text) => here.speak(words, text),
       chapters,
       () => undefined,
     );
@@ -126,7 +126,7 @@ test("a cue that fails stops the narration with its error, and no worker is left
     const voice = voiceOn(pool);
     await expect(
       narrateScript(
-        (words) => voice.speak(words),
+        (words, text) => voice.speak(words, text),
         broken,
         () => undefined,
       ),

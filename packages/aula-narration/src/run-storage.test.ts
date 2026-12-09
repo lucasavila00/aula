@@ -28,19 +28,6 @@ test("getOrCompute runs the function once for the same id", () => {
   expect(calls).toBe(1);
 });
 
-test("cuePhonemes and filteredCue stay separate", () => {
-  const runStorage = new InMemoryRunStorage();
-  getOrCompute(runStorage.cuePhonemes, "a", () => ({
-    spoken: "a",
-    phonemes: "a",
-    unknowns: [],
-    alonePhonemes: ["a"],
-  }));
-  getOrCompute(runStorage.filteredCue, "a", () => ({ cue: "x", alone: ["x"] }));
-  expect(runStorage.cuePhonemes.get("a")?.spoken).toBe("a");
-  expect(runStorage.filteredCue.get("a")?.cue).toBe("x");
-});
-
 test("maps keep values for the life of the store", () => {
   const runStorage = new InMemoryRunStorage();
   getOrCompute(runStorage.cuePhonemes, "a", () => ({

@@ -506,9 +506,9 @@ test("an --srt path that does not end in .srt is an error before the narration",
   let spoken = 0;
   const silent: Narrator = {
     ...narrator,
-    speak: (words) => {
+    speak: (words, text) => {
       spoken += 1;
-      return speak(words);
+      return speak(words, text);
     },
   };
   const out: string[] = [];

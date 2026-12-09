@@ -142,7 +142,7 @@ export type BuildCapability = Capability<"build", BuildLike>;
 
 /** The words of a cue that a narrator speaks (`ScriptCue.words`), and its text for a voice that reads
  * text (`plain` and `sentences`). */
-export type VoiceCue = Pick<ScriptCue, "words" | "plain" | "sentences">;
+export type VoiceCue = Pick<ScriptCue, "words" | "plain" | "sentences" | "sentencePause">;
 
 /** The narrator of the build: the voices in the workers of the page (aula-app's narrator/port.ts).
  * `time` is the clock of a cue with no audio: the length and the word times of its speech. */

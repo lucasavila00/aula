@@ -255,7 +255,12 @@ mod tests {
 
     /// The estimated narration of the one chapter of `text`.
     fn estimate(text: &ChapterText) -> Narration {
-        let script = crate::narration::script("T", "T", std::slice::from_ref(text));
+        let script = crate::narration::script(
+            "T",
+            "T",
+            std::slice::from_ref(text),
+            crate::narration::Pauses::default(),
+        );
         crate::narration::estimate(&script[1])
     }
 
@@ -351,7 +356,8 @@ mod tests {
     fn a_move_after_an_emoji_starts_on_the_first_word_of_its_say() {
         use crate::narration::{Spoken, narration, script};
         let text = chapter(vec![paragraph(&["🙂 𝑥 is here.", "Then it grows."], &[(1, "x")])]);
-        let lines = &script("T", "T", std::slice::from_ref(&text))[1];
+        let lines =
+            &script("T", "T", std::slice::from_ref(&text), crate::narration::Pauses::default())[1];
         // Word i starts at second i.
         let spoken: Vec<Spoken> = lines
             .iter()
@@ -410,7 +416,8 @@ mod tests {
         }];
         let text = chapter(vec![p]);
         use crate::narration::{Spoken, narration, script};
-        let lines = &script("T", "T", std::slice::from_ref(&text))[1];
+        let lines =
+            &script("T", "T", std::slice::from_ref(&text), crate::narration::Pauses::default())[1];
         let spoken: Vec<Spoken> = lines
             .iter()
             .map(|l| Spoken {
@@ -476,7 +483,8 @@ mod tests {
         }];
         let text = chapter(vec![p]);
         use crate::narration::{Spoken, narration, script};
-        let lines = &script("T", "T", std::slice::from_ref(&text))[1];
+        let lines =
+            &script("T", "T", std::slice::from_ref(&text), crate::narration::Pauses::default())[1];
         let spoken: Vec<Spoken> = lines
             .iter()
             .map(|l| Spoken {

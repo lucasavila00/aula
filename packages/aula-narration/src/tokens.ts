@@ -16,8 +16,6 @@ export const MAX_PHONEME_LENGTH = 510;
 
 const SENTENCE_MARKS = ".!?…";
 const CLAUSE_MARKS = ",;:";
-const SENTENCE_PAUSE = 0.25;
-const CLAUSE_PAUSE = 0.1;
 
 /** Speech of one cue: mono samples at `sampleRate`, and the time of each of its words. */
 export interface Speech {
@@ -89,18 +87,6 @@ export function splitPhonemes(phonemes: string, maxLength = MAX_PHONEME_LENGTH):
     else low = middle + 1;
   }
   return pack(lengths, low).map(([start, end]) => all.slice(start, end).join(" "));
-}
-
-/** Seconds of silence after a batch that ends with this text. */
-export function pauseAfter(phonemes: string): number {
-  return markPause(phonemes.trimEnd().slice(-1));
-}
-
-/** Seconds of silence that mark `phoneme` calls for: a sentence mark, a clause mark, or none. */
-function markPause(phoneme: string): number {
-  if (phoneme && SENTENCE_MARKS.includes(phoneme)) return SENTENCE_PAUSE;
-  if (phoneme && CLAUSE_MARKS.includes(phoneme)) return CLAUSE_PAUSE;
-  return 0;
 }
 
 /** The sample offset of every token boundary, the leading pad included. */

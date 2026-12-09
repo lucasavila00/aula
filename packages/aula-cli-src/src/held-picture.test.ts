@@ -26,7 +26,6 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 /** A fake model: each token lasts 10 frames (0.125 s). The words come from the real G2P. */
 const model: AulaVoiceModel = {
   speak: (ids) => ({ audio: new Float32Array(ids.length * 3000).fill(0.25), durations: ids.map(() => 10) }),
-  durations: (ids) => ids.map(() => 10),
 };
 const parts = { model, phonemize: britishPhonemizer(new Set(KOKORO_VOCAB.keys())) };
 
@@ -38,7 +37,10 @@ beforeAll(async () => {
 test("held-picture-speech gives the seconds of the narrator's word times", async () => {
   // The paragraph cue: the two says, as the engine splits them.
   const words = Array.from({ length: 2 }, () => ["Node.js", "reads", "1,024", "GPU", "rows."]).flat();
-  const timed = await tryTimeAulaVoice(runStorageCapabilities(processRunStorage), parts, words);
+  const timed = await tryTimeAulaVoice(runStorageCapabilities(processRunStorage), parts, words, {
+    sentences: [0, 5],
+    sentencePause: 1,
+  });
   if (timed._tag === "Left" || timed.right.words === null) throw new Error("no word times");
   const { samples, sampleRate, words: times } = timed.right;
   // The hold is both says: from the first word to the end of the speech.
@@ -52,7 +54,7 @@ test("held-picture-speech gives the seconds of the narrator's word times", async
     narrator: oneNarrator({
       speak: () => Promise.reject(new Error("check does not speak")),
       time: () => Promise.reject(new Error("check uses tryTime")),
-      tryTime: (runStorage, cue) => tryTimeAulaVoice(runStorage, parts, cue),
+      tryTime: (runStorage, cue, text) => tryTimeAulaVoice(runStorage, parts, cue, text),
     }),
   });
   await check(capabilities, ROOT, project, [], true);

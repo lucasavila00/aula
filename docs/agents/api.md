@@ -511,6 +511,8 @@ The `index.ts` of a project folder has `export default defineProject({ … })` (
 | `fonts` | The font files of the project: `[{ family, path, weight?, style? }]` (`path` is a string or an [`asset`](#files)), one TTF or OTF file for each face (a variable file gives each weight of its axis). The default is no file. Refer to [Fonts](#fonts). |
 | `draft` | A project that is not complete. `aula check`, `aula web` and `aula site` skip it unless you pass `--include-drafts`. The default is false. Refer to [Web app](./web.md#draft-projects). |
 | `recommendedNarrator` | The voice of a run that gives none (`--voice`, or the player's setting), for example `"phonon/maeve"`. The default is aula-voice. A project has no other voice field: the voice is a setting of the run. Refer to [Narration](./narration.md#voices). |
+| `pauseBetweenParagraphsSeconds` | The seconds from the last sound of a paragraph to the first sound of the next paragraph: 0 or more. The default is 2.0. A pause is longer only when the narration waits for a move. Refer to [Narration](./narration.md#pauses). |
+| `pauseBetweenSentencesSeconds` | The seconds from the last sound of a sentence to the first sound of the next sentence of the paragraph: 0 or more. The default is 1.0. |
 | `chapters` | The chapters, in order: the default exports of their chapter modules. Each chapter has a required `id` (`defineChapter({ id, … })`): the chapter name of the commands, with the rule of the video id, and not `title`. Two chapters of one video with one id are an error that names both. |
 
 ```ts
@@ -608,9 +610,9 @@ export default defineSeries({
 | `id` | Required. The same rule as the `id` of a video. Two series of one `videos` list with one id are an error that names both. |
 | `title` | Required. The title of the site, or the heading of the section. A display string only. |
 | `videos` | Required. Videos and nested series, in order: default exports of `defineProject` and `defineSeries`. |
-| `recommendedNarrator`, `theme`, `card`, `fonts`, `lexicon` | Optional. The same fields as `defineProject`. A string `path` of `fonts` starts at the folder of the series file. |
+| `recommendedNarrator`, `theme`, `card`, `fonts`, `lexicon`, `pauseBetweenParagraphsSeconds`, `pauseBetweenSentencesSeconds` | Optional. The same fields as `defineProject`. A string `path` of `fonts` starts at the folder of the series file. |
 
-A video uses each of these five fields that it gives itself. For each other one, it uses the value of the nearest series above it that gives it, as a whole value: there is no merge (a video with its own `lexicon` gets no word of the series lexicon). A video that a command runs from its own folder uses only its own fields. Two videos of one series with one id, or one video two times, are an error.
+A video uses each of these seven fields that it gives itself. For each other one, it uses the value of the nearest series above it that gives it, as a whole value: there is no merge (a video with its own `lexicon` gets no word of the series lexicon). A video that a command runs from its own folder uses only its own fields. Two videos of one series with one id, or one video two times, are an error.
 
 ## What `m` has
 

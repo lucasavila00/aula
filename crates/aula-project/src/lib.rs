@@ -6,4 +6,5 @@
 //! text, so the CLI and the web app use the same rules.
 
 pub mod narration;
+pub mod sentences;
 pub mod storyboard;

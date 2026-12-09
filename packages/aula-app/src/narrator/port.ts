@@ -1,8 +1,8 @@
 // The narrator of the build (src/build/): the page's narrator, over the port that the page gives
 // to the build task. The build posts each request on the port, and the page posts the answers
 // there (serve.ts): it runs each request as a cue task on the worker pool. A request is a speech
-// (`speak`) or the clock of a cue with no audio (`time`, `timeAulaVoice`): the clock of a cue is
-// the clock of its speech, so the build draws a chapter on it before its sound. An error of the
+// (`speak`) or the clock of a cue (`time`): the clock of a cue is read from its speech, so the
+// build draws a chapter on it before its sound. An error of the
 // narrator stops the app: the port's listener throws it to the error handler of the build's
 // worker, which gives it to the page.
 
@@ -35,13 +35,13 @@ export function portNarrator(port: MessagePort, voices: () => VoiceChoice): Voic
   /** Posts a request of `kind` and waits for its answer. */
   const ask = (
     kind: SpeakRequest["kind"],
-    { words, plain, sentences }: { words: readonly string[] } & TextCue,
+    { words, plain, sentences, sentencePause }: { words: readonly string[] } & TextCue,
     voice: Voice,
   ): Promise<NarratorAnswer> =>
     new Promise((resolve) => {
       const id = next++;
       waiting.set(id, resolve);
-      const text = { plain: [...plain], sentences: Array.from(sentences) };
+      const text = { plain: [...plain], sentences: Array.from(sentences), sentencePause };
       // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a port's postMessage has no target origin
       port.postMessage({ id, kind, words, voice, text } satisfies SpeakRequest);
     });

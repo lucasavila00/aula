@@ -796,23 +796,27 @@ interface engine {
   /// (`words`: one for each word of the written text, with each `pronounce` word and each word
   /// of the project lexicon in misaki's inline form), its kind, the chapter line (`file:line`)
   /// of its heading or paragraph (none for the title), and the seconds of silence after it
-  /// (`pause`: the last cue of a chapter has the gap between chapters, the video's last cue has
-  /// none). No cue has silence before it: a chapter starts with its first word. The narrator
-  /// speaks every cue at one speed.
+  /// (`pause`, from its last sound to the next first sound: the last cue of a chapter has the gap
+  /// between chapters, the video's last cue has none). No cue has silence before it: a chapter
+  /// starts with its first sound. The narrator speaks every cue at one speed, with no silence
+  /// before its first sound or after its last sound, and `sentence-pause` seconds of silence
+  /// from the last sound of each sentence to the first sound of the next.
   ///
   /// A voice that reads text (not phonemes, #934) speaks `plain`: for word i, the words of its
   /// `{ say }` reading, else the written word, after the rules of aula's lexicon (a unit, a
   /// symbol, a file name). `sentences` is the first word of each sentence of the cue: such a
   /// voice speaks each sentence in its own call.
-  record script-cue { text: string, words: list<string>, kind: cue-kind, place: option<string>, pause: f64, plain: list<string>, sentences: list<u32> }
+  record script-cue { text: string, words: list<string>, kind: cue-kind, place: option<string>, pause: f64, plain: list<string>, sentences: list<u32>, sentence-pause: f64 }
   /// The narration script, one list of cues for each chapter: the title card (the title), then
   /// each chapter (its heading and paragraphs). The title is the parts of a `say` (a plain
   /// string is one part). Its words have each `pronounce` word and each word of the project
   /// lexicon `lexicon` in misaki's inline form, as each `say` has (an entry that
   /// `check-lexicon` refuses is left out). A `pronounce` whose reading has no phonemes is spoken
   /// as it is written (`check-title` gives the error). The words of each heading are the words
-  /// of the `heading-spoken` of its chapter text.
-  narration-script: func(title: list<say-part>, lexicon: list<lexicon-entry>, texts: list<chapter-text>) -> list<list<script-cue>>;
+  /// of the `heading-spoken` of its chapter text. `paragraph-pause` and `sentence-pause` are the
+  /// seconds between two paragraphs and between two sentences (`pauseBetweenParagraphsSeconds`
+  /// and `pauseBetweenSentencesSeconds` of the project).
+  narration-script: func(title: list<say-part>, lexicon: list<lexicon-entry>, texts: list<chapter-text>, paragraph-pause: f64, sentence-pause: f64) -> list<list<script-cue>>;
   /// What the narrator spoke for one cue: the samples of the speech, and the start of each word
   /// of the cue's `words` in seconds from the start of the speech, as many as the words (none
   /// for a clock with no word times: an estimate), and the number of words that the narrator
