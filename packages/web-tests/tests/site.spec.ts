@@ -1,6 +1,7 @@
 import { expect, test } from "../test.ts";
 import { fastNarrators } from "../fast-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
+import { press } from "../controls.ts";
 
 // A site that `aula site` made of examples/ (see sites.ts), served as static files, with the real
 // narrator: the weight file comes from its host. shared.spec.ts tests what the site shares with
@@ -33,7 +34,7 @@ test("a video with m.MathTex loads MathJax and plays to its end", async ({ page 
   });
   await page.goto("/equity-formula/");
   await expect(page.locator("nav ol button[aria-current=true]")).toHaveAccessibleName(numbered("Equity Formula"));
-  await page.locator("main button.play").click();
+  await press(page.locator("main button.play"));
   await expect(page.locator("main")).toHaveAttribute("data-playback", "ended", { timeout: 120_000 });
   await expect(page.getByRole("alert")).toBeHidden();
   await expect(page.locator(".stage > canvas[data-index]")).toBeAttached();

@@ -2,6 +2,7 @@ import { expect, test } from "../test.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 import { indicatorOnStage } from "../on-stage.ts";
 import { VOICES } from "../../aula-narration/src/voices.ts";
+import { press } from "../controls.ts";
 
 // A pick of a voice while the video plays is one wait (#934), on the isolated page of `aula web
 // examples`, with the real narrators. The download of the voice and the start of its model are
@@ -86,7 +87,7 @@ test("a pick of a Phonon voice on the page of a video is one wait that names eac
   });
   await page.goto("/");
   // aula-voice first, so that the video plays before the pick.
-  await page.getByRole("button", { name: "Settings" }).click();
+  await press(page.getByRole("button", { name: "Settings" }));
   await page.getByRole("menuitem", { name: /^Narrator/ }).click();
   await page
     .getByRole("dialog", { name: "Narrator" })
@@ -102,7 +103,7 @@ test("a pick of a Phonon voice on the page of a video is one wait that names eac
   const canvas = page.locator("main .player .stage canvas");
   await expect(canvas).toBeVisible();
   await page.evaluate(startRecord);
-  await page.getByRole("button", { name: "Settings" }).click();
+  await press(page.getByRole("button", { name: "Settings" }));
   await page.getByRole("menuitem", { name: /^Narrator/ }).click();
   await page
     .getByRole("dialog", { name: "Narrator" })

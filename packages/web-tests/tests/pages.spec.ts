@@ -7,6 +7,7 @@ import { HOSTED_WEIGHTS, newHostedPage } from "../hosts.ts";
 import { PROJECTS_SITE } from "../sites.ts";
 import { idleNarrators } from "../idle-narrator.ts";
 import { fakeNarrator, narratorSwap } from "../narrator-swap.ts";
+import { press } from "../controls.ts";
 
 // The public website, made as the Pages workflow makes it (`aula site projects/`, see sites.ts) and
 // served as static files. The page lists the real videos of projects/ from the prebuilt
@@ -425,8 +426,8 @@ test("the loading indicator: none for a ready chapter; for a wait it shows, then
     await expect(main).toHaveAttribute("data-playback", "playing");
     expect(await shown()).toEqual([]);
     // A pause and a play: no wait.
-    await page.locator(".play").click();
-    await page.locator(".play").click();
+    await press(page.locator(".play"));
+    await press(page.locator(".play"));
     await page.waitForTimeout(500);
     expect(await shown()).toEqual([]);
 
@@ -497,7 +498,7 @@ test("the page opens with the first video chosen and paused at 0:00, and builds 
   await expect(picture()).toHaveCount(1, { timeout: 60_000 });
   await expect(main).toHaveAttribute("data-playback", "paused");
   expect(await page.evaluate(() => window.fakeAudio.starts)).toBe(0);
-  await page.locator("main button.play").click();
+  await press(page.locator("main button.play"));
   await expect(main).toHaveAttribute("data-playback", "playing");
 });
 
@@ -613,14 +614,14 @@ const playAfterTheBackground = async (mode: FakeAudio["mode"]): Promise<void> =>
   const position = () => page.getByRole("slider", { name: "Seek" }).inputValue().then(Number);
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   await expect.poll(position, { timeout: 10_000 }).toBeGreaterThan(1);
-  await play.click();
+  await press(play);
   await expect(main).toHaveAttribute("data-playback", "paused");
   const paused = await position();
   await page.evaluate(() => window.fakeAudio.hide());
   await page.evaluate(() => {
     window.fakeAudio.show();
   });
-  await play.click();
+  await press(play);
   // The clock does not run during the interruption: the position stays until it ends.
   await expect(main).toHaveAttribute("data-playback", "playing");
   expect(await position()).toBe(paused);
@@ -631,7 +632,7 @@ const playAfterTheBackground = async (mode: FakeAudio["mode"]): Promise<void> =>
   });
   await expect.poll(position, { timeout: 10_000 }).toBeGreaterThan(paused + 1);
   await expect(page.getByRole("alert")).toBeHidden();
-  await play.click();
+  await press(play);
   await expect(main).toHaveAttribute("data-playback", "paused");
 };
 
@@ -748,13 +749,13 @@ test("a sound that does not start stops the app with the error screen", async ()
   const main = page.locator("main");
   const play = page.locator("main button.play");
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
-  await play.click();
+  await press(play);
   await expect(main).toHaveAttribute("data-playback", "paused");
   await page.evaluate(async () => {
     window.fakeAudio.failure = "the audio device is gone";
     await window.fakeAudio.suspend();
   });
-  await play.click();
+  await press(play);
   const screen = page.getByRole("alert");
   await expect(screen).toContainText("The app stopped because of an error.");
   await expect(screen).toContainText("The sound could not start: the audio device is gone");

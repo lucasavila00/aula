@@ -6,6 +6,7 @@ import { EXAMPLES } from "../examples.ts";
 import { fastNarrators } from "../fast-narrator.ts";
 import { idleNarrators } from "../idle-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
+import { press } from "../controls.ts";
 
 // The output that `aula web` and `aula site` share (ADR 04): this file runs on `aula web examples`
 // (the node group) and on the site that `aula site examples` made, on a static server with no
@@ -90,7 +91,7 @@ test("the URL of a video opens it; a click puts the URL and the title of the vid
     await page.goto("/next-steps/");
     await expect(chosen(page)).toHaveAccessibleName(numbered("Next Steps"));
     await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 120_000 });
-    await page.locator("main .play").click();
+    await press(page.locator("main .play"));
     await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
     await expect(page.getByRole("alert")).toBeHidden();
   });

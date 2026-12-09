@@ -3,6 +3,7 @@ import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "../test.ts";
 import { clickBrowser } from "../click-browser.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
+import { press } from "../controls.ts";
 
 // The settings menu of the player keeps each row on one line (#1026), on the isolated page of
 // `aula web examples`, which runs every voice. The narrator is a fake that answers at once, so CI
@@ -27,7 +28,7 @@ const open = async (page: Page): Promise<void> => {
 
 /** Opens the settings menu with a click. */
 const openMenu = async (page: Page): Promise<Locator> => {
-  await page.getByRole("button", { name: "Settings" }).click();
+  await press(page.getByRole("button", { name: "Settings" }));
   const menu = page.getByRole("menu", { name: "Settings" });
   await expect(menu).toBeVisible();
   return menu;

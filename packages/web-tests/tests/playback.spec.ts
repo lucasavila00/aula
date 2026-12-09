@@ -4,6 +4,7 @@ import { expect, test } from "../test.ts";
 import { newHostedPage } from "../hosts.ts";
 import { controlledNarrator } from "../controlled-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
+import { press } from "../controls.ts";
 
 // Each path of the player, as a viewer sees it (#773): the first play, a click on a ready chapter,
 // on a chapter seen before, on a new chapter, a click while the narrator is busy, pause and resume,
@@ -250,7 +251,7 @@ test("a click on a new chapter: the indicator shows while it is made, a pause hi
   await expect(indicator()).toHaveText(WAITS);
   await expect(chapters().nth(3)).toHaveAttribute("aria-busy", "true");
   // A pause during the wait: the indicator and the ring go at once, and the button shows "play".
-  await page.locator("main .play").click();
+  await press(page.locator("main .play"));
   await expect(main()).toHaveAttribute("data-playback", "paused");
   await noLoading();
   await expect(playIcon()).toBeVisible();
@@ -259,7 +260,7 @@ test("a click on a new chapter: the indicator shows while it is made, a pause hi
   await waitsThenPlays(
     3,
     async () => {
-      await page.locator("main .play").click();
+      await press(page.locator("main .play"));
     },
     true,
   );
@@ -301,7 +302,7 @@ test("a seek inside a chapter plays at once; at the end of the chapter the next 
 test("pause and resume: no indicator while paused, and none when the sound starts again", async () => {
   await built();
   await watch();
-  await page.locator("main .play").click();
+  await press(page.locator("main .play"));
   await expect(main()).toHaveAttribute("data-playback", "paused");
   await expect(playIcon()).toBeVisible();
   const at = await position();
@@ -315,7 +316,7 @@ test("pause and resume: no indicator while paused, and none when the sound start
   expect(await position()).toBe(at);
   expect(await sawLoading(), "the indicator showed while paused").toBe(false);
   await playsAtOnce(async () => {
-    await page.locator("main .play").click();
+    await press(page.locator("main .play"));
   });
 });
 

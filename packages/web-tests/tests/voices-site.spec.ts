@@ -1,6 +1,7 @@
 import { expect, test } from "../test.ts";
 import { fastNarrators } from "../fast-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
+import { press } from "../controls.ts";
 
 // The fallback of the voices (#934) on the site of the examples, with service workers blocked
 // (playwright.config.ts): the page is not cross-origin isolated, so it runs only aula-voice. A
@@ -39,6 +40,6 @@ test("a kept voice that the page cannot run: a toast says so, the video plays it
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });
   await expect(page.locator(".build-tag")).toContainText("voice aula-voice");
   // A page that is not isolated has no Narrator row: its one voice is aula-voice.
-  await page.getByRole("button", { name: "Settings" }).click();
+  await press(page.getByRole("button", { name: "Settings" }));
   await expect(page.getByRole("menuitem", { name: /^Narrator/ })).toBeHidden();
 });

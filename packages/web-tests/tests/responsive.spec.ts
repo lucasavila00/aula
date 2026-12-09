@@ -411,7 +411,10 @@ test.describe("on a desktop, 1280 × 800, with a mouse", () => {
       expect(header).toMatchObject({ x: 0, y: 0, width: 1280 });
       expect(side).toMatchObject({ x: 920, width: 360 });
       expect(side.y).toBeGreaterThanOrEqual(header.y + header.height);
-      expect(inside(chapters, side) && inside(videos, side)).toBe(true);
+      // The panels are in the side column, which scrolls on its own.
+      for (const panel of [chapters, videos])
+        expect(panel.x >= side.x && panel.x + panel.width <= side.x + side.width + 0.5).toBe(true);
+      expect(chapters.y).toBeGreaterThanOrEqual(side.y);
       expect(chapters.y + chapters.height).toBeLessThanOrEqual(videos.y);
       expect(shown.x + shown.width).toBeLessThanOrEqual(side.x);
       expect(shown.y + shown.height).toBeLessThanOrEqual(title.y);

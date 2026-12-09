@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "../test.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 import { VOICES } from "../../aula-narration/src/voices.ts";
+import { press } from "../controls.ts";
 
 // The player's voice setting (#934, #987: the dialog of the voices), on the isolated page of `aula web examples`, with the real
 // narrators: examples/voice-phonon recommends phonon/maeve.
@@ -13,7 +14,7 @@ const PHONON_FILES = new Set(VOICES["phonon/maeve"].files.map((file) => `/aula-a
 
 /** Opens the dialog of the voices from the Narrator row of the settings menu, with clicks. */
 const narrator = async (page: Page): Promise<void> => {
-  await page.getByRole("button", { name: "Settings" }).click();
+  await press(page.getByRole("button", { name: "Settings" }));
   await page.getByRole("menuitem", { name: /^Narrator/ }).click();
   await expect(page.getByRole("dialog", { name: "Narrator" })).toBeVisible();
 };
@@ -69,7 +70,7 @@ test("the settings menu switches the voice at run time: a second Phonon voice, t
     await expect(page.locator("main .player .voice-cancel")).toBeHidden();
   });
   await test.step("a seek with a Phonon voice plays at the new place in seconds", async () => {
-    await page.getByRole("button", { name: "Play" }).first().click();
+    await press(page.getByRole("button", { name: "Play" }).first());
     await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
     // The middle of the cue of the last chapter.
     const seek = page.getByRole("slider", { name: "Seek" });
@@ -79,7 +80,7 @@ test("the settings menu switches the voice at run time: a second Phonon voice, t
     // The poll above is the time to play: 30 seconds at most from the seek.
     await expect(main).toHaveAttribute("data-playback", "playing");
     // The steps after this one start from a paused video, as their test did.
-    await page.locator("main .play").click();
+    await press(page.locator("main .play"));
     await expect(main).toHaveAttribute("data-playback", "paused");
   });
   const settings = page.getByRole("button", { name: "Settings" });
@@ -193,7 +194,7 @@ const kept = (page: Page, key: string) => page.evaluate((name) => localStorage.g
 
 /** Sets the size of the captions to `size` in the settings menu, with clicks. */
 const captionSize = async (page: Page, size: string): Promise<void> => {
-  await page.getByRole("button", { name: "Settings" }).click();
+  await press(page.getByRole("button", { name: "Settings" }));
   await page.getByRole("menuitem", { name: /^Captions/ }).click();
   await page.getByRole("menuitemradio", { name: size }).click();
   await page.keyboard.press("Escape");
@@ -201,7 +202,7 @@ const captionSize = async (page: Page, size: string): Promise<void> => {
 
 /** Expects the captions setting of the menu: "On · Large" or "Off". */
 const captionsAre = async (page: Page, value: string): Promise<void> => {
-  await page.getByRole("button", { name: "Settings" }).click();
+  await press(page.getByRole("button", { name: "Settings" }));
   await expect(page.getByRole("menuitem", { name: /^Captions/ })).toContainText(value);
   await page.keyboard.press("Escape");
 };
@@ -233,11 +234,11 @@ test("a reload keeps the captions: off, and their size", async ({ page }) => {
   await fakeNarrator(page, recordsVoices);
   await page.goto("/voice-phonon/");
   await captionSize(page, "Large");
-  await page.getByRole("button", { name: "Captions" }).click();
+  await press(page.getByRole("button", { name: "Captions" }));
   await page.reload();
   await expect(page.getByRole("button", { name: "Captions" })).toHaveAttribute("aria-pressed", "false");
   await captionsAre(page, "Off");
-  await page.getByRole("button", { name: "Captions" }).click();
+  await press(page.getByRole("button", { name: "Captions" }));
   await captionsAre(page, "On · Large");
   await expect(page.locator("main .player .caption")).toHaveAttribute("data-size", "large");
 });

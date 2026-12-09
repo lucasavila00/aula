@@ -4,6 +4,7 @@ import { expect, test } from "../test.ts";
 import { newHostedPage } from "../hosts.ts";
 import { controlledNarrator } from "../controlled-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
+import { press } from "../controls.ts";
 
 // The screen stays awake while a video plays (#931). The player plays its sound with Web Audio and
 // draws on a canvas, so the page holds a screen wake lock (the Screen Wake Lock API) while the
@@ -121,14 +122,14 @@ test("play takes one lock, and pause releases it", async () => {
   await playing();
   await expect.poll(held).toBe(1);
   expect(await requests()).toBe(1);
-  await playButton().click();
+  await press(playButton());
   await expect(main()).toHaveAttribute("data-playback", "paused");
   await expect.poll(held).toBe(0);
   expect(await requests()).toBe(1);
 });
 
 test("a page that is hidden and shown again takes a new lock while it plays, and none while it is paused", async () => {
-  await playButton().click();
+  await press(playButton());
   await playing();
   await expect.poll(held).toBe(1);
   const before = await requests();
@@ -143,7 +144,7 @@ test("a page that is hidden and shown again takes a new lock while it plays, and
   await expect.poll(held).toBe(1);
   expect(await requests()).toBe(before + 1);
   // Paused: the page takes no lock when it is shown again.
-  await playButton().click();
+  await press(playButton());
   await expect(main()).toHaveAttribute("data-playback", "paused");
   await expect.poll(held).toBe(0);
   await page.evaluate(() => {
@@ -165,7 +166,7 @@ test("a page that is hidden and shown again takes a new lock while it plays, and
 
 test("the end of the video releases the lock", async () => {
   await expect(main()).toHaveAttribute("data-build", "done", { timeout: 60_000 });
-  await playButton().click();
+  await press(playButton());
   await playing();
   await expect.poll(held).toBe(1);
   const end = Number(await page.getByRole("slider", { name: "Seek" }).getAttribute("max"));
@@ -188,7 +189,7 @@ test("with no Screen Wake Lock API, play and pause work, and nothing is thrown",
   expect(await bare.evaluate(() => navigator.wakeLock)).toBeUndefined();
   await bare.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO }).click();
   await expect(bare.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
-  await bare.locator("main .play").click();
+  await press(bare.locator("main .play"));
   await expect(bare.locator("main")).toHaveAttribute("data-playback", "paused");
   await expect(bare.getByRole("alert")).toBeHidden();
   expect(errors).toEqual([]);

@@ -4,6 +4,7 @@ import { expect, test } from "../test.ts";
 import { fastNarrators } from "../fast-narrator.ts";
 import { BASE_PATH } from "../sites.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
+import { press } from "../controls.ts";
 
 // The URL of each video (#904), on the site of examples/series that `aula site --base` made,
 // served under a base path (sites.ts). The page of a video opens that video, ready to play. A
@@ -31,7 +32,7 @@ test("the URL of a video opens it, ready to play, and play plays it", async ({ p
   const main = page.locator("main");
   await expect(main).toHaveAttribute("data-build", "done", { timeout: 120_000 });
   await expect(main).not.toHaveAttribute("data-playback", "playing");
-  await page.locator("main .play").click();
+  await press(page.locator("main .play"));
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   await expect(page.getByRole("alert")).toBeHidden();
   expect(pathOf(page)).toBe("next-steps/");
@@ -54,7 +55,7 @@ test("a click in the list changes the URL, back returns to the list, and forward
   await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}next-steps/`);
   await expect(chosen(page)).toHaveAccessibleName(/Next Steps$/);
   // The files of the site still come from its root after the URL changed.
-  await page.locator("main .play").click();
+  await press(page.locator("main .play"));
   await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   await expect(page.getByRole("alert")).toBeHidden();
 });

@@ -1,6 +1,7 @@
 import { expect, test } from "../test.ts";
 import { clickBrowser } from "../click-browser.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
+import { press } from "../controls.ts";
 
 // Captions under the picture while the narration plays (#738). The narrator is a fake so CI
 // downloads no model. Captions are on by default; the captions button, or "Show" of the settings
@@ -24,11 +25,11 @@ test("captions show the spoken words while audio plays; the toggle hides them, a
     await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
     await expect(caption).toBeVisible({ timeout: 60_000 });
     await expect(caption).toContainText(/A dot appears|Start Here/i);
-    await page.getByRole("button", { name: "Captions" }).click();
+    await press(page.getByRole("button", { name: "Captions" }));
     await expect(page.getByRole("button", { name: "Captions" })).toHaveAttribute("aria-pressed", "false");
     await expect(caption).toBeHidden();
     // The toggle shows them again.
-    await page.getByRole("button", { name: "Captions" }).click();
+    await press(page.getByRole("button", { name: "Captions" }));
     await expect(page.getByRole("button", { name: "Captions" })).toHaveAttribute("aria-pressed", "true");
     await expect(caption).toBeVisible({ timeout: 60_000 });
   });

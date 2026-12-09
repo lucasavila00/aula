@@ -272,6 +272,7 @@
     /* Two lines: more than --aula-control, and the same for a video and a chapter. */
     min-height: 48px;
     padding: var(--aula-space-1) var(--aula-space-3);
+    line-height: 1.25;
     border: 0;
     border-radius: var(--aula-radius-m);
     background: none;
@@ -590,8 +591,8 @@
     .controls {
       padding-bottom: 0;
     }
-    .mute,
-    .volume {
+    .controls .mute,
+    .controls .volume {
       display: none;
     }
   }

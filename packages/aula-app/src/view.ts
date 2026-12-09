@@ -938,15 +938,23 @@ export class Page implements View {
     this.box.addEventListener("pointerdown", (event) => {
       this.box.dataset["input"] = inputOf(event);
     });
+    // A mouse that moves shows the controls, and over the seek bar its label. The player reads
+    // the place of the mouse itself: the first move over hidden controls reaches the stage.
     this.box.addEventListener("pointermove", (event) => {
       if (inputOf(event) === "touch") return;
       this.box.dataset["input"] = "mouse";
       this.wake();
+      const bar = this.seekBar.getBoundingClientRect();
+      const over = event.clientY >= bar.top && event.clientY <= bar.bottom;
+      this.hover = over ? this.shareAt(event.clientX) : null;
+      this.paintTip();
     });
     this.box.addEventListener("pointerleave", (event) => {
       if (inputOf(event) === "touch") return;
       this.awakeUntil = 0;
       this.overBar = false;
+      this.hover = null;
+      this.paintTip();
       this.paintControls();
     });
     const bar = find(this.box, ".controls", HTMLElement);
@@ -1318,8 +1326,8 @@ export class Page implements View {
         this.document.activeElement.blur();
       this.paintControls();
     });
-    // The label follows a mouse over the seek bar, and a finger on it while it is down. The page
-    // seeks for a finger itself, when it goes up.
+    // The label follows a finger on the seek bar while it is down. The page seeks for a finger
+    // itself, when it goes up.
     this.seekBar.addEventListener("pointerdown", (event) => {
       this.dragging = true;
       if (inputOf(event) !== "touch") return;
@@ -1329,14 +1337,9 @@ export class Page implements View {
       this.paintTip();
     });
     this.seekBar.addEventListener("pointermove", (event) => {
-      if (inputOf(event) === "touch" && !this.touching) return;
+      if (!this.touching) return;
       this.hover = this.shareAt(event.clientX);
-      if (this.touching) this.paintBar(this.hover ?? 0);
-      this.paintTip();
-    });
-    this.seekBar.addEventListener("pointerleave", (event) => {
-      if (inputOf(event) === "touch") return;
-      this.hover = null;
+      this.paintBar(this.hover ?? 0);
       this.paintTip();
     });
     this.seekBar.addEventListener("pointerup", (event) => {
