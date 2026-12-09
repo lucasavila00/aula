@@ -18,7 +18,7 @@
 
 import { Capabilities } from "@beff/diy";
 
-import { type Voice, VOICE_INFO } from "@beff/aula-core";
+import { NARRATORS, type Voice } from "@beff/aula-core";
 import { VOICES } from "@beff/aula-narration";
 import { type BuildCapability, effectiveVoice, pageTitle, type VoiceChoice } from "@beff/aula-project";
 import { attempt } from "@beff/aula-project/pool";
@@ -34,7 +34,7 @@ import type { VoiceLoad } from "./narrator/voice-load.ts";
 import { createPlayer } from "./player.ts";
 import { Splash } from "./splash/splash.ts";
 import type { RenderLike } from "./render/client.ts";
-import { asNarrator, narratorSetting, readSetting, SETTINGS, type SettingStore, writeSetting } from "./settings.ts";
+import { readSetting, SETTINGS, type SettingStore, writeSetting } from "./settings.ts";
 import { Page } from "./view.ts";
 import type { WakeCapability, WakeLike } from "./wake.ts";
 import { type List, next, start, type Chosen, type Workspace, type WorkspaceEvent } from "./workspace.ts";
@@ -135,12 +135,12 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
   /** `VoiceChoice.picked` of the kept setting: a voice that this page runs, else "Use recommended". */
   let keptPick: VoiceChoice["picked"] = null;
   if (setting._tag === "picked") {
-    const named = asNarrator(setting.engine, setting.language, setting.voice);
-    const runnable = services.voices.find((voice) => voice === named);
+    const runnable = services.voices.find((voice) => voice === setting.narrator);
     if (runnable === undefined) {
       writeSetting(services.settings, SETTINGS.narrator, SETTINGS.narrator.default);
-      const name = named === null ? setting.voice : VOICE_INFO[named].name;
-      page.toast(`The voice ${name} is not available here. The video uses its recommended voice.`);
+      page.toast(
+        `The voice ${NARRATORS[setting.narrator].name} is not available here. The video uses its recommended voice.`,
+      );
     } else keptPick = runnable;
   }
   /** The player's setting of the voice (#934). */
@@ -171,7 +171,11 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
   };
   /** The viewer's pick in the dialog of the voices: the browser keeps it, and the build uses it. */
   const choose = (picked: Voice | null): void => {
-    writeSetting(services.settings, SETTINGS.narrator, narratorSetting(picked));
+    writeSetting(
+      services.settings,
+      SETTINGS.narrator,
+      picked === null ? { _tag: "recommended" } : { _tag: "picked", narrator: picked },
+    );
     apply(picked);
   };
   /** The pick of a voice whose files are not loaded yet, while they download. */
@@ -205,7 +209,7 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
         services.cancelLoad();
         player.expect(null);
         page.voiceSetting(voices);
-        page.toast(`The voice ${VOICE_INFO[voice].name} did not load: ${result.left.message}`);
+        page.toast(`The voice ${NARRATORS[voice].name} did not load: ${result.left.message}`);
         return;
       }
       choose(picked);

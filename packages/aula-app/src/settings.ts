@@ -1,14 +1,13 @@
 // The player's settings that the browser keeps (#1024): one key for each setting in the origin's
 // `localStorage`, so a setting holds for each video of the site. The app reads each one once, before
 // the first build, and writes it when the viewer changes it. A setting at its default has no key. A
-// kept value that is not valid here (bad JSON, or a shape that its Beff parser rejects, for example
-// from a newer version) is ignored: the setting is its default, and the key stays, so a newer player
+// kept value that is not valid here (bad JSON, a shape that its Beff parser rejects, for example
+// from a newer version, or a voice id that is not in `NARRATORS`) is ignored: the setting is its default, and the key stays, so a newer player
 // still finds its value. An error of the storage goes up: nothing here catches it.
 
-import { type Voice, voices } from "@beff/aula-core";
-import { VOICES } from "@beff/aula-narration";
+import { isVoice, type Voice } from "@beff/aula-core";
 
-import { type KeptCaptions, type NarratorSetting, Parsers } from "./parsers.ts";
+import { type KeptCaptions, Parsers } from "./parsers.ts";
 
 /** The browser's storage of the settings: the page's `localStorage`. */
 export type SettingStore = Pick<Storage, "getItem" | "setItem" | "removeItem">;
@@ -19,6 +18,10 @@ export interface Setting<T> {
   default: T;
   parse(value: unknown): { success: true; data: T } | { success: false };
 }
+
+/** The narrator setting with an id of `NARRATORS`: a kept id that is not in the table is not valid
+ * here (#1040). */
+export type KeptNarrator = { _tag: "recommended" } | { _tag: "picked"; narrator: Voice };
 
 /** The settings of the player.
  *
@@ -31,8 +34,15 @@ export const SETTINGS = {
   narrator: {
     key: "aula.narrator",
     default: { _tag: "recommended" },
-    parse: (value) => Parsers.NarratorSetting.safeParse(value),
-  } satisfies Setting<NarratorSetting>,
+    parse: (value): ReturnType<Setting<KeptNarrator>["parse"]> => {
+      const parsed = Parsers.NarratorSetting.safeParse(value);
+      if (!parsed.success) return { success: false };
+      const kept = parsed.data;
+      if (kept._tag === "recommended") return { success: true, data: kept };
+      const { narrator } = kept;
+      return isVoice(narrator) ? { success: true, data: { _tag: "picked", narrator } } : { success: false };
+    },
+  } satisfies Setting<KeptNarrator>,
   captions: {
     key: "aula.captions",
     default: { on: true, size: "medium" },
@@ -66,21 +76,4 @@ export function writeSetting<T>(store: SettingStore, setting: Setting<T>, value:
   const text = JSON.stringify(value);
   if (text === JSON.stringify(setting.default)) store.removeItem(setting.key);
   else store.setItem(setting.key, text);
-}
-
-/** The voice of a picked narrator (`engine`, `language`, `voice`), or null when this player does not
- * know it: the page cannot run it. */
-export function asNarrator(engine: string, language: string, voice: string): Voice | null {
-  const id = engine === "aula" && voice === "aula" ? "aula-voice" : engine === "phonon" ? `phonon/${voice}` : null;
-  const known = voices.find((each) => each === id);
-  return known !== undefined && VOICES[known].language.toLowerCase() === language ? known : null;
-}
-
-/** The narrator setting of the player's setting of the voice (`VoiceChoice.picked`: null is "Use
- * recommended"). The inverse of `asNarrator`. */
-export function narratorSetting(picked: Voice | null): NarratorSetting {
-  if (picked === null) return { _tag: "recommended" };
-  const language = VOICES[picked].language.toLowerCase();
-  if (picked === "aula-voice") return { _tag: "picked", engine: "aula", language, voice: "aula" };
-  return { _tag: "picked", engine: "phonon", language, voice: picked.slice("phonon/".length) };
 }
