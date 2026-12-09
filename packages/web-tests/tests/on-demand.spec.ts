@@ -3,7 +3,7 @@ import { controlledNarrator } from "../controlled-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 import { press } from "../controls.ts";
 
-// The player makes the video on demand (#1033): about 60 s after the position, and more as the
+// The player makes the video on demand (#1033): about 180 s after the position, and more as the
 // position moves. The page is the site of projects/ with the real build and a slow fake narrator
 // (controlled-narrator.ts) that takes 50 ms for each speech. The test counts the seconds of speech
 // that the narrator gets: each word is 0.3 s.
@@ -11,7 +11,7 @@ import { press } from "../controls.ts";
 /** A real video of projects/ of some minutes. */
 const VIDEO = "From Request to Video";
 
-test("the build makes about 60 s after the position, stops while the position does not move, and makes more when it moves", async ({
+test("the build makes about 180 s after the position, stops while the position does not move, and makes more when it moves", async ({
   page,
 }) => {
   test.setTimeout(3 * 60_000);
@@ -35,17 +35,18 @@ test("the build makes about 60 s after the position, stops while the position do
   const start = Number(await seek.inputValue());
   const duration = Number(await seek.getAttribute("max"));
   const made = sum();
-  // The speech of 60 s after the position, and at most one chapter more (a chapter is made
+  // The speech of 180 s after the position, and at most one chapter more (a chapter is made
   // whole). The pauses between the cues are not speech, so the speech is less than the time.
   expect(made).toBeGreaterThan(20);
-  expect(made).toBeLessThan(start + 60 + 70);
+  expect(made).toBeLessThan(start + 180 + 90);
   // The build did not make the whole video.
   expect(duration).toBeGreaterThan(made + 30);
   // A position that does not move: no request.
   const count = asked.length;
   await page.waitForTimeout(1_000);
   expect(asked).toHaveLength(count);
-  // A seek 30 s on, in the ready part: the window moves, and the build makes more.
-  await seek.fill(String(start + 30));
+  // A seek 120 s on, in the ready part: the window moves past the end of the ready part, and the
+  // build makes more.
+  await seek.fill(String(start + 120));
   await expect.poll(sum, { timeout: 30_000 }).toBeGreaterThan(made + 5);
 });

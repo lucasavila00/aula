@@ -159,7 +159,7 @@ const keyOf = (cue: ScriptCue, voice: Voice): string => JSON.stringify([voiceKey
 export const FILL_SECONDS = 20;
 /** The build makes the video to this many seconds after the position, and then it stops (the
  * steady keep, then full). */
-export const KEEP_SECONDS = 60;
+export const KEEP_SECONDS = 180;
 /** The build keeps the drawings and the speech of the chapters to this many seconds before the
  * position: a short seek back plays at once. */
 export const BEHIND_SECONDS = 30;
