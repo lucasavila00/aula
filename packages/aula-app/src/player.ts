@@ -14,7 +14,8 @@
 //
 // The build computes the timeline (the chapters with their start seconds, the video's
 // `duration`) and the errors, and decides what to make next; the player only plays, and reports
-// seeks and its position. It watches the state of the build: the build gives the new state after
+// its place: after each seek, when the position goes into another chapter, and one time for each
+// second of play (`FOLLOW` of playback.ts). A paused player sends nothing. It watches the state of the build: the build gives the new state after
 // each change. The build draws each chapter on the narrator's clock, then speaks its cues one at a
 // time. The player holds, for each drawn chapter, its picture and its audio.
 //
@@ -452,7 +453,8 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
       const again = event.type === "seek" || event.type === "chapter" || event.type === "choose";
       if (!was || again) play(current, state.at);
     } else if (was) pause();
-    // The build makes the chapters of the place that the player gave it last.
+    // The build makes the video after the place that the player gave it last: a seek, a new
+    // chapter, or each second of play.
     if (state.kind !== "idle" && old.kind !== "idle" && state.asked !== old.asked && event.type !== "choose") {
       capabilities.build.seek(current.name, placeAt(current.chapters, state.asked.at));
     }

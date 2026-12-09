@@ -133,8 +133,9 @@ export interface BuildLike {
    * keeps one video: the build of another video stops after its request in progress, and its
    * drawings and sounds are dropped. */
   watch(name: string, watcher: BuildWatcher): void;
-  /** The viewer sought to `place`, on the timeline of the player: the build makes the cue there
-   * next. */
+  /** The position is at `place`, on the timeline of the player: after a seek, and one time for
+   * each second of play. The build makes the cue there next, when it has no speech. A place that
+   * gives the build no new work starts nothing and publishes no state. */
   seek(name: string, place: Place): void;
 }
 export type BuildCapability = Capability<"build", BuildLike>;

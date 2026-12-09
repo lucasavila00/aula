@@ -259,11 +259,28 @@ describe("the sound and the build", () => {
 
   test("the build hears of the place when playback enters the next chapter, once", () => {
     const start = playing();
-    const inside = next(start, { type: "frame", facts: facts({ now: 2, ready: () => 12 }) });
+    const inside = next(start, { type: "frame", facts: facts({ now: 0.5, ready: () => 12 }) });
     expect(inside).toBe(start);
     const crossed = next(inside, { type: "frame", facts: facts({ now: 4.15, ready: () => 12 }) });
-    expect(crossed.kind !== "idle" && crossed.asked.chapter).toBe(1);
+    expect(crossed.kind !== "idle" && crossed.asked).toEqual({ at: 4.15, chapter: 1 });
     expect(next(crossed, { type: "frame", facts: facts({ now: 5, ready: () => 12 }) })).toBe(crossed);
+  });
+
+  test("the build hears of the place one time for each second of play, and never while paused", () => {
+    let state = playing();
+    const places: number[] = [];
+    // A frame each 0.1 s for 3.5 s of play, in chapter 0 (it ends at 4 s).
+    for (let i = 1; i <= 35; i++) {
+      const after = next(state, { type: "frame", facts: facts({ now: i / 10, ready: () => 12 }) });
+      if (after.kind !== "idle" && state.kind !== "idle" && after.asked !== state.asked) places.push(after.asked.at);
+      state = after;
+    }
+    expect(places.map((at) => Math.round(at * 10) / 10)).toEqual([1, 2, 3]);
+    const paused = next(state, { type: "pause", facts: facts({ now: 3.5, ready: () => 12 }) });
+    let still = paused;
+    for (let i = 36; i <= 60; i++)
+      still = next(still, { type: "frame", facts: facts({ now: i / 10, ready: () => 12 }) });
+    expect(still.kind !== "idle" && still.asked).toBe(paused.kind !== "idle" && paused.asked);
   });
 });
 

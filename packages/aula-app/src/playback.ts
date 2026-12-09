@@ -7,7 +7,9 @@
 // audio clock, the timeline and the ready part).
 //
 // The effects (play or pause the sound, tell the build where the position is, start the audio
-// clock) follow a change of state, in player.ts. The sound and its clock are in an audio worklet
+// clock) follow a change of state, in player.ts. The build gets the place after each seek, when the
+// position goes into another chapter, and one time for each second of play (`FOLLOW`): it makes the
+// video in a window of seconds after the position. A paused player sends nothing. The sound and its clock are in an audio worklet
 // (worklet.ts): it plays from a position, it pauses, and it stalls at the end of the ready part. The page shows what `moment` gives: the play
 // button, the time, the caption and the loading indicator come only from the state.
 //
@@ -46,8 +48,12 @@ export const BUFFER = 1;
  * does not make it flash. */
 export const DELAY = 0.15;
 
+/** The build gets the place again when the position is this many seconds away from the place that
+ * it got last. */
+const FOLLOW = 1;
+
 /** The place that the player gave to the build last: video second `at`, in chapter `chapter`. The
- * build keeps that chapter and the next one. A new object is a new message to the build. */
+ * build makes the video in a window after it. A new object is a new message to the build. */
 interface Asked {
   at: number;
   chapter: number;
@@ -207,12 +213,14 @@ const stopAt = (state: Chosen, at: number, asked = state.asked): Stopped => ({
   ...(state.kind === "waiting" || state.kind === "loading" ? { since: state.since } : {}),
 });
 
-/** The new place of the build when the position moved into another chapter. */
+/** The new place of the build when the position moved into another chapter, or `FOLLOW` seconds
+ * or more from the place that the build got last. */
 const follow = (state: State, facts: Facts): State => {
   if (state.kind === "idle" || facts.chapters.length === 0) return state;
   const at = position(state, facts.played);
   const chapter = chapterAt(facts.chapters, at);
-  return chapter === state.asked.chapter ? state : { ...state, asked: { at, chapter } };
+  if (chapter === state.asked.chapter && Math.abs(at - state.asked.at) < FOLLOW) return state;
+  return { ...state, asked: { at, chapter } };
 };
 
 /** The state after `event`. While the browser holds the clock, a wanted playback is `held`, also

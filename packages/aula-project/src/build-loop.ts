@@ -72,9 +72,12 @@ export type LoopEvent =
 export const building = (loop: Loop): boolean =>
   loop.kind === "loading" || loop.kind === "working" || loop.kind === "settling";
 
+/** No errors: one array, so the same state gives the same errors. */
+const NONE: Diagnostic[] = [];
+
 /** The errors that the page shows. */
 export const errorsOf = (loop: Loop): Diagnostic[] =>
-  loop.kind === "idle" || loop.kind === "halted" ? [] : loop.errors;
+  loop.kind === "idle" || loop.kind === "halted" ? NONE : loop.errors;
 
 /** The state after the end of a step or of a speech: the next step, the wait for the speeches,
  * or the end of the pass. */

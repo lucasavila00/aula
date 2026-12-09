@@ -166,8 +166,11 @@ function setup(
   const built = localVideos(capabilities);
   /** The last state of each watched video. */
   const states = new Map<string, BuildState>();
+  /** The count of the states that the build gave. */
+  const published = { count: 0 };
   return {
     loads,
+    published,
     events,
     voices,
     setting,
@@ -179,7 +182,12 @@ function setup(
     built,
     /** Watches `name`; its states go to `state(name)`. */
     watch: (name: string): void => {
-      built.build.watch(name, { changed: (state) => states.set(name, state) });
+      built.build.watch(name, {
+        changed: (state) => {
+          published.count++;
+          states.set(name, state);
+        },
+      });
     },
     /** The viewer seeks `name` to video second `at`. */
     seek: (name: string, place: Place): void => {
@@ -765,6 +773,22 @@ describe("the app's build", () => {
     expect(state("demo").chapters[1]).toBe(chapter1);
     expect(state("demo").chapters[2]).toBeDefined();
     expect(state("demo").chapters[3]).toBeUndefined();
+    expect(state("demo").building).toBe(false);
+  });
+
+  test("a place in the same window, one time for each second of play: no new work and no new state", async () => {
+    const { watch, seek, state, asked, published } = setup();
+    watch("demo");
+    await settle();
+    expect(state("demo").building).toBe(false);
+    const count = published.count;
+    asked.length = 0;
+    for (const seconds of [1, 2, 3, 4, 5]) {
+      seek("demo", { chapter: 0, seconds: seconds / 10 });
+      await settle();
+    }
+    expect(asked).toEqual([]);
+    expect(published.count).toBe(count);
     expect(state("demo").building).toBe(false);
   });
 
