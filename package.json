@@ -23,11 +23,12 @@
   "devDependencies": {
     "@beff/cli": "^1.0.1",
     "@beff/diy-cli": "^0.0.36",
-    "aula-cli-src": "workspace:*",
     "@bytecodealliance/jco": "^1.42.0",
     "@changesets/cli": "^2.29.0",
     "@playwright/test": "^1.65.2",
     "@types/node": "^26.6.11",
+    "aula-cli-src": "workspace:*",
+    "happy-dom": "^21.0.4",
     "knip": "^6.49.0",
     "oxfmt": "^0.80.0",
     "oxlint": "^1.95.0",

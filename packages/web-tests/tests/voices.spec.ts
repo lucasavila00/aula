@@ -201,9 +201,7 @@ const captionsAre = async (page: Page, value: string): Promise<void> => {
 };
 
 // One page for the checks of a reload (#1035).
-test("a reload keeps the picked voice: the page builds the video one time, with that voice; a reload keeps the captions", async ({
-  page,
-}) => {
+test("a reload keeps the picked voice: the page builds the video one time, with that voice", async ({ page }) => {
   test.setTimeout(2 * 60_000);
   await fakeNarrator(page, recordsVoices);
   // examples/voice-phonon recommends phonon/maeve.
@@ -220,16 +218,6 @@ test("a reload keeps the picked voice: the page builds the video one time, with 
   await narrator(page);
   await expect(voice(page, "aula-voice (female)")).toHaveAttribute("aria-current", "true");
   await page.keyboard.press("Escape");
-  await test.step("a reload keeps the captions: off, and their size", async () => {
-    await captionSize(page, "Large");
-    await page.getByRole("button", { name: "Captions" }).click();
-    await page.reload();
-    await expect(page.getByRole("button", { name: "Captions" })).toHaveAttribute("aria-pressed", "false");
-    await captionsAre(page, "Off");
-    await page.getByRole("button", { name: "Captions" }).click();
-    await captionsAre(page, "On · Large");
-    await expect(page.locator("main .player .caption")).toHaveAttribute("data-size", "large");
-  });
 });
 
 // One page for the checks of the keys of the settings (#1035).

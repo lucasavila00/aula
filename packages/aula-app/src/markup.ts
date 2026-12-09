@@ -70,14 +70,14 @@ export const MARKUP = `
                 <button type="button" role="menuitem" tabindex="-1" class="back" aria-label="Back: Captions"><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>Captions</button>
                 <div role="group" aria-label="Show">
                   <span class="settings-group" aria-hidden="true">Show</span>
-                  <button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-show="false">Off</button>
-                  <button type="button" role="menuitemradio" tabindex="-1" aria-checked="true" data-show="true">On</button>
+                  <button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-item="show:off">Off</button>
+                  <button type="button" role="menuitemradio" tabindex="-1" aria-checked="true" data-item="show:on">On</button>
                 </div>
                 <div role="group" aria-label="Size">
                   <span class="settings-group" aria-hidden="true">Size</span>
-                  <button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-size="small">Small</button>
-                  <button type="button" role="menuitemradio" tabindex="-1" aria-checked="true" data-size="medium">Medium</button>
-                  <button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-size="large">Large</button>
+                  <button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-item="size:small">Small</button>
+                  <button type="button" role="menuitemradio" tabindex="-1" aria-checked="true" data-item="size:medium">Medium</button>
+                  <button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-item="size:large">Large</button>
                 </div>
               </div>
             </div>

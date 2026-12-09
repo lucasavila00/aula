@@ -35,6 +35,7 @@ import { createPlayer } from "./player.ts";
 import { Splash } from "./splash/splash.ts";
 import type { RenderLike } from "./render/client.ts";
 import { readSetting, SETTINGS, type SettingStore, writeSetting } from "./settings.ts";
+import { browserEdge } from "./ui/edge.ts";
 import { Page } from "./view.ts";
 import type { WakeCapability, WakeLike } from "./wake.ts";
 import { type List, next, start, type Chosen, type Workspace, type WorkspaceEvent } from "./workspace.ts";
@@ -122,15 +123,12 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
   /** The list of videos and the chosen video: `send` changes it. */
   let state: Workspace = start(router.current());
   const current = () => (state.kind === "open" ? files.files() : null);
-  const page = new Page(document, () => services.renderer());
+  const page = new Page(document, browserEdge(services.settings), () => services.renderer());
   /** The voice of the video that plays, for the bug report: null before its first build. */
   let voiceInUse: Voice | null = null;
   // The kept settings (#1024), read once before the first build. A kept voice that this page cannot
   // run is removed, and a toast says so.
-  page.captionSetting(readSetting(services.settings, SETTINGS.captions));
-  page.onCaptions = (captions) => {
-    writeSetting(services.settings, SETTINGS.captions, captions);
-  };
+  page.send({ type: "kept", captions: readSetting(services.settings, SETTINGS.captions) });
   const setting = readSetting(services.settings, SETTINGS.narrator);
   /** `VoiceChoice.picked` of the kept setting: a voice that this page runs, else "Use recommended". */
   let keptPick: VoiceChoice["picked"] = null;
