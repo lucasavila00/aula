@@ -18,6 +18,7 @@ import { type PoolCapability, poolSize } from "@beff/aula-project/pool";
 
 import type {
   ClockCapability,
+  CueGroupCapability,
   EnvCapability,
   FsCapability,
   HostedFilesCapability,
@@ -42,8 +43,7 @@ process.stdout.on("error", (e: NodeJS.ErrnoException) => {
   if (e.code !== "EPIPE") throw e;
 });
 
-/** The size of the worker pool, and the jobs at once of a series check: one for each core that
- * this process may use, and not more than the free memory holds (`poolSize`). */
+/** The size of the worker pool: one for each core that this process may use, and not more than the free memory holds (`poolSize`). */
 function workers(): number {
   const available = os.availableParallelism();
   const cpuinfo = existsSync("/proc/cpuinfo") ? readFileSync("/proc/cpuinfo", "utf8") : "";
@@ -69,8 +69,7 @@ const { USAGE, checkOptions, folderArgs, isHelp, optionsOf, parse, run, siteOpti
   await import("./run.ts");
 
 // The worker pool of this process: up to one worker thread for each core, started by need.
-// The cues of the narration and the chapters of a render are its tasks, and so are the projects of
-// a series check. It closes when the command ends, also after an error (`await using`).
+// The cues of the narration and the chapters of a render are its tasks. It closes when the command ends, also after an error (`await using`).
 await using workerPool = nodePool(
   Capabilities.extend(
     base,
@@ -89,8 +88,9 @@ const capabilities = Capabilities.extend(
   base,
   Capabilities.extend(
     pool,
-    Capabilities.create<MusicCapability | NarratorCapability | RenderCapability>({
+    Capabilities.create<CueGroupCapability | MusicCapability | NarratorCapability | RenderCapability>({
       narrator,
+      cueGroup: () => narrator.group(),
       render,
       music: musicStemSamples(base, fetch, cache),
     }),
@@ -152,7 +152,6 @@ async function main(argv: readonly string[]): Promise<number> {
       options.only,
       options.json,
       options.includeDrafts,
-      capabilities.pool,
       options.voice,
     ))
       ? 0

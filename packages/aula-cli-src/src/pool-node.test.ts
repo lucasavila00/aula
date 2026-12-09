@@ -1,31 +1,21 @@
 // The worker pool on worker threads (#938): tasks of any kind, run at the same time, a module
 // loaded once for each worker, errors with their stack, the end of every thread at close, and the
 // rules of a worker that dies (#807: the tests of the old check pool, with fake worker threads).
-// The check of a video of a series on a worker matches a fresh `aula check` process.
-import { spawn } from "node:child_process";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { Worker, type WorkerOptions } from "node:worker_threads";
 
 import { Capabilities } from "@beff/diy";
 import { PoolFailure, taskRef } from "@beff/aula-project/pool";
 import { describe, expect, test } from "vitest";
 
-import type { LogCapability, SpawnCapability, ThreadCapability } from "./capabilities.ts";
-import type * as checkTask from "./check-task.ts";
+import type { LogCapability, ThreadCapability } from "./capabilities.ts";
 import type * as barrier from "./fixtures/pool-tasks/barrier.ts";
 import type * as counter from "./fixtures/pool-tasks/counter.ts";
 import type * as kinds from "./fixtures/pool-tasks/kinds.ts";
 import { testPool } from "./fixtures/test-pool.ts";
 import { nodePool, nodeTask, physicalCores } from "./pool-node.ts";
-import { run as runProcess } from "./process.ts";
-
-const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
-const CLI = fileURLToPath(new URL("cli.ts", import.meta.url));
-const FIRST = path.join(ROOT, "examples/series/01-start-here");
-const SECOND = path.join(ROOT, "examples/series/02-next-steps");
 
 const tasks = (name: string): URL => new URL(`fixtures/pool-tasks/${name}.ts`, import.meta.url);
 const MEET = nodeTask<typeof barrier.meet>(tasks("barrier"), "meet");
@@ -33,7 +23,6 @@ const WHERE = nodeTask<typeof counter.where>(tasks("counter"), "where");
 const SIGNAL = nodeTask<typeof kinds.signal>(tasks("kinds"), "signal");
 const FAIL = nodeTask<typeof kinds.fail>(tasks("kinds"), "fail");
 const NESTED = nodeTask<typeof kinds.nested>(tasks("kinds"), "nested");
-const CHECK = nodeTask<typeof checkTask.check>(new URL("check-task.ts", import.meta.url), "check");
 
 /** One CPU of /proc/cpuinfo. */
 const cpu = (processor: number, chip: number, core: number): string =>
@@ -114,46 +103,6 @@ describe("tasks on worker processes", () => {
     expect(ended().every(Boolean)).toBe(true);
   });
 });
-
-/** Stdout lines of a fresh one-shot `aula check` process. */
-async function freshCheck(
-  capabilities: Capabilities<SpawnCapability>,
-  folder: string,
-  json: boolean,
-): Promise<string[]> {
-  const args = [CLI, "check", folder];
-  if (json) args.push("--json");
-  const ran = await runProcess(capabilities, process.execPath, args, { cwd: ROOT });
-  expect(ran.code).toBe(0);
-  if (ran.stdout === "") return [];
-  return ran.stdout.replace(/\n$/, "").split("\n");
-}
-
-test(
-  "one worker: two check tasks match two fresh check processes (text and --json)",
-  { timeout: 120_000 },
-  async () => {
-    const capabilities = Capabilities.create<SpawnCapability>({ spawn });
-    for (const json of [false, true]) {
-      const freshFirst = await freshCheck(capabilities, FIRST, json);
-      const freshSecond = await freshCheck(capabilities, SECOND, json);
-      const pool = testPool(1);
-      const first = await pool.run(CHECK, { cwd: ROOT, folder: FIRST, name: "start-here", json, includeDrafts: false });
-      const second = await pool.run(CHECK, {
-        cwd: ROOT,
-        folder: SECOND,
-        name: "next-steps",
-        json,
-        includeDrafts: false,
-      });
-      expect(first.ok).toBe(true);
-      expect(second.ok).toBe(true);
-      // Compare the printed text: a worker may keep a pretty JSON block as one string.
-      expect(first.lines.join("\n")).toEqual(freshFirst.join("\n"));
-      expect(second.lines.join("\n")).toEqual(freshSecond.join("\n"));
-    }
-  },
-);
 
 /** The start of a fake worker thread: it posts `ready`. */
 const READY = `const { parentPort } = require("node:worker_threads"); parentPort.postMessage({ kind: "ready" });`;

@@ -68,6 +68,7 @@ import {
 import { diskPath } from "@beff/aula-project/node";
 import type {
   ClockCapability,
+  CueGroupCapability,
   EnvCapability,
   FsCapability,
   LogCapability,
@@ -79,10 +80,8 @@ import type {
 import { assemble, ffmpeg, hasAudio, type Placed, VIDEO } from "./media.ts";
 import { narrate } from "./narrate.ts";
 import { Parsers } from "./parsers.ts";
-import { printDiagnostics } from "./problems.ts";
-import { nodeTask } from "./pool-node.ts";
-import type * as checkModule from "./check-task.ts";
-import { attempt, type Pool } from "@beff/aula-project/pool";
+import { diagnosticsOf, printDiagnostics } from "./problems.ts";
+import { attempt } from "@beff/aula-project/pool";
 import { tempFolder } from "./temp.ts";
 import { host, loadIndex } from "./project.ts";
 
@@ -334,7 +333,8 @@ interface CheckSlot {
   skipped: boolean;
 }
 
-/** Runs `check` in this process and captures its stdout lines (tests and single-project path). */
+/** Runs `check` in this process and captures its stdout lines, to print them in the order of
+ * the series. */
 async function checkCaptured(
   capabilities: Capabilities<FsCapability | NarratorCapability>,
   cwd: string,
@@ -358,36 +358,35 @@ async function checkCaptured(
   return { ok: await check(nested, cwd, project, only, json, voice), lines, skipped: false };
 }
 
-/** The check task of check-task.ts. */
-const CHECK = nodeTask<typeof checkModule.check>(
-  new URL(import.meta.url.endsWith(".ts") ? "check-task.ts" : "check-task.js", import.meta.url),
-  "check",
-);
-
-/** The check of one video of a series on the worker pool. A task whose worker stopped is a
- * failed check with the reason; a pool that failed stops the check of the series. */
-async function checkTask(pool: Pool, job: checkModule.CheckJob): Promise<CheckSlot> {
-  const ran = await attempt(pool.run(CHECK, job));
-  if (ran._tag === "Left") return { ok: false, lines: [`error: ${ran.left.message}`], skipped: false };
-  return { ...ran.right, skipped: false };
+/** A video of a series whose check stopped with `error` (a cue that failed): a failed check, with
+ * the diagnostics of the error as its lines. */
+async function failedCheck(
+  capabilities: Capabilities<FsCapability | LogCapability>,
+  cwd: string,
+  error: Error,
+): Promise<CheckSlot> {
+  const text: string[] = [];
+  await printDiagnostics(capabilities, cwd, diagnosticsOf(error, host(capabilities, cwd)), (part) =>
+    text.push(part.trimEnd()),
+  );
+  return { ok: false, lines: (text.length > 0 ? text.join("\n") : error.message).split("\n"), skipped: false };
 }
 
 /** `aula check <folder>`: checks the videos of the `index.ts` of `folder` (a video, or a series in
  * the order of its `videos`), skips drafts unless `includeDrafts`, prints each result, and is
  * false when any fail. Chapters need one video. A series of more than one video prints progress
- * and a short summary on stderr, and checks videos at the same time up to `env.parallelism`. With
- * `pool`, each video of a series is a check task on the worker pool (check-task.ts: the engine and
- * the narrator load once for each worker); without `pool` (tests), checks share this process.
- * Results print in the order of the series. A check task that fails (its worker stopped) is a
- * failed video; a pool that fails stops the check. */
+ * and a short summary on stderr. All the videos run `check` in this process at the same time, and
+ * each cue is one task of the pool: the queue of the pool is the only limit (ADR 02, rule 3).
+ * Each video has its own cue group (`cueGroup`), so in a series a cue that fails fails only its
+ * video, and the other videos give their results. A pool that fails stops the check. Results
+ * print in the order of the series. */
 export async function checkRoot(
-  capabilities: Capabilities<ClockCapability | EnvCapability | FsCapability | LogCapability | NarratorCapability>,
+  capabilities: Capabilities<ClockCapability | CueGroupCapability | FsCapability | LogCapability>,
   cwd: string,
   folder: string,
   only: readonly string[],
   json = false,
   includeDrafts = false,
-  pool?: Pool,
   voice?: Voice,
 ): Promise<boolean> {
   const loaded = seriesVideos(await loadIndex(capabilities, cwd, folder, only)).videos.map(({ project }) => ({
@@ -428,33 +427,28 @@ export async function checkRoot(
     }
   };
 
-  const jobs = loaded.map((entry, index) => ({ entry, index }));
-  // One video, or a series on one CPU: keep the in-process path (one engine). A series on
-  // more CPUs gives its projects to the worker pool, so each core can work.
-  const limit = progress ? Math.max(1, capabilities.env.parallelism) : 1;
-  const tasks = progress && limit > 1 ? pool : undefined;
-  await parallel(jobs, limit, async ({ entry, index }) => {
-    // Print progress before the await so start order stays the order of the series on one thread.
-    if (progress) capabilities.log.err(checkProgressLine(index + 1, loaded.length, entry.label));
-    if (entry.project.draft && !includeDrafts) {
-      slots[index] = { ok: true, lines: [draftSkipMessage(entry.label)], skipped: true };
+  const checkOne = async (project: ProjectDefinition): Promise<CheckSlot> => {
+    const narrator = Capabilities.create<NarratorCapability>({ narrator: capabilities.cueGroup() });
+    const checking = checkCaptured(Capabilities.extend(capabilities, narrator), cwd, project, only, json, voice);
+    // One video: its error goes up as it is.
+    if (!progress) return await checking;
+    // A failure of the pool itself goes up (`attempt`).
+    const ran = await attempt(checking);
+    return ran._tag === "Right" ? ran.right : await failedCheck(capabilities, cwd, ran.left);
+  };
+
+  // Every video starts now, in the order of the series, so its cues go into the queue of the pool
+  // in that order.
+  await Promise.all(
+    loaded.map(async (entry, index) => {
+      if (progress) capabilities.log.err(checkProgressLine(index + 1, loaded.length, entry.label));
+      slots[index] =
+        entry.project.draft && !includeDrafts
+          ? { ok: true, lines: [draftSkipMessage(entry.label)], skipped: true }
+          : await checkOne(entry.project);
       flush();
-      return;
-    }
-    const slot: CheckSlot =
-      tasks === undefined
-        ? await checkCaptured(capabilities, cwd, entry.project, only, json, voice)
-        : await checkTask(tasks, {
-            cwd,
-            folder,
-            name: entry.label,
-            json,
-            includeDrafts: entry.project.draft,
-            ...(voice === undefined ? {} : { voice }),
-          });
-    slots[index] = slot;
-    flush();
-  });
+    }),
+  );
 
   // Two projects of the check with the same music bed: a warning, not an error.
   const beds = musicCollisions(projects, host(capabilities, cwd));

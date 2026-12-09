@@ -14,10 +14,10 @@ import { noIndexMessage } from "@beff/aula-bundle";
 import { draftSkipMessage } from "@beff/aula-project";
 import type {
   ClockCapability,
+  CueGroupCapability,
   EnvCapability,
   FsCapability,
   LogCapability,
-  NarratorCapability,
   SpawnCapability,
 } from "./capabilities.ts";
 import { checkRoot } from "./commands.ts";
@@ -31,7 +31,7 @@ const DRAFT = path.join(SERIES, "03-wip");
 const FAILING = path.join(ROOT, "packages/aula-cli-src/src/fixtures/check-series");
 
 type Caps = Capabilities<
-  ClockCapability | EnvCapability | FsCapability | LogCapability | NarratorCapability | SpawnCapability
+  ClockCapability | CueGroupCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability
 >;
 
 async function withCaps<T>(
@@ -52,22 +52,22 @@ async function withCaps<T>(
       write: (text) => void out.push(text),
       err: (line) => void err.push(line),
     },
-    // Unit tests omit `node`, so checkRoot stays in-process and does not call spawn.
     spawn: () => {
       throw new Error("check-series tests do not spawn");
     },
   });
   const capabilities = Capabilities.extend(
     base,
-    Capabilities.create<NarratorCapability>({
-      narrator: oneNarrator({
-        speak: () => Promise.reject(new Error("check does not speak")),
-        time: (words) => Promise.resolve({ samples: words.join(" ").length * 6, sampleRate: 100, words: null }),
-        tryTime: async (_capabilities, words) => ({
-          _tag: "Right" as const,
-          right: { samples: words.join(" ").length * 6, sampleRate: 100, words: null },
+    Capabilities.create<CueGroupCapability>({
+      cueGroup: () =>
+        oneNarrator({
+          speak: () => Promise.reject(new Error("check does not speak")),
+          time: (words) => Promise.resolve({ samples: words.join(" ").length * 6, sampleRate: 100, words: null }),
+          tryTime: async (_capabilities, words) => ({
+            _tag: "Right" as const,
+            right: { samples: words.join(" ").length * 6, sampleRate: 100, words: null },
+          }),
         }),
-      }),
     }),
   );
   return { ok: await run(capabilities, out, err), out, err };

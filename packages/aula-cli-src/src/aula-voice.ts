@@ -66,20 +66,24 @@ const TIME = nodeTask<typeof cue.time>(CUE_TASK, "time");
 const TRY_TIME = nodeTask<typeof cue.tryTime>(CUE_TASK, "tryTime");
 const PREPARE = nodeTask<typeof cue.prepare>(CUE_TASK, "prepare");
 
-/** The narrators on the worker pool, and `warm`: a command that narrates calls it first. */
+/** The narrators on the worker pool, `warm` (a command that narrates calls it first) and `group`. */
 export interface PooledNarrators extends Narrators {
   /** Starts one worker of the pool now, and loads aula-voice there, so that its load overlaps the
    * start of the command (the bundle of the project). Not before aula-voice's weight file is
    * there: the first cue gets it. */
   warm(): void;
+  /** The narrators of a new cue group, on the same pool and files: a cue that fails stops only
+   * the cues of its group. The series check gives one group to each video. */
+  group(): Narrators;
 }
 
 /** The narrators on the worker pool: the narrators of the CLI. Each cue is a task (cue-task.ts of
  * @beff/aula-narration) on the next free worker, with the narrator of its voice in that worker,
  * so a caller that gives many cues at once gets them made in parallel, with the same bytes as one
  * process. This process gets the files of the voice before the first cue (it downloads them
- * once), so the workers only read them. A cue that fails stops the other cues that are not done:
- * they fail with its error. `tryTime` keeps the G2P of the cue in the run storage of the worker. */
+ * once), so the workers only read them. A cue that fails stops the other cues of its group that
+ * are not done: they fail with its error. `tryTime` keeps the G2P of the cue in the run storage of
+ * the worker. */
 export function pooledNarrators(
   capabilities: Capabilities<FsCapability | LogCapability | PoolCapability>,
   fetch: Fetch,
@@ -99,30 +103,41 @@ export function pooledNarrators(
     got.set(voice, kept);
     return kept;
   };
-  const cues = taskGroup(capabilities.pool);
-  const run = async <R>(
-    task: TaskRef<cue.Cue, R>,
-    voice: Voice,
-    words: readonly string[],
-    text: TextCue,
-  ): Promise<R> => {
-    await files(voice);
-    // Only the fields of the text: a script cue has more, and the task sends its argument.
-    const { plain, sentences, sentencePause } = text;
-    return cues(task, { words, voice, text: { plain: [...plain], sentences: Array.from(sentences), sentencePause } });
+  /** The narrators whose cues are one new group. */
+  const grouped = (): Narrators => {
+    const cues = taskGroup(capabilities.pool);
+    const run = async <R>(
+      task: TaskRef<cue.Cue, R>,
+      voice: Voice,
+      words: readonly string[],
+      text: TextCue,
+    ): Promise<R> => {
+      await files(voice);
+      // Only the fields of the text: a script cue has more, and the task sends its argument.
+      const { plain, sentences, sentencePause } = text;
+      return cues(task, {
+        words,
+        voice,
+        text: { plain: [...plain], sentences: Array.from(sentences), sentencePause },
+      });
+    };
+    return {
+      of: (voice) => ({
+        speak: (words, text) => run(SPEAK, voice, words, text),
+        time: (words, text) => run(TIME, voice, words, text),
+        tryTime: (_storage, words, text) => run(TRY_TIME, voice, words, text),
+      }),
+      files: (voice) => voiceFiles(capabilities, given, voice),
+    };
   };
   return {
+    ...grouped(),
     warm: () => {
       if (capabilities.fs.existsSync(cachedAsset(cache, AULA_VOICE_WEIGHTS))) {
         capabilities.pool.warm(1, PREPARE);
       }
     },
-    of: (voice) => ({
-      speak: (words, text) => run(SPEAK, voice, words, text),
-      time: (words, text) => run(TIME, voice, words, text),
-      tryTime: (_storage, words, text) => run(TRY_TIME, voice, words, text),
-    }),
-    files: (voice) => voiceFiles(capabilities, given, voice),
+    group: grouped,
   };
 }
 

@@ -2,7 +2,7 @@
 
 ## Context
 
-aula does slow work in parallel: it narrates cues, renders chapters, checks the projects of a series, and in the web player it builds the video and draws its frames. A worker that narrates holds the engine, the G2P data and the model. WebAssembly memory does not get smaller while its worker lives. The CLI runs in Node. The player runs in a browser page.
+aula does slow work in parallel: it narrates cues, renders chapters, and in the web player it builds the video and draws its frames. A worker that narrates holds the engine, the G2P data and the model. WebAssembly memory does not get smaller while its worker lives. The CLI runs in Node. The player runs in a browser page.
 
 ## Decision
 
@@ -10,7 +10,7 @@ aula does slow work in parallel: it narrates cues, renders chapters, checks the 
 
 2. **One core, and a transport for each platform.** The core (`@beff/aula-project/pool`) has the queue, the state of each worker, the growth rule, the protocol and the rules on errors. It imports no platform. A transport only starts a worker and carries its messages. Node uses worker threads. The browser uses Web Workers. So the two platforms have the same behavior, and the tests of the core cover both.
 
-3. **A task never waits for a task.** A worker that waits holds its CPU, and when all workers wait, the pool stops. So only the main thread has a pool (`PoolCapability`, a branded type). A task function gets a capability set with no pool, and the types refuse a task that asks for more. At run time, `run` in a worker throws `task-in-task`. When work needs many tasks, the main thread splits it and joins the results.
+3. **A task never waits for a task.** A worker that waits holds its CPU, and when all workers wait, the pool stops. So only the main thread has a pool (`PoolCapability`, a branded type). A task function gets a capability set with no pool, and the types refuse a task that asks for more. At run time, `run` in a worker throws `task-in-task`. When work needs many tasks, the main thread splits it and joins the results. One coordinator dispatches every task: the main process of the CLI, or the page of the player, owns the one queue, and only it calls `run`. A task is one small unit: one cue, or one chapter render. A worker never runs a queue of work: no loop over cues, chapters or videos. A big task holds its worker until its last part, and it does not let the pool grow (rule 4). So a series check runs the check of each video in the main process, and each cue of each video is a task.
 
 4. **Grow on counts only, never shrink.** The first task starts one worker. A new worker starts only when more than a few tasks wait for each ready worker. Few workers load at the same time, so a long queue grows the pool step by step. Counts are the same on every machine. Estimates of time are not. The pool never stops a worker to get smaller. A command that will narrate starts one worker at once (`warm`), so that the load of the narrator overlaps the other work of the command.
 
