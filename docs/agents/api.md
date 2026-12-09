@@ -261,7 +261,7 @@ Rules:
 - The picture is embedded in the scene of the chapter, so `aula web`, the Pages site, `preview` and `export` show the same file. `aula site` carries the file: refer to [Files](#files).
 - Each picture is a texture (#896). Before the chapter plays, aula finds the largest size of the picture on screen in the chapter, and makes the texture at that size, with smaller copies at 1/2, 1/4 and so on (a mip chain, made in linear light). A frame draws the picture from the two copies nearest to its size and blends them, so a move, a turn, a fade, a zoom or a scale makes no new pixels, and a slow zoom does not jump. The preview, the export and the web player make the same textures with the same code; the browser and the export scale them a little differently at the edges. A raster file gives at most its own pixels, so a PNG, JPEG, WebP or GIF that shows larger than the file is softer. An SVG file is drawn at the size of its texture, with resvg.
 - A texture side is at most 8192 pixels. When a picture shows larger than that in the 1280×720 export (with the most zoom of the camera mode), `aula check` warns at the move (`picture-too-large`), and aula draws the picture at 8192 pixels. Show it smaller.
-- A picture is made when the chapter runs, so `aula web` reads its file in an extra pass over the chapter that runs the moves with no clock (`LocalVideo.walk`), just before it draws the chapter.
+
 
 ## Arrows, arcs and curves
 
@@ -643,7 +643,7 @@ The engine is WebAssembly (wasm32): it has 4 GB of memory and a small stack. Six
 
 ## Differences from Manim CE
 
-- **Narration:** `AulaChapter`, `paragraph`, `say`, `pronounce` and `show` are new. `say` and `show` are tagged templates: ``say`text` ``, ``` show`note``25%`((s) => { … }) ```. In a `say`, ``${pronounce(written, readings)}`` is one written word that each voice reads with the reading of its provider: `{ aula: { say: "words" } or { phonemes: "…" }, phonon: { say: "words" } }`. Use it only for a word whose reading changes with the context. Refer to [Narration](./narration.md#a-reading-that-depends-on-the-context). There is no `construct` method: each move is a function of `s`, the scene (`m.Scene`), as `self` in Manim. Each `show` gives its timing; there is no default. Refer to [How long a move takes](./chapters.md#how-long-a-move-takes).
+- **Narration:** `AulaChapter`, `paragraph`, `say`, `pronounce`, `show` and `embed` are new (refer to [Chapters](./chapters.md#the-calls)). There is no `construct` method: each move is a function of `s`, the scene (`m.Scene`), as `self` in Manim.
 - **`s.fadeAll({ keep })`** fades out everything except the docked heading and `keep`, in 0.5 seconds outside a move. In a move, its Manim length is 1, as Manim's `self.play(*[FadeOut(mob) for mob in self.mobjects])`. It has no other option. Manim's `clear` removes it with no animation.
 - **Points** have two dimensions.
 - **Colours** are `"#RRGGBB"` strings: `m.BLUE` is `"#58C4DD"`, not a `ManimColor`. Every shape takes such a string. `m.ManimColor(value, alpha)` and `m.HSV` have Manim's methods (`darker`, `lighter`, `interpolate`, `toRgb`, …); `toHex()` gives the string for a shape. The colour functions (`interpolateColor`, `averageColor`, `colorGradient`, `invertColor`, `rgbToColor`, `rgbaToColor`, `randomColor`, `randomBrightColor`) give the string, not a `ManimColor`. A list `[r, g, b]` is from 0 to 1 when no number is above 1, else from 0 to 255: JavaScript has no separate integers, so `[1, 1, 1]` is white. `ManimColor.equals(other)` is Manim's `==`.
@@ -679,9 +679,9 @@ The engine is WebAssembly (wasm32): it has 4 GB of memory and a small stack. Six
 - **`flip(axis)`** mirrors across the line in direction `axis`. In Manim, it is a half turn about `axis` in 3D; the picture is the same.
 - **`shuffle`** uses a fixed seed: the same chapter gives the same order each time.
 - **`wait({ frozenFrame })`** has no effect: the updaters run on every frame. `generateTarget(useDeepcopy)`, `getFamily(recurse)` and `matchPoints(mob, { copySubmobjects })` also take an argument that has no effect, as in Manim.
-- **`getColor()`** of a Mobject with no stroke is its fill colour, as for Manim's `VMobject`.
+
 - **Updaters:** `getUpdaters` gives only the updaters that `addUpdater` added. A copy has no updaters.
-- **`s.getTopLevelMobjects()`** does not give the docked heading.
+
 - **Rate functions:** an animation calls a rate function with `t` only, as in Manim. `notQuiteThere` and `squishRateFunc` give a function of `t` only.
 - **`TransformMatchingShapes` and `TransformMatchingTex`** match parts one to one, in order. In Manim, all the parts with one key make one group that morphs into the group with that key in the target. The other parts fade in place. In Manim, they also move toward the parts that have no match. `transformMismatches`, `fadeTransformMismatches` and `keyMap` work as in Manim.
 - **Complex numbers** are `[re, im]`, as points are: `ApplyComplexFunction((z) => …, mob)` and `ComplexHomotopy((z, t) => …, mob)` take and give `[re, im]`.
