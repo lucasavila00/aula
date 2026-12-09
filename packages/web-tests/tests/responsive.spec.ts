@@ -243,6 +243,8 @@ async function touchPage(page: Page, layout: "narrow" | "medium"): Promise<void>
     await expect(settings).toHaveAttribute("aria-expanded", "true");
     await tap(settings);
     await expect(settings).toHaveAttribute("aria-expanded", "false");
+    // The build is done before play: a wait for the build is not play, and shows the controls.
+    await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
     await tap(page.getByRole("button", { name: "Play", exact: true }));
     await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   });
@@ -450,6 +452,8 @@ test.describe("on a desktop, 1280 × 800, with a mouse", () => {
       expect(inside(await box(page.getByRole("menu", { name: "Settings" })), await box(player(page)))).toBe(true);
       await settings.click();
       await expect(settings).toHaveAttribute("aria-expanded", "false");
+      // The build is done before play: a wait for the build is not play, and shows the controls.
+      await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
       await page.getByRole("button", { name: "Play", exact: true }).click();
       await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
     });
