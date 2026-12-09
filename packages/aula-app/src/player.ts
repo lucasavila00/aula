@@ -34,7 +34,7 @@
 // The picture of a drawn chapter shows at once, also when it is paused or when no sound is ready.
 // On every animation frame the view shows the frame of the scene of the chapter at the clock's time.
 //
-// The ready parts of the video (`readyParts` of `@beff/aula-project`) are the drawn chapters with audio, less
+// The ready parts of the video (`readyParts` of `@beff/aula-video`) are the drawn chapters with audio, less
 // the cues with no sound. Silence between cues is ready when its chapter is drawn. The player makes
 // the list once for each new state of the build, and every use reads it: the start rule, the hold,
 // the wait, the limit of the worklet and the seek bar (#1025). So the bar never shows a part as
@@ -104,8 +104,8 @@ import type { Voice } from "@beff/aula-core";
 import { FPS } from "@beff/aula-core/run";
 import type { Diagnostic } from "@beff/aula-core/text";
 
-import type { BuildCapability, BuildState, BuiltChapter, Place, TimelineChapter } from "@beff/aula-project";
-import { NOT_LISTED_CODE, readyEnd, readyParts, type Span } from "@beff/aula-project";
+import type { BuildCapability, BuildState, BuiltChapter, Place, TimelineChapter } from "@beff/aula-video";
+import { NOT_LISTED_CODE, readyEnd, readyParts, type Span } from "@beff/aula-video";
 import type { AudioCapability } from "./capabilities.ts";
 import { feed } from "./feed.ts";
 import type { VoiceLoad } from "./narrator/voice-load.ts";

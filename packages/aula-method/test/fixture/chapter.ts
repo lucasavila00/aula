@@ -1,9 +1,9 @@
-import { m, defineChapter, say, show } from "@beff/aula";
+import { m, AulaChapter, say, show } from "@beff/aula";
 
 import { paragraph } from "../../src/index.ts";
 
 /** One paragraph with an empty mechanism: `aula check` warns. */
-export default defineChapter({
+export default AulaChapter({
   id: "a-square",
   heading: "A square",
   metaphor: "a yellow square",

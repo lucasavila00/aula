@@ -9,7 +9,7 @@
 // - `<video>/index.html` for each video (#904), where `<video>` is the id of the video: the same
 //   page, with a `<base href>` at the site root (`../`, or the `--base` path), the video's title
 //   and its Open Graph tags. The app opens the video of its URL (aula-app's route.ts).
-// - `bundle.json`: a `SiteBundleJson` of @beff/aula-project: the canonical `WorkspaceBundle`, the
+// - `bundle.json`: a `SiteBundleJson` of @beff/aula-video: the canonical `WorkspaceBundle`, the
 //   site's title, the list of its videos (so the page lists them before the engine loads) and the
 //   paths of its static media files. In `aula web`, the diagnostics of the code, when it has any.
 // - `media/`: only the static media files (clips, pictures and fonts) of the folder and of the
@@ -32,7 +32,7 @@ import { HOSTS_ID, projectFiles, SITE_ASSETS } from "@beff/aula-narration";
 import { fontFileProblem, loadEngine } from "@beff/aula-core/run";
 import type { WorkspaceBundle } from "@beff/aula-bundle";
 import { packageAssets } from "@beff/aula-bundle/assets";
-import { type LocalProject, pageTitle, type SiteBundleJson, type Video, wrongArgument } from "@beff/aula-project";
+import { type LocalVideo, pageTitle, type SiteBundleJson, type Video, wrongArgument } from "@beff/aula-video";
 
 import type { FsCapability, HostedFilesCapability, LogCapability } from "./capabilities.ts";
 import { nodeTree } from "./bundler.ts";
@@ -56,7 +56,7 @@ export type SiteFiles = ReadonlyMap<string, () => Promise<Uint8Array>>;
  * of its code. */
 export type Resolved = Either<
   Diagnostic[],
-  { title: string; projects: LocalProject[]; bundle: WorkspaceBundle; inputs: readonly string[] }
+  { title: string; projects: LocalVideo[]; bundle: WorkspaceBundle; inputs: readonly string[] }
 >;
 
 /** How `siteFiles` makes a site: its base path (null: none), where the page loads the hosted files
@@ -182,7 +182,7 @@ export function videoHtml(
 }
 
 /** The text of the first paragraph of `project`, or null when it has none. */
-function firstParagraph(project: LocalProject): string | null {
+function firstParagraph(project: LocalVideo): string | null {
   const script = project.script();
   if (script._tag === "Left") return null;
   for (const cue of script.right.script.flat()) if (cue.kind === "paragraph") return cue.text;
@@ -216,7 +216,7 @@ async function mediaFiles(capabilities: Capabilities<FsCapability>, folder: stri
 }
 
 /** The `videos` list of `bundle.json` from loaded projects (drafts already filtered). */
-const videosOf = (projects: readonly LocalProject[]): Video[] =>
+const videosOf = (projects: readonly LocalVideo[]): Video[] =>
   projects.map(({ id, title, sections }) => ({ id, title, sections: [...sections] }));
 
 /** The files of the page, as paths from its folder, each with the URL to read it from: the npm

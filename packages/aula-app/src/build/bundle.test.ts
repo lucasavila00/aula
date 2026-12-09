@@ -21,9 +21,9 @@ const tree = (files: Record<string, string>, folders: Record<string, string[]> =
 
 const files = {
   "videos/index.ts": [
-    `import { defineProject } from "@beff/aula";`,
+    `import { AulaVideo } from "@beff/aula";`,
     `import first from "./first.ts";`,
-    `export default defineProject({ id: "t", music: false, title: "T", chapters: [first] });`,
+    `export default AulaVideo({ id: "t", music: false, title: "T", chapters: [first] });`,
   ].join("\n"),
   "videos/first.ts": [
     `import { kit } from "example-kit";`,
@@ -196,9 +196,9 @@ describe("bundleWorkspace & linkBundle", () => {
     const t = tree({
       "index.ts": `import demo from "./01-demo/index.ts";\nexport default demo;\n`,
       "01-demo/index.ts": [
-        `import { defineProject } from "@beff/aula";`,
-        `const note = 'example: import { defineProject } from "@beff/aula"';`,
-        `export default defineProject({ id: "demo", music: false, title: note, chapters: [] });`,
+        `import { AulaVideo } from "@beff/aula";`,
+        `const note = 'example: import { AulaVideo } from "@beff/aula"';`,
+        `export default AulaVideo({ id: "demo", music: false, title: note, chapters: [] });`,
       ].join("\n"),
     });
     const out = await bundleWorkspace(esbuild, t, "course");
@@ -215,7 +215,7 @@ describe("bundleWorkspace & linkBundle", () => {
     expect(linked).toContain(`from "https://pages.test/assets/1234abcd/aula.js"`);
     expect(linked).not.toContain(JSON.stringify(PROVIDED_IMPORTS["@beff/aula"]));
     // User string literal mentioning "@beff/aula" stays untouched.
-    expect(linked).toContain('import { defineProject } from "@beff/aula"');
+    expect(linked).toContain('import { AulaVideo } from "@beff/aula"');
     // Line count is unchanged, preserving source-map line alignment.
     expect(linked.split("\n").length).toBe(out.right.bundle.code.split("\n").length);
   });

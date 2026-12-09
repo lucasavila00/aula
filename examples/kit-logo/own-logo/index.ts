@@ -1,9 +1,9 @@
-import { asset, defineProject } from "@beff/aula";
+import { asset, AulaVideo } from "@beff/aula";
 import { theme } from "example-kit";
 import { makeCard } from "logo-kit";
 import ourLogo from "./our-logo.ts";
 
-export default defineProject({
+export default AulaVideo({
   id: "own-logo",
   music: false,
   title: "Our Own Logo",

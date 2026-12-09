@@ -1,10 +1,10 @@
 // The files that a project or a kit names (#922): a picture of `m.Image`, a clip of `embed`, a
-// font of `defineProject({ fonts })`. One rule for every path: a path starts at the folder of the
+// font of `AulaVideo({ fonts })`. One rule for every path: a path starts at the folder of the
 // source file that gives the path to aula. That file is the one that has the call (`asset("…")`,
 // or the call that takes the string). The chapter that runs, the working directory and the
 // project that uses a kit do not change the result.
 //
-// A file has an owner root: the project folder for a file of the project, or the package folder
+// A file has an owner root: the video folder for a file of the project, or the package folder
 // for a file of a package. A path can use `..`, but it does not leave its owner root. The host
 // finds the file of a call from the stack (`Host.frames`), names it (`Host.name`), gives its
 // owner root (`Host.owner`) and reads the resolved file (`Host.media`). `resolveAsset` does the
@@ -39,7 +39,7 @@ export function asset(path: string): Asset {
 }
 
 /** The asset of `path` as the call `call` gives it: a string path that a define call takes
- * (`defineSeries({ fonts })`) keeps the folder of the file of that call when it goes to another
+ * (`AulaSeries({ fonts })`) keeps the folder of the file of that call when it goes to another
  * call. */
 export function assetAt(path: string, call: Error): Asset {
   const made: Asset & { readonly [ASSET]: true } = { path, call, [ASSET]: true };
@@ -79,7 +79,7 @@ const USES = {
 } as const;
 
 /** What takes a file: `m.Image`, the clip of an `embed`, the `image` of an `embed`, or a font of
- * `defineProject`. */
+ * `AulaVideo`. */
 export type AssetUse = keyof typeof USES;
 
 /** What `resolveAsset` needs of the host (`Host` in run.ts). */
@@ -107,7 +107,7 @@ export interface ResolvedAsset {
   fail(code: string, message: string, hint?: string): Diagnostic;
 }
 
-/** Where a file is resolved: the host, the project folder, and the places that the errors name. */
+/** Where a file is resolved: the host, the video folder, and the places that the errors name. */
 export interface AssetPlace {
   host: AssetHost;
   /** The project folder, as the host names it ("" for the root of the run), or undefined with
@@ -145,7 +145,7 @@ const dirname = (name: string): string => {
 /** The problem of a path as written, or undefined for a path that the rule takes. */
 function pathProblem(given: string): string | undefined {
   if (given.trim() === "") return "is an empty path";
-  if (/^[a-z][a-z0-9+.-]*:/i.test(given)) return "is a URL: aula plays files of the project and of its packages";
+  if (/^[a-z][a-z0-9+.-]*:/i.test(given)) return "is a URL: aula plays files of the video and of its packages";
   if (given.startsWith("/"))
     return 'is an absolute path: give a path from the folder of the file, like "./pictures/shot.png"';
   if (given.includes("\\")) return 'has "\\": separate the folders with "/"';
@@ -261,7 +261,7 @@ export function resolveAsset(
     file = from.owner.file;
     root = from.owner.root;
     const project = place.project;
-    // A file of the project: its owner root is the project folder, unless it is in a package of
+    // A file of the project: its owner root is the video folder, unless it is in a package of
     // its own inside the project.
     if (project !== undefined && inFolder(file, project) && !(root !== project && inFolder(root, project))) {
       root = project;
@@ -298,7 +298,7 @@ export function resolveAsset(
     const before = typeof value === "string" && old !== undefined ? joinInside(old.root, old.from, given) : null;
     const note =
       before !== null && before !== found && host.media?.(before) !== undefined
-        ? ` Note: ${before} is a file. Before 0.18 this path started at ${use === "m.Image" ? "the chapter file" : "the project folder"}.`
+        ? ` Note: ${before} is a file. Before 0.18 this path started at ${use === "m.Image" ? "the chapter file" : "the video folder"}.`
         : "";
     return fail(
       "asset-missing",

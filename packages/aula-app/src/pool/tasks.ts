@@ -1,7 +1,7 @@
 // The task kinds of the player's worker pool (pool-browser.ts): the task modules by the name that a
 // task gives, and the task of an export of one. pool-worker.ts loads these modules.
 
-import type { TaskRef } from "@beff/aula-project/pool";
+import type { TaskRef } from "@beff/aula-video/pool";
 
 import type { BrowserTaskCapabilities } from "./pool-browser.ts";
 

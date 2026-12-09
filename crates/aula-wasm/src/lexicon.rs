@@ -909,7 +909,7 @@ use crate::bindings::exports::aula::engine::engine::{
     LexiconEntry, Pronunciation, SayPart, WordReadings,
 };
 
-/// The project lexicon (`defineProject({ lexicon })`, issue #483): each written word of the
+/// The project lexicon (`AulaVideo({ lexicon })`, issue #483): each written word of the
 /// project and its readings for each provider (#1071): the phonemes of its `aula` reading and
 /// the words of its `phonon` reading. The narrator speaks a word of it as a `pronounce` word: the
 /// chapter splits each `say` at its words ([`Project::split`]), so the written word keeps its

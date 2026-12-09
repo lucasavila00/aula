@@ -7,15 +7,15 @@ import { expect, test } from "vitest";
 import {
   checkChapter,
   checkTitle,
-  defineChapter,
-  defineProject,
+  AulaChapter,
+  AulaVideo,
   paragraph,
   pronounce,
   readChapter,
   say,
   show,
 } from "./index.ts";
-import type { Card, ChapterDefinition, Lexicon } from "./index.ts";
+import type { Card, Lexicon } from "./index.ts";
 import { v8Frames } from "./run.ts";
 import { chapterNarration, check, narrationScript, phonemize, scriptMarkdown, type Theme } from "./text.ts";
 
@@ -36,8 +36,8 @@ const host = { frames: v8Frames, name: (file: string) => path.basename(file), ex
 const rows = () => [paragraph(), say`The pipes are old.`, show`a hold``25%`];
 
 /** The chapter text of chapter 1 and the narration script of a one-chapter project. */
-function script(chapter: ChapterDefinition, title: Parameters<typeof defineProject>[0]["title"], lexicon?: Lexicon) {
-  const project = defineProject({
+function script(chapter: AulaChapter, title: Parameters<typeof AulaVideo>[0]["title"], lexicon?: Lexicon) {
+  const project = AulaVideo({
     id: "video",
     music: false,
     title,
@@ -53,7 +53,7 @@ function script(chapter: ChapterDefinition, title: Parameters<typeof defineProje
 }
 
 test("a title and a heading with pronounce show the written text and speak the reading", () => {
-  const chapter = defineChapter({
+  const chapter = AulaChapter({
     id: "why-lead-pipes-failed",
     heading: say`Why ${pronounce("lead", { aula: { say: "led" } })} pipes failed`,
     metaphor: "a pipe under a street",
@@ -83,14 +83,14 @@ test("the title card and the chapter card draw the written text", () => {
   const card: Card = (_s, heading) => {
     drawn.push(heading.title);
   };
-  const chapter = defineChapter({
+  const chapter = AulaChapter({
     id: "why-lead-pipes-failed",
     heading: say`Why ${pronounce("lead", { aula: { say: "led" } })} pipes failed`,
     metaphor: "a pipe",
     camera: "off",
     rows,
   });
-  const project = defineProject({
+  const project = AulaVideo({
     id: "video",
     music: false,
     title: say`The ${pronounce("GB", { aula: { say: "Great Britain" } })} story`,
@@ -105,7 +105,7 @@ test("the title card and the chapter card draw the written text", () => {
 
 test("pronounce comes before the project lexicon in the title and in a heading", () => {
   const lexicon: Lexicon = { aula: { GB: { say: "gigabytes" } } };
-  const chapter = defineChapter({
+  const chapter = AulaChapter({
     id: "gb-and-gb",
     heading: say`${pronounce("GB", { aula: { say: "Great Britain" } })} and GB`,
     metaphor: "a map",
@@ -119,7 +119,7 @@ test("pronounce comes before the project lexicon in the title and in a heading",
 });
 
 test("a heading has the same spoken text and phonemes as the same words in a say row", () => {
-  const chapter = defineChapter({
+  const chapter = AulaChapter({
     id: "why-lead-pipes-failed",
     heading: say`Why ${pronounce("lead", { aula: { say: "led" } })} pipes failed.`,
     metaphor: "a pipe",
@@ -135,7 +135,7 @@ test("a heading has the same spoken text and phonemes as the same words in a say
 });
 
 test("a plain string is one part with no reading, and its script does not change", () => {
-  const chapter = defineChapter({ id: "summary", heading: "Summary", metaphor: "a sheet", camera: "off", rows });
+  const chapter = AulaChapter({ id: "summary", heading: "Summary", metaphor: "a sheet", camera: "off", rows });
   const { project, text, cues } = script(chapter, "Pipes");
   expect(project.titleParts).toEqual([{ text: "Pipes" }]);
   expect(chapter.headingParts).toEqual([{ text: "Summary" }]);
@@ -149,7 +149,7 @@ test("a plain string is one part with no reading, and its script does not change
 });
 
 test("the word time of a pronounce word of a title and of a heading is on its written word", () => {
-  const chapter = defineChapter({
+  const chapter = AulaChapter({
     id: "why-lead-pipes-failed",
     heading: say`Why ${pronounce("lead", { aula: { say: "led" } })} pipes failed`,
     metaphor: "a pipe",
@@ -171,16 +171,16 @@ test("the word time of a pronounce word of a title and of a heading is on its wr
 
 test("a title or a heading that is not a string or a say does not compile, and is a fault", () => {
   expect(() =>
-    defineProject({
+    AulaVideo({
       id: "video",
       music: false,
       // @ts-expect-error A show is not a title.
       title: show`a note``25%`,
       chapters: [],
     }),
-  ).toThrow("defineProject: the title must be a string or a say");
+  ).toThrow("AulaVideo: the title must be a string or a say");
   expect(() =>
-    defineChapter({
+    AulaChapter({
       id: "paragraph",
       // @ts-expect-error A paragraph is not a heading.
       heading: paragraph(),
@@ -188,11 +188,11 @@ test("a title or a heading that is not a string or a say does not compile, and i
       camera: "off",
       rows,
     }),
-  ).toThrow("defineChapter: the heading must be a string or a say");
+  ).toThrow("AulaChapter: the heading must be a string or a say");
 });
 
 test("aula check: a bad pronounce of the title is an error at the line of its say", () => {
-  const project = defineProject({
+  const project = AulaVideo({
     id: "video",
     music: false,
     // The say of the title is on the next line.
@@ -208,11 +208,11 @@ test("aula check: a bad pronounce of the title is an error at the line of its sa
     ].map((message) => [message, "spoken-titles.test.ts", line]),
   );
   // A plain string has no problem.
-  expect(checkTitle(defineProject({ id: "pipes", music: false, title: "Pipes", chapters: [] }), { host })).toEqual([]);
+  expect(checkTitle(AulaVideo({ id: "pipes", music: false, title: "Pipes", chapters: [] }), { host })).toEqual([]);
 });
 
 test("aula check: a bad pronounce of a heading is an error at the line of its say", () => {
-  const chapter = defineChapter({
+  const chapter = AulaChapter({
     id: "the-lead-pipes-gb",
     // The say of the heading is on the next line.
     heading: say`The ${pronounce("lead pipes", { aula: { say: "led pipes" } })} ${pronounce("GB", { aula: { phonemes: "ɡ/b" } })}`,
@@ -221,7 +221,7 @@ test("aula check: a bad pronounce of a heading is an error at the line of its sa
     rows,
   });
   const line = 218;
-  const project = defineProject({ id: "pipes", music: false, title: "Pipes", theme, chapters: [chapter] });
+  const project = AulaVideo({ id: "pipes", music: false, title: "Pipes", theme, chapters: [chapter] });
   const read = readChapter(project, 1, { host });
   expect(read.diagnostics.map((d) => [d.message, d.location?.file, d.location?.line])).toEqual(
     [
@@ -232,19 +232,19 @@ test("aula check: a bad pronounce of a heading is an error at the line of its sa
 });
 
 test("aula check: an empty or unpronounceable title, heading or paragraph is an error at its line", () => {
-  const emptyTitle = defineProject({ id: "video", music: false, title: "", chapters: [] });
+  const emptyTitle = AulaVideo({ id: "video", music: false, title: "", chapters: [] });
   const emptyTitleLine = 235;
   expect(checkTitle(emptyTitle, { host }).map((d) => [d.message, d.location?.file, d.location?.line])).toEqual([
-    ["defineProject: empty title", "spoken-titles.test.ts", emptyTitleLine],
+    ["AulaVideo: empty title", "spoken-titles.test.ts", emptyTitleLine],
   ]);
 
-  const dotsTitle = defineProject({ id: "video", music: false, title: "...", chapters: [] });
+  const dotsTitle = AulaVideo({ id: "video", music: false, title: "...", chapters: [] });
   const dotsTitleLine = 241;
   expect(checkTitle(dotsTitle, { host }).map((d) => [d.message, d.location?.file, d.location?.line])).toEqual([
-    ['defineProject: title "..." has no spoken words', "spoken-titles.test.ts", dotsTitleLine],
+    ['AulaVideo: title "..." has no spoken words', "spoken-titles.test.ts", dotsTitleLine],
   ]);
 
-  const badChapter = defineChapter({
+  const badChapter = AulaChapter({
     id: "dots",
     heading: "...",
     metaphor: "a pipe",
@@ -253,11 +253,9 @@ test("aula check: an empty or unpronounceable title, heading or paragraph is an 
   });
   const headingLine = 247;
   const paragraphLine = 252;
-  const read = readChapter(
-    defineProject({ id: "pipes", music: false, title: "Pipes", theme, chapters: [badChapter] }),
-    1,
-    { host },
-  );
+  const read = readChapter(AulaVideo({ id: "pipes", music: false, title: "Pipes", theme, chapters: [badChapter] }), 1, {
+    host,
+  });
   expect(read.value).toBeDefined();
   expect(
     check(
@@ -271,7 +269,7 @@ test("aula check: an empty or unpronounceable title, heading or paragraph is an 
       },
     ).map((d) => [d.message, d.location?.file, d.location?.line]),
   ).toEqual([
-    ['defineChapter: heading "..." has no spoken words', "spoken-titles.test.ts", headingLine],
+    ['AulaChapter: heading "..." has no spoken words', "spoken-titles.test.ts", headingLine],
     ['paragraph "..." has no spoken words', "spoken-titles.test.ts", paragraphLine],
   ]);
 });

@@ -20,9 +20,9 @@ import { expect, test } from "vitest";
 import { joinChapter, loadMusicBed, pickBed, type Speech } from "../aula-narration/src/index.ts";
 import { aulaVoice, type FsCapability, musicStems } from "../aula-narration/src/node.ts";
 import { ASSETS, noDownload } from "./assets.ts";
-import { texts } from "../aula-project/src/chapters.ts";
-import { exportAudio } from "../aula-project/src/export.ts";
-import { host, loadProject } from "../aula-project/src/node.ts";
+import { texts } from "../aula-video/src/chapters.ts";
+import { exportAudio } from "../aula-video/src/export.ts";
+import { host, loadVideo } from "../aula-video/src/node.ts";
 import { loudness, truePeak } from "./loudness.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
@@ -33,7 +33,7 @@ const options = { fetch: noDownload, cache: ASSETS, downloading: () => undefined
 
 test("the whole mixed audio of project 01 has a true peak of -1 dBTP or lower", { timeout: 1_800_000 }, async () => {
   await loadEngine();
-  const project = await loadProject(capabilities, (url) => import(url), ROOT, PROJECT);
+  const project = await loadVideo(capabilities, (url) => import(url), ROOT, PROJECT);
   if (project.music === false) throw new Error("project 01 has no music");
   const hosted = host(capabilities, ROOT);
   const script = narrationScript(project, texts(project, hosted));

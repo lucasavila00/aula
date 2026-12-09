@@ -2,7 +2,7 @@
 // TransformMatchingShapes (issue #149).
 import { expect, test } from "vitest";
 
-import { defineProject, m, renderChapter } from "./index.ts";
+import { AulaVideo, m, renderChapter } from "./index.ts";
 import { estimateNarration, narrationScript } from "./text.ts";
 
 const theme: m.Theme = {
@@ -32,7 +32,7 @@ function frames(move: (s: m.Scene) => void, look: () => string) {
     s.remove(camera);
     after = look();
   };
-  const project = defineProject({ id: "frames", music: false, title: "Frames", theme, chapters: [], card });
+  const project = AulaVideo({ id: "frames", music: false, title: "Frames", theme, chapters: [], card });
   const narration = estimateNarration(narrationScript(project, [])[0] ?? []);
   const drawn = renderChapter(project, 0, { narration });
   const errors = drawn.diagnostics.filter((d) => d.severity === "error").map((d) => d.message);

@@ -1,11 +1,11 @@
 // The engine's estimate of a narration (`estimateNarration`) speaks a fixed number of characters a
 // second, with the set pause between two sentences. The web app shows it as the length of a
-// chapter only before the narrator loads (packages/aula-project/src/videos.ts), so it must stay
+// chapter only before the narrator loads (packages/aula-video/src/videos.ts), so it must stay
 // near the narrator's real clock. The narrator changes with each release of aula-voice, and this
 // test checks the rate again on each run: it times each paragraph of projects/ with the pinned
 // narrator (`time`, the clock of the cue), and fails when the estimate of all the paragraphs is
 // more than 2 % from the narrator's clock. When it fails, set `CHARS_PER_SECOND`
-// (crates/aula-project/src/narration.rs) to the rate of the sound that it prints: the characters
+// (crates/aula-video/src/narration.rs) to the rate of the sound that it prints: the characters
 // over the seconds of the clock without the pauses between sentences and without the two margins of
 // each cue (`LEAD_MARGIN` and `TRAIL_MARGIN`). The estimate has no margins: it is compared with
 // the clock without them.
@@ -24,8 +24,8 @@ import { expect, test } from "vitest";
 
 import { aulaVoice, type FsCapability } from "../aula-narration/src/node.ts";
 import { ASSETS, noDownload } from "./assets.ts";
-import { texts } from "../aula-project/src/chapters.ts";
-import { host, loadProject } from "../aula-project/src/node.ts";
+import { texts } from "../aula-video/src/chapters.ts";
+import { host, loadVideo } from "../aula-video/src/node.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 
@@ -52,7 +52,7 @@ test(
     let margins = 0;
     let estimated = 0;
     for (const folder of found) {
-      const project = await loadProject(capabilities, (url) => import(url), ROOT, folder);
+      const project = await loadVideo(capabilities, (url) => import(url), ROOT, folder);
       const script = narrationScript(project, texts(project, host(capabilities, ROOT)));
       for (const cue of script.flat()) {
         if (cue.kind !== "paragraph") continue;

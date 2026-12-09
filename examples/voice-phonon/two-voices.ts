@@ -1,4 +1,4 @@
-import { m, defineChapter, paragraph, pronounce, say, show } from "@beff/aula";
+import { m, AulaChapter, paragraph, pronounce, say, show } from "@beff/aula";
 
 /** A bar of `width` units, from the left edge of the frame. */
 const bar = (width: number) =>
@@ -8,7 +8,7 @@ const bar = (width: number) =>
     .setStroke(m.WHITE, { width: 0 })
     .moveTo([width / 2 - 3, 0]);
 
-export default defineChapter({
+export default AulaChapter({
   id: "a-voice-that-reads-text",
   heading: "A voice that reads text",
   metaphor: "a bar that grows with the words.",

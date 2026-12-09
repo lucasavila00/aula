@@ -1,4 +1,4 @@
-import { defineChapter, m, say, show } from "@beff/aula";
+import { AulaChapter, m, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
 
@@ -34,7 +34,7 @@ function slot(name: string, center: m.Point): m.Mobject {
   return m.VGroup(frame, label(name, INK, 18).moveTo(center));
 }
 
-export default defineChapter({
+export default AulaChapter({
   id: "a-tree-of-shared-nodes",
   heading: "A tree of shared nodes",
   metaphor:

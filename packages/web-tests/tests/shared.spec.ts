@@ -13,7 +13,7 @@ import { fakeNarrator } from "../narrator-swap.ts";
 // title of the page are rules of the workspace (aula-app's workspace.test.ts); routes.spec.ts
 // keeps one test of them in a browser. The narrator is a fake, so CI downloads no model.
 
-/** The title of the site: the title of the defineSeries of examples/index.ts. */
+/** The title of the site: the title of the AulaSeries of examples/index.ts. */
 const SITE_TITLE = "Aula examples";
 
 /** A path of a file of a package's kit (#922): examples/kit-logo/talk uses the kit logo-kit, a

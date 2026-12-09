@@ -9,7 +9,7 @@ use crate::bindings::aula::engine::host;
 use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::exports::aula::engine::engine::{
     Animation, ArrowOptions, CapStyle, CodeBackground, CodeSettings, CodeStyle, EngineConstants,
-    FaceStyle, FontDefaults, FontFile, Glyph, GuestMobject, GuestTracker, JointType, Mobject,
+    FaceStyle, FontDefaults, Glyph, GuestMobject, GuestTracker, JointType, LoadedFont, Mobject,
     MobjectBorrow, NumberLineSettings, NumberSettings, ShapedText, TextRole, TextSettings,
     TextSlant,
 };
@@ -123,7 +123,7 @@ pub(crate) fn shape_text(content: String, face: FaceStyle) -> Result<ShapedText,
 }
 
 /// Sets the fonts of the project that runs (`set-fonts`).
-pub(crate) fn set_fonts(files: Vec<FontFile>, defaults: FontDefaults) -> Vec<String> {
+pub(crate) fn set_fonts(files: Vec<LoadedFont>, defaults: FontDefaults) -> Vec<String> {
     let files = files
         .into_iter()
         .map(|f| aula_core::fonts::FontFile {
@@ -313,8 +313,8 @@ pub(crate) fn constants() -> EngineConstants {
         white: hex(WHITE),
         black: hex(BLACK),
         yellow: hex(YELLOW),
-        lead_margin: aula_project::narration::LEAD_MARGIN,
-        trail_margin: aula_project::narration::TRAIL_MARGIN,
+        lead_margin: aula_video::narration::LEAD_MARGIN,
+        trail_margin: aula_video::narration::TRAIL_MARGIN,
     }
 }
 

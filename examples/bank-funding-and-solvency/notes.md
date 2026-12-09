@@ -1,6 +1,6 @@
 # Notes: bank funding and solvency
 
-The sources of the example project. They state, as general knowledge, the facts that its chapters use. The chapters also report the view of a commentator ("the host"); these notes do not cover that view.
+The sources of the example video. They state, as general knowledge, the facts that its chapters use. The chapters also report the view of a commentator ("the host"); these notes do not cover that view.
 
 ## A bank's balance sheet
 

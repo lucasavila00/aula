@@ -855,7 +855,7 @@ fn code_block() -> Mob {
         background: Background::Rectangle,
         panel,
     };
-    code(&[line("export default defineChapter({"), line("f(x)")], &options)
+    code(&[line("export default AulaChapter({"), line("f(x)")], &options)
         .expect("the built-in mono face")
 }
 

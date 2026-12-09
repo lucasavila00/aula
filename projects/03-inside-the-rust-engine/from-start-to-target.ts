@@ -1,4 +1,4 @@
-import { defineChapter, m, say, show } from "@beff/aula";
+import { AulaChapter, m, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
 
@@ -45,7 +45,7 @@ function fill(outline: m.Mobject, from: number, to: number): m.Mobject {
     .moveTo([outline.left() + (w * (from + to)) / 2, outline.getCenter()[1]]);
 }
 
-export default defineChapter({
+export default AulaChapter({
   id: "from-start-to-target",
   heading: "From start to target",
   metaphor:

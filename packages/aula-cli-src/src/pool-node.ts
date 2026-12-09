@@ -1,4 +1,4 @@
-// The Node transport of the worker pool (`@beff/aula-project/pool`): each worker is a worker
+// The Node transport of the worker pool (`@beff/aula-video/pool`): each worker is a worker
 // thread (`pool-worker.ts`) that lives for many tasks. The messages are posted (structured clone;
 // the samples of a cue are transferred, not copied). Threads, not processes: the threads of one
 // process share the compiled code of WebAssembly, so a second worker costs about 100 MB, not 320 MB,
@@ -11,7 +11,7 @@ import { type Worker, type WorkerOptions, workerData } from "node:worker_threads
 
 import type { Capabilities } from "@beff/diy";
 import { engineModules } from "@beff/aula-core/run";
-import { createPool, type Pool, type TaskRef, taskRef, type WorkerMessage } from "@beff/aula-project/pool";
+import { createPool, type Pool, type TaskRef, taskRef, type WorkerMessage } from "@beff/aula-video/pool";
 
 import type { LogCapability, TaskCapabilities, ThreadCapability } from "./capabilities.ts";
 

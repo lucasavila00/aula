@@ -1,8 +1,8 @@
-import { defineProject } from "@beff/aula";
+import { AulaVideo } from "@beff/aula";
 import { theme } from "example-kit";
 import twoVoices from "./two-voices.ts";
 
-export default defineProject({
+export default AulaVideo({
   id: "voice-phonon",
   music: false,
   title: "Another Voice",

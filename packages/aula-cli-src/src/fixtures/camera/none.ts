@@ -1,7 +1,7 @@
-import { m, defineChapter, paragraph, say, show } from "@beff/aula";
+import { m, AulaChapter, paragraph, say, show } from "@beff/aula";
 
 // @ts-expect-error a chapter of plain JavaScript can leave out `camera`
-export default defineChapter({
+export default AulaChapter({
   id: "no-camera",
   heading: "No camera",
   metaphor: "a square with no camera",

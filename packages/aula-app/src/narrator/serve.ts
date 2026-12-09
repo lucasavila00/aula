@@ -9,7 +9,7 @@
 
 import type { Voice } from "@beff/aula-core";
 import type { TextCue } from "@beff/aula-narration";
-import { attempt } from "@beff/aula-project/pool";
+import { attempt } from "@beff/aula-video/pool";
 
 import type { Speech } from "../capabilities.ts";
 import type { NarratorAnswer, NarratorProgress, SpeakRequest } from "./protocol.ts";

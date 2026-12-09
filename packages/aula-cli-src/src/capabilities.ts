@@ -8,12 +8,12 @@ import type { Worker, WorkerOptions } from "node:worker_threads";
 
 import type { PinnedFile, StemFile } from "@beff/aula-narration";
 import type { Narrators } from "@beff/aula-narration/node";
-import type { TileGroup } from "@beff/aula-project";
-import type { FsCapability } from "@beff/aula-project/node";
+import type { TileGroup } from "@beff/aula-video";
+import type { FsCapability } from "@beff/aula-video/node";
 
-/** The file operations the tools use (@beff/aula-project defines them, so the core and the CLI
+/** The file operations the tools use (@beff/aula-video defines them, so the core and the CLI
  * take the same capability). */
-export type { FsCapability } from "@beff/aula-project/node";
+export type { FsCapability } from "@beff/aula-video/node";
 
 /** Time: `now()` in milliseconds (monotonic), `timeout(seconds)` an AbortSignal that fires then. */
 interface ClockLike {
@@ -32,7 +32,7 @@ export type SpawnCapability = Capability<"spawn", typeof spawn>;
 export type ThreadCapability = Capability<"thread", (entry: URL, options: WorkerOptions) => Worker>;
 
 /** One chapter job of the renderer: its scene file, the folder of its pictures, and the picture
- * folders in it (`pictureGroups` of @beff/aula-project). */
+ * folders in it (`pictureGroups` of @beff/aula-video). */
 export interface Pictures {
   scene: string;
   out: string;

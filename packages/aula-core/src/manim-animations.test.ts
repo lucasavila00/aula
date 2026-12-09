@@ -2,7 +2,7 @@
 // Animation, and the animations that you write as a subclass of m.Animation.
 import { expect, test } from "vitest";
 
-import { defineProject, m, renderChapter } from "./index.ts";
+import { AulaVideo, m, renderChapter } from "./index.ts";
 import { renderScene } from "./run.ts";
 import { estimateNarration, narrationScript } from "./text.ts";
 
@@ -24,7 +24,7 @@ function run(move: (s: m.Scene, log: (line: string) => void) => void): string[] 
   const card = (s: m.Scene): void => {
     move(s, (line) => lines.push(line));
   };
-  const project = defineProject({ id: "moves", music: false, title: "Moves", theme, chapters: [], card });
+  const project = AulaVideo({ id: "moves", music: false, title: "Moves", theme, chapters: [], card });
   const narration = estimateNarration(narrationScript(project, [])[0] ?? []);
   const drawn = renderChapter(project, 0, { narration });
   expect(drawn.diagnostics.filter((d) => d.severity === "error").map((d) => d.message)).toEqual([]);

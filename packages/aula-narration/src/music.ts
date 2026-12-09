@@ -6,7 +6,7 @@
 // host of the stems (`MUSIC_HOST`, #956). To change the library, change this one object, and add
 // the new stems to the host's list (aula-ost's `stems/files.json`).
 //
-// A project turns the bed on with `defineProject({ music: { seed } })`. The seed picks one take of
+// A project turns the bed on with `AulaVideo({ music: { seed } })`. The seed picks one take of
 // each instrument with a fixed hash (`pickBed`, in the engine). The seed has no other meaning.
 //
 // The engine makes the music of each chapter from the chapter's timeline: it knows where the

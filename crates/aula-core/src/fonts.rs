@@ -463,14 +463,14 @@ impl FontError {
     pub fn hint(&self) -> String {
         match self {
             FontError::Family { known, .. } => format!(
-                "use one of these families: {}; give other font files to defineProject({{ fonts }})",
+                "use one of these families: {}; give other font files to AulaVideo({{ fonts }})",
                 known.iter().map(|k| format!("{k:?}")).collect::<Vec<_>>().join(", ")
             ),
             FontError::Face { family, italic: true, .. } => format!(
-                "give the italic file of {family:?} to defineProject({{ fonts }}), or use the slant OBLIQUE for a slanted copy of the upright face"
+                "give the italic file of {family:?} to AulaVideo({{ fonts }}), or use the slant OBLIQUE for a slanted copy of the upright face"
             ),
             FontError::Face { family, .. } => format!(
-                "use a weight that {family:?} has, or give the file of this weight to defineProject({{ fonts }})"
+                "use a weight that {family:?} has, or give the file of this weight to AulaVideo({{ fonts }})"
             ),
         }
     }
@@ -606,14 +606,14 @@ pub(crate) mod tests {
     use super::*;
 
     pub(crate) static SERIF: &[u8] =
-        include_bytes!("../../../examples/project-fonts/fonts/NotoSerif-Regular.ttf");
+        include_bytes!("../../../examples/video-fonts/fonts/NotoSerif-Regular.ttf");
     /// Noto Serif Bold at 2048 units per em (the other faces have 1000).
     pub(crate) static SERIF_BOLD: &[u8] =
-        include_bytes!("../../../examples/project-fonts/fonts/NotoSerif-Bold.ttf");
+        include_bytes!("../../../examples/video-fonts/fonts/NotoSerif-Bold.ttf");
     pub(crate) static SERIF_ITALIC: &[u8] =
-        include_bytes!("../../../examples/project-fonts/fonts/NotoSerif-Italic.ttf");
+        include_bytes!("../../../examples/video-fonts/fonts/NotoSerif-Italic.ttf");
     pub(crate) static SANS_MONO: &[u8] =
-        include_bytes!("../../../examples/project-fonts/fonts/NotoSansMono-Regular.ttf");
+        include_bytes!("../../../examples/video-fonts/fonts/NotoSansMono-Regular.ttf");
     /// JetBrains Mono, the variable file (a `wght` axis from 100 to 800), printable ASCII.
     static VARIABLE: &[u8] = include_bytes!("../fonts/test/JetBrainsMono-Variable-subset.ttf");
 
