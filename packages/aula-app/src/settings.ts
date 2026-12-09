@@ -2,8 +2,9 @@
 // `localStorage`, so a setting holds for each video of the site. The app reads each one once, before
 // the first build, and writes it when the viewer changes it. A setting at its default has no key. A
 // kept value that is not valid here (bad JSON, a shape that its Beff parser rejects, for example
-// from a newer version, or a voice id that is not in `NARRATORS`) is ignored: the setting is its default, and the key stays, so a newer player
-// still finds its value. An error of the storage goes up: nothing here catches it.
+// from a newer version, or a voice id that is not in `NARRATORS`) is ignored: the setting is its
+// default, and the key stays, so a newer player still finds its value. An error of the storage goes
+// up: nothing here catches it.
 
 import { isVoice, type Voice } from "@beff/aula-core";
 
