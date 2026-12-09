@@ -17,6 +17,9 @@ const card: Card = () => undefined;
 const own: Card = () => undefined;
 const theme = { ...m.theme, background: "#101010" };
 const rows = (): [] => [];
+/** A series `id` with one video, whose id is its title in lowercase. */
+const series = (id: string, title: string): SeriesDefinition =>
+  defineSeries({ id, title, videos: [video(title.toLowerCase())] });
 
 /** The project of the video `id` of `root`. */
 const of = (root: ProjectDefinition | SeriesDefinition, id: string): ProjectDefinition => {
@@ -25,16 +28,16 @@ const of = (root: ProjectDefinition | SeriesDefinition, id: string): ProjectDefi
   return found;
 };
 
-test("the videos come in the order of sections, with the nested series that hold them", () => {
+test("the videos come in the order of videos, with the nested series that hold them", () => {
   const root = defineSeries({
     id: "root",
     title: "Root",
-    sections: [
+    videos: [
       video("b"),
       defineSeries({
         id: "inner",
         title: "Inner",
-        sections: [defineSeries({ id: "deep", title: "Deep", sections: [video("c")] })],
+        videos: [defineSeries({ id: "deep", title: "Deep", videos: [video("c")] })],
       }),
       video("a"),
     ],
@@ -57,7 +60,7 @@ test("the nearest series wins, a video's own value wins, and a value replaces as
     theme,
     card,
     lexicon,
-    sections: [
+    videos: [
       video("plain"),
       video("voiced", { recommendedNarrator: "phonon/hugh", lexicon: { Aula: { say: "ow la" } } }),
       defineSeries({
@@ -65,7 +68,7 @@ test("the nearest series wins, a video's own value wins, and a value replaces as
         title: "Inner",
         recommendedNarrator: "aula-voice",
         card: own,
-        sections: [video("nested")],
+        videos: [video("nested")],
       }),
     ],
   });
@@ -87,7 +90,7 @@ test("the nearest series wins, a video's own value wins, and a value replaces as
 
 test("a video alone uses only its own fields and aula's defaults", () => {
   const alone = video("alone");
-  defineSeries({ id: "root", title: "Root", theme, recommendedNarrator: "phonon/maeve", sections: [alone] });
+  defineSeries({ id: "root", title: "Root", theme, recommendedNarrator: "phonon/maeve", videos: [alone] });
   const { videos } = seriesVideos(alone);
   expect(videos).toEqual([{ project: alone, sections: [] }]);
   expect(alone.recommendedNarrator).toBe("aula-voice");
@@ -102,7 +105,7 @@ test("a font path of a series starts at the file of the defineSeries call", () =
       { family: "A", path: "fonts/a.ttf" },
       { family: "B", path: asset("./fonts/b.ttf") },
     ],
-    sections: [video("v")],
+    videos: [video("v")],
   });
   const [first, second] = of(root, "v").fonts;
   expect(isAsset(first?.path)).toBe(true);
@@ -113,7 +116,7 @@ test("a font path of a series starts at the file of the defineSeries call", () =
 test("a recommendedNarrator that is not a voice is voice-unknown at the defineSeries call", () => {
   const run = runUserCode(() =>
     // @ts-expect-error "nope" is not a voice.
-    defineSeries({ id: "s", title: "S", recommendedNarrator: "nope", sections: [video("v")] }),
+    defineSeries({ id: "s", title: "S", recommendedNarrator: "nope", videos: [video("v")] }),
   );
   const line = v8Frames(new Error("the line"))[0]?.line ?? 0;
   const thrown = run._tag === "Left" ? run.left : undefined;
@@ -124,17 +127,25 @@ test("a recommendedNarrator that is not a voice is voice-unknown at the defineSe
   expect(diagnostic.location?.line).toBe(line - 2);
 });
 
-test("an id is required and URL-safe, for a video, a series and a chapter", () => {
+test("an id is required, lowercase letters and digits in words joined by one -, for a video, a series and a chapter; a chapter is not title", () => {
   // @ts-expect-error The id is required.
   expect(() => defineProject({ title: "T", music: false, chapters: [] })).toThrow("defineProject: the id is required");
-  expect(() => video("Bad Id")).toThrow('defineProject: the id "Bad Id" is not a URL-safe slug');
-  expect(() => defineSeries({ id: "a--b", title: "S", sections: [video("v")] })).toThrow("is not a URL-safe slug");
+  expect(() => video("Bad Id")).toThrow(
+    'defineProject: the id "Bad Id" is not lowercase letters and digits, in words joined by one "-"',
+  );
+  expect(() => defineSeries({ id: "a--b", title: "S", videos: [video("v")] })).toThrow("in words joined by one");
   expect(() => defineChapter({ id: "-x", heading: "H", metaphor: "m", camera: "off", rows: () => [] })).toThrow(
     "defineChapter: the id",
   );
+  const title = runUserCode(() => defineChapter({ id: "title", heading: "H", metaphor: "m", camera: "off", rows }));
+  const thrown = title._tag === "Left" ? title.left : undefined;
+  expect(thrown).toBeInstanceOf(AulaError);
+  const diagnostic = diagnosticOf(thrown, "", { frames: v8Frames, name: (file) => file, exists: () => true });
+  expect(diagnostic.code).toBe("id-invalid");
+  expect(diagnostic.message).toBe('defineChapter: the id "title" is the name of the title card');
 });
 
-test("two siblings with one id, two videos with one id in the tree, or one video two times are errors", () => {
+test("two chapters or two sibling series with one id, two videos with one id in the tree, or one video two times are errors", () => {
   expect(() =>
     defineProject({
       id: "v",
@@ -146,31 +157,37 @@ test("two siblings with one id, two videos with one id in the tree, or one video
       ],
     }),
   ).toThrow('defineProject: two chapters have the id "same": "One" and "Two"');
-  expect(() => defineSeries({ id: "s", title: "S", sections: [video("same"), video("same")] })).toThrow(
-    'defineSeries: two sections have the id "same": "SAME" and "SAME"',
+  expect(() => defineSeries({ id: "s", title: "S", videos: [series("same", "One"), series("same", "Two")] })).toThrow(
+    'defineSeries: two series have the id "same": "One" and "Two"',
   );
+  expect(() => seriesVideos(defineSeries({ id: "s", title: "S", videos: [video("same"), video("same")] }))).toThrow(
+    'defineSeries: two videos have the id "same": "SAME" and "SAME"',
+  );
+  // A video and a series of one list can share an id: a video id is unique among the videos.
+  const shared = defineSeries({ id: "s", title: "S", videos: [video("same"), series("same", "Other")] });
+  expect(seriesVideos(shared).videos.map((each) => each.project.id)).toEqual(["same", "other"]);
   const deep = defineSeries({
     id: "s",
     title: "S",
-    sections: [video("same"), defineSeries({ id: "inner", title: "Inner", sections: [video("same")] })],
+    videos: [video("same"), defineSeries({ id: "inner", title: "Inner", videos: [video("same")] })],
   });
   expect(() => seriesVideos(deep)).toThrow('two videos have the id "same"');
   const once = video("once");
   const twice = defineSeries({
     id: "s",
     title: "S",
-    sections: [once, defineSeries({ id: "inner", title: "Inner", sections: [once] })],
+    videos: [once, defineSeries({ id: "inner", title: "Inner", videos: [once] })],
   });
   expect(() => seriesVideos(twice)).toThrow('the video "once" is two times in the series');
 });
 
 test("a series takes only its fields, and a section is a video or a series", () => {
   // @ts-expect-error A series has no music: each video has its own.
-  expect(() => defineSeries({ id: "s", title: "S", music: false, sections: [video("v")] })).toThrow(
+  expect(() => defineSeries({ id: "s", title: "S", music: false, videos: [video("v")] })).toThrow(
     "defineSeries: a series has no field music",
   );
   // @ts-expect-error A section is a video or a series.
-  expect(() => defineSeries({ id: "s", title: "S", sections: [1] })).toThrow(
-    "defineSeries: sections[0] is not made by defineProject or defineSeries",
+  expect(() => defineSeries({ id: "s", title: "S", videos: [1] })).toThrow(
+    "defineSeries: videos[0] is not made by defineProject or defineSeries",
   );
 });

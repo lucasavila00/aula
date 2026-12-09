@@ -12,5 +12,5 @@ export default defineSeries({
   theme: { ...theme, bodyFont: "Logo Mono" },
   card: makeCard(),
   fonts: [...fonts],
-  sections: [ownLogo, talk],
+  videos: [ownLogo, talk],
 });

@@ -82,11 +82,11 @@ describe("loadBuiltProjects", () => {
               default: defineSeries({
                 id: "course",
                 title: "Course",
-                sections: [
+                videos: [
                   defineSeries({
                     id: "basics",
                     title: "Basics",
-                    sections: [defineProject({ id: "intro", music: false, title: "Intro", chapters: [] })],
+                    videos: [defineProject({ id: "intro", music: false, title: "Intro", chapters: [] })],
                   }),
                 ],
               }),
@@ -105,8 +105,8 @@ describe("loadBuiltProjects", () => {
     expect(loaded._tag).toBe("Right");
     if (loaded._tag !== "Right") return;
     expect(loaded.right.title).toBe("Course");
-    expect(loaded.right.projects.map((p) => ({ name: p.name, sections: p.sections, title: p.title }))).toEqual([
-      { name: "intro", sections: [{ id: "basics", title: "Basics" }], title: "Intro" },
+    expect(loaded.right.projects.map((p) => ({ id: p.id, sections: p.sections, title: p.title }))).toEqual([
+      { id: "intro", sections: [{ id: "basics", title: "Basics" }], title: "Intro" },
     ]);
     expect(loaded.right.projects[0]?.draft).toBe(false);
   });
@@ -157,7 +157,7 @@ describe("loadBuiltProjects", () => {
 
 /** A local project stub for `listedProjects` tests. */
 const listed = (name: string, draft: boolean): LocalProject => ({
-  name,
+  id: name,
   sections: [],
   music: false,
   recommendedNarrator: "aula-voice",
@@ -173,14 +173,14 @@ const listed = (name: string, draft: boolean): LocalProject => ({
 
 describe("listedProjects", () => {
   test("omits draft projects, including a singleton draft at the root", () => {
-    expect(listedProjects([listed("done", false), listed("wip", true)]).map((p) => p.name)).toEqual(["done"]);
-    expect(listedProjects([listed("wip", true)]).map((p) => p.name)).toEqual([]);
+    expect(listedProjects([listed("done", false), listed("wip", true)]).map((p) => p.id)).toEqual(["done"]);
+    expect(listedProjects([listed("wip", true)]).map((p) => p.id)).toEqual([]);
   });
 
   test("includeDrafts keeps every project", () => {
     const projects = [listed("done", false), listed("wip", true)];
-    expect(listedProjects(projects, { includeDrafts: true }).map((p) => p.name)).toEqual(["done", "wip"]);
-    expect(listedProjects([listed("wip", true)], { includeDrafts: true }).map((p) => p.name)).toEqual(["wip"]);
+    expect(listedProjects(projects, { includeDrafts: true }).map((p) => p.id)).toEqual(["done", "wip"]);
+    expect(listedProjects([listed("wip", true)], { includeDrafts: true }).map((p) => p.id)).toEqual(["wip"]);
   });
 });
 
@@ -190,13 +190,13 @@ test("draftSkipMessage names the video and the flag", () => {
 
 describe("oneVideo", () => {
   const videos = [
-    { name: "intro", draft: false },
-    { name: "wip", draft: true },
+    { id: "intro", draft: false },
+    { id: "wip", draft: true },
   ];
   const options = { command: "export", folder: "course", includeDrafts: false };
   test("a series needs --video, and the error names the videos", () => {
     expect(() => oneVideo(videos, { ...options, series: true, video: undefined })).toThrow(
-      "aula export needs one video: course/index.ts is a series; give --video <name>",
+      "aula export needs one video: course/index.ts is a series; give --video <id>",
     );
   });
   test("--video picks the video by its id", () => {
@@ -212,7 +212,7 @@ describe("oneVideo", () => {
     expect(oneVideo(videos, { ...options, series: true, video: "wip", includeDrafts: true })).toBe(videos[1]);
   });
   test("a video alone needs no --video", () => {
-    expect(oneVideo([videos[0] ?? { name: "", draft: false }], { ...options, series: false, video: undefined })).toBe(
+    expect(oneVideo([videos[0] ?? { id: "", draft: false }], { ...options, series: false, video: undefined })).toBe(
       videos[0],
     );
   });

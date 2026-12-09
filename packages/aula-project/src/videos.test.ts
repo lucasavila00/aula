@@ -88,7 +88,7 @@ function setup(
   const pictures: string[] = [];
   const script: ScriptCue[][] = SCRIPT.map((c) => [...c]);
   const project = (name: string, cues: () => ScriptCue[][], section?: string): LocalProject => ({
-    name,
+    id: name,
     sections: section === undefined ? [] : [{ id: section.toLowerCase(), title: section }],
     title: name,
     draft: false,
@@ -323,8 +323,8 @@ describe("the app's build", () => {
     expect(await built.build.list()).toEqual({
       _tag: "Right",
       right: [
-        { name: "demo", title: "demo", sections: [] },
-        { name: "other", title: "other", sections: [{ id: "extras", title: "Extras" }] },
+        { id: "demo", title: "demo", sections: [] },
+        { id: "other", title: "other", sections: [{ id: "extras", title: "Extras" }] },
       ],
     });
   });

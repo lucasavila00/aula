@@ -66,10 +66,10 @@ export const start = (name: string | null = null): Open => ({
 const choice = (videos: readonly Video[], chosen: Chosen): Chosen => {
   const [first] = videos;
   if (first === undefined) return { kind: "none" };
-  if (chosen.kind === "chosen" && videos.some((video) => video.name === chosen.name)) {
+  if (chosen.kind === "chosen" && videos.some((video) => video.id === chosen.name)) {
     return { kind: "chosen", name: chosen.name, play: false };
   }
-  return { kind: "chosen", name: first.name, play: false };
+  return { kind: "chosen", name: first.id, play: false };
 };
 
 /** The state after `event`. An event that does not apply to the state gives the same state. */
