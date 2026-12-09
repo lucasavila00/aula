@@ -36,6 +36,8 @@ interface Part {
   clips?: { at: number; seconds: number; path: string }[];
   /** The level of its music, under the cues and in its tail. */
   music?: number;
+  /** A drawing of the voice before a change: its picture, with no audio. */
+  stale?: boolean;
 }
 /** A chapter of `seconds` with one spoken cue over all of it, with version `version` of its sound
  * and picture. */
@@ -44,6 +46,9 @@ const done = (seconds: number, version = 0): Part => ({
   cues: [{ at: 0, length: seconds, spoken: true, version }],
   picture: version,
 });
+
+/** `part` drawn on the clocks of the voice before a change: its picture, with no sound. */
+const stale = (part: Part): Part => ({ ...part, cues: part.cues.map((c) => ({ ...c, spoken: false })), stale: true });
 
 /** A chapter of 4 s: a cue of 0.5 s, then a cue of 3.5 s; each spoken or not. */
 const twoCues = (first: boolean, second: boolean): Part => ({
@@ -125,7 +130,7 @@ function setup() {
       rate: 10,
       length: Math.round(10 * part.length),
       cues,
-      sound: part.audio === false ? undefined : sound,
+      sound: part.audio === false || part.stale ? undefined : sound,
       embeds: (part.clips ?? []).map(({ at, seconds, path }) => ({
         path,
         kind: "video" as const,
@@ -134,6 +139,7 @@ function setup() {
         seconds,
       })),
       captions: [],
+      stale: part.stale ?? false,
     };
     built.set(key, chapter);
     return chapter;
@@ -773,6 +779,27 @@ describe("the player with cues", () => {
       ),
     );
     expect(player.tick()).toMatchObject({ loading: true, wait: { kind: "speech", done: 2, total: 5 } });
+  });
+
+  test("after a change of voice, the picture of the old voice stays while the player waits for the new drawing", () => {
+    const { player, publish, timeline, audio, shown } = setup();
+    player.choose("a", true);
+    publish(timeline([4, 4], [done(4), done(4)]));
+    audio.advance(1);
+    player.tick();
+    expect(player.tick()).toMatchObject({ playback: "playing", waiting: false });
+    // The build keeps the drawings of the old voice for their picture, with no sound.
+    publish(timeline([4, 4], [stale(done(4)), stale(done(4))]));
+    audio.advance(0.5);
+    player.tick();
+    const moment = player.tick();
+    expect(moment).toMatchObject({ waiting: true, loading: true, chapter: 0, wait: { kind: "draw", chapter: 0 } });
+    expect(shown.at(-1)).toBe(0);
+    // The new voice draws chapter 0: it plays again.
+    publish(timeline([4, 4], [done(4, 1), stale(done(4))]));
+    audio.advance(0.1);
+    player.tick();
+    expect(player.tick()).toMatchObject({ waiting: false, wait: null });
   });
 
   test("a failed build during a wait: the indicator shows its error", () => {

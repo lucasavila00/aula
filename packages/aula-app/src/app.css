@@ -225,9 +225,11 @@
   }
   /* The loading indicator (view.ts): a ring and the step that the player waits for, in the middle
    * of the picture, with the "Cancel" of the load of a voice under it. It is empty, and hidden,
-   * when nothing loads. The ring is the one of the loading splash. An error has no ring. */
-  .waits {
+   * when nothing loads. The ring is the one of the loading splash. An error has no ring. The
+   * selector is stronger than ".stage > div", whose "inset: 0" puts the box off the stage. */
+  .stage > .waits {
     position: absolute;
+    inset: auto;
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);

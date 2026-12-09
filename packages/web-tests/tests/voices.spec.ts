@@ -1,6 +1,8 @@
 import type { Page } from "@playwright/test";
 
 import { expect, test } from "../test.ts";
+import { fakeNarrator } from "../narrator-swap.ts";
+import { indicatorOnStage } from "../on-stage.ts";
 import { VOICES } from "../../aula-narration/src/voices.ts";
 
 // The player's voice setting (#934, #987: the dialog of the voices), on the isolated page of `aula web examples`, with the real
@@ -154,4 +156,51 @@ test("a seek with a Phonon voice plays at the new place in seconds", async ({ pa
   await expect.poll(async () => Number(await seek.inputValue()), { timeout: 30_000 }).toBeGreaterThan(target + 0.5);
   // The poll above is the time to play: 30 seconds at most from the seek.
   await expect(main).toHaveAttribute("data-playback", "playing");
+});
+
+/** A fake narrator: aula-voice gives each clock and each speech at once (silence), and a Phonon
+ * voice never answers, so the new voice of a change has no clock. Playwright serializes it into
+ * the page: it uses nothing from this module. */
+function phononNeverAnswers(): void {
+  window.aulaNarrator = (port) => {
+    port.addEventListener(
+      "message",
+      ({
+        data: { id, kind, words, voice: asked },
+      }: MessageEvent<{ id: number; kind: string; words: string[]; voice: string }>) => {
+        if (asked !== "aula-voice") return;
+        const times = words.map((text, i) => ({ text, start: i * 0.3, end: i * 0.3 + 0.25 }));
+        const samples = Math.round(24_000 * 0.3 * Math.max(1, words.length));
+        if (kind === "time") {
+          port.postMessage({ kind: "timing", id, samples, sampleRate: 24_000, words: times });
+          return;
+        }
+        const sound = new Float32Array(samples);
+        port.postMessage({ kind: "speech", id, samples: sound, sampleRate: 24_000, words: times }, [sound.buffer]);
+      },
+    );
+    port.start();
+  };
+}
+
+test("a change of voice while it plays: the picture stays, and the indicator on the stage says that the chapter is drawn again", async ({
+  page,
+}) => {
+  test.setTimeout(2 * 60_000);
+  await fakeNarrator(page, phononNeverAnswers);
+  await page.goto("/");
+  await page.getByRole("list", { name: "Videos" }).getByRole("button", { name: "Bank Funding and Solvency" }).click();
+  const main = page.locator("main");
+  await page.getByRole("button", { name: "Play" }).first().click();
+  await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
+  const canvas = page.locator("main .player .stage canvas");
+  await expect(canvas).toBeVisible();
+  await pick(page, "Hugh (male)");
+  await expect(playingVoice(page)).toHaveText("voice phonon/hugh", { timeout: 60_000 });
+  // The new voice has no clock: the player waits, it says why on the stage, and the picture of
+  // the old voice stays.
+  const busy = page.locator("main .player .busy");
+  await expect(busy).toHaveText(/^Drawing (the title card|chapter \d+)…$/);
+  await indicatorOnStage(page);
+  await expect(canvas).toBeVisible();
 });

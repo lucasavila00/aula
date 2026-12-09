@@ -201,8 +201,11 @@ interface Drawing {
   places: CuePlace[];
   /** What the music of the chapter is made from. */
   timeline: ChapterTimeline;
-  /** The mixer of the chapter, in the engine: none while the stems of the music load. */
-  mixer?: ChapterMixer;
+  /** The mixer of the chapter, in the engine: none while the stems of the music load, and none
+   * when it is stale. */
+  mixer?: ChapterMixer | undefined;
+  /** True for a drawing of a voice that no longer speaks the video (`hold`). */
+  stale: boolean;
 }
 
 /** The next thing that the loop makes. */
@@ -304,6 +307,22 @@ class Build {
   free(): void {
     this.drawings.forEach((_, index) => {
       this.drop(index);
+    });
+  }
+
+  /** Keeps each drawing for its picture only (`BuiltChapter.stale`): its mixer goes, and it has no
+   * sound and no spoken cue. The next drawing of the chapter takes its place. */
+  hold(): void {
+    this.drawings.forEach((drawing, index) => {
+      if (!drawing) return;
+      drawing.mixer?.[Symbol.dispose]();
+      const cues = drawing.chapter.cues.map((cue) => ({ ...cue, spoken: false }));
+      this.drawings[index] = {
+        ...drawing,
+        mixer: undefined,
+        stale: true,
+        chapter: { ...drawing.chapter, cues, sound: undefined, stale: true },
+      };
     });
   }
 
@@ -506,7 +525,8 @@ class Build {
     this.lengths[index] = length;
     this.warnings[index] = warnings;
     const made = hashParts([JSON.stringify([keys, narration, waits, embeds, background, this.music()]), scene]);
-    if (this.drawings[index]?.made === made) return { _tag: "Right", right: undefined };
+    const published = this.drawings[index];
+    if (published?.made === made && !published.stale) return { _tag: "Right", right: undefined };
     const places = placeCues(narration, waits);
     const timeline = chapterTimeline(narration, waits, embeds);
     const chapter: BuiltChapter = {
@@ -525,12 +545,13 @@ class Build {
         seconds: frames / FPS,
       })),
       captions: subtitlesOf(delayed),
+      stale: false,
     };
     const count = this.script.length;
     const heard = JSON.stringify([keys, narration, waits, timeline.clips, this.music(), index, count]);
     const old = this.drawings[index];
     const sentences = (this.script[index] ?? []).map((cue) => Math.max(1, cue.sentences.length));
-    const drawing: Drawing = { made, heard, chapter, keys, sentences, places, timeline };
+    const drawing: Drawing = { made, heard, chapter, keys, sentences, places, timeline, stale: false };
     if (old?.heard === heard && old.mixer) {
       drawing.mixer = old.mixer;
       drawing.chapter = { ...chapter, cues: old.chapter.cues, sound: old.chapter.sound };
@@ -570,7 +591,7 @@ class Build {
     const bed = this.musicBed();
     if (bed === undefined) return;
     this.drawings.forEach((drawing, index) => {
-      if (!drawing || drawing.mixer) return;
+      if (!drawing || drawing.mixer || drawing.stale) return;
       drawing.mixer = chapterMixer(bed, drawing.timeline, index, this.script.length);
       this.drawings[index] = this.mixed(drawing);
     });
@@ -582,7 +603,7 @@ class Build {
   spoken(key: string): void {
     let updated = false;
     this.drawings.forEach((drawing, index) => {
-      if (!drawing?.keys.includes(key)) return;
+      if (!drawing?.keys.includes(key) || drawing.stale) return;
       this.drawings[index] = this.mixed(drawing);
       updated = true;
     });
@@ -720,9 +741,9 @@ export function localVideos(capabilities: BuildCapabilities): {
     build.project = project;
     build.recommended = project.recommendedNarrator;
     const voice = capabilities.voice.effective(project.recommendedNarrator);
-    // Another voice: the drawings of the old voice go at once, so its sound stops, and the player
-    // waits for the new voice.
-    if (voice !== build.voice) build.free();
+    // Another voice: the sound of the old voice stops at once, and the player waits for the new
+    // voice. The drawings of the old voice keep their picture until the chapters are drawn again.
+    if (voice !== build.voice) build.hold();
     build.voice = voice;
     build.titles = project.titles;
     build.script = script;
