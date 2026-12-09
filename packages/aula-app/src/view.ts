@@ -71,6 +71,8 @@ function waitText(wait: Wait): string {
   }
   if (wait.kind === "start") return `Starting the voice ${VOICE_INFO[wait.voice].name}…`;
   if (wait.kind === "music") return `Loading music…${count(wait)}`;
+  if (wait.kind === "speak")
+    return `Making the speech of ${wait.chapter === 0 ? "the title card" : `chapter ${String(wait.chapter)}`}…${count(wait, wait.total === 1 ? " cue" : " cues")}`;
   if (wait.kind === "draw")
     return wait.chapter === 0 ? "Drawing the title card…" : `Drawing chapter ${String(wait.chapter)}…`;
   return `Making the narration…${count(wait, " sentences")}`;
@@ -250,8 +252,23 @@ export class Page implements View {
       row(null, `Use recommended (${recommended})`, ""),
       ...sections,
     );
-    const value = this.choice.forced === null ? `${recommended} (recommended)` : VOICE_INFO[this.choice.forced].name;
-    this.writes.text(this.find(this.panelOf("main"), "[data-open=narrator] .value"), value);
+    // A short value, as the Captions row has: "Auto · <name>" for "Use recommended", else the
+    // name of the voice. The word "recommended" is in the dialog, where there is room for it.
+    this.rowValue(
+      "narrator",
+      this.choice.forced === null ? `Auto · ${recommended}` : VOICE_INFO[this.choice.forced].name,
+    );
+  }
+
+  /** Shows `value` in the row `open` of the main panel of the menu. The row is one line: a value
+   * that is too long ends with "…" (app.css), so the full text is the name of the row and its
+   * tooltip: "Narrator: Auto · aula-voice". */
+  private rowValue(open: "narrator" | "captions", value: string): void {
+    const row = this.find(this.panelOf("main"), `[data-open=${open}]`);
+    const name = row.querySelector(".name")?.textContent ?? "";
+    this.writes.text(this.find(row, ".value"), value);
+    this.writes.attribute(row, "aria-label", `${name}: ${value}`);
+    this.writes.attribute(row, "title", `${name}: ${value}`);
   }
 
   /** Opens the dialog of the voices, with the focus on the voice of the setting. It is modal: the
@@ -305,7 +322,7 @@ export class Page implements View {
     for (const item of panel.querySelectorAll<HTMLElement>("[data-size]"))
       item.ariaChecked = String(item.dataset["size"] === this.size);
     const size = this.size.charAt(0).toUpperCase() + this.size.slice(1);
-    this.writes.text(this.find(this.panelOf("main"), "[data-open=captions] .value"), on ? `On · ${size}` : "Off");
+    this.rowValue("captions", on ? `On · ${size}` : "Off");
     this.writes.attribute(this.captionLine, "data-size", this.size);
   }
 
@@ -885,11 +902,13 @@ export class Page implements View {
     let open: { id: string; list: HTMLOListElement }[] = [];
     buttons.forEach((button, index) => {
       const item = element("li");
-      // The id tells two videos with one title apart. The name of the button stays its number
-      // and its title.
+      // The id tells two videos with one title apart. It shows under the title, and it is the
+      // description of the button: the name of the button stays its number and its title.
       const id = element("span", "id");
       id.setAttribute("aria-hidden", "true");
+      id.id = `video-id-${String(index)}`;
       id.textContent = button.dataset["id"] ?? "";
+      button.setAttribute("aria-describedby", id.id);
       button.append(id);
       item.append(button);
       const sections = videos[index]?.sections ?? [];

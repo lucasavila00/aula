@@ -75,7 +75,8 @@
 // A pick of a voice in the menu is one wait at the position (`expect`): the sound of the old voice
 // stops at once, and no chapter is ready until the build's state has the new voice. The indicator
 // names the download of the voice and its start (`voice`), then the drawing and the speech. Then
-// playback goes on.
+// playback goes on, when `BUFFER` seconds of the new voice's speech after the position are ready:
+// a start in a silence (a title card) does not play the silence and then wait for the speech.
 //
 // While the viewer wants playback, the page holds a screen wake lock (wake.ts, #931): the sound
 // plays with Web Audio and the picture on a canvas, so the system does not know that a video
@@ -214,6 +215,14 @@ interface Video {
   /** The voice that the viewer picked while the build's state has another one (`Player.expect`),
    * else null. Until the build's state has it, no chapter is ready: they have the old voice. */
   expected: Voice | null;
+  /** True from a pick of a voice to the next start of playback: that start needs `BUFFER` seconds
+   * of the new voice's speech from the position, not only of the silence before it
+   * (`readyFrom`). So the wait of a pick ends when the new voice speaks, and a second wait does
+   * not follow a moment of silence. */
+  picked: boolean;
+  /** The build's `speeches`: for each chapter that is not drawn, the cues that have their speech,
+   * for a voice whose clock is its speech. */
+  speeches: (Progress | null)[];
 }
 
 /** The controls of the player. */
@@ -271,6 +280,32 @@ function blockAt(current: Video, from: number): { at: number; chapter: number } 
  * it. */
 const readyEnd = (current: Video, from: number): number => blockAt(current, from)?.at ?? current.duration;
 
+/** Where the speech from video second `from` starts: `from` in a cue, else the start of the next
+ * cue. The start of the first chapter with no drawing (its cues are not known), or the end of the
+ * video when no cue follows. */
+function speechAt(current: Video, from: number): number {
+  for (let index = chapterAt(current.chapters, from); index < current.chapters.length; index++) {
+    const loaded = current.loaded[index];
+    const start = current.chapters[index]?.start ?? 0;
+    if (!loaded) return Math.max(start, from);
+    const { rate, cues } = loaded.source;
+    for (const cue of cues) {
+      if (start + (cue.at + cue.length) / rate <= from) continue;
+      return Math.max(start + cue.at / rate, from);
+    }
+  }
+  return current.duration;
+}
+
+/** Where the ready part from video second `from` ends, for a start there. After a pick of a voice
+ * (`Video.picked`), the ready part counts only when it has `BUFFER` seconds of speech after
+ * `speechAt` (or the rest of the video): else it ends at `from`, and the start waits. */
+function readyFrom(current: Video, from: number): number {
+  const end = readyEnd(current, from);
+  if (!current.picked) return end;
+  return end >= Math.min(speechAt(current, from) + BUFFER, current.duration) ? end : from;
+}
+
 /** The sentences of the cues that a start at video second `from` needs (each cue that ends after
  * it and starts before `BUFFER` seconds after it), and those of them that are spoken. It stops at
  * the first chapter with no drawing. */
@@ -307,9 +342,14 @@ function waitAt(current: Video, from: number, voice: VoiceLoad | null): Wait {
   if (!block) return { kind: "speech", done: 0, total: 0 };
   const loaded = current.loaded[block.chapter];
   // A drawing of the voice before a change shows its picture: the chapter is drawn again.
-  if (!loaded || loaded.source.stale || current.expected !== null) return { kind: "draw", chapter: block.chapter };
+  if (!loaded || loaded.source.stale || current.expected !== null) {
+    // The drawing waits for the speech of every cue of the chapter (their clocks) first.
+    const speech = current.expected === null ? current.speeches[block.chapter] : null;
+    if (speech && speech.done < speech.total) return { kind: "speak", chapter: block.chapter, ...speech };
+    return { kind: "draw", chapter: block.chapter };
+  }
   if (!loaded.source.sound) return { kind: "music", done: 0, total: 0 };
-  return { kind: "speech", ...needed(current, from) };
+  return { kind: "speech", ...needed(current, current.picked ? speechAt(current, from) : from) };
 }
 
 /** The events that come from a click: each one starts the audio clock when it wants playback. */
@@ -359,7 +399,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
       last: last >= 0 && current.loaded[last] !== undefined,
       failed: current.error !== null,
       stems: current.stems,
-      ready: (from) => readyEnd(current, from),
+      ready: (from) => readyFrom(current, from),
       wait: (at) => waitAt(current, at, voiceLoad),
     };
   };
@@ -403,6 +443,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
   const dispatch = (current: Video, event: Event): void => {
     const old = state;
     state = next(old, event);
+    if (state.kind === "playing") current.picked = false;
     // The sound follows the state: it stops when playback stops, and it plays from the position of
     // each new start. A stall and a new state of the build do not start it again: the worklet
     // plays on when the ready part grows.
@@ -504,6 +545,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     current.duration = build.duration;
     current.stems = build.stems;
     current.voice = build.voice;
+    current.speeches = build.speeches;
     if (current.expected === build.voice) current.expected = null;
     const timeline = build.timeline;
     if (timeline.length !== current.chapters.length || !timeline.every((c, i) => same(c, current.chapters[i]))) {
@@ -549,6 +591,8 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
         stems: null,
         voice: null,
         expected: null,
+        picked: false,
+        speeches: [],
       };
       video = current;
       view.clear();
@@ -586,6 +630,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
       if (!video) return;
       const current = video;
       current.expected = voice === null || voice === current.voice ? null : voice;
+      current.picked = current.expected !== null;
       dispatch(current, { type: "voice", facts: facts(current) });
       sync(current);
     },

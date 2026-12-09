@@ -109,6 +109,12 @@ export interface BuildState {
   warnings: Diagnostic[];
   /** Each drawn chapter, by index; undefined before it is drawn. */
   chapters: (BuiltChapter | undefined)[];
+  /** For a voice whose clock is its speech (Phonon), each chapter that is not drawn (or drawn with
+   * the voice before a change), by index: `done` of its `total` cues have their speech. The
+   * drawing of the chapter waits for every one, so the player names this wait: the speech, not
+   * the drawing. Null for a drawn chapter, and for each chapter of aula-voice (its clocks cost no
+   * speech). */
+  speeches: ({ done: number; total: number } | null)[];
 }
 
 /** What a watch of a build gets. */

@@ -291,6 +291,7 @@ const expectListed = async () => {
   await expect(videos()).toHaveCount(LISTED.length);
   for (const [index, { name, id }] of LISTED.entries()) {
     await expect(videos().nth(index)).toHaveAccessibleName(name);
+    await expect(videos().nth(index)).toHaveAccessibleDescription(id);
     await expect(videos().nth(index).locator(".id")).toHaveText(id);
   }
 };
@@ -910,12 +911,13 @@ test("the sidebar renders from bundle.json before WASM loads, the cue workers wa
     await route.continue();
   });
   await other.goto("/");
+  // Each button is named by its number and its title; its id is its description.
   const list = other.getByRole("list", { name: "Videos" }).getByRole("button");
-  await expect(list).toHaveText([
-    "1. From Request to Video",
-    "2. From Chapter Module to Video",
-    "3. Inside the Rust Engine",
-  ]);
+  await expect(list).toHaveCount(LISTED.length);
+  for (const [index, { name, id }] of LISTED.entries()) {
+    await expect(list.nth(index)).toHaveAccessibleName(name);
+    await expect(list.nth(index)).toHaveAccessibleDescription(id);
+  }
   await expect(other.getByRole("navigation").getByRole("status")).toBeHidden();
   // The splash tells the same: the list is here, the engine is not.
   await expect(other.locator('#splash li[data-stage="videos"] .splash-detail')).toHaveText("3 videos");

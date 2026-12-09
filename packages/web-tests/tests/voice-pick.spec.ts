@@ -4,44 +4,37 @@ import { VOICES } from "../../aula-narration/src/voices.ts";
 
 // A pick of a voice while the video plays is one wait (#934), on the isolated page of `aula web
 // examples`, with the real narrators. The download of the voice and the start of its model are
-// slow: the test holds each one. From the pick to the first sound of the new voice, the indicator
-// shows with no gap, names each step with the name of the voice, and the position does not move.
+// slow: the test holds each one, and the speech of the cues of the chapter after the first one.
+// From the pick to the first sound of the new voice, the indicator shows with no gap, names each
+// step with the name of the voice, and the position does not move.
 
 declare global {
   interface Window {
-    /** Resolves when the test lets the narrator take the requests of the picked voice. */
+    /** Resolves when the test lets the narrator take the first request of the picked voice. */
     modelGate(): Promise<void>;
+    /** Resolves when the test lets the narrator take the other requests of the picked voice. */
+    speechGate(): Promise<void>;
     /** What the page shows at each animation frame from the start of the record. */
-    record: { busy: string; playback: string; at: number }[];
+    record: { busy: string; playback: string; at: number; duration: number }[];
   }
 }
 
 const TITLE = "Another Voice";
 const PICKED = "phonon/hugh";
 
-/** A relay from the build to the page's narrator. It holds the requests of phonon/hugh (the start
- * of its model, from the view of the page) until `window.modelGate` resolves, and each request
- * after them, in order. Playwright serializes it into the page: it uses nothing from this module. */
+/** A relay from the build to the page's narrator. It holds the first request of phonon/hugh (the
+ * start of its model, from the view of the page) until `window.modelGate` resolves, and its other
+ * requests until `window.speechGate` resolves. Playwright serializes it into the page: it uses
+ * nothing from this module. */
 function slowModel(): void {
   const voice = "phonon/hugh";
   window.aulaNarrator = (port, real) => {
-    let held: unknown[] | null = null;
+    let asked = 0;
     port.addEventListener("message", ({ data }: MessageEvent<{ voice: string }>) => {
-      if (held) {
-        held.push(data);
-        return;
-      }
-      if (data.voice !== voice) {
+      const gate = data.voice !== voice ? Promise.resolve() : asked++ === 0 ? window.modelGate() : window.speechGate();
+      void gate.then(() => {
         // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a MessagePort
         real.postMessage(data);
-        return;
-      }
-      const queue: unknown[] = [data];
-      held = queue;
-      void window.modelGate().then(() => {
-        held = null;
-        // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a MessagePort
-        for (const message of queue) real.postMessage(message);
       });
     });
     real.addEventListener("message", ({ data }: MessageEvent<{ kind: string; samples?: Float32Array }>) => {
@@ -53,7 +46,7 @@ function slowModel(): void {
 }
 
 /** Records what the page shows at each animation frame: the text of the indicator, the playback
- * state and the position (the value of the seek bar). */
+ * state, the position (the value of the seek bar) and the length of the video (its maximum). */
 function startRecord(): void {
   window.record = [];
   const busy = document.querySelector("main .player .busy");
@@ -64,6 +57,7 @@ function startRecord(): void {
       busy: busy?.textContent ?? "",
       playback: main?.getAttribute("data-playback") ?? "",
       at: Number(seek?.value ?? 0),
+      duration: Number(seek?.max ?? 0),
     });
     requestAnimationFrame(frame);
   };
@@ -76,6 +70,8 @@ test("a pick of a Phonon voice on the page of a video is one wait that names eac
   test.setTimeout(4 * 60_000);
   const model = Promise.withResolvers<void>();
   await page.exposeFunction("modelGate", () => model.promise);
+  const speech = Promise.withResolvers<void>();
+  await page.exposeFunction("speechGate", () => speech.promise);
   await fakeNarrator(page, slowModel);
   // The download of the biggest file of the voice waits for the test.
   const [modelFile] = VOICES[PICKED].files.toSorted((a, b) => b.bytes - a.bytes);
@@ -113,6 +109,10 @@ test("a pick of a Phonon voice on the page of a video is one wait that names eac
   download.resolve();
   await expect(busy).toHaveText("Starting the voice Hugh…", { timeout: 60_000 });
   model.resolve();
+  // The drawing of the chapter after the title card waits for the speech of each of its cues:
+  // the indicator says so, with the count of the cues that have it.
+  await expect(busy).toHaveText(/^Making the speech of chapter 1… \d+\/\d+ cues?$/, { timeout: 60_000 });
+  speech.resolve();
   await expect(page.locator(".build-tag .playing-voice")).toHaveText(`voice ${PICKED}`, { timeout: 60_000 });
   // The new voice plays: the position moves on from the place of the pick.
   const picked = (await page.evaluate(() => window.record)).find((f) => f.busy !== "")?.at ?? 0;
@@ -126,8 +126,10 @@ test("a pick of a Phonon voice on the page of a video is one wait that names eac
   expect(start).toBeGreaterThanOrEqual(0);
   expect(end).toBeGreaterThan(start);
   const wait = frames.slice(start, end);
-  const at = wait[0]?.at ?? 0;
-  expect(frames.slice(end).every((f) => f.busy === "")).toBe(true);
+  // No wait after it: each later frame has an empty indicator. The texts of a later wait, if any,
+  // with the position, say which step it was.
+  const later = frames.slice(end).filter((f) => f.busy !== "");
+  expect(later.map((f) => `${f.busy} at ${f.at.toFixed(2)}`).filter((t, i, all) => all[i - 1] !== t)).toEqual([]);
   // The steps, in order, each one its own text: the download, the start, then the drawing and the
   // speech. No text names the id of the voice, and none says 100%.
   const steps = wait.map((f) => f.busy).filter((text, i, all) => all[i - 1] !== text);
@@ -136,18 +138,24 @@ test("a pick of a Phonon voice on the page of a video is one wait that names eac
       ? "download"
       : text === "Starting the voice Hugh…"
         ? "start"
-        : /^Drawing (the title card|chapter \d+)…$/.test(text)
-          ? "draw"
-          : text.startsWith("Making the narration…")
-            ? "speech"
-            : text,
+        : /^Making the speech of (the title card|chapter \d+)… \d+\/\d+ cues?$/.test(text)
+          ? "speak"
+          : /^Drawing (the title card|chapter \d+)…$/.test(text)
+            ? "draw"
+            : text.startsWith("Making the narration…")
+              ? "speech"
+              : text,
   );
   expect(kinds.filter((kind, i, all) => all[i - 1] !== kind).slice(0, 2)).toEqual(["download", "start"]);
-  for (const kind of kinds) expect(["download", "start", "draw", "speech"]).toContain(kind);
+  for (const kind of kinds) expect(["download", "start", "speak", "draw", "speech"]).toContain(kind);
   expect(steps.some((text) => text.includes("100%") || text.includes("phonon/"))).toBe(false);
-  // The position did not move during the wait, and the viewer still wanted playback.
-  for (const f of wait) {
-    expect(f.at).toBeCloseTo(at, 1);
+  // The position did not move during the wait, and the viewer still wanted playback. When the
+  // new voice draws a chapter before the position with another length, the timeline moves: the
+  // position keeps its place in its chapter, and the length of the video changes with it. So
+  // between two frames with the same length, the position is the same.
+  for (const [i, f] of wait.entries()) {
+    const before = wait[i - 1];
+    if (before?.duration === f.duration) expect(f.at).toBe(before.at);
     expect(f.playback).toBe("playing");
   }
   // The files of the voice came from the site root, not from the path of the video.
