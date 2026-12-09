@@ -10,13 +10,13 @@ import { sceneInfo } from "@beff/aula-core/sampler";
 import type { Diagnostic } from "@beff/aula-core/text";
 
 import { type Voice, VOICE_INFO, type VoiceInfo, voices } from "@beff/aula-core";
-import type { TimelineChapter, Video, VoiceChoice } from "@beff/aula-project";
+import { readyEnd, type Span, type TimelineChapter, type Video, type VoiceChoice } from "@beff/aula-project";
 import type { RenderLike } from "./render/client.ts";
 import type { ToRender } from "./render/protocol.ts";
 import type { CaptionSize, KeptCaptions } from "./parsers.ts";
 import type { Wait } from "./playback.ts";
 import type { Clip, Moment, Player, View } from "./player.ts";
-import { barStep, clock, readyEnd, type Span } from "./timeline.ts";
+import { barStep, clock } from "./timeline.ts";
 import { diagnosticText } from "./build/protocol.ts";
 import { Writes } from "./writes.ts";
 
