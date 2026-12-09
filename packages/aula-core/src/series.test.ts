@@ -93,7 +93,7 @@ test("a video alone uses only its own fields and aula's defaults", () => {
   const alone = video("alone");
   AulaSeries({ id: "root", title: "Root", theme, recommendedNarrator: "phonon/maeve", videos: [alone] });
   const { videos } = seriesVideos(alone);
-  expect(videos).toEqual([{ project: alone, sections: [] }]);
+  expect(videos).toEqual([{ video: alone, sections: [] }]);
   expect(alone.recommendedNarrator).toBe("aula-voice");
   expect(alone.theme).toBeUndefined();
 });
