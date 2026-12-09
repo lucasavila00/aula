@@ -279,8 +279,8 @@ class Build {
   voice: Voice = DEFAULT_VOICE;
   /** The workers of the voice (`VoiceLike.workers`), set at each load. */
   workers = 1;
-  /** The project's `recommendedNarrator`, set at each load. */
-  recommended: Voice = DEFAULT_VOICE;
+  /** The project's `recommendedNarrator`, set at each load: null before the first load. */
+  recommended: Voice | null = null;
   titles: string[] = [];
   script: ScriptCue[][] = [];
   /** The engine's estimate of each chapter, from its text. */

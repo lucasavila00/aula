@@ -200,6 +200,26 @@ const captionsAre = async (page: Page, value: string): Promise<void> => {
   await page.keyboard.press("Escape");
 };
 
+/** The banner of a picked voice that is not the voice that the video recommends (#1038). */
+const banner = (page: Page) => page.locator("main .player .recommend");
+
+/** Expects the banner with the names of the recommended voice and of the picked voice, and its two
+ * buttons. It does not take the focus. */
+const bannerNames = async (page: Page, recommended: string, picked: string): Promise<void> => {
+  await expect(banner(page)).toBeVisible({ timeout: 60_000 });
+  await expect(banner(page)).toHaveRole("status");
+  await expect(banner(page).locator("p")).toHaveText(`This video recommends ${recommended}. You hear ${picked}.`);
+  await expect(banner(page).getByRole("button", { name: `Use ${recommended}` })).toBeVisible();
+  await expect(banner(page).getByRole("button", { name: `Keep ${picked}` })).toBeVisible();
+  expect(await banner(page).evaluate((element) => element.contains(document.activeElement))).toBe(false);
+};
+
+/** Keeps the narrator setting `text` in `localStorage`, and opens `path`. */
+const keepNarrator = async (page: Page, text: string, path: string): Promise<void> => {
+  await page.evaluate(([key, value]) => localStorage.setItem(key ?? "", value ?? ""), [NARRATOR_KEY, text]);
+  await page.goto(path);
+};
+
 // One page for the checks of a reload (#1035).
 test("a reload keeps the picked voice: the page builds the video one time, with that voice", async ({ page }) => {
   test.setTimeout(2 * 60_000);
@@ -218,6 +238,37 @@ test("a reload keeps the picked voice: the page builds the video one time, with 
   await narrator(page);
   await expect(voice(page, "aula-voice (female)")).toHaveAttribute("aria-current", "true");
   await page.keyboard.press("Escape");
+  const pickedText = await kept(page, NARRATOR_KEY);
+  await test.step("a banner names the recommended voice and the picked voice; Keep hides it until a reload", async () => {
+    await bannerNames(page, "Maeve", "aula-voice");
+    await banner(page).getByRole("button", { name: "Keep aula-voice" }).click();
+    await expect(banner(page)).toBeHidden();
+    expect(await kept(page, NARRATOR_KEY)).toBe(pickedText);
+    await expect(playingVoice(page)).toHaveText("voice aula-voice");
+    await page.reload();
+    await bannerNames(page, "Maeve", "aula-voice");
+  });
+  await test.step("Use sets Use recommended, and the video plays with the recommended voice; the next video has no banner", async () => {
+    // A kept Phonon pick, and a video of the series that recommends aula-voice.
+    await keepNarrator(page, '{"_tag":"picked","narrator":"phonon/hugh"}', "/start-here/");
+    await bannerNames(page, "aula-voice", "Hugh");
+    await expect(playingVoice(page)).toHaveText("voice phonon/hugh");
+    await banner(page).getByRole("button", { name: "Use aula-voice" }).click();
+    await expect(banner(page)).toBeHidden();
+    expect(await kept(page, NARRATOR_KEY)).toBeNull();
+    await expect(playingVoice(page)).toHaveText("voice aula-voice");
+    await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });
+    await page.getByRole("button", { name: "Next Steps" }).click();
+    await expect(page).toHaveURL(/\/next-steps\/$/);
+    await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });
+    await expect(banner(page)).toBeHidden();
+  });
+  await test.step("no banner when the picked voice is the recommended voice", async () => {
+    await keepNarrator(page, '{"_tag":"picked","narrator":"phonon/maeve"}', "/voice-phonon/");
+    await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });
+    await expect(playingVoice(page)).toHaveText("voice phonon/maeve");
+    await expect(banner(page)).toBeHidden();
+  });
 });
 
 // One page for the checks of the keys of the settings (#1035).
@@ -266,6 +317,8 @@ test("a kept value that does not parse here, or a voice id that is not in NARRAT
   await page.reload();
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });
   await expect(playingVoice(page)).toHaveText("voice phonon/maeve");
+  // The setting is "Use recommended": no banner.
+  await expect(banner(page)).toBeHidden();
   await captionsAre(page, "On · Medium");
   await expect(page.locator(".voice-toast")).toHaveText("");
   expect(await kept(page, NARRATOR_KEY)).toBe(newer);
