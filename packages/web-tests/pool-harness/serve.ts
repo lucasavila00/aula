@@ -1,6 +1,7 @@
 // Serves the harness of tests/pool.spec.ts on the origin of a page, under `/pool-harness/`: its
 // page and its worker, bundled with esbuild, and the engine's files, which the harness's engine
-// (`compileEngineModules`, `g2pData`) reads beside its bundle. The page is cross-origin isolated.
+// (`compileEngineModules`, `g2pData`) reads beside its bundle, and the WebAssembly file of each
+// build of Phonon (under `phonon/`), which the page compiles. The page is cross-origin isolated.
 
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
@@ -12,6 +13,9 @@ const here = (path: string): string => fileURLToPath(new URL(path, import.meta.u
 
 /** The engine's files: the core wasm files and the G2P data. */
 const GENERATED = here("../../aula-core/src/generated/");
+
+/** The package of Phonon's runtime: `phonon/<path>` of the harness is the file at `<path>`. */
+const PHONON = here("../../aula-app/node_modules/phonon-tts/");
 
 /** The bundles of the harness, by their name. */
 async function bundles(): Promise<Map<string, string>> {
@@ -58,8 +62,13 @@ export async function serveHarness(page: Page): Promise<void> {
       await route.fulfill({ headers: ISOLATED, contentType: "text/javascript", body: code });
       return;
     }
-    if (name.startsWith("generated/")) {
-      const body = await readFile(GENERATED + name.slice("generated/".length));
+    const file = name.startsWith("generated/")
+      ? GENERATED + name.slice("generated/".length)
+      : name.startsWith("phonon/") && name.endsWith(".wasm")
+        ? PHONON + name.slice("phonon/".length)
+        : undefined;
+    if (file !== undefined) {
+      const body = await readFile(file);
       await route.fulfill({
         headers: ISOLATED,
         contentType: name.endsWith(".wasm") ? "application/wasm" : "application/octet-stream",

@@ -30,11 +30,15 @@ import { voiceLoads } from "./narrator/voice-load.ts";
 import { browserPool, browserSize } from "./pool/pool-browser.ts";
 import { browserTask } from "./pool/tasks.ts";
 import { voiceFileName } from "./pool/voice-files.ts";
+import { compileWasm, PHONON_WASM } from "./pool/phonon-wasm.ts";
 import { renderClient } from "./render/client.ts";
 import { screenWake } from "./wake.ts";
 import { webAudio } from "./webaudio.ts";
 // oxlint-disable-next-line import/default -- Vite gives the URL of the bundled module of the worklet
 import playerWorklet from "./player-worklet.ts?worker&url";
+// The SIMD file of each build of Phonon (no Relaxed SIMD: it can give other bits on another CPU).
+import phononOneThread from "phonon-tts/wasm/phonon_tts_simd_bg.wasm?url";
+import phononThreads from "phonon-tts/wasm-threads/phonon_tts_simd_bg.wasm?url";
 
 /** The browser globals the app uses: the entry file passes `window`. */
 export interface Platform {
@@ -195,6 +199,9 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
       engine: compileEngineModules,
       g2p: () => g2pData(isolated),
       weights: async () => share(await voice.promise),
+      // Each build of Phonon's runtime, compiled one time for all the Phonon workers.
+      [PHONON_WASM.one]: () => compileWasm(phononOneThread, (url) => platform.fetch(url)),
+      [PHONON_WASM.threads]: () => compileWasm(phononThreads, (url) => platform.fetch(url)),
       ...voiceFiles,
     },
     // A worker that stopped with an error stops the app: the error goes to the page's handler.
