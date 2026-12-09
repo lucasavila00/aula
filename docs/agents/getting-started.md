@@ -1,6 +1,6 @@
 # Getting started
 
-This page is for the agent that makes a video. The person asks for the video and watches it in `aula web`. The agent makes the project, writes the chapters, checks them and gives the person the `aula web` address.
+This page is for the agent that makes a video. The person asks for the video and watches it in `aula web`. The agent makes the video folder, writes the chapters, checks them and gives the person the `aula web` address.
 
 ## Install the packages
 
@@ -33,33 +33,33 @@ aula runs these tools. It does not install them:
 - Nothing more for the narration: aula-voice runs on WebAssembly, in Node. Refer to [Narration](./narration.md#requirements).
 - [ffmpeg](https://ffmpeg.org), only for `aula export`.
 
-## Make the project
+## Lay out the videos
 
-A project is a folder with `index.ts`. The CLI root is the folder argument — nothing else. Pass `.` for the current folder. No file lists the projects, and `package.json` has no aula configuration. A simple layout keeps the projects next to `package.json`:
+A video is a folder with `index.ts`. The root of a command is its folder argument, and nothing else: the folder of a video, or of a series of videos (`AulaSeries`). Pass `.` for the current folder. No file lists the videos, and `package.json` has no aula configuration. A simple layout keeps the video folders next to `package.json`:
 
 ```text
 package.json                    the dependencies: aula and the kit
 tsconfig.json
 first-video/
-  index.ts                      the project module: defineProject
+  index.ts                      the video module: AulaVideo
   double-the-side.ts            one chapter module
 first-video-draft/
   index.ts
   double-the-side.ts
 ```
 
-Run each command as `pnpm aula <command> <folder>`, such as `pnpm aula check first-video` or `pnpm aula check .` from inside the project folder. In this repository, the folder [`examples`](../../examples) has this layout: run the commands of this page from the repository root, with `examples/` before the folder name (`pnpm aula check examples/first-video`, `pnpm aula web examples`). aula keeps no narration on disk. A command that makes a result, such as a video, takes the path of the result. Refer to [CLI](./cli.md#files).
+Run each command as `pnpm aula <command> <folder>`, such as `pnpm aula check first-video` or `pnpm aula check .` from inside the video folder. In this repository, the folder [`examples`](../../examples) has this layout: run the commands of this page from the repository root, with `examples/` before the folder name (`pnpm aula check examples/first-video`, `pnpm aula web examples`). aula keeps no narration on disk. A command that makes a result, such as a video, takes the path of the result. Refer to [CLI](./cli.md#files).
 
-## Make a first project
+## Make a first video
 
-A project is one folder that makes one video. Its `index.ts` has a default export that comes from `defineProject`: an `id` (the name of the video in its URL and in the commands: lowercase letters, digits and `-`), a title, the music (`{ seed }` for aula's music bed, or `false` for none: refer to [Narration](./narration.md#the-music-bed)), a theme (optional), a storyboard header, a lexicon (optional: the words with one reading in all of the video, refer to [Narration](./narration.md#the-project-lexicon)) and the chapters in order. The folder also has the chapter modules (one module for each chapter, with any file name) and the other files of the project, such as its notes and pictures.
+A video is one folder. The default export of its `index.ts` is an `AulaVideo`: an `id` (the name of the video in its URL and in the commands: lowercase letters, digits and `-`), a title, the music (`{ seed }` for aula's music bed, or `false` for none: refer to [Narration](./narration.md#the-music-bed)), a theme (optional), a storyboard header, a lexicon (optional: the words with one reading in all of the video, refer to [Narration](./narration.md#the-video-lexicon)) and the chapters in order. The folder also has the chapter modules (one module for each chapter, with any file name) and the other files of the video, such as its notes and pictures.
 
 ```ts
-import { defineProject } from "@beff/aula";
+import { AulaVideo } from "@beff/aula";
 import { theme } from "example-kit";
 import doubleTheSide from "./double-the-side.ts";
 
-export default defineProject({
+export default AulaVideo({
   id: "first-video-draft",
   title: "First Video (draft)",
   music: { seed: "first-video" },
@@ -69,16 +69,16 @@ export default defineProject({
 });
 ```
 
-The `theme` styles the title card, the chapter cards and the docked heading. A project imports it from its kit. With no `theme`, the project has the default theme, `m.theme`. Refer to [Kits](./kits.md#themes).
+The `theme` styles the title card, the chapter cards and the docked heading. A video imports it from its kit. With no `theme`, the video has the default theme, `m.theme`. Refer to [Kits](./kits.md#themes).
 
-A project imports only the files of its own folder and packages (aula, its kit, other npm packages). Put the parts that two projects use in a kit.
+A video imports only the files of its own folder and packages (aula, its kit, other npm packages). Put the parts that two videos use in a kit.
 
 Write the script and the storyboard notes first, with no animation code. Each ``` show`note``25%` ``` with no function is an open move: it has no animation yet. The `` `25%` `` after the note is the timing of the move: a quarter of its `say`. Each `show` has a timing. The `camera` of the chapter is how the picture moves while the chapter plays ([Camera modes](./chapters.md#camera-modes)):
 
 ```ts
-import { defineChapter, paragraph, say, show } from "@beff/aula";
+import { AulaChapter, paragraph, say, show } from "@beff/aula";
 
-export default defineChapter({
+export default AulaChapter({
   id: "double-the-side",
   heading: "Double the side",
   metaphor: "a square tiled with unit squares.",
@@ -120,7 +120,7 @@ pnpm aula timeline first-video-draft
 pnpm aula web
 ```
 
-`web` prints the address of a local page. Pass the folder of a video or of a series (or `cd` there): that path is the root. For a set of videos, add an `index.ts` with `defineSeries({ id, title, videos })` that imports each video: the page lists the videos in the order of `videos` and numbers them. Refer to [API](./api.md#a-series-defineseries). An open move holds the picture. Refer to [The order of the videos](./web.md#the-order-of-the-videos).
+`web` prints the address of a local page. Pass the folder of a video or of a series (or `cd` there): that path is the root. For a set of videos, add an `index.ts` with `AulaSeries({ id, title, videos })` that imports each video: the page lists the videos in the order of `videos` and numbers them. Refer to [API](./api.md#a-series-defineseries). An open move holds the picture. Refer to [The order of the videos](./web.md#the-order-of-the-videos).
 
 ## Animate the moves
 
@@ -150,7 +150,7 @@ To host a series of videos, make a website of its folder: `pnpm aula site videos
 
 ## A project skill
 
-A repository can have its own short skill. It says "follow the aula skill", and adds the paths, what a source is, the extra review items and the gates of the project. Refer to [How a project adds to this skill](../../packages/aula-method/SKILL.md#how-a-project-adds-to-this-skill). The [example project skill](../../examples/skills/example-video/SKILL.md) and the [bank project's guide](../../examples/bank-funding-and-solvency/GUIDE.md) are models.
+A repository can have its own short skill. It says "follow the aula skill", and adds the paths, what a source is, the extra review items and the gates of the project. Refer to [How a project adds to this skill](../../packages/aula-method/SKILL.md#how-a-project-adds-to-this-skill). The [example project skill](../../examples/skills/example-video/SKILL.md) and the [bank video's guide](../../examples/bank-funding-and-solvency/GUIDE.md) are models.
 
 ## Next steps
 

@@ -4,7 +4,7 @@ import path from "node:path";
 
 import { expect, test } from "vitest";
 
-import { defineChapter, defineProject, m, paragraph, readChapter, say, show } from "./index.ts";
+import { AulaChapter, AulaVideo, m, paragraph, readChapter, say, show } from "./index.ts";
 import { v8Frames } from "./run.ts";
 
 const SOURCE = `const x = 1;\n\nfunction f() {\n  return x;\n}`;
@@ -66,7 +66,7 @@ test("the light style, the window and the options of the panel and the text", ()
 
 test("a language with no grammar is an error at the Code call", () => {
   let call: Error | undefined;
-  const chapter = defineChapter({
+  const chapter = AulaChapter({
     id: "code",
     heading: "Code",
     metaphor: "a listing",
@@ -79,7 +79,7 @@ test("a language with no grammar is an error at the Code call", () => {
   });
   const theme = { background: "#000000", heading: m.WHITE, accent: m.YELLOW, docked: m.WHITE };
   const sizes = { headingSize: 52, kickerSize: 20, dockedSize: 24, numberSize: 16 };
-  const project = defineProject({
+  const project = AulaVideo({
     id: "code",
     music: false,
     title: "Code",

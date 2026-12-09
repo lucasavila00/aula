@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { defineChapter, defineProject, m, paragraph, say, show } from "@beff/aula";
+import { AulaChapter, AulaVideo, m, paragraph, say, show } from "@beff/aula";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
@@ -46,14 +46,14 @@ test("an error in the scope of a temporary folder removes the folder", async () 
 test("a preview that a render error stops removes its work folder", async () => {
   await using temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-temp-preview-"));
   await using out = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-temp-out-"));
-  const chapter = defineChapter({
+  const chapter = AulaChapter({
     id: "square",
     heading: "Square",
     metaphor: "a square",
     camera: "off",
     rows: () => [paragraph(), say`A square appears.`, show`square``25%`((s) => s.play(m.FadeIn(m.Square())))],
   });
-  const project = defineProject({ id: "temp", music: false, title: "Temp", theme, chapters: [chapter] });
+  const project = AulaVideo({ id: "temp", music: false, title: "Temp", theme, chapters: [chapter] });
   const capabilities = Capabilities.create<
     EnvCapability | FsCapability | LogCapability | NarratorCapability | RenderCapability
   >({
@@ -62,10 +62,11 @@ test("a preview that a render error stops removes its work folder", async () => 
     log: quiet,
     narrator: oneNarrator({
       speak: () => Promise.reject(new Error("preview does not speak")),
-      time: (words) => Promise.resolve({ samples: words.join(" ").length * 6, sampleRate: 100, words: null }),
+      time: (words) =>
+        Promise.resolve({ samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null }),
       tryTime: async (_capabilities, words) => ({
         _tag: "Right" as const,
-        right: { samples: words.join(" ").length * 6, sampleRate: 100, words: null },
+        right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null },
       }),
     }),
     render: {

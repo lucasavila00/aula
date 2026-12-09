@@ -1,6 +1,6 @@
-import { m, defineChapter, say, show, paragraph } from "@beff/aula";
+import { m, AulaChapter, say, show, paragraph } from "@beff/aula";
 
-export default defineChapter({
+export default AulaChapter({
   id: "a-dot-moves",
   heading: "A dot moves",
   metaphor: "a dot",

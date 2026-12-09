@@ -5,12 +5,25 @@ use aula_engine::narration as n;
 use aula_engine::text as t;
 
 use crate::bindings::aula::engine::types::{
-    ChapterText, Diagnostic, Embed, EmbedKind, Frame, Location, Move, Note, ParagraphText, Related,
-    Say, Severity,
+    ChapterText, Diagnostic, Embed, EmbedKind, Frame, Location, Move, Note, ParagraphText,
+    Providers, Related, Say, Severity,
 };
 use crate::bindings::exports::aula::engine::engine::{
-    Instant, Narration, NarrationCue, NarrationWord, Screen, Shown,
+    Instant, Narration, NarrationCue, NarrationSentence, NarrationWord, Screen, Shown,
 };
+
+/// The WIT form of the providers with a reading for one word.
+pub(crate) fn providers(r: &t::Readers) -> Providers {
+    let mut out = Providers::empty();
+    out.set(Providers::AULA, r.aula);
+    out.set(Providers::PHONON, r.phonon);
+    out
+}
+
+/// The engine's form of the providers with a reading for one word.
+pub(crate) fn readers(p: Providers) -> t::Readers {
+    t::Readers { aula: p.contains(Providers::AULA), phonon: p.contains(Providers::PHONON) }
+}
 
 /// An error with `message`, `hint` and a stable `code`.
 pub(crate) fn err_code(message: String, hint: Option<&str>, code: &str) -> Diagnostic {
@@ -122,6 +135,7 @@ pub(crate) fn wit_text(x: &t::ChapterText) -> ChapterText {
         heading: x.heading.clone(),
         heading_spoken: x.heading_spoken.clone(),
         heading_plain: x.heading_plain.clone(),
+        heading_readers: x.heading_readers.iter().map(providers).collect(),
         metaphor: x.metaphor.clone(),
         paragraphs: x
             .paragraphs
@@ -141,6 +155,7 @@ pub(crate) fn wit_text(x: &t::ChapterText) -> ChapterText {
                         text: s.text.clone(),
                         spoken: s.spoken.clone(),
                         plain: s.plain.clone(),
+                        readers: s.readers.iter().map(providers).collect(),
                     })
                     .collect(),
                 moves: p
@@ -179,6 +194,7 @@ pub(crate) fn chapter_text(x: ChapterText) -> t::ChapterText {
         heading: x.heading,
         heading_spoken: x.heading_spoken,
         heading_plain: x.heading_plain,
+        heading_readers: x.heading_readers.into_iter().map(readers).collect(),
         metaphor: x.metaphor,
         paragraphs: x
             .paragraphs
@@ -194,6 +210,7 @@ pub(crate) fn chapter_text(x: ChapterText) -> t::ChapterText {
                         text: s.text,
                         spoken: s.spoken,
                         plain: s.plain,
+                        readers: s.readers.into_iter().map(readers).collect(),
                     })
                     .collect(),
                 moves: p
@@ -244,6 +261,14 @@ pub(crate) fn narration(x: Narration) -> n::Narration {
                     .map(|w| n::Word { text: w.text, start_frame: w.start_frame.into() })
                     .collect(),
                 spoken: c.spoken.map(|n| n as usize),
+                sentences: c
+                    .sentences
+                    .into_iter()
+                    .map(|s| n::Sentence {
+                        word: s.word as usize,
+                        start_frame: s.start_frame.into(),
+                    })
+                    .collect(),
             })
             .collect(),
     }
@@ -269,6 +294,14 @@ pub(crate) fn narration_record(x: n::Narration) -> Narration {
                     .map(|w| NarrationWord { text: w.text, start_frame: frame(w.start_frame) })
                     .collect(),
                 spoken: c.spoken.map(|n| n as u32),
+                sentences: c
+                    .sentences
+                    .into_iter()
+                    .map(|s| NarrationSentence {
+                        word: s.word as u32,
+                        start_frame: frame(s.start_frame),
+                    })
+                    .collect(),
             })
             .collect(),
     }

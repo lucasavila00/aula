@@ -41,10 +41,10 @@ export type { Narrator, Narrators } from "./narrator.ts";
 
 /** The file operations of the tools: a subset of `node:fs/promises`, and `existsSync`, which
  * never throws, with `statSync` and `readFileSync` (the header of a clip, which a check reads
- * in one synchronous call). @beff/aula-project and the CLI take the same capability. */
+ * in one synchronous call). @beff/aula-video and the CLI take the same capability. */
 type FsLike = Pick<
   typeof fsPromises,
-  "readFile" | "writeFile" | "rename" | "rm" | "mkdir" | "mkdtemp" | "readdir" | "stat"
+  "readFile" | "writeFile" | "rename" | "rm" | "mkdir" | "mkdtemp" | "readdir" | "stat" | "realpath"
 > & {
   existsSync: typeof existsSync;
   statSync: typeof statSync;

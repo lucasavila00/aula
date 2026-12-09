@@ -1,12 +1,12 @@
-import { defineProject } from "@beff/aula";
+import { AulaVideo } from "@beff/aula";
 import { theme } from "../theme.ts";
 
-export default defineProject({
+export default AulaVideo({
   id: "wip",
   music: false,
   title: "Wip",
   theme,
   draft: true,
-  lexicon: { "also bad": { say: "no" } },
+  lexicon: { aula: { "also bad": { say: "no" } } },
   chapters: [],
 });

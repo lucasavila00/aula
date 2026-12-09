@@ -56,7 +56,9 @@ execFileSync(
   process.execPath,
   [
     dtsBin,
-    join(PACKAGE, "type-entries/index.ts"),
+    // The same entry as the JS bundle, so the two export the same names. tsconfig.types.json
+    // maps @beff/aula-core to its built .d.ts files, so the types inline it.
+    join(PACKAGE, "src/index.ts"),
     "-o",
     join(DIST, "index.d.ts"),
     "--no-check",
@@ -64,7 +66,7 @@ execFileSync(
     // files and in pointcloud, PathFunc in engine and utils, Mobject as both the
     // WIT class and the Manim type, …). With this on, dts-bundle-generator
     // renames the colliding nodes and warns that they will not be exported.
-    // Public names users need are already on `m` and in type-entries/index.ts.
+    // Public names users need are already on `m` and in src/index.ts.
     "--export-referenced-types",
     "false",
     "--project",

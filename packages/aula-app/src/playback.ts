@@ -44,7 +44,7 @@
 // it waits.
 
 import type { Voice } from "@beff/aula-core";
-import type { TimelineChapter } from "@beff/aula-project";
+import type { TimelineChapter } from "@beff/aula-video";
 import { chapterAt } from "./timeline.ts";
 
 /** Seconds of ready sound after the position: playback starts, or starts again after a seek or a

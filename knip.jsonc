@@ -31,8 +31,8 @@
       "entry": ["test/fixture/index.ts"]
     },
     "packages/aula": {
-      // Public shim entries, the type rollup inputs, and the build scripts.
-      "entry": ["src/*.ts", "type-entries/*.ts", "scripts/*.ts"],
+      // Public shim entries (the JS bundle and the type rollup both read them), and the build scripts.
+      "entry": ["src/*.ts", "scripts/*.ts"],
       // Listed for the published package: the Rolldown bundle keeps mathjax external.
       "ignoreDependencies": ["mathjax-full"]
     },

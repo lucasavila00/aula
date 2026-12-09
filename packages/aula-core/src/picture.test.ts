@@ -5,7 +5,7 @@ import path from "node:path";
 
 import { describe, expect, test } from "vitest";
 
-import { checkChapter, defineChapter, defineProject, m, paragraph, say, show, type Row } from "./index.ts";
+import { checkChapter, AulaChapter, AulaVideo, m, paragraph, say, show, type Row } from "./index.ts";
 import { MAX_PICTURE_BYTES, MAX_PICTURE_PIXELS, probePicture, type Picture } from "./picture.ts";
 import { type Host, v8Frames } from "./run.ts";
 
@@ -192,7 +192,7 @@ const theme: m.Theme = {
   numberSize: 16,
 };
 
-/** The files of the project folder, by their paths from it. */
+/** The files of the video folder, by their paths from it. */
 const files = new Map<string, Uint8Array>([
   ["pictures/photo.png", example("photo.png")],
   ["pictures/diagram.svg", example("diagram.svg")],
@@ -223,8 +223,8 @@ function check(given: string): string[] {
       s.play(m.FadeIn(m.Image(given)));
     }),
   ];
-  const chapter = defineChapter({ id: "pictures", heading: "Pictures", metaphor: "a frame", camera: "off", rows });
-  const project = defineProject({ id: "pictures", music: false, title: "Pictures", theme, chapters: [chapter] });
+  const chapter = AulaChapter({ id: "pictures", heading: "Pictures", metaphor: "a frame", camera: "off", rows });
+  const project = AulaVideo({ id: "pictures", music: false, title: "Pictures", theme, chapters: [chapter] });
   return checkChapter(project, 1, { host }).diagnostics.map(
     (d) => `${d.severity} ${String(d.location?.line)}: ${d.message}`,
   );
@@ -241,15 +241,15 @@ function sized(scale: number): string[] {
       s.play(logo.animate.scale(scale));
     }),
   ];
-  const chapter = defineChapter({ id: "pictures", heading: "Pictures", metaphor: "a frame", camera: "push-in", rows });
-  const project = defineProject({ id: "pictures", music: false, title: "Pictures", theme, chapters: [chapter] });
+  const chapter = AulaChapter({ id: "pictures", heading: "Pictures", metaphor: "a frame", camera: "push-in", rows });
+  const project = AulaVideo({ id: "pictures", music: false, title: "Pictures", theme, chapters: [chapter] });
   return checkChapter(project, 1, { host })
     .diagnostics.filter((d) => d.code === "picture-too-large")
     .map((d) => `${d.severity}: ${d.message}`);
 }
 
 describe("aula check", () => {
-  test("a picture of the project folder is checked with no problem", () => {
+  test("a picture of the video folder is checked with no problem", () => {
     expect(check("pictures/photo.png")).toEqual([]);
     expect(check("./pictures/../pictures/diagram.svg")).toEqual([]);
   });
@@ -283,7 +283,7 @@ describe("aula check", () => {
     `);
     expect(check("https://example.com/a.png")).toMatchInlineSnapshot(`
       [
-        "error 223: m.Image: "https://example.com/a.png" is a URL: aula plays files of the project and of its packages",
+        "error 223: m.Image: "https://example.com/a.png" is a URL: aula plays files of the video and of its packages",
       ]
     `);
     expect(check("../outside.png")).toMatchInlineSnapshot(`

@@ -4,6 +4,7 @@ import { expect, test } from "../test.ts";
 import { fastNarrators } from "../fast-narrator.ts";
 import { BASE_PATH } from "../sites.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
+import { press } from "../controls.ts";
 
 // The URL of each video (#904), on the site of examples/series that `aula site --base` made,
 // served under a base path (sites.ts). A click in the list puts the URL and the title of the video
@@ -14,7 +15,7 @@ import { fakeNarrator } from "../narrator-swap.ts";
 const SPEAK_MS = 50;
 
 /** The button of the chosen video in the list. */
-const chosen = (page: Page) => page.locator("nav ol button.on");
+const chosen = (page: Page) => page.locator("nav ol button[aria-current=true]");
 
 const button = (page: Page, title: string) => page.getByRole("button", { name: new RegExp(`^\\d+\\. ${title}$`) });
 
@@ -40,7 +41,7 @@ test("a click in the list changes the URL, back returns to the list, and forward
   await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}next-steps/`);
   await expect(chosen(page)).toHaveAccessibleName(/Next Steps$/);
   // The files of the site still come from its root after the URL changed.
-  await page.locator("main .play").click();
+  await press(page.locator("main .play"));
   await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   await expect(page.getByRole("alert")).toBeHidden();
 });

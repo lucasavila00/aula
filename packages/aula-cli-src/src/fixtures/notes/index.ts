@@ -1,14 +1,14 @@
 // A project with words whose reading is not clear (notes.test.ts).
-import { defineProject } from "@beff/aula";
+import { AulaVideo } from "@beff/aula";
 import words from "./words.ts";
 import decided from "./decided.ts";
 import { theme } from "../errors/theme.ts";
 
-export default defineProject({
+export default AulaVideo({
   id: "notes",
   music: false,
   title: "Notes on Vello",
   theme,
-  lexicon: { Lottie: { phonemes: "lˈɒti" } },
+  lexicon: { aula: { Lottie: { phonemes: "lˈɒti" } } },
   chapters: [words, decided],
 });

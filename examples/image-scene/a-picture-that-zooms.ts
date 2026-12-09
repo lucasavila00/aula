@@ -1,9 +1,9 @@
-import { m, defineChapter, paragraph, say, show } from "@beff/aula";
+import { m, AulaChapter, paragraph, say, show } from "@beff/aula";
 
 // The pictures of the golden frames of #896: an SVG at its own size in the half-size frame of the
 // golden frames (4/3 units high: 40 pixels), and the same SVG that zooms to 4 times that size in
 // 2 seconds, with the push-in camera.
-export default defineChapter({
+export default AulaChapter({
   id: "a-picture-that-zooms",
   heading: "A picture that zooms",
   metaphor: "a magnifying glass over a logo.",

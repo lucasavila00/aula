@@ -1,8 +1,8 @@
-import { defineProject } from "@beff/aula";
+import { AulaVideo } from "@beff/aula";
 import { theme } from "example-kit";
 import equityAsAFormula from "./equity-as-a-formula.ts";
 
-export default defineProject({
+export default AulaVideo({
   id: "equity-formula",
   music: false,
   title: "Equity Formula",

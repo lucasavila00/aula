@@ -1,11 +1,11 @@
 // The files of the page: `bundle.json` and `media/` at the site root, as `aula site` writes them
-// and `aula web` serves them (ADR 04). `bundle.json` is a `SiteBundleJson` of @beff/aula-project:
+// and `aula web` serves them (ADR 04). `bundle.json` is a `SiteBundleJson` of @beff/aula-video:
 // the canonical `WorkspaceBundle`, the site's title, the list of its videos (so the list shows
 // before the engine loads) and the paths of its static media files; or the diagnostics of the
 // code, which only `aula web` serves. `aula web` sends an event on `changes` after each change of
 // the files; a static host has no `changes`, so the page gets no event there.
 
-import type { SiteBundleJson } from "@beff/aula-project";
+import type { SiteBundleJson } from "@beff/aula-video";
 
 import type { FilesLike } from "./capabilities.ts";
 

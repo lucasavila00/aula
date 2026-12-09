@@ -1,4 +1,4 @@
-import { defineChapter, m, say, show } from "@beff/aula";
+import { AulaChapter, m, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
 
@@ -8,7 +8,7 @@ const CHAPTER = "crates/aula-engine/src/chapter.rs";
 const NARRATION = "crates/aula-engine/src/narration.rs";
 const RECORDER = "crates/aula-scene/src/record.rs";
 
-export default defineChapter({
+export default AulaChapter({
   id: "whole-frames",
   heading: "Whole frames",
   metaphor:

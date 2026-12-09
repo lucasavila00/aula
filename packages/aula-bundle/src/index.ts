@@ -6,7 +6,7 @@
 // is a package like any other: the bundle has it.
 //
 // A workspace is the `index.ts` of a folder and the modules that it imports: a video
-// (`defineProject`) or a series (`defineSeries`). No folder is scanned.
+// (`AulaVideo`) or a series (`AulaSeries`). No folder is scanned.
 //
 // esbuild strips types a little more permissively than Node's type stripping (it accepts
 // enums and parameter properties, for example). The CLI under Node, and CI, stay the
@@ -32,6 +32,10 @@ export interface Tree {
    * the asset files of the packages (`packageAssets`) reads it; a tree with no file list leaves
    * it out. */
   files?(folder: string): Promise<string[]>;
+  /** The path from the root of the real folder of `folder`, after links (a `file:` or workspace
+   * package in `node_modules` is a link): null when the real folder is outside the root or in a
+   * `node_modules` folder, or when there is no such folder. A tree with no links leaves it out. */
+  real?(folder: string): Promise<string | null>;
 }
 
 /** A tree of the files `paths` (from the root): `read` gives the text of a file (null when there
@@ -97,6 +101,10 @@ export interface WorkspaceBundle {
   code: string;
   /** Source map JSON whose source names start with `SOURCE_PREFIX`. */
   map: string;
+  /** The folders of the packages that the code is in, when they are in the root: the folder of
+   * the nearest package.json of each input that is not in `node_modules`, as paths from the root,
+   * sorted. The owner root of a file of the package (`workspaceHost`), as in the host of Node. */
+  packages: string[];
   /** When true, `draft: true` projects stay in the list (`--include-drafts`). */
   includeDrafts?: boolean;
 }
@@ -261,15 +269,16 @@ async function packageModule(tree: Tree, folder: string, subpath: string): Promi
 }
 
 /** The module of the bare `specifier` imported by `importer`: in the `node_modules` folders
- * from the importer's folder up to the root, as Node finds it. */
+ * from the importer's folder up to the root, as Node finds it. A package that is a link to a
+ * folder in the root has the real path of that folder (`Tree.real`); any other package keeps
+ * `node_modules/<name>/<path>`. */
 async function resolveBare(tree: Tree, specifier: string, importer: string): Promise<string | null> {
   const { name, subpath } = packageOf(specifier);
   for (let dir = dirname(importer); ; dir = dirname(dir)) {
-    const found = await packageModule(
-      tree,
-      dir === "" ? `node_modules/${name}` : `${dir}/node_modules/${name}`,
-      subpath,
-    );
+    const linked = dir === "" ? `node_modules/${name}` : `${dir}/node_modules/${name}`;
+    // A file has one name: its real path from the root, when the package is a link to a folder
+    // in the root (#1072).
+    const found = await packageModule(tree, (await tree.real?.(linked)) ?? linked, subpath);
     if (found !== null) return found;
     if (dir === "") return null;
   }
@@ -325,13 +334,45 @@ export async function resolvePackage(tree: Tree, specifier: string, importer: st
   return null;
 }
 
-/** The module of a folder: its default export is a video (`defineProject`) or a series
- * (`defineSeries`). Each command reads it, and nothing else, to find its videos. */
+/** The module of a folder: its default export is a video (`AulaVideo`) or a series
+ * (`AulaSeries`). Each command reads it, and nothing else, to find its videos. */
 export const INDEX = "index.ts";
 
 /** The error of a folder with no `index.ts`. */
 export const noIndexMessage = (folder: string): string =>
-  `no ${INDEX} in ${folder}: export default defineProject(...) or defineSeries(...)`;
+  `no ${INDEX} in ${folder}: export default AulaVideo(...) or AulaSeries(...)`;
+
+/** The error of an `index.ts` (`file`) whose default export is not a video or a series. */
+export const notIndexMessage = (file: string): string =>
+  `the default export of ${file} is not an AulaVideo or an AulaSeries`;
+
+/** The hint of `notIndexMessage`. */
+export const NOT_INDEX_HINT =
+  "write `export default AulaVideo({ id, title, music, chapters })` or `export default AulaSeries({ id, title, videos })`";
+
+/** The folders of the nearest package.json of the files `inputs` (paths from the root of `tree`)
+ * that are not in `node_modules`, sorted: not the root. */
+async function packageFolders(tree: Tree, inputs: readonly string[]): Promise<string[]> {
+  const found = new Set<string>();
+  const known = new Map<string, boolean>();
+  const has = async (folder: string): Promise<boolean> => {
+    const seen = known.get(folder);
+    if (seen !== undefined) return seen;
+    const there = (await tree.read(`${folder}/package.json`)) !== null;
+    known.set(folder, there);
+    return there;
+  };
+  for (const input of inputs) {
+    if (input.split("/").includes("node_modules")) continue;
+    for (let folder = dirname(input); folder !== ""; folder = dirname(folder)) {
+      if (await has(folder)) {
+        found.add(folder);
+        break;
+      }
+    }
+  }
+  return [...found].toSorted();
+}
 
 /** Bundles the `index.ts` of `tree` (rooted at `root`), with the modules that it imports, into
  * one canonical `WorkspaceBundle` using the host-provided `bundler`. Used by `aula site`, `aula web`,
@@ -344,11 +385,12 @@ export async function bundleWorkspace(
   if ((await tree.read(INDEX)) === null) throw new Error(noIndexMessage(root));
   const bundled = await bundle(bundler, tree, INDEX, PROVIDED_IMPORTS);
   if (bundled._tag === "Left") return bundled;
+  const { code, map, inputs } = bundled.right;
   return {
     _tag: "Right",
     right: {
-      bundle: { name: root, code: bundled.right.code, map: bundled.right.map },
-      inputs: bundled.right.inputs,
+      bundle: { name: root, code, map, packages: await packageFolders(tree, inputs) },
+      inputs,
     },
   };
 }

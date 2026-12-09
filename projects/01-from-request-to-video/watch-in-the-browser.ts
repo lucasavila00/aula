@@ -1,4 +1,4 @@
-import { m, defineChapter, say, show } from "@beff/aula";
+import { m, AulaChapter, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
 
@@ -192,7 +192,7 @@ function moveBlock(x: number, w: number): m.Mobject {
 const columnParts = (column: ReturnType<typeof rowColumn>): m.Mobject[] =>
   column.tiles.flatMap((t) => [t.body, t.words, t.socket].filter((x): x is m.Mobject => x !== undefined));
 
-export default defineChapter({
+export default AulaChapter({
   id: "watch-in-the-browser",
   heading: "Watch in the browser",
   metaphor:
@@ -226,7 +226,7 @@ export default defineChapter({
     // Paragraph 2: the steps of the narration after an edit, in a row above the play bar.
     const again = steps.map((row, i) => row.map((_, j) => stepRect([stepX(i, j), win.barY + AGAIN_DY], stepW, true)));
 
-    // Paragraph 3: the project folder, its pages and kit, the website, the page on GitHub Pages.
+    // Paragraph 3: the video folder, its pages and kit, the website, the page on GitHub Pages.
     const projectFolder = folder(FOLDER_C);
     const folderName = label("project", INK, 20).nextTo(projectFolder, m.LEFT, { buff: 0.2 });
     const pages = [0, 1, 2].map((i) =>
@@ -285,7 +285,7 @@ export default defineChapter({
           sources: [
             "packages/aula-method/SKILL.md",
             "docs/agents/web.md",
-            "packages/aula-project/src/videos.ts",
+            "packages/aula-video/src/videos.ts",
             "packages/aula-app/src/player.ts",
             "docs/agents/narration.md",
           ],
@@ -309,7 +309,7 @@ export default defineChapter({
           sources: [
             "packages/aula-method/SKILL.md",
             "docs/agents/web.md",
-            "packages/aula-project/src/videos.ts",
+            "packages/aula-video/src/videos.ts",
             "packages/aula-app/src/player.ts",
             "docs/agents/narration.md",
           ],
@@ -332,7 +332,7 @@ export default defineChapter({
         sources: [
           "packages/aula-method/SKILL.md",
           "docs/agents/web.md",
-          "packages/aula-project/src/videos.ts",
+          "packages/aula-video/src/videos.ts",
           "packages/aula-app/src/player.ts",
           "docs/agents/narration.md",
         ],
@@ -346,7 +346,7 @@ export default defineChapter({
       ),
 
       paragraph`the page keeps no speech: an edit narrates the video again from the viewer's place.`({
-        sources: ["packages/aula-project/src/videos.ts", "docs/agents/web.md", "docs/agents/narration.md"],
+        sources: ["packages/aula-video/src/videos.ts", "docs/agents/web.md", "docs/agents/narration.md"],
       }),
       say`The page keeps no speech. Save an edit, and it narrates the video again from your place.`,
       show`a second row of green steps fills just above the play bar, from the fourth block to the end and then over the first three blocks, while the play bar under it stays green``60%`(
@@ -365,7 +365,7 @@ export default defineChapter({
       ),
 
       paragraph`the page replaces only a chapter whose sound or picture changed, so playback keeps its place.`({
-        sources: ["packages/aula-project/src/videos.ts", "docs/agents/web.md", "docs/agents/narration.md"],
+        sources: ["packages/aula-video/src/videos.ts", "docs/agents/web.md", "docs/agents/narration.md"],
       }),
       say`The page replaces only a chapter whose sound or picture changed. The playhead keeps its place.`,
       show`the new steps over the third block drop into the bar and take the place of its old green steps; the other new steps fade out, and the playhead stays on the fourth block``40%`(
@@ -380,12 +380,10 @@ export default defineChapter({
         },
       ),
 
-      paragraph`aula site makes a website of the project folder, and any static host, such as GitHub Pages, serves it.`(
-        {
-          sources: ["docs/agents/web.md", "docs/agents/cli.md"],
-        },
-      ),
-      say`aula site makes the project folder and its kit into a website.`,
+      paragraph`aula site makes a website of the video folder, and any static host, such as GitHub Pages, serves it.`({
+        sources: ["docs/agents/web.md", "docs/agents/cli.md"],
+      }),
+      say`aula site makes the video folder and its kit into a website.`,
       show`a grey project folder with a stack of source pages and a small kit box appears under the window, and the pages and the kit go into a small grey website page``65%`(
         (s) => {
           s.play(m.FadeIn(projectFolder), m.FadeIn(folderName), m.FadeIn(site), m.FadeIn(siteName));

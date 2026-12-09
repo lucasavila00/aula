@@ -1,14 +1,14 @@
-// The printing of diagnostics. The diagnostics themselves are @beff/aula-project's.
+// The printing of diagnostics. The diagnostics themselves are @beff/aula-video's.
 
 import type { Capabilities } from "@beff/diy";
 
 import { loadEngine } from "@beff/aula-core/run";
 import { renderDiagnostic } from "@beff/aula-core/text";
-import type { Diagnostic } from "@beff/aula-project";
-import { withSource } from "@beff/aula-project/node";
+import type { Diagnostic } from "@beff/aula-video";
+import { withSource } from "@beff/aula-video/node";
 import type { FsCapability, LogCapability } from "./capabilities.ts";
 
-export { diagnosticsOf } from "@beff/aula-project";
+export { diagnosticsOf } from "@beff/aula-video";
 
 /** Prints each diagnostic in the engine's one text form, with its source line from the file
  * under `root`: each with `print` (default: `log.out`). It loads the engine if it is not loaded:

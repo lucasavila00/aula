@@ -1,4 +1,4 @@
-import { m, defineChapter, say, show } from "@beff/aula";
+import { m, AulaChapter, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
 
@@ -8,12 +8,12 @@ const { GREY, HOST, INK, arrow, box, engineBox, label, rowColumn, tag } = kit.au
 
 const ENGINE = "packages/aula-core/src/engine.ts";
 const CHAPTERS = "docs/agents/chapters.md";
-const PROJECT = "packages/aula-project/src/node.ts";
+const PROJECT = "packages/aula-video/src/node.ts";
 
-/** The defineChapter call of examples/first-video-draft/double-the-side.ts, shortened. Its line
+/** The AulaChapter call of examples/first-video-draft/double-the-side.ts, shortened. Its line
  * numbers start at the line of the call. */
 const EXCERPT = [
-  "export default defineChapter({",
+  "export default AulaChapter({",
   '  heading: "Double the side",',
   '  metaphor: "a square tiled…",',
   "  rows: () => [",
@@ -35,7 +35,7 @@ const EXCERPT_DONE = EXCERPT.replace(
 /** The rows of the excerpt, in order. */
 const EXCERPT_ROWS = ["paragraph", "say", "show", "say", "show"] as const;
 
-/** The line of the defineChapter call in double-the-side.ts. */
+/** The line of the AulaChapter call in double-the-side.ts. */
 const CALL_LINE = 3;
 
 /** A blank video frame with a play bar. */
@@ -67,7 +67,7 @@ function chapterTile(center: m.Point): m.Mobject {
   return m.VGroup(frame, label("chapter", INK, 20).moveTo(center));
 }
 
-export default defineChapter({
+export default AulaChapter({
   id: "rows-are-data",
   heading: "Rows are data",
   metaphor:
@@ -136,7 +136,7 @@ export default defineChapter({
         sources: [CHAPTERS, ENGINE, "projects/03-inside-the-rust-engine/index.ts"],
       }),
       say`An aula chapter is one TypeScript module.`,
-      show`a code panel fades in at the left: a short defineChapter excerpt with a heading, a metaphor and a rows function``25%`(
+      show`a code panel fades in at the left: a short AulaChapter excerpt with a heading, a metaphor and a rows function``25%`(
         (s) => {
           s.play(m.FadeIn(panel, { shift: m.mul(m.RIGHT, 0.3) }), m.FadeIn(panelName));
         },
@@ -201,9 +201,9 @@ export default defineChapter({
         },
       ),
 
-      paragraph`defineChapter stores the fields and the place of its call, and runs nothing.`({ sources: [ENGINE] }),
+      paragraph`AulaChapter stores the fields and the place of its call, and runs nothing.`({ sources: [ENGINE] }),
       say`Define chapter makes no engine call.`,
-      show`the boxes leave; the defineChapter code panel comes back at the center``25%`((s) => {
+      show`the boxes leave; the AulaChapter code panel comes back at the center``25%`((s) => {
         panel.moveTo([0, -0.5]);
         s.play(...[node.group, nodeArrow, project.group, ...chapters, pkg, pkgArrow].map((x) => m.FadeOut(x)));
         s.play(m.FadeIn(panel));

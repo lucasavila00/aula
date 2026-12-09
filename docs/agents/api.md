@@ -202,12 +202,12 @@ card.width = 4;
 
 ## Files
 
-A project and a kit name files: a picture of `m.Image`, a clip or a picture of an [`embed`](./chapters.md#clips-between-says), and a font file of `fonts`. One rule gives each file: **a path starts at the folder of the source file that gives the path.** That file has the call: `asset("…")`, `m.Image("…")`, ``embed`…`("…")`` or `defineProject`. The chapter that runs, the working directory and the project that uses a kit do not change the file.
+A video and a kit name files: a picture of `m.Image`, a clip or a picture of an [`embed`](./chapters.md#clips-between-says), and a font file of `fonts`. One rule gives each file: **a path starts at the folder of the source file that gives the path.** That file has the call: `asset("…")`, `m.Image("…")`, ``embed`…`("…")`` or `AulaVideo`. The chapter that runs, the working directory and the video that uses a kit do not change the file.
 
 ```ts
 import { asset, m } from "@beff/aula";
 
-// brand/logo.svg next to this file, in a project or in a kit package.
+// brand/logo.svg next to this file, in a video or in a kit package.
 export const LOGO = asset("./brand/logo.svg");
 
 // In a chapter file: the same as m.Image(asset("pictures/photo.png")).
@@ -216,13 +216,13 @@ const photo = m.Image("pictures/photo.png", { height: 3 });
 
 - `asset(path)` makes an asset: the path and the place of the call. It reads no file, so it can be at the top of a module. Pass the asset to other files as a value: a helper, a card or a kit takes the asset, and the file stays the file of the line that made it.
 - A string in `m.Image`, `embed` (the file and `image`) and `fonts` is the same as `asset(string)` at that call.
-- Each file has an **owner root**: the project folder for a file of the project, and the package folder (the folder of its `package.json`) for a file of a package. A path can use `..`, but it cannot leave its owner root. A path uses `/`. It is not a URL or an absolute path.
+- Each file has an **owner root**: the video folder for a file of the video, and the package folder (the folder of its `package.json`) for a file of a package. A path can use `..`, but it cannot leave its owner root. A path uses `/`. It is not a URL or an absolute path.
 - aula loads only these extensions: `mp4`, `webm`, `wav`, `mp3`, `png`, `jpg`, `jpeg`, `webp`, `gif`, `svg`, `ttf` and `otf`. A file in a `node_modules` folder or in a hidden folder (its name starts with `.`) of its owner root is refused.
-- The file has one name in each command: its path from the root of the run. A file of a package is `node_modules/<name>/<path>`, for example `node_modules/logo-kit/brand/logo.svg`. `aula check`, `preview`, `export` and `web` read the file from the disk. `aula site` carries the files of the project folder and the asset files of each package that the project imports, at the same names.
-- A kit ships its files in its package. A project replaces a kit file with a value: the kit takes an optional asset, and the project gives its own. Refer to [Files of a kit](./kits.md#files-of-a-kit).
+- The file has one name: its real path from the root of the run, after the links are resolved. A kit that is a link to a folder in the root (a `file:` or workspace package: `node_modules/logo-kit` is a link to `logo-kit/`) has the path of that folder, for example `logo-kit/brand/logo.svg`. A package whose real folder is outside the root, or in a `node_modules` folder (a package from a registry), has no path from the root: its file is `node_modules/<name>/<path>`. `aula check`, `preview`, `export` and `web` read the file from the disk. `aula site` carries the files of the root folder and the asset files of each package outside it, one time each, at the same names.
+- A kit ships its files in its package. A video replaces a kit file with a value: the kit takes an optional asset, and the video gives its own. Refer to [Files of a kit](./kits.md#files-of-a-kit).
 - The `sources` of a [`paragraph`](./chapters.md) are not files of the video: they start at the working directory, and no command loads them.
 
-`aula check` reports each problem of a file at the line that gave the path: the `asset` call, or the call that took the string. When the asset comes from another line, the error adds `used at` with the line of the `m.Image` or `embed`. A problem on the title card adds `title card of` with the line of `defineProject`. A frame in a package has its name `node_modules/<name>/<path>`.
+`aula check` reports each problem of a file at the line that gave the path: the `asset` call, or the call that took the string. When the asset comes from another line, the error adds `used at` with the line of the `m.Image` or `embed`. A problem on the title card adds `title card of` with the line of `AulaVideo`. A frame in a package has the name of its file: `logo-kit/card.ts` for a kit in the root, `node_modules/<name>/<path>` for a package outside it.
 
 | Code | When |
 | --- | --- |
@@ -233,11 +233,11 @@ const photo = m.Image("pictures/photo.png", { height: 3 });
 | `asset-file` | The file is too large, or aula refuses its content. |
 | `font-file` | A font file that is not a TTF or OTF font, or that is too large. |
 
-Before 0.18, `m.Image` started at the chapter file that ran, and `embed` at the project folder. When a path has no file under the rule but has one under the old rule, the error has a note with that file: `Note: X is a file. Before 0.18 this path started at the chapter file.`
+Before 0.18, `m.Image` started at the chapter file that ran, and `embed` at the video folder. When a path has no file under the rule but has one under the old rule, the error has a note with that file: `Note: X is a file. Before 0.18 this path started at the chapter file.`
 
 ## Images
 
-`m.Image(path, { height, width })` is a picture from a file of the project, an object of the scene like a shape. It moves, scales, rotates and fades with the same calls (`shift`, `scale`, `rotate`, `m.FadeIn`, `setOpacity`, `animate`), and it is cropped like the other objects: the frame cuts what is outside it. It is 2 units high and as wide as the file's ratio gives; `height` or `width` fits it to that size. Its opacity is its fill opacity. It has no stroke.
+`m.Image(path, { height, width })` is a picture from a file of the video, an object of the scene like a shape. It moves, scales, rotates and fades with the same calls (`shift`, `scale`, `rotate`, `m.FadeIn`, `setOpacity`, `animate`), and it is cropped like the other objects: the frame cuts what is outside it. It is 2 units high and as wide as the file's ratio gives; `height` or `width` fits it to that size. Its opacity is its fill opacity. It has no stroke.
 
 ```ts
 const photo = m.Image("pictures/photo.png", { height: 3 }).shift(m.mul(m.LEFT, 3));
@@ -261,7 +261,7 @@ Rules:
 - The picture is embedded in the scene of the chapter, so `aula web`, the Pages site, `preview` and `export` show the same file. `aula site` carries the file: refer to [Files](#files).
 - Each picture is a texture (#896). Before the chapter plays, aula finds the largest size of the picture on screen in the chapter, and makes the texture at that size, with smaller copies at 1/2, 1/4 and so on (a mip chain, made in linear light). A frame draws the picture from the two copies nearest to its size and blends them, so a move, a turn, a fade, a zoom or a scale makes no new pixels, and a slow zoom does not jump. The preview, the export and the web player make the same textures with the same code; the browser and the export scale them a little differently at the edges. A raster file gives at most its own pixels, so a PNG, JPEG, WebP or GIF that shows larger than the file is softer. An SVG file is drawn at the size of its texture, with resvg.
 - A texture side is at most 8192 pixels. When a picture shows larger than that in the 1280×720 export (with the most zoom of the camera mode), `aula check` warns at the move (`picture-too-large`), and aula draws the picture at 8192 pixels. Show it smaller.
-- A picture is made when the chapter runs, so `aula web` reads its file in an extra pass over the chapter that runs the moves with no clock (`LocalProject.walk`), just before it draws the chapter.
+- A picture is made when the chapter runs, so `aula web` reads its file in an extra pass over the chapter that runs the moves with no clock (`LocalVideo.walk`), just before it draws the chapter.
 
 ## Arrows, arcs and curves
 
@@ -406,7 +406,7 @@ s.play(m.Succession(m.FadeIn(c, { runTime: 0.5 }), m.Wait(1), m.Indicate(c, { ru
 ## Text layouts
 
 - `m.Text(text, opts)` takes Manim's options: `font`, `fontSize`, `color`, `fillOpacity`, `strokeWidth`, `lineSpacing`, `slant` (`"ITALIC"` or `"OBLIQUE"`), `weight` (`m.BOLD`, another Pango name such as `m.MEDIUM`, or a number from 1 to 1000), `t2c`, `t2s`, `t2w`, `t2g` (a list of colours for each key), `gradient`, `tabWidth`, `height` and `width`. Each `t2*` key is a substring or a slice `"[start:end]"`.
-- `font` is a family name, as Manim's `font`: `"Monospace"` (the family of the mono role: the theme's `monoFont`, else JetBrains Mono, where every glyph has the same advance), `"Nunito Sans"` (the house font), `"JetBrains Mono"`, or a family of the project's fonts (refer to [Fonts](#fonts)). With no `font`, a text gets the font of its `role`: `"body"` (the default), `"heading"` or `"mono"`; with no `weight`, it gets the weight of its role. A family that does not exist, or a weight or an italic that the family has no face for, is an error at the call.
+- `font` is a family name, as Manim's `font`: `"Monospace"` (the family of the mono role: the theme's `monoFont`, else JetBrains Mono, where every glyph has the same advance), `"Nunito Sans"` (the house font), `"JetBrains Mono"`, or a family of the video's fonts (refer to [Fonts](#fonts)). With no `font`, a text gets the font of its `role`: `"body"` (the default), `"heading"` or `"mono"`; with no `weight`, it gets the weight of its role. A family that does not exist, or a weight or an italic that the family has no face for, is an error at the call.
 
 ```ts
 // A monospaced setting: the glyphs of the name are the first 24 submobjects.
@@ -495,33 +495,36 @@ const focus = m.SurroundingRectangle(body ?? listing);
 const dim = listing.codeLines.submobjects.filter((line) => line !== body).map((line) => line.animate.setOpacity(0.3));
 ```
 
-## The project: `defineProject`
+## The video: `AulaVideo`
 
-The `index.ts` of a project folder has `export default defineProject({ … })` (refer to [Getting started](./getting-started.md#make-a-first-project)). Its fields:
+The `index.ts` of a video folder has `export default AulaVideo({ … })` (refer to [Getting started](./getting-started.md#make-a-first-video)). Its fields:
 
 | Field | What it gives |
 | --- | --- |
-| `id` | Required. The name of the video: its URL, its line in `aula check` and its `--video` name. Lowercase letters and digits, in words joined by one `-`, such as `"first-video"`. A missing or bad id is an error at the `defineProject` call. The author owns the stability of the URL: aula never makes, changes or suggests an id, and has no redirect. |
+| `id` | Required. The name of the video: its URL, its line in `aula check` and its `--video` name. Lowercase letters and digits, in words joined by one `-`, such as `"first-video"`. A missing or bad id is an error at the `AulaVideo` call. The author owns the stability of the URL: aula never makes, changes or suggests an id, and has no redirect. |
 | `music` | Required. The music bed under the narration: `{ seed: "…" }` for aula's music, or `false` for no music. Refer to [Narration](./narration.md#the-music-bed). |
 | `title` | A display string only: aula derives no name from it, and titles can repeat. The title card (chapter 0): a plain string (the usual form), or a ``say`…` `` when a word needs `pronounce`. The title card shows the written text, and the narrator speaks the reading. Refer to [Narration](./narration.md#a-reading-that-depends-on-the-context). |
 | `storyboard` | The storyboard header: recurring objects, symbols and colour rules. Optional. |
 | `theme` | The colours and text sizes of the chrome. The default is `m.theme`. Refer to [Kits](./kits.md#themes). |
 | `card` | The chapter card and the docked heading. The default is `m.card`. Refer to [Kits](./kits.md#replace-the-card). |
-| `lexicon` | The words that have one reading in all of the video: a plain object (`Lexicon`) from a written word to a reading, `{ say: "…" }` or `{ phonemes: "…" }`, the same object that `pronounce` takes. The narrator speaks the reading at each use of the word in a `say`, in the title and in a heading. The default is no word. Refer to [Narration](./narration.md#the-project-lexicon). |
-| `fonts` | The font files of the project: `[{ family, path, weight?, style? }]` (`path` is a string or an [`asset`](#files)), one TTF or OTF file for each face (a variable file gives each weight of its axis). The default is no file. Refer to [Fonts](#fonts). |
-| `draft` | A project that is not complete. `aula check`, `aula web` and `aula site` skip it unless you pass `--include-drafts`. The default is false. Refer to [Web app](./web.md#draft-projects). |
-| `recommendedNarrator` | The voice of a run that gives none (`--voice`, or the player's setting), for example `"phonon/maeve"`. The default is aula-voice. A project has no other voice field: the voice is a setting of the run. Refer to [Narration](./narration.md#voices). |
+| `lexicon` | The words that have one reading in all of the video (`Lexicon`): one table for each provider of voices, `{ aula: { word: reading }, phonon: { word: reading } }`. An `aula` reading is `{ say: "…" }` or `{ phonemes: "…" }`; a `phonon` reading is `{ say: "…" }` (Phonon reads text). Each voice speaks the reading of its provider at each use of the word in a `say`, in the title and in a heading, and a provider with no reading says the word as written. The default is no word. Refer to [Narration](./narration.md#the-video-lexicon). |
+| `fonts` | The font files of the video: `[{ family, path, weight?, style? }]` (`path` is a string or an [`asset`](#files)), one TTF or OTF file for each face (a variable file gives each weight of its axis). The default is no file. Refer to [Fonts](#fonts). |
+| `draft` | A video that is not complete. `aula check`, `aula web` and `aula site` skip it unless you pass `--include-drafts`. The default is false. Refer to [Web app](./web.md#draft-videos). |
+| `recommendedNarrator` | The voice of a run that gives none (`--voice`, or the player's setting), for example `"phonon/maeve"`. The default is aula-voice. A video has no other voice field: the voice is a setting of the run. Refer to [Narration](./narration.md#voices). |
 | `pauseBetweenParagraphsSeconds` | The seconds from the last sound of a paragraph to the first sound of the next paragraph: 0 or more. The default is 2.0. A pause is longer only when the narration waits for a move. Refer to [Narration](./narration.md#pauses). |
 | `pauseBetweenSentencesSeconds` | The seconds from the last sound of a sentence to the first sound of the next sentence of the paragraph: 0 or more. The default is 1.0. |
-| `chapters` | The chapters, in order: the default exports of their chapter modules. Each chapter has a required `id` (`defineChapter({ id, … })`): the chapter name of the commands, with the rule of the video id, and not `title`. Two chapters of one video with one id are an error that names both. |
+| `chapters` | The chapters, in order: the default exports of their chapter modules. Each chapter has a required `id` (`AulaChapter({ id, … })`): the chapter name of the commands, with the rule of the video id, and not `title`. Two chapters of one video with one id are an error that names both. |
 
 ```ts
-export default defineProject({
+export default AulaVideo({
   id: "inside-the-rust-engine",
   title: "Inside the Rust Engine",
   music: { seed: "inside-the-rust-engine" },
   theme,
-  lexicon: { ...lexicon, aula: { phonemes: "ˈWlə" }, Mobject: { say: "M object" } },
+  lexicon: {
+    aula: { ...lexicon.aula, aula: { phonemes: "ˈWlə" }, Mobject: { say: "M object" } },
+    phonon: { ...lexicon.phonon, aula: { say: "ow la" }, Mobject: { say: "M object" } },
+  },
   chapters,
 });
 ```
@@ -530,19 +533,19 @@ export default defineProject({
 
 ```ts
 // aula's music bed: the seed picks one bed of the library.
-export default defineProject({ id: "inside-the-rust-engine", title: "Inside the Rust Engine", music: { seed: "inside-the-rust-engine" }, chapters });
+export default AulaVideo({ id: "inside-the-rust-engine", title: "Inside the Rust Engine", music: { seed: "inside-the-rust-engine" }, chapters });
 
 // No music: the audio is the narration only.
-export default defineProject({ id: "inside-the-rust-engine", title: "Inside the Rust Engine", music: false, chapters });
+export default AulaVideo({ id: "inside-the-rust-engine", title: "Inside the Rust Engine", music: false, chapters });
 ```
 
-A project with no `music`, with `music: {}` or with an empty seed does not compile, and `defineProject` gives the same error at run time.
+A video with no `music`, with `music: {}` or with an empty seed does not compile, and `AulaVideo` gives the same error at run time.
 
 A word of the title whose reading changes with the context takes `pronounce` in a `say`. The title card shows "The GB story", and the narrator says "The Great Britain story":
 
 ```ts
-export default defineProject({
-  title: say`The ${pronounce("GB", { say: "Great Britain" })} story`,
+export default AulaVideo({
+  title: say`The ${pronounce("GB", { aula: { say: "Great Britain" }, phonon: { say: "Great Britain" } })} story`,
   music: { seed: "the-gb-story" },
   chapters,
 });
@@ -550,11 +553,11 @@ export default defineProject({
 
 ### Fonts
 
-A project gives its own font files in `fonts`. Each file is a TTF or OTF file, and is one face of a family: a `family` name, a `path` (a string from `index.ts`, or an [`asset`](#files): a kit can ship its fonts), a `weight` (a Pango name or a number) and a `style` (`"normal"`, the default, or `"italic"`). A static file has the weight 400 when it gives none. A variable file (a `wght` axis) gives every weight of its axis when it gives none, and only its `weight` when it gives one; an `ital` or `slnt` axis gives its italic faces. aula does not read WOFF, WOFF2 or TTC files: convert a WOFF2 file to TTF or OTF, or download the TTF file of the font.
+A video gives its own font files in `fonts`. Each file is a TTF or OTF file, and is one face of a family: a `family` name, a `path` (a string from `index.ts`, or an [`asset`](#files): a kit can ship its fonts), a `weight` (a Pango name or a number) and a `style` (`"normal"`, the default, or `"italic"`). A static file has the weight 400 when it gives none. A variable file (a `wght` axis) gives every weight of its axis when it gives none, and only its `weight` when it gives one; an `ital` or `slnt` axis gives its italic faces. aula does not read WOFF, WOFF2 or TTC files: convert a WOFF2 file to TTF or OTF, or download the TTF file of the font.
 
-A text names a family in `font`, and `weight` picks the face of that exact weight. An italic text (`slant: m.ITALIC`, `t2s`, `<i>`, `\textit`) needs the italic face of its weight: a project family with no italic face is an error at the text. `slant: m.OBLIQUE` asks for a faux italic, a slanted copy of the upright face. The built-in families have no italic face, so their italic is the faux italic.
+A text names a family in `font`, and `weight` picks the face of that exact weight. An italic text (`slant: m.ITALIC`, `t2s`, `<i>`, `\textit`) needs the italic face of its weight: a family of the video with no italic face is an error at the text. `slant: m.OBLIQUE` asks for a faux italic, a slanted copy of the upright face. The built-in families have no italic face, so their italic is the faux italic.
 
-The theme sets the font and the weight of each role. A text that gives no `font` gets the font of its role, and a text that gives no `weight` gets the weight of its role. A project that gives a font to all three roles never draws a built-in face:
+The theme sets the font and the weight of each role. A text that gives no `font` gets the font of its role, and a text that gives no `weight` gets the weight of its role. A video that gives a font to all three roles never draws a built-in face:
 
 | Role | Theme fields | The texts of the role | Default weight | Built-in face |
 | --- | --- | --- | --- | --- |
@@ -565,7 +568,7 @@ The theme sets the font and the weight of each role. A text that gives no `font`
 `m.DecimalNumber`, `m.Integer`, `decimalNumberConfig` of a number line, and `paragraphConfig` of `m.Code` take `font`, `role`, `weight` and `slant` too. `"Monospace"` is the name of the mono role; `"JetBrains Mono"` and `"Nunito Sans"` are the built-in families, and a text that names one of them gets it.
 
 ```ts
-export default defineProject({
+export default AulaVideo({
   id: "brand-video",
   title: "Brand Video",
   music: false,
@@ -582,22 +585,22 @@ export default defineProject({
 
 One resolver (`crates/aula-core/src/fonts.rs`) gives the face of every text that the engine shapes or measures, in the web app, in `aula export` and in `aula check`: the `font` of the text, else the theme font of its role, else the built-in face of the role. No other code reads a built-in face. In `m.Tex` and `m.MathTex`, MathJax lays out the formula and draws the math with its TeX font (a text font has no math glyphs); the engine draws the text parts.
 
-A text keeps the fonts that were set when it was made. The fonts of the project are set only while a chapter runs, so make each text in the rows of a chapter (or in a function that they call), not at the top of a module: a chapter of a project with fonts refuses a text made outside it (`text-outside-chapter`).
+A text keeps the fonts that were set when it was made. The fonts of the video are set only while a chapter runs, so make each text in the rows of a chapter (or in a function that they call), not at the top of a module: a chapter of a video with fonts refuses a text made outside it (`text-outside-chapter`).
 
-`aula web`, `aula site` and `aula export` use the same bytes of each file, so the player and the MP4 have the same glyphs. Check the licence of a font before you add it to a project. `aula check` reports a file that is missing, too large or not a TTF or OTF font, and two files for one face at the line of the entry when its `path` is an asset, else at the `defineProject` call. It reports a role whose font has no face of the role's weight at the `defineProject` call. It measures each text in the face that the resolver gives it. A face of the project has no fallback: `aula check` warns for each character that it has no glyph for (`no glyph for …`). The captions are not engine text: the player draws them with the page's font, and the MP4 has them as a subtitle track (`mov_text`) that the video player draws.
+`aula web`, `aula site` and `aula export` use the same bytes of each file, so the player and the MP4 have the same glyphs. Check the licence of a font before you add it to a video. `aula check` reports a file that is missing, too large or not a TTF or OTF font, and two files for one face at the line of the entry when its `path` is an asset, else at the `AulaVideo` call. It reports a role whose font has no face of the role's weight at the `AulaVideo` call. It measures each text in the face that the resolver gives it. A face of the video has no fallback: `aula check` warns for each character that it has no glyph for (`no glyph for …`). The captions are not engine text: the player draws them with the page's font, and the MP4 has them as a subtitle track (`mov_text`) that the video player draws.
 
-`aula check` reports lexicon problems at the `defineProject` call, and unclear-word notes in `--json` (refer to [Narration](./narration.md#words-whose-reading-is-not-clear)). Test a reading with `aula check --json`, not a library call.
+`aula check` reports lexicon problems at the `AulaVideo` call, and unclear-word notes in `--json` (refer to [Narration](./narration.md#words-whose-reading-is-not-clear)). Test a reading with `aula check --json`, not a library call.
 
-## A series: `defineSeries`
+## A series: `AulaSeries`
 
-A group of videos is a series, with one voice and one look. Its `index.ts` has `export default defineSeries({ … })`. It lists everything it plays: it imports each video and each nested series, and puts them in `videos`, in order. A series in a series is a section with a heading in the web app. Refer to [Web app](./web.md#the-order-of-the-videos).
+A group of videos is a series, with one voice and one look. Its `index.ts` has `export default AulaSeries({ … })`. It lists everything it plays: it imports each video and each nested series, and puts them in `videos`, in order. A series in a series is a section with a heading in the web app. Refer to [Web app](./web.md#the-order-of-the-videos).
 
 ```ts
-import { defineSeries } from "@beff/aula";
+import { AulaSeries } from "@beff/aula";
 import startHere from "./start-here/index.ts";
 import nextSteps from "./next-steps/index.ts";
 
-export default defineSeries({
+export default AulaSeries({
   id: "course",
   title: "A Course",
   recommendedNarrator: "phonon/maeve",
@@ -609,10 +612,16 @@ export default defineSeries({
 | --- | --- |
 | `id` | Required. The same rule as the `id` of a video. Two series of one `videos` list with one id are an error that names both. |
 | `title` | Required. The title of the site, or the heading of the section. A display string only. |
-| `videos` | Required. Videos and nested series, in order: default exports of `defineProject` and `defineSeries`. |
-| `recommendedNarrator`, `theme`, `card`, `fonts`, `lexicon`, `pauseBetweenParagraphsSeconds`, `pauseBetweenSentencesSeconds` | Optional. The same fields as `defineProject`. A string `path` of `fonts` starts at the folder of the series file. |
+| `videos` | Required. Videos and nested series, in order: default exports of `AulaVideo` and `AulaSeries`. |
+| `recommendedNarrator`, `theme`, `card`, `fonts`, `lexicon`, `pauseBetweenParagraphsSeconds`, `pauseBetweenSentencesSeconds` | Optional. The same fields as `AulaVideo`. A string `path` of `fonts` starts at the folder of the series file. |
 
 A video uses each of these seven fields that it gives itself. For each other one, it uses the value of the nearest series above it that gives it, as a whole value: there is no merge (a video with its own `lexicon` gets no word of the series lexicon). A video that a command runs from its own folder uses only its own fields. Two videos of one series with one id, or one video two times, are an error.
+
+## The three values
+
+`AulaVideo`, `AulaSeries` and `AulaChapter` are plain functions. Call them with no `new`. Each checks its fields and returns a plain object with a tag: `_tag` is `"AulaVideo"`, `"AulaSeries"` or `"AulaChapter"`. The object has no class, no method and no symbol key. The same name is the type of that object.
+
+aula recognizes a value only by its tag. `isAulaVideo`, `isAulaSeries` and `isAulaChapter` of `@beff/aula` check the tag and nothing else. So a copy of a value (a spread) is still the same kind of value. An entry of `videos` that is not a video or a series is an error at its index: `AulaSeries: videos[2] is not an AulaVideo or an AulaSeries`. An entry of `chapters` that is not a chapter is an error at its index: `AulaVideo: chapters[1] is not an AulaChapter`. An `index.ts` whose default export is neither is an error: `the default export of index.ts is not an AulaVideo or an AulaSeries`.
 
 ## What `m` has
 
@@ -658,7 +667,7 @@ The engine is WebAssembly (wasm32): it has 4 GB of memory and a small stack. Six
 
 ## Differences from Manim CE
 
-- **Narration:** `defineChapter`, `paragraph`, `say`, `pronounce` and `show` are new. `say` and `show` are tagged templates: ``say`text` ``, ``` show`note``25%`((s) => { … }) ```. In a `say`, ``${pronounce(written, reading)}`` is one written word that the narrator reads as `reading`: `{ say: "words" }` or `{ phonemes: "…" }`. Use it only for a word whose reading changes with the context. Refer to [Narration](./narration.md#a-reading-that-depends-on-the-context). There is no `construct` method: each move is a function of `s`, the scene (`m.Scene`), as `self` in Manim. Each `show` gives its timing; there is no default. Refer to [How long a move takes](./chapters.md#how-long-a-move-takes).
+- **Narration:** `AulaChapter`, `paragraph`, `say`, `pronounce` and `show` are new. `say` and `show` are tagged templates: ``say`text` ``, ``` show`note``25%`((s) => { … }) ```. In a `say`, ``${pronounce(written, readings)}`` is one written word that each voice reads with the reading of its provider: `{ aula: { say: "words" } or { phonemes: "…" }, phonon: { say: "words" } }`. Use it only for a word whose reading changes with the context. Refer to [Narration](./narration.md#a-reading-that-depends-on-the-context). There is no `construct` method: each move is a function of `s`, the scene (`m.Scene`), as `self` in Manim. Each `show` gives its timing; there is no default. Refer to [How long a move takes](./chapters.md#how-long-a-move-takes).
 - **`s.fadeAll({ keep })`** fades out everything except the docked heading and `keep`, in 0.5 seconds outside a move. In a move, its Manim length is 1, as Manim's `self.play(*[FadeOut(mob) for mob in self.mobjects])`. It has no other option. Manim's `clear` removes it with no animation.
 - **Points** have two dimensions.
 - **Colours** are `"#RRGGBB"` strings: `m.BLUE` is `"#58C4DD"`, not a `ManimColor`. Every shape takes such a string. `m.ManimColor(value, alpha)` and `m.HSV` have Manim's methods (`darker`, `lighter`, `interpolate`, `toRgb`, …); `toHex()` gives the string for a shape. The colour functions (`interpolateColor`, `averageColor`, `colorGradient`, `invertColor`, `rgbToColor`, `rgbaToColor`, `randomColor`, `randomBrightColor`) give the string, not a `ManimColor`. A list `[r, g, b]` is from 0 to 1 when no number is above 1, else from 0 to 255: JavaScript has no separate integers, so `[1, 1, 1]` is white. `ManimColor.equals(other)` is Manim's `==`.
@@ -670,14 +679,14 @@ The engine is WebAssembly (wasm32): it has 4 GB of memory and a small stack. Six
 - **Vector fields:** a function that gives a vector that is not finite gives a zero vector, with no warning. Each stream line has one colour, the colour of the field at its middle anchor; Manim colours the lines by the field at each pixel. The noise of the start points and the order of `create` come from a seeded generator, not NumPy's, so they differ from Manim but are the same in each build.
 - **Point clouds:** each point is a filled square, as Manim's Cairo camera draws it. The points of one colour, in a row, are one path, so `submobjects` of a cloud are these runs of points, then its sub-clouds.
 - **`ManimBanner`:** `create` spirals the shapes in as Manim's `SpiralIn` does, inside the animation. The letters are Manim's SVG paths.
-- **Text:** `slant: "ITALIC"` slants the glyphs of the house font: it has no italic face. In the house font, a weight from `m.SEMIBOLD` (600) up uses the semibold face; a lighter weight uses the regular face. A project font needs a face of the exact weight, and an italic text an italic face (`"OBLIQUE"` slants the upright face). `font` takes the built-in families and the project's fonts, not the fonts of the system. `lineSpacing` (not -1) puts the baselines `(1 + lineSpacing) / 1.3` times the font's spacing apart. `MarkupText` takes only `<b>`, `<i>`, `<span>` (`foreground`, `fgcolor`, `color`, `weight`, `style`) and `<gradient>`, and its colours are `#RRGGBB`. Another tag is an error.
+- **Text:** `slant: "ITALIC"` slants the glyphs of the house font: it has no italic face. In the house font, a weight from `m.SEMIBOLD` (600) up uses the semibold face; a lighter weight uses the regular face. A video font needs a face of the exact weight, and an italic text an italic face (`"OBLIQUE"` slants the upright face). `font` takes the built-in families and the video's fonts, not the fonts of the system. `lineSpacing` (not -1) puts the baselines `(1 + lineSpacing) / 1.3` times the font's spacing apart. `MarkupText` takes only `<b>`, `<i>`, `<span>` (`foreground`, `fgcolor`, `color`, `weight`, `style`) and `<gradient>`, and its colours are `#RRGGBB`. Another tag is an error.
 - **`printFamily`** returns the text. Print it with `console.log`. Each `indexLabels` label is a VGroup of an outline and the `Integer`, because aula has no background stroke.
 - **`ComplexValueTracker`** holds `[re, im]`: JavaScript has no complex numbers.
 - **`BraceLabel.shiftBrace`** replaces the brace in the group. In Manim, the old brace stays in the group.
 - **`Group`** is a `VGroup`, and `VDict` gives `vdict[key]` as `get(key)` and `set(key, value)`.
 - **`Rectangle`'s colour** is the `color` option. In Manim, `color` is also its first positional argument.
-- **Text** uses the house font, Nunito Sans, unless it gives a `font` or the theme gives a font for its role ([Fonts](#fonts)). A character that the house font lacks (the IPA letters, the Greek letters, four arrows) is drawn with a fallback face, Noto Sans; `aula check` warns for a character that no face has (CJK, emoji, or a character that a project font lacks), which would be a box. `Code` uses JetBrains Mono, or the theme's `monoFont`. It has no `code_file` (read the file in the chapter), and `formatterStyle` has two of bat's themes, not the Pygments styles. `MathTex` and `Tex` use MathJax and its TeX font for the math; their text parts (`\text`, the text of `Tex`) are text of the body role. They have no `tex_template` and no `tex_environment`, and `\color` is not available: colour the parts with `setColorByTex`. For lines, put `\begin{aligned} … \end{aligned}` in one part.
-- **The chrome** (the title card, the chapter cards and the docked heading) is drawn by the default card, `m.card`, with the `theme` of the project. A project can give its own card. Refer to [Kits](./kits.md#replace-the-card).
+- **Text** uses the house font, Nunito Sans, unless it gives a `font` or the theme gives a font for its role ([Fonts](#fonts)). A character that the house font lacks (the IPA letters, the Greek letters, four arrows) is drawn with a fallback face, Noto Sans; `aula check` warns for a character that no face has (CJK, emoji, or a character that a video font lacks), which would be a box. `Code` uses JetBrains Mono, or the theme's `monoFont`. It has no `code_file` (read the file in the chapter), and `formatterStyle` has two of bat's themes, not the Pygments styles. `MathTex` and `Tex` use MathJax and its TeX font for the math; their text parts (`\text`, the text of `Tex`) are text of the body role. They have no `tex_template` and no `tex_environment`, and `\color` is not available: colour the parts with `setColorByTex`. For lines, put `\begin{aligned} … \end{aligned}` in one part.
+- **The chrome** (the title card, the chapter cards and the docked heading) is drawn by the default card, `m.card`, with the `theme` of the video. A video can give its own card. Refer to [Kits](./kits.md#replace-the-card).
 - **`ImplicitFunction`** looks for the curve on a grid of `2 ** minDepth` cells on each side (at most `maxQuads` cells). Manim makes the grid finer near the curve.
 - **`Vector.coordinateLabel`** gives a `MathTex` matrix, not a `Matrix`.
 - **`Arc.getArcCenter`** prints no warning when it gives the origin.
@@ -739,7 +748,7 @@ The engine is WebAssembly (wasm32): it has 4 GB of memory and a small stack. Six
 | `VMobject.initColors`, `VMobject.applyFunction(function)` | As `Mobject.initColors` and `Mobject.applyFunction(function)` above. |
 | `VMobject.alignPoints(vmobject)`, `VMobject.pointwiseBecomePartial(vmobject)` | `Mobject` and `VMobject` are one class in aula: the parameter has the name of Manim's `Mobject` method, `mobject`. |
 | `Scene.addMobjectsFromAnimations`, `Scene.compileAnimations`, `Scene.compileAnimationData`, `Scene.beginAnimations`, `Scene.isCurrentAnimationFrozenFrame`, `Scene.getMovingMobjects`, `Scene.getMovingAndStaticMobjects`, `Scene.updateToTime`, `Scene.validateRunTime`, `Scene.getRunTime`, `Scene.restructureMobjects`, `Scene.getRestructuredMobjectList` | The steps inside `s.play`, `s.add` and `s.remove`. The engine does them on the narration clock: call `s.play`, `s.add` or `s.remove`. |
-| `Text(font)`, `Text(t2f)`, `Text(warnMissingFont)`, `Text.fontList`, `MarkupText(font)`, `MarkupText(warnMissingFont)`, `MarkupText.fontList`, `registerFont` | Fonts. Text uses the house font, Nunito Sans, or the project's fonts ([Fonts](#fonts)), not the fonts of the system. |
+| `Text(font)`, `Text(t2f)`, `Text(warnMissingFont)`, `Text.fontList`, `MarkupText(font)`, `MarkupText(warnMissingFont)`, `MarkupText.fontList`, `registerFont` | Fonts. Text uses the house font, Nunito Sans, or the video's fonts ([Fonts](#fonts)), not the fonts of the system. |
 | `Text(disableLigatures)`, `MarkupText(disableLigatures)` | aula shapes text with no ligatures. |
 | `Text(shouldCenter)`, `MarkupText(shouldCenter)`, `SingleStringMathTex(shouldCenter)`, `Text(useSvgCache)` | The SVG file that Pango or LaTeX makes. aula has no SVG step: the text is centred. |
 | `Text.initColors`, `SingleStringMathTex.initColors` | A step of Manim's constructor. The colours are set when the mobject is made. |
@@ -754,7 +763,7 @@ The engine is WebAssembly (wasm32): it has 4 GB of memory and a small stack. Six
 | `Rotating(axis)`, `Transform(pathArcAxis)` | 3D: a rotation in 2D has no axis. |
 | `Wait(stopCondition)` | The narration clock sets the end of a wait, not a condition. |
 | `Animation.copy` | An animation plays one time: make a new one for each play. |
-| `Animation.setDefault` | Global defaults. One engine runs all the chapters of a project (in the web app, all the projects), so a default that one chapter changes would change the others. Give the options in each call. |
+| `Animation.setDefault` | Global defaults. One engine runs all the chapters of a video (in the web app, all the videos), so a default that one chapter changes would change the others. Give the options in each call. |
 | `overrideAnimation`, `Animation(useOverride)` | A decorator on a Mobject class. Node runs chapters with type stripping, which has no decorators. Call the animation that you want. |
 | `Succession.updateActiveAnimation`, `Succession.nextAnimation` | Steps of the loop of a Succession, which the engine plays. `buildAnimationsWithTimings` gives the timings. |
 | `ChangeSpeed.addUpdater(index)` | Updaters run in the order that they were added: `addUpdater` has no index. |

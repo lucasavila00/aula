@@ -11,7 +11,7 @@ export type Either<E, A> = { _tag: "Left"; left: E } | { _tag: "Right"; right: A
 export class AulaError extends Error {
   readonly hint: string | undefined;
   readonly diagnostic: Diagnostic;
-  /** A define call (`defineProject`): a diagnostic with no place of its own is at the caller of
+  /** A define call (`AulaVideo`): a diagnostic with no place of its own is at the caller of
    * this call. */
   readonly call: Error | undefined;
 

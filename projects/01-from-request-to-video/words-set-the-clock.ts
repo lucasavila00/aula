@@ -1,4 +1,4 @@
-import { m, defineChapter, say, show } from "@beff/aula";
+import { m, AulaChapter, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
 
@@ -107,7 +107,7 @@ function moveBlock(x: number, w: number): { hanger: m.Mobject; block: m.Mobject 
 /** The white playhead at `x`. */
 const playhead = (x: number): m.Mobject => m.Line([x, LINE_Y - 0.35], [x, LINE_Y + 0.8]).setStroke(INK, { width: 4 });
 
-export default defineChapter({
+export default AulaChapter({
   id: "words-set-the-clock",
   heading: "Words set the clock",
   metaphor:

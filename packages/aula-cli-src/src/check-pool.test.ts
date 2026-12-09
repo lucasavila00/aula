@@ -15,7 +15,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { draftSkipMessage } from "@beff/aula-project";
+import { draftSkipMessage } from "@beff/aula-video";
 import { assetCache, CUE_TASK } from "@beff/aula-narration/node";
 import {
   createPool,
@@ -24,7 +24,7 @@ import {
   type TaskRequest,
   type Transport,
   type WorkerListener,
-} from "@beff/aula-project/pool";
+} from "@beff/aula-video/pool";
 import { expect, onTestFinished, test } from "vitest";
 
 import { pooledNarrators } from "./aula-voice.ts";

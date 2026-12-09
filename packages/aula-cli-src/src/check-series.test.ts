@@ -11,7 +11,7 @@ import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
 import { noIndexMessage } from "@beff/aula-bundle";
-import { draftSkipMessage } from "@beff/aula-project";
+import { draftSkipMessage } from "@beff/aula-video";
 import type {
   ClockCapability,
   CueGroupCapability,
@@ -62,10 +62,11 @@ async function withCaps<T>(
       cueGroup: () =>
         oneNarrator({
           speak: () => Promise.reject(new Error("check does not speak")),
-          time: (words) => Promise.resolve({ samples: words.join(" ").length * 6, sampleRate: 100, words: null }),
+          time: (words) =>
+            Promise.resolve({ samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null }),
           tryTime: async (_capabilities, words) => ({
             _tag: "Right" as const,
-            right: { samples: words.join(" ").length * 6, sampleRate: 100, words: null },
+            right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null },
           }),
         }),
     }),
@@ -194,6 +195,6 @@ test("an index.ts that exports something else is an error that names the file", 
   const root = rootFolder.path;
   await fs.writeFile(path.join(root, "index.ts"), "export default 1;\n");
   await expect(withCaps((capabilities) => checkRoot(capabilities, ROOT, root, [], true))).rejects.toThrow(
-    `the default export of ${path.relative(ROOT, path.join(root, "index.ts"))} is not made by defineProject or defineSeries`,
+    `the default export of ${path.relative(ROOT, path.join(root, "index.ts"))} is not an AulaVideo or an AulaSeries`,
   );
 });

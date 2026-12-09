@@ -121,11 +121,40 @@ test("the colors of the player and of the page have the contrast of WCAG 2.2 AA"
     },
     { name: "seek track", fg: [".controls .bar", "background-color"], bg: ".controls", least: shape },
     { name: "chapter gap", fg: [".controls .ticks span", "background-color"], bg: ".controls .bar", least: shape },
-    { name: "sidebar: heading", fg: ["nav h1", "color"], bg: "nav", least: text },
-    { name: "sidebar: video", fg: ["nav button:not(.on)", "color"], bg: "nav button:not(.on)", least: text },
-    { name: "sidebar: chosen video", fg: ["nav button.on", "color"], bg: "nav button.on", least: text },
-    { name: "chapter list: time", fg: [".chapters .at", "color"], bg: ".chapters", least: text },
-    { name: "chapter list: title", fg: [".chapters button", "color"], bg: ".chapters", least: text },
+    { name: "panel head", fg: ["nav .panel-name", "color"], bg: "nav", least: text },
+    {
+      name: "video list: video",
+      fg: ["nav .row:not([aria-current])", "color"],
+      bg: "nav .row:not([aria-current])",
+      least: text,
+    },
+    { name: "video list: video id", fg: ["nav .row:not([aria-current]) .id", "color"], bg: "nav", least: text },
+    {
+      name: "video list: chosen video",
+      fg: ["nav .row[aria-current=true]", "color"],
+      bg: "nav .row[aria-current=true]",
+      least: text,
+    },
+    {
+      name: "chapter list: time",
+      fg: [".chapters .row:not([aria-current]) .at", "color"],
+      bg: ".chapters",
+      least: text,
+    },
+    { name: "chapter list: title", fg: [".chapters .row:not([aria-current])", "color"], bg: ".chapters", least: text },
+    {
+      name: "chapter list: length",
+      fg: [".chapters .row:not([aria-current]) .trail", "color"],
+      bg: ".chapters",
+      least: text,
+    },
+    {
+      name: "chapter list: current chapter",
+      fg: [".chapters .row[aria-current=true]", "color"],
+      bg: ".chapters .row[aria-current=true]",
+      least: text,
+    },
+    { name: "title block: sections and place", fg: [".video-meta", "color"], bg: "main", least: text },
     { name: "build tag", fg: [".build-tag", "color"], bg: ".build-tag", least: text },
   ];
   const found = await contrasts(page, pairs);
@@ -150,7 +179,7 @@ test("the colors of the player and of the page have the contrast of WCAG 2.2 AA"
   await expect(page.getByRole("menu", { name: "Settings" })).toBeVisible();
   await ring("#settings-menu [data-open=captions]", "#settings-menu", "focus ring: menu");
   await page.keyboard.press("Escape");
-  await ring("nav button:not(.on)", "nav", "focus ring: sidebar");
+  await ring("nav .row:not([aria-current])", "nav", "focus ring: video list");
   await ring(".chapters button", ".chapters", "focus ring: chapter list");
 
   console.log(found.map(({ name, ratio }) => `${name}: ${String(ratio)}:1`).join("\n"));

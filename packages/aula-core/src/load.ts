@@ -2,7 +2,7 @@
 // module that imports it (a worker, a test, a project) is ready at once. `loadEngine()` compiles
 // the core wasm files of the component and instantiates it with the host (host.ts) one time;
 // each caller gets the same promise. The engine's functions are synchronous, so the operation
-// that runs project code awaits `loadEngine()` first (`loadProject`, `loadProjects`), and so does
+// that runs project code awaits `loadEngine()` first (`loadVideo`, `loadVideos`), and so does
 // an entry file that calls the engine directly.
 
 import { instantiate } from "./generated/aula.js";
@@ -53,10 +53,6 @@ const CORE: Readonly<Record<string, URL>> = {
   "aula.core6.wasm": new URL("./generated/aula.core6.wasm", import.meta.url),
   "aula.core7.wasm": new URL("./generated/aula.core7.wasm", import.meta.url),
   "aula.core8.wasm": new URL("./generated/aula.core8.wasm", import.meta.url),
-  "aula.conditional-suspending-3-i32-to-void.wasm": new URL(
-    "./generated/aula.conditional-suspending-3-i32-to-void.wasm",
-    import.meta.url,
-  ),
 };
 
 /** The G2P's data files (#600): the prebuilt tables of crates/aula-g2p, copied into

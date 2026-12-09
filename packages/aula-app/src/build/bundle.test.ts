@@ -21,9 +21,9 @@ const tree = (files: Record<string, string>, folders: Record<string, string[]> =
 
 const files = {
   "videos/index.ts": [
-    `import { defineProject } from "@beff/aula";`,
+    `import { AulaVideo } from "@beff/aula";`,
     `import first from "./first.ts";`,
-    `export default defineProject({ id: "t", music: false, title: "T", chapters: [first] });`,
+    `export default AulaVideo({ id: "t", music: false, title: "T", chapters: [first] });`,
   ].join("\n"),
   "videos/first.ts": [
     `import { kit } from "example-kit";`,
@@ -155,6 +155,36 @@ describe("packages of a nested video", () => {
   });
 });
 
+describe("a package that is a link (#1072)", () => {
+  const linked = {
+    "index.ts": `import { logo } from "kit";\nexport default logo;\n`,
+    "kit/package.json": JSON.stringify({ name: "kit", exports: "./index.ts" }),
+    "kit/index.ts": `export const logo = "logo";\n`,
+    "node_modules/kit/package.json": JSON.stringify({ name: "kit", exports: "./index.ts" }),
+    "node_modules/kit/index.ts": `export const logo = "logo";\n`,
+  };
+
+  test("a link to a folder in the root has the real path of the folder, and the bundle names its package", async () => {
+    const t: Tree = {
+      ...tree(linked),
+      real: (folder) => Promise.resolve(folder === "node_modules/kit" ? "kit" : null),
+    };
+    expect(await resolvePackage(t, "kit", "index.ts")).toBe("kit/index.ts");
+    const out = await bundleWorkspace(esbuild, t, "root");
+    if (out._tag !== "Right") throw new Error("the bundle failed");
+    expect(out.right.inputs.toSorted()).toEqual(["index.ts", "kit/index.ts"]);
+    expect(out.right.bundle.packages).toEqual(["kit"]);
+  });
+
+  test("a package with no real folder in the root keeps node_modules/<name>/<path>", async () => {
+    const t: Tree = { ...tree(linked), real: () => Promise.resolve(null) };
+    expect(await resolvePackage(t, "kit", "index.ts")).toBe("node_modules/kit/index.ts");
+    const out = await bundleWorkspace(esbuild, t, "root");
+    if (out._tag !== "Right") throw new Error("the bundle failed");
+    expect(out.right.bundle.packages).toEqual([]);
+  });
+});
+
 describe("bundleWorkspace & linkBundle", () => {
   test("a folder with no index.ts is an error that names it, also when a subfolder has one", async () => {
     await expect(bundleWorkspace(esbuild, tree({ "a/index.ts": "" }, { "": ["a"] }), "repo")).rejects.toThrow(
@@ -166,9 +196,9 @@ describe("bundleWorkspace & linkBundle", () => {
     const t = tree({
       "index.ts": `import demo from "./01-demo/index.ts";\nexport default demo;\n`,
       "01-demo/index.ts": [
-        `import { defineProject } from "@beff/aula";`,
-        `const note = 'example: import { defineProject } from "@beff/aula"';`,
-        `export default defineProject({ id: "demo", music: false, title: note, chapters: [] });`,
+        `import { AulaVideo } from "@beff/aula";`,
+        `const note = 'example: import { AulaVideo } from "@beff/aula"';`,
+        `export default AulaVideo({ id: "demo", music: false, title: note, chapters: [] });`,
       ].join("\n"),
     });
     const out = await bundleWorkspace(esbuild, t, "course");
@@ -185,7 +215,7 @@ describe("bundleWorkspace & linkBundle", () => {
     expect(linked).toContain(`from "https://pages.test/assets/1234abcd/aula.js"`);
     expect(linked).not.toContain(JSON.stringify(PROVIDED_IMPORTS["@beff/aula"]));
     // User string literal mentioning "@beff/aula" stays untouched.
-    expect(linked).toContain('import { defineProject } from "@beff/aula"');
+    expect(linked).toContain('import { AulaVideo } from "@beff/aula"');
     // Line count is unchanged, preserving source-map line alignment.
     expect(linked.split("\n").length).toBe(out.right.bundle.code.split("\n").length);
   });

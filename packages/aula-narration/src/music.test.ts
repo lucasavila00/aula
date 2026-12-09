@@ -31,6 +31,7 @@ const CUES: ScriptCue[] = [
     text: "One heading.",
     words: ["One", "heading."],
     plain: ["One", "heading."],
+    readers: Array.from({ length: 2 }, () => ({ aula: false, phonon: false })),
     sentences: Uint32Array.of(0),
     sentencePause: 1,
     kind: "heading",
@@ -40,6 +41,7 @@ const CUES: ScriptCue[] = [
     text: "First words.",
     words: ["First", "words."],
     plain: ["First", "words."],
+    readers: Array.from({ length: 2 }, () => ({ aula: false, phonon: false })),
     sentences: Uint32Array.of(0),
     sentencePause: 1,
     kind: "paragraph",
@@ -49,6 +51,7 @@ const CUES: ScriptCue[] = [
     text: "Second words.",
     words: ["Second", "words."],
     plain: ["Second", "words."],
+    readers: Array.from({ length: 2 }, () => ({ aula: false, phonon: false })),
     sentences: Uint32Array.of(0),
     sentencePause: 1,
     kind: "paragraph",
@@ -60,6 +63,7 @@ const CUES: ScriptCue[] = [
 const timings: Timing[] = CUES.map(() => ({
   samples: RATE,
   sampleRate: RATE,
+  sentences: null,
   words: [
     { text: "a", start: 0, end: 0.5 },
     { text: "b", start: 0.5, end: 1 },

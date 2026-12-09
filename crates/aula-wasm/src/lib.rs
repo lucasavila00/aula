@@ -408,7 +408,7 @@ impl Guest for Component {
         mobject::text(content, settings)
     }
     fn set_fonts(
-        files: Vec<bindings::exports::aula::engine::engine::FontFile>,
+        files: Vec<bindings::exports::aula::engine::engine::LoadedFont>,
         defaults: bindings::exports::aula::engine::engine::FontDefaults,
     ) -> Vec<String> {
         mobject::set_fonts(files, defaults)
@@ -1031,7 +1031,7 @@ impl Guest for Component {
         paragraph_pause: f64,
         sentence_pause: f64,
     ) -> Vec<Vec<bindings::exports::aula::engine::engine::ScriptCue>> {
-        let pauses = aula_project::narration::Pauses {
+        let pauses = aula_video::narration::Pauses {
             paragraphs: paragraph_pause,
             sentences: sentence_pause,
         };

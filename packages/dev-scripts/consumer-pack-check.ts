@@ -24,9 +24,9 @@ const temp = tempFolder.path;
 /** The published value exports of `@beff/aula` (types are erased). */
 const AULA_EXPORTS = [
   "asset",
-  "defineChapter",
-  "defineProject",
-  "defineSeries",
+  "AulaChapter",
+  "AulaVideo",
+  "AulaSeries",
   "embed",
   "loadEngine",
   "m",
@@ -141,8 +141,8 @@ writeFileSync(
 );
 writeFileSync(
   join(install, "chapter.ts"),
-  `import { defineChapter, paragraph, say, show, m } from "@beff/aula";
-export default defineChapter({
+  `import { AulaChapter, paragraph, say, show, m } from "@beff/aula";
+export default AulaChapter({
 id: "one",
 heading: "One",
 metaphor: "a test",
@@ -159,9 +159,9 @@ rows: () => [
 );
 writeFileSync(
   join(install, "index.ts"),
-  `import { defineProject } from "@beff/aula";
+  `import { AulaVideo } from "@beff/aula";
 import chapter from "./chapter.ts";
-export default defineProject({ id: "consumer", music: false, title: "Consumer", chapters: [chapter] });
+export default AulaVideo({ id: "consumer", music: false, title: "Consumer", chapters: [chapter] });
 `,
 );
 writeFileSync(
@@ -212,7 +212,7 @@ process.exit(1);
 // The readings that the packed package must give: the same as the engine of this repository.
 const readings = [
   { text: "The narrator reads Kokoro.", lexicon: {} },
-  { text: "aula", lexicon: { aula: { say: "ow la" } } },
+  { text: "aula", lexicon: { aula: { aula: { say: "ow la" } } } },
 ];
 const wantReadings = await Promise.all(readings.map(async (r) => phonemize(r.text, r.lexicon)));
 if (wantReadings.some((p) => p.trim() === "")) throw new Error(`the repository's phonemize gave empty phonemes`);
@@ -233,7 +233,7 @@ if (typeof got !== "string" || got.trim() === "" || got !== want[i]) {
 writeFileSync(
   join(install, "reading.ts"),
   `import { phonemize, type Lexicon } from "@beff/aula";
-const lexicon: Lexicon = { aula: { say: "ow la" } };
+const lexicon: Lexicon = { aula: { aula: { say: "ow la" } }, phonon: { aula: { say: "ow la" } } };
 export const reading: Promise<string> = phonemize("aula", lexicon);
 `,
 );

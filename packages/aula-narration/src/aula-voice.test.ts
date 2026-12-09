@@ -17,7 +17,7 @@ const split = (text: string): string[] => text.split(" ").filter(Boolean);
 const ONE = { sentences: [0], sentencePause: 0 };
 
 /** Seconds, to the millisecond, at the end of `tokens` tokens of the fake model after its first
- * pad (the speech starts there): 1/80 s each. */
+ * pad (the sound starts there): 1/80 s each. */
 const ms = (tokens: number): number => {
   // Rounded half to even, as the word times are.
   const value = tokens * 12.5;
@@ -61,14 +61,16 @@ describe("aula-voice", () => {
     const speech = await speakAulaVoice({ model, phonemize }, ["Hi", "you."], ONE);
     expect(model.calls).toEqual([[0, ...Array.from("hi you.", id), 0]]);
     // 7 tokens of 1 frame, all of them sound in the fake model, and the rest of the last 10 ms frame
-    // of the level scan (60 samples of the last pad). No other sample of the pads.
-    expect(speech.samples.length).toBe(7 * 300 + 60);
-    // A fade of 5 ms (120 samples) at each edge, so the cut does not click.
-    expect(speech.samples[0]).toBe(0);
-    expect(speech.samples.subarray(120, 7 * 300 - 120).every((sample) => sample === 0.25)).toBe(true);
+    // of the level scan (60 samples of the last pad): the span of sound. Before it 150 ms (3600
+    // samples) of the first pad, and after it 200 ms (4800 samples) of the last pad.
+    expect(speech.samples.length).toBe(3600 + 7 * 300 + 60 + 4800);
+    // No sample of the sound changes: the fades are in the silence of the margins.
+    expect(speech.samples.subarray(3600, 3600 + 7 * 300).every((sample) => sample === 0.25)).toBe(true);
+    expect(speech.samples.subarray(0, 3600).every((sample) => sample === 0)).toBe(true);
+    expect(speech.samples.subarray(3600 + 7 * 300).every((sample) => sample === 0)).toBe(true);
     expect(speech.words).toEqual([
-      { text: "Hi", start: 0, end: 0.025 },
-      { text: "you.", start: 0.038, end: 0.075 },
+      { text: "Hi", start: 0.15, end: 0.175 },
+      { text: "you.", start: 0.188, end: 0.225 },
     ]);
   });
 
@@ -81,12 +83,15 @@ describe("aula-voice", () => {
     });
     expect(model.calls.map((ids) => ids.length - 2)).toEqual([150, 150]);
     expect(Math.max(...model.calls.map((ids) => ids.length - 2))).toBeLessThanOrEqual(MAX_TOKENS);
-    // Each sentence is 150 frames of sound and the rest of its last 10 ms frame (120 samples); 1.5 s
-    // of silence between them.
-    const one = 150 * 300 + 120;
-    expect(speech.samples.length).toBe(2 * one + 36_000);
-    expect(speech.samples.subarray(one, one + 36_000).every((sample) => sample === 0)).toBe(true);
-    expect(speech.words.map((word) => word.start)).toEqual([0, (one + 36_000) / 24_000]);
+    // Each sentence is 150 frames of sound and the rest of its last 10 ms frame (120 samples), with
+    // 3600 samples before it and 4800 after it; 1.5 s from the last sound of the first sentence to
+    // the first sound of the second.
+    const span = 150 * 300 + 120;
+    const one = 3600 + span + 4800;
+    expect(speech.samples.length).toBe(2 * one + 36_000 - 3600 - 4800);
+    expect(speech.samples.subarray(3600 + span - 120, 3600 + span + 36_000).every((sample) => sample === 0)).toBe(true);
+    expect(speech.samples[3600 + span + 36_000]).toBe(0.25);
+    expect(speech.words.map((word) => word.start)).toEqual([0.15, (3600 + span + 36_000) / 24_000]);
   });
 
   test("the clock is the clock of the speech, and the narrator makes the speech once", async () => {
@@ -151,13 +156,15 @@ describe("aula-voice", () => {
       },
     };
     const speech = await speakAulaVoice({ model, phonemize }, ["ab", "cd."], ONE);
-    // The rest of the last 10 ms frame of the level scan is 60 samples.
-    expect(speech.samples.length).toBe((47 - 20) * 300 + 60);
+    // The rest of the last 10 ms frame of the level scan is 60 samples; the margins are 3600 and
+    // 4800 samples.
+    expect(speech.samples.length).toBe(3600 + (47 - 20) * 300 + 60 + 4800);
+    // The times are from the start of the speech: the sound starts at 0.15 s.
     expect(speech.words).toEqual([
       // "a" starts where its frames start (frame 20), and "b" ends where its frames end (frame 25).
-      { text: "ab", start: 0, end: 0.062 },
+      { text: "ab", start: 0.15, end: 0.212 },
       // "c" is frames 29 to 34, and "d" 34 to 40.
-      { text: "cd.", start: 0.112, end: 0.25 },
+      { text: "cd.", start: 0.262, end: 0.4 },
     ]);
   });
 
@@ -175,13 +182,15 @@ describe("aula-voice", () => {
       },
     };
     const speech = await speakAulaVoice({ model, phonemize }, ["ab."], ONE);
-    // The samples of the model from frame 16 to frame 28, with a fade of 120 samples at each edge.
-    const kept = audio.subarray(16 * 300, 28 * 300);
+    // The samples of the model from frame 16 to frame 28 (the sound), with 3600 samples before and
+    // 4800 after it. Only the outer 10 ms (240 samples) of each margin fade.
+    const kept = audio.subarray(16 * 300 - 3600, 28 * 300 + 4800);
     expect(speech.samples.length).toBe(kept.length);
-    expect(speech.samples.subarray(120, -120)).toEqual(kept.subarray(120, -120));
+    expect(speech.samples.subarray(240, -240)).toEqual(kept.subarray(240, -240));
+    expect(speech.samples.subarray(3600, 3600 + 12 * 300)).toEqual(audio.subarray(16 * 300, 28 * 300));
     expect(speech.samples[0]).toBe(0);
-    // The word starts at "a" (4 frames into the speech) and ends at the end of "b" (9 frames).
-    expect(speech.words).toEqual([{ text: "ab.", start: 0.05, end: 0.112 }]);
+    // The word starts at "a" (4 frames into the sound) and ends at the end of "b" (9 frames).
+    expect(speech.words).toEqual([{ text: "ab.", start: 0.2, end: 0.262 }]);
   });
 
   test("a text with nothing to pronounce is an error", async () => {
@@ -210,11 +219,11 @@ describe("aula-voice", () => {
     expect(said).toContain("ɡˈɪɡə bˌIts.");
     expect(speech.words.map((w) => w.text)).toEqual(["It", "is", "[GB](/ɡˈɪɡə bˌIts/)."]);
     // Each token is 1/80 s, and each one is sound in the fake model: the word starts at its first
-    // sound and ends after its last sound.
+    // sound and ends after its last sound. The sound starts at 0.15 s.
     const phonemes = said.slice(1, -1);
     const first = phonemes.indexOf("ɡˈɪɡə");
-    expect(speech.words[2]?.start).toBeCloseTo(ms(first), 9);
-    expect(speech.words[2]?.end).toBeCloseTo(ms(first + "ɡˈɪɡə bˌIts".length), 9);
+    expect(speech.words[2]?.start).toBeCloseTo(0.15 + ms(first), 9);
+    expect(speech.words[2]?.end).toBeCloseTo(0.15 + ms(first + "ɡˈɪɡə bˌIts".length), 9);
   });
 
   test("the narrator counts the words that it speaks: a number is its words", async () => {

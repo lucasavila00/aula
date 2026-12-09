@@ -8,6 +8,7 @@ const CUES: ScriptCue[] = [
     text: "One heading.",
     words: ["One", "heading."],
     plain: ["One", "heading."],
+    readers: Array.from({ length: 2 }, () => ({ aula: false, phonon: false })),
     sentences: Uint32Array.of(0),
     sentencePause: 1,
     kind: "heading",
@@ -17,6 +18,7 @@ const CUES: ScriptCue[] = [
     text: "First words.",
     words: ["First", "words."],
     plain: ["First", "words."],
+    readers: Array.from({ length: 2 }, () => ({ aula: false, phonon: false })),
     sentences: Uint32Array.of(0),
     sentencePause: 1,
     kind: "paragraph",
@@ -26,6 +28,7 @@ const CUES: ScriptCue[] = [
     text: "Second words.",
     words: ["Second", "words."],
     plain: ["Second", "words."],
+    readers: Array.from({ length: 2 }, () => ({ aula: false, phonon: false })),
     sentences: Uint32Array.of(0),
     sentencePause: 1,
     kind: "paragraph",
@@ -33,11 +36,13 @@ const CUES: ScriptCue[] = [
   },
 ];
 
-/** Speech of 0.1 s per word, at 10 samples a second, each word one sample long, of value 0.5. */
+/** Speech of 0.1 s per word, at 10 samples a second, each word one sample long, of value 0.5. It
+ * has no sentence starts, so no margins: the whole pause is after it. */
 const speak = (words: readonly string[]): Promise<Speech> =>
   Promise.resolve({
     samples: new Float32Array(words.length).fill(0.5),
     sampleRate: 10,
+    sentences: null,
     words: words.map((text, i) => ({ text, start: i / 10, end: (i + 1) / 10 })),
   });
 
@@ -70,7 +75,7 @@ test("each cue has its speech, word times and pause, from sample 0", async () =>
 });
 
 /** A speech with no audio. */
-const silent: Speech = { samples: new Float32Array(0), sampleRate: 10, words: [] };
+const silent: Speech = { samples: new Float32Array(0), sampleRate: 10, sentences: null, words: [] };
 
 test("empty audio is an error", () => {
   expect(() => joinChapter(CUES, [silent])).toThrowErrorMatchingInlineSnapshot(
@@ -93,6 +98,16 @@ test("the narrator speaks the words of the cue, and the word times are on the wr
     text: "🙂 The file is 4 GB, not 3.",
     words: ["🙂", "The", "file", "is", "4", "[GB](/ɡˈɪɡə bˌIts/),", "not", "3."],
     plain: ["🙂", "The", "file", "is", "4", "gigabytes,", "not", "3."],
+    readers: [
+      { aula: false, phonon: false },
+      { aula: false, phonon: false },
+      { aula: false, phonon: false },
+      { aula: false, phonon: false },
+      { aula: false, phonon: false },
+      { aula: true, phonon: true },
+      { aula: false, phonon: false },
+      { aula: false, phonon: false },
+    ],
     sentences: Uint32Array.of(0),
     sentencePause: 1,
     kind: "paragraph",
@@ -120,17 +135,17 @@ test("the narrator speaks the words of the cue, and the word times are on the wr
   // The clock with no audio puts the words at the same places.
   const { samples, sampleRate, words: times } = await narrator(cue.words);
   expect(
-    timeChapter([cue], [{ samples: samples.length, sampleRate, words: times }]).cues[0]?.words.map((w) => [
-      w.text,
-      w.startFrame,
-    ]),
+    timeChapter([cue], [{ samples: samples.length, sampleRate, words: times, sentences: null }]).cues[0]?.words.map(
+      (w) => [w.text, w.startFrame],
+    ),
   ).toEqual(words);
   // The words that the narrator spoke go to the cue: the engine counts them.
-  expect(timeChapter([cue], [{ samples: samples.length, sampleRate, words: times, spoken: 7 }]).cues[0]?.spoken).toBe(
-    7,
-  );
+  expect(
+    timeChapter([cue], [{ samples: samples.length, sampleRate, words: times, spoken: 7, sentences: null }]).cues[0]
+      ?.spoken,
+  ).toBe(7);
   // A clock with no word times (an estimate) gives none.
-  expect(timeChapter([cue], [{ samples: 8, sampleRate, words: null }]).cues[0]?.words).toEqual([]);
+  expect(timeChapter([cue], [{ samples: 8, sampleRate, words: null, sentences: null }]).cues[0]?.words).toEqual([]);
 });
 
 test("a narrator that gives another number of word starts is an error", async () => {
@@ -146,6 +161,35 @@ test("a narrator that gives another number of word starts is an error", async ()
   });
 });
 
+test("the start of each sentence of a speech reaches its cue, and the clock gives the same", async () => {
+  const cue: ScriptCue = {
+    text: "It runs. Then stops.",
+    words: ["It", "runs.", "Then", "stops."],
+    plain: ["It", "runs.", "Then", "stops."],
+    readers: Array.from({ length: 4 }, () => ({ aula: false, phonon: false })),
+    sentences: Uint32Array.of(0, 2),
+    sentencePause: 1,
+    kind: "paragraph",
+    pause: 0,
+  };
+  const speech = { ...(await speak(cue.words)), sentences: [0, 0.2] };
+  const { narration } = joinChapter([cue], [speech]);
+  expect(narration.cues[0]?.sentences).toEqual([
+    { word: 0, startFrame: 0 },
+    { word: 2, startFrame: 2 },
+  ]);
+  const timing = { samples: speech.samples.length, sampleRate: 10, words: speech.words, sentences: speech.sentences };
+  expect(timeChapter([cue], [timing]).cues[0]?.sentences).toEqual(narration.cues[0]?.sentences);
+  // Another number of sentence starts is an error.
+  expect(() => joinChapter([cue], [{ ...speech, sentences: [0] }])).toThrow(
+    expect.objectContaining({
+      payload: expect.objectContaining({
+        message: 'the narrator gave 1 sentence starts for the 2 sentences of "It runs. Then stops."',
+      }),
+    }),
+  );
+});
+
 /** Speeches of 3 samples, each sample with its own value: 1, 2, 3, then 4, 5, 6, and so on. At 10
  * samples a second the cues are at [0, 3), [13, 16) and [18, 21), and the chapter is 21
  * samples. */
@@ -153,6 +197,7 @@ const spoken = (): Speech[] =>
   CUES.map((cue, i) => ({
     samples: Float32Array.from([1, 2, 3], (v) => 3 * i + v),
     sampleRate: 10,
+    sentences: null,
     words: cue.words.map((text, w) => ({ text, start: w / 10, end: (w + 1) / 10 })),
   }));
 

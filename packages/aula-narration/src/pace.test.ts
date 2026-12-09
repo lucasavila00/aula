@@ -13,7 +13,7 @@ const sound = (length: number, from: number, to: number, level = 1): Float32Arra
   new Float32Array(length).fill(level, from, to);
 
 describe("pace", () => {
-  test("each sentence is cut to its sound, and the sentences go one after the other with the pause", () => {
+  test("each sentence keeps its margins, and the sentences go one after the other with the pause", () => {
     const paced = pacedSpeech(
       [sound(600, 100, 500), sound(800, 200, 600)],
       RATE,
@@ -24,14 +24,18 @@ describe("pace", () => {
         [word("Then", 0.2, 0.3), word("stops.", 0.3, 0.6)],
       ],
     );
-    expect(paced.starts).toEqual([0, 1400]);
-    expect(paced.samples.length).toBe(400 + 1000 + 400);
-    expect(paced.samples.subarray(400, 1400).every((sample) => sample === 0)).toBe(true);
+    // 150 samples before each first sound and 200 after each last sound, and 1000 from the last
+    // sound of the first sentence to the first sound of the second.
+    expect(paced.starts).toEqual([150, 1550]);
+    // The samples of each sentence start with its margin.
+    expect(paced.begins).toEqual([0, 1400]);
+    expect(paced.samples.length).toBe(150 + 400 + 1000 + 400 + 200);
+    expect(paced.samples.subarray(550, 1550).every((sample) => sample === 0)).toBe(true);
     expect(paced.words).toEqual([
-      word("It", 0, 0.1),
-      word("runs.", 0.15, 0.4),
-      word("Then", 1.4, 1.5),
-      word("stops.", 1.5, 1.8),
+      word("It", 0.15, 0.25),
+      word("runs.", 0.3, 0.55),
+      word("Then", 1.55, 1.65),
+      word("stops.", 1.65, 1.95),
     ]);
   });
 
@@ -43,21 +47,42 @@ describe("pace", () => {
       ["Go now."],
       [[word("Go", 0.05, 0.2), word("now.", 0.3, 0.55)]],
     );
-    expect(paced.words).toEqual([word("Go", 0, 0.1), word("now.", 0.2, 0.4)]);
+    expect(paced.words).toEqual([word("Go", 0.15, 0.25), word("now.", 0.35, 0.55)]);
     // With no word times, the voice times the words another way.
     expect(pacedSpeech([sound(600, 100, 500)], RATE, 1, ["Go now."]).words).toBeNull();
   });
 
-  test("the cut samples fade in and out over 5 ms, and the pause is silence", () => {
-    const paced = pacedSpeech([sound(100, 10, 30), sound(100, 60, 80)], RATE, 0.01, ["a", "b"]);
-    /** Samples `from` to `to` of the cut, to 3 decimals (the samples are 32-bit floats). */
-    const part = (from: number, to: number): number[] =>
-      Array.from(paced.samples.subarray(from, to), (sample) => Math.round(sample * 1000) / 1000);
-    // At 1000 samples a second, the fade is 5 samples.
-    expect(part(0, 6)).toEqual([0, 0.2, 0.4, 0.6, 0.8, 1]);
-    expect(part(15, 20)).toEqual([0.8, 0.6, 0.4, 0.2, 0]);
-    expect(paced.samples.subarray(20, 30).every((sample) => sample === 0)).toBe(true);
-    expect(part(30, 36)).toEqual([0, 0.2, 0.4, 0.6, 0.8, 1]);
+  test("the quiet sound around the span is kept, and only the outer 10 ms of each margin fade", () => {
+    // A quiet ramp (below -40 dBFS) up to a loud part, and a quiet decay after it.
+    const raw = new Float32Array(1000);
+    for (let i = 200; i < 400; i++) raw[i] = ((i - 200) / 200) * 0.009;
+    raw.fill(0.5, 400, 600);
+    for (let i = 600; i < 900; i++) raw[i] = ((900 - i) / 300) * 0.009;
+    expect(soundSpan(raw, RATE)).toEqual({ start: 400, end: 600 });
+    const paced = pacedSpeech([raw], RATE, 1, ["He has a plan."]);
+    // The first sound is at 150 ms, and the last sound is 200 ms before the end.
+    expect(paced.starts).toEqual([150]);
+    expect(paced.samples.length).toBe(150 + 200 + 200);
+    // The samples are raw samples 250 to 800: the outer 10 of each side fade, the rest are equal.
+    const kept = raw.subarray(250, 800);
+    const faded = Array.from(kept, (sample, i) => Math.fround(sample * Math.min(1, i / 10, (549 - i) / 10)));
+    expect(Array.from(paced.samples)).toEqual(faded);
+    expect(paced.samples.subarray(10, 540)).toEqual(kept.subarray(10, 540));
+    expect(paced.samples[9]).toBeLessThan(kept[9] ?? 0);
+    expect(paced.samples[540]).toBeLessThan(kept[540] ?? 0);
+  });
+
+  test("silence fills a margin where the audio is shorter, and a short pause is the two margins", () => {
+    // Sound from sample 50 to 100 of 120: 50 samples of audio before it and 20 after it.
+    const paced = pacedSpeech([sound(120, 50, 100), sound(120, 50, 100)], RATE, 0.1, ["a", "b"]);
+    const one = 150 + 50 + 200;
+    expect(paced.starts).toEqual([150, one + 150]);
+    expect(paced.samples.length).toBe(2 * one);
+    for (const at of [0, one]) {
+      expect(paced.samples.subarray(at, at + 150).every((sample) => sample === 0)).toBe(true);
+      expect(paced.samples.subarray(at + 150, at + 200).every((sample) => sample === 1)).toBe(true);
+      expect(paced.samples.subarray(at + 200, at + one).every((sample) => sample === 0)).toBe(true);
+    }
   });
 
   test("a sentence with no sound, and sentence starts that do not fit the cue, are errors", () => {

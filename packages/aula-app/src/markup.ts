@@ -1,22 +1,21 @@
-// The page's markup, the same in `aula web` and on a site. The sidebar has the videos (an ordered list, each
-// one time). Then the player: the banner of a picked voice that is not the voice that the video
-// recommends (#1038), the stage (with the loading indicator, which is empty when nothing
-// loads, with the "Cancel" of the load of a voice and the toast of a voice that did not load), the
-// control bar (the seek bar with its ready parts, the part that is being made and the tooltip of a
-// place, then a row of buttons) with the settings menu and its panels (#987),
-// the dialog of the voices that the Narrator row opens, and the "Next" button at the end of a
-// video. Then the errors, the chapters and the build tag footer (aula and aula-voice versions;
-// filled in by the app, outside the fullscreen player).
+// The page's markup, the same in `aula web` and on a site (#1039). From the top: the header (the
+// title of the site), then `main`: the player, the title block of the chosen video, the errors, the
+// side column with the Chapters panel and the Videos panel, and the build tag footer (aula and
+// aula-voice versions; filled in by the app, outside the fullscreen player). app.css lays them
+// out for each width.
+//
+// The player is the banner of a picked voice that is not the voice that the video recommends
+// (#1038), then the picture with the controls over it: the stage (with the loading indicator,
+// which is empty when nothing loads, with the "Cancel" of the load of a voice and the toast), the
+// center buttons of touch, the control bar (the seek bar with its ready parts, the part that is
+// being made and the label of a place, then a row of buttons)
+// with the settings menu and its panels (#987), the dialog of the voices that the Narrator row
+// opens, and the "Next" button at the end of a video.
 
 export const MARKUP = `
-    <nav>
-      <h1 id="videos-heading">Videos</h1>
-      <p class="loading muted" role="status" aria-live="polite" hidden>Loading videos…</p>
-      <p class="empty muted" hidden>No videos yet.</p>
-      <ol aria-labelledby="videos-heading"></ol>
-    </nav>
+    <header class="site-header"><p class="site-title"></p></header>
     <main data-build="idle" data-playback="idle">
-      <div class="player">
+      <div class="player" data-controls="shown" data-input="mouse">
         <div class="recommend" role="status" hidden>
           <p class="recommend-text"></p>
           <button type="button" class="recommend-use"></button>
@@ -31,12 +30,24 @@ export const MARKUP = `
             <p class="voice-toast" role="alert"></p>
           </div>
         </div>
+        <div class="center">
+          <button class="back10" aria-label="Back 10 seconds" disabled>
+            <svg viewBox="0 0 24 24"><path d="M12 5V2L7 6l5 4V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z" /><text x="12" y="16.5" text-anchor="middle">10</text></svg>
+          </button>
+          <button class="center-play" aria-label="Play" disabled>
+            <svg class="icon-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
+            <svg class="icon-pause" viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z" /></svg>
+          </button>
+          <button class="forward10" aria-label="Forward 10 seconds" disabled>
+            <svg viewBox="0 0 24 24"><path d="M12 5V2l5 4-5 4V7a6 6 0 1 0 6 6h2a8 8 0 1 1-8-8z" /><text x="12" y="16.5" text-anchor="middle">10</text></svg>
+          </button>
+        </div>
         <div class="controls">
           <span class="track">
             <input class="seek" type="range" aria-label="Seek" min="0" max="0" step="any" value="0" disabled />
             <span class="bar" aria-hidden="true"><span class="ready"></span><span class="making"></span><span class="played"></span><span class="ticks"></span></span>
             <span class="head" aria-hidden="true"></span>
-            <span class="tip" hidden></span>
+            <span class="tip" aria-hidden="true" hidden></span>
           </span>
           <div class="buttons">
             <button class="play" aria-label="Play" disabled>
@@ -105,8 +116,29 @@ export const MARKUP = `
         </dialog>
         <button class="next" hidden></button>
       </div>
+      <div class="title-block">
+        <h1 class="video-title"></h1>
+        <p class="video-meta"></p>
+      </div>
       <div class="error" role="alert" hidden></div>
-      <ol class="chapters" aria-label="Chapters"></ol>
+      <aside class="side">
+        <section class="panel" data-list="chapters" data-open="true" aria-labelledby="chapters-name">
+          <h2 class="panel-head">
+            <span class="panel-name" id="chapters-name">Chapters</span><button type="button" class="panel-toggle" aria-expanded="true" aria-controls="chapter-list">Chapters</button>
+          </h2>
+          <ol class="chapters" id="chapter-list" aria-label="Chapters"></ol>
+        </section>
+        <nav class="panel" data-list="videos" data-open="false" aria-labelledby="videos-name">
+          <h2 class="panel-head">
+            <span class="panel-name" id="videos-name">Videos</span><button type="button" class="panel-toggle" aria-expanded="false" aria-controls="video-list">Videos</button>
+          </h2>
+          <div class="panel-body" id="video-list">
+            <p class="loading muted" role="status" aria-live="polite" hidden>Loading videos…</p>
+            <p class="empty muted" hidden>No videos yet.</p>
+            <ol aria-label="Videos"></ol>
+          </div>
+        </nav>
+      </aside>
       <footer class="build-tag"></footer>
     </main>
 `;

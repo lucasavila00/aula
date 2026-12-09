@@ -1,5 +1,5 @@
 // The build in its worker of the pool (build-task.ts starts it): the video build of
-// @beff/aula-project (`localVideos`) over the page's workspace and the narrator, with its state
+// @beff/aula-video (`localVideos`) over the page's workspace and the narrator, with its state
 // posted to the page.
 //
 // `aula site` and `aula web` supply a prebuilt `WorkspaceBundle`: the build worker loads the
@@ -19,8 +19,8 @@ import {
   type BuildState,
   type BuiltChapter,
   listedProjects,
-  type LocalProject,
-  loadBuiltProjects,
+  type LocalVideo,
+  loadBuiltVideos,
   localVideos,
   type ModulesLike,
   type MusicCapability,
@@ -29,7 +29,7 @@ import {
   type VoiceChoice,
   type WorkspaceCapability,
   workspaceHost,
-} from "@beff/aula-project";
+} from "@beff/aula-video";
 
 import { type NarratorWorkers, portNarrator } from "../narrator/port.ts";
 import { frames } from "./frames.ts";
@@ -87,7 +87,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       },
     };
   };
-  const projects = async (): Promise<Either<Diagnostic[], LocalProject[]>> => {
+  const projects = async (): Promise<Either<Diagnostic[], LocalVideo[]>> => {
     const files = filesOf(trees++);
     // The clips of the `embed` rows and the pictures of `m.Image`: the engine reads their headers
     // at once, so the build reads the files first. Each load reads them again.
@@ -117,7 +117,12 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       return prebuilt;
     }
     const includeDrafts = prebuilt.right.includeDrafts === true;
-    const loaded = await loadBuiltProjects(prebuilt.right, workspaceHost(frames, media), env.modules, env.player);
+    const loaded = await loadBuiltVideos(
+      prebuilt.right,
+      workspaceHost(frames, media, prebuilt.right.packages),
+      env.modules,
+      env.player,
+    );
     env.post({ kind: "stage", stage: "project" }, []);
     if (loaded._tag === "Left") return loaded;
     const listed = listedProjects(loaded.right.projects, { includeDrafts });

@@ -19,8 +19,8 @@ import { estimateNarration, narrationScript } from "@beff/aula-core/text";
 import { expect, test } from "vitest";
 
 import type { FsCapability } from "../aula-narration/src/node.ts";
-import { texts } from "../aula-project/src/chapters.ts";
-import { host, loadProject } from "../aula-project/src/node.ts";
+import { texts } from "../aula-video/src/chapters.ts";
+import { host, loadVideo } from "../aula-video/src/node.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, readFileSync, statSync } });
@@ -198,7 +198,7 @@ test("the real videos play the same from the pruned scene as from the full one",
   expect(folders.length).toBeGreaterThan(2);
   const rows: string[] = [];
   for (const folder of folders) {
-    const project = await loadProject(capabilities, (url) => import(url), ROOT, folder);
+    const project = await loadVideo(capabilities, (url) => import(url), ROOT, folder);
     const h = host(capabilities, ROOT);
     const script = narrationScript(project, texts(project, h));
     const total = { full: 0, pruned: 0, fullGzip: 0, prunedGzip: 0, fullKeys: 0, prunedKeys: 0, worst: 0 };

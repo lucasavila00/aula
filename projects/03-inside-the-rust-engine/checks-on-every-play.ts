@@ -1,4 +1,4 @@
-import { defineChapter, m, say, show } from "@beff/aula";
+import { AulaChapter, m, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
 
@@ -72,7 +72,7 @@ function stack(x: number, top: number, view: boolean): { group: m.Mobject; dashe
   return { group: m.VGroup(...texts, dashed, tag), dashed, tag };
 }
 
-export default defineChapter({
+export default AulaChapter({
   id: "checks-on-every-play",
   heading: "Checks on every play",
   metaphor:

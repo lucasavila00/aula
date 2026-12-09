@@ -1,4 +1,4 @@
-import { m, defineChapter, say, show } from "@beff/aula";
+import { m, AulaChapter, say, show } from "@beff/aula";
 
 import { kit } from "example-kit";
 import { paragraph } from "./paragraph.ts";
@@ -35,7 +35,7 @@ const absorb = (piece: m.Mobject, bank: m.Mobject) => {
   return [piece.animate.moveTo(landing).setOpacity(0), m.Transform(bank, target)];
 };
 
-export default defineChapter({
+export default AulaChapter({
   id: "who-absorbs-the-loss",
   heading: "Who absorbs the loss",
   metaphor:

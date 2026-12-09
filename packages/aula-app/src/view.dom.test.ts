@@ -1,10 +1,11 @@
 import { beforeEach, expect, test } from "vitest";
 
-import type { Video } from "@beff/aula-project";
+import type { Video } from "@beff/aula-video";
 import { MARKUP } from "./markup.ts";
 import type { Wait } from "./playback.ts";
 import type { Moment } from "./player.ts";
 import type { SettingStore } from "./settings.ts";
+import type { Outside } from "./ui/edge.ts";
 import { Page } from "./view.ts";
 
 // The render of the page from the state of the player (#1049): `Page.render(moment)` at each
@@ -13,10 +14,16 @@ import { Page } from "./view.ts";
 /** A store that keeps nothing: these tests change no setting. */
 const store: SettingStore = { getItem: () => null, setItem: () => undefined, removeItem: () => undefined };
 
+/** What the app gives the page. These tests use no voice: a call to one fails the test. */
+const noVoice = (): never => {
+  throw new Error("view.dom.test: the page used a voice");
+};
+const outside: Outside = { settings: store, prepare: noVoice, cancelLoad: noVoice, expect: noVoice, useVoice: noVoice };
+
 let page: Page;
 beforeEach(() => {
   document.body.innerHTML = MARKUP;
-  page = new Page(document, { settings: store });
+  page = new Page(document, outside);
 });
 
 /** A moment of a video of 40 s at 3 s that plays, with no wait; `with` changes its fields. */
@@ -135,27 +142,49 @@ test("the play button, the time, the seek bar and the playback state follow the 
   expect(page.playButton.getAttribute("aria-label")).toBe("Play");
 });
 
-test("the tooltip of the seek bar names the place under the pointer: ready, the step of the part that is made, or not made", () => {
+test("the label of the seek bar names the place under the pointer: its chapter, and ready, the step of the part that is made, or not made", () => {
+  page.chapters(CHAPTERS, 40);
   page.render(moment({ making: { start: 25, end: 35, wait: { kind: "draw", chapter: 3 } } }));
   expect(page.tip.hidden).toBe(true);
   page.hoverAt(0.125);
   expect(page.tip.hidden).toBe(false);
-  expect(page.tip.textContent).toBe("0:05 · Ready");
+  expect(page.tip.textContent).toBe("0:05 · Title · Ready");
   page.hoverAt(0.75);
-  expect(page.tip.textContent).toBe("0:30 · Drawing chapter 3…");
+  expect(page.tip.textContent).toBe("0:30 · Three · Drawing chapter 3…");
   page.hoverAt(0.95);
-  expect(page.tip.textContent).toBe("0:38 · Not made yet");
+  expect(page.tip.textContent).toBe("0:38 · Three · Not made yet");
   // The pointer leaves the bar.
   page.hoverAt(null);
   expect(page.tip.hidden).toBe(true);
 });
 
-test("the chapters: a button for each, with its start, a tick for each but the first, and a click gives its start", () => {
+/** The texts of the parts of each row of `list`: its lead, its title and its trail. */
+const rowParts = (list: Element): string[][] =>
+  [...list.querySelectorAll(".row")].map((row) =>
+    [".lead", ".title", ".trail"].flatMap((part) => {
+      const found = row.querySelector(part);
+      return found ? [found.textContent] : [];
+    }),
+  );
+
+test("the chapters: a row for each, with its start, its title and its length, a tick for each but the first, and a click gives its start", () => {
   const clicked: number[] = [];
   page.onChapter = (start) => clicked.push(start);
+  page.chapters([...CHAPTERS.slice(0, 3), { title: "Three", start: 35 }], 40);
+  expect(rowParts(page.chapterList)).toEqual([
+    ["0:00", "Title", "0:10"],
+    ["0:10", "One", "0:10"],
+    ["0:20", "Two", "0:15"],
+    ["0:35", "Three", "0:05"],
+  ]);
   page.chapters(CHAPTERS, 40);
   const buttons = [...page.chapterList.querySelectorAll("button")];
-  expect(buttons.map((button) => button.textContent)).toEqual(["0:00Title", "0:10One", "0:20Two", "0:30Three"]);
+  expect(buttons.map((button) => button.getAttribute("aria-label"))).toEqual([
+    "0:00 Title",
+    "0:10 One",
+    "0:20 Two",
+    "0:30 Three",
+  ]);
   expect([...page.ticks.querySelectorAll("span")].map((tick) => tick.style.left)).toEqual(["25%", "50%", "75%"]);
   buttons[2]?.click();
   expect(clicked).toEqual([20]);
@@ -177,14 +206,16 @@ test("clear empties the stage, the chapters and the indicator of the video befor
   expect(page.alert.hidden).toBe(true);
 });
 
-/** The sidebar of the videos. */
+/** The Videos panel. */
 const nav = () => {
-  const root = document.querySelector("nav");
-  if (!root) throw new Error("the page has no nav");
+  const root = document.querySelector<HTMLElement>("nav.panel");
+  if (!root) throw new Error("the page has no Videos panel");
   return {
-    loading: root.querySelector<HTMLElement>(":scope > .loading"),
-    empty: root.querySelector<HTMLElement>(":scope > .empty"),
-    buttons: [...root.querySelectorAll<HTMLButtonElement>(":scope > ol button")],
+    root,
+    loading: root.querySelector<HTMLElement>(".panel-body > .loading"),
+    empty: root.querySelector<HTMLElement>(".panel-body > .empty"),
+    buttons: [...root.querySelectorAll<HTMLButtonElement>(".panel-body > ol button")],
+    head: root.querySelector(".panel-toggle")?.textContent,
   };
 };
 
@@ -202,7 +233,7 @@ const VIDEOS: Video[] = [
   { id: "intro-2", title: "Intro", sections: [] },
 ];
 
-test("while the list loads, the sidebar says so and shows no list; the list hides it", () => {
+test("while the list loads, the Videos panel says so and shows no list; the list hides it", () => {
   page.videos(VIDEOS);
   page.listing(true);
   expect(nav().loading?.hidden).toBe(false);
@@ -235,20 +266,30 @@ test("the list: each video once, numbered across the sections, under the heading
     expect(id?.textContent).toBe(button.dataset["id"]);
     expect(button.getAttribute("aria-describedby")).toBe(id?.id);
   }
-  // A section is a heading and its own list; a section in a section is a list in its list.
-  expect(heading(buttons[0])).toBe('<h1 id="videos-heading">Videos</h1>');
-  expect(heading(buttons[1])).toBe('<h2 id="section-1-0">Money</h2>');
-  expect(heading(buttons[2])).toBe('<h3 id="section-2-1">Credit</h3>');
+  // The name of a row is its number and its title.
+  expect(buttons.map((button) => button.getAttribute("aria-label"))).toEqual([
+    "1. Intro",
+    "2. Rates",
+    "3. Banks",
+    "4. Intro",
+  ]);
+  // A section is a heading and its own list; a section in a section is a list in its list. The
+  // top list is the list of the panel.
+  expect(buttons[0]?.closest("ol")?.getAttribute("aria-label")).toBe("Videos");
+  expect(heading(buttons[1])).toBe('<h3 id="section-1-0">Money</h3>');
+  expect(heading(buttons[2])).toBe('<h4 id="section-2-1">Credit</h4>');
   expect(
-    buttons[2]?.closest("li.section")?.parentElement?.closest("li.section")?.querySelector("h2")?.textContent,
+    buttons[2]?.closest("li.section")?.parentElement?.closest("li.section")?.querySelector("h3")?.textContent,
   ).toBe("Money");
-  expect(heading(buttons[3])).toBe('<h1 id="videos-heading">Videos</h1>');
-  // A list of one video shows no number.
+  expect(buttons[3]?.closest("ol")?.getAttribute("aria-label")).toBe("Videos");
+  // A list of one video shows no number, and its panel does not show.
+  expect(nav().root.hidden).toBe(false);
   page.videos([{ id: "only", title: "Only", sections: [] }]);
   expect(nav().buttons[0]?.querySelector(".number")).toBeNull();
+  expect(nav().root.hidden).toBe(true);
 });
 
-test("a click on a video gives its id; the chosen video is the one highlighted, and Next names the video after it", () => {
+test("a click on a video gives its id; the chosen video is the one marked, and Next names the video after it", () => {
   const chosen: string[] = [];
   page.onViewerChoice = (name) => chosen.push(name);
   page.videos(VIDEOS);
@@ -256,7 +297,9 @@ test("a click on a video gives its id; the chosen video is the one highlighted, 
   expect(chosen).toEqual(["rates"]);
   page.pick("rates");
   const on = (): string[] =>
-    nav().buttons.flatMap((button) => (button.classList.contains("on") ? [button.dataset["id"] ?? ""] : []));
+    nav().buttons.flatMap((button) =>
+      button.getAttribute("aria-current") === "true" ? [button.dataset["id"] ?? ""] : [],
+    );
   expect(on()).toEqual(["rates"]);
   expect(page.nextButton.textContent).toBe("Next: 3. Banks");
   // A click on another video: the highlight moves at once.
@@ -274,4 +317,57 @@ test("a click on a video gives its id; the chosen video is the one highlighted, 
   page.pick("intro-2");
   page.render(moment({ playback: "ended", now: 40 }));
   expect(page.nextButton.hidden).toBe(true);
+});
+
+test("the title block names the chosen video, with its number, its sections and its place; the head of the Videos panel counts", () => {
+  page.videos(VIDEOS);
+  expect(nav().head).toBe("Videos · 4");
+  page.pick("banks");
+  expect(page.videoTitle.textContent).toBe("3. Banks");
+  expect(page.videoMeta.textContent).toBe("Money · Credit · Video 3 of 4");
+  expect(nav().head).toBe("Videos · 3 / 4");
+  // A list of one video: no number and no place.
+  page.videos([{ id: "only", title: "Only", sections: [] }]);
+  page.pick("only");
+  expect(page.videoTitle.textContent).toBe("Only");
+  expect(page.videoMeta.textContent).toBe("");
+});
+
+test("the chapter at the position is the current one, and the head of the Chapters panel counts", () => {
+  page.chapters(CHAPTERS, 40);
+  const current = (): number[] =>
+    [...page.chapterList.querySelectorAll("button")].flatMap((button, index) =>
+      button.getAttribute("aria-current") === "true" ? [index] : [],
+    );
+  const head = (): string | null | undefined =>
+    page.chapterList.closest(".panel")?.querySelector(".panel-toggle")?.textContent;
+  page.render(moment({ chapter: 1 }));
+  expect(current()).toEqual([1]);
+  expect(head()).toBe("Chapters · 2 / 4");
+  page.render(moment({ chapter: 3, now: 31 }));
+  expect(current()).toEqual([3]);
+  expect(head()).toBe("Chapters · 4 / 4");
+  page.clear();
+  expect(head()).toBe("Chapters");
+});
+
+test("the controls hide while the video plays, and show when it does not; the center buttons hide while the indicator shows", () => {
+  page.pick("intro");
+  expect(page.uiState.chosen).toBe(true);
+  page.render(moment());
+  expect(page.uiState.controls.playing).toBe(true);
+  expect(page.box.getAttribute("data-controls")).toBe("hidden");
+  expect(page.centerPlay.getAttribute("aria-label")).toBe("Pause");
+  page.render(waiting({ kind: "draw", chapter: 0 }));
+  expect(page.box.getAttribute("data-controls")).toBe("shown");
+  expect(page.box.getAttribute("data-loading")).toBe("true");
+  page.render(moment({ playback: "paused" }));
+  expect(page.box.getAttribute("data-controls")).toBe("shown");
+  expect(page.box.hasAttribute("data-loading")).toBe(false);
+  expect(page.centerPlay.getAttribute("aria-label")).toBe("Play");
+});
+
+test("the header shows the title of the site", () => {
+  page.siteTitle("Examples");
+  expect(document.querySelector(".site-title")?.textContent).toBe("Examples");
 });

@@ -1,8 +1,8 @@
-import { defineProject } from "@beff/aula";
+import { AulaVideo } from "@beff/aula";
 import { theme } from "example-kit";
 import aBankInTwoColumns from "./a-bank-in-two-columns.ts";
 
-export default defineProject({
+export default AulaVideo({
   id: "two-columns-draft",
   music: false,
   title: "Two Columns (draft)",

@@ -35,7 +35,9 @@ export function controlledNarrator(): void {
             return;
           }
           const samples = new Float32Array(answer.samples);
-          port.postMessage({ kind: "speech", id, samples, sampleRate: 24_000, words: answer.words }, [samples.buffer]);
+          port.postMessage({ kind: "speech", id, samples, sampleRate: 24_000, words: answer.words, sentences: null }, [
+            samples.buffer,
+          ]);
         });
       });
       port.start();

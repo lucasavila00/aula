@@ -4,7 +4,8 @@
 // `createNodeBundler` lazily loads `esbuild-wasm` on the first build and keeps it alive until
 // `stop()` is called (`await using` calls it at the end of the scope, also after an error). `nodeTree` reads workspace files relative to `folder` (so source maps stay
 // workspace-relative and never leak local disk paths) and resolves root-level `node_modules/<pkg>`
-// up through ancestor directories using Node's nearest-directory package lookup.
+// up through ancestor directories using Node's nearest-directory package lookup. A package that
+// is a link to a folder in `folder` has the real path of that folder (`real`, #1072).
 
 import path from "node:path";
 
@@ -52,7 +53,8 @@ export interface NodeTree extends Tree {
 }
 
 /** Reads workspace files relative to `folder`. Root-level `node_modules/<pkg>/...` paths walk up
- * from `folder` to the filesystem root, stopping at the first directory containing that package. */
+ * from `folder` to the filesystem root, stopping at the first directory containing that package.
+ * `real` gives the real path of a linked package folder that is in `folder` (#1072). */
 export function nodeTree(capabilities: Capabilities<FsCapability>, folder: string): NodeTree {
   const root = path.resolve(folder);
   const diskPath = (virtualPath: string): string | null => {
@@ -89,8 +91,23 @@ export function nodeTree(capabilities: Capabilities<FsCapability>, folder: strin
     return found.toSorted();
   };
 
+  /** The real folder of the root, after links: `real` names the real folders from it. */
+  let realRoot: Promise<string> | undefined;
+  const real = async (sub: string): Promise<string | null> => {
+    const full = diskPath(sub);
+    if ((await kind(full)) !== "folder" || full === null) return null;
+    const relative = path.relative(
+      await (realRoot ??= capabilities.fs.realpath(root)),
+      await capabilities.fs.realpath(full),
+    );
+    const parts = relative.split(path.sep);
+    if (path.isAbsolute(relative) || parts[0] === ".." || parts.includes("node_modules")) return null;
+    return parts.join("/");
+  };
+
   return {
     diskPath,
+    real,
     read: async (file) => {
       const full = diskPath(file);
       return (await kind(full)) === "file" && full !== null ? capabilities.fs.readFile(full, "utf8") : null;

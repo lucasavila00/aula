@@ -1,10 +1,10 @@
 // The engine's API in Manim CE's form (class names kept, snake_case names in
 // camelCase, Manim's defaults, keyword arguments in one last options object), over the jco
 // bindings of the WebAssembly component (engine/generated, from crates/aula-wasm/wit).
-// Besides signatures and defaults it holds only what the design puts here: defineProject,
-// defineChapter and the run functions, the `.animate` builder and the
+// Besides signatures and defaults it holds only what the design puts here: AulaVideo,
+// AulaChapter and the run functions, the `.animate` builder and the
 // callback table (host.ts). index.ts exports it: the Manim names on the namespace `m`
-// (manim.ts), defineProject and defineChapter.
+// (manim.ts), AulaVideo and AulaChapter.
 
 import { engine } from "./load.ts";
 import type {
@@ -48,7 +48,7 @@ import {
   ownModule,
   type ResolvedAsset,
 } from "./asset.ts";
-import type { Lexicon } from "./lexicon.ts";
+import { type Lexicon, rawReading, rawText } from "./lexicon.ts";
 import { probeMedia } from "./media.ts";
 import { probePicture } from "./picture.ts";
 import type { Theme } from "./theme.ts";
@@ -2974,7 +2974,7 @@ function slantOf(s: Slant): TextSlant {
 /** The face options of a text, a number or a code block: the request to the font resolver. */
 export interface FaceOptions {
   /** The font family (Manim's `font`): a family of the project's fonts
-   * (`defineProject({ fonts })`), `"Nunito Sans"` (the house font), `"JetBrains Mono"` (the
+   * (`AulaVideo({ fonts })`), `"Nunito Sans"` (the house font), `"JetBrains Mono"` (the
    * built-in monospace face, weight 400 only), or `"Monospace"`: the family of the mono role
    * (the theme's `monoFont`, else JetBrains Mono). The default is the theme's font of the
    * text's `role`, else the built-in face of the role. The case of the name is not significant.
@@ -3146,7 +3146,7 @@ export interface ImageOptions {
 /** A picture from a file of the project or of a kit (`m.Image("shot.png")`), an object of the
  * scene like a shape: it moves, scales, rotates and fades (`fadeIn`, `setOpacity`), and the frame
  * crops it. A path starts at the folder of the file that has this call, and stays inside its
- * owner root (the project folder, or the folder of a kit package). `file` can also be an
+ * owner root (the video folder, or the folder of a kit package). `file` can also be an
  * `asset("…")` from another file. PNG, JPEG and WebP are shown as they are, a GIF shows its first
  * frame, and an SVG is a picture. It is 2 units high, as wide as the file's ratio gives. `aula
  * check` reports a missing file, an unknown format and a file that is too large, at the line that
@@ -3664,7 +3664,7 @@ export interface StackFrame {
   col: number;
 }
 
-/** A call that needs a place (a row, `defineChapter`, `defineProject`): an Error made at the
+/** A call that needs a place (a row, `AulaChapter`, `AulaVideo`): an Error made at the
  * call. The host reads its frames when the chapter runs (`ChapterSlot.frames`). */
 type Call = Error;
 
@@ -3724,8 +3724,8 @@ export interface Untimed {
  * - `"off"`: no motion. */
 export type CameraMode = "push-in" | "drift" | "breathe" | "off";
 
-/** The fields of `defineChapter`: one chapter of a project. */
-export interface ChapterFields {
+/** The fields of `AulaChapter`: one chapter of a project. */
+export interface AulaChapterFields {
   /** The id of the chapter: lowercase letters and digits, in words joined by one `-`, unique in
    * its project, and not `title` (the name of the title card). It is the chapter name of the
    * commands. aula never makes or changes an id. */
@@ -3743,30 +3743,32 @@ export interface ChapterFields {
   rows: () => Row[];
 }
 
-/** What `defineChapter` returns. */
-export interface ChapterDefinition extends Readonly<Omit<ChapterFields, "heading">> {
+/** What `AulaChapter` returns: a plain object with the tag `"AulaChapter"`. */
+export interface AulaChapter extends Readonly<Omit<AulaChapterFields, "heading">> {
+  /** The kind of the value: aula recognizes a chapter only by this tag (`isAulaChapter`). */
+  readonly _tag: "AulaChapter";
   /** The heading as written: the cards, the chapter names and `aula script` show it. */
   readonly heading: string;
   /** The parts of the heading's `say`: a plain string is one part with no reading. */
   readonly headingParts: readonly SayPart[];
-  /** The call of the heading's `say` (its line), or the defineChapter call for a plain string. */
+  /** The call of the heading's `say` (its line), or the AulaChapter call for a plain string. */
   readonly headingCall: Error;
-  /** The defineChapter call: its second frame is the chapter file (`definedAt` in
+  /** The AulaChapter call: its second frame is the chapter file (`definedAt` in
    * the run helpers). */
   readonly call: Error;
 }
 
-/** `export default defineChapter({ heading, metaphor, camera, rows: () => [ … ] })`: one chapter.
+/** `export default AulaChapter({ heading, metaphor, camera, rows: () => [ … ] })`: one chapter.
  * Makes no engine call. */
-export function defineChapter(fields: ChapterFields): ChapterDefinition {
-  const call = new Error("defineChapter");
-  checkId("defineChapter", fields.id, call);
+export function AulaChapter(fields: AulaChapterFields): AulaChapter {
+  const call = new Error("AulaChapter");
+  checkId("AulaChapter", fields.id, call);
   if (fields.id === TITLE_ID) {
     throw new AulaError(
       {
         severity: "error",
         code: "id-invalid",
-        message: `defineChapter: the id "${TITLE_ID}" is the name of the title card`,
+        message: `AulaChapter: the id "${TITLE_ID}" is the name of the title card`,
         hint: "give the chapter another id",
         stack: [],
         related: [],
@@ -3774,8 +3776,27 @@ export function defineChapter(fields: ChapterFields): ChapterDefinition {
       call,
     );
   }
-  const heading = spokenField("defineChapter", "heading", fields.heading, call);
-  return { ...fields, heading: heading.text, headingParts: heading.parts, headingCall: heading.call, call };
+  const heading = spokenField("AulaChapter", "heading", fields.heading, call);
+  return {
+    ...fields,
+    _tag: "AulaChapter",
+    heading: heading.text,
+    headingParts: heading.parts,
+    headingCall: heading.call,
+    call,
+  };
+}
+
+/** True when `v` is an object whose `_tag` is `tag`. aula recognizes its values only by the tag:
+ * the tag stays in a copy of the value (a spread, `structuredClone`), and a second copy of the
+ * engine has the same strings. */
+function hasTag(v: unknown, tag: string): boolean {
+  return typeof v === "object" && v !== null && Reflect.get(v, "_tag") === tag;
+}
+
+/** True for an `AulaChapter`: an object with the tag `"AulaChapter"`. */
+export function isAulaChapter(v: unknown): v is AulaChapter {
+  return hasTag(v, "AulaChapter");
 }
 
 /** The written text, the parts and the call of a `title` or a `heading` (`field`): a plain
@@ -3791,17 +3812,13 @@ function spokenField(
   if (!isSay(value)) {
     fault(
       `${name}: the ${field} must be a string or a say`,
-      `${field}: "text" or ${field}: say\`text \${pronounce("word", { say: "words" })}\``,
+      `${field}: "text" or ${field}: say\`text \${pronounce("word", { aula: { say: "words" } })}\``,
     );
   }
   const data = value[ROW];
   const parts = data.kind === "say" ? data.parts : [];
   return { text: parts.map((p) => p.text).join(""), parts, call: data.call };
 }
-
-const PROJECT = Symbol("aula.project");
-const SERIES = Symbol("aula.series");
-const OWN = Symbol("aula.own");
 
 /** The fields that a series gives to its videos: a video that gives one uses its own. */
 const SERIES_FIELDS = [
@@ -3875,12 +3892,8 @@ function checkUnique(
   }
 }
 
-/** True for a value that defineChapter made. */
-const isChapter = (v: unknown): v is ChapterDefinition =>
-  typeof v === "object" && v !== null && typeof Reflect.get(v, "id") === "string" && "headingParts" in v;
-
-/** The fields of `defineProject`: one project. */
-export interface ProjectFields {
+/** The fields of `AulaVideo`: one project. */
+export interface AulaVideoFields {
   /** The id of the video: lowercase letters and digits, in words joined by one `-`. It is the name of
    * the video: its URL (`/<id>/`), its line in `aula check` and its `--video` name. aula never
    * makes or changes an id. */
@@ -3899,13 +3912,16 @@ export interface ProjectFields {
    * default is `m.card`. */
   card?: Card;
   /** The chapters, in order: the default exports of their chapter modules. */
-  chapters: readonly ChapterDefinition[];
-  /** The words that have one reading in all of the video: each key is a written word, and each
-   * value is the reading that the narrator speaks at each use of the word in a `say`, in the
-   * title and in a heading (the reading of `pronounce`). The match is the whole word, with marks around it and a
-   * possessive `'s`, in the same case; a key that starts with a lowercase letter also matches
-   * the word with a capital first letter. `pronounce` comes first, and aula's own lexicon and
-   * misaki come after it. The default is no word. */
+  chapters: readonly AulaChapter[];
+  /** The words that have one reading in all of the video, with one table for each provider of
+   * voices: `{ aula: { Felix: { phonemes: "fˈilɪks" } }, phonon: { Felix: { say: "fee-lix" } } }`.
+   * In each table, each key is a written word, and each value is the reading that the voices of
+   * that provider speak at each use of the word in a `say`, in the title and in a heading (the
+   * readings of `pronounce`). A provider with no reading for a word reads the word as written.
+   * The match is the whole word, with marks around it and a possessive `'s`, in the same case; a
+   * key that starts with a lowercase letter also matches the word with a capital first letter.
+   * `pronounce` comes first, and aula's own lexicon and misaki come after it. The default is no
+   * word. */
   lexicon?: Lexicon;
   /** A project that is not complete. `aula check`, `aula web` and `aula site` skip it unless
    * you pass `--include-drafts`. The default is false. */
@@ -3914,7 +3930,7 @@ export interface ProjectFields {
    * its name (`m.Text("…", { font: "Poppins", weight: m.BOLD })`), and the theme's `headingFont`
    * and `bodyFont` name families too. The default is no file: the house font and the built-in
    * `"Monospace"`. */
-  fonts?: readonly ProjectFont[];
+  fonts?: readonly FontFile[];
   /** The music bed under the narration: `false` for no music, or `{ seed: "…" }` for aula's bed.
    * Required: there is no default. The seed picks one take of each instrument of aula's stem
    * library, with a fixed hash; it has no other meaning, so a change of the seed is safe. In one
@@ -3936,10 +3952,10 @@ export interface ProjectFields {
 }
 
 /** A font file of the project: one face of a family. */
-export interface ProjectFont {
+export interface FontFile {
   /** The name of the family, as texts give it in `font`. */
   family: string;
-  /** The TTF or OTF file: a path from the folder of the file that has the `defineProject` call
+  /** The TTF or OTF file: a path from the folder of the file that has the `AulaVideo` call
    * (`index.ts`), or an `asset` (a kit names its own font files with it). aula does not read
    * WOFF or WOFF2 files: convert them to TTF or OTF. */
   path: AssetPath;
@@ -3956,55 +3972,67 @@ export interface ProjectFont {
 /** The music of a project: `false` (none), or `{ seed }` (aula's bed, picked by the seed). */
 export type Music = false | { readonly seed: string };
 
-/** The fields of `defineProject` with a seed of type `S`: an empty seed is a type error. */
-export type ProjectFieldsOf<S extends string> = Omit<ProjectFields, "music"> & {
+/** The fields of `AulaVideo` with a seed of type `S`: an empty seed is a type error. */
+export type AulaVideoFieldsOf<S extends string> = Omit<AulaVideoFields, "music"> & {
   music: false | { readonly seed: S extends "" ? never : S };
 };
 
-/** What `defineProject` returns. */
-export interface ProjectDefinition extends Required<Omit<ProjectFields, "card" | "theme" | "title">> {
+/** What `AulaVideo` returns: a plain object with the tag `"AulaVideo"`. */
+export interface AulaVideo extends Required<Omit<AulaVideoFields, "card" | "theme" | "title">> {
   /** The title as written: the title card, the list of videos and `aula script` show it. */
   readonly title: string;
   /** The parts of the title's `say`: a plain string is one part with no reading. */
   readonly titleParts: readonly SayPart[];
-  /** The call of the title's `say` (its line), or the defineProject call for a plain string. */
+  /** The call of the title's `say` (its line), or the AulaVideo call for a plain string. */
   readonly titleCall: Error;
   /** The theme that the project gives, if any. */
   readonly theme?: Theme;
   /** The card that the project gives, if any. */
   readonly card?: Card;
-  readonly [PROJECT]: true;
-  /** The fields of `SERIES_FIELDS` that the project gives itself: a series gives it the others. */
-  readonly [OWN]: readonly SeriesField[];
-  /** The defineProject call: its second frame is the project module (`definedAt` in
+  /** The kind of the value: aula recognizes a video only by this tag (`isAulaVideo`). */
+  readonly _tag: "AulaVideo";
+  /** The fields of `SERIES_FIELDS` that the video gives itself: a series gives it the others. */
+  readonly ownFields: readonly SeriesField[];
+  /** The AulaVideo call: its second frame is the project module (`definedAt` in
    * the run helpers). */
   readonly call: Error;
 }
 
-/** `export default defineProject({ title, storyboard, theme, lexicon, draft, chapters })`: one
+/** `export default AulaVideo({ title, storyboard, theme, lexicon, draft, chapters })`: one
  * project, in the `index.ts` of its folder. Makes no engine call. */
-export function defineProject<S extends string>(fields: ProjectFieldsOf<S>): ProjectDefinition {
-  const call = new Error("defineProject");
-  checkId("defineProject", fields.id, call);
-  const title = spokenField("defineProject", "title", fields.title, call);
+export function AulaVideo<S extends string>(fields: AulaVideoFieldsOf<S>): AulaVideo {
+  const call = new Error("AulaVideo");
+  checkId("AulaVideo", fields.id, call);
+  const title = spokenField("AulaVideo", "title", fields.title, call);
   checkMusic(fields.music);
-  checkFonts("defineProject", fields.fonts);
-  checkVoice("defineProject", fields.recommendedNarrator, call);
-  checkPauses("defineProject", fields, call);
+  checkFonts("AulaVideo", fields.fonts);
+  checkVoice("AulaVideo", fields.recommendedNarrator, call);
+  checkPauses("AulaVideo", fields, call);
+  const given: unknown = fields.chapters;
+  if (!Array.isArray(given))
+    fault("AulaVideo: chapters must be a list of chapters", "chapters: [firstChapter, secondChapter]");
+  for (const [i, chapter] of (given as readonly unknown[]).entries()) {
+    if (!isAulaChapter(chapter)) {
+      fault(
+        `AulaVideo: chapters[${String(i)}] is not an AulaChapter`,
+        "import the default export of the chapter module",
+      );
+    }
+  }
   checkUnique(
-    "defineProject",
+    "AulaVideo",
     "chapters",
-    (fields.chapters as readonly unknown[]).map((c) => (isChapter(c) ? { id: c.id, title: c.heading } : undefined)),
+    fields.chapters.map((c) => ({ id: c.id, title: c.heading })),
     call,
   );
   return {
-    [PROJECT]: true,
-    [OWN]: SERIES_FIELDS.filter((field) => fields[field] !== undefined),
     storyboard: "",
     lexicon: {},
     draft: false,
     fonts: [],
     ...fields,
+    _tag: "AulaVideo",
+    ownFields: SERIES_FIELDS.filter((field) => fields[field] !== undefined),
     title: title.text,
     titleParts: title.parts,
     titleCall: title.call,
@@ -4020,21 +4048,21 @@ export function defineProject<S extends string>(fields: ProjectFieldsOf<S>): Pro
 function checkMusic(music: unknown): void {
   const usage = 'music: { seed: "my-video" } for aula\'s music bed, or music: false for no music';
   if (music === false) return;
-  if (music === undefined) fault("defineProject: the music field is required", usage);
+  if (music === undefined) fault("AulaVideo: the music field is required", usage);
   const text =
     typeof music === "object" && music !== null && Object.keys(music).length === 1 && "seed" in music
       ? music.seed
       : undefined;
-  if (typeof text !== "string") fault("defineProject: music must be false or { seed: string }", usage);
+  if (typeof text !== "string") fault("AulaVideo: music must be false or { seed: string }", usage);
   if (text.trim() === "") {
     fault(
-      "defineProject: the seed of music is empty",
+      "AulaVideo: the seed of music is empty",
       'set a seed that is not empty, for example music: { seed: "my-video" }: it picks the bed',
     );
   }
 }
 
-/** Throws `voice-unknown` at the defineProject call `call` when `recommendedNarrator` is given and
+/** Throws `voice-unknown` at the AulaVideo call `call` when `recommendedNarrator` is given and
  * is not the id of a voice. A project in JavaScript, or a bundle, has no type check: this is the same rule at
  * run time. */
 function checkVoice(name: string, voice: unknown, call: Error): void {
@@ -4100,13 +4128,13 @@ function checkFonts(name: string, fonts: unknown): void {
   }
 }
 
-/** True for a value that defineProject made. */
-export function isProjectDefinition(v: unknown): v is ProjectDefinition {
-  return typeof v === "object" && v !== null && PROJECT in v;
+/** True for an `AulaVideo`: an object with the tag `"AulaVideo"`. */
+export function isAulaVideo(v: unknown): v is AulaVideo {
+  return hasTag(v, "AulaVideo");
 }
 
-/** The fields of `defineSeries`: a group of videos, with one look and one voice. */
-export interface SeriesFields {
+/** The fields of `AulaSeries`: a group of videos, with one look and one voice. */
+export interface AulaSeriesFields {
   /** The id of the series: lowercase letters and digits, in words joined by one `-`. It is unique
    * among the series of one `videos` list. */
   id: string;
@@ -4114,16 +4142,16 @@ export interface SeriesFields {
    * string, for people. */
   title: string;
   /** Videos and nested series, in order. */
-  videos: readonly (ProjectDefinition | SeriesDefinition)[];
-  /** The voice of its videos that give none (`defineProject({ recommendedNarrator })`). */
+  videos: readonly (AulaVideo | AulaSeries)[];
+  /** The voice of its videos that give none (`AulaVideo({ recommendedNarrator })`). */
   recommendedNarrator?: Voice;
   /** The theme of its videos that give none. */
   theme?: Theme;
   /** The card of its videos that give none. */
   card?: Card;
   /** The font files of its videos that give none: a path starts at the folder of the file that
-   * has the `defineSeries` call. */
-  fonts?: readonly ProjectFont[];
+   * has the `AulaSeries` call. */
+  fonts?: readonly FontFile[];
   /** The words of its videos that give none. */
   lexicon?: Lexicon;
   /** The pause between paragraphs of its videos that give none, in seconds. */
@@ -4132,60 +4160,61 @@ export interface SeriesFields {
   pauseBetweenSentencesSeconds?: number;
 }
 
-/** What `defineSeries` returns. */
-export interface SeriesDefinition extends Readonly<SeriesFields> {
-  readonly [SERIES]: true;
-  /** The defineSeries call. */
+/** What `AulaSeries` returns: a plain object with the tag `"AulaSeries"`. */
+export interface AulaSeries extends Readonly<AulaSeriesFields> {
+  /** The kind of the value: aula recognizes a series only by this tag (`isAulaSeries`). */
+  readonly _tag: "AulaSeries";
+  /** The AulaSeries call. */
   readonly call: Error;
 }
 
 const SERIES_KEYS = new Set(["id", "title", "videos", ...SERIES_FIELDS]);
 
-/** `export default defineSeries({ id, title, videos, … })`: a group of videos, in the `index.ts`
+/** `export default AulaSeries({ id, title, videos, … })`: a group of videos, in the `index.ts`
  * of its folder. Each entry of `videos` is a video or a nested series. A video uses each field of
  * `SERIES_FIELDS` that it does not give itself from the nearest series above it that gives it: the
  * whole value, with no merge. Makes no engine call. */
-export function defineSeries(fields: SeriesFields): SeriesDefinition {
-  const call = new Error("defineSeries");
-  checkId("defineSeries", fields.id, call);
+export function AulaSeries(fields: AulaSeriesFields): AulaSeries {
+  const call = new Error("AulaSeries");
+  checkId("AulaSeries", fields.id, call);
   if (typeof fields.title !== "string" || fields.title.trim() === "") {
-    fault("defineSeries: the title must be a string that is not empty", 'title: "Aula examples"');
+    fault("AulaSeries: the title must be a string that is not empty", 'title: "Aula examples"');
   }
   for (const key of Object.keys(fields)) {
     if (!SERIES_KEYS.has(key)) {
       fault(
-        `defineSeries: a series has no field ${key}`,
+        `AulaSeries: a series has no field ${key}`,
         `give only ${[...SERIES_KEYS].join(", ")}; the other fields belong to each video`,
       );
     }
   }
   const videosOrSeries: unknown = fields.videos;
   if (!Array.isArray(videosOrSeries) || videosOrSeries.length === 0) {
-    fault("defineSeries: videos must be a list of videos and series", "videos: [firstVideo, otherSeries]");
+    fault("AulaSeries: videos must be a list of videos and series", "videos: [firstVideo, otherSeries]");
   }
   // seriesVideos checks the ids of the videos across the whole tree; here, the nested series.
   const series = (videosOrSeries as readonly unknown[]).map((entry, i) => {
-    if (isProjectDefinition(entry)) return undefined;
-    if (isSeriesDefinition(entry)) return { id: entry.id, title: entry.title };
+    if (isAulaVideo(entry)) return undefined;
+    if (isAulaSeries(entry)) return { id: entry.id, title: entry.title };
     return fault(
-      `defineSeries: videos[${String(i)}] is not made by defineProject or defineSeries`,
+      `AulaSeries: videos[${String(i)}] is not an AulaVideo or an AulaSeries`,
       "import the default export of the index.ts of the video or of the series",
     );
   });
-  checkUnique("defineSeries", "series", series, call);
-  checkFonts("defineSeries", fields.fonts);
-  checkVoice("defineSeries", fields.recommendedNarrator, call);
-  checkPauses("defineSeries", fields, call);
+  checkUnique("AulaSeries", "series", series, call);
+  checkFonts("AulaSeries", fields.fonts);
+  checkVoice("AulaSeries", fields.recommendedNarrator, call);
+  checkPauses("AulaSeries", fields, call);
   // A path of a font starts at the file of this call, also when a video of another folder uses it.
   const fonts = fields.fonts?.map((font) =>
     typeof font.path === "string" ? { ...font, path: assetAt(font.path, call) } : font,
   );
-  return { ...fields, ...(fonts === undefined ? {} : { fonts }), [SERIES]: true, call };
+  return { ...fields, ...(fonts === undefined ? {} : { fonts }), _tag: "AulaSeries", call };
 }
 
-/** True for a value that defineSeries made. */
-export function isSeriesDefinition(v: unknown): v is SeriesDefinition {
-  return typeof v === "object" && v !== null && SERIES in v;
+/** True for an `AulaSeries`: an object with the tag `"AulaSeries"`. */
+export function isAulaSeries(v: unknown): v is AulaSeries {
+  return hasTag(v, "AulaSeries");
 }
 
 /** A nested series that holds a video: its id and its title (the heading of its section). */
@@ -4197,23 +4226,23 @@ export interface SeriesSection {
 /** One video of a series: its project with the fields of its series, and the nested series that
  * hold it, from the root down (the root is not one). */
 export interface SeriesVideo {
-  project: ProjectDefinition;
+  video: AulaVideo;
   sections: readonly SeriesSection[];
 }
 
 /** The videos of `root` (the default export of an `index.ts`), in the order of `videos`, and
  * its title. A video alone is a list of one, with only its own fields. Two videos with one id, or
- * the same video two times, throw `id-duplicate` at the defineProject call of the second. */
-export function seriesVideos(root: ProjectDefinition | SeriesDefinition): {
+ * the same video two times, throw `id-duplicate` at the AulaVideo call of the second. */
+export function seriesVideos(root: AulaVideo | AulaSeries): {
   title: string;
   videos: SeriesVideo[];
 } {
-  if (isProjectDefinition(root)) return { title: root.title, videos: [{ project: root, sections: [] }] };
+  if (isAulaVideo(root)) return { title: root.title, videos: [{ video: root, sections: [] }] };
   const videos: SeriesVideo[] = [];
-  const seen = new Map<string, ProjectDefinition>();
+  const seen = new Map<string, AulaVideo>();
   const visit = (
-    series: SeriesDefinition,
-    given: Partial<Pick<ProjectDefinition, SeriesField>>,
+    series: AulaSeries,
+    given: Partial<Pick<AulaVideo, SeriesField>>,
     headings: readonly SeriesSection[],
   ): void => {
     const here = { ...given };
@@ -4221,7 +4250,7 @@ export function seriesVideos(root: ProjectDefinition | SeriesDefinition): {
       if (series[field] !== undefined) Object.assign(here, { [field]: series[field] });
     }
     for (const entry of series.videos) {
-      if (isSeriesDefinition(entry)) {
+      if (isAulaSeries(entry)) {
         visit(entry, here, [...headings, { id: entry.id, title: entry.title }]);
         continue;
       }
@@ -4233,8 +4262,8 @@ export function seriesVideos(root: ProjectDefinition | SeriesDefinition): {
             code: "id-duplicate",
             message:
               first === entry
-                ? `defineSeries: the video ${JSON.stringify(entry.id)} is two times in the series`
-                : `defineSeries: two videos have the id ${JSON.stringify(entry.id)}: ${JSON.stringify(first.title)} and ${JSON.stringify(entry.title)}`,
+                ? `AulaSeries: the video ${JSON.stringify(entry.id)} is two times in the series`
+                : `AulaSeries: two videos have the id ${JSON.stringify(entry.id)}: ${JSON.stringify(first.title)} and ${JSON.stringify(entry.title)}`,
             hint: "list each video one time, and give each video its own id",
             stack: [],
             related: [],
@@ -4244,12 +4273,12 @@ export function seriesVideos(root: ProjectDefinition | SeriesDefinition): {
       }
       seen.set(entry.id, entry);
       const inherited = Object.fromEntries(
-        SERIES_FIELDS.filter((field) => !entry[OWN].includes(field) && here[field] !== undefined).map((field) => [
+        SERIES_FIELDS.filter((field) => !entry.ownFields.includes(field) && here[field] !== undefined).map((field) => [
           field,
           here[field],
         ]),
       );
-      videos.push({ project: { ...entry, ...inherited }, sections: headings });
+      videos.push({ video: { ...entry, ...inherited }, sections: headings });
     }
   };
   visit(root, {}, []);
@@ -4302,36 +4331,54 @@ export function paragraph(notes: Notes = {}, check?: Check, options: ParagraphOp
 
 const PRONOUNCE = Symbol("aula.pronounce");
 
-/** How the narrator reads the word of `pronounce`: `{ say: "…" }` is plain text, which goes
- * through the normal front end (aula's lexicon, then misaki), and `{ phonemes: "…" }` is
- * phonemes of Kokoro's token table (misaki's symbols, as `aula tokens` shows them). */
+/** How the voices of `aula` read a word: `{ say: "…" }` is plain text, which goes through the
+ * normal front end (aula's lexicon, then misaki), and `{ phonemes: "…" }` is phonemes of
+ * Kokoro's token table (misaki's symbols, as `aula tokens` shows them). */
 export type Reading = { readonly say: string } | { readonly phonemes: string };
 
-/** What `pronounce` returns: one written word and its reading. Only a `say` takes it: a `say` row,
- * or a `say` that is the `title` of `defineProject` or the `heading` of `defineChapter`. */
+/** How the voices of Phonon read a word: they read text, so the reading is words only. */
+export type TextReading = { readonly say: string };
+
+/** The readings of one word, one for each provider of voices (#1071). Each voice uses the
+ * reading of its provider. A provider with no reading reads the word as written. */
+export interface Readings {
+  readonly aula?: Reading;
+  readonly phonon?: TextReading;
+}
+
+/** What `pronounce` returns: one written word and its readings. Only a `say` takes it: a `say`
+ * row, or a `say` that is the `title` of `AulaVideo` or the `heading` of `AulaChapter`. */
 export interface Pronounce {
   readonly [PRONOUNCE]: true;
   readonly written: string;
-  readonly reading: Reading;
+  readonly readings: Readings;
 }
 
-/** ``say`The file is 4 ${pronounce("GB", { say: "gigabytes" })}.` ``: one word that the
- * screen, the word times and `aula script` show as `written`, and that the narrator reads as
- * `reading`. The written part is one word, and its word time covers all of the reading. Use it
- * only for a word whose reading changes with the context. It goes in a `say`: a row, the
- * `title` of `defineProject` or the `heading` of `defineChapter`. `aula check` gives an error when the
- * written part is not one word, or when a phoneme is not in Kokoro's token table. */
-export function pronounce(written: string, reading: Reading): Pronounce {
-  const usage = 'pronounce("word", { say: "words" }) or pronounce("word", { phonemes: "fˈQnimz" })';
+/** ``say`The file is 4 ${pronounce("GB", { aula: { say: "gigabytes" }, phonon: { say: "gigabytes" } })}.` ``:
+ * one word that the screen, the word times and `aula script` show as `written`, and that each
+ * voice reads with the reading of its provider (`aula` or `phonon`). A provider with no reading
+ * reads the word as written. The written part is one word, and its word time covers all of the
+ * reading. Use it only for a word whose reading changes with the context. It goes in a `say`: a
+ * row, the `title` of `AulaVideo` or the `heading` of `AulaChapter`. `aula check` gives an
+ * error when the written part is not one word, or when a phoneme is not in Kokoro's token table. */
+export function pronounce(written: string, readings: Readings): Pronounce {
+  const usage = 'pronounce("word", { aula: { say: "words" } or { phonemes: "fˈQnimz" }, phonon: { say: "words" } })';
   if (typeof written !== "string") fault("pronounce: the written word must be a string", usage);
-  const r: unknown = reading;
-  const one =
-    typeof r === "object" &&
-    r !== null &&
-    Object.keys(r).length === 1 &&
-    (("say" in r && typeof r.say === "string") || ("phonemes" in r && typeof r.phonemes === "string"));
-  if (!one) fault("pronounce: give the reading as { say: string } or { phonemes: string }", usage);
-  return { [PRONOUNCE]: true, written, reading };
+  const r: unknown = readings;
+  if (typeof r !== "object" || r === null || Object.keys(r).length === 0) {
+    fault("pronounce: give a reading for one provider or more: aula, phonon", usage);
+  }
+  for (const [key, value] of Object.entries(r)) {
+    if (key === "aula") {
+      if (rawReading(value) === undefined)
+        fault("pronounce: give the aula reading as { say: string } or { phonemes: string }", usage);
+    } else if (key === "phonon") {
+      if (rawText(value) === undefined) {
+        fault("pronounce: give the phonon reading as { say: string }: the voices of Phonon read text", usage);
+      }
+    } else fault(`pronounce: ${JSON.stringify(key)} is not a provider of voices (aula or phonon)`, usage);
+  }
+  return { [PRONOUNCE]: true, written, readings };
 }
 
 /** True for a value that `pronounce` made. */
@@ -4358,15 +4405,16 @@ function tagParts(name: string, strings: TemplateStringsArray, values: readonly 
     const value = values[i];
     if (!isPronounce(value)) {
       fault(
-        `${name}: write the text as it is; a \${…} can only be pronounce(written, reading)`,
+        `${name}: write the text as it is; a \${…} can only be pronounce(written, readings)`,
         "the text in the source is the text that is spoken",
       );
     }
-    const reading =
-      "say" in value.reading
-        ? { tag: "words" as const, val: value.reading.say }
-        : { tag: "phonemes" as const, val: value.reading.phonemes };
-    parts.push({ text: value.written, reading });
+    const aula = rawReading(value.readings.aula);
+    const phonon = rawText(value.readings.phonon);
+    parts.push({
+      text: value.written,
+      reading: { ...(aula !== undefined && { aula }), ...(phonon !== undefined && { phonon }) },
+    });
   });
   return parts;
 }
@@ -4383,8 +4431,8 @@ export function tagText(name: string, strings: TemplateStringsArray, ...values: 
 
 const SAY = Symbol("aula.say");
 
-/** What ``say`…` `` returns: a row of the narration, or the `title` of `defineProject` or the
- * `heading` of `defineChapter`. */
+/** What ``say`…` `` returns: a row of the narration, or the `title` of `AulaVideo` or the
+ * `heading` of `AulaChapter`. */
 export interface SayRow extends Row {
   readonly [SAY]: true;
 }
@@ -4395,10 +4443,10 @@ function isSay(v: unknown): v is SayRow {
 }
 
 /** ``say`text` ``: the next words of the narration. A `${…}` can only be
- * `pronounce(written, reading)`: ``say`The file is 4 ${pronounce("GB", { say: "gigabytes" })}.` ``.
+ * `pronounce(written, readings)`: ``say`The file is 4 ${pronounce("GB", { aula: { say: "gigabytes" } })}.` ``.
  * The written text is on the screen where aula shows the text (the cards, for a title or a
  * heading), in the word times and in `aula script`, and the narrator speaks the reading. A
- * `say` is a row, the `title` of `defineProject` or the `heading` of `defineChapter`. */
+ * `say` is a row, the `title` of `AulaVideo` or the `heading` of `AulaChapter`. */
 export function say(strings: TemplateStringsArray, ...words: readonly Pronounce[]): SayRow {
   const parts = tagParts("say", strings, words);
   return { ...row("say", (call) => ({ kind: "say", call, parts })), [SAY]: true };
@@ -4497,7 +4545,7 @@ export interface Heading {
 /** The chapter card: it plays while the heading is spoken and leaves the docked heading. aula
  * calls it at the start of each chapter, and on the title card, when the chapter is drawn (not
  * when it is only read). The default is `m.card`; a project gives its own to
- * `defineProject({ card })`. */
+ * `AulaVideo({ card })`. */
 export type Card = (s: Scene, heading: Heading) => void;
 
 /** The scene of a move, as `self` in a Manim `construct`: the picture calls. */
@@ -4785,7 +4833,7 @@ function placed(slot: ChapterSlot): Disposable {
 }
 
 /** The rows of a chapter: a new call of its `rows`, with the seed of `shuffle` at its start. */
-function rowsOf(chapter: ChapterDefinition, slot: ChapterSlot): RowData[] {
+function rowsOf(chapter: AulaChapter, slot: ChapterSlot): RowData[] {
   freshSeed();
   using chapterSlot = placed(slot);
   return chapter.rows().map((r) => r[ROW]);
@@ -4799,7 +4847,7 @@ function noteList(notes: Notes): { key: string; values: string[] }[] {
 /** Gives the rows to the engine in order; with a scene, it runs each move after its `show`. */
 function write(
   handle: RawChapter,
-  chapter: ChapterDefinition,
+  chapter: AulaChapter,
   rows: readonly RowData[],
   slot: ChapterSlot,
   scene?: Scene,
@@ -4901,7 +4949,7 @@ function playCard(
 
 /** The text of `rows`: a text-only engine chapter, finished. */
 function textOf(
-  chapter: ChapterDefinition,
+  chapter: AulaChapter,
   rows: readonly RowData[],
   slot: ChapterSlot,
 ): { text: RawChapterText; problems: Diagnostic[] } {
@@ -4914,10 +4962,7 @@ function textOf(
 /** Reads a chapter: calls `rows` and no move. It gives the text and the text problems; the
  * paragraph checks run only in `drawRows`. A chapter error is thrown (a AulaError, a WIT
  * `result` error or the JS error). */
-export function readRows(
-  chapter: ChapterDefinition,
-  slot: ChapterSlot,
-): { text: RawChapterText; diagnostics: Diagnostic[] } {
+export function readRows(chapter: AulaChapter, slot: ChapterSlot): { text: RawChapterText; diagnostics: Diagnostic[] } {
   const rows = rowsOf(chapter, slot);
   const { text, problems } = textOf(chapter, rows, slot);
   return { text, diagnostics: problems };
@@ -4928,7 +4973,7 @@ export function readRows(
  * and the paragraph checks (with `exists`, `Host.exists`) look at the pictures in order. A
  * chapter error is thrown (a AulaError, a WIT `result` error or the JS error). */
 export function checkRows(
-  chapter: ChapterDefinition,
+  chapter: AulaChapter,
   theme: Theme,
   card: Card,
   slot: ChapterSlot,
@@ -4957,7 +5002,7 @@ export function checkRows(
 }
 
 /** Checks chapter 0: the card of the project `title`, with no clock. `slot` is the slot of the
- * project file, and `at` the place of its `defineProject` call. */
+ * project file, and `at` the place of its `AulaVideo` call. */
 export function checkTitleCard(
   title: string,
   theme: Theme,
@@ -5035,7 +5080,7 @@ function finished(handle: RawChapter, files: readonly Diagnostic[] = []): Chapte
  * narration waits. A chapter error is thrown (a AulaError, a WIT `result` error or the JS
  * error). */
 export function drawRows(
-  chapter: ChapterDefinition,
+  chapter: AulaChapter,
   theme: Theme,
   card: Card,
   slot: ChapterSlot,
@@ -5062,7 +5107,7 @@ export function drawRows(
 }
 
 /** Draws chapter 0: the card of the project `title` while the title is spoken. `slot` is the
- * slot of the project file, and `at` the place of its `defineProject` call. */
+ * slot of the project file, and `at` the place of its `AulaVideo` call. */
 export function drawTitle(
   title: string,
   theme: Theme,

@@ -15,12 +15,11 @@ import {
   asset,
   checkChapter,
   checkFonts,
-  defineChapter,
-  defineProject,
+  AulaChapter,
+  AulaVideo,
   embed,
   m,
   paragraph,
-  type ProjectDefinition,
   renderChapter,
   type Row,
   say,
@@ -30,12 +29,12 @@ import {
 import { type Host, loadTex, v8Frames, withProjectFonts } from "@beff/aula-core/run";
 import { sceneInfo } from "@beff/aula-core/sampler";
 import { type Diagnostic, estimateNarration, narrationScript } from "@beff/aula-core/text";
-import { texts } from "@beff/aula-project";
-import { loadIndex, loadProject as loadNodeProject } from "@beff/aula-project/node";
+import { texts } from "@beff/aula-video";
+import { loadIndex, loadVideo as loadNodeProject } from "@beff/aula-video/node";
 import { beforeAll, describe, expect, test } from "vitest";
 
 import type { FsCapability } from "./capabilities.ts";
-import { host } from "./project.ts";
+import { host } from "./video.ts";
 import across from "./fixtures/assets/across/index.ts";
 import { theme } from "./fixtures/errors/theme.ts";
 import legacy from "./fixtures/assets/legacy/index.ts";
@@ -57,21 +56,21 @@ const here = (): number => v8Frames(new Error("here"))[1]?.line ?? 0;
 const THIS = "packages/aula-cli-src/src/assets.test.ts";
 
 /** The project of an example folder, as `aula check` loads it. */
-const example = (folder: string): Promise<ProjectDefinition> =>
+const example = (folder: string): Promise<AulaVideo> =>
   loadNodeProject(capabilities, (url) => import(url), ROOT, path.join(ROOT, folder));
 
 /** The video `id` of the series of an example folder, with the fields that its series gives, as
  * `aula check <folder> --video <id>` loads it. */
-async function exampleVideo(folder: string, id: string): Promise<ProjectDefinition> {
+async function exampleVideo(folder: string, id: string): Promise<AulaVideo> {
   const root = await loadIndex(capabilities, (url) => import(url), ROOT, path.join(ROOT, folder));
-  const found = seriesVideos(root).videos.find((each) => each.project.id === id);
+  const found = seriesVideos(root).videos.find((each) => each.video.id === id);
   if (found === undefined) throw new Error(`${folder} has no video ${id}`);
-  return found.project;
+  return found.video;
 }
 
 /** The SHA-256 of each picture in the scene of chapter `index` of `project`, drawn on an estimated
  * narration. */
-function pictures(project: ProjectDefinition, index: number): string[] {
+function pictures(project: AulaVideo, index: number): string[] {
   const narration = estimateNarration(narrationScript(project, texts(project, disk))[index] ?? []);
   const drawn = renderChapter(project, index, { host: disk, narration });
   if (drawn.value === undefined) throw new Error(drawn.diagnostics.map((d) => d.message).join("\n"));
@@ -79,7 +78,7 @@ function pictures(project: ProjectDefinition, index: number): string[] {
 }
 
 /** The errors of `aula check` of chapter `index`. */
-const errors = (project: ProjectDefinition, index: number): Diagnostic[] =>
+const errors = (project: AulaVideo, index: number): Diagnostic[] =>
   checkChapter(project, index, { host: disk }).diagnostics.filter((d) => d.severity === "error");
 
 beforeAll(async () => {
@@ -142,17 +141,17 @@ describe("a path starts at the file of the call", () => {
 
 /** A project whose one chapter has the rows `rows`. Its project file is this file, so its folder
  * is the folder of this file. */
-const projectOf = (rows: () => Row[]): ProjectDefinition =>
-  defineProject({
+const projectOf = (rows: () => Row[]): AulaVideo =>
+  AulaVideo({
     id: "errors",
     music: false,
     title: "Errors",
     theme,
-    chapters: [defineChapter({ id: "errors", heading: "Errors", metaphor: "a list of faults.", camera: "off", rows })],
+    chapters: [AulaChapter({ id: "errors", heading: "Errors", metaphor: "a list of faults.", camera: "off", rows })],
   });
 
 /** A project whose one move runs `move`. */
-const moveProject = (move: () => void): ProjectDefinition =>
+const moveProject = (move: () => void): AulaVideo =>
   projectOf(() => [
     paragraph(),
     say`A file loads.`,
@@ -162,7 +161,7 @@ const moveProject = (move: () => void): ProjectDefinition =>
   ]);
 
 /** The one error of chapter 1 of `project`. */
-function onlyError(project: ProjectDefinition): Diagnostic {
+function onlyError(project: AulaVideo): Diagnostic {
   const found = errors(project, 1);
   const [first] = found;
   if (first === undefined || found.length > 1) throw new Error(`not one error: ${JSON.stringify(found)}`);
@@ -325,11 +324,11 @@ describe("aula check of a card on the title card", () => {
 });
 
 describe("the note of a path that had a file before 0.18", () => {
-  test("an embed of a chapter in a subfolder: the old path started at the project folder", () => {
+  test("an embed of a chapter in a subfolder: the old path started at the video folder", () => {
     const [found] = errors(legacy, 1);
     expect(found?.code).toBe("asset-missing");
     expect(found?.hint).toContain(
-      `${FIXTURES}/legacy/samples/tone.wav is a file. Before 0.18 this path started at the project folder.`,
+      `${FIXTURES}/legacy/samples/tone.wav is a file. Before 0.18 this path started at the video folder.`,
     );
   });
 
@@ -343,7 +342,7 @@ describe("the note of a path that had a file before 0.18", () => {
 });
 
 /** The points of each leaf of a text of `family`, made with the fonts of `project`. */
-const glyphs = (project: ProjectDefinition, family: string): number[][] =>
+const glyphs = (project: AulaVideo, family: string): number[][] =>
   withProjectFonts(project, disk, () =>
     m
       .Text("Kit files", { font: family })
@@ -354,10 +353,10 @@ const glyphs = (project: ProjectDefinition, family: string): number[][] =>
 describe("fonts", () => {
   test("a font that a kit gives as an asset draws the text in its family", async () => {
     const talk = await exampleVideo("examples/kit-logo", "talk");
-    const fonts = await example("examples/project-fonts");
-    // The kit's file is a copy of the mono file of examples/project-fonts.
+    const fonts = await example("examples/video-fonts");
+    // The kit's file is a copy of the mono file of examples/video-fonts.
     expect(fileSha("examples/kit-logo/logo-kit/fonts/NotoSansMono-Regular.ttf")).toEqual(
-      fileSha("examples/project-fonts/fonts/NotoSansMono-Regular.ttf"),
+      fileSha("examples/video-fonts/fonts/NotoSansMono-Regular.ttf"),
     );
     const kit = glyphs(talk, "Logo Mono");
     expect(kit).toEqual(glyphs(fonts, "Noto Sans Mono"));

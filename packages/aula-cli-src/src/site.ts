@@ -9,11 +9,12 @@
 // - `<video>/index.html` for each video (#904), where `<video>` is the id of the video: the same
 //   page, with a `<base href>` at the site root (`../`, or the `--base` path), the video's title
 //   and its Open Graph tags. The app opens the video of its URL (aula-app's route.ts).
-// - `bundle.json`: a `SiteBundleJson` of @beff/aula-project: the canonical `WorkspaceBundle`, the
+// - `bundle.json`: a `SiteBundleJson` of @beff/aula-video: the canonical `WorkspaceBundle`, the
 //   site's title, the list of its videos (so the page lists them before the engine loads) and the
 //   paths of its static media files. In `aula web`, the diagnostics of the code, when it has any.
 // - `media/`: only the static media files (clips, pictures and fonts) of the folder and of the
-//   packages that it imports, never `.ts` sources or other files.
+//   packages out of it that it imports, never `.ts` sources or other files. Each file has one
+//   name (#1072), so `media` is a sorted list with no duplicates, and each file is written one time.
 // - `aula-assets/<sha256>/<file>`, only with `--copy-assets`: the files of the voices and the stems
 //   of the music beds of the projects (`projectFiles`), from the CLI's asset cache.
 //
@@ -31,7 +32,7 @@ import { HOSTS_ID, projectFiles, SITE_ASSETS } from "@beff/aula-narration";
 import { fontFileProblem, loadEngine } from "@beff/aula-core/run";
 import type { WorkspaceBundle } from "@beff/aula-bundle";
 import { packageAssets } from "@beff/aula-bundle/assets";
-import { type LocalProject, pageTitle, type SiteBundleJson, type Video, wrongArgument } from "@beff/aula-project";
+import { type LocalVideo, pageTitle, type SiteBundleJson, type Video, wrongArgument } from "@beff/aula-video";
 
 import type { FsCapability, HostedFilesCapability, LogCapability } from "./capabilities.ts";
 import { nodeTree } from "./bundler.ts";
@@ -55,7 +56,7 @@ export type SiteFiles = ReadonlyMap<string, () => Promise<Uint8Array>>;
  * of its code. */
 export type Resolved = Either<
   Diagnostic[],
-  { title: string; projects: LocalProject[]; bundle: WorkspaceBundle; inputs: readonly string[] }
+  { title: string; projects: LocalVideo[]; bundle: WorkspaceBundle; inputs: readonly string[] }
 >;
 
 /** How `siteFiles` makes a site: its base path (null: none), where the page loads the hosted files
@@ -181,7 +182,7 @@ export function videoHtml(
 }
 
 /** The text of the first paragraph of `project`, or null when it has none. */
-function firstParagraph(project: LocalProject): string | null {
+function firstParagraph(project: LocalVideo): string | null {
   const script = project.script();
   if (script._tag === "Left") return null;
   for (const cue of script.right.script.flat()) if (cue.kind === "paragraph") return cue.text;
@@ -215,7 +216,7 @@ async function mediaFiles(capabilities: Capabilities<FsCapability>, folder: stri
 }
 
 /** The `videos` list of `bundle.json` from loaded projects (drafts already filtered). */
-const videosOf = (projects: readonly LocalProject[]): Video[] =>
+const videosOf = (projects: readonly LocalVideo[]): Video[] =>
   projects.map(({ id, title, sections }) => ({ id, title, sections: [...sections] }));
 
 /** The files of the page, as paths from its folder, each with the URL to read it from: the npm
@@ -263,9 +264,11 @@ export async function siteFiles(
   }
   const { projects, bundle, inputs } = resolved.right;
   const tree = nodeTree(capabilities, folder);
-  // Each file of the folder of `index.ts` is its own; the packages that it imports have theirs.
+  // Each file of the folder of `index.ts` is its own (a linked kit in the folder too: the bundle
+  // names its files by their real paths); the packages out of the folder have theirs. Each file
+  // has one name, so the site writes it one time (#1072).
   const kits = await packageAssets(tree, inputs, [""]);
-  const media = [...(await mediaFiles(capabilities, folder)), ...kits.flatMap((k) => k.files)];
+  const media = [...new Set([...(await mediaFiles(capabilities, folder)), ...kits.flatMap((k) => k.files)])].toSorted();
   const json: SiteBundleJson = {
     _tag: "Right",
     right: { ...bundle, title, videos: videosOf(projects), media },
@@ -275,7 +278,8 @@ export async function siteFiles(
     const html = videoHtml(built, title, { title: project.title, description: firstParagraph(project) }, options.base);
     files.set(`${project.id}/index.html`, text(html));
   }
-  // A file of a package (`node_modules/<name>/…`) is read where the tree finds the package.
+  // A file of a package out of the folder (`node_modules/<name>/…`) is read where the tree finds
+  // the package.
   for (const file of media) files.set(`media/${file}`, read(tree.diskPath(file) ?? path.join(folder, file)));
   if (options.copyAssets) {
     // The hosted files of the projects, from the asset cache (`pickBed` runs in the engine).

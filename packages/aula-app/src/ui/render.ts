@@ -2,11 +2,19 @@
 // turns the DOM events into `UiEvent`s. It writes each attribute and text through `Writes`, so a
 // write that changes nothing costs nothing. It writes ARIA with `setAttribute`.
 
+import { NARRATORS, type Voice, voices } from "@beff/aula-core";
+
 import type { Writes } from "../writes.ts";
 import {
+  banner,
+  controlsShown,
+  type Input,
+  isShortcut,
   type ItemId,
   isItem,
   ITEMS,
+  JUMP,
+  type ListPanel,
   MENU_KEYS,
   type MenuKey,
   type Panel,
@@ -16,8 +24,20 @@ import {
 
 /** The elements of the page that the UI writes and listens to. */
 export interface UiDom {
-  /** The player: it goes into full screen. */
+  /** The player: it goes into full screen. Its `data-controls` shows or hides the controls over
+   * the picture, and its `data-input` is the kind of the last pointer (app.css). */
   player: HTMLElement;
+  /** The picture, the control bar and its seek bar. */
+  stage: HTMLElement;
+  bar: HTMLElement;
+  seek: HTMLInputElement;
+  /** The center buttons of touch: play or pause, back 10 s and forward 10 s. */
+  center: HTMLElement;
+  centerPlay: HTMLButtonElement;
+  back: HTMLButtonElement;
+  forward: HTMLButtonElement;
+  /** The panels of the lists, and the button of the head of each. */
+  lists: ReadonlyMap<ListPanel, { panel: HTMLElement; toggle: HTMLButtonElement }>;
   /** The captions button. */
   captions: HTMLButtonElement;
   /** The mute button, the volume slider and the full screen button. */
@@ -33,6 +53,14 @@ export interface UiDom {
   items: ReadonlyMap<ItemId, HTMLElement>;
   /** The caption line on the stage. */
   captionLine: HTMLElement;
+  /** The dialog of the voices, and its list of voices. */
+  dialog: HTMLDialogElement;
+  voiceList: HTMLElement;
+  /** The banner of a picked voice that is not the voice that the video recommends (#1038). */
+  banner: { box: HTMLElement; text: HTMLElement; use: HTMLButtonElement; keep: HTMLButtonElement };
+  /** The toast of a voice that did not load, and the "Cancel" of the load of a voice. */
+  toast: HTMLElement;
+  cancel: HTMLButtonElement;
 }
 
 /** The name of the menu with each panel. */
@@ -45,12 +73,28 @@ const find = <T extends Element>(root: ParentNode, selector: string, kind: new (
   return found;
 };
 
-/** The elements of the UI in the player `player` (the markup of markup.ts). */
-export function uiDom(player: HTMLElement): UiDom {
+/** The elements of the UI in `root` (the markup of markup.ts). */
+export function uiDom(root: ParentNode): UiDom {
+  const player = find(root, ".player", HTMLElement);
   const menu = find(player, ".settings-menu", HTMLElement);
+  const center = find(player, ".center", HTMLElement);
+  const list = (panel: ListPanel) => {
+    const box = find(root, `.panel[data-list=${panel}]`, HTMLElement);
+    return [panel, { panel: box, toggle: find(box, ".panel-toggle", HTMLButtonElement) }] as const;
+  };
   const panels: Panel[] = ["main", "captions"];
+  const box = find(player, ".recommend", HTMLElement);
+  const dialog = find(player, "dialog.voices", HTMLDialogElement);
   return {
     player,
+    stage: find(player, ".stage", HTMLElement),
+    bar: find(player, ".controls", HTMLElement),
+    seek: find(player, ".controls .seek", HTMLInputElement),
+    center,
+    centerPlay: find(center, ".center-play", HTMLButtonElement),
+    back: find(center, ".back10", HTMLButtonElement),
+    forward: find(center, ".forward10", HTMLButtonElement),
+    lists: new Map([list("chapters"), list("videos")]),
     captions: find(player, ".controls .captions", HTMLButtonElement),
     mute: find(player, ".controls .mute", HTMLButtonElement),
     volume: find(player, ".controls .volume", HTMLInputElement),
@@ -60,6 +104,16 @@ export function uiDom(player: HTMLElement): UiDom {
     panels: new Map(panels.map((panel) => [panel, find(menu, `[data-panel=${panel}]`, HTMLElement)])),
     items: new Map(ITEMS.map((item) => [item, find(menu, `[data-item="${item}"]`, HTMLElement)])),
     captionLine: find(player, ".stage .caption", HTMLElement),
+    dialog,
+    voiceList: find(dialog, ".voices-list", HTMLElement),
+    banner: {
+      box,
+      text: find(box, ".recommend-text", HTMLElement),
+      use: find(box, ".recommend-use", HTMLButtonElement),
+      keep: find(box, ".recommend-keep", HTMLButtonElement),
+    },
+    toast: find(player, ".voice-toast", HTMLElement),
+    cancel: find(player, ".voice-cancel", HTMLButtonElement),
   };
 }
 
@@ -75,7 +129,7 @@ const checked = ({ captions }: UiState, item: ItemId): boolean | null => {
 /** Shows `value` in the row `row` of the main panel of the menu. The row is one line: a value that
  * is too long ends with "…" (app.css), so the full text is the name of the row and its tooltip:
  * "Narrator: Auto · aula-voice". */
-export function rowValue(writes: Writes, row: HTMLElement, value: string): void {
+function rowValue(writes: Writes, row: HTMLElement, value: string): void {
   const name = row.querySelector(".name")?.textContent ?? "";
   writes.text(find(row, ".value", HTMLElement), value);
   writes.attribute(row, "aria-label", `${name}: ${value}`);
@@ -89,7 +143,94 @@ const item = (dom: UiDom, id: ItemId): HTMLElement => {
   return found;
 };
 
-/** Writes the DOM of `dom` from `state`: the settings button and the panel of the menu that shows
+/** The groups of the voices in the dialog of the voices, in order: a language and its heading. */
+const GROUPS = [
+  { language: "en-gb", heading: "British English" },
+  { language: "en-us", heading: "American English" },
+] as const;
+
+/** The rows that the list of the dialog shows: the key of the voices and of the recommended voice
+ * that made them. The rows change only when these do. */
+const listed = new WeakMap<HTMLElement, string>();
+
+/** The rows of the dialog of the voices: "Use recommended (<name>)", then a section for each group
+ * (British English with aula-voice first, then American English), with each voice that the page
+ * can run: its name, its gender and its description. */
+function voiceRows(list: HTMLElement, runnable: readonly Voice[], recommended: Voice): void {
+  const key = `${runnable.join(" ")} ${recommended}`;
+  if (listed.get(list) === key) return;
+  listed.set(list, key);
+  const document = list.ownerDocument;
+  const row = (picked: Voice | null, label: string, description: string): HTMLButtonElement => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset["voice"] = picked ?? "";
+    const name = document.createElement("span");
+    name.className = "voice-name";
+    name.textContent = label;
+    button.append(name);
+    // The name of the row is the name of the voice; its description describes it.
+    button.setAttribute("aria-label", label);
+    if (description !== "") {
+      const text = document.createElement("span");
+      text.className = "voice-description";
+      text.id = `voice-description-${picked ?? ""}`.replace("/", "-");
+      text.textContent = description;
+      button.setAttribute("aria-describedby", text.id);
+      button.append(text);
+    }
+    return button;
+  };
+  const sections = GROUPS.flatMap((group, index) => {
+    const shown = runnable.filter((voice) => NARRATORS[voice].language === group.language);
+    if (shown.length === 0) return [];
+    // Female voices first, as the demo of Phonon lists them.
+    const sorted = [
+      ...shown.filter((v) => NARRATORS[v].gender === "female"),
+      ...shown.filter((v) => NARRATORS[v].gender !== "female"),
+    ];
+    const section = document.createElement("section");
+    const heading = document.createElement("h3");
+    heading.id = `voices-group-${String(index)}`;
+    heading.textContent = group.heading;
+    section.setAttribute("aria-labelledby", heading.id);
+    section.append(
+      heading,
+      ...sorted.map((voice) => {
+        const { name, gender, description } = NARRATORS[voice];
+        return row(voice, `${name} (${gender})`, description);
+      }),
+    );
+    return [section];
+  });
+  list.replaceChildren(row(null, `Use recommended (${NARRATORS[recommended].name})`, ""), ...sections);
+}
+
+/** The banner that shows, as "<recommended> <picked>": the text changes only when the banner does,
+ * so that a screen reader reads it one time. */
+const bannered = new WeakMap<HTMLElement, string>();
+
+/** The banner with the names of both voices; null hides it. */
+function paintBanner(writes: Writes, dom: UiDom["banner"], shown: ReturnType<typeof banner>): void {
+  writes.hidden(dom.box, shown === null);
+  if (shown === null) return;
+  const key = `${shown.recommended} ${shown.picked}`;
+  if (bannered.get(dom.box) === key) return;
+  bannered.set(dom.box, key);
+  const recommended = NARRATORS[shown.recommended].name;
+  const picked = NARRATORS[shown.picked].name;
+  const name = (text: string): HTMLElement => {
+    const strong = dom.box.ownerDocument.createElement("strong");
+    strong.textContent = text;
+    return strong;
+  };
+  dom.text.replaceChildren("This video recommends ", name(recommended), ". You hear ", name(picked), ".");
+  writes.text(dom.use, `Use ${recommended}`);
+  writes.text(dom.keep, `Keep ${picked}`);
+}
+
+/** Writes the DOM of `dom` from `state`: the dialog of the voices, the voice of the setting in it,
+ * the banner and the toast; the settings button and the panel of the menu that shows
  * (the main panel while the menu is closed, so that the next open shows it), the Narrator row, the
  * captions button, the checked items of the Captions submenu, the value of the Captions row ("On ·
  * Medium" or "Off"), the size of the caption line, the mute button and the volume slider. The menu
@@ -101,7 +242,16 @@ export function render(dom: UiDom, state: UiState, writes: Writes): void {
   writes.attribute(dom.settings, "aria-expanded", String(menu.open));
   writes.attribute(dom.menu, "aria-label", PANEL_NAMES[panel]);
   for (const [id, element] of dom.panels) writes.hidden(element, id !== panel);
-  writes.hidden(item(dom, "narrator"), state.voices.runnable.length < 2);
+  // A page that runs one voice has no setting to show: the menu has no Narrator row. Its value is
+  // short, as the value of the Captions row: "Auto · <name>" for "Use recommended", else the name
+  // of the voice. The word "recommended" is in the dialog, where there is room for it.
+  const { picked, runnable } = state.voices;
+  writes.hidden(item(dom, "narrator"), runnable.length < 2);
+  rowValue(
+    writes,
+    item(dom, "narrator"),
+    picked === null ? `Auto · ${NARRATORS[state.recommended].name}` : NARRATORS[picked].name,
+  );
   const { on, size } = state.captions;
   writes.attribute(dom.captions, "aria-pressed", String(on));
   for (const [id, element] of dom.items) {
@@ -112,7 +262,41 @@ export function render(dom: UiDom, state: UiState, writes: Writes): void {
   writes.attribute(dom.captionLine, "data-size", size);
   writes.attribute(dom.mute, "aria-pressed", String(state.muted));
   writes.value(dom.volume, String(state.volume));
+  voiceRows(dom.voiceList, runnable, state.recommended);
+  for (const row of dom.voiceList.querySelectorAll<HTMLElement>("[data-voice]"))
+    writes.attribute(row, "aria-current", row.dataset["voice"] === (picked ?? "") ? "true" : null);
+  // The dialog is modal: the rest of the page is inert while it shows.
+  if (state.dialog && !dom.dialog.open) dom.dialog.showModal();
+  if (!state.dialog && dom.dialog.open) dom.dialog.close();
+  paintBanner(writes, dom.banner, banner(state));
+  writes.text(dom.toast, state.toast?.text ?? "");
+  paintControls(dom, state, writes);
 }
+
+/** The controls over the picture: shown or hidden (one attribute, written only when it changes, so
+ * a move of the mouse writes nothing), the kind of the input, the center buttons, the full screen
+ * button, and the panels of the lists. */
+function paintControls(dom: UiDom, state: UiState, writes: Writes): void {
+  writes.attribute(dom.player, "data-controls", controlsShown(state) ? "shown" : "hidden");
+  writes.attribute(dom.player, "data-input", state.controls.input);
+  for (const button of [dom.centerPlay, dom.back, dom.forward])
+    writes.attribute(button, "disabled", state.chosen ? null : "");
+  // A browser that does not allow full screen (an iPhone) has no button.
+  writes.hidden(dom.fullscreen, !state.canFullscreen);
+  for (const [id, { panel, toggle }] of dom.lists) {
+    const open = String(state.panels[id]);
+    writes.attribute(toggle, "aria-expanded", open);
+    writes.attribute(panel, "data-open", open);
+  }
+}
+
+/** The voice of the row `id` of the dialog: "" is "Use recommended". */
+const voiceOf = (id: string): Voice | null => {
+  if (id === "") return null;
+  const found = voices.find((voice) => voice === id);
+  if (found === undefined) throw new Error(`the dialog has a voice that the UI does not know: ${id}`);
+  return found;
+};
 
 /** True when `key` is a key of the open menu that the state handles. */
 const isMenuKey = (key: string): key is MenuKey => MENU_KEYS.some((known) => known === key);
@@ -125,11 +309,21 @@ const itemOf = (element: Element | null): ItemId | null => {
   return id;
 };
 
-/** Sends a `UiEvent` for each event of the viewer on `dom`. A key of the menu that the state
- * handles does not do its default action (a scroll of the page), apart from Tab, which moves the
- * focus out of the menu. */
-export function listen(dom: UiDom, send: (event: UiEvent) => void): void {
+/** The kind of the input of `event`: a pen is a mouse. */
+const inputOf = (event: PointerEvent): Input => (event.pointerType === "touch" ? "touch" : "mouse");
+
+/** True when `target` is in a control, a field, the menu or a dialog: there a key is its own, not
+ * a shortcut. */
+const ownsKeys = (target: EventTarget | null): boolean =>
+  target instanceof Element && target.closest("button, input, select, textarea, a, [role=menu], dialog") !== null;
+
+/** Sends a `UiEvent` for each event of the viewer on `dom`; `now` is the time of the page's clock,
+ * in milliseconds. A key of the menu that the state handles does not do its default action (a
+ * scroll of the page), apart from Tab, which moves the focus out of the menu. A shortcut key does
+ * not do its default action either. */
+export function listen(dom: UiDom, send: (event: UiEvent) => void, now: () => number): void {
   const document = dom.player.ownerDocument;
+  listenControls(dom, send, now);
   dom.captions.addEventListener("click", () => {
     send({ type: "captions click" });
   });
@@ -165,4 +359,97 @@ export function listen(dom: UiDom, send: (event: UiEvent) => void): void {
     if (event.target instanceof Node && !dom.menu.contains(event.target) && !dom.settings.contains(event.target))
       send({ type: "outside click" });
   });
+  // A click on a voice picks it; "Close" or a click on the backdrop (a click on the dialog itself)
+  // closes the dialog.
+  dom.dialog.addEventListener("click", (event) => {
+    if (event.target === dom.dialog) {
+      send({ type: "dialog closed" });
+      return;
+    }
+    const button = event.target instanceof Element ? event.target.closest("button") : null;
+    if (button === null) return;
+    if (button.classList.contains("voices-close")) {
+      send({ type: "dialog closed" });
+      return;
+    }
+    const id = button.getAttribute("data-voice");
+    if (id !== null) send({ type: "voice click", picked: voiceOf(id) });
+  });
+  // Escape: the browser closes the dialog.
+  dom.dialog.addEventListener("close", () => {
+    send({ type: "dialog closed" });
+  });
+  dom.banner.use.addEventListener("click", () => {
+    send({ type: "use recommended click" });
+  });
+  dom.banner.keep.addEventListener("click", () => {
+    send({ type: "keep click" });
+  });
+  dom.cancel.addEventListener("click", () => {
+    send({ type: "cancel click" });
+  });
+}
+
+/** The events of the controls over the picture (#1039): the pointers, the clicks and the taps, the
+ * center buttons, the drag of the seek bar, the keyboard focus, the shortcut keys and the heads of
+ * the panels. */
+function listenControls(dom: UiDom, send: (event: UiEvent) => void, now: () => number): void {
+  const document = dom.player.ownerDocument;
+  const controls = (target: EventTarget | null): boolean =>
+    target instanceof Node && (dom.bar.contains(target) || dom.center.contains(target));
+  dom.player.addEventListener("pointerdown", (event) => {
+    send({ type: "pointer down", input: inputOf(event), control: controls(event.target), at: now() });
+  });
+  // A finger sends no move and no leave: only a mouse shows the controls by a move.
+  dom.player.addEventListener("pointermove", (event) => {
+    if (inputOf(event) === "mouse") send({ type: "mouse move", at: now() });
+  });
+  dom.player.addEventListener("pointerleave", (event) => {
+    if (inputOf(event) === "mouse") send({ type: "mouse leave" });
+  });
+  dom.bar.addEventListener("pointerenter", (event) => {
+    if (inputOf(event) === "mouse") send({ type: "bar hover", over: true });
+  });
+  dom.bar.addEventListener("pointerleave", (event) => {
+    if (inputOf(event) === "mouse") send({ type: "bar hover", over: false });
+  });
+  // A click on a button of the picture ("Cancel" of the load of a voice) is that button's own.
+  dom.stage.addEventListener("click", (event) => {
+    if (event.target instanceof Element && event.target.closest("button") !== null) return;
+    send({ type: "stage click", at: now() });
+  });
+  dom.seek.addEventListener("pointerdown", () => {
+    send({ type: "drag", on: true });
+  });
+  document.addEventListener("pointerup", () => {
+    send({ type: "drag", on: false });
+  });
+  dom.player.addEventListener("focusin", (event) => {
+    const { target } = event;
+    send({ type: "focus", visible: controls(target) && target instanceof Element && target.matches(":focus-visible") });
+  });
+  dom.player.addEventListener("focusout", (event) => {
+    if (!controls(event.relatedTarget)) send({ type: "focus", visible: false });
+  });
+  dom.centerPlay.addEventListener("click", () => {
+    send({ type: "center play click" });
+  });
+  dom.back.addEventListener("click", () => {
+    send({ type: "jump click", seconds: -JUMP });
+  });
+  dom.forward.addEventListener("click", () => {
+    send({ type: "jump click", seconds: JUMP });
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey || ownsKeys(event.target)) return;
+    const key = event.key.toLowerCase();
+    if (!isShortcut(key)) return;
+    event.preventDefault();
+    send({ type: "shortcut", key, at: now() });
+  });
+  for (const [panel, { toggle }] of dom.lists) {
+    toggle.addEventListener("click", () => {
+      send({ type: "panel click", panel });
+    });
+  }
 }

@@ -19,7 +19,7 @@ concurrency:
 # (#966). On a pull request, a failed shard of the web matrix stops the other web shards
 # (`fail-fast`); they show as "cancelled". On main, all the jobs run to the end.
 # Jobs in parallel: the suites of `pnpm test` (Rust, Vitest, and the narration tests), the lint
-# and `aula check`, and the web player in Chromium, Firefox and WebKit, each in 2 shards.
+# and `aula check`, and the web player in Chromium and Firefox in 2 shards each, and in WebKit in 3 shards.
 # Each job sets up the checkout with .github/actions/setup. The narrator here is aula-voice on
 # aula's engine (aula-tts, WebAssembly), the one narrator of the CLI.
 # Time limits: a run that takes more than 10 minutes fails (#966). Each job has `timeout-minutes`
@@ -88,8 +88,9 @@ jobs:
           echo "$RESULTS"
           for result in $RESULTS; do [ "$result" = success ] || exit 1; done
 
-  # The formatting, the lint, the crate READMEs, and `aula check`. The npm packages are packed
-  # and checked in publish.yml, before they are published. The benchmark is bench.yml.
+  # The formatting, the lint, the crate READMEs, the types of the packed @beff/aula, and
+  # `aula check`. publish.yml checks all the npm packages again, before they are published. The
+  # benchmark is bench.yml.
   lint:
     runs-on: ubuntu-24.04
     timeout-minutes: 7
@@ -119,6 +120,11 @@ jobs:
       - name: Bundle check
         run: pnpm check:bundles
         timeout-minutes: 2
+      # The packed @beff/aula exports the same names in its types, its JS and src/index.ts, and
+      # examples/kit-logo type-checks against the tarball (packages/dev-scripts/types-pack-check.ts).
+      - name: Types of the packed @beff/aula
+        run: pnpm check:types-pack
+        timeout-minutes: 2
       # Every chapter of every published project and example runs, with every check and no frames.
       # `aula check` on a series skips draft: true; check a draft with --include-drafts.
       - run: |
@@ -128,16 +134,23 @@ jobs:
 
   # The web player in Chromium, Firefox and WebKit (the engine of Safari): every web test runs in
   # each browser. One job for each browser and shard, in parallel: Playwright runs one test at a
-  # time, so the tests of a browser are in 2 shards, each on its own runner with its own servers.
+  # time, so the tests of a browser are in shards, each on its own runner with its own servers.
+  # Chromium and Firefox have 2 shards. WebKit is the slowest browser, so it has 3.
   web:
-    name: web (${{ matrix.browser }} ${{ matrix.shard }}/2)
+    name: web (${{ matrix.browser }} ${{ matrix.shard }}/${{ matrix.shards }})
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     strategy:
       fail-fast: ${{ github.event_name == 'pull_request' }}
       matrix:
-        browser: [chromium, firefox, webkit]
-        shard: [1, 2]
+        include:
+          - { browser: chromium, shard: 1, shards: 2 }
+          - { browser: chromium, shard: 2, shards: 2 }
+          - { browser: firefox, shard: 1, shards: 2 }
+          - { browser: firefox, shard: 2, shards: 2 }
+          - { browser: webkit, shard: 1, shards: 3 }
+          - { browser: webkit, shard: 2, shards: 3 }
+          - { browser: webkit, shard: 3, shards: 3 }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/setup
@@ -160,7 +173,7 @@ jobs:
       - run: pnpm --filter web-tests sites
         timeout-minutes: 2
       # `--update-snapshots=none`: a golden frame with no baseline fails, and writes none.
-      - run: pnpm --filter web-tests exec playwright test --project='*-${{ matrix.browser }}' --shard=${{ matrix.shard }}/2 --update-snapshots=none
+      - run: pnpm --filter web-tests exec playwright test --project='*-${{ matrix.browser }}' --shard=${{ matrix.shard }}/${{ matrix.shards }} --update-snapshots=none
         timeout-minutes: 9
         env:
           PLAYWRIGHT_TRANSFORM_CACHE_DIR: ${{ runner.temp }}/playwright-transform-cache

@@ -1,6 +1,6 @@
-import { defineChapter } from "@beff/aula";
+import { AulaChapter } from "@beff/aula";
 
-export default defineChapter({
+export default AulaChapter({
   id: "broken",
   heading: "Broken",
   metaphor: "a square",
