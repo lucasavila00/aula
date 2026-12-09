@@ -33,10 +33,12 @@ const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync
 /** The download and the files of the model, as the CLI gives them. */
 const options = { fetch: noDownload, cache: ASSETS, downloading: () => undefined };
 
-/** The clock of a speech: its length, its rate, its word times and its spoken words. */
+/** The clock of a speech: its length, its rate, its word times, the starts of its sentences and its
+ * spoken words. */
 const clockOf = (speech: Speech): Timing => ({
   samples: speech.samples.length,
   sampleRate: speech.sampleRate,
+  sentences: speech.sentences,
   words: speech.words,
   ...(speech.spoken === undefined ? {} : { spoken: speech.spoken }),
 });

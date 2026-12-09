@@ -85,12 +85,13 @@ test("the still of a move is the frame before the next move starts in the drawin
     sampleRate: 1000,
     endFrame: 5000,
     cues: [
-      { text: "Grid.", startFrame: 0, speechStartFrame: 0, endFrame: 1000, words: [] },
+      { text: "Grid.", startFrame: 0, speechStartFrame: 0, endFrame: 1000, sentences: [], words: [] },
       {
         text: "First. Then.",
         startFrame: 1000,
         speechStartFrame: 1000,
         endFrame: 5000,
+        sentences: [],
         words: [
           { text: "First.", startFrame: 1000 },
           { text: "Then.", startFrame: 2006 },

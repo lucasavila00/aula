@@ -20,6 +20,7 @@ const NARRATION_TESTS = [
   "packages/dev-scripts/true-peak.test.ts",
   "packages/dev-scripts/cue-pool.test.ts",
   "packages/dev-scripts/phonon.test.ts",
+  "packages/dev-scripts/sound-margins.test.ts",
 ];
 const EXCLUDE = ["**/node_modules/**", "packages/web-tests/**", "**/dist/**"];
 

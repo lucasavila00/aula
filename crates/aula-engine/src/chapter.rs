@@ -96,7 +96,7 @@ use aula_core::{Anim, Clock, Color, Mob, Stage};
 
 use crate::audit::Layout;
 use crate::camera::CameraMode;
-use crate::narration::{Cue, Narration, frame_at, sample_at};
+use crate::narration::{Cue, Narration, frame_at, sample_at, wait_sample};
 use crate::pace::Pace;
 use crate::screen::Screen;
 use crate::text::{
@@ -922,12 +922,16 @@ impl Chapter {
         let end = p.first_word(p.says.len());
         let cue = &self.cues[self.written.paragraphs.len()];
         let (first, next) = (sample_at(cue, start), sample_at(cue, end));
+        // A wait for the first word of a sentence is at the start of the samples of the
+        // sentence: they keep some of the voice's audio before its first sound (a soft onset),
+        // and a wait must not come between that audio and its sound.
+        let wait_at = wait_sample(cue, start);
         self.say_frames = self.frame_of(next) - self.frame_of(first);
         let at = self.frame_of(first) + self.delay;
         // The narration waits only for a move that ends after the first word. A move that ends
         // in the lead only makes the next move start later.
         if self.frame > at {
-            self.narration_waits(first, self.frame - at);
+            self.narration_waits(wait_at, self.frame - at);
         }
         self.wait_frames(at - self.lead - self.frame);
         Ok(())
@@ -1067,7 +1071,10 @@ impl Chapter {
             return Ok(());
         }
         let p = self.written.paragraphs.last().unwrap();
-        let next = sample_at(&self.cues[self.written.paragraphs.len()], p.first_word(p.says.len()));
+        // The clip plays before the next sentence, also before the audio that its samples keep
+        // before its first sound.
+        let next =
+            wait_sample(&self.cues[self.written.paragraphs.len()], p.first_word(p.says.len()));
         let at = self.frame_of(next) + self.delay;
         if self.frame > at {
             self.narration_waits(next, self.frame - at);

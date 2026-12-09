@@ -365,6 +365,7 @@ mod tests {
                 samples: 10_000,
                 words: None,
                 starts: Some((0..l.words.len()).map(|i| i as f64).collect()),
+                sentences: None,
             })
             .collect();
         let n = narration(lines, &spoken, 1000.0).unwrap();
@@ -424,6 +425,7 @@ mod tests {
                 samples: 10_000,
                 words: None,
                 starts: Some((0..l.words.len()).map(|i| i as f64).collect()),
+                sentences: None,
             })
             .collect();
         let before = narration(lines, &spoken, 1000.0).unwrap();
@@ -491,6 +493,7 @@ mod tests {
                 samples: 10_000,
                 words: None,
                 starts: Some((0..l.words.len()).map(|i| i as f64).collect()),
+                sentences: None,
             })
             .collect();
         let before = narration(lines, &spoken, 1000.0).unwrap();

@@ -62,10 +62,11 @@ test("a preview that a render error stops removes its work folder", async () => 
     log: quiet,
     narrator: oneNarrator({
       speak: () => Promise.reject(new Error("preview does not speak")),
-      time: (words) => Promise.resolve({ samples: words.join(" ").length * 6, sampleRate: 100, words: null }),
+      time: (words) =>
+        Promise.resolve({ samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null }),
       tryTime: async (_capabilities, words) => ({
         _tag: "Right" as const,
-        right: { samples: words.join(" ").length * 6, sampleRate: 100, words: null },
+        right: { samples: words.join(" ").length * 6, sampleRate: 100, sentences: null, words: null },
       }),
     }),
     render: {

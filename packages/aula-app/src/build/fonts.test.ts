@@ -71,6 +71,7 @@ const RATE = 24_000;
 const clock = (words: readonly string[]): Timing => ({
   samples: words.length * RATE * 0.25,
   sampleRate: RATE,
+  sentences: null,
   words: words.map((text, i) => ({ text, start: i * 0.25, end: (i + 1) * 0.25 })),
 });
 
@@ -84,6 +85,7 @@ function fakeNarrator(port: MessagePort): void {
       id,
       samples: new Float32Array(timing.samples),
       sampleRate: RATE,
+      sentences: null,
       words: timing.words ?? [],
     };
     port.postMessage(reply);

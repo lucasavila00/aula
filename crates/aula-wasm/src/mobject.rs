@@ -313,6 +313,8 @@ pub(crate) fn constants() -> EngineConstants {
         white: hex(WHITE),
         black: hex(BLACK),
         yellow: hex(YELLOW),
+        lead_margin: aula_video::narration::LEAD_MARGIN,
+        trail_margin: aula_video::narration::TRAIL_MARGIN,
     }
 }
 

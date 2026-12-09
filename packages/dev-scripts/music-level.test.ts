@@ -20,7 +20,7 @@ import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
 import { loadEngine } from "@beff/aula-core/run";
-import { narrationScript } from "@beff/aula-core/text";
+import { LEAD_MARGIN, narrationScript, TRAIL_MARGIN } from "@beff/aula-core/text";
 import { expect, test } from "vitest";
 
 import { joinChapter, loadMusicBed, musicSpans, pickBed, type Speech } from "../aula-narration/src/index.ts";
@@ -79,7 +79,14 @@ test(
     const up = full.subarray(2 * rate);
 
     const spans = musicSpans(timeline).toSorted((a, b) => a.start - b.start);
-    const speech = spans.filter((span) => span.kind === "speech");
+    // The sound of each speech: its span without its two margins (`LEAD_MARGIN` before its first
+    // sound and `TRAIL_MARGIN` after its last sound). The bed ducks under the margins too, but they
+    // are not voice.
+    const lead = Math.round(LEAD_MARGIN * rate);
+    const trail = Math.round(TRAIL_MARGIN * rate);
+    const speech = spans
+      .filter((span) => span.kind === "speech")
+      .map((span) => ({ start: span.start + lead, end: span.end - trail }));
     const voice = loudness(inside(samples, speech), rate);
     const under = voice - loudness(inside(music, speech), rate);
     const pause = voice - loudness(up, rate);

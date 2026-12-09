@@ -313,6 +313,7 @@ pub(crate) fn chapter_narration(
             samples: s.samples.into(),
             starts: s.starts,
             words: s.words.map(|n| n as usize),
+            sentences: s.sentences,
         })
         .collect();
     narration::narration(&lines, &spoken, sample_rate)

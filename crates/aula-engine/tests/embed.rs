@@ -7,7 +7,7 @@ use std::rc::Rc;
 
 use aula_core::Mob;
 use aula_core::color::BLACK;
-use aula_engine::narration::{Cue, Word};
+use aula_engine::narration::{Cue, Sentence, Word};
 use aula_engine::{
     Chapter, Diagnostic, EMBED_TAIL, EmbedKind, FrameSink, Header, Narration, Options, Severity,
 };
@@ -22,6 +22,7 @@ macro_rules! here {
 /// words of the second say start at sample 142000 (frame 89).
 fn narration() -> Narration {
     let cue = |text: &str, start_frame, speech_start_frame, end_frame, words| Cue {
+        sentences: vec![],
         text: text.into(),
         spoken: None,
         start_frame,
@@ -224,4 +225,24 @@ fn an_embed_after_the_last_say_waits_at_the_end_of_the_speech() {
     s.finish().unwrap();
     assert_eq!(s.waits(), vec![(232000, 75 * 400)]);
     assert_eq!(s.played()[0].start, 232000);
+}
+
+#[test]
+fn the_clip_plays_before_the_samples_of_the_next_sentence() {
+    // The samples of each sentence start 150 ms (3600 samples) before its first word: the margin
+    // before its first sound. The clip comes before that margin, not between it and the word.
+    let mut n = narration();
+    n.cues[1].sentences = vec![
+        Sentence { word: 0, start_frame: 52000 - 3600 },
+        Sentence { word: 4, start_frame: 142000 - 3600 },
+    ];
+    let mut s = Chapter::new(&n, 1, 2, BLACK, Options { lint: true }, None);
+    written(&mut s, "A line ends there.", &|s| {
+        s.embed(&here!(), "a clip", "a.mp4", None, clip(2.0))
+    })
+    .unwrap();
+    assert_eq!(s.waits(), vec![(142000 - 3600, 135 * 400)]);
+    assert_eq!(s.played()[0].start, 142000 - 3600);
+    // The next sentence comes after the clip and the tail, with its margin.
+    assert_eq!(s.narration().cues[1].words[4].start_frame, 142000 + 135 * 400);
 }

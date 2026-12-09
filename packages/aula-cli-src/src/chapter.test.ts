@@ -28,7 +28,7 @@ function narrate(text: ChapterText): Narration {
       return w;
     });
     const start = words[0]?.startFrame ?? frame;
-    return { text: said, startFrame: start, speechStartFrame: start, endFrame: frame, words };
+    return { text: said, startFrame: start, speechStartFrame: start, endFrame: frame, words, sentences: [] };
   };
   const cues = [text.heading, ...text.paragraphs.map((p) => p.says.map((s) => s.text).join(" "))].map(cue);
   return { sampleRate: RATE, endFrame: frame, cues };

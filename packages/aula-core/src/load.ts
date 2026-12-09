@@ -53,10 +53,6 @@ const CORE: Readonly<Record<string, URL>> = {
   "aula.core6.wasm": new URL("./generated/aula.core6.wasm", import.meta.url),
   "aula.core7.wasm": new URL("./generated/aula.core7.wasm", import.meta.url),
   "aula.core8.wasm": new URL("./generated/aula.core8.wasm", import.meta.url),
-  "aula.conditional-suspending-3-i32-to-void.wasm": new URL(
-    "./generated/aula.conditional-suspending-3-i32-to-void.wasm",
-    import.meta.url,
-  ),
 };
 
 /** The G2P's data files (#600): the prebuilt tables of crates/aula-g2p, copied into
