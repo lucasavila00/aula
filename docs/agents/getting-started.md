@@ -138,7 +138,7 @@ pnpm aula preview first-video /tmp/preview double-the-side
 
 Start `pnpm aula web` and give the person its address. The person watches the video there and asks for changes. When the person likes the video, the work is done.
 
-To send the video, export it as one MP4 file. It plays in browsers, chat apps and video players:
+To send the video, export it as one MP4 file, after the person approved it in `aula web`. `export` is only for sharing: it is not a check. To check the work, use `aula check`, `aula timeline`, `aula preview` and `aula web` (refer to [CLI](./cli.md#what-to-use-for-each-check)). The MP4 file plays in browsers, chat apps and video players:
 
 ```bash
 pnpm aula export first-video out/first-video.mp4
