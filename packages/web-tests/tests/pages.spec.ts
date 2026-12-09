@@ -613,6 +613,13 @@ test("an error thrown in a build step stops the app with the error screen and it
   // request on a port. So the narrator speaks no cue. The narrator starts when the page opens:
   // here its worker is a fake that does nothing, so that CI downloads no model.
   await using other = await newHostedPage(browser);
+  // DIAGNOSTIC (#1109, to remove): the page's messages and errors.
+  other.on("console", (m) => {
+    console.log(`[other ${m.type()}] ${m.text()}`);
+  });
+  other.on("pageerror", (e) => {
+    console.log(`[other pageerror] ${e.message}`);
+  });
   await fakeNarrator(other, idleNarrators);
   // The first two workers of the pool lose `postMessage` on their ports: the build's worker is one
   // of them (the render task uses no port).
@@ -649,7 +656,14 @@ test("an error thrown in a build step stops the app with the error screen and it
   await expect(other.locator("main")).toHaveCount(0);
   // The button loads the page again: the app is back.
   await screen.getByRole("button", { name: "Reload" }).click();
-  await expect(other.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO.title })).toBeVisible();
+  // DIAGNOSTIC (#1109, to remove): what the page shows 4.5 s after the reload.
+  await Promise.all([
+    expect(other.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO.title })).toBeVisible(),
+    (async () => {
+      await other.waitForTimeout(4500);
+      console.log(`DIAGNOSTIC page: ${await other.evaluate(() => document.body.innerText.slice(0, 2000))}`);
+    })(),
+  ]);
 });
 
 test("a sound that does not start stops the app with the error screen", async () => {
@@ -789,6 +803,13 @@ test("index.html is the only file with a fixed name: the entry chunks are in the
     expect(existsSync(join(assets, entry)), entry).toBe(false);
   // The page starts the workers of its pool from the build's folder.
   await using other = await newHostedPage(browser);
+  // DIAGNOSTIC (#1109, to remove): the page's messages and errors.
+  other.on("console", (m) => {
+    console.log(`[other ${m.type()}] ${m.text()}`);
+  });
+  other.on("pageerror", (e) => {
+    console.log(`[other pageerror] ${e.message}`);
+  });
   await fakeNarrator(other, idleNarrators);
   const started = other.waitForEvent("worker", (worker) => worker.url().includes("/pool-worker.js"));
   await other.goto("/");
@@ -860,6 +881,13 @@ test("the voice download starts from the HTML, before the scripts and the engine
   browser,
 }) => {
   await using other = await newHostedPage(browser);
+  // DIAGNOSTIC (#1109, to remove): the page's messages and errors.
+  other.on("console", (m) => {
+    console.log(`[other ${m.type()}] ${m.text()}`);
+  });
+  other.on("pageerror", (e) => {
+    console.log(`[other pageerror] ${e.message}`);
+  });
   await fakeNarrator(other, idleNarrators);
   const weights: string[] = [];
   other.on("request", (request) => {

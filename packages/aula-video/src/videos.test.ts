@@ -650,13 +650,21 @@ describe("the app's build", () => {
     expect(events.filter((e) => e.startsWith("music"))).toHaveLength(1);
     expect(before.chapters.filter(Boolean).length).toBeGreaterThan(1);
     expect(before.chapters.map((c) => c?.sound)).toEqual(before.chapters.map(() => undefined));
-    // The stems come: each drawn chapter gets its audio, the speech and the music mixed.
+    // The stems come: the chapter at the position gets its audio first, with no wait for the
+    // mixes of the other chapters.
     const loop = Int16Array.from({ length: 1000 }, (_, i) => ((i * 37) % 2000) - 1000);
     stems.resolve({ _tag: "Right", right: MUSIC_LIBRARY.instruments.map(() => loop) });
+    await settle();
+    expect(state("demo").chapters.map((c) => c?.sound !== undefined)).toEqual(
+      before.chapters.map((c, i) => c !== undefined && i === 0),
+    );
+    // Then each drawn chapter gets its audio, the speech and the music mixed.
+    for (let i = 0; i < before.chapters.length; i++) await new Promise((resolve) => setTimeout(resolve, 0));
     await settle();
     const after = state("demo");
     expect(after.stems).toBeNull();
     const count = after.chapters.length;
+    expect(after.chapters.map((c) => c?.sound !== undefined)).toEqual(before.chapters.map((c) => c !== undefined));
     after.chapters.forEach((chapter, i) => {
       if (!chapter?.sound) return;
       // 2 seconds more than the chapter, for the crossfade, except in the last one.

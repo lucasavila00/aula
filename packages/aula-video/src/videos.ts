@@ -650,15 +650,26 @@ class Build {
     return { ...drawing, chapter: { ...drawing.chapter, cues, sound } };
   }
 
-  /** Gives each drawing its mixer, with the music of the loaded bed, and its audio. */
-  scored(): void {
+  /** Gives each drawing its mixer, with the music of the loaded bed, and its audio. The chapter
+   * at the position is first, then the other chapters of the window, then the rest; the watcher
+   * gets each new audio at once. So the sound at the position does not wait for the mixes of the
+   * other chapters (a mix at the rate of the device resamples the whole chapter). Between two
+   * chapters it lets the worker take its messages: when `watched` becomes false (a click on another
+   * video), it stops. */
+  async scored(watched: () => boolean): Promise<void> {
     const bed = this.musicBed();
     if (bed === undefined) return;
-    this.drawings.forEach((drawing, index) => {
-      if (!drawing || drawing.mixer || drawing.stale) return;
+    const window = this.window();
+    const rest = [...this.drawings.keys()].filter((index) => !window.includes(index));
+    for (const index of [...window, ...rest]) {
+      if (!watched()) return;
+      const drawing = this.drawings[index];
+      if (!drawing || drawing.mixer || drawing.stale) continue;
       drawing.mixer = chapterMixer(bed, drawing.timeline, index, this.script.length, this.soundRate);
       this.drawings[index] = this.mixed(drawing);
-    });
+      this.changed();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
     // Also with no drawing: the state says that the stems are loaded.
     this.changed();
   }
@@ -911,7 +922,7 @@ export function localVideos(
         build.stems = { done, total: files.length };
         if (build.loading === seed) build.changed();
       })
-      .then((stems) => {
+      .then(async (stems) => {
         if (build.loading !== seed) return;
         build.loading = null;
         if (stems._tag === "Left") {
@@ -920,7 +931,9 @@ export function localVideos(
           return;
         }
         build.bed = { seed, bed: loadMusicBed(stems.right) };
-        build.scored();
+        // The build of a video that the page left (a click on another video) mixes nothing more:
+        // its drawings go, and its mixes would delay the build of the new video.
+        await build.scored(() => current === build);
       });
   };
 
