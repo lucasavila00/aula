@@ -74,6 +74,22 @@ impl GuestChapterMix for ChapterMixRes {
             self.0.mix(&sounds).map_err(fail)
         })
     }
+
+    fn start(&self, sounds: Vec<MixSound>) -> Result<(), Diagnostic> {
+        run(|| {
+            let sounds: Vec<Sound> =
+                sounds.iter().map(|s| Sound { at: s.at, samples: &s.samples }).collect();
+            self.0.start(&sounds).map_err(fail)
+        })
+    }
+
+    fn step(&self, samples: u32) -> Result<bool, Diagnostic> {
+        run(|| self.0.step(samples as usize).map_err(fail))
+    }
+
+    fn finish(&self) -> Result<Vec<f32>, Diagnostic> {
+        run(|| self.0.finish().map_err(fail))
+    }
 }
 
 impl GuestMusicBed for MusicBedRes {

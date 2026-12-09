@@ -1025,6 +1025,13 @@ interface music {
     /// is 2 seconds longer than the chapter when the music has a tail. An error when a sound ends
     /// after the chapter.
     mix: func(sounds: list<mix-sound>) -> result<list<f32>, diagnostic>;
+    /// The mix of `mix` in steps: `start` takes the sounds, each `step` resamples up to `samples`
+    /// output samples (true when the mix is done), and `finish` gives the audio. A started mix
+    /// that a new `start` replaces is dropped. The web app's worker takes its messages between
+    /// two steps.
+    start: func(sounds: list<mix-sound>) -> result<_, diagnostic>;
+    step: func(samples: u32) -> result<bool, diagnostic>;
+    finish: func() -> result<list<f32>, diagnostic>;
   }
 
   /// The audio of a video: each chapter after the one before it, with the tail of each chapter

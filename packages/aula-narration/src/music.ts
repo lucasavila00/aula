@@ -241,6 +241,12 @@ export interface ChapterMixer extends Disposable {
   /** The audio of the chapter: its music (or silence) with each of `sounds` added at its place.
    * It has the samples of the chapter, and 2 seconds more when its music has a tail. */
   mix(sounds: readonly MixSound[]): Float32Array<ArrayBuffer>;
+  /** `mix` in steps: `start` takes the sounds, each `step` resamples up to `samples` samples of
+   * the audio (true when the mix is done), and `finish` gives the audio. A new `start` drops a
+   * mix that is not finished. */
+  start(sounds: readonly MixSound[]): void;
+  step(samples: number): boolean;
+  finish(): Float32Array<ArrayBuffer>;
 }
 
 /** The timeline of a chapter that the bed needs: the narration before the waits, the waits of
@@ -277,6 +283,11 @@ export const chapterLength = (timeline: ChapterTimeline): number =>
 function mixerOf(mixer: ReturnType<typeof music.ChapterMix.silent>): ChapterMixer {
   return {
     mix: (sounds) => new Float32Array(mixer.mix([...sounds])),
+    start: (sounds) => {
+      mixer.start([...sounds]);
+    },
+    step: (samples) => mixer.step(samples),
+    finish: () => new Float32Array(mixer.finish()),
     [Symbol.dispose]: () => {
       mixer[Symbol.dispose]();
     },

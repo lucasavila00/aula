@@ -19,8 +19,10 @@
 //
 // The audio of a chapter is one buffer, mixed by the engine (`chapterMixer` of
 // @beff/aula-narration, the mixer of `aula export` too): the music of the chapter and the sound
-// of each spoken cue at its place. The build makes the mixer of a chapter when it draws it: the
-// mixer keeps the music, which needs only the timeline. Each time a cue of the chapter is spoken,
+// of each spoken cue at its place. After the build draws a chapter, it makes its mixer (`scored`):
+// the mixer keeps the music, which needs only the timeline. Its first mix resamples the whole
+// chapter at the rate of the player, so it goes in steps of `MIX_STEP` seconds, and the worker
+// takes the messages of the page between two steps. Each time a cue of the chapter is spoken,
 // the build mixes the chapter again and publishes the new audio. The samples before the new cue
 // are the same bits, so the player changes the old audio for the new one with a short
 // cross-fade at the position and no click. A cue that is not spoken yet is silence in the audio,
@@ -93,6 +95,8 @@ import {
   delayNarration,
   loadMusicBed,
   type LoadedBed,
+  MUSIC_LIBRARY,
+  type MixSound,
   pickBed,
   placeCues,
   type Speech,
@@ -247,6 +251,10 @@ interface Drawing {
 /** The next thing that the loop makes. */
 type Step = { kind: "speak"; cue: ScriptCue } | { kind: "draw"; chapter: number };
 
+/** The seconds of audio of one step of a first mix (`Build.scored`): about 10 ms of work in a
+ * browser, so a message of the page (a click on another video) waits no longer. */
+const MIX_STEP = 4;
+
 /** The build of the chosen video. */
 class Build {
   readonly name: string;
@@ -293,6 +301,13 @@ class Build {
   done: Promise<void> = Promise.resolve();
   /** The music bed of the project's seed, once its stems are loaded. */
   bed: { seed: string; bed: LoadedBed } | null = null;
+  /** True while `scored` mixes the chapters: the build works (`BuildState.building`), as the
+   * sound of a drawn chapter comes after its mix. */
+  mixing = false;
+  /** True when the page left this build (another video, or a halt): its mixes stop. */
+  left = false;
+  /** The mixes in progress (`scored`): resolved when none runs. */
+  scoring: Promise<void> = Promise.resolve();
   /** The seed whose stems are loading. */
   loading: string | null = null;
   /** How many stems of the bed are loaded, while they load. */
@@ -622,18 +637,31 @@ class Build {
       drawing.chapter = { ...chapter, cues: old.chapter.cues, sound: old.chapter.sound };
     } else {
       this.drop(index);
+      // At the rate of the mixer's input (the narration's), a mix only adds: the drawing mixes
+      // at once. At another rate its first mix resamples the chapter, in steps (`scored`).
       const bed = this.musicBed();
-      if (bed !== undefined && this.soundRate !== null)
+      if (bed !== undefined && this.soundRate === MUSIC_LIBRARY.sampleRate)
         drawing.mixer = chapterMixer(bed, timeline, index, count, this.soundRate);
     }
     this.drawings[index] = this.mixed(drawing);
     this.changed();
+    if (!drawing.mixer && this.musicBed() !== undefined && this.soundRate !== null) void this.scored();
     return { _tag: "Right", right: undefined };
   }
 
   /** `drawing` with its cues and its audio now: the mix of the sound of each spoken cue, when it
    * has a mixer. The same cues spoken: the same audio. */
   mixed(drawing: Drawing): Drawing {
+    const { cues, spoken } = this.spokenOf(drawing);
+    const old = drawing.chapter;
+    if (old.sound && old.cues.length === cues.length && old.cues.every((cue, i) => cue.spoken === cues[i]?.spoken))
+      return drawing;
+    const sound = drawing.mixer?.mix(spoken);
+    return { ...drawing, chapter: { ...drawing.chapter, cues, sound, soundRate: this.soundRate ?? 0 } };
+  }
+
+  /** The cues of `drawing` now, and the sounds of its spoken cues. */
+  spokenOf(drawing: Drawing): { cues: BuiltChapter["cues"]; spoken: MixSound[] } {
     const sounds = drawing.places.map((place, i) => ({
       at: place.at,
       samples: this.sound(drawing.keys[i] ?? "", place),
@@ -644,21 +672,22 @@ class Build {
       spoken: sounds[i]?.samples !== undefined,
       sentences: drawing.sentences[i] ?? 1,
     }));
-    const old = drawing.chapter;
-    if (old.sound && old.cues.length === cues.length && old.cues.every((cue, i) => cue.spoken === cues[i]?.spoken))
-      return drawing;
-    const spoken = sounds.flatMap(({ at, samples }) => (samples ? [{ at, samples }] : []));
-    const sound = drawing.mixer?.mix(spoken);
-    return { ...drawing, chapter: { ...drawing.chapter, cues, sound, soundRate: this.soundRate ?? 0 } };
+    return { cues, spoken: sounds.flatMap(({ at, samples }) => (samples ? [{ at, samples }] : [])) };
   }
 
-  /** Gives each drawing its mixer, with the music of the loaded bed, and its audio. The chapter
-   * at the position is first, then the other chapters of the window, then the rest; the watcher
-   * gets each new audio at once. So the sound at the position does not wait for the mixes of the
-   * other chapters (a mix at the rate of the device resamples the whole chapter). Between two
-   * chapters it lets the worker take its messages: when `watched` becomes false (a click on another
-   * video), it stops. */
-  async scored(watched: () => boolean): Promise<void> {
+  /** Gives each drawing with no mixer its mixer, with the music of the loaded bed, and its audio.
+   * The chapter at the position is first, then the other chapters of the window, then the rest;
+   * the watcher gets each new audio at once. A first mix resamples the whole chapter, so it goes in
+   * steps of `MIX_STEP` seconds of audio. After each step the worker takes its messages: a click on
+   * another video waits for one step only, and this build stops (`left`). One call mixes at a time;
+   * it mixes the drawings that come while it runs. */
+  scored(): Promise<void> {
+    if (!this.mixing) this.scoring = this.mixes();
+    return this.scoring;
+  }
+
+  /** The mixes of `scored`. */
+  async mixes(): Promise<void> {
     const bed = this.musicBed();
     if (bed === undefined) return;
     const rate = this.soundRate;
@@ -667,19 +696,49 @@ class Build {
       this.changed();
       return;
     }
+    this.mixing = true;
+    try {
+      for (let index = this.unmixed(); index !== undefined; index = this.unmixed()) {
+        const drawing = this.drawings[index];
+        if (!drawing) break;
+        const mixer = chapterMixer(bed, drawing.timeline, index, this.script.length, rate);
+        const { cues, spoken } = this.spokenOf(drawing);
+        mixer.start(spoken);
+        let done = false;
+        while (!done) {
+          done = mixer.step(MIX_STEP * rate);
+          await new Promise((resolve) => setTimeout(resolve, 0));
+          if (this.left) {
+            mixer[Symbol.dispose]();
+            return;
+          }
+        }
+        const sound = mixer.finish();
+        const now = this.drawings[index];
+        // A new drawing of the chapter while it mixed: it mixes that one.
+        if (!now || now.heard !== drawing.heard || now.mixer || now.stale || this.musicBed() !== bed) {
+          mixer[Symbol.dispose]();
+          continue;
+        }
+        // The mix has the cues at its start; `mixed` adds the cues spoken since then.
+        this.drawings[index] = this.mixed({ ...now, mixer, chapter: { ...now.chapter, cues, sound, soundRate: rate } });
+        this.changed();
+      }
+    } finally {
+      this.mixing = false;
+    }
+    // Also with no drawing: the state says that the stems are loaded, and the mixes are done.
+    this.changed();
+  }
+
+  /** The first drawing with no mixer: the window first, then the rest. */
+  unmixed(): number | undefined {
     const window = this.window();
     const rest = [...this.drawings.keys()].filter((index) => !window.includes(index));
-    for (const index of [...window, ...rest]) {
-      if (!watched()) return;
+    return [...window, ...rest].find((index) => {
       const drawing = this.drawings[index];
-      if (!drawing || drawing.mixer || drawing.stale) continue;
-      drawing.mixer = chapterMixer(bed, drawing.timeline, index, this.script.length, rate);
-      this.drawings[index] = this.mixed(drawing);
-      this.changed();
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    }
-    // Also with no drawing: the state says that the stems are loaded.
-    this.changed();
+      return drawing !== undefined && !drawing.mixer && !drawing.stale;
+    });
   }
 
   /** The cue `key` has its speech: mixes again each drawing that has it, and gives the new state
@@ -702,7 +761,7 @@ class Build {
     const starts = this.seconds();
     const duration = starts.pop() ?? 0;
     return {
-      building: building(this.loop),
+      building: building(this.loop) || this.mixing,
       place: { ...this.place },
       timeline: this.script.map((_, i) => ({ title: this.titles[i] ?? "", start: starts[i] ?? 0 })),
       duration,
@@ -738,8 +797,9 @@ export function localVideos(capabilities: BuildCapabilities): {
   halt(): void;
   /** Stops the build after its request in progress, for good: an error stopped the app. */
   stop(): void;
-  /** The loop in progress (resolved when none runs). It rejects with an error that stopped it:
-   * the app's listener gets that error as a rejection that no code handles. */
+  /** The loop in progress, then the mixes of its drawings (resolved when none runs). It rejects
+   * with an error that stopped the loop: the app's listener gets that error as a rejection that no
+   * code handles. */
   idle(): Promise<void>;
 } {
   /** The build of the chosen video. */
@@ -944,7 +1004,7 @@ export function localVideos(capabilities: BuildCapabilities): {
         build.bed = { seed, bed: loadMusicBed(stems.right) };
         // The build of a video that the page left (a click on another video) mixes nothing more:
         // its drawings go, and its mixes would delay the build of the new video.
-        await build.scored(() => current === build);
+        await build.scored();
       });
   };
 
@@ -962,6 +1022,7 @@ export function localVideos(capabilities: BuildCapabilities): {
       loaded = null;
       if (!current) return;
       current.watcher = null;
+      current.left = true;
       send(current, { type: "halt" });
       current = null;
     },
@@ -969,9 +1030,15 @@ export function localVideos(capabilities: BuildCapabilities): {
       stopped = true;
       if (!current) return;
       current.watcher = null;
+      current.left = true;
       send(current, { type: "halt" });
     },
-    idle: () => current?.done ?? Promise.resolve(),
+    idle: async () => {
+      const build = current;
+      if (!build) return;
+      await build.done;
+      await build.scoring;
+    },
     rate: (value) => {
       if (soundRate !== null) {
         if (soundRate !== value) {
@@ -985,7 +1052,7 @@ export function localVideos(capabilities: BuildCapabilities): {
       const build = current;
       if (!build) return;
       build.soundRate = value;
-      void build.scored(() => current === build);
+      void build.scored();
     },
     build: {
       list: async () => {
@@ -1003,6 +1070,7 @@ export function localVideos(capabilities: BuildCapabilities): {
           // drawings and sounds go.
           if (current) {
             current.watcher = null;
+            current.left = true;
             send(current, { type: "halt" });
           }
           current = new Build(name, soundRate);
