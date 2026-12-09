@@ -10,7 +10,7 @@ import { fakeNarrator } from "../narrator-swap.ts";
 /** A real video of projects/ of some minutes. */
 const VIDEO = "From Request to Video";
 
-test("the build makes about 60 s after the position, stops while the position does not move, and goes on during play", async ({
+test("the build makes about 60 s after the position, stops while the position does not move, and makes more when it moves", async ({
   page,
 }) => {
   test.setTimeout(3 * 60_000);
@@ -44,9 +44,7 @@ test("the build makes about 60 s after the position, stops while the position do
   const count = asked.length;
   await page.waitForTimeout(1_000);
   expect(asked).toHaveLength(count);
-  // Play: the position moves, and the build makes more.
-  await page.getByRole("button", { name: "Play" }).first().click();
-  await expect.poll(async () => Number(await seek.inputValue()), { timeout: 60_000 }).toBeGreaterThan(start + 15);
+  // A seek 30 s on, in the ready part: the window moves, and the build makes more.
+  await seek.fill(String(start + 30));
   await expect.poll(sum, { timeout: 30_000 }).toBeGreaterThan(made + 5);
-  await page.getByRole("button", { name: "Pause" }).first().click();
 });

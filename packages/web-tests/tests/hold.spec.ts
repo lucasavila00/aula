@@ -73,22 +73,20 @@ test("a slow narrator: the player holds with the indicator, and the sound has no
       }
       return { words, samples, rate };
     };
-    // The narrator: the speech of a cue (its clock too) after `slow` times its length. One speech
-    // at a time, as one narrator worker. So the page has one worker of the pool (2 CPUs, less the
-    // page's thread): the build sends one request at a time, and a request of the video before the
-    // click does not wait in the queue of the fake.
-    Object.defineProperty(Navigator.prototype, "hardwareConcurrency", { get: () => 2 });
-    let free = 0;
+    // The narrator: the speech of a cue (its clock too) `slow` times its length after the
+    // request, on each worker of the pool. A chapter is drawn when each of its cues has its
+    // speech, so the player holds before a chapter whose longest cue is longer than what is ready.
     window.aulaNarrator = (port) => {
       port.addEventListener(
         "message",
         ({ data: { id, words: given } }: MessageEvent<{ id: number; words: string[] }>) => {
           const { words, samples, rate } = speech(given);
-          const start = Math.max(free, window.performance.now());
-          free = start + (1000 * narrator.slow * samples.length) / rate;
-          setTimeout(() => {
-            port.postMessage({ kind: "speech", id, samples, sampleRate: rate, words }, [samples.buffer]);
-          }, free - window.performance.now());
+          setTimeout(
+            () => {
+              port.postMessage({ kind: "speech", id, samples, sampleRate: rate, words }, [samples.buffer]);
+            },
+            (1000 * narrator.slow * samples.length) / rate,
+          );
         },
       );
       port.start();

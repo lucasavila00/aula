@@ -321,6 +321,9 @@ test("a seek into a chapter that is not drawn: its sound starts in less than 3 s
     await page.evaluate(() => {
       window.soundStarts.length = 0;
     });
+    // The narrator answers the first speech (the title), and holds the next ones: the build fills
+    // its window fast, so it must not be done before the seek.
+    allowance = { left: 1, ...holding() };
     await videos().filter({ hasText: SEEK_VIDEO }).click();
     const main = page.locator("main");
     await expect(page.locator("nav ol button.on")).toContainText(SEEK_VIDEO, { timeout: 60_000 });
@@ -330,6 +333,9 @@ test("a seek into a chapter that is not drawn: its sound starts in less than 3 s
     // The seek comes while the build waits for a speech: the narrator holds the next speeches. So
     // the build is not done at the seek.
     gate = holding();
+    const first = allowance;
+    allowance = null;
+    first.release();
     await expect.poll(() => gate?.waiting ?? 0, { timeout: 30_000 }).toBeGreaterThan(0);
     await expect(main).toHaveAttribute("data-build", "running");
     // The start of the last chapter, in whole seconds, from its button.
@@ -370,6 +376,8 @@ test("a seek into a chapter that is not drawn: its sound starts in less than 3 s
     await expect(page.getByRole("alert")).toBeHidden();
   } finally {
     speakMs = 0;
+    allowance?.release();
+    allowance = null;
     gate?.release();
     gate = null;
   }
