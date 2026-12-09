@@ -23,14 +23,14 @@ The docs give the full format: [Chapters](https://github.com/lucasavila00/aula/b
 
 ## Roles
 
-- The **coordinator** starts the other agents, runs the commands of steps 0 and 9, and runs the gates.
+- The **coordinator** starts the other agents, each with a [brief](#briefs), runs the commands of steps 0 and 9, and runs the gates.
 - The **writer** writes the texts: the video module, and in each chapter the `heading`, the `metaphor`, the `camera` and the rows, with no functions.
-- One **animator** for each chapter writes the function of each `show` of its chapter, applies the picture findings and the polish of its chapter (steps 5 and 7).
+- An **animator** writes the function of each `show` of a chapter, and applies the picture findings of that chapter (steps 5 and 7).
 - A **reviewer** is a new agent in each round, and edits nothing. Refer to [The reviewer](REVIEW.md#the-reviewer).
 
-The coordinator starts each agent with its brief (refer to [Briefs](#briefs)). It does not wait for a group of agents: each chapter goes to its next step when its agent finishes.
+**Who does what.** The coordinator decides how to give the work to agents. The rule is the context: an agent that animates a chapter must hold in its context the chapter module, the `aula timeline` output of the chapter and each contact sheet that it opens. When the chapters do not fit in one context, give each chapter its own animator. Chapters in parallel also save time. The coordinator can also take the writer and animator roles, and a project can join or split roles. It does not wait for a group of agents: each chapter goes to its next step when its agent finishes, and the coordinator acts on each report before other work.
 
-The roles are a default. The coordinator can also take the writer and animator roles, and a project can join or split roles. With more than 3 chapters, the coordinator does not animate: it gives each chapter to an animator, and it acts on each report before other work. The rule of the reviewer does not change. If you cannot start other agents, do each role in turn, but start each review with no memory of the work: read only what the reviewer reads.
+The rule of the reviewer does not change: one new reviewer for each chapter, because it has no memory of the work and has room for each sheet of its chapter. If you cannot start other agents, do each role in turn, but start each review with no memory of the work: read only what the reviewer reads.
 
 ## Effort
 
@@ -162,31 +162,18 @@ Step 8 is now part of step 7: the animator fixes the polish findings with the bl
 
 ## Briefs
 
-Copy the brief of the role. Name each file of the method with its path: in a project, METHOD.md, RULES.md and REVIEW.md are in `node_modules/@beff/aula-method/`. Put the names in place of `<video>`, `<chapter>`, `<file>` (the chapter module) and `<folder>`, and the other text in `<…>`. When there is a project skill, add its guide, its kit and its extra rubric items. Start each brief with "The effort level is `<level>`." In the last round of the level, add "No review follows this round." to the brief of the writer (step 3) or the animator (step 7). End each brief with "If aula is wrong, follow "When aula is wrong" in METHOD.md and say so in your report." Do not tell a reviewer what to find.
+The coordinator writes each brief. Each brief has:
 
-**Text reviewer, first round** (step 2):
+- the effort level, and the step to do, by its number in METHOD.md;
+- the path of each file of the method (in a project, METHOD.md, RULES.md and REVIEW.md are in `node_modules/@beff/aula-method/`), and, with a project skill, its guide, its kit and its extra rubric items;
+- the video, the chapter and its file, and the sources;
+- the last line of `aula check <video>`;
+- the preview folder of the chapter;
+- for an animator: the kit functions of the recurring objects, the findings to apply, and "No review follows this round." in the last round of the level;
+- for a reviewer in a later round: the earlier findings, and the changed paragraphs of a text review. Do not tell a reviewer what to find;
+- "If aula is wrong, follow "When aula is wrong" in METHOD.md and say so in your report."
 
-> You review the text of the aula video `<video>`. You edit nothing. Read REVIEW.md, RULES.md and the sources in `<sources>`. The last line of `aula check <video>` is: `<line>`. Run `aula timeline <video>`. Follow "The text review" of REVIEW.md. Give `PASS`, or the findings.
-
-**Text reviewer, later round** (step 2 again):
-
-> You review the changes to the text of the aula video `<video>`. You edit nothing. Read REVIEW.md, RULES.md and the sources of the changed paragraphs: `<sources>`. The changed paragraphs are: `<address and first words of each>`. The findings of the earlier round are: `<findings>`. Run `aula timeline <video> <chapter> ...` for the chapters that changed, and read only the changed paragraphs. Follow "The text review" of REVIEW.md for a later round. Give `PASS`, or the findings.
-
-**Animator** (step 5):
-
-> You animate chapter `<chapter>` of the aula video `<video>`, in `<file>`. Read step 5 of METHOD.md and only what it lists, then do step 5. Draw the recurring objects with their kit functions: `<functions>`. Edit only the functions of the open moves in `<file>`, and insert word for word the rows that the writer sends you. Preview into `<folder>`. Report when the preview has no findings, and give one line for each sheet that you opened: the file and what it shows, or the defect that you found on it, after the last preview.
-
-**Picture reviewer** (step 6):
-
-> You review the pictures of chapter `<chapter>` of the aula video `<video>`. You edit nothing. Read REVIEW.md and RULES.md. Run `aula preview <video> <folder> <chapter>`. Follow "The picture review" of REVIEW.md. Give `PASS` with the sound-off sentences, or `FAIL` with the sound-off sentences and the findings, each blocking or polish. Give one line for each sheet that you opened: the file and what it shows, or the defect that you found on it.
-
-**Picture reviewer, later round** (step 6 again): the same brief, and add: "The blocking findings of the earlier round are: `<findings>`. Write the sound-off sentences again. Say for each earlier finding if it is fixed."
-
-For the review of the whole video, use the same brief with "the whole video" in place of the chapter, and `aula timeline <video>`. In place of `aula preview`, give the last preview folder of each chapter: `<folders>`. It follows "The whole video" in REVIEW.md.
-
-**Animator, findings** (step 7):
-
-> You apply the picture findings of chapter `<chapter>` of the aula video `<video>`, in `<file>`. Read step 7 of METHOD.md and do it. The blocking findings are: `<findings>`. The polish findings are: `<findings>`. Do only these, but apply the rule of each finding to each move of the chapter. Edit only `<file>`. Preview into `<folder>` and open each contact sheet of the chapter with your image tool. Report when the preview has no findings, and give one line for each sheet that you opened: the file and what it shows, or the defect that you found on it.
+For the review of the whole video, give the last preview folder of each chapter in place of one folder.
 
 ## Where a finding goes
 
