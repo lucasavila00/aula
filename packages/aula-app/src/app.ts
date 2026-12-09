@@ -5,7 +5,7 @@
 // The list of videos and the chosen video are one state (src/workspace.ts): each event goes
 // through its function `next`, and the effects here follow the change of state.
 //
-// The page opens with the first video of the list (or the video of its URL, in a site) chosen and
+// The page opens with the first video of the list (or the video of its URL) chosen and
 // paused at 0:00: its build runs, so the first-use work (the engine, the narrator) is done
 // before the first click. A click on a video goes to the player at once. The page lists the projects each time the set of files
 // changes, and the build keeps that load until an edit.
@@ -82,10 +82,10 @@ export interface Services {
   reload(): void;
 }
 
-/** Starts the app in `services.document`. With `router` (the site build), the page opens the
- * video of its URL, a click on a video puts the video's URL in the history, and back and forward
- * choose the video of the URL (the first video for the list). */
-export function runApp(services: Services, files: FilesModule, router?: Router): void {
+/** Starts the app in `services.document`. The page opens the video of its URL (`router`), a click
+ * on a video puts the video's URL in the history, and back and forward choose the video of the
+ * URL (the first video for the list). */
+export function runApp(services: Services, files: FilesModule, router: Router): void {
   const document = services.document;
   // The splash (src/splash/) is in the page's HTML and stays: the app's markup goes beside it.
   const splash = new Splash(document);
@@ -109,9 +109,7 @@ export function runApp(services: Services, files: FilesModule, router?: Router):
       return bytes;
     });
   /** The list of videos and the chosen video: `send` changes it. */
-  // The query of the page's URL can give the video to open (`?video=<name>`, for a build with no
-  // router: `aula web`).
-  let state: Workspace = start(router?.current() ?? new URL(document.URL).searchParams.get("video"));
+  let state: Workspace = start(router.current());
   const current = () => (state.kind === "open" ? files.files() : null);
   const page = new Page(document, () => services.renderer());
   /** The player's setting of the voice (#934): in memory only, so a reload goes back to "Use
@@ -248,7 +246,7 @@ export function runApp(services: Services, files: FilesModule, router?: Router):
   services.onError((crash) => {
     send({ type: "crashed", crash });
   });
-  if (router) follow(router);
+  follow(router);
   page.wire(player, (level) => {
     all.audio.volume(level);
   });

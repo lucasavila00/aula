@@ -153,7 +153,7 @@ test("the server serves the weight file of the asset cache, and has no narration
   }
 });
 
-test("the server sends a prebuilt /bundle.json and safe /files media, with no raw folder routes", async ({
+test("the server sends a prebuilt /bundle.json and safe /media files, and the page for each other path", async ({
   request,
 }) => {
   const bundle: { _tag: string; right?: { projects: { name: string }[]; code: string } } = await (
@@ -161,11 +161,31 @@ test("the server sends a prebuilt /bundle.json and safe /files media, with no ra
   ).json();
   expect(bundle._tag).toBe("Right");
   expect(bundle.right?.projects.map((p) => p.name)).toContain("two-columns");
-  expect((await request.get("/files/embed-clip/clips/demo.mp4")).status()).toBe(200);
-  expect((await request.get("/files/.git/config")).status()).toBe(404);
-  expect((await request.get("/files/..%2Fsecret")).status()).toBe(404);
-  expect((await request.get("/folders")).status()).toBe(404);
-  expect((await request.get("/name")).status()).toBe(404);
+  expect((await request.get("/media/embed-clip/clips/demo.mp4")).status()).toBe(200);
+  expect((await request.get("/media/.git/config")).status()).toBe(404);
+  expect((await request.get("/media/..%2Fsecret")).status()).toBe(404);
+  // Each path that is no route is the page, as on a site: its router opens the video of the path.
+  const root = await (await request.get("/")).text();
+  for (const path of ["/folders", "/two-columns/", "/a/b"]) {
+    const response = await request.get(path);
+    expect(response.status()).toBe(200);
+    expect(response.headers()["content-type"]).toBe("text/html; charset=utf-8");
+    expect(await response.text()).toBe(root);
+  }
+});
+
+test("the URL of a video opens it, and a click puts the URL of the video in the history", async ({ browser }) => {
+  await using other = await browser.newPage();
+  await fakeNarrator(other, idleNarrators);
+  const chosen = other.locator("nav ol button.on");
+  await other.goto("/embed-clip/");
+  await expect(chosen).toHaveText(/Embed Clip$/);
+  await other.getByRole("button", { name: new RegExp(`^\\d+\\. ${title}$`) }).click();
+  await expect(other).toHaveURL((url) => url.pathname === `/${first.name}/`);
+  await expect(chosen).toHaveText(new RegExp(`${title}$`));
+  await other.goBack();
+  await expect(other).toHaveURL((url) => url.pathname === "/embed-clip/");
+  await expect(chosen).toHaveText(/Embed Clip$/);
 });
 
 test("one click plays; a seek into an unbuilt chapter builds and plays it", async () => {

@@ -91,11 +91,11 @@ describe("aula web", () => {
       expect(watched).toContain(path.join(root, "01-demo"));
 
       // Media route works for files inside root, rejects hidden / traversal.
-      const mediaRes = await fetch(`${url}/files/01-demo/pictures/a.png`);
+      const mediaRes = await fetch(`${url}/media/01-demo/pictures/a.png`);
       expect(mediaRes.status).toBe(200);
       expect(await mediaRes.text()).toBe("png-bytes");
-      expect((await fetch(`${url}/files/.git/config`)).status).toBe(404);
-      expect((await fetch(`${url}/files/..%2Fsecret`)).status).toBe(404);
+      expect((await fetch(`${url}/media/.git/config`)).status).toBe(404);
+      expect((await fetch(`${url}/media/..%2Fsecret`)).status).toBe(404);
 
       // The weight file and a stem of the pinned music library, from the asset cache, at
       // `/aula-assets/<sha256>/<file>`; no other path there.
@@ -112,9 +112,6 @@ describe("aula web", () => {
       if (!weights) throw new Error("no file");
       expect(await (await fetch(`${url}${LOCAL_ASSETS}${weights.path}`)).text()).toBe(`voice ${weights.path}`);
 
-      // Raw folder listing and /name routes are gone.
-      expect((await fetch(`${url}/folders`)).status).toBe(404);
-      expect((await fetch(`${url}/name`)).status).toBe(404);
       // Timing warnings are not a web route: use `aula check` / `aula preview`.
       expect((await fetch(`${url}/warnings`, { method: "POST", body: "[]" })).status).toBe(404);
     } finally {

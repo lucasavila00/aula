@@ -1,9 +1,10 @@
-// The URL of each video of a site (`aula site`, #904): the site root is the list, and
-// `<root>/<video>/` is a video, where `<video>` is the name of the project. `aula site` writes a
-// page for each video, with a `<base href>` at the site root. The page reads the video name from
-// its path, and a click on a video puts the URL of that video in the browser's history.
+// The URL of each video, in a site (`aula site`, #904) and in `aula web`: the site root is the
+// list, and `<root>/<video>/` is a video, where `<video>` is the name of the project. `aula site`
+// writes a page for each video, with a `<base href>` at the site root; `aula web` answers each
+// path with its page, whose `<base href>` is `/`. The page reads the video name from its path, and
+// a click on a video puts the URL of that video in the browser's history.
 
-/** The URL of the page, in the history of the browser. The site build has it; `aula web` has none. */
+/** The URL of the page, in the history of the browser. */
 export interface Router {
   /** The name of the video in the URL of the page, or null for the list. */
   current(): string | null;

@@ -82,7 +82,7 @@ const pick = async (page: Page, name: string): Promise<void> => {
 
 test("the settings menu switches the voice at run time: a second Phonon voice, then aula-voice", async ({ page }) => {
   test.setTimeout(4 * 60_000);
-  await page.goto("/?video=voice-phonon");
+  await page.goto("/voice-phonon/");
   const main = page.locator("main");
   const settings = page.getByRole("button", { name: "Settings" });
   // The keyboard: the menu button opens the menu on the Narrator row, which shows the voice; Enter
@@ -143,7 +143,7 @@ test("a pick whose download fails keeps the voice that played, and a toast says 
 test("a seek with a Phonon voice plays at the new place in seconds", async ({ page }) => {
   test.setTimeout(2 * 60_000);
   // examples/voice-phonon recommends phonon/maeve.
-  await page.goto("/?video=voice-phonon");
+  await page.goto("/voice-phonon/");
   const main = page.locator("main");
   await page.getByRole("button", { name: "Play" }).first().click();
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
