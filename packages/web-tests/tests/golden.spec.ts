@@ -118,12 +118,10 @@ function compare(shown: readonly number[], exported: readonly number[]): { mean:
   return { mean: sum / (WIDTH * HEIGHT * 3), far };
 }
 
-/** Shows frame `frame` of chapter `chapter` of the video of the page, paused. */
-async function showFrame(page: Page, chapter: number, frame: number): Promise<void> {
-  const main = page.locator("main");
-  await expect(main).toHaveAttribute("data-build", "done", { timeout: 2 * 60_000 });
-  // The start of the chapter, from its tick on the seek bar (chapter 0 starts at 0).
-  const seconds = await page.evaluate(
+/** Seeks to frame `frame` of chapter `chapter` of the video of the page (chapter 0 starts at 0),
+ * from the tick of the chapter on the seek bar. Returns the second of the seek. */
+async function seekFrame(page: Page, chapter: number, frame: number): Promise<number> {
+  return page.evaluate(
     ({ index, at }) => {
       const seek = document.querySelector<HTMLInputElement>(".seek");
       if (!seek) throw new Error("no seek bar");
@@ -137,12 +135,26 @@ async function showFrame(page: Page, chapter: number, frame: number): Promise<vo
     },
     { index: chapter, at: frame },
   );
-  expect(seconds).toBeGreaterThan(0);
-  await expect(page.locator(".stage > canvas.frame")).toHaveAttribute("data-index", String(chapter), {
-    timeout: 60_000,
-  });
+}
+
+/** Shows frame `frame` of chapter `chapter` of the video of the page, paused. */
+async function showFrame(page: Page, chapter: number, frame: number): Promise<void> {
+  const main = page.locator("main");
+  const done = async (): Promise<void> => {
+    await expect(page.locator(".stage > canvas.frame")).toHaveAttribute("data-index", String(chapter), {
+      timeout: 60_000,
+    });
+    await expect(main).toHaveAttribute("data-build", "done", { timeout: 2 * 60_000 });
+    await expect(main).not.toHaveAttribute("data-playback", "playing");
+  };
   await expect(main).toHaveAttribute("data-build", "done", { timeout: 2 * 60_000 });
-  await expect(main).not.toHaveAttribute("data-playback", "playing");
+  // The build makes the chapters near the position: a chapter that it did not make has the start
+  // of the estimate. The first seek makes the chapters before it, so the tick moves to the start on
+  // the narrator's clock; the second seek is at the frame.
+  await seekFrame(page, chapter, frame);
+  await done();
+  expect(await seekFrame(page, chapter, frame)).toBeGreaterThan(0);
+  await done();
 }
 
 test.use({ deviceScaleFactor: 1, viewport: { width: 1280, height: 720 } });

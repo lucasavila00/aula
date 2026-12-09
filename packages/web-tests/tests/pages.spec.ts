@@ -515,13 +515,15 @@ test("the time from a click on another video to its sound", async () => {
     const start = window.performance.now();
     const played = new Promise<number>((resolve) => {
       let starting = false;
-      const observer = new MutationObserver(() => {
+      const observer = new MutationObserver((records) => {
+        // "starting" can come and go between two calls: the old values have it.
+        starting ||= records.some((record) => record.oldValue === "starting");
         starting ||= shown.dataset["playback"] === "starting";
         if (!starting || shown.dataset["playback"] !== "playing") return;
         observer.disconnect();
         resolve(window.performance.now() - start);
       });
-      observer.observe(shown, { attributes: true, attributeFilter: ["data-playback"] });
+      observer.observe(shown, { attributes: true, attributeOldValue: true, attributeFilter: ["data-playback"] });
     });
     button.click();
     return played;
@@ -914,8 +916,12 @@ test("the sidebar renders from bundle.json before WASM loads, the cue workers wa
   expect(requests.filter((p) => /tex-mathjax|mathjax/i.test(p))).toEqual([]);
 
   wasmGate.release();
-  // The first cue of the build starts a third worker.
-  await expect.poll(() => other.evaluate(() => (window.workerUrls ?? []).length), { timeout: 60_000 }).toBe(3);
+  // The first cues of the build start more workers: one for each cue in work, up to the size of
+  // the pool.
+  await expect
+    .poll(() => other.evaluate(() => (window.workerUrls ?? []).length), { timeout: 60_000 })
+    .toBeGreaterThan(before.length);
+  expect((await other.evaluate(() => window.workerUrls ?? [])).slice(0, before.length)).toEqual(before);
   expect(requests.filter((p) => p === "/bundle.json")).toHaveLength(1);
   expect(requests.filter((p) => /esbuild/i.test(p))).toEqual([]);
   expect(requests.filter((p) => p.endsWith(".ts"))).toEqual([]);
