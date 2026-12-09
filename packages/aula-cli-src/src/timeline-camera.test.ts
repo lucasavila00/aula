@@ -17,6 +17,7 @@ import {
 import { beforeAll, expect, test } from "vitest";
 
 import type { FsCapability, LogCapability, NarratorCapability } from "./capabilities.ts";
+import type { VideoTimeline } from "@beff/aula-video";
 import { timeline } from "./commands.ts";
 import project from "./fixtures/camera/index.ts";
 import { oneNarrator } from "@beff/aula-narration";
@@ -72,8 +73,11 @@ test("timeline --json gives the camera mode of each chapter", async () => {
   expect(json).toMatchObject({ chapters: MODES.map((camera, i) => ({ name: CHAPTERS[i], camera })) });
 });
 
-test("timeline stops at a chapter with no camera mode", async () => {
-  await expect(timeline(capabilities([]), ROOT, project, ["no-camera"], false)).rejects.toMatchObject({
-    diagnostics: expect.arrayContaining([expect.objectContaining({ code: "chapter-no-camera" })]),
-  });
+test("timeline gives the error of a chapter with no camera mode, and exits with an error", async () => {
+  const out: string[] = [];
+  expect(await timeline(capabilities(out), ROOT, project, ["no-camera"], true)).toBe(false);
+  const json = JSON.parse(out.join("")) as VideoTimeline;
+  const findings = json.chapters.flatMap((c) => [...c.findings, ...c.rows.flatMap((r) => r.findings)]);
+  expect(findings.map((d) => d.code)).toContain("chapter-no-camera");
+  expect(json.errors).toBeGreaterThan(0);
 });

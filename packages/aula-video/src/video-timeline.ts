@@ -18,7 +18,9 @@ import {
   type TimelineRow as EngineRow,
 } from "@beff/aula-core/text";
 import type { Narrators } from "@beff/aula-narration";
+import { paragraphCue } from "./chapters.ts";
 import { checkProject, type CheckClock, clockWithUnclear, narrationAt } from "./check.ts";
+import { chapterTargets, targetChapters } from "./preview.ts";
 import { type Diagnostic, isError } from "./diagnostics.ts";
 import { providerNotes, type ScriptUnclear, type WordNote, wordNotes } from "./notes.ts";
 import { twoTimelines } from "./timelines.ts";
@@ -60,7 +62,10 @@ export interface ChapterTimeline {
   findings: Diagnostic[];
   notes: WordNote[];
   rows: TimelineRow[];
+  /** The pace of the chapter, or null: not timed, not counted, or only one paragraph. */
   pace: Pace | null;
+  /** `<chapter>:<line>`: the line whose paragraph the rows are. */
+  line?: number;
 }
 
 /** The model of a video: what `aula timeline --json` prints. */
@@ -94,6 +99,15 @@ interface ClockRun {
   warnings: Diagnostic[];
 }
 
+/** The runs of the chapters on one clock, the unclear words of each cue (null when the clock
+ * stopped), and the cue-no-spoken finding of each cue with no spoken words, by chapter: such a cue
+ * stops the clock, and then there are no runs. */
+interface Clock {
+  runs: Map<number, ClockRun>;
+  unclear: ScriptUnclear | null;
+  unspoken: ReadonlyMap<number, Diagnostic[]>;
+}
+
 /** The runs of chapters `only` (all when null) on the clock of `narrator`, and the unclear words
  * of each cue. */
 async function clockRuns(
@@ -102,12 +116,13 @@ async function clockRuns(
   host: Host,
   cues: readonly ScriptCue[][],
   only: readonly number[] | null,
-): Promise<{ runs: Map<number, ClockRun>; unclear: ScriptUnclear }> {
+): Promise<Clock> {
   const names = chapterNames(project);
   const indexes = (only ?? names.map((_, i) => i)).filter((i) => i > 0);
   const runs = new Map<number, ClockRun>();
-  if (indexes.length === 0) return { runs, unclear: cues.map((chapter) => chapter.map(() => [])) };
-  const { narrations, unclear } = await clockWithUnclear(narrator, cues, only, names);
+  if (indexes.length === 0) return { runs, unclear: cues.map((chapter) => chapter.map(() => [])), unspoken: new Map() };
+  const { narrations, unclear, unspoken } = await clockWithUnclear(narrator, cues, only, names);
+  if (unspoken.size > 0) return { runs, unclear: null, unspoken };
   for (const index of indexes) {
     const run = renderChapter(project, index, { host, narration: narrationAt(narrations, index), lint: true });
     const value = run.ok ? run.value : undefined;
@@ -119,7 +134,7 @@ async function clockRuns(
       warnings: run.diagnostics.filter((d) => !isError(d)),
     });
   }
-  return { runs, unclear };
+  return { runs, unclear, unspoken };
 }
 
 /** The runs on the clock of `voice`, and also on the clock of aula-voice when `voice` is another
@@ -134,7 +149,7 @@ async function timeVoices(
   cues: readonly ScriptCue[][],
   only: readonly number[] | null,
   voice: Voice,
-): Promise<{ runs: Map<number, ClockRun>; unclear: ScriptUnclear }> {
+): Promise<Clock> {
   const timelines = await Promise.all(
     [...new Set<Voice>([voice, DEFAULT_VOICE])].map(async (each) => {
       const narrator = await projectNarrator(narrators, project, each, host);
@@ -143,7 +158,8 @@ async function timeVoices(
   );
   const [first, second] = timelines;
   if (first === undefined) throw new Error("timeVoices: no timeline");
-  if (second === undefined) return first;
+  if (second === undefined || first.unspoken.size > 0) return first;
+  if (second.unspoken.size > 0) return second;
   const runs = new Map(
     [...first.runs].map(([index, run]) => {
       const other = second.runs.get(index)?.warnings ?? [];
@@ -154,7 +170,7 @@ async function timeVoices(
       return [index, { ...run, warnings }];
     }),
   );
-  return { runs, unclear: second.unclear };
+  return { runs, unclear: second.unclear, unspoken: new Map() };
 }
 
 /** The index of the row of `rows` that owns a finding at `at`: the last row of its file whose
@@ -190,7 +206,7 @@ function stillName(row: EngineRow): string | undefined {
 }
 
 /** The model row of an engine row, with no findings yet. */
-function modelRow(row: EngineRow): TimelineRow {
+export function timelineRow(row: EngineRow): TimelineRow {
   const still = stillName(row);
   return {
     kind: row.kind,
@@ -207,43 +223,34 @@ function modelRow(row: EngineRow): TimelineRow {
   };
 }
 
-/** One chapter drawn on `narration` (the narration on the clock of the picture) with `moves`
- * (the frame where each move started), with no findings: the view of a drawing. */
-export function drawnChapter(
-  project: AulaVideo,
-  index: number,
-  text: ChapterText,
-  narration: Narration,
-  moves: readonly number[],
-): ChapterTimeline {
-  return {
-    name: chapterNames(project)[index] ?? "",
-    heading: text.heading,
-    file: text.place?.file ?? "",
-    metaphor: text.metaphor,
-    camera: project.chapters[index - 1]?.camera ?? "off",
-    seconds: narration.endFrame / narration.sampleRate,
-    findings: [],
-    notes: [],
-    rows: rowsOf(narration, text, moves).map(modelRow),
-    pace: null,
-  };
+/** The rows of paragraph `cue` (1 is the first) of `rows`: from its paragraph row to the next. */
+function paragraphRows(rows: readonly TimelineRow[], cue: number): TimelineRow[] {
+  let k = 0;
+  return rows.filter((row) => {
+    if (row.kind === "paragraph") k += 1;
+    return k === cue;
+  });
 }
 
-/** The model of `project` for chapters `only` (all when null) with the voice `voice`. Every
- * finding is in one place: on its row, on its chapter, or on the video. With an error in the
- * chapters, it does not time them: the rows have no seconds and the chapters no pace. Throws
- * Problems for a cue with no spoken words. */
+/** The model of `project` with the voice `voice`, for the targets `given` (`<chapter>` or
+ * `<chapter>:<line>`; every chapter when none). Every finding is in one place: on its row, on its
+ * chapter, or on the video. With an error in the chapters (or a cue with no spoken words), it does
+ * not time them: the rows have no seconds and the chapters no pace. A `<chapter>:<line>` target
+ * has only the rows of the paragraph of that line, and no pace. The counts are those of the
+ * chapters of the targets. Throws Problems for a wrong target. */
 export async function videoTimeline(
   narrators: Narrators,
   project: AulaVideo,
   host: Host,
   voice: Voice,
-  only: readonly number[] | null,
+  given: readonly string[],
 ): Promise<VideoTimeline> {
+  const targets = chapterTargets(project, given);
+  const only = targetChapters(targets, given);
   const checked = checkProject(project, host, only);
   const cues = narrationScript(project, checked.texts);
   const timed = checked.errors === 0 ? await timeVoices(narrators, project, host, cues, only, voice) : null;
+  const unspoken = timed?.unspoken ?? new Map<number, Diagnostic[]>();
   const names = chapterNames(project);
   const notes = [
     ...wordNotes(cues, only, timed?.unclear ?? null),
@@ -258,53 +265,64 @@ export async function videoTimeline(
     warnings: checked.warnings,
     openMoves: checked.open,
     others: checked.others,
-    findings: [...checked.video, ...(checked.chapters.get(0) ?? [])],
+    findings: [...checked.video, ...(checked.chapters.get(0) ?? []), ...(unspoken.get(0) ?? [])],
     notes: [],
     chapters: [],
     video: null,
   };
-  const indexes = (only ?? names.map((_, i) => i)).filter((i) => i > 0);
-  const engineRows: EngineRow[][] = [];
+  video.errors += unspoken.get(0)?.length ?? 0;
+  const indexes = [...new Set(targets.map((t) => t.index).filter((i) => i > 0))];
+  const chapters = new Map<number, { chapter: ChapterTimeline; rows: EngineRow[]; text: ChapterText | undefined }>();
   for (const index of indexes) {
-    const text = checked.texts[index - 1];
+    const read = checked.texts[index - 1];
+    const text = read !== undefined && !checked.unloaded.has(index) ? read : undefined;
     const run = timed?.runs.get(index);
-    const loaded = text !== undefined && !checked.unloaded.has(index);
-    const rows = loaded ? rowsOf(run?.narration, text, run?.moves ?? []) : [];
+    const rows = text === undefined ? [] : rowsOf(run?.narration, text, run?.moves ?? []);
     const chapter: ChapterTimeline = {
       name: names[index] ?? "",
-      heading: loaded ? text.heading : "",
-      file: (loaded ? text.place?.file : undefined) ?? "",
-      metaphor: loaded ? text.metaphor : "",
+      heading: text?.heading ?? "",
+      file: text?.place?.file ?? "",
+      metaphor: text?.metaphor ?? "",
       camera: project.chapters[index - 1]?.camera ?? "off",
       seconds: run?.narration === undefined ? null : run.narration.endFrame / run.narration.sampleRate,
       findings: [],
       notes: [],
-      rows: rows.map(modelRow),
+      rows: rows.map(timelineRow),
       pace: run?.pace ?? null,
     };
-    const findings = [...(checked.chapters.get(index) ?? []), ...(run?.errors ?? []), ...(run?.warnings ?? [])];
-    video.errors += run?.errors.length ?? 0;
+    const errors = [...(run?.errors ?? []), ...(unspoken.get(index) ?? [])];
+    const findings = [...(checked.chapters.get(index) ?? []), ...errors, ...(run?.warnings ?? [])];
+    video.errors += errors.length;
     video.warnings += run?.warnings.length ?? 0;
     for (const d of findings) {
       const at = rowAt(rows, d.location);
       (at === undefined ? chapter.findings : (chapter.rows[at]?.findings ?? chapter.findings)).push(d);
     }
-    video.chapters.push(chapter);
-    engineRows.push(rows);
+    chapters.set(index, { chapter, rows, text });
   }
   for (const note of notes) {
     const at = notePlace(note);
-    const owner = video.chapters.flatMap((chapter, i) => {
+    const owner = [...chapters.values()].flatMap(({ chapter, rows, text }) => {
       if (at === undefined) return [];
-      const text = checked.texts[(indexes[i] ?? 0) - 1];
       if (text?.place?.file === at.file && text.place.line === at.line) return [chapter.notes];
-      const row = (engineRows[i] ?? []).findIndex(
+      const row = rows.findIndex(
         (r) => r.kind === "paragraph" && r.place?.file === at.file && r.place.line === at.line,
       );
       const owned = chapter.rows[row];
       return owned === undefined ? [] : [owned.unclear];
     })[0];
     (owner ?? video.notes).push(note);
+  }
+  for (const target of targets) {
+    const entry = chapters.get(target.index);
+    if (entry === undefined) continue;
+    const { chapter, text } = entry;
+    if (target.line === null || text === undefined) {
+      video.chapters.push(chapter);
+      continue;
+    }
+    const cue = paragraphCue(text, target.name, target.line);
+    video.chapters.push({ ...chapter, line: target.line, rows: paragraphRows(chapter.rows, cue), pace: null });
   }
   const paces = video.chapters.flatMap((c) => (c.pace === null ? [] : [c.pace]));
   video.video = paces.length === 0 ? null : videoPace(paces);

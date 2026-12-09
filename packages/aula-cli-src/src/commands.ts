@@ -28,7 +28,6 @@ import {
   wav,
 } from "@beff/aula-narration";
 import {
-  chapterIndexes,
   checkProject,
   type Checked,
   clipPlan,
@@ -36,12 +35,9 @@ import {
   countLine,
   type Diagnostic,
   draftSkipMessage,
-  drawnChapter,
   exportAudio,
   exportCheck,
   findingsOf,
-  formatChapter,
-  formatScript,
   formatTimeline,
   isError,
   narrationAt,
@@ -54,8 +50,7 @@ import {
   pictureGroups,
   pictureStills,
   previewJobs,
-  previewTargets,
-  Problems,
+  chapterTargets,
   scriptSubtitles,
   targetChapters,
   type TileGroup,
@@ -204,16 +199,17 @@ function printCounts(
   capabilities.log.out(countLine(counts));
 }
 
-/** The model of `project` for the chapters `only` (all when none), with the voice of the run. */
+/** The model of `project` for the targets `given` (`<chapter>` or `<chapter>:<line>`; every
+ * chapter when none), with the voice of the run. */
 function modelOf(
   capabilities: Capabilities<FsCapability | NarratorCapability>,
   root: string,
   project: AulaVideo,
-  only: readonly string[],
-  given?: Voice,
+  given: readonly string[],
+  voice?: Voice,
 ): Promise<VideoTimeline> {
-  const voice = runVoice(project, given);
-  return videoTimeline(capabilities.narrator, project, host(capabilities, root), voice, chapterIndexes(project, only));
+  const run = runVoice(project, voice);
+  return videoTimeline(capabilities.narrator, project, host(capabilities, root), run, given);
 }
 
 /** `aula check`: every check, with no frames, on `project` (on its chapters `only`, when given):
@@ -397,45 +393,32 @@ export async function checkRoot(
   return ok;
 }
 
-/** `aula script`: the review script for people: each chapter with its length, each spoken beat
- * and what is on screen, on the narrator's clock (the same as `timeline`). */
-export async function script(
-  capabilities: Capabilities<FsCapability | LogCapability | NarratorCapability>,
-  root: string,
-  project: AulaVideo,
-  only: readonly string[],
-  given?: Voice,
-): Promise<boolean> {
-  const model = await modelOf(capabilities, root, project, only, given);
-  if (model.errors > 0) throw new Problems(findingsOf(model).filter(isError));
-  capabilities.log.write(formatScript(model));
-  return true;
-}
-
-/** `aula timeline`: the storyboard header, then the metaphor and the camera mode of each chapter
- * (all when none is given) and each of its says and moves with its line, its second and its note,
- * on the narrator's clock with the waits of the narration, and the pace of each chapter and of the
- * video. With `json`, only the camera mode and the pace, as one JSON object. */
+/** `aula timeline`: the one text view of a video, for the agent that makes it: the storyboard
+ * header, then each chapter (all when none is given; `<chapter>:<line>` gives only the rows of the
+ * paragraph of that line) with its metaphor, its camera mode and each of its rows (paragraph,
+ * `say`, move and `embed`) with its line, its second on the narrator's clock and its note, each
+ * finding of `aula check` under its row, the notes, the pace of each chapter and of the video, and
+ * the count line of `check`. With `json`, the model, as one JSON object. False when its chapters
+ * have an error. */
 export async function timeline(
   capabilities: Capabilities<FsCapability | LogCapability | NarratorCapability>,
   root: string,
   project: AulaVideo,
-  only: readonly string[],
+  given: readonly string[],
   json = false,
-  given?: Voice,
+  voice?: Voice,
 ): Promise<boolean> {
-  const model = await modelOf(capabilities, root, project, only, given);
-  if (model.errors > 0) throw new Problems(findingsOf(model).filter(isError));
+  const model = await modelOf(capabilities, root, project, given, voice);
   capabilities.log.write(json ? timelineJson(model) : formatTimeline(model));
-  return true;
+  return model.errors === 0;
 }
 
-/** `aula preview`: checks the chapters (all, or the given ones), then draws them on the
- * narrator's clock into `<folder>/<chapter>/` (or `<chapter>-L<line>/`, the frames of that
- * paragraph): one still for each move with `moves.md`, motion stills every 0.5 seconds, and
- * contact sheets. The pictures are the frames of the scene that the engine gives. It prints the
- * timing warnings (the narration waits, the slow moves, the long paragraphs and the fast
- * chapters), and the paths it wrote. */
+/** `aula preview`: checks the chapters (all, or the given ones) with the order pass, then draws
+ * them on the narrator's clock into `<folder>/<chapter>/` (or `<chapter>-L<line>/`, the frames of
+ * that paragraph): one still for each move, motion stills every 0.5 seconds, and contact sheets.
+ * The pictures are the frames of the scene that the engine gives. It writes only PNG files. It
+ * prints the errors that stop it, or the paths of the contact sheets; then the count line, as
+ * `aula check` prints it: `aula timeline` shows each finding under its row. */
 export async function preview(
   capabilities: Capabilities<Draw>,
   root: string,
@@ -444,12 +427,16 @@ export async function preview(
   given: readonly string[],
   voice?: Voice,
 ): Promise<boolean> {
-  const targets = previewTargets(project, given);
+  const targets = chapterTargets(project, given);
   const only = targetChapters(targets, given);
   const checked = checkProject(project, host(capabilities, root), only);
-  await printChecked(capabilities, root, project, checked);
+  const counts = { name: project.id, ...checked, openMoves: checked.open };
   // Only an error of the chapters that it draws stops the preview.
-  if (checked.errors > 0) return false;
+  if (checked.errors > 0) {
+    await printDiagnostics(capabilities, root, checked.findings.filter(isError));
+    printCounts(capabilities, counts);
+    return false;
+  }
   const all = checked.texts;
   const jobs = previewJobs(targets, all).map((job) => ({
     ...job,
@@ -458,7 +445,7 @@ export async function preview(
   }));
   return withWork(capabilities, async (work) => {
     const stopped: Diagnostic[] = [];
-    const waits: Diagnostic[] = [];
+    let warnings = 0;
     const narrator = await projectNarrator(
       capabilities.narrator,
       project,
@@ -474,26 +461,20 @@ export async function preview(
         stopped.push(...drawn.findings);
         return;
       }
-      waits.push(...drawn.findings.filter((d) => !isError(d)));
-      const { out } = job;
+      warnings += drawn.findings.filter((d) => !isError(d)).length;
       // The narration with its waits: the frames of the moves and paragraphs.
       const { window, stills } = pictureStills(drawn.narration, job, drawn.frames, drawn.moves, drawn.embeds);
       const groups = onDisk(capabilities, root, pictureGroups(window, stills));
-      const sheets = await capabilities.render.pictures({ scene, out, groups });
-      await capabilities.fs.mkdir(out, { recursive: true });
-      const moves =
-        job.text === null
-          ? "title card\n"
-          : formatChapter(drawnChapter(project, job.index, job.text, drawn.narration, drawn.moves));
-      await capabilities.fs.writeFile(path.join(out, "moves.md"), moves);
-      job.written.push(path.join(out, "moves.md"), ...sheets);
+      job.written.push(...(await capabilities.render.pictures({ scene, out: job.out, groups })));
     });
     if (stopped.length) {
-      await printDiagnostics(capabilities, root, stopped);
+      const errors = stopped.filter(isError);
+      await printDiagnostics(capabilities, root, errors);
+      printCounts(capabilities, { ...counts, errors: errors.length });
       return false;
     }
-    await printDiagnostics(capabilities, root, waits);
     for (const line of jobs.flatMap((job) => job.written)) capabilities.log.out(line);
+    printCounts(capabilities, { ...counts, warnings: counts.warnings + warnings });
     return true;
   });
 }

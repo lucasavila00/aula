@@ -98,7 +98,7 @@ const capabilities = Capabilities.extend(
 );
 
 /** The commands that narrate (or time the narration): their first tasks are cues. */
-const NARRATES = new Set(["check", "site", "preview", "export", "script", "timeline"]);
+const NARRATES = new Set(["check", "site", "preview", "export", "timeline"]);
 
 /** The working directory: the CLI names files from it. */
 const cwd = process.cwd();
@@ -167,7 +167,7 @@ async function main(argv: readonly string[]): Promise<number> {
   }
   // The commands of one video: the video of the folder, or `--video <id>` of its series.
   const { folder: root, rest: after } = folderArgs(cwd, command, args);
-  const only = command === "preview" ? after.slice(1) : command === "timeline" || command === "script" ? after : [];
+  const only = command === "preview" ? after.slice(1) : command === "timeline" ? after : [];
   const { isAulaSeries, seriesVideos } = await import("@beff/aula-core");
   const { oneVideo } = await import("@beff/aula-video");
   const entry = await loadIndex(capabilities, cwd, root, only);

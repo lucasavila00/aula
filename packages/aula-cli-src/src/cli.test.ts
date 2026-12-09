@@ -10,7 +10,7 @@ import {
   header,
   openCount,
   paragraphCue,
-  previewTargets,
+  chapterTargets,
   Problems,
 } from "@beff/aula-video";
 import { beforeAll, describe, expect, test } from "vitest";
@@ -42,8 +42,8 @@ describe("aula CLI", () => {
     expect(USAGE).toContain("aula export <folder> <file.mp4> [--video <id>] [--srt <file.srt>]");
     expect(USAGE).toContain("aula web <folder> [--port N] [--host H] [--include-drafts]");
     expect(USAGE).toContain("aula site <folder> <out> [--base <path>] [--include-drafts] [--copy-assets]");
-    expect(USAGE).toContain("aula script <folder> [<chapter> ...] [--video <id>] [--include-drafts]");
-    expect(USAGE).toContain("aula timeline <folder> [<chapter> ...] [--video <id>] [--json]");
+    expect(USAGE).toContain("aula timeline <folder> [<chapter>[:<line>] ...] [--video <id>] [--json]");
+    expect(USAGE).not.toContain("aula script");
     expect(USAGE).toContain("aula tokens");
     expect(USAGE).toContain(". means the current folder");
     expect(USAGE).toContain("title is not a chapter argument");
@@ -84,14 +84,14 @@ describe("aula CLI", () => {
     `);
   });
 
-  test("chapterIndexes and previewTargets reject title; a full project still includes the title card", () => {
+  test("chapterIndexes and chapterTargets reject title; a full project still includes the title card", () => {
     const chapter = AulaChapter({ id: "a", heading: "A", metaphor: "m", camera: "off", rows: () => [] });
     const project = AulaVideo({ id: "t", music: false, title: "T", theme, chapters: [chapter] });
     expect(chapterIndexes(project, [])).toBeNull();
-    expect(previewTargets(project, []).map((t) => t.index)).toEqual([0, 1]);
+    expect(chapterTargets(project, []).map((t) => t.index)).toEqual([0, 1]);
     expect(() => chapterIndexes(project, ["title"])).toThrow("title is not a chapter");
-    expect(() => previewTargets(project, ["title"])).toThrow("title is not a chapter");
-    expect(() => previewTargets(project, ["title:1"])).toThrow("title is not a chapter");
+    expect(() => chapterTargets(project, ["title"])).toThrow("title is not a chapter");
+    expect(() => chapterTargets(project, ["title:1"])).toThrow("title is not a chapter");
   });
 
   test("check counts the open moves of the given chapters only", () => {

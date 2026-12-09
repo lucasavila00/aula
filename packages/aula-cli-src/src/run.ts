@@ -24,9 +24,8 @@ aula: storyboard-first narrated aula videos.
 Each command reads <folder>/index.ts and nothing else: its default export
 is one video (AulaVideo) or a series (AulaSeries: its videos and
 nested series, in order). Drafts are skipped unless --include-drafts.
-check, web and site run on every video; preview, export, script and
-timeline need one video: on a series, give --video <id>. tokens takes no
-folder.
+check, web and site run on every video; preview, export and timeline
+need one video: on a series, give --video <id>. tokens takes no folder.
 <chapter> is a chapter name: the id of the chapter, such as
 double-the-side. title is not a chapter argument. The title card is the
 first scene of the video. It shows the title from AulaVideo({ title }).
@@ -35,18 +34,31 @@ Each chapter module holds its script, storyboard notes and animations;
 messages name its lines (file:line:col).
 
 aula check <folder> [<chapter> ...] [--json] [--include-drafts] [--voice <voice>]
-                                          every check, with no narration and no frames, and
-                                          a note for each word whose reading is not clear;
-                                          checks each video of the folder in order; skips
-                                          draft: true unless --include-drafts; a series
-                                          prints progress and a short summary on stderr, and
-                                          checks videos at the same time up to the CPU count
-                                          with a pool of long-lived check workers;
-                                          --json prints each result as one JSON object
+                                          the gate: every check, with no frames, on each
+                                          video of the folder in order: only the findings,
+                                          a note for each word whose reading is not clear,
+                                          and the count line; skips draft: true unless
+                                          --include-drafts; a series prints progress and a
+                                          short summary on stderr, and checks videos at the
+                                          same time up to the CPU count with a pool of
+                                          long-lived check workers; --json prints each
+                                          result as one JSON object
+aula timeline <folder> [<chapter>[:<line>] ...] [--video <id>] [--json] [--include-drafts]
+                                 [--voice <voice>]
+                                          the video as text, for the agent: the metaphor
+                                          and camera mode of each chapter, each paragraph,
+                                          say, move and embed with its line, second and
+                                          note, each finding of check under its row, the
+                                          notes, the pace, and the count line of check;
+                                          <chapter>:<line> prints only the paragraph of
+                                          that line; --json prints it as one JSON object
 aula preview <folder> <out> [<chapter>[:<line>] ...] [--video <id>] [--include-drafts]
                             [--voice <voice>]
-                                          PNG pictures for review: per chapter, stills,
-                                          motion stills, contact sheets and moves.md
+                                          the pictures: PNG stills of each move, motion
+                                          stills and contact sheets of each chapter; prints
+                                          the errors that stop it or the paths of the
+                                          sheets, then the count line (run timeline to see
+                                          the findings)
 aula export <folder> <file.mp4> [--video <id>] [--srt <file.srt>] [--include-drafts]
                                 [--voice <voice>]
                                           the video to send: narrated in this run, H.264 at
@@ -74,16 +86,6 @@ aula site <folder> <out> [--base <path>] [--include-drafts] [--copy-assets]
                                           music stems that the videos use in the site, so it
                                           needs no host of aula (default: the page loads them
                                           from aula's hosts)
-aula script <folder> [<chapter> ...] [--video <id>] [--include-drafts] [--voice <voice>]
-                                          the review script: each chapter with its length,
-                                          each spoken beat and what is on screen
-aula timeline <folder> [<chapter> ...] [--video <id>] [--json] [--include-drafts]
-                                 [--voice <voice>]
-                                          print the metaphor and camera mode of each
-                                          chapter, each say and move with its line,
-                                          second and note (agent view), and the pace of
-                                          each chapter and of the video; --json prints
-                                          only the camera and the pace, as one JSON object
 aula tokens                           Kokoro v1.0's token ids of texts, for training
                                           data: reads JSON lines {"id"?, "text"} on
                                           stdin, writes {"id"?, "batches": [{"phonemes",
@@ -146,7 +148,6 @@ const OPTIONS: Readonly<Record<string, readonly string[]>> = {
   site: ["--base", "--include-drafts", "--copy-assets"],
   preview: ["--video", "--include-drafts", "--voice"],
   export: ["--video", "--srt", "--include-drafts", "--voice"],
-  script: ["--video", "--include-drafts", "--voice"],
   timeline: ["--video", "--json", "--include-drafts", "--voice"],
 };
 
@@ -163,7 +164,6 @@ function missingFolder(): never {
 const ARITY: Readonly<Record<string, readonly [number, number]>> = {
   preview: [1, Infinity],
   export: [1, 1],
-  script: [0, Infinity],
   timeline: [0, Infinity],
 };
 
@@ -267,8 +267,6 @@ export async function run(
         srt === undefined ? undefined : fileArgument(cwd, String(srt), { extensions: [".srt"], what: "SRT" });
       return commands.exportVideo(capabilities, cwd, project, file, captions, voice);
     }
-    case "script":
-      return commands.script(capabilities, cwd, project, rest, voice);
     case "timeline":
       return commands.timeline(capabilities, cwd, project, rest, flags.has("--json"), voice);
     default:

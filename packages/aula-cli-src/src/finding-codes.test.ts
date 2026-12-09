@@ -7,7 +7,7 @@ import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
 import type { FsCapability, LogCapability, NarratorCapability } from "./capabilities.ts";
-import { check } from "./commands.ts";
+import { check, timeline } from "./commands.ts";
 import errors from "./fixtures/errors/index.ts";
 import notes from "./fixtures/notes/index.ts";
 import unloaded from "./fixtures/unloaded/index.ts";
@@ -26,10 +26,9 @@ function findingsOf(result: unknown): readonly { code: unknown; message: unknown
   });
 }
 
-/** `aula check --json` on `project`: its parsed JSON. */
-async function checkJson(project: Parameters<typeof check>[2], only: readonly string[] = []): Promise<unknown> {
-  const out: string[] = [];
-  const capabilities = Capabilities.create<FsCapability | LogCapability | NarratorCapability>({
+/** The capabilities of a command, with a fake clock, that write its output to `out`. */
+function capabilities(out: string[]) {
+  return Capabilities.create<FsCapability | LogCapability | NarratorCapability>({
     fs: { ...fs, existsSync, statSync, readFileSync },
     log: {
       out: (line) => void out.push(line),
@@ -46,7 +45,12 @@ async function checkJson(project: Parameters<typeof check>[2], only: readonly st
       }),
     }),
   });
-  await check(capabilities, ROOT, project, only, true);
+}
+
+/** `aula check --json` on `project`: its parsed JSON. */
+async function checkJson(project: Parameters<typeof check>[2], only: readonly string[] = []): Promise<unknown> {
+  const out: string[] = [];
+  await check(capabilities(out), ROOT, project, only, true);
   expect(out).toHaveLength(1);
   return JSON.parse(out[0] ?? "");
 }
@@ -60,5 +64,25 @@ test("every finding of aula check --json has a code", async () => {
       code: expect.stringMatching(/./),
       message: expect.any(String),
     });
+  }
+});
+
+test("check and timeline give the same findings: the first line of each is the same, in the same order", async () => {
+  for (const project of [errors, unloaded, notes]) {
+    const checked: string[] = [];
+    await check(capabilities(checked), ROOT, project, []);
+    const fromCheck = checked.flatMap((text) => {
+      const first = text.split("\n")[0] ?? "";
+      return /^(error|warning): /.test(first) ? [first] : [];
+    });
+    const timed: string[] = [];
+    await timeline(capabilities(timed), ROOT, project, []);
+    const fromTimeline = timed
+      .join("")
+      .split("\n")
+      .flatMap((line) => (/^ {14}(error|warning): /.test(line) ? [line.trim()] : []));
+    expect(fromTimeline).toEqual(fromCheck);
+    // The same count line ends the two.
+    expect(timed.join("").trimEnd().split("\n").at(-1)).toBe(checked.at(-1));
   }
 });

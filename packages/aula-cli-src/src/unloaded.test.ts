@@ -124,8 +124,12 @@ test("preview and timeline of a named chapter succeed when another chapter does 
   const outDir = path.join(work, "out");
   expect(await preview(capabilities, ROOT, unloaded, outDir, ["good"])).toBe(true);
   expect(timed).toEqual(["Good.", "A square appears."]);
-  expect(out).toContain("other chapters: 1 errors, 0 warnings");
-  expect(out).toContain(path.join(outDir, "good", "moves.md"));
+  // It writes only pictures, and ends with the count line of `check`.
+  expect(out.slice(-3)).toEqual([
+    path.join(outDir, "good", "motion", "sheet-00.png"),
+    "other chapters: 1 errors, 0 warnings",
+    "unloaded: 0 errors, 1 warnings, 0 open moves",
+  ]);
 
   const timelineOut: string[] = [];
   const timelineTimed: string[] = [];
@@ -141,6 +145,30 @@ test("preview and timeline of a named chapter succeed when another chapter does 
   expect(await timeline(timelineCaps, ROOT, unloaded, ["good"])).toBe(true);
   expect(timelineTimed).toEqual(["Good.", "A square appears."]);
   expect(timelineOut.join("")).toContain("## good");
+  expect(timelineOut.join("")).toMatch(
+    /other chapters: 1 errors, 0 warnings\nunloaded: 0 errors, 1 warnings, 0 open moves\n$/,
+  );
+});
+
+test("timeline of the whole video prints the chapter that does not load with its error, and no rows", async () => {
+  const out: string[] = [];
+  const capabilities = Capabilities.create<FsCapability | LogCapability | NarratorCapability>({
+    fs: { ...fs, existsSync, statSync, readFileSync },
+    narrator: oneNarrator(realPipelineNarrator([])),
+    log: { out: (line) => void out.push(line), write: (text) => void out.push(text), err: () => undefined },
+  });
+  expect(await timeline(capabilities, ROOT, unloaded, [])).toBe(false);
+  const text = out.join("");
+  const broken = text.slice(text.indexOf("## broken"));
+  expect(broken.split("\n").slice(0, 3)).toEqual([
+    "## broken",
+    "              error: m.Nothing is not a function",
+    "                --> packages/aula-cli-src/src/fixtures/unloaded/broken.ts:10:11",
+  ]);
+  // With an error, nothing is timed: the rows of the good chapter have no second, and there is no pace.
+  expect(text).toMatch(/^ +\d+ +- paragraph$/m);
+  expect(text).not.toContain("Pace:");
+  expect(text.endsWith("unloaded: 1 errors, 1 warnings, 0 open moves\n")).toBe(true);
 });
 
 test("parallel previews of separate chapters on one project succeed while a third chapter is broken", async () => {
@@ -207,8 +235,9 @@ test("parallel previews of separate chapters on one project succeed while a thir
   expect(second.ok).toBe(true);
   expect(first.timed).toEqual(["Alpha.", "Alpha draws a square."]);
   expect(second.timed).toEqual(["Beta.", "Beta draws a circle."]);
-  expect(existsSync(path.join(outDir, "alpha", "moves.md"))).toBe(true);
-  expect(existsSync(path.join(outDir, "beta", "moves.md"))).toBe(true);
+  expect(first.out).toContain(path.join(outDir, "alpha", "stills", "sheet-00.png"));
+  expect(second.out).toContain(path.join(outDir, "beta", "stills", "sheet-00.png"));
+  expect(existsSync(path.join(outDir, "alpha", "moves.md"))).toBe(false);
 });
 
 test("when a module-level error in another chapter stops loading the project, the diagnostic names that chapter", async () => {
@@ -251,7 +280,7 @@ test("when a module-level error in another chapter stops loading the project, th
   expect(ran.stderr).toContain("--> editing.ts:1");
 });
 
-test("timeline on a chapter with an unpronounceable paragraph reports the chapter, the text and the line", async () => {
+test("timeline on a chapter with an unpronounceable paragraph prints the error under its row, with no seconds", async () => {
   const silent = AulaChapter({
     id: "silent",
     heading: "Silent",
@@ -260,13 +289,18 @@ test("timeline on a chapter with an unpronounceable paragraph reports the chapte
     rows: () => [paragraph(), say`...`, show`box``25%`],
   });
   const project = AulaVideo({ id: "silent", music: false, title: "Silent", theme, chapters: [silent] });
+  const out: string[] = [];
   const capabilities = Capabilities.create<FsCapability | LogCapability | NarratorCapability>({
     fs: { ...fs, existsSync, statSync, readFileSync },
     narrator: oneNarrator(realPipelineNarrator([])),
-    log: { out: () => undefined, write: () => undefined, err: () => undefined },
+    log: { out: (line) => void out.push(line), write: (text) => void out.push(text), err: () => undefined },
   });
-  const result = await importUserModule(() => timeline(capabilities, ROOT, project, ["silent"]));
-  const diag = result._tag === "Left" ? diagnosticsOf(result.left, host(capabilities, ROOT))[0] : undefined;
-  expect(diag?.message).toBe('cannot narrate paragraph in silent: "..." has no spoken words');
-  expect(diag?.location?.file).toBe("packages/aula-cli-src/src/unloaded.test.ts");
+  expect(await timeline(capabilities, ROOT, project, ["silent"])).toBe(false);
+  const lines = out.join("").split("\n");
+  const paragraphRow = lines.findIndex((line) => / +- paragraph$/.test(line));
+  expect(paragraphRow).toBeGreaterThan(0);
+  expect(lines[paragraphRow + 1]).toBe(
+    '              error: cannot narrate paragraph in silent: "..." has no spoken words',
+  );
+  expect(lines.at(-2)).toMatch(/^silent: 1 errors, \d+ warnings, 1 open moves$/);
 });
