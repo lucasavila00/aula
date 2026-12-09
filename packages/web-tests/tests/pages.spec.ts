@@ -200,6 +200,14 @@ test.beforeAll(async ({ browser }) => {
     const contexts: Interruptible[] = [];
     (window as any).__ctx = contexts;
     (window as any).__log = [];
+    (window as any).__raf = 0;
+    (window as any).__tmr = 0;
+    const frame = (): void => {
+      (window as any).__raf++;
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+    setInterval(() => (window as any).__tmr++, 100);
     let hidden = false;
     class Interruptible extends AudioContext {
       interrupted = false;
@@ -499,6 +507,28 @@ test("one click plays a video while it narrates, stops where the narration is la
   await expect(page.getByRole("alert")).toBeHidden();
 });
 
+const snap = () =>
+  page.evaluate(() => ({
+    ctx: (window as any).__ctx.map((c: any) => ({
+      real: Reflect.get(BaseAudioContext.prototype, "state", c),
+      i: c.interrupted,
+      t: c.currentTime,
+    })),
+    raf: (window as any).__raf,
+    tmr: (window as any).__tmr,
+    hidden: document.hidden,
+    log: (window as any).__log,
+    wlog: ((window as any).__wlog ?? []).slice(-40),
+    main: Object.assign({}, (document.querySelector("main") as HTMLElement).dataset),
+    slider: (document.querySelector(".seek") as HTMLInputElement | null)?.value,
+    now: performance.now() | 0,
+  }));
+const dump = async (): Promise<void> => {
+  console.log("DEBUG1", JSON.stringify(await snap()));
+  await new Promise((r) => setTimeout(r, 1000));
+  console.log("DEBUG2", JSON.stringify(await snap()));
+};
+
 /** Plays the first video of the list from 0:00. A click on the video that is chosen already
  * plays it on from its position. */
 const playFromTheStart = async (): Promise<void> => {
@@ -544,23 +574,7 @@ const playAfterTheBackground = async (mode: FakeAudio["mode"]): Promise<void> =>
   try {
     await expect.poll(position, { timeout: 10_000 }).toBeGreaterThan(paused + 1);
   } catch (e) {
-    console.log(
-      "DEBUG",
-      JSON.stringify(
-        await page.evaluate(async () => ({
-          ctx: (window as any).__ctx.map((c: any) => ({
-            real: Reflect.get(BaseAudioContext.prototype, "state", c),
-            i: c.interrupted,
-            t: c.currentTime,
-          })),
-          log: (window as any).__log,
-          wlog: ((window as any).__wlog ?? []).slice(-40),
-          t2: await new Promise((r) => setTimeout(() => r((window as any).__ctx.map((c: any) => c.currentTime)), 500)),
-          main: Object.assign({}, (document.querySelector("main") as HTMLElement).dataset),
-          now: performance.now() | 0,
-        })),
-      ),
-    );
+    await dump();
     throw e;
   }
 
@@ -615,23 +629,7 @@ test("while playing, after the background, playback continues when the interrupt
   try {
     await expect.poll(position, { timeout: 10_000 }).toBeGreaterThan(at + 1);
   } catch (e) {
-    console.log(
-      "DEBUG",
-      JSON.stringify(
-        await page.evaluate(async () => ({
-          ctx: (window as any).__ctx.map((c: any) => ({
-            real: Reflect.get(BaseAudioContext.prototype, "state", c),
-            i: c.interrupted,
-            t: c.currentTime,
-          })),
-          log: (window as any).__log,
-          wlog: ((window as any).__wlog ?? []).slice(-40),
-          t2: await new Promise((r) => setTimeout(() => r((window as any).__ctx.map((c: any) => c.currentTime)), 500)),
-          main: Object.assign({}, (document.querySelector("main") as HTMLElement).dataset),
-          now: performance.now() | 0,
-        })),
-      ),
-    );
+    await dump();
     throw e;
   }
   await expect(page.getByRole("alert")).toBeHidden();

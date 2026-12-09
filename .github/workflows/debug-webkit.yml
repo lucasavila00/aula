@@ -10,11 +10,11 @@ permissions:
 jobs:
   pages:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        copy: [1, 2, 3, 4, 5, 6]
+        copy: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/setup
@@ -25,5 +25,11 @@ jobs:
           browser: webkit
       - run: pnpm --filter web-tests sites
         timeout-minutes: 2
-      - run: pnpm --filter web-tests exec playwright test --project=pages-webkit tests/pages.spec.ts --repeat-each 4 --update-snapshots=none --reporter=line
-        timeout-minutes: 14
+      - run: pnpm --filter web-tests exec playwright test --project=pages-webkit tests/pages.spec.ts --repeat-each 4 --global-timeout 1080000 --trace retain-on-failure --update-snapshots=none --reporter=line
+        timeout-minutes: 19
+      - if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: traces-${{ matrix.copy }}
+          path: packages/web-tests/test-results/
+          if-no-files-found: ignore
