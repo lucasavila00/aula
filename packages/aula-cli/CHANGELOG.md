@@ -1,5 +1,80 @@
 # @beff/aula-cli
 
+## 0.19.0
+
+### Minor Changes
+
+- 97f6fc4: The three kinds of value have names: `AulaVideo` (one video), `AulaSeries` (a series of videos and of series) and `AulaChapter` (one chapter). Each name is a plain function and the type of the value that it returns. Write `export default AulaVideo({ id, title, music, chapters })`, `export default AulaSeries({ id, title, videos })` and `export default AulaChapter({ id, heading, metaphor, camera, rows })`. There is no `new`.
+
+  Each value is a plain object with a tag: `_tag` is `"AulaVideo"`, `"AulaSeries"` or `"AulaChapter"`. It has no symbol key. aula recognizes a value only by its tag, so the value keeps its kind after a spread or a copy. `@beff/aula` exports `isAulaVideo`, `isAulaSeries` and `isAulaChapter`, which check the tag.
+
+  `AulaVideo` now checks each entry of `chapters`: `AulaVideo: chapters[1] is not an AulaChapter`. The errors name the kind: `AulaSeries: videos[2] is not an AulaVideo or an AulaSeries`, and `the default export of index.ts is not an AulaVideo or an AulaSeries`. A message that started with `defineProject:`, `defineSeries:` or `defineChapter:` now starts with `AulaVideo:`, `AulaSeries:` or `AulaChapter:`.
+
+  The old names are deleted, with no alias. Change each import:
+
+  | Old name            | New name            |
+  | ------------------- | ------------------- |
+  | `defineProject`     | `AulaVideo`         |
+  | `defineSeries`      | `AulaSeries`        |
+  | `defineChapter`     | `AulaChapter`       |
+  | `ProjectDefinition` | `AulaVideo`         |
+  | `SeriesDefinition`  | `AulaSeries`        |
+  | `ChapterDefinition` | `AulaChapter`       |
+  | `ProjectFields`     | `AulaVideoFields`   |
+  | `ProjectFieldsOf`   | `AulaVideoFieldsOf` |
+  | `SeriesFields`      | `AulaSeriesFields`  |
+  | `ChapterFields`     | `AulaChapterFields` |
+  | `ProjectFont`       | `FontFile`          |
+
+  The fields of the three values keep their names. In the docs and in the skill of `@beff/aula-method`, "project" now means only the whole work of a repository; one video is a "video", and the folder that a command gets is "the root".
+
+- 5dbcb0a: The lexicon and `pronounce` now give one reading for each voice provider: `aula` and `phonon`. Each voice uses the readings of its provider. A voice of `aula` takes `{ say }` or `{ phonemes }`. A voice of `phonon` reads text, so it takes only `{ say }`. A provider with no reading for a word reads the word as written.
+
+  Old:
+
+  ```ts
+  defineProject({ lexicon: { Felix: { phonemes: "fˈilɪks" } } });
+  say`${pronounce("GB", { say: "gigabytes" })}`;
+  ```
+
+  New:
+
+  ```ts
+  AulaVideo({
+    lexicon: {
+      aula: { Felix: { phonemes: "fˈilɪks" } },
+      phonon: { Felix: { say: "fee-lix" } },
+    },
+  });
+  say`${pronounce("GB", {
+    aula: { say: "gigabytes" },
+    phonon: { say: "gigabytes" },
+  })}`;
+  ```
+
+  A kit exports the same shape: spread `kit.aula` into `aula` and `kit.phonon` into `phonon`. The old flat lexicon is now an error at `AulaVideo`. A `{ phonemes }` reading under `phonon` is an error too.
+
+  `aula check` gives a note for a word that has a reading for another provider, but none for the provider of the voice of the run. The note names the key to add, for example `give phonon: { Felix: { say: "…" } }`.
+
+- aa3d05c: Each voice id is now `<provider>/<voice>`. The provider is the code that runs the voice: `aula` or `phonon`. The built-in voice changes its id from `aula-voice` to `aula/aula`. The ids of the Phonon voices (`phonon/maeve` and the others) do not change. The model keeps its name, aula-voice.
+
+  - `recommendedNarrator: "aula-voice"` → `recommendedNarrator: "aula/aula"`, or remove the field: `aula/aula` is the default.
+  - `--voice aula-voice` → `--voice aula/aula`.
+
+  The old id is the error `voice-unknown`, which lists the ids. The player ignores a kept setting with the old id and uses the recommended voice.
+
+### Patch Changes
+
+- 51ecafd: The player's build now slows down or stops only when the next chapter is ready too. Before, the build used 1 worker when 20 seconds after the position were ready, and it stopped at 60 seconds. A chapter plays only when every cue of it has its speech. So in a long chapter, 1 worker could not make all of the next chapter in time, and the player waited at the chapter edge. Now the build uses all of its workers until the next chapter is ready. Then it uses 1 worker, and it stops when 180 seconds after the position are ready (before, 60 seconds), and the next chapter is ready. The next chapter is always in the window of the build.
+- a6383a0: Each file of a kit now has one name: its real path from the root, after the links. A kit that is a link to a folder in the root (a `file:` or workspace package, such as `"ay-kit": "file:./ay-kit"`) gives `ay-kit/brand/logo.svg`. `aula check`, `aula web` and `aula site` give the same name. Before, `aula site` wrote each file of such a kit two times, at `media/ay-kit/…` and at `media/node_modules/ay-kit/…`. Now it writes each file one time. The old `node_modules/<name>/…` URLs of the files of a linked kit in the root change to the real paths. A package whose real folder is outside the root keeps `node_modules/<name>/<path>`.
+- 692d12f: The narration no longer cuts quiet sound at the start and at the end of a sentence. Before, aula cut each sentence at its first and last loud sound, so soft starts (such as "h", "f" and "s") and the fade of the last sound were lost. Now each sentence keeps 150 ms of the voice's audio before its first sound and 200 ms after its last sound. The fade-in and the fade-out are in these margins, so no sound of the speech changes. The pauses between sentences and between paragraphs stay the same: a pause is still the time from the last sound to the next first sound. Each cue now starts 150 ms before its first word.
+
+  When the narration waits for a move, or plays an embed clip, before the first word of a sentence, the silence now comes before the quiet start of that sentence. Before, it could come between the quiet start and the word.
+
+- 1784953: `aula check` of a series is faster. It checks all the videos at the same time, and each core of your computer makes cues. A cue that fails now fails only its video: the other videos give their results. The output is the same.
+- 26d97eb: `aula check` with a voice other than aula-voice is faster. It times the cues of both voices at the same time. The output is the same.
+- 772fe5f: A pick of a voice in the player no longer stops playback with no end. Before, after a pick, the player started only when 2 seconds of the speech of the next chapter were ready. When the chapter at the position had 60 seconds or more left, the build did not make the next chapter yet, so the player waited for it forever, with no error. Now a start after a pick uses the rule of every start: it plays when 2 seconds after the position are ready. Also, when the build stops with less than 2 seconds ready after its place while the player waits there, the player shows the error screen.
+
 ## 0.18.0
 
 ### Minor Changes

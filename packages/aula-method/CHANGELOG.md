@@ -1,5 +1,72 @@
 # @beff/aula-method
 
+## 0.19.0
+
+### Minor Changes
+
+- 97f6fc4: The three kinds of value have names: `AulaVideo` (one video), `AulaSeries` (a series of videos and of series) and `AulaChapter` (one chapter). Each name is a plain function and the type of the value that it returns. Write `export default AulaVideo({ id, title, music, chapters })`, `export default AulaSeries({ id, title, videos })` and `export default AulaChapter({ id, heading, metaphor, camera, rows })`. There is no `new`.
+
+  Each value is a plain object with a tag: `_tag` is `"AulaVideo"`, `"AulaSeries"` or `"AulaChapter"`. It has no symbol key. aula recognizes a value only by its tag, so the value keeps its kind after a spread or a copy. `@beff/aula` exports `isAulaVideo`, `isAulaSeries` and `isAulaChapter`, which check the tag.
+
+  `AulaVideo` now checks each entry of `chapters`: `AulaVideo: chapters[1] is not an AulaChapter`. The errors name the kind: `AulaSeries: videos[2] is not an AulaVideo or an AulaSeries`, and `the default export of index.ts is not an AulaVideo or an AulaSeries`. A message that started with `defineProject:`, `defineSeries:` or `defineChapter:` now starts with `AulaVideo:`, `AulaSeries:` or `AulaChapter:`.
+
+  The old names are deleted, with no alias. Change each import:
+
+  | Old name            | New name            |
+  | ------------------- | ------------------- |
+  | `defineProject`     | `AulaVideo`         |
+  | `defineSeries`      | `AulaSeries`        |
+  | `defineChapter`     | `AulaChapter`       |
+  | `ProjectDefinition` | `AulaVideo`         |
+  | `SeriesDefinition`  | `AulaSeries`        |
+  | `ChapterDefinition` | `AulaChapter`       |
+  | `ProjectFields`     | `AulaVideoFields`   |
+  | `ProjectFieldsOf`   | `AulaVideoFieldsOf` |
+  | `SeriesFields`      | `AulaSeriesFields`  |
+  | `ChapterFields`     | `AulaChapterFields` |
+  | `ProjectFont`       | `FontFile`          |
+
+  The fields of the three values keep their names. In the docs and in the skill of `@beff/aula-method`, "project" now means only the whole work of a repository; one video is a "video", and the folder that a command gets is "the root".
+
+- 5dbcb0a: The lexicon and `pronounce` now give one reading for each voice provider: `aula` and `phonon`. Each voice uses the readings of its provider. A voice of `aula` takes `{ say }` or `{ phonemes }`. A voice of `phonon` reads text, so it takes only `{ say }`. A provider with no reading for a word reads the word as written.
+
+  Old:
+
+  ```ts
+  defineProject({ lexicon: { Felix: { phonemes: "fˈilɪks" } } });
+  say`${pronounce("GB", { say: "gigabytes" })}`;
+  ```
+
+  New:
+
+  ```ts
+  AulaVideo({
+    lexicon: {
+      aula: { Felix: { phonemes: "fˈilɪks" } },
+      phonon: { Felix: { say: "fee-lix" } },
+    },
+  });
+  say`${pronounce("GB", {
+    aula: { say: "gigabytes" },
+    phonon: { say: "gigabytes" },
+  })}`;
+  ```
+
+  A kit exports the same shape: spread `kit.aula` into `aula` and `kit.phonon` into `phonon`. The old flat lexicon is now an error at `AulaVideo`. A `{ phonemes }` reading under `phonon` is an error too.
+
+  `aula check` gives a note for a word that has a reading for another provider, but none for the provider of the voice of the run. The note names the key to add, for example `give phonon: { Felix: { say: "…" } }`.
+
+### Patch Changes
+
+- Updated dependencies [97f6fc4]
+- Updated dependencies [5dbcb0a]
+- Updated dependencies [51ecafd]
+- Updated dependencies [692d12f]
+- Updated dependencies [bb631aa]
+- Updated dependencies [aa3d05c]
+- Updated dependencies [772fe5f]
+  - @beff/aula@0.19.0
+
 ## 0.18.0
 
 ### Minor Changes

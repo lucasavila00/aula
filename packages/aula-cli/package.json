@@ -1,6 +1,6 @@
 {
   "name": "@beff/aula-cli",
-  "version": "0.18.0",
+  "version": "0.19.0",
   "type": "module",
   "description": "The aula command: runs chapter modules on the inlined engine, checks and lints them, writes PNG pictures for review, makes websites, and serves the web player with narration.",
   "license": "MIT AND GPL-3.0-or-later",
