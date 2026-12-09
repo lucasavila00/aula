@@ -238,6 +238,84 @@
     },
     {
       "files": [
+        "packages/aula-app/src/**/*.dom.test.ts"
+      ],
+      "rules": {
+        "no-restricted-globals": [
+          "error",
+          {
+            "name": "process",
+            "message": "A DOM test (*.dom.test.ts, #1049) uses the document of its happy-dom environment (vitest.config.ts), and no other global."
+          },
+          {
+            "name": "globalThis",
+            "message": "A DOM test (*.dom.test.ts, #1049) uses the document of its happy-dom environment (vitest.config.ts), and no other global."
+          },
+          {
+            "name": "Date",
+            "message": "A DOM test (*.dom.test.ts, #1049) uses the document of its happy-dom environment (vitest.config.ts), and no other global."
+          },
+          {
+            "name": "performance",
+            "message": "A DOM test (*.dom.test.ts, #1049) uses the document of its happy-dom environment (vitest.config.ts), and no other global."
+          },
+          {
+            "name": "window",
+            "message": "A DOM test (*.dom.test.ts, #1049) uses the document of its happy-dom environment (vitest.config.ts), and no other global."
+          },
+          {
+            "name": "fetch",
+            "message": "A DOM test (*.dom.test.ts, #1049) uses the document of its happy-dom environment (vitest.config.ts), and no other global."
+          },
+          {
+            "name": "requestAnimationFrame",
+            "message": "A DOM test (*.dom.test.ts, #1049) uses the document of its happy-dom environment (vitest.config.ts), and no other global."
+          },
+          {
+            "name": "setTimeout",
+            "message": "A DOM test (*.dom.test.ts, #1049) uses the document of its happy-dom environment (vitest.config.ts), and no other global."
+          },
+          {
+            "name": "setInterval",
+            "message": "A DOM test (*.dom.test.ts, #1049) uses the document of its happy-dom environment (vitest.config.ts), and no other global."
+          },
+          {
+            "name": "AudioContext",
+            "message": "A DOM test (*.dom.test.ts, #1049) uses the document of its happy-dom environment (vitest.config.ts), and no other global."
+          },
+          {
+            "name": "navigator",
+            "message": "A DOM test (*.dom.test.ts, #1049) uses the document of its happy-dom environment (vitest.config.ts), and no other global."
+          },
+          {
+            "name": "location",
+            "message": "A DOM test (*.dom.test.ts, #1049) uses the document of its happy-dom environment (vitest.config.ts), and no other global."
+          },
+          {
+            "name": "localStorage",
+            "message": "A DOM test (*.dom.test.ts, #1049) uses the document of its happy-dom environment (vitest.config.ts), and no other global."
+          },
+          {
+            "name": "Worker",
+            "message": "A DOM test (*.dom.test.ts, #1049) uses the document of its happy-dom environment (vitest.config.ts), and no other global."
+          },
+          {
+            "name": "indexedDB",
+            "message": "A DOM test (*.dom.test.ts, #1049) uses the document of its happy-dom environment (vitest.config.ts), and no other global."
+          },
+          {
+            "name": "crypto",
+            "message": "A DOM test (*.dom.test.ts, #1049) uses the document of its happy-dom environment (vitest.config.ts), and no other global."
+          },
+          {
+            "name": "self",
+            "message": "A DOM test (*.dom.test.ts, #1049) uses the document of its happy-dom environment (vitest.config.ts), and no other global."
+          }
+        ]
+      }
+    },
+    {
+      "files": [
         "packages/aula-cli-src/src/cli.ts",
         "packages/aula-cli-src/src/pool-worker.ts",
         "packages/aula-cli-src/src/pool-node.test.ts",
