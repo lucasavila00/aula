@@ -13,6 +13,7 @@ import { assetUrl, SITE_ASSETS } from "../../aula-narration/src/assets.ts";
 import { AULA_VOICE_WEIGHTS } from "../../aula-narration/src/aula-voice.ts";
 import { VOICES } from "../../aula-narration/src/voices.ts";
 import { voiceFileName } from "../../aula-app/src/pool/voice-files.ts";
+import { PHONON_WASM } from "../../aula-app/src/pool/phonon-wasm.ts";
 import { taskRef } from "../../aula-project/src/pool.ts";
 import type { LogCapability, ThreadCapability } from "../../aula-cli-src/src/capabilities.ts";
 import { nodePool } from "../../aula-cli-src/src/pool-node.ts";
@@ -37,7 +38,14 @@ declare global {
         files: Record<string, string>,
         voice: string,
         words: string[],
-      ): Promise<{ single: Hashed; threaded: Hashed; isolated: boolean }>;
+      ): Promise<{
+        single: Hashed;
+        second: Hashed;
+        threaded: Hashed;
+        isolated: boolean;
+        workers: number;
+        compiles: Record<string, number>;
+      }>;
     };
   }
 }
@@ -113,6 +121,12 @@ test("a sentence of Phonon gives the same bytes in Node, and with the one-thread
   const files = Object.fromEntries(
     VOICES[voice].files.map((file) => [voiceFileName(file), `${LOCAL_ASSETS}${file.path}`]),
   );
+  // Each request for a WebAssembly file of Phonon, by the page or by a worker.
+  const wasm: string[] = [];
+  page.on("request", (request) => {
+    const { pathname } = new URL(request.url());
+    if (/phonon_tts[\w-]*\.wasm$/.test(pathname)) wasm.push(pathname);
+  });
   const [inNode, inBrowser] = await Promise.all([
     nodeSpeech(voice),
     page.evaluate(
@@ -123,7 +137,16 @@ test("a sentence of Phonon gives the same bytes in Node, and with the one-thread
   expect(inBrowser.isolated).toBe(true);
   expect(inNode.count).toBeGreaterThan(24_000);
   expect(inBrowser.single).toEqual(inNode);
+  expect(inBrowser.second).toEqual(inNode);
   expect(inBrowser.threaded).toEqual(inNode);
+  // Three workers: the page compiles each build one time, and each worker uses the posted module.
+  // No worker fetches a WebAssembly file of Phonon.
+  expect(inBrowser.workers).toBe(3);
+  expect(inBrowser.compiles).toEqual({ [PHONON_WASM.one]: 1, [PHONON_WASM.threads]: 1 });
+  expect(wasm.toSorted()).toEqual([
+    "/pool-harness/phonon/wasm-threads/phonon_tts_simd_bg.wasm",
+    "/pool-harness/phonon/wasm/phonon_tts_simd_bg.wasm",
+  ]);
 });
 
 test("a task in a browser worker that puts a task on the pool gets task-in-task", async ({ page }) => {
