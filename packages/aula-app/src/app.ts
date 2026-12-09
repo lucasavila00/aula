@@ -162,11 +162,38 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
   });
   /** The voice that the video recommends, as the build said last. */
   let recommended: Voice = "aula-voice";
+  /** The video that the build watches, and the voice that its project recommends: null before the
+   * build loads it. */
+  let opened: { name: string; recommended: Voice | null } | null = null;
+  /** The videos where the viewer chose a voice since the page loaded: in the banner, in the dialog of
+   * the voices, or with the "Cancel" of a load. */
+  const answered = new Set<string>();
+  /** The banner (#1038): it shows while the setting is a picked voice that is not the voice that
+   * the video recommends, until the viewer chooses a voice for the video. A recommended voice that
+   * this page cannot run gives no banner: the viewer cannot use it here. */
+  const paintBanner = (): void => {
+    const wanted = opened?.recommended ?? null;
+    const { picked } = voices;
+    const hides =
+      opened === null ||
+      answered.has(opened.name) ||
+      wanted === null ||
+      picked === null ||
+      picked === wanted ||
+      !voices.runnable.includes(wanted);
+    page.recommendation(hides ? null : { recommended: wanted, picked });
+  };
+  /** The viewer chose a voice for the video that plays: its banner hides. */
+  const answer = (): void => {
+    if (opened) answered.add(opened.name);
+    paintBanner();
+  };
   /** The setting is `picked` now: the build makes the video again with it, from the place that
    * plays, with no reload. */
   const apply = (picked: Voice | null): void => {
     voices = { ...voices, picked };
     page.voiceSetting(voices);
+    paintBanner();
     built.voices(voices, player.place());
   };
   /** The viewer's pick in the dialog of the voices: the browser keeps it, and the build uses it. */
@@ -212,10 +239,20 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
     });
   };
   page.voiceSetting(voices);
-  page.onVoice = pickVoice;
+  page.onVoice = (picked) => {
+    answer();
+    pickVoice(picked);
+  };
+  // "Use <recommended>" is "Use recommended" of the dialog: it holds for each video.
+  page.onUseRecommended = () => {
+    answer();
+    pickVoice(null);
+  };
+  page.onKeepPicked = answer;
   // "Cancel": a pick stops and keeps the voice that played; the load of the voice of the video
   // (its first cue) makes the choice aula-voice.
   page.onCancelLoad = () => {
+    answer();
     if (picking) {
       unpick();
       player.expect(null);
@@ -240,8 +277,10 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
         built.build.watch(name, {
           changed: (now) => {
             voiceInUse = now.voice;
-            recommended = now.recommended;
-            page.playingVoice(now.voice, now.recommended);
+            if (now.recommended !== null) recommended = now.recommended;
+            page.playingVoice(now.voice, recommended);
+            opened = { name, recommended: now.recommended };
+            paintBanner();
             watching.changed(now);
           },
         });

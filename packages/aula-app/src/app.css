@@ -165,6 +165,41 @@
     height: 100vh;
     border-radius: 0;
   }
+  /* The banner of a picked voice that is not the voice that the video recommends (#1038): a row
+   * above the stage, on the bar color, with its two buttons. It never covers the picture. */
+  .recommend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--aula-space-2);
+    padding: var(--aula-space-2) var(--aula-space-3);
+    background: var(--aula-bar);
+    font-size: 0.9rem;
+  }
+  .recommend-text {
+    flex: 1;
+    margin: 0;
+  }
+  .recommend button {
+    padding: var(--aula-space-1) var(--aula-space-3);
+    border: 0;
+    border-radius: var(--aula-radius-m);
+    background: var(--aula-menu);
+    color: var(--aula-fg);
+    font: inherit;
+    cursor: pointer;
+  }
+  .recommend button:hover {
+    background: var(--aula-menu-hover);
+  }
+  .recommend .recommend-use {
+    background: var(--aula-page-bg);
+    color: var(--aula-page-fg);
+    font-weight: 600;
+  }
+  .recommend .recommend-use:hover {
+    background: var(--aula-accent-soft);
+  }
   .stage {
     position: relative;
     aspect-ratio: 16 / 9;

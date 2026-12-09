@@ -41,4 +41,15 @@ test("a kept voice that the page cannot run: a toast says so, the video plays it
   // A page that is not isolated has no Narrator row: its one voice is aula-voice.
   await page.getByRole("button", { name: "Settings" }).click();
   await expect(page.getByRole("menuitem", { name: /^Narrator/ })).toBeHidden();
+  await page.keyboard.press("Escape");
+  await test.step("a picked voice, and a recommended voice that the page cannot run: no banner", async () => {
+    await page.evaluate(() =>
+      localStorage.setItem("aula.narrator", '{"_tag":"picked","engine":"aula","language":"en-gb","voice":"aula"}'),
+    );
+    await page.reload();
+    await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });
+    await expect(page.locator(".build-tag")).toContainText("voice aula-voice");
+    expect(await page.evaluate(() => localStorage.getItem("aula.narrator"))).not.toBeNull();
+    await expect(page.locator("main .player .recommend")).toBeHidden();
+  });
 });

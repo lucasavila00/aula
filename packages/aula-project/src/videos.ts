@@ -248,8 +248,8 @@ class Build {
   project: LocalProject | null = null;
   /** The voice that speaks the video (`VoiceLike.effective`), set at each load. */
   voice: Voice = DEFAULT_VOICE;
-  /** The project's `recommendedNarrator`, set at each load. */
-  recommended: Voice = DEFAULT_VOICE;
+  /** The project's `recommendedNarrator`, set at each load: null before the first load. */
+  recommended: Voice | null = null;
   titles: string[] = [];
   script: ScriptCue[][] = [];
   /** The engine's estimate of each chapter, from its text. */
