@@ -519,8 +519,8 @@ export class Page implements View {
     this.bannerVoices = key;
     this.recommend.hidden = shown === null;
     if (shown === null) return;
-    const recommended = VOICE_INFO[shown.recommended].name;
-    const picked = VOICE_INFO[shown.picked].name;
+    const recommended = NARRATORS[shown.recommended].name;
+    const picked = NARRATORS[shown.picked].name;
     const name = (text: string): HTMLElement => {
       const strong = this.document.createElement("strong");
       strong.textContent = text;

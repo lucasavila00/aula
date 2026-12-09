@@ -262,7 +262,7 @@ test("a reload keeps the picked voice: the page builds the video one time, with 
   });
   await test.step("Use sets Use recommended, and the video plays with the recommended voice; the next video has no banner", async () => {
     // A kept Phonon pick, and a video of the series that recommends aula-voice.
-    await keepNarrator(page, '{"_tag":"picked","engine":"phonon","language":"en-gb","voice":"hugh"}', "/start-here/");
+    await keepNarrator(page, '{"_tag":"picked","narrator":"phonon/hugh"}', "/start-here/");
     await bannerNames(page, "aula-voice", "Hugh");
     await expect(playingVoice(page)).toHaveText("voice phonon/hugh");
     await banner(page).getByRole("button", { name: "Use aula-voice" }).click();
@@ -276,11 +276,7 @@ test("a reload keeps the picked voice: the page builds the video one time, with 
     await expect(banner(page)).toBeHidden();
   });
   await test.step("no banner when the picked voice is the recommended voice", async () => {
-    await keepNarrator(
-      page,
-      '{"_tag":"picked","engine":"phonon","language":"en-gb","voice":"maeve"}',
-      "/voice-phonon/",
-    );
+    await keepNarrator(page, '{"_tag":"picked","narrator":"phonon/maeve"}', "/voice-phonon/");
     await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });
     await expect(playingVoice(page)).toHaveText("voice phonon/maeve");
     await expect(banner(page)).toBeHidden();

@@ -41,9 +41,7 @@ test("a kept voice that the page cannot run: a toast says so, the video plays it
   await expect(page.getByRole("menuitem", { name: /^Narrator/ })).toBeHidden();
   await page.keyboard.press("Escape");
   await test.step("a picked voice, and a recommended voice that the page cannot run: no banner", async () => {
-    await page.evaluate(() =>
-      localStorage.setItem("aula.narrator", '{"_tag":"picked","engine":"aula","language":"en-gb","voice":"aula"}'),
-    );
+    await page.evaluate(() => localStorage.setItem("aula.narrator", '{"_tag":"picked","narrator":"aula-voice"}'));
     await page.reload();
     await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });
     await expect(page.locator(".build-tag")).toContainText("voice aula-voice");
