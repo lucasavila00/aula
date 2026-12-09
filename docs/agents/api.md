@@ -261,7 +261,7 @@ Rules:
 - The picture is embedded in the scene of the chapter, so `aula web`, the Pages site, `preview` and `export` show the same file. `aula site` carries the file: refer to [Files](#files).
 - Each picture is a texture (#896). Before the chapter plays, aula finds the largest size of the picture on screen in the chapter, and makes the texture at that size, with smaller copies at 1/2, 1/4 and so on (a mip chain, made in linear light). A frame draws the picture from the two copies nearest to its size and blends them, so a move, a turn, a fade, a zoom or a scale makes no new pixels, and a slow zoom does not jump. The preview, the export and the web player make the same textures with the same code; the browser and the export scale them a little differently at the edges. A raster file gives at most its own pixels, so a PNG, JPEG, WebP or GIF that shows larger than the file is softer. An SVG file is drawn at the size of its texture, with resvg.
 - A texture side is at most 8192 pixels. When a picture shows larger than that in the 1280×720 export (with the most zoom of the camera mode), `aula check` warns at the move (`picture-too-large`), and aula draws the picture at 8192 pixels. Show it smaller.
-- A picture is made when the chapter runs, so `aula web` reads its file in an extra pass over the chapter that runs the moves with no clock (`LocalVideo.walk`), just before it draws the chapter.
+
 
 ## Arrows, arcs and curves
 
@@ -378,9 +378,7 @@ const typing = m.TypeWithCursor(m.Text("hello"), m.Rectangle({ width: 0.05, heig
 
 ## Run times
 
-In a chapter move, each `show` gives its timing; there is no default. Refer to [How long a move takes](./chapters.md#how-long-a-move-takes).
-
-Write the function of the move as Manim code: the run times below are Manim seconds, and the engine multiplies all of them by one factor, so that the move has the length of its timing. Each `s.play`, `s.wait` and `s.fadeAll` is one part of the move, and the parts split its length in proportion to their Manim lengths (the run time of a play, the seconds of a wait, 1 for a fade), each at least 0.5 seconds. A `runTime` or the seconds of a wait make a part longer or shorter than the other parts, and do not change the length of the move. As Manim's `construct()`, the function of a move runs one time. An updater with `dt` runs on the real clock in a move, unless it has `{ clock: "move" }`: refer to [Updaters in a move](./chapters.md#updaters-in-a-move). `preview` warns at a move that runs 3 times its Manim length, or more: give the move a smaller share, or, for a slow motion on purpose, write its run times as in Manim.
+In a chapter move, the run times below are Manim lengths: the engine scales them to the timing of the `show`. Refer to [How long a move takes](./chapters.md#how-long-a-move-takes). As Manim's `construct()`, the function of a move runs one time. An updater with `dt` runs on the real clock in a move, unless it has `{ clock: "move" }`: refer to [Updaters in a move](./chapters.md#updaters-in-a-move).
 
 Outside a move (the card of a kit), run times are seconds, as in Manim CE. The Manim parity tests run there.
 
@@ -507,7 +505,7 @@ The `index.ts` of a video folder has `export default AulaVideo({ … })` (refer 
 | `storyboard` | The storyboard header: recurring objects, symbols and colour rules. Optional. |
 | `theme` | The colours and text sizes of the chrome. The default is `m.theme`. Refer to [Kits](./kits.md#themes). |
 | `card` | The chapter card and the docked heading. The default is `m.card`. Refer to [Kits](./kits.md#replace-the-card). |
-| `lexicon` | The words that have one reading in all of the video (`Lexicon`): one table for each provider of voices, `{ aula: { word: reading }, phonon: { word: reading } }`. An `aula` reading is `{ say: "…" }` or `{ phonemes: "…" }`; a `phonon` reading is `{ say: "…" }` (Phonon reads text). Each voice speaks the reading of its provider at each use of the word in a `say`, in the title and in a heading, and a provider with no reading says the word as written. The default is no word. Refer to [Narration](./narration.md#the-video-lexicon). |
+| `lexicon` | The words that have one reading in all of the video (`Lexicon`): one table for each provider of voices, `{ aula: { word: reading }, phonon: { word: reading } }`. The default is no word. Refer to [Narration](./narration.md#the-video-lexicon). |
 | `fonts` | The font files of the video: `[{ family, path, weight?, style? }]` (`path` is a string or an [`asset`](#files)), one TTF or OTF file for each face (a variable file gives each weight of its axis). The default is no file. Refer to [Fonts](#fonts). |
 | `draft` | A video that is not complete. `aula check`, `aula web` and `aula site` skip it unless you pass `--include-drafts`. The default is false. Refer to [Web app](./web.md#draft-videos). |
 | `recommendedNarrator` | The voice of a run that gives none (`--voice`, or the player's setting), for example `"phonon/maeve"`. The default is `"aula/aula"` (the model aula-voice). A video has no other voice field: the voice is a setting of the run. Refer to [Narration](./narration.md#voices). |
@@ -529,27 +527,7 @@ export default AulaVideo({
 });
 ```
 
-`music` has two forms, and no other:
-
-```ts
-// aula's music bed: the seed picks one bed of the library.
-export default AulaVideo({ id: "inside-the-rust-engine", title: "Inside the Rust Engine", music: { seed: "inside-the-rust-engine" }, chapters });
-
-// No music: the audio is the narration only.
-export default AulaVideo({ id: "inside-the-rust-engine", title: "Inside the Rust Engine", music: false, chapters });
-```
-
 A video with no `music`, with `music: {}` or with an empty seed does not compile, and `AulaVideo` gives the same error at run time.
-
-A word of the title whose reading changes with the context takes `pronounce` in a `say`. The title card shows "The GB story", and the narrator says "The Great Britain story":
-
-```ts
-export default AulaVideo({
-  title: say`The ${pronounce("GB", { aula: { say: "Great Britain" }, phonon: { say: "Great Britain" } })} story`,
-  music: { seed: "the-gb-story" },
-  chapters,
-});
-```
 
 ### Fonts
 
@@ -588,8 +566,6 @@ One resolver (`crates/aula-core/src/fonts.rs`) gives the face of every text that
 A text keeps the fonts that were set when it was made. The fonts of the video are set only while a chapter runs, so make each text in the rows of a chapter (or in a function that they call), not at the top of a module: a chapter of a video with fonts refuses a text made outside it (`text-outside-chapter`).
 
 `aula web`, `aula site` and `aula export` use the same bytes of each file, so the player and the MP4 have the same glyphs. Check the licence of a font before you add it to a video. `aula check` reports a file that is missing, too large or not a TTF or OTF font, and two files for one face at the line of the entry when its `path` is an asset, else at the `AulaVideo` call. It reports a role whose font has no face of the role's weight at the `AulaVideo` call. It measures each text in the face that the resolver gives it. A face of the video has no fallback: `aula check` warns for each character that it has no glyph for (`no glyph for …`). The captions are not engine text: the player draws them with the page's font, and the MP4 has them as a subtitle track (`mov_text`) that the video player draws.
-
-`aula check` reports lexicon problems at the `AulaVideo` call, and unclear-word notes in `--json` (refer to [Narration](./narration.md#words-whose-reading-is-not-clear)). Test a reading with `aula check --json`, or with `await phonemize("Felix", lexicon)` of `@beff/aula`: it gives the phonemes that the narrator reads.
 
 ## A series: `AulaSeries`
 
@@ -667,7 +643,7 @@ The engine is WebAssembly (wasm32): it has 4 GB of memory and a small stack. Six
 
 ## Differences from Manim CE
 
-- **Narration:** `AulaChapter`, `paragraph`, `say`, `pronounce` and `show` are new. `say` and `show` are tagged templates: ``say`text` ``, ``` show`note``25%`((s) => { … }) ```. In a `say`, ``${pronounce(written, readings)}`` is one written word that each voice reads with the reading of its provider: `{ aula: { say: "words" } or { phonemes: "…" }, phonon: { say: "words" } }`. Use it only for a word whose reading changes with the context. Refer to [Narration](./narration.md#a-reading-that-depends-on-the-context). There is no `construct` method: each move is a function of `s`, the scene (`m.Scene`), as `self` in Manim. Each `show` gives its timing; there is no default. Refer to [How long a move takes](./chapters.md#how-long-a-move-takes).
+- **Narration:** `AulaChapter`, `paragraph`, `say`, `pronounce`, `show` and `embed` are new (refer to [Chapters](./chapters.md#the-calls)). There is no `construct` method: each move is a function of `s`, the scene (`m.Scene`), as `self` in Manim.
 - **`s.fadeAll({ keep })`** fades out everything except the docked heading and `keep`, in 0.5 seconds outside a move. In a move, its Manim length is 1, as Manim's `self.play(*[FadeOut(mob) for mob in self.mobjects])`. It has no other option. Manim's `clear` removes it with no animation.
 - **Points** have two dimensions.
 - **Colours** are `"#RRGGBB"` strings: `m.BLUE` is `"#58C4DD"`, not a `ManimColor`. Every shape takes such a string. `m.ManimColor(value, alpha)` and `m.HSV` have Manim's methods (`darker`, `lighter`, `interpolate`, `toRgb`, …); `toHex()` gives the string for a shape. The colour functions (`interpolateColor`, `averageColor`, `colorGradient`, `invertColor`, `rgbToColor`, `rgbaToColor`, `randomColor`, `randomBrightColor`) give the string, not a `ManimColor`. A list `[r, g, b]` is from 0 to 1 when no number is above 1, else from 0 to 255: JavaScript has no separate integers, so `[1, 1, 1]` is white. `ManimColor.equals(other)` is Manim's `==`.
@@ -703,9 +679,9 @@ The engine is WebAssembly (wasm32): it has 4 GB of memory and a small stack. Six
 - **`flip(axis)`** mirrors across the line in direction `axis`. In Manim, it is a half turn about `axis` in 3D; the picture is the same.
 - **`shuffle`** uses a fixed seed: the same chapter gives the same order each time.
 - **`wait({ frozenFrame })`** has no effect: the updaters run on every frame. `generateTarget(useDeepcopy)`, `getFamily(recurse)` and `matchPoints(mob, { copySubmobjects })` also take an argument that has no effect, as in Manim.
-- **`getColor()`** of a Mobject with no stroke is its fill colour, as for Manim's `VMobject`.
+
 - **Updaters:** `getUpdaters` gives only the updaters that `addUpdater` added. A copy has no updaters.
-- **`s.getTopLevelMobjects()`** does not give the docked heading.
+
 - **Rate functions:** an animation calls a rate function with `t` only, as in Manim. `notQuiteThere` and `squishRateFunc` give a function of `t` only.
 - **`TransformMatchingShapes` and `TransformMatchingTex`** match parts one to one, in order. In Manim, all the parts with one key make one group that morphs into the group with that key in the target. The other parts fade in place. In Manim, they also move toward the parts that have no match. `transformMismatches`, `fadeTransformMismatches` and `keyMap` work as in Manim.
 - **Complex numbers** are `[re, im]`, as points are: `ApplyComplexFunction((z) => …, mob)` and `ComplexHomotopy((z, t) => …, mob)` take and give `[re, im]`.

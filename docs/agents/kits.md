@@ -262,7 +262,7 @@ Run `aula check` from the folder that the paths start from, such as the reposito
 
 ## Themes
 
-The default card, `m.card`, draws the chrome: the title card, the chapter cards and the docked heading. The `theme` gives their colours and text sizes, and the colour of the frame (`background`). A kit exports it, and each video gives it to `AulaVideo({ theme })`, or one series gives it to all of its videos (`AulaSeries({ theme })`, refer to [API](./api.md#a-series-defineseries)). With no `theme`, a video has the default theme, `m.theme`. Refer to [Getting started](./getting-started.md#make-a-first-video).
+The default card, `m.card`, draws the chrome: the title card, the chapter cards and the docked heading. The `theme` gives their colours and text sizes, and the colour of the frame (`background`). A kit exports it, and each video gives it to `AulaVideo({ theme })`, or one series gives it to all of its videos (`AulaSeries({ theme })`, refer to [API](./api.md#a-series-aulaseries)). With no `theme`, a video has the default theme, `m.theme`. Refer to [Getting started](./getting-started.md#make-a-first-video).
 
 A kit spreads `m.theme` and gives the colours of its palette. It keeps the default text sizes:
 
@@ -295,7 +295,7 @@ Keep one meaning for each colour in all videos. Write the meanings in the palett
 
 ## Lexicon
 
-A kit can export a `lexicon`: the words of its domain that the voices read badly, each with its reading, in one table for each provider of voices (`aula` and `phonon`; refer to [Narration](./narration.md#the-video-lexicon)). A video spreads each table into the same table of the `lexicon` of `AulaVideo`, and adds its own words after it: `lexicon: { aula: { ...lexicon.aula, … }, phonon: { ...lexicon.phonon, … } }`. The lexicon applies to each `say`, to the title and to each heading. A key of the video replaces the same key of the kit. `example-kit` exports the Manim names that the example projects use:
+A kit can export a `lexicon`: the words of its domain that the voices read badly, each with its reading, in one table for each provider of voices (`aula` and `phonon`; refer to [Narration](./narration.md#the-video-lexicon)). A video spreads each table into the same table of the `lexicon` of `AulaVideo`, and adds its own words after it: `lexicon: { aula: { ...lexicon.aula, … }, phonon: { ...lexicon.phonon, … } }`. A key of the video replaces the same key of the kit. `example-kit` exports the Manim names that the example projects use:
 
 ```ts
 import type { Lexicon } from "@beff/aula";
@@ -313,7 +313,7 @@ const words = {
 export const lexicon: Lexicon = { aula: words, phonon: words };
 ```
 
-A reading in words serves both providers, so this kit gives the same table to each. An `aula` reading in phonemes has no `phonon` reading: give the `phonon` table the words too. The match is the whole word in the same case, so a plural (`Mobjects`) is a key of its own. Put only words that have one reading in each video of the kit. A word whose reading changes with the context uses `pronounce` in a `say`: a `say` row, or a title or a heading that is a `say`.
+A reading in words serves both providers, so this kit gives the same table to each. An `aula` reading in phonemes has no `phonon` reading: give the `phonon` table the words too. A plural (`Mobjects`) is a key of its own ([the match](./narration.md#the-video-lexicon)). Put only words that have one reading in each video of the kit.
 
 ## Files of a kit
 

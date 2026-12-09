@@ -64,7 +64,7 @@ Each command calls `rows` and the moves again: `check`, `preview`, `export` and 
 
 aula draws these for every video. A chapter does not draw them. The default card, `m.card`, draws them, and a video can replace it (refer to [Kits](./kits.md#replace-the-card)).
 
-- The title card is chapter 0. It shows the title of the video while the narration speaks it. The cards show the written text of a title or a heading that is a `say`, and the narrator speaks the reading of each `pronounce`.
+- The title card is chapter 0. It shows the title of the video while the narration speaks it.
 - Each chapter starts with its chapter card: the `heading` of `AulaChapter` and the chapter number, such as `01 / 05`.
 - After the card, the heading and the number dock at the top-left, and stay there while the chapter plays. Keep the picture below them.
 
@@ -74,9 +74,9 @@ The `theme` of the video gives their colours and text sizes. The card gives thei
 
 | Call | Description |
 | --- | --- |
-| `AulaChapter({ id, heading, metaphor, camera, rows })` | The chapter heading, the metaphor (the one picture that the chapter is built on), the camera mode (`"push-in"`, `"drift"`, `"breathe"` or `"off"`, refer to [Camera modes](#camera-modes)), and `rows`: a function with no parameters that makes the objects of the chapter and returns the rows. The heading is a plain string (the usual form), or a ``say`…` `` when a word needs `pronounce`: ``heading: say`Why ${pronounce("lead", { aula: { say: "led" }, phonon: { say: "led" } })} pipes failed` ``. The cards show the written text ("Why lead pipes failed"), and the narrator speaks the reading. |
+| `AulaChapter({ id, heading, metaphor, camera, rows })` | The chapter heading, the metaphor (the one picture that the chapter is built on), the camera mode (`"push-in"`, `"drift"`, `"breathe"` or `"off"`, refer to [Camera modes](#camera-modes)), and `rows`: a function with no parameters that makes the objects of the chapter and returns the rows. The heading is a plain string, or a ``say`…` `` when a word needs `pronounce` ([Narration](./narration.md#a-reading-that-depends-on-the-context)). |
 | `paragraph(notes?, check?, { lead }?)` | Starts a paragraph: one narration cue and one visual idea. `notes`, `check` and `lead` are for kits and frameworks. Refer to [Paragraphs](#paragraphs). |
-| ``say`text` `` | The next words of the narration. The says of a paragraph are joined with one space. A `${…}` in it can only be `pronounce(written, readings)`: one word that the narrator reads differently, with one reading for each provider of voices. The narrator speaks it; accessibility subtitles (the captions of the exported MP4 and the web captions) show the written words. A `say` can also be the `heading` of `AulaChapter` or the `title` of `AulaVideo`, and then the cards show its written text. Refer to [Narration](./narration.md#a-reading-that-depends-on-the-context). |
+| ``say`text` `` | The next words of the narration. The says of a paragraph are joined with one space. A `${…}` in it can only be `pronounce(written, readings)`: one word that the narrator reads differently. The captions show the written word. Refer to [Narration](./narration.md#a-reading-that-depends-on-the-context). |
 | ``` show`note``25%`((s) => { … }) ``` | A move. The note says what changes on screen. The timing after it gives the length of the move. The function changes the picture. The move belongs to the `say` above it. A `say` has a maximum of one `show`. Refer to [How long a move takes](#how-long-a-move-takes). |
 | ``` show`note``3s`((s) => { … }) ``` | A move of 3 seconds. Use seconds only when a share of the `say` does not fit. |
 | ``` show`note``25%` ``` | An open move: no animation yet. It runs as a hold. `aula check` counts the open moves. |
@@ -196,18 +196,18 @@ A paragraph is one narration cue: its `say` texts joined with one space. The nar
 
 `paragraph()` takes no notes. A kit can give it notes (a record of strings and lists of strings, which `timeline` prints) and a check. The ``paragraph`mechanism`({ sources })`` of `@beff/aula-method` is such a row, with the checks of the method. aula calls the check one time, when it checks the chapter (the order pass), and prints the findings that it returns. Refer to [Kits](./kits.md#editorial-rules).
 
-A kit or a framework can also give the paragraph a lead: `paragraph(notes, check, { lead: 0.1 })`. Each move of the paragraph then starts `lead` seconds before the first word of its `say`. Refer to [A move starts a little before its words](#a-move-starts-a-little-before-its-words). The default is 0. The `paragraph` of `@beff/aula-method` gives 0.1 seconds.
+A kit or a framework can also give the paragraph a lead: `paragraph(notes, check, { lead: 0.1 })`. Each move of the paragraph then starts `lead` seconds before the first word of its `say`. Refer to [A move starts a little before its words](#a-move-starts-a-little-before-its-words).
 
 ## Timing on spoken words
 
 The narration is the clock. You do not write times.
 
-- A move starts on the first word of the `say` above it, or a lead before it when its paragraph has one (the `paragraph` of `@beff/aula-method` gives 0.1 seconds). Refer to [A move starts a little before its words](#a-move-starts-a-little-before-its-words).
+- A move starts on the first word of the `say` above it, or a lead before it when its paragraph has one. Refer to [A move starts a little before its words](#a-move-starts-a-little-before-its-words).
 - Each `show` is below a `say` of its paragraph. A chapter has no move before its first `say`. The opening picture is the `show` below the first `say`.
 - To start a move on a later word, split the `say` at that word. Do not use cue numbers or quoted phrases.
 - A move takes the share of its `say`, or the seconds, that its timing gives. Refer to [How long a move takes](#how-long-a-move-takes).
 - Each paragraph changes the picture: it has a minimum of one `show`.
-- A chapter starts at once: the heading is spoken from the first frame, and the heading card fades in while the heading is spoken. The card is docked 1.0 second after the heading ends. The first word of the first paragraph comes 1.0 second after the heading ends, so the first move starts when the card is docked. If the first word comes before the card is docked (a video's own `card` that docks later), the narration waits until the card is docked.
+- A chapter starts at once: the heading is spoken from the first frame, and the heading card fades in while the heading is spoken. The card is docked 1.0 second after the heading ends. The first word of the first paragraph comes 1.5 seconds after the heading ends, 0.5 second after the card is docked ([Pauses](./narration.md#pauses)). If the first word comes before the card is docked (a video's own `card` that docks later), the narration waits until the card is docked.
 - After its order pass, `aula check` times the moves on the narrator's clock (`time`, no audio), as `aula preview` and `aula timeline` do. The clock adds the same pauses as the narration (refer to [Pauses](./narration.md#pauses)). No cue has a pause before it. `aula web` narrates and draws on the real word times. The narrator's clock (aula-voice) is the clock of its audio. Refer to [Narration](./narration.md#word-timings).
 
 ## How long a move takes
@@ -255,7 +255,7 @@ Film editors cut the picture a little before the sound (a J-cut): the change the
 
 To show two changes on two words, split the `say` at the second word and give each part its `show`. A second `show` under one `say` is an error: `show: the say above already has a move`.
 
-Write about one spoken line for each picture change. `aula check` warns when a chapter has more than two spoken lines for each `show` or `embed`, when two or more spoken lines in a row have no new picture, or when one picture covers two or more spoken lines for more than about 14 seconds of speech. A short quiet hold with no speech does not warn. Refer to [CLI](./cli.md#check).
+Write about one spoken line for each picture change: `aula check` warns on sparse and held pictures ([CLI](./cli.md#check)).
 
 ```ts
 say`Now double the length of each side, and look at what happens to the area of the square.`,
