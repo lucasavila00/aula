@@ -59,6 +59,21 @@ test("while a chapter plays, the page writes its DOM only when something that sh
   // chapter that the build draws again in the window (its measured length) changes the chapter
   // list, the picture and the time line: real changes, with their layouts.
   await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
+  // The controls hide 3 s after the click on the chapter, with a fade of their opacity (a CSS
+  // transition of 150 ms). The headless browser has no GPU compositor, so it runs the fade on the
+  // main thread: a style recalculation on each frame of the fade, with no DOM change. The time
+  // from the click to the window changes with the speed of the machine, so a fade at the start of
+  // the window gave 0 to 6 more style recalculations. The window starts when the controls are
+  // hidden and their fade is done.
+  await expect(page.locator(".player")).toHaveAttribute("data-controls", "hidden", { timeout: 10_000 });
+  await page.evaluate(async () => {
+    await Promise.all(
+      document
+        .getAnimations()
+        .filter((animation) => animation instanceof CSSTransition)
+        .map(async (animation) => animation.finished),
+    );
+  });
 
   const cdp = browserName === "chromium" ? await page.context().newCDPSession(page) : null;
   await cdp?.send("Performance.enable");
@@ -66,14 +81,10 @@ test("while a chapter plays, the page writes its DOM only when something that sh
     Object.fromEntries(
       ((await cdp?.send("Performance.getMetrics"))?.metrics ?? []).map(({ name, value }) => [name, value]),
     );
-  // PROBE (temporary, #render-budget): a trace of the window, to find the style recalculations
-  // that come with no DOM change.
-  await cdp?.send("Tracing.start", {
-    categories: "devtools.timeline,disabled-by-default-devtools.timeline,disabled-by-default-devtools.timeline.stack",
-    transferMode: "ReturnAsStream",
-  });
-  const before = await metrics();
-  const frames = await page.evaluate(async (ms): Promise<Frames> => {
+  // The test watches the DOM changes from before the first count of the style recalculations to
+  // after the last one. A frame where the page writes in the time between a count and the frames
+  // of the test then has its DOM change in the count, as it has its style recalculation.
+  const stop = await page.evaluateHandle(() => {
     const root = document.querySelector("main");
     const seek = document.querySelector(".seek");
     if (!root || !seek) throw new Error("no player");
@@ -94,89 +105,47 @@ test("while a chapter plays, the page writes its DOM only when something that sh
     const result: Frames = { frames: 0, changed: 0, idleWrites: [], texts: 0, seekWrites: [] };
     let markup = root.outerHTML;
     let texts = `${shown(".time")}\n${shown(".caption")}`;
-    let end = Number.POSITIVE_INFINITY;
-    await new Promise<void>((resolve) => {
-      const frame = (time: number): void => {
-        if (end === Number.POSITIVE_INFINITY) end = time + ms;
-        const records = [...pending, ...observer.takeRecords()];
-        pending = [];
-        const now = root.outerHTML;
-        const nowTexts = `${shown(".time")}\n${shown(".caption")}`;
-        result.frames++;
-        if (records.length > 0) result.changed++;
-        console.timeStamp(`F ${String(records.length)}`);
-        if (records.length > 0 && now === markup)
-          result.idleWrites.push(
-            records
-              .map(
-                (r) =>
-                  `${r.type} ${r.attributeName ?? ""} on ${r.target instanceof Element ? r.target.className : r.target.nodeName}`,
-              )
-              .join(", "),
-          );
-        for (const record of records) {
-          if (record.target === seek && record.attributeName === "style") result.seekWrites.push(record.oldValue ?? "");
-        }
-        if (nowTexts !== texts) result.texts++;
-        markup = now;
-        texts = nowTexts;
-        if (time < end) requestAnimationFrame(frame);
-        else resolve();
-      };
-      requestAnimationFrame(frame);
-    });
-    observer.disconnect();
-    return result;
-  }, WINDOW_MS);
-  const after = await metrics();
-  if (cdp) {
-    /* oxlint-disable typescript/no-explicit-any, typescript/no-unsafe-type-assertion -- a temporary probe */
-    const complete = new Promise<{ stream?: string }>((resolve) => {
-      cdp.once("Tracing.tracingComplete", resolve);
-    });
-    await cdp.send("Tracing.end");
-    const { stream } = await complete;
-    let data = "";
-    for (;;) {
-      const chunk = await cdp.send("IO.read", { handle: stream ?? "" });
-      data += chunk.data;
-      if (chunk.eof) break;
-    }
-    type Event = { name: string; ts: number; tid: number; ph: string; dur?: number; args?: Record<string, any> };
-    const parsed = JSON.parse(data) as { traceEvents: Event[] } | Event[];
-    const events = (Array.isArray(parsed) ? parsed : parsed.traceEvents).toSorted((a, b) => a.ts - b.ts);
-    const recalc = events.find((e) => e.name === "UpdateLayoutTree");
-    const thread = events.filter((e) => e.tid === recalc?.tid);
-    let frame = "none";
-    let frameTs = 0;
-    for (const e of thread) {
-      const at = ((e.ts - (thread[0]?.ts ?? 0)) / 1000).toFixed(1);
-      if (e.name === "TimeStamp") {
-        frame = String(e.args?.data?.message);
-        frameTs = e.ts;
-      } else if (e.name === "UpdateLayoutTree" || e.name === "ScheduleStyleRecalculation" || e.name === "Layout") {
-        const stack = (
-          (e.args?.data?.stackTrace ?? e.args?.beginData?.stackTrace ?? []) as {
-            functionName: string;
-            url: string;
-            lineNumber: number;
-          }[]
-        )
-          .slice(0, 4)
-          .map((f) => `${f.functionName}@${f.url.split("/").at(-1) ?? ""}:${String(f.lineNumber)}`)
-          .join(" < ");
-        const enclosing = thread
-          .filter((o) => o.ph === "X" && o !== e && o.ts <= e.ts && e.ts <= o.ts + (o.dur ?? 0))
-          .map((o) => o.name)
-          .slice(-3)
-          .join(">");
-        console.log(
-          `PROBE ${at} ms ${e.name} els=${String(e.args?.elementCount ?? "")} last frame "${frame}" ${((e.ts - frameTs) / 1000).toFixed(1)} ms ago; in ${enclosing}; ${stack}`,
+    // Takes the changes since the last call.
+    const take = (): void => {
+      const records = [...pending, ...observer.takeRecords()];
+      pending = [];
+      const now = root.outerHTML;
+      const nowTexts = `${shown(".time")}\n${shown(".caption")}`;
+      if (records.length > 0) result.changed++;
+      if (records.length > 0 && now === markup)
+        result.idleWrites.push(
+          records
+            .map(
+              (r) =>
+                `${r.type} ${r.attributeName ?? ""} on ${r.target instanceof Element ? r.target.className : r.target.nodeName}`,
+            )
+            .join(", "),
         );
+      for (const record of records) {
+        if (record.target === seek && record.attributeName === "style") result.seekWrites.push(record.oldValue ?? "");
       }
-    }
-    /* oxlint-enable typescript/no-explicit-any, typescript/no-unsafe-type-assertion */
-  }
+      if (nowTexts !== texts) result.texts++;
+      markup = now;
+      texts = nowTexts;
+    };
+    let request = 0;
+    const frame = (): void => {
+      result.frames++;
+      take();
+      request = requestAnimationFrame(frame);
+    };
+    request = requestAnimationFrame(frame);
+    return (): Frames => {
+      cancelAnimationFrame(request);
+      take();
+      observer.disconnect();
+      return result;
+    };
+  });
+  const before = await metrics();
+  await page.waitForTimeout(WINDOW_MS);
+  const after = await metrics();
+  const frames = await stop.evaluate((stopFrames) => stopFrames());
   await expect(main).toHaveAttribute("data-playback", "playing");
   const count = (name: string): number => (after[name] ?? 0) - (before[name] ?? 0);
   const layouts = count("LayoutCount");
