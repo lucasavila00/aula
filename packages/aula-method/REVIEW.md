@@ -18,7 +18,7 @@ A **blocking** finding stops the video until it is fixed:
 - key content that a viewer cannot read;
 - an item that the project skill adds as blocking.
 
-A **polish** finding does not block: a long narration wait, a bad transition, a small overlap, a leftover, a label that almost does not fit. The picture reviewer lists each polish defect that is cheap to fix, as a finding that does not block. No other agent looks for polish. The animator fixes it in the polish step.
+A **polish** finding does not block: a long narration wait, a bad transition, a small overlap, a leftover, a label that almost does not fit. The picture reviewer lists each polish defect that is cheap to fix, as a finding that does not block. No other agent looks for polish. The animator fixes it in the polish step, when the effort level has one (refer to [Effort](SKILL.md#effort)).
 
 A picture finding that adds an object, or changes what a move shows, is never polish, also when it is small. Mark it blocking. The animator changes the note of the move with it.
 
@@ -75,6 +75,6 @@ Review one chapter as soon as its animator finishes. Read the folder of `aula pr
 
 In a later round, the coordinator gives the blocking findings of the earlier round. Review the full chapter again, because a fix can break another move, write the sound-off sentences again, and say for each earlier finding if it is fixed.
 
-**The whole video.** When each chapter passed its review, one new reviewer reads the last preview folder of each chapter for what crosses chapters only: each recurring object, symbol and colour of the storyboard header keeps its look and its meaning (Storyboards 5). It does not review each chapter again.
+**The whole video.** When each chapter ended its review, and the effort level has a review of the whole video (refer to [Effort](SKILL.md#effort)), one new reviewer reads the last preview folder of each chapter for what crosses chapters only: each recurring object, symbol and colour of the storyboard header keeps its look and its meaning (Storyboards 5). It does not review each chapter again.
 
 Teaching value is first. Polish is second and never blocks a video.

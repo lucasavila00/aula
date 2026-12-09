@@ -32,6 +32,18 @@ The coordinator starts each agent with its brief (refer to [Briefs](#briefs)). I
 
 The roles are a default. The coordinator can also take the writer and animator roles, and a project can join or split roles. With more than 3 chapters, the coordinator does not animate: it gives each chapter to an animator, and it acts on each report before other work. One rule does not change: a reviewer has a new context and does not edit. If you cannot start other agents, do each role in turn, but start each review with no memory of the work: read only what the reviewer reads.
 
+## Effort
+
+The effort level sets the number of review rounds. Each round starts a new reviewer, so the rounds take most of the time and cost of a video. A round is the same at each level (refer to [REVIEW.md](REVIEW.md)).
+
+| Level | Text review (step 2) | Picture review (step 6) | Polish (step 8) |
+| --- | --- | --- | --- |
+| `draft` | 1 round. Step 3 fixes the findings, with no new review. | 1 round on each chapter. Step 7 fixes the blocking findings, with no new review. No review of the whole video. | No polish. |
+| `normal` (default) | 2 rounds at most. | 2 rounds at most on each chapter, and the review of the whole video. | Only the polish findings of the first round. |
+| `full` | 3 failed rounds at most. | 3 rounds at most on each chapter, and the review of the whole video. | Each polish finding. |
+
+The findings of `aula check` and `aula preview` are not review rounds. Fix them at each level. [Loop limits](#loop-limits) tells what to do after the last round.
+
 ## The commands
 
 | Command | Use |
@@ -46,6 +58,8 @@ The roles are a default. The coordinator can also take the writer and animator r
 Run the commands as `pnpm aula <command>` (or with the package runner of the repository), in the folder of `package.json`. Do not write wait loops around them.
 
 ## Step 0: start
+
+Read the effort level from the words of the person: "a quick draft" is `draft`, "full quality" is `full`. With no such words, the level is `normal`. Refer to [Effort](#effort).
 
 Run `aula check <video>`. Continue at the step that its output gives:
 
@@ -78,13 +92,13 @@ If the repository has no `package.json` with the aula packages, set it up first.
 
 **Role**: a new reviewer. **Reads**: `aula timeline <video>` (the rows, the notes and the sources of each paragraph) against REVIEW.md and RULES.md. It does not open the chapter modules. **Edits**: nothing.
 
-The coordinator starts the reviewer with the [first-round brief](#briefs).
+The coordinator starts the reviewer with the [first-round brief](#briefs). The [Effort](#effort) level gives the number of rounds.
 
 Follow [The text review](REVIEW.md#the-text-review). **Exit**: `PASS`, or findings. With findings, go to step 3.
 
 ## Step 3: apply the text findings
 
-**Role**: writer. **Reads**: the findings. **Edits**: the texts that the findings cite. Run `aula check <video>`. Before the next round, read the items of [The text review](REVIEW.md#the-text-review) for each paragraph that you changed, and fix what they find. **Exit**: no findings. Then step 2 again, with a new reviewer and the [later-round brief](#briefs), for the changed paragraphs only.
+**Role**: writer. **Reads**: the findings. **Edits**: the texts that the findings cite. Run `aula check <video>`. Before the next round, read the items of [The text review](REVIEW.md#the-text-review) for each paragraph that you changed, and fix what they find. **Exit**: no findings. Then step 2 again, with a new reviewer and the [later-round brief](#briefs), for the changed paragraphs only, if the [Effort](#effort) level has a round left. If not, go to step 4.
 
 ## Step 4: text gate
 
@@ -108,29 +122,31 @@ Before the animators start, the coordinator makes one kit function for each recu
 
 **Role**: a new reviewer for each chapter, as soon as its animator finishes. Run `aula preview <video> <folder> <chapter>`. **Reads**: the contact sheets first, with no narration, then `moves.md` (the line, second, words and note of each move), RULES.md and REVIEW.md. **Edits**: nothing.
 
+The [Effort](#effort) level gives the number of rounds on each chapter, and if the whole video gets a review.
+
 Follow [The picture review](REVIEW.md#the-picture-review). **Exit**: the written sound-off sentences and no blocking finding (`PASS`). Each finding is blocking or polish. A finding that adds an object or changes what a move shows is blocking, also when it is small. A report that only says that the reviewer looked at the sheets is not a pass. With blocking findings, go to step 7. Then go to step 8 for that chapter.
 
-When each chapter passed this step, one more new reviewer reviews the whole video, only for what crosses chapters (refer to [The picture review](REVIEW.md#the-picture-review)). It reads the last preview folder of each chapter. Do not make a new preview of the whole video. Polish does not wait for it. A blocking finding goes to step 7 for its chapter, and a polish finding to step 8 for its chapter.
+When each chapter ended this step, and the level has a review of the whole video, one more new reviewer reviews the whole video, only for what crosses chapters (refer to [The picture review](REVIEW.md#the-picture-review)). It reads the last preview folder of each chapter. Do not make a new preview of the whole video. Polish does not wait for it. A blocking finding goes to step 7 for its chapter, and a polish finding to step 8 for its chapter.
 
 ## Step 7: apply the picture findings
 
-**Role**: the animator of the chapter. As in step 5. A finding names one move, but its rule applies to the full chapter: find each move of the chapter that breaks the same rule, and fix it in the same edit. When a finding adds an object or changes what a move shows, change the note of that move in the same edit, so that the note says what the picture shows. Do not change the narration. When no word of the narration changes, step 2 does not run again. **Exit**: step 6 again, for the changed chapters only, with the [later-round brief](#briefs).
+**Role**: the animator of the chapter. As in step 5. A finding names one move, but its rule applies to the full chapter: find each move of the chapter that breaks the same rule, and fix it in the same edit. When a finding adds an object or changes what a move shows, change the note of that move in the same edit, so that the note says what the picture shows. Do not change the narration. When no word of the narration changes, step 2 does not run again. **Exit**: step 6 again, for the changed chapters only, with the [later-round brief](#briefs), if the [Effort](#effort) level has a round left. If not, step 8.
 
 ## Step 8: polish
 
-**Role**: the animator of the chapter, as soon as the review of its chapter ends, one round. **Reads**: the polish findings, and the stills and motion sheets of its chapter (`aula preview <video> <folder> <chapter>`). **Edits**: the functions of its chapter.
+**Role**: the animator of the chapter, as soon as the review of its chapter ends, one round. The [Effort](#effort) level gives the polish findings that it gets: with `draft`, skip this step. **Reads**: the polish findings, and the stills and motion sheets of its chapter (`aula preview <video> <folder> <chapter>`). **Edits**: the functions of its chapter.
 
 The animator fixes only the polish findings that it gets: small, local defects, for example motion timing, leftovers, overlaps, a label that does not fit. It adds no object and does not change what a move shows. It adds no ideas. It does not change the narration, the notes, other chapters or the kit. It reports a problem that needs a larger change, and does not fix it. Then it runs one preview of its chapter and looks at the new sheets, because the checks do not find each collision. Polish needs no new review. **Exit**: each polish finding is fixed or reported, and `aula preview` of the chapter has no findings, other than the narration waits that it reported.
 
 ## Step 9: watch
 
-**Role**: coordinator. Run `aula web <parent>` and give its address to the person. The person watches the video in `aula web`, and approves it or asks for changes. A change starts a rewrite (refer to [Rewrites](#rewrites)). The project skill can give a different watch gate. With no person and no gate, the video is done when step 8 is done.
+**Role**: coordinator. Run `aula web <parent>` and give its address to the person. The person watches the video in `aula web`, and approves it or asks for changes. A change starts a rewrite (refer to [Rewrites](#rewrites)). The project skill can give a different watch gate. With no person and no gate, the video is done when step 8 is done, or skipped.
 
 **Share, only when the person asks**: run `aula export <video> <file.mp4>` and give the MP4 file to the person. It plays in browsers, chat apps and video players.
 
 ## Briefs
 
-Copy the brief of the role. Put the names in place of `<video>`, `<chapter>`, `<file>` (the chapter module) and `<folder>`, and the other text in `<…>`. When there is a project skill, add its guide, its kit and its extra rubric items. Do not tell a reviewer what to find.
+Copy the brief of the role. Put the names in place of `<video>`, `<chapter>`, `<file>` (the chapter module) and `<folder>`, and the other text in `<…>`. When there is a project skill, add its guide, its kit and its extra rubric items. Start each brief with "The effort level is `<level>`." In the last round of the level, add "No review follows this round." to the brief of the writer (step 3) or the animator (step 7). Do not tell a reviewer what to find.
 
 **Text reviewer, first round** (step 2):
 
@@ -196,8 +212,11 @@ An agent that another agent started does not ask the person and does not file. I
 
 ## Loop limits
 
-- **Step 2**: the first round reads the full video. A later round reviews only the paragraphs that step 3 changed (refer to [The text review](REVIEW.md#the-text-review)). A round fails when a finding repeats a finding of an earlier round. After three rounds that fail, stop. Report the open findings to the person who asked for the video. Do not animate a text that is not approved.
-- **Step 6**: when the same blocking finding stays after two rounds of step 7, open the move again: delete its function, write a new note, and go to step 2 for that paragraph. Do not try a third time. After three rounds of step 6 on a chapter, the coordinator stops and gives the open findings to the person who asked for the video. A round that writes the sound-off sentences, checks the fixes and finds no new blocking finding is a pass.
+The [Effort](#effort) table gives the number of rounds.
+
+- **Step 2**: the first round reads the full video. A later round reviews only the paragraphs that step 3 changed (refer to [The text review](REVIEW.md#the-text-review)). With `draft` and `normal`, step 3 applies the findings of the last round, and no review follows. With `full`, a round fails when a finding repeats a finding of an earlier round. After three rounds that fail, stop. Report the open findings to the person who asked for the video. Do not animate a text that is not approved.
+- **Step 6**: with `draft` and `normal`, step 7 applies the blocking findings of the last round on a chapter, and no review follows. With `full`, when the same blocking finding stays after two rounds of step 7, open the move again: delete its function, write a new note, and go to step 2 for that paragraph. Do not try a third time. After three rounds of step 6 on a chapter, the coordinator stops and gives the open findings to the person who asked for the video. A round that writes the sound-off sentences, checks the fixes and finds no new blocking finding is a pass.
+- **Open findings**: a finding that step 3 or step 7 did not fix, and a polish finding that step 8 did not get, are open. The coordinator gives the open findings to the person with the video. It does not hide them.
 
 ## Rewrites
 
@@ -227,7 +246,7 @@ A project writes its own short skill. It says "follow the aula skill", and adds 
 - **Pipeline**: extra inputs, commands or gates for a step, by the number of the step. The order of the steps does not change.
 - **Gates**: what the text gate (step 4) and the watch gate (step 9) are. With no gate, the step continues.
 
-The project's kit can add checks in code: its `paragraph` calls ``paragraph`…`(notes, check)`` of `@beff/aula-method` with a check that calls `findings(p, chapter, notes)` and adds or removes findings. The method has no settings.
+The project's kit can add checks in code: its `paragraph` calls ``paragraph`…`(notes, check)`` of `@beff/aula-method` with a check that calls `findings(p, chapter, notes)` and adds or removes findings. These checks have no settings.
 
 ## Set up a repository
 
