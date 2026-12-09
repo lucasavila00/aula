@@ -84,27 +84,32 @@ When the order pass has no error, `aula check` and `aula preview` time the moves
 
 An animator does not change the words: it reports a warning that only the writer can fix. A narration wait that the animator reported does not stop its step.
 
+## The steps
+
+Each step gives its role, its goal, the reason and its exit. The exit is the result of tool calls that the coordinator can check: the last line of `aula check`, the output of `aula preview`, a verdict, and one line for each contact sheet that the agent opened. Do the steps in their order only where the order is given.
+
 ## Step 1: write
 
-**Role**: writer. **Reads**: the subject, the sources, RULES.md, the project guide. **Edits**: the video module and the chapter modules, with no functions.
+**Role**: writer. **Edits**: the video module and the chapter modules, with no functions. **Goal**: a script and a storyboard that the sources support, for the ear, that obey RULES.md and the project guide.
 
 1. Read the sources. List the claims, numbers and examples that the video can use.
 2. Choose the chapters: one idea for each chapter, a first move that shows the central object, a recap last (Scripts 9).
 3. Write the video module: the `title`, the `music` (Scripts 13), the `storyboard` header (the recurring objects, symbols and colours, and what the sizes mean) and the `chapters` in order.
 4. For each chapter, write the `heading`, the `metaphor`, the `camera` (Storyboards 8) and the rows. Write the `say` rows and the notes together (Scripts 6), for the ear (Scripts 5 and 14), in paragraphs of 2 to 4 sentences (Scripts 8). Pick the timing of each `show` for that move (Scripts 8).
-5. Run `aula check <video>`. It also checks that each path in `sources` is a file. Fix each finding and each [warning](#the-warnings) of the writer.
 
-**Exit**: no findings. Then step 2.
+**Exit**: `aula check <video>` has no error and no [warning](#the-warnings) of the writer. It also checks that each path in `sources` is a file. Then step 2.
 
 ## Step 2: review the text
 
-**Role**: a new reviewer, with the [first-round brief](#briefs). **Reads**: `aula timeline <video>` (the rows, the notes and the sources of each paragraph) against REVIEW.md and RULES.md. **Edits**: nothing.
+**Role**: a new reviewer. **Edits**: nothing. **Goal**: find each defect of the text before any animation exists, because a text finding on an animated paragraph deletes its functions. Follow [The text review](REVIEW.md#the-text-review) on the output of `aula timeline <video>`.
 
-Follow [The text review](REVIEW.md#the-text-review). **Exit**: `PASS`, or findings. With findings, go to step 3.
+**Exit**: `PASS`, or findings. With findings, go to step 3.
 
 ## Step 3: apply the text findings
 
-**Role**: writer. **Reads**: the findings. **Edits**: the texts that the findings cite. Run `aula check <video>`. Before the next round, read the items of [The text review](REVIEW.md#the-text-review) for each paragraph that you changed, and fix what they find. **Exit**: no findings. Then step 2 again, with a new reviewer and the [later-round brief](#briefs), for the changed paragraphs only, if the [Effort](#effort) level has a round left. If not, go to step 4.
+**Role**: writer. **Edits**: the texts that the findings cite. **Goal**: fix each finding, with the change that it gives.
+
+**Exit**: `aula check <video>` has no error and no warning of the writer. Then step 2 again, with a new reviewer, for the changed paragraphs only, if the [Effort](#effort) level has a round left. If not, go to step 4.
 
 ## Step 4: text gate
 
@@ -112,30 +117,38 @@ Follow [The text review](REVIEW.md#the-text-review). **Exit**: `PASS`, or findin
 
 ## Step 5: animate
 
-**Role**: one animator for each chapter, in parallel. A chapter starts when the text review gives no finding on it, also when other chapters are still in step 3. Do not animate a paragraph before its text passes: a finding on it deletes the functions. **Reads**: this step, its chapter module, `aula timeline <video> <chapter>`, the storyboard header, RULES.md (Pictures), the project guide and the kit, the timing docs ([Timing on spoken words](https://github.com/lucasavila00/aula/blob/main/docs/agents/chapters.md#timing-on-spoken-words), [How long a move takes](https://github.com/lucasavila00/aula/blob/main/docs/agents/chapters.md#how-long-a-move-takes) and [Run times](https://github.com/lucasavila00/aula/blob/main/docs/agents/api.md#run-times)), [Safe area](https://github.com/lucasavila00/aula/blob/main/docs/agents/chapters.md#safe-area), and the type declarations of `@beff/aula`. `grep` the file `node_modules/@beff/aula/dist/index.d.ts` of the repository for the names and signatures. It has all of the API: the mobjects, the animations and the scene `s`. The block `declare namespace m` at the end of the file lists the names of `m`. When `node_modules/@beff/aula` is a link to a source checkout of aula, that has no `dist/` folder: `grep` `packages/aula-core/src/engine.ts` (the mobjects, the animations and the scene) and `packages/aula-core/src/manim.ts` (the names of `m`) of the checkout. Do not read all of the Chapters and API pages. **Edits**: the function of each open move of its chapter, and the rows that the writer sends (refer to [Rewrites](#rewrites)). The animator owns its chapter module until it reports.
+**Role**: animator. **Edits**: the function of each open move of its chapter, and the rows that the writer sends (refer to [Rewrites](#rewrites)). The animator owns its chapter module until it reports. **Goal**: each note becomes the picture that it says, and nothing more.
 
-Before the animators start, the coordinator makes one kit function for each recurring object of the storyboard header. No animator starts before each of these functions exists. Each chapter, and the recap, draws the object with that function, so that it looks the same in each chapter (Storyboards 5). An animator does not draw a recurring object again in its own way.
+**Order**: a chapter starts when the text review gives no finding on it, also when other chapters are still in step 3. Do not animate a paragraph before its text passes: a finding on it deletes the functions. Before the animators start, the coordinator makes one kit function for each recurring object of the storyboard header. Each chapter, and the recap, draws the object with that function, so that it looks the same in each chapter (Storyboards 5).
 
-1. Give each ``` show`note``25%` ``` its function: ``` show`note``25%`((s) => { … }) ```. The function makes the picture that the note says, and nothing more.
+**Where to look**: the names and signatures of the API are in `node_modules/@beff/aula/dist/index.d.ts`: the mobjects, the animations and the scene `s`. The block `declare namespace m` at the end of the file lists the names of `m`. `grep` it; do not read it all. When `node_modules/@beff/aula` is a link to a source checkout of aula, which has no `dist/` folder, `grep` `packages/aula-core/src/engine.ts` and `packages/aula-core/src/manim.ts` of the checkout. The docs: [Timing on spoken words](https://github.com/lucasavila00/aula/blob/main/docs/agents/chapters.md#timing-on-spoken-words), [How long a move takes](https://github.com/lucasavila00/aula/blob/main/docs/agents/chapters.md#how-long-a-move-takes), [Run times](https://github.com/lucasavila00/aula/blob/main/docs/agents/api.md#run-times), [Safe area](https://github.com/lucasavila00/aula/blob/main/docs/agents/chapters.md#safe-area) and [Updaters in a move](https://github.com/lucasavila00/aula/blob/main/docs/agents/chapters.md#updaters-in-a-move) (for motion that goes on in a hold).
+
+1. Give each ``` show`note``25%` ``` its function: ``` show`note``25%`((s) => { … }) ```. As Manim's `construct()`, the function runs one time for each drawing.
 2. The frame is `m.FRAME_WIDTH` by `m.FRAME_HEIGHT` (about 14.2 by 8 units), with the origin at the center. Keep the content in the safe area, below the docked heading (Pictures 11). Objects for the whole chapter go before the `return [` of `rows`. An object that one move makes and a later move uses is a `let` before `return [`.
 3. Write the plays as in Manim. The timing after the note gives the length of the move, and a `runTime` or a wait only changes the share of its part. To start a move on a later word, split its `say` at that word into two adjacent `say` rows. Change the share when the motion is too fast or too slow on the motion sheets. Do not change the words or the notes. If a note cannot be drawn, stop and report it (refer to [Where a finding goes](#where-a-finding-goes)).
-4. Run `tsc --noEmit` and fix each error. `tsc` finds a name that `m` or a mobject does not have. `aula check` gives only `… is not a function` for it.
-5. Run `aula preview <video> <folder> <chapter>:<line>` for one paragraph, or `<chapter>` for the chapter. `preview` runs `check` first and prints the findings of your chapter only: do not run `aula check` before it. Fix each finding and each [warning](#the-warnings) of the animator. Then open each contact sheet `sheet-*.png` of `stills/` and `motion/` in the chapter folder that `preview` wrote, with your image tool (in Claude Code: `Read` on the PNG). Open a single still or motion frame at full size when a sheet is too small to read. The file names are in [preview](https://github.com/lucasavila00/aula/blob/main/docs/agents/cli.md#preview). Your report has one line for each sheet that you opened: the file and what it shows, or the defect that you found on it. A file name alone proves only the tool call; the line about the picture proves that you read its pixels. A line that you could write with no picture ("looks fine") does not count.
-6. For an updater, or for motion that goes on in a hold (a flowing stream), read [Updaters in a move](https://github.com/lucasavila00/aula/blob/main/docs/agents/chapters.md#updaters-in-a-move). As Manim's `construct()`, the function of a move runs one time for each drawing.
+4. `tsc --noEmit` finds a name that `m` or a mobject does not have. `aula check` gives only `… is not a function` for it.
+5. `aula preview <video> <folder> <chapter>:<line>` draws one paragraph, and `<chapter>` the chapter. It runs `check` first and prints the findings of that chapter only. Open each contact sheet `sheet-*.png` of `stills/` and `motion/` in the chapter folder with your image tool (in Claude Code: `Read` on the PNG). The file names are in [preview](https://github.com/lucasavila00/aula/blob/main/docs/agents/cli.md#preview). A line about a sheet proves that you read its pixels; a file name alone proves only the tool call, and a line that you could write with no picture ("looks fine") does not count.
 
-**Exit**: no open move and no findings in the chapter, other than the narration waits that it reported, and the report of the animator has one line for each contact sheet that it opened after its last preview: the file and what it shows. A report with no such line is not done. Then step 6 for that chapter, also when other animators did not finish.
+**Exit**: `tsc --noEmit` has no error in the chapter module, `aula preview` of the chapter has no open move and no findings, other than the narration waits that the animator reported, and the report has one line for each contact sheet that it opened after its last preview: the file and what it shows, or the defect on it. A report with no such line is not done. Then step 6 for that chapter, also when other animators did not finish.
 
 ## Step 6: review the pictures
 
-**Role**: a new reviewer for each chapter, as soon as its animator finishes. Run `aula preview <video> <folder> <chapter>`. **Reads**: the contact sheets first (it opens each one with its image tool before it reads the words of a move), then `moves.md`, RULES.md and REVIEW.md. **Edits**: nothing.
+**Role**: a new reviewer for each chapter, as soon as its animator finishes. **Edits**: nothing. **Goal**: find what a viewer with the sound off would not learn, and each picture that breaks RULES.md. Follow [The picture review](REVIEW.md#the-picture-review) on the output of `aula preview <video> <folder> <chapter>`.
 
-Follow [The picture review](REVIEW.md#the-picture-review). **Exit**: the sound-off sentences, and `PASS` or findings, each blocking or polish. With findings, go to step 7 for that chapter.
+**Exit**: the sound-off sentences, one line for each opened sheet, and `PASS` or findings, each blocking or polish. With findings, go to step 7 for that chapter.
 
 When each chapter ended this step, and the [Effort](#effort) level has a review of the whole video, one more new reviewer reviews the whole video (refer to [The whole video](REVIEW.md#the-picture-review)). It reads the last preview folder of each chapter. Do not make a new preview of the whole video. Each of its findings goes to step 7 for its chapter.
 
 ## Step 7: apply the picture findings
 
-**Role**: the animator of the chapter. As in step 5. It fixes the blocking findings and, when the [Effort](#effort) level has them, the polish findings, in one pass. A finding names one move, but its rule applies to the full chapter: find each move of the chapter that breaks the same rule, and fix it in the same edit. When a blocking finding adds an object or changes what a move shows, change the note of that move in the same edit, so that the note says what the picture shows. A polish fix adds no object, does not change what a move shows, and adds no ideas: report a polish finding that needs more, and do not fix it. Do not change the narration, other chapters or the kit. When no word of the narration changes, step 2 does not run again. Then run one more preview of the chapter and open each new contact sheet, because the checks do not find each collision. **Exit**: each finding is fixed or reported, `aula preview` of the chapter has no findings other than the narration waits that it reported, and the report has one line for each sheet that it opened after its last preview: the file and what it shows. Then step 6 again for the chapter, with a new reviewer and the earlier blocking findings, only when there were blocking findings and the [Effort](#effort) level has a round left (only `full`).
+**Role**: the animator of the chapter, as in step 5. **Goal**: fix the blocking findings and, when the [Effort](#effort) level has them, the polish findings, in one pass.
+
+- A finding names one move, but its rule applies to the full chapter: fix each move of the chapter that breaks the same rule, in the same edit.
+- When a blocking finding adds an object or changes what a move shows, change the note of that move in the same edit, so that the note says what the picture shows.
+- A polish fix adds no object, does not change what a move shows, and adds no ideas. Report a polish finding that needs more, and do not fix it.
+- Do not change the narration, other chapters or the kit. When no word of the narration changes, step 2 does not run again.
+
+**Exit**: as step 5, after one more preview of the chapter, because the checks do not find each collision: no findings other than the reported narration waits, each finding fixed or reported, and one line for each sheet opened after the last preview. Then step 6 again for the chapter, with a new reviewer and the earlier blocking findings, only when there were blocking findings and the [Effort](#effort) level has a round left (only `full`).
 
 ## Step 8: polish
 
