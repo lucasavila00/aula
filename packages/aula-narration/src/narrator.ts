@@ -8,13 +8,7 @@ import type { Voice } from "@beff/aula-core";
 import type { Either } from "@beff/aula-core/errors";
 import { initG2p } from "@beff/aula-core/run";
 
-import {
-  type AulaVoiceParts,
-  type NoSpokenKind,
-  speakAulaVoice,
-  type Timing,
-  tryTimeAulaVoice,
-} from "./aula-voice.ts";
+import { type AulaVoiceParts, type NoSpokenKind, speakAulaVoice, type Timing, tryTimeAulaVoice } from "./aula-voice.ts";
 import { speechNarrator } from "./speech-narrator.ts";
 import type { Pace } from "./pace.ts";
 import { britishPhonemizer } from "./phonemize.ts";

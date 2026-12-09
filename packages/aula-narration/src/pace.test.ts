@@ -14,10 +14,16 @@ const sound = (length: number, from: number, to: number, level = 1): Float32Arra
 
 describe("pace", () => {
   test("each sentence is cut to its sound, and the sentences go one after the other with the pause", () => {
-    const paced = pacedSpeech([sound(600, 100, 500), sound(800, 200, 600)], RATE, 1, ["It runs.", "Then stops."], [
-      [word("It", 0.1, 0.2), word("runs.", 0.25, 0.5)],
-      [word("Then", 0.2, 0.3), word("stops.", 0.3, 0.6)],
-    ]);
+    const paced = pacedSpeech(
+      [sound(600, 100, 500), sound(800, 200, 600)],
+      RATE,
+      1,
+      ["It runs.", "Then stops."],
+      [
+        [word("It", 0.1, 0.2), word("runs.", 0.25, 0.5)],
+        [word("Then", 0.2, 0.3), word("stops.", 0.3, 0.6)],
+      ],
+    );
     expect(paced.starts).toEqual([0, 1400]);
     expect(paced.samples.length).toBe(400 + 1000 + 400);
     expect(paced.samples.subarray(400, 1400).every((sample) => sample === 0)).toBe(true);
@@ -30,7 +36,13 @@ describe("pace", () => {
   });
 
   test("a word time outside the sound of its sentence moves to its edge", () => {
-    const paced = pacedSpeech([sound(600, 100, 500)], RATE, 1, ["Go now."], [[word("Go", 0.05, 0.2), word("now.", 0.3, 0.55)]]);
+    const paced = pacedSpeech(
+      [sound(600, 100, 500)],
+      RATE,
+      1,
+      ["Go now."],
+      [[word("Go", 0.05, 0.2), word("now.", 0.3, 0.55)]],
+    );
     expect(paced.words).toEqual([word("Go", 0, 0.1), word("now.", 0.2, 0.4)]);
     // With no word times, the voice times the words another way.
     expect(pacedSpeech([sound(600, 100, 500)], RATE, 1, ["Go now."]).words).toBeNull();

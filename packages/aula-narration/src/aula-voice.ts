@@ -163,7 +163,6 @@ function cuePhonemesFor(capabilities: RunStorageCaps, words: readonly string[]):
   return getOrCompute(capabilities.runStorage.cuePhonemes, words.join(" "), () => cuePhonemesOf(words));
 }
 
-
 /** The successful layout of a cue. */
 interface LaidOut {
   /** The paced audio. */
