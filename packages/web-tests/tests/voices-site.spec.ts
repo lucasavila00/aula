@@ -17,7 +17,7 @@ test("a page that is not isolated plays a project that recommends Phonon with au
   expect(await page.evaluate(() => crossOriginIsolated)).toBe(false);
   await page.getByRole("button", { name: "Another Voice" }).click();
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 2 * 60_000 });
-  await expect(page.locator(".build-tag")).toContainText("voice aula-voice");
+  await expect(page.locator(".build-tag")).toContainText("voice aula/aula");
   await expect(page.locator("select.voice")).toBeHidden();
   expect(phonon).toEqual([]);
 });
