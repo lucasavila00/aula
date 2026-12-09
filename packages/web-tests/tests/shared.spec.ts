@@ -65,7 +65,8 @@ test("each video has its page, with its title and its Open Graph tags", async ({
 test("the URL of a video opens it; a click puts the URL and the title of the video in the page, and back returns to the list", async ({
   page,
 }) => {
-  await fakeNarrator(page, idleNarrators);
+  // A narrator that answers: the splash covers the page until the first picture of the video.
+  await fakeNarrator(page, fastNarrators, 50);
   await page.goto("/embed-clip/");
   await expect(chosen(page)).toHaveText(/Embed Clip$/);
   await expect(page).toHaveTitle("Embed Clip");

@@ -87,8 +87,9 @@ const GROUPS = [
 
 export default defineConfig({
   testDir: "tests",
-  // One build from scratch: the narration takes a while.
-  timeout: 5 * 60_000,
+  // A stuck test fails after 1 minute. The slowest test with no limit of its own takes about 40 s
+  // in CI; a test that needs more (a build from scratch, a long playback) sets its own limit.
+  timeout: 60_000,
   // In CI, the job of one shard of one browser, setup included, fails after 10 minutes (#966). A
   // run that hangs stops here first, with the names of its tests. A local run of every browser
   // takes longer: no limit there.

@@ -22,7 +22,7 @@ import {
 import { draftSkipMessage, type SiteBundle, type SiteBundleJson } from "@beff/aula-project";
 import { loadEngine } from "@beff/aula-core/run";
 import type { FsCapability, HostedFilesCapability, LogCapability } from "./capabilities.ts";
-import { pageHtml, site, videoHtml } from "./site.ts";
+import { contentType, pageHtml, site, videoHtml } from "./site.ts";
 
 const SERIES = fileURLToPath(new URL("../../../examples/series", import.meta.url));
 /** The capabilities of a site: the files, the lines it prints in `lines`, and hosted files whose
@@ -435,4 +435,15 @@ test("the site of examples/kit-logo carries the logo and the font of the kit", {
     );
   }
   expect(media).toContain("talk/brand/logo.svg");
+});
+
+test("each file of the built page, and each kind of media file, has a content type", async () => {
+  const page = fileURLToPath(new URL("../web/site/", import.meta.url));
+  const files = (await fs.readdir(page, { recursive: true, withFileTypes: true })).filter((entry) => entry.isFile());
+  expect(files.length).toBeGreaterThan(0);
+  expect(files.map((entry) => entry.name).filter((name) => contentType(name) === undefined)).toEqual([]);
+  const media = ["a.mp4", "a.webm", "a.wav", "a.mp3", "a.png", "a.JPG", "a.jpeg", "a.webp", "a.gif", "a.svg"];
+  expect(media.filter((name) => contentType(name) === undefined)).toEqual([]);
+  expect(contentType("index.html")).toBe("text/html; charset=utf-8");
+  expect(contentType("a/b.ts")).toBeUndefined();
 });
