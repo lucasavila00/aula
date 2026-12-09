@@ -1,8 +1,10 @@
-// `@beff/aula`: the published authoring API. A chapter module imports `m`, `defineChapter`
-// and the rows; a project module imports `defineProject`, and a series module `defineSeries`:
+// `@beff/aula`: the published authoring API. A chapter module imports `m`, `AulaChapter`
+// and the rows; a video module imports `AulaVideo`, and a series module `AulaSeries`. Each of
+// the three is a plain function that returns a plain object with a `_tag`; `isAulaVideo`,
+// `isAulaSeries` and `isAulaChapter` check the tag:
 //
-//   import { m, defineChapter, paragraph, say, show } from "@beff/aula";
-//   import { defineProject } from "@beff/aula";
+//   import { m, AulaChapter, paragraph, say, show } from "@beff/aula";
+//   import { AulaVideo } from "@beff/aula";
 //
 // Checks and renders are the `aula` command (`aula check`, `aula preview`, …), not this package.
 // `phonemize` gives the phonemes of a text, to test a reading: `await phonemize("Kokoro")`. It
@@ -13,10 +15,13 @@
 export {
   m,
   asset,
-  defineChapter,
-  defineProject,
-  defineSeries,
+  AulaChapter,
+  AulaVideo,
+  AulaSeries,
   embed,
+  isAulaChapter,
+  isAulaSeries,
+  isAulaVideo,
   loadEngine,
   paragraph,
   phonemize,
@@ -29,8 +34,7 @@ export type {
   Asset,
   AssetPath,
   Card,
-  ChapterDefinition,
-  ChapterFields,
+  AulaChapterFields,
   CheckedChapter,
   CheckedParagraph,
   Check,
@@ -44,12 +48,10 @@ export type {
   Reading,
   Readings,
   TextReading,
-  ProjectDefinition,
-  ProjectFields,
-  ProjectFieldsOf,
-  ProjectFont,
-  SeriesDefinition,
-  SeriesFields,
+  AulaVideoFields,
+  AulaVideoFieldsOf,
+  FontFile,
+  AulaSeriesFields,
   Music,
   EmbedOptions,
   Row,

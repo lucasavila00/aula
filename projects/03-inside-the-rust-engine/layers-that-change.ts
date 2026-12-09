@@ -1,4 +1,4 @@
-import { defineChapter, m, say, show } from "@beff/aula";
+import { AulaChapter, m, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
 
@@ -63,7 +63,7 @@ function pathIcon(i: number, bend = 0): m.Mobject {
  * fill at frame 3. */
 const first = (i: number): Look => ({ dx: 0, bright: i >= 3, bend: 0 });
 
-export default defineChapter({
+export default AulaChapter({
   id: "layers-that-change",
   heading: "Layers that change",
   metaphor:

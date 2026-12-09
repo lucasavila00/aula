@@ -10,7 +10,7 @@
 
 import { SOURCE_PREFIX } from "@beff/aula-bundle";
 import { assetUrl, stemSamples } from "@beff/aula-narration";
-import type { ModulesLike, MusicLike, VoiceChoice } from "@beff/aula-project";
+import type { ModulesLike, MusicLike, VoiceChoice } from "@beff/aula-video";
 
 import type { NarratorWorkers } from "../narrator/port.ts";
 

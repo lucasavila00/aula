@@ -1,10 +1,10 @@
 name: Bench
 
-# By hand only: `gh workflow run bench.yml [-f project=<folder>]`. Refer to docs/agents/development.md.
+# By hand only: `gh workflow run bench.yml [-f video=<folder>]`. Refer to docs/agents/development.md.
 on:
   workflow_dispatch:
     inputs:
-      project:
+      video:
         description: The folder of one video, such as examples/two-columns. Empty gives examples/bank-funding-and-solvency, the largest example..
         required: false
         default: ""
@@ -32,11 +32,11 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
         timeout-minutes: 5
-      # About 2 minutes for the largest example; a larger project takes longer.
-      - run: pnpm bench "$PROJECT"
+      # About 2 minutes for the largest example; a larger video takes longer.
+      - run: pnpm bench "$VIDEO"
         timeout-minutes: 10
         env:
-          PROJECT: ${{ inputs.project }}
+          VIDEO: ${{ inputs.video }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:

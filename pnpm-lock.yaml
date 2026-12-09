@@ -113,9 +113,9 @@ importers:
       '@beff/aula-narration':
         specifier: workspace:*
         version: link:../aula-narration
-      '@beff/aula-project':
+      '@beff/aula-video':
         specifier: workspace:*
-        version: link:../aula-project
+        version: link:../aula-video
       '@beff/client':
         specifier: ^1.0.1
         version: 1.0.1
@@ -187,9 +187,9 @@ importers:
       '@beff/aula-narration':
         specifier: workspace:*
         version: link:../aula-narration
-      '@beff/aula-project':
+      '@beff/aula-video':
         specifier: workspace:*
-        version: link:../aula-project
+        version: link:../aula-video
       '@beff/client':
         specifier: ^1.0.1
         version: 1.0.1
@@ -225,7 +225,7 @@ importers:
         specifier: 0.8.2
         version: 0.8.2(patch_hash=c9419e002df01cb98d9039b76f85edd8a66ce72ac64cdc9f3158a76c2cc47584)
 
-  packages/aula-project:
+  packages/aula-video:
     dependencies:
       '@beff/aula-bundle':
         specifier: workspace:*

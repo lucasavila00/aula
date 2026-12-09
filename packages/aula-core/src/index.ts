@@ -1,19 +1,20 @@
-// `@beff/aula`: a chapter module imports `m` (the Manim-style API, ./manim.ts), `defineChapter`
-// and the rows; a project module imports `defineProject`, and a series module `defineSeries`:
+// `@beff/aula`: a chapter module imports `m` (the Manim-style API, ./manim.ts), `AulaChapter`
+// and the rows; a video module imports `AulaVideo`, and a series module `AulaSeries`:
 //
-//   import { m, defineChapter, paragraph, say, show } from "@beff/aula";
-//   import { defineProject } from "@beff/aula";
+//   import { m, AulaChapter, paragraph, say, show } from "@beff/aula";
+//   import { AulaVideo } from "@beff/aula";
 //
 // readChapter, checkChapter and renderChapter run a chapter, as the CLI and the web app do.
 // renderScene runs a Manim construct, with no narration.
 export * as m from "./manim.ts";
 export {
-  defineChapter,
-  defineProject,
-  defineSeries,
+  AulaChapter,
+  AulaVideo,
+  AulaSeries,
   embed,
-  isProjectDefinition,
-  isSeriesDefinition,
+  isAulaChapter,
+  isAulaVideo,
+  isAulaSeries,
   seriesVideos,
   paragraph,
   pronounce,
@@ -30,8 +31,7 @@ export { DEFAULT_VOICE, isVoice, NARRATORS, voices } from "./voices.ts";
 export type { Narrator, NarratorInfo, Provider, Voice } from "./voices.ts";
 export type {
   Card,
-  ChapterDefinition,
-  ChapterFields,
+  AulaChapterFields,
   ChapterRun,
   CheckedChapter,
   CheckedParagraph,
@@ -49,12 +49,10 @@ export type {
   TextReading,
   SceneRun,
   Untimed,
-  ProjectDefinition,
-  ProjectFields,
-  ProjectFieldsOf,
-  ProjectFont,
-  SeriesDefinition,
-  SeriesFields,
+  AulaVideoFields,
+  AulaVideoFieldsOf,
+  FontFile,
+  AulaSeriesFields,
   SeriesSection,
   SeriesVideo,
   Music,

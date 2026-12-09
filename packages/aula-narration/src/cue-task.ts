@@ -1,4 +1,4 @@
-// The cue task of aula's worker pool (`@beff/aula-project/pool`): one cue of the narration, made
+// The cue task of aula's worker pool (`@beff/aula-video/pool`): one cue of the narration, made
 // by the narrator of the worker (one instance of the voice for each worker, loaded on its first
 // cue). The main process splits the narration into cues and joins their results in the order of
 // the script, so the cues of a video are made in parallel. The task runs the same code on the same

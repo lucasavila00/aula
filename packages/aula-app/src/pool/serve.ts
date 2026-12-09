@@ -7,7 +7,7 @@
 // Its one handler: an error that no code of the worker handled (an `error` event, or a rejection)
 // goes to the page as `crash`, with its message and its stack; the page stops the worker.
 
-import { serveTasks } from "@beff/aula-project/pool";
+import { serveTasks } from "@beff/aula-video/pool";
 
 import type { FromWorker, ToWorker } from "./messages.ts";
 import { markWorker } from "./pool-browser.ts";

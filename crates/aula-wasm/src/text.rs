@@ -2,8 +2,8 @@
 
 use std::cell::RefCell;
 
-use aula_project::narration;
-use aula_project::storyboard;
+use aula_video::narration;
+use aula_video::storyboard;
 
 use crate::bindings::aula::engine::types::{ChapterText, Diagnostic};
 use crate::bindings::exports::aula::engine::engine::{
@@ -218,7 +218,7 @@ pub(crate) fn check_title(place: aula_engine::Place, parts: Vec<SayPart>) -> Vec
         out.push(d);
     } else if out.is_empty() && texts.text.trim().is_empty() {
         out.push(
-            aula_diagnostic::Diagnostic::error("defineProject: empty title")
+            aula_diagnostic::Diagnostic::error("AulaVideo: empty title")
                 .code("empty-title")
                 .at(place.clone())
                 .hint("the title card is spoken first: give it a few words"),
@@ -226,7 +226,7 @@ pub(crate) fn check_title(place: aula_engine::Place, parts: Vec<SayPart>) -> Vec
     } else if out.is_empty() && !has_spoken_sound(&texts.spoken) {
         out.push(
             aula_diagnostic::Diagnostic::error(format!(
-                "defineProject: title {:?} has no spoken words",
+                "AulaVideo: title {:?} has no spoken words",
                 texts.text
             ))
             .code("title-no-spoken")
@@ -328,7 +328,7 @@ pub(crate) fn check(t: ChapterText) -> Vec<Diagnostic> {
     let mut out = storyboard::check(&t);
     if !t.heading.trim().is_empty() && !has_spoken_sound(&t.heading_spoken) {
         let mut d = aula_diagnostic::Diagnostic::error(format!(
-            "defineChapter: heading {:?} has no spoken words",
+            "AulaChapter: heading {:?} has no spoken words",
             t.heading
         ))
         .code("heading-no-spoken")

@@ -1,5 +1,5 @@
 // The voices that a run can pick (`--voice` of the CLI, the player's settings; a project gives
-// only a default, `defineProject({ recommendedNarrator })`): their ids, the keys of `NARRATORS`
+// only a default, `AulaVideo({ recommendedNarrator })`): their ids, the keys of `NARRATORS`
 // (#1040). The table of the files of each voice (its files, its language and its card) is `VOICES`
 // of @beff/aula-narration, which has an entry for each id here. An id is `<provider>/<voice>`
 // (#1071): `aula/aula` (the model aula-voice) and `phonon/<name>`. `aula/aula` is the default, and

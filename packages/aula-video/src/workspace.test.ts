@@ -1,0 +1,235 @@
+import { describe, expect, test } from "vitest";
+
+import { AulaVideo, AulaSeries } from "@beff/aula-core";
+import { PROVIDED_IMPORTS, type WorkspaceBundle } from "@beff/aula-bundle";
+
+import {
+  draftSkipMessage,
+  listedProjects,
+  loadBuiltVideos,
+  loadVideos,
+  type LocalVideo,
+  oneVideo,
+  workspaceHost,
+  type WorkspaceFiles,
+} from "./workspace.ts";
+
+/** A workspace in memory: the files `files`, by their paths. */
+const workspace = (files: Record<string, string>): WorkspaceFiles => ({
+  name: () => Promise.resolve("course"),
+  read: (path) => Promise.resolve(files[path] ?? null),
+  list: () => Promise.resolve([]),
+});
+
+/** A step that the test must not reach. */
+const unreached = (): never => {
+  throw new Error("the load went past the list of the projects");
+};
+
+/** A bundler's build that never answers. */
+const unanswered = (): Promise<never> => new Promise(() => undefined);
+
+describe("loadVideos", () => {
+  test("a folder with no index.ts is an error that names it", async () => {
+    await expect(
+      loadVideos(
+        workspace({ "intro/index.ts": "" }),
+        workspaceHost(() => []),
+        { load: unreached },
+        { build: unreached },
+        {},
+      ),
+    ).rejects.toThrow("no index.ts in course: export default AulaVideo(...) or AulaSeries(...)");
+  });
+
+  test("it tells when the engine is loaded, while the bundle is still in progress", async () => {
+    const loaded = Promise.withResolvers<void>();
+    // A bundler that never answers: the load stays at the bundle, after the engine's load.
+    void loadVideos(
+      workspace({ "index.ts": "" }),
+      workspaceHost(() => []),
+      { load: unreached },
+      { build: unanswered },
+      {},
+      () => {
+        loaded.resolve();
+      },
+    );
+    await expect(loaded.promise).resolves.toBeUndefined();
+  });
+});
+
+describe("loadBuiltVideos", () => {
+  test("loads a prebuilt WorkspaceBundle without invoking any bundler and links player imports", async () => {
+    const bundle: WorkspaceBundle = {
+      name: "course",
+      code: `import { AulaVideo } from ${JSON.stringify(PROVIDED_IMPORTS["@beff/aula"])};\nexport default AulaVideo({ id: "intro", music: false, title: "Intro", chapters: [] });\n`,
+      map: '{"version":3,"sources":[],"mappings":""}',
+      packages: [],
+    };
+    const seen: string[] = [];
+    let engineCalled = false;
+    const loaded = await loadBuiltVideos(
+      bundle,
+      workspaceHost(() => []),
+      {
+        load: ({ code }) => {
+          seen.push(code);
+          return Promise.resolve({
+            url: "blob:test",
+            exports: {
+              default: AulaSeries({
+                id: "course",
+                title: "Course",
+                videos: [
+                  AulaSeries({
+                    id: "basics",
+                    title: "Basics",
+                    videos: [AulaVideo({ id: "intro", music: false, title: "Intro", chapters: [] })],
+                  }),
+                ],
+              }),
+            },
+          });
+        },
+      },
+      { "@beff/aula": "https://site.test/assets/abc/aula.js" },
+      () => {
+        engineCalled = true;
+      },
+    );
+    expect(engineCalled).toBe(true);
+    expect(seen[0]).toContain(`from "https://site.test/assets/abc/aula.js"`);
+    expect(seen[0]).not.toContain("aula-provide:");
+    expect(loaded._tag).toBe("Right");
+    if (loaded._tag !== "Right") return;
+    expect(loaded.right.title).toBe("Course");
+    expect(loaded.right.projects.map((p) => ({ id: p.id, sections: p.sections, title: p.title }))).toEqual([
+      { id: "intro", sections: [{ id: "basics", title: "Basics" }], title: "Intro" },
+    ]);
+    expect(loaded.right.projects[0]?.draft).toBe(false);
+  });
+
+  test("draft: true on AulaVideo is kept on the loaded project", async () => {
+    const bundle: WorkspaceBundle = {
+      name: "course",
+      code: `import { AulaVideo } from ${JSON.stringify(PROVIDED_IMPORTS["@beff/aula"])};\nexport default AulaVideo({ id: "wip", music: false, title: "WIP", draft: true, chapters: [] });\n`,
+      map: '{"version":3,"sources":[],"mappings":""}',
+      packages: [],
+    };
+    const loaded = await loadBuiltVideos(
+      bundle,
+      workspaceHost(() => []),
+      {
+        load: () =>
+          Promise.resolve({
+            url: "blob:test",
+            exports: { default: AulaVideo({ id: "wip", music: false, title: "WIP", draft: true, chapters: [] }) },
+          }),
+      },
+      PROVIDED_IMPORTS,
+    );
+    expect(loaded._tag).toBe("Right");
+    if (loaded._tag !== "Right") return;
+    expect(loaded.right.projects[0]?.draft).toBe(true);
+  });
+
+  test("an index.ts that exports something else is a diagnostic that names the file", async () => {
+    const bundle: WorkspaceBundle = {
+      name: "course",
+      code: "",
+      map: '{"version":3,"sources":[],"mappings":""}',
+      packages: [],
+    };
+    const loaded = await loadBuiltVideos(
+      bundle,
+      workspaceHost(() => []),
+      { load: () => Promise.resolve({ url: "blob:test", exports: { default: [] } }) },
+      PROVIDED_IMPORTS,
+    );
+    expect(loaded).toMatchObject({
+      _tag: "Left",
+      left: [
+        {
+          message: "the default export of index.ts is not an AulaVideo or an AulaSeries",
+          hint: "write `export default AulaVideo({ id, title, music, chapters })` or `export default AulaSeries({ id, title, videos })`",
+        },
+      ],
+    });
+  });
+});
+
+/** A local project stub for `listedProjects` tests. */
+const listed = (name: string, draft: boolean): LocalVideo => ({
+  id: name,
+  sections: [],
+  music: false,
+  recommendedNarrator: "aula/aula",
+  title: name,
+  draft,
+  chapters: 1,
+  titles: [name],
+  names: ["title"],
+  script: () => ({ _tag: "Right", right: { script: [] } }),
+  render: () => ({ _tag: "Left", left: [] }),
+});
+
+describe("workspaceHost", () => {
+  test("the owner root of a file is the folder of its package, as in the host of Node (#1072)", () => {
+    const host = workspaceHost(() => [], undefined, ["kit", "talk/kit"]);
+    const owner = (file: string) => host.owner?.(file);
+    expect(owner("kit/card.ts")).toEqual({ root: "kit", file: "kit/card.ts" });
+    expect(owner("talk/kit/brand/a.ts")).toEqual({ root: "talk/kit", file: "talk/kit/brand/a.ts" });
+    expect(owner("talk/index.ts")).toEqual({ root: "", file: "talk/index.ts" });
+    expect(owner("kitten/a.ts")).toEqual({ root: "", file: "kitten/a.ts" });
+    expect(owner("node_modules/lib/a.js")).toEqual({ root: "node_modules/lib", file: "node_modules/lib/a.js" });
+    expect(owner("https://pages.test/assets/aula.js")).toBeUndefined();
+  });
+});
+
+describe("listedProjects", () => {
+  test("omits draft projects, including a singleton draft at the root", () => {
+    expect(listedProjects([listed("done", false), listed("wip", true)]).map((p) => p.id)).toEqual(["done"]);
+    expect(listedProjects([listed("wip", true)]).map((p) => p.id)).toEqual([]);
+  });
+
+  test("includeDrafts keeps every project", () => {
+    const projects = [listed("done", false), listed("wip", true)];
+    expect(listedProjects(projects, { includeDrafts: true }).map((p) => p.id)).toEqual(["done", "wip"]);
+    expect(listedProjects([listed("wip", true)], { includeDrafts: true }).map((p) => p.id)).toEqual(["wip"]);
+  });
+});
+
+test("draftSkipMessage names the video and the flag", () => {
+  expect(draftSkipMessage("wip")).toBe("skipping wip because it is a draft (pass --include-drafts to check it)");
+});
+
+describe("oneVideo", () => {
+  const videos = [
+    { id: "intro", draft: false },
+    { id: "wip", draft: true },
+  ];
+  const options = { command: "export", folder: "course", includeDrafts: false };
+  test("a series needs --video, and the error names the videos", () => {
+    expect(() => oneVideo(videos, { ...options, series: true, video: undefined })).toThrow(
+      "aula export needs one video: course/index.ts is a series; give --video <id>",
+    );
+  });
+  test("--video picks the video by its id", () => {
+    expect(oneVideo(videos, { ...options, series: true, video: "intro" })).toBe(videos[0]);
+  });
+  test("a name that the series does not have is an error", () => {
+    expect(() => oneVideo(videos, { ...options, series: true, video: "nope" })).toThrow(
+      "aula export: course/index.ts has no video nope",
+    );
+  });
+  test("a draft needs --include-drafts", () => {
+    expect(() => oneVideo(videos, { ...options, series: true, video: "wip" })).toThrow("wip is a draft");
+    expect(oneVideo(videos, { ...options, series: true, video: "wip", includeDrafts: true })).toBe(videos[1]);
+  });
+  test("a video alone needs no --video", () => {
+    expect(oneVideo([videos[0] ?? { id: "", draft: false }], { ...options, series: false, video: undefined })).toBe(
+      videos[0],
+    );
+  });
+});

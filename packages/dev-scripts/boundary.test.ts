@@ -31,7 +31,7 @@ const LAYERS: Readonly<Record<string, Layer>> = {
   "packages/aula-core": "core",
   "packages/aula-narration": "core",
   "packages/aula-bundle": "core",
-  "packages/aula-project": "core",
+  "packages/aula-video": "core",
   "packages/aula-method": "userspace",
   "packages/example-kit": "userspace",
   projects: "userspace",
@@ -172,7 +172,7 @@ test("the check sees the imports of the packages", () => {
   // A guard against a check that passes because it reads nothing.
   const all = edges().map(({ from, to }) => `${from} -> ${to}`);
   expect(all).toContain("packages/aula-cli-src -> packages/aula-narration");
-  expect(all).toContain("packages/aula-cli-src -> packages/aula-project");
+  expect(all).toContain("packages/aula-cli-src -> packages/aula-video");
   expect(all).toContain("packages/aula-web-pages -> packages/aula-app");
   expect(all).toContain("examples -> packages/example-kit");
 });

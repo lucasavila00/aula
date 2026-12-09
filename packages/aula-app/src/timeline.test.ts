@@ -1,4 +1,4 @@
-import { type ReadyChapter, readyEnd, readyParts } from "@beff/aula-project";
+import { type ReadyChapter, readyEnd, readyParts } from "@beff/aula-video";
 import { describe, expect, test } from "vitest";
 
 import { barStep, clock, chapterAt, makingAt } from "./timeline.ts";

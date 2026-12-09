@@ -1,6 +1,6 @@
 // Stable codes of the method's paragraph findings (#640 item 4).
 import { expect, test } from "vitest";
-import { checkChapter, defineChapter, defineProject, m, say, show } from "@beff/aula-core";
+import { checkChapter, AulaChapter, AulaVideo, m, say, show } from "@beff/aula-core";
 import { v8Frames } from "@beff/aula-core/run";
 
 import { paragraph } from "./index.ts";
@@ -17,13 +17,13 @@ const theme: m.Theme = {
 };
 
 test("a paragraph with no mechanism has code method-no-mechanism", () => {
-  const project = defineProject({
+  const project = AulaVideo({
     id: "a-project",
     music: false,
     title: "A project",
     theme,
     chapters: [
-      defineChapter({
+      AulaChapter({
         id: "two-squares",
         heading: "Two squares",
         metaphor: "a square",
@@ -44,13 +44,13 @@ test("a paragraph with no mechanism has code method-no-mechanism", () => {
 });
 
 test("a missing source path has code method-missing-source", () => {
-  const project = defineProject({
+  const project = AulaVideo({
     id: "a-project",
     music: false,
     title: "A project",
     theme,
     chapters: [
-      defineChapter({
+      AulaChapter({
         id: "two-squares",
         heading: "Two squares",
         metaphor: "a square",

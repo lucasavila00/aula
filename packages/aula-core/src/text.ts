@@ -1,4 +1,4 @@
-// The engine's pure text rules (crates/aula-project): script, narration script, check,
+// The engine's pure text rules (crates/aula-video): script, narration script, check,
 // timeline, script beats, narration estimate, and the one diagnostic text format.
 import { engine } from "./load.ts";
 import { type Lexicon, lexiconEntries } from "./lexicon.ts";
@@ -63,9 +63,9 @@ export function scriptMarkdown(title: string, texts: readonly ChapterText[]): st
 }
 
 /** The narration script, one list of cues for each chapter: the title card (the title), then
- * each chapter (its heading and paragraphs). `project` is the project (`defineProject`), or its
+ * each chapter (its heading and paragraphs). `project` is the project (`AulaVideo`), or its
  * title, the parts of its title, its lexicon and its pauses. The spoken text of the title has the
- * readings of its `pronounce` words and of the project lexicon, as each `say` of `texts` has;
+ * readings of its `pronounce` words and of the video lexicon, as each `say` of `texts` has;
  * without `titleParts`, the title is one plain part. The spoken text of each heading is the
  * `headingSpoken` of its chapter text. The pause after each paragraph is
  * `pauseBetweenParagraphsSeconds`, and each cue has `pauseBetweenSentencesSeconds` as its
@@ -151,8 +151,8 @@ export function paragraphAt(text: ChapterText, line: number): number | undefined
   return engine.paragraphAt(text, line);
 }
 
-/** The phonemes of English text as Kokoro's British voices read it: the project lexicon
- * `lexicon` (`defineProject({ lexicon })`), aula's pronunciation lexicon, then misaki 0.9.4's
+/** The phonemes of English text as Kokoro's British voices read it: the video lexicon
+ * `lexicon` (`AulaVideo({ lexicon })`), aula's pronunciation lexicon, then misaki 0.9.4's
  * British G2P (crates/aula-g2p), with eSpeak NG for the words that its dictionaries do not
  * have. The same on every run, in Node and in the browser. Test a reading of the project
  * lexicon with it before the narration. An entry with a problem (`checkLexicon`) is left out.
@@ -179,7 +179,7 @@ export function phonemizeWithUnknowns(text: string, lexicon: Lexicon = {}): { ph
  * A word is `ambiguous` when the context decides its reading and aula's lexicon gives it one
  * reading (`sin`, `GB`, `3:00`): `reading` is that reading in words. A word is `unknown` when no
  * dictionary has it, so eSpeak NG guesses it: `reading` is the phonemes of the word alone. A
- * word that `pronounce` or the project lexicon decides is never in the list. `aula check` gives
+ * word that `pronounce` or the video lexicon decides is never in the list. `aula check` gives
  * a note for each word. */
 export function unclearWords(given: readonly string[]): UnclearWord[] {
   return engine.unclearWords([...given]);

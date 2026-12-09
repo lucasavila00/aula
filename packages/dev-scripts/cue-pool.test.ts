@@ -20,9 +20,9 @@ import { expect, test } from "vitest";
 
 import { narrateScript, type NarratedChapter } from "../aula-narration/src/index.ts";
 import { aulaVoice, type FsCapability } from "../aula-narration/src/node.ts";
-import { texts } from "../aula-project/src/chapters.ts";
-import { host, loadProject } from "../aula-project/src/node.ts";
-import type { Pool, PoolCapability } from "../aula-project/src/pool.ts";
+import { texts } from "../aula-video/src/chapters.ts";
+import { host, loadVideo } from "../aula-video/src/node.ts";
+import type { Pool, PoolCapability } from "../aula-video/src/pool.ts";
 import { pooledNarrators } from "../aula-cli-src/src/aula-voice.ts";
 import type { LogCapability, ThreadCapability } from "../aula-cli-src/src/capabilities.ts";
 import { nodePool } from "../aula-cli-src/src/pool-node.ts";
@@ -62,7 +62,7 @@ const voiceOn = (pool: Pool) =>
 
 /** The script of the example: the cues of each chapter. */
 async function script(): Promise<ScriptCue[][]> {
-  const project = await loadProject(files, (url) => import(url), ROOT, EXAMPLE);
+  const project = await loadVideo(files, (url) => import(url), ROOT, EXAMPLE);
   return narrationScript(project, texts(project, host(files, ROOT)));
 }
 

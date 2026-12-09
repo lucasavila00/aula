@@ -1,4 +1,4 @@
-import { m, defineChapter, say, show } from "@beff/aula";
+import { m, AulaChapter, say, show } from "@beff/aula";
 
 import { kit } from "example-kit";
 import { paragraph } from "./paragraph.ts";
@@ -8,7 +8,7 @@ const NOTES = "examples/bank-funding-and-solvency/notes.md";
 
 const fadedShift = (mo: m.Mobject, v: m.Point) => mo.animate.shift(v).setOpacity(0);
 
-export default defineChapter({
+export default AulaChapter({
   id: "the-contract-and-the-court",
   heading: "The contract and the court",
   metaphor:

@@ -1,7 +1,7 @@
 //! The camera modes (#762, #777): how the picture of a chapter moves while the chapter plays.
 //!
 //! A picture that does not move for more than a few seconds looks dead, so each chapter chooses
-//! a **camera mode** (`defineChapter({ camera })`). The mode moves the content of the chapter
+//! a **camera mode** (`AulaChapter({ camera })`). The mode moves the content of the chapter
 //! with a camera: a scale about the centre of the frame, or a small shift. The chrome (the card
 //! and the docked heading) does not move.
 //!
@@ -47,7 +47,7 @@ pub enum Shape {
 /// A camera mode: a named periodic motion of the camera.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct CameraMode {
-    /// The name that `defineChapter({ camera })` gives.
+    /// The name that `AulaChapter({ camera })` gives.
     pub name: &'static str,
     /// How the camera moves.
     pub shape: Shape,

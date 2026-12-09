@@ -1,4 +1,4 @@
-import { defineProject } from "@beff/aula";
+import { AulaVideo } from "@beff/aula";
 import { lexicon, theme } from "example-kit";
 import aTreeOfSharedNodes from "./a-tree-of-shared-nodes.ts";
 import fromStartToTarget from "./from-start-to-target.ts";
@@ -9,7 +9,7 @@ import twoComponents from "./two-components.ts";
 import pixelsOnTheCpu from "./pixels-on-the-cpu.ts";
 import fromATreeToPixels from "./from-a-tree-to-pixels.ts";
 
-export default defineProject({
+export default AulaVideo({
   id: "inside-the-rust-engine",
   music: { seed: "inside-the-rust-engine" },
   title: "Inside the Rust Engine",

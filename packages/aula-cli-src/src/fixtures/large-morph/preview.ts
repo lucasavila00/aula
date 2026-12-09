@@ -14,7 +14,7 @@ import { Worker } from "node:worker_threads";
 
 import { Capabilities } from "@beff/diy";
 import { initG2p, loadEngine, loadTex } from "@beff/aula-core/run";
-import type { PoolCapability } from "@beff/aula-project/pool";
+import type { PoolCapability } from "@beff/aula-video/pool";
 
 import type {
   EnvCapability,

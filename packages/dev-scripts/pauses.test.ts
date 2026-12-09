@@ -14,7 +14,7 @@ import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
 import { narrationScript } from "@beff/aula-core/text";
-import { defineChapter, defineProject, paragraph, readChapter, say } from "@beff/aula-core";
+import { AulaChapter, AulaVideo, paragraph, readChapter, say } from "@beff/aula-core";
 import { v8Frames } from "@beff/aula-core/run";
 import * as runtime from "phonon-tts/raw";
 import { beforeAll, expect, test } from "vitest";
@@ -57,7 +57,7 @@ function silences(samples: Float32Array, rate: number, shortest: number): number
 /** The two paragraphs of the test, two sentences each, with the default pauses. */
 async function paragraphs() {
   const host = { frames: v8Frames, name: (name: string) => path.basename(name), exists: () => true };
-  const chapter = defineChapter({
+  const chapter = AulaChapter({
     id: "banks",
     heading: "Banks",
     metaphor: "a vault",
@@ -69,7 +69,7 @@ async function paragraphs() {
       say`A loan becomes a new deposit. So the money supply grows.`,
     ],
   });
-  const project = defineProject({ id: "banks", music: false, title: "Banks", chapters: [chapter] });
+  const project = AulaVideo({ id: "banks", music: false, title: "Banks", chapters: [chapter] });
   const read = readChapter(project, 1, { host });
   if (read.value === undefined) throw new Error("the chapter did not read");
   // The two paragraph cues, without the heading: the pause after the first is the pause between

@@ -6,7 +6,7 @@
 // is a package like any other: the bundle has it.
 //
 // A workspace is the `index.ts` of a folder and the modules that it imports: a video
-// (`defineProject`) or a series (`defineSeries`). No folder is scanned.
+// (`AulaVideo`) or a series (`AulaSeries`). No folder is scanned.
 //
 // esbuild strips types a little more permissively than Node's type stripping (it accepts
 // enums and parameter properties, for example). The CLI under Node, and CI, stay the
@@ -334,13 +334,21 @@ export async function resolvePackage(tree: Tree, specifier: string, importer: st
   return null;
 }
 
-/** The module of a folder: its default export is a video (`defineProject`) or a series
- * (`defineSeries`). Each command reads it, and nothing else, to find its videos. */
+/** The module of a folder: its default export is a video (`AulaVideo`) or a series
+ * (`AulaSeries`). Each command reads it, and nothing else, to find its videos. */
 export const INDEX = "index.ts";
 
 /** The error of a folder with no `index.ts`. */
 export const noIndexMessage = (folder: string): string =>
-  `no ${INDEX} in ${folder}: export default defineProject(...) or defineSeries(...)`;
+  `no ${INDEX} in ${folder}: export default AulaVideo(...) or AulaSeries(...)`;
+
+/** The error of an `index.ts` (`file`) whose default export is not a video or a series. */
+export const notIndexMessage = (file: string): string =>
+  `the default export of ${file} is not an AulaVideo or an AulaSeries`;
+
+/** The hint of `notIndexMessage`. */
+export const NOT_INDEX_HINT =
+  "write `export default AulaVideo({ id, title, music, chapters })` or `export default AulaSeries({ id, title, videos })`";
 
 /** The folders of the nearest package.json of the files `inputs` (paths from the root of `tree`)
  * that are not in `node_modules`, sorted: not the root. */

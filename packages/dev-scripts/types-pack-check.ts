@@ -3,8 +3,8 @@
 // - The names that `dist/index.d.ts` exports are the names that `src/index.ts` exports, values
 //   and types.
 // - The value names of `dist/index.d.ts` are the keys of `dist/index.js`.
-// - `tsc --noEmit` passes on examples/kit-logo (a `defineSeries` index, a kit that imports
-//   `type ProjectFont`) and on example-kit, with `@beff/aula` from the tarball, not the source.
+// - `tsc --noEmit` passes on examples/kit-logo (a `AulaSeries` index, a kit that imports
+//   `type FontFile`) and on example-kit, with `@beff/aula` from the tarball, not the source.
 // It needs no network: the tarball is unpacked into a temporary node_modules.
 import { execFileSync, spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempDisposableSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";

@@ -1,9 +1,9 @@
-import { m, defineChapter, paragraph, say, show } from "@beff/aula";
+import { m, AulaChapter, paragraph, say, show } from "@beff/aula";
 
 /** A unit square at `center`. */
 const tile = (center: m.Point) => m.Square({ sideLength: 1 }).setFill(m.YELLOW, { opacity: 0.5 }).moveTo(center);
 
-export default defineChapter({
+export default AulaChapter({
   id: "double-the-side",
   heading: "Double the side",
   metaphor: "a square tiled with unit squares.",

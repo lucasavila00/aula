@@ -6,7 +6,7 @@ aula narrates each video. For a long time it had one narrator, aula-voice: a sma
 
 ## Decision
 
-1. **The voice is a late decision.** The voice is a setting of each run: the player, `aula export`, `aula check`, `aula preview`, `aula timeline` and `aula site`. It is never a setting of the project. A project can only give `recommendedNarrator`: the voice of a run that gives none. Why: the project is written one time, and any voice can speak it. In the player, the setting is "Use recommended" (the default) or "Force" one voice. The choice lives only in memory: a reload goes back to "Use recommended", and a change applies with no reload. The setting is a menu behind a cog button in the player's controls, as in other video players, with the voices grouped by model. The id of a voice is `<provider>/<voice>` ([#1071](https://github.com/lucasavila00/aula/issues/1071)): the provider is the code that runs it (`aula` or `phonon`). aula-voice is `aula/aula`. Why: a provider can have more voices, and a setting that depends on the provider (for example the lexicon) has one key for each provider.
+1. **The voice is a late decision.** The voice is a setting of each run: the player, `aula export`, `aula check`, `aula preview`, `aula timeline` and `aula site`. It is never a setting of the video. A video can only give `recommendedNarrator`: the voice of a run that gives none. Why: the video is written one time, and any voice can speak it. In the player, the setting is "Use recommended" (the default) or "Force" one voice. The choice lives only in memory: a reload goes back to "Use recommended", and a change applies with no reload. The setting is a menu behind a cog button in the player's controls, as in other video players, with the voices grouped by model. The id of a voice is `<provider>/<voice>` ([#1071](https://github.com/lucasavila00/aula/issues/1071)): the provider is the code that runs it (`aula` or `phonon`). aula-voice is `aula/aula`. Why: a provider can have more voices, and a setting that depends on the provider (for example the lexicon) has one key for each provider.
 
 2. **aula-voice always ships, and it is the fallback.** Each site and each build has aula-voice. Where the voice of the run cannot run (for example, a page that is not cross-origin isolated), the video plays with aula-voice, on aula-voice's own clocks. The page always loads aula-voice first, and loads another voice only when the run needs it. The viewer can cancel that load, and then the player forces aula-voice. Why: a video always plays.
 
@@ -20,10 +20,10 @@ aula narrates each video. For a long time it had one narrator, aula-voice: a sma
 
 ## Rejected options
 
-- **The voice in the project:** it ties a text that any voice can speak to one voice, and a page that cannot run that voice could not play the video.
+- **The voice in the video:** it ties a text that any voice can speak to one voice, and a page that cannot run that voice could not play the video.
 - **Cuts at commas, or groups of sentences:** a cut changes the reading, and the place of a good cut depends on the voice; a group can be split again by the voice's runtime.
 - **A forced-aligner model for the word times (for now):** it adds a model and a download, and its float code must give the same bits in each place.
 
 ## Consequences
 
-A run can change its voice with no change to the project. The length of a video can differ between two viewers, because each voice has its own clocks. `aula check` checks the timeline of the run's voice and the timeline of aula-voice, because a viewer can get either. A voice with no durations costs a full speech for each clock, because its word times come from its sound.
+A run can change its voice with no change to the video. The length of a video can differ between two viewers, because each voice has its own clocks. `aula check` checks the timeline of the run's voice and the timeline of aula-voice, because a viewer can get either. A voice with no durations costs a full speech for each clock, because its word times come from its sound.

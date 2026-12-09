@@ -1,5 +1,5 @@
 //! The sources of the pictures: each one gives the pixels of its picture for a requested size.
-//! The host (`aula-project`) has already refused the files whose pixels depend on the viewer.
+//! The host (`aula-video`) has already refused the files whose pixels depend on the viewer.
 
 use std::io::Cursor;
 

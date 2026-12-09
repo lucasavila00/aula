@@ -35,7 +35,7 @@ import {
   type StemFile,
   VOICES,
 } from "@beff/aula-narration";
-import { Problems } from "@beff/aula-project";
+import { Problems } from "@beff/aula-video";
 
 import { nodeTree } from "../bundler.ts";
 import type {
@@ -47,7 +47,7 @@ import type {
   HostedFilesCapability,
   WeightsCapability,
 } from "../capabilities.ts";
-import { exists } from "../project.ts";
+import { exists } from "../video.ts";
 import { contentType, type Resolved, type SiteFiles, siteFiles } from "../site.ts";
 import { resolveRootProjects } from "../workspace-load.ts";
 import { watcher } from "./reload.ts";

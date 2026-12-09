@@ -1,9 +1,9 @@
-import { defineProject } from "@beff/aula";
+import { AulaVideo } from "@beff/aula";
 
 import chapter from "./chapter.ts";
 
 /** A one-chapter fixture for kit tests of paragraph checks (`aula check --json`). */
-export default defineProject({
+export default AulaVideo({
   id: "fixture",
   music: false,
   title: "Method fixture",

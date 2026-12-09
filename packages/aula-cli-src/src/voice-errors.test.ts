@@ -1,6 +1,6 @@
 // The errors of the voice of a run (#934): a voice that is not in the table is `voice-unknown`
 // where it was given, and a file of the voice that cannot be had is `voice-download` at the
-// project's defineProject call, with the URL and the HTTP status.
+// project's AulaVideo call, with the URL and the HTTP status.
 import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
 import { narrators } from "@beff/aula-narration/node";
-import { Problems } from "@beff/aula-project";
+import { Problems } from "@beff/aula-video";
 import { expect, test } from "vitest";
 
 import type { FsCapability, LogCapability, NarratorCapability } from "./capabilities.ts";
@@ -27,7 +27,7 @@ test("--voice with a name that is not a voice is voice-unknown, and lists the vo
   expect(() => voiceOption(new Map([["--voice", "nope"]]))).toThrow("--voice nope is not a voice of aula");
 });
 
-test("a voice file that answers 404 is voice-download at the defineProject call", async () => {
+test("a voice file that answers 404 is voice-download at the AulaVideo call", async () => {
   const fsCapability = { ...fs, existsSync, statSync, readFileSync };
   const cache = await fs.mkdtemp(path.join(os.tmpdir(), "aula-voice-download-"));
   const asked: string[] = [];
@@ -46,7 +46,7 @@ test("a voice file that answers 404 is voice-download at the defineProject call"
   const line =
     readFileSync(path.join(ROOT, FIXTURE), "utf8")
       .split("\n")
-      .findIndex((l) => l.includes("defineProject({")) + 1;
+      .findIndex((l) => l.includes("AulaVideo({")) + 1;
   const checked = check(capabilities, ROOT, notes, []);
   await expect(checked).rejects.toBeInstanceOf(Problems);
   await expect(checked).rejects.toMatchObject({

@@ -2,7 +2,7 @@
   "name": "@beff/aula-core",
   "version": "0.8.2",
   "type": "module",
-  "description": "Private engine of aula: Manim CE API, defineChapter, loadEngine, check/read/render. Published consumers use @beff/aula.",
+  "description": "Private engine of aula: Manim CE API, AulaChapter, loadEngine, check/read/render. Published consumers use @beff/aula.",
   "license": "MIT AND GPL-3.0-or-later",
   "repository": {
     "type": "git",

@@ -1,4 +1,4 @@
-import { m, defineChapter, paragraph, say, show } from "@beff/aula";
+import { m, AulaChapter, paragraph, say, show } from "@beff/aula";
 
 /** A column of `n` short white lines at `x`. */
 const column = (n: number, x: number) =>
@@ -20,7 +20,7 @@ const wave = () =>
     )
     .setStroke("#EBB24C", { width: 3 });
 
-export default defineChapter({
+export default AulaChapter({
   id: "lines-into-a-wave",
   heading: "Lines into a wave",
   metaphor: "a column of lines",

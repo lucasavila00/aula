@@ -1,8 +1,8 @@
-import { defineProject } from "@beff/aula";
+import { AulaVideo } from "@beff/aula";
 import { theme } from "example-kit";
 import aDot from "./a-dot.ts";
 
-export default defineProject({
+export default AulaVideo({
   id: "short-dot",
   music: false,
   title: "Short Dot",

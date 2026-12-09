@@ -21,7 +21,7 @@ import {
   pinnedFiles,
 } from "@beff/aula-narration/node";
 import type * as cue from "@beff/aula-narration/cue-task";
-import { type PoolCapability, type TaskRef, taskGroup } from "@beff/aula-project/pool";
+import { type PoolCapability, type TaskRef, taskGroup } from "@beff/aula-video/pool";
 
 import type { FsCapability, LogCapability } from "./capabilities.ts";
 import { nodeTask } from "./pool-node.ts";
