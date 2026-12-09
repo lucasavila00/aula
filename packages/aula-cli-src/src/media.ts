@@ -35,9 +35,18 @@ export async function ffmpegFed(
   args: readonly string[],
   input: (stdin: Writable) => Promise<void>,
 ): Promise<void> {
-  using child = capabilities.spawn("ffmpeg", ["-hide_banner", "-loglevel", "error", "-nostdin", "-y", ...args], {
+  const child = capabilities.spawn("ffmpeg", ["-hide_banner", "-loglevel", "error", "-nostdin", "-y", ...args], {
     stdio: ["pipe", "ignore", "pipe"],
   });
+  // When `input` throws, ffmpeg stops. ffmpeg that waits on a read of its stdin does not stop on a
+  // SIGTERM alone: the end of its stdin wakes the read. The SIGTERM comes first, so ffmpeg takes
+  // that end as a stop and does not finish the output file. After a normal exit, both do nothing.
+  using stop = {
+    [Symbol.dispose]: () => {
+      child.kill();
+      child.stdin.destroy();
+    },
+  };
   let stderr = "";
   child.stderr.setEncoding("utf8");
   child.stderr.on("data", (d: string) => (stderr += d));
@@ -57,16 +66,7 @@ export async function ffmpegFed(
   child.stdin.on("error", () => undefined);
   // ffmpeg can stop while the frames are still being drawn: the writes stop, and its exit has the
   // reason.
-  try {
-    await input(child.stdin);
-  } catch (error) {
-    // ffmpeg that waits on a read of its stdin does not stop on a SIGTERM alone: the end of its
-    // stdin wakes the read. The SIGTERM comes first, so ffmpeg takes that end as a stop and does
-    // not finish the output file.
-    child.kill();
-    child.stdin.destroy();
-    throw error;
-  }
+  await input(child.stdin);
   child.stdin.end();
   const failed = await exited;
   if (failed !== undefined) throw failed;
