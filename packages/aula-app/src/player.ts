@@ -14,7 +14,8 @@
 //
 // The build computes the timeline (the chapters with their start seconds, the video's
 // `duration`) and the errors, and decides what to make next; the player only plays, and reports
-// seeks and its position. It watches the state of the build: the build gives the new state after
+// its place: after each seek, when the position goes into another chapter, and one time for each
+// second of play (`FOLLOW` of playback.ts). A paused player sends nothing. It watches the state of the build: the build gives the new state after
 // each change. The build draws each chapter on the narrator's clock, then speaks its cues one at a
 // time. The player holds, for each drawn chapter, its picture and its audio.
 //
@@ -33,7 +34,7 @@
 // The picture of a drawn chapter shows at once, also when it is paused or when no sound is ready.
 // On every animation frame the view shows the frame of the scene of the chapter at the clock's time.
 //
-// The ready parts of the video (`readyParts` of timeline.ts) are the drawn chapters with audio, less
+// The ready parts of the video (`readyParts` of `@beff/aula-project`) are the drawn chapters with audio, less
 // the cues with no sound. Silence between cues is ready when its chapter is drawn. The player makes
 // the list once for each new state of the build, and every use reads it: the start rule, the hold,
 // the wait, the limit of the worklet and the seek bar (#1025). So the bar never shows a part as
@@ -101,7 +102,7 @@ import { FPS } from "@beff/aula-core/run";
 import type { Diagnostic } from "@beff/aula-core/text";
 
 import type { BuildCapability, BuildState, BuiltChapter, Place, TimelineChapter } from "@beff/aula-project";
-import { NOT_LISTED_CODE } from "@beff/aula-project";
+import { NOT_LISTED_CODE, readyEnd, readyParts, type Span } from "@beff/aula-project";
 import type { AudioCapability } from "./capabilities.ts";
 import { feed } from "./feed.ts";
 import type { VoiceLoad } from "./narrator/voice-load.ts";
@@ -119,7 +120,7 @@ import {
   type Wait,
   wants,
 } from "./playback.ts";
-import { chapterAt, makingAt, placeAt, readyEnd, readyParts, type Span } from "./timeline.ts";
+import { chapterAt, makingAt, placeAt } from "./timeline.ts";
 import type { WakeCapability } from "./wake.ts";
 import type { FromProcessor } from "./worklet.ts";
 
@@ -471,7 +472,8 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
       const again = event.type === "seek" || event.type === "chapter" || event.type === "choose";
       if (!was || again) play(current, state.at);
     } else if (was) pause();
-    // The build makes the chapters of the place that the player gave it last.
+    // The build makes the video after the place that the player gave it last: a seek, a new
+    // chapter, or each second of play.
     if (state.kind !== "idle" && old.kind !== "idle" && state.asked !== old.asked && event.type !== "choose") {
       capabilities.build.seek(current.name, placeAt(current.chapters, state.asked.at));
     }

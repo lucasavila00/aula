@@ -84,12 +84,7 @@ async function recorded(page: Page): Promise<void> {
         if (!port) return;
         port.addEventListener(
           "message",
-          ({ data: { id, kind, words: given } }: MessageEvent<{ id: number; kind: string; words: string[] }>) => {
-            if (kind === "time") {
-              const { words, samples, rate } = speech(given);
-              port.postMessage({ kind: "timing", id, samples: samples.length, sampleRate: rate, words });
-              return;
-            }
+          ({ data: { id, words: given } }: MessageEvent<{ id: number; words: string[] }>) => {
             setTimeout(() => {
               const { words, samples, rate } = speech(given);
               port.postMessage({ kind: "speech", id, samples, sampleRate: rate, words }, [samples.buffer]);
@@ -216,6 +211,29 @@ function faults(page: Page, from: number, to: number) {
   );
 }
 
+/** Waits until the recording has the sound to audio time `to`: the tap posts its blocks in
+ * batches. */
+async function heard(page: Page, to: number): Promise<void> {
+  await page.waitForFunction((until) => {
+    const last = window.played.at(-1);
+    return last !== undefined && last.time + last.samples.length / window.playedRate >= until;
+  }, to);
+}
+
+/** Waits until the recording has `seconds` of sound after now. */
+async function hear(page: Page, seconds: number): Promise<number> {
+  const to = (await page.evaluate(() => window.audioClock())) + seconds;
+  await heard(page, to);
+  return to;
+}
+
+/** The start of chapter `index` in seconds, from the clock on its button (whole seconds). */
+async function chapterStart(page: Page, index: number): Promise<number> {
+  const text = (await page.locator("main .chapters button .at").nth(index).textContent()) ?? "";
+  const [minutes = 0, seconds = 0] = text.split(":").map(Number);
+  return minutes * 60 + seconds;
+}
+
 test.describe.configure({ mode: "serial" });
 
 let page: Page;
@@ -240,31 +258,34 @@ test("the sound has no step when it starts, stops and jumps to another chapter",
   await play(page);
   const main = page.locator("main");
   const button = main.locator("button.play");
-  // Into chapter 1, which is built while the title plays.
+  // Into chapter 1, which is built while the title plays: at least 1 s after its start.
   await mark("start");
-  await page.waitForTimeout(10_000);
+  const into = (await chapterStart(page, 1)) + 2;
+  const seek = page.locator(".seek");
+  await expect.poll(async () => Number(await seek.inputValue()), { timeout: 60_000 }).toBeGreaterThan(into);
   // A pause in the middle of a word, and play again.
   await mark("pause");
   await button.click();
   await expect(main).toHaveAttribute("data-playback", "paused");
-  await page.waitForTimeout(500);
+  // The fall of the sound, in the recording.
+  await hear(page, 0.1);
   await mark("play again");
   await button.click();
   await expect(main).toHaveAttribute("data-playback", "playing");
-  await page.waitForTimeout(2_000);
+  await hear(page, 0.5);
   // Jumps to other chapters while words play: a few cues of the chapter arrive one at a time and
   // join.
   for (const index of [3, 2]) {
     await mark(`jump to chapter ${String(index)}`);
     await main.locator(".chapters button").nth(index).click();
     await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
+    // The last test seeks back from the place where this one ends: keep 3 s here.
     await page.waitForTimeout(3_000);
   }
   await mark("final pause");
   await button.click();
   await expect(main).toHaveAttribute("data-playback", "paused");
-  await page.waitForTimeout(500);
-  const to = await page.evaluate(() => window.audioClock());
+  const to = await hear(page, 0.1);
   const found = await faults(page, 0, to);
   /** The case at audio time `at`: the last one that started before it. */
   const caseAt = (at: number): string => cases.findLast((c) => c.at <= at)?.name ?? "before the first case";
@@ -302,8 +323,9 @@ test("the sound plays on while the page's thread is busy for 2 s, and the pictur
     await new Promise((resolve) => requestAnimationFrame(resolve));
     return { start: began, before: old, after: position(), busy: window.audioClock() - began };
   });
+  // The last test seeks back from the place where this one ends: keep 3 s of play here.
   await page.waitForTimeout(3_000);
-  const to = await page.evaluate(() => window.audioClock());
+  const to = await hear(page, 0);
   const found = await faults(page, start, to);
   // A sound that starts while another audio of the same chapter (the same length) plays: a
   // cross-fade over the sound that plays. The blocks of a chapter follow each other.

@@ -1,6 +1,7 @@
+import { type ReadyChapter, readyEnd, readyParts } from "@beff/aula-project";
 import { describe, expect, test } from "vitest";
 
-import { barStep, clock, chapterAt, makingAt, type ReadyChapter, readyEnd, readyParts } from "./timeline.ts";
+import { barStep, clock, chapterAt, makingAt } from "./timeline.ts";
 
 describe("timeline", () => {
   test("clock", () => {

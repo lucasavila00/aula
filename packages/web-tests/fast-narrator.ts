@@ -13,13 +13,7 @@ export function fastNarrators(speakMs: number): void {
   window.aulaNarrator = (port) => {
     port.addEventListener(
       "message",
-      ({ data: { id, kind, words: given } }: MessageEvent<{ id: number; kind: string; words: string[] }>) => {
-        // The clock of a cue: the length and the word times of its speech, at once.
-        if (kind === "time") {
-          const { words, samples } = speech(given);
-          port.postMessage({ kind: "timing", id, samples: samples.length, sampleRate: 24_000, words });
-          return;
-        }
+      ({ data: { id, words: given } }: MessageEvent<{ id: number; words: string[] }>) => {
         setTimeout(() => {
           const { words, samples } = speech(given);
           port.postMessage({ kind: "speech", id, samples, sampleRate: 24_000, words }, [samples.buffer]);

@@ -8,7 +8,8 @@ import { indicatorOnStage } from "../on-stage.ts";
 // The loading indicator names the step that the player waits for (#986), on the site of the
 // examples with a fake narrator. A test holds one step, and checks the text of the indicator:
 // - the build: the engine of the build does not load, so the video has no timeline;
-// - the drawing: the narrator holds each clock (`time`), so no chapter is drawn.
+// - the speech of a chapter: the narrator holds each speech, so no chapter has the clocks of its
+//   cues, and no chapter is drawn.
 // The music (audio-ready.spec.ts), the narration (pages.spec.ts) and the load of a voice
 // (voices.spec.ts) have their own tests.
 //
@@ -16,8 +17,8 @@ import { indicatorOnStage } from "../on-stage.ts";
 
 declare global {
   interface Window {
-    /** Resolves when the test lets the narrator give a clock. */
-    clockGate(): Promise<void>;
+    /** Resolves when the test lets the narrator give a speech. */
+    speechGate(): Promise<void>;
   }
 }
 
@@ -38,25 +39,18 @@ async function clickUnder(target: Locator): Promise<void> {
   });
 }
 
-/** A fake narrator that gives each clock when `window.clockGate` resolves, and speaks silence at
- * once. Playwright serializes it into the page: it uses nothing from this module. */
-function heldClocks(): void {
+/** A fake narrator that speaks silence when `window.speechGate` resolves. Playwright serializes it
+ * into the page: it uses nothing from this module. */
+function heldSpeeches(): void {
   window.aulaNarrator = (port) => {
-    port.addEventListener(
-      "message",
-      ({ data: { id, kind, words } }: MessageEvent<{ id: number; kind: string; words: string[] }>) => {
-        const times = words.map((text, i) => ({ text, start: i * 0.3, end: i * 0.3 + 0.25 }));
-        const samples = Math.round(24_000 * 0.3 * Math.max(1, words.length));
-        if (kind === "time") {
-          void window.clockGate().then(() => {
-            port.postMessage({ kind: "timing", id, samples, sampleRate: 24_000, words: times });
-          });
-          return;
-        }
+    port.addEventListener("message", ({ data: { id, words } }: MessageEvent<{ id: number; words: string[] }>) => {
+      const times = words.map((text, i) => ({ text, start: i * 0.3, end: i * 0.3 + 0.25 }));
+      const samples = Math.round(24_000 * 0.3 * Math.max(1, words.length));
+      void window.speechGate().then(() => {
         const sound = new Float32Array(samples);
         port.postMessage({ kind: "speech", id, samples: sound, sampleRate: 24_000, words: times }, [sound.buffer]);
-      },
-    );
+      });
+    });
     port.start();
   };
 }
@@ -78,21 +72,21 @@ test("a slow build: the indicator says that the video is built", async ({ page }
   await page.unrouteAll({ behavior: "ignoreErrors" });
 });
 
-test("a chapter that is not drawn: the indicator names it", async ({ page }) => {
-  const clocks = Promise.withResolvers<void>();
-  await page.exposeFunction("clockGate", () => clocks.promise);
-  await fakeNarrator(page, heldClocks);
+test("a chapter with no speech: the indicator names it", async ({ page }) => {
+  const speeches = Promise.withResolvers<void>();
+  await page.exposeFunction("speechGate", () => speeches.promise);
+  await fakeNarrator(page, heldSpeeches);
   await page.goto("/");
   const video = page.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO });
   await expect(video).toBeVisible({ timeout: 60_000 });
   await clickUnder(video);
   const busy = page.locator("main .player .busy");
-  await expect(busy).toHaveText("Drawing the title card…", { timeout: 60_000 });
+  await expect(busy).toHaveText(/^Making the speech of the title card… 0\/\d+ cues?$/, { timeout: 60_000 });
   const chapter = page.getByRole("list", { name: "Chapters" }).getByRole("button").nth(2);
   await clickUnder(chapter);
-  await expect(busy).toHaveText("Drawing chapter 2…");
+  await expect(busy).toHaveText(/^Making the speech of chapter 2… 0\/\d+ cues?$/);
   await expect(chapter).toHaveAttribute("aria-busy", "true");
   await indicatorOnStage(page);
-  clocks.resolve();
+  speeches.resolve();
   await expect(busy).toBeEmpty({ timeout: 60_000 });
 });

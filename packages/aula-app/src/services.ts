@@ -90,9 +90,7 @@ declare global {
 const frames = bundleFrames((file, line, column) => ({ file, line, column }));
 
 const SPEAK = browserTask("cue", "speak");
-const TIME = browserTask("cue", "time");
 const SPEAK_THREADS = browserTask("cue-threads", "speak");
-const TIME_THREADS = browserTask("cue-threads", "time");
 const OPEN_BUILD = browserTask("build", "open");
 
 /** The workers of the Phonon voices: each one has a copy of the model, so they are few (the memory
@@ -181,9 +179,15 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
       entry.family === "aula-voice" ? [] : entry.files.map((file) => [voiceFileName(file), () => voiceFile(file)]),
     ),
   );
+  /** The workers of the pool, and the Phonon workers: the build has at most this many cues of a
+   * voice in work (narrator/port.ts). */
+  const workers = {
+    aulaVoice: browserSize(platform.navigator.hardwareConcurrency, platform.navigator.deviceMemory),
+    phonon: phononWorkers(platform.navigator.hardwareConcurrency ?? 2),
+  };
   const pool = browserPool({
     worker: () => new platform.Worker(worker, { type: "module", name: POOL_WORKER }),
-    size: browserSize(platform.navigator.hardwareConcurrency, platform.navigator.deviceMemory),
+    size: workers.aulaVoice,
     // A worker asks for them on its first use: the page compiles the engine one time, and reads
     // the G2P data and the weight file one time. A page that is cross-origin isolated shares the bytes with each
     // worker (a SharedArrayBuffer); another page posts a copy to each worker that asks.
@@ -225,6 +229,7 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
           folder: new URL("./", worker).href,
           music: hosts.music,
           voices,
+          workers,
         },
         { affinity: "build" },
       );
@@ -254,9 +259,7 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
       showLoad = loading;
       const channel = new MessageChannel();
       /** The cues of the Phonon voices that wait or run on each of their workers. */
-      const phononJobs = PHONON_WORKERS.slice(0, phononWorkers(platform.navigator.hardwareConcurrency ?? 2)).map(
-        () => 0,
-      );
+      const phononJobs = PHONON_WORKERS.slice(0, workers.phonon).map(() => 0);
       /** Runs a cue of `spoken` on the pool. A Phonon cue runs on the Phonon worker with the fewest
        * cues: the first one has the thread build, so a first sentence plays sooner. */
       const run = <R>(
@@ -281,14 +284,6 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
                 spoken,
                 (options, threads) =>
                   pool.run(threads ? SPEAK_THREADS : SPEAK, { words, voice: spoken, text }, options),
-                signal,
-              ),
-            ),
-          time: (words, spoken, text, signal) =>
-            cue(spoken, () =>
-              run(
-                spoken,
-                (options, threads) => pool.run(threads ? TIME_THREADS : TIME, { words, voice: spoken, text }, options),
                 signal,
               ),
             ),
