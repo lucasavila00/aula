@@ -9,7 +9,7 @@
 import { sceneInfo } from "@beff/aula-core/sampler";
 import type { Diagnostic } from "@beff/aula-core/text";
 
-import { type Voice, VOICE_INFO, type VoiceInfo, voices } from "@beff/aula-core";
+import { NARRATORS, type NarratorInfo, type Voice, voices } from "@beff/aula-core";
 import { readyEnd, type Span, type TimelineChapter, type Video, type VoiceChoice } from "@beff/aula-project";
 import type { RenderLike } from "./render/client.ts";
 import type { ToRender } from "./render/protocol.ts";
@@ -45,8 +45,11 @@ const find = <T extends Element>(root: ParentNode, selector: string, kind: new (
 /** How long the toast shows. */
 const TOAST_MS = 8000;
 
-/** The groups of the voices in the dialog of the voices, in order. */
-const GROUPS: readonly VoiceInfo["accent"][] = ["British English", "American English"];
+/** The groups of the voices in the dialog of the voices, in order: a language and its heading. */
+const GROUPS: readonly { language: NarratorInfo["language"]; heading: string }[] = [
+  { language: "en-gb", heading: "British English" },
+  { language: "en-us", heading: "American English" },
+];
 
 /** The sizes of the captions, in the order of the menu; app.css gives each one its font size. */
 const SIZES: readonly CaptionSize[] = ["small", "medium", "large"];
@@ -67,9 +70,9 @@ function waitText(wait: Wait): string {
   if (wait.kind === "build") return "Building the video…";
   if (wait.kind === "voice") {
     const share = wait.total > 0 ? Math.floor((100 * wait.received) / wait.total) : 0;
-    return `Loading the voice ${VOICE_INFO[wait.voice].name}… ${String(share)}%`;
+    return `Loading the voice ${NARRATORS[wait.voice].name}… ${String(share)}%`;
   }
-  if (wait.kind === "start") return `Starting the voice ${VOICE_INFO[wait.voice].name}…`;
+  if (wait.kind === "start") return `Starting the voice ${NARRATORS[wait.voice].name}…`;
   if (wait.kind === "music") return `Loading music…${count(wait)}`;
   if (wait.kind === "speak")
     return `Making the speech of ${wait.chapter === 0 ? "the title card" : `chapter ${String(wait.chapter)}`}…${count(wait, wait.total === 1 ? " cue" : " cues")}`;
@@ -258,28 +261,28 @@ export class Page implements View {
       return button;
     };
     const sections = GROUPS.flatMap((group, index) => {
-      const runnable = this.choice.runnable.filter((voice) => VOICE_INFO[voice].accent === group);
+      const runnable = this.choice.runnable.filter((voice) => NARRATORS[voice].language === group.language);
       if (runnable.length === 0) return [];
       // Female voices first, as the demo of Phonon lists them.
       const sorted = [
-        ...runnable.filter((v) => VOICE_INFO[v].gender === "female"),
-        ...runnable.filter((v) => VOICE_INFO[v].gender !== "female"),
+        ...runnable.filter((v) => NARRATORS[v].gender === "female"),
+        ...runnable.filter((v) => NARRATORS[v].gender !== "female"),
       ];
       const section = this.document.createElement("section");
       const heading = this.document.createElement("h3");
       heading.id = `voices-group-${String(index)}`;
-      heading.textContent = group;
+      heading.textContent = group.heading;
       section.setAttribute("aria-labelledby", heading.id);
       section.append(
         heading,
         ...sorted.map((voice) => {
-          const { name, gender, description } = VOICE_INFO[voice];
+          const { name, gender, description } = NARRATORS[voice];
           return row(voice, `${name} (${gender})`, description);
         }),
       );
       return [section];
     });
-    const recommended = VOICE_INFO[this.recommended].name;
+    const recommended = NARRATORS[this.recommended].name;
     this.find(this.voiceDialog, ".voices-list").replaceChildren(
       row(null, `Use recommended (${recommended})`, ""),
       ...sections,
@@ -288,7 +291,7 @@ export class Page implements View {
     // name of the voice. The word "recommended" is in the dialog, where there is room for it.
     this.rowValue(
       "narrator",
-      this.choice.picked === null ? `Auto · ${recommended}` : VOICE_INFO[this.choice.picked].name,
+      this.choice.picked === null ? `Auto · ${recommended}` : NARRATORS[this.choice.picked].name,
     );
   }
 

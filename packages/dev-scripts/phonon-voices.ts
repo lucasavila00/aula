@@ -3,8 +3,9 @@
 // URL of each file from the `files.tsv` of the aula-models repository (the files that its Pages
 // site serves), downloads the pinned `voices.jsonl` and checks it, and keeps the English voices of
 // the catalogue (locale en-us or en-gb; no character voices). It writes:
-// - packages/aula-core/src/phonon-voices.ts: the ids, `phonon/<name in lower case>`, and the name,
-//   the gender, the accent and the description of each voice, for the player's menu (#987);
+// - packages/aula-core/src/narrators.ts: `NARRATORS`, the facts of each voice by its id (#1040):
+//   aula-voice, then the Phonon voices, `phonon/<name in lower case>`, with their engine, their
+//   language (the locale of the catalogue), their name, their gender and their description;
 // - packages/aula-narration/src/phonon-files.ts: the pinned files of the model and of each voice.
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -78,25 +79,41 @@ const ids = english.map(id);
 if (new Set(ids).size !== ids.length) throw new Error("two voices have the same id");
 
 const header = "// Written by packages/dev-scripts/phonon-voices.ts from the pinned catalogue. Do not edit.\n";
+/** The row of `NARRATORS` of a voice, as TypeScript. */
+const narrator = (key: string, info: Record<string, string>): string =>
+  `  "${key}": { ${Object.entries(info)
+    .map(([field, value]) => `${field}: ${JSON.stringify(value)}`)
+    .join(", ")} },`;
 writeFileSync(
-  `${ROOT}/packages/aula-core/src/phonon-voices.ts`,
+  `${ROOT}/packages/aula-core/src/narrators.ts`,
   `${header}
-import type { VoiceInfo } from "./voices.ts";
+import type { NarratorInfo } from "./voices.ts";
 
-/** The ids of the Phonon voices (#934): the English voices of the catalogue, \`phonon/<name>\`. */
-export const PHONON_VOICES = [
-${ids.map((v) => `  "${v}",`).join("\n")}
-] as const;
+/** The voices of aula, by id (#1040): aula-voice, then the English voices of the catalogue of
+ * Phonon (#934), \`phonon/<name>\`. aula-voice learns from Kokoro's British voice bf_emma. */
+export const NARRATORS = {
+${[
+  narrator("aula-voice", {
+    engine: "aula",
+    language: "en-gb",
+    name: "aula-voice",
+    gender: "female",
+    description: "Fast, and loaded by default. aula's own voice.",
+  }),
+  ...english.map((v) =>
+    narrator(id(v), {
+      engine: "phonon",
+      language: v.locale,
+      name: v.name,
+      gender: v.gender,
+      description: v.description,
+    }),
+  ),
+].join("\n")}
+} as const satisfies Record<string, NarratorInfo>;
 
-/** The name, the gender, the accent and the description of each Phonon voice, from the catalogue. */
-export const PHONON_VOICE_INFO: { readonly [V in (typeof PHONON_VOICES)[number]]: VoiceInfo } = {
-${english
-  .map((v) => {
-    const accent = v.locale === "en-gb" ? "British English" : "American English";
-    return `  "${id(v)}": { name: ${JSON.stringify(v.name)}, gender: "${v.gender}", accent: "${accent}", description: ${JSON.stringify(v.description)} },`;
-  })
-  .join("\n")}
-};
+/** The id of a voice: a key of \`NARRATORS\`. */
+export type Narrator = keyof typeof NARRATORS;
 `,
 );
 writeFileSync(
