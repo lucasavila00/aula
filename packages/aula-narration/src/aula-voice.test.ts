@@ -102,8 +102,15 @@ describe("aula-voice", () => {
     const cue = { plain: split(text), ...pace };
     expect(await narrator.time(split(text), cue)).toEqual(timingOf(speech));
     const calls = model.calls.length;
-    expect((await narrator.speak(split(text), cue)).samples).toEqual(speech.samples);
+    const spoken = await narrator.speak(split(text), cue);
+    expect(spoken.samples).toEqual(speech.samples);
     expect(model.calls.length).toBe(calls);
+    // A caller may transfer the samples to another thread: the kept speech stays whole.
+    const { buffer } = spoken.samples;
+    if (!(buffer instanceof ArrayBuffer)) throw new Error("the samples are not in an ArrayBuffer");
+    structuredClone(buffer, { transfer: [buffer] });
+    expect(await narrator.time(split(text), cue)).toEqual(timingOf(speech));
+    expect((await narrator.speak(split(text), cue)).samples).toEqual(speech.samples);
     const checked = await tryTimeAulaVoice(
       runStorageCapabilities(processRunStorage),
       { model: fakeModel(), phonemize },

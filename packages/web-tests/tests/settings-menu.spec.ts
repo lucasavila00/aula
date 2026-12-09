@@ -1,21 +1,29 @@
 import type { Locator, Page } from "@playwright/test";
 
 import { expect, test } from "../test.ts";
-import { idleNarrators } from "../idle-narrator.ts";
+import { clickBrowser } from "../click-browser.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 
 // The settings menu of the player keeps each row on one line (#1026), on the isolated page of
-// `aula web examples`, which runs every voice. The narrator never answers: the menu needs no
-// speech. The page opens on its first video, whose project recommends aula-voice.
+// `aula web examples`, which runs every voice. The narrator is a fake that answers at once, so CI
+// downloads no model. The page opens on its first video, whose project recommends aula-voice.
 
-/** The narrowest width of the page that the player supports (a phone), and a desktop width. */
+/** The narrowest width of the page where the control bar of the player fits next to the list of
+ * videos (its buttons need about 370 px, and the list is 21rem wide), and a desktop width. */
 const WIDTHS = [
-  { name: "the narrowest width", viewport: { width: 360, height: 740 } },
+  { name: "the narrowest width", viewport: { width: 800, height: 600 } },
   { name: "a desktop width", viewport: { width: 1280, height: 800 } },
 ];
 
 /** The Narrator row of the open settings menu `menu`. */
 const narrator = (menu: Locator): Locator => menu.getByRole("menuitem", { name: /^Narrator/ });
+
+/** Opens the page, and waits for the splash to go: the player is ready. */
+const open = async (page: Page): Promise<void> => {
+  await fakeNarrator(page, clickBrowser);
+  await page.goto("/");
+  await expect(page.locator("main")).toHaveAttribute("data-playback", /^(paused|idle)$/);
+};
 
 /** Opens the settings menu with a click. */
 const openMenu = async (page: Page): Promise<Locator> => {
@@ -66,13 +74,13 @@ for (const { name, viewport } of WIDTHS) {
     page,
   }) => {
     await page.setViewportSize(viewport);
-    await fakeNarrator(page, idleNarrators);
-    await page.goto("/");
+    await open(page);
     // "Use recommended": "Auto · <name>".
     let menu = await openMenu(page);
     await expect(narrator(menu)).toHaveAccessibleName("Narrator: Auto · aula-voice");
     await expect(narrator(menu).locator(".value")).toHaveText("Auto · aula-voice");
     await oneLine(page, menu);
+    await page.keyboard.press("Escape");
     // A picked voice: its name. Then the voice with the longest name.
     for (const [row, value] of [
       ["Hugh (male)", "Hugh"],
@@ -97,8 +105,7 @@ for (const { name, viewport } of WIDTHS) {
 test("a value too long for its row ends with an ellipsis, and the name of the row has its full text", async ({
   page,
 }) => {
-  await fakeNarrator(page, idleNarrators);
-  await page.goto("/");
+  await open(page);
   // A menu narrower than its rows: the value of the Narrator row does not fit.
   await page.addStyleTag({ content: ".settings-menu { max-width: 150px !important; min-width: 0 !important; }" });
   const menu = await openMenu(page);
