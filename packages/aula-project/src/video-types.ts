@@ -152,6 +152,9 @@ export interface VoiceLike {
   effective(recommended: Voice): Voice;
   /** The audio and the word times of `cue` with `voice`. */
   speak(cue: VoiceCue, voice: Voice): Promise<Speech>;
+  /** The number of workers that speak `voice` at the same time: the build has at most this many
+   * requests in work. */
+  workers(voice: Voice): number;
 }
 export type VoiceCapability = Capability<"voice", VoiceLike>;
 

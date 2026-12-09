@@ -1,9 +1,10 @@
 import { describe, expect, test } from "vitest";
 
-import { defineProject } from "@beff/aula";
+import { defineChapter, defineProject, paragraph, say } from "@beff/aula";
 import { PROVIDED_IMPORTS, type WorkspaceBundle } from "@beff/aula-bundle";
 
 import { buildHost } from "./host.ts";
+import type { NarratorAnswer } from "../narrator/protocol.ts";
 import type { FilesAnswer, FromBuild, ToBuild } from "./protocol.ts";
 
 const BUNDLE: WorkspaceBundle = {
@@ -42,6 +43,7 @@ describe("buildHost", () => {
       music: { stems: () => Promise.reject(new Error("no music in this test")) },
       narrator: new MessageChannel().port1,
       voices: { forced: null, runnable: ["aula-voice"] },
+      workers: { aulaVoice: 1, phonon: 1 },
     });
 
     send({ kind: "list", id: 1 });
@@ -72,6 +74,7 @@ describe("buildHost", () => {
       music: { stems: () => Promise.reject(new Error("no music in this test")) },
       narrator: new MessageChannel().port1,
       voices: { forced: null, runnable: ["aula-voice"] },
+      workers: { aulaVoice: 1, phonon: 1 },
     });
 
     send({ kind: "list", id: 2 });
@@ -106,10 +109,70 @@ describe("buildHost", () => {
       music: { stems: () => Promise.reject(new Error("no music in this test")) },
       narrator: new MessageChannel().port1,
       voices: { forced: null, runnable: ["aula-voice"] },
+      workers: { aulaVoice: 1, phonon: 1 },
     });
 
     send({ kind: "watch", watch: 1, name: "demo" });
     await expect.poll(() => states.length).toBeGreaterThan(0);
     expect(states.every((message) => !("warnings" in message.state))).toBe(true);
+  });
+
+  test.each([
+    ["aula-voice", 3],
+    ["phonon/maeve", 2],
+  ] as const)("with %s, the build has as many requests in work as the voice has workers", async (voice, count) => {
+    const chapter = defineChapter({
+      id: "many",
+      heading: "Many",
+      metaphor: "a list",
+      camera: "off",
+      rows: () => [paragraph(), say`One goes.`, paragraph(), say`Two goes.`, paragraph(), say`Three goes.`],
+    });
+    const project = defineProject({ id: "demo", music: false, title: "Demo", chapters: [chapter] });
+    const narrator = new MessageChannel();
+    /** The requests that the narrator got: each one stays in work until the test answers it. */
+    const requests: { id: number; words: string[] }[] = [];
+    narrator.port2.addEventListener("message", (event: MessageEvent<{ id: number; words: string[] }>) => {
+      requests.push(event.data);
+    });
+    narrator.port2.start();
+    const send = buildHost({
+      post: (message) => {
+        if (message.kind === "files") {
+          const answer: FilesAnswer =
+            message.question.kind === "bundle"
+              ? { kind: "bundle", result: { _tag: "Right", right: BUNDLE } }
+              : { kind: "bytes", bytes: null };
+          const reply: ToBuild = { kind: "files", id: message.id, answer };
+          queueMicrotask(() => {
+            send(reply);
+          });
+        }
+      },
+      modules: { load: () => Promise.resolve({ url: "blob:prebuilt", exports: { default: project } }) },
+      player: { "@beff/aula": "https://site.test/assets/abc/aula.js" },
+      music: { stems: () => Promise.reject(new Error("no music in this test")) },
+      narrator: narrator.port1,
+      voices: { forced: voice, runnable: ["aula-voice", "phonon/maeve"] },
+      workers: { aulaVoice: 3, phonon: 2 },
+    });
+    send({ kind: "watch", watch: 1, name: "demo" });
+    // The title and the 4 cues of the chapter wait for a worker: only `count` go to the narrator.
+    await expect.poll(() => requests.length).toBe(count);
+    // A speech frees one worker: one more request.
+    const [first] = requests;
+    if (!first) throw new Error("no request");
+    const words = first.words.map((text, i) => ({ text, start: i * 0.1, end: (i + 1) * 0.1 }));
+    const answer: NarratorAnswer = {
+      kind: "speech",
+      id: first.id,
+      samples: new Float32Array(24_000),
+      sampleRate: 24_000,
+      words,
+    };
+    narrator.port2.postMessage(answer);
+    await expect.poll(() => requests.length).toBe(count + 1);
+    narrator.port1.close();
+    narrator.port2.close();
   });
 });

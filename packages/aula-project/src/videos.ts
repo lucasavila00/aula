@@ -45,9 +45,13 @@
 //   ones before the position.
 // - The order: the cue at the position to the end of its chapter, then the earlier cues of that
 //   chapter, then the next chapters of the window.
-// - The target: the build starts no request when `KEEP_SECONDS` after the position are ready
-//   (`readyAhead`: to the first cue with no speech, or to the first chapter with no drawing), or the
-//   rest of the video. The loop looks at the position again before each request.
+// - The phases, by the seconds after the position that are ready (`readyAhead`: to the first cue
+//   with no speech, or to the first chapter with no drawing), each limited by the end of the video:
+//   less than `FILL_SECONDS`, the fast fill has one request to the narrator in work for each worker
+//   of the voice (`VoiceLike.workers`); less than `KEEP_SECONDS`, the steady keep has
+//   `KEEP_TASKS`; after that, the build starts no request. The build applies the limit, not the
+//   pool: no cue waits in its queue. The loop looks at the position again before each request, so
+//   a seek needs no cancel. A request in work is not stopped, and it keeps its place in the limit.
 // - The kept part: from `BEHIND_SECONDS` before the position to `KEEP_SECONDS` after it. Each other
 //   chapter loses its drawing, and its cues lose their speech; the build keeps their clocks and
 //   the length of the chapter. A seek back draws the chapter at once on its clocks, and asks for
@@ -155,6 +159,10 @@ export const KEEP_SECONDS = 60;
 /** The build keeps the drawings and the speech of the chapters to this many seconds before the
  * position: a short seek back plays at once. */
 export const BEHIND_SECONDS = 30;
+/** The requests to the narrator that the build has in work in the steady keep: from
+ * `FILL_SECONDS` ready to `KEEP_SECONDS` ready. In the fast fill, it has one for each worker of the
+ * voice (`VoiceLike.workers`). */
+export const KEEP_TASKS = 1;
 
 /** A chapter as the window of the build sees it, in seconds of the video: its start and its end,
  * and the start and the end of each cue. `drawn`: this pass drew it. `ready`: the
@@ -247,7 +255,7 @@ interface Drawing {
 }
 
 /** The next thing that the loop makes. */
-type Step = { kind: "speak"; chapter: number } | { kind: "draw"; chapter: number };
+type Step = { kind: "speak"; cue: ScriptCue } | { kind: "draw"; chapter: number };
 
 /** Throws when `speech` is not on the clock `timing` of `cue`: another number of samples, or
  * another start of a word. The build keeps the clock of a cue when it drops its speech: a voice
@@ -282,6 +290,8 @@ class Build {
   project: LocalProject | null = null;
   /** The voice that speaks the video (`VoiceLike.effective`), set at each load. */
   voice: Voice = DEFAULT_VOICE;
+  /** The workers of the voice (`VoiceLike.workers`), set at each load. */
+  workers = 1;
   /** The project's `recommendedNarrator`, set at each load. */
   recommended: Voice = DEFAULT_VOICE;
   titles: string[] = [];
@@ -509,18 +519,23 @@ class Build {
     return cues;
   }
 
-  /** True when the window is full: `KEEP_SECONDS` after the position are ready, or the rest of the
-   * video. */
-  full(): boolean {
+  /** The most requests to the narrator that the build has in work now: the workers of the voice
+   * while less than `FILL_SECONDS` after the position are ready (the fast fill), `KEEP_TASKS` while
+   * less than `KEEP_SECONDS` are (the steady keep), and none after. Each target is limited by the
+   * end of the video. */
+  limit(): number {
     const starts = this.seconds();
     const { chapter, at } = this.position(starts);
-    const end = starts.at(-1) ?? 0;
-    return readyAhead(this.spans(starts), chapter, at) >= Math.min(KEEP_SECONDS, end - at);
+    const rest = (starts.at(-1) ?? 0) - at;
+    const ahead = readyAhead(this.spans(starts), chapter, at);
+    if (ahead < Math.min(FILL_SECONDS, rest)) return this.workers;
+    if (ahead < Math.min(KEEP_SECONDS, rest)) return KEEP_TASKS;
+    return 0;
   }
 
   /** The next thing to make: the drawing of a chapter of the kept part whose cues all have their
-   * clocks, then, while the window is not full, the speech of the nearest cues with none; null
-   * when the pass is done. */
+   * clocks, then, under the limit of the phase (`limit`), the speech of the nearest cue with none;
+   * null when no step can start now. */
   next(): Step | null {
     const window = this.window();
     const kept = this.keptPart();
@@ -530,12 +545,12 @@ class Build {
     for (const chapter of drawable) {
       if (!this.drawn[chapter] && this.clocked(chapter)) return { kind: "draw", chapter };
     }
-    if (this.full()) return null;
-    const cue = this.work().find(([chapter, index]) => {
-      const each = this.script[chapter]?.[index];
-      return each !== undefined && !this.said(each);
-    });
-    return cue ? { kind: "speak", chapter: cue[0] } : null;
+    if (this.speaking.size >= this.limit()) return null;
+    for (const [chapter, index] of this.work()) {
+      const cue = this.script[chapter]?.[index];
+      if (cue && !this.said(cue)) return { kind: "speak", cue };
+    }
+    return null;
   }
 
   /** What the events of the loop know of this build. */
@@ -753,7 +768,8 @@ export function localVideos(capabilities: BuildCapabilities): {
 
   /** The effect of `settling`: waits for a speech, or a seek. */
   const wait = async (build: Build): Promise<void> => {
-    await Promise.race([...build.speaking.values(), build.seeked.promise]);
+    // The speeches may have ended since the event that started the wait.
+    if (build.speaking.size > 0) await Promise.race([...build.speaking.values(), build.seeked.promise]);
     send(build, { type: "spoken", facts: build.facts() });
   };
 
@@ -808,6 +824,7 @@ export function localVideos(capabilities: BuildCapabilities): {
     // voice. The drawings of the old voice keep their picture until the chapters are drawn again.
     if (voice !== build.voice) build.hold();
     build.voice = voice;
+    build.workers = Math.max(1, capabilities.voice.workers(voice));
     build.titles = project.titles;
     build.script = script;
     build.estimates = script.map((cues) => estimateNarration(cues));
@@ -834,8 +851,8 @@ export function localVideos(capabilities: BuildCapabilities): {
     build.changed();
   };
 
-  /** The effect of `working`: makes the next step of the loop (the speeches of a chapter, or its
-   * drawing), or tells the loop that no step is left. */
+  /** The effect of `working`: makes the next step of the loop (the drawing of a chapter, or the
+   * start of a speech), or tells the loop that no step can start now. */
   const step = async (build: Build): Promise<void> => {
     const project = build.project;
     const made = build.next();
@@ -857,41 +874,34 @@ export function localVideos(capabilities: BuildCapabilities): {
       return;
     }
     const { voice } = build;
-    // The clock of each cue is its speech: the build asks for the cues of the chapter that the
-    // window needs all at once, nearest to the position first. A speech replaces no clock: it is on
-    // the clock that the build kept.
-    const asked = build.work().flatMap(([chapter, index]) => {
-      const cue = build.script[chapter]?.[index];
-      return chapter === made.chapter && cue && !build.said(cue) ? [cue] : [];
+    const { cue } = made;
+    const key = keyOf(cue, voice);
+    // The clock of a cue is its speech. A speech replaces no clock: it is on the clock that the
+    // build kept.
+    const speaking = unlessDropped(
+      capabilities.voice.speak(cue, voice).then((speech) => {
+        const kept = build.kept.get(key);
+        if (kept) onClock(cue, speech, kept.timing);
+        const timing = kept?.timing ?? {
+          samples: speech.samples.length,
+          sampleRate: speech.sampleRate,
+          words: speech.words,
+        };
+        // A cue that is no longer in the kept part keeps only its clock.
+        build.kept.set(key, {
+          timing,
+          sounds: kept?.sounds ?? new Map(),
+          speech: build.keptKeys().has(key) ? speech : undefined,
+        });
+        // The player counts the cues of the chapter that have their speech (`speeches`).
+        if (current === build) build.spoken(key);
+      }),
+    ).finally(() => {
+      build.speaking.delete(key);
     });
-    const speeches = asked.map((cue) => {
-      const key = keyOf(cue, voice);
-      const speaking = unlessDropped(
-        capabilities.voice.speak(cue, voice).then((speech) => {
-          const kept = build.kept.get(key);
-          if (kept) onClock(cue, speech, kept.timing);
-          const timing = kept?.timing ?? {
-            samples: speech.samples.length,
-            sampleRate: speech.sampleRate,
-            words: speech.words,
-          };
-          // A cue that is no longer in the kept part keeps only its clock.
-          build.kept.set(key, {
-            timing,
-            sounds: kept?.sounds ?? new Map(),
-            speech: build.keptKeys().has(key) ? speech : undefined,
-          });
-          // The player counts the cues of the chapter that have their speech (`speeches`).
-          if (current === build) build.spoken(key);
-        }),
-      ).finally(() => {
-        build.speaking.delete(key);
-      });
-      build.speaking.set(key, speaking);
-      return speaking;
-    });
-    // A seek during the speeches: the loop goes on at once, and each speech is kept when it comes.
-    await Promise.race([Promise.all(speeches), build.seeked.promise]);
+    // The loop goes on at once: it starts the next request while the limit allows it, and else it
+    // waits for a speech or a seek. A seek does not stop a speech: it is kept when it comes.
+    build.speaking.set(key, speaking);
     send(build, { type: "stepped", facts: build.facts() });
   };
 

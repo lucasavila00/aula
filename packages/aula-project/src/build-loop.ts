@@ -43,7 +43,8 @@ export const IDLE: Loop = { kind: "idle" };
 
 /** What an event knows of the build. */
 export interface Facts {
-  /** True when the active window has a step left: a clock, a drawing or a speech. */
+  /** True when a step can start now: a drawing, or a request to the narrator under the limit of
+   * the phase of the build (videos.ts). Else the loop waits for a speech or a seek. */
   step: boolean;
   /** True when a speech is in progress. */
   speaking: boolean;

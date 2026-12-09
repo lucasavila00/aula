@@ -76,6 +76,8 @@ function setup(
     };
     /** The rate of the narrator: 10 samples a second, or the rate of the music library. */
     rate?: number;
+    /** The workers of the voice: 1 by default, so the requests come one at a time. */
+    workers?: number;
     /** The chapters of "demo", and the clock of each cue in samples at 10 a second. */
     video?: { script: ScriptCue[][]; clocks: Readonly<Record<string, number>> };
   } = {},
@@ -130,6 +132,9 @@ function setup(
   const projects = [project("demo", () => script), project("other", () => [[cue("Other.", "title")]], "Extras")];
   const held = new Map<string, Promise<void>>();
   const releases = new Map<string, () => void>();
+  /** The requests to the narrator in work: now, the most at one time, and the count at the start
+   * of each request (itself included). */
+  const work = { now: 0, most: 0, at: [] as number[] };
   /** The count of the loads of the workspace's projects. */
   const loads = { count: 0 };
   /** The calls of the narrator, with their voice. */
@@ -155,12 +160,17 @@ function setup(
         voices.push(`effective ${recommended}`);
         return setting.forced ?? recommended;
       },
+      workers: () => options.workers ?? 1,
       speak: async ({ words }, voice) => {
         voices.push(`speak ${voice}`);
         const text = words.join(" ");
         events.push(`speak ${text}`);
         asked.push(text);
+        work.now++;
+        work.most = Math.max(work.most, work.now);
+        work.at.push(work.now);
         await held.get(text);
+        work.now--;
         spoken.push(text);
         const clock = clockOf(words, options.rate, options.video?.clocks);
         return { samples: new Float32Array(clock.samples).fill(0.1), sampleRate: clock.sampleRate, words: clock.words };
@@ -174,6 +184,7 @@ function setup(
   const published = { count: 0 };
   return {
     loads,
+    work,
     published,
     events,
     voices,
@@ -341,15 +352,7 @@ describe("the app's build", () => {
     hold("A one.");
     watch("demo");
     await settle();
-    expect(events).toEqual([
-      "read script",
-      "speak Title.",
-      "read chapter 0",
-      "render 0",
-      "speak One.",
-      "speak A one.",
-      "speak A two.",
-    ]);
+    expect(events).toEqual(["read script", "speak Title.", "read chapter 0", "render 0", "speak One.", "speak A one."]);
   });
 
   test("a chapter reads its files once, just before its drawing", async () => {
@@ -423,11 +426,11 @@ describe("the app's build", () => {
     const worker = state("demo").timeline.map((c) => c.start);
     expect(worker[2]).not.toBe(page[2]);
     // Second 1 of chapter 2 on the page's timeline: the window is chapter 2 (chapter 3 starts
-    // 100 s later). Chapter 1 is behind the position: the build does not draw it.
+    // 100 s later). Chapter 1 is behind the position: the build does not make it.
     seek("demo", { chapter: 2, seconds: 1 });
     release("A one.");
     await settle();
-    expect(asked).toEqual(START);
+    expect(asked).toEqual(["Title.", "One.", "A one.", "Two."]);
     expect(state("demo").chapters.map((c) => c !== undefined)).toEqual([true, false, true, false]);
     expect(state("demo").building).toBe(false);
   });
@@ -437,8 +440,8 @@ describe("the app's build", () => {
     hold("A one.");
     watch("demo");
     await settle();
-    // A chapter is drawn whole: chapter 2 waits for the speeches of chapter 1.
-    expect(asked).toEqual(["Title.", "One.", "A one.", "A two."]);
+    // One request at a time: the held one stops the build.
+    expect(asked).toEqual(["Title.", "One.", "A one."]);
     seek("demo", { chapter: 1, seconds: 3.5 });
     release("A one.");
     await settle();
@@ -554,7 +557,7 @@ describe("the app's build", () => {
     release("A one.");
     await settle();
     expect(rendered.map(([index]) => index)).toEqual([0, 2]);
-    expect(asked).toEqual(START);
+    expect(asked).toEqual(["Title.", "One.", "A one.", "Two."]);
     expect(state("demo").building).toBe(false);
   });
 
@@ -687,6 +690,7 @@ describe("the app's build", () => {
         voice: {
           effective: (recommended) => recommended,
           speak: () => Promise.reject(new Error("no voice")),
+          workers: () => 1,
         },
       }),
     );
@@ -710,7 +714,7 @@ describe("the app's build", () => {
     built.halt();
     release("A one.");
     await settle();
-    expect(spoken).toEqual(["Title.", "One.", "A two.", "A one."]);
+    expect(spoken).toEqual(["Title.", "One.", "A one."]);
   });
 
   test("a halt during a request: the build draws no more chapters", async () => {
@@ -734,7 +738,7 @@ describe("the app's build", () => {
     await settle();
     release("A one.");
     await settle();
-    expect(spoken).toEqual(["Title.", "One.", "A two.", "Other.", "A one."]);
+    expect(spoken).toEqual(["Title.", "One.", "Other.", "A one."]);
     expect(state("other").chapters[0]).toBeDefined();
     expect(state("other").building).toBe(false);
     // The demo again: a new build, with no speech kept.
@@ -803,7 +807,7 @@ describe("the app's build", () => {
   });
 
   test("a seek back to a dropped chapter draws it at once on its kept clocks, and asks for its speech again", async () => {
-    const { watch, seek, state, rendered, asked, hold, release } = setup();
+    const { watch, seek, state, rendered, asked, hold, release } = setup({ workers: 4 });
     watch("demo");
     await settle();
     seek("demo", { chapter: 3, seconds: 0 });
@@ -827,29 +831,32 @@ describe("the app's build", () => {
     expect(state("demo").building).toBe(false);
   });
   test("a seek during a speech does not wait for it: the new chapter is drawn at once, and the speech is kept", async () => {
-    const { watch, seek, state, spoken, rendered, hold, release } = setup();
+    const { watch, seek, state, spoken, rendered, hold, release } = setup({ workers: 4 });
     hold("A one.");
     watch("demo");
     await settle();
-    expect(spoken).toEqual(["Title.", "One.", "A two."]);
+    // "Three." too: when the build asked for it, chapter 2 had the estimate, so chapter 3 started
+    // less than 60 s after the position.
+    expect(spoken).toEqual(["Title.", "One.", "A two.", "Two.", "Three."]);
     // "A one." is in progress. A click on chapter 3: it is drawn before that speech ends.
     seek("demo", { chapter: 3, seconds: 0 });
     await settle();
-    expect(rendered.map(([index]) => index)).toEqual([0, 3]);
+    expect(rendered.map(([index]) => index)).toEqual([0, 2, 3]);
     expect(heard(state("demo"), 3)[0]).toBe(true);
     expect(state("demo").building).toBe(true);
     release("A one.");
     await settle();
     expect(state("demo").building).toBe(false);
-    // Back to chapter 1: chapters 1 and 2 have the estimate, so chapter 3 starts near and chapter
-    // 1 is in the kept part. The speech of "A one." was kept: the narrator speaks it no more.
+    // Back to chapter 1: "A one." came when chapter 1 was out of the kept part (chapter 3 starts at
+    // 108 s), so the build kept its clock alone. The chapter is drawn on it, and the narrator
+    // speaks it again.
     seek("demo", { chapter: 1, seconds: 0 });
     await settle();
-    expect(spoken.filter((text) => text === "A one.")).toEqual(["A one."]);
+    expect(spoken.filter((text) => text === "A one.")).toEqual(["A one.", "A one."]);
     expect(heard(state("demo"), 1)).toEqual([true, true, true]);
   });
   test("a seek while the loop waits for a speech: the loop starts again in the new window (#805)", async () => {
-    const { watch, seek, state, hold, release } = setup();
+    const { watch, seek, state, hold, release } = setup({ workers: 4 });
     hold("A one.");
     watch("demo");
     await settle();
@@ -952,10 +959,52 @@ describe("the window in seconds", () => {
   });
 });
 
+/** Builds a long video with 4 workers and a narrator that holds each speech, and lets the
+ * speeches go one at a time, the oldest first. After each one: the seconds ready ahead of 0:00, and
+ * the requests in work. */
+async function heldFill(): Promise<{ ahead: number; now: number }[]> {
+  const video = longVideo(40);
+  const { watch, state, asked, spoken, work, hold, release } = setup({ video, workers: 4 });
+  for (const text of video.script.flat().map((c) => c.text)) hold(text);
+  watch("demo");
+  await settle();
+  const steps: { ahead: number; now: number }[] = [];
+  for (let i = 0; i < 200; i++) {
+    steps.push({ ahead: readyAhead(spansOf(state("demo")), 0, 0), now: work.now });
+    const next = asked.find((text) => !spoken.includes(text));
+    if (next === undefined) break;
+    release(next);
+    await settle();
+  }
+  expect(state("demo").building).toBe(false);
+  return steps;
+}
+
 describe("the video on demand", () => {
+  test("fast fill: with 4 workers, 4 requests are in work while less than 20 s are ready", async () => {
+    const steps = await heldFill();
+    const filling = steps.filter((step) => step.ahead < 20);
+    expect(filling.length).toBeGreaterThan(4);
+    expect(filling.map((step) => step.now)).toEqual(filling.map(() => 4));
+  });
+
+  test("steady keep: from 20 s ready, one request at a time, to 60 s", async () => {
+    const steps = await heldFill();
+    const keeping = steps.filter((step) => step.ahead >= 20 && step.ahead < 60);
+    expect(keeping.length).toBeGreaterThan(2);
+    // The requests of the fast fill end; the build starts a new one only when none is in work.
+    const counts = keeping.map((step) => step.now);
+    const one = counts.indexOf(1);
+    expect(one).toBeGreaterThan(-1);
+    expect(counts.slice(0, one)).toEqual(counts.slice(0, one).toSorted((x, y) => y - x));
+    expect(counts.slice(one)).toEqual(counts.slice(one).map(() => 1));
+    expect(steps.at(-1)).toMatchObject({ now: 0 });
+    expect(steps.at(-1)?.ahead).toBeGreaterThanOrEqual(60);
+  });
+
   test("start: the build stops with 60 s ready ahead, and asks for no chapter that starts after 60 s", async () => {
     const video = longVideo(40);
-    const { watch, state, asked, drained } = setup({ video });
+    const { watch, state, asked, drained } = setup({ video, workers: 4 });
     watch("demo");
     await drained();
     const done = state("demo");
@@ -969,7 +1018,7 @@ describe("the video on demand", () => {
 
   test("order: the first request is the cue at the position, then each nearest cue with no speech", async () => {
     const video = longVideo(40);
-    const { watch, seek, asked } = setup({ video });
+    const { watch, seek, asked } = setup({ video, workers: 4 });
     watch("demo");
     // The middle of cue 1 of chapter 10 by the estimate, before the first load ends.
     const estimated = estimateNarration(video.script[10] ?? []);
@@ -983,7 +1032,7 @@ describe("the video on demand", () => {
 
   test("play and pause: 10 s of play makes about 10 s more, and a position that does not move asks for nothing", async () => {
     const video = longVideo(40);
-    const { watch, seek, state, asked, drained } = setup({ video });
+    const { watch, seek, state, asked, drained } = setup({ video, workers: 4 });
     watch("demo");
     await drained();
     const before = new Set(asked.map(chapterOf));
@@ -1014,7 +1063,7 @@ describe("the video on demand", () => {
 
   test("seek: the next request is the cue at the new position, and the request in progress is not stopped", async () => {
     const video = longVideo(80);
-    const { watch, seek, asked, spoken, hold, release } = setup({ video });
+    const { watch, seek, asked, spoken, hold, release } = setup({ video, workers: 4 });
     const held = video.script[3]?.[0]?.text ?? "";
     hold(held);
     watch("demo");
@@ -1031,7 +1080,7 @@ describe("the video on demand", () => {
 
   test("memory: 5 minutes later, the chapters more than 30 s before have no drawing and no speech; a seek back makes them again", async () => {
     const video = longVideo(80);
-    const { watch, seek, state, asked, hold, drained } = setup({ video });
+    const { watch, seek, state, asked, hold, drained } = setup({ video, workers: 4 });
     watch("demo");
     await settle();
     for (let at = 1; at <= 300; at++) {
@@ -1057,7 +1106,7 @@ describe("the video on demand", () => {
     const long = longVideo(3, 40).script;
     const script = [[cue("Title.", "title")], long[1] ?? [], (long[2] ?? []).slice(0, 2)];
     const video = { script, clocks: clocksOf(script) };
-    const { watch, seek, asked, events } = setup({ video });
+    const { watch, seek, asked, events } = setup({ video, workers: 4 });
     watch("demo");
     const estimated = estimateNarration(video.script[1] ?? []);
     const at = estimated.cues[18];

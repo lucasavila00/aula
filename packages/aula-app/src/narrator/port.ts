@@ -7,16 +7,24 @@
 // worker, which gives it to the page.
 
 import type { Voice } from "@beff/aula-core";
-import type { TextCue } from "@beff/aula-narration";
+import { type TextCue, VOICES } from "@beff/aula-narration";
 import { DroppedCue, effectiveVoice, type VoiceChoice, type VoiceLike } from "@beff/aula-project";
 
 import type { Speech } from "../capabilities.ts";
 import { ForeignError } from "../crash.ts";
 import type { SpeakRequest, NarratorAnswer } from "./protocol.ts";
 
+/** The workers of the page that speak the cues: the workers of the pool for aula-voice, and the
+ * Phonon workers for a Phonon voice (services.ts). The build has at most this many requests in
+ * work, so no cue waits in the queue of the pool. */
+export interface NarratorWorkers {
+  aulaVoice: number;
+  phonon: number;
+}
+
 /** The narrator at the other end of `port`, with the player's setting of the voice that `voices`
- * gives now (it changes with no reload). */
-export function portNarrator(port: MessagePort, voices: () => VoiceChoice): VoiceLike {
+ * gives now (it changes with no reload), and the workers of the page. */
+export function portNarrator(port: MessagePort, voices: () => VoiceChoice, workers: NarratorWorkers): VoiceLike {
   let next = 0;
   /** The requests that wait for their answer: each one resolves its promise. */
   const waiting = new Map<number, (answer: NarratorAnswer) => void>();
@@ -46,6 +54,7 @@ export function portNarrator(port: MessagePort, voices: () => VoiceChoice): Voic
     });
   return {
     effective: (recommended) => effectiveVoice(recommended, voices()),
+    workers: (voice) => (VOICES[voice].family === "aula-voice" ? workers.aulaVoice : workers.phonon),
     speak: async (cue, voice): Promise<Speech> => {
       const answer = await ask(cue, voice);
       if (answer.kind === "dropped") throw new DroppedCue(voice);
