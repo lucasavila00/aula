@@ -536,10 +536,15 @@ test("the time from a click on another video to its sound", async () => {
 });
 
 test("one click plays a video while it narrates, stops where the narration is late, and goes on when the speech comes", async () => {
+  const main = page.locator("main");
+  // The build of the video before this test may still ask for speech after the click: a build
+  // cannot stop in the middle of a chapter. That speech would take the place of a cue of this
+  // video in the allowance, and in a slow browser the video then never starts. So the click comes
+  // when that build is done.
+  await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
   // A slow narrator: it speaks the first 3 cues, and holds the next one until the test releases it.
   allowance = { left: 3, ...holding() };
   await videos().filter({ hasText: LATE_VIDEO }).click();
-  const main = page.locator("main");
   const position = () => page.getByRole("slider", { name: "Seek" }).inputValue().then(Number);
   // Playback starts before the late cue is narrated.
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
