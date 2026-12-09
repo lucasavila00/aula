@@ -176,7 +176,7 @@ function moveStarts(first: Row): number[] {
 test("the method starts each move 0.1 s before its words", () => {
   const core = moveStarts(row());
   const method = moveStarts(paragraph`a square doubles its area`({ sources: [] }));
-  // The first move starts when the card is docked, on its word, so it has no lead. The second
-  // move starts 6 frames (0.1 s at 60 frames a second) before its word.
-  expect(method).toEqual([core[0], (core[1] ?? 0) - 6]);
+  // Each move starts 6 frames (0.1 s at 60 frames a second) before its word. The first word comes
+  // 1.5 s after the heading, and the card docks after 1.0 s, so the first move has its lead too.
+  expect(method).toEqual([(core[0] ?? 0) - 6, (core[1] ?? 0) - 6]);
 });

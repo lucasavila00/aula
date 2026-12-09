@@ -142,9 +142,7 @@ test("a plain string is one part with no reading, and its script does not change
     [["Summary.", ["Summary."]]],
   ]);
   // Without titleParts, the title is one plain part.
-  expect(
-    narrationScript({ title: "Pipes", pauseBetweenParagraphsSeconds: 2, pauseBetweenSentencesSeconds: 1 }, [text]),
-  ).toEqual(cues);
+  expect(narrationScript({ title: "Pipes", ...PAUSES }, [text])).toEqual(cues);
 });
 
 test("the word time of a pronounce word of a title and of a heading is on its written word", () => {
@@ -269,3 +267,7 @@ test("aula check: an empty or unpronounceable title, heading or paragraph is an 
     ['paragraph "..." has no spoken words', "spoken-titles.test.ts", paragraphLine],
   ]);
 });
+
+/** The default pauses, for a script with no project. It is at the end of the file, so the lines
+ * that the tests above name do not move. */
+const PAUSES = { pauseBetweenParagraphsSeconds: 2, pauseBetweenSentencesSeconds: 1 };
