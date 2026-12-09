@@ -83,8 +83,8 @@ impl GuestChapterMix for ChapterMixRes {
         })
     }
 
-    fn step(&self, samples: u32) -> Result<bool, Diagnostic> {
-        run(|| self.0.step(samples as usize).map_err(fail))
+    fn step(&self, samples: u32) -> Result<u32, Diagnostic> {
+        run(|| self.0.step(samples as usize).map(|n| n as u32).map_err(fail))
     }
 
     fn finish(&self) -> Result<Vec<f32>, Diagnostic> {

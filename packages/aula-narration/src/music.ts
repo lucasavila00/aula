@@ -242,10 +242,10 @@ export interface ChapterMixer extends Disposable {
    * It has the samples of the chapter, and 2 seconds more when its music has a tail. */
   mix(sounds: readonly MixSound[]): Float32Array<ArrayBuffer>;
   /** `mix` in steps: `start` takes the sounds, each `step` resamples up to `samples` samples of
-   * the audio (true when the mix is done), and `finish` gives the audio. A new `start` drops a
-   * mix that is not finished. */
+   * the audio and gives how many (fewer when the mix is done), and `finish` gives the audio. A new
+   * `start` drops a mix that is not finished. */
   start(sounds: readonly MixSound[]): void;
-  step(samples: number): boolean;
+  step(samples: number): number;
   finish(): Float32Array<ArrayBuffer>;
 }
 

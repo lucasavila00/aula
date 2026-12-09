@@ -1026,11 +1026,12 @@ interface music {
     /// after the chapter.
     mix: func(sounds: list<mix-sound>) -> result<list<f32>, diagnostic>;
     /// The mix of `mix` in steps: `start` takes the sounds, each `step` resamples up to `samples`
-    /// output samples (true when the mix is done), and `finish` gives the audio. A started mix
+    /// output samples and gives how many (fewer when the mix is done), and `finish` gives the
+    /// audio. A started mix
     /// that a new `start` replaces is dropped. The web app's worker takes its messages between
     /// two steps.
     start: func(sounds: list<mix-sound>) -> result<_, diagnostic>;
-    step: func(samples: u32) -> result<bool, diagnostic>;
+    step: func(samples: u32) -> result<u32, diagnostic>;
     finish: func() -> result<list<f32>, diagnostic>;
   }
 

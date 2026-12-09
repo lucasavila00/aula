@@ -250,8 +250,9 @@ interface Drawing {
 /** The next thing that the loop makes. */
 type Step = { kind: "speak"; cue: ScriptCue } | { kind: "draw"; chapter: number };
 
-/** The seconds of audio of one step of a first mix (`Build.scored`): about 10 ms of work in a
- * browser, so a message of the page (a click on another video) waits no longer. */
+/** The seconds of audio that the build resamples between two waits (`Build.scored`): about 10 ms
+ * of work in a browser, so a message of the page (a click on another video) waits no longer. A mix
+ * that only adds (at the rate of the narration) does not wait. */
 const MIX_STEP = 4;
 
 /** The build of the chosen video. */
@@ -673,8 +674,8 @@ class Build {
   /** Gives each drawing with no mixer its mixer, with the music of the loaded bed, and its audio.
    * The chapter at the position is first, then the other chapters of the window, then the rest;
    * the watcher gets each new audio at once. A first mix resamples the whole chapter, so it goes in
-   * steps of `MIX_STEP` seconds of audio. After each step the worker takes its messages: a click on
-   * another video waits for one step only, and this build stops (`left`). One call mixes at a time;
+   * steps. After each `MIX_STEP` seconds of resampled audio the worker waits for a timer and takes
+   * its messages: a click on another video waits for one step only, and this build stops (`left`). One call mixes at a time;
    * it mixes the drawings that come while it runs. */
   scored(): Promise<void> {
     if (!this.mixing) this.scoring = this.mixes();
@@ -692,21 +693,29 @@ class Build {
       return;
     }
     this.mixing = true;
+    const step = MIX_STEP * rate;
+    /** The samples to resample before the next wait. */
+    let left = step;
     try {
-      for (let index = this.unmixed(); index !== undefined; index = this.unmixed()) {
+      for (let index = this.unmixed(); index !== undefined && !this.left; index = this.unmixed()) {
         const drawing = this.drawings[index];
         if (!drawing) break;
         const mixer = chapterMixer(bed, drawing.timeline, index, this.script.length, rate);
         const { cues, spoken } = this.spokenOf(drawing);
         mixer.start(spoken);
-        let done = false;
-        while (!done) {
-          done = mixer.step(MIX_STEP * rate);
-          await new Promise((resolve) => setTimeout(resolve, 0));
-          if (this.left) {
-            mixer[Symbol.dispose]();
-            return;
+        for (;;) {
+          const asked = left;
+          const made = mixer.step(asked);
+          left -= made;
+          if (left === 0) {
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            left = step;
+            if (this.left) {
+              mixer[Symbol.dispose]();
+              return;
+            }
           }
+          if (made < asked) break;
         }
         const sound = mixer.finish();
         const now = this.drawings[index];

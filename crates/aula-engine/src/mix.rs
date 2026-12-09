@@ -158,7 +158,7 @@ impl ChapterMix {
     /// resample of the whole mix, as the export makes it.
     pub fn mix(&self, sounds: &[Sound]) -> Result<Vec<f32>, String> {
         self.start(sounds)?;
-        while !self.step(usize::MAX)? {}
+        self.step(usize::MAX)?;
         self.finish()
     }
 
@@ -215,12 +215,12 @@ impl ChapterMix {
         Ok(())
     }
 
-    /// Resamples up to `samples` output samples of the started mix: true when it is done. An
-    /// error when no mix was started.
-    pub fn step(&self, samples: usize) -> Result<bool, String> {
+    /// Resamples up to `samples` output samples of the started mix, and gives how many it
+    /// resampled: fewer than `samples` when the mix is done. An error when no mix was started.
+    pub fn step(&self, samples: usize) -> Result<usize, String> {
         let mut job = self.job.borrow_mut();
         let Some(job) = job.as_mut() else { return Err("no mix was started".to_string()) };
-        let Some(r) = &self.resampler else { return Ok(true) };
+        let Some(r) = &self.resampler else { return Ok(0) };
         let mut left = samples;
         while left > 0 {
             let Some(&(_, to, group)) = job.work.get(job.next) else { break };
@@ -235,7 +235,7 @@ impl ChapterMix {
                 job.from = job.work.get(job.next).map_or(0, |w| w.0);
             }
         }
-        Ok(job.next >= job.work.len())
+        Ok(samples - left)
     }
 
     /// The audio of the started mix, after its last step. An error when no mix was started, or
@@ -421,7 +421,7 @@ mod tests {
                 let want = whole.mix(sounds).unwrap();
                 steps.start(sounds).unwrap();
                 let mut count = 0;
-                while !steps.step(333).unwrap() {
+                while steps.step(333).unwrap() == 333 {
                     count += 1;
                 }
                 assert!(rate == 24_000 || count > 0, "{rate}");

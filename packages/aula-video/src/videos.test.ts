@@ -245,11 +245,7 @@ function setup(
 }
 
 const settle = async (): Promise<void> => {
-  // The steps of a mix come after a timer each (`MIX_STEP`).
-  for (let step = 0; step < 10; step++) {
-    for (let i = 0; i < 500; i++) await Promise.resolve();
-    await new Promise((resolve) => setTimeout(resolve, 0));
-  }
+  for (let i = 0; i < 500; i++) await Promise.resolve();
 };
 
 /** The places of the cues of chapter `index` of `state`: [at, length]. */
