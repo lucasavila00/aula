@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "prepare": "beff -p beff.json",
-    "test": "pnpm --filter aula-web-node --filter aula-web-pages build && playwright test",
+    "test": "pnpm --filter aula-web-pages build && playwright test",
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
   },
   "dependencies": {

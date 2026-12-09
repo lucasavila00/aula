@@ -1,8 +1,8 @@
 // The host of each family of files that the page loads from outside its build (#956): the build
 // (vite.ts) writes them in the page's HTML, in the element `HOSTS_ID` of @beff/aula-narration. The
 // page of `aula site` loads each family from its own host (`AULA_VOICE_HOST` and `MUSIC_HOST`), or,
-// with `aula site --copy-assets`, from the site (`SITE_ASSETS`, #958). The page of `aula web` loads
-// them from its server (`LOCAL_ASSETS`), which serves them from the CLI's asset cache.
+// with `aula site --copy-assets` and in `aula web`, from the site (`SITE_ASSETS`, #958): `aula web`
+// serves them from the CLI's asset cache.
 
 import { HOSTS_ID, type Hosts } from "@beff/aula-narration";
 

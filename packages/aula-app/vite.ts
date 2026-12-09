@@ -1,5 +1,5 @@
-// The Vite configuration of the app's builds (packages/aula-web-node, packages/aula-web-pages):
-// each build package's vite.config.ts calls `appBuild` with its folder and output.
+// The Vite configuration of the app's one build (packages/aula-web-pages, ADR 04): its
+// vite.config.ts calls `appBuild` with its folder and output.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import * as fs from "node:fs/promises";
@@ -14,7 +14,6 @@ import {
   assetPath,
   type Hosts,
   HOSTS_ID,
-  LOCAL_ASSETS,
   MUSIC_HOST,
   PHONON_HOST,
 } from "@beff/aula-narration";
@@ -47,37 +46,28 @@ function commitSha(): string {
  * `aula-build-folder` plugin replaces it with the build's id. */
 const FOLDER = "aula-build-folder-id";
 
-/** Where the page gets the files that are not in the build: aula-voice's weight file and the
- * stems of the music (#956).
- * - `server`: from the server that serves the page (`LOCAL_ASSETS`): `aula web` serves them from
- *   the CLI's asset cache, so the page works with no network.
- * - `hosts`: from the host of each family (`AULA_VOICE_HOST`, `MUSIC_HOST`), which sends
- *   `Access-Control-Allow-Origin: *`. `aula site` writes no copy of them, and `aula site
- *   --copy-assets` changes the hosts of the page to its copies (#958).
- * In both, the build has no copy of the files, so the CLI's npm package has none. Each URL holds
- * the file's SHA-256, so the browser cannot keep an old file after a new model (#623). The hosts
- * are in the page's HTML (`HOSTS_ID`, src/hosts.ts), not in its scripts, so the CLI can change
- * them. */
-type Assets = "server" | "hosts";
-
-/** The base URL of each family of files for `assets` (src/hosts.ts). */
-const hostsOf = (assets: Assets): Hosts =>
-  assets === "server"
-    ? { voice: LOCAL_ASSETS, music: LOCAL_ASSETS, phonon: LOCAL_ASSETS }
-    : { voice: AULA_VOICE_HOST, music: MUSIC_HOST, phonon: PHONON_HOST };
+/** Where the page gets the files that are not in the build: aula-voice's weight file, the stems
+ * of the music and the files of the Phonon voices (#956): from the host of each family
+ * (`AULA_VOICE_HOST`, `MUSIC_HOST`, `PHONON_HOST`), which sends `Access-Control-Allow-Origin: *`.
+ * `aula site --copy-assets` and `aula web` change the hosts of the page to the site's
+ * `aula-assets/` (`siteHosts` of the CLI, #958). The build has no copy of the files, so the CLI's
+ * npm package has none. Each URL holds the file's SHA-256, so the browser cannot keep an old file
+ * after a new model (#623). The hosts are in the page's HTML (`HOSTS_ID`, src/hosts.ts), not in its
+ * scripts, so the CLI can change them. */
+const HOSTS: Hosts = { voice: AULA_VOICE_HOST, music: MUSIC_HOST, phonon: PHONON_HOST };
 
 /** The loading splash (src/splash/): its style, its error script and its markup go into the
  * page's HTML, so it paints on the first response, before the script bundle. With them go the
  * page's hosts (src/hosts.ts) and the request for the weight file (src/narrator/early.ts), which
  * starts in parallel with the bundle. */
-function splash(assets: Assets): Plugin {
+function splash(): Plugin {
   return {
     name: "aula-splash",
     transformIndexHtml: () => [
       {
         tag: "script",
         attrs: { id: HOSTS_ID, type: "application/json" },
-        children: JSON.stringify(hostsOf(assets)),
+        children: JSON.stringify(HOSTS),
         injectTo: "head-prepend",
       },
       { tag: "script", children: voiceScript(assetPath(AULA_VOICE_WEIGHTS)), injectTo: "head-prepend" },
@@ -109,8 +99,8 @@ function phononSimdOnly(): Plugin {
 
 /** The service worker of cross-origin isolation (src/isolation/isolation-worker.ts), as
  * `isolation.js` at the root of the output, so its scope is the whole site (#933). It is an entry
- * chunk with no import and no export: a classic script. Both builds have it: one app, no flag.
- * `aula web` sends the headers itself, so its page never registers it. */
+ * chunk with no import and no export: a classic script. `aula web` sends the headers itself, so
+ * its page never registers it. */
 function isolationWorker(): Plugin {
   return {
     name: "aula-isolation-worker",
@@ -169,19 +159,22 @@ function buildFolder(): Plugin {
  * `<id>` is the build's id (`buildFolder`). The other chunks and assets have a hash of their
  * content in their names, in `assets/`. Thus `index.html` is the only file with a fixed name, and
  * a browser that has an old copy of a file in its cache never mixes it with the files of a new
- * build (#504). One Tailwind CSS build, from src/app.css. `assets` says where the page gets
- * aula-voice's weight file and the stems. */
-export function appBuild(options: { root: string; outDir: string; base: string; assets: Assets }): UserConfig {
+ * build (#504). One Tailwind CSS build, from src/app.css. The base is `./`: each page of a site
+ * has a `<base href>` at the site root, so the build works at each path. The site has a page for
+ * each video, and no other path (`appType: "mpa"`): `vite preview` answers an unknown path with
+ * 404, as a static host does. */
+export function appBuild(options: { root: string; outDir: string }): UserConfig {
   return {
     root: options.root,
-    base: options.base,
+    base: "./",
+    appType: "mpa",
     // The footer build tag: aula from packages/aula/package.json, aula-voice from the pinned
     // release, and an optional commit SHA (Pages sets `AULA_COMMIT_SHA`; empty otherwise).
     define: {
       "import.meta.env.AULA_BUILD_TAG": JSON.stringify(buildTag(aulaPackageVersion(), AULA_VOICE_RELEASE)),
       "import.meta.env.AULA_COMMIT_SHA": JSON.stringify(commitSha()),
     },
-    plugins: [tailwindcss(), splash(options.assets), isolationWorker(), phononSimdOnly(), buildFolder()],
+    plugins: [tailwindcss(), splash(), isolationWorker(), phononSimdOnly(), buildFolder()],
     // The thread build's helper workers (rayon's `workerHelpers.js`) import the runtime again.
     worker: { format: "es", plugins: () => [phononSimdOnly()] },
     build: {

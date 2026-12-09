@@ -7,7 +7,6 @@
     "packages/aula-project/**/*.ts",
     "packages/aula-app/**/*.ts",
     "packages/web-tests/**/*.ts",
-    "packages/aula-web-node/**/*.ts",
     "packages/aula-web-pages/**/*.ts"
   ],
   "ignore": [

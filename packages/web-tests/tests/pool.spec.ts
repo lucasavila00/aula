@@ -9,7 +9,7 @@ import { Capabilities } from "@beff/diy";
 import { expect, test } from "../test.ts";
 import type * as cue from "../../aula-narration/src/cue-task.ts";
 import { CUE_TASK } from "../../aula-narration/src/node.ts";
-import { assetUrl, LOCAL_ASSETS } from "../../aula-narration/src/assets.ts";
+import { assetUrl, SITE_ASSETS } from "../../aula-narration/src/assets.ts";
 import { AULA_VOICE_WEIGHTS } from "../../aula-narration/src/aula-voice.ts";
 import { VOICES } from "../../aula-narration/src/voices.ts";
 import { voiceFileName } from "../../aula-app/src/pool/voice-files.ts";
@@ -52,12 +52,15 @@ interface Hashed {
 
 /** The worker of the pool of the app that `aula web` serves: the entry chunk in its build's folder. */
 function appWorker(): string {
-  const dist = fileURLToPath(new URL("../../aula-cli-src/web/app/", import.meta.url));
+  const dist = fileURLToPath(new URL("../../aula-cli-src/web/site/", import.meta.url));
   const html = readFileSync(join(dist, "index.html"), "utf8");
   const id = /src="\.?\/?assets\/([\da-f]{8})\/index\.js"/.exec(html)?.[1];
   if (id === undefined) throw new Error("index.html has no entry script in assets/<id>/");
   return `/assets/${id}/pool-worker.js`;
 }
+
+/** The path of the hosted files on the server of `aula web`. */
+const LOCAL_ASSETS = `/${SITE_ASSETS}`;
 
 const WORDS = ["The", "same", "cue,", "in", "Node", "and", "in", "the", "browser."];
 

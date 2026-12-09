@@ -1,7 +1,7 @@
 // The size rule of the published npm packages (#956): no package holds a model, voice or music
 // file (the CLI and the page load them from their hosts, or from the asset cache), and no file of
 // a package is over `MAX_BYTES`, except the few large files of the engine in `ALLOWED`, and no
-// package holds the same bytes two times (the CLI's web builds read the engine's files from one
+// package holds the same bytes two times (the CLI's web build reads the engine's files from one
 // copy: packages/aula-cli-src/scripts/share.ts).
 // pack-sizes-check.ts runs the rule on the tarballs in publish.yml.
 

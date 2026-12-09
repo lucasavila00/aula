@@ -8,8 +8,7 @@ import { fakeNarrator } from "../narrator-swap.ts";
 // The URL of each video (#904), on the site of examples/playlist that `aula site --base` made,
 // served under a base path (sites.ts). The page of a video opens that video, ready to play. A
 // click in the list puts the URL of the video in the history, and back and forward move between
-// the list and the videos. A name that is not a video shows the list. A fake narrator speaks
-// silence at once (fast-narrator.ts).
+// the list and the videos. A fake narrator speaks silence at once (fast-narrator.ts).
 
 const SPEAK_MS = 50;
 
@@ -57,13 +56,5 @@ test("a click in the list changes the URL, back returns to the list, and forward
   // The files of the site still come from its root after the URL changed.
   await page.locator("main .play").click();
   await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
-  await expect(page.getByRole("alert")).toBeHidden();
-});
-
-test("a name that is not a video shows the list", async ({ page }) => {
-  await page.goto("nothing/");
-  await expect(button(page, "Start Here")).toBeVisible();
-  await expect(button(page, "Next Steps")).toBeVisible();
-  await expect(chosen(page)).toHaveText(/Start Here$/);
   await expect(page.getByRole("alert")).toBeHidden();
 });

@@ -58,9 +58,7 @@ const copy = (from: string, to = from): void => {
 for (const name of readdirSync(join(PACKAGE, "src/generated"))) {
   if (name.endsWith(".wasm")) copy(join("src/generated", name), join("src", name));
 }
-// The web app (packages/aula-web-node's build, made by `pnpm build`).
-copy("web/app");
-// The site page (packages/aula-web-pages's build, made by `pnpm build`).
+// The page of `aula site` and `aula web` (packages/aula-web-pages's build, made by `pnpm build`).
 copy("web/site");
 // The licenses of the third-party code and data in the engine and renderer components, as in
 // @beff/aula (packages/aula/scripts/build.ts).
@@ -83,6 +81,5 @@ for (const [name, from] of Object.entries(LICENSES)) {
 // Engine wasm / G2P for the public entries and the inlined core (load.ts URLs next to the chunk).
 cpSync(join(PACKAGE, "../aula-core/src/generated"), join(DIST, "src/generated"), { recursive: true });
 
-// Each file one time: the web app and the site page read the engine's files from src/generated/,
-// and the site page reads the files that it has in common with the web app from web/app/.
+// Each file one time: the page reads the engine's files from src/generated/.
 shareCopies(DIST);

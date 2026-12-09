@@ -178,7 +178,7 @@ export default defineChapter({
 
     return [
       paragraph`aula web serves the files of a folder, change events and the narrator's model file; the page does the build and the narration.`(
-        { sources: [SERVER, WEB, "packages/aula-web-node/src/files.ts"] },
+        { sources: [SERVER, WEB, PAGES_BUNDLE] },
       ),
       say`aula web starts a small local server. The build runs in the page.`,
       show`a blue server box appears at the left, and a large blue browser window at the right``40%`((s) => {

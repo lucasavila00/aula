@@ -2,7 +2,7 @@
 // and the stems of the music. Each family of files has one host (a base URL), and each host
 // serves a file at `<host><sha256>/<file>`. The URL holds the SHA-256, so it never changes, and a
 // copy that is kept by its URL cannot be old. The CLI keeps the files in its cache with the same
-// layout (`<cache>/<sha256>/<file>`, node.ts), and `aula web` serves them at `LOCAL_ASSETS`.
+// layout (`<cache>/<sha256>/<file>`, node.ts), and `aula web` serves them at `SITE_ASSETS`.
 
 /** A pinned file: its name on the host, its size and its SHA-256. */
 export interface AssetFile {
@@ -17,11 +17,9 @@ export const assetPath = (file: AssetFile): string => `${file.sha256}/${file.pat
 /** The URL of `file` on `host` (a base URL that ends with `/`). */
 export const assetUrl = (host: string, file: AssetFile): string => `${host}${assetPath(file)}`;
 
-/** The host of `aula web`: the server serves each file from the CLI's cache at this path. */
-export const LOCAL_ASSETS = "/aula-assets/";
-
 /** The folder of the hosted files in a site of `aula site --copy-assets` (#958): the page loads
- * each file from `<site>/aula-assets/<sha256>/<file>`, so the site works with no host of aula. */
+ * each file from `<site>/aula-assets/<sha256>/<file>`, so the site works with no host of aula.
+ * `aula web` serves each file from the CLI's cache at the same path. */
 export const SITE_ASSETS = "aula-assets/";
 
 /** The base URL of each family of hosted files that the page loads (`assetUrl`). */

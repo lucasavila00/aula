@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
-import { BASE_PATH, BASE_SITE, EXAMPLES_SITE, EXAMPLES_TITLE, OFFLINE_SITE, PROJECTS_SITE } from "./sites.ts";
+import { BASE_PATH, BASE_SITE, EXAMPLES_SITE, OFFLINE_SITE, PROJECTS_SITE } from "./sites.ts";
 
 const node = 8765;
 const pages = 8766;
@@ -8,18 +8,26 @@ const site = 8767;
 const base = 8768;
 const offline = 8769;
 
-// The web app in Chromium, Firefox and WebKit (the engine of Safari), in both of its builds:
-// - "node": packages/aula-web-node, served by `aula web examples` (the example projects). The
-//   page narrates with the real aula-voice worker, with the weight file from the server.
-// - "pages": packages/aula-web-pages, the GitHub Pages build, served as static files. Its tests put a fake narrator
-//   in place of the narrator worker (aula-voice), so CI downloads no model.
-// - "site": the site of the examples, made by `aula site examples`. playback.spec.ts plays one
-//   example on it through each path of the player, with a fake narrator that the test controls.
-//   wake.spec.ts checks the screen wake lock of the player there.
+// The web app in Chromium, Firefox and WebKit (the engine of Safari). `aula web` and `aula site`
+// serve the same files (ADR 04): shared.spec.ts runs on both, on the example projects.
+// - "node": `aula web examples`. shared.spec.ts, parity.spec.ts (each file of the site of the
+//   examples has the same bytes on `aula web`), and what only `aula web` does: the live edits and
+//   the files of its asset cache (node.spec.ts: the page narrates with the real aula-voice worker,
+//   with the weight file from the server; voices.spec.ts; pool.spec.ts; captions.spec.ts).
+// - "pages": the site of projects/, as the public website has it. Its tests put a fake narrator in
+//   place of the narrator worker (aula-voice), so CI downloads no model.
+// - "site": the site of the examples, made by `aula site examples`. shared.spec.ts;
+//   playback.spec.ts plays one example on it through each path of the player, with a fake
+//   narrator that the test controls; wake.spec.ts checks the screen wake lock of the player there;
+//   isolation.spec.ts the service worker of a static host, and voices-site.spec.ts the voices of
+//   a page with no isolation.
 // - "base": the site of examples/playlist, served under a base path (`--base`). routes.spec.ts
 //   opens the URL of each video, and moves back and forward between the list and the videos.
 // - "offline": the site of a project with music, made with `aula site --copy-assets`.
 //   offline.spec.ts plays it with the real narrator and the hosts of aula blocked (#958).
+//
+// The sites are served by `vite preview` with `appType: "mpa"` (aula-app's vite.ts): as a static
+// host, it answers a path that is not a file of the site with 404, not with a page.
 //
 // Each group runs in each browser: a project is `<group>-<browser>`, for example `pages-firefox`.
 // `--project '*-firefox'` runs all the tests in one browser. CI has one job for each browser.
@@ -36,11 +44,11 @@ const GROUPS = [
     name: "node",
     port: node,
     testMatch: [
+      "shared.spec.ts",
+      "parity.spec.ts",
       "node.spec.ts",
       "captions.spec.ts",
-      "kit-logo.spec.ts",
       "pool.spec.ts",
-      "isolation-node.spec.ts",
       "voices.spec.ts",
     ],
   },
@@ -62,9 +70,9 @@ const GROUPS = [
     name: "site",
     port: site,
     testMatch: [
+      "shared.spec.ts",
       "site.spec.ts",
       "playback.spec.ts",
-      "kit-logo.spec.ts",
       "golden.spec.ts",
       "wake.spec.ts",
       "isolation.spec.ts",
@@ -115,7 +123,7 @@ export default defineConfig({
       timeout: 5 * 60_000,
     },
     {
-      command: `pnpm aula site examples ${EXAMPLES_SITE} --title "${EXAMPLES_TITLE}" && pnpm --dir packages/aula-web-pages exec vite preview --outDir ${EXAMPLES_SITE} --port ${String(site)} --strictPort --bypass-lock --host 127.0.0.1`,
+      command: `pnpm aula site examples ${EXAMPLES_SITE} && pnpm --dir packages/aula-web-pages exec vite preview --outDir ${EXAMPLES_SITE} --port ${String(site)} --strictPort --bypass-lock --host 127.0.0.1`,
       cwd: "../..",
       url: `http://127.0.0.1:${String(site)}/`,
       reuseExistingServer: false,

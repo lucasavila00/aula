@@ -1,4 +1,4 @@
-// The app, the same in both builds: the player and its page, the build of the workspace's videos
+// The app, the same in `aula web` and on a site: the player and its page, the build of the workspace's videos
 // on the worker pool, and the narrator of the build (cue tasks on the same pool). `runApp` takes the browser's services
 // (src/services.ts) and the entry's files module.
 //
@@ -20,7 +20,7 @@ import { Capabilities } from "@beff/diy";
 
 import { isVoice, type Voice } from "@beff/aula-core";
 import { VOICES } from "@beff/aula-narration";
-import { type BuildCapability, effectiveVoice, type VoiceChoice } from "@beff/aula-project";
+import { type BuildCapability, effectiveVoice, pageTitle, type VoiceChoice } from "@beff/aula-project";
 import { attempt } from "@beff/aula-project/pool";
 import { type BuildPort, buildClient } from "./build/client.ts";
 import { fillBuildTag } from "./build-tag.ts";
@@ -297,12 +297,23 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
     if (moment) page.render(moment);
   };
   services.frame(tick);
-  /** Lists the videos. When the files provide a precomputed video list (`bundle.json` of
-   * `aula site`), the sidebar renders at once without waiting for the engine. */
+  /** The site's title, from `bundle.json`: null while it is not known. */
+  let siteTitle: string | null = null;
+  /** The title of the page follows its URL, as each page of a site has its own (`pageTitle`, as
+   * `aula site` writes it in the page). */
+  function retitle(): void {
+    if (siteTitle === null || state.kind !== "open" || state.list.kind !== "listed") return;
+    const name = router.current();
+    document.title = pageTitle(siteTitle, state.list.videos.find((video) => video.name === name) ?? null);
+  }
+  /** Lists the videos: from `bundle.json`, so the list shows at once, without waiting for the
+   * engine. When it has diagnostics, the build lists them. */
   async function list(): Promise<void> {
-    const fast = await files.files()?.videos?.();
-    if (fast !== null && fast !== undefined) {
-      send({ type: "listed", result: { _tag: "Right", right: fast } });
+    const listing = await files.files()?.listing();
+    if (listing !== null && listing !== undefined) {
+      siteTitle = listing.title;
+      send({ type: "listed", result: { _tag: "Right", right: listing.videos } });
+      retitle();
       return;
     }
     send({ type: "listed", result: await built.build.list() });
@@ -324,8 +335,10 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
   function follow(urls: Router): void {
     page.onViewerChoice = (name) => {
       if (state.kind === "open") urls.push(name);
+      retitle();
     };
     urls.changed(() => {
+      retitle();
       if (state.kind !== "open" || state.list.kind !== "listed") return;
       const { videos } = state.list;
       const name = urls.current();

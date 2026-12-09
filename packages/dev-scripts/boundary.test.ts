@@ -26,7 +26,6 @@ const LAYERS: Readonly<Record<string, Layer>> = {
   "packages/aula-cli-src": "shell",
   "packages/aula-cli": "shell",
   "packages/aula-app": "shell",
-  "packages/aula-web-node": "shell",
   "packages/aula-web-pages": "shell",
   "packages/aula": "core",
   "packages/aula-core": "core",
@@ -53,7 +52,6 @@ const MAY_IMPORT: Readonly<Record<Layer, readonly Layer[]>> = {
 /** The only imports from one shell into another: a build imports the app that it builds. The
  * CLI and the app run on different platforms and share code only through core packages. */
 const SHELL_BUILDS: Readonly<Record<string, readonly string[]>> = {
-  "packages/aula-web-node": ["packages/aula-app"],
   "packages/aula-web-pages": ["packages/aula-app"],
 };
 

@@ -1,5 +1,5 @@
 # aula-web-pages
 
-The build of the web app for the static sites of `aula site`. There is no server: the page reads its files from the site.
+The one build of the web app: the page of the sites of `aula site`, which `aula web` serves too (ADR 04). The page reads its files from the site root: `bundle.json`, `media/` and, in `aula web`, the change events.
 
-It is a separate package because each build of the app has its own entry and its own source of files. The app itself is in `aula-app`. The `aula` command copies this build into each site.
+It is a separate package because the build has its own entry file. The app itself is in `aula-app`. The `aula` command writes this build into each site, and serves it in `aula web`.

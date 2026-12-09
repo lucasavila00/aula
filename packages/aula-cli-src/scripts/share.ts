@@ -1,9 +1,8 @@
 // The npm package ships each file one time (#956). The engine's files (its wasm, the G2P data)
-// are in src/generated/ for the CLI, and the two builds of the web app (web/app/ and web/site/)
-// have copies of them under other names; the two builds also have many files that are the same.
-// `shareCopies` removes each file of web/ that has the same bytes as a file before it, and writes
-// the list of removed files in `web/shared.json`: the path of each one, to the path of the copy
-// that stays. `aula web` serves and `aula site` copies a removed file from that copy
+// are in src/generated/ for the CLI, and the build of the web app (web/site/) has copies of them
+// under other names. `shareCopies` removes each file of web/ that has the same bytes as a file
+// before it, and writes the list of removed files in `web/shared.json`: the path of each one, to
+// the path of the copy that stays. `siteFiles` (src/site.ts) reads a removed file from that copy
 // (`packageFile` in src/package.ts).
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -20,7 +19,7 @@ function files(folder: string): string[] {
 }
 
 /** Removes from `root/web/` each file with the same bytes as a file of `root/src/` or an earlier
- * file of `root/web/` (web/app/ before web/site/), and writes `root/web/shared.json`. Returns its
+ * file of `root/web/`, and writes `root/web/shared.json`. Returns its
  * content: the path of each removed file, to the path of the copy that stays (both from `root`,
  * with `/`). */
 export function shareCopies(root: string): Record<string, string> {

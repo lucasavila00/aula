@@ -1,8 +1,7 @@
 /* The app's one stylesheet: Tailwind CSS, built once per build of the app, with the classes of
- * this package and of both build packages. */
+ * this package and of its build package. */
 @import "tailwindcss";
 @source "./";
-@source "../../aula-web-node/src";
 @source "../../aula-web-pages/src";
 
 /* The page's own rules, under Tailwind's utilities. */
