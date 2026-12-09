@@ -120,10 +120,10 @@ Before the animators start, the coordinator makes one kit function for each recu
 2. The frame is `m.FRAME_WIDTH` by `m.FRAME_HEIGHT` (about 14.2 by 8 units), with the origin at the center. Keep the content in the safe area, below the docked heading (Pictures 11). Objects for the whole chapter go before the `return [` of `rows`. An object that one move makes and a later move uses is a `let` before `return [`.
 3. Write the plays as in Manim. The timing after the note gives the length of the move, and a `runTime` or a wait only changes the share of its part. To start a move on a later word, split its `say` at that word into two adjacent `say` rows. Change the share when the motion is too fast or too slow on the motion sheets. Do not change the words or the notes. If a note cannot be drawn, stop and report it (refer to [Where a finding goes](#where-a-finding-goes)).
 4. Run `tsc --noEmit` and fix each error. `tsc` finds a name that `m` or a mobject does not have. `aula check` gives only `… is not a function` for it.
-5. Run `aula preview <video> <folder> <chapter>:<line>` for one paragraph, or `<chapter>` for the chapter. `preview` runs `check` first and prints the findings of your chapter only: do not run `aula check` before it. Fix each finding and each [warning](#the-warnings) of the animator. Then open each contact sheet `sheet-*.png` of `stills/` and `motion/` in the chapter folder that `preview` wrote, with your image tool (in Claude Code: `Read` on the PNG). Open a single still or motion frame at full size when a sheet is too small to read. The file names are in [preview](https://github.com/lucasavila00/aula/blob/main/docs/agents/cli.md#preview). Your report lists the files that you opened.
+5. Run `aula preview <video> <folder> <chapter>:<line>` for one paragraph, or `<chapter>` for the chapter. `preview` runs `check` first and prints the findings of your chapter only: do not run `aula check` before it. Fix each finding and each [warning](#the-warnings) of the animator. Then open each contact sheet `sheet-*.png` of `stills/` and `motion/` in the chapter folder that `preview` wrote, with your image tool (in Claude Code: `Read` on the PNG). Open a single still or motion frame at full size when a sheet is too small to read. The file names are in [preview](https://github.com/lucasavila00/aula/blob/main/docs/agents/cli.md#preview). Your report has one line for each sheet that you opened: the file and what it shows, or the defect that you found on it. A file name alone proves only the tool call; the line about the picture proves that you read its pixels. A line that you could write with no picture ("looks fine") does not count.
 6. For an updater, or for motion that goes on in a hold (a flowing stream), read [Updaters in a move](https://github.com/lucasavila00/aula/blob/main/docs/agents/chapters.md#updaters-in-a-move). As Manim's `construct()`, the function of a move runs one time for each drawing.
 
-**Exit**: no open move and no findings in the chapter, other than the narration waits that it reported, and the report of the animator lists the contact sheets that it opened after its last preview. A report with no opened sheet is not done. Then step 6 for that chapter, also when other animators did not finish.
+**Exit**: no open move and no findings in the chapter, other than the narration waits that it reported, and the report of the animator has one line for each contact sheet that it opened after its last preview: the file and what it shows. A report with no such line is not done. Then step 6 for that chapter, also when other animators did not finish.
 
 ## Step 6: review the pictures
 
@@ -141,7 +141,7 @@ When each chapter ended this step, and the [Effort](#effort) level has a review 
 
 **Role**: the animator of the chapter, as soon as the review of its chapter ends, one round. The [Effort](#effort) level gives the polish findings that it gets. **Reads**: the polish findings, and the stills and motion sheets of its chapter (`aula preview <video> <folder> <chapter>`). **Edits**: the functions of its chapter.
 
-The animator fixes only the polish findings that it gets. It adds no object and does not change what a move shows. It adds no ideas. It does not change the narration, the notes, other chapters or the kit. It reports a problem that needs a larger change, and does not fix it. Then it runs one preview of its chapter and opens each new contact sheet with its image tool, because the checks do not find each collision. Its report lists the sheets that it opened. Polish needs no new review. **Exit**: each polish finding is fixed or reported, and `aula preview` of the chapter has no findings, other than the narration waits that it reported.
+The animator fixes only the polish findings that it gets. It adds no object and does not change what a move shows. It adds no ideas. It does not change the narration, the notes, other chapters or the kit. It reports a problem that needs a larger change, and does not fix it. Then it runs one preview of its chapter and opens each new contact sheet with its image tool, because the checks do not find each collision. Its report has one line for each sheet that it opened: the file and what it shows. Polish needs no new review. **Exit**: each polish finding is fixed or reported, and `aula preview` of the chapter has no findings, other than the narration waits that it reported.
 
 ## Step 9: watch
 
@@ -163,11 +163,11 @@ Copy the brief of the role. Name each file of the method with its path: in a pro
 
 **Animator** (step 5):
 
-> You animate chapter `<chapter>` of the aula video `<video>`, in `<file>`. Read step 5 of METHOD.md and only what it lists, then do step 5. Draw the recurring objects with their kit functions: `<functions>`. Edit only the functions of the open moves in `<file>`, and insert word for word the rows that the writer sends you. Preview into `<folder>`. Report when the preview has no findings, and list the contact sheets that you opened after the last preview.
+> You animate chapter `<chapter>` of the aula video `<video>`, in `<file>`. Read step 5 of METHOD.md and only what it lists, then do step 5. Draw the recurring objects with their kit functions: `<functions>`. Edit only the functions of the open moves in `<file>`, and insert word for word the rows that the writer sends you. Preview into `<folder>`. Report when the preview has no findings, and give one line for each sheet that you opened: the file and what it shows, or the defect that you found on it, after the last preview.
 
 **Picture reviewer** (step 6):
 
-> You review the pictures of chapter `<chapter>` of the aula video `<video>`. You edit nothing. Read REVIEW.md and RULES.md. Run `aula preview <video> <folder> <chapter>`. Follow "The picture review" of REVIEW.md. Give `PASS` with the sound-off sentences, or `FAIL` with the sound-off sentences and the findings, each blocking or polish. List the files that you opened.
+> You review the pictures of chapter `<chapter>` of the aula video `<video>`. You edit nothing. Read REVIEW.md and RULES.md. Run `aula preview <video> <folder> <chapter>`. Follow "The picture review" of REVIEW.md. Give `PASS` with the sound-off sentences, or `FAIL` with the sound-off sentences and the findings, each blocking or polish. Give one line for each sheet that you opened: the file and what it shows, or the defect that you found on it.
 
 **Picture reviewer, later round** (step 6 again): the same brief, and add: "The blocking findings of the earlier round are: `<findings>`. Write the sound-off sentences again. Say for each earlier finding if it is fixed."
 
@@ -175,11 +175,11 @@ For the review of the whole video, use the same brief with "the whole video" in 
 
 **Animator, findings** (step 7):
 
-> You apply the picture findings of chapter `<chapter>` of the aula video `<video>`, in `<file>`. Read step 7 of METHOD.md and do it. The blocking findings are: `<findings>`. Do only these, but apply the rule of each finding to each move of the chapter. Polish findings wait for step 8. Edit only `<file>`. Preview into `<folder>` and open each contact sheet of the chapter with your image tool. Report when the preview has no findings, and list the sheets that you opened.
+> You apply the picture findings of chapter `<chapter>` of the aula video `<video>`, in `<file>`. Read step 7 of METHOD.md and do it. The blocking findings are: `<findings>`. Do only these, but apply the rule of each finding to each move of the chapter. Polish findings wait for step 8. Edit only `<file>`. Preview into `<folder>` and open each contact sheet of the chapter with your image tool. Report when the preview has no findings, and give one line for each sheet that you opened: the file and what it shows, or the defect that you found on it.
 
 **Animator, polish** (step 8, to the same animator):
 
-> The review of chapter `<chapter>` ended. Read step 8 of METHOD.md and do it. The polish findings are: `<findings>`. Fix only these, in the functions of `<file>`. Report when the preview has no findings, and list the contact sheets that you opened.
+> The review of chapter `<chapter>` ended. Read step 8 of METHOD.md and do it. The polish findings are: `<findings>`. Fix only these, in the functions of `<file>`. Report when the preview has no findings, and give one line for each sheet that you opened: the file and what it shows, or the defect that you found on it.
 
 ## Where a finding goes
 
