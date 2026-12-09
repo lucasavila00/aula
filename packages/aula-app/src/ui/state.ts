@@ -148,7 +148,7 @@ export function start(): UiState {
     volume: 1,
     voices: { picked: null, runnable: [] },
     dialog: false,
-    recommended: "aula-voice",
+    recommended: "aula/aula",
     video: null,
     answered: [],
     picking: null,
@@ -301,7 +301,7 @@ function pick(state: UiState, picked: Voice | null): Step {
   const before: Effect[] = state.picking ? [{ kind: "cancel load" }] : [];
   const voice = effectiveVoice(state.recommended, { ...state.voices, picked });
   before.push({ kind: "expect", voice });
-  if (VOICES[voice].family === "aula-voice") {
+  if (VOICES[voice].provider === "aula") {
     const chosen = choose(state, picked);
     return { state: chosen.state, effects: [...before, ...chosen.effects] };
   }
@@ -322,10 +322,10 @@ function cancel(state: UiState): Step {
       state: { ...answered, picking: null },
       effects: [{ kind: "cancel load" }, { kind: "expect", voice: null }],
     };
-  const voices: VoiceChoice = { ...state.voices, picked: "aula-voice" };
+  const voices: VoiceChoice = { ...state.voices, picked: "aula/aula" };
   return {
     state: { ...answered, voices },
-    effects: [{ kind: "cancel load" }, { kind: "expect", voice: "aula-voice" }, { kind: "use voice", choice: voices }],
+    effects: [{ kind: "cancel load" }, { kind: "expect", voice: "aula/aula" }, { kind: "use voice", choice: voices }],
   };
 }
 

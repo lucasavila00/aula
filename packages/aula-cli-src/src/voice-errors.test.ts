@@ -22,7 +22,7 @@ const FIXTURE = "packages/aula-cli-src/src/fixtures/notes/index.ts";
 
 test("--voice with a name that is not a voice is voice-unknown, and lists the voices", () => {
   expect(voiceOption(new Map())).toBeUndefined();
-  expect(voiceOption(new Map([["--voice", "aula-voice"]]))).toBe("aula-voice");
+  expect(voiceOption(new Map([["--voice", "aula/aula"]]))).toBe("aula/aula");
   expect(() => voiceOption(new Map([["--voice", "nope"]]))).toThrow(Problems);
   expect(() => voiceOption(new Map([["--voice", "nope"]]))).toThrow("--voice nope is not a voice of aula");
 });

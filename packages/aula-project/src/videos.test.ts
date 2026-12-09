@@ -97,7 +97,7 @@ function setup(
     title: name,
     draft: false,
     music: name === "demo" && options.music ? { seed: options.music.seed } : false,
-    recommendedNarrator: "aula-voice",
+    recommendedNarrator: "aula/aula",
     chapters: cues().length,
     titles: cues().map((c) => (c[0]?.text ?? "").slice(0, -1)),
     names: cues().map((_, i) => (i === 0 ? "title" : `0${String(i)}-chapter`)),
@@ -292,7 +292,7 @@ describe("the app's build", () => {
     expect(voices.filter((call) => call.endsWith(" aula-voice") && !call.startsWith("effective"))).toEqual([]);
   });
 
-  test.each(["aula-voice", "phonon/maeve"] as const)(
+  test.each(["aula/aula", "phonon/maeve"] as const)(
     "with %s, the state counts the cues of each chapter that is not drawn that have their speech",
     async (voice) => {
       const { watch, setting, state, hold, release } = setup();

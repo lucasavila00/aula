@@ -77,7 +77,7 @@ async function paragraphs() {
   return (narrationScript(project, [read.value])[1] ?? []).slice(1);
 }
 
-test.each(["aula-voice", PHONON_TEST_VOICE] as const)(
+test.each(["aula/aula", PHONON_TEST_VOICE] as const)(
   "%s: the pauses that the viewer hears are the set pauses",
   { timeout: 600_000 },
   async (voice) => {

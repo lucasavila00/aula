@@ -16,7 +16,7 @@ const wait = (line: number, seconds: number): Diagnostic => ({
 test("a warning of both timelines is given once; a warning of one names its voice", () => {
   const merged = twoTimelines(
     { voice: "phonon/maeve", warnings: [wait(10, 1.2), wait(20, 1.5)] },
-    { voice: "aula-voice", warnings: [wait(10, 1.1), wait(30, 2)] },
+    { voice: "aula/aula", warnings: [wait(10, 1.1), wait(30, 2)] },
   );
   expect(merged.map((d) => [d.location?.line, d.message])).toEqual([
     [10, "the narration waits 1.2 s"],

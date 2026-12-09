@@ -222,7 +222,7 @@ export async function voiceFiles(
   const weights = await aulaVoiceWeights(capabilities, options);
   if (weights._tag === "Left") return weights;
   const entry = VOICES[voice];
-  if (entry.family !== "aula-voice") {
+  if (entry.provider !== "aula") {
     for (const file of entry.files) {
       const got = await voiceFile(capabilities, options, file);
       if (got._tag === "Left") return got;
@@ -261,9 +261,9 @@ export function narrators(capabilities: Capabilities<FsCapability>, options: Aul
   };
 }
 
-/** aula-voice in Node: the narrator of `narrators(…).of("aula-voice")`. */
+/** aula-voice in Node: the narrator of `narrators(…).of("aula/aula")`. */
 export function aulaVoice(capabilities: Capabilities<FsCapability>, options: AulaVoiceOptions): Narrator {
-  return narrators(capabilities, options).of("aula-voice");
+  return narrators(capabilities, options).of("aula/aula");
 }
 
 /** The module of the cue task (cue-task.ts) for aula's worker pool: the source in a checkout, the

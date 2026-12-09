@@ -67,7 +67,7 @@ test("the nearest series wins, a video's own value wins, and a value replaces as
       defineSeries({
         id: "inner",
         title: "Inner",
-        recommendedNarrator: "aula-voice",
+        recommendedNarrator: "aula/aula",
         card: own,
         videos: [video("nested")],
       }),
@@ -84,7 +84,7 @@ test("the nearest series wins, a video's own value wins, and a value replaces as
   expect(voiced.lexicon).toEqual({ Aula: { say: "ow la" } });
   expect(voiced.theme).toBe(theme);
   const nested = of(root, "nested");
-  expect(nested.recommendedNarrator).toBe("aula-voice");
+  expect(nested.recommendedNarrator).toBe("aula/aula");
   expect(nested.card).toBe(own);
   expect(nested.theme).toBe(theme);
 });
@@ -94,7 +94,7 @@ test("a video alone uses only its own fields and aula's defaults", () => {
   defineSeries({ id: "root", title: "Root", theme, recommendedNarrator: "phonon/maeve", videos: [alone] });
   const { videos } = seriesVideos(alone);
   expect(videos).toEqual([{ project: alone, sections: [] }]);
-  expect(alone.recommendedNarrator).toBe("aula-voice");
+  expect(alone.recommendedNarrator).toBe("aula/aula");
   expect(alone.theme).toBeUndefined();
 });
 

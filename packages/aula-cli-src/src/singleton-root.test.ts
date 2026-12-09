@@ -23,9 +23,7 @@ test("options of one video: --video and --include-drafts; missing folder uses th
 
 test("aula site has no --title and no --voice: the root index.ts gives them", () => {
   expect(() => parse(["examples", "out", "--title", "T"], optionsOf("site"))).toThrow("unknown option --title");
-  expect(() => parse(["examples", "out", "--voice", "aula-voice"], optionsOf("site"))).toThrow(
-    "unknown option --voice",
-  );
+  expect(() => parse(["examples", "out", "--voice", "aula/aula"], optionsOf("site"))).toThrow("unknown option --voice");
 });
 
 test("--srt is an option of export only", () => {

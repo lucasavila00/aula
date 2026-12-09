@@ -42,7 +42,7 @@ test("check with another voice gives the cues of both voices before either clock
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
   // No clock ended: each cue waits. The cues of both voices are there.
-  expect(voices()).toEqual(new Set(["phonon/zoey", "aula-voice"]));
+  expect(voices()).toEqual(new Set(["phonon/zoey", "aula/aula"]));
   const count = held.length;
   for (const cue of held) cue.end();
   await checking;

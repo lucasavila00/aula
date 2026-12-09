@@ -94,9 +94,9 @@ test("the Narrator row shows only when the page runs 2 voices or more; the radio
   const writes = new Writes();
   render(dom, start(), writes);
   expect(item("narrator").hidden).toBe(true);
-  render(dom, state({ voices: { picked: null, runnable: ["aula-voice", "phonon/hugh"] } }), writes);
+  render(dom, state({ voices: { picked: null, runnable: ["aula/aula", "phonon/hugh"] } }), writes);
   expect(item("narrator").hidden).toBe(false);
-  render(dom, state({ voices: { picked: null, runnable: ["aula-voice"] } }), writes);
+  render(dom, state({ voices: { picked: null, runnable: ["aula/aula"] } }), writes);
   expect(item("narrator").hidden).toBe(true);
   for (const id of ["narrator", "captions", "back"] as const) expect(item(id).hasAttribute("aria-checked")).toBe(false);
 });
@@ -220,7 +220,7 @@ test("the row of the setting is the current one", () => {
   const writes = new Writes();
   render(dom, onMaeve(null), writes);
   expect(current()).toEqual(["Use recommended (Maeve)"]);
-  render(dom, onMaeve("aula-voice"), writes);
+  render(dom, onMaeve("aula/aula"), writes);
   expect(current()).toEqual(["aula-voice (female)"]);
   render(dom, onMaeve("phonon/hugh"), writes);
   expect(current()).toEqual(["Hugh (male)"]);
@@ -236,19 +236,19 @@ test("the dialog opens and closes with the state", () => {
 
 test("the banner names the recommended voice and the picked voice, with its two buttons", () => {
   const writes = new Writes();
-  render(dom, onMaeve("aula-voice"), writes);
+  render(dom, onMaeve("aula/aula"), writes);
   expect(dom.banner.box.hidden).toBe(false);
   expect(dom.banner.box.getAttribute("role")).toBe("status");
   expect(dom.banner.text.textContent).toBe("This video recommends Maeve. You hear aula-voice.");
   expect([...dom.banner.text.querySelectorAll("strong")].map((name) => name.textContent)).toEqual([
     "Maeve",
-    "aula-voice",
+    "aula/aula",
   ]);
   expect(dom.banner.use.textContent).toBe("Use Maeve");
   expect(dom.banner.keep.textContent).toBe("Keep aula-voice");
   // The banner does not take the focus.
   expect(dom.banner.box.contains(document.activeElement)).toBe(false);
-  render(dom, onMaeve("aula-voice", { answered: ["voice-phonon"] }), writes);
+  render(dom, onMaeve("aula/aula", { answered: ["voice-phonon"] }), writes);
   expect(dom.banner.box.hidden).toBe(true);
 });
 
@@ -262,7 +262,7 @@ test("the toast shows its text, and is empty with none", () => {
 });
 
 test("a click on a voice, on 'Close', on the banner or on 'Cancel' is an event", () => {
-  render(dom, onMaeve("aula-voice"), new Writes());
+  render(dom, onMaeve("aula/aula"), new Writes());
   const events: UiEvent[] = [];
   listen(dom, (event) => events.push(event));
   row("Hugh (male)").click();

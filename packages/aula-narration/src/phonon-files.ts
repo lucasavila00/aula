@@ -44,7 +44,7 @@ function phononVoice<V extends string>(
   const { weights, tokenizer, config, license } = PHONON_MODEL_FILES;
   return {
     id,
-    family: "phonon",
+    provider: "phonon",
     language,
     sampleRate: 24_000,
     files: [weights, tokenizer, config, file],

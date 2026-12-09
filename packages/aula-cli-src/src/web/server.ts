@@ -73,7 +73,7 @@ const stemAt = (path: string): StemFile | undefined =>
  * is one: each voice of the table, so the page can run each voice (#934). */
 const voiceFileAt = (path: string): PinnedFile | undefined =>
   Object.values(VOICES)
-    .flatMap((voice) => (voice.family === "aula-voice" ? [] : voice.files))
+    .flatMap((voice) => (voice.provider === "aula" ? [] : voice.files))
     .find((file) => `${ASSETS}${file.path}` === path);
 
 /** The change events: the open `GET /changes` streams, and the folders watched on disk. */

@@ -86,12 +86,12 @@ const harness = {
   async cue(url: string, weights: string, words: string[]) {
     await using made = pool(url, 1, weights).pool;
     const task: TaskRef<
-      { words: string[]; voice: "aula-voice"; text: { plain: string[]; sentences: number[]; sentencePause: number } },
+      { words: string[]; voice: "aula/aula"; text: { plain: string[]; sentences: number[]; sentencePause: number } },
       { samples: Float32Array<ArrayBuffer>; sampleRate: number; words: unknown }
     > = { module: "cue", name: "speak" };
     // The same cue as the Node side of the test: one sentence.
     const text = { plain: words, sentences: [0], sentencePause: 1 };
-    const speech = await made.run(task, { words, voice: "aula-voice", text });
+    const speech = await made.run(task, { words, voice: "aula/aula", text });
     const bytes = new Uint8Array(speech.samples.buffer, speech.samples.byteOffset, speech.samples.byteLength);
     return {
       sha256: await sha256(bytes),

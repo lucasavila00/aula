@@ -4,7 +4,7 @@
 // site serves), downloads the pinned `voices.jsonl` and checks it, and keeps the English voices of
 // the catalogue (locale en-us or en-gb; no character voices). It writes:
 // - packages/aula-core/src/narrators.ts: `NARRATORS`, the facts of each voice by its id (#1040):
-//   aula-voice, then the Phonon voices, `phonon/<name in lower case>`, with their engine, their
+//   `aula/aula`, then the Phonon voices, `phonon/<name in lower case>`, with their provider, their
 //   language (the locale of the catalogue), their name, their gender and their description;
 // - packages/aula-narration/src/phonon-files.ts: the pinned files of the model and of each voice.
 import { createHash } from "node:crypto";
@@ -89,12 +89,13 @@ writeFileSync(
   `${header}
 import type { NarratorInfo } from "./voices.ts";
 
-/** The voices of aula, by id (#1040): aula-voice, then the English voices of the catalogue of
- * Phonon (#934), \`phonon/<name>\`. aula-voice learns from Kokoro's British voice bf_emma. */
+/** The voices of aula, by id \`<provider>/<voice>\` (#1040, #1071): \`aula/aula\` (the model
+ * aula-voice, which learns from Kokoro's British voice bf_emma), then the English voices of the
+ * catalogue of Phonon (#934), \`phonon/<name>\`. */
 export const NARRATORS = {
 ${[
-  narrator("aula-voice", {
-    engine: "aula",
+  narrator("aula/aula", {
+    provider: "aula",
     language: "en-gb",
     name: "aula-voice",
     gender: "female",
@@ -102,7 +103,7 @@ ${[
   }),
   ...english.map((v) =>
     narrator(id(v), {
-      engine: "phonon",
+      provider: "phonon",
       language: v.locale,
       name: v.name,
       gender: v.gender,
@@ -147,7 +148,7 @@ function phononVoice<V extends string>(
   const { weights, tokenizer, config, license } = PHONON_MODEL_FILES;
   return {
     id,
-    family: "phonon",
+    provider: "phonon",
     language,
     sampleRate: 24_000,
     files: [weights, tokenizer, config, file],

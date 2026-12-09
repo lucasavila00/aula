@@ -3923,7 +3923,7 @@ export interface ProjectFields {
   music: Music;
   /** The voice that narrates the video when the run gives none: one of `voices`. The voice is a
    * setting of each run (`aula check --voice`, `aula export --voice`, the player's settings); this
-   * field is only its default. The default of this field is `"aula-voice"`. */
+   * field is only its default. The default of this field is `"aula/aula"`. */
   recommendedNarrator?: Voice;
   /** Seconds from the last sound of a paragraph to the first sound of the next paragraph of the
    * chapter: 0 or more. The pause is longer only when the narration waits for a move. The default

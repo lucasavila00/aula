@@ -57,7 +57,7 @@ function poolOf(size: number): { pool: Pool; ended: () => boolean[] } {
 /** The narrator of the CLI on `pool`. */
 const voiceOn = (pool: Pool) =>
   pooledNarrators(Capabilities.extend(files, Capabilities.create<PoolCapability>({ pool })), noDownload, ASSETS).of(
-    "aula-voice",
+    "aula/aula",
   );
 
 /** The script of the example: the cues of each chapter. */
