@@ -28,7 +28,7 @@ The docs give the full format: [Chapters](https://github.com/lucasavila00/aula/b
 - An **animator** writes the function of each `show` of a chapter, and applies the picture findings of that chapter (steps 5 and 7).
 - A **reviewer** is a new agent in each round, and edits nothing. Refer to [The reviewer](REVIEW.md#the-reviewer).
 
-**Who does what.** The coordinator decides how to give the work to agents. The rule is the context: an agent that animates a chapter must hold in its context the chapter module, the `aula timeline` output of the chapter and each contact sheet that it opens. When the chapters do not fit in one context, give each chapter its own animator. Chapters in parallel also save time. The coordinator can also take the writer and animator roles, and a project can join or split roles. It does not wait for a group of agents: each chapter goes to its next step when its agent finishes, and the coordinator acts on each report before other work.
+**Who does what.** The coordinator decides how to give the work to agents. The rule is the context: an agent that animates a chapter must hold in its context the chapter module, the `aula timeline` output of the chapter and each contact sheet that it opens (refer to [What costs context](#what-costs-context)). When the chapters do not fit in one context, give each chapter its own animator. Chapters in parallel also save time. The coordinator can also take the writer and animator roles, and a project can join or split roles. It does not wait for a group of agents: each chapter goes to its next step when its agent finishes, and the coordinator acts on each report before other work.
 
 The rule of the reviewer does not change: one new reviewer for each chapter, because it has no memory of the work and has room for each sheet of its chapter. If you cannot start other agents, do each role in turn, but start each review with no memory of the work: read only what the reviewer reads.
 
@@ -69,6 +69,17 @@ Refer to [CLI](https://github.com/lucasavila00/aula/blob/main/docs/agents/cli.md
 | the narration and the whole video, with sound | the person, in `aula web` (step 9) | `export` |
 
 Run the commands as `pnpm aula <command>` (or with the package runner of the repository), in the folder of `package.json`. Do not write wait loops around them.
+
+### What costs context
+
+`check`, `timeline` and `preview` are fast and do not narrate. Do not ration them: run `aula preview` after each change, as often as it helps.
+
+The only cost is what an agent reads into its context: each picture that it opens and each long command output. `aula preview` writes one motion sheet for each 8 seconds of a chapter (16 frames, one each 0.5 s) and one still sheet for each 9 moves: about 10 sheets for each minute of a chapter. A video of 5 to 9 chapters has 50 to 90 sheets, too many for one context. So plan the reading, not the commands:
+
+- After each preview, open the still sheets of the chapter.
+- Open the motion sheets of the moves that you changed.
+- Open a single frame at full size only when a sheet is too small to read.
+- Give a command the chapter or the `<chapter>:<line>` that you work on, so that its output stays short.
 
 ### The warnings
 
@@ -127,7 +138,7 @@ Each step gives its role, its goal, the reason and its exit. The exit is the res
 2. The frame is `m.FRAME_WIDTH` by `m.FRAME_HEIGHT` (about 14.2 by 8 units), with the origin at the center. Keep the content in the safe area, below the docked heading (Pictures 11). Objects for the whole chapter go before the `return [` of `rows`. An object that one move makes and a later move uses is a `let` before `return [`.
 3. Write the plays as in Manim. The timing after the note gives the length of the move, and a `runTime` or a wait only changes the share of its part. To start a move on a later word, split its `say` at that word into two adjacent `say` rows. Change the share when the motion is too fast or too slow on the motion sheets. Do not change the words or the notes. If a note cannot be drawn, stop and report it (refer to [Where a finding goes](#where-a-finding-goes)).
 4. `tsc --noEmit` finds a name that `m` or a mobject does not have. `aula check` gives only `… is not a function` for it.
-5. `aula preview <video> <folder> <chapter>:<line>` draws one paragraph, and `<chapter>` the chapter. It runs `check` first and prints the findings of that chapter only. Open each contact sheet `sheet-*.png` of `stills/` and `motion/` in the chapter folder with your image tool (in Claude Code: `Read` on the PNG). The file names are in [preview](https://github.com/lucasavila00/aula/blob/main/docs/agents/cli.md#preview). A line about a sheet proves that you read its pixels; a file name alone proves only the tool call, and a line that you could write with no picture ("looks fine") does not count.
+5. `aula preview <video> <folder> <chapter>:<line>` draws one paragraph, and `<chapter>` the chapter. It runs `check` first and prints the findings of that chapter only. Run it after each change. Open the contact sheets `sheet-*.png` of `stills/` and `motion/` in the chapter folder with your image tool (in Claude Code: `Read` on the PNG), as [What costs context](#what-costs-context) plans them. The file names are in [preview](https://github.com/lucasavila00/aula/blob/main/docs/agents/cli.md#preview). A line about a sheet proves that you read its pixels; a file name alone proves only the tool call, and a line that you could write with no picture ("looks fine") does not count.
 
 **Exit**: `tsc --noEmit` has no error in the chapter module, `aula preview` of the chapter has no open move and no findings, other than the narration waits that the animator reported, and the report has one line for each contact sheet that it opened after its last preview: the file and what it shows, or the defect on it. A report with no such line is not done. Then step 6 for that chapter, also when other animators did not finish.
 
