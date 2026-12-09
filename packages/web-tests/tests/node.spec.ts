@@ -7,6 +7,7 @@ import { AULA_VOICE_WEIGHTS } from "../../aula-narration/src/aula-voice.ts";
 import { EXAMPLES } from "../examples.ts";
 import { idleNarrators } from "../idle-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
+import { press } from "../controls.ts";
 
 // What only `aula web` does (ADR 04): its live edits and its offline assets. One build of the first
 // example project, from scratch, in the page, which narrates with the aula-voice worker, with its
@@ -136,7 +137,12 @@ test("a clean finish: the video plays to the end, with no build internals shown"
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
   await expect(page.locator("main")).toHaveAttribute("data-playback", "ended", { timeout: 3 * 60_000 });
   await expect(page.getByRole("alert")).toBeHidden();
-  await expect(page.locator("main")).not.toContainText(/Built|Narrating|\d+ chapters?\b|\d+ of \d+/i);
+  // The player, the title of the video, the chapters and the build tag. ("Video 3 of 5" under the
+  // title is the place of the video in the list, not the build.)
+  for (const part of await page
+    .locator("main .player, main .video-title, main .error, main .chapters, main .build-tag")
+    .all())
+    await expect(part).not.toContainText(/Built|Narrating|\d+ chapters?\b|\d+ of \d+/i);
   // The next video of the list: a button names it, and it does not start alone.
   await expect(page.locator("main button.next")).toHaveText(/^Next: \d+\. Two Columns \(draft\)$/);
   await expect(page.locator("main")).toHaveAttribute("data-playback", "ended");
@@ -160,7 +166,7 @@ test("an edit: the page builds the changed chapter again and shows it without a 
   // The build makes only the chapters near the position: chapter 1 comes into the window, and the
   // narrator speaks it again (the video ended, so its speech was dropped).
   await chapters().nth(1).click();
-  await page.locator("main .play").click();
+  await press(page.locator("main .play"));
   await expect(page.locator("main")).toHaveAttribute("data-playback", "paused");
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
   const pictures = (await scenes()).length;

@@ -5,10 +5,11 @@ import { beforeEach, expect, test } from "vitest";
 import { MARKUP } from "../markup.ts";
 import { readSetting, SETTINGS, type SettingStore } from "../settings.ts";
 import { Page } from "../view.ts";
+import type { LockWindow } from "../fill-screen.ts";
 import { browserEdge, type FullscreenDocument, type Outside } from "./edge.ts";
 import { listen, uiDom } from "./render.ts";
-import { start } from "./state.ts";
-import { createUi, TOAST_MS, type Ui } from "./ui.ts";
+import { AWAKE_MS, start, TOAST_MS, TURN_MS, TURN_TEXT } from "./state.ts";
+import { createUi, type Ui } from "./ui.ts";
 
 /** A store in memory, as `localStorage`. */
 const memory = (): SettingStore & { entries: Map<string, string> } => {
@@ -42,6 +43,14 @@ const fakeEdge = (settings: SettingStore) => {
   const timers: { ms: number; run: () => void }[] = [];
   const levels: number[] = [];
   const screen: string[] = [];
+  /** The page's clock, in milliseconds: the test moves it. */
+  const clock = { now: 0 };
+  /** The calls of the player: "toggle", and "jump <seconds>". */
+  const player: string[] = [];
+  /** The window of the orientation lock: a phone held upright with no lock method, by default. */
+  const window: { current: LockWindow } = {
+    current: { innerWidth: 360, innerHeight: 740, screen: { orientation: { type: "portrait-primary" } } },
+  };
   const outside: Outside = {
     settings,
     prepare: (voice, signal) => {
@@ -60,7 +69,7 @@ const fakeEdge = (settings: SettingStore) => {
       calls.push(`use ${String(choice.picked)}`);
     },
   };
-  return { outside, calls, downloads, timers, levels, screen };
+  return { outside, calls, downloads, timers, levels, screen, clock, player, window };
 };
 type Fake = ReturnType<typeof fakeEdge>;
 
@@ -70,6 +79,12 @@ const fullscreenOf = (fake: Fake, element: Element | null): FullscreenDocument =
   exitFullscreen: () => {
     fake.screen.push("exit");
     return Promise.resolve();
+  },
+  get activeElement() {
+    return document.activeElement;
+  },
+  get defaultView() {
+    return fake.window.current;
   },
 });
 
@@ -98,11 +113,22 @@ const open = (fake: Fake, runnable: readonly Voice[] = allVoices, full: Element 
     after: (ms, then) => {
       fake.timers.push({ ms, run: then });
     },
+    now: () => fake.clock.now,
+    toggle: () => {
+      fake.player.push("toggle");
+    },
+    jump: (seconds) => {
+      fake.player.push(`jump ${String(seconds)}`);
+    },
   });
   const ui = createUi(dom, edge, start());
-  listen(dom, (event) => {
-    ui.send(event);
-  });
+  listen(
+    dom,
+    (event) => {
+      ui.send(event);
+    },
+    () => fake.clock.now,
+  );
   const { settings } = fake.outside;
   ui.send({
     type: "kept",
@@ -480,4 +506,91 @@ test("the full screen button puts the player in full screen, and takes it out", 
   open(fake, allVoices, document.body);
   document.body.querySelector<HTMLElement>(".fullscreen")?.click();
   expect(fake.screen).toEqual(["request", "exit"]);
+});
+
+/** The player of the UI. */
+const player = (): HTMLElement => document.body.querySelector<HTMLElement>(".player") ?? document.body;
+
+/** A move of the mouse over the picture. */
+const move = (): void => {
+  document.body
+    .querySelector(".stage")
+    ?.dispatchEvent(new PointerEvent("pointermove", { pointerType: "mouse", bubbles: true }));
+};
+
+test("during play the controls hide 3 s after the last move of the mouse: one timer of the page, which runs again to the end of their time", () => {
+  const fake = fakeEdge(memory());
+  const ui = open(fake);
+  ui.send({ type: "chosen" });
+  ui.send({ type: "playing", playing: true });
+  expect(player().getAttribute("data-controls")).toBe("hidden");
+  move();
+  expect(player().getAttribute("data-controls")).toBe("shown");
+  fake.clock.now = 2000;
+  move();
+  // One timer for both moves.
+  expect(fake.timers.map(({ ms }) => ms)).toEqual([AWAKE_MS]);
+  fake.clock.now = AWAKE_MS;
+  fake.timers[0]?.run();
+  expect(player().getAttribute("data-controls")).toBe("shown");
+  expect(fake.timers.map(({ ms }) => ms)).toEqual([AWAKE_MS, 2000]);
+  fake.clock.now = 2000 + AWAKE_MS;
+  fake.timers[1]?.run();
+  expect(player().getAttribute("data-controls")).toBe("hidden");
+});
+
+test("the center buttons, a click on the picture and the shortcut keys reach the player", () => {
+  const fake = fakeEdge(memory());
+  const ui = open(fake);
+  ui.send({ type: "chosen" });
+  document.body.querySelector<HTMLElement>(".center-play")?.click();
+  document.body.querySelector<HTMLElement>(".back10")?.click();
+  document.body.querySelector<HTMLElement>(".forward10")?.click();
+  document.body.querySelector<HTMLElement>(".stage")?.click();
+  document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
+  document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "k", bubbles: true, cancelable: true }));
+  expect(fake.player).toEqual(["toggle", "jump -10", "jump 10", "toggle", "jump 10", "toggle"]);
+});
+
+/** A click on the full screen button. */
+const fullscreen = (): void => {
+  document.body.querySelector<HTMLElement>(".fullscreen")?.click();
+};
+
+test("full screen on a phone held upright: the page asks for landscape, and a toast says to turn the device when the lock does not occur", async () => {
+  const fake = fakeEdge(memory());
+  open(fake);
+  // No lock method (Safari): the toast, for 4 s.
+  fullscreen();
+  await settled();
+  expect(fake.screen).toEqual(["request"]);
+  expect(toast()).toBe(TURN_TEXT);
+  expect(fake.timers.map(({ ms }) => ms)).toEqual([TURN_MS]);
+  fake.timers[0]?.run();
+  expect(toast()).toBe("");
+  // A lock that occurs: no toast.
+  const locks: string[] = [];
+  fake.window.current = {
+    innerWidth: 360,
+    innerHeight: 740,
+    screen: {
+      orientation: {
+        type: "portrait-primary",
+        lock: (orientation) => {
+          locks.push(orientation);
+          return Promise.resolve();
+        },
+      },
+    },
+  };
+  fullscreen();
+  await settled();
+  expect(locks).toEqual(["landscape"]);
+  expect(toast()).toBe("");
+  // Held wide: no lock is asked.
+  fake.window.current = { ...fake.window.current, innerWidth: 740, innerHeight: 360 };
+  fullscreen();
+  await settled();
+  expect(locks).toEqual(["landscape"]);
+  expect(toast()).toBe("");
 });

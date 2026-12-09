@@ -1,6 +1,7 @@
 import { expect, test } from "../test.ts";
 import { fastNarrators } from "../fast-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
+import { press } from "../controls.ts";
 
 // A site that `aula site` made of examples/ (see sites.ts), served as static files, with the real
 // narrator: the weight file comes from its host. shared.spec.ts tests what the site shares with
@@ -23,7 +24,7 @@ test("one click plays a video to its end with the real narrator, and Next choose
   const next = page.getByRole("button", { name: /^Next: \d+\. Short Formula$/ });
   await expect(next).toBeVisible();
   await next.click();
-  await expect(page.locator("nav ol button.on")).toHaveAccessibleName(numbered("Short Formula"));
+  await expect(page.locator("nav ol button[aria-current=true]")).toHaveAccessibleName(numbered("Short Formula"));
 });
 
 test("a video with m.MathTex loads MathJax and plays to its end", async ({ page }) => {
@@ -34,8 +35,8 @@ test("a video with m.MathTex loads MathJax and plays to its end", async ({ page 
   });
   // A short fixture video with one m.MathTex (examples/short): the test plays it in real time.
   await page.goto("/short-formula/");
-  await expect(page.locator("nav ol button.on")).toHaveAccessibleName(numbered("Short Formula"));
-  await page.locator("main button.play").click();
+  await expect(page.locator("nav ol button[aria-current=true]")).toHaveAccessibleName(numbered("Short Formula"));
+  await press(page.locator("main button.play"));
   await expect(page.locator("main")).toHaveAttribute("data-playback", "ended", { timeout: 120_000 });
   await expect(page.getByRole("alert")).toBeHidden();
   await expect(page.locator(".stage > canvas[data-index]")).toBeAttached();

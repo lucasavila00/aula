@@ -10,9 +10,6 @@ import type { UiEdge } from "./edge.ts";
 import { render, type UiDom } from "./render.ts";
 import { type Effect, keptNarrator, reduce, type UiEvent, type UiState } from "./state.ts";
 
-/** How long the toast shows. */
-export const TOAST_MS = 8000;
-
 export interface Ui {
   /** The state that shows. */
   readonly state: UiState;
@@ -40,7 +37,10 @@ export function createUi(dom: UiDom, edge: UiEdge, state: UiState): Ui {
         edge.volume(effect.level);
         return;
       case "fullscreen":
-        edge.fullscreen();
+        // At the start of full screen, a phone held upright is asked to turn (fill-screen.ts).
+        void edge.fullscreen().then((turn) => {
+          if (turn) ui.send({ type: "lock failed" });
+        });
         return;
       case "expect":
         edge.expect(effect.voice);
@@ -66,9 +66,23 @@ export function createUi(dom: UiDom, edge: UiEdge, state: UiState): Ui {
         edge.useVoice(effect.choice);
         return;
       case "toast timer":
-        edge.after(TOAST_MS, () => {
+        edge.after(effect.ms, () => {
           ui.send({ type: "toast expired", id: effect.id });
         });
+        return;
+      case "toggle":
+        edge.toggle();
+        return;
+      case "jump":
+        edge.jump(effect.seconds);
+        return;
+      case "awake timer":
+        edge.after(effect.ms, () => {
+          ui.send({ type: "awake end", at: edge.now() });
+        });
+        return;
+      case "blur":
+        edge.blur();
         return;
       default:
         effect satisfies never;
