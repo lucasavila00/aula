@@ -6,7 +6,11 @@
   "exports": {
     ".": "./card.ts"
   },
-  "files": ["card.ts", "brand", "fonts"],
+  "files": [
+    "card.ts",
+    "brand",
+    "fonts"
+  ],
   "dependencies": {
     "@beff/aula": "workspace:*"
   }
