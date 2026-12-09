@@ -202,7 +202,6 @@ export default AulaChapter({
       say`the host argued for breaking Credit Suisse up.`,
       show`a row of Swiss bank blocks stands on a floor; above it, a copy of Credit Suisse tagged "Host's view" splits into pieces``25%`(
         (s) => {
-          running.hide();
           const spec = [
             [-5.7, 1],
             [-4.2, 2.2],
@@ -220,9 +219,11 @@ export default AulaChapter({
           buyersLabel = m.Text("buyers", { fontSize: 19, color: kit.INK }).moveTo([2.7, FLOOR - 0.3]);
           const copy = bankBlock(1.8, -0.6, 0.6);
           view = m.Text("Host's view", { fontSize: 19, color: kit.EQUITY }).nextTo(copy, m.UP, { buff: 0.15 });
-          const leaving = s.canvas().submobjects.filter((mob) => mob !== schematic);
+          const leaving = s.canvas().submobjects.filter((mob) => mob !== schematic && mob !== running);
           s.play(
             leaving.map((mob) => m.FadeOut(mob)),
+            running.rate.animate.setValue(0),
+            running.opacity.animate.setValue(0),
             m.FadeIn(ground),
             banks.map((b) => m.FadeIn(b)),
             m.FadeIn(ubsLabel),
@@ -231,6 +232,7 @@ export default AulaChapter({
             m.FadeIn(copy),
             m.FadeIn(view),
           );
+          s.remove(running);
           pieces = m
             .VGroup(...[0, 1, 2].map(() => bankBlock(0.56, 0, 0)))
             .arrange(m.DOWN, { buff: 0.06 })
@@ -314,8 +316,6 @@ export default AulaChapter({
       say`Credit Suisse had bonds called Additional Tier One, or AT1.`,
       show`the Credit Suisse part slides out of the merged block as a balance sheet; its right column separates into four rungs: deposits, Tier 2, AT1, and a grey shares rung; a contract sheet is clipped to AT1``25%`(
         (s) => {
-          publicFlow.hide();
-          service.hide();
           const csOut = bankBlock(1.8, -4.2, FLOOR).moveTo(m.add(ubs.getCenter(), m.mul(m.UP, 0.6)));
           s.add(csOut);
           const gone = [pub, publicLabel, cust, march, level, ground, ubsLabel]
@@ -323,10 +323,12 @@ export default AulaChapter({
             .concat(banks.slice(3));
           s.play(
             gone.map((mob) => m.FadeOut(mob)),
+            [publicFlow, service].flatMap((flow) => [flow.rate.animate.setValue(0), flow.opacity.animate.setValue(0)]),
             toMob(ubs, bankBlock(2.2, -4.2, FLOOR).setOpacity(0)),
             csOut.animate.moveTo([-4.6, -0.6]),
             finma.animate.moveTo([4.6, 0.6]),
           );
+          s.remove(publicFlow, service);
           const csSheet = kit.BalanceSheet(
             [kit.row("assets", 100, kit.ASSET)],
             [kit.row("deposits", 55, kit.LIAB), kit.row("Tier 2", 12, kit.LIAB), kit.row("AT1", 10, kit.LIAB)],
