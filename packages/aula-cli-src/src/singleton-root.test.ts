@@ -1,5 +1,5 @@
 // The commands of one video (preview, export, script, timeline): they take `--video <id>` for a
-// video of a series. `oneVideo` (aula-project) picks it; its tests are in workspace.test.ts.
+// video of a series. `oneVideo` (aula-video) picks it; its tests are in workspace.test.ts.
 import { expect, test } from "vitest";
 
 import { folderArgs, optionsOf, parse } from "./run.ts";

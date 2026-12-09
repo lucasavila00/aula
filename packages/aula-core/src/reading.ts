@@ -6,7 +6,7 @@ import type { Lexicon } from "./lexicon.ts";
 import { phonemize as phonemizeLoaded } from "./text.ts";
 
 /** The phonemes that the narrator reads for `text`, with the project lexicon `lexicon`
- * (`defineProject({ lexicon })`): the same phonemes as the narration. Test a reading before the
+ * (`AulaVideo({ lexicon })`): the same phonemes as the narration. Test a reading before the
  * narration: `await phonemize("Kokoro")`, or `await phonemize("Felix", { aula: { Felix: { phonemes: "fˈilɪks" } } })`.
  * The first call loads the engine and the G2P data; then each call is fast. */
 export async function phonemize(text: string, lexicon: Lexicon = {}): Promise<string> {

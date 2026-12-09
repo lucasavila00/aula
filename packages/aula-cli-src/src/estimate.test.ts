@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { defineChapter, defineProject, paragraph, readChapter, say, show } from "@beff/aula-core";
+import { AulaChapter, AulaVideo, paragraph, readChapter, say, show } from "@beff/aula-core";
 import { estimateNarration, narrationScript, type Theme } from "@beff/aula-core/text";
 
 const theme: Theme = {
@@ -19,7 +19,7 @@ const theme: Theme = {
 // (the title card is a chapter, so 1.5 s after the title), none after the last cue. Frames are
 // hundredths of a second.
 test("the estimated narration pauses after each cue as the narration does", () => {
-  const chapter = defineChapter({
+  const chapter = AulaChapter({
     id: "a-bank",
     heading: "A bank",
     metaphor: "the sheet",
@@ -33,7 +33,7 @@ test("the estimated narration pauses after each cue as the narration does", () =
       show`a deposits block slides in``25%`(() => {}),
     ],
   });
-  const project = defineProject({ id: "banks", music: false, title: "Banks", theme, chapters: [chapter] });
+  const project = AulaVideo({ id: "banks", music: false, title: "Banks", theme, chapters: [chapter] });
   // The estimate is from the text only.
   const { value: text } = readChapter(project, 1);
   if (text === undefined) throw new Error("the chapter did not read");

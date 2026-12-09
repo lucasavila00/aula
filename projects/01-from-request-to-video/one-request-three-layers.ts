@@ -1,4 +1,4 @@
-import { m, defineChapter, say, show } from "@beff/aula";
+import { m, AulaChapter, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
 
@@ -83,7 +83,7 @@ function arrowTip(tip: m.Point, direction: m.Point, color: m.Color): m.Mobject {
   return t.moveTo([tip[0] - (direction[0] / len) * 0.1, tip[1] - (direction[1] / len) * 0.1]);
 }
 
-export default defineChapter({
+export default AulaChapter({
   id: "one-request-three-layers",
   heading: "One request, three layers",
   metaphor:

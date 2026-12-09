@@ -1,5 +1,5 @@
 //! The length of a sentence for a voice that reads text (#934, ADR 03): it speaks one sentence for
-//! each call (`aula_project::sentences`). aula never cuts inside a sentence: a sentence of more
+//! each call (`aula_video::sentences`). aula never cuts inside a sentence: a sentence of more
 //! than [`CHUNK_WORDS`] words is the error `sentence-too-long`, so `aula check` finds it with no
 //! voice.
 
@@ -28,7 +28,7 @@ pub(crate) fn word_count(plain: &str) -> usize {
 /// Each sentence that is longer than [`CHUNK_WORDS`]: its first word and its number of words.
 /// `words` are the written words of the cue and `plain` the text of each for a text voice.
 pub(crate) fn too_long(words: &[&str], plain: &[String]) -> Vec<(usize, usize)> {
-    let starts = aula_project::sentences::sentence_starts(words);
+    let starts = aula_video::sentences::sentence_starts(words);
     let mut out = Vec::new();
     for (k, &start) in starts.iter().enumerate() {
         let end = starts.get(k + 1).copied().unwrap_or(words.len()).min(plain.len());

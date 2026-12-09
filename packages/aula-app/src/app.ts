@@ -19,7 +19,7 @@
 import { Capabilities } from "@beff/diy";
 
 import type { Voice } from "@beff/aula-core";
-import type { BuildCapability, VoiceChoice } from "@beff/aula-project";
+import type { BuildCapability, VoiceChoice } from "@beff/aula-video";
 import { type BuildPort, buildClient } from "./build/client.ts";
 import { fillBuildTag } from "./build-tag.ts";
 import type { AudioCapability, FilesModule } from "./capabilities.ts";

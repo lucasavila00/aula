@@ -778,7 +778,7 @@ test("index.html is the only file with a fixed name: the entry chunks are in the
   expect(new URL((await started).url()).pathname).toBe(`/assets/${id}/pool-worker.js`);
 });
 
-test("the sidebar renders from bundle.json before WASM loads, the cue workers wait for loadProjects, and zero esbuild requests occur", async ({
+test("the sidebar renders from bundle.json before WASM loads, the cue workers wait for loadVideos, and zero esbuild requests occur", async ({
   browser,
 }) => {
   await using other = await newHostedPage(browser);
@@ -800,7 +800,7 @@ test("the sidebar renders from bundle.json before WASM loads, the cue workers wa
     requests.push(new URL(request.url()).pathname);
   });
   // Hold every .wasm request (aula.core5.wasm): the sidebar must still populate from bundle.json,
-  // and no worker of the cues may start until loadBuiltProjects() finishes: only the build and the
+  // and no worker of the cues may start until loadBuiltVideos() finishes: only the build and the
   // render run.
   const wasmGate = holding();
   await other.route("**/*.wasm", async (route) => {

@@ -1,4 +1,4 @@
-import { defineProject } from "@beff/aula";
+import { AulaVideo } from "@beff/aula";
 import { theme } from "example-kit";
 import aBankInTwoColumns from "./a-bank-in-two-columns.ts";
 import howARunFeedsItself from "./how-a-run-feeds-itself.ts";
@@ -6,7 +6,7 @@ import insuredUpToALine from "./insured-up-to-a-line.ts";
 import whoAbsorbsTheLoss from "./who-absorbs-the-loss.ts";
 import theContractAndTheCourt from "./the-contract-and-the-court.ts";
 
-export default defineProject({
+export default AulaVideo({
   id: "bank-funding-and-solvency",
   music: false,
   title: "Bank Funding and Solvency",

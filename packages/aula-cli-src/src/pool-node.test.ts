@@ -7,7 +7,7 @@ import path from "node:path";
 import { Worker, type WorkerOptions } from "node:worker_threads";
 
 import { Capabilities } from "@beff/diy";
-import { PoolFailure, taskRef } from "@beff/aula-project/pool";
+import { PoolFailure, taskRef } from "@beff/aula-video/pool";
 import { describe, expect, test } from "vitest";
 
 import type { LogCapability, ThreadCapability } from "./capabilities.ts";

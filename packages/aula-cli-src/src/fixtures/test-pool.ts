@@ -4,7 +4,7 @@
 import { Worker } from "node:worker_threads";
 
 import { Capabilities } from "@beff/diy";
-import type { Pool, PoolCapability } from "@beff/aula-project/pool";
+import type { Pool, PoolCapability } from "@beff/aula-video/pool";
 import { onTestFinished } from "vitest";
 
 import type { LogCapability, RenderLike, ThreadCapability } from "../capabilities.ts";

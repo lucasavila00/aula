@@ -4,7 +4,7 @@
 
 ## Code
 
-- A project is a folder with `index.ts` (`defineProject`), its chapter modules and its other files. Each command takes the path of the project folder. No file lists the projects, and `package.json` has no aula configuration. A project imports only its own files and packages. Do not add a second shape.
+- A video is a folder with `index.ts` (an `AulaVideo`), its chapter modules and its other files. A series is a folder whose `index.ts` is an `AulaSeries`. Each command takes the path of the root: the folder of a video or of a series. No file lists the videos, and `package.json` has no aula configuration. A video imports only its own files and packages. Do not add a second shape.
 - The JS packages have layers: shells (the CLI and the app) do only I/O, core packages have all the logic, and userspace builds on the core. Imports go down only. [Packages](docs/agents/development.md#packages) has the role, the layer and the allowed imports of each package, and `packages/dev-scripts/boundary.test.ts` checks them. Put new logic in a core package, not in a shell.
 - Keep the engine domain-agnostic. Domain components, palettes and checks belong in userspace kits. The generic presentation of every video (the chapter card, the docked heading, the theme) belongs in `m`, the TypeScript standard library of `@beff/aula` (`m.card`, `m.theme`). The engine gives it only small hooks. Refer to [The layers](docs/agents/development.md#the-layers-engine-m-and-kits). `kit` is only an example of one: add to it only what the videos and examples need.
 - Fix defects in the engine first. When a review finds a defect, ask if the engine could prevent it with a better API, a safer default or an automatic check.
@@ -20,8 +20,8 @@
 - `projects/` has only the real videos: full videos made with the skill, that a person watches. The public website is `aula site projects/`: it shows the videos that `projects/index.ts` lists.
 - `examples/` has the small examples and the test fixtures that the tests, the docs and the bench use, in `examples/<name>/`. The public website does not show them.
 - A new real video is a new folder in `projects/` with its `id`, and a new line in the `videos` of `projects/index.ts`: the place in `videos` is its place in the list of the public website ([The order of the videos](docs/agents/web.md#the-order-of-the-videos)). A new test case or docs example is a new folder in `examples/`, and a new line in the `videos` of `examples/index.ts`.
-- Do not add a draft or a fixture to `projects/`. For work that is not complete in a series, use `defineProject({ draft: true })`. `aula check`, `aula web` and `aula site` skip it unless you pass `--include-drafts`.
-- Both use the kit (`packages/example-kit/`, `example-kit`). Run the commands from the repository root with the project folder: `pnpm aula check projects/<folder>`, `pnpm aula check examples/<name>`, `pnpm aula check examples` (it skips `draft: true` unless you pass `--include-drafts`), `pnpm aula web examples`.
+- Do not add a draft or a fixture to `projects/`. For work that is not complete in a series, use `AulaVideo({ draft: true })`. `aula check`, `aula web` and `aula site` skip it unless you pass `--include-drafts`.
+- Both use the kit (`packages/example-kit/`, `example-kit`). Run the commands from the repository root with the path of the root: `pnpm aula check projects/<folder>`, `pnpm aula check examples/<name>`, `pnpm aula check examples` (it skips `draft: true` unless you pass `--include-drafts`), `pnpm aula web examples`.
 - A new package goes in `packages/`. No other top-level folder holds JS or TS code: JS and TS live only in `packages/`, `projects/` and `examples/`.
 
 ## Work

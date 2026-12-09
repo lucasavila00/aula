@@ -1,10 +1,10 @@
-// The project lexicon (#483): `defineProject({ lexicon })` gives each word one reading in all of
+// The project lexicon (#483): `AulaVideo({ lexicon })` gives each word one reading in all of
 // the video. A word of it is spoken as a `pronounce` word that aula writes at each use.
 import path from "node:path";
 
 import { expect, test } from "vitest";
 
-import { checkLexicon, defineChapter, defineProject, paragraph, pronounce, readChapter, say, show } from "./index.ts";
+import { checkLexicon, AulaChapter, AulaVideo, paragraph, pronounce, readChapter, say, show } from "./index.ts";
 import type { Lexicon, Row } from "./index.ts";
 import { v8Frames } from "./run.ts";
 import { chapterNarration, narrationScript, phonemize, type Theme } from "./text.ts";
@@ -33,8 +33,8 @@ const LEXICON: Lexicon = {
 
 /** The cue of the first paragraph of a one-chapter project with these rows and this lexicon. */
 const cue = (rows: () => Row[], lexicon: Lexicon = LEXICON) => {
-  const chapter = defineChapter({ id: "words", heading: "Words", metaphor: "a sheet", camera: "off", rows });
-  const project = defineProject({ id: "words", music: false, title: "Words", theme, lexicon, chapters: [chapter] });
+  const chapter = AulaChapter({ id: "words", heading: "Words", metaphor: "a sheet", camera: "off", rows });
+  const project = AulaVideo({ id: "words", music: false, title: "Words", theme, lexicon, chapters: [chapter] });
   const read = readChapter(project, 1, { host });
   expect(read.diagnostics).toEqual([]);
   const text = read.value;
@@ -105,9 +105,9 @@ test("phonemize takes the lexicon, so a reading can be tested before the narrati
 /** The file and the line of a diagnostic. */
 const at = (d: { location?: { file: string; line: number } | undefined }) => [d.location?.file, d.location?.line];
 
-test("aula check: a key that is not one word, an empty say and a phoneme not in the token table are errors at defineProject", () => {
-  // The defineProject call is on the next line.
-  const project = defineProject({
+test("aula check: a key that is not one word, an empty say and a phoneme not in the token table are errors at AulaVideo", () => {
+  // The AulaVideo call is on the next line.
+  const project = AulaVideo({
     id: "words",
     music: false,
     title: "Words",
@@ -143,20 +143,20 @@ test("aula check: a key that is not one word, an empty say and a phoneme not in 
   const lexicon = project.lexicon;
   expect(phonemize("aula Mobject GB", lexicon)).toBe(phonemize("owla Mobject GB"));
   expect(
-    checkLexicon(defineProject({ id: "words", music: false, title: "Words", chapters: [], lexicon: LEXICON })),
+    checkLexicon(AulaVideo({ id: "words", music: false, title: "Words", chapters: [], lexicon: LEXICON })),
   ).toEqual([]);
 });
 
 test("the title and a heading are spoken with the lexicon, and the screen shows them as written (#491)", () => {
   const rows = one`In aula, a Mobject is a thing.`;
-  const chapter = defineChapter({
+  const chapter = AulaChapter({
     id: "what-aula-s-mobject-draws",
     heading: "What aula's Mobject draws",
     metaphor: "a sheet",
     camera: "off",
     rows,
   });
-  const project = defineProject({
+  const project = AulaVideo({
     id: "aula-and-gb",
     music: false,
     title: "Aula and GB",
@@ -200,10 +200,10 @@ test("the title and a heading are spoken with the lexicon, and the screen shows 
   expect(plain[1]?.[0]?.words).toEqual(heading.words);
 });
 
-test("the old flat lexicon is an error at defineProject", () => {
+test("the old flat lexicon is an error at AulaVideo", () => {
   // A lexicon from JavaScript with no types, in the shape before #1071.
   const flat: unknown = { Felix: { say: "fee-lix" } };
-  const project = defineProject({ id: "words", music: false, title: "Words", chapters: [] });
+  const project = AulaVideo({ id: "words", music: false, title: "Words", chapters: [] });
   Reflect.set(project, "lexicon", flat);
   expect(checkLexicon(project, { host }).map((d) => d.message)).toEqual([
     'lexicon: "Felix" is not a provider of voices (aula or phonon)',

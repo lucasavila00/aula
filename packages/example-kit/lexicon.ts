@@ -15,5 +15,5 @@ const words = {
 
 /** The readings of the Manim names for each provider of voices: the same words for `aula` and
  * for `phonon`. A project spreads each table into its own:
- * `defineProject({ lexicon: { aula: { ...lexicon.aula, aula: { phonemes: "ˈWlə" } }, phonon: { ...lexicon.phonon } } })`. */
+ * `AulaVideo({ lexicon: { aula: { ...lexicon.aula, aula: { phonemes: "ˈWlə" } }, phonon: { ...lexicon.phonon } } })`. */
 export const lexicon: Lexicon = { aula: words, phonon: words };

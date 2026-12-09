@@ -1,4 +1,4 @@
-import { defineChapter, m, say, show } from "@beff/aula";
+import { AulaChapter, m, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
 
@@ -44,7 +44,7 @@ function handleTag(text: string): m.Mobject {
   return m.VGroup(frame, words);
 }
 
-export default defineChapter({
+export default AulaChapter({
   id: "typescript-over-webassembly",
   heading: "TypeScript over WebAssembly",
   metaphor:

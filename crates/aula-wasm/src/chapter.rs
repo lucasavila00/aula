@@ -25,7 +25,7 @@ pub(crate) struct ChapterRes {
     inner: RefCell<Chapter>,
     recording: Rc<RefCell<Recording>>,
     trace: Rc<RefCell<Trace>>,
-    /// The project lexicon (`defineProject({ lexicon })`).
+    /// The project lexicon (`AulaVideo({ lexicon })`).
     lexicon: RefCell<crate::lexicon::Project>,
 }
 

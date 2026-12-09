@@ -4,7 +4,7 @@ import type { Color, Weight } from "./engine.ts";
 
 /** The colours, the fonts and the text sizes of the chrome (the title card, the chapter cards and
  * the docked heading), and the colour of the frame. A project gives it to
- * `defineProject({ theme })`; the default is `m.theme`. The card reads it (`Heading.theme`). */
+ * `AulaVideo({ theme })`; the default is `m.theme`. The card reads it (`Heading.theme`). */
 export interface Theme {
   /** The colour of the frame. */
   background: Color;
@@ -24,7 +24,7 @@ export interface Theme {
   numberSize: number;
   /** The font family of the heading role: the big heading of the cards, the docked heading, and
    * each text with `role: "heading"`. A family of the project's fonts
-   * (`defineProject({ fonts })`) or a built-in family. The default is the house font. */
+   * (`AulaVideo({ fonts })`) or a built-in family. The default is the house font. */
   headingFont?: string;
   /** The weight of the heading role (a Pango name or 1 to 1000): the weight of a heading text that
    * gives none. The family needs a face of it. The default is 700 (`m.BOLD`). */

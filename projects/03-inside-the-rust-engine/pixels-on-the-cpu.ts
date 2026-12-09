@@ -1,4 +1,4 @@
-import { defineChapter, m, say, show } from "@beff/aula";
+import { AulaChapter, m, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
 
@@ -38,7 +38,7 @@ function frameTag(n: number): m.Mobject {
   return m.VGroup(frame, words);
 }
 
-export default defineChapter({
+export default AulaChapter({
   id: "pixels-on-the-cpu",
   heading: "Pixels on the CPU",
   metaphor:

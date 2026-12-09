@@ -1,4 +1,4 @@
-import { m, defineChapter, say, show } from "@beff/aula";
+import { m, AulaChapter, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
 
@@ -74,7 +74,7 @@ function frame(step: number): { group: m.Mobject; outline: m.Mobject; picture: m
 /** The center of the first square of a still's picture. */
 const anchor = (p: m.Mobject): m.Point => (p.submobjects[0] ?? p).getCenter();
 
-export default defineChapter({
+export default AulaChapter({
   id: "moves-become-pictures",
   heading: "Moves become pictures",
   metaphor:

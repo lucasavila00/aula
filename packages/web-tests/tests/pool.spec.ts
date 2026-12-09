@@ -14,7 +14,7 @@ import { AULA_VOICE_WEIGHTS } from "../../aula-narration/src/aula-voice.ts";
 import { VOICES } from "../../aula-narration/src/voices.ts";
 import { voiceFileName } from "../../aula-app/src/pool/voice-files.ts";
 import { PHONON_WASM } from "../../aula-app/src/pool/phonon-wasm.ts";
-import { taskRef } from "../../aula-project/src/pool.ts";
+import { taskRef } from "../../aula-video/src/pool.ts";
 import type { LogCapability, ThreadCapability } from "../../aula-cli-src/src/capabilities.ts";
 import { nodePool } from "../../aula-cli-src/src/pool-node.ts";
 import { serveHarness } from "../pool-harness/serve.ts";

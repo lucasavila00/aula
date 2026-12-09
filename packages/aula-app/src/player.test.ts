@@ -2,8 +2,8 @@ import { Capabilities } from "@beff/diy";
 import type { Diagnostic } from "@beff/aula-core/text";
 import { describe, expect, test } from "vitest";
 
-import type { BuildCapability, BuildState, BuildWatcher, BuiltChapter, Place } from "@beff/aula-project";
-import { NOT_LISTED_CODE } from "@beff/aula-project";
+import type { BuildCapability, BuildState, BuildWatcher, BuiltChapter, Place } from "@beff/aula-video";
+import { NOT_LISTED_CODE } from "@beff/aula-video";
 import type { AudioCapability } from "./capabilities.ts";
 import { type Clip, createPlayer, type Moment, type View } from "./player.ts";
 import type { WakeCapability } from "./wake.ts";

@@ -17,7 +17,7 @@
     "@beff/aula-bundle": "workspace:*",
     "@beff/aula-core": "workspace:*",
     "@beff/aula-narration": "workspace:*",
-    "@beff/aula-project": "workspace:*",
+    "@beff/aula-video": "workspace:*",
     "@beff/client": "^1.0.1",
     "@beff/diy": "^0.0.36",
     "@jridgewell/trace-mapping": "^0.3.31",

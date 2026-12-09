@@ -5,7 +5,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
-import { defineChapter, defineProject, paragraph, readChapter, say } from "@beff/aula-core";
+import { AulaChapter, AulaVideo, paragraph, readChapter, say } from "@beff/aula-core";
 import { initG2p, loadEngine } from "@beff/aula-core/run";
 import { Capabilities } from "@beff/diy";
 import { beforeAll, expect, test } from "vitest";
@@ -70,14 +70,14 @@ test("timeline: the long paragraph stops it with the error at its line", async (
 function codesOfSay(count: number): (string | undefined)[] {
   const words = Array.from({ length: count }, () => "word").join(" ");
   const text = Object.assign([words], { raw: [words] }) as TemplateStringsArray;
-  const chapter = defineChapter({
+  const chapter = AulaChapter({
     id: "edge",
     heading: "Edge",
     metaphor: "a page",
     camera: "off",
     rows: () => [paragraph(), say(text)],
   });
-  const project = defineProject({ id: "edge", music: false, title: "Edge", theme, chapters: [chapter] });
+  const project = AulaVideo({ id: "edge", music: false, title: "Edge", theme, chapters: [chapter] });
   return readChapter(project, 1).diagnostics.map((d) => d.code);
 }
 

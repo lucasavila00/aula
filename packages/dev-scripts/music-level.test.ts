@@ -26,8 +26,8 @@ import { expect, test } from "vitest";
 import { joinChapter, loadMusicBed, musicSpans, pickBed, type Speech } from "../aula-narration/src/index.ts";
 import { aulaVoice, type FsCapability, musicStems } from "../aula-narration/src/node.ts";
 import { ASSETS, noDownload } from "./assets.ts";
-import { texts } from "../aula-project/src/chapters.ts";
-import { host, loadProject } from "../aula-project/src/node.ts";
+import { texts } from "../aula-video/src/chapters.ts";
+import { host, loadVideo } from "../aula-video/src/node.ts";
 import { bandLevels, loudness, truePeak } from "./loudness.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
@@ -59,7 +59,7 @@ test(
   { timeout: 1_200_000 },
   async () => {
     await loadEngine();
-    const project = await loadProject(capabilities, (url) => import(url), ROOT, PROJECT);
+    const project = await loadVideo(capabilities, (url) => import(url), ROOT, PROJECT);
     if (project.music === false) throw new Error("project 01 has no music");
     const script = narrationScript(project, texts(project, host(capabilities, ROOT)));
     // Chapter 1: the first chapter after the title, with its heading card and its paragraphs.

@@ -24,9 +24,9 @@ const temp = tempFolder.path;
 /** The published value exports of `@beff/aula` (types are erased). */
 const AULA_EXPORTS = [
   "asset",
-  "defineChapter",
-  "defineProject",
-  "defineSeries",
+  "AulaChapter",
+  "AulaVideo",
+  "AulaSeries",
   "embed",
   "loadEngine",
   "m",
@@ -141,8 +141,8 @@ writeFileSync(
 );
 writeFileSync(
   join(install, "chapter.ts"),
-  `import { defineChapter, paragraph, say, show, m } from "@beff/aula";
-export default defineChapter({
+  `import { AulaChapter, paragraph, say, show, m } from "@beff/aula";
+export default AulaChapter({
 id: "one",
 heading: "One",
 metaphor: "a test",
@@ -159,9 +159,9 @@ rows: () => [
 );
 writeFileSync(
   join(install, "index.ts"),
-  `import { defineProject } from "@beff/aula";
+  `import { AulaVideo } from "@beff/aula";
 import chapter from "./chapter.ts";
-export default defineProject({ id: "consumer", music: false, title: "Consumer", chapters: [chapter] });
+export default AulaVideo({ id: "consumer", music: false, title: "Consumer", chapters: [chapter] });
 `,
 );
 writeFileSync(

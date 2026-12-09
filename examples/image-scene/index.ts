@@ -1,9 +1,9 @@
-import { defineProject } from "@beff/aula";
+import { AulaVideo } from "@beff/aula";
 import { theme } from "example-kit";
 import aPictureThatZooms from "./a-picture-that-zooms.ts";
 import picturesInAScene from "./pictures-in-a-scene.ts";
 
-export default defineProject({
+export default AulaVideo({
   id: "image-scene",
   music: false,
   title: "Image Scene",

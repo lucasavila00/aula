@@ -23,8 +23,8 @@ import { estimateNarration, narrationScript } from "@beff/aula-core/text";
 import { expect, test } from "vitest";
 
 import type { FsCapability } from "../aula-narration/src/node.ts";
-import { texts } from "../aula-project/src/chapters.ts";
-import { host, loadIndex } from "../aula-project/src/node.ts";
+import { texts } from "../aula-video/src/chapters.ts";
+import { host, loadIndex } from "../aula-video/src/node.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync, readFileSync, statSync } });
@@ -418,7 +418,7 @@ function betweenTapeFrames(oracle: Uint8Array): Set<number> {
 test("each chapter of the examples draws the frames of the oracle", { timeout: 900_000 }, async () => {
   // The videos of examples/index.ts, drafts too.
   const root = await loadIndex(capabilities, (url) => import(url), ROOT, path.join(ROOT, "examples"));
-  const projects = seriesVideos(root).videos.map((video) => video.project);
+  const projects = seriesVideos(root).videos.map((video) => video.video);
   expect(projects.length).toBeGreaterThan(0);
   const sampler = await loadSampler();
   const problems: string[] = [];

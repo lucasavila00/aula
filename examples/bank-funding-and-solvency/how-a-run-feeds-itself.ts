@@ -1,4 +1,4 @@
-import { m, defineChapter, say, show } from "@beff/aula";
+import { m, AulaChapter, say, show } from "@beff/aula";
 
 import { kit } from "example-kit";
 import { paragraph } from "./paragraph.ts";
@@ -68,7 +68,7 @@ const rivalPipes = (sheet: kit.BalanceSheet, boxes: m.Mobject[], width: number, 
     ),
   );
 
-export default defineChapter({
+export default AulaChapter({
   id: "how-a-run-feeds-itself",
   heading: "How a run feeds itself",
   metaphor:

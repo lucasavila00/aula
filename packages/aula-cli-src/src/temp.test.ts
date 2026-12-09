@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { defineChapter, defineProject, m, paragraph, say, show } from "@beff/aula";
+import { AulaChapter, AulaVideo, m, paragraph, say, show } from "@beff/aula";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
@@ -46,14 +46,14 @@ test("an error in the scope of a temporary folder removes the folder", async () 
 test("a preview that a render error stops removes its work folder", async () => {
   await using temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-temp-preview-"));
   await using out = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-temp-out-"));
-  const chapter = defineChapter({
+  const chapter = AulaChapter({
     id: "square",
     heading: "Square",
     metaphor: "a square",
     camera: "off",
     rows: () => [paragraph(), say`A square appears.`, show`square``25%`((s) => s.play(m.FadeIn(m.Square())))],
   });
-  const project = defineProject({ id: "temp", music: false, title: "Temp", theme, chapters: [chapter] });
+  const project = AulaVideo({ id: "temp", music: false, title: "Temp", theme, chapters: [chapter] });
   const capabilities = Capabilities.create<
     EnvCapability | FsCapability | LogCapability | NarratorCapability | RenderCapability
   >({

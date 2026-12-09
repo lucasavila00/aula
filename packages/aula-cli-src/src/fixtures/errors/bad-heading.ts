@@ -1,6 +1,6 @@
-import { defineChapter, paragraph, pronounce, say } from "@beff/aula";
+import { AulaChapter, paragraph, pronounce, say } from "@beff/aula";
 
-export default defineChapter({
+export default AulaChapter({
   id: "why-lead-pipes-and-gb-x",
   heading: say`Why ${pronounce("lead pipes", { aula: { say: "led pipes" } })} and ${pronounce("GB", { aula: { phonemes: "ɡ/b" } })} ${pronounce("x", { aula: { say: "" } })}`,
   metaphor: "a pipe",

@@ -1,8 +1,8 @@
-import { asset, defineChapter, m, paragraph, say, show, type AssetPath } from "@beff/aula";
+import { asset, AulaChapter, m, paragraph, say, show, type AssetPath } from "@beff/aula";
 import { framed } from "./helpers/framed.ts";
 
 const chapter = (id: string, heading: string, file: () => AssetPath) =>
-  defineChapter({
+  AulaChapter({
     id,
     heading,
     metaphor: "a frame on a wall.",

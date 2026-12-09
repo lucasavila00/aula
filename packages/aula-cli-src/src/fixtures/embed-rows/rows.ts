@@ -1,6 +1,6 @@
-import { defineChapter, embed, paragraph, say } from "@beff/aula";
+import { AulaChapter, embed, paragraph, say } from "@beff/aula";
 
-export default defineChapter({
+export default AulaChapter({
   id: "embed-rows",
   heading: "Embed rows",
   metaphor: "clips between says",

@@ -2,7 +2,7 @@
 // limit at the author's call, with its fix, and not a wasm trap. A scene at the limit draws.
 import { expect, test } from "vitest";
 
-import { defineChapter, defineProject, m, paragraph, readChapter, renderChapter, say, show } from "./index.ts";
+import { AulaChapter, AulaVideo, m, paragraph, readChapter, renderChapter, say, show } from "./index.ts";
 import type { Row } from "./index.ts";
 import { chapterNarration, narrationScript } from "./text.ts";
 
@@ -27,12 +27,12 @@ function here(): number {
  * on a narration where each cue lasts `seconds`: its message, its fix and its line in this
  * file. Undefined when the chapter draws. */
 function firstError(rows: () => Row[], seconds = 1) {
-  const project = defineProject({
+  const project = AulaVideo({
     id: "limits",
     music: false,
     title: "Limits",
     theme,
-    chapters: [defineChapter({ id: "limits", heading: "Limits", metaphor: "a wall", camera: "off", rows })],
+    chapters: [AulaChapter({ id: "limits", heading: "Limits", metaphor: "a wall", camera: "off", rows })],
   });
   const read = readChapter(project, 1);
   const errors = read.diagnostics.filter((d) => d.severity === "error");

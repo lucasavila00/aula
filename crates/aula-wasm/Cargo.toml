@@ -17,7 +17,7 @@ aula-g2p.workspace = true
 aula-highlight.workspace = true
 aula-diagnostic.workspace = true
 aula-scene = { workspace = true, features = ["svg"] }
-aula-project.workspace = true
+aula-video.workspace = true
 aula-tts.workspace = true
 serde_json.workspace = true
 wit-bindgen = "0.46"

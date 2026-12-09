@@ -3,7 +3,7 @@
 // of a run that ended is an error, not a picture of freed memory.
 import { expect, test } from "vitest";
 
-import { defineChapter, defineProject, m, paragraph, readChapter, say, show } from "@beff/aula-core";
+import { AulaChapter, AulaVideo, m, paragraph, readChapter, say, show } from "@beff/aula-core";
 import { engineMemoryBytes } from "@beff/aula-core/run";
 
 import { caseNamed, draw, host } from "./stress-cases.ts";
@@ -27,7 +27,7 @@ test("the engine memory after 20 chapters is that after 2", { timeout: 120_000 }
 test("an object of a run that ended is an error", () => {
   let kept: m.Mobject | undefined;
   const chapter = (heading: string) =>
-    defineChapter({
+    AulaChapter({
       id: heading.toLowerCase(),
       heading,
       metaphor: "two runs",
@@ -39,7 +39,7 @@ test("an object of a run that ended is an error", () => {
         return [paragraph(), say`A square comes in.`, show`the square fades in``25%`((s) => s.play(m.FadeIn(square)))];
       },
     });
-  const project = defineProject({
+  const project = AulaVideo({
     id: "runs",
     music: false,
     title: "Runs",
@@ -60,7 +60,7 @@ test("an object of a run that ended is an error", () => {
 test("a run that an error stops also frees its objects", () => {
   let kept: m.Mobject | undefined;
   const chapter = (heading: string, fail: boolean) =>
-    defineChapter({
+    AulaChapter({
       id: heading.toLowerCase(),
       heading,
       metaphor: "two runs",
@@ -72,7 +72,7 @@ test("a run that an error stops also frees its objects", () => {
         return [paragraph(), say`A square comes in.`, show`the square fades in``25%`((s) => s.play(m.FadeIn(square)))];
       },
     });
-  const project = defineProject({
+  const project = AulaVideo({
     id: "runs",
     music: false,
     title: "Runs",

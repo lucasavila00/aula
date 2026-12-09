@@ -1,8 +1,8 @@
-import { defineProject } from "@beff/aula";
+import { AulaVideo } from "@beff/aula";
 import { theme } from "example-kit";
 import aHighTone from "./a-high-tone.ts";
 
-export default defineProject({
+export default AulaVideo({
   id: "embed-top-band",
   music: false,
   title: "Embed Top Band",

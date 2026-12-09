@@ -20,12 +20,12 @@ import { sceneInfo } from "../aula-core/src/sampler.ts";
 import { estimateNarration, narrationScript } from "../aula-core/src/text.ts";
 import { bundleWorkspace, SOURCE_PREFIX } from "../aula-bundle/src/index.ts";
 import { frames as bundleFrames, registerSourceMap } from "../aula-app/src/build/frames.ts";
-import { texts } from "../aula-project/src/chapters.ts";
-import { loadBuiltProjects, workspaceHost } from "../aula-project/src/workspace.ts";
+import { texts } from "../aula-video/src/chapters.ts";
+import { loadBuiltVideos, workspaceHost } from "../aula-video/src/workspace.ts";
 import { createNodeBundler, nodeTree } from "../aula-cli-src/src/bundler.ts";
 import type { FsCapability } from "../aula-cli-src/src/capabilities.ts";
 import { render } from "../aula-cli-src/src/generated/aula-render.js";
-import { host, loadIndex } from "../aula-cli-src/src/project.ts";
+import { host, loadIndex } from "../aula-cli-src/src/video.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url)).replace(/\/$/, "");
 const EXAMPLES = "examples/kit-logo";
@@ -41,7 +41,7 @@ test(
   async () => {
     // The host of Node.
     const series = await loadIndex(capabilities, ROOT, path.join(ROOT, EXAMPLES));
-    const project = seriesVideos(series).videos.find((video) => video.project.id === VIDEO)?.project;
+    const project = seriesVideos(series).videos.find((video) => video.video.id === VIDEO)?.video;
     if (project === undefined) throw new Error(`${EXAMPLES}/index.ts has no video ${VIDEO}`);
     const disk = host(capabilities, ROOT);
     const narrations = narrationScript(project, texts(project, disk)).map((cues) => estimateNarration(cues));
@@ -97,7 +97,7 @@ test(
       const found = new Uint8Array(readFileSync(at));
       return { size: found.length, read: () => found };
     };
-    const loaded = await loadBuiltProjects(
+    const loaded = await loadBuiltVideos(
       bundled.right.bundle,
       workspaceHost(bundleFrames, media, bundled.right.bundle.packages),
       loader,

@@ -1,8 +1,8 @@
-import { defineProject } from "@beff/aula";
+import { AulaVideo } from "@beff/aula";
 import { theme } from "example-kit";
 import aFormula from "./a-formula.ts";
 
-export default defineProject({
+export default AulaVideo({
   id: "short-formula",
   music: false,
   title: "Short Formula",

@@ -1,7 +1,7 @@
-import { defineProject } from "@beff/aula";
+import { AulaVideo } from "@beff/aula";
 import theLogo from "./the-logo.ts";
 
-export default defineProject({
+export default AulaVideo({
   id: "talk",
   music: false,
   title: "A Kit Logo",

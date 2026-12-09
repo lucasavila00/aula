@@ -1,4 +1,4 @@
-// The project lexicon (`defineProject({ lexicon })`, issue #483) in the engine's form. The
+// The project lexicon (`AulaVideo({ lexicon })`, issue #483) in the engine's form. The
 // engine (crates/aula-wasm/src/lexicon.rs) finds its words in each `say`. It gives one reading
 // for each provider of voices (#1071): `aula` and `phonon`.
 import type { Reading, TextReading } from "./engine.ts";
