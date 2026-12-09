@@ -348,7 +348,7 @@ test("timeline prints the pace of each chapter and of the video, and --json give
       "  Waits: 2 (2.0 s)",
     ].join("\n"),
   );
-  const json: unknown = JSON.parse(`${JSON.stringify(project)}`);
+  const json: unknown = JSON.parse(JSON.stringify(project));
   expect(json).toMatchObject({
     title: "How speech is made",
     chapters: [
