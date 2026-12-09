@@ -1019,6 +1019,24 @@ describe("the video on demand", () => {
     for (const text of asked) expect(done.timeline[chapterOf(text)]?.start).toBeLessThan(60);
   });
 
+  test("the build never stops with less than 2 s ready after its place: the player would wait there with no end (#1091, #1092)", async () => {
+    const video = longVideo(40);
+    const { watch, seek, state, drained } = setup({ video, workers: 4 });
+    watch("demo");
+    await drained();
+    const duration = state("demo").duration;
+    for (const at of [0, 37.5, duration / 3, duration / 2, duration - 30, duration - 1]) {
+      const place = placeAt(state("demo"), at);
+      seek("demo", place);
+      await drained();
+      const done = state("demo");
+      expect(done.building).toBe(false);
+      const start = done.timeline[place.chapter]?.start ?? 0;
+      const from = start + place.seconds;
+      expect(readyAt(done, from)).toBeGreaterThanOrEqual(Math.min(2, done.duration - from));
+    }
+  });
+
   test("an edit of a cue of a full window: the chapter is not ready until its new speech is in it, and the build makes it", async () => {
     const video = longVideo(40);
     const { built, watch, state, asked, script, hold, release, drained } = setup({ video, workers: 4 });
