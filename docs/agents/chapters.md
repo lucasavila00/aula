@@ -54,7 +54,7 @@ The module has imports, plain constants (source paths, numbers) and one `export 
 ## How aula runs a chapter
 
 1. aula calls `rows` to read the chapter. Each call makes new objects and must return the same rows.
-2. To read the text (`script`, `timeline`, the text rules of `check`, the narration, the web app), aula uses the rows and calls no move.
+2. To read the text (`timeline`, the text rules of `check`, the narration, the web app), aula uses the rows and calls no move.
 3. To check the picture (`check`), aula calls the moves in list order, with no clock: the order pass. Each animation jumps to its end, and the checks look at the picture after each play.
 4. To draw (`preview`, `export`, the web app), aula calls `rows` again and each move one time, as Manim's `construct()`, from the first word of its `say` (or a lead before it), on the narration clock. aula knows the parts of a move only when it ends, so it records each part at the longest length that the part can get, and then compresses it to its final length. Refer to [How long a move takes](#how-long-a-move-takes).
 
@@ -125,7 +125,7 @@ Rules:
 - `aula check` stops at the line that gave the path when the file is not there, leaves its owner root, has a format or codec that aula does not play, is too big, and at the line of the `embed` when it is not below a `say`.
 - No settings: no gain, no offset, no sound under the narration, no sync to the words of a `say`.
 
-`script` and `timeline` print each `embed` with its file and length. `preview` shows the picture of a sound, or the held picture, and a card with the name and the length for a video. `aula web` plays the clip in the page, on the clock of the narration. `export` puts the video and the sound into the MP4 file with `ffmpeg`. Refer to [CLI](./cli.md#export).
+`timeline` prints each `embed` with its file and length. `preview` shows the picture of a sound, or the held picture, and a card with the name and the length for a video. `aula web` plays the clip in the page, on the clock of the narration. `export` puts the video and the sound into the MP4 file with `ffmpeg`. Refer to [CLI](./cli.md#export).
 
 ## Camera modes
 

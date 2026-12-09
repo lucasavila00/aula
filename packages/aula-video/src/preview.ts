@@ -1,6 +1,5 @@
 // The plan of `preview`: which chapters it draws, the folder name of each, and, after a chapter is
-// drawn, its frame window and its stills. The caller writes `moves.md` from the timed chapter
-// (the full agent view). The drawing of the PNG files is the caller's.
+// drawn, its frame window and its stills. The drawing of the PNG files is the caller's.
 
 import type { AulaVideo } from "@beff/aula-core";
 import { chapterNames, FPS } from "@beff/aula-core/run";

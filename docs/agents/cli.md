@@ -5,29 +5,28 @@ The `aula` command is in `@beff/aula-cli`. Run it as `pnpm aula <command>`. `pnp
 ## Arguments
 
 - `<folder>` is the root: the path you pass, such as `.` (the current folder), `first-video`, `examples/two-columns` or `projects`. A command reads only `<folder>/index.ts`: no config file, no search and no folder scan. Its default export is `AulaVideo(...)` (one video) or `AulaSeries(...)` (the videos that it imports, in the order of `videos`; refer to [API](./api.md#a-series-aulaseries) and [Getting started](./getting-started.md#lay-out-the-videos)). With no `index.ts`, a command stops with `no index.ts in <folder>: export default AulaVideo(...) or AulaSeries(...)`. `check`, `web` and `site` run on every video. `tokens` takes no folder, or one video to read the texts with its lexicon.
-- `--video <id>` picks one video of a series for `preview`, `export`, `script` and `timeline`: these commands need one video. On a series with no `--video`, the command stops and lists the ids. The id is the `id` of `AulaVideo({ id })`. Use `--video` for a video of a series: a command on the folder of the video itself uses only the fields of that video, so the video does not get the `theme`, `card`, `fonts`, `lexicon`, voice and pauses of its series ([API](./api.md#a-series-aulaseries)).
+- `--video <id>` picks one video of a series for `preview`, `export` and `timeline`: these commands need one video. On a series with no `--video`, the command stops and lists the ids. The id is the `id` of `AulaVideo({ id })`. Use `--video` for a video of a series: a command on the folder of the video itself uses only the fields of that video, so the video does not get the `theme`, `card`, `fonts`, `lexicon`, voice and pauses of its series ([API](./api.md#a-series-aulaseries)).
 - `<chapter>` is a chapter name: its `id` from `AulaChapter({ id })`, such as `double-the-side`. The name has no number, so it stays when the order of `chapters` changes. The title card is the first scene of the video, but it is not a chapter: `title` is not a chapter name. A `check` or `preview` of the whole video includes the title card.
 - `--include-drafts` keeps the videos with `draft: true`. With no flag, each command skips them.
 - `--voice <voice>` gives the voice of the run: `aula/aula` or `phonon/<name>`. With no `--voice`, the voice is the `recommendedNarrator` of the video, else of the nearest series above it that gives one, else `aula/aula`. Refer to [Narration](./narration.md#voices).
 
 A wrong chapter name gives a message that lists the chapter names that you can use. Messages name files by their paths from the working directory.
 
-Each command reads the video's modules. A result goes to the path that the command takes. A command exits with code 1 when it finds an error or cannot run. Warnings are printed, but they do not change the exit code. An error stops `preview`; a warning is advice.
+Each command reads the video's modules. A result goes to the path that the command takes. A command exits with code 1 when it finds an error or cannot run. Warnings do not change the exit code. An error stops `preview`; a warning is advice.
 
 ## Commands
 
 | Command | Description |
 | --- | --- |
-| [`check <folder> [<chapter> …] [--json] [--include-drafts] [--voice <voice>]`](#check) | Every check that draws no frames, and a note for each word whose reading is not clear. CI runs it. |
-| [`preview <folder> <out> [<chapter>[:<line>] …] [--video <id>] [--include-drafts] [--voice <voice>]`](#preview) | PNG pictures for review: stills, motion stills, contact sheets and `moves.md`. |
+| [`check <folder> [<chapter> …] [--json] [--include-drafts] [--voice <voice>]`](#check) | The gate: every check that draws no frames, on every video of the folder. Only the findings, the notes and the count line. CI runs it. |
+| [`timeline <folder> [<chapter>[:<line>] …] [--json] [--video <id>] [--include-drafts] [--voice <voice>]`](#timeline) | The video as text, for the agent: each row with its line and its second, the findings of `check` under their rows, the notes, the [pace](#the-pace-report) and the count line. |
+| [`preview <folder> <out> [<chapter>[:<line>] …] [--video <id>] [--include-drafts] [--voice <voice>]`](#preview) | The pictures: PNG stills, motion stills and contact sheets. |
 | [`export <folder> <file.mp4> [--srt <file.srt>] [--video <id>] [--include-drafts] [--voice <voice>]`](#export) | The video file to send to a person, never a check: narrated in this run, H.264 and AAC at 1280 × 720 and 60 fps, with the captions as a subtitle track. It plays in browsers, chat apps and video players. |
 | [`web <folder> [--port N] [--host H] [--include-drafts]`](./web.md) | The web app for a video or a series. Do not point it at a monorepo root that also holds kits. `--host` defaults to `127.0.0.1`. Use `0.0.0.0` to listen on all interfaces. |
 | [`site <folder> <out> [--base <path>] [--include-drafts] [--copy-assets]`](#site) | A website of the videos of the folder, as plain files for any static host. |
-| [`script <folder> [<chapter> …] [--video <id>] [--include-drafts] [--voice <voice>]`](#script-and-timeline) | The review script: each chapter with its length, each spoken beat and what is on screen. |
-| [`timeline <folder> [<chapter> …] [--json] [--video <id>] [--include-drafts] [--voice <voice>]`](#script-and-timeline) | Prints each paragraph with its notes, each `say` and each move, with its line, its second and its note, and the [pace](#the-pace-report) of each chapter and of the video. |
 | [`tokens [<folder>] [--video <id>] [--include-drafts]`](#tokens) | Kokoro v1.0's token ids of texts. For the training data of the aula-voice narrator, and with a folder, to test a reading with the lexicon of the video. |
 
-`check`, `script`, `preview` and `timeline` do not narrate: they time the moves on the clock of the narrator (`time`). `export` narrates in its run, and `aula web` in the browser. aula keeps no narration on disk. A `check` with another voice than aula-voice also checks the timeline of aula-voice, because a page that cannot run the voice plays aula-voice. Refer to [Narration](./narration.md#word-timings).
+`check`, `timeline` and `preview` do not narrate: they time the moves on the clock of the narrator (`time`). `export` narrates in its run, and `aula web` in the browser. aula keeps no narration on disk. A `check` with another voice than aula-voice also checks the timeline of aula-voice, because a page that cannot run the voice plays aula-voice. Refer to [Narration](./narration.md#word-timings).
 
 ## What to use for each check
 
@@ -35,14 +34,14 @@ Each command reads the video's modules. A result goes to the path that the comma
 
 | To check | Use | Not |
 | --- | --- | --- |
-| errors, open moves, timing warnings | `aula check` | `export` |
-| the text and the moves in time order | `aula timeline`, `aula script` | `export` |
-| the pictures | `aula preview` (stills, contact sheets, `moves.md`) | `export` |
+| is it clean? (errors, open moves, timing warnings), every video | `aula check` | `export` |
+| the text, the moves in time order, and each finding at its row | `aula timeline` | `export` |
+| the pictures | `aula preview` (stills, motion stills, contact sheets) | `export` |
 | the narration and the whole video, with sound | the person, in `aula web` (step 9 of [METHOD.md](../../packages/aula-method/METHOD.md#step-9-watch)) | `export` |
 
 ## check
 
-`check` runs the text rules on each chapter that loads. When there is no error, it runs the moves of each chapter in order, with no clock (the order pass): each animation jumps to its end, and the engine checks look at the picture after each play. Then the paragraph checks of the kit run one time, with what was on screen. When there is still no error, it times the moves on the narrator's clock (`time`, no audio) with no frames (`lint: true`), and prints the timing warnings: each move that the narration waits for 1 second or more, and each move that runs 3 times its Manim length or more. Those are the same warnings as `aula preview`. It writes no files.
+`check` runs the text rules on each chapter that loads. When there is no error, it runs the moves of each chapter in order, with no clock (the order pass): each animation jumps to its end, and the engine checks look at the picture after each play. Then the paragraph checks of the kit run one time, with what was on screen. When there is still no error, it times the moves on the narrator's clock (`time`, no audio) with no frames (`lint: true`), and prints the timing warnings: each move that the narration waits for 1 second or more, and each move that runs 3 times its Manim length or more. It writes no files.
 
 `aula check` finds the videos the same way as [`aula web`](./web.md) and `aula site`: a video, or the videos of a series and of its nested series, in the order of `videos`. For each draft that it skips, it prints one line. It prints the result for each video that it checks. If any video fails, the exit code is 1. If every video is a draft, the exit code is 0. You can pass chapter names only when the folder is one video.
 
@@ -68,9 +67,9 @@ The text rules:
 
 Style rules belong to the kit. A kit reports them from a paragraph check or with `s.warn`, and `check` prints them. Refer to [Kits](./kits.md#editorial-rules).
 
-`check` prints the findings, then one line for the project: `<name>: N errors, M warnings, T open moves`. With chapters, N and M count only the findings of those chapters.
+`check` prints the findings in the order of [`timeline`](#timeline), then one line for the project, the count line: `<name>: N errors, M warnings, T open moves`. With chapters, N and M count only the findings of those chapters. `timeline` and `preview` end with the same line. `check` and `timeline` read one model of the video, so the first line of a finding (`warning: …`) is the same in the two commands: search for it in the output of `timeline` to see its row.
 
-After the findings, `check` prints a note for each word of the narration whose reading is not clear: a word that no dictionary has, and a word whose reading the context decides. A note is one line, and it is not a finding: it does not change N, M or the exit code. With chapters, the notes are those of the narration of those chapters. `preview` and `export` do not print the notes. Refer to [Narration](./narration.md#words-whose-reading-is-not-clear).
+After the findings, `check` prints a note for each word of the narration whose reading is not clear: a word that no dictionary has, and a word whose reading the context decides. A note is one line, and it is not a finding: it does not change N, M or the exit code. With chapters, the notes are those of the narration of those chapters. `timeline` prints each note under the row of its first use. `preview` and `export` do not print the notes. Refer to [Narration](./narration.md#words-whose-reading-is-not-clear).
 
 ```
 note: "Lottie": no dictionary has it, and eSpeak NG says /lˈɒti/ (2 uses, the first at chapters/drawing.ts:172)
@@ -81,29 +80,28 @@ note: "Lottie": no dictionary has it, and eSpeak NG says /lˈɒti/ (2 uses, the 
 
 ## preview
 
-`preview` runs `check` on its chapters and prints the findings and the [timing warnings](./chapters.md#how-long-a-move-takes). When there is no error, it draws the chapters on the narrator's clock, with the narration waits. An open move is drawn as a hold.
+`preview` draws the pictures. It runs the order pass of `check` on its chapters as its gate: on an error, it prints the errors and stops. When there is no error, it draws the chapters on the narrator's clock, with the narration waits. An open move is drawn as a hold. It prints no warnings and no notes: run [`timeline`](#timeline) to see them under their rows.
 
 The pictures are PNG files of the frames of the scene, at the frames that the engine gives. aula needs no video tool.
 
-- With chapters, it prints only the findings of those chapters, as `check` does, and times only those chapters. An error in another chapter, also a chapter whose `rows` does not load, does not stop it. When a syntax or import error in another chapter module stops Node from loading `index.ts`, the diagnostic says `stopped by an error in <chapter>: …`.
+- With chapters, it times and draws only those chapters. An error in another chapter, also a chapter whose `rows` does not load, does not stop it. When a syntax or import error in another chapter module stops Node from loading `index.ts`, the diagnostic says `stopped by an error in <chapter>: …`.
 - With no chapter, it draws all the chapters of the video.
 - `<chapter>:<line>` draws only the paragraph that holds line `<line>` of the chapter module: the frames from the start of that paragraph to the start of the next one. This is the cheapest picture of one move.
-- It deletes the old contents of each chapter folder that it writes.
-- It prints the paths that it wrote, one on each line.
+- It deletes the old contents of each chapter folder that it writes. It writes only PNG files.
+- It prints the paths of the contact sheets, one on each line, then the count line of `check`. A count that is not zero tells you to run `timeline`.
 
 For each chapter, it writes the folder `<out>/<chapter>/`, or `<out>/<chapter>-L<line>/`:
 
 | File | Contents |
 | --- | --- |
-| `moves.md` | The full chapter timeline: the metaphor and the camera mode, then each `say` and move with its line, its second, its words and its note (and each [`embed`](./chapters.md#clips-between-says)). Stills stay in `stills/`, named by line. |
-| `stills/L0131.png` | One still for each move, at its end state: the last frame before the next move starts, or before the end of the chapter. The name is the line of the move in the chapter module. |
+| `stills/L0131.png` | One still for each move, at its end state: the last frame before the next move starts, or before the end of the chapter. The name is the line of the move in the chapter module. The still of an `embed` row is `stills/E0131.png`. |
 | `stills/sheet-00.png` | Contact sheets (3 × 3) of the stills. |
 | `motion/t012.5s.png` | One frame every 0.5 seconds (frame `floor(k × 60 / 2)`). The name is the second of the chapter. Open one at full size when a sheet is too small to read. |
 | `motion/sheet-00.png` | Contact sheets (4 × 4) of these frames. |
 
 Each still and each motion still shows the edge of the [safe area](./chapters.md#safe-area) as a thin blue dashed line. Keep the content inside it. The guide is only in the pictures of `preview`: `export` and `aula web` do not draw it.
 
-Give the chapter folders to a reviewer, with the output of `script` and `timeline`. Refer to the picture review of [REVIEW.md](../../packages/aula-method/REVIEW.md#the-picture-review).
+A reviewer opens the contact sheets of the chapter folders, then runs `timeline` on the chapter. Refer to the picture review of [REVIEW.md](../../packages/aula-method/REVIEW.md#the-picture-review).
 
 ## export
 
@@ -148,15 +146,97 @@ Each video has its own page, `<out>/<video>/index.html`, where `<video>` is the 
 
 The public website is made in this way: the Pages workflow runs `aula site projects/ <out>`.
 
-## script and timeline
+## timeline
 
-- `script` prints the review script for people: the video title and total length, each chapter with its length, and each beat in order (the spoken words in quotes, then one `On screen:` line with the notes of that `say`; an `embed` is a beat with its note). With no chapter ids, it prints the whole video (without the title card). Redirect to a file with `> file` (no `--out` flag). The engine gives the time of each say and each embed. The CLI only writes the text.
-- `timeline` prints the storyboard header, then for each chapter (all, or the given chapter ids) its file, its metaphor (`Metaphor: …`) and its [camera mode](./chapters.md#camera-modes) (`Camera: drift`), and each paragraph with its notes, each `say` and each move, with its line, its second and its note. The seconds are on the predicted clock, with the narration waits, as in `preview`. It is the agent view: mechanism, sources and storyboard stay here. After each chapter, and at the end for the video, it prints the [pace report](#the-pace-report).
-- Both commands load the same timed chapters on the engine clock. `preview` writes the view of `timeline` into `moves.md`, so the picture review has the words of each move next to the stills.
+`timeline` is the one text view of a video, for the agent that makes it and for its reviewers. It prints all that `check` finds, each finding at its row. The person who asked for the video reads and hears it in [`aula web`](./web.md), not here.
+
+It runs the passes of `check` one time on the chapters (all, or the given ones): the order pass, and with no error the clock of the narrator with no frames. Then it prints:
+
+1. The storyboard header (`# <title>` and the storyboard), with the findings of the video under it (the fonts, the lexicon, the title, the title card) and the notes of the words of the title.
+2. For each chapter: `## <chapter>`, its metaphor (`Metaphor: …`), its [camera mode](./chapters.md#camera-modes) (`Camera: drift`), and the chapter line (the heading, the length and the file). The findings of the chapter that no row owns (no metaphor, a fast chapter) are under the chapter line.
+3. Each row of the chapter: each `paragraph` with its notes (`mechanism:`, `sources:`), each `say`, each move (`show`, or `open` when it has no function) and each [`embed`](./chapters.md#clips-between-says), with its line, its second and its text or note. The seconds are on the narrator's clock, with the narration waits, as in `preview`.
+4. Under each row, its findings, and the notes of the words whose first use is in its paragraph.
+5. The [pace report](#the-pace-report) of each chapter and of the video.
+6. The line that counts the notes, the line `other chapters: …` when you give chapters and the other chapters have findings, and the count line of `check`.
+
+```text
+## a-bank-in-two-columns
+Metaphor: the bank as a two-column balance sheet.
+Camera: drift
+A bank in two columns (9.0 s)  examples/two-columns/a-bank-in-two-columns.ts
+   22    2.9s paragraph
+              note: "Lottie": no dictionary has it, and eSpeak NG says /lˈɒti/ (1 use, at examples/two-columns/a-bank-in-two-columns.ts:22)
+   23    3.0s   say  A bank owns loans. On the other side,
+   24    3.0s   show the loans block rises on the left, matched by gold equity on the right (25%)
+              warning: this move runs 6.0 s, 3.0 times its 2.0 s in Manim: it moves slowly
+                --> examples/two-columns/a-bank-in-two-columns.ts:26:9
+   28    5.6s   say  it owes deposits.
+```
+
+- A finding has the text of `check`, with no source block: the row above it is the source. It has its `-->` line only when its line is not the line of its row, for example a `play` inside the function of a move. A finding goes to the last row of its file at or before its line.
+- With an error in the chapters, nothing is timed: each row has `-` in place of its second, and there is no pace. A chapter that does not load prints its `##` line and its error, and no rows. A cue that the narrator cannot say (`cue-no-spoken`) is an error under its row.
+- `<chapter>:<line>` prints the chapter header and only the rows of the paragraph that holds line `<line>` of the chapter module, with their findings, and no pace. The counts are those of the chapter.
+- The exit code is 1 when its chapters have an error, as for `check`.
+- On a series, give `--video <id>`: `timeline` prints one video.
+
+How a row finds its pictures in the output of `preview`:
+
+- The line of a move is the name of its still: row `131` is `<out>/<chapter>/stills/L0131.png`. An `embed` row is `E0131.png`. `--json` gives the name in `still`.
+- The second of a row is near the name of a motion still: `12.6s` is in `motion/t012.5s.png` (one frame each 0.5 seconds).
+- `aula preview <folder> <out> <chapter>:<line>` writes `<out>/<chapter>-L<line>/`, with the same names.
+
+`timeline --json` prints the same model as one JSON object. A `Diagnostic` is a finding of `check --json`, a `WordNote` is a note of `check --json`, and a `Pace` is a [pace report](#the-pace-report):
+
+```ts
+interface VideoTimeline {
+  name: string; // the id of the video, as in `check --json`
+  title: string;
+  storyboard: string;
+  voice: string; // the voice of the run
+  errors: number;
+  warnings: number;
+  openMoves: number;
+  others: { errors: number; warnings: number }; // the chapters that are not in the scope
+  findings: Diagnostic[]; // the findings of the video: no chapter owns them
+  notes: WordNote[];
+  chapters: ChapterTimeline[];
+  video: Pace | null; // the pace of the video (of the chapters that it prints)
+}
+
+interface ChapterTimeline {
+  name: string;
+  heading: string;
+  file: string; // the chapter module, from the working directory
+  metaphor: string;
+  camera: "push-in" | "drift" | "breathe" | "off";
+  seconds: number | null; // null when the chapter is not timed
+  findings: Diagnostic[]; // the findings and the notes that no row owns
+  notes: WordNote[];
+  rows: TimelineRow[];
+  pace: Pace | null;
+  line?: number; // `<chapter>:<line>`: the line whose paragraph the rows are
+}
+
+interface TimelineRow {
+  kind: "paragraph" | "say" | "show" | "open" | "embed";
+  line: number;
+  col: number;
+  seconds: number | null; // from the start of the chapter
+  text: string; // the words of a say, or the note of a move or an embed; empty for a paragraph
+  timing?: string; // show and open: the timing as written (`25%`, `2s`)
+  notes?: [key: string, values: string[]][]; // paragraph: the notes of the kit
+  clip?: { path: string; length: string }; // embed
+  still?: string; // show, open and embed: the name of its still in `preview` (`L0131`, `E0020`)
+  findings: Diagnostic[];
+  unclear: WordNote[];
+}
+```
+
+Each finding is in one place only: on its row, on its chapter, or on the video.
 
 ### The pace report
 
-`timeline` prints the pace of each chapter after its lines, and the pace of the video (the chapters that it prints) at the end. `timeline --json` prints only these numbers and the camera mode of each chapter, as one JSON object: `{ "title", "chapters": [{ "name", "heading", "camera", "pace" }], "video" }`. `check` does not print the report: it keeps only its [density warnings](./chapters.md), which use the same numbers.
+`timeline` prints the pace of each whole chapter that it times after its rows, and the pace of the video (the chapters that it prints) at the end. `timeline --json` gives them in `pace` and `video`. `check` does not print the report: it keeps only its [density warnings](./chapters.md), which use the same numbers.
 
 ```text
 Pace: 170 words a minute (214 words in 1 min 16 s)
@@ -203,7 +283,7 @@ echo '{"id": "a", "text": "It costs $5."}' | pnpm aula tokens
 
 - Work files (the scene files, and for `export` the narration audio and the chapter videos) go to a new folder in the system's temporary folder. The command deletes it when it ends, also when an error stops it.
 - The asset cache is `~/.cache/aula/assets/<sha256>/<file>`. The variable `AULA_CACHE` moves it. The CLI downloads a file from its host only when the file is not there, and checks its SHA-256.
-- The first command that narrates or times the video downloads the narrator's weight file (about 34 MB) into the asset cache. Those commands are `check`, `script`, `timeline`, `preview`, `export` and `aula web`. The npm package has no model file. `aula web` narrates in the browser and serves the weight file to its page. The license and the attribution of the model are in its [model card](https://github.com/lucasavila00/aula-voice/releases/download/v0.2.11/MODEL_CARD.md). When the narrator cannot load, the command stops with the error. It has no other clock.
+- The first command that narrates or times the video downloads the narrator's weight file (about 34 MB) into the asset cache. Those commands are `check`, `timeline`, `preview`, `export` and `aula web`. The npm package has no model file. `aula web` narrates in the browser and serves the weight file to its page. The license and the attribution of the model are in its [model card](https://github.com/lucasavila00/aula-voice/releases/download/v0.2.11/MODEL_CARD.md). When the narrator cannot load, the command stops with the error. It has no other clock.
 - A command with a Phonon voice ([`--voice`](#arguments), or the video's `recommendedNarrator`) downloads the Phonon model (about 65 MB) and the file of the voice into the asset cache, on top of aula-voice's weight file: aula-voice gives the word times of each voice. `aula web` serves the files of each voice to its page. Refer to [Narration](./narration.md#voices).
 - The first command that needs the music of a video downloads the stems of its bed (4 files of 1.7 MB) from their host into the asset cache. Those commands are `export` and `aula web` (when the page asks for them). `aula site` writes no stems (the page loads them from the host), unless you pass `--copy-assets`. Refer to [Narration](./narration.md#the-music-bed).
 - Results go to the paths that the commands take: `preview` writes to `<out>`, and `export` writes `<file.mp4>`.
