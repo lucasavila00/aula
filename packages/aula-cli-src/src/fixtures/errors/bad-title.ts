@@ -5,7 +5,7 @@ import { theme } from "./theme.ts";
 export default AulaVideo({
   id: "video",
   music: false,
-  title: say`The ${pronounce("lead pipes", { say: "led pipes" })} of ${pronounce("GB", { phonemes: "ɡ/b" })} ${pronounce("x", { say: "" })}`,
+  title: say`The ${pronounce("lead pipes", { aula: { say: "led pipes" } })} of ${pronounce("GB", { aula: { phonemes: "ɡ/b" } })} ${pronounce("x", { aula: { say: "" } })}`,
   theme,
   chapters: [],
 });

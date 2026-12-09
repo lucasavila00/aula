@@ -546,21 +546,16 @@ export function checkChapter(
   );
 }
 
-/** The problems of the video lexicon (`AulaVideo({ lexicon })`), at the `AulaVideo`
- * call: a key that is not one word, a reading that is not `{ say: string }` or
- * `{ phonemes: string }`, an empty `say` reading, and a phoneme that is not in Kokoro's token
- * table. `aula check` gives them once for the project. A chapter leaves out an entry with a
+/** The problems of the project lexicon (`AulaVideo({ lexicon })`), at the `AulaVideo`
+ * call: a key that is not a provider (`aula`, `phonon`: the old flat lexicon is an error), a
+ * word that is not one word, a reading with the wrong form for its provider (`phonon` takes
+ * only `{ say }`), an empty `say` reading, and a phoneme that is not in Kokoro's token table. `aula check` gives them once for the project. A chapter leaves out an entry with a
  * problem. */
 export function checkLexicon(project: Pick<AulaVideo, "lexicon" | "call">, options: ReadOptions = {}): Diagnostic[] {
   const host = options.host ?? NODE;
   const frame = definedAt(project, host);
   const location = { file: host.name(frame.file) ?? frame.file, line: frame.line, col: frame.col };
-  const shapes = badReadings(project.lexicon).map((word) =>
-    error(`lexicon: the reading of ${JSON.stringify(word)} is not { say: string } or { phonemes: string }`, {
-      location,
-      hint: 'give the reading as { say: "words" } or { phonemes: "fˈQnimz" }, as for pronounce',
-    }),
-  );
+  const shapes = badReadings(project.lexicon).map(({ message, hint }) => error(message, { location, hint }));
   return [...shapes, ...engine.checkLexicon(location, lexiconEntries(project.lexicon))];
 }
 

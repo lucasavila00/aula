@@ -386,8 +386,11 @@ fn a_move_with_no_timing_or_a_wrong_one_is_an_error_at_its_line() {
 fn a_pronounce_word_is_written_on_the_screen_and_spoken_in_the_inline_form() {
     use aula_engine::SayPart;
     let text = |t: &str| SayPart::Text(t.into());
-    let word =
-        |w: &str, p: &str| SayPart::Pronounce { written: w.into(), phonemes: p.into(), said: None };
+    let word = |w: &str, p: &str| SayPart::Pronounce {
+        written: w.into(),
+        phonemes: Some(p.into()),
+        said: None,
+    };
     let s = &mut Chapter::text_pass(1, 2);
     s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", camera: "off" });
     s.paragraph(&here!(), vec![]).unwrap();
@@ -412,8 +415,11 @@ fn a_pronounce_word_is_written_on_the_screen_and_spoken_in_the_inline_form() {
 fn a_pronounce_word_that_is_not_one_word_or_has_unknown_phonemes_is_an_error() {
     use aula_engine::SayPart;
     let text = |t: &str| SayPart::Text(t.into());
-    let word =
-        |w: &str, p: &str| SayPart::Pronounce { written: w.into(), phonemes: p.into(), said: None };
+    let word = |w: &str, p: &str| SayPart::Pronounce {
+        written: w.into(),
+        phonemes: Some(p.into()),
+        said: None,
+    };
     let problems = |parts: &[SayPart]| -> Vec<(String, Option<String>)> {
         let s = &mut Chapter::text_pass(1, 2);
         s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", camera: "off" });

@@ -24,9 +24,11 @@ const theme: Theme = {
 const host = { frames: v8Frames, name: (file: string) => path.basename(file), exists: () => true };
 
 const LEXICON: Lexicon = {
-  aula: { phonemes: "ˈWlə" },
-  Mobject: { say: "M object" },
-  GB: { say: "Great Britain" },
+  aula: {
+    aula: { phonemes: "ˈWlə" },
+    Mobject: { say: "M object" },
+    GB: { say: "Great Britain" },
+  },
 };
 
 /** The cue of the first paragraph of a one-chapter project with these rows and this lexicon. */
@@ -78,7 +80,7 @@ test("a project entry replaces an entry of aula's lexicon", () => {
 /** A say with a pronounce of a word of the lexicon, and the same word with no pronounce. */
 const both = () => [
   paragraph(),
-  say`The file is 4 ${pronounce("GB", { say: "gigabytes" })}, in GB.`,
+  say`The file is 4 ${pronounce("GB", { aula: { say: "gigabytes" }, phonon: { say: "gigabytes" } })}, in GB.`,
   show`a hold``25%`,
 ];
 
@@ -96,7 +98,7 @@ test("the case is the same; a lowercase key also matches a capital first letter"
 });
 
 test("phonemize takes the lexicon, so a reading can be tested before the narration", () => {
-  expect(phonemize("I like aula.", { aula: { phonemes: "ˈWlə" } })).toBe(phonemize("I like owla."));
+  expect(phonemize("I like aula.", { aula: { aula: { phonemes: "ˈWlə" } } })).toBe(phonemize("I like owla."));
   expect(phonemize("I like aula.")).not.toBe(phonemize("I like owla."));
 });
 
@@ -111,23 +113,30 @@ test("aula check: a key that is not one word, an empty say and a phoneme not in 
     title: "Words",
     chapters: [],
     lexicon: {
-      "two words": { say: "two" },
-      "(aula)": { phonemes: "ˈWlə" },
-      GB: { say: " " },
-      Mobject: { phonemes: "ɛm/" },
-      aula: { phonemes: "ˈWlə" },
+      aula: {
+        "two words": { say: "two" },
+        "(aula)": { phonemes: "ˈWlə" },
+        GB: { say: " " },
+        Mobject: { phonemes: "ɛm/" },
+        aula: { phonemes: "ˈWlə" },
+      },
+      phonon: { Felix: { say: "" } },
     },
   });
-  const line = 108;
-  // A reading from JavaScript with no types.
-  Reflect.set(project.lexicon, "bad", { words: "x" });
+  const line = 110;
+  // Readings from JavaScript with no types.
+  const tables = project.lexicon;
+  Reflect.set(tables.aula ?? {}, "bad", { words: "x" });
+  Reflect.set(tables.phonon ?? {}, "Lottie", { phonemes: "lˈɒti" });
   expect(checkLexicon(project, { host }).map((d) => [d.severity, d.message, ...at(d)])).toEqual(
     [
-      'lexicon: the reading of "bad" is not { say: string } or { phonemes: string }',
+      'lexicon.aula: the reading of "bad" is not { say: string } or { phonemes: string }',
+      'lexicon.phonon: the reading of "Lottie" is not { say: string }',
       'lexicon: the key "two words" is not one word',
       'lexicon: the key "(aula)" is not one word',
-      'lexicon: the reading of "GB" is empty',
-      `lexicon: the reading of "Mobject" has symbols that are not in Kokoro's token table: "/"`,
+      'lexicon.aula: the reading of "GB" is empty',
+      `lexicon.aula: the reading of "Mobject" has symbols that are not in Kokoro's token table: "/"`,
+      'lexicon.phonon: the reading of "Felix" is empty',
     ].map((message) => ["error", message, "lexicon.test.ts", line]),
   );
   // An entry with a problem is left out; the others apply.
@@ -189,4 +198,62 @@ test("the title and a heading are spoken with the lexicon, and the screen shows 
   );
   expect(plain[0]?.[0]?.words).toEqual(["Aula", "and", "GB."]);
   expect(plain[1]?.[0]?.words).toEqual(heading.words);
+});
+
+test("the old flat lexicon is an error at AulaVideo", () => {
+  // A lexicon from JavaScript with no types, in the shape before #1071.
+  const flat: unknown = { Felix: { say: "fee-lix" } };
+  const project = AulaVideo({ id: "words", music: false, title: "Words", chapters: [] });
+  Reflect.set(project, "lexicon", flat);
+  expect(checkLexicon(project, { host }).map((d) => d.message)).toEqual([
+    'lexicon: "Felix" is not a provider of voices (aula or phonon)',
+  ]);
+});
+
+test("pronounce takes a reading for each provider, and phonemes only for aula", () => {
+  const readings: unknown = { phonon: { phonemes: "fˈilɪks" } };
+  expect(() => Reflect.apply(pronounce, undefined, ["Felix", readings])).toThrow(
+    "pronounce: give the phonon reading as { say: string }: the voices of Phonon read text",
+  );
+  expect(() => Reflect.apply(pronounce, undefined, ["GB", { say: "gigabytes" }])).toThrow(
+    'pronounce: "say" is not a provider of voices (aula or phonon)',
+  );
+  expect(() => pronounce("GB", {})).toThrow("pronounce: give a reading for one provider or more: aula, phonon");
+});
+
+test("each voice gets the reading of its provider: aula in the words, phonon in the plain text (#1071)", () => {
+  const lexicon: Lexicon = {
+    aula: { Felix: { phonemes: "fˈilɪks" }, GB: { say: "Great Britain" } },
+    phonon: { Felix: { say: "fee-lix" }, Lottie: { say: "lotty" } },
+  };
+  const c = cue(
+    () => [
+      paragraph(),
+      say`Felix's GB, Lottie and ${pronounce("lead", { aula: { phonemes: "lˈɛd" } })} ${pronounce("read", { phonon: { say: "red" } })}.`,
+      show`a hold``25%`,
+    ],
+    lexicon,
+  );
+  // aula: its readings in misaki's inline form; a word with no aula reading stays as written.
+  expect(c.words).toEqual([
+    "[Felix's](/fˈilɪksɪz/)",
+    `[GB](/${phonemize("Great Britain")}/),`,
+    "Lottie",
+    "and",
+    "[lead](/lˈɛd/)",
+    "read.",
+  ]);
+  // phonon: its readings in words; a word with no phonon reading is the written word.
+  // aula's lexicon rules apply to the plain text too: "GB" alone is "gigabytes".
+  expect(c.plain).toEqual(["fee-lix's", "gigabytes,", "lotty", "and", "lead", "red."]);
+  expect(c.readers).toEqual([
+    { aula: true, phonon: true },
+    { aula: true, phonon: false },
+    { aula: false, phonon: true },
+    { aula: false, phonon: false },
+    { aula: true, phonon: false },
+    { aula: false, phonon: true },
+  ]);
+  // The phonon table does not change the phonemes of the aula voices.
+  expect(phonemize("Lottie and Felix", lexicon)).toBe(phonemize("Lottie and [Felix](/fˈilɪks/)"));
 });

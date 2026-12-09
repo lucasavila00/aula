@@ -32,6 +32,7 @@ function sampleText(): ChapterText {
     heading: "The teacher",
     headingSpoken: "The teacher",
     headingPlain: "The teacher".split(" "),
+    headingReaders: "The teacher".split(" ").map(() => ({ aula: false, phonon: false })),
     metaphor: "a sentence of bars",
     place: place(1),
     paragraphs: [
@@ -47,6 +48,9 @@ function sampleText(): ChapterText {
             text: "The narrator reads a sentence as a list of sounds.",
             spoken: "The narrator reads a sentence as a list of sounds.",
             plain: "The narrator reads a sentence as a list of sounds.".split(" "),
+            readers: "The narrator reads a sentence as a list of sounds."
+              .split(" ")
+              .map(() => ({ aula: false, phonon: false })),
           },
         ],
         moves: [
@@ -72,6 +76,7 @@ function sampleText(): ChapterText {
             text: "Each sound gets a length.",
             spoken: "Each sound gets a length.",
             plain: "Each sound gets a length.".split(" "),
+            readers: "Each sound gets a length.".split(" ").map(() => ({ aula: false, phonon: false })),
           },
         ],
         moves: [
@@ -178,6 +183,7 @@ test("an embed is a script beat with its note", () => {
     heading: "Clip",
     headingSpoken: "Clip",
     headingPlain: "Clip".split(" "),
+    headingReaders: "Clip".split(" ").map(() => ({ aula: false, phonon: false })),
     metaphor: "a sheet",
     place: place(1),
     paragraphs: [
@@ -185,12 +191,19 @@ test("an embed is a script beat with its note", () => {
         place: place(5),
         notes: [],
         says: [
-          { place: place(6), text: "A clip plays.", spoken: "A clip plays.", plain: "A clip plays.".split(" ") },
+          {
+            place: place(6),
+            text: "A clip plays.",
+            spoken: "A clip plays.",
+            plain: "A clip plays.".split(" "),
+            readers: "A clip plays.".split(" ").map(() => ({ aula: false, phonon: false })),
+          },
           {
             place: place(10),
             text: "Then words again.",
             spoken: "Then words again.",
             plain: "Then words again.".split(" "),
+            readers: "Then words again.".split(" ").map(() => ({ aula: false, phonon: false })),
           },
         ],
         moves: [{ place: place(11), note: "the sheet", timing: "25%", done: false, say: 1 }],

@@ -507,7 +507,7 @@ The `index.ts` of a video folder has `export default AulaVideo({ … })` (refer 
 | `storyboard` | The storyboard header: recurring objects, symbols and colour rules. Optional. |
 | `theme` | The colours and text sizes of the chrome. The default is `m.theme`. Refer to [Kits](./kits.md#themes). |
 | `card` | The chapter card and the docked heading. The default is `m.card`. Refer to [Kits](./kits.md#replace-the-card). |
-| `lexicon` | The words that have one reading in all of the video: a plain object (`Lexicon`) from a written word to a reading, `{ say: "…" }` or `{ phonemes: "…" }`, the same object that `pronounce` takes. The narrator speaks the reading at each use of the word in a `say`, in the title and in a heading. The default is no word. Refer to [Narration](./narration.md#the-video-lexicon). |
+| `lexicon` | The words that have one reading in all of the video (`Lexicon`): one table for each provider of voices, `{ aula: { word: reading }, phonon: { word: reading } }`. An `aula` reading is `{ say: "…" }` or `{ phonemes: "…" }`; a `phonon` reading is `{ say: "…" }` (Phonon reads text). Each voice speaks the reading of its provider at each use of the word in a `say`, in the title and in a heading, and a provider with no reading says the word as written. The default is no word. Refer to [Narration](./narration.md#the-video-lexicon). |
 | `fonts` | The font files of the video: `[{ family, path, weight?, style? }]` (`path` is a string or an [`asset`](#files)), one TTF or OTF file for each face (a variable file gives each weight of its axis). The default is no file. Refer to [Fonts](#fonts). |
 | `draft` | A video that is not complete. `aula check`, `aula web` and `aula site` skip it unless you pass `--include-drafts`. The default is false. Refer to [Web app](./web.md#draft-videos). |
 | `recommendedNarrator` | The voice of a run that gives none (`--voice`, or the player's setting), for example `"phonon/maeve"`. The default is aula-voice. A video has no other voice field: the voice is a setting of the run. Refer to [Narration](./narration.md#voices). |
@@ -521,7 +521,10 @@ export default AulaVideo({
   title: "Inside the Rust Engine",
   music: { seed: "inside-the-rust-engine" },
   theme,
-  lexicon: { ...lexicon, aula: { phonemes: "ˈWlə" }, Mobject: { say: "M object" } },
+  lexicon: {
+    aula: { ...lexicon.aula, aula: { phonemes: "ˈWlə" }, Mobject: { say: "M object" } },
+    phonon: { ...lexicon.phonon, aula: { say: "ow la" }, Mobject: { say: "M object" } },
+  },
   chapters,
 });
 ```
@@ -542,7 +545,7 @@ A word of the title whose reading changes with the context takes `pronounce` in 
 
 ```ts
 export default AulaVideo({
-  title: say`The ${pronounce("GB", { say: "Great Britain" })} story`,
+  title: say`The ${pronounce("GB", { aula: { say: "Great Britain" }, phonon: { say: "Great Britain" } })} story`,
   music: { seed: "the-gb-story" },
   chapters,
 });
@@ -664,7 +667,7 @@ The engine is WebAssembly (wasm32): it has 4 GB of memory and a small stack. Six
 
 ## Differences from Manim CE
 
-- **Narration:** `AulaChapter`, `paragraph`, `say`, `pronounce` and `show` are new. `say` and `show` are tagged templates: ``say`text` ``, ``` show`note``25%`((s) => { … }) ```. In a `say`, ``${pronounce(written, reading)}`` is one written word that the narrator reads as `reading`: `{ say: "words" }` or `{ phonemes: "…" }`. Use it only for a word whose reading changes with the context. Refer to [Narration](./narration.md#a-reading-that-depends-on-the-context). There is no `construct` method: each move is a function of `s`, the scene (`m.Scene`), as `self` in Manim. Each `show` gives its timing; there is no default. Refer to [How long a move takes](./chapters.md#how-long-a-move-takes).
+- **Narration:** `AulaChapter`, `paragraph`, `say`, `pronounce` and `show` are new. `say` and `show` are tagged templates: ``say`text` ``, ``` show`note``25%`((s) => { … }) ```. In a `say`, ``${pronounce(written, readings)}`` is one written word that each voice reads with the reading of its provider: `{ aula: { say: "words" } or { phonemes: "…" }, phonon: { say: "words" } }`. Use it only for a word whose reading changes with the context. Refer to [Narration](./narration.md#a-reading-that-depends-on-the-context). There is no `construct` method: each move is a function of `s`, the scene (`m.Scene`), as `self` in Manim. Each `show` gives its timing; there is no default. Refer to [How long a move takes](./chapters.md#how-long-a-move-takes).
 - **`s.fadeAll({ keep })`** fades out everything except the docked heading and `keep`, in 0.5 seconds outside a move. In a move, its Manim length is 1, as Manim's `self.play(*[FadeOut(mob) for mob in self.mobjects])`. It has no other option. Manim's `clear` removes it with no animation.
 - **Points** have two dimensions.
 - **Colours** are `"#RRGGBB"` strings: `m.BLUE` is `"#58C4DD"`, not a `ManimColor`. Every shape takes such a string. `m.ManimColor(value, alpha)` and `m.HSV` have Manim's methods (`darker`, `lighter`, `interpolate`, `toRgb`, …); `toHex()` gives the string for a shape. The colour functions (`interpolateColor`, `averageColor`, `colorGradient`, `invertColor`, `rgbToColor`, `rgbaToColor`, `randomColor`, `randomBrightColor`) give the string, not a `ManimColor`. A list `[r, g, b]` is from 0 to 1 when no number is above 1, else from 0 to 255: JavaScript has no separate integers, so `[1, 1, 1]` is white. `ManimColor.equals(other)` is Manim's `==`.

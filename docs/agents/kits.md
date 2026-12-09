@@ -8,8 +8,8 @@ A kit imports `m` from `@beff/aula`, as a chapter does. It exports one namespace
 // The example kit: one namespace object, `kit`, like `m` of @beff/aula. A chapter writes
 // `import { kit } from "example-kit"` and `kit.BalanceSheet(...)`.
 export * as kit from "./kit.ts";
-// A video gives `theme` to AulaVideo({ theme }), and spreads `lexicon` into its own:
-// AulaVideo({ lexicon: { ...lexicon } }).
+// A video gives `theme` to AulaVideo({ id: "example-kit", theme }), and `lexicon` (one table
+// for each provider of voices) to AulaVideo({ id: "example-kit", lexicon }), or spreads each table into its own.
 export { theme } from "./palette.ts";
 export { lexicon } from "./lexicon.ts";
 ```
@@ -286,12 +286,12 @@ Keep one meaning for each colour in all videos. Write the meanings in the palett
 
 ## Lexicon
 
-A kit can export a `lexicon`: the words of its domain that misaki reads badly, each with its reading (refer to [Narration](./narration.md#the-video-lexicon)). A video spreads it into the `lexicon` of `AulaVideo`, and adds its own words after it. The lexicon applies to each `say`, to the title and to each heading. A key of the video replaces the same key of the kit. `example-kit` exports the Manim names that the example videos use:
+A kit can export a `lexicon`: the words of its domain that the voices read badly, each with its reading, in one table for each provider of voices (`aula` and `phonon`; refer to [Narration](./narration.md#the-video-lexicon)). A video spreads each table into the same table of the `lexicon` of `AulaVideo`, and adds its own words after it: `lexicon: { aula: { ...lexicon.aula, … }, phonon: { ...lexicon.phonon, … } }`. The lexicon applies to each `say`, to the title and to each heading. A key of the video replaces the same key of the kit. `example-kit` exports the Manim names that the example projects use:
 
 ```ts
 import type { Lexicon } from "@beff/aula";
 
-export const lexicon: Lexicon = {
+const words = {
   Mobject: { say: "M object" },
   Mobjects: { say: "M objects" },
   VMobject: { say: "V M object" },
@@ -300,9 +300,11 @@ export const lexicon: Lexicon = {
   MathTex: { say: "math tek" },
   addUpdater: { say: "add updater" },
 };
+
+export const lexicon: Lexicon = { aula: words, phonon: words };
 ```
 
-The match is the whole word in the same case, so a plural (`Mobjects`) is a key of its own. Put only words that have one reading in each video of the kit. A word whose reading changes with the context uses `pronounce` in a `say`: a `say` row, or a title or a heading that is a `say`.
+A reading in words serves both providers, so this kit gives the same table to each. An `aula` reading in phonemes has no `phonon` reading: give the `phonon` table the words too. The match is the whole word in the same case, so a plural (`Mobjects`) is a key of its own. Put only words that have one reading in each video of the kit. A word whose reading changes with the context uses `pronounce` in a `say`: a `say` row, or a title or a heading that is a `say`.
 
 ## Files of a kit
 
@@ -336,7 +338,7 @@ export const makeCard =
 
 ## Replace the card
 
-`m.card` is the default card of every project: the big heading while the heading is spoken, then the heading docks in the top left with its number. A kit or a video can give another card to `AulaVideo({ card })`. A card is a function of the scene and the `Heading`, and it draws with `m`, as a move does:
+`m.card` is the default card of every video: the big heading while the heading is spoken, then the heading docks in the top left with its number. A kit or a video can give another card to `AulaVideo({ card })`. A card is a function of the scene and the `Heading`, and it draws with `m`, as a move does:
 
 ```ts
 import { AulaVideo, m } from "@beff/aula";

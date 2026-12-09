@@ -46,6 +46,8 @@ export type {
   OpenMove,
   Pronounce,
   Reading,
+  Readings,
+  TextReading,
   AulaVideoFields,
   AulaVideoFieldsOf,
   FontFile,

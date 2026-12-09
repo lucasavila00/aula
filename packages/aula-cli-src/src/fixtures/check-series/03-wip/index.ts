@@ -7,6 +7,6 @@ export default AulaVideo({
   title: "Wip",
   theme,
   draft: true,
-  lexicon: { "also bad": { say: "no" } },
+  lexicon: { aula: { "also bad": { say: "no" } } },
   chapters: [],
 });

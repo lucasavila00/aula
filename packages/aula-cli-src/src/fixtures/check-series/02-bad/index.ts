@@ -6,6 +6,6 @@ export default AulaVideo({
   music: false,
   title: "Bad",
   theme,
-  lexicon: { "two words": { say: "no" } },
+  lexicon: { aula: { "two words": { say: "no" } } },
   chapters: [],
 });
