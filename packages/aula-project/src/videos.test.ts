@@ -174,7 +174,12 @@ function setup(
         work.now--;
         spoken.push(text);
         const clock = clockOf(words, options.rate, options.video?.clocks);
-        return { samples: new Float32Array(clock.samples).fill(0.1), sampleRate: clock.sampleRate, words: clock.words };
+        return {
+          samples: new Float32Array(clock.samples).fill(0.1),
+          sampleRate: clock.sampleRate,
+          sentences: null,
+          words: clock.words,
+        };
       },
     },
   });

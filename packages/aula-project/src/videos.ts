@@ -263,6 +263,11 @@ function onClock(cue: ScriptCue, speech: Speech, timing: Timing): void {
     if (word.start !== start)
       fail(`word ${String(i + 1)} starts at ${String(word.start)} s, and at ${String(start)} s on the clock`);
   });
+  if (JSON.stringify(speech.sentences) !== JSON.stringify(timing.sentences)) {
+    fail(
+      `its sentences start at ${JSON.stringify(speech.sentences)} s, and at ${JSON.stringify(timing.sentences)} s on the clock`,
+    );
+  }
 }
 
 /** The build of the chosen video. */
@@ -887,6 +892,7 @@ export function localVideos(capabilities: BuildCapabilities): {
           samples: speech.samples.length,
           sampleRate: speech.sampleRate,
           words: speech.words,
+          sentences: speech.sentences,
         };
         // A cue that is no longer in the kept part keeps only its clock.
         build.kept.set(key, {

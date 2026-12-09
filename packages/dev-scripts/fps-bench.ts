@@ -191,7 +191,7 @@ class FakeNarrator extends EventTarget {
     if (!port) return;
     port.addEventListener("message", ({ data: { id, words: given } }) => {
       const { words, samples } = speech(given);
-      port.postMessage({ kind: "speech", id, samples, sampleRate: 24000, words }, [samples.buffer]);
+      port.postMessage({ kind: "speech", id, samples, sampleRate: 24000, words, sentences: null }, [samples.buffer]);
     });
     port.start();
   }

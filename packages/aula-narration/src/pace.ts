@@ -48,6 +48,8 @@ export interface Paced {
   samples: Float32Array<ArrayBuffer>;
   /** The sample of the first sound of each sentence. */
   starts: number[];
+  /** The sample where the samples of each sentence start: `LEAD_MARGIN` before its first sound. */
+  begins: number[];
   /** The time of each word, when the voice gave the word times of each sentence. */
   words: WordTime[] | null;
 }
@@ -104,7 +106,7 @@ export function pacedSpeech(
         (at + Math.min(Math.max(Math.round(seconds * rate), span.start), span.end) - span.start) / rate;
       return sentence.map((word) => ({ text: word.text, start: move(word.start), end: move(word.end) }));
     }) ?? null;
-  return { samples, starts, words };
+  return { samples, starts, begins: starts.map((start) => start - lead), words };
 }
 
 /** Samples of one frame of the level scan: 10 ms at `rate`. */

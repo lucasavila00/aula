@@ -168,6 +168,7 @@ describe("buildHost", () => {
       id: first.id,
       samples: new Float32Array(24_000),
       sampleRate: 24_000,
+      sentences: null,
       words,
     };
     narrator.port2.postMessage(answer);

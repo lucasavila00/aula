@@ -45,7 +45,9 @@ function gatedNarrator(): void {
       const samples = Math.round(24_000 * 0.3 * Math.max(1, words.length));
       void window.speechGate().then(() => {
         const sound = new Float32Array(samples);
-        port.postMessage({ kind: "speech", id, samples: sound, sampleRate: 24_000, words: times }, [sound.buffer]);
+        port.postMessage({ kind: "speech", id, samples: sound, sampleRate: 24_000, words: times, sentences: null }, [
+          sound.buffer,
+        ]);
       });
     });
     port.start();

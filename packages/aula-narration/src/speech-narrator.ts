@@ -12,8 +12,8 @@ import type { Speech } from "./tokens.ts";
 const KEPT = 16;
 
 /** The clock of `speech`: its length and its word times, without its samples. */
-export function timingOf({ samples, sampleRate, words, spoken }: Speech): Timing {
-  return { samples: samples.length, sampleRate, words, ...(spoken === undefined ? {} : { spoken }) };
+export function timingOf({ samples, sampleRate, words, spoken, sentences }: Speech): Timing {
+  return { samples: samples.length, sampleRate, words, sentences, ...(spoken === undefined ? {} : { spoken }) };
 }
 
 /** The narrator of the voice whose speech is `make`, with its last `KEPT` speeches kept by the

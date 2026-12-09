@@ -158,7 +158,7 @@ async function speech(
   const ranges = sentenceRanges(text.sentences, text.plain.length);
   const sentences = ranges.map(([first, end]) => text.plain.slice(first, end).join(" "));
   const sounds = await Promise.all(sentences.map((sentence) => sound(sentence)));
-  const { samples, starts } = pacedSpeech(sounds, RATE, text.sentencePause, sentences);
+  const { samples, starts, begins } = pacedSpeech(sounds, RATE, text.sentencePause, sentences);
   const said = await reference.speak(words, text);
   const marks = said.words.map((word) => Math.min(Math.round(word.start * RATE), said.samples.length));
   // The start of each sentence is the start of its first sound in both speeches.
@@ -167,6 +167,7 @@ async function speech(
   return {
     samples,
     sampleRate: RATE,
+    sentences: begins.map((begin) => begin / RATE),
     words: said.words.map((word, i) => ({
       text: word.text,
       start: (warped[i] ?? 0) / RATE,

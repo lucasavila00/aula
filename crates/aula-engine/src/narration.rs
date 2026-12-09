@@ -12,6 +12,17 @@ pub struct Word {
     pub start_frame: i64,
 }
 
+/// Where one sentence of a cue starts: its first word (word i of the cue's text) and the audio
+/// sample where the samples of the sentence start. A voice keeps some of its audio before the
+/// first sound of a sentence (a soft onset), so this is before the start of its first word.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Sentence {
+    /// The first word of the sentence.
+    pub word: usize,
+    /// Audio sample where the samples of the sentence start.
+    pub start_frame: i64,
+}
+
 /// One narration cue: the title, a chapter heading or a paragraph.
 #[derive(Clone, Debug)]
 pub struct Cue {
@@ -30,6 +41,9 @@ pub struct Cue {
     /// its words ("1,024" is four), as the narrator reads it. None when the narrator did not
     /// count them (an estimate): then the words of `text` count.
     pub spoken: Option<usize>,
+    /// Where each sentence starts, in order. An estimate has its first sentence only, at the
+    /// start of its speech. None when it is not known: then a wait is at its word.
+    pub sentences: Vec<Sentence>,
 }
 
 /// The narration of one chapter (the title card or a chapter), or its estimate from the script:
@@ -70,6 +84,11 @@ impl Narration {
                         .words
                         .iter()
                         .map(|w| Word { start_frame: shift(w.start_frame), ..w.clone() })
+                        .collect(),
+                    sentences: c
+                        .sentences
+                        .iter()
+                        .map(|s| Sentence { word: s.word, start_frame: shift(s.start_frame) })
                         .collect(),
                 })
                 .collect(),
@@ -123,6 +142,17 @@ pub fn sample_at(cue: &Cue, word: usize) -> i64 {
     estimate as i64
 }
 
+/// Audio sample where the narration waits for word number `word` of `cue`: the start of the
+/// samples of its sentence when the word starts a sentence, so a wait never comes between the
+/// start of a sentence (its soft onset) and its first word. Any other word: its own sample
+/// ([`sample_at`]).
+pub fn wait_sample(cue: &Cue, word: usize) -> i64 {
+    cue.sentences
+        .iter()
+        .find(|s| s.word == word)
+        .map_or_else(|| sample_at(cue, word), |s| s.start_frame)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -131,6 +161,7 @@ mod tests {
         Cue {
             text: "A line ends there.".into(),
             spoken: None,
+            sentences: vec![],
             start_frame: 0,
             speech_start_frame: 100,
             end_frame: 1900,
@@ -153,6 +184,20 @@ mod tests {
         assert_eq!(sample_at(&cue(true), 1), 300);
         // Past the last word: the end of the speech.
         assert_eq!(sample_at(&cue(true), 4), 1900);
+    }
+
+    #[test]
+    fn a_wait_is_at_the_start_of_a_sentence_or_at_its_word() {
+        let mut c = cue(true);
+        c.sentences =
+            vec![Sentence { word: 0, start_frame: 40 }, Sentence { word: 2, start_frame: 700 }];
+        assert_eq!(wait_sample(&c, 0), 40);
+        assert_eq!(wait_sample(&c, 2), 700);
+        // A word that does not start a sentence, and the end of the speech.
+        assert_eq!(wait_sample(&c, 1), 300);
+        assert_eq!(wait_sample(&c, 4), 1900);
+        // With no sentences, each wait is at its word.
+        assert_eq!(wait_sample(&cue(true), 0), 100);
     }
 
     #[test]

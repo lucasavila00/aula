@@ -33,11 +33,13 @@ const LONG =
  * "FDIC's" as its letters said): the speech is the same on each run, so the times hold. Each
  * sentence of the speech is the same sound since #1009, only at a new place (cut to its sound,
  * with 1 s between sentences): MMS_FA on the new speech moves the words of each sentence by one
- * amount (-0.144 s, +0.193 s and +0.472 s), so each time is its first time, moved by that. */
+ * amount (-0.144 s, +0.193 s and +0.472 s), so each time is its first time, moved by that. Since
+ * #1075 each sentence keeps 150 ms of the voice's audio before its first sound, with the same time
+ * from one sound to the next: each time is 0.15 s later. */
 const ALIGNED = [
-  0.016, 0.156, 0.437, 0.797, 1.758, 1.919, 2.82, 3.22, 3.781, 4.081, 4.482, 5.002, 5.143, 5.283, 5.523, 5.844, 5.944,
-  6.244, 6.605, 8.143, 8.263, 8.524, 8.944, 9.064, 10.065, 10.306, 10.726, 11.287, 11.507, 11.888, 13.428, 13.749,
-  13.989, 14.69, 14.95, 15.11,
+  0.166, 0.306, 0.587, 0.947, 1.908, 2.069, 2.97, 3.37, 3.931, 4.231, 4.632, 5.152, 5.293, 5.433, 5.673, 5.994, 6.094,
+  6.394, 6.755, 8.293, 8.413, 8.674, 9.094, 9.214, 10.215, 10.456, 10.876, 11.437, 11.657, 12.038, 13.578, 13.899,
+  14.139, 14.84, 15.1, 15.26,
 ];
 
 beforeAll(async () => {
@@ -93,7 +95,12 @@ test(
     const speech = await first.speak(words, text);
     const again = await narrators(capabilities, options).of(PHONON_TEST_VOICE).speak(words, text);
     expect(hash(again.samples)).toBe(hash(speech.samples));
-    expect(timing).toEqual({ samples: speech.samples.length, sampleRate: 24_000, words: speech.words });
+    expect(timing).toEqual({
+      samples: speech.samples.length,
+      sampleRate: 24_000,
+      words: speech.words,
+      sentences: speech.sentences,
+    });
     // Each word has a start, in order, inside the speech.
     const starts = speech.words.map((word) => word.start);
     expect(starts).toEqual(starts.toSorted((a, b) => a - b));

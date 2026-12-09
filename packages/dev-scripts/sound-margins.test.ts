@@ -4,7 +4,9 @@
 // the same model. For each sentence, every 10 ms frame of the raw audio above -60 dBFS is inside the
 // kept samples, the samples of the span of sound are not changed, and the speech has exactly
 // `LEAD_MARGIN` before its first sound and `TRAIL_MARGIN` after its last sound. The same cue gives
-// the same samples and word times in a new narrator, and `time` gives the clock of `speak`.
+// the same samples and word times in a new narrator, and `time` gives the clock of `speak`. A wait
+// for the first word of a later sentence (#1084) comes before the margin of that sentence, so the
+// silence never splits a soft onset from its word.
 //
 // It reads the models from the models folder and never downloads (fetch-assets.ts puts them
 // there). It runs the models. `pnpm test` runs it with the narration tests.
@@ -18,7 +20,14 @@ import { initG2p } from "@beff/aula-core/run";
 import { LEAD_MARGIN, TRAIL_MARGIN } from "@beff/aula-core/text";
 import { expect, test } from "vitest";
 
-import { type AulaVoiceModel, speakAulaVoice, VOICES } from "../aula-narration/src/index.ts";
+import {
+  type AulaVoiceModel,
+  joinChapter,
+  type ScriptCue,
+  speakAulaVoice,
+  VOICES,
+  withWaits,
+} from "../aula-narration/src/index.ts";
 import { phonemize } from "../aula-narration/src/narrator.ts";
 import { aulaVoiceModel } from "../aula-narration/src/aula-voice-tts.ts";
 import { type FsCapability, narratorParts, narrators } from "../aula-narration/src/node.ts";
@@ -119,6 +128,8 @@ test.each(["aula-voice", PHONON_TEST_VOICE] as const)(
       // Every frame above -60 dBFS is inside the kept samples.
       expect(quiet.start).toBeGreaterThanOrEqual(span.start - lead);
       expect(quiet.end).toBeLessThanOrEqual(span.end + trail);
+      // The samples of the one sentence start with the speech.
+      expect(speech.sentences).toEqual([0]);
       // No sample of the sound changes.
       expect(hash(speech.samples.slice(lead, lead + span.end - span.start))).toBe(
         hash(audio.slice(span.start, span.end)),
@@ -137,7 +148,43 @@ test.each(["aula-voice", PHONON_TEST_VOICE] as const)(
       samples: again.samples.length,
       sampleRate: RATE,
       words: again.words,
+      sentences: again.sentences,
       ...(again.spoken === undefined ? {} : { spoken: again.spoken }),
     });
+  },
+);
+
+test.each(["aula-voice", PHONON_TEST_VOICE] as const)(
+  "%s: a wait at the first word of a later sentence comes before the margin of that sentence",
+  { timeout: 600_000 },
+  async (voice) => {
+    const narrator = narrators(capabilities, options).of(voice);
+    const lead = Math.round(LEAD_MARGIN * RATE);
+    for (const second of SENTENCES) {
+      const words = ["It", "runs.", ...second.split(" ")];
+      const cue: ScriptCue = {
+        text: words.join(" "),
+        words,
+        plain: words,
+        sentences: Uint32Array.of(0, 2),
+        sentencePause: 1,
+        kind: "paragraph",
+        pause: 0,
+      };
+      const speech = await narrator.speak(words, cue);
+      const { samples, narration } = joinChapter([cue], [speech]);
+      const start = narration.cues[0]?.sentences[1];
+      if (start?.word !== 2) throw new Error("no start of the second sentence");
+      // The first word of the second sentence is after the start of its samples.
+      expect(narration.cues[0]?.words[2]?.startFrame).toBeGreaterThan(start.startFrame);
+      // One second of wait there, as the engine puts it for a move.
+      const wait = { sample: start.startFrame, samples: RATE };
+      const heard = withWaits(samples, [wait]);
+      // Before the wait: the pause, with no sound above -60 dBFS.
+      expect(quietSpan(heard.slice(wait.sample - lead, wait.sample)).start).toBe(-1);
+      // After the wait: exactly the margin, then the first sound of the second sentence.
+      const after = heard.slice(wait.sample + wait.samples);
+      expect(soundSpan(after, RATE)?.start).toBe(lead);
+    }
   },
 );

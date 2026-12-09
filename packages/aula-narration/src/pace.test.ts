@@ -27,6 +27,8 @@ describe("pace", () => {
     // 150 samples before each first sound and 200 after each last sound, and 1000 from the last
     // sound of the first sentence to the first sound of the second.
     expect(paced.starts).toEqual([150, 1550]);
+    // The samples of each sentence start with its margin.
+    expect(paced.begins).toEqual([0, 1400]);
     expect(paced.samples.length).toBe(150 + 400 + 1000 + 400 + 200);
     expect(paced.samples.subarray(550, 1550).every((sample) => sample === 0)).toBe(true);
     expect(paced.words).toEqual([
