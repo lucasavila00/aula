@@ -40,30 +40,42 @@ runs:
       run: pnpm exec playwright install ${{ inputs.browser }}
     # The system libraries of WebKit (about 140 MB of packages) and of Firefox come from the apt
     # mirror. Its speed changes: the download took from 20 seconds to more than 10 minutes. The
-    # cache keeps the packages (.deb files) by browser, Playwright version and runner image, so
-    # apt installs them with no download. A new runner image or Playwright version downloads
-    # them once again.
+    # cache keeps the packages (.deb files) by browser, Playwright version and runner image.
+    # A new runner image or Playwright version downloads them once again.
     - if: inputs.browser != 'chromium'
+      id: apt
       uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
       with:
         # Only the packages: apt's lock file and partial folder are for root only.
         path: ~/.cache/apt-archives/*.deb
         key: apt-${{ inputs.browser }}-${{ steps.playwright.outputs.version }}-${{ steps.playwright.outputs.image }}
-    # apt keeps its packages in the cached folder. dpkg does not sync each file and the man page
-    # index is not updated: the runner is discarded after the job.
+    # dpkg does not sync each file and the man page index is not updated: the runner is discarded
+    # after the job. For the same reason, apt does not run needrestart.
+    # On a cache hit, apt installs the cached packages and downloads nothing: no `apt-get update`
+    # (about 12 s), and pulseaudio comes in the same command. The cache holds the packages that the
+    # runner image does not have, so the same packages are installed as with `install-deps`.
+    # On a cache miss, `install-deps` downloads them into the cached folder.
     - if: inputs.browser != 'chromium'
       name: Install the system libraries
       shell: bash
+      env:
+        CACHE_HIT: ${{ steps.apt.outputs.cache-hit }}
+        BROWSER: ${{ inputs.browser }}
       run: |
         mkdir -p ~/.cache/apt-archives/partial
         printf 'Dir::Cache::Archives "%s/.cache/apt-archives/";\nAPT::Keep-Downloaded-Packages "true";\n' "$HOME" \
           | sudo tee /etc/apt/apt.conf.d/99ci-archives
         echo force-unsafe-io | sudo tee /etc/dpkg/dpkg.cfg.d/99ci-unsafe-io
-        sudo rm -f /var/lib/man-db/auto-update
-        pnpm exec playwright install-deps ${{ inputs.browser }}
-        # The runner has no sound server: Firefox then never starts an audio context, and no
-        # video plays. PulseAudio gives it a null output.
-        if [ "${{ inputs.browser }}" = firefox ]; then
-          sudo apt-get install -y --no-install-recommends pulseaudio
-          pulseaudio --start --exit-idle-time=-1
+        sudo rm -f /var/lib/man-db/auto-update /etc/apt/apt.conf.d/99needrestart
+        if [ "$CACHE_HIT" = true ]; then
+          sudo apt-get install -y --no-download --no-install-recommends ~/.cache/apt-archives/*.deb
+        else
+          pnpm exec playwright install-deps "$BROWSER"
+          # The runner has no sound server: Firefox then never starts an audio context, and no
+          # video plays. PulseAudio gives it a null output.
+          if [ "$BROWSER" = firefox ]; then
+            sudo apt-get install -y --no-install-recommends pulseaudio
+          fi
         fi
+        echo "$(ls ~/.cache/apt-archives/*.deb | wc -l) packages in the cache"
+        if [ "$BROWSER" = firefox ]; then pulseaudio --start --exit-idle-time=-1; fi

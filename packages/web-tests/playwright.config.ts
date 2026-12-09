@@ -26,6 +26,9 @@ const offline = 8769;
 // - "offline": the site of a project with music, made with `aula site --copy-assets`.
 //   offline.spec.ts plays it with the real narrator and the hosts of aula blocked (#958).
 //
+// build-sites.ts builds the 4 sites, all at the same time, before Playwright starts (the `test`
+// script, and a step of CI). Here `vite preview` only serves them: a site that is not built stops
+// its server with an error.
 // The sites are served by `vite preview` with `appType: "mpa"` (aula-app's vite.ts): as a static
 // host, it answers a path that is not a file of the site with 404, not with a page.
 //
@@ -121,36 +124,36 @@ export default defineConfig({
       timeout: 120_000,
     },
     {
-      command: `pnpm aula site projects ${PROJECTS_SITE} && pnpm --dir packages/aula-web-pages exec vite preview --outDir ${PROJECTS_SITE} --port ${String(pages)} --strictPort --bypass-lock --host 127.0.0.1`,
+      command: `pnpm --dir packages/aula-web-pages exec vite preview --outDir ${PROJECTS_SITE} --port ${String(pages)} --strictPort --bypass-lock --host 127.0.0.1`,
       cwd: "../..",
       url: `http://127.0.0.1:${String(pages)}/`,
       reuseExistingServer: false,
       stdout: "pipe",
-      timeout: 5 * 60_000,
+      timeout: 60_000,
     },
     {
-      command: `pnpm aula site examples ${EXAMPLES_SITE} && pnpm --dir packages/aula-web-pages exec vite preview --outDir ${EXAMPLES_SITE} --port ${String(site)} --strictPort --bypass-lock --host 127.0.0.1`,
+      command: `pnpm --dir packages/aula-web-pages exec vite preview --outDir ${EXAMPLES_SITE} --port ${String(site)} --strictPort --bypass-lock --host 127.0.0.1`,
       cwd: "../..",
       url: `http://127.0.0.1:${String(site)}/`,
       reuseExistingServer: false,
       stdout: "pipe",
-      timeout: 5 * 60_000,
+      timeout: 60_000,
     },
     {
-      command: `pnpm aula site examples/series ${BASE_SITE} --base ${BASE_PATH} && pnpm --dir packages/aula-web-pages exec vite preview --outDir ${BASE_SITE} --base ${BASE_PATH} --port ${String(base)} --strictPort --bypass-lock --host 127.0.0.1`,
+      command: `pnpm --dir packages/aula-web-pages exec vite preview --outDir ${BASE_SITE} --base ${BASE_PATH} --port ${String(base)} --strictPort --bypass-lock --host 127.0.0.1`,
       cwd: "../..",
       url: `http://127.0.0.1:${String(base)}${BASE_PATH}`,
       reuseExistingServer: false,
       stdout: "pipe",
-      timeout: 5 * 60_000,
+      timeout: 60_000,
     },
     {
-      command: `pnpm aula site packages/aula-cli-src/src/fixtures/offline-site ${OFFLINE_SITE} --copy-assets && pnpm --dir packages/aula-web-pages exec vite preview --outDir ${OFFLINE_SITE} --port ${String(offline)} --strictPort --bypass-lock --host 127.0.0.1`,
+      command: `pnpm --dir packages/aula-web-pages exec vite preview --outDir ${OFFLINE_SITE} --port ${String(offline)} --strictPort --bypass-lock --host 127.0.0.1`,
       cwd: "../..",
       url: `http://127.0.0.1:${String(offline)}/`,
       reuseExistingServer: false,
       stdout: "pipe",
-      timeout: 5 * 60_000,
+      timeout: 60_000,
     },
   ],
 });

@@ -142,9 +142,23 @@ jobs:
         timeout-minutes: 4
         with:
           browser: ${{ matrix.browser }}
+      # Playwright's transform cache: the test files as JavaScript, so the run does not transform
+      # them again (about 4 s). An old cache is safe: Playwright checks the hash of each source.
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ runner.temp }}/playwright-transform-cache
+          key: playwright-transform-${{ hashFiles('packages/web-tests/**/*.ts', 'pnpm-lock.yaml') }}
+          restore-keys: playwright-transform-
+      # The 4 static sites of the tests, built at the same time (packages/web-tests/build-sites.ts).
+      # The setup built the page (the prepare script of aula-web-pages), so this job does not run
+      # `pnpm test:web`, which builds it again.
+      - run: pnpm --filter web-tests sites
+        timeout-minutes: 2
       # `--update-snapshots=none`: a golden frame with no baseline fails, and writes none.
-      - run: pnpm test:web --project='*-${{ matrix.browser }}' --shard=${{ matrix.shard }}/2 --update-snapshots=none
+      - run: pnpm --filter web-tests exec playwright test --project='*-${{ matrix.browser }}' --shard=${{ matrix.shard }}/2 --update-snapshots=none
         timeout-minutes: 9
+        env:
+          PLAYWRIGHT_TRANSFORM_CACHE_DIR: ${{ runner.temp }}/playwright-transform-cache
       # A golden frame that changed (tests/golden.spec.ts) writes its actual picture, the expected
       # one and their diff: the reviewer sees the change in this artifact.
       - if: failure()

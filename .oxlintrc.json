@@ -255,6 +255,7 @@
         "packages/dev-scripts/*.ts",
         "packages/tts-tests/scripts/*.ts",
         "packages/web-tests/playwright.config.ts",
+        "packages/web-tests/build-sites.ts",
         "packages/web-tests/tests/pool.spec.ts",
         "packages/aula-web-pages/src/**/*.ts",
         "packages/aula-app/vite.ts",
