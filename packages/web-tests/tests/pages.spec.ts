@@ -1030,17 +1030,20 @@ test("the splash paints from index.html before any script, and goes when the fir
   await expect(page.locator('#splash li[data-stage="app"]')).toHaveAttribute("data-mode", "done");
   await expect(page.locator('#splash li[data-stage="engine"] .splash-detail')).toHaveText("Loading the engine…");
   await expect(page.locator('#splash li[data-stage="videos"] .splash-detail')).toHaveText("3 videos");
-  // The page behind the splash is laid out already: nothing moves when the splash goes.
-  const nav = page.locator("nav");
-  const before = await nav.boundingBox();
-  expect(before).not.toBeNull();
+  // The page behind the splash is laid out already: the header and the player do not move when
+  // the splash goes. (The chapters come before the first picture, under the splash, and the
+  // Videos panel is under them: #1039.)
+  const laidOut = page.locator(".site-header, main .player");
+  const boxes = () => laidOut.evaluateAll((all) => all.map((element) => element.getBoundingClientRect().toJSON()));
+  const before = await boxes();
+  expect(before).toHaveLength(2);
   await expect(splash).not.toHaveAttribute("data-state", "done");
 
   wasm.release();
   await expect(picture()).toHaveCount(1, { timeout: 60_000 });
   await expect(splash).toHaveAttribute("data-state", "done");
   await expect(splash).toBeHidden();
-  expect(await nav.boundingBox()).toEqual(before);
+  expect(await boxes()).toEqual(before);
   await page.unroute("**/assets/**/*.js");
   await page.unroute("**/*.wasm");
 });

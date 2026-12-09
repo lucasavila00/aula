@@ -272,13 +272,14 @@
     /* Two lines: more than --aula-control, and the same for a video and a chapter. */
     min-height: 48px;
     padding: var(--aula-space-1) var(--aula-space-3);
-    line-height: 1.25;
     border: 0;
     border-radius: var(--aula-radius-m);
     background: none;
     color: inherit;
     font: inherit;
     font-size: 0.95rem;
+    /* After the font, which sets it too. */
+    line-height: 1.25;
     text-align: left;
     cursor: pointer;
   }
