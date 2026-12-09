@@ -168,7 +168,7 @@ The camera is a part of the engine, not of a move: a move cannot read or change 
 
 **Keep the content in the safe area.** This is the one rule of the layout for the camera.
 
-The safe area is the frame less a margin on each side, and less the docked heading with the same margin around it:
+The frame is `m.FRAME_WIDTH` by `m.FRAME_HEIGHT` units (about 14.2 by 8), with the origin at the centre. The safe area is the frame less a margin on each side, and less the docked heading with the same margin around it:
 
 | | Margin on each side | Safe area |
 | --- | --- | --- |
@@ -208,7 +208,7 @@ The narration is the clock. You do not write times.
 - A move takes the share of its `say`, or the seconds, that its timing gives. Refer to [How long a move takes](#how-long-a-move-takes).
 - Each paragraph changes the picture: it has a minimum of one `show`.
 - A chapter starts at once: the heading is spoken from the first frame, and the heading card fades in while the heading is spoken. The card is docked 1.0 second after the heading ends. The first word of the first paragraph comes 1.0 second after the heading ends, so the first move starts when the card is docked. If the first word comes before the card is docked (a video's own `card` that docks later), the narration waits until the card is docked.
-- After its order pass, `aula check` times the moves on the narrator's clock (`time`, no audio), as `aula preview` and `aula timeline` do. The clock adds the same pauses as the narration: 1.0 second after a heading and 1.0 second after a paragraph. The last cue of a chapter has a pause of at least 1.5 seconds (the pause between chapters), and the last cue of the video has none. The title card is a chapter, so the pause after the title is 1.5 seconds. No cue has a pause before it. `aula web` narrates and draws on the real word times. The narrator's clock (aula-voice) is the clock of its audio. Refer to [Narration](./narration.md#word-timings).
+- After its order pass, `aula check` times the moves on the narrator's clock (`time`, no audio), as `aula preview` and `aula timeline` do. The clock adds the same pauses as the narration (refer to [Pauses](./narration.md#pauses)). No cue has a pause before it. `aula web` narrates and draws on the real word times. The narrator's clock (aula-voice) is the clock of its audio. Refer to [Narration](./narration.md#word-timings).
 
 ## How long a move takes
 
