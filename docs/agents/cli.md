@@ -22,7 +22,7 @@ Each command reads the video's modules. A result goes to the path that the comma
 | --- | --- |
 | [`check <folder> [<chapter> …] [--json] [--include-drafts]`](#check) | Every check that draws no frames, and a note for each word whose reading is not clear. It skips `draft: true` unless you pass `--include-drafts`. CI runs it. |
 | [`preview <folder> <out> [<chapter>[:<line>] …] [--video <id>] [--include-drafts]`](#preview) | PNG pictures for review: stills, motion stills and contact sheets. Needs one video: `--video <id>` on a series. |
-| [`export <folder> <file.mp4> [--srt <file.srt>] [--video <id>] [--include-drafts]`](#export) | The video file to send: narrated in this run, H.264 and AAC at 1280 × 720 and 60 fps, with the captions as a subtitle track. It plays in browsers, chat apps and video players. Needs one video: `--video <id>` on a series. |
+| [`export <folder> <file.mp4> [--srt <file.srt>] [--video <id>] [--include-drafts]`](#export) | The video file to send to a person, never a check: narrated in this run, H.264 and AAC at 1280 × 720 and 60 fps, with the captions as a subtitle track. It plays in browsers, chat apps and video players. Needs one video: `--video <id>` on a series. |
 | [`web <folder> [--port N] [--host H] [--include-drafts]`](./web.md) | The web app for a video or a series. Pass `.` for the current folder. Do not point it at a monorepo root that also holds kits. It skips drafts unless you pass `--include-drafts`. `--host` defaults to `127.0.0.1`. Use `0.0.0.0` to listen on all interfaces. |
 | [`script <folder> [<chapter> …] [--video <id>] [--include-drafts]`](#script-and-timeline) | The review script: each chapter with its length, each spoken beat and what is on screen. |
 | [`timeline <folder> [<chapter> …] [--json] [--video <id>] [--include-drafts]`](#script-and-timeline) | Prints each paragraph with its notes, each `say` and each move, with its line, its second and its note, and the [pace](#the-pace-report) of each chapter and of the video. |
@@ -37,6 +37,17 @@ aula keeps no narration on disk.
 `aula web` narrates in the browser (aula-voice in a worker of the page).
 The browser keeps no narration either.
 Refer to [Narration](./narration.md#word-timings).
+
+## What to use for each check
+
+`export` is only to give a file to a person. Never use it to check the work. It is the slowest command: it narrates the whole video, draws each frame at 60 fps and encodes the file with `ffmpeg`. It shows nothing that the other commands do not show: `check`, `preview`, `export` and the web app draw the same picture (refer to [Chapters](./chapters.md)), and `export` and the web app use the same mixer.
+
+| To check | Use | Not |
+| --- | --- | --- |
+| errors, open moves, timing warnings | `aula check` | `export` |
+| the text and the moves in time order | `aula timeline`, `aula script` | `export` |
+| the pictures | `aula preview` (stills, contact sheets, `moves.md`) | `export` |
+| the narration and the whole video, with sound | the person, in `aula web` (step 9 of [METHOD.md](../../packages/aula-method/METHOD.md#step-9-watch)) | `export` |
 
 ## check
 
@@ -105,7 +116,7 @@ Give the chapter folders to a reviewer, with the output of `script` and `timelin
 
 ## export
 
-`export` writes one MP4 file that plays everywhere. Send it to a person who only watches the video. It has one format, with no options: H.264 video at 1280 × 720 and 60 fps (`yuv420p`), AAC-LC audio at 48 kHz, 256 kb/s, mono, and the index at the start of the file (`+faststart`).
+`export` writes one MP4 file that plays everywhere. Send it to a person who only watches the video. It is for sharing, after the person approved the video in `aula web`: it is not a check (refer to [What to use for each check](#what-to-use-for-each-check)). It has one format, with no options: H.264 video at 1280 × 720 and 60 fps (`yuv420p`), AAC-LC audio at 48 kHz, 256 kb/s, mono, and the index at the start of the file (`+faststart`).
 
 ```bash
 pnpm aula export first-video out/first-video.mp4

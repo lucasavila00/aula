@@ -53,7 +53,9 @@ aula export <folder> <file.mp4> [--video <id>] [--srt <file.srt>] [--include-dra
                                           1280x720 and 60 fps and AAC-LC at 48 kHz, 256 kb/s,
                                           mono, with the captions as a subtitle track;
                                           --srt also writes the captions to that SRT
-                                          file; needs ffmpeg
+                                          file; needs ffmpeg; only to give a file to a
+                                          person, never a check: use check, timeline,
+                                          preview or web
 aula web <folder> [--port N] [--host H] [--include-drafts]
                                           the web app of the videos of the folder; skips
                                           draft: true unless

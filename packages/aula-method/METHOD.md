@@ -50,7 +50,18 @@ The findings of `aula check` and `aula preview` are not review rounds. Fix them 
 | `aula timeline <folder> [<chapter> …] [--include-drafts]` | The storyboard header, then each chapter file, metaphor and camera mode, each paragraph with its notes, and each `say` and move, with its line, its second and its note. Needs exactly one video after filtering. |
 | `aula preview <folder> <out> [<chapter>[:<line>] …] [--include-drafts]` | It runs `check` first and prints its findings. Then PNG pictures of the frames of the scene, and a warning at each move that the narration waits for 1 second or more: for each chapter a folder with `moves.md` (the full chapter timeline, with the words of each move), one still for each move (its end state, just before the next move), one frame each 0.5 seconds and contact sheets. `<chapter>:<line>` draws only the paragraph that holds that line. Needs exactly one video after filtering. |
 | `aula web <folder>` | A local page that plays each video of `<folder>`, in the order of its series, in a browser, with its narration. Pass `.` for the current folder. When a file changes, it builds the video again and replaces the chapters that changed. A move with no animation holds its picture. The person watches the video here. Timing warnings are not printed here: run `aula check` or `aula preview`. |
-| `aula export <folder> <file.mp4> [--include-drafts]` | The video as one MP4 file (H.264 and AAC, 1280 × 720, 60 fps) that plays everywhere. It runs `check` first and stops on an error or an open move, then narrates the video. It needs `ffmpeg` on the `PATH`. Use it to send the video. Needs exactly one video after filtering. |
+| `aula export <folder> <file.mp4> [--include-drafts]` | The video as one MP4 file (H.264 and AAC, 1280 × 720, 60 fps) that plays everywhere. It runs `check` first and stops on an error or an open move, then narrates the video. It needs `ffmpeg` on the `PATH`. Needs exactly one video after filtering. Only to give a file to a person. Never to check the work: use the command for the check. |
+
+### What to use for each check
+
+`aula export` is the slowest command: it narrates the whole video, draws each frame at 60 fps and encodes the file. It shows nothing that the commands of this table do not show: `check`, `preview`, `export` and `aula web` draw the same picture, and `export` and `aula web` use the same mixer.
+
+| To check | Use | Not |
+| --- | --- | --- |
+| errors, open moves, timing warnings | `aula check` | `export` |
+| the text and the moves in time order | `aula timeline`, `aula script` | `export` |
+| the pictures | `aula preview` (stills, contact sheets, `moves.md`) | `export` |
+| the narration and the whole video, with sound | the person, in `aula web` (step 9) | `export` |
 
 Run the commands as `pnpm aula <command>` (or with the package runner of the repository), in the folder of `package.json`. Do not write wait loops around them.
 
@@ -120,7 +131,7 @@ The animator fixes only the polish findings that it gets: small, local defects, 
 
 **Role**: coordinator. Run `aula web <parent>` and give its address to the person. The person watches the video in `aula web`, and approves it or asks for changes. A change starts a rewrite (refer to [Rewrites](#rewrites)). The project skill can give a different watch gate. With no person and no gate, the video is done when step 8 is done, or skipped.
 
-**Share, only when the person asks**: run `aula export <video> <file.mp4>` and give the MP4 file to the person. It plays in browsers, chat apps and video players.
+**Share, only when the person asks**: after the person approved the video in `aula web`, run `aula export <video> <file.mp4>` and give the MP4 file to the person. It plays in browsers, chat apps and video players. Do not use `export` to check the video: step 9 is the check of the narration and the whole video.
 
 ## Briefs
 
