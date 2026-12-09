@@ -1,0 +1,61 @@
+import type { Page, Route } from "@playwright/test";
+
+import { expect, test } from "../test.ts";
+import { newHostedPage } from "../hosts.ts";
+import { controlledNarrator } from "../controlled-narrator.ts";
+import { fakeNarrator } from "../narrator-swap.ts";
+
+// Safari has no `Symbol.dispose` and no `Symbol.asyncDispose` (#1047). The build lowers each
+// `using` to a helper that reads `Symbol.dispose`, and the code makes its disposable objects with
+// `[Symbol.dispose]`. Chromium, Firefox and Playwright's WebKit have the symbols, so this test
+// takes them away, as Safari has it: in the page, and in each worker of the pool, before any code
+// of the app runs. Then it builds one video of the site of the examples.
+
+const VIDEO = "Equity Formula";
+
+/** Takes away `Symbol.dispose` and `Symbol.asyncDispose`: a global `Symbol` with the other
+ * properties of the real one. The real properties cannot be deleted. Playwright serializes the
+ * function into the page and into the worker: it uses nothing from this module. */
+function withoutDisposeSymbols(): void {
+  const real = Symbol;
+  const copy = function Symbol(description?: string | number): symbol {
+    return real(description);
+  };
+  for (const key of Reflect.ownKeys(real)) {
+    if (key === "dispose" || key === "asyncDispose" || key === "prototype") continue;
+    const property = Object.getOwnPropertyDescriptor(real, key);
+    if (property) Object.defineProperty(copy, key, property);
+  }
+  Object.defineProperty(copy, "prototype", { value: real.prototype });
+  Object.defineProperty(self, "Symbol", { value: copy, writable: true, configurable: true });
+}
+
+/** The worker of the pool, with `withoutDisposeSymbols` before its code: the entry chunk has no
+ * static import, so this is the first code of the worker. */
+const workerWithoutSymbols = async (route: Route): Promise<void> => {
+  const response = await route.fetch();
+  const body = `(${withoutDisposeSymbols.toString()})();\n${await response.text()}`;
+  await route.fulfill({ response, body });
+};
+
+const open = async (page: Page): Promise<void> => {
+  await page.exposeFunction("narrate", (words: string[]) => {
+    const times = words.map((word, i) => ({ text: word, start: i * 0.3, end: i * 0.3 + 0.25 }));
+    return { words: times, samples: Math.round(24_000 * 0.3 * Math.max(1, words.length)) };
+  });
+  await fakeNarrator(page, controlledNarrator);
+  await page.addInitScript(withoutDisposeSymbols);
+  await page.route("**/pool-worker.js", workerWithoutSymbols);
+  await page.goto("/");
+};
+
+test("with no Symbol.dispose, as in Safari, the page builds a video", async ({ browser }) => {
+  await using page = await newHostedPage(browser);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await open(page);
+  await page.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO }).click();
+  await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });
+  await expect(page.getByRole("alert")).toBeHidden();
+  expect(errors).toEqual([]);
+});
