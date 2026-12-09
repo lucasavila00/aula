@@ -113,16 +113,23 @@ const workspaceName = (file: string): string | undefined => (/^[a-z][a-z0-9+.-]*
 
 /** The host of a workspace whose code runs from bundles: `frames` maps the bundles' frames back to
  * the workspace's files (paths from its root), and a frame in any other script (a URL) is glue.
- * The owner root of a file in `node_modules` is the folder of its package; any other file is in
- * the root of the tree (a file of the project has its project folder: `resolveAsset`). `media`
- * reads a file by its path from the root of the tree. There are no other files to look at, so
- * each path is taken as a file. */
-export const workspaceHost = (frames: Host["frames"], media?: Host["media"]): Host => {
+ * The owner root of a file is the folder of its package, as in the host of Node: the package
+ * folder in `node_modules`, else the deepest of `packages` (the bundle's `packages`: the folders
+ * of the package.json files in the root) that holds it, else the root of the tree (a file of the
+ * project has its project folder: `resolveAsset`). `media` reads a file by its path from the root
+ * of the tree. There are no other files to look at, so each path is taken as a file. */
+export const workspaceHost = (
+  frames: Host["frames"],
+  media?: Host["media"],
+  packages: readonly string[] = [],
+): Host => {
   const name = workspaceName;
+  const packageRoot = (file: string): string =>
+    packages.filter((folder) => file.startsWith(`${folder}/`)).reduce((a, b) => (b.length > a.length ? b : a), "");
   return {
     frames,
     name,
-    owner: (file) => (name(file) === undefined ? undefined : { root: installedRoot(file) ?? "", file }),
+    owner: (file) => (name(file) === undefined ? undefined : { root: installedRoot(file) ?? packageRoot(file), file }),
     exists: () => true,
     ...(media ? { media } : {}),
   };

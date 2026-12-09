@@ -9,6 +9,7 @@ const BUNDLE: WorkspaceBundle = {
   name: "videos",
   code: "export default [];\n",
   map: '{"version":3,"sources":[],"mappings":""}',
+  packages: [],
 };
 
 const VIDEOS: Video[] = [

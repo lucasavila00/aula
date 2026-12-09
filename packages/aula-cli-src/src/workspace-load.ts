@@ -57,7 +57,12 @@ async function loadWorkspaceProjects(
       return { url, exports: (await import(url)) as unknown };
     },
   };
-  const loaded = await loadBuiltVideos(workspaceBundle, workspaceHost(v8Frames), modules, player);
+  const loaded = await loadBuiltVideos(
+    workspaceBundle,
+    workspaceHost(v8Frames, undefined, workspaceBundle.packages),
+    modules,
+    player,
+  );
   if (loaded._tag === "Left") throw new Problems(loaded.left);
   return loaded.right;
 }

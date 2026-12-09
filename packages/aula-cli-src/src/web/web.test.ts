@@ -327,7 +327,7 @@ describe("aula web examples", () => {
     const { name, title, media } = json.right;
     expect({ name, title }).toEqual({ name: "examples", title: "Aula examples" });
     expect(media).toContain("embed-clip/clips/demo.mp4");
-    expect(media).toContain("node_modules/logo-kit/brand/logo.svg");
+    expect(media).toContain("kit-logo/logo-kit/brand/logo.svg");
     const listed = media.map((file) => urlOf(`media/${file}`));
     expect(await statuses(listed, "HEAD")).toEqual(Object.fromEntries(listed.map((route) => [route, 200])));
     const others = ["/media/embed-clip/index.ts", "/media/.git/config", "/media/..%2Fexamples%2Fpackage.json"];

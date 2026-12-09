@@ -155,6 +155,36 @@ describe("packages of a nested video", () => {
   });
 });
 
+describe("a package that is a link (#1072)", () => {
+  const linked = {
+    "index.ts": `import { logo } from "kit";\nexport default logo;\n`,
+    "kit/package.json": JSON.stringify({ name: "kit", exports: "./index.ts" }),
+    "kit/index.ts": `export const logo = "logo";\n`,
+    "node_modules/kit/package.json": JSON.stringify({ name: "kit", exports: "./index.ts" }),
+    "node_modules/kit/index.ts": `export const logo = "logo";\n`,
+  };
+
+  test("a link to a folder in the root has the real path of the folder, and the bundle names its package", async () => {
+    const t: Tree = {
+      ...tree(linked),
+      real: (folder) => Promise.resolve(folder === "node_modules/kit" ? "kit" : null),
+    };
+    expect(await resolvePackage(t, "kit", "index.ts")).toBe("kit/index.ts");
+    const out = await bundleWorkspace(esbuild, t, "root");
+    if (out._tag !== "Right") throw new Error("the bundle failed");
+    expect(out.right.inputs.toSorted()).toEqual(["index.ts", "kit/index.ts"]);
+    expect(out.right.bundle.packages).toEqual(["kit"]);
+  });
+
+  test("a package with no real folder in the root keeps node_modules/<name>/<path>", async () => {
+    const t: Tree = { ...tree(linked), real: () => Promise.resolve(null) };
+    expect(await resolvePackage(t, "kit", "index.ts")).toBe("node_modules/kit/index.ts");
+    const out = await bundleWorkspace(esbuild, t, "root");
+    if (out._tag !== "Right") throw new Error("the bundle failed");
+    expect(out.right.bundle.packages).toEqual([]);
+  });
+});
+
 describe("bundleWorkspace & linkBundle", () => {
   test("a folder with no index.ts is an error that names it, also when a subfolder has one", async () => {
     await expect(bundleWorkspace(esbuild, tree({ "a/index.ts": "" }, { "": ["a"] }), "repo")).rejects.toThrow(

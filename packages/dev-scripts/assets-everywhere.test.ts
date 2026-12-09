@@ -97,7 +97,12 @@ test(
       const found = new Uint8Array(readFileSync(at));
       return { size: found.length, read: () => found };
     };
-    const loaded = await loadBuiltVideos(bundled.right.bundle, workspaceHost(bundleFrames, media), loader, player);
+    const loaded = await loadBuiltVideos(
+      bundled.right.bundle,
+      workspaceHost(bundleFrames, media, bundled.right.bundle.packages),
+      loader,
+      player,
+    );
     if (loaded._tag === "Left") throw new Error(loaded.left.map((d) => d.message).join("\n"));
     const opened = loaded.right.projects.find((video) => video.id === VIDEO);
     if (opened === undefined) throw new Error("the bundle has no project");
