@@ -254,8 +254,8 @@ test("a slow narrator: the ready fill grows while the player waits, and playback
   );
 });
 
-test("a seek into a ready part plays with no wait; a seek outside a ready part waits, with the indicator and the part that is being made", async () => {
-  const { parts, position } = await settled();
+test("a seek into a ready part plays with no wait; a seek outside a ready part waits, with the indicator and the part that is being made, in words", async () => {
+  const { parts, position, duration } = await settled();
   // A place in a ready part away from the position, with more than the buffer after it.
   const into = [...parts.map((part) => part.start + 0.1), position + 3].find(
     (at) => Math.abs(at - position) > 1 && readyFrom(parts, at) - at > BUFFER + 0.5,
@@ -278,22 +278,37 @@ test("a seek into a ready part plays with no wait; a seek outside a ready part w
   await expect(main()).toHaveAttribute("data-playback", "playing");
   expect(await page.evaluate(() => window.sawBusy), "the indicator showed on a seek into a ready part").toBe(false);
 
-  // The narrator holds each speech again: a seek to a chapter that it did not speak waits.
+  // A chapter that the narrator did not speak: the tooltip says that it is not made yet.
   speakAll = false;
   const out = await fresh(false);
   expect(readyFrom((await bar()).parts, out), "the chapter is not ready").toBe(out);
+  await hover(out + 0.5, duration);
+  await expect(tip()).toHaveText(/^\d+:\d\d · Not made yet$/);
+  // A seek there waits: the indicator shows, the stripes are on the part that the build makes, the
+  // tooltip there names the step, and the slider text says that nothing is ready.
   await seek(out);
   await expect(indicator()).toHaveText(/…/);
+  await expect(slider()).toHaveAttribute("aria-valuetext", /, not ready$/);
   await expect.poll(async () => (await bar()).making, { timeout: 10_000 }).not.toBeNull();
   const making = (await bar()).making;
   expect(making?.start).toBeLessThanOrEqual(out + 0.01);
   expect(making?.end).toBeGreaterThan(out);
+  await expect
+    .poll(
+      async () => {
+        const now = (await bar()).making;
+        if (now) await hover((now.start + now.end) / 2, duration);
+        return tip().textContent();
+      },
+      { timeout: 10_000 },
+    )
+    .toMatch(/^\d+:\d\d · (Making|Drawing) .+…/);
   speakFreely();
   await expect(indicator()).toBeEmpty({ timeout: 30_000 });
   await expect.poll(async () => (await bar()).position, { timeout: 10_000 }).toBeGreaterThan(out + 0.3);
 });
 
-test("the tooltip of the bar and the text of the slider give the state in words", async () => {
+test("while it plays, the tooltip says that a ready place is ready, and the slider text says how far ready sound goes", async () => {
   const { parts, duration } = await settled();
   await expect(slider()).toHaveAttribute("aria-valuetext", /^\d+:\d\d of \d+:\d\d, ready to \d+:\d\d$/);
   const ready = parts.find((part) => part.end - part.start > 1);
@@ -301,28 +316,7 @@ test("the tooltip of the bar and the text of the slider give the state in words"
   await hover((ready.start + ready.end) / 2, duration);
   await expect(tip()).toBeVisible();
   await expect(tip()).toHaveText(/^\d+:\d\d · Ready$/);
-  // A chapter that the narrator did not speak, while the build does not make it.
-  const out = await fresh(true);
-  await hover(out + 0.5, duration);
-  await expect(tip()).toHaveText(/^\d+:\d\d · Not made yet$/);
-  // A seek there: the player waits, and the tooltip on the part that the build makes names the
-  // step.
-  speakAll = false;
-  await seek(out);
-  await expect(indicator()).toHaveText(/…/);
-  await expect(slider()).toHaveAttribute("aria-valuetext", /, not ready$/);
-  await expect
-    .poll(
-      async () => {
-        const { making } = await bar();
-        if (making) await hover((making.start + making.end) / 2, duration);
-        return tip().textContent();
-      },
-      { timeout: 10_000 },
-    )
-    .toMatch(/^\d+:\d\d · (Making|Drawing) .+…/);
+  // The pointer leaves the bar: the tooltip goes.
   await page.mouse.move(0, 0);
   await expect(tip()).toBeHidden();
-  speakFreely();
-  await expect(indicator()).toBeEmpty({ timeout: 30_000 });
 });
