@@ -95,7 +95,6 @@ import {
   delayNarration,
   loadMusicBed,
   type LoadedBed,
-  MUSIC_LIBRARY,
   type MixSound,
   pickBed,
   placeCues,
@@ -637,14 +636,10 @@ class Build {
       drawing.chapter = { ...chapter, cues: old.chapter.cues, sound: old.chapter.sound };
     } else {
       this.drop(index);
-      // At the rate of the mixer's input (the narration's), a mix only adds: the drawing mixes
-      // at once. At another rate its first mix resamples the chapter, in steps (`scored`).
-      const bed = this.musicBed();
-      if (bed !== undefined && this.soundRate === MUSIC_LIBRARY.sampleRate)
-        drawing.mixer = chapterMixer(bed, timeline, index, count, this.soundRate);
     }
     this.drawings[index] = this.mixed(drawing);
     this.changed();
+    // A new drawing gets its mixer and its first mix in steps (`scored`).
     if (!drawing.mixer && this.musicBed() !== undefined && this.soundRate !== null) void this.scored();
     return { _tag: "Right", right: undefined };
   }
