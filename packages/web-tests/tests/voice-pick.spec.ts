@@ -117,6 +117,7 @@ test("a pick of a Phonon voice on the page of a video is one wait that names eac
   // The new voice plays: the position moves on from the place of the pick.
   const picked = (await page.evaluate(() => window.record)).find((f) => f.busy !== "")?.at ?? 0;
   await expect.poll(async () => Number(await seek.inputValue()), { timeout: 2 * 60_000 }).toBeGreaterThan(picked + 0.5);
+  await expect(busy).toBeEmpty();
   const frames = await page.evaluate(() => window.record);
   // The frames from the pick to the first sound of the new voice: the indicator shows on each
   // one, with no gap. After the pick, the first empty indicator is the end of the wait.
@@ -126,10 +127,7 @@ test("a pick of a Phonon voice on the page of a video is one wait that names eac
   expect(end).toBeGreaterThan(start);
   const wait = frames.slice(start, end);
   const at = wait[0]?.at ?? 0;
-  // The end of the wait is the sound of the new voice: the position moves before any other wait.
-  const again = frames.slice(end).findIndex((f) => f.busy !== "");
-  const after = again < 0 ? frames.slice(end) : frames.slice(end, end + again);
-  expect(after.some((f) => f.at > at + 0.2)).toBe(true);
+  expect(frames.slice(end).every((f) => f.busy === "")).toBe(true);
   // The steps, in order, each one its own text: the download, the start, then the drawing and the
   // speech. No text names the id of the voice, and none says 100%.
   const steps = wait.map((f) => f.busy).filter((text, i, all) => all[i - 1] !== text);
