@@ -95,7 +95,8 @@ interface AssetHost {
 
 /** A resolved file: its path from the root of the run, its size and its bytes. */
 export interface ResolvedAsset {
-  /** The path from the root of the run (`node_modules/<name>/…` for a file of a package). */
+  /** The path from the root of the run (`node_modules/<name>/…` for a file of a package outside
+   * the root). */
   readonly path: string;
   /** The path as written. */
   readonly given: string;

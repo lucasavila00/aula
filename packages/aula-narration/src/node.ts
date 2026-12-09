@@ -44,7 +44,7 @@ export type { Narrator, Narrators } from "./narrator.ts";
  * in one synchronous call). @beff/aula-project and the CLI take the same capability. */
 type FsLike = Pick<
   typeof fsPromises,
-  "readFile" | "writeFile" | "rename" | "rm" | "mkdir" | "mkdtemp" | "readdir" | "stat"
+  "readFile" | "writeFile" | "rename" | "rm" | "mkdir" | "mkdtemp" | "readdir" | "stat" | "realpath"
 > & {
   existsSync: typeof existsSync;
   statSync: typeof statSync;

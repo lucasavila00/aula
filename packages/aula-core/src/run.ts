@@ -65,12 +65,13 @@ export interface Host {
   exists(path: string): boolean;
   /** The owner root of the source file `file` (a frame's file): the folder of its package, as a
    * path from the root of the run ("" for the root), and `file` from the root of the run (as
-   * `name` gives it). A file of a package in `node_modules` is `node_modules/<name>/…`.
+   * `name` gives it). A file has its real path from the root, after the links; a file of a package
+   * whose real folder is outside the root or in `node_modules` is `node_modules/<name>/…`.
    * Undefined for aula's own files. A host that leaves it out has each file in the root. The
    * project folder is the owner root of the project's own files (`resolveAsset`). */
   owner?(file: string): { root: string; file: string } | undefined;
   /** The file at `path` (from the root of the run, as `name` gives the paths, with
-   * `node_modules/<name>/…` for a file of a package), or undefined when there is none: a picture,
+   * `node_modules/<name>/…` for a file of a package outside the root), or undefined when there is none: a picture,
    * a clip or a font (`resolveAsset`). A host with no files gives none. */
   media?(path: string): MediaSource | undefined;
 }
