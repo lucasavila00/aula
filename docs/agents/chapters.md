@@ -196,13 +196,13 @@ A paragraph is one narration cue: its `say` texts joined with one space. The nar
 
 `paragraph()` takes no notes. A kit can give it notes (a record of strings and lists of strings, which `timeline` prints) and a check. The ``paragraph`mechanism`({ sources })`` of `@beff/aula-method` is such a row, with the checks of the method. aula calls the check one time, when it checks the chapter (the order pass), and prints the findings that it returns. Refer to [Kits](./kits.md#editorial-rules).
 
-A kit or a framework can also give the paragraph a lead: `paragraph(notes, check, { lead: 0.1 })`. Each move of the paragraph then starts `lead` seconds before the first word of its `say`. Refer to [A move starts a little before its words](#a-move-starts-a-little-before-its-words). The default is 0. The `paragraph` of `@beff/aula-method` gives 0.1 seconds.
+A kit or a framework can also give the paragraph a lead: `paragraph(notes, check, { lead: 0.1 })`. Each move of the paragraph then starts `lead` seconds before the first word of its `say`. Refer to [A move starts a little before its words](#a-move-starts-a-little-before-its-words).
 
 ## Timing on spoken words
 
 The narration is the clock. You do not write times.
 
-- A move starts on the first word of the `say` above it, or a lead before it when its paragraph has one (the `paragraph` of `@beff/aula-method` gives 0.1 seconds). Refer to [A move starts a little before its words](#a-move-starts-a-little-before-its-words).
+- A move starts on the first word of the `say` above it, or a lead before it when its paragraph has one. Refer to [A move starts a little before its words](#a-move-starts-a-little-before-its-words).
 - Each `show` is below a `say` of its paragraph. A chapter has no move before its first `say`. The opening picture is the `show` below the first `say`.
 - To start a move on a later word, split the `say` at that word. Do not use cue numbers or quoted phrases.
 - A move takes the share of its `say`, or the seconds, that its timing gives. Refer to [How long a move takes](#how-long-a-move-takes).
@@ -255,7 +255,7 @@ Film editors cut the picture a little before the sound (a J-cut): the change the
 
 To show two changes on two words, split the `say` at the second word and give each part its `show`. A second `show` under one `say` is an error: `show: the say above already has a move`.
 
-Write about one spoken line for each picture change. `aula check` warns when a chapter has more than two spoken lines for each `show` or `embed`, when two or more spoken lines in a row have no new picture, or when one picture covers two or more spoken lines for more than about 14 seconds of speech. A short quiet hold with no speech does not warn. Refer to [CLI](./cli.md#check).
+Write about one spoken line for each picture change: `aula check` warns on sparse and held pictures ([CLI](./cli.md#check)).
 
 ```ts
 say`Now double the length of each side, and look at what happens to the area of the square.`,
