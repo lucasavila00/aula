@@ -110,6 +110,10 @@ const POOL_WORKER = "aula-pool";
 export function startApp(platform: Platform, files: FilesModule, worker: URL, router: Router): void {
   const { AudioContext, AudioWorkletNode } = platform;
   const isolated = platform.crossOriginIsolated;
+  // The hosts resolve now, against the site root: a relative host (`aula web`, `aula site
+  // --copy-assets`) is at the root of the site. A click on a video puts the URL of the video in the
+  // history, and a page with no `<base>` (the list) then has the video's URL as its base.
+  const hosts = pageHosts(platform.document);
   /** The weight file of the narrator, once the page has its download. */
   const voice = Promise.withResolvers<Uint8Array<ArrayBuffer>>();
   const store = { caches: platform.caches, subtle: platform.crypto.subtle };
@@ -140,7 +144,7 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
   /** A file of a Phonon voice, from the host of the Phonon files (src/hosts.ts): the copy in the
    * Cache Storage, or a download that is checked and then kept (src/asset-cache.ts). */
   const download = async (file: PinnedFile): Promise<ArrayBuffer | SharedArrayBuffer> => {
-    const url = `${pageHosts(platform.document).phonon}${file.path}`;
+    const url = `${hosts.phonon}${file.path}`;
     const response = await assetResponse(store, url, (at) => platform.fetch(at));
     if (!response.ok) throw new Error(`${file.path}: HTTP ${String(response.status)}`);
     const bytes = await readWithProgress(
@@ -215,7 +219,7 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
           port: channel.port1,
           narrator,
           folder: new URL("./", worker).href,
-          music: pageHosts(platform.document).music,
+          music: hosts.music,
           voices,
         },
         { affinity: "build" },
@@ -229,7 +233,7 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
     weights: async (progress) => {
       const request = platform.aulaVoice;
       if (!request) throw new Error("the page has no request for aula-voice's weight file");
-      const url = assetUrl(pageHosts(platform.document).voice, AULA_VOICE_WEIGHTS);
+      const url = assetUrl(hosts.voice, AULA_VOICE_WEIGHTS);
       const response = await request;
       if (!response.ok) throw new Error(`${url}: HTTP ${String(response.status)}`);
       const bytes = await readWithProgress(response, AULA_VOICE_WEIGHTS.bytes, progress, () =>
@@ -289,22 +293,15 @@ export function startApp(platform: Platform, files: FilesModule, worker: URL, ro
       );
       return channel.port2;
     },
-    prepare: async (spoken, progress, signal) => {
-      const pinned = VOICES[spoken].files;
-      const total = pinned.reduce((sum, file) => sum + file.bytes, 0);
+    prepare: async (spoken, signal) => {
       const stop = new Promise<never>((_, reject) => {
         signal.addEventListener("abort", () => {
           reject(new Error("cancelled"));
         });
       });
-      const watch = loads.watch((received) => {
-        progress(received(pinned) / total);
-      });
-      try {
-        await Promise.race([Promise.all(pinned.map(voiceFile)), stop]);
-      } finally {
-        watch();
-      }
+      // The indicator shows the load from the pick: the download, then the start of the voice.
+      loads.pick(spoken);
+      await Promise.race([Promise.all(VOICES[spoken].files.map(voiceFile)), stop]);
     },
     cancelLoad: () => {
       loads.cancel();

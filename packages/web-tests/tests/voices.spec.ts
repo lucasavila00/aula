@@ -32,7 +32,7 @@ test("the page loads the recommended Phonon voice with an indicator, and Cancel 
   await page.getByRole("button", { name: TITLE }).click();
   // The player waits for the voice: the loading indicator says it, with "Cancel".
   const busy = page.locator("main .player .busy");
-  await expect(busy).toHaveText(/^Loading the voice phonon\/maeve… \d+%$/, { timeout: 60_000 });
+  await expect(busy).toHaveText(/^(Loading the voice Maeve… \d+%|Starting the voice Maeve…)$/, { timeout: 60_000 });
   const cancel = page.locator("main .player .waits").getByRole("button", { name: "Cancel" });
   await cancel.click();
   await expect(cancel).toBeHidden();
@@ -136,7 +136,7 @@ test("a pick whose download fails keeps the voice that played, and a toast says 
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 30_000 });
   await pick(page, "Hugh (male)");
   const toast = page.locator(".voice-toast");
-  await expect(toast).toContainText(`The voice phonon/hugh did not load: ${voiceFile?.path ?? ""}: HTTP 404`);
+  await expect(toast).toContainText(`The voice Hugh did not load: ${voiceFile?.path ?? ""}: HTTP 404`);
   await expect(playingVoice(page)).toHaveText("voice aula-voice");
   await narrator(page);
   await expect(voice(page, "aula-voice (female)")).toHaveAttribute("aria-current", "true");
