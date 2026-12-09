@@ -9,10 +9,12 @@ import imageScene from "./image-scene/index.ts";
 import kitLogo from "./kit-logo/index.ts";
 import oneFrameStreak from "./one-frame-streak/index.ts";
 import series from "./series/index.ts";
+import short from "./short/index.ts";
 import projectFonts from "./project-fonts/index.ts";
 import projectLexicon from "./project-lexicon/index.ts";
 import twoColumns from "./two-columns/index.ts";
 import twoColumnsDraft from "./two-columns-draft/index.ts";
+import twoColumnsShort from "./two-columns-short/index.ts";
 import voicePhonon from "./voice-phonon/index.ts";
 
 // The examples and the test fixtures: every video, in this order. A folder that this list does not
@@ -31,9 +33,11 @@ export default defineSeries({
     kitLogo,
     oneFrameStreak,
     series,
+    short,
     projectFonts,
     projectLexicon,
     twoColumns,
+    twoColumnsShort,
     twoColumnsDraft,
     voicePhonon,
   ],
