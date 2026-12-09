@@ -1,5 +1,11 @@
 # @beff/aula
 
+## 0.19.1
+
+### Patch Changes
+
+- 0.19.0 was not published: a check before the publish did not know the new exports `isAulaVideo`, `isAulaSeries` and `isAulaChapter`. This version has the same changes as 0.19.0.
+
 ## 0.19.0
 
 ### Minor Changes
