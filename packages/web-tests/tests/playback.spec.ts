@@ -282,14 +282,16 @@ test("a click on a new chapter: the indicator shows while it is made, a pause hi
 });
 
 test("a click on a chapter seen before while the narrator is busy: the build makes its speech again, and the indicator goes when the sound starts", async () => {
-  // The narrator holds a speech of chapter 3 or 4.
-  await expect.poll(() => gate?.waiting, { timeout: 30_000 }).toBeGreaterThan(0);
+  // The narrator holds each speech (the test before leaves it busy).
+  if (!gate) hold();
   const before = spoken.length;
   const count = await sounds();
   // Chapter 0 is outside the part that the build keeps (30 s before the position to 60 s after
-  // it): it kept only the clocks of its cues. Its speech is made again, so the player waits.
+  // it): it kept only the clocks of its cues. Its speech is made again, so the player waits, and
+  // the narrator holds that speech.
   await chapters().nth(0).click();
   await expect(indicator()).toHaveText(WAITS);
+  await expect.poll(() => gate?.waiting ?? 0, { timeout: 10_000 }).toBeGreaterThan(0);
   release();
   await soundPlays(count);
   await noLoading();
