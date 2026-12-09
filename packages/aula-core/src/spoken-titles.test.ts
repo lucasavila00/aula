@@ -178,6 +178,7 @@ test("a title or a heading that is not a string or a say does not compile, and i
   ).toThrow("defineProject: the title must be a string or a say");
   expect(() =>
     defineChapter({
+      id: "paragraph",
       // @ts-expect-error A paragraph is not a heading.
       heading: paragraph(),
       metaphor: "a sheet",
@@ -195,7 +196,7 @@ test("aula check: a bad pronounce of the title is an error at the line of its sa
     title: say`The ${pronounce("lead pipes", { say: "led pipes" })} ${pronounce("GB", { phonemes: "ɡ/b" })} ${pronounce("x", { say: "" })}`,
     chapters: [],
   });
-  const line = 180;
+  const line = 196;
   expect(checkTitle(project, { host }).map((d) => [d.message, d.location?.file, d.location?.line])).toEqual(
     [
       'pronounce: the written part must be one word: "lead pipes"',
@@ -216,7 +217,7 @@ test("aula check: a bad pronounce of a heading is an error at the line of its sa
     camera: "off",
     rows,
   });
-  const line = 198;
+  const line = 215;
   const project = defineProject({ id: "pipes", music: false, title: "Pipes", theme, chapters: [chapter] });
   const read = readChapter(project, 1, { host });
   expect(read.diagnostics.map((d) => [d.message, d.location?.file, d.location?.line])).toEqual(
@@ -229,13 +230,13 @@ test("aula check: a bad pronounce of a heading is an error at the line of its sa
 
 test("aula check: an empty or unpronounceable title, heading or paragraph is an error at its line", () => {
   const emptyTitle = defineProject({ id: "video", music: false, title: "", chapters: [] });
-  const emptyTitleLine = 215;
+  const emptyTitleLine = 232;
   expect(checkTitle(emptyTitle, { host }).map((d) => [d.message, d.location?.file, d.location?.line])).toEqual([
     ["defineProject: empty title", "spoken-titles.test.ts", emptyTitleLine],
   ]);
 
   const dotsTitle = defineProject({ id: "video", music: false, title: "...", chapters: [] });
-  const dotsTitleLine = 221;
+  const dotsTitleLine = 238;
   expect(checkTitle(dotsTitle, { host }).map((d) => [d.message, d.location?.file, d.location?.line])).toEqual([
     ['defineProject: title "..." has no spoken words', "spoken-titles.test.ts", dotsTitleLine],
   ]);
@@ -247,8 +248,8 @@ test("aula check: an empty or unpronounceable title, heading or paragraph is an 
     camera: "off",
     rows: () => [paragraph(), say`...`, show`hold``25%`],
   });
-  const headingLine = 227;
-  const paragraphLine = 231;
+  const headingLine = 244;
+  const paragraphLine = 249;
   const read = readChapter(
     defineProject({ id: "pipes", music: false, title: "Pipes", theme, chapters: [badChapter] }),
     1,

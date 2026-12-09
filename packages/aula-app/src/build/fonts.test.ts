@@ -162,7 +162,7 @@ test(
     });
 
     send({ kind: "list", id: 1 });
-    expect((await listed).videos).toEqual({ _tag: "Right", right: [{ name: NAME, title: "Project Fonts" }] });
+    expect((await listed).videos).toEqual({ _tag: "Right", right: [{ name: NAME, title: "Project Fonts", sections: [] }] });
 
     // The build draws the chapter at the place and the next one; a seek draws the last one.
     send({ kind: "watch", watch: 1, name: NAME });
