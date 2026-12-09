@@ -7,7 +7,7 @@ The aula method has two reviews: the text review (step 2 of [METHOD.md](METHOD.m
 - The reviewer is a new agent, with a new context, in each round. It did not write the text or the pictures.
 - The reviewer edits nothing. It reads, and it gives a verdict.
 - The reviewer does not open the chapter modules: the text and the pictures must work as the commands print them.
-- The coordinator gives the reviewer only these: this file, RULES.md, the project guide and the extra rubric items of the project, the sources, the last line of `aula check`, and the command output or the preview folder. In a later round, it also gives the earlier findings. It does not tell the reviewer what to find. The briefs are in [METHOD.md](METHOD.md#briefs).
+- The coordinator gives the reviewer only these: this file, RULES.md, the project guide and the extra rubric items of the project, the sources, the last line of `aula check`, and the command output or the preview folder. In a later round, it also gives the earlier findings. It does not tell the reviewer what to find. Refer to [Briefs](METHOD.md#briefs).
 - The rules that RULES.md tags [check], [core] and [preview] are the work of `aula check` and `aula preview`. The reviewer does not check them again.
 
 ## Blocking and polish
@@ -19,7 +19,7 @@ A **blocking** finding stops the video until it is fixed:
 - key content that a viewer cannot read;
 - an item that the project skill adds as blocking.
 
-A **polish** finding does not block: a bad transition, a small overlap, a leftover, a label that almost does not fit. The picture reviewer lists each polish defect that is cheap to fix. No other agent looks for polish findings. The animator fixes them in step 8, when the effort level has it (refer to [Effort](METHOD.md#effort)). The warnings of `aula check` and `aula preview` are not polish findings: the writer and the animator fix them in their own steps (refer to [The warnings](METHOD.md#the-warnings)).
+A **polish** finding does not block: a bad transition, a small overlap, a leftover, a label that almost does not fit. The picture reviewer lists each polish defect that is cheap to fix. No other agent looks for polish findings. The animator fixes them in step 7, with the blocking findings, when the effort level has it (refer to [Effort](METHOD.md#effort)). The warnings of `aula check` and `aula preview` are not polish findings: the writer and the animator fix them in their own steps (refer to [The warnings](METHOD.md#the-warnings)).
 
 A picture finding that adds an object, or changes what a move shows, is never polish, also when it is small. Mark it blocking.
 
