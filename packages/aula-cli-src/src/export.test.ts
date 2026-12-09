@@ -614,7 +614,7 @@ test("an --srt path that does not end in .srt is an error before the narration",
   const cwd = cwdFolder.path;
   await expect(
     runCommand(capabilities, cwd, "export", project, ["export.mp4"], new Set(), new Map([["--srt", "captions.txt"]])),
-  ).rejects.toThrow("The SRT path must end with .srt.");
+  ).rejects.toThrow("the SRT path must end with .srt");
   expect(spoken).toBe(0);
   expect(await fs.readdir(cwd)).toEqual([]);
 });
