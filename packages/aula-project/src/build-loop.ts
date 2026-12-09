@@ -43,7 +43,8 @@ export const IDLE: Loop = { kind: "idle" };
 
 /** What an event knows of the build. */
 export interface Facts {
-  /** True when the active window has a step left: a clock, a drawing or a speech. */
+  /** True when a step can start now: a drawing, or a request to the narrator under the limit of
+   * the phase of the build (videos.ts). Else the loop waits for a speech or a seek. */
   step: boolean;
   /** True when a speech is in progress. */
   speaking: boolean;
@@ -72,9 +73,12 @@ export type LoopEvent =
 export const building = (loop: Loop): boolean =>
   loop.kind === "loading" || loop.kind === "working" || loop.kind === "settling";
 
+/** No errors: one array, so the same state gives the same errors. */
+const NONE: Diagnostic[] = [];
+
 /** The errors that the page shows. */
 export const errorsOf = (loop: Loop): Diagnostic[] =>
-  loop.kind === "idle" || loop.kind === "halted" ? [] : loop.errors;
+  loop.kind === "idle" || loop.kind === "halted" ? NONE : loop.errors;
 
 /** The state after the end of a step or of a speech: the next step, the wait for the speeches,
  * or the end of the pass. */

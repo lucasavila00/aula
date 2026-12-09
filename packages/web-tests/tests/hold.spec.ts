@@ -12,7 +12,7 @@ import { narratorSwap } from "../narrator-swap.ts";
 // (before the output of the page's audio context), and the test logs each message between the
 // page and the player's worklet. During play, the page's thread is busy for 1 s.
 //
-// - The player holds, with the indicator "Making the narration…", and it plays again: the
+// - The player holds, with the indicator "Making the speech of chapter <n>…", and it plays again: the
 //   position moves on after the holds.
 // - The sound never comes to the end of the ready part: the worklet never says that it stalled.
 // - Each run of silence in the recording (the music never is exact silence) starts at a hold:
@@ -73,23 +73,20 @@ test("a slow narrator: the player holds with the indicator, and the sound has no
       }
       return { words, samples, rate };
     };
-    // The narrator: the clock of a cue at once, and its speech after `slow` times its length.
-    // One speech at a time, as one narrator worker.
-    let free = 0;
+    // The narrator: the speech of a cue (its clock too) `slow` times its length after the
+    // request, on each worker of the pool. A chapter is drawn when each of its cues has its
+    // speech, so the player holds before a chapter whose longest cue is longer than what is ready.
     window.aulaNarrator = (port) => {
       port.addEventListener(
         "message",
-        ({ data: { id, kind, words: given } }: MessageEvent<{ id: number; kind: string; words: string[] }>) => {
+        ({ data: { id, words: given } }: MessageEvent<{ id: number; words: string[] }>) => {
           const { words, samples, rate } = speech(given);
-          if (kind === "time") {
-            port.postMessage({ kind: "timing", id, samples: samples.length, sampleRate: rate, words });
-            return;
-          }
-          const start = Math.max(free, window.performance.now());
-          free = start + (1000 * narrator.slow * samples.length) / rate;
-          setTimeout(() => {
-            port.postMessage({ kind: "speech", id, samples, sampleRate: rate, words }, [samples.buffer]);
-          }, free - window.performance.now());
+          setTimeout(
+            () => {
+              port.postMessage({ kind: "speech", id, samples, sampleRate: rate, words }, [samples.buffer]);
+            },
+            (1000 * narrator.slow * samples.length) / rate,
+          );
         },
       );
       port.start();
@@ -178,8 +175,12 @@ test("a slow narrator: the player holds with the indicator, and the sound has no
   // The player held with the indicator, and played again.
   const holds = await page.evaluate(() => window.holds);
   expect(holds.length).toBeGreaterThan(0);
-  expect(holds.map((hold) => hold.wait)).toContain("speech");
-  expect(holds.find((hold) => hold.wait === "speech")?.text).toMatch(/^Making the narration…/);
+  // The clock of a cue is its speech: a chapter is drawn when all its cues are spoken, so the
+  // player waits for the speech of the next chapter.
+  expect(holds.map((hold) => hold.wait)).toContain("speak");
+  expect(holds.find((hold) => hold.wait === "speak")?.text).toMatch(
+    /^Making the speech of chapter \d+… \d+\/\d+ cues?$/,
+  );
   // The page's thread is busy for 1 s while the sound plays: the sound plays on, and the picture
   // catches up with it.
   await expect.poll(() => page.locator("main .player .busy").textContent(), { timeout: 60_000 }).toBe("");
@@ -196,7 +197,14 @@ test("a slow narrator: the player holds with the indicator, and the sound has no
     await new Promise((resolve) => requestAnimationFrame(resolve));
     return { began, moved: position() - before, clock: window.audioClock() - began };
   });
-  await page.waitForTimeout(3_000);
+  // The recording has 1 s of the sound after the busy second.
+  await page.waitForFunction(
+    (until) => {
+      const last = window.played.at(-1);
+      return last !== undefined && last.time + last.samples.length / window.playedRate >= until;
+    },
+    busy.began + busy.clock + 1,
+  );
   const found = await page.evaluate(
     ({ step, gap }) => {
       const rate = window.playedRate;

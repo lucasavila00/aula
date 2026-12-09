@@ -136,18 +136,11 @@ test.beforeAll(async ({ browser }) => {
         // The page's second message is the weight file: the fake needs no model.
         if (!port) return;
         this.port = port;
-        port.addEventListener("message", (event: MessageEvent<{ id: number; kind: string; words: string[] }>) => {
-          if (event.data.kind === "time") this.time(event.data);
-          else this.speak(event.data);
+        port.addEventListener("message", (event: MessageEvent<{ id: number; words: string[] }>) => {
+          this.speak(event.data);
         });
         port.start();
         for (const data of this.early.splice(0)) port.postMessage(data);
-      }
-      /** The clock of `words`: the length and the word times of their speech. */
-      time({ id, words }: { id: number; words: string[] }): void {
-        const times = words.map((word, i) => ({ text: word, start: i * 0.3, end: i * 0.3 + 0.25 }));
-        const samples = Math.round(24_000 * 0.3 * Math.max(1, words.length));
-        this.post({ kind: "timing", id, samples, sampleRate: 24_000, words: times });
       }
       speak({ id, words }: { id: number; words: string[] }): void {
         window.speakTimes.asked.push(window.performance.now());
@@ -324,29 +317,30 @@ test("the page lists the real videos; one click narrates a video and plays it wi
   expect(siteRequests.filter((p) => p.startsWith("/tree/"))).toEqual([]);
 });
 
-test("a seek into a chapter that is not drawn: its sound starts in less than 3 s, after at most 2 speeches", async () => {
+test("a seek into a chapter that is not drawn: its sound starts in less than 3 s, after the speeches of that chapter", async () => {
   // A narrator that takes 300 ms for each speech.
   speakMs = 300;
   try {
     await page.evaluate(() => {
       window.soundStarts.length = 0;
     });
+    // The narrator answers the first speech (the title), and holds the next ones: the build fills
+    // its window fast, so it must not be done before the seek.
+    allowance = { left: 1, ...holding() };
     await videos().filter({ hasText: SEEK_VIDEO }).click();
     const main = page.locator("main");
     await expect(page.locator("nav ol button[aria-current=true]")).toContainText(SEEK_VIDEO, { timeout: 60_000 });
     await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
     // The title plays: its sound started.
     await page.waitForFunction(() => window.soundStarts.length > 0, null, { timeout: 60_000 });
-    // The seek comes while the build waits for a speech: the narrator holds the next speech. So
-    // the build is not done, and the speech in progress at the seek is known.
+    // The seek comes while the build waits for a speech: the narrator holds the next speeches. So
+    // the build is not done at the seek.
     gate = holding();
-    await expect.poll(() => gate?.waiting, { timeout: 30_000 }).toBe(1);
+    const first = allowance;
+    allowance = null;
+    first.release();
+    await expect.poll(() => gate?.waiting ?? 0, { timeout: 30_000 }).toBeGreaterThan(0);
     await expect(main).toHaveAttribute("data-build", "running");
-    // After the speech in progress, the narrator answers 1 more speech: the cue at the new
-    // position. It holds each speech after it. So the sound starts only if the page needs no
-    // other speech. The build asks for the next cue as soon as it has the sound of a cue, before
-    // the page schedules that sound: that request is held, and it is not counted.
-    allowance = { left: 1, ...holding() };
     // The start of the last chapter, in whole seconds, from its button.
     const last = main.locator(".chapters button").last();
     const [minutes = 0, seconds = 0] = ((await last.locator(".at").textContent()) ?? "").split(":").map(Number);
@@ -364,32 +358,31 @@ test("a seek into a chapter that is not drawn: its sound starts in less than 3 s
       },
       minutes * 60 + seconds,
     );
-    // The page posted the seek to the build worker before the narrator answers the speech in
+    // The page posted the seek to the build worker before the narrator answers the speeches in
     // progress.
     gate.release();
     gate = null;
     await expect
       .poll(() => page.evaluate(() => window.soundStarts.length), {
-        message: "the sound starts after the speech in progress and 1 more speech",
+        message: "the sound starts after the speeches of the chapter",
         timeout: 30_000,
       })
       .toBeGreaterThan(0);
     const sound = await page.evaluate((seekAt) => (window.soundStarts[0]?.plays ?? Infinity) - seekAt, at);
-    const speeches = 2 - allowance.left;
-    const line = `A seek to second ${to.toFixed(1)} of ${max.toFixed(1)}: the sound starts ${String(Math.round(sound))} ms after the seek, after ${String(speeches)} speeches.`;
+    const line = `A seek to second ${to.toFixed(1)} of ${max.toFixed(1)}: the sound starts ${String(Math.round(sound))} ms after the seek.`;
     console.log(line);
     test.info().annotations.push({ type: "seek to sound", description: line });
-    expect(speeches).toBeLessThanOrEqual(2);
-    // 2 speeches of 300 ms, the clocks and the drawing of the chapter: about 1 s in CI. The limit
-    // is 3 s: a seek that waits for the narration of other cues takes much longer.
+    // The speeches of the chapter of 300 ms each, on the workers in parallel, and its drawing:
+    // about 1 s in CI. The limit is 3 s: a seek that waits for the narration of other chapters
+    // takes much longer.
     expect(sound).toBeLessThan(3000);
     await expect(page.getByRole("alert")).toBeHidden();
   } finally {
     speakMs = 0;
-    gate?.release();
-    gate = null;
     allowance?.release();
     allowance = null;
+    gate?.release();
+    gate = null;
   }
 });
 
@@ -431,9 +424,9 @@ test("the loading indicator: none for a ready chapter; for a wait it shows, then
     await page.waitForTimeout(500);
     expect(await shown()).toEqual([]);
 
-    // A seek to 0.5 s before the end of chapter 4, which is not drawn: playback needs the last cue
-    // of chapter 4, then the drawing of chapter 5 and its first cue. The narrator holds every
-    // speech, so the indicator shows.
+    // A seek to 0.5 s before the end of chapter 4, which is not drawn: its drawing needs the
+    // speech of each of its cues (their clocks). The narrator holds every speech, so the indicator
+    // shows.
     gate = holding();
     const at = (await start(5)) - 0.5;
     await page.evaluate((to) => {
@@ -442,7 +435,7 @@ test("the loading indicator: none for a ready chapter; for a wait it shows, then
       seek.value = String(to);
       seek.dispatchEvent(new Event("change", { bubbles: true }));
     }, at);
-    await expect(busy).toHaveText(/^Making the narration… \d+\/\d+ sentences$/);
+    await expect(busy).toHaveText(/^Making the speech of chapter 4… 0\/\d+ cues?$/);
     await expect(marked).toHaveCount(1);
     // The page draws no frame until the sound starts: the drawing of chapter 5 (it changes the
     // timeline) and the sound come between two frames, as with a fast narrator.
@@ -535,13 +528,15 @@ test("the time from a click on another video to its sound", async () => {
     const start = window.performance.now();
     const played = new Promise<number>((resolve) => {
       let starting = false;
-      const observer = new MutationObserver(() => {
+      const observer = new MutationObserver((records) => {
+        // "starting" can come and go between two calls: the old values have it.
+        starting ||= records.some((record) => record.oldValue === "starting");
         starting ||= shown.dataset["playback"] === "starting";
         if (!starting || shown.dataset["playback"] !== "playing") return;
         observer.disconnect();
         resolve(window.performance.now() - start);
       });
-      observer.observe(shown, { attributes: true, attributeFilter: ["data-playback"] });
+      observer.observe(shown, { attributes: true, attributeOldValue: true, attributeFilter: ["data-playback"] });
     });
     button.click();
     return played;
@@ -934,8 +929,12 @@ test("the sidebar renders from bundle.json before WASM loads, the cue workers wa
   expect(requests.filter((p) => /tex-mathjax|mathjax/i.test(p))).toEqual([]);
 
   wasmGate.release();
-  // The first cue of the build starts a third worker.
-  await expect.poll(() => other.evaluate(() => (window.workerUrls ?? []).length), { timeout: 60_000 }).toBe(3);
+  // The first cues of the build start more workers: one for each cue in work, up to the size of
+  // the pool.
+  await expect
+    .poll(() => other.evaluate(() => (window.workerUrls ?? []).length), { timeout: 60_000 })
+    .toBeGreaterThan(before.length);
+  expect((await other.evaluate(() => window.workerUrls ?? [])).slice(0, before.length)).toEqual(before);
   expect(requests.filter((p) => p === "/bundle.json")).toHaveLength(1);
   expect(requests.filter((p) => /esbuild/i.test(p))).toEqual([]);
   expect(requests.filter((p) => p.endsWith(".ts"))).toEqual([]);

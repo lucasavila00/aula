@@ -6,19 +6,18 @@ import { newHostedPage } from "../hosts.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 
 // The seek bar shows the ready parts of the video and the part that the build makes now (#1025),
-// on the site of the examples, with a slow fake narrator that the test controls: it holds the
-// clocks of the cues until the test lets them go, and each speech until the test answers it.
+// on the site of the examples, with a slow fake narrator that the test controls: it holds each
+// speech (the clock of a cue is its speech) until the test answers it.
 //
-// - While the player waits, the ready fill grows, and playback starts when the ready part passes
-//   the position by the buffer of the start rule.
+// - Playback starts when the ready part passes the position by the buffer of the start rule, and
+//   the ready fill grows as the build makes the video. A chapter is drawn when each of its cues
+//   has its speech, so it is ready whole: the title card alone is longer than the buffer.
 // - A seek into a ready part plays with no wait; a seek outside one waits, with the indicator and
 //   the stripes of the part that is being made.
 // - The tooltip of the bar and the text of the slider give the state in words.
 
 declare global {
   interface Window {
-    /** Resolves when the test lets the narrator give the clocks of the cues. */
-    clockGate(): Promise<void>;
     /** Resolves when the test lets the narrator speak one cue. */
     speechGate(): Promise<void>;
     /** What the seek bar showed at each animation frame, while the test records it. */
@@ -36,34 +35,24 @@ test.describe.configure({ mode: "serial" });
 
 const VIDEO = "Bank Funding and Solvency";
 
-/** A fake narrator that gives each clock when `window.clockGate` resolves, and each speech
- * (silence with even word times) when `window.speechGate` resolves. Playwright serializes it into
+/** A fake narrator that gives each speech (silence with even word times) when
+ * `window.speechGate` resolves. Playwright serializes it into
  * the page: it uses nothing from this module. */
 function gatedNarrator(): void {
   window.aulaNarrator = (port) => {
-    port.addEventListener(
-      "message",
-      ({ data: { id, kind, words } }: MessageEvent<{ id: number; kind: string; words: string[] }>) => {
-        const times = words.map((text, i) => ({ text, start: i * 0.3, end: i * 0.3 + 0.25 }));
-        const samples = Math.round(24_000 * 0.3 * Math.max(1, words.length));
-        if (kind === "time") {
-          void window.clockGate().then(() => {
-            port.postMessage({ kind: "timing", id, samples, sampleRate: 24_000, words: times });
-          });
-          return;
-        }
-        void window.speechGate().then(() => {
-          const sound = new Float32Array(samples);
-          port.postMessage({ kind: "speech", id, samples: sound, sampleRate: 24_000, words: times }, [sound.buffer]);
-        });
-      },
-    );
+    port.addEventListener("message", ({ data: { id, words } }: MessageEvent<{ id: number; words: string[] }>) => {
+      const times = words.map((text, i) => ({ text, start: i * 0.3, end: i * 0.3 + 0.25 }));
+      const samples = Math.round(24_000 * 0.3 * Math.max(1, words.length));
+      void window.speechGate().then(() => {
+        const sound = new Float32Array(samples);
+        port.postMessage({ kind: "speech", id, samples: sound, sampleRate: 24_000, words: times }, [sound.buffer]);
+      });
+    });
     port.start();
   };
 }
 
 let page: Page;
-const clocks = Promise.withResolvers<void>();
 /** The speeches that the narrator holds; with `speakAll`, it holds none. */
 const held: (() => void)[] = [];
 let speakAll = false;
@@ -76,7 +65,6 @@ const speakFreely = (): void => {
 
 test.beforeAll(async ({ browser }) => {
   page = await newHostedPage(browser);
-  await page.exposeFunction("clockGate", () => clocks.promise);
   await page.exposeFunction("speechGate", async () => {
     if (speakAll) return;
     const { promise, resolve } = Promise.withResolvers<void>();
@@ -88,7 +76,6 @@ test.beforeAll(async ({ browser }) => {
 });
 
 test.afterAll(async () => {
-  clocks.resolve();
   speakFreely();
   await page.close();
 });
@@ -152,8 +139,7 @@ const readyFrom = (parts: Span[], at: number): number =>
 
 /** The start of a chapter after the farthest place that was ever ready: the narrator spoke none
  * of its cues, so a seek there waits for the narrator. The last such chapter with `last`, else the
- * first. A chapter that was ready before and that the build dropped is not one: the build draws it
- * again from the speech that it keeps, with no wait. */
+ * first. */
 const fresh = async (last: boolean): Promise<number> => {
   const { starts, farthest } = await page.evaluate(() => {
     const seek = document.querySelector<HTMLInputElement>(".seek");
@@ -192,7 +178,7 @@ const indicator = (): Locator => page.locator("main .player .busy");
 const tip = (): Locator => page.locator("main .track .tip");
 const slider = (): Locator => page.getByRole("slider", { name: "Seek" });
 
-test("a slow narrator: the ready fill grows while the player waits, and playback starts when it passes the position by the buffer", async () => {
+test("a slow narrator: playback starts when the ready fill passes the position by the buffer, and the fill grows as the build makes the video", async () => {
   const video = page.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO });
   await expect(video).toBeVisible({ timeout: 60_000 });
   // The splash stays while no chapter is drawn: the click goes under it.
@@ -233,7 +219,6 @@ test("a slow narrator: the ready fill grows while the player waits, and playback
   // No chapter is drawn: the player waits, and the bar shows the part that is being made.
   await expect(indicator()).toHaveText(/…/, { timeout: 60_000 });
   await expect(page.locator("main .bar .making")).toHaveAttribute("data-span", /^[\d.]+-[\d.]+$/);
-  clocks.resolve();
   // The narrator speaks one cue at a time, until the sound starts.
   await expect
     .poll(
@@ -244,15 +229,25 @@ test("a slow narrator: the ready fill grows while the player waits, and playback
       { timeout: 30_000, intervals: [300] },
     )
     .toBe("playing");
+  speakFreely();
+  // The build goes on: the fill grows after the start.
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const start = window.barLog.find((frame) => frame.playback === "playing")?.fill ?? 0;
+          return (window.barLog.at(-1)?.fill ?? 0) > start;
+        }),
+      { timeout: 30_000 },
+    )
+    .toBe(true);
   await page.evaluate(() => {
     window.barStop = true;
   });
-  speakFreely();
   const log = await page.evaluate(() => window.barLog);
   const waited = log.filter((frame) => frame.playback === "starting");
-  const fills = waited.map((frame) => frame.fill);
-  expect(Math.max(...fills), "the ready fill grows while the player waits").toBeGreaterThan(fills[0] ?? 0);
-  expect(waited.some((frame) => frame.ahead < BUFFER)).toBe(true);
+  expect(waited.length, "the player waited for the narrator").toBeGreaterThan(0);
+  expect(waited.every((frame) => frame.ahead < BUFFER)).toBe(true);
   const first = log.find((frame) => frame.playback === "playing");
   expect(first?.ahead, "the ready part passes the position by the buffer when playback starts").toBeGreaterThanOrEqual(
     BUFFER - 0.01,

@@ -9,6 +9,7 @@ import { AULA_VOICE_WEIGHTS } from "../../aula-narration/src/aula-voice.ts";
 import { EXAMPLES } from "../examples.ts";
 import { idleNarrators } from "../idle-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
+import { press } from "../controls.ts";
 
 // What only `aula web` does (ADR 04): its live edits and its offline assets. One build of the first
 // example project, from scratch, in the page, which narrates with the aula-voice worker, with its
@@ -43,20 +44,20 @@ const weightsHeld = Promise.withResolvers<void>();
 
 /** An init script (with `narratorSwap`, narrator-swap.ts): a relay between the build and the
  * page's real narrator, which runs each cue on the worker pool. The relay keeps the words of each
- * speech request (not of a clock) in `window.spokenTexts` and passes every message on. Playwright
+ * request (each one is a speech) in `window.spokenTexts` and passes every message on. Playwright
  * serializes the function into the page: it uses nothing from this module. */
 function recordSpeech(): void {
   window.spokenTexts = [];
   window.aulaNarrator = (build, real) => {
-    build.addEventListener("message", (event: MessageEvent<{ kind: string; words: string[] }>) => {
-      if (event.data.kind === "speak") window.spokenTexts.push(event.data.words.join(" "));
+    build.addEventListener("message", (event: MessageEvent<{ words: string[] }>) => {
+      window.spokenTexts.push(event.data.words.join(" "));
       // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a port's postMessage has no target origin
       real.postMessage(event.data);
     });
-    real.addEventListener("message", (event: MessageEvent<{ samples?: Float32Array | number }>) => {
-      // A speech has its samples (transferred); a clock has their number.
+    real.addEventListener("message", (event: MessageEvent<{ samples?: Float32Array }>) => {
+      // A speech has its samples (transferred); an error has none.
       const { samples } = event.data;
-      build.postMessage(event.data, samples instanceof Float32Array ? [samples.buffer] : []);
+      build.postMessage(event.data, samples ? [samples.buffer] : []);
     });
     build.start();
     real.start();
@@ -182,6 +183,12 @@ const edit = async (file: URL, from: string, to: string): Promise<string> => {
 test("an edit: the page builds the changed chapter again and shows it without a reload", async () => {
   // A reload of the page would lose this mark.
   await page.evaluate("document.body.dataset.mark = 'same page'");
+  // The build makes only the chapters near the position: chapter 1 comes into the window, and the
+  // narrator speaks it again (the video ended, so its speech was dropped).
+  await chapters().nth(1).click();
+  await press(page.locator("main .play"));
+  await expect(page.locator("main")).toHaveAttribute("data-playback", "paused");
+  await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
   const pictures = (await scenes()).length;
   expect(await spoken()).not.toEqual([]);
   const source = await edit(CHAPTER, 'heading: "A bank in two columns"', 'heading: "A bank in two columns, edited"');

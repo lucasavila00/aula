@@ -74,21 +74,18 @@ const clock = (words: readonly string[]): Timing => ({
   words: words.map((text, i) => ({ text, start: i * 0.25, end: (i + 1) * 0.25 })),
 });
 
-/** A narrator on `port` that gives `clock` for each cue, and a silent speech on that clock. */
+/** A narrator on `port` that gives a silent speech on `clock` for each cue. */
 function fakeNarrator(port: MessagePort): void {
-  port.addEventListener("message", (event: MessageEvent<{ id: number; kind: "speak" | "time"; words: string[] }>) => {
-    const { id, kind, words } = event.data;
+  port.addEventListener("message", (event: MessageEvent<{ id: number; words: string[] }>) => {
+    const { id, words } = event.data;
     const timing = clock(words);
-    const reply: NarratorAnswer =
-      kind === "time"
-        ? { kind: "timing", id, ...timing }
-        : {
-            kind: "speech",
-            id,
-            samples: new Float32Array(timing.samples),
-            sampleRate: RATE,
-            words: timing.words ?? [],
-          };
+    const reply: NarratorAnswer = {
+      kind: "speech",
+      id,
+      samples: new Float32Array(timing.samples),
+      sampleRate: RATE,
+      words: timing.words ?? [],
+    };
     port.postMessage(reply);
   });
   port.start();
@@ -159,6 +156,7 @@ test(
       music: { stems: () => Promise.reject(new Error("the example has no music")) },
       narrator: channel.port1,
       voices: { picked: null, runnable: ["aula-voice"] },
+      workers: { aulaVoice: 4, phonon: 1 },
     });
 
     send({ kind: "list", id: 1 });

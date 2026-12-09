@@ -69,6 +69,7 @@ const GROUPS = [
       "hold.spec.ts",
       "clock.spec.ts",
       "player-look.spec.ts",
+      "on-demand.spec.ts",
     ],
   },
   {
