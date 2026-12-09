@@ -29,3 +29,12 @@ export async function sharedFiles(
 export function packageFile(shared: Readonly<Record<string, string>>, file: string, root: URL = PACKAGE): URL {
   return new URL(shared[file] ?? file, root);
 }
+
+/** The version of `@beff/aula-cli`: in the npm package, its package.json is next to `dist/`; in a
+ * checkout, it is the package.json of packages/aula-cli (this package is aula-cli-src). */
+export async function cliVersion(capabilities: Capabilities<FsCapability>, root: URL = PACKAGE): Promise<string> {
+  const published = new URL("../package.json", root);
+  const file = capabilities.fs.existsSync(published) ? published : new URL("../aula-cli/package.json", root);
+  const manifest: { version: string } = JSON.parse(await capabilities.fs.readFile(file, "utf8"));
+  return manifest.version;
+}
