@@ -10,7 +10,7 @@ import { initG2p } from "@beff/aula-core/run";
 
 import { type AulaVoiceParts, type NoSpokenKind, speakAulaVoice, type Timing, tryTimeAulaVoice } from "./aula-voice.ts";
 import { speechNarrator } from "./speech-narrator.ts";
-import type { Pace } from "./pace.ts";
+import type { SentencePace } from "./pace.ts";
 import { britishPhonemizer } from "./phonemize.ts";
 import type { RunStorageCapability } from "./run-storage.ts";
 import type { Speech } from "./tokens.ts";
@@ -26,8 +26,8 @@ export const phonemize = britishPhonemizer(new Set(KOKORO_VOCAB.keys()));
 
 /** The text of a cue beside its words: `plain`, `sentences` and `sentencePause` of the script
  * cue. A voice that reads text (#934) speaks `plain`; aula-voice reads the phonemes of `words`.
- * Each voice paces the sentences (`Pace`). */
-export interface TextCue extends Pace {
+ * Each voice paces the sentences (`SentencePace`). */
+export interface TextCue extends SentencePace {
   plain: readonly string[];
 }
 

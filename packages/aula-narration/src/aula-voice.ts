@@ -5,7 +5,7 @@
 // 1. misaki's British G2P (in the engine: phonemize.ts) gives the phonemes of the text, and Kokoro's
 //    token table (vocab.ts) gives their ids: the tokens of `aula tokens`, which the model was
 //    trained on.
-// 2. Each sentence of the cue (`Pace.sentences`) is phonemized alone and cut into batches of at most
+// 2. Each sentence of the cue (`SentencePace.sentences`) is phonemized alone and cut into batches of at most
 //    `MAX_TOKENS`, at clauses first (`splitPhonemes`). No training clip is longer than 15 s, so a
 //    batch is about that long.
 // 3. One model call for each batch (aula's engine, aula-tts: `aula-voice-tts.ts`), with the pad
@@ -35,7 +35,7 @@ import { phonemizeMany, phonemizeWithUnknowns } from "@beff/aula-core/text";
 
 import type { PhonemeTime, WordTime } from "./align.ts";
 import type { AssetFile } from "./assets.ts";
-import { type Pace, pacedSpeech, sentenceRanges } from "./pace.ts";
+import { type SentencePace, pacedSpeech, sentenceRanges } from "./pace.ts";
 import {
   type CuePhonemes,
   getOrCompute,
@@ -190,7 +190,7 @@ async function layout(
   capabilities: RunStorageCaps,
   parts: AulaVoiceParts,
   words: readonly string[],
-  pace: Pace,
+  pace: SentencePace,
   collectCue: boolean,
 ): Promise<Either<NoSpokenKind, LaidOut>> {
   const text = words.join(" ");
@@ -262,7 +262,7 @@ async function layout(
 }
 
 /** Speaks `words` (the words of a cue) at the pace `pace`, and times each of them. */
-export async function speakAulaVoice(parts: AulaVoiceParts, given: readonly string[], pace: Pace): Promise<Speech> {
+export async function speakAulaVoice(parts: AulaVoiceParts, given: readonly string[], pace: SentencePace): Promise<Speech> {
   const laid = await layout(unusedRunStorage(), parts, given, pace, false);
   if (laid._tag === "Left") throwNoSpoken(laid.left, given.join(" "));
   const { samples, words, spoken } = laid.right;
@@ -277,7 +277,7 @@ export async function tryTimeAulaVoice(
   capabilities: RunStorageCaps,
   parts: AulaVoiceParts,
   given: readonly string[],
-  pace: Pace,
+  pace: SentencePace,
 ): Promise<Either<NoSpokenKind, Timing>> {
   const laid = await layout(capabilities, parts, given, pace, true);
   if (laid._tag === "Left") return laid;
