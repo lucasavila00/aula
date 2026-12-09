@@ -1,7 +1,8 @@
-// Web Audio as the `audio` capability: one context, made on first use (inside a click), one audio
-// worklet node that makes all the sound of the player (worklet.ts, #851), and one gain for the
-// volume. The entry file passes in how to make the context and the node, and the URL of the
-// worklet's module. The page talks to the node on its port: the messages that the page sends
+// Web Audio as the `audio` capability: one context, made on first use (the build asks for its rate
+// when the page starts: the context is suspended until a click resumes it), one audio worklet
+// node that makes all the sound of the player (worklet.ts, #851), and one gain for the volume.
+// The entry file passes in how to make the context and the node, and the URL of the worklet's
+// module. The page talks to the node on its port: the messages that the page sends
 // before the module loads wait, in order, and go to the node when it exists.
 //
 // The browser or the system can stop the context at any time: a page in the background, a call,
@@ -26,19 +27,14 @@ const SMOOTH = 0.01;
 
 type Attempt = { failed: false } | { failed: true; error: unknown };
 
-/** The sample rate of the mixed audio of a chapter (crates/aula-engine/src/mix.rs). */
-const MIX_RATE = 24_000;
-
-/** The audio context of the page, from `create`. It plays at the rate of the mix, so the worklet
- * writes the samples of the mix as they are. It has the "playback" latency: a larger buffer of the
- * device, so a late thread of the browser does not make a gap. A browser that does not take the
- * rate gets a context at its own rate: then the worklet resamples its output. */
+/** The audio context of the page, from `create`, at the rate of the device (the browser's
+ * default): the build mixes the sound at this rate (`rate`), so the worklet writes the samples of
+ * the mix as they are, and neither the browser nor the system resamples them (#1110). A context at
+ * the 24 kHz of the narration made the system resample it, with a steep cut near 10 kHz that
+ * rang. It has the "playback" latency: a larger buffer of the device, so a late thread of the
+ * browser does not make a gap. */
 function contextOf(create: (options: AudioContextOptions) => AudioContext): AudioContext {
-  try {
-    return create({ latencyHint: "playback", sampleRate: MIX_RATE });
-  } catch {
-    return create({ latencyHint: "playback" });
-  }
+  return create({ latencyHint: "playback" });
 }
 
 /** How to make the worklet node of the player: the URL of the worklet's module (player-worklet.ts)
@@ -230,6 +226,9 @@ export function webAudio(
     listen: (listener) => {
       hearers.push(listener);
     },
+    // The build asks for it when it starts, before a click: the context starts suspended, and a
+    // click resumes it.
+    rate: () => get().context.sampleRate,
     volume: (value) => {
       level = value;
       // A change of level in one step is a click too: it goes there in a few milliseconds.

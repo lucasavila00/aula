@@ -100,7 +100,7 @@ test(
 
     // (d) The mixer, with no music: each sample of the speech times the gain of the mix.
     const start = RATE / 5;
-    const mixer = music.ChapterMix.silent(start + c.length + start);
+    const mixer = music.ChapterMix.silent(start + c.length + start, RATE);
     const d = new Float32Array(mixer.mix([{ at: start, samples: c }]));
     mixer[Symbol.dispose]();
     const gain = Math.fround(10 ** (-2 / 20));

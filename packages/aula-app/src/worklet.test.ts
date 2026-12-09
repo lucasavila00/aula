@@ -318,59 +318,10 @@ describe("the processor of the player's sound", () => {
     expect(out.slice(60, 100)).toEqual(Array.from({ length: 40 }, () => 0.5));
   });
 
-  test("another output rate: the processor resamples, with no step and the clock of the video", () => {
-    const { send, run, out, received } = processor(3 * RATE);
-    const tone = toneOf(30, 0.5);
-    send(audio(1, [{ index: 0, start: 0, from: 0, samples: chapterOf(3000, 0, tone) }], 3));
-    send({ kind: "play", id: 1, at: 0.5, limit: 3 });
-    run(3000);
-    expect(largest(out)).toBeLessThan(0.02);
-    expect(segments(received)).toEqual([{ kind: "segment", id: 1, generation: 1, time: 0, at: 0.5, moving: true }]);
-    // One second of output is one second of the video: sample 600 of the output is sample 700,
-    // within the ripple of the filter's passband.
-    expect(out[600]).toBeCloseTo(tone(700), 4);
+  test("audio at another rate than the output is an error: the processor does not resample", () => {
+    const { send } = processor(3 * RATE);
+    expect(() => {
+      send(audio(1, [level(100)], 0.1));
+    }).toThrow("The sound has 1000 samples a second, and the audio context plays 3000.");
   });
-
-  test.each([48_000, 44_100])(
-    "the mix at 24 kHz in a context at %i Hz: the band of the mix stays, and no image comes",
-    (rate) => {
-      // Two tones of the mix, one at the top of its band. A line between two samples (the old
-      // resampler) leaves an image of the tone at 11 kHz at 13 kHz, about 11 dB under it.
-      const mix = 24_000;
-      const tones = [1000, 11_000];
-      const seconds = 0.5;
-      const samples = Float32Array.from({ length: mix * seconds }, (_, i) =>
-        tones.reduce((sum, f) => sum + 0.25 * Math.sin((2 * Math.PI * f * i) / mix), 0),
-      );
-      const { send, run, out } = processor(rate);
-      send({
-        kind: "audio",
-        generation: 1,
-        rate: mix,
-        shift: 0,
-        chapters: [{ index: 0, start: 0, from: 0, samples }],
-        drop: [],
-        limit: seconds,
-      });
-      send({ kind: "play", id: 1, at: 0, limit: seconds });
-      run(Math.round(rate * seconds));
-      // A part after the rise and before the end.
-      const part = out.slice(Math.round(rate * 0.1), Math.round(rate * 0.4));
-      const amplitude = (f: number): number => {
-        let re = 0;
-        let im = 0;
-        let sum = 0;
-        for (const [i, value] of part.entries()) {
-          const w = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / part.length);
-          re += value * w * Math.cos((2 * Math.PI * f * i) / rate);
-          im += value * w * Math.sin((2 * Math.PI * f * i) / rate);
-          sum += w;
-        }
-        return (2 * Math.hypot(re, im)) / sum;
-      };
-      const db = (f: number): number => 20 * Math.log10(amplitude(f) / 0.25);
-      for (const f of tones) expect(Math.abs(db(f))).toBeLessThan(0.01);
-      for (const f of tones) expect(db(mix - f)).toBeLessThan(-85);
-    },
-  );
 });

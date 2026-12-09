@@ -228,8 +228,9 @@ export interface LoadedBed {
   /** The music of chapter `index` of `count` (0 is the title card): the samples of the chapter,
    * and 2 seconds more (the crossfade into the next chapter) when it is not the last. */
   chapter(timeline: ChapterTimeline, index: number, count: number): Float32Array<ArrayBuffer>;
-  /** The mixer of chapter `index` of `count`, with its music. */
-  mixer(timeline: ChapterTimeline, index: number, count: number): ChapterMixer;
+  /** The mixer of chapter `index` of `count`, with its music, which gives the audio at `rate`
+   * samples per second. */
+  mixer(timeline: ChapterTimeline, index: number, count: number, rate: number): ChapterMixer;
 }
 
 export type { MixSound };
@@ -283,14 +284,19 @@ function mixerOf(mixer: ReturnType<typeof music.ChapterMix.silent>): ChapterMixe
 }
 
 /** The mixer of chapter `index` of `count` on `timeline`: with the music of `bed`, or with no
- * music when `bed` is null. Load the engine first. */
+ * music when `bed` is null. It gives the audio at `rate` samples per second: the export asks for
+ * the rate of the narration, and the web app for the rate of its audio context (#1110). The
+ * sounds that it mixes are at the rate of the narration. Load the engine first. */
 export function chapterMixer(
   bed: LoadedBed | null,
   timeline: ChapterTimeline,
   index: number,
   count: number,
+  rate: number,
 ): ChapterMixer {
-  return bed ? bed.mixer(timeline, index, count) : mixerOf(music.ChapterMix.silent(chapterLength(timeline)));
+  return bed
+    ? bed.mixer(timeline, index, count, rate)
+    : mixerOf(music.ChapterMix.silent(chapterLength(timeline), rate));
 }
 
 /** The audio of a video: the audio of each chapter (`mix` of its mixer) after the one before it,
@@ -324,7 +330,7 @@ export function loadMusicBed(stems: readonly Int16Array[]): LoadedBed {
   );
   return {
     chapter: (timeline, index, count) => new Float32Array(bed.chapter(chapterOf(timeline, index, count))),
-    mixer: (timeline, index, count) => mixerOf(bed.mixer(chapterOf(timeline, index, count))),
+    mixer: (timeline, index, count, rate) => mixerOf(bed.mixer(chapterOf(timeline, index, count), rate)),
   };
 }
 

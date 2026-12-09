@@ -9,9 +9,8 @@
 // - The samples: each chapter has its first sample on the video timeline. The processor adds the
 //   tail of a chapter to the start of the chapters after it, as `join` of mix.rs does: each output
 //   sample is the sample of `aula export`.
-// - The rate: the page asks for a context at the rate of the mix (webaudio.ts), and then the
-//   processor writes the samples as they are. A context at another rate gets the mix through a
-//   band-limited resampler (`Resampler`), as the export resamples it: no images of the mix.
+// - The rate: the build mixes the sound at the rate of the audio context (webaudio.ts, #1110), so
+//   the processor writes the samples as they are. Audio at another rate is an error.
 // - The limit: the processor never plays a sample at or after the limit. A new spoken cue changes
 //   only the samples from its start, at or after the limit, so the page never changes a sample
 //   that the processor can play. An edit that changes a sample before the limit is a new
@@ -88,142 +87,29 @@ interface Part {
   dropped: boolean;
 }
 
-/** Input samples on each side of the center of the resampling filter (`Resampler`), when the rate
- * goes up: 128 taps. */
-const HALF = 64;
-/** The phases of the filter's table: a position between two phases is a line between them. */
-const PHASES = 256;
-/** The β of the Kaiser window of the filter: about 80 dB under the passband in the stopband. */
-const BETA = 8;
-/** Input samples that the timeline reads at a time for the resampler (`Timeline.input`). */
-const WINDOW = 2048;
-
-/** The modified Bessel function of order 0 (the Kaiser window). */
-function bessel0(x: number): number {
-  let sum = 1;
-  let term = 1;
-  for (let k = 1; term > 1e-12 * sum; k++) {
-    term *= (x / (2 * k)) ** 2;
-    sum += term;
-  }
-  return sum;
-}
-
-/** The filter that resamples the mix from `input` to `output` samples per second: a Kaiser-windowed
- * sinc, the band-limited value of the mix between its samples. Its stopband starts at half the
- * lower rate, so the output has no images and no aliases of the mix (a line between two samples
- * leaves the images of the top of the mix at about -11 dB). From 24 kHz to 48 kHz it keeps the
- * mix to 11 kHz (within 0.001 dB), and its images are more than 90 dB down. */
-export class Resampler {
-  /** Input samples on each side of the center. */
-  readonly half: number;
-  /** The taps of each phase: phase `p` is the filter at `p / PHASES` of a sample after a sample. */
-  private readonly table: Float32Array;
-  constructor(input: number, output: number) {
-    const factor = Math.min(1, output / input);
-    this.half = Math.ceil(HALF / factor);
-    const taps = 2 * this.half;
-    // The transition band of the window (Kaiser's formula for its length and β, A = 80 dB), in
-    // cycles per input sample; it ends at half the lower rate.
-    const transition = (80 - 8) / (2.285 * 2 * Math.PI * taps);
-    const cutoff = factor * 0.5 - transition / 2;
-    const norm = bessel0(BETA);
-    this.table = new Float32Array((PHASES + 1) * taps);
-    for (let p = 0; p <= PHASES; p++) {
-      const row = new Float64Array(taps);
-      let sum = 0;
-      for (let k = 0; k < taps; k++) {
-        // Tap k is input sample `k - half + 1` from the sample before the position.
-        const t = k - this.half + 1 - p / PHASES;
-        const x = 2 * cutoff * t;
-        const sinc = x === 0 ? 1 : Math.sin(Math.PI * x) / (Math.PI * x);
-        const r = t / this.half;
-        const window = Math.abs(r) >= 1 ? 0 : bessel0(BETA * Math.sqrt(1 - r * r)) / norm;
-        row[k] = sinc * window;
-        sum += row[k] ?? 0;
-      }
-      // Each phase keeps a constant: its taps sum to 1.
-      for (let k = 0; k < taps; k++) this.table[p * taps + k] = (row[k] ?? 0) / sum;
-    }
-  }
-
-  /** The value at `pos` (in input samples) of the samples that `input(first)` gives from sample
-   * `first` on, `2 * half` of them. */
-  at(pos: number, input: (first: number) => { values: Float32Array; offset: number }): number {
-    const i = Math.floor(pos);
-    const q = (pos - i) * PHASES;
-    const p = Math.floor(q);
-    const a = q - p;
-    const taps = 2 * this.half;
-    const { values, offset } = input(i - this.half + 1);
-    const { table } = this;
-    const one = p * taps;
-    const two = one + taps;
-    let sum = 0;
-    for (let k = 0; k < taps; k++) {
-      const h = (table[one + k] ?? 0) + ((table[two + k] ?? 0) - (table[one + k] ?? 0)) * a;
-      sum += (values[offset + k] ?? 0) * h;
-    }
-    return sum;
-  }
-}
-
 /** The chapters of one generation, in chapter order, at `rate` samples per second. */
 class Timeline {
-  private parts: Part[] = [];
+  chapters: Part[] = [];
   readonly generation: number;
   readonly rate: number;
-  /** Samples of the video from `windowStart`, for the resampler. Empty after a change. */
-  private window = new Float32Array(0);
-  private windowStart = 0;
   constructor(generation: number, rate: number) {
     this.generation = generation;
     this.rate = rate;
   }
 
-  get chapters(): readonly Part[] {
-    return this.parts;
-  }
-
-  /** Keeps the chapters that `keep` takes. */
-  keep(keep: (chapter: Part) => boolean): void {
-    this.parts = this.parts.filter(keep);
-    this.window = new Float32Array(0);
-  }
-
   /** Sample `i` of the video: the sum of the chapters that have it, in chapter order (`join`). */
   sample(i: number): number {
     let sum = 0;
-    for (const chapter of this.parts) {
+    for (const chapter of this.chapters) {
       const k = i - chapter.start;
       if (k >= 0 && k < chapter.samples.length) sum += chapter.samples[k] ?? 0;
     }
     return sum;
   }
 
-  /** The samples of the video from `first`: an array and the place of `first` in it, with at least
-   * `count` samples from there. */
-  private input(first: number, count: number): { values: Float32Array; offset: number } {
-    const offset = first - this.windowStart;
-    if (offset < 0 || offset + count > this.window.length) {
-      this.windowStart = first;
-      this.window = Float32Array.from({ length: Math.max(WINDOW, count) }, (_, k) => this.sample(first + k));
-      return { values: this.window, offset: 0 };
-    }
-    return { values: this.window, offset };
-  }
-
-  /** The video at position `pos` (in samples). At the output's rate (`resampler` null), `pos` is a
-   * whole sample. At another rate, the band-limited value between the samples. */
-  read(pos: number, resampler: Resampler | null): number {
-    if (!resampler) return this.sample(pos);
-    return resampler.at(pos, (first) => this.input(first, 2 * resampler.half));
-  }
-
   /** Puts `patch` into its chapter. */
   patch({ index, start, from, samples }: Patch): void {
-    this.window = new Float32Array(0);
-    const old = this.parts.find((chapter) => chapter.index === index);
+    const old = this.chapters.find((chapter) => chapter.index === index);
     if (old && from > 0 && old.start === start && from + samples.length === old.samples.length) {
       // The same chapter with new samples from `from`: in place, with no new array.
       old.samples.set(samples, from);
@@ -237,7 +123,7 @@ class Timeline {
       whole.set(samples, from);
     }
     const chapter = { index, start, samples: whole, dropped: false };
-    this.parts = [...this.parts.filter((c) => c.index !== index), chapter].toSorted((a, b) => a.index - b.index);
+    this.chapters = [...this.chapters.filter((c) => c.index !== index), chapter].toSorted((a, b) => a.index - b.index);
   }
 }
 
@@ -258,9 +144,7 @@ export class Transport {
   private readonly fade: number;
   /** Output samples of the cross-fade of two generations. */
   private readonly cross: number;
-  private timeline = new Timeline(0, 24_000);
-  /** The resampler from each rate of a timeline to the output's rate (none at the same rate). */
-  private readonly resamplers = new Map<number, Resampler | null>();
+  private timeline: Timeline;
   private fading: Fading[] = [];
   /** The read position, in samples of the timeline. */
   private pos = 0;
@@ -287,16 +171,7 @@ export class Transport {
     this.out = rate;
     this.fade = Math.max(1, Math.round(FADE * rate));
     this.cross = Math.max(1, Math.round(CROSS * rate));
-  }
-
-  /** The resampler from `rate` to the output's rate: none at the same rate. */
-  private resampler(rate: number): Resampler | null {
-    let made = this.resamplers.get(rate);
-    if (made === undefined) {
-      made = rate === this.out ? null : new Resampler(rate, this.out);
-      this.resamplers.set(rate, made);
-    }
-    return made;
+    this.timeline = new Timeline(0, rate);
   }
 
   /** Takes a message of the page. Each play gets a segment of the clock with its id, where it
@@ -335,8 +210,13 @@ export class Transport {
 
   /** Takes the audio of a message. */
   private audio(message: Extract<ToProcessor, { kind: "audio" }>): void {
-    // A new generation, or the first audio at another rate (the timeline had no audio yet).
-    if (message.generation !== this.timeline.generation || message.rate !== this.timeline.rate) {
+    if (message.rate !== this.out) {
+      throw new Error(
+        `The sound has ${String(message.rate)} samples a second, and the audio context plays ${String(this.out)}.`,
+      );
+    }
+    // A new generation.
+    if (message.generation !== this.timeline.generation) {
       const old = this.timeline;
       // The old generation fades out where it plays, and the new one fades in there.
       if (this.level > 0) {
@@ -374,7 +254,7 @@ export class Transport {
   private clean(): void {
     const { chapters } = this.timeline;
     if (!chapters.some((c) => c.dropped)) return;
-    this.timeline.keep(
+    this.timeline.chapters = chapters.filter(
       (c) => !c.dropped || (c.start + c.samples.length > this.pos && (c.start < this.limit || c.start <= this.pos)),
     );
   }
@@ -388,7 +268,6 @@ export class Transport {
   /** Fills `output` with the next samples, whose first sample is at sample frame `frame`. */
   render(output: Float32Array, frame: number): void {
     this.clean();
-    const step = this.timeline.rate / this.out;
     for (let i = 0; i < output.length; i++) {
       if (this.jump && this.level === 0) {
         const { at, limit, id } = this.jump;
@@ -399,7 +278,7 @@ export class Transport {
       }
       // Output samples to the limit: the gain is never more than they allow, so it is 0 at the
       // limit.
-      const remaining = Math.floor((this.limit - this.pos) / step);
+      const remaining = this.limit - this.pos;
       if (this.want && !this.jump && remaining > 0) {
         // A rise, or a fall that ends at the limit. A limit that came nearer than a fall (it
         // should not) makes a fall at the normal slope.
@@ -407,8 +286,8 @@ export class Transport {
       } else this.level = Math.max(this.level - 1, 0);
       const moving = this.level > 0;
       const stalls = !moving && this.want && !this.jump;
-      // At the limit (less than one step before it, with another output rate): there exactly.
-      const there = stalls && Math.abs(this.limit - this.pos) < step;
+      // At the limit: there exactly.
+      const there = stalls && this.limit === this.pos;
       if (there) this.pos = this.limit;
       if (moving !== this.moving || this.jumped) {
         this.moving = moving;
@@ -424,8 +303,8 @@ export class Transport {
       }
       let value = 0;
       if (moving) {
-        value = (this.timeline.read(this.pos, this.resampler(this.timeline.rate)) * this.level) / this.fade;
-        this.pos += step;
+        value = (this.timeline.sample(this.pos) * this.level) / this.fade;
+        this.pos += 1;
       } else if (stalls && !this.stalled) {
         this.stalled = true;
         this.post({
@@ -437,12 +316,9 @@ export class Transport {
       }
       if (moving) this.stalled = false;
       for (const fading of this.fading) {
-        const crossStep = fading.timeline.rate / this.out;
         const share = fading.left / this.cross;
-        value =
-          value * (1 - share) +
-          fading.timeline.read(fading.pos, this.resampler(fading.timeline.rate)) * fading.gain * share;
-        fading.pos += crossStep;
+        value = value * (1 - share) + fading.timeline.sample(fading.pos) * fading.gain * share;
+        fading.pos += 1;
         fading.left--;
       }
       if (this.fading.length > 0) this.fading = this.fading.filter((f) => f.left > 0);

@@ -11,8 +11,8 @@ import { FADE, type FromProcessor, type ToProcessor, Transport } from "./worklet
 
 /** The output rate of the fake audio: 1000 samples a second. */
 const OUT = 1000;
-/** The rate of the fake build's mix: the output rate, as each browser gives a context at the
- * rate of the mix (webaudio.ts), so the processor plays the samples as they are. */
+/** The rate of the fake build's mix: the output rate, as the build mixes each chapter at the rate
+ * of the context (#1110), so the processor plays the samples as they are. */
 const MIX = OUT;
 
 /** One cue of a drawn chapter, at 10 samples a second: its start and its length in seconds,
@@ -133,6 +133,7 @@ function setup() {
     const chapter: BuiltChapter = {
       scene,
       rate: MIX,
+      soundRate: MIX,
       length: Math.round(MIX * part.length),
       cues,
       sound: part.audio === false || part.stale ? undefined : sound,
@@ -264,6 +265,7 @@ function setup() {
         listeners.push(listener);
       },
       check: () => undefined,
+      rate: () => MIX,
       now: () => time,
       heard: () => Math.max(0, time - audio.latency),
       running: () => clock === "running",

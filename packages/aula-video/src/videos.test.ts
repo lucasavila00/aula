@@ -184,7 +184,7 @@ function setup(
       },
     },
   });
-  const built = localVideos(capabilities);
+  const built = localVideos(capabilities, 24_000);
   /** The last state of each watched video. */
   const states = new Map<string, BuildState>();
   /** The count of the states that the build gave. */
@@ -246,7 +246,7 @@ const places = (state: BuildState, index: number): [number, number][] =>
 
 /** A sample of 0.1 in the engine's mix: at the gain of the mix. */
 const mixed = (): number => {
-  using mixer = music.ChapterMix.silent(1);
+  using mixer = music.ChapterMix.silent(1, 24_000);
   return mixer.mix([{ at: 0, samples: new Float32Array([0.1]) }])[0] ?? 0;
 };
 
@@ -729,6 +729,7 @@ describe("the app's build", () => {
           workers: () => 1,
         },
       }),
+      24_000,
     );
     empty.build.watch("any", { changed: (state) => states.set("any", state) });
     await expect(Promise.all([empty.idle(), settle()])).resolves.toEqual([undefined, undefined]);

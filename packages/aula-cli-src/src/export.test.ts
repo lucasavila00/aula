@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 
 import { AulaChapter, AulaVideo, m, paragraph, say, show } from "@beff/aula";
 import { iso639Code, NARRATION_LANGUAGE, type Speech } from "@beff/aula-narration";
+import { music } from "@beff/aula-core/run";
 import type { Narrator } from "@beff/aula-narration/node";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
@@ -218,6 +219,78 @@ const failingFrames = async (): Promise<void> => {
   await delay(200);
   throw new Error("the frame cannot be drawn");
 };
+
+/** A sound at 24 kHz for the resamplers, made as the narrator makes the sound of a cue: silent
+ * margins of 150 ms and 200 ms around white noise (the whole band, the hardest input for a
+ * resampler) from a fixed generator, at a level of speech, faded in and out over 10 ms. */
+function cueSound(seconds: number): Float32Array {
+  let state = 12_345;
+  const lead = 0.15 * RATE;
+  const length = Math.round(seconds * RATE);
+  const fade = 240;
+  const sound = new Float32Array(lead + length + 0.2 * RATE);
+  for (let i = 0; i < length; i++) {
+    state = (state * 1_103_515_245 + 12_345) % 2 ** 31;
+    sound[lead + i] = 0.3 * (state / 2 ** 30 - 1) * Math.min(1, i / fade, (length - 1 - i) / fade);
+  }
+  return sound;
+}
+
+test.skipIf(!media && process.env["CI"] === undefined)(
+  "the mixer resamples as the export does: at 48 kHz and 44.1 kHz, the mix is the export's resample of the 24 kHz mix",
+  { timeout: 60_000 },
+  async () => {
+    const capabilities = Capabilities.create<SpawnCapability>({ spawn });
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "aula-resample-"));
+    const sound = cueSound(2);
+    const length = sound.length + RATE;
+    const at = RATE / 2;
+    const mixOf = (rate: number): Float32Array => {
+      using mixer = music.ChapterMix.silent(length, rate);
+      return mixer.mix([{ at, samples: sound }]);
+    };
+    const base = mixOf(RATE);
+    const input = path.join(dir, "mix.f32");
+    await fs.writeFile(input, new Uint8Array(base.buffer, base.byteOffset, base.byteLength));
+    for (const rate of [48_000, 44_100]) {
+      const output = path.join(dir, `${String(rate)}.f32`);
+      await ffmpeg(capabilities, [
+        "-f",
+        "f32le",
+        "-ar",
+        String(RATE),
+        "-ac",
+        "1",
+        "-i",
+        input,
+        "-af",
+        resample(rate),
+        "-f",
+        "f32le",
+        output,
+      ]);
+      const bytes = await fs.readFile(output);
+      const reference = new Float32Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
+      const ours = mixOf(rate);
+      // The same samples, to the rounding of a sum of floats in another order: measured 138 dB
+      // (48 kHz) and 136 dB (44.1 kHz) under the signal, and a largest difference of 1.2e-7
+      // and 1.5e-7.
+      expect(ours.length).toBe(reference.length);
+      let signal = 0;
+      let error = 0;
+      let peak = 0;
+      for (const [i, value] of ours.entries()) {
+        const want = reference[i] ?? 0;
+        signal += want * want;
+        error += (value - want) ** 2;
+        peak = Math.max(peak, Math.abs(value - want));
+      }
+      expect(decibels(Math.sqrt(signal / error))).toBeGreaterThan(125);
+      expect(peak).toBeLessThan(1e-6);
+    }
+    await fs.rm(dir, { recursive: true });
+  },
+);
 
 test.skipIf(!media && process.env["CI"] === undefined)(
   "when the input of ffmpeg throws, its error comes out and ffmpeg stops",

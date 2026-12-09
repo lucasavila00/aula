@@ -60,8 +60,11 @@ fn chapter_of(chapter: MusicChapter) -> Chapter {
 }
 
 impl GuestChapterMix for ChapterMixRes {
-    fn silent(length: u32) -> ChapterMixHandle {
-        ChapterMixHandle::new(ChapterMixRes(ChapterMix::silent(length)))
+    fn silent(length: u32, rate: u32) -> Result<ChapterMixHandle, Diagnostic> {
+        run(|| {
+            let mix = ChapterMix::silent(length, rate).map_err(fail)?;
+            Ok(ChapterMixHandle::new(ChapterMixRes(mix)))
+        })
     }
 
     fn mix(&self, sounds: Vec<MixSound>) -> Result<Vec<f32>, Diagnostic> {
@@ -89,9 +92,9 @@ impl GuestMusicBed for MusicBedRes {
         run(|| self.0.chapter(&chapter_of(chapter)).map_err(fail))
     }
 
-    fn mixer(&self, chapter: MusicChapter) -> Result<ChapterMixHandle, Diagnostic> {
+    fn mixer(&self, chapter: MusicChapter, rate: u32) -> Result<ChapterMixHandle, Diagnostic> {
         run(|| {
-            let mix = ChapterMix::new(&self.0, &chapter_of(chapter)).map_err(fail)?;
+            let mix = ChapterMix::new(&self.0, &chapter_of(chapter), rate).map_err(fail)?;
             Ok(ChapterMixHandle::new(ChapterMixRes(mix)))
         })
     }

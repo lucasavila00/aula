@@ -250,8 +250,11 @@ type Step = { kind: "speak"; cue: ScriptCue } | { kind: "draw"; chapter: number 
 /** The build of the chosen video. */
 class Build {
   readonly name: string;
-  constructor(name: string) {
+  /** The rate of the player's sound: each chapter is mixed at it. */
+  readonly soundRate: number;
+  constructor(name: string, soundRate: number) {
     this.name = name;
+    this.soundRate = soundRate;
   }
   /** The state of the loop: `send` changes it. */
   loop: Loop = IDLE;
@@ -592,6 +595,7 @@ class Build {
     const chapter: BuiltChapter = {
       scene,
       rate: narration.sampleRate,
+      soundRate: this.soundRate,
       length,
       cues: [],
       sound: undefined,
@@ -618,7 +622,7 @@ class Build {
     } else {
       this.drop(index);
       const bed = this.musicBed();
-      if (bed !== undefined) drawing.mixer = chapterMixer(bed, timeline, index, count);
+      if (bed !== undefined) drawing.mixer = chapterMixer(bed, timeline, index, count, this.soundRate);
     }
     this.drawings[index] = this.mixed(drawing);
     this.changed();
@@ -652,7 +656,7 @@ class Build {
     if (bed === undefined) return;
     this.drawings.forEach((drawing, index) => {
       if (!drawing || drawing.mixer || drawing.stale) return;
-      drawing.mixer = chapterMixer(bed, drawing.timeline, index, this.script.length);
+      drawing.mixer = chapterMixer(bed, drawing.timeline, index, this.script.length, this.soundRate);
       this.drawings[index] = this.mixed(drawing);
     });
     // Also with no drawing: the state says that the stems are loaded.
@@ -699,8 +703,12 @@ class Build {
   }
 }
 
-/** The build over the projects of `capabilities.workspace`. */
-export function localVideos(capabilities: BuildCapabilities): {
+/** The build over the projects of `capabilities.workspace`. It mixes the sound of each chapter at
+ * `rate` samples per second: the rate of the player's sound (#1110). */
+export function localVideos(
+  capabilities: BuildCapabilities,
+  rate: number,
+): {
   build: BuildLike;
   /** Files changed, with the player at `place` of its timeline: the kept projects are dropped, and
    * the build loads them again and runs its loop again from that place. */
@@ -958,7 +966,7 @@ export function localVideos(capabilities: BuildCapabilities): {
             current.watcher = null;
             send(current, { type: "halt" });
           }
-          current = new Build(name);
+          current = new Build(name, rate);
           send(current, { type: "refresh" });
         }
         current.watcher = watcher;

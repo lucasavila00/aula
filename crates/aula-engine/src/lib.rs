@@ -13,6 +13,7 @@ pub mod mix;
 pub mod music;
 pub mod narration;
 pub mod pace;
+pub mod resample;
 pub mod screen;
 pub mod text;
 pub mod trace;

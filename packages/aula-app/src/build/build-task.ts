@@ -43,6 +43,8 @@ export interface BuildStart {
   folder: string;
   /** The host of the stems of the music (src/hosts.ts), as an absolute URL. */
   music: string;
+  /** The rate of the page's sound (`AudioLike.rate`): the build mixes each chapter at it. */
+  rate: number;
 }
 
 /** Starts the build in this worker: it lives with the worker, on the ports of `start`. */
@@ -82,6 +84,7 @@ export function open(_worker: unknown, start: BuildStart): Promise<void> {
     narrator: start.narrator,
     voices: start.voices,
     workers: start.workers,
+    rate: start.rate,
   });
   port.addEventListener("message", (event: MessageEvent<ToBuild>) => {
     host(event.data);

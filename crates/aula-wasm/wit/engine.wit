@@ -1004,8 +1004,9 @@ interface music {
     /// The music of one chapter: its length in samples, and 1 second more (the crossfade into
     /// the next chapter) when it is not the last chapter.
     chapter: func(chapter: music-chapter) -> result<list<f32>, diagnostic>;
-    /// The mixer of one chapter with the music of this bed (crates/aula-engine/src/mix.rs).
-    mixer: func(chapter: music-chapter) -> result<chapter-mix, diagnostic>;
+    /// The mixer of one chapter with the music of this bed (crates/aula-engine/src/mix.rs). It
+    /// gives the audio at `rate` samples per second. An error when it cannot resample to `rate`.
+    mixer: func(chapter: music-chapter, rate: u32) -> result<chapter-mix, diagnostic>;
   }
 
   /// The sound of one cue: its first sample in the chapter, and its samples.
@@ -1016,10 +1017,12 @@ interface music {
   /// The mixer of one chapter (crates/aula-engine/src/mix.rs): it keeps the music of the chapter,
   /// and adds the sounds of the cues to it. The CLI and the web app mix with it.
   resource chapter-mix {
-    /// The mixer of a chapter of `length` samples with no music.
-    silent: static func(length: u32) -> chapter-mix;
-    /// The audio of the chapter: its music (or silence), with each sound added at its place. It
-    /// is 1 second longer than the chapter when the music has a tail. An error when a sound ends
+    /// The mixer of a chapter of `length` samples with no music, which gives the audio at `rate`
+    /// samples per second. An error when it cannot resample to `rate`.
+    silent: static func(length: u32, rate: u32) -> result<chapter-mix, diagnostic>;
+    /// The audio of the chapter at the mixer's rate: its music (or silence), with each sound
+    /// added at its place. `at` and the samples of a sound are at the rate of the narration. It
+    /// is 2 seconds longer than the chapter when the music has a tail. An error when a sound ends
     /// after the chapter.
     mix: func(sounds: list<mix-sound>) -> result<list<f32>, diagnostic>;
   }

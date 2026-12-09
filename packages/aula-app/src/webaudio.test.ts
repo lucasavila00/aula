@@ -236,29 +236,19 @@ describe("webAudio", () => {
     expect(() => audio.now()).toThrow("The sound needs a secure page");
   });
 
-  test("the context plays at the rate of the mix with the playback latency, or at its own rate", () => {
+  test("the context plays at the rate of the device with the playback latency, and gives that rate", () => {
     const asked: AudioContextOptions[] = [];
-    const fake = fakeContext();
-    webAudio(
+    const fake = fakeContext(0, 44_100);
+    const audio = webAudio(
       (options) => {
         asked.push(options);
         return fake.context;
       },
       () => 0,
       fakeWorklet().worklet,
-    ).now();
-    expect(asked).toEqual([{ latencyHint: "playback", sampleRate: 24_000 }]);
-    const refused: AudioContextOptions[] = [];
-    webAudio(
-      (options) => {
-        refused.push(options);
-        if (options.sampleRate !== undefined) throw new DOMException("no such rate", "NotSupportedError");
-        return fake.context;
-      },
-      () => 0,
-      fakeWorklet().worklet,
-    ).now();
-    expect(refused).toEqual([{ latencyHint: "playback", sampleRate: 24_000 }, { latencyHint: "playback" }]);
+    );
+    expect(audio.rate()).toBe(44_100);
+    expect(asked).toEqual([{ latencyHint: "playback" }]);
   });
 
   test("the heard time is the audio time at the speaker: from the output timestamp, never back", () => {

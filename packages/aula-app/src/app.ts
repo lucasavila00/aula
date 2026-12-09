@@ -54,8 +54,9 @@ export interface Services {
   /** The screen wake lock: the player holds it while it plays (src/wake.ts). */
   wake: WakeLike;
   /** Starts the build (src/build/build-task.ts) on the worker pool, with the port to the narrator
-   * (`narrator`): the page's port to it, and the player's setting of the voice at the start. */
-  build(narrator: MessagePort, voices: VoiceChoice): BuildPort;
+   * (`narrator`): the page's port to it, the player's setting of the voice at the start, and the
+   * rate of the sound (`AudioLike.rate`): the build mixes each chapter at that rate. */
+  build(narrator: MessagePort, voices: VoiceChoice, rate: number): BuildPort;
   /** The render task (src/render/render-task.ts) on the worker pool. */
   renderer(): RenderLike;
   /** The download of aula-voice's weight file, which the page's HTML started before this script
@@ -158,7 +159,7 @@ export function runApp(services: Services, files: FilesModule, router: Router): 
       player.voice(load);
     },
   );
-  const built = buildClient(services.build(narrator, page.uiState.voices), current, (stage) => {
+  const built = buildClient(services.build(narrator, page.uiState.voices, services.audio.rate()), current, (stage) => {
     splash.engine(stage === "engine" ? "project" : "done");
   });
   // The first video is drawn, or the load failed and the page shows why: the splash ends.
