@@ -19,7 +19,7 @@ concurrency:
 # (#966). On a pull request, a failed shard of the web matrix stops the other web shards
 # (`fail-fast`); they show as "cancelled". On main, all the jobs run to the end.
 # Jobs in parallel: the suites of `pnpm test` (Rust, Vitest, and the narration tests), the lint
-# and `aula check`, and the web player in Chromium and Firefox in 2 shards each, and in WebKit in 3 shards.
+# and `aula check`, the npm packages from their tarballs, and the web player in Chromium and Firefox in 2 shards each, and in WebKit in 3 shards.
 # Each job sets up the checkout with .github/actions/setup. The narrator here is aula-voice on
 # aula's engine (aula-tts, WebAssembly), the one narrator of the CLI.
 # Time limits: a run that takes more than 10 minutes fails (#966). Each job has `timeout-minutes`
@@ -88,9 +88,7 @@ jobs:
           echo "$RESULTS"
           for result in $RESULTS; do [ "$result" = success ] || exit 1; done
 
-  # The formatting, the lint, the crate READMEs, the types of the packed @beff/aula, and
-  # `aula check`. publish.yml checks all the npm packages again, before they are published. The
-  # benchmark is bench.yml.
+  # The formatting, the lint, the crate READMEs and `aula check`. The benchmark is bench.yml.
   lint:
     runs-on: ubuntu-24.04
     timeout-minutes: 7
@@ -120,17 +118,32 @@ jobs:
       - name: Bundle check
         run: pnpm check:bundles
         timeout-minutes: 2
-      # The packed @beff/aula exports the same names in its types, its JS and src/index.ts, and
-      # examples/kit-logo type-checks against the tarball (packages/dev-scripts/types-pack-check.ts).
-      - name: Types of the packed @beff/aula
-        run: pnpm check:types-pack
-        timeout-minutes: 2
       # Every chapter of every published project and example runs, with every check and no frames.
       # `aula check` on a series skips draft: true; check a draft with --include-drafts.
       - run: |
           pnpm aula check projects
           pnpm aula check examples
         timeout-minutes: 3
+
+  # The three npm packages as npm gets them: build, pack, and check the tarballs, the install of
+  # the CLI in an empty folder with `aula check` and `aula timeline`, the consumer check and the
+  # types of the tarball (packages/dev-scripts/pack-check.sh). publish.yml runs the same script
+  # before it publishes, so a defect in a package shows here first.
+  pack:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ./.github/actions/setup
+        timeout-minutes: 7
+      # `aula timeline` narrates, and narration downloads aula-voice's weight file on first use.
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.cache/aula/assets
+          key: aula-assets-${{ hashFiles('packages/aula-narration/src/aula-voice.ts', 'packages/aula-narration/src/music.ts', 'packages/dev-scripts/assets.ts') }}
+      - name: Pack the npm packages and check the tarballs
+        run: bash packages/dev-scripts/pack-check.sh "$RUNNER_TEMP/pack"
+        timeout-minutes: 6
 
   # The web player in Chromium, Firefox and WebKit (the engine of Safari): every web test runs in
   # each browser. One job for each browser and shard, in parallel: Playwright runs one test at a

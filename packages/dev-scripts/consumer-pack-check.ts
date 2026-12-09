@@ -1,7 +1,5 @@
 // Packs @beff/aula, @beff/aula-cli and @beff/aula-method (or reuses AULA_TGZ / CLI_TGZ /
 // METHOD_TGZ), installs them in a temp project, and checks:
-// - `import("@beff/aula/run|text|errors")` fails with ERR_PACKAGE_PATH_NOT_EXPORTED
-// - the export list of `@beff/aula` and of `@beff/aula-method` equals a fixed allowlist
 // - the packed @beff/aula (package.json, JS and .d.ts) has no `@beff/aula-core`
 // - `tsc` passes on a chapter that uses the authoring API
 // - `await loadEngine()` then `m.Rectangle(...)` works from the packed package
@@ -9,6 +7,8 @@
 // - `phonemize` of the packed `@beff/aula`, with no setup, gives the phonemes of the repository's
 //   engine, with and without a project lexicon
 // - `npx aula check --json` on that chapter gives findings, also with an older @beff/aula version
+// It checks no list of export names: the package can add or remove exports on v0.
+// types-pack-check.ts checks that the types of the tarball match its JS.
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -21,26 +21,6 @@ const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 using tempFolder = mkdtempDisposableSync(join(tmpdir(), "aula-consumer-"));
 const temp = tempFolder.path;
 
-/** The published value exports of `@beff/aula` (types are erased). */
-const AULA_EXPORTS = [
-  "asset",
-  "AulaChapter",
-  "AulaVideo",
-  "AulaSeries",
-  "embed",
-  "loadEngine",
-  "m",
-  "paragraph",
-  "phonemize",
-  "pronounce",
-  "say",
-  "show",
-  "voices",
-].toSorted();
-
-/** The published value exports of `@beff/aula-method`. */
-const METHOD_EXPORTS = ["paragraph"].toSorted();
-
 function run(cmd: string, args: string[], cwd: string): string {
   const r = spawnSync(cmd, args, { cwd, encoding: "utf8", env: process.env });
   if (r.status !== 0) {
@@ -48,25 +28,6 @@ function run(cmd: string, args: string[], cwd: string): string {
     throw new Error(`${cmd} ${args.join(" ")} failed`);
   }
   return r.stdout ?? "";
-}
-
-function assertUnexported(cwd: string, specifier: string): void {
-  writeFileSync(
-    join(cwd, "assert-unexported.mjs"),
-    `try {
-  await import(${JSON.stringify(specifier)});
-  console.error("expected ${specifier} to be unexported");
-  process.exit(1);
-} catch (error) {
-  const code = error && typeof error === "object" ? Reflect.get(error, "code") : undefined;
-  if (code !== "ERR_PACKAGE_PATH_NOT_EXPORTED") {
-    console.error(error);
-    process.exit(1);
-  }
-}
-`,
-  );
-  run("node", ["assert-unexported.mjs"], cwd);
 }
 
 const aulaTgz = process.env.AULA_TGZ ?? join(temp, "aula.tgz");
@@ -99,12 +60,6 @@ if (leak.status !== 0 && leak.status !== 1) {
   process.stderr.write((leak.stdout ?? "") + (leak.stderr ?? ""));
   throw new Error("grep failed while scanning the packed package");
 }
-const manifest = readFileSync(join(packedRoot, "package.json"), "utf8");
-for (const bad of ['"./run"', '"./check"', '"./text"', '"./errors"']) {
-  if (manifest.includes(bad)) throw new Error(`packed package.json still exports ${bad}`);
-}
-if (!manifest.includes('"./vitest"')) throw new Error(`packed package.json missing "./vitest" export`);
-
 const install = join(temp, "app");
 mkdirSync(install);
 writeFileSync(
@@ -164,27 +119,6 @@ import chapter from "./chapter.ts";
 export default AulaVideo({ id: "consumer", music: false, title: "Consumer", chapters: [chapter] });
 `,
 );
-writeFileSync(
-  join(install, "assert-exports.mjs"),
-  `function keysOf(mod) {
-return Object.keys(mod).toSorted();
-}
-const aula = await import("@beff/aula");
-const method = await import("@beff/aula-method");
-const wantAula = ${JSON.stringify(AULA_EXPORTS)};
-const wantMethod = ${JSON.stringify(METHOD_EXPORTS)};
-const gotAula = keysOf(aula);
-const gotMethod = keysOf(method);
-if (JSON.stringify(gotAula) !== JSON.stringify(wantAula)) {
-console.error("aula exports", gotAula, "want", wantAula);
-process.exit(1);
-}
-if (JSON.stringify(gotMethod) !== JSON.stringify(wantMethod)) {
-console.error("method exports", gotMethod, "want", wantMethod);
-process.exit(1);
-}
-`,
-);
 
 writeFileSync(
   join(install, "assert-load-engine.mjs"),
@@ -240,10 +174,6 @@ export const reading: Promise<string> = phonemize("aula", lexicon);
 
 run("npm", ["install", aulaTgz, cliTgz, methodTgz, "typescript@5.9.3"], install);
 run("npx", ["tsc", "-p", "."], install);
-for (const spec of ["@beff/aula/run", "@beff/aula/text", "@beff/aula/errors"]) {
-  assertUnexported(install, spec);
-}
-run("node", ["assert-exports.mjs"], install);
 run("node", ["assert-load-engine.mjs"], install);
 run("node", ["assert-vitest-setup.mjs"], install);
 run("node", ["assert-phonemize.mjs"], install);
