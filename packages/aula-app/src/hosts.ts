@@ -7,7 +7,8 @@
 import { HOSTS_ID, type Hosts } from "@beff/aula-narration";
 
 /** The hosts of the page `document`, as absolute URLs: a relative host is resolved against the
- * page's base, so a worker can use it too. */
+ * page's base, so a worker can use it too. Call it when the page opens: its base is the site root
+ * then (`siteRoot` in route.ts), and a later move to a video's URL changes it. */
 export function pageHosts(document: Pick<Document, "baseURI" | "getElementById">): Hosts {
   const text = document.getElementById(HOSTS_ID)?.textContent;
   if (!text) throw new Error(`the page has no element #${HOSTS_ID}`);

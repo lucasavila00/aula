@@ -72,6 +72,11 @@
 // the music, the drawing of a chapter, or the speech of the cues that the start needs. A build
 // that fails shows its error there.
 //
+// A pick of a voice in the menu is one wait at the position (`expect`): the sound of the old voice
+// stops at once, and no chapter is ready until the build's state has the new voice. The indicator
+// names the download of the voice and its start (`voice`), then the drawing and the speech. Then
+// playback goes on.
+//
 // While the viewer wants playback, the page holds a screen wake lock (wake.ts, #931): the sound
 // plays with Web Audio and the picture on a canvas, so the system does not know that a video
 // plays, and it can dim or lock the screen.
@@ -84,6 +89,7 @@
 // handler.
 
 import type { Capabilities } from "@beff/diy";
+import type { Voice } from "@beff/aula-core";
 import { FPS } from "@beff/aula-core/run";
 import type { Diagnostic } from "@beff/aula-core/text";
 
@@ -203,6 +209,11 @@ interface Video {
   /** The files that the video needs before its first sound and that are not all loaded (the
    * build's `stems`); null when every one is loaded. */
   stems: Progress | null;
+  /** The voice of the build's last state, or null before its first state. */
+  voice: Voice | null;
+  /** The voice that the viewer picked while the build's state has another one (`Player.expect`),
+   * else null. Until the build's state has it, no chapter is ready: they have the old voice. */
+  expected: Voice | null;
 }
 
 /** The controls of the player. */
@@ -226,6 +237,10 @@ export interface Player {
   unlock(): void;
   /** The load of a voice that the page does now, or null: a wait names it. */
   voice(load: VoiceLoad | null): void;
+  /** The viewer picked a voice, and the video is spoken with `voice` from now (null: with the
+   * voice of the build, after a pick that stopped). Until the build's state has that voice, the
+   * player waits at the position: the sound of the old voice stops at once. */
+  expect(voice: Voice | null): void;
   /** Advances to this animation frame: shows its picture; null before a video is chosen. */
   tick(): Moment | null;
 }
@@ -234,6 +249,11 @@ export interface Player {
  * first cue that is not spoken and that ends after it, or the start of the first chapter with no
  * drawing or no audio. Null when it goes to the end of the video. */
 function blockAt(current: Video, from: number): { at: number; chapter: number } | null {
+  // The chapters have the voice before a pick: none is ready.
+  if (current.expected !== null) {
+    const chapter = chapterAt(current.chapters, from);
+    return { at: Math.min(current.chapters[chapter]?.start ?? 0, from), chapter };
+  }
   for (let index = chapterAt(current.chapters, from); index < current.chapters.length; index++) {
     const loaded = current.loaded[index];
     const start = current.chapters[index]?.start ?? 0;
@@ -277,14 +297,17 @@ function needed(current: Video, from: number): Progress {
  * cue with no sound. */
 function waitAt(current: Video, from: number, voice: VoiceLoad | null): Wait {
   if (current.chapters.length === 0) return { kind: "build" };
-  if (voice) return { kind: "voice", voice: voice.voice, received: voice.received, total: voice.total };
+  if (voice)
+    return voice.step === "start"
+      ? { kind: "start", voice: voice.voice }
+      : { kind: "voice", voice: voice.voice, received: voice.received, total: voice.total };
   if (current.stems) return { kind: "music", ...current.stems };
   const block = blockAt(current, from);
   // Nothing blocks: the wait is for the end of a wait that the state did not see yet.
   if (!block) return { kind: "speech", done: 0, total: 0 };
   const loaded = current.loaded[block.chapter];
   // A drawing of the voice before a change shows its picture: the chapter is drawn again.
-  if (!loaded || loaded.source.stale) return { kind: "draw", chapter: block.chapter };
+  if (!loaded || loaded.source.stale || current.expected !== null) return { kind: "draw", chapter: block.chapter };
   if (!loaded.source.sound) return { kind: "music", done: 0, total: 0 };
   return { kind: "speech", ...needed(current, from) };
 }
@@ -480,6 +503,8 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
   const update = (current: Video, build: BuildState): void => {
     current.duration = build.duration;
     current.stems = build.stems;
+    current.voice = build.voice;
+    if (current.expected === build.voice) current.expected = null;
     const timeline = build.timeline;
     if (timeline.length !== current.chapters.length || !timeline.every((c, i) => same(c, current.chapters[i]))) {
       const moved = current.chapters.length > 0 && timeline.some((c, i) => c.start !== current.chapters[i]?.start);
@@ -515,7 +540,16 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
 
   return {
     choose: (name, wanted) => {
-      const current: Video = { name, chapters: [], duration: 0, loaded: [], error: null, stems: null };
+      const current: Video = {
+        name,
+        chapters: [],
+        duration: 0,
+        loaded: [],
+        error: null,
+        stems: null,
+        voice: null,
+        expected: null,
+      };
       video = current;
       view.clear();
       sound.reset();
@@ -547,6 +581,13 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     unlock: wake,
     voice: (load) => {
       voiceLoad = load;
+    },
+    expect: (voice) => {
+      if (!video) return;
+      const current = video;
+      current.expected = voice === null || voice === current.voice ? null : voice;
+      dispatch(current, { type: "voice", facts: facts(current) });
+      sync(current);
     },
     tick: () => {
       if (!video) return null;

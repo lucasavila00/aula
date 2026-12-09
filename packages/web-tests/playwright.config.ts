@@ -13,7 +13,7 @@ const offline = 8769;
 // - "node": `aula web examples`. shared.spec.ts, parity.spec.ts (each file of the site of the
 //   examples has the same bytes on `aula web`), and what only `aula web` does: the live edits and
 //   the files of its asset cache (node.spec.ts: the page narrates with the real aula-voice worker,
-//   with the weight file from the server; voices.spec.ts; pool.spec.ts; captions.spec.ts).
+//   with the weight file from the server; voices.spec.ts and voice-pick.spec.ts; pool.spec.ts; captions.spec.ts).
 // - "pages": the site of projects/, as the public website has it. Its tests put a fake narrator in
 //   place of the narrator worker (aula-voice), so CI downloads no model.
 // - "site": the site of the examples, made by `aula site examples`. shared.spec.ts;
@@ -50,6 +50,7 @@ const GROUPS = [
       "captions.spec.ts",
       "pool.spec.ts",
       "voices.spec.ts",
+      "voice-pick.spec.ts",
     ],
   },
   {

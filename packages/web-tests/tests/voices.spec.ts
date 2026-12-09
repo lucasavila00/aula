@@ -32,7 +32,7 @@ test("the page loads the recommended Phonon voice with an indicator, and Cancel 
   await page.getByRole("button", { name: TITLE }).click();
   // The player waits for the voice: the loading indicator says it, with "Cancel".
   const busy = page.locator("main .player .busy");
-  await expect(busy).toHaveText(/^Loading the voice phonon\/maeve… \d+%$/, { timeout: 60_000 });
+  await expect(busy).toHaveText(/^(Loading the voice Maeve… \d+%|Starting the voice Maeve…)$/, { timeout: 60_000 });
   const cancel = page.locator("main .player .waits").getByRole("button", { name: "Cancel" });
   await cancel.click();
   await expect(cancel).toBeHidden();
@@ -136,7 +136,7 @@ test("a pick whose download fails keeps the voice that played, and a toast says 
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 30_000 });
   await pick(page, "Hugh (male)");
   const toast = page.locator(".voice-toast");
-  await expect(toast).toContainText(`The voice phonon/hugh did not load: ${voiceFile?.path ?? ""}: HTTP 404`);
+  await expect(toast).toContainText(`The voice Hugh did not load: ${voiceFile?.path ?? ""}: HTTP 404`);
   await expect(playingVoice(page)).toHaveText("voice aula-voice");
   await narrator(page);
   await expect(voice(page, "aula-voice (female)")).toHaveAttribute("aria-current", "true");
@@ -183,24 +183,24 @@ function phononNeverAnswers(): void {
   };
 }
 
-test("a change of voice while it plays: the picture stays, and the indicator on the stage says that the chapter is drawn again", async ({
+test("a change of voice while it plays: the picture stays, and the indicator on the stage says that the voice starts", async ({
   page,
 }) => {
   test.setTimeout(2 * 60_000);
   await fakeNarrator(page, phononNeverAnswers);
   await page.goto("/");
   await page.getByRole("list", { name: "Videos" }).getByRole("button", { name: "Bank Funding and Solvency" }).click();
+  // A click on the chosen video plays it.
   const main = page.locator("main");
-  await page.getByRole("button", { name: "Play" }).first().click();
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   const canvas = page.locator("main .player .stage canvas");
   await expect(canvas).toBeVisible();
   await pick(page, "Hugh (male)");
   await expect(playingVoice(page)).toHaveText("voice phonon/hugh", { timeout: 60_000 });
-  // The new voice has no clock: the player waits, it says why on the stage, and the picture of
-  // the old voice stays.
+  // The new voice never answers: the player waits, it says why on the stage (the voice starts),
+  // and the picture of the old voice stays.
   const busy = page.locator("main .player .busy");
-  await expect(busy).toHaveText(/^Drawing (the title card|chapter \d+)…$/);
+  await expect(busy).toHaveText("Starting the voice Hugh…");
   await indicatorOnStage(page);
   await expect(canvas).toBeVisible();
 });

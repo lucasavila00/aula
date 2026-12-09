@@ -64,6 +64,8 @@ export interface Progress {
  * - `build`: the build has no timeline yet (it loads the project).
  * - `voice`: the page loads the files of `voice` (a voice that is not aula-voice): `received` of
  *   `total` bytes.
+ * - `start`: the files of `voice` are here, and a worker starts it: it loads the runtime and the
+ *   model, and makes the first answer.
  * - `music`: the stems of the music load.
  * - `draw`: chapter `chapter` has no drawing.
  * - `speech`: the narrator makes the speech of the cues that playback needs: `done` of `total`
@@ -71,6 +73,7 @@ export interface Progress {
 export type Wait =
   | { kind: "build" }
   | { kind: "voice"; voice: Voice; received: number; total: number }
+  | { kind: "start"; voice: Voice }
   | ({ kind: "music" } & Progress)
   | { kind: "draw"; chapter: number }
   | ({ kind: "speech" } & Progress);
@@ -133,6 +136,9 @@ export type Event =
   | { type: "shift"; by: number }
   /** A new state of the build. */
   | { type: "built"; facts: Facts }
+  /** The viewer picked another voice: the sound of the old voice stops, and a wanted playback
+   * waits at the position for the new voice. */
+  | { type: "voice"; facts: Facts }
   /** The sound came to the end of the ready part, video second `at`, while it plays: it is 0. */
   | { type: "stalled"; at: number; facts: Facts }
   /** An animation frame. */
@@ -255,6 +261,9 @@ function step(state: State, event: Event): State {
       if (!facts.clock)
         return { kind: "held", at: position(state, played), asked: state.asked, sounded: sounded(state) };
       return state.kind === "playing" ? state : settle(stopAt(state, state.at), facts);
+    case "voice":
+      if (!wants(state)) return state;
+      return settle(stopAt(state, position(state, played)), facts);
     case "built":
       // The sound plays on: the worklet takes the new audio, and it stalls if the ready part ends.
       if (state.kind === "playing") return state;
